@@ -1262,6 +1262,18 @@ timestamp if your timezone matters for an audit.
 
 ### Changed
 
+- **Every private-key block of a user-contributed capture is the
+  placeholder.**  The FortiGate 100E capture's OpenSSH key blocks
+  (under `config firewall ssh local-key` and `local-ca`) hold the
+  corpus placeholder `REMOVED_FIXTURE_SANITISATION`, as its
+  certificate key blocks do, and its ACME domain is `example.test`.
+  Neither value is parsed into the canonical model, so no conversion
+  output changes.  A new test (`tests/unit/test_fixture_key_material.py`)
+  fails if any `user_contrib_*` capture holds a private-key body
+  other than the placeholder, or a FortiOS `ENC` value other than a
+  synthetic marker.  The capture's row in
+  `tests/fixtures/real/NOTICE.md` lists what it holds in their place.
+
 - **Nor where the target writes no `snmp` at all.**  The record of a
   dict field against None (IOS XR and IOS-XE NETCONF write no SNMP,
   and a target that writes none of the SNMPv3 users of an `snmp`
@@ -1272,6 +1284,7 @@ timestamp if your timezone matters for an audit.
   `METHODOLOGY_ISSUE_under` 1810 → 1619, `ALIGNED` 8547 → 8214,
   `TRIVIAL_EMPTY` 35542 → 36066, every move an `snmp` attribute;
   `CODEC_BUG`, the expected classes and every YAML are unchanged.
+
 - **The cross-mesh audit no longer counts an SNMP attribute that is
   empty on both sides as carried.**  Since Wave 10γ a sub-field of a
   list (`interfaces[].vrf`) with no data on any record of either side
