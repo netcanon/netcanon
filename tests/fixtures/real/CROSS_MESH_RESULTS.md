@@ -6695,7 +6695,7 @@ One section per non-OK real-capture cell (1146 total).  Sections are ordered by 
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| hostname | UNSUPPORTED (by design) | fortihome |  | hostname: 'fortihome' → '' |
+| hostname | UNSUPPORTED (by design) | FGT100E-LAB |  | hostname: 'FGT100E-LAB' → '' |
 | domain | UNSUPPORTED (by design) | example.test |  | domain: 'example.test' → '' |
 | dns_servers | UNSUPPORTED (by design) | ["1.1.1.1", "8.8.8.8"] | [] | all 2 dns_servers dropped |
 | interfaces | DRIFT | [{"name": "cluster-vlan", "default_name": "", "description": "cluster-vlan", "enabled": true, "interface_type": "ianaift:ieee8023adLag", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "10.1... | [{"name": "cluster-vlan", "default_name": "", "description": "cluster-vlan", "enabled": true, "interface_type": "ianaift:ieee8023adLag", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "10.1... | {"interfaces[0] {'name': 'cluster-vlan'}": {"dot1q_vlan": {"source": 100, "target": null}, "vlan_parent": {"source": "lacp trunk", "target": null}}, "interfaces[6] {'name': 'int-mgmt-vlan'}": {"dot... |

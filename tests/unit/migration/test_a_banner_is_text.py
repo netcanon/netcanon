@@ -1050,7 +1050,10 @@ def _digest(codec: str, path: str) -> str:
 #: (``test_a_server_in_another_vrf.py``); and every AOS-CX input with an
 #: ``ntp`` or ``ip dns`` line, when its domain, resolvers and time
 #: servers were read, its rows for those lines changed and the rest of
-#: its tree as it was (``codecs/aruba_aoscx/test_management_plane.py``).
+#: its tree as it was (``codecs/aruba_aoscx/test_management_plane.py``);
+#: and the user-contributed Catalyst 9300 capture, when its certificate
+#: bodies, its trustpoint's number and two interface descriptions were
+#: made synthetic (``tests/unit/test_fixture_key_material.py``).
 BEFORE: dict[str, str] = {
     "real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg": "bfd67696de2a",
     "real/aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg": "f37f1937c656",
@@ -1114,7 +1117,7 @@ BEFORE: dict[str, str] = {
     # Moved on purpose, by a row and nothing else: `switch 1 provision
     # c9300-24ux` is listed among the sections not translated
     # (TestCatalystStack): was "7192fbc5fd5e".
-    "real/cisco_iosxe/user_contrib_cat9300_iosxe1712.txt": "452847ad21dc",
+    "real/cisco_iosxe/user_contrib_cat9300_iosxe1712.txt": "2073c0b93baf",
     # Moved on purpose: its RADIUS ``key 7`` is held behind ``iosxe:``.
     # And again, by its two DHCP pools and nothing else: each is read as
     # the server hands it out, with a range and the interface whose

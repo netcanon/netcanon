@@ -67,7 +67,7 @@ _SOURCE = """config system interface
     edit "ssl.root"
         set vdom "root"
         set type tunnel
-        set alias "SSL VPN interface"
+        set alias "alias-01"
     next
     edit "naf.root"
         set vdom "root"
