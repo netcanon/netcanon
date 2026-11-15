@@ -1274,6 +1274,27 @@ timestamp if your timezone matters for an audit.
   synthetic marker.  The capture's row in
   `tests/fixtures/real/NOTICE.md` lists what it holds in their place.
 
+- **No user-contributed capture keeps a certificate body or a
+  device's MAC address.**  The certificates of the FortiGate 100E,
+  OPNsense and Catalyst 9300 captures hold the placeholder inside
+  their frames (a PEM block, a PEM block wrapped in base64, IOS-XE's
+  `certificate` / `quit` lines), and every MAC address of those
+  captures is synthetic: the vendor's OUI with a counter, or the
+  corpus's `02:00:00` block.  In the FortiGate
+  capture the device hostname, the DNS search domains and
+  DNS-database host names, the names of administrators, users,
+  groups, FortiTokens, addresses, VIPs and policies, the operators'
+  comments and the threat-feed URLs are synthetic as well, each
+  reference updated with its object, and a name another file shares
+  with it is changed there to match.  A conversion of these captures
+  changes only in the values replaced.  Two tests in
+  `tests/unit/test_fixture_key_material.py` fail for a
+  `user_contrib_*` capture that keeps a certificate body, or a MAC
+  address that names a device; the second skips the one capture
+  another operator pasted, whose row says it keeps its MAC
+  addresses.  Each capture's row in
+  `tests/fixtures/real/NOTICE.md` says what it holds now.
+
 - **The cross-mesh audit no longer counts an SNMP attribute that is
   empty on both sides as carried.**  Since Wave 10γ a sub-field of a
   list (`interfaces[].vrf`) with no data on any record of either side
@@ -20102,7 +20123,7 @@ consumes.
   - Real email ``[redacted-email]`` (2 occurrences in admin
     contact fields) replaced with ``netadmin@example.test``
   - All other real data retained — RFC1918 addressing, hostname
-    ``fortihome``, alias ``FortiGate-100E``, interface descriptions,
+    ``FGT100E-LAB``, alias ``FortiGate-100E``, interface descriptions,
     firewall policies with internal IPs, DHCP reservations,
     SD-WAN SLAs, SSL-VPN portal config.
 - **Real codec bug surfaced + fixed in the same commit:** FortiOS
@@ -20222,8 +20243,8 @@ consumes.
   ``Last configuration change`` timestamp was updated to
   ``by netadmin``.  All other real data retained — RFC1918
   addressing, VLAN IDs, infrastructure-describing interface
-  descriptions (``TRUNK - FORTIGATE`` / ``pvenas 2x 10gbe trunk`` /
-  ``pveblade lacp``), and the self-signed device certificate chain.
+  descriptions (``TRUNK - FORTIGATE`` / ``host07 2x 10gbe trunk`` /
+  ``host16 lacp``), and the self-signed device certificate chain.
   Same convention as the MikroTik ``user_contrib_crs310_ros7.rsc``
   precedent.
 - Secondary fixture added: ``cml_saumur_iosxe1712_pvrstp.txt`` —

@@ -347,8 +347,8 @@ will not stick either — configure AAA outside the migration path.
 
 Those two combine into an operational hazard worth stating once, explicitly as a
 consequence and **not** as evidence for any of the three keys involved. On
-`user_contrib_fg100e_fos7213.conf` the accounts `radius_ro_admin` and
-`radius_super_admin` carry no local credential — they are RADIUS-backed. After
+`user_contrib_fg100e_fos7213.conf` the accounts `admin-02` and
+`admin-01` carry no local credential — they are RADIUS-backed. After
 the round-trip they exist on the target with an empty password, role `admin`,
 and no RADIUS server to authenticate them. Each of the three losses is recorded
 on the key where it is measured; this paragraph is the join, and the join is

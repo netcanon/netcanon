@@ -79,7 +79,7 @@ per_field_expectation:
     note: >
       FortiOS `config system global / set hostname` becomes VyOS
       `system host-name`; preserved on 4 of 4 cells (`FGT-70G-BRANCH`,
-      `FGT-VM-HUB`, `fortihome`, `fgt-kitchensink`).  Both matrices declare
+      `FGT-VM-HUB`, `FGT100E-LAB`, `fgt-kitchensink`).  Both matrices declare
       `/system/hostname` supported.
     references: [fgt-vyos-surface]
 
@@ -637,7 +637,7 @@ per_field_expectation:
       AAA outside the migration path. One operational consequence, stated here
       as a CONSEQUENCE and deliberately not as evidence for this key or any
       other: on `user_contrib_fg100e_fos7213.conf` the accounts
-      `radius_ro_admin` and `radius_super_admin` carry no local credential
+      `admin-02` and `admin-01` carry no local credential
       because they are RADIUS-backed. After the round-trip neither exists on
       the target: each holds no password, so each is a review comment in its
       place, and there is no RADIUS server to authenticate them either. Two
