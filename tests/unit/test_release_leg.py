@@ -457,7 +457,7 @@ def test_every_image_is_pinned_by_digest() -> None:
 
 def test_the_image_check_fails_on_each_defect() -> None:
     doc = _yaml(_GITLAB)
-    tagged = {**doc, "variables": {**doc["variables"], "DOCKER_IMAGE": "docker:27.3.1"}}
+    tagged = {**doc, "variables": {**doc["variables"], "DOCKER_IMAGE": "docker:29.9.3"}}
     assert any("DOCKER_IMAGE" in p for p in image_pin_problems(tagged))
     literal = {**doc, "x": {"needs": ["gate"], "image": "alpine:3", "script": ["true"]}}
     assert any(p.startswith("x:") for p in image_pin_problems(literal))
