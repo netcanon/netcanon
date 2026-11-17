@@ -677,6 +677,32 @@ timestamp if your timezone matters for an audit.
   resolvers and time servers are not in the output; and an output
   written onto AOS-CX with 0.7.7 has none of the source's.
 
+- **A second release leg, on GitLab.com (not live).**
+  `.gitlab-ci.yml` releases a `v<semver>` or `demo-v<semver>` tag from
+  GitLab.com: the wheel and sdist to PyPI by Trusted Publishing
+  (environment `pypi`); the image, and the demo's two images, to that
+  project's registry, signed keyless with cosign under GitLab.com's
+  OIDC identity, with an SPDX SBOM attested; the MSI on a hosted
+  Windows runner; the demo bundle with its `SHA256SUMS` signed; a
+  GitLab Release whose files are in the generic package registry; and
+  the landing page on GitLab Pages.  It builds everything it signs from
+  the tag, and it gates itself (lint, the unit tests, the PII guard
+  with every layer) rather than asking another forge whether a commit
+  passed.  Every job of the GitHub publishing workflows, and the GitLab
+  pipeline itself, runs only while that forge's `RELEASE_LEG` variable
+  is `on`, so a tag mirrored to both publishes once -- and nothing
+  publishes from GitHub until the variable is set there.
+  `deploy/VERIFY.md`, `SECURITY.md`, `make verify-bundle` and the
+  landing page accept either leg's identity, each exactly; the GitLab
+  project path is the placeholder `<GITLAB_NAMESPACE>` until the
+  project exists, which no GitLab path can match, and the landing
+  page's publish check fails while it still prints it.  The cosign and
+  syft versions and checksums are left empty, and the jobs that sign
+  refuse to start until they are pinned.  The whitepaper's product-image
+  line names the registry the bundle pins (`NETCANON_IMAGE_REF`)
+  instead of printing GHCR.  Guarded by `tests/unit/test_release_leg.py`
+  and the GitLab cases of `tests/unit/test_docker_publish_signing_window.py`.
+
 - **OS10 reads and writes its management plane.**  An OS10 config's
   domain, resolvers, NTP servers and syslog servers were read by
   nothing (each line a row of the sections not translated), and a

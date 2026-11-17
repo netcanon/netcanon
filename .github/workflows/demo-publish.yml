@@ -49,6 +49,10 @@ env:
   # other publish workflows.
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
 
+# RELEASE_LEG: every job below runs only while the repository variable
+# RELEASE_LEG is "on".  The GitLab.com release leg (.gitlab-ci.yml) has the
+# same switch.  Set it on exactly one forge: a tag mirrored to both then
+# publishes once.  Guarded by tests/unit/test_release_leg.py.
 jobs:
   # ── Publish-time test re-run (same doctrine as the product publishes) ──
   # Gate-at-merge lives in a GitHub ruleset (off-tree, admin-bypassable) and
@@ -56,6 +60,7 @@ jobs:
   # the publish run puts the gate in the artifact itself.
   test:
     name: Test gate (demo + unit + integration)
+    if: vars.RELEASE_LEG == 'on'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -83,6 +88,7 @@ jobs:
   # ── Guards: ref shape, on-main ancestry, CI + PII polls ──
   guards:
     name: Guards (ref · ancestry · CI · PII)
+    if: vars.RELEASE_LEG == 'on'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -196,6 +202,7 @@ jobs:
   # ── Warden + authz-shim images (both are Trusted Computing Base) ──
   warden-image:
     name: Build, push, sign, attest (warden + shim)
+    if: vars.RELEASE_LEG == 'on'
     needs: [test, guards]
     runs-on: ubuntu-latest
     permissions:
@@ -349,6 +356,7 @@ jobs:
   # ── The deploy bundle: rendered demo.env + whitepaper + SHA256SUMS ──
   bundle:
     name: Render, sign, and attach the deploy bundle
+    if: vars.RELEASE_LEG == 'on'
     needs: [warden-image]
     runs-on: ubuntu-latest
     permissions:
@@ -499,6 +507,7 @@ jobs:
           # /whitepaper.
           cat > bundle/whitepaper-values.json <<JSONEOF
           {
+            "NETCANON_IMAGE_REF": "ghcr.io/${REPO_OWNER}/netcanon",
             "NETCANON_IMAGE_DIGEST": "${PRODUCT_DIGEST#sha256:}",
             "REQUIREMENTS_LOCK_SHA": "${lock_sha}",
             "WARDEN_IMAGE_REF": "ghcr.io/${REPO_OWNER}/netcanon-demo-warden",

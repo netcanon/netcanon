@@ -157,14 +157,20 @@ A starter Midjourney prompt for Direction A:
 
 ## Distribution surfaces
 
-The project ships through three channels.  Update this section if a
-new distribution path is added (or any of the URLs change):
+The project ships through the channels below.  Update this section if
+a new distribution path is added (or any of the URLs change):
 
 | Channel | URL / namespace | Provenance |
 |---|---|---|
 | GHCR (primary, signed) | `ghcr.io/netcanon/netcanon` | cosign keyless signature + syft SBOM attestation |
 | Docker Hub (mirror) | `docker.io/netcanon/netcanon` | Same image bytes; no signature / attestation |
 | PyPI | `pip install netcanon` | Trusted Publishing via OIDC; no long-lived API token |
+| GitLab.com release leg (planned, not live) | `registry.gitlab.com/<GITLAB_NAMESPACE>/netcanon`; release files in that project's generic package registry | Built and signed there (`.gitlab-ci.yml`): cosign keyless under GitLab.com OIDC + syft SBOM attestation; publishes to the same PyPI project |
+
+`<GITLAB_NAMESPACE>` is a placeholder until the GitLab.com project
+exists; every file that prints it is pinned by
+`tests/unit/test_release_leg.py`.  Each leg publishes only while its
+forge's `RELEASE_LEG` variable is `on`.
 
 All distribution surfaces share the `netcanon` name (GHCR org,
 Docker Hub user, GitHub org, PyPI project).  Easy mnemonic for
@@ -176,7 +182,7 @@ Where a visitor first meets the project.  Each links the others:
 
 | Surface | URL | Served from |
 |---|---|---|
-| Landing page | `https://netcanon.net` | [`site/`](../site/), published by `.github/workflows/pages.yml` on a push to `main` |
+| Landing page | `https://netcanon.net` | [`site/`](../site/), published by `.github/workflows/pages.yml` on a push to `main` (or, from the GitLab.com leg, by its `pages` job at a product tag) |
 | Live demo | `https://demo.netcanon.net` | [`frontend/`](../frontend/) and [`demo/warden/`](../demo/warden/), shipped in a demo bundle (`.github/workflows/demo-publish.yml`); a change reaches it at the next demo deploy |
 | Source | `https://github.com/netcanon/netcanon` | this repository; About text and topics as above |
 

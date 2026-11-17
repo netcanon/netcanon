@@ -4,11 +4,15 @@ SHELL := /bin/bash
 COMPOSE := docker compose --env-file demo.env
 
 # Gate-4 inputs. BUNDLE is the unpacked release bundle; DEMO_TAG is the exact
-# demo-v<semver> tag whose workflow run signed it (the cosign identity is the
+# demo-v<semver> tag whose pipeline signed it (the cosign identity is the
 # workflow file AT that tag, so it cannot be inferred from the bundle).
+# REPO is the GitHub release leg's repository, GITLAB_REPO the GitLab.com
+# leg's project path -- a placeholder until that project exists: no GitLab
+# path can contain `<`, so nothing verifies against it in the meantime.
 BUNDLE  ?= .
 DEMO_TAG ?=
 REPO    ?= netcanon/netcanon
+GITLAB_REPO ?= <GITLAB_NAMESPACE>/netcanon
 
 # The directory Caddy actually serves. NOT the tracked ../frontend: rendering the
 # filled whitepaper over the tracked template left the host's git tree
@@ -47,7 +51,9 @@ site: ## Assemble the served directory (frontend + whatever whitepaper exists)
 
 whitepaper: site ## Fill the deploy date + render the served whitepaper (BUNDLE=<dir>)
 	@test -f $(BUNDLE)/whitepaper-values.json || { echo "$(BUNDLE)/whitepaper-values.json not found — pass BUNDLE=<unpacked bundle dir>"; exit 1; }
-	@jq --arg d "$$(date -u +%Y-%m-%d)" '. + {DEPLOY_DATE: $$d}' $(BUNDLE)/whitepaper-values.json > .wp-values.filled.json
+	@ref="$$(grep '^NETCANON_INSTANCE_IMAGE=' $(BUNDLE)/demo.env | cut -d= -f2- | cut -d@ -f1)"; \
+	 jq --arg d "$$(date -u +%Y-%m-%d)" --arg r "$$ref" '{NETCANON_IMAGE_REF: $$r} + . + {DEPLOY_DATE: $$d}' \
+	   $(BUNDLE)/whitepaper-values.json > .wp-values.filled.json
 	python3 ../tools/render_whitepaper.py \
 		--in ../docs/DEMO_WHITEPAPER.md \
 		--out $(SITE)/whitepaper.html \
@@ -57,17 +63,27 @@ whitepaper: site ## Fill the deploy date + render the served whitepaper (BUNDLE=
 	@echo "The tracked ../frontend/whitepaper.html (template copy) is untouched."
 
 # Gate 4. SHA256SUMS is the one mutable, unsigned link in the chain, so
-# demo-publish.yml cosign sign-blob's it; verify that signature FIRST and let the
-# manifest vouch for every other asset. Fails closed — no cosign, no deploy —
+# the release pipeline cosign sign-blob's it; verify that signature FIRST and let
+# the manifest vouch for every other asset. Fails closed — no cosign, no deploy —
 # because a deploy target that silently skips verification is worse than one that
-# never claimed to verify at all.
+# never claimed to verify at all. Either release leg may have signed it
+# (demo-publish.yml on GitHub, .gitlab-ci.yml on GitLab.com): each identity is
+# tried EXACTLY, never as a regexp, and the one that verified is named.
 verify-bundle: ## Gate-4 — cosign-verify SHA256SUMS, then checksum the bundle (DEMO_TAG=demo-vX.Y.Z)
 	@test -n "$(DEMO_TAG)" || { echo "usage: make verify-bundle DEMO_TAG=demo-v0.1.0 [BUNDLE=<dir>]"; exit 1; }
 	@command -v cosign >/dev/null || { echo "cosign is not installed — Gate 4 cannot pass. See deploy/README.md."; exit 1; }
-	cd $(BUNDLE) && cosign verify-blob SHA256SUMS \
-		--bundle SHA256SUMS.cosign.bundle \
+	cd $(BUNDLE) && \
+	if cosign verify-blob SHA256SUMS --bundle SHA256SUMS.cosign.bundle \
 		--certificate-identity "https://github.com/$(REPO)/.github/workflows/demo-publish.yml@refs/tags/$(DEMO_TAG)" \
-		--certificate-oidc-issuer https://token.actions.githubusercontent.com
+		--certificate-oidc-issuer https://token.actions.githubusercontent.com; then \
+		echo "SHA256SUMS is signed by the GitHub release leg ($(REPO) at $(DEMO_TAG))."; \
+	elif cosign verify-blob SHA256SUMS --bundle SHA256SUMS.cosign.bundle \
+		--certificate-identity "https://gitlab.com/$(GITLAB_REPO)//.gitlab-ci.yml@refs/tags/$(DEMO_TAG)" \
+		--certificate-oidc-issuer https://gitlab.com; then \
+		echo "SHA256SUMS is signed by the GitLab.com release leg ($(GITLAB_REPO) at $(DEMO_TAG))."; \
+	else \
+		echo "Neither release leg's identity signed SHA256SUMS at $(DEMO_TAG) -- Gate 4 fails."; exit 1; \
+	fi
 	cd $(BUNDLE) && sha256sum -c SHA256SUMS
 	@echo "Gate 4 OK — signature valid and every bundle file matches its published hash."
 

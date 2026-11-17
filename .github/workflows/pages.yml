@@ -27,9 +27,14 @@ concurrency:
   group: pages
   cancel-in-progress: false
 
+# RELEASE_LEG: every job below runs only while the repository variable
+# RELEASE_LEG is "on".  The GitLab.com release leg (.gitlab-ci.yml) has the
+# same switch.  Set it on exactly one forge: a tag mirrored to both then
+# publishes once.  Guarded by tests/unit/test_release_leg.py.
 jobs:
   check:
     name: Page cleanliness gate
+    if: vars.RELEASE_LEG == 'on'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
@@ -70,10 +75,14 @@ jobs:
           if grep -qnF -e 'var(--nc-grad' -e '--nc-gradient:' -e '--nc-grad-a:' -e '--nc-grad-b:' "$f"; then
             echo "::error::gradient token used — banned on the landing page"; fail=1
           fi
+          if grep -qF 'GITLAB_NAMESPACE' "$f"; then
+            echo "::error::the page still prints the GitLab namespace placeholder"; fail=1
+          fi
           exit "$fail"
 
   deploy:
     name: Deploy to GitHub Pages
+    if: vars.RELEASE_LEG == 'on'
     needs: check
     runs-on: ubuntu-latest
     permissions:

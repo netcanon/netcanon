@@ -125,9 +125,10 @@ make deploy DEMO_TAG=demo-v0.1.0 BUNDLE=./bundle
 
 `deploy` depends on `promote`, which depends on `verify-bundle`, so neither the
 Gate-4 check nor the promotion can be skipped. Verification first: it
-`cosign verify-blob`s `SHA256SUMS` against the **exact** signer identity
-(`demo-publish.yml@refs/tags/<DEMO_TAG>` — which is why the tag has to be passed
-in; it is not recoverable from the bundle), then `sha256sum -c` makes that one
+`cosign verify-blob`s `SHA256SUMS` against the **exact** signer identity of
+either release leg (`demo-publish.yml@refs/tags/<DEMO_TAG>` on GitHub,
+`.gitlab-ci.yml@refs/tags/<DEMO_TAG>` on GitLab.com — which is why the tag has to
+be passed in; it is not recoverable from the bundle), then `sha256sum -c` makes that one
 signed manifest vouch for every other asset. Only then does it pull the
 digest-pinned images and `up -d`.
 

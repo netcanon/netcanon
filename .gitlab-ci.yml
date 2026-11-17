@@ -1,0 +1,762 @@
+# Netcanon -- the GitLab.com release leg.  DRAFT: nothing in this file has run
+# on GitLab.com yet.  Every line marked UNVERIFIED is a runner tag, an image, a
+# keyword or a limit that has not been checked against GitLab.com itself.
+#
+# What it is for.  Development CI runs elsewhere; this pipeline only RELEASES.
+# It runs for a `v<semver>` or `demo-v<semver>` tag, and only while the
+# project's CI/CD variable RELEASE_LEG is "on".  The GitHub publish workflows
+# carry the same switch (`vars.RELEASE_LEG == 'on'` on every job), so a tag
+# mirrored to both forges publishes from the one forge whose switch is on.
+# Set it on exactly one.
+#
+# Two rules it keeps.
+#   1. Build what you sign.  Every artifact is built in this pipeline, from
+#      the tag, and nothing built anywhere else is signed or published.
+#   2. Its own gate.  Lint, the unit tests and the PII guard run here; no job
+#      asks another forge whether a commit passed.  Every job needs `gate`,
+#      directly or through another job (tests/unit/test_release_leg.py).
+#
+# The signer identity (cosign keyless, GitLab.com OIDC) is the pipeline FILE
+# at the tag -- one identity for the whole file, so product and demo
+# signatures differ only by their tag (`refs/tags/v...` / `refs/tags/demo-v...`):
+#   --certificate-identity 'https://gitlab.com/<GITLAB_NAMESPACE>/netcanon//.gitlab-ci.yml@refs/tags/<tag>'
+#   --certificate-oidc-issuer https://gitlab.com
+# The double slash is GitLab's (project path, then the file).  UNVERIFIED: the
+# exact SAN of a TAG pipeline's certificate; the self-verify steps below check
+# it on the first run, so a wrong guess fails the release rather than
+# shipping a signature the documented command cannot match.  The identity is
+# written out with `https://gitlab.com` and `.gitlab-ci.yml` literally, not
+# from CI_SERVER_URL / CI_CONFIG_PATH: a project with another config path
+# would sign under an identity the documents do not print, and must fail.
+#
+# Project settings this file assumes (none is set by it):
+#   - CI/CD variable RELEASE_LEG = on            (plain; read by workflow:rules)
+#   - CI/CD variable PII_GUARD_TOKENS_B64        (protected + masked: the PII
+#     guard's deployment names, its third layer -- the value of the GitHub
+#     secret PII_GUARD_TOKENS, base64-encoded because a masked variable is
+#     one line.  UNVERIFIED: that GitLab.com accepts the base64 alphabet in
+#     a masked value of that length.)
+#   - protected tags `v*` and `demo-v*`          (a protected variable reaches
+#     protected refs only)
+#   - a PyPI Trusted Publisher for project `netcanon`: GitLab namespace
+#     <GITLAB_NAMESPACE>, project `netcanon`, top-level pipeline file
+#     `.gitlab-ci.yml`, environment `pypi`
+#   - the pins under "Fill before the first run" below.
+
+workflow:
+  rules:
+    - if: '$RELEASE_LEG == "on" && ($CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "web") && $CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$/'
+    - if: '$RELEASE_LEG == "on" && ($CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "web") && $CI_COMMIT_TAG =~ /^demo-v[0-9]+\.[0-9]+\.[0-9]+$/'
+    - when: never
+
+stages:
+  - gate
+  - build
+  - publish
+  - verify
+  - release
+  - scan
+
+variables:
+  # setuptools_scm reads the version from the tag, and the PII guard's commit
+  # range reaches back to the previous tag: both need the whole history.
+  GIT_DEPTH: "0"
+  # The product Dockerfile's own base, digest and all; a test holds the two
+  # equal, so a Dependabot bump of the Dockerfile moves this too or fails.
+  PYTHON_IMAGE: "python:3.14.7-slim-bookworm@sha256:9ab8d9c8514b44f90cf0029dd42fdd7e9e211e639c8b995304cc04568dee900f"
+  # UNVERIFIED: these tags exist; pin each by digest before the first run.
+  DOCKER_IMAGE: "docker:27.3.1"
+  DIND_IMAGE: "docker:27.3.1-dind"
+  # UNVERIFIED: the image the `release:` keyword needs.  GitLab's docs name
+  # release-cli; GitLab has been moving that keyword to glab.  Pin a digest.
+  RELEASE_CLI_IMAGE: "registry.gitlab.com/gitlab-org/release-cli:latest"
+  # -- Fill before the first run.  Left empty on purpose: a version and a
+  # checksum written from memory would be invented.  The jobs that need them
+  # refuse to start while any is empty (see .install-signing-tools).
+  COSIGN_VERSION: ""        # e.g. the version sigstore/cosign-installer installs
+  COSIGN_SHA256: ""         # sha256 of cosign-linux-amd64 at that version
+  SYFT_VERSION: ""
+  SYFT_SHA256: ""           # sha256 of syft_<version>_linux_amd64.tar.gz
+  TRIVY_IMAGE: ""           # e.g. aquasec/trivy:<version>@sha256:<digest>; scans only
+  DEMO_WARDEN_IMAGE: "$CI_REGISTRY_IMAGE/netcanon-demo-warden"
+  DEMO_SHIM_IMAGE: "$CI_REGISTRY_IMAGE/netcanon-demo-warden-shim"
+
+default:
+  interruptible: false
+
+# -- Templates ----------------------------------------------------------------
+
+.product:
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]/'
+
+.demo:
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^demo-v[0-9]/'
+
+.docker:
+  image: $DOCKER_IMAGE
+  services:
+    - name: $DIND_IMAGE
+      alias: docker
+  variables:
+    DOCKER_HOST: "tcp://docker:2376"
+    DOCKER_TLS_CERTDIR: "/certs"
+    DOCKER_TLS_VERIFY: "1"
+    DOCKER_CERT_PATH: "/certs/client"
+
+# Installed BEFORE anything is pushed: a download that fails after the push
+# leaves a published, permanently unsigned artifact (AGENTS.md, the signing
+# window).  Checksums are compared before either binary runs.
+.install-signing-tools: &install_signing_tools
+  - |
+    set -eu
+    for pin in COSIGN_VERSION COSIGN_SHA256 SYFT_VERSION SYFT_SHA256; do
+      eval "value=\${$pin:-}"
+      if [ -z "$value" ]; then
+        echo "ERROR: $pin is empty -- pin it in .gitlab-ci.yml before a release runs"
+        exit 1
+      fi
+    done
+    apk add --no-cache curl jq
+    curl --fail --silent --show-error --location -o /usr/local/bin/cosign \
+      "https://github.com/sigstore/cosign/releases/download/v${COSIGN_VERSION}/cosign-linux-amd64"
+    echo "${COSIGN_SHA256}  /usr/local/bin/cosign" | sha256sum -c -
+    chmod +x /usr/local/bin/cosign
+    curl --fail --silent --show-error --location -o /tmp/syft.tar.gz \
+      "https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/syft_${SYFT_VERSION}_linux_amd64.tar.gz"
+    echo "${SYFT_SHA256}  /tmp/syft.tar.gz" | sha256sum -c -
+    tar -xzf /tmp/syft.tar.gz -C /usr/local/bin syft
+    cosign version
+    syft version
+    echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+
+# -- Gate -----------------------------------------------------------------------
+
+gate:
+  stage: gate
+  image: $PYTHON_IMAGE
+  needs: []
+  script:
+    - apt-get update && apt-get install -y --no-install-recommends git
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
+    - |
+      set -euo pipefail
+      # The tag is one this file may publish.  workflow:rules filtered it
+      # already; it is checked again so that a rule edited there cannot widen
+      # what a job below publishes.
+      if [[ "$CI_COMMIT_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]]; then
+        prefix='v[0-9]*'
+      elif [[ "$CI_COMMIT_TAG" =~ ^demo-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        prefix='demo-v*'
+      else
+        echo "ERROR: '$CI_COMMIT_TAG' is not a v<semver> or demo-v<semver> tag"
+        exit 1
+      fi
+      # The tagged commit is on main.
+      git fetch --no-tags origin "+refs/heads/main:refs/remotes/origin/main"
+      if ! git merge-base --is-ancestor "$CI_COMMIT_SHA" refs/remotes/origin/main; then
+        echo "ERROR: $CI_COMMIT_SHA is not on main -- refusing to publish"
+        exit 1
+      fi
+      # The PII guard, with every layer.  A release scans with the deployment
+      # names or not at all: an unset variable fails here, where the
+      # development guard would only skip its third layer.
+      if [ -z "${PII_GUARD_TOKENS_B64:-}" ]; then
+        echo "ERROR: PII_GUARD_TOKENS_B64 is not set -- the release gate needs every PII-guard layer"
+        exit 1
+      fi
+      PII_GUARD_TOKENS="$(printf '%s' "$PII_GUARD_TOKENS_B64" | base64 -d)"
+      export PII_GUARD_TOKENS
+      python3 -I .github/scripts/pii_guard.py --self-test
+      python3 -I .github/scripts/pii_guard.py --tree
+      # The commits since the previous tag of the same kind.  The clone is
+      # given every tag first: which tags a tag pipeline's clone holds is
+      # UNVERIFIED, and with none the range would shrink to one commit.
+      git fetch --quiet origin "+refs/tags/*:refs/tags/*"
+      previous="$(git describe --tags --abbrev=0 --match "$prefix" "${CI_COMMIT_SHA}^" 2>/dev/null || true)"
+      python3 -I .github/scripts/pii_guard.py --range "$previous" "$CI_COMMIT_SHA"
+      unset PII_GUARD_TOKENS
+      tracked="$(git ls-files -- docs/codebase-review 'docs/reviews/2026-06-19-run3-verification')"
+      if [ -n "$tracked" ]; then
+        echo "ERROR: a directory that must never be tracked is tracked"
+        exit 1
+      fi
+    - python -m pip install --upgrade pip
+    - python -m pip install -e ".[dev]"
+    - |
+      set -euo pipefail
+      # The ruff pin is pyproject.toml's, derived as ci.yml derives it, never
+      # restated (tests/unit/test_ruff_pin_is_exact.py).
+      RUFF_PIN="$(python -c "import tomllib, pathlib; specs=tomllib.loads(pathlib.Path('pyproject.toml').read_text(encoding='utf-8'))['project']['optional-dependencies']['dev']; print(next(s for s in specs if s.replace(' ', '').startswith('ruff==')))")"
+      python -m pip install "${RUFF_PIN}"
+      ruff check netcanon netcanon_desktop tools tests demo
+    - pytest tests/unit -q --no-header -p no:cacheprovider
+    - |
+      if [[ "$CI_COMMIT_TAG" == demo-v* ]]; then
+        pytest tests/demo -q --no-header -p no:cacheprovider
+      fi
+
+# -- Product (v<semver>) ----------------------------------------------------------
+
+build-dist:
+  extends: .product
+  stage: build
+  image: $PYTHON_IMAGE
+  needs: [gate]
+  script:
+    - apt-get update && apt-get install -y --no-install-recommends git
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
+    - python -m pip install --upgrade pip
+    - python -m pip install build twine
+    - python -m build
+    - python -m twine check dist/*
+    - |
+      set -euo pipefail
+      # setuptools_scm falls back to 0.0.0 with no tag in reach; that would
+      # publish a wrong version silently, so the files are held to the tag.
+      python - <<'PY'
+      import os, pathlib
+      from packaging.version import Version
+      version = str(Version(os.environ["CI_COMMIT_TAG"][1:]))
+      wheels = sorted(pathlib.Path("dist").glob("*.whl"))
+      sdists = sorted(pathlib.Path("dist").glob("*.tar.gz"))
+      assert len(wheels) == 1 and len(sdists) == 1, (wheels, sdists)
+      for f in wheels + sdists:
+          assert f"-{version}" in f.name, f"{f.name} is not version {version}"
+      pathlib.Path("dist.env").write_text(
+          f"WHEEL_FILE={wheels[0].name}\nSDIST_FILE={sdists[0].name}\n", encoding="ascii")
+      PY
+  artifacts:
+    paths: [dist/]
+    reports:
+      dotenv: dist.env
+    expire_in: 30 days
+
+build-msi:
+  extends: .product
+  stage: build
+  needs: [gate]
+  # UNVERIFIED: the GitLab.com hosted Windows runner tag (beta), the shell it
+  # runs (PowerShell), that Chocolatey is on it, the Chocolatey package name
+  # and where it installs Python.  Native commands do not stop a PowerShell
+  # script on failure, so each one checks $LASTEXITCODE.
+  tags: [saas-windows-medium-amd64]
+  script:
+    - $ErrorActionPreference = "Stop"
+    - choco install python313 -y --no-progress; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    - $env:Path = "C:\Python313;C:\Python313\Scripts;" + $env:Path
+    - python --version; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    - $env:NETCANON_MSI_VERSION = $env:CI_COMMIT_TAG.Substring(1).Split('-')[0]
+    - python -m pip install --upgrade pip; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    - python -m pip install -e ".[desktop-build]"; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    - python setup_desktop.py bdist_msi; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    - |
+      $msis = @(Get-ChildItem -Path dist -Filter *.msi)
+      if ($msis.Count -ne 1) { throw "expected exactly 1 MSI under dist/, found $($msis.Count)" }
+      $msi = $msis[0]
+      if ($msi.Length -lt 52428800) { throw "MSI suspiciously small ($($msi.Length) < 50MB); cx_Freeze probably skipped a package" }
+      $sha = (Get-FileHash -Algorithm SHA256 -Path $msi.FullName).Hash.ToLower()
+      Write-Output "MSI: $($msi.Name)  size: $($msi.Length)  sha256: $sha"
+      # A dotenv line ends in LF: Set-Content would end it in CRLF, and
+      # whether GitLab's dotenv reader drops the CR is UNVERIFIED.
+      [System.IO.File]::WriteAllText((Join-Path $PWD "msi.env"), "MSI_FILE=$($msi.Name)`n", [System.Text.Encoding]::ASCII)
+  artifacts:
+    paths: [dist/*.msi]
+    reports:
+      dotenv: msi.env
+    expire_in: 30 days
+
+# Nothing is published until every artifact of the release is built: both
+# publish jobs and the asset upload need build-dist AND build-msi.
+
+pypi:
+  extends: .product
+  stage: publish
+  image: $PYTHON_IMAGE
+  needs:
+    - job: build-dist
+      artifacts: true
+    - job: build-msi
+      artifacts: false
+  environment:
+    name: pypi
+    url: https://pypi.org/p/netcanon
+  id_tokens:
+    PYPI_ID_TOKEN:
+      aud: pypi
+  script:
+    - python -m pip install --upgrade pip twine
+    - |
+      set -euo pipefail
+      # Trusted Publishing: the job's OIDC token is exchanged for an upload
+      # token that lives for minutes.  Neither is echoed; the upload token
+      # reaches twine through its environment, never a command line.
+      TWINE_PASSWORD="$(python -I - <<'PY'
+      import json, os, urllib.request
+      request = urllib.request.Request(
+          "https://pypi.org/_/oidc/mint-token",
+          data=json.dumps({"token": os.environ["PYPI_ID_TOKEN"]}).encode(),
+          headers={"Content-Type": "application/json"},
+          method="POST",
+      )
+      with urllib.request.urlopen(request, timeout=30) as response:
+          print(json.load(response)["token"])
+      PY
+      )"
+      export TWINE_USERNAME=__token__ TWINE_PASSWORD
+      python -m twine upload --non-interactive "dist/${WHEEL_FILE}" "dist/${SDIST_FILE}"
+
+image:
+  extends: [.docker, .product]
+  stage: publish
+  needs:
+    - job: build-dist
+      artifacts: false
+    - job: build-msi
+      artifacts: false
+  id_tokens:
+    SIGSTORE_ID_TOKEN:
+      aud: sigstore
+  before_script:
+    - *install_signing_tools
+    # The docker-container driver is what records provenance (as
+    # `provenance: true` does on the GitHub leg).
+    - docker buildx create --use --driver docker-container --name release
+  script:
+    - |
+      set -eu
+      version="${CI_COMMIT_TAG#v}"
+      tags="-t ${CI_REGISTRY_IMAGE}:${version}"
+      case "$version" in
+        *-*) ;;   # a pre-release moves no floating tag
+        *) minor="$(echo "$version" | cut -d. -f1-2)"
+           tags="$tags -t ${CI_REGISTRY_IMAGE}:${minor} -t ${CI_REGISTRY_IMAGE}:latest" ;;
+      esac
+      echo "$tags" > image-tags.txt
+    - |
+      set -eu
+      # shellcheck disable=SC2046
+      docker buildx build --platform linux/amd64 --provenance=true --sbom=false \
+        --build-arg "SETUPTOOLS_SCM_PRETEND_VERSION_FOR_NETCANON=${CI_COMMIT_TAG#v}" \
+        $(cat image-tags.txt) --metadata-file image-meta.json --push .
+    - |
+      set -eu
+      DIGEST="$(jq -r '."containerimage.digest"' image-meta.json)"
+      echo "$DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$'
+      cosign sign --yes "${CI_REGISTRY_IMAGE}@${DIGEST}"
+      echo "IMAGE_DIGEST=${DIGEST}" > image.env
+    - |
+      set -eu
+      . ./image.env
+      syft "${CI_REGISTRY_IMAGE}@${IMAGE_DIGEST}" -o spdx-json=sbom.spdx.json
+      cosign attest --yes --predicate sbom.spdx.json --type spdxjson "${CI_REGISTRY_IMAGE}@${IMAGE_DIGEST}"
+    - |
+      set -eu
+      . ./image.env
+      cosign verify "${CI_REGISTRY_IMAGE}@${IMAGE_DIGEST}" \
+        --certificate-identity "https://gitlab.com/${CI_PROJECT_PATH}//.gitlab-ci.yml@refs/tags/${CI_COMMIT_TAG}" \
+        --certificate-oidc-issuer https://gitlab.com
+  artifacts:
+    paths: [sbom.spdx.json]
+    reports:
+      dotenv: image.env
+    expire_in: 30 days
+
+product-assets:
+  extends: .product
+  stage: publish
+  image: $DOCKER_IMAGE
+  needs:
+    - job: build-dist
+      artifacts: true
+    - job: build-msi
+      artifacts: true
+  script:
+    - apk add --no-cache curl
+    - |
+      set -eu
+      # The generic package registry holds the release's files; the release
+      # links to them.  Each file is read back and compared with what was
+      # built before the release points at it.  Generic packages are not
+      # immutable (UNVERIFIED: whether "duplicates not allowed" is on).
+      pkg="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/netcanon/${CI_COMMIT_TAG}"
+      files="${WHEEL_FILE} ${SDIST_FILE} ${MSI_FILE}"
+      mkdir -p roundtrip
+      for f in $files; do
+        curl --fail --silent --show-error --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+          --upload-file "dist/$f" "${pkg}/$f"
+        curl --fail --silent --show-error --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+          -o "roundtrip/$f" "${pkg}/$f"
+        a="$(sha256sum "dist/$f" | cut -d' ' -f1)"
+        b="$(sha256sum "roundtrip/$f" | cut -d' ' -f1)"
+        if [ "$a" != "$b" ]; then
+          echo "ERROR: the registry's $f is not the file that was built"
+          exit 1
+        fi
+        echo "$a  $f"
+      done
+      printf 'WHEEL_FILE=%s\nSDIST_FILE=%s\nMSI_FILE=%s\n' \
+        "$WHEEL_FILE" "$SDIST_FILE" "$MSI_FILE" > assets.env
+  artifacts:
+    reports:
+      dotenv: assets.env
+
+release-product:
+  extends: .product
+  stage: release
+  image: $RELEASE_CLI_IMAGE
+  needs:
+    - job: product-assets
+      artifacts: true
+    - job: pypi
+      artifacts: false
+    - job: image
+      artifacts: true
+  script:
+    - echo "Releasing $CI_COMMIT_TAG"
+  # UNVERIFIED: that dotenv variables expand in `release:` fields here, and
+  # that a release with a hyphenated tag needs no pre-release flag (GitLab
+  # has none).
+  release:
+    tag_name: $CI_COMMIT_TAG
+    name: $CI_COMMIT_TAG
+    description: >-
+      Netcanon $CI_COMMIT_TAG, built and signed by the GitLab.com release leg.
+      Image: $CI_REGISTRY_IMAGE@$IMAGE_DIGEST, signed keyless by
+      https://gitlab.com/$CI_PROJECT_PATH//.gitlab-ci.yml@refs/tags/$CI_COMMIT_TAG
+      (issuer https://gitlab.com).  Verify the digest, never a tag; the
+      commands are in SECURITY.md.  The MSI is not code-signed.
+    assets:
+      links:
+        - name: $WHEEL_FILE
+          url: "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/netcanon/$CI_COMMIT_TAG/$WHEEL_FILE"
+          link_type: package
+        - name: $SDIST_FILE
+          url: "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/netcanon/$CI_COMMIT_TAG/$SDIST_FILE"
+          link_type: package
+        - name: $MSI_FILE
+          url: "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/netcanon/$CI_COMMIT_TAG/$MSI_FILE"
+          link_type: package
+
+# The landing page, from a product tag.  The check is pages.yml's, word for
+# word (a test holds the two equal).  UNVERIFIED: that a `pages` job in a TAG
+# pipeline deploys, and the custom domain (DNS + verification) is set by hand.
+pages:
+  extends: .product
+  stage: release
+  image: $PYTHON_IMAGE
+  needs: [gate]
+  script:
+    - |
+      set -euo pipefail
+      f=site/index.html
+      fail=0
+      test -f "$f" || { echo "::error::$f missing"; exit 1; }
+      test -f site/og.png || { echo "::error::site/og.png missing (og:image would 404)"; fail=1; }
+
+      # No JavaScript at all — the colophon says so.
+      if grep -qiE '<script' "$f"; then
+        echo "::error::script tag found — the page claims no JavaScript"; fail=1
+      fi
+      # No fetchable external resource. <a> navigation links are fine;
+      # anything the BROWSER would request cross-origin is not.
+      if grep -nE '<(img|iframe|video|audio|source|embed|object)[^>]*src="https?://' "$f"; then
+        echo "::error::external fetchable resource found"; fail=1
+      fi
+      if grep -nE '<link[^>]*href="https?://' "$f" | grep -v 'rel="canonical"'; then
+        echo "::error::external <link> reference found"; fail=1
+      fi
+      # No cookies/storage tokens (defense in depth given the no-JS rule).
+      if grep -qniE 'localStorage|sessionStorage|document\.cookie' "$f"; then
+        echo "::error::storage/cookie reference found"; fail=1
+      fi
+      # CSP meta must stay.
+      grep -q 'http-equiv="Content-Security-Policy"' "$f" \
+        || { echo "::error::CSP meta tag missing"; fail=1; }
+      # The design brief bans the gradient tokens on this page. Match
+      # USAGE (var() reference or a token declaration), not prose — the
+      # page's own CSS comment names the banned tokens while excluding
+      # them, and a bare-substring grep failed on exactly that comment.
+      if grep -qnF -e 'var(--nc-grad' -e '--nc-gradient:' -e '--nc-grad-a:' -e '--nc-grad-b:' "$f"; then
+        echo "::error::gradient token used — banned on the landing page"; fail=1
+      fi
+      if grep -qF 'GITLAB_NAMESPACE' "$f"; then
+        echo "::error::the page still prints the GitLab namespace placeholder"; fail=1
+      fi
+      exit "$fail"
+    - rm -rf public && cp -r site public
+  artifacts:
+    paths: [public]
+
+scan-image:
+  extends: [.docker, .product]
+  stage: scan
+  needs:
+    - job: image
+      artifacts: true
+  # Reporting, not gating: the image is published and signed before this runs.
+  allow_failure: true
+  script:
+    - |
+      set -eu
+      if [ -z "$TRIVY_IMAGE" ]; then
+        echo "TRIVY_IMAGE is not pinned -- no scan ran"
+        exit 1
+      fi
+      docker run --rm -e TRIVY_USERNAME="$CI_REGISTRY_USER" -e TRIVY_PASSWORD="$CI_REGISTRY_PASSWORD" \
+        "$TRIVY_IMAGE" image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 0 \
+        "${CI_REGISTRY_IMAGE}@${IMAGE_DIGEST}"
+
+# -- Demo (demo-v<semver>) --------------------------------------------------------
+
+demo-images:
+  extends: [.docker, .demo]
+  stage: publish
+  needs: [gate]
+  id_tokens:
+    SIGSTORE_ID_TOKEN:
+      aud: sigstore
+  before_script:
+    - *install_signing_tools
+    - docker buildx create --use --driver docker-container --name release
+  script:
+    # Never a floating tag: both images are consumed by digest.
+    - docker buildx build --platform linux/amd64 --provenance=true --sbom=false --target warden -t "${DEMO_WARDEN_IMAGE}:${CI_COMMIT_TAG}" --metadata-file warden-meta.json --push ./demo/warden
+    - docker buildx build --platform linux/amd64 --provenance=true --sbom=false --target shim -t "${DEMO_SHIM_IMAGE}:${CI_COMMIT_TAG}" --metadata-file shim-meta.json --push ./demo/warden
+    - |
+      set -eu
+      WARDEN_DIGEST="$(jq -r '."containerimage.digest"' warden-meta.json)"
+      SHIM_DIGEST="$(jq -r '."containerimage.digest"' shim-meta.json)"
+      for d in "$WARDEN_DIGEST" "$SHIM_DIGEST"; do
+        echo "$d" | grep -Eq '^sha256:[0-9a-f]{64}$'
+      done
+      cosign sign --yes "${DEMO_WARDEN_IMAGE}@${WARDEN_DIGEST}"
+      cosign sign --yes "${DEMO_SHIM_IMAGE}@${SHIM_DIGEST}"
+      printf 'WARDEN_DIGEST=%s\nSHIM_DIGEST=%s\n' "$WARDEN_DIGEST" "$SHIM_DIGEST" > demo-images.env
+    - |
+      set -eu
+      . ./demo-images.env
+      syft "${DEMO_WARDEN_IMAGE}@${WARDEN_DIGEST}" -o spdx-json=sbom-warden.spdx.json
+      syft "${DEMO_SHIM_IMAGE}@${SHIM_DIGEST}" -o spdx-json=sbom-shim.spdx.json
+      cosign attest --yes --predicate sbom-warden.spdx.json --type spdxjson "${DEMO_WARDEN_IMAGE}@${WARDEN_DIGEST}"
+      cosign attest --yes --predicate sbom-shim.spdx.json --type spdxjson "${DEMO_SHIM_IMAGE}@${SHIM_DIGEST}"
+    - |
+      set -eu
+      . ./demo-images.env
+      identity="https://gitlab.com/${CI_PROJECT_PATH}//.gitlab-ci.yml@refs/tags/${CI_COMMIT_TAG}"
+      cosign verify "${DEMO_WARDEN_IMAGE}@${WARDEN_DIGEST}" \
+        --certificate-identity "$identity" --certificate-oidc-issuer https://gitlab.com
+      cosign verify "${DEMO_SHIM_IMAGE}@${SHIM_DIGEST}" \
+        --certificate-identity "$identity" --certificate-oidc-issuer https://gitlab.com
+  artifacts:
+    paths: [sbom-warden.spdx.json, sbom-shim.spdx.json]
+    reports:
+      dotenv: demo-images.env
+    expire_in: 30 days
+
+demo-bundle:
+  extends: [.docker, .demo]
+  stage: verify
+  needs:
+    - job: demo-images
+      artifacts: true
+  id_tokens:
+    SIGSTORE_ID_TOKEN:
+      aud: sigstore
+  variables:
+    # Third-party images the stack runs, resolved to a digest here.  The same
+    # two tags as demo-publish.yml (the socket-proxy one is load-bearing:
+    # tests/demo/test_demo_docs_truth.py, SOCKET_PROXY_TMPFS_SAFE).
+    SOCKET_PROXY_TAG: "ghcr.io/tecnativa/docker-socket-proxy:v0.4.2"
+    CADDY_TAG: "docker.io/library/caddy:2"
+  before_script:
+    - *install_signing_tools
+    - apk add --no-cache python3
+  script:
+    - |
+      set -eu
+      # The product image the bundle pins: resolved on THIS registry and
+      # verified against THIS leg's identity at the pinned tag.  A GitLab
+      # demo release therefore needs a GitLab product release of
+      # deploy/PINNED_PRODUCT_TAG first.
+      pinned="$(tr -d ' \t\n\r' < deploy/PINNED_PRODUCT_TAG)"
+      echo "$pinned" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$' \
+        || { echo "ERROR: deploy/PINNED_PRODUCT_TAG is not a semver release tag"; exit 1; }
+      product_digest="$(docker buildx imagetools inspect "${CI_REGISTRY_IMAGE}:${pinned#v}" \
+        --format '{{json .Manifest}}' | jq -r '.digest')"
+      echo "$product_digest" | grep -Eq '^sha256:[0-9a-f]{64}$' \
+        || { echo "ERROR: no digest for ${CI_REGISTRY_IMAGE}:${pinned#v}"; exit 1; }
+      cosign verify "${CI_REGISTRY_IMAGE}@${product_digest}" \
+        --certificate-identity "https://gitlab.com/${CI_PROJECT_PATH}//.gitlab-ci.yml@refs/tags/${pinned}" \
+        --certificate-oidc-issuer https://gitlab.com
+      socket_proxy_digest="$(docker buildx imagetools inspect "$SOCKET_PROXY_TAG" --format '{{json .Manifest}}' | jq -r '.digest')"
+      caddy_digest="$(docker buildx imagetools inspect "$CADDY_TAG" --format '{{json .Manifest}}' | jq -r '.digest')"
+      for d in "$socket_proxy_digest" "$caddy_digest"; do
+        echo "$d" | grep -Eq '^sha256:[0-9a-f]{64}$' || { echo "ERROR: a third-party digest did not resolve"; exit 1; }
+      done
+      printf 'PINNED=%s\nPRODUCT_DIGEST=%s\nSOCKET_PROXY_DIGEST=%s\nCADDY_DIGEST=%s\n' \
+        "$pinned" "$product_digest" "$socket_proxy_digest" "$caddy_digest" > resolved.env
+    - |
+      set -eu
+      # Render the deploy bundle: the same files, keys and order as the
+      # "Render the deploy bundle" step of demo-publish.yml, with this
+      # registry's references.
+      . ./resolved.env
+      mkdir -p bundle
+      compose_sha="$(sha256sum deploy/docker-compose.yml | cut -d' ' -f1)"
+      lock_sha="$(sha256sum requirements.lock | cut -d' ' -f1)"
+      cat > bundle/demo.env <<ENVEOF
+      ACME_EMAIL=REPLACE_WITH_OPERATOR_EMAIL
+      NETCANON_INSTANCE_IMAGE=${CI_REGISTRY_IMAGE}@${PRODUCT_DIGEST}
+      WARDEN_IMAGE=${DEMO_WARDEN_IMAGE}@${WARDEN_DIGEST}
+      WARDEN_SHIM_IMAGE=${DEMO_SHIM_IMAGE}@${SHIM_DIGEST}
+      SOCKET_PROXY_IMAGE=ghcr.io/tecnativa/docker-socket-proxy@${SOCKET_PROXY_DIGEST}
+      CADDY_IMAGE=docker.io/library/caddy@${CADDY_DIGEST}
+      ENVEOF
+      cat > bundle/whitepaper-values.json <<JSONEOF
+      {
+        "NETCANON_IMAGE_REF": "${CI_REGISTRY_IMAGE}",
+        "NETCANON_IMAGE_DIGEST": "${PRODUCT_DIGEST#sha256:}",
+        "REQUIREMENTS_LOCK_SHA": "${lock_sha}",
+        "WARDEN_IMAGE_REF": "${DEMO_WARDEN_IMAGE}",
+        "WARDEN_IMAGE_DIGEST": "${WARDEN_DIGEST#sha256:}",
+        "SHIM_IMAGE_REF": "${DEMO_SHIM_IMAGE}",
+        "SHIM_IMAGE_DIGEST": "${SHIM_DIGEST#sha256:}",
+        "SOCKET_PROXY_IMAGE_REF": "ghcr.io/tecnativa/docker-socket-proxy",
+        "SOCKET_PROXY_IMAGE_DIGEST": "${SOCKET_PROXY_DIGEST#sha256:}",
+        "CADDY_IMAGE_REF": "docker.io/library/caddy",
+        "CADDY_IMAGE_DIGEST": "${CADDY_DIGEST#sha256:}",
+        "COMPOSE_SHA256": "${compose_sha}"
+      }
+      JSONEOF
+      jq empty bundle/whitepaper-values.json
+      python3 tools/render_whitepaper.py \
+        --in docs/DEMO_WHITEPAPER.md \
+        --out bundle/whitepaper.html \
+        --values bundle/whitepaper-values.json
+      cp frontend/index.html bundle/index.html
+      cp frontend/whitepaper.html bundle/whitepaper-template.html
+      cp deploy/docker-compose.yml bundle/docker-compose.yml
+      ( cd bundle && sha256sum \
+          demo.env \
+          whitepaper.html \
+          whitepaper-template.html \
+          whitepaper-values.json \
+          index.html \
+          docker-compose.yml \
+          > SHA256SUMS )
+      echo "COMPOSE_SHA=${compose_sha}" >> resolved.env
+      cat bundle/SHA256SUMS
+    - |
+      set -eu
+      # Every digest the stack runs is in the whitepaper, and the deploy date
+      # is the only token left for the host to fill.
+      for digest in $(grep -oE '@sha256:[0-9a-f]{64}' bundle/demo.env | cut -d: -f2 | sort -u); do
+        grep -q "$digest" bundle/whitepaper.html \
+          || { echo "ERROR: a digest pinned in demo.env is absent from the whitepaper"; exit 1; }
+      done
+      pending="$(grep -oE '<mark class="ph">&lt;[A-Z0-9_]+&gt;</mark>' bundle/whitepaper.html \
+                 | grep -oE '[A-Z0-9_]{4,}' | sort -u | tr '\n' ' ' | xargs || true)"
+      if [ "$pending" != "DEPLOY_DATE" ]; then
+        echo "ERROR: unexpected unfilled whitepaper placeholders: '${pending}'"
+        exit 1
+      fi
+    - cosign sign-blob --yes --bundle bundle/SHA256SUMS.cosign.bundle bundle/SHA256SUMS
+    - |
+      set -eu
+      # Self-verify exactly as the operator will (deploy/Makefile verify-bundle).
+      cd bundle
+      cosign verify-blob SHA256SUMS --bundle SHA256SUMS.cosign.bundle \
+        --certificate-identity "https://gitlab.com/${CI_PROJECT_PATH}//.gitlab-ci.yml@refs/tags/${CI_COMMIT_TAG}" \
+        --certificate-oidc-issuer https://gitlab.com
+      sha256sum -c SHA256SUMS
+    - |
+      set -eu
+      # Upload, read back, and verify what the registry holds before the
+      # release links to it.
+      pkg="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/netcanon-demo-bundle/${CI_COMMIT_TAG}"
+      mkdir -p roundtrip
+      for f in demo.env whitepaper.html whitepaper-template.html whitepaper-values.json index.html docker-compose.yml SHA256SUMS SHA256SUMS.cosign.bundle; do
+        curl --fail --silent --show-error --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+          --upload-file "bundle/$f" "${pkg}/$f"
+        curl --fail --silent --show-error --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+          -o "roundtrip/$f" "${pkg}/$f"
+      done
+      cd roundtrip
+      cosign verify-blob SHA256SUMS --bundle SHA256SUMS.cosign.bundle \
+        --certificate-identity "https://gitlab.com/${CI_PROJECT_PATH}//.gitlab-ci.yml@refs/tags/${CI_COMMIT_TAG}" \
+        --certificate-oidc-issuer https://gitlab.com
+      sha256sum -c SHA256SUMS
+  artifacts:
+    paths: [bundle/]
+    reports:
+      dotenv: resolved.env
+    expire_in: 30 days
+
+release-demo:
+  extends: .demo
+  stage: release
+  image: $RELEASE_CLI_IMAGE
+  needs:
+    - job: demo-bundle
+      artifacts: true
+  script:
+    - echo "Releasing $CI_COMMIT_TAG"
+  # UNVERIFIED: GitLab has no "not latest" flag; a demo release becomes the
+  # project's most recent release, which the GitHub leg avoided.
+  release:
+    tag_name: $CI_COMMIT_TAG
+    name: $CI_COMMIT_TAG
+    description: >-
+      Deploy bundle for $CI_COMMIT_TAG.  Pins product image $PINNED
+      ($PRODUCT_DIGEST), cosign-verified against the GitLab.com release leg's
+      identity at refs/tags/$PINNED before it was written into demo.env.
+      Compose sha256: $COMPOSE_SHA.  SHA256SUMS is signed with cosign
+      sign-blob; verify it with SHA256SUMS.cosign.bundle (deploy/VERIFY.md)
+      before trusting any asset.  Nothing is deployed automatically.
+    assets:
+      links:
+        - name: demo.env
+          url: "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/netcanon-demo-bundle/$CI_COMMIT_TAG/demo.env"
+          link_type: package
+        - name: whitepaper.html
+          url: "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/netcanon-demo-bundle/$CI_COMMIT_TAG/whitepaper.html"
+          link_type: package
+        - name: whitepaper-template.html
+          url: "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/netcanon-demo-bundle/$CI_COMMIT_TAG/whitepaper-template.html"
+          link_type: package
+        - name: whitepaper-values.json
+          url: "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/netcanon-demo-bundle/$CI_COMMIT_TAG/whitepaper-values.json"
+          link_type: package
+        - name: index.html
+          url: "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/netcanon-demo-bundle/$CI_COMMIT_TAG/index.html"
+          link_type: package
+        - name: docker-compose.yml
+          url: "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/netcanon-demo-bundle/$CI_COMMIT_TAG/docker-compose.yml"
+          link_type: package
+        - name: SHA256SUMS
+          url: "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/netcanon-demo-bundle/$CI_COMMIT_TAG/SHA256SUMS"
+          link_type: package
+        - name: SHA256SUMS.cosign.bundle
+          url: "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/netcanon-demo-bundle/$CI_COMMIT_TAG/SHA256SUMS.cosign.bundle"
+          link_type: package
+
+scan-demo-images:
+  extends: [.docker, .demo]
+  stage: scan
+  needs:
+    - job: demo-images
+      artifacts: true
+  allow_failure: true
+  script:
+    - |
+      set -eu
+      if [ -z "$TRIVY_IMAGE" ]; then
+        echo "TRIVY_IMAGE is not pinned -- no scan ran"
+        exit 1
+      fi
+      for ref in "${DEMO_WARDEN_IMAGE}@${WARDEN_DIGEST}" "${DEMO_SHIM_IMAGE}@${SHIM_DIGEST}"; do
+        docker run --rm -e TRIVY_USERNAME="$CI_REGISTRY_USER" -e TRIVY_PASSWORD="$CI_REGISTRY_PASSWORD" \
+          "$TRIVY_IMAGE" image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 0 "$ref"
+      done

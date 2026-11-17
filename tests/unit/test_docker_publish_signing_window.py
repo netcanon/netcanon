@@ -248,3 +248,150 @@ def test_the_signature_is_verified_before_scanning_reports(case_id: str) -> None
         f"{scans} in {case.workflow}:{case.job} — verification must not sit "
         f"behind a step that can abort."
     )
+
+
+# ── The GitLab.com release leg ───────────────────────────────────────────────
+#
+# The same rule, on `.gitlab-ci.yml`.  A GitLab job has no named steps: its
+# `before_script` runs first, then each item of `script` in turn, and a
+# failing item ends the job.  So the window is measured in script ITEMS: the
+# signing tools are installed in `before_script`, the item that signs is the
+# one right after the last item that pushes, and scanning lives in separate
+# jobs that are `allow_failure: true`.
+
+_GITLAB = _ROOT / ".gitlab-ci.yml"
+_PUSH_MARKER = "--push"
+_GITLAB_INSTALL_MARKER = "cosign-linux-amd64"
+_GITLAB_VERIFY_MARKER = "cosign verify "
+
+
+@dataclass(frozen=True)
+class _GitLabCase:
+    job: str
+    pushes: int
+
+
+_GITLAB_CASES = {
+    "image": _GitLabCase(job="image", pushes=1),
+    "demo-images": _GitLabCase(job="demo-images", pushes=2),
+}
+
+
+def _gitlab_doc() -> dict:
+    return yaml.safe_load(_GITLAB.read_text(encoding="utf-8"))
+
+
+def _items(value) -> list[str]:
+    """A script, flattened: an anchor puts a list inside the list."""
+    if value is None:
+        return []
+    if isinstance(value, str):
+        return [value]
+    out: list[str] = []
+    for item in value:
+        out.extend(_items(item))
+    return out
+
+
+def gitlab_window_problems(job: dict, pushes: int) -> list[str]:
+    """What is wrong with one publishing job's signing window ([] if nothing)."""
+    problems = []
+    before = _items(job.get("before_script"))
+    script = _items(job.get("script"))
+    if not any(_GITLAB_INSTALL_MARKER in item for item in before):
+        problems.append("cosign is not installed in before_script")
+    if any(_PUSH_MARKER in item for item in before):
+        problems.append("before_script pushes")
+    push = [i for i, item in enumerate(script) if _PUSH_MARKER in item]
+    sign = [i for i, item in enumerate(script) if _SIGN_MARKER + " " in item]
+    verify = [i for i, item in enumerate(script) if _GITLAB_VERIFY_MARKER in item]
+    if len(push) != pushes:
+        problems.append(f"{len(push)} item(s) push, expected {pushes}")
+    if not sign:
+        problems.append("no item signs")
+    if push and sign:
+        if sign[0] != push[-1] + 1:
+            problems.append(
+                f"the first signing item is #{sign[0]}, the last push #{push[-1]}: "
+                f"something sits between them"
+            )
+        if push != list(range(push[0], push[0] + len(push))):
+            problems.append("the pushes are not consecutive")
+    if not verify or (sign and verify[0] < sign[0]):
+        problems.append("the signature is not verified after it is made")
+    if any(m in item.lower() for item in before + script for m in _SCAN_MARKERS):
+        problems.append("the publishing job scans; a scan belongs in its own job")
+    return problems
+
+
+def gitlab_scan_problems(doc: dict) -> list[str]:
+    """Every job that scans can fail without failing the release."""
+    problems = []
+    for name, job in doc.items():
+        if not isinstance(job, dict) or name.startswith("."):
+            continue
+        text = " ".join(_items(job.get("script")) + _items(job.get("before_script")))
+        if "trivy" in text.lower():
+            if job.get("allow_failure") is not True:
+                problems.append(f"{name} scans but is not allow_failure: true")
+            if _SIGN_MARKER in text or _PUSH_MARKER in text:
+                problems.append(f"{name} scans and also publishes")
+    return problems
+
+
+@pytest.mark.parametrize("case_id", sorted(_GITLAB_CASES))
+def test_the_gitlab_signing_window_holds_nothing_failable(case_id: str) -> None:
+    case = _GITLAB_CASES[case_id]
+    job = _gitlab_doc()[case.job]
+    assert gitlab_window_problems(job, case.pushes) == [], (
+        f".gitlab-ci.yml:{case.job} — see the module docstring and AGENTS.md "
+        f"on the signing window"
+    )
+
+
+def test_the_gitlab_scans_cannot_fail_the_release() -> None:
+    assert gitlab_scan_problems(_gitlab_doc()) == []
+
+
+def test_every_gitlab_job_that_pushes_is_a_case() -> None:
+    """A new publishing job is checked from the commit that adds it."""
+    doc = _gitlab_doc()
+    pushing = {
+        name for name, job in doc.items()
+        if isinstance(job, dict) and not name.startswith(".")
+        and any(_PUSH_MARKER in item for item in _items(job.get("script")))
+    }
+    assert pushing == {c.job for c in _GITLAB_CASES.values()}, (
+        f"jobs that push: {sorted(pushing)} — add each to _GITLAB_CASES"
+    )
+
+
+_GOOD_JOB = {
+    "before_script": [["install cosign-linux-amd64"], "docker login"],
+    "script": ["tags", "docker buildx build --push .", "cosign sign --yes x", "cosign verify x"],
+}
+
+
+@pytest.mark.parametrize(("change", "expected"), [
+    ({"before_script": ["docker login"]}, "cosign is not installed"),
+    ({"script": ["docker buildx build --push .", "jq .", "cosign sign --yes x",
+                 "cosign verify x"]}, "something sits between them"),
+    ({"script": ["docker buildx build --push .", "cosign sign --yes x"]}, "not verified"),
+    ({"script": ["docker buildx build --push .", "cosign verify x", "cosign sign --yes x"]},
+     "something sits between them"),
+    ({"script": ["docker buildx build --push .", "cosign sign --yes x", "cosign verify x",
+                 "trivy image x"]}, "scans"),
+    ({"before_script": ["cosign-linux-amd64", "docker buildx build --push ."]},
+     "before_script pushes"),
+])
+def test_the_gitlab_window_check_fails_on_each_defect(change: dict, expected: str) -> None:
+    assert gitlab_window_problems(_GOOD_JOB, 1) == []
+    problems = gitlab_window_problems({**_GOOD_JOB, **change}, 1)
+    assert any(expected in p for p in problems), problems
+
+
+def test_the_gitlab_scan_check_fails_on_each_defect() -> None:
+    assert gitlab_scan_problems({"s": {"script": ["trivy x"], "allow_failure": True}}) == []
+    assert gitlab_scan_problems({"s": {"script": ["trivy x"]}})
+    assert gitlab_scan_problems(
+        {"s": {"script": ["trivy x", "cosign sign y"], "allow_failure": True}})

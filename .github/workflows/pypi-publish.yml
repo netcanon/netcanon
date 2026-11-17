@@ -29,6 +29,10 @@ env:
   # incompatibility now rather than at the cutover deadline.
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
 
+# RELEASE_LEG: every job below runs only while the repository variable
+# RELEASE_LEG is "on".  The GitLab.com release leg (.gitlab-ci.yml) has the
+# same switch.  Set it on exactly one forge: a tag mirrored to both then
+# publishes once.  Guarded by tests/unit/test_release_leg.py.
 jobs:
   # ── Publish-time test gate (blind-audit 3ec11f3 T0-4) ──
   # The release pipeline is gate-at-merge: `main` is ruleset-protected with a
@@ -46,6 +50,7 @@ jobs:
   # cache-poisoning-surface reasoning as the build job below).
   test:
     name: Test gate (unit + integration)
+    if: vars.RELEASE_LEG == 'on'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
@@ -69,6 +74,7 @@ jobs:
 
   build:
     name: Build sdist + wheel
+    if: vars.RELEASE_LEG == 'on'
     needs: [test]
     runs-on: ubuntu-latest
     permissions:
@@ -216,6 +222,7 @@ jobs:
 
   publish-pypi:
     name: Publish to PyPI (Trusted Publishing — OIDC, no API token)
+    if: vars.RELEASE_LEG == 'on'
     needs: [build]
     runs-on: ubuntu-latest
     # GitHub Actions environment for the OIDC binding to PyPI.  Operator

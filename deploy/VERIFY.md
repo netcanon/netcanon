@@ -49,7 +49,7 @@ against a mutable tag:
 
 ```bash
 # Resolve the immutable digest for the pinned release
-DIGEST=$(docker buildx imagetools inspect ghcr.io/netcanon/netcanon:vX.Y.Z \
+DIGEST=$(docker buildx imagetools inspect ghcr.io/netcanon/netcanon:X.Y.Z \
   --format '{{json .Manifest}}' | jq -r .digest)
 
 cosign verify ghcr.io/netcanon/netcanon@sha256:${DIGEST#sha256:} \
@@ -60,13 +60,39 @@ cosign verify ghcr.io/netcanon/netcanon@sha256:${DIGEST#sha256:} \
 Notes:
 
 - Replace `vX.Y.Z` with the exact release tag pinned in `deploy/demo.env`
-  (`NETCANON_INSTANCE_IMAGE`).
+  (`NETCANON_INSTANCE_IMAGE`), and `X.Y.Z` with the same tag without its `v`:
+  the registry's tags carry none.
 - Verify the **digest**, not the tag. Tags are mutable; digests are not.
 - `--certificate-identity` is the **full pinned signer identity** — the exact
   workflow file at the exact tag ref — not a regexp. It must match
   byte-for-byte. A passing verification means: this exact image was built by
   that exact GitHub Actions workflow, at that exact tag, in the public
   `netcanon/netcanon` repo, and signed via Sigstore's transparency log.
+
+### Cosign — the same image from the GitLab.com release leg
+
+A release cut by the GitLab.com leg ([`.gitlab-ci.yml`](../.gitlab-ci.yml),
+which publishes only while that project's `RELEASE_LEG` variable is `on`) is
+built, pushed and signed there, under GitLab.com's OIDC identity:
+
+```bash
+DIGEST=$(docker buildx imagetools inspect registry.gitlab.com/<GITLAB_NAMESPACE>/netcanon:X.Y.Z \
+  --format '{{json .Manifest}}' | jq -r .digest)
+
+cosign verify registry.gitlab.com/<GITLAB_NAMESPACE>/netcanon@sha256:${DIGEST#sha256:} \
+    --certificate-identity 'https://gitlab.com/<GITLAB_NAMESPACE>/netcanon//.gitlab-ci.yml@refs/tags/vX.Y.Z' \
+    --certificate-oidc-issuer https://gitlab.com
+```
+
+Notes:
+
+- The identity is the pipeline **file** at the exact tag. The double slash is
+  GitLab's: the project path, then the file.
+- `<GITLAB_NAMESPACE>` is a placeholder until the GitLab.com project exists. No
+  GitLab path can contain `<`, so nothing verifies against it in the meantime.
+- Each leg builds its own image, so the two digests differ. Verify a GHCR digest
+  against the GitHub identity and a `registry.gitlab.com` digest against the
+  GitLab one — each exactly, never a regexp that spans both.
 
 ### Cosign — demo stack images (live from the first `demo-v<semver>` tag)
 
@@ -93,6 +119,19 @@ Notes:
 - This is a **second, separate** signer identity from the product image's
   (`docker-publish.yml@refs/tags/vX.Y.Z`). Two artifacts, two identities, two
   verify commands. Never widen either regexp to cover both.
+- From the GitLab.com release leg the images are on its registry, and one
+  pipeline file signs both kinds of release; the tag tells them apart
+  (`refs/tags/demo-v…` here, `refs/tags/v…` for the product):
+
+  ```bash
+  cosign verify registry.gitlab.com/<GITLAB_NAMESPACE>/netcanon/netcanon-demo-warden@sha256:<digest> \
+      --certificate-identity 'https://gitlab.com/<GITLAB_NAMESPACE>/netcanon//.gitlab-ci.yml@refs/tags/demo-v0.1.0' \
+      --certificate-oidc-issuer https://gitlab.com
+
+  cosign verify registry.gitlab.com/<GITLAB_NAMESPACE>/netcanon/netcanon-demo-warden-shim@sha256:<digest> \
+      --certificate-identity 'https://gitlab.com/<GITLAB_NAMESPACE>/netcanon//.gitlab-ci.yml@refs/tags/demo-v0.1.0' \
+      --certificate-oidc-issuer https://gitlab.com
+  ```
 - Demo tags are `demo-v<major>.<minor>.<patch>`. The workflow's ref guard refuses
   anything else before it builds, because a tag like `demo-v1-rc1` would produce
   a signature no identity above can match.
@@ -114,6 +153,17 @@ cosign verify-blob SHA256SUMS \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 
 sha256sum -c SHA256SUMS      # then confirm every asset matches
+```
+
+A bundle from the GitLab.com release leg is signed by its pipeline file at the
+demo tag (`make verify-bundle` tries both identities, each exactly, and names the
+one that verified):
+
+```bash
+cosign verify-blob SHA256SUMS \
+    --bundle SHA256SUMS.cosign.bundle \
+    --certificate-identity 'https://gitlab.com/<GITLAB_NAMESPACE>/netcanon//.gitlab-ci.yml@refs/tags/demo-v0.1.0' \
+    --certificate-oidc-issuer https://gitlab.com
 ```
 
 ---

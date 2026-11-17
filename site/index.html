@@ -584,6 +584,11 @@ set servers=192.168.1.10,192.168.1.11</code></pre>
 <pre><code>cosign verify ghcr.io/netcanon/netcanon@sha256:&lt;digest&gt; \
     --certificate-identity 'https://github.com/netcanon/netcanon/.github/workflows/docker-publish.yml@refs/tags/vX.Y.Z' \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com</code></pre>
+    <p class="small muted">A release cut on the GitLab.com release leg is signed there, by its
+    pipeline file at the tag:</p>
+<pre><code>cosign verify registry.gitlab.com/&lt;GITLAB_NAMESPACE&gt;/netcanon@sha256:&lt;digest&gt; \
+    --certificate-identity 'https://gitlab.com/&lt;GITLAB_NAMESPACE&gt;/netcanon//.gitlab-ci.yml@refs/tags/vX.Y.Z' \
+    --certificate-oidc-issuer https://gitlab.com</code></pre>
     <p class="small muted">What this page sees: nothing. One hand-written HTML file &mdash; no JavaScript,
     no cookies, no storage, no third-party requests. Analytics: none.</p>
     <p class="small">Useful someday but not today?
