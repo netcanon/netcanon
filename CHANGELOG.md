@@ -698,7 +698,11 @@ timestamp if your timezone matters for an audit.
   project exists, which no GitLab path can match, and the landing
   page's publish check fails while it still prints it.  The cosign and
   syft versions and checksums are left empty, and the jobs that sign
-  refuse to start until they are pinned.  The whitepaper's product-image
+  refuse to start until they are pinned; the two binaries are read from
+  that project's own package registry, never from github.com, so an
+  outage of GitHub does not stop a release there.  Every image the
+  pipeline runs in is pinned by digest, and the Windows job's Python is
+  nuget.org's package, pinned by version and SHA-512.  The whitepaper's product-image
   line names the registry the bundle pins (`NETCANON_IMAGE_REF`)
   instead of printing GHCR.  Guarded by `tests/unit/test_release_leg.py`
   and the GitLab cases of `tests/unit/test_docker_publish_signing_window.py`.

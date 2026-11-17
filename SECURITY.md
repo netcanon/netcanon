@@ -1431,7 +1431,14 @@ provenance can verify each:
   publishes once.  The GitLab leg builds every artifact it signs from
   the tag, in its own pipeline, and gates itself (lint, the unit tests,
   the PII guard with every layer); it never asks another forge whether a
-  commit passed.  Guarded by `tests/unit/test_release_leg.py`.
+  commit passed.  Nor does it need GitHub to sign: cosign and syft are
+  read from the GitLab project's own package registry, each checked
+  against a pinned sha256 before it runs, and the owner seeds them there
+  once per version.  Every image the pipeline runs in is pinned by
+  digest, and the MSI job's Python is nuget.org's `python` package,
+  pinned by version and SHA-512.  What it still fetches from a GitHub
+  host is listed, with the reason, in `KNOWN_GITHUB_FETCHES`.  Guarded
+  by `tests/unit/test_release_leg.py`.
 
 ### v0.1.2 supply-chain hardening
 

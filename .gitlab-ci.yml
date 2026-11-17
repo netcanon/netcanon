@@ -64,15 +64,22 @@ variables:
   # The product Dockerfile's own base, digest and all; a test holds the two
   # equal, so a Dependabot bump of the Dockerfile moves this too or fails.
   PYTHON_IMAGE: "python:3.14.7-slim-bookworm@sha256:9ab8d9c8514b44f90cf0029dd42fdd7e9e211e639c8b995304cc04568dee900f"
-  # UNVERIFIED: these tags exist; pin each by digest before the first run.
-  DOCKER_IMAGE: "docker:27.3.1"
-  DIND_IMAGE: "docker:27.3.1-dind"
-  # UNVERIFIED: the image the `release:` keyword needs.  GitLab's docs name
-  # release-cli; GitLab has been moving that keyword to glab.  Pin a digest.
-  RELEASE_CLI_IMAGE: "registry.gitlab.com/gitlab-org/release-cli:latest"
+  # Pinned by digest (Docker Hub, read 2026-11-16).  The official image's
+  # default variant IS dind, so docker:<version> and docker:<version>-dind
+  # are one image with one digest.  27.3.1 was last rebuilt 2024-12-04.
+  DOCKER_IMAGE: "docker:27.3.1@sha256:6ca9a6811085e2cf769cbac04bc47daf66629102990391caab7cf37426e939da"
+  DIND_IMAGE: "docker:27.3.1-dind@sha256:6ca9a6811085e2cf769cbac04bc47daf66629102990391caab7cf37426e939da"
+  # The image the `release:` keyword runs in.  The keyword creates the
+  # release with glab when the job's image has it (generally available in
+  # GitLab 18.4) and otherwise falls back to release-cli, which is
+  # deprecated and goes in GitLab 20.0 -- so glab's own image, by version
+  # and digest (registry.gitlab.com, read 2026-11-16).  UNVERIFIED: that
+  # this glab version is one the keyword takes.
+  RELEASE_IMAGE: "registry.gitlab.com/gitlab-org/cli:v1.130.0@sha256:28e300ff31bc0bb914ca983274177b9a9b12c77a9bd8478d420d4edfb3ec49cd"
   # -- Fill before the first run.  Left empty on purpose: a version and a
   # checksum written from memory would be invented.  The jobs that need them
-  # refuse to start while any is empty (see .install-signing-tools).
+  # refuse to start while any is empty, and the two binaries come from this
+  # project's package registry, seeded once (see .install-signing-tools).
   COSIGN_VERSION: ""        # e.g. the version sigstore/cosign-installer installs
   COSIGN_SHA256: ""         # sha256 of cosign-linux-amd64 at that version
   SYFT_VERSION: ""
@@ -108,6 +115,26 @@ default:
 # Installed BEFORE anything is pushed: a download that fails after the push
 # leaves a published, permanently unsigned artifact (AGENTS.md, the signing
 # window).  Checksums are compared before either binary runs.
+#
+# Both come from THIS project's generic package registry, never from
+# github.com: an outage of GitHub must not stop a release here.  The sha256
+# pins are what make the copy trustworthy, not where it is kept -- anyone
+# who can publish packages to the project can replace a file.  The job token
+# goes as HTTP Basic (`--user`), which curl does not send on to the object
+# storage a download may be redirected to; a JOB-TOKEN header it would.
+#
+# Seeding them -- the owner, once per version; no job does it.  Download each
+# file from its own project's release, check it against the checksums that
+# project publishes, put its sha256 into COSIGN_SHA256 / SYFT_SHA256 above,
+# and upload it with a token that can write packages, read from a file of
+# one line (`PRIVATE-TOKEN: <token>`) rather than typed on a command line:
+#   curl --fail --header @<header-file> --upload-file cosign-linux-amd64 \
+#     "https://gitlab.com/api/v4/projects/<GITLAB_NAMESPACE>%2Fnetcanon/packages/generic/cosign/<version>/cosign-linux-amd64"
+#   curl --fail --header @<header-file> --upload-file syft_<version>_linux_amd64.tar.gz \
+#     "https://gitlab.com/api/v4/projects/<GITLAB_NAMESPACE>%2Fnetcanon/packages/generic/syft/<version>/syft_<version>_linux_amd64.tar.gz"
+# UNVERIFIED: that URL scheme as GitLab.com serves it (it is the one GitLab's
+# generic-package page documents, for upload and download alike), and that a
+# tag pipeline's job token may read its own project's packages.
 .install-signing-tools: &install_signing_tools
   - |
     set -eu
@@ -119,12 +146,13 @@ default:
       fi
     done
     apk add --no-cache curl jq
-    curl --fail --silent --show-error --location -o /usr/local/bin/cosign \
-      "https://github.com/sigstore/cosign/releases/download/v${COSIGN_VERSION}/cosign-linux-amd64"
+    tools="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic"
+    curl --fail --silent --show-error --location --user "gitlab-ci-token:${CI_JOB_TOKEN}" \
+      -o /usr/local/bin/cosign "${tools}/cosign/${COSIGN_VERSION}/cosign-linux-amd64"
     echo "${COSIGN_SHA256}  /usr/local/bin/cosign" | sha256sum -c -
     chmod +x /usr/local/bin/cosign
-    curl --fail --silent --show-error --location -o /tmp/syft.tar.gz \
-      "https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/syft_${SYFT_VERSION}_linux_amd64.tar.gz"
+    curl --fail --silent --show-error --location --user "gitlab-ci-token:${CI_JOB_TOKEN}" \
+      -o /tmp/syft.tar.gz "${tools}/syft/${SYFT_VERSION}/syft_${SYFT_VERSION}_linux_amd64.tar.gz"
     echo "${SYFT_SHA256}  /tmp/syft.tar.gz" | sha256sum -c -
     tar -xzf /tmp/syft.tar.gz -C /usr/local/bin syft
     cosign version
@@ -237,16 +265,34 @@ build-msi:
   extends: .product
   stage: build
   needs: [gate]
-  # UNVERIFIED: the GitLab.com hosted Windows runner tag (beta), the shell it
-  # runs (PowerShell), that Chocolatey is on it, the Chocolatey package name
-  # and where it installs Python.  Native commands do not stop a PowerShell
-  # script on failure, so each one checks $LASTEXITCODE.
+  # UNVERIFIED: the GitLab.com hosted Windows runner tag (beta), and the shell
+  # it runs (PowerShell).  Native commands do not stop a PowerShell script on
+  # failure, so each one checks $LASTEXITCODE.
   tags: [saas-windows-medium-amd64]
+  variables:
+    # Python is nuget.org's `python` package -- the Python Software
+    # Foundation's reduced install "for use on continuous integration and
+    # build systems" -- pinned by version and by the SHA-512 that nuget.org's
+    # catalog records for that version (read 2026-11-16).  Not Chocolatey:
+    # its package and the version it installs float.  The minor version is
+    # setup-python's in desktop-msi-publish.yml (a test holds them equal).
+    # UNVERIFIED: that the catalog's hash is the hash of the file the flat
+    # container serves (the job stops if it is not), and that this reduced
+    # install builds the MSI as setup-python's does.
+    PYTHON_NUGET_VERSION: "3.13.17"
+    PYTHON_NUGET_SHA512: "0e667928bb4f19573c6cd88f65133b2e07b243a5c716f335b56aa66bb9ec6f82328256d22c3a29e23a0276ac5c6a6d786211feab524890ad1e56629196c6b29c"
   script:
     - $ErrorActionPreference = "Stop"
-    - choco install python313 -y --no-progress; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    - $env:Path = "C:\Python313;C:\Python313\Scripts;" + $env:Path
+    - $ProgressPreference = "SilentlyContinue"
+    - $py = Join-Path $env:TEMP "python-$env:PYTHON_NUGET_VERSION"
+    - Invoke-WebRequest -UseBasicParsing -OutFile "$py.zip" -Uri "https://api.nuget.org/v3-flatcontainer/python/$env:PYTHON_NUGET_VERSION/python.$env:PYTHON_NUGET_VERSION.nupkg"
+    - |
+      $sha = (Get-FileHash -Algorithm SHA512 -Path "$py.zip").Hash.ToLower()
+      if ($sha -ne $env:PYTHON_NUGET_SHA512) { throw "python $env:PYTHON_NUGET_VERSION from nuget.org has SHA-512 $sha, not the pinned one" }
+    - Expand-Archive -Path "$py.zip" -DestinationPath $py
+    - $env:Path = "$py\tools;$py\tools\Scripts;" + $env:Path
     - python --version; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    - python -m ensurepip --upgrade; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     - $env:NETCANON_MSI_VERSION = $env:CI_COMMIT_TAG.Substring(1).Split('-')[0]
     - python -m pip install --upgrade pip; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     - python -m pip install -e ".[desktop-build]"; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -383,10 +429,12 @@ product-assets:
       pkg="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/netcanon/${CI_COMMIT_TAG}"
       files="${WHEEL_FILE} ${SDIST_FILE} ${MSI_FILE}"
       mkdir -p roundtrip
+      # A download may be redirected to object storage: --location, with the
+      # job token as HTTP Basic, which curl does not send on to another host.
       for f in $files; do
         curl --fail --silent --show-error --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
           --upload-file "dist/$f" "${pkg}/$f"
-        curl --fail --silent --show-error --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+        curl --fail --silent --show-error --location --user "gitlab-ci-token:${CI_JOB_TOKEN}" \
           -o "roundtrip/$f" "${pkg}/$f"
         a="$(sha256sum "dist/$f" | cut -d' ' -f1)"
         b="$(sha256sum "roundtrip/$f" | cut -d' ' -f1)"
@@ -405,7 +453,7 @@ product-assets:
 release-product:
   extends: .product
   stage: release
-  image: $RELEASE_CLI_IMAGE
+  image: $RELEASE_IMAGE
   needs:
     - job: product-assets
       artifacts: true
@@ -680,7 +728,7 @@ demo-bundle:
       for f in demo.env whitepaper.html whitepaper-template.html whitepaper-values.json index.html docker-compose.yml SHA256SUMS SHA256SUMS.cosign.bundle; do
         curl --fail --silent --show-error --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
           --upload-file "bundle/$f" "${pkg}/$f"
-        curl --fail --silent --show-error --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+        curl --fail --silent --show-error --location --user "gitlab-ci-token:${CI_JOB_TOKEN}" \
           -o "roundtrip/$f" "${pkg}/$f"
       done
       cd roundtrip
@@ -697,7 +745,7 @@ demo-bundle:
 release-demo:
   extends: .demo
   stage: release
-  image: $RELEASE_CLI_IMAGE
+  image: $RELEASE_IMAGE
   needs:
     - job: demo-bundle
       artifacts: true

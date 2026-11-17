@@ -293,9 +293,9 @@ def test_the_gate_check_fails_on_each_defect() -> None:
 
 #: Strings that would mean the GitLab leg depends on GitHub's state or
 #: artifacts: its API, its CLI, this project's GitHub repository or GHCR
-#: namespace, or the GitHub OIDC issuer.  Release binaries of third-party
-#: tools from github.com are a network fetch, not a dependency on GitHub's
-#: view of this project, and are not listed here.
+#: namespace, or the GitHub OIDC issuer.  A fetch from any GitHub host -- a
+#: third-party release binary, a ghcr.io image -- is checked apart, below
+#: (`github_fetches`).
 _GITHUB_COUPLING = (
     "gh api", "gh release", "gh run", "api.github.com", "github.com/netcanon",
     "ghcr.io/netcanon", "token.actions.githubusercontent.com", "GITHUB_TOKEN",
@@ -316,6 +316,61 @@ def test_the_coupling_check_fails_on_each_defect() -> None:
         assert github_coupling(f"x {s} y") == [s]
 
 
+# ── The GitLab pipeline: needs nothing from GitHub ───────────────────────────
+
+#: What the leg still fetches from a GitHub host, and why.  Compared for
+#: EQUALITY: a new fetch fails until it is listed, and closing this one fails
+#: until it is taken out.
+KNOWN_GITHUB_FETCHES = {
+    "ghcr.io/tecnativa/docker-socket-proxy": (
+        "the demo bundle pins the socket proxy the GitHub leg pins, by the "
+        "reference that leg uses; resolving its digest needs ghcr.io before "
+        "the bundle is signed, and the demo host pulls it from there"
+    ),
+}
+
+_GITHUB_URL = re.compile(
+    r"https?://((?:[\w-]+\.)*(?:github\.com|githubusercontent\.com))((?:/[\w.-]+){0,2})"
+)
+_GHCR = re.compile(r"\bghcr\.io/([\w.-]+/[\w.-]+)")
+
+
+def _strings(node) -> list[str]:
+    if isinstance(node, str):
+        return [node]
+    if isinstance(node, dict):
+        return [s for k, v in node.items() for s in (*_strings(k), *_strings(v))]
+    if isinstance(node, list):
+        return [s for v in node for s in _strings(v)]
+    return []
+
+
+def github_fetches(doc: dict) -> set[str]:
+    """Every GitHub-hosted place the pipeline names.  YAML comments are not
+    read; a comment inside a script is, and is a place to say it in words."""
+    found = set()
+    for s in _strings(doc):
+        found |= {m.group(1) + m.group(2) for m in _GITHUB_URL.finditer(s)}
+        found |= {"ghcr.io/" + m.group(1) for m in _GHCR.finditer(s)}
+    return found
+
+
+def test_the_gitlab_leg_fetches_nothing_from_github_but_what_is_listed() -> None:
+    assert github_fetches(_yaml(_GITLAB)) == set(KNOWN_GITHUB_FETCHES)
+
+
+def test_the_github_fetch_check_fails_on_each_defect() -> None:
+    doc = _yaml(_GITLAB)
+    for line, expected in (
+        ("curl -o x https://github.com/sigstore/cosign/releases/download/v1/x",
+         "github.com/sigstore/cosign"),
+        ("curl -o x https://objects.githubusercontent.com/a/b", "objects.githubusercontent.com/a/b"),
+        ("docker pull ghcr.io/acme/tool:1", "ghcr.io/acme/tool"),
+    ):
+        fetching = {**doc, "x": {"needs": ["gate"], "script": [line]}}
+        assert github_fetches(fetching) - github_fetches(doc) == {expected}
+
+
 # ── The GitLab pipeline: fails closed ────────────────────────────────────────
 
 
@@ -326,8 +381,11 @@ def signing_pin_problems(doc: dict) -> list[str]:
     pins = {k for k in doc["variables"] if k.startswith(("COSIGN_", "SYFT_"))}
     if not loop or set(loop.group(1).split()) != pins:
         problems.append(f"the empty-pin check does not cover exactly {sorted(pins)}")
-    if len(re.findall(r"\bcurl\s+-", anchor)) != anchor.count("sha256sum -c"):
+    downloads = len(re.findall(r"\bcurl\s+-", anchor))
+    if downloads != anchor.count("sha256sum -c"):
         problems.append("a download is not checked against a checksum")
+    if "/packages/generic" not in anchor or anchor.count('"${tools}/') != downloads:
+        problems.append("a signing tool is not read from the project's package registry")
     for name, job in _jobs(doc).items():
         script = " ".join(_items(job.get("script")))
         if re.search(r"\b(cosign|syft) ", script):
@@ -350,6 +408,177 @@ def test_the_pin_check_fails_on_each_defect() -> None:
     assert any("checksum" in p for p in signing_pin_problems(unchecked))
     bare = {**doc, "x": {"needs": ["gate"], "script": ["cosign sign y"]}}
     assert any("x signs" in p for p in signing_pin_problems(bare))
+    elsewhere = {**doc, ".install-signing-tools": [
+        *_items(doc[".install-signing-tools"]),
+        "curl -o y https://example.invalid/y", "sha256sum -c y.sha256"]}
+    assert any("package registry" in p for p in signing_pin_problems(elsewhere))
+
+
+_DIGEST = re.compile(r"@sha256:[0-9a-f]{64}$")
+
+
+def _blocks(doc: dict) -> dict:
+    """Jobs and templates alike: a template's image is a job's image."""
+    return {
+        name: block for name, block in doc.items()
+        if isinstance(block, dict) and name not in _RESERVED
+    }
+
+
+def image_pin_problems(doc: dict) -> list[str]:
+    """Every image a job runs in, or beside, is pinned by digest -- except
+    the ones this pipeline builds itself."""
+    variables = doc["variables"]
+    problems = []
+    refs = []
+    for name, block in _blocks(doc).items():
+        image = block.get("image")
+        if isinstance(image, dict):
+            image = image.get("name")
+        if image:
+            refs.append((name, image))
+        for service in block.get("services") or []:
+            refs.append((name, service.get("name") if isinstance(service, dict) else service))
+    for where, ref in refs:
+        m = re.fullmatch(r"\$\{?([A-Z0-9_]+)\}?", str(ref))
+        value = str(variables.get(m.group(1), "")) if m else str(ref)
+        if value.startswith("$CI_REGISTRY_IMAGE"):
+            continue
+        if not _DIGEST.search(value):
+            problems.append(f"{where}: {ref} is not pinned by digest")
+    if variables.get("TRIVY_IMAGE") and not _DIGEST.search(variables["TRIVY_IMAGE"]):
+        problems.append("TRIVY_IMAGE is not pinned by digest")
+    return problems
+
+
+def test_every_image_is_pinned_by_digest() -> None:
+    assert image_pin_problems(_yaml(_GITLAB)) == []
+
+
+def test_the_image_check_fails_on_each_defect() -> None:
+    doc = _yaml(_GITLAB)
+    tagged = {**doc, "variables": {**doc["variables"], "DOCKER_IMAGE": "docker:27.3.1"}}
+    assert any("DOCKER_IMAGE" in p for p in image_pin_problems(tagged))
+    literal = {**doc, "x": {"needs": ["gate"], "image": "alpine:3", "script": ["true"]}}
+    assert any(p.startswith("x:") for p in image_pin_problems(literal))
+    service = {**doc, "x": {"needs": ["gate"], "image": "$PYTHON_IMAGE",
+                            "services": [{"name": "redis:7"}], "script": ["true"]}}
+    assert any("redis:7" in p for p in image_pin_problems(service))
+    trivy = {**doc, "variables": {**doc["variables"], "TRIVY_IMAGE": "aquasec/trivy:0.1"}}
+    assert any("TRIVY_IMAGE" in p for p in image_pin_problems(trivy))
+
+
+def _curl_lines(doc: dict) -> dict[str, list[str]]:
+    """Each curl command of each job, its continued lines joined."""
+    out = {}
+    sources = {**_blocks(doc), ".install-signing-tools": {"script": doc[".install-signing-tools"]}}
+    for name, block in sources.items():
+        text = "\n".join(_items(block.get("before_script")) + _items(block.get("script")))
+        joined = re.sub(r"\\\n[ \t]*", " ", text)
+        out[name] = [line.strip() for line in joined.splitlines() if re.search(r"\bcurl\s", line)]
+    return out
+
+
+def package_download_problems(doc: dict) -> tuple[list[str], int]:
+    """A download from the package registry follows a redirect (object
+    storage) and sends the job token as HTTP Basic, which curl does not hand
+    on to the host it is redirected to; a JOB-TOKEN header it would."""
+    problems, downloads = [], set()
+    curls = _curl_lines(doc)
+    anchor = set(curls[".install-signing-tools"])
+    for name, lines in curls.items():
+        for line in lines:
+            follows = re.search(r"--location\b|\s-L\b", line)
+            if follows and "JOB-TOKEN" in line:
+                problems.append(f"{name}: a redirect is followed with the job token in a header")
+            if "--upload-file" in line or not re.search(r'"\$\{(pkg|tools)\}/', line):
+                continue
+            # The anchor's lines are in every job that uses it: count each once.
+            downloads.add(("anchor", line) if line in anchor else (name, line))
+            if not follows:
+                problems.append(f"{name}: a package download does not follow a redirect")
+            if '--user "gitlab-ci-token:${CI_JOB_TOKEN}"' not in line:
+                problems.append(f"{name}: a package download does not send the job token as HTTP Basic")
+    return problems, len(downloads)
+
+
+def test_package_downloads_follow_redirects_without_handing_on_the_token() -> None:
+    problems, downloads = package_download_problems(_yaml(_GITLAB))
+    assert problems == []
+    # cosign, syft, the product's read-back and the demo bundle's.
+    assert downloads == 4
+
+
+def test_the_download_check_fails_on_each_defect() -> None:
+    doc = _yaml(_GITLAB)
+    for line, expected in (
+        ('curl --location --header "JOB-TOKEN: ${CI_JOB_TOKEN}" -o y "${pkg}/y"', "in a header"),
+        ('curl --user "gitlab-ci-token:${CI_JOB_TOKEN}" -o y "${pkg}/y"', "does not follow"),
+        ('curl --location -o y "${tools}/y"', "as HTTP Basic"),
+    ):
+        broken = {**doc, "x": {"needs": ["gate"], "script": [line]}}
+        problems, _ = package_download_problems(broken)
+        assert any(p.startswith("x:") and expected in p for p in problems), (line, problems)
+
+
+def _setup_python_versions(path: Path) -> set[str]:
+    versions = set()
+    for job in _yaml(path)["jobs"].values():
+        for step in job.get("steps") or []:
+            if str(step.get("uses", "")).startswith("actions/setup-python@"):
+                versions.add(str(step["with"]["python-version"]))
+    return versions
+
+
+def windows_python_problems(doc: dict) -> list[str]:
+    job = _jobs(doc)["build-msi"]
+    variables = job.get("variables") or {}
+    script = "\n".join(_items(job.get("script")))
+    version = str(variables.get("PYTHON_NUGET_VERSION", ""))
+    problems = []
+    if re.search(r"\bchoco\b", script):
+        problems.append("Python comes from Chocolatey, whose version floats")
+    if not re.fullmatch(r"3\.\d+\.\d+", version):
+        problems.append("PYTHON_NUGET_VERSION is not one exact version")
+    if not re.fullmatch(r"[0-9a-f]{128}", str(variables.get("PYTHON_NUGET_SHA512", ""))):
+        problems.append("PYTHON_NUGET_SHA512 is not a SHA-512")
+    check = script.find("$env:PYTHON_NUGET_SHA512")
+    if "Get-FileHash -Algorithm SHA512" not in script or check < 0:
+        problems.append("the download is not checked against the pin")
+    elif not 0 <= check < script.find("Expand-Archive"):
+        problems.append("the download is unpacked before it is checked")
+    minor = version.rsplit(".", 1)[0]
+    github = _setup_python_versions(_WORKFLOWS / "desktop-msi-publish.yml")
+    if github != {minor}:
+        problems.append(f"Python {minor} here, {sorted(github)} on the GitHub leg")
+    return problems
+
+
+def test_the_windows_python_is_pinned_and_checked() -> None:
+    assert windows_python_problems(_yaml(_GITLAB)) == []
+
+
+def test_the_windows_python_check_fails_on_each_defect() -> None:
+    doc = _yaml(_GITLAB)
+    job = _jobs(doc)["build-msi"]
+
+    def with_job(**changes) -> dict:
+        return {**doc, "build-msi": {**job, **changes}}
+
+    def with_variable(name: str, value: str) -> dict:
+        return with_job(variables={**job["variables"], name: value})
+
+    script = _items(job["script"])
+    choco = with_job(script=["choco install python313 -y", *script])
+    assert any("Chocolatey" in p for p in windows_python_problems(choco))
+    assert any("exact" in p for p in windows_python_problems(with_variable("PYTHON_NUGET_VERSION", "3.13")))
+    assert any("SHA-512" in p for p in windows_python_problems(with_variable("PYTHON_NUGET_SHA512", "ab")))
+    unchecked = with_job(script=[s for s in script if "Get-FileHash" not in s])
+    assert any("not checked" in p for p in windows_python_problems(unchecked))
+    unpacked = with_job(script=['Expand-Archive -Path "$py.zip" -DestinationPath $py', *script])
+    assert any("before it is checked" in p for p in windows_python_problems(unpacked))
+    other = with_variable("PYTHON_NUGET_VERSION", "3.12.9")
+    assert any("GitHub leg" in p for p in windows_python_problems(other))
 
 
 def test_the_gate_runs_every_layer_of_the_pii_guard_or_stops() -> None:
