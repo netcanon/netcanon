@@ -16,9 +16,14 @@ the cross-mesh baseline is unchanged; these tests pin BOTH the behaviour
 
 The perf assertions are negative controls: verified to FAIL against the
 pre-fix quadratic (times below are local, measured by stashing the fix) and
-pass with a wide margin post-fix.  Bounded cases (junos VLANs cap at VID 4094,
-so the absolute time can't blow up) use a machine-independent scaling ratio
-instead of an absolute ceiling.
+pass with a wide margin post-fix.  Most read the SHAPE, not a time: the same
+input at two sizes, and the ratio of the two readings, which does not depend
+on how fast the machine is.  Each reading is the quickest of three, on the
+thread's own clock with the garbage collector off (``_best``, from
+``tests/unit/test_untrusted_text_cost.py``, which says why).  An absolute
+ceiling with a few times the headroom failed on a slow shared runner with
+linear code (the FortiGate reverse-link took 3 s against 1.5 s), so only the
+two whose post-fix time is tens of times below the ceiling keep one.
 """
 
 from __future__ import annotations
@@ -33,6 +38,7 @@ from netcanon.migration.codecs.fortigate_cli import FortiGateCLICodec
 from netcanon.migration.codecs.juniper_junos import JunosCodec
 from netcanon.models.backup import ConfigRecord
 from netcanon.services.diff import compute_diff
+from tests.unit.test_untrusted_text_cost import _TOO_STEEP, _best
 
 pytestmark = pytest.mark.unit
 
@@ -75,12 +81,18 @@ class TestFortigateLagReverseLinkLinear:
 
     def test_first_pass_reverse_link_is_linear(self) -> None:
         # Pre-fix (O(members x interfaces)): n=8000 ~3 s.  Post-fix ~0.26 s.
-        cfg = _fortigate_lag_config(8000)
-        start = time.perf_counter()
-        intent = FortiGateCLICodec().parse(cfg)
-        elapsed = time.perf_counter() - start
-        assert len(intent.lags) == 8000
-        assert elapsed < 1.5, f"fortigate LAG reverse-link is quadratic ({elapsed:.2f}s)"
+        # Four times the aggregates: about four times the time when
+        # linear, sixteen when quadratic.
+        small, large = _fortigate_lag_config(2000), _fortigate_lag_config(8000)
+        assert len(FortiGateCLICodec().parse(large).lags) == 8000
+
+        def parse(cfg: str) -> object:
+            return FortiGateCLICodec().parse(cfg)
+
+        ratio = _best(parse, large) / _best(parse, small)
+        assert ratio < _TOO_STEEP, (
+            f"fortigate LAG reverse-link scales quadratically (4x count -> {ratio:.1f}x time)"
+        )
 
 
 # ── #31 arista channel-group reverse-link ──────────────────────────────
@@ -101,15 +113,23 @@ class TestAristaChannelGroupLinear:
 
     def test_channel_group_reverse_link_is_linear(self) -> None:
         # Pre-fix (O(D**2) next() rescan): D=16000 ~3.9 s.  Post-fix ~0.19 s.
-        lines = ["hostname sw1"]
-        for i in range(1, 16001):
-            lines += [f"interface Ethernet{i}", f"   channel-group {i} mode active"]
-        cfg = "\n".join(lines) + "\n"
-        start = time.perf_counter()
-        intent = AristaEOSCodec().parse(cfg)
-        elapsed = time.perf_counter() - start
-        assert len(intent.lags) == 16000
-        assert elapsed < 1.5, f"arista channel-group scan is quadratic ({elapsed:.2f}s)"
+        # Four times the ports, as for the FortiGate case above.
+        def config(d: int) -> str:
+            lines = ["hostname sw1"]
+            for i in range(1, d + 1):
+                lines += [f"interface Ethernet{i}", f"   channel-group {i} mode active"]
+            return "\n".join(lines) + "\n"
+
+        small, large = config(4000), config(16000)
+        assert len(AristaEOSCodec().parse(large).lags) == 16000
+
+        def parse(cfg: str) -> object:
+            return AristaEOSCodec().parse(cfg)
+
+        ratio = _best(parse, large) / _best(parse, small)
+        assert ratio < _TOO_STEEP, (
+            f"arista channel-group scan scales quadratically (4x count -> {ratio:.1f}x time)"
+        )
 
 
 # ── #32 junos set-vlans id/name index ──────────────────────────────────
@@ -141,20 +161,15 @@ class TestJunosVlanIndexLinear:
         # VLAN ids cap at 4094 so the absolute time can't blow up — assert the
         # SHAPE instead: doubling the VLAN count must not ~4x the time.
         # Pre-fix ratio ~3.6 (quadratic); post-fix ~2.0 (linear).
-        def parse_v(v: int) -> None:
-            lines = [f"set vlans V{i} vlan-id {i}" for i in range(2, v + 2)]
-            JunosCodec().parse("\n".join(lines) + "\n")
+        def config(v: int) -> str:
+            return "\n".join(f"set vlans V{i} vlan-id {i}" for i in range(2, v + 2)) + "\n"
 
-        def best(v: int) -> float:
-            times = []
-            for _ in range(3):
-                start = time.perf_counter()
-                parse_v(v)
-                times.append(time.perf_counter() - start)
-            return min(times)
+        def parse(cfg: str) -> object:
+            return JunosCodec().parse(cfg)
 
-        parse_v(1500)  # warm up import/JIT caches
-        ratio = best(3000) / best(1500)
+        small, large = config(1500), config(3000)
+        parse(small)  # warm up import/JIT caches
+        ratio = _best(parse, large) / _best(parse, small)
         assert ratio < 3.0, f"junos vlan index scales quadratically (2x count -> {ratio:.1f}x time)"
 
 
@@ -282,19 +297,15 @@ class TestMgmtPlaneServerDedupLinear:
         # Pre-fix O(N**2) in distinct servers; post-fix set-guarded linear.
         # 4x the server count -> ~4x time when linear, ~16x when quadratic;
         # assert well under the quadratic line (machine-independent ratio).
-        def parse_n(n: int) -> None:
+        def config(n: int) -> str:
             lines = ["hostname r"]
             lines += [f"logging host 10.{i // 256 % 256}.{i % 256}.1" for i in range(n)]
-            AristaEOSCodec().parse("\n".join(lines) + "\n")
+            return "\n".join(lines) + "\n"
 
-        def best(n: int) -> float:
-            times = []
-            for _ in range(3):
-                start = time.perf_counter()
-                parse_n(n)
-                times.append(time.perf_counter() - start)
-            return min(times)
+        def parse(cfg: str) -> object:
+            return AristaEOSCodec().parse(cfg)
 
-        best(4000)  # warm up import/JIT caches
-        ratio = best(16000) / best(4000)
-        assert ratio < 8.0, f"arista syslog dedup scales quadratically (4x count -> {ratio:.1f}x time)"
+        small, large = config(4000), config(16000)
+        parse(small)  # warm up import/JIT caches
+        ratio = _best(parse, large) / _best(parse, small)
+        assert ratio < _TOO_STEEP, f"arista syslog dedup scales quadratically (4x count -> {ratio:.1f}x time)"
