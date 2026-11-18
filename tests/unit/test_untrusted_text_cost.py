@@ -80,6 +80,14 @@ would refuse some of them, and a refused text is read quickly whatever
 the code behind it costs.  A reading that is refused all the same is
 an error here, never a time.
 
+Time is not the only cost.  A repeat of a GROUP (``(?:[^"\\\\]|\\\\.)*``,
+``(?:,\\w+)+``) is linear in time and keeps a record of every time round
+until its match ends: an AOS-S ``snmp-server location`` line of a
+megabyte held 194 MB, on a demo instance of 256 MiB, and the clock
+passed it.  So every regex is also read for what it HOLDS for each
+character of the same texts (``_held_on``), by ``tracemalloc``, which a
+busy machine does not move.
+
 Each check is also handed something that is slow, and has to say so.
 """
 
@@ -93,6 +101,7 @@ import pkgutil
 import re
 import sys
 import time
+import tracemalloc
 from collections import Counter
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -110,6 +119,7 @@ from netcanon.migration.device_models import Deployment, MemberSpec, compile_dep
 from netcanon.migration.limits import LimitExceeded
 from netcanon.services.migration_detect import DEFAULT_PROBE_BYTES, detect_codec
 from netcanon.services.migration_pipeline import run_plan_with_models, run_plan_with_overrides
+from netcanon.storage import file_store
 
 pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("no_config_limits")]
 
@@ -418,6 +428,40 @@ def _slow_on(pattern: re.Pattern[str]) -> tuple[str, str, str] | None:
     return None
 
 
+#: The most a search may hold, in bytes, for each character of the
+#: text it reads.  A repeat of one character keeps nothing for each
+#: time round; a repeat of a GROUP keeps a record of every time round
+#: until the match ends -- 50 to 200 bytes a character in CPython, so
+#: hundreds of megabytes for one long line.  Every pattern the product
+#: held fell far to one side of this: under one byte, or over forty.
+_MOST_HELD_PER_CHARACTER = 8.0
+#: The units of a text built to read memory: enough that what a search
+#: holds for each is far above what it holds once.
+_UNITS_HELD = 8000
+
+
+def _held_on(pattern: re.Pattern[str]) -> tuple[float, str, str, str] | None:
+    """The most *pattern* held for each character of a text built for
+    it, with that text's shape; ``None`` where it builds no text.
+
+    Read by ``tracemalloc``, not by a clock: what it counts is the same
+    on every run, however busy the machine."""
+    worst: tuple[float, str, str, str] | None = None
+    for before, unit, after in _shapes(pattern.pattern, pattern.flags):
+        text = before + unit * _UNITS_HELD + after
+        tracemalloc.start()
+        try:
+            for _ in pattern.finditer(text):
+                pass
+            peak = tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+        held = peak / max(len(text), 1)
+        if worst is None or held > worst[0]:
+            worst = (held, before, unit, after)
+    return worst
+
+
 # ---------------------------------------------------------------------------
 # Every regex the product holds
 # ---------------------------------------------------------------------------
@@ -600,6 +644,19 @@ def _in_definitions(root: Path) -> Iterator[tuple[str, str, int]]:
             yield f"{path.relative_to(REPO_ROOT).as_posix()} [{trail}]", pattern, re.MULTILINE
 
 
+#: Patterns that DO hold memory for each character they read, and are
+#: left so, each with what bounds the text they are given.  Keyed by
+#: the pattern.  An entry that no longer holds fails the test below.
+KNOWN_HOLDING: dict[str, str] = {
+    file_store._FILENAME_RE.pattern: (
+        "file_store._FILENAME_RE: a stored file's name, which has to give pieces of the host back to "
+        "find the timestamp.  resolve_path matches no name longer than LONGEST_NAME, the longest name "
+        "NTFS and ext4 hold (test_a_name_no_file_can_have_is_not_matched); the other callers match "
+        "names the file system gave."
+    ),
+}
+
+
 #: Patterns that ARE super-linear and are left so, each with why that
 #: is safe.  Keyed by the pattern, not by where it is.  An entry that
 #: is no longer slow fails the test below, so this cannot go stale.
@@ -719,6 +776,96 @@ class TestEveryRegexTheProductHolds:
     )
     def test_and_it_passes_each_of_them_mended(self, pattern: str, flags: int) -> None:
         assert _slow_on(re.compile(pattern, flags)) is None
+
+    def test_none_holds_memory_for_each_character_it_reads(self) -> None:
+        """What the clock cannot be trusted with.  A repeat of a group is
+        linear in time and keeps a record of every time round: the AOS-S
+        ``snmp-server location`` pattern held 194 MB for a line of a
+        megabyte, and the test above passed it -- until a runner short
+        of memory made it look steep."""
+        found = _every_regex()
+        assert len(found) > 300
+        holding: list[str] = []
+        excused: set[str] = set()
+        for (pattern, flags), where in found.items():
+            if pattern in KNOWN_SLOW:
+                # Each reads data the server ships, and a text built for
+                # it costs its square to read.
+                continue
+            try:
+                compiled = re.compile(pattern, flags)
+            except re.error:
+                continue
+            worst = _held_on(compiled)
+            if worst is None or worst[0] < _MOST_HELD_PER_CHARACTER:
+                continue
+            if pattern in KNOWN_HOLDING:
+                excused.add(pattern)
+                continue
+            held, before, unit, after = worst
+            holding.append(
+                f"{where}: {pattern!r} held {held:.0f} bytes a character on {before!r} + {unit!r} "
+                f"repeated + {after!r}"
+            )
+        assert holding == [], (
+            "these patterns hold memory for every character they read (a repeat of a group: make it "
+            "possessive, *+ or ++, where giving a time round back cannot make a match, or bound the "
+            "text before the match; see the Hard Rule on text nobody vouches for): " + "; ".join(holding)
+        )
+        assert excused == set(KNOWN_HOLDING), "a pattern excused as holding no longer does: drop it"
+
+    @pytest.mark.parametrize(
+        ("pattern", "flags"),
+        [
+            (r'(contact|location)[^\S\n]+(?:"((?:[^"\\\n]|\\.)*)"[^\S\n]*|(\S.*))', re.IGNORECASE),
+            (r"((?:\\[0-9A-F]{2})+)|\\(.)", re.DOTALL),
+            (r"^ntp[ \t]*\r?\n((?:[ \t].*\r?\n)+)", re.MULTILINE),
+            (r"^(?:[a-zA-Z0-9](?:[a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)*"
+             r"[a-zA-Z0-9](?:[a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?$", 0),
+        ],
+        ids=["a quoted value", "a run of escapes", "the lines of a block", "the labels of a name"],
+    )
+    def test_the_memory_check_can_fail(self, pattern: str, flags: int) -> None:
+        """Each is a pattern this codebase had."""
+        worst = _held_on(re.compile(pattern, flags))
+        assert worst is not None and worst[0] >= _MOST_HELD_PER_CHARACTER, worst
+
+    @pytest.mark.parametrize(
+        ("pattern", "flags"),
+        [
+            (r'(contact|location)[^\S\n]+(?:"((?:[^"\\\n]|\\.)*+)"[^\S\n]*|(\S.*))', re.IGNORECASE),
+            (r"((?:\\[0-9A-F]{2})++)|\\(.)", re.DOTALL),
+            (r"^ntp[ \t]*\r?\n((?:[ \t].*\r?\n)++)", re.MULTILINE),
+            (r"^(?:[a-zA-Z0-9](?:[a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)*+"
+             r"[a-zA-Z0-9](?:[a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?$", 0),
+        ],
+        ids=["a quoted value", "a run of escapes", "the lines of a block", "the labels of a name"],
+    )
+    def test_and_passes_each_of_them_possessive(self, pattern: str, flags: int) -> None:
+        worst = _held_on(re.compile(pattern, flags))
+        assert worst is not None and worst[0] < _MOST_HELD_PER_CHARACTER, worst
+
+    def test_a_name_no_file_can_have_is_not_matched(self, tmp_path: Path) -> None:
+        """What bounds the one pattern in ``KNOWN_HOLDING``: a name from
+        a request's path, of the stored form and a million characters
+        long, was matched, and held 87 bytes for each of them."""
+        store = file_store.FileConfigStore(tmp_path)
+
+        def name_of(pieces: int) -> str:
+            return "Cisco_" + "h_" * pieces + "20260101_000000.cfg"
+
+        # The stored form: matched where it is not too long.
+        assert file_store._FILENAME_RE.match(name_of(3))
+        name = name_of(500_000)
+        tracemalloc.start()
+        try:
+            with pytest.raises(FileNotFoundError) as caught:
+                store.resolve_path(name)
+            peak = tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+        assert peak < len(name) // 10, peak
+        assert len(str(caught.value)) < 2 * file_store.LONGEST_NAME
 
     def test_a_text_is_built_from_the_pattern_it_is_for(self) -> None:
         """A run of spaces from the first character never gets past

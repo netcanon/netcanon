@@ -618,7 +618,22 @@ tests use these exclusively — never CSS classes or element structure.  See
   `Uniques` (beside `GrowingIndex`), or keep a set beside the list.  The
   test module reads the source for that idiom, and a new one fails
   until it is mended or listed there with the bound that makes it
-  harmless.  None of this is about what a config EXPANDS to (`1-4094`
+  harmless.  And time is not the only cost: **a repeat of a GROUP
+  keeps a record of every time round** until its match ends
+  (`(?:[^"\\]|\\.)*` inside quotes, `(?:,\w+)+`, `(?:[ \t].*\n)+`), 50
+  to 200 bytes a character in CPython, where a repeat of one character
+  class keeps none.  Its time is linear, so the clock passed it: an
+  AOS-S `snmp-server location "` and a megabyte held 194 MB, on a demo
+  instance of 256 MiB -- found only when a runner short of memory made
+  it look steep.  Make such a repeat possessive (`*+`, `++`) where
+  giving a time round back cannot make a match, and show that it
+  cannot on every short text there is; or bound the text before the
+  match (`LONGEST_NAME` in `netcanon/storage/file_store.py`).  The
+  same module reads what every regex HOLDS for each character of the
+  texts it builds (`_held_on`), by `tracemalloc`, which a busy machine
+  does not move; a pattern that holds and is bounded goes in
+  `KNOWN_HOLDING` with its bound.  None of this is about what a
+  config EXPANDS to (`1-4094`
   is seven bytes) or the product of two kinds of stanza that grow
   together: those are counted and limited, by the rule after this
   one.  When you find a

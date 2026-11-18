@@ -209,9 +209,11 @@ _NAMESERVER_RE = re.compile(
 #: A body line is ``[ \t].*`` -- one space or tab, then the rest -- and
 #: not ``[ \t]+.*``: the two accept the same lines, but with ``+`` a
 #: long indent that is not followed by a newline is split between the
-#: two every way there is, and costs its square.
+#: two every way there is, and costs its square.  The repeat of body
+#: lines is possessive (``++``): a repeat of a group keeps a record of
+#: every time round, and nothing follows it to need a line given back.
 _NTP_BLOCK_RE = re.compile(
-    r"^ntp[ \t]*\r?\n((?:[ \t].*\r?\n)+)", re.IGNORECASE | re.MULTILINE,
+    r"^ntp[ \t]*\r?\n((?:[ \t].*\r?\n)++)", re.IGNORECASE | re.MULTILINE,
 )
 #: The optional ``vrf <name>`` infix precedes the address on IOS-XR
 #: (``server vrf MGMT 10.11.23.7``); without it the ``vrf`` keyword was

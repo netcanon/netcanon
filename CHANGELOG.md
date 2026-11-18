@@ -28,6 +28,28 @@ timestamp if your timezone matters for an audit.
 
 ### Security
 
+- **A long quoted value no longer holds memory for each of its
+  characters.**  Python's `re` keeps a record of every time a
+  group's repeat goes round until the match ends, some 50 to 200
+  bytes a character, and a value between quotes is such a repeat
+  (`(?:[^"\\]|\\.)*`).  An AOS-S `snmp-server location` line of a
+  megabyte held 194 MB to parse -- the demo instance has 256 MiB,
+  and takes a body of two -- and so did, at 50 to 180 bytes a
+  character, the AOS-S DHCP pool and port-list headers, the RouterOS
+  `key="value"` reader, its `[ find name=... ]` lookups and its run
+  of hex escapes, the IOS XR `ntp` block, and the host validator.
+  The time each took is linear, so the cost tests passed them; it
+  was found when a busy runner, short of memory, made one look
+  steep.  Each repeat is possessive now (`*+`, `++`), which keeps
+  nothing for each time round, and each pattern matches what it
+  matched on every text of an exhaustive set of short ones.  A
+  stored file's name, whose pattern has to give pieces back, is not
+  matched past 255 characters.  Guarded by
+  `tests/unit/test_untrusted_text_cost.py`, which now reads what
+  every regex the product holds keeps for each character of a text
+  built for it, by `tracemalloc`; a pattern that holds is listed with
+  what bounds its text (`KNOWN_HOLDING`).
+
 - **A Cisco type 6 password is no longer written as a password.**
   The Cisco parsers keep a secret's type number in front of it, and
   the policy that decides where a local user's secret may go knew

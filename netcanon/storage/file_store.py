@@ -91,6 +91,13 @@ _FILENAME_RE = re.compile(
 )
 _TS_FORMAT = "%Y%m%d_%H%M%S"
 
+#: The longest name a stored file can have: what NTFS and ext4 allow
+#: for one name.  A longer one is no stored file, and is not matched:
+#: :data:`_FILENAME_RE` has to give pieces of the host back to find the
+#: timestamp, so it keeps a record of every ``_`` piece it takes, and a
+#: name from a request's path is as long as the request makes it.
+LONGEST_NAME = 255
+
 #: Upper bound on the byte length of a single saved configuration file.
 #: 50 MB is well above the largest real-capture in the corpus (FortiGate
 #: physical FG-100E at ~35K lines / ~1 MB) but small enough to flag a
@@ -306,9 +313,9 @@ class FileConfigStore(BaseConfigStore):
             FileNotFoundError: If the filename does not match the expected
                 pattern, or if the file is not found in either location.
         """
-        m = _FILENAME_RE.match(filename)
+        m = _FILENAME_RE.match(filename) if len(filename) <= LONGEST_NAME else None
         if not m:
-            raise FileNotFoundError(f"Config not found: {filename!r}")
+            raise FileNotFoundError(f"Config not found: {filename[:LONGEST_NAME]!r}")
 
         storage_root = self._dir.resolve()
 

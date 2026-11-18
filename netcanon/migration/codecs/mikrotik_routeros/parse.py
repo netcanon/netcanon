@@ -369,7 +369,7 @@ _KV_RE = re.compile(
     ([\w\-]+)             # key
     =
     (                     # value:
-        "(?:\\.|[^"\\])*"  #  double-quoted string (spans \" / \\ escapes), OR
+        "(?:\\.|[^"\\])*+" #  double-quoted string (spans \" / \\ escapes), OR
       | [^\s]+            #   bare token (no spaces)
     )
     """,
@@ -402,7 +402,9 @@ def _parse_kv(line: str) -> dict[str, str]:
 #: "Scripting" (https://help.mikrotik.com/docs/spaces/ROS/pages/47579229/Scripting):
 #: ``\xx`` is "a print character from hex value.  Hex numbers should
 #: use capital letters" -- so ``\a`` is the bell and ``\A1`` a byte.
-_AN_ESCAPE = re.compile(r"((?:\\[0-9A-F]{2})+)|\\(.)", re.DOTALL)
+#: The run is possessive (``++``): a repeat of a group keeps a record
+#: of every time round, and nothing after the run needs one given back.
+_AN_ESCAPE = re.compile(r"((?:\\[0-9A-F]{2})++)|\\(.)", re.DOTALL)
 
 #: The escapes of a letter, from the same table: ``\n``, ``\r``,
 #: ``\t``, ``\v``, ``\f``, ``\a`` (bell), ``\b`` (backspace) and ``\_``
@@ -469,12 +471,12 @@ def _unescape(value: str) -> str:
 # accept both forms on the parse side so round-trips don't drop the
 # row.  Either value may be quoted (``[ find name="ge-0/0/1 x" ]``):
 # group 1 is a string, read through :func:`_unescape`, group 2 a bare
-# value.
+# value.  The string's repeat is possessive, as :data:`_KV_RE`'s is.
 _FIND_DEFAULT_NAME_RE = re.compile(
-    r'\[\s*find\s+default-name=(?:"((?:\\.|[^"\\])*)"|(\S+?))\s*\]'
+    r'\[\s*find\s+default-name=(?:"((?:\\.|[^"\\])*+)"|(\S+?))\s*\]'
 )
 _FIND_NAME_RE = re.compile(
-    r'\[\s*find\s+name=(?:"((?:\\.|[^"\\])*)"|(\S+?))\s*\]'
+    r'\[\s*find\s+name=(?:"((?:\\.|[^"\\])*+)"|(\S+?))\s*\]'
 )
 
 

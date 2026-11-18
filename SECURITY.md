@@ -648,7 +648,7 @@ case is known, and is in the list below), or code that is slow on a shape
 the search does not build; the second to fifth shapes above were each found
 after an earlier version of the search had passed.
 
-**Three more were mended after those five.**  None changes an output: every
+**More were mended after those five.**  None changes an output: every
 committed capture parses, renders and translates onto every codec as it did,
 and so does every text built to reach the mended lines, with repeats in it
 and its values out of order.
@@ -689,6 +689,21 @@ and its values out of order.
   built from one shared tuple of ints, so an id on a port costs the 8 bytes
   of its place in the list where it cost 38; and a membership costs some 45
   bytes while it is stamped, where it cost 800.
+* **A repeat of a group, which holds memory for every time round.**
+  Python's `re` keeps a record of each time a group's repeat goes round
+  (`(?:[^"\\]|\\.)*` inside quotes, `(?:,\w+)+`, `(?:[ \t].*\n)+`) until the
+  match ends -- 50 to 200 bytes for each character it takes -- where a
+  repeat of one character class keeps none.  Its time is linear, so no
+  clock found it: an AOS-S `snmp-server location` line of a megabyte held
+  194 MB to parse, on a demo instance of 256 MiB.  The patterns that had
+  it, in the AOS-S, RouterOS and IOS XR parsers and the host validator,
+  are possessive now (`*+`, `++`), hold nothing for each character, and
+  match what they matched on every text of an exhaustive set of short
+  ones.  The name of a stored file, whose pattern has to give pieces
+  back, is not matched past 255 characters, the longest name NTFS and
+  ext4 hold.  `tests/unit/test_untrusted_text_cost.py` reads what every
+  regex holds for each character of the texts it builds, by
+  `tracemalloc`, which a busy machine does not move.
 
 **What a request may make, and for how long.**  Two more things were
 measured and left by the changes above, and are closed now: what a config

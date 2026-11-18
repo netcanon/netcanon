@@ -395,7 +395,11 @@ the source, compiled patterns and pattern-shaped strings a module
 keeps, patterns in the shipped device definitions — it builds texts
 from that pattern's own structure (what it needs before one of its
 repeats, then a run that repeat accepts, then something the rest
-refuses) and reads the time at growing sizes.  And it times every
+refuses) and reads the time at growing sizes -- and, on the same
+texts, what the pattern HOLDS for each character, since a repeat of
+a group is linear in time and keeps a record of every time round (an
+AOS-S line of a megabyte held 194 MB, and no clock saw it).  And it
+times every
 public codec's `probe` and `parse` on a real capture with a run put
 into it: of empty lines, of lines that go on, of white space inside
 each of its own lines.  One shape none of those texts has is a config

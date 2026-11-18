@@ -146,13 +146,17 @@ _SNMP_COMMUNITY_LINE_RE = re.compile(
 # both (HPE prints ``snmp-server contact "IT" location "1OG"``).  A
 # quoted value ends at the quote no backslash escapes (as ``_unquote``
 # reads one) and the next keyword may follow; a bare one is the rest of
-# the line, as before.
+# the line, as before.  The repeat inside the quotes is possessive
+# (``*+``): a repeat of a group keeps a record of every time round
+# until the match ends, and one long quoted value held some 180 bytes
+# for each of its characters.  Giving a character back cannot make a
+# match here: the closing quote is a quote no backslash escapes.
 _SNMP_SYSTEM_RE = re.compile(
     r'^snmp-server[^\S\n]+(?=(?:contact|location)[^\S\n])', re.IGNORECASE,
 )
 _SNMP_SYSTEM_FIELD_RE = re.compile(
     r'(contact|location)[^\S\n]+'
-    r'(?:"((?:[^"\\\n]|\\.)*)"[^\S\n]*|(\S.*))',
+    r'(?:"((?:[^"\\\n]|\\.)*+)"[^\S\n]*|(\S.*))',
     re.IGNORECASE,
 )
 # SNMPv3 user grammar on Aruba AOS-S (observed on 2930F/3810M):
@@ -529,8 +533,10 @@ _OOBM_HEADER_RE = re.compile(r"^oobm[ \t]*$", re.IGNORECASE)
 #: :data:`_IFACE_HEADER_RE` does not take (a range, ``interface 1-4``,
 #: it does).  Either is read as a context for the ports it names
 #: (:func:`_parse_port_list`), and no record is named after the list.
+#: The repeat of ``,<port>`` is possessive: a port given back leaves a
+#: character no end of the line takes.
 _PORT_LIST_HEADER_RE = re.compile(
-    r"^interface[ \t]+([A-Za-z0-9][A-Za-z0-9./\-]*(?:,[A-Za-z0-9][A-Za-z0-9./\-]*)+)[ \t]*$",
+    r"^interface[ \t]+([A-Za-z0-9][A-Za-z0-9./\-]*(?:,[A-Za-z0-9][A-Za-z0-9./\-]*)++)[ \t]*$",
     re.IGNORECASE,
 )
 
@@ -599,9 +605,10 @@ _MEMBER_BLOCK_RE = re.compile(r"^member[ \t]+\S+[ \t]*$", re.IGNORECASE)
 #: name is quoted, as the switch prints it, or a word.  What follows
 #: the name on the line is a statement of the pool, given from the top
 #: as the CLI takes a context's command with the context's words before
-#: it; the context is not entered then.
+#: it; the context is not entered then.  The quoted name's repeat is
+#: possessive, as :data:`_SNMP_SYSTEM_FIELD_RE`'s is, and for its reason.
 _DHCP_POOL_HEADER_RE = re.compile(
-    r'^dhcp-server[ \t]+pool[ \t]+("(?:[^"\\]|\\.)*"|[^"\s]\S*)(?:[ \t]+(\S.*))?$',
+    r'^dhcp-server[ \t]+pool[ \t]+("(?:[^"\\]|\\.)*+"|[^"\s]\S*)(?:[ \t]+(\S.*))?$',
     re.IGNORECASE,
 )
 

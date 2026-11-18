@@ -11,9 +11,11 @@ import ipaddress
 import re
 
 # RFC-1123 hostname: labels of 1-63 alphanumeric/hyphen chars, not starting
-# or ending with a hyphen, separated by dots.
+# or ending with a hyphen, separated by dots.  The repeat of labels is
+# possessive (``*+``): a repeat of a group keeps a record of every time
+# round, and a label given back leaves a dot the last label cannot take.
 HOSTNAME_RE = re.compile(
-    r"^(?:[a-zA-Z0-9](?:[a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)*"
+    r"^(?:[a-zA-Z0-9](?:[a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)*+"
     r"[a-zA-Z0-9](?:[a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?$"
 )
 
