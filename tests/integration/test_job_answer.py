@@ -298,12 +298,14 @@ class _Handed:
 
 class TestAsTheEndpointsSendIt:
     @pytest.fixture(scope="class")
-    def client(self):
+    @classmethod
+    def client(cls):
         with TestClient(create_app(Settings())) as c:
             yield c
 
     @pytest.fixture(scope="class")
-    def handed(self):
+    @classmethod
+    def handed(cls):
         between = _Handed(create_app(Settings()))
         with TestClient(between) as c:
             between.client = c

@@ -708,7 +708,8 @@ class TestStandalone2930FOntoStacked2930M:
     enabled, one unit.  Every one of the 52 ports has a place."""
 
     @pytest.fixture(scope="class")
-    def job(self):
+    @classmethod
+    def job(cls):
         return run_plan_with_models(
             AOSS, AOSS, CAPTURE_2930F, SOURCE_2930F_48G, TARGET_2930M_48G,
         )
@@ -774,7 +775,8 @@ class TestOntoASmallerSwitch:
     rendered under any name."""
 
     @pytest.fixture(scope="class")
-    def job(self):
+    @classmethod
+    def job(cls):
         return run_plan_with_models(
             AOSS, AOSS, CAPTURE_2930F, SOURCE_2930F_48G, TARGET_2930M_24G,
         )
@@ -893,7 +895,8 @@ class TestWrongSourceModel:
     that model."""
 
     @pytest.fixture(scope="class")
-    def job(self):
+    @classmethod
+    def job(cls):
         return run_plan_with_models(
             AOSS, AOSS, CAPTURE_2930F,
             _device("standalone", {"model": "JL253A"}), TARGET_2930M_48G,
@@ -1155,7 +1158,8 @@ class TestAStackOnBothSides:
     on a single switch."""
 
     @pytest.fixture(scope="class")
-    def job(self):
+    @classmethod
+    def job(cls):
         return run_plan_with_models(AOSS, AOSS, _VSF_FABRIC, VSF_PAIR, STACK_PAIR)
 
     def test_every_used_port_of_both_members_has_a_place(self, job) -> None:
@@ -1585,7 +1589,8 @@ class TestTheListCheckCanFail:
     calls between two AOS-S configs -- handed each thing it is for."""
 
     @pytest.fixture(scope="class")
-    def job(self):
+    @classmethod
+    def job(cls):
         return run_plan_with_models(AOSS, AOSS, _VSF_FABRIC, VSF_PAIR, STACK_PAIR)
 
     def test_a_good_job_passes(self, job) -> None:
@@ -6636,7 +6641,8 @@ class TestALaggMemberHasARecord:
     it, as any port with an interface is."""
 
     @pytest.fixture(scope="class")
-    def devices(self):
+    @classmethod
+    def devices(cls):
         return _profile(_PROTECTLI), _profile(_CCR2004)
 
     def test_each_member_has_a_record(self) -> None:
@@ -6733,7 +6739,8 @@ class TestAPortTheConfigHasNoInterfaceFor:
     ``TestEveryPlacedPortIsFoundByItsHardware`` has what it is now.)"""
 
     @pytest.fixture(scope="class")
-    def devices(self):
+    @classmethod
+    def devices(cls):
         return _profile(_PROTECTLI), _profile(_CCR2004)
 
     def test_under_the_mappings_name_it_needs_no_line(self, devices) -> None:
