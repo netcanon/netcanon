@@ -1255,6 +1255,12 @@ class TestTheDemosProofByBehaviour:
         monkeypatch.setenv("KEY", "the-key")
         monkeypatch.setattr(urllib.request, "urlopen", through_the_app)
         monkeypatch.setattr(helpers, "run_plan_with_checked_names", counted)
+        # The seconds are an instance's, and were measured on one (the
+        # budget's table).  Here the three take their turns on whatever
+        # runner this is, and on a busy one the third ran out of small's
+        # seconds waiting for the two before it.  What this proves is
+        # that they took turns, and that each was answered.
+        monkeypatch.setitem(L.PROFILES, "small", replace(L.SMALL, seconds=600.0))
         exec(compile(commands, "deploy/VERIFY.md proof 15", "exec"), {})
         assert capsys.readouterr().out.splitlines() == expected
         assert (seen["calls"], seen["most"]) == (3, 1), "three at once were not worked on one at a time"
