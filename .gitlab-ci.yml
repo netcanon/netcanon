@@ -19,7 +19,7 @@
 # The signer identity (cosign keyless, GitLab.com OIDC) is the pipeline FILE
 # at the tag -- one identity for the whole file, so product and demo
 # signatures differ only by their tag (`refs/tags/v...` / `refs/tags/demo-v...`):
-#   --certificate-identity 'https://gitlab.com/<GITLAB_NAMESPACE>/netcanon//.gitlab-ci.yml@refs/tags/<tag>'
+#   --certificate-identity 'https://gitlab.com/netcanon/netcanon//.gitlab-ci.yml@refs/tags/<tag>'
 #   --certificate-oidc-issuer https://gitlab.com
 # The double slash is GitLab's (project path, then the file).  UNVERIFIED: the
 # exact SAN of a TAG pipeline's certificate; the self-verify steps below check
@@ -39,7 +39,7 @@
 #   - protected tags `v*` and `demo-v*`          (a protected variable reaches
 #     protected refs only)
 #   - a PyPI Trusted Publisher for project `netcanon`: GitLab namespace
-#     <GITLAB_NAMESPACE>, project `netcanon`, top-level pipeline file
+#     `netcanon`, project `netcanon`, top-level pipeline file
 #     `.gitlab-ci.yml`, environment `pypi`
 #   - the pins under "Fill before the first run" below.
 
@@ -132,9 +132,9 @@ default:
 # and upload it with a token that can write packages, read from a file of
 # one line (`PRIVATE-TOKEN: <token>`) rather than typed on a command line:
 #   curl --fail --header @<header-file> --upload-file cosign-linux-amd64 \
-#     "https://gitlab.com/api/v4/projects/<GITLAB_NAMESPACE>%2Fnetcanon/packages/generic/cosign/<version>/cosign-linux-amd64"
+#     "https://gitlab.com/api/v4/projects/netcanon%2Fnetcanon/packages/generic/cosign/<version>/cosign-linux-amd64"
 #   curl --fail --header @<header-file> --upload-file syft_<version>_linux_amd64.tar.gz \
-#     "https://gitlab.com/api/v4/projects/<GITLAB_NAMESPACE>%2Fnetcanon/packages/generic/syft/<version>/syft_<version>_linux_amd64.tar.gz"
+#     "https://gitlab.com/api/v4/projects/netcanon%2Fnetcanon/packages/generic/syft/<version>/syft_<version>_linux_amd64.tar.gz"
 # UNVERIFIED: that URL scheme as GitLab.com serves it (it is the one GitLab's
 # generic-package page documents, for upload and download alike), and that a
 # tag pipeline's job token may read its own project's packages.

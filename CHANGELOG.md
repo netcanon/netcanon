@@ -694,9 +694,9 @@ timestamp if your timezone matters for an audit.
   publishes from GitHub until the variable is set there.
   `deploy/VERIFY.md`, `SECURITY.md`, `make verify-bundle` and the
   landing page accept either leg's identity, each exactly; the GitLab
-  project path is the placeholder `<GITLAB_NAMESPACE>` until the
-  project exists, which no GitLab path can match, and the landing
-  page's publish check fails while it still prints it.  The cosign and
+  project path is `netcanon/netcanon`, in a GitLab.com group the
+  project holds, and the landing page's publish check fails if it
+  prints the placeholder that path replaced.  The cosign and
   syft versions and checksums are left empty, and the jobs that sign
   refuse to start until they are pinned; the two binaries are read from
   that project's own package registry, never from github.com, so an

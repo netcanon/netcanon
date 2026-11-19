@@ -7,12 +7,13 @@ COMPOSE := docker compose --env-file demo.env
 # demo-v<semver> tag whose pipeline signed it (the cosign identity is the
 # workflow file AT that tag, so it cannot be inferred from the bundle).
 # REPO is the GitHub release leg's repository, GITLAB_REPO the GitLab.com
-# leg's project path -- a placeholder until that project exists: no GitLab
-# path can contain `<`, so nothing verifies against it in the meantime.
+# leg's project path, in a GitLab.com group the project holds; nothing has
+# been published by that leg yet, so nothing verifies against it until a
+# release is.
 BUNDLE  ?= .
 DEMO_TAG ?=
 REPO    ?= netcanon/netcanon
-GITLAB_REPO ?= <GITLAB_NAMESPACE>/netcanon
+GITLAB_REPO ?= netcanon/netcanon
 
 # The directory Caddy actually serves. NOT the tracked ../frontend: rendering the
 # filled whitepaper over the tracked template left the host's git tree

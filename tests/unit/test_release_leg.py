@@ -14,8 +14,8 @@ forges publishes from the one whose switch is set.  What this module holds:
   (the Python base image, the landing page's check, the bundle's files and
   the whitepaper's values), so neither drifts from the other unseen;
 * every document that prints the GitHub signer identity prints the GitLab
-  one beside it, exactly, and the placeholder for the GitLab project path is
-  in a known set of files.
+  one beside it, exactly, and the placeholder the GitLab project path
+  replaced is named only where a check refuses it.
 
 Each check is a function over the parsed text, and each is handed a text with
 the defect it is for and has to fail (the ``*_fails_*`` tests).
@@ -53,18 +53,13 @@ GATED_WORKFLOWS = (
 PUBLISHING_PERMISSIONS = {"attestations", "contents", "id-token", "packages", "pages"}
 
 PLACEHOLDER = "GITLAB_NAMESPACE"
-#: Every tracked file that prints the GitLab namespace placeholder.  When the
-#: GitLab.com project exists, the placeholder is replaced in each, and this
-#: set becomes the one file that names it: this module.
+#: Every tracked file that names the GitLab namespace placeholder.  The
+#: project's GitLab.com group exists and every document prints its path, so
+#: what names the placeholder is the landing page's publish check, on each
+#: leg, which fails a page that prints it again -- and this module.
 PLACEHOLDER_FILES = {
     ".github/workflows/pages.yml",
     ".gitlab-ci.yml",
-    "CHANGELOG.md",
-    "SECURITY.md",
-    "deploy/Makefile",
-    "deploy/VERIFY.md",
-    "docs/IDENTITY.md",
-    "site/index.html",
     "tests/unit/test_release_leg.py",
 }
 
@@ -669,10 +664,10 @@ def test_both_legs_fill_every_value_the_whitepaper_leaves_for_the_build() -> Non
 _VERB = re.compile(r"cosign (verify-blob|verify-attestation|verify)\b")
 _ISSUER = re.compile(r"--certificate-oidc-issuer[ =](https://[A-Za-z0-9./-]+)")
 _IDENTITY = re.compile(r"--certificate-identity(-regexp)?[ =]['\"]?([^'\"\s]+)")
-#: The GitLab identity as each document spells it: the placeholder (escaped
-#: in HTML) or the Makefile's variable, then the pipeline file at a tag.
+#: The GitLab identity as each document spells it: the project's path or the
+#: Makefile's variable, then the pipeline file at a tag.
 _GITLAB_IDENTITY = re.compile(
-    r"https://gitlab\.com/(?:<GITLAB_NAMESPACE>/netcanon|&lt;GITLAB_NAMESPACE&gt;/netcanon"
+    r"https://gitlab\.com/(?:netcanon/netcanon"
     r"|\$\(GITLAB_REPO\))//\.gitlab-ci\.yml@refs/tags/\S+$"
 )
 _DOCUMENTS = ("SECURITY.md", "deploy/VERIFY.md", "deploy/Makefile", "site/index.html")
@@ -722,7 +717,7 @@ def test_each_document_prints_the_gitlab_identity_beside_the_github_one(rel: str
 def test_the_twin_check_fails_on_each_defect() -> None:
     gh = ("cosign verify x \\\n --certificate-identity 'https://github.com/a/b/.github/"
           "workflows/w.yml@refs/tags/v1' \\\n --certificate-oidc-issuer " + _GITHUB_ISSUER + "\n")
-    gl = ("cosign verify y \\\n --certificate-identity 'https://gitlab.com/<GITLAB_NAMESPACE>"
+    gl = ("cosign verify y \\\n --certificate-identity 'https://gitlab.com/netcanon"
           "/netcanon//.gitlab-ci.yml@refs/tags/v1' \\\n --certificate-oidc-issuer "
           + _GITLAB_ISSUER + "\n")
     assert twin_problems(gh + gl) == []
@@ -733,7 +728,7 @@ def test_the_twin_check_fails_on_each_defect() -> None:
     assert any("another shape" in p for p in twin_problems(
         gh + gl.replace("//.gitlab-ci.yml", "/.gitlab-ci.yml")))
     assert any("another shape" in p for p in twin_problems(
-        gh + gl.replace("<GITLAB_NAMESPACE>/netcanon", "someone/netcanon")))
+        gh + gl.replace("gitlab.com/netcanon/netcanon", "gitlab.com/someone/netcanon")))
 
 
 def gitlab_self_verify_problems(text: str) -> list[str]:

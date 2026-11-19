@@ -1394,12 +1394,13 @@ provenance can verify each:
   pipeline file at the exact tag (the double slash is GitLab's: project
   path, then file):
   ```
-  cosign verify registry.gitlab.com/<GITLAB_NAMESPACE>/netcanon@sha256:<digest> \
-      --certificate-identity 'https://gitlab.com/<GITLAB_NAMESPACE>/netcanon//.gitlab-ci.yml@refs/tags/vX.Y.Z' \
+  cosign verify registry.gitlab.com/netcanon/netcanon@sha256:<digest> \
+      --certificate-identity 'https://gitlab.com/netcanon/netcanon//.gitlab-ci.yml@refs/tags/vX.Y.Z' \
       --certificate-oidc-issuer https://gitlab.com
   ```
-  `<GITLAB_NAMESPACE>` is a placeholder until that project exists; no
-  GitLab path can contain `<`, so nothing verifies against it meanwhile.
+  The `netcanon` group on GitLab.com is the project's own, so no one
+  else can sign under that path, and nothing has been published by
+  this leg yet: until a release is, nothing verifies against it.
   Each leg builds its own image, so expect the digests to differ: verify
   each registry's digest against its own leg's identity, exactly, never
   with a regexp spanning both.
@@ -1591,7 +1592,7 @@ re-run CI on that ref first).  See blind-audit `3ec11f3` (T0-4).
 | GHCR — `ghcr.io/netcanon/netcanon` | ✅ canonical | ✅ keyless via Sigstore + GitHub OIDC | ✅ SPDX JSON via syft |
 | Docker Hub — `docker.io/netcanon/netcanon` | ✅ same bytes (mirror) | ❌ unsigned | ❌ no attestation |
 | PyPI — `pip install netcanon` | n/a | ✅ Trusted Publishing (OIDC) | n/a |
-| GitLab.com leg — `registry.gitlab.com/<GITLAB_NAMESPACE>/netcanon` (not live: the project does not exist yet) | ✅ built by that leg (its own digest) | ✅ keyless via Sigstore + GitLab.com OIDC | ✅ SPDX JSON via syft |
+| GitLab.com leg — `registry.gitlab.com/netcanon/netcanon` (not live: nothing has been published by this leg) | ✅ built by that leg (its own digest) | ✅ keyless via Sigstore + GitLab.com OIDC | ✅ SPDX JSON via syft |
 | GitLab.com leg — release files in the project's generic package registry (not live) | n/a | ❌ unsigned (the MSI is not code-signed on either leg); the demo bundle's `SHA256SUMS` is signed | n/a |
 
 Same image manifest is pushed to both registries from the same

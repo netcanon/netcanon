@@ -76,11 +76,11 @@ which publishes only while that project's `RELEASE_LEG` variable is `on`) is
 built, pushed and signed there, under GitLab.com's OIDC identity:
 
 ```bash
-DIGEST=$(docker buildx imagetools inspect registry.gitlab.com/<GITLAB_NAMESPACE>/netcanon:X.Y.Z \
+DIGEST=$(docker buildx imagetools inspect registry.gitlab.com/netcanon/netcanon:X.Y.Z \
   --format '{{json .Manifest}}' | jq -r .digest)
 
-cosign verify registry.gitlab.com/<GITLAB_NAMESPACE>/netcanon@sha256:${DIGEST#sha256:} \
-    --certificate-identity 'https://gitlab.com/<GITLAB_NAMESPACE>/netcanon//.gitlab-ci.yml@refs/tags/vX.Y.Z' \
+cosign verify registry.gitlab.com/netcanon/netcanon@sha256:${DIGEST#sha256:} \
+    --certificate-identity 'https://gitlab.com/netcanon/netcanon//.gitlab-ci.yml@refs/tags/vX.Y.Z' \
     --certificate-oidc-issuer https://gitlab.com
 ```
 
@@ -88,8 +88,9 @@ Notes:
 
 - The identity is the pipeline **file** at the exact tag. The double slash is
   GitLab's: the project path, then the file.
-- `<GITLAB_NAMESPACE>` is a placeholder until the GitLab.com project exists. No
-  GitLab path can contain `<`, so nothing verifies against it in the meantime.
+- The `netcanon` group on GitLab.com is the project's own, so no one else can
+  sign under that path. Nothing has been published by this leg yet, so nothing
+  verifies against it until a release is.
 - Each leg builds its own image, so the two digests differ. Verify a GHCR digest
   against the GitHub identity and a `registry.gitlab.com` digest against the
   GitLab one — each exactly, never a regexp that spans both.
@@ -124,12 +125,12 @@ Notes:
   (`refs/tags/demo-v…` here, `refs/tags/v…` for the product):
 
   ```bash
-  cosign verify registry.gitlab.com/<GITLAB_NAMESPACE>/netcanon/netcanon-demo-warden@sha256:<digest> \
-      --certificate-identity 'https://gitlab.com/<GITLAB_NAMESPACE>/netcanon//.gitlab-ci.yml@refs/tags/demo-v0.1.0' \
+  cosign verify registry.gitlab.com/netcanon/netcanon/netcanon-demo-warden@sha256:<digest> \
+      --certificate-identity 'https://gitlab.com/netcanon/netcanon//.gitlab-ci.yml@refs/tags/demo-v0.1.0' \
       --certificate-oidc-issuer https://gitlab.com
 
-  cosign verify registry.gitlab.com/<GITLAB_NAMESPACE>/netcanon/netcanon-demo-warden-shim@sha256:<digest> \
-      --certificate-identity 'https://gitlab.com/<GITLAB_NAMESPACE>/netcanon//.gitlab-ci.yml@refs/tags/demo-v0.1.0' \
+  cosign verify registry.gitlab.com/netcanon/netcanon/netcanon-demo-warden-shim@sha256:<digest> \
+      --certificate-identity 'https://gitlab.com/netcanon/netcanon//.gitlab-ci.yml@refs/tags/demo-v0.1.0' \
       --certificate-oidc-issuer https://gitlab.com
   ```
 - Demo tags are `demo-v<major>.<minor>.<patch>`. The workflow's ref guard refuses
@@ -162,7 +163,7 @@ one that verified):
 ```bash
 cosign verify-blob SHA256SUMS \
     --bundle SHA256SUMS.cosign.bundle \
-    --certificate-identity 'https://gitlab.com/<GITLAB_NAMESPACE>/netcanon//.gitlab-ci.yml@refs/tags/demo-v0.1.0' \
+    --certificate-identity 'https://gitlab.com/netcanon/netcanon//.gitlab-ci.yml@refs/tags/demo-v0.1.0' \
     --certificate-oidc-issuer https://gitlab.com
 ```
 
