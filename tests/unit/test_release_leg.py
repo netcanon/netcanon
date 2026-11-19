@@ -735,8 +735,8 @@ def gitlab_self_verify_problems(text: str) -> list[str]:
     """The pipeline verifies what it signed against the identity the documents print."""
     code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
     allowed = {
-        '"https://gitlab.com/${CI_PROJECT_PATH}//.gitlab-ci.yml@refs/tags/${CI_COMMIT_TAG}"',
-        '"https://gitlab.com/${CI_PROJECT_PATH}//.gitlab-ci.yml@refs/tags/${pinned}"',
+        '"https://gitlab.com/netcanon/netcanon//.gitlab-ci.yml@refs/tags/${CI_COMMIT_TAG}"',
+        '"https://gitlab.com/netcanon/netcanon//.gitlab-ci.yml@refs/tags/${pinned}"',
         '"$identity"',
     }
     problems = []
@@ -747,7 +747,7 @@ def gitlab_self_verify_problems(text: str) -> list[str]:
         problems.append("nothing is verified")
     problems += [f"identity {i}" for i in identities if i not in allowed]
     if '"$identity"' in identities and \
-            'identity="https://gitlab.com/${CI_PROJECT_PATH}//.gitlab-ci.yml@refs/tags/' \
+            'identity="https://gitlab.com/netcanon/netcanon//.gitlab-ci.yml@refs/tags/' \
             '${CI_COMMIT_TAG}"' not in code:
         problems.append("$identity is not the pipeline file at the tag")
     issuers = re.findall(r"--certificate-oidc-issuer (\S+)", code)
@@ -763,10 +763,16 @@ def test_the_gitlab_leg_verifies_against_the_documented_identity() -> None:
 
 def test_the_self_verify_check_fails_on_each_defect() -> None:
     good = ('cosign verify x --certificate-identity '
-            '"https://gitlab.com/${CI_PROJECT_PATH}//.gitlab-ci.yml@refs/tags/${CI_COMMIT_TAG}" '
+            '"https://gitlab.com/netcanon/netcanon//.gitlab-ci.yml@refs/tags/${CI_COMMIT_TAG}" '
             '--certificate-oidc-issuer https://gitlab.com\n')
     assert gitlab_self_verify_problems(good) == []
-    assert gitlab_self_verify_problems(good.replace("${CI_PROJECT_PATH}", "${CI_SERVER_URL}"))
+    # A pipeline that verifies against wherever it runs verifies against itself:
+    # a fork or a mirror would pass its own check with a signature the documents
+    # reject.
+    assert gitlab_self_verify_problems(good.replace("netcanon/netcanon", "${CI_PROJECT_PATH}"))
+    assert gitlab_self_verify_problems(
+        good.replace("https://gitlab.com/netcanon", "${CI_SERVER_URL}/netcanon"))
+    assert gitlab_self_verify_problems(good.replace("netcanon/netcanon", "someone/netcanon"))
     assert gitlab_self_verify_problems(good.replace("https://gitlab.com\n", "https://x\n"))
     assert gitlab_self_verify_problems(good.replace("identity ", "identity-regexp "))
     assert gitlab_self_verify_problems("# " + good) == ["nothing is verified"]

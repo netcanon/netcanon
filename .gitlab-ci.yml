@@ -25,9 +25,11 @@
 # exact SAN of a TAG pipeline's certificate; the self-verify steps below check
 # it on the first run, so a wrong guess fails the release rather than
 # shipping a signature the documented command cannot match.  The identity is
-# written out with `https://gitlab.com` and `.gitlab-ci.yml` literally, not
-# from CI_SERVER_URL / CI_CONFIG_PATH: a project with another config path
-# would sign under an identity the documents do not print, and must fail.
+# written out literally -- `https://gitlab.com`, the project path and
+# `.gitlab-ci.yml` -- not from CI_SERVER_URL / CI_PROJECT_PATH /
+# CI_CONFIG_PATH: a copy of the project at another path (a fork, a mirror)
+# or with another config path would sign under an identity the
+# documents do not print, and its self-verify fails, so it releases nothing.
 #
 # Project settings this file assumes (none is set by it):
 #   - CI/CD variable RELEASE_LEG = on            (plain; read by workflow:rules)
@@ -404,7 +406,7 @@ image:
       set -eu
       . ./image.env
       cosign verify "${CI_REGISTRY_IMAGE}@${IMAGE_DIGEST}" \
-        --certificate-identity "https://gitlab.com/${CI_PROJECT_PATH}//.gitlab-ci.yml@refs/tags/${CI_COMMIT_TAG}" \
+        --certificate-identity "https://gitlab.com/netcanon/netcanon//.gitlab-ci.yml@refs/tags/${CI_COMMIT_TAG}" \
         --certificate-oidc-issuer https://gitlab.com
   artifacts:
     paths: [sbom.spdx.json]
@@ -475,7 +477,7 @@ release-product:
     description: >-
       Netcanon $CI_COMMIT_TAG, built and signed by the GitLab.com release leg.
       Image: $CI_REGISTRY_IMAGE@$IMAGE_DIGEST, signed keyless by
-      https://gitlab.com/$CI_PROJECT_PATH//.gitlab-ci.yml@refs/tags/$CI_COMMIT_TAG
+      https://gitlab.com/netcanon/netcanon//.gitlab-ci.yml@refs/tags/$CI_COMMIT_TAG
       (issuer https://gitlab.com).  Verify the digest, never a tag; the
       commands are in SECURITY.md.  The MSI is not code-signed.
     assets:
@@ -595,7 +597,7 @@ demo-images:
     - |
       set -eu
       . ./demo-images.env
-      identity="https://gitlab.com/${CI_PROJECT_PATH}//.gitlab-ci.yml@refs/tags/${CI_COMMIT_TAG}"
+      identity="https://gitlab.com/netcanon/netcanon//.gitlab-ci.yml@refs/tags/${CI_COMMIT_TAG}"
       cosign verify "${DEMO_WARDEN_IMAGE}@${WARDEN_DIGEST}" \
         --certificate-identity "$identity" --certificate-oidc-issuer https://gitlab.com
       cosign verify "${DEMO_SHIM_IMAGE}@${SHIM_DIGEST}" \
@@ -639,7 +641,7 @@ demo-bundle:
       echo "$product_digest" | grep -Eq '^sha256:[0-9a-f]{64}$' \
         || { echo "ERROR: no digest for ${CI_REGISTRY_IMAGE}:${pinned#v}"; exit 1; }
       cosign verify "${CI_REGISTRY_IMAGE}@${product_digest}" \
-        --certificate-identity "https://gitlab.com/${CI_PROJECT_PATH}//.gitlab-ci.yml@refs/tags/${pinned}" \
+        --certificate-identity "https://gitlab.com/netcanon/netcanon//.gitlab-ci.yml@refs/tags/${pinned}" \
         --certificate-oidc-issuer https://gitlab.com
       socket_proxy_digest="$(docker buildx imagetools inspect "$SOCKET_PROXY_TAG" --format '{{json .Manifest}}' | jq -r '.digest')"
       caddy_digest="$(docker buildx imagetools inspect "$CADDY_TAG" --format '{{json .Manifest}}' | jq -r '.digest')"
@@ -719,7 +721,7 @@ demo-bundle:
       # Self-verify exactly as the operator will (deploy/Makefile verify-bundle).
       cd bundle
       cosign verify-blob SHA256SUMS --bundle SHA256SUMS.cosign.bundle \
-        --certificate-identity "https://gitlab.com/${CI_PROJECT_PATH}//.gitlab-ci.yml@refs/tags/${CI_COMMIT_TAG}" \
+        --certificate-identity "https://gitlab.com/netcanon/netcanon//.gitlab-ci.yml@refs/tags/${CI_COMMIT_TAG}" \
         --certificate-oidc-issuer https://gitlab.com
       sha256sum -c SHA256SUMS
     - |
@@ -736,7 +738,7 @@ demo-bundle:
       done
       cd roundtrip
       cosign verify-blob SHA256SUMS --bundle SHA256SUMS.cosign.bundle \
-        --certificate-identity "https://gitlab.com/${CI_PROJECT_PATH}//.gitlab-ci.yml@refs/tags/${CI_COMMIT_TAG}" \
+        --certificate-identity "https://gitlab.com/netcanon/netcanon//.gitlab-ci.yml@refs/tags/${CI_COMMIT_TAG}" \
         --certificate-oidc-issuer https://gitlab.com
       sha256sum -c SHA256SUMS
   artifacts:
