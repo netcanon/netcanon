@@ -395,3 +395,67 @@ def test_the_gitlab_scan_check_fails_on_each_defect() -> None:
     assert gitlab_scan_problems({"s": {"script": ["trivy x"]}})
     assert gitlab_scan_problems(
         {"s": {"script": ["trivy x", "cosign sign y"], "allow_failure": True}})
+
+
+# A copy of the image to another registry (the Docker Hub mirror) is not
+# signed there, on either leg.  What keeps it out of the signing window is
+# what it copies and when: the digest `image` signed and verified, from a job
+# that waits for `image`, with the copy's digest compared afterwards.
+_COPY_MARKER = "imagetools create"
+_SIGNED_DIGEST = '"${CI_REGISTRY_IMAGE}@${IMAGE_DIGEST}"'
+
+
+def gitlab_copy_problems(doc: dict) -> list[str]:
+    """What is wrong with each job that copies an image elsewhere ([] if nothing)."""
+    problems = []
+    for name, job in doc.items():
+        if not isinstance(job, dict) or name.startswith("."):
+            continue
+        lines = [ln.strip() for item in _items(job.get("script")) + _items(job.get("before_script"))
+                 for ln in item.splitlines()]
+        copies = [i for i, ln in enumerate(lines) if _COPY_MARKER in ln]
+        if not copies:
+            continue
+        needs = [n.get("job") if isinstance(n, dict) else n for n in job.get("needs") or []]
+        if "image" not in needs:
+            problems.append(f"{name} copies without waiting for `image`")
+        for i in copies:
+            if not lines[i].endswith(_SIGNED_DIGEST):
+                problems.append(f"{name} copies something other than the signed digest")
+            if not any("imagetools inspect" in ln for ln in lines[i + 1:]) or \
+                    not any('!= "$IMAGE_DIGEST"' in ln for ln in lines[i + 1:]):
+                problems.append(f"{name} does not compare the copy's digest with the signed one")
+        if _SIGN_MARKER + " " in " ".join(lines):
+            problems.append(f"{name} copies and signs: a signature belongs to `image`")
+    return problems
+
+
+def test_a_gitlab_copy_is_of_the_signed_digest() -> None:
+    doc = _gitlab_doc()
+    assert "image-dockerhub" in doc
+    assert gitlab_copy_problems(doc) == []
+
+
+_GOOD_COPY = {
+    "needs": [{"job": "image", "artifacts": True}],
+    "script": [
+        'for t in a; do\n'
+        'docker buildx imagetools create --tag "d:$t" "${CI_REGISTRY_IMAGE}@${IMAGE_DIGEST}"\n'
+        'copied="$(docker buildx imagetools inspect "d:$t" --format x | jq -r .digest)"\n'
+        'if [ "$copied" != "$IMAGE_DIGEST" ]; then exit 1; fi\ndone'],
+}
+
+
+@pytest.mark.parametrize(("change", "expected"), [
+    ({"needs": [{"job": "build-dist"}]}, "without waiting"),
+    ({"needs": None}, "without waiting"),
+    ({"script": [_GOOD_COPY["script"][0].replace(
+        '"${CI_REGISTRY_IMAGE}@${IMAGE_DIGEST}"', '"${CI_REGISTRY_IMAGE}:latest"')]},
+     "other than the signed digest"),
+    ({"script": [_GOOD_COPY["script"][0].split("copied=")[0]]}, "does not compare"),
+    ({"script": [_GOOD_COPY["script"][0] + "\ncosign sign --yes d"]}, "copies and signs"),
+])
+def test_the_gitlab_copy_check_fails_on_each_defect(change: dict, expected: str) -> None:
+    assert gitlab_copy_problems({"c": _GOOD_COPY}) == []
+    problems = gitlab_copy_problems({"c": {**_GOOD_COPY, **change}})
+    assert any(expected in p for p in problems), problems

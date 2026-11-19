@@ -1590,7 +1590,7 @@ re-run CI on that ref first).  See blind-audit `3ec11f3` (T0-4).
 | Channel | Image bytes | Cosign signature | SBOM attestation |
 |---|---|---|---|
 | GHCR — `ghcr.io/netcanon/netcanon` | ✅ canonical | ✅ keyless via Sigstore + GitHub OIDC | ✅ SPDX JSON via syft |
-| Docker Hub — `docker.io/netcanon/netcanon` | ✅ same bytes (mirror) | ❌ unsigned | ❌ no attestation |
+| Docker Hub — `docker.io/netcanon/netcanon` | ✅ same bytes (mirror, from whichever leg releases) | ❌ unsigned | ❌ no attestation |
 | PyPI — `pip install netcanon` | n/a | ✅ Trusted Publishing (OIDC) | n/a |
 | GitLab.com leg — `registry.gitlab.com/netcanon/netcanon` (not live: nothing has been published by this leg) | ✅ built by that leg (its own digest) | ✅ keyless via Sigstore + GitLab.com OIDC | ✅ SPDX JSON via syft |
 | GitLab.com leg — release files in the project's generic package registry (not live) | n/a | ❌ unsigned (the MSI is not code-signed on either leg); the demo bundle's `SHA256SUMS` is signed | n/a |
@@ -1601,7 +1601,11 @@ the same digest.  Cosign signing only attaches signatures to the GHCR
 copy because Docker Hub is treated as a convenience mirror — operators
 in regulated environments should pull from GHCR to get the attested
 provenance chain.  Operators in casual environments who just want
-the image working can use either.
+the image working can use either.  From the GitLab.com leg the copy
+is made after the image is signed: its `image-dockerhub` job copies
+the digest signed in that project's registry and nothing else, checks
+that each Docker Hub tag has that digest, and runs only when the
+project holds a Docker Hub token.
 
 **Shipped (v0.4.8):** a hash-pinned dependency manifest
 (`requirements.lock`).  The Docker image installs its dependencies with

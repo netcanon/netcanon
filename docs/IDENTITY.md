@@ -163,7 +163,7 @@ a new distribution path is added (or any of the URLs change):
 | Channel | URL / namespace | Provenance |
 |---|---|---|
 | GHCR (primary, signed) | `ghcr.io/netcanon/netcanon` | cosign keyless signature + syft SBOM attestation |
-| Docker Hub (mirror) | `docker.io/netcanon/netcanon` | Same image bytes; no signature / attestation |
+| Docker Hub (mirror) | `docker.io/netcanon/netcanon` | Same image bytes, from whichever leg releases; no signature / attestation there |
 | PyPI | `pip install netcanon` | Trusted Publishing via OIDC; no long-lived API token |
 | GitLab.com release leg (planned, not live) | `registry.gitlab.com/netcanon/netcanon`; release files in that project's generic package registry | Built and signed there (`.gitlab-ci.yml`): cosign keyless under GitLab.com OIDC + syft SBOM attestation; publishes to the same PyPI project |
 

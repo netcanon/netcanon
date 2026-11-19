@@ -38,6 +38,9 @@
 #     secret PII_GUARD_TOKENS, base64-encoded because a masked variable is
 #     one line.  UNVERIFIED: that GitLab.com accepts the base64 alphabet in
 #     a masked value of that length.)
+#   - CI/CD variables DOCKERHUB_USERNAME (plain) and DOCKERHUB_TOKEN
+#     (protected + masked) -- optional: with no token, nothing is copied
+#     to the Docker Hub mirror, as on the GitHub leg.
 #   - protected tags `v*` and `demo-v*`          (a protected variable reaches
 #     protected refs only)
 #   - a PyPI Trusted Publisher for project `netcanon`: GitLab namespace
@@ -409,10 +412,49 @@ image:
         --certificate-identity "https://gitlab.com/netcanon/netcanon//.gitlab-ci.yml@refs/tags/${CI_COMMIT_TAG}" \
         --certificate-oidc-issuer https://gitlab.com
   artifacts:
-    paths: [sbom.spdx.json]
+    # The tags, for the Docker Hub copy (image-dockerhub).
+    paths: [sbom.spdx.json, image-tags.txt]
     reports:
       dotenv: image.env
     expire_in: 30 days
+
+# Docker Hub is a convenience mirror, as on the GitHub leg: the same image --
+# one digest -- under the same tags, with no signature and no SBOM attestation
+# there.  Whoever needs either pulls from this project's registry, where that
+# digest is signed (SECURITY.md).  The copy is made after `image` has signed
+# and verified the digest, and it copies that digest and nothing else, so a
+# failure here leaves nothing unsigned that was meant to be signed.  It runs
+# only when the project holds a Docker Hub token.  UNVERIFIED: that
+# `imagetools create` from one source copies the index as it is; the digest
+# check below fails the job if it does not.
+image-dockerhub:
+  extends: [.docker, .product]
+  stage: publish
+  needs:
+    - job: image
+      artifacts: true
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]/ && $DOCKERHUB_TOKEN'
+  variables:
+    DOCKERHUB_IMAGE: "docker.io/netcanon/netcanon"
+  before_script:
+    - apk add --no-cache jq
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - printf '%s' "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin docker.io
+  script:
+    - |
+      set -eu
+      echo "$IMAGE_DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$'
+      for ref in $(cat image-tags.txt); do
+        [ "$ref" = "-t" ] && continue
+        tag="${ref##*:}"
+        docker buildx imagetools create --tag "${DOCKERHUB_IMAGE}:${tag}" "${CI_REGISTRY_IMAGE}@${IMAGE_DIGEST}"
+        copied="$(docker buildx imagetools inspect "${DOCKERHUB_IMAGE}:${tag}" --format '{{json .Manifest}}' | jq -r '.digest')"
+        if [ "$copied" != "$IMAGE_DIGEST" ]; then
+          echo "ERROR: ${DOCKERHUB_IMAGE}:${tag} is ${copied}, not ${IMAGE_DIGEST}"
+          exit 1
+        fi
+      done
 
 product-assets:
   extends: .product
