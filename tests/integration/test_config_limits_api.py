@@ -932,7 +932,10 @@ class TestOneAtATimeUnderSmall:
         assert L.in_flight() == (0, 0)
         monkeypatch.setattr(helpers, "run_plan_with_checked_names", real)
         # The next request has the place, and does not wait for anyone.
-        monkeypatch.setitem(L.PROFILES, "small", replace(L.SMALL, seconds=0.2))
+        # Were the place kept, it would wait out its seconds and be
+        # refused as busy.  The seconds are enough for the work itself
+        # on a busy runner, where a fifth of one was not.
+        monkeypatch.setitem(L.PROFILES, "small", replace(L.SMALL, seconds=10.0))
         assert small_client.post("/api/v1/migration/plan", json=_PLAN).json()["status"] == "completed"
 
     def test_a_client_that_went_away_gives_the_place_back(
@@ -1310,6 +1313,11 @@ class TestTheDemosProofByBehaviour:
         monkeypatch.setenv("KEY", "the-key")
         monkeypatch.setattr(urllib.request, "urlopen", through_the_app)
         monkeypatch.setattr(helpers, "run_plan_with_checked_names", counted)
+        # As for proof 15: on a busy runner the third of the three ran
+        # out of small's seconds waiting for the two before it.  The
+        # seventeen are refused when they arrive, by count, whatever
+        # the seconds.
+        monkeypatch.setitem(L.PROFILES, "small", replace(L.SMALL, seconds=600.0))
         exec(compile(commands, "deploy/VERIFY.md proof 16", "exec"), {})
         assert capsys.readouterr().out.splitlines() == expected
         assert (seen["calls"], seen["most"]) == (3, 1), "twenty at once: three are worked on, one at a time"
