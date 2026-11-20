@@ -204,11 +204,19 @@ def _split_header(header: str) -> tuple[str, str]:
     """Split a block header ``"ethernet eth0"`` into ``("ethernet",
     "eth0")``; a single-token header ``"static"`` into ``("static",
     "")``.  The arg keeps any internal spaces (rare, but e.g. a quoted
-    description block — not used in v1)."""
+    description block — not used in v1).
+
+    The arg is the name the header gives, without the quotes it may be
+    written in (:func:`_unquote`): ``server '192.0.2.1'`` names the
+    server ``192.0.2.1``.  The VyOS CLI takes a quoted value anywhere a
+    value goes, and a set line whose tag value is quoted becomes such a
+    header; up to 0.7.7 the quotes were kept, and an NTP server, a user
+    or a VRF written so came out on every target with its quotes.
+    """
     parts = header.split(None, 1)
     if not parts:
         return ("", "")
-    return (parts[0], parts[1].strip() if len(parts) > 1 else "")
+    return (parts[0], _unquote(parts[1]) if len(parts) > 1 else "")
 
 
 def _is_v6(addr: str) -> bool:
@@ -272,6 +280,10 @@ _SETFORM_LEAVES = frozenset({
     "vni", "group", "remote", "source-address", "source-interface",
     "link", "dev", "port", "table",
     "location", "contact", "engineid",
+    # ``system name-server <address>`` and ``system domain-name
+    # <name>``: read as containers, a set form's DNS servers and domain
+    # were blocks named by the value, and were lost from every output.
+    "name-server", "domain-name",
     # A static route's ``dhcp-interface <name>`` and an SRv6 next
     # hop's ``segments <list>``: each takes a value, and read as
     # containers they were blocks named by the value.

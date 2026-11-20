@@ -1555,6 +1555,25 @@ timestamp if your timezone matters for an audit.
   name-server` has no VRF on VyOS, and is read as before.  No
   committed input binds its NTP service to a VRF.
 
+- **A VyOS config in set form lost its DNS servers and domain, and
+  kept the quotes of a name.**  `show configuration commands` puts a
+  leaf's value in single quotes, and a tag value as well where the
+  line ends at it (`set system ntp server '0.pool.ntp.org'`, `set
+  interfaces loopback 'lo'`, VyOS's own example).  The parser writes
+  set lines out as braces before it reads them, and knows a leaf by a
+  list of words: `name-server` and `domain-name` were not on it, so
+  `set system name-server ...` and `set system domain-name ...` were
+  lost from every output, in jobs that said nothing; and a tag value
+  kept its quotes, so every NTP server of such a printout came out on
+  every target as `'0.pool.ntp.org'`, and an empty loopback as an
+  interface called `'lo'` (a user or a VRF written in quotes the
+  same).  Both are read now, and a quoted name is the name without its
+  quotes in either form.  Every committed VyOS input is in braces, so
+  the cross-mesh artefacts do not move; each is now written out as set
+  lines, as VyOS prints them and with every value bare, and held to
+  the same tree.  If you translated a VyOS set form with 0.7.7, check
+  the target's DNS servers, domain and NTP servers.
+
 - **An AOS-CX `logging` line's row shows no host.**  AOS-CX takes
   a syslog server's address, FQDN or host name straight after
   `logging`, and the row of a line nothing translates showed the

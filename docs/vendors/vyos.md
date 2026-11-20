@@ -332,8 +332,15 @@ real set-form) capture are welcomed via
   pick **VyOS as the source vendor** then.
 - **Curly-brace vs set-form.**  Either input works — `config.boot`
   (curly-brace) is the native form; `show configuration commands`
-  (set-form) is converted up front.  Distinct from the `juniper_junos`
-  codec, which owns the Junos set-form.
+  (set-form) is converted up front, and a set form, as VyOS prints it
+  or with every value bare, is read as the same tree as its braces.
+  A quoted name is the name without its quotes in either form.
+  Distinct from the `juniper_junos` codec, which owns the Junos
+  set-form.  ⚠️ Up to 0.7.7 a set form's `system name-server` and
+  `system domain-name` were lost, and a tag value the line ends at --
+  quoted in VyOS's printout, `set system ntp server
+  '0.pool.ntp.org'` -- kept its quotes on every target: translate
+  such a config again.
 - **A node with nothing under it is printed on one line.**  VyOS
   writes `server time1.vyos.net { }`, `loopback lo { }` or `disable
   { }` for a node that holds nothing; such a line is read as a block
