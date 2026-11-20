@@ -1418,6 +1418,11 @@ class TestTheRenderersCountFirst:
 # 8. Each limit: under it nothing changes, over it the answer is no
 # ---------------------------------------------------------------------------
 
+#: The ``small`` limits with a deadline nobody reaches, for a test of
+#: one of the others under :mod:`tracemalloc`.  The name is the same,
+#: so a refusal names the profile and gives its advice as ``small`` does.
+_SMALL_WITH_TIME = replace(L.SMALL, seconds=3600.0)
+
 #: Every other VLAN id: a list Junos writes a line an id for.
 _ODD_IDS = ",".join(str(vid) for vid in range(1, 4094, 2))
 
@@ -1468,7 +1473,13 @@ class TestEachLimit:
         source, target, _under, over, ceiling = EACH_LIMIT[kind]
         text = over()
         jobs: list = []
-        held = _peak(lambda: jobs.append(_plan(source, target, text, "small")))
+        # The ``small`` limits, and a deadline that is not the one under
+        # test: ``tracemalloc`` makes the work many times slower (the
+        # text for ``text`` takes a fifth of a second, and five seconds
+        # traced), and on a loaded runner the 20 seconds ran out before
+        # the render reached the text limit -- refused, as ``seconds``.
+        # A refusal for the deadline has tests of its own.
+        held = _peak(lambda: jobs.append(_plan(source, target, text, _SMALL_WITH_TIME)))
         job = jobs[0]
         assert job.status.value == "failed" and job.rendered is None and job.validation is None
         assert job.refusal is not None, job.error
