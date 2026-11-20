@@ -65,7 +65,7 @@ per_field_expectation:
   # different dispositions, because the operator action differs:
   #   * `domain` / `dns_servers` — the SOURCE emits them and the TARGET drops
   #     them whole.  Target-side drop => `unsupported` (blocks).
-  #   * `ntp_servers` / `timezone` / `syslog_servers` — BOTH matrices declare
+  #   * `timezone` / `syslog_servers` — BOTH matrices declare
   #     the path unsupported.  Symmetric gap => `unsupported`, but nothing was
   #     lost in the migration because nothing was ever carried.
   #   * `hostname` — survives, with one fabricated value.  See below.
@@ -103,20 +103,19 @@ per_field_expectation:
     references: [opnsense-aoscx-surface]
 
   ntp_servers:
-    disposition: unsupported
-    reason: >
-      The opnsense matrix declares `/system/ntp-server` unsupported: its
-      parser reads no time server, so nothing reaches the aruba_aoscx
-      renderer, which writes `ntp server <host>` with `ntp enable`
-      (since 2026-11-20), and no committed input of the pair states a
-      time server.  Measured over 8 cells: drifted on 0, preserved on 0,
-      both sides empty on 8.
+    disposition: good
+    note: >
+      The opnsense parser reads the time servers ntpd polls
+      (`<system><timeservers>`, joined by one space; a server
+      `<ntpd><noselect>` names is left out) (since 2026-11-20), and the
+      aruba_aoscx renderer writes the NTP servers it is given.  Measured
+      over 8 cells: drifted on 0, preserved on 7, both sides empty on 1.
     references: [opnsense-aoscx-surface]
 
   timezone:
     disposition: unsupported
     reason: >
-      Symmetric gap, same shape as `ntp_servers`: both matrices declare
+      Symmetric gap: both matrices declare
       `/system/timezone` unsupported — neither codec parses nor renders a
       clock/timezone stanza.  Not populated on any of the 8 cells, so this
       rests on the declarations rather than an observed round-trip.  Set the

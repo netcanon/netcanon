@@ -212,19 +212,14 @@ per_field_expectation:
     references: [opn-system, fgt-system-services]
 
   ntp_servers:
-    disposition: lossy
-    reason: >
-      OPNsense's space-separated ``<system>/<timeservers>`` element
-      splits on whitespace into the canonical list; FortiGate emits
-      via numbered edit-table under ``config system ntp /
-      config ntpserver``.  Address list itself is preserved on both
-      ends.  Pool-server rotation semantics (``pool.ntp.org``)
-      preserve only as the original hostname — FortiOS doesn't have
-      a special pool-rotation flag.  Per-server modifiers (FortiOS
-      ``set authentication`` / ``set ntp-auth-key``) drop on
-      canonical.  OPNsense codec does not currently wire
-      ``<timeservers>`` into canonical on parse — cross-pair drops
-      pending wire-up.
+    disposition: good
+    note: >
+      The opnsense parser reads the time servers ntpd polls
+      (`<system><timeservers>`, joined by one space; a server
+      `<ntpd><noselect>` names is left out) (since 2026-11-20), and the
+      fortigate_cli renderer writes the NTP servers it is given.
+      Measured over 8 cells: drifted on 0, preserved on 7, both sides
+      empty on 1.
     references: [opn-system, fgt-system-services]
 
   timezone:
@@ -723,7 +718,7 @@ per_field_expectation:
 #     fields are not_applicable on both directions because neither
 #     vendor populates them.
 #
-#   * The wire-up gaps on the OPNsense source side (no DNS / NTP /
+#   * The wire-up gaps on the OPNsense source side (no DNS /
 #     syslog / timezone / static-route / DHCP pool parse path; no
 #     /lag/aggregate advertised) push several Tier-1 / Tier-2 fields
 #     into 'lossy' rather than 'good'.  Codec-implementation gaps,

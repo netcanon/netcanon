@@ -143,13 +143,14 @@ per_field_expectation:
     references: [opnsense-system]
 
   ntp_servers:
-    disposition: lossy
-    reason: >
-      OPNsense's space-separated ``<system>/<timeservers>`` element
-      would map to Cisco's per-line ``ntp server`` directives.  The
-      OPNsense codec does not currently parse ``<timeservers>`` into
-      the canonical ``ntp_servers`` list.  Per-server NTP options
-      (prefer / iburst) are not modelled on either side.
+    disposition: good
+    note: >
+      The opnsense parser reads the time servers ntpd polls
+      (`<system><timeservers>`, joined by one space; a server
+      `<ntpd><noselect>` names is left out) (since 2026-11-20), and the
+      cisco_iosxe_cli renderer writes the NTP servers it is given.
+      Measured over 8 cells: drifted on 0, preserved on 7, both sides
+      empty on 1.
     references: [opnsense-system]
 
   timezone:
@@ -551,7 +552,7 @@ per_field_expectation:
 #     The only difference is which side of the cross-pair holds the
 #     ``not_applicable`` versus ``unsupported`` label.  Confident.
 #
-#   * Several Tier-1 fields (DNS / NTP / syslog / timezone / static
+#   * Several Tier-1 fields (DNS / syslog / timezone / static
 #     routes) are 'lossy' rather than 'not_applicable' because
 #     OPNsense DOES carry the data in config.xml — the OPNsense
 #     parser just doesn't currently surface it into the canonical

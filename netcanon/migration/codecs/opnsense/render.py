@@ -60,6 +60,7 @@ from .._helpers import one_mtu_written, vlan_carriers
 from ..base import RenderError
 from .dhcp_pools import render_pools
 from .port_names import classify_port_name
+from .time_servers import write_time_servers
 
 # ---------------------------------------------------------------------------
 # Top-level render entry — codec.render() is a one-line delegator to this.
@@ -100,7 +101,7 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
     # a single canonical block.
     has_system_content = (
         intent.hostname or intent.domain or intent.local_users
-        or intent.radius_servers or intent.dns_servers
+        or intent.radius_servers or intent.dns_servers or intent.ntp_servers
     )
     if has_system_content:
         sys_el = ET.SubElement(root, "system")
@@ -118,6 +119,9 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
         # value — that wire-form is intentionally distinct.
         for dns_ip in intent.dns_servers:
             ET.SubElement(sys_el, "dnsserver").text = dns_ip
+        # The time servers, joined by one space as OPNsense keeps them
+        # (time_servers.py).
+        write_time_servers(sys_el, intent.ntp_servers)
         # RADIUS servers (Tier 2).  Emit a <system>/<authserver>
         # element per server, typed "radius", with the canonical
         # host/secret/ports preserved.

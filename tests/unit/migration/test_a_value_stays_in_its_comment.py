@@ -284,6 +284,10 @@ _BUILT_ELSEWHERE: dict[tuple[str, str], str] = {
         "an ET.Comment of a DHCP pool whose text is comment_text(..., 'xml') "
         "from _comments"
     ),
+    ("netcanon/migration/codecs/opnsense/time_servers.py", "write_time_servers"): (
+        "an ET.Comment of a time server not written, whose text is "
+        "comment_text(..., 'xml') from _comments"
+    ),
 }
 
 

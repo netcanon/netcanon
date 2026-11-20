@@ -174,14 +174,16 @@ per_field_expectation:
     references: [opnsense-system, aruba-system-services]
 
   ntp_servers:
-    disposition: unsupported
+    disposition: lossy
     reason: >
-      The opnsense matrix declares `/system/ntp-server` unsupported: its
-      parser reads no time server, so nothing reaches the aruba_aoss
-      renderer, which writes `sntp server priority <1-3> <ip>` with
-      `timesync sntp` and `sntp unicast` (since 2026-11-13), and no
-      committed input of the pair states a time server.  Measured over 8
-      cells: drifted on 0, preserved on 0, both sides empty on 8.
+      The opnsense parser reads the time servers ntpd polls
+      (`<system><timeservers>`, joined by one space; a server
+      `<ntpd><noselect>` names is left out) (since 2026-11-20), and the
+      aruba_aoss renderer writes the NTP servers it is given; AOS-S
+      takes a time server by its address only, and three at most; one
+      the source gives by a name, or after the third, is left out under
+      a `; review:` line and the job is `partial`.  Measured over 8
+      cells: drifted on 7, preserved on 0, both sides empty on 1.
     references: [opnsense-system, aruba-system-services]
 
   timezone:
@@ -614,7 +616,7 @@ per_field_expectation:
 #     RADIUS / interface IP / VLAN id) is high-confidence and has
 #     established round-trip tests on real captures.
 #
-#   * The wire-up gaps on the OPNsense side (no DNS / NTP / syslog
+#   * The wire-up gaps on the OPNsense side (no DNS / syslog
 #     / timezone parser branch wired into canonical; no
 #     <staticroutes> parse) push several Tier-1 fields into 'lossy'
 #     rather than 'good'.  Codec-implementation gaps, not vendor-

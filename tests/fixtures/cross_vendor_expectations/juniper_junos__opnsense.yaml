@@ -11,7 +11,7 @@
 # the OPNsense render path either has no construct for (VRF, VXLAN,
 # EVPN), expresses with structural collapse (VLAN port-membership,
 # SVI absorption, multi-address per interface), or doesn't currently
-# wire up (DNS / NTP / syslog / timezone / static routes / DHCP
+# wire up (DNS / syslog / timezone / static routes / DHCP
 # pools).
 #
 # What translates well:
@@ -283,15 +283,12 @@ per_field_expectation:
     references: [junos-initial-config, opnsense-system]
 
   ntp_servers:
-    disposition: lossy
-    reason: >
-      Junos's per-server ``ntp server <addr>`` set lines collapse to
-      OPNsense's space-separated ``<system>/<timeservers>`` element
-      (single element with space-delimited host list).  Per-server
-      modifiers (``prefer``, ``iburst``, ``key``, ``source-address``)
-      are not modelled canonically and drop on cross-vendor round-
-      trip.  OPNsense codec does not currently wire ``<timeservers>``
-      into ``CanonicalIntent.ntp_servers``.
+    disposition: good
+    note: >
+      The juniper_junos parser reads the NTP servers, and the opnsense
+      renderer writes `<system><timeservers>`, joined by one space
+      (since 2026-11-20), read back by its parser.  Measured over 11
+      cells: drifted on 0, preserved on 6, both sides empty on 5.
     references: [junos-initial-config, opnsense-system]
 
   timezone:
@@ -902,7 +899,7 @@ per_field_expectation:
 #     VLAN tags / SNMP v1+v2c / RADIUS host-port pair) is high-
 #     confidence — vendor docs cite identical primitives.
 #
-#   * Several Tier-1 fields (DNS, NTP, syslog, timezone, static
+#   * Several Tier-1 fields (DNS, syslog, timezone, static
 #     routes, DHCP) are downgraded from `good` to `lossy` because
 #     the OPNsense codec's parse / render wire-up is incomplete on
 #     elements declared supported in the capability matrix.  These

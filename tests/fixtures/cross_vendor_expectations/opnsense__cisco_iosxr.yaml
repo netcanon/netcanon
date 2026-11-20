@@ -104,13 +104,13 @@ per_field_expectation:
     references: [opnsense-iosxr-surface]
 
   ntp_servers:
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap: opnsense declares `/system/ntp-server` unsupported, so
-      the source intent never carries an NTP server for this pair to migrate.
-      cisco_iosxr declares the field SUPPORTED, so re-authoring `ntp server
-      <ip>` on the XR side will stick — worth doing by hand as part of the
-      cutover.
+      The opnsense parser reads the time servers ntpd polls
+      (`<system><timeservers>`, joined by one space; a server
+      `<ntpd><noselect>` names is left out) (since 2026-11-20), and the
+      cisco_iosxr renderer writes the NTP servers it is given.  Measured
+      over 8 cells: drifted on 0, preserved on 7, both sides empty on 1.
     references: [opnsense-iosxr-surface]
 
   timezone:
@@ -127,7 +127,7 @@ per_field_expectation:
   syslog_servers:
     disposition: not_applicable
     note: >
-      Source-side gap, same shape as `ntp_servers`: opnsense declares
+      Source-side gap: opnsense declares
       `/system/syslog-server` unsupported while cisco_iosxr supports it.
       Re-author logging hosts on the target.
     references: [opnsense-iosxr-surface]

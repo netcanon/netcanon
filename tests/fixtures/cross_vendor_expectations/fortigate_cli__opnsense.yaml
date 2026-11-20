@@ -13,8 +13,8 @@
 #
 #   * hostname / domain — good (both vendors carry single-suffix
 #     domain on a separate field-of-its-own)
-#   * DNS / NTP / syslog / timezone — lossy on parser wire-up gaps
-#     (both codecs have <system>/<dnsserver>/<timeservers>/<syslog>/
+#   * DNS / syslog / timezone — lossy on parser wire-up gaps
+#     (both codecs have <system>/<dnsserver>/<syslog>/
 #     <timezone> wire-up incomplete)
 #   * interfaces — IP/MTU/enable round-trip well; switching state
 #     unsupported on both ends (firewalls)
@@ -218,21 +218,12 @@ per_field_expectation:
     references: [fgt-system-services, opn-system]
 
   ntp_servers:
-    disposition: lossy
-    reason: >
-      FortiOS uses a numbered edit-table under ``config system ntp /
-      config ntpserver / set server <addr>``.  OPNsense uses a
-      single space-separated ``<system>/<timeservers>`` element.
-      Address list itself is preserved on both ends, but FortiOS's
-      protocol distinction (full NTP with ``set ntpsync enable`` +
-      ``set type custom`` versus OPNsense's basic ntpd) is not
-      modelled in canonical.  Per-server modifiers (FortiOS
-      ``set authentication`` / ``set ntp-auth-key``) drop on
-      canonical.  OPNsense codec parser does not currently wire
-      ``<timeservers>`` into ``CanonicalIntent.ntp_servers`` on
-      parse, but the render branch DOES emit ``<timeservers>`` from
-      the canonical list — this direction is render-side, so the
-      list lands on OPNsense correctly.
+    disposition: good
+    note: >
+      The fortigate_cli parser reads the NTP servers, and the opnsense
+      renderer writes `<system><timeservers>`, joined by one space
+      (since 2026-11-20), read back by its parser.  Measured over 4
+      cells: drifted on 0, preserved on 1, both sides empty on 3.
     references: [fgt-system-services, opn-system]
 
   timezone:
@@ -721,7 +712,7 @@ per_field_expectation:
 #     scopes).  Both codecs already round-trip the canonical fields on
 #     real-capture fixtures.
 #
-#   * The wire-up gaps on the OPNsense side (no DNS / NTP / syslog /
+#   * The wire-up gaps on the OPNsense side (no DNS / syslog /
 #     timezone / static-route / DHCP pool render path; no
 #     /lag/aggregate advertised) push several Tier-1 / Tier-2 fields
 #     into 'lossy' rather than 'good'.  These are codec-implementation

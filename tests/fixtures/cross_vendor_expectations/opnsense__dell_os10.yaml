@@ -14,7 +14,7 @@
 # only the MECHANISM prose for a loss the corpus exhibits.
 #
 # Measured: 8 fixture cells, 0 render errors, 0 re-parse errors.
-# Dispositions: {'unsupported': 11, 'good': 24, 'lossy': 9, 'not_applicable': 2}
+# Dispositions: {'unsupported': 10, 'good': 25, 'lossy': 9, 'not_applicable': 2}
 #
 # Schema spec: tests/fixtures/cross_vendor_expectations/README.md
 # Vendor reference cache: docs/vendor-references/opnsense_to_dell_os10/
@@ -272,13 +272,13 @@ per_field_expectation:
     references: [opnsense-os10-surface]
 
   ntp_servers:
-    disposition: unsupported
-    reason: >
-      The dell_os10 renderer writes `ntp server <host>` (since
-      2026-11-12), read back by its parser; the opnsense matrix declares
-      `/system/ntp-server` unsupported, and no committed input of the
-      pair states an NTP server.  Measured over 8 cells: drifted on 0,
-      preserved on 0, both sides empty on 8.
+    disposition: good
+    note: >
+      The opnsense parser reads the time servers ntpd polls
+      (`<system><timeservers>`, joined by one space; a server
+      `<ntpd><noselect>` names is left out) (since 2026-11-20), and the
+      dell_os10 renderer writes the NTP servers it is given.  Measured
+      over 8 cells: drifted on 0, preserved on 7, both sides empty on 1.
     references: [opnsense-os10-surface]
 
   radius_servers:

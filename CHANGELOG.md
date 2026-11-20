@@ -578,6 +578,26 @@ timestamp if your timezone matters for an audit.
 
 ### Added
 
+- **OPNsense reads and writes its time servers.**  An OPNsense config's
+  `<system><timeservers>` was read by nothing and said by nothing,
+  so its time servers were in no output, and a tree from another
+  platform lost its time servers onto OPNsense under the unsupported
+  banner.  The parser now reads the setting as OPNsense keeps it --
+  the servers joined by one space (`services_ntpd.php`), each polled
+  by ntpd (`ntpd.inc`) -- and the renderer writes it after the
+  resolvers; `/system/ntp-server` is declared supported.  What the
+  tree has no form for is counted in a row, never named: a server
+  `<ntpd><noselect>` names, which is polled and gives no time, is
+  left out; `prefer` is not kept, nor that a server is a pool (named
+  in `<ntpd><ispool>`, or any name under `pool.ntp.org`, which
+  OPNsense always runs as one), each translated as one server of that
+  name; a word that is no address or host name is not read; and the
+  service's own settings under `<ntpd>` are a row naming their
+  elements.  `iburst` is read and not kept.  As a target a server that
+  is no address or host name is a `<!-- review: -->` comment and a
+  warning of the job.  The expectation YAMLs of every pair with
+  OPNsense are re-authored for `ntp_servers` from the measurement.
+
 - **AOS-CX reads and writes its domain, resolvers and time servers.**
   An AOS-CX config's `ip dns domain-name`, `ip dns server-address`
   and `ntp server` lines were read by nothing (each a row of the

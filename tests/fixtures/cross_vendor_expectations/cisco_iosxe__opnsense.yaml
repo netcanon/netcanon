@@ -160,11 +160,11 @@ per_field_expectation:
   ntp_servers:
     disposition: not_applicable
     note: >
-      Parse-side wire-up gap.  OPNsense target uses space-separated
-      `<system>/<timeservers>` element; per-server NTP options
-      (prefer / iburst) aren't modelled on either side.  Flips to
-      lossy once parser wired (target codec also doesn't currently
-      emit `<timeservers>`).
+      The cisco_iosxe matrix declares `/system/ntp-server` unsupported:
+      its parser reads no time server, so nothing reaches the opnsense
+      renderer, which writes `<system><timeservers>`, joined by one
+      space (since 2026-11-20).  Measured over 1 cell: drifted on 0,
+      preserved on 0, both sides empty on 1.
     references: [oc-system]
 
   timezone:

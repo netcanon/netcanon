@@ -293,7 +293,8 @@ def _each_kind() -> CanonicalIntent:
     of them riding on a port the output does not have, and one whose
     unit is not its tag; a VLAN named as another's id; a static route
     of distance 255; resolvers past three and one that is not an
-    address; and a domain that is not a domain name."""
+    address; a time server that is the unspecified address; and a
+    domain that is not a domain name."""
     return CanonicalIntent(
         hostname="s1",
         interfaces=[
@@ -346,6 +347,7 @@ def _each_kind() -> CanonicalIntent:
             CanonicalStaticRoute(destination="198.51.100.0/24", gateway="192.0.2.70", metric=255),
         ],
         dns_servers=["192.0.2.53", "resolver.invalid", "198.51.100.53", "203.0.113.53", "192.0.2.54"],
+        ntp_servers=["0.0.0.0"],
         domain="lab_example.net",
     )
 

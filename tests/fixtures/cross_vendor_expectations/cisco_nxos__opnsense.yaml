@@ -9,7 +9,7 @@
 # of the loss below is that role mismatch — the EVPN-VXLAN fabric, the VRF
 # surface and the whole L2 switching surface have no OPNsense target — but two
 # of the biggest losses are render-side coverage gaps instead (static routes,
-# NTP/syslog), and those are called out as such so an operator knows which
+# syslog), and those are called out as such so an operator knows which
 # ones a codec change could close.
 #
 # Every disposition here is authored from a MEASUREMENT, not from the two
@@ -40,7 +40,7 @@ meta:
     firewall taking over inter-VLAN routing and the security boundary.
     Interface identity and addressing, VLAN identity, LAGs, local accounts and
     SNMP v1/v2c translate.  The static routing table, first-hop redundancy,
-    NTP/syslog, the fabric (VXLAN VNIs, VRFs, anycast gateway) and the whole
+    syslog, the fabric (VXLAN VNIs, VRFs, anycast gateway) and the whole
     L2 switching surface do not, and have to be rebuilt on the target rather
     than migrated.
   certainty: medium
@@ -85,15 +85,12 @@ per_field_expectation:
     references: [nxos-opnsense-surface]
 
   ntp_servers:
-    disposition: unsupported
-    reason: >
-      The whole record vanishes: the one cell that populates it re-parses with
-      zero servers ("all 2 ntp_servers dropped").  The opnsense matrix
-      declares `/system/ntp-server` unsupported — "Render emits no
-      `<system><timeservers>`" — and no such element appears anywhere in the
-      rendered `config.xml`.  Time sync has to be re-entered on the firewall
-      (System > Settings > General), and until it is, the box has no
-      trusted clock for certificate validation or log correlation.
+    disposition: good
+    note: >
+      The cisco_nxos parser reads the NTP servers, and the opnsense
+      renderer writes `<system><timeservers>`, joined by one space
+      (since 2026-11-20), read back by its parser.  Measured over 13
+      cells: drifted on 0, preserved on 1, both sides empty on 12.
     references: [nxos-opnsense-surface]
 
   timezone:

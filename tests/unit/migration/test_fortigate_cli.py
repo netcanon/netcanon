@@ -742,22 +742,23 @@ class TestProbe:
 class TestCrossAdapter:
     def test_fortigate_to_opnsense(self):
         """FortiGate -> OPNsense.  The FortiGate fixture carries NTP
-        servers; OPNsense's render emits no ``<system><timeservers>``, so
-        it honestly declares ``/system/ntp-server`` unsupported (2026-06
-        validation-honesty sweep).  The migration therefore terminates as
-        ``partial`` with a ``block`` validation severity — the operator is
-        warned the NTP config is dropped — instead of the prior, blind
-        ``completed``.  The rest of the config (hostname, interfaces) still
-        renders."""
+        servers, which OPNsense writes as ``<system><timeservers>``,
+        joined by one space.  It carries static routes as well, which
+        OPNsense declares unsupported, so the migration terminates as
+        ``partial`` with a ``block`` validation severity for those, and
+        for nothing about its time servers.  The rest of the config
+        (hostname, interfaces) renders."""
         raw = FIXTURES.joinpath("fortios_simple.conf").read_text()
         job = run_plan(FortiGateCLICodec(), OPNsenseCodec(), raw)
         assert job.status is MigrationJobStatus.partial
         assert job.validation is not None
         assert job.validation.severity == "block"
-        assert any(
-            u.path == "/system/ntp-server" for u in job.validation.unsupported_paths
-        )
-        assert "<hostname>fgt-edge-01</hostname>" in (job.rendered or "")
+        unsupported = {u.path for u in job.validation.unsupported_paths}
+        assert "/routing/static-route" in unsupported
+        assert "/system/ntp-server" not in unsupported
+        rendered = job.rendered or ""
+        assert "<timeservers>pool.ntp.org time.google.com</timeservers>" in rendered
+        assert "<hostname>fgt-edge-01</hostname>" in rendered
 
     def test_fortigate_to_iosxe_netconf(self):
         """FortiGate -> Cisco IOS-XE NETCONF.  The cisco_iosxe NETCONF

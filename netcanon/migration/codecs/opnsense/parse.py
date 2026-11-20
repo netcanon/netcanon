@@ -100,6 +100,7 @@ from ...canonical.intent import (
 from ...limits import ticked
 from ..base import ParseError
 from .port_names import classify_port_name
+from .time_servers import read_time_servers
 
 logger = logging.getLogger(__name__)
 
@@ -432,6 +433,13 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                 # intent.interfaces with phantom records.
                 continue
             target_iface.vrrp_groups.append(group)
+
+    # ----- the time servers: <system><timeservers> and <ntpd> -----
+    # The servers ntpd polls and takes time from, in order; what the
+    # tree has no form for is a row (time_servers.py).
+    time_servers = read_time_servers(root)
+    intent.ntp_servers = time_servers.servers
+    intent.dropped_tier3_sections += time_servers.rows
 
     # ----- <vlans> block -----
     # Each <vlan> is a VLAN DEVICE: a kernel interface, named by its

@@ -8,7 +8,7 @@
 # shared canonical surface is small but clean:
 #
 #   * hostname / domain — good
-#   * DNS / NTP / syslog / timezone — lossy until OPNsense parse + render
+#   * DNS / syslog / timezone — lossy until OPNsense parse + render
 #     wires up the corresponding `<system>` children
 #   * interfaces (IP, MTU, enable, descr) — good
 #   * VLANs — id good; a VLAN comes back named after its OPNsense
@@ -165,14 +165,12 @@ per_field_expectation:
     references: [opnsense-system]
 
   ntp_servers:
-    disposition: lossy
-    reason: >
-      Cisco ``ntp server`` lines map to OPNsense's space-separated
-      ``<system>/<timeservers>`` element (one element with
-      space-delimited host list).  OPNsense codec does not currently
-      wire ``<timeservers>`` into ``CanonicalIntent.ntp_servers``.
-      Per-server NTP options (prefer / iburst / key / source) are
-      not modelled on either side.
+    disposition: good
+    note: >
+      The cisco_iosxe_cli parser reads the NTP servers, and the opnsense
+      renderer writes `<system><timeservers>`, joined by one space
+      (since 2026-11-20), read back by its parser.  Measured over 14
+      cells: drifted on 0, preserved on 1, both sides empty on 13.
     references: [opnsense-system]
 
   timezone:
@@ -671,7 +669,7 @@ per_field_expectation:
 #     and unambiguous.  hostname / domain / interface IPs / VLAN tags /
 #     SNMP v1/v2c / RADIUS round-trip cleanly.
 #
-#   * The wire-up gaps on the OPNsense side (no DNS / NTP / syslog /
+#   * The wire-up gaps on the OPNsense side (no DNS / syslog /
 #     timezone / static-route render path; no /dhcp/pool advertised;
 #     no /lag/aggregate advertised) push several Tier-1 fields into
 #     'lossy' rather than 'good'.  These are codec-implementation

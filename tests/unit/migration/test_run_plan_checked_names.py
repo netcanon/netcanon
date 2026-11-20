@@ -2271,7 +2271,13 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int]] = {
     # And from (0, 0, 0, 0, 20, 8): a job whose target refuses a credential
     # (a password, an SNMPv3 key, a RADIUS secret) is `partial` for
     # that before a name is checked (-12).
-    "mikrotik_routeros": (0, 0, 0, 0, 16, 0),
+    # And from (0, 0, 0, 0, 16, 0): OPNsense reads and writes its time
+    # servers, and `/system/ntp-server` is supported there.  Onto
+    # OPNsense the job of a capture with time servers had been
+    # `partial` for that path alone; the validation report passes it
+    # now, and the two names it left as the source has them, listed
+    # before as well, hold it (+1 left).
+    "mikrotik_routeros": (0, 0, 0, 0, 17, 0),
     # From (4, 0, 0, 0, 23, 1): a VLAN device on a port is a
     # sub-interface of it, so the supergate capture's five devices on
     # `ixl0` are `TenGigE0/0/0/0.10` and the like onto IOS-XR, and
@@ -2410,8 +2416,8 @@ class TestEveryCommittedCapture:
     def test_the_totals(self) -> None:
         """What the documents say moved, kept true by the table."""
         by_reason = [sum(row[i] for row in _MOVES.values()) for i in range(6)]
-        assert by_reason == [48, 0, 35, 1, 26, 13]
-        assert sum(by_reason) == 123
+        assert by_reason == [48, 0, 35, 1, 27, 13]
+        assert sum(by_reason) == 124
         assert sum(sum(row.values()) for row in _STANDS.values()) == 94
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))

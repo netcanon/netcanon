@@ -21,9 +21,8 @@
 # their own measurement rather than corroborating one another.
 #
 # The dominant loss is the routing plane: static routes (20 records / 6
-# cells), routing instances (15 records / 8 cells) and NTP servers (2 records
-# / 1 cell) are whole-record drops, all three declared unsupported at the
-# exact path by the opnsense matrix.
+# cells) and routing instances (15 records / 8 cells) are whole-record drops,
+# both declared unsupported at the exact path by the opnsense matrix.
 #
 # Dispositions are grounded in the codecs' `CapabilityMatrix` declarations
 # and a full `run_full_mesh.py` pass over the committed corpus (12 fixture
@@ -50,7 +49,7 @@ meta:
     alone, so its own description is not), `Bundle-Ether` LAGs, VLAN ids
     and local usernames all survive.  What does not is the entire routing
     plane — static routes and
-    VRFs are dropped wholesale — along with NTP servers, the interface type
+    VRFs are dropped wholesale — along with the interface type
     discriminator, IOS-XR task-group roles and most user password material.
   certainty: medium
   references:
@@ -69,9 +68,10 @@ per_field_expectation:
   # Two different shapes live in this block and the YAML distinguishes them.
   # `dns_servers` is declared SUPPORTED on both sides but populated by no
   # committed cell, so its `good` rests on the declarations.  `ntp_servers`
-  # and `syslog_servers` are declared supported on the cisco_iosxr side and
-  # UNSUPPORTED on the opnsense side — target-side drops, one of them
-  # measured and one of them not, and the notes say which is which.
+  # is declared supported on both sides and measured below.
+  # `syslog_servers` is declared supported on the cisco_iosxr side and
+  # UNSUPPORTED on the opnsense side — a target-side drop, not measured,
+  # and its note says so.
 
   hostname:
     disposition: good
@@ -103,17 +103,12 @@ per_field_expectation:
     references: [iosxr-opnsense-surface]
 
   ntp_servers:
-    disposition: unsupported
-    reason: >
-      A total drop, measured: `iosxr_design_cst_pa3_xr752.cfg` carries 2 NTP
-      servers and the round-trip returns 0.  opnsense declares
-      `/system/ntp-server` UNSUPPORTED with the render behaviour spelled out
-      — it emits no `<system><timeservers>` block, so `intent.ntp_servers`
-      are dropped on migration — while cisco_iosxr declares the same path
-      SUPPORTED.  Recorded `unsupported` rather than `lossy` because the
-      records vanish rather than degrade (#436): `lossy` warns and stays
-      compatible, which would understate a firewall that comes up with no
-      time source.  Re-author the NTP servers on the OPNsense side.
+    disposition: good
+    note: >
+      The cisco_iosxr parser reads the NTP servers, and the opnsense
+      renderer writes `<system><timeservers>`, joined by one space
+      (since 2026-11-20), read back by its parser.  Measured over 12
+      cells: drifted on 0, preserved on 1, both sides empty on 11.
     references: [iosxr-opnsense-surface]
 
   timezone:
@@ -133,8 +128,8 @@ per_field_expectation:
       `/system/syslog-server` SUPPORTED while opnsense declares it
       UNSUPPORTED, with the reason recorded on the matrix entry — the render
       emits no remote-syslog config, so `intent.syslog_servers` are dropped.
-      No committed IOS-XR fixture populates the field, so unlike
-      `ntp_servers` this one was NOT observed dropping; it rests on the
+      No committed IOS-XR fixture populates the field, so it was
+      NOT observed dropping; it rests on the
       target's declaration and its stated render behaviour.  Re-author
       logging hosts on the firewall.
     references: [iosxr-opnsense-surface]

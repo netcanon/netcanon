@@ -110,15 +110,12 @@ per_field_expectation:
     references: [aoscx-opnsense-surface]
 
   ntp_servers:
-    disposition: unsupported
-    reason: >
-      The aruba_aoscx parser reads the time servers the switch polls
-      (`ntp server <host>` where `ntp enable` is stated and the client's
-      VRF is `default`) (since 2026-11-20); the opnsense matrix declares
-      `/system/ntp-server` unsupported, its renderer writes no time
-      server, and the value is dropped under the cross-vendor banner.
-      Measured over 7 cells: drifted on 1, preserved on 0, both sides
-      empty on 6.
+    disposition: good
+    note: >
+      The aruba_aoscx parser reads the NTP servers, and the opnsense
+      renderer writes `<system><timeservers>`, joined by one space
+      (since 2026-11-20), read back by its parser.  Measured over 7
+      cells: drifted on 0, preserved on 1, both sides empty on 6.
     references: [aoscx-opnsense-surface]
 
   timezone:

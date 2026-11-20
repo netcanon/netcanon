@@ -254,6 +254,7 @@ class OPNsenseCodec(CodecBase):
             "/system/hostname",
             "/system/domain",
             "/system/dns-server",
+            "/system/ntp-server",  # <system><timeservers>, joined by one space
             "/interfaces/interface/name",
             "/interfaces/interface/config/enabled",
             "/interfaces/interface/ipv4/address/ip",
@@ -646,16 +647,12 @@ class OPNsenseCodec(CodecBase):
             ),
             # ── Tier-1/2 surfaces this codec drops on render — declared so the
             #    live validation report flags the loss instead of reporting
-            #    `severity: ok` (2026-06 adversarial review #9).  NB: domain +
-            #    dns DO round-trip (declared supported); ntp does NOT (render
-            #    emits no timeservers), so it moves here from supported. ──
+            #    `severity: ok` (2026-06 adversarial review #9).  NB: domain,
+            #    dns and ntp DO round-trip (declared supported; ntp since its
+            #    <timeservers> are read and written, time_servers.py). ──
             UnsupportedPath(
                 path="/system/timezone",
                 reason="Render emits no time-zone stanza; intent.timezone is dropped on migration.",
-            ),
-            UnsupportedPath(
-                path="/system/ntp-server",
-                reason="Render emits no <system><timeservers>; intent.ntp_servers are dropped on migration.",
             ),
             UnsupportedPath(
                 path="/system/syslog-server",

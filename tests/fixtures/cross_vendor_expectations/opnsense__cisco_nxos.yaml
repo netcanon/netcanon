@@ -85,13 +85,13 @@ per_field_expectation:
     references: [opnsense-nxos-surface]
 
   ntp_servers:
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side absence, not a target gap: the opnsense codec declares
-      `/system/ntp-server` unsupported (it does not wire `<timeservers>` into
-      canonical), and no cell of the corpus carries a single NTP server.
-      NX-OS renders `ntp server <ip>` natively, so closing the OPNsense PARSE
-      side is what would move this row — nothing here is a Nexus limitation.
+      The opnsense parser reads the time servers ntpd polls
+      (`<system><timeservers>`, joined by one space; a server
+      `<ntpd><noselect>` names is left out) (since 2026-11-20), and the
+      cisco_nxos renderer writes the NTP servers it is given.  Measured
+      over 8 cells: drifted on 0, preserved on 7, both sides empty on 1.
     references: [opnsense-nxos-surface]
 
   timezone:

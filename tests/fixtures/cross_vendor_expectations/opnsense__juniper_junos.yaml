@@ -35,7 +35,7 @@
 #     secret on commit, so functional cross-pair works)
 #
 # What translates poorly (lossy):
-#   * DNS / NTP / syslog / timezone — OPNsense codec parse path is
+#   * DNS / syslog / timezone — OPNsense codec parse path is
 #     incomplete on these `<system>` children (declared supported
 #     in the OPNsense capability matrix but wire-up incomplete)
 #   * Static routes — OPNsense codec doesn't currently parse
@@ -253,14 +253,14 @@ per_field_expectation:
     references: [opnsense-system, junos-initial-config]
 
   ntp_servers:
-    disposition: lossy
-    reason: >
-      OPNsense's space-separated ``<system>/<timeservers>`` element
-      splits into Junos's per-server ``set system ntp server <addr>``
-      lines.  Per-server modifiers (``prefer``, ``iburst``, ``key``)
-      drop on the canonical host-list-only model.  OPNsense codec
-      does not currently wire ``<timeservers>`` into
-      ``CanonicalIntent.ntp_servers``.
+    disposition: good
+    note: >
+      The opnsense parser reads the time servers ntpd polls
+      (`<system><timeservers>`, joined by one space; a server
+      `<ntpd><noselect>` names is left out) (since 2026-11-20), and the
+      juniper_junos renderer writes the NTP servers it is given.
+      Measured over 8 cells: drifted on 0, preserved on 7, both sides
+      empty on 1.
     references: [opnsense-system, junos-initial-config]
 
   timezone:
@@ -754,7 +754,7 @@ per_field_expectation:
 #     codecs parse / render the OPNsense source / Junos target
 #     elements today.
 #
-#   * Several Tier-1 fields (DNS, NTP, syslog, timezone, static
+#   * Several Tier-1 fields (DNS, syslog, timezone, static
 #     routes) downgrade to `lossy` because the OPNsense codec's
 #     parse path is incomplete on these elements (declared
 #     supported in the OPNsense capability matrix but wire-up

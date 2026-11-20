@@ -22,6 +22,9 @@ Netcanon translates the shared-network-function subset.
 
 - `hostname` (`<system>/<hostname>`), `domain` (`<system>/<domain>`),
   DNS servers (`<system>/<dnsserver>`)
+- Time servers (`<system>/<timeservers>`) -- one setting, its servers
+  joined by one space, which ntpd polls (see "Time servers" under
+  Common gotchas)
 - Interfaces — `<interfaces>` block with per-zone `<descr>`
   (USERVLAN / MGMTVLAN / SERVERVLAN etc.); IPv4 (`<ipaddr>`),
   IPv6 (`<ipaddrv6>`); track-interface forms
@@ -303,6 +306,31 @@ Provenance in
 
 ## Common gotchas
 
+- **Time servers.**  OPNsense keeps its time servers in one setting,
+  `<system><timeservers>`, joined by one space, and ntpd runs where it
+  is set ("NTPs is disabled if no Time servers are configured",
+  OPNsense manual, Network Time); the options under `<ntpd>` are lists
+  of the servers they are for, matched by their exact text.  The
+  parser reads each server that is an address or a host name, in
+  order, and the renderer writes the servers of any source the same
+  way.  What the tree has no form for is a row of the sections not
+  translated, counted and never named: a server marked `noselect`,
+  which OPNsense polls and takes no time from, is left out (on another
+  device it would be a server like the rest); `prefer` is not kept;
+  nor that a server is a pool -- one named in `<ntpd><ispool>`, or any
+  name under `pool.ntp.org`, which OPNsense always runs as a pool --
+  and each is translated as one server of that name; a word that is no
+  address or host name is not read; and the service's own settings
+  under `<ntpd>` (the interfaces it listens and queries on, among
+  them) are a row naming their elements.  `iburst` is a way of polling
+  and is read and not kept.  As a target a server that is no address
+  or host name -- one with a space in it, which OPNsense would cut in
+  two, or the unspecified address -- is a `<!-- review: -->` comment
+  and a warning of the job.  The output names no `<ntpd>` interface,
+  and OPNsense with none selected listens on every interface.
+  ⚠️ Up to 0.7.7 the time servers of an OPNsense config were read by
+  nothing and said by nothing, and none was written onto OPNsense:
+  translate a config with time servers again.
 - **A review comment shows `--` in a name as `- -`.**  XML allows no
   `--` inside `<!-- -->`, and `-->` ends it: a source account left out
   for its password, named with either, made the output malformed or

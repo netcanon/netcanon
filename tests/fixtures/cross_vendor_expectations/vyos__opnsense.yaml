@@ -21,8 +21,8 @@
 # correlated drift, so each interface key below is `good` on its own
 # measurement rather than dragged down by a vanishing parent.
 #
-# The real losses on this pair are four total drops the firewall cannot
-# express (NTP, static routes, VXLAN, VRFs), the SNMPv3 user store, and
+# The real losses on this pair are three total drops the firewall cannot
+# express (static routes, VXLAN, VRFs), the SNMPv3 user store, and
 # local-user credential material — the last of which is a defect, not just a
 # gap, and is documented in full in the reference note.
 #
@@ -51,7 +51,7 @@ meta:
     v1/v2c and the identity of every local user that holds a password all
     survive (one that holds none is a review comment). What does not is
     everything
-    that is router rather than firewall — the NTP client, the whole static
+    that is router rather than firewall — the whole static
     route table, VXLAN VNIs and the VRF — plus the SNMPv3 user store, which
     OPNsense keeps outside config.xml. Local accounts arrive with their
     SHA-512 crypt hash mislabelled as bcrypt and therefore unusable; reset
@@ -97,20 +97,12 @@ per_field_expectation:
     references: [vyos-opnsense-surface]
 
   ntp_servers:
-    disposition: unsupported
-    reason: >
-      A total drop, verified by round-trip rather than inferred: 37 NTP
-      servers across the 12 cells that populate the field become 0 after
-      parse -> render -> re-parse.  opnsense declares `/system/ntp-server`
-      unsupported and states the cause plainly — the render emits no
-      `<system><timeservers>` element, so `intent.ntp_servers` are dropped
-      on migration.  vyos declares the same path SUPPORTED, so the source
-      side is not the problem.
-      Recorded `unsupported` rather than `lossy` because the value never
-      degrades, it vanishes, and the target has no grammar it lands in
-      (#436).  Re-enter the time servers on the OPNsense side; a firewall
-      with a drifting clock breaks certificate validation and log
-      correlation before it breaks anything obvious.
+    disposition: good
+    note: >
+      The vyos parser reads the NTP servers, and the opnsense renderer
+      writes `<system><timeservers>`, joined by one space (since
+      2026-11-20), read back by its parser.  Measured over 13 cells:
+      drifted on 0, preserved on 12, both sides empty on 1.
     references: [vyos-opnsense-surface]
 
   timezone:

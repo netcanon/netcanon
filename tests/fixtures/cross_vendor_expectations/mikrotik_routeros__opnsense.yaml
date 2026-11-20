@@ -13,7 +13,7 @@
 #
 #   * hostname — good
 #   * domain — N/A (RouterOS has no first-class FQDN identity)
-#   * DNS / NTP / syslog / timezone — lossy until OPNsense parse +
+#   * DNS / syslog / timezone — lossy until OPNsense parse +
 #     render wires up the corresponding `<system>` children
 #   * interfaces (IP, MTU, enable, descr) — good (with rename-mesh
 #     handling for etherN <-> zone-tag conversion)
@@ -228,14 +228,12 @@ per_field_expectation:
     references: [opnsense-system]
 
   ntp_servers:
-    disposition: lossy
-    reason: >
-      RouterOS ``/system ntp client / set servers=10.0.0.123,
-      pool.ntp.org`` maps to OPNsense's space-separated
-      ``<system>/<timeservers>`` element.  OPNsense codec does not
-      currently wire ``<timeservers>`` into ``CanonicalIntent.ntp_servers``
-      on render.  Per-server NTP options are not modelled on either
-      side.
+    disposition: good
+    note: >
+      The mikrotik_routeros parser reads the NTP servers, and the
+      opnsense renderer writes `<system><timeservers>`, joined by one
+      space (since 2026-11-20), read back by its parser.  Measured over
+      5 cells: drifted on 0, preserved on 3, both sides empty on 2.
     references: [opnsense-system]
 
   timezone:
@@ -721,7 +719,7 @@ per_field_expectation:
 #     unambiguous.  hostname / interface IPs / VLAN tags / SNMP v1/v2c
 #     / RADIUS / LAG-name-collision round-trip cleanly.
 #
-#   * The wire-up gaps on the OPNsense side (no DNS / NTP / syslog /
+#   * The wire-up gaps on the OPNsense side (no DNS / syslog /
 #     timezone / static-route render path; no /dhcp/pool advertised;
 #     no /lag/aggregate advertised) push several Tier-1 fields into
 #     'lossy' rather than 'good'.  These are codec-implementation

@@ -16,7 +16,7 @@
 #   1. The opnsense SOURCE codec's parse() populates several Tier-1
 #      / Tier-2 fields beyond `interfaces`: hostname / domain /
 #      local_users / radius_servers / snmp (v1/v2c) / lags /
-#      vlans (id + name) / dhcp_servers.  But it leaves DNS / NTP /
+#      vlans (id + name) / dhcp_servers.  But it leaves DNS /
 #      syslog / timezone / static_routes / IPv6 link-local empty
 #      due to its own parse-side wire-up gaps.
 #
@@ -170,11 +170,15 @@ per_field_expectation:
     references: [oc-system]
 
   ntp_servers:
-    disposition: not_applicable
-    note: >
-      OPNsense parser doesn't currently wire `<system>/<timeservers>`
-      into canonical intent.ntp_servers.  Same as dns_servers —
-      gated on both ends.
+    disposition: unsupported
+    reason: >
+      The opnsense parser reads the time servers ntpd polls
+      (`<system><timeservers>`, joined by one space; a server
+      `<ntpd><noselect>` names is left out) (since 2026-11-20); the
+      cisco_iosxe matrix declares `/system/ntp-server` unsupported, its
+      renderer writes no time server, and the value is dropped under the
+      cross-vendor banner.  Measured over 8 cells: drifted on 7,
+      preserved on 0, both sides empty on 1.
     references: [oc-system]
 
   timezone:

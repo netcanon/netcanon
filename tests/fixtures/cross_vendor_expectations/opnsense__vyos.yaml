@@ -111,14 +111,13 @@ per_field_expectation:
     references: [opnsense-vyos-surface]
 
   ntp_servers:
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap, declared and measured: opnsense declares
-      `/system/ntp-server` UNSUPPORTED and emits no NTP server on any of
-      the 8 cells, so nothing reaches the target.  vyos declares the same
-      path SUPPORTED, so NTP re-authored on the VyOS side will stick — this
-      is something to rebuild after the migration, not something the
-      migration destroys.
+      The opnsense parser reads the time servers ntpd polls
+      (`<system><timeservers>`, joined by one space; a server
+      `<ntpd><noselect>` names is left out) (since 2026-11-20), and the
+      vyos renderer writes the NTP servers it is given.  Measured over 8
+      cells: drifted on 0, preserved on 7, both sides empty on 1.
     references: [opnsense-vyos-surface]
 
   timezone:

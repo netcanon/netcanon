@@ -90,7 +90,7 @@ set system ntp server time2.example.net
 
 #: Public codecs that render no NTP server at all (a capability gap of
 #: the target, declared in its matrix), typed by hand.
-_NO_NTP = {"cisco_iosxe", "opnsense"}
+_NO_NTP = {"cisco_iosxe"}
 
 #: Public codecs that take a time server by its address only, and leave
 #: a name out under a review line (AOS-S: ``sntp server priority <1-3>

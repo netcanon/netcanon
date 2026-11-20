@@ -11,7 +11,7 @@
 # canonical surface:
 #
 #   * hostname / domain — good
-#   * DNS / NTP / syslog / timezone — lossy until OPNsense parse +
+#   * DNS / syslog / timezone — lossy until OPNsense parse +
 #     render wires up the corresponding `<system>` children
 #   * interfaces (IP, MTU, enable, descr) — good
 #   * VLANs — id good; a VLAN comes back named after its OPNsense
@@ -210,15 +210,12 @@ per_field_expectation:
     references: [opnsense-system, arista-system-cg]
 
   ntp_servers:
-    disposition: lossy
-    reason: >
-      Arista ``ntp server <addr>`` lines map to OPNsense's
-      space-separated ``<system>/<timeservers>`` element (one
-      element with space-delimited host list).  OPNsense codec
-      does not currently wire ``<timeservers>`` into
-      ``CanonicalIntent.ntp_servers``.  Per-server NTP options
-      (prefer / iburst / key / source) are not modelled on either
-      side.
+    disposition: good
+    note: >
+      The arista_eos parser reads the NTP servers, and the opnsense
+      renderer writes `<system><timeservers>`, joined by one space
+      (since 2026-11-20), read back by its parser.  Measured over 8
+      cells: drifted on 0, preserved on 2, both sides empty on 6.
     references: [opnsense-system, arista-system-cg]
 
   timezone:
@@ -708,7 +705,7 @@ per_field_expectation:
 #     documented and unambiguous.  hostname / domain / interface
 #     IPs / VLAN tags / SNMP v1/v2c / RADIUS round-trip cleanly.
 #
-#   * The wire-up gaps on the OPNsense side (no DNS / NTP /
+#   * The wire-up gaps on the OPNsense side (no DNS /
 #     syslog / timezone render path; no /dhcp/pool advertised;
 #     no /lag/aggregate advertised; no /staticroutes render)
 #     push several Tier-1 fields into 'lossy' rather than 'good'.
