@@ -20,7 +20,14 @@ IPv4 Distributed Anycast Gateway.
 [Tier 1](../CAPABILITIES.md#tier-1--auto-translatable-cross-vendor-stable)
 — auto-translatable:
 
-- `hostname`
+- `hostname`, or `switchname`, which NX-OS takes for the same setting
+  ("The switchname command performs the same function as the hostname
+  command", Cisco Nexus 9000 NX-OS Fundamentals Configuration Guide,
+  Basic Device Management): the first line of the two names the
+  device, and a later one is a row.  ⚠️ Up to 0.7.7 a `switchname`
+  line was a row and the device had no name in the output (`switch`
+  on NX-OS, where the renderer writes a default): translate such a
+  config again
 - Interfaces — name, description, enabled state, MTU, IPv4 + IPv6
   addresses, VRF binding
 - L2 switchport — access / trunk mode, access-VLAN, trunk allowed-VLAN
@@ -225,7 +232,7 @@ gateway, which Cisco's VXLAN BGP EVPN design guide configures with no
 That includes the forms of a command the parser reads only in one
 form or only once: a `logging` or `ip name-server` line that names no
 address, a `vlan configuration` line, an `snmp-server user` line with
-no `auth`, a second `hostname`, `ip domain-name`, `snmp-server
+no `auth`, a second `hostname` or `switchname`, `ip domain-name`, `snmp-server
 community`, `location` or `contact` line, and a second line of a local
 user's name (`username <name> sshkey ...`; the tree holds one line of
 each).  The renderer writes its own `vdc`, `line` and `boot` lines,

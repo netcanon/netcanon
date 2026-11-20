@@ -40,7 +40,7 @@ from netcanon.migration._tier3_detection import (
 )
 from netcanon.migration.codecs._helpers import server_elsewhere_rows
 from netcanon.migration.codecs.cisco_nxos import parse as nx_parse
-from netcanon.migration.codecs.registry import get_codec
+from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.models.migration import MigrationJobStatus
 from netcanon.services.migration_pipeline import run_plan_with_checked_names
 from tests.unit.migration.test_vlan_members_reach_the_output import CAPTURES
@@ -69,9 +69,11 @@ FEATURES_READ = (
 
 #: The kinds of line the tree holds one of, by the words each begins
 #: with: the parser reads the first line of the kind (in the form
-#: :func:`_read_once_form` gives) and no other.
+#: :func:`_read_once_form` gives) and no other.  A kind may be spelt
+#: two ways (:data:`SPELLINGS`).
 READ_ONCE = (
     ("hostname",),
+    ("switchname",),
     ("version",),
     ("ip", "domain-name"),
     ("snmp-server", "community"),
@@ -79,6 +81,14 @@ READ_ONCE = (
     ("snmp-server", "contact"),
     ("fabric", "forwarding", "anycast-gateway-mac"),
 )
+
+
+#: The kinds of :data:`READ_ONCE` that are another kind spelt another
+#: way: NX-OS takes ``switchname`` for ``hostname`` ("The switchname
+#: command performs the same function as the hostname command", Cisco
+#: Nexus 9000 NX-OS Fundamentals Configuration Guide, Basic Device
+#: Management), so of the two lines the first is read.
+SPELLINGS = {("switchname",): ("hostname",)}
 
 
 def _an_address(word: str) -> bool:
@@ -350,9 +360,11 @@ def _unread_lines(text: str) -> list[tuple[int, list[str]]]:
         words = _words(line)
         kind = next((k for k in READ_ONCE if tuple(words[: len(k)]) == k), None)
         if kind is not None:
-            if kind not in once_read and _read_once_form(kind, words):
-                once_read.add(kind)
-                continue
+            if _read_once_form(kind, words):
+                kind = SPELLINGS.get(kind, kind)
+                if kind not in once_read:
+                    once_read.add(kind)
+                    continue
         elif _a_user_line(words):
             if words[1] not in users:
                 users.add(words[1])
@@ -515,6 +527,88 @@ def test_a_line_read_once_is_read_once() -> None:
     assert not tree.anycast_gateway_mac
     assert "fabric forwarding" in tree.dropped_tier3_sections
     _check_every_unread_line_is_said(bad)
+
+
+#: A hostname in each form NX-OS takes, typed by hand: the text, the
+#: hostname the tree holds, and its rows of this kind.
+HOSTNAMES = [
+    ("switchname leaf1\n", "leaf1", []),
+    ("switchname \t leaf1  \n", "leaf1", []),
+    ("hostname leaf1\r\nswitchname leaf2\r\n", "leaf1", ["switchname"]),
+    ("switchname leaf1\nhostname leaf2\n", "leaf1", ["hostname"]),
+    ("switchname leaf1\nswitchname leaf2\n", "leaf1", ["switchname"]),
+    # A word with nothing after it names nothing: the next line is no
+    # name, and the job says both lines.
+    ("hostname\nleaf1\n", "", ["hostname", ONE_UNKNOWN.format(first=2)]),
+    ("switchname   \nleaf1\n", "", ["switchname", ONE_UNKNOWN.format(first=2)]),
+    ("hostname\nswitchname leaf2\n", "leaf2", ["hostname"]),
+]
+
+
+@pytest.mark.parametrize(("text", "hostname", "rows"), HOSTNAMES)
+def test_switchname_is_the_hostname(text: str, hostname: str, rows: list[str]) -> None:
+    """``switchname`` and ``hostname`` are one setting: the first line of
+    the two names the device, and a later one is a row, as a second
+    ``hostname`` is.  A line with no name after its word is a row, and
+    the line after it is not taken for the name."""
+    tree = get_codec("cisco_nxos").parse(text)
+    assert tree.hostname == hostname
+    assert tree.dropped_tier3_sections == rows
+    _check_every_unread_line_is_said(text)
+
+
+#: An NX-OS config whose only name line is ``switchname``.
+SWITCHNAME_ONLY = (
+    "version 9.3(8) Bios:version\n"
+    "switchname leaf7\n"
+    "interface Ethernet1/1\n"
+    "  no switchport\n"
+    "  ip address 192.0.2.1/24\n"
+    "  no shutdown\n"
+)
+
+
+#: The targets that write no hostname: the IOS-XE NETCONF renderer
+#: writes OpenConfig interfaces, and its matrix declares
+#: ``/system/hostname`` unsupported.
+_NO_HOSTNAME = {"cisco_iosxe"}
+
+
+@pytest.mark.parametrize("target", list_public_codecs())
+def test_a_switchname_reaches_every_target(target: str) -> None:
+    """The name of a config that names its device with ``switchname`` is
+    the name of the device in the output, read back by the target's own
+    parser, and is no row of the job.  Onto a target that writes no
+    hostname the job lists the path as not translated, which it does
+    only for a tree that holds a hostname."""
+    job = run_plan_with_checked_names(
+        get_codec("cisco_nxos"), get_codec(target), SWITCHNAME_ONLY, port_rename_map={},
+    )
+    assert job.rendered, job.error
+    if target in _NO_HOSTNAME:
+        assert "/system/hostname" in {u.path for u in job.validation.unsupported_paths}
+        assert job.status is MigrationJobStatus.partial
+        return
+    assert "leaf7" in job.rendered
+    assert get_codec(target).parse(job.rendered).hostname == "leaf7"
+    assert "switchname" not in job.dropped_tier3_sections
+
+
+def test_the_check_fails_for_a_reader_of_hostname_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Were ``switchname`` not read, it would be a row of a line the
+    hand-typed reading reads, and the check sees it; were the name the
+    next line's word, a bare ``hostname`` would be read and said by
+    nothing, and the check sees that too."""
+    only = re.compile(r"^hostname[^\S\n]+(\S+)", re.IGNORECASE | re.MULTILINE)
+    monkeypatch.setattr(nx_parse, "_READ_ONCE", (only.search, *nx_parse._READ_ONCE[1:]))
+    with pytest.raises(AssertionError):
+        _check_every_unread_line_is_said("switchname leaf1\n")
+    across = re.compile(r"^hostname\s+(\S+)", re.IGNORECASE | re.MULTILINE)
+    monkeypatch.setattr(nx_parse, "_READ_ONCE", (across.search, *nx_parse._READ_ONCE[1:]))
+    with pytest.raises(AssertionError):
+        _check_every_unread_line_is_said("hostname\nspanning-tree mode mst\n")
 
 
 def test_the_committed_inputs_give_the_rows_typed_here() -> None:

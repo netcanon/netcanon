@@ -1538,6 +1538,20 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **NX-OS `switchname` names the device.**  NX-OS takes `switchname
+  <name>` for `hostname <name>` ("The switchname command performs the
+  same function as the hostname command", Cisco's NX-OS Fundamentals
+  Configuration Guide), and the parser read only `hostname`: a config
+  named with `switchname` had a `switchname` row and no hostname, so
+  every target wrote no name or its own default (`switch` on NX-OS).
+  The first line of the two is now the hostname, and a later one is a
+  row, as a second `hostname` was.  And a name is read from its own
+  line: a `hostname` line with nothing after it took the first word of
+  the next line for the name, and is now a row.  No committed NX-OS
+  input has a `switchname` line, and the parse of each is unchanged.
+  Guarded by
+  `tests/unit/migration/codecs/cisco_nxos/test_what_no_reader_takes.py`.
+
 - **An EOS user's SSH key is no longer an account with no password.**
   EOS prints a user's SSH key on a `username` line of its own
   (`username <name> ssh-key <key>`, `sshkey` before EOS 4.20.10, as

@@ -13,7 +13,13 @@ been classified as Cisco NX-OS CLI.
 
 Phase 1 surface (see ``docs/v0.2.0-planning/03-nxos-codec/``):
 
-* ``hostname <name>`` → :attr:`CanonicalIntent.hostname`.
+* ``hostname <name>`` or ``switchname <name>`` →
+  :attr:`CanonicalIntent.hostname`: NX-OS takes either ("The
+  switchname command performs the same function as the hostname
+  command", Cisco Nexus 9000 NX-OS Fundamentals Configuration
+  Guide, Basic Device Management), and the first line of the two is
+  read.  Up to 0.7.7 a ``switchname`` line was a row and the tree had
+  no hostname.
 * ``version <N.N(N)> Bios:version`` → :attr:`CanonicalIntent.source_version`
   (echoed on same-vendor render, #297; a fresh banner otherwise).
 * ``vrf context <name>`` (top-level) → :class:`CanonicalRoutingInstance`
@@ -38,7 +44,7 @@ declared ``unsupported``: the IPv6 anycast companion plus the Tier-3
 protocol / ACL / QoS blocks.  A line in column 0 that none of these
 readers takes is a row of ``dropped_tier3_sections``
 (:func:`_rows_for_what_no_reader_takes`): ``vdc``, ``boot``, ``line``,
-``vpc domain``, ``evpn``, a second ``hostname``.  A ``feature`` line is
+``vpc domain``, ``evpn``, a second ``hostname`` or ``switchname``.  A ``feature`` line is
 taken where a reader takes what it enables (an SVI, a LAG, HSRP, a
 tunnel, VXLAN, the anycast gateway), and is a row where none does
 (``feature bgp``, ``feature ssh``).  The renderer writes its own
@@ -118,7 +124,13 @@ logger = logging.getLogger(__name__)
 # diverge per NX-OS grammar (see module docstring).
 # ---------------------------------------------------------------------------
 
-_HOSTNAME_RE = re.compile(r"^hostname\s+(\S+)", re.IGNORECASE | re.MULTILINE)
+#: ``hostname <name>`` or ``switchname <name>``, one setting under two
+#: words (see the module docstring).  The name is on the line: a
+#: ``hostname`` line with nothing after it names nothing, where
+#: ``\s+`` took the first word of the next line for the name.
+_HOSTNAME_RE = re.compile(
+    r"^(?:hostname|switchname)[^\S\n]+(\S+)", re.IGNORECASE | re.MULTILINE,
+)
 #: ``version 9.2(3) Bios:version`` / ``version 10.3(9)`` — first token
 #: after ``version`` is the NX-OS release string.
 _VERSION_RE = re.compile(r"^version\s+(\S+)", re.IGNORECASE | re.MULTILINE)
