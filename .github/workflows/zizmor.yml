@@ -50,7 +50,9 @@ env:
 jobs:
   zizmor:
     name: zizmor scan
-    runs-on: ubuntu-latest
+    # zizmor-action runs zizmor in a container, so the job needs a runner
+    # that exposes Docker: see "The runner each job asks for" in ci.yml.
+    runs-on: ${{ fromJSON(vars.NETCANON_DOCKER_RUNS_ON || '"ubuntu-latest"') }}
     permissions:
       contents: read
       security-events: write   # SARIF upload to Code Scanning

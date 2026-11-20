@@ -24,18 +24,21 @@ env:
 permissions:
   contents: read
 
-# The runner every job asks for.  With the repository variable
-# NETCANON_RUNS_ON unset, as on GitHub, that is `ubuntu-latest`.  A forge
-# whose runners differ in speed sets it to its fast runner's label: the
-# test matrix does not fit its `timeout-minutes` on a slow one, and with
-# every job asking for `ubuntu-latest` which runner it got was luck.  Leave
-# it unset on GitHub: a variable is no secret, and naming a self-hosted
-# runner there would run pull requests from forks on that machine.
-# Guarded by tests/unit/test_ci_runs_on.py.
+# The runner each job asks for.  With the repository variables unset, as on
+# GitHub, every job asks for `ubuntu-latest`.  A forge whose runners differ
+# sets them, each to a label as a JSON string (`"fast"`) or a JSON list:
+# NETCANON_RUNS_ON for every job, since the test matrix does not fit its
+# `timeout-minutes` on a slow runner and with every job asking for
+# `ubuntu-latest` which runner it got was luck; NETCANON_DOCKER_RUNS_ON for
+# a job that runs Docker, which needs a runner that exposes it.  `fromJSON`
+# is the form Forgejo was seen to expand.  Leave both unset on GitHub: a
+# variable is not hidden, and naming a self-hosted runner there would run
+# pull requests from forks on that machine.  Guarded by
+# tests/unit/test_ci_runs_on.py.
 jobs:
   lint:
     name: Lint (ruff)
-    runs-on: ${{ vars.NETCANON_RUNS_ON || 'ubuntu-latest' }}
+    runs-on: ${{ fromJSON(vars.NETCANON_RUNS_ON || '"ubuntu-latest"') }}
 
     steps:
       - uses: actions/checkout@v7.0.1
@@ -90,7 +93,7 @@ jobs:
 
   test:
     name: Tests (Python ${{ matrix.python-version }})
-    runs-on: ${{ vars.NETCANON_RUNS_ON || 'ubuntu-latest' }}
+    runs-on: ${{ fromJSON(vars.NETCANON_RUNS_ON || '"ubuntu-latest"') }}
     # A pattern that is exponential rather than quadratic does not fail
     # the cost guard: it hangs it, with no test named.  The job is then
     # stopped here, not at GitHub's own limit of six hours.
@@ -131,7 +134,7 @@ jobs:
 
   e2e:
     name: E2E (Playwright)
-    runs-on: ${{ vars.NETCANON_RUNS_ON || 'ubuntu-latest' }}
+    runs-on: ${{ fromJSON(vars.NETCANON_RUNS_ON || '"ubuntu-latest"') }}
     timeout-minutes: 45
 
     steps:
@@ -173,7 +176,7 @@ jobs:
 
   desktop:
     name: Desktop (PySide6)
-    runs-on: ${{ vars.NETCANON_RUNS_ON || 'ubuntu-latest' }}
+    runs-on: ${{ fromJSON(vars.NETCANON_RUNS_ON || '"ubuntu-latest"') }}
     timeout-minutes: 30
 
     # Exercises the PySide6/pystray desktop shell (netcanon_desktop) on a
@@ -234,7 +237,7 @@ jobs:
 
   build-distribution:
     name: Build sdist + wheel
-    runs-on: ${{ vars.NETCANON_RUNS_ON || 'ubuntu-latest' }}
+    runs-on: ${{ fromJSON(vars.NETCANON_RUNS_ON || '"ubuntu-latest"') }}
 
     steps:
       - uses: actions/checkout@v7.0.1
@@ -342,7 +345,7 @@ jobs:
 
   docker-build-smoke:
     name: Docker build smoke test
-    runs-on: ${{ vars.NETCANON_RUNS_ON || 'ubuntu-latest' }}
+    runs-on: ${{ fromJSON(vars.NETCANON_DOCKER_RUNS_ON || '"ubuntu-latest"') }}
 
     # Builds the published Dockerfile and verifies the resulting image
     # boots and serves /health.  Catches Dockerfile-side regressions
