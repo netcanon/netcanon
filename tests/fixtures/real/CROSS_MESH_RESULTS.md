@@ -97,9 +97,9 @@ Real configs from carriers, Batfish parser tests, and vendor-published examples.
 | junos/saidvandeklundert_snmpv3_junos172.set | WARN 17/21 | WARN 12/21 | WARN 15/21 | WARN 20/21 | WARN 17/21 | WARN 17/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 | OK 21/21 | WARN 15/21 | WARN 14/21 | WARN 15/21 |
 | junos/tsg8139_evpn_leaf_dhcpv6_junos232.set | WARN 19/21 | WARN 18/21 | WARN 20/21 | WARN 20/21 | WARN 19/21 | WARN 17/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 18/21 |
 | mikrotik/ntc_ip_address_export.rsc | WARN 20/21 | WARN 19/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | WARN 19/21 |
-| mikrotik/routeros_diff_verbose_export.rsc | WARN 18/21 | WARN 16/21 | WARN 17/21 | WARN 20/21 | WARN 18/21 | WARN 17/21 | WARN 17/21 | WARN 17/21 | WARN 18/21 | WARN 19/21 | OK 21/21 | WARN 18/21 | WARN 17/21 |
-| mikrotik/taqavi_initial_provisioning.rsc | WARN 20/21 | WARN 17/21 | WARN 18/21 | WARN 20/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 19/21 | WARN 18/21 |
-| mikrotik/user_contrib_crs310_ros7.rsc | WARN 18/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | WARN 18/21 | WARN 18/21 |
+| mikrotik/routeros_diff_verbose_export.rsc | WARN 18/21 | WARN 15/21 | WARN 17/21 | WARN 20/21 | WARN 18/21 | WARN 17/21 | WARN 17/21 | WARN 17/21 | WARN 18/21 | WARN 19/21 | OK 21/21 | WARN 18/21 | WARN 17/21 |
+| mikrotik/taqavi_initial_provisioning.rsc | WARN 20/21 | WARN 16/21 | WARN 18/21 | WARN 20/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 19/21 | WARN 18/21 |
+| mikrotik/user_contrib_crs310_ros7.rsc | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 20/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | WARN 18/21 | WARN 18/21 |
 | opnsense/opnsense_acl_test_config.xml | WARN 19/21 | WARN 17/21 | WARN 18/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 18/21 | WARN 20/21 | WARN 18/21 |
 | opnsense/opnsense_core_default.xml | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 | WARN 18/21 | OK 21/21 | WARN 19/21 |
 | opnsense/opnsense_docs_carp_ha_backup.xml | WARN 19/21 | WARN 16/21 | WARN 18/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | WARN 18/21 |
@@ -8086,11 +8086,12 @@ One section per non-OK real-capture cell (1146 total).  Sections are ordered by 
 | interfaces | DRIFT | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_len... | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_length": 24, "vir... | count drift: 9 → 8 (interfaces) |
 | snmp | DRIFT | {"community": "", "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "public", "group": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", "priv_protocol": "des... |  | snmp: {'community': '', 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'public', 'group': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_kind': '', 'priv_protocol'... |
 
-### mikrotik/routeros_diff_verbose_export.rsc → aruba_aoscx  (WARN 16/21)
+### mikrotik/routeros_diff_verbose_export.rsc → aruba_aoscx  (WARN 15/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | hostname | DRIFT | Quinta Router | Quinta_Router | hostname: 'Quinta Router' → 'Quinta_Router' |
+| dns_servers | DRIFT | ["192.168.1.2", "192.168.2.1"] | [] | all 2 dns_servers dropped |
 | ntp_servers | DRIFT | ["10.200.0.15"] | [] | all 1 ntp_servers dropped |
 | interfaces | DRIFT | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_len... | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_leng... | {"interfaces[0] {'name': 'downstream'}": {"interface_type": {"source": "ianaift:bridge", "target": "ianaift:other"}}, "interfaces[1] {'name': 'ether1'}": {"default_name": {"source": "ether1", "targ... |
 | dhcp_servers | DRIFT | [{"interface": "gn-mgmt", "network": "10.99.99.0/24", "start_ip": "10.99.99.10", "end_ip": "10.99.99.100", "gateway": "10.99.99.1", "dns_servers": ["10.99.99.1"], "lease_time": 600, "domain_name": ... | [] | all 2 dhcp_servers dropped |
@@ -8110,6 +8111,7 @@ One section per non-OK real-capture cell (1146 total).  Sections are ordered by 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | hostname | UNSUPPORTED (by design) | Quinta Router |  | hostname: 'Quinta Router' → '' |
+| dns_servers | UNSUPPORTED (by design) | ["192.168.1.2", "192.168.2.1"] | [] | all 2 dns_servers dropped |
 | ntp_servers | UNSUPPORTED (by design) | ["10.200.0.15"] | [] | all 1 ntp_servers dropped |
 | interfaces | DRIFT | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_len... | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_len... | {"interfaces[1] {'name': 'ether1'}": {"default_name": {"source": "ether1", "target": ""}, "mtu": {"source": 1500, "target": null}}, "interfaces[2] {'name': 'ether2'}": {"default_name": {"source": "... |
 | dhcp_servers | UNSUPPORTED (by design) | [{"interface": "gn-mgmt", "network": "10.99.99.0/24", "start_ip": "10.99.99.10", "end_ip": "10.99.99.100", "gateway": "10.99.99.1", "dns_servers": ["10.99.99.1"], "lease_time": 600, "domain_name": ... | [] | all 2 dhcp_servers dropped |
@@ -8189,11 +8191,12 @@ One section per non-OK real-capture cell (1146 total).  Sections are ordered by 
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.... | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_le... | {"interfaces[0] {'name': 'bridge-lan'}": {"interface_type": {"source": "ianaift:bridge", "target": ""}}, "interfaces[1] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ""}, "in... |
 
-### mikrotik/taqavi_initial_provisioning.rsc → aruba_aoscx  (WARN 17/21)
+### mikrotik/taqavi_initial_provisioning.rsc → aruba_aoscx  (WARN 16/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | hostname | DRIFT |  | switch | hostname: '' → 'switch' |
+| dns_servers | DRIFT | ["8.8.8.8", "4.2.2.4"] | [] | all 2 dns_servers dropped |
 | ntp_servers | DRIFT | ["time.google.com"] | [] | all 1 ntp_servers dropped |
 | interfaces | DRIFT | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.... | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1... | {"interfaces[0] {'name': 'bridge-lan'}": {"interface_type": {"source": "ianaift:bridge", "target": "ianaift:other"}}, "interfaces[1] {'name': 'ether2'}": {"default_name": {"source": "ether2", "targ... |
 | dhcp_servers | DRIFT | [{"interface": "bridge-lan", "network": "192.168.1.0/24", "start_ip": "192.168.1.20", "end_ip": "192.168.1.199", "gateway": "192.168.1.1", "dns_servers": ["192.168.1.1", "8.8.8.8"], "lease_time": 8... | [] | all 1 dhcp_servers dropped |
@@ -8210,6 +8213,7 @@ One section per non-OK real-capture cell (1146 total).  Sections are ordered by 
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
+| dns_servers | UNSUPPORTED (by design) | ["8.8.8.8", "4.2.2.4"] | [] | all 2 dns_servers dropped |
 | ntp_servers | UNSUPPORTED (by design) | ["time.google.com"] | [] | all 1 ntp_servers dropped |
 | interfaces | DRIFT | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.... | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.... | {"interfaces[1] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ""}}, "interfaces[2] {'name': 'ether3'}": {"default_name": {"source": "ether3", "target": ""}}, "interfaces[3] {... |
 | dhcp_servers | UNSUPPORTED (by design) | [{"interface": "bridge-lan", "network": "192.168.1.0/24", "start_ip": "192.168.1.20", "end_ip": "192.168.1.199", "gateway": "192.168.1.1", "dns_servers": ["192.168.1.1", "8.8.8.8"], "lease_time": 8... | [] | all 1 dhcp_servers dropped |
@@ -8278,10 +8282,11 @@ One section per non-OK real-capture cell (1146 total).  Sections are ordered by 
 | vlans | DRIFT | [{"id": 10, "name": "uservlan10", "description": "User", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 100, "name": "clustervlan100", "description": "Cluster", "tagged_por... | [{"id": 10, "name": "User", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 100, "name": "Cluster", "description": "", "tagged_ports": [], "untagged_ports... | {"vlans[0] {'id': 10, 'name': 'uservlan10'}": {"description": {"source": "User", "target": ""}, "name": {"source": "uservlan10", "target": "User"}}, "vlans[1] {'id': 100, 'name': 'clustervlan100'}"... |
 | snmp | DRIFT | {"community": "", "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "public", "group": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", "priv_protocol": "des... |  | snmp: {'community': '', 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'public', 'group': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_kind': '', 'priv_protocol'... |
 
-### mikrotik/user_contrib_crs310_ros7.rsc → aruba_aoscx  (WARN 19/21)
+### mikrotik/user_contrib_crs310_ros7.rsc → aruba_aoscx  (WARN 18/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
+| dns_servers | DRIFT | ["192.168.88.2"] | [] | all 1 dns_servers dropped |
 | interfaces | DRIFT | [{"name": "Access Point", "default_name": "ether2", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1500, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.8... | [{"name": "Access", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": 1500, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.88.1", "prefix_length"... | {"interfaces[0] {'name': 'Access Point'}": {"default_name": {"source": "ether2", "target": ""}, "interface_type": {"source": "ianaift:ethernetCsmacd", "target": "ianaift:other"}, "name": {"source":... |
 | snmp | DRIFT | {"community": "", "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "public", "group": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", "priv_protocol": "des... |  | snmp: {'community': '', 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'public', 'group': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_kind': '', 'priv_protocol'... |
 
@@ -8298,6 +8303,7 @@ One section per non-OK real-capture cell (1146 total).  Sections are ordered by 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | hostname | UNSUPPORTED (by design) | MikroTik |  | hostname: 'MikroTik' → '' |
+| dns_servers | UNSUPPORTED (by design) | ["192.168.88.2"] | [] | all 1 dns_servers dropped |
 | interfaces | DRIFT | [{"name": "Access Point", "default_name": "ether2", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1500, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.8... | [{"name": "Access Point", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.88.1", ... | {"interfaces[0] {'name': 'Access Point'}": {"default_name": {"source": "ether2", "target": ""}, "mtu": {"source": 1500, "target": null}}, "interfaces[1] {'name': 'CLUSTER - PVE3'}": {"default_name"... |
 | vlans | UNSUPPORTED (by design) | [{"id": 10, "name": "uservlan10", "description": "User", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 100, "name": "clustervlan100", "description": "Cluster", "tagged_por... | [] | all 5 vlans dropped |
 | snmp | UNSUPPORTED (by design) | {"community": "", "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "public", "group": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", "priv_protocol": "des... |  | snmp: {'community': '', 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'public', 'group': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_kind': '', 'priv_protocol'... |
