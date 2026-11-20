@@ -27,6 +27,7 @@ tag, so nothing in PR CI can execute them (see
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 from pathlib import Path
@@ -526,7 +527,7 @@ def _setup_python_versions(path: Path) -> set[str]:
 
 
 def windows_python_problems(doc: dict) -> list[str]:
-    job = _jobs(doc)["build-msi"]
+    job = doc[".build-msi"]
     variables = job.get("variables") or {}
     script = "\n".join(_items(job.get("script")))
     version = str(variables.get("PYTHON_NUGET_VERSION", ""))
@@ -555,10 +556,10 @@ def test_the_windows_python_is_pinned_and_checked() -> None:
 
 def test_the_windows_python_check_fails_on_each_defect() -> None:
     doc = _yaml(_GITLAB)
-    job = _jobs(doc)["build-msi"]
+    job = doc[".build-msi"]
 
     def with_job(**changes) -> dict:
-        return {**doc, "build-msi": {**job, **changes}}
+        return {**doc, ".build-msi": {**job, **changes}}
 
     def with_variable(name: str, value: str) -> dict:
         return with_job(variables={**job["variables"], name: value})
@@ -574,6 +575,110 @@ def test_the_windows_python_check_fails_on_each_defect() -> None:
     assert any("before it is checked" in p for p in windows_python_problems(unpacked))
     other = with_variable("PYTHON_NUGET_VERSION", "3.12.9")
     assert any("GitHub leg" in p for p in windows_python_problems(other))
+
+
+# ── The GitLab pipeline: its own runner, and the MSI parked ──────────────────
+
+_RELEASE_RUNNER = "netcanon-release"
+
+
+def _own_tags(doc: dict, name: str, seen: frozenset = frozenset()) -> list[str] | None:
+    """A job's tags: its own, else those of the last template it extends that has any."""
+    job = doc.get(name)
+    if not isinstance(job, dict) or name in seen:
+        return None
+    if "tags" in job:
+        return [str(t) for t in job["tags"] or []]
+    parents = job.get("extends") or []
+    for parent in reversed([parents] if isinstance(parents, str) else parents):
+        tags = _own_tags(doc, parent, seen | {name})
+        if tags is not None:
+            return tags
+    return None
+
+
+def jobs_off_the_release_runner(doc: dict) -> list[str]:
+    """Every job runs on the dedicated release runner, and none on a GitLab-hosted one.
+
+    A hosted runner's tag begins ``saas-``.  Parked jobs and templates are read
+    for it too: one there would spend the group's compute minutes the day the
+    job is brought back.
+    """
+    default = [str(t) for t in ((doc.get("default") or {}).get("tags") or [])]
+    problems = []
+    for name, job in doc.items():
+        if not isinstance(job, dict) or name in _RESERVED:
+            continue
+        tags = _own_tags(doc, name)
+        if tags is None:
+            tags = default
+        if any(t.startswith("saas-") for t in tags):
+            problems.append(f"{name}: a GitLab-hosted runner ({', '.join(tags)})")
+        elif not name.startswith(".") and _RELEASE_RUNNER not in tags:
+            problems.append(f"{name}: not on the {_RELEASE_RUNNER} runner")
+    return problems
+
+
+def test_every_gitlab_job_runs_on_the_release_runner() -> None:
+    assert jobs_off_the_release_runner(_yaml(_GITLAB)) == []
+
+
+def test_the_runner_check_fails_on_each_defect() -> None:
+    good = {"default": {"tags": ["netcanon-release"]}, ".t": {"image": "x"},
+            "a": {"script": "x"}, "b": {"extends": ".t", "script": "x"}}
+    assert jobs_off_the_release_runner(good) == []
+    assert jobs_off_the_release_runner({**good, "default": {}}) == [
+        "a: not on the netcanon-release runner", "b: not on the netcanon-release runner"]
+    hosted = {**good, "a": {"script": "x", "tags": ["saas-linux-small-amd64"]}}
+    assert jobs_off_the_release_runner(hosted) == [
+        "a: a GitLab-hosted runner (saas-linux-small-amd64)"]
+    inherited = {**good, ".t": {"tags": ["saas-linux-small-amd64"]}}
+    assert jobs_off_the_release_runner(inherited) == [
+        ".t: a GitLab-hosted runner (saas-linux-small-amd64)",
+        "b: a GitLab-hosted runner (saas-linux-small-amd64)"]
+    parked = {**good, ".m": {"tags": ["saas-windows-medium-amd64"]}}
+    assert jobs_off_the_release_runner(parked) == [
+        ".m: a GitLab-hosted runner (saas-windows-medium-amd64)"]
+    other = {**good, "a": {"script": "x", "tags": ["some-other-runner"]}}
+    assert jobs_off_the_release_runner(other) == ["a: not on the netcanon-release runner"]
+
+
+def msi_problems(doc: dict) -> list[str]:
+    """The MSI is parked: no job that runs builds it, waits for its build or ships it."""
+    problems = []
+    if ".build-msi" not in doc:
+        problems.append(".build-msi is gone (its pins and checks wait there)")
+    for name, job in _jobs(doc).items():
+        listed = [n if isinstance(n, str) else n.get("job") for n in job.get("needs") or []]
+        if "build-msi" in listed or ".build-msi" in listed:
+            problems.append(f"{name} needs the MSI build")
+        parents = job.get("extends") or []
+        text = json.dumps(job)
+        if "bdist_msi" in text or ".build-msi" in ([parents] if isinstance(parents, str) else parents):
+            problems.append(f"{name} builds an MSI")
+        if "MSI_FILE" in text:
+            problems.append(f"{name} ships an MSI")
+    return problems
+
+
+def test_the_msi_is_parked() -> None:
+    assert msi_problems(_yaml(_GITLAB)) == []
+
+
+def test_the_parked_msi_check_fails_on_each_defect() -> None:
+    good = {".build-msi": {"script": ["python setup_desktop.py bdist_msi"]},
+            "pypi": {"needs": [{"job": "build-dist", "artifacts": True}], "script": ["x"]}}
+    assert msi_problems(good) == []
+    assert msi_problems({"pypi": good["pypi"]}) == [
+        ".build-msi is gone (its pins and checks wait there)"]
+    back = {**good, "build-msi": {"script": ["python setup_desktop.py bdist_msi"]}}
+    assert msi_problems(back) == ["build-msi builds an MSI"]
+    waits = {**good, "pypi": {"needs": ["build-msi"], "script": ["x"]}}
+    assert msi_problems(waits) == ["pypi needs the MSI build"]
+    ships = {**good, "assets": {"script": ['files="${WHEEL_FILE} ${MSI_FILE}"']}}
+    assert msi_problems(ships) == ["assets ships an MSI"]
+    extends = {**good, "m": {"extends": ".build-msi"}}
+    assert msi_problems(extends) == ["m builds an MSI"]
 
 
 def test_the_gate_runs_every_layer_of_the_pii_guard_or_stops() -> None:

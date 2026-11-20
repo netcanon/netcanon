@@ -1436,10 +1436,17 @@ provenance can verify each:
   read from the GitLab project's own package registry, each checked
   against a pinned sha256 before it runs, and the owner seeds them there
   once per version.  Every image the pipeline runs in is pinned by
-  digest, and the MSI job's Python is nuget.org's `python` package,
-  pinned by version and SHA-512.  What it still fetches from a GitHub
-  host is listed, with the reason, in `KNOWN_GITHUB_FETCHES`.  Guarded
-  by `tests/unit/test_release_leg.py`.
+  digest.  What it still fetches from a GitHub host is listed, with the
+  reason, in `KNOWN_GITHUB_FETCHES`.  Every job runs on a dedicated
+  project runner (tag `netcanon-release`, registered to that project
+  alone, protected refs only), never on a GitLab-hosted one.  While a
+  job runs, that machine holds the PyPI upload token, the signing
+  token and the registry logins, so it must be a VM of its own that
+  runs no other project's jobs: the signature vouches for the pipeline
+  file at the tag, not for the machine.  The MSI is not built on this
+  leg until there is a Windows release runner; its job is parked
+  (`.build-msi`), its Python still nuget.org's `python` package, pinned
+  by version and SHA-512.  Guarded by `tests/unit/test_release_leg.py`.
 
 ### v0.1.2 supply-chain hardening
 
@@ -1593,7 +1600,7 @@ re-run CI on that ref first).  See blind-audit `3ec11f3` (T0-4).
 | Docker Hub — `docker.io/netcanon/netcanon` | ✅ same bytes (mirror, from whichever leg releases) | ❌ unsigned | ❌ no attestation |
 | PyPI — `pip install netcanon` | n/a | ✅ Trusted Publishing (OIDC) | n/a |
 | GitLab.com leg — `registry.gitlab.com/netcanon/netcanon` (not live: nothing has been published by this leg) | ✅ built by that leg (its own digest) | ✅ keyless via Sigstore + GitLab.com OIDC | ✅ SPDX JSON via syft |
-| GitLab.com leg — release files in the project's generic package registry (not live) | n/a | ❌ unsigned (the MSI is not code-signed on either leg); the demo bundle's `SHA256SUMS` is signed | n/a |
+| GitLab.com leg — release files in the project's generic package registry (not live) | n/a | ❌ unsigned (no MSI is built on this leg yet; on GitHub it is not code-signed); the demo bundle's `SHA256SUMS` is signed | n/a |
 
 Same image manifest is pushed to both registries from the same
 `docker/build-push-action` step; the bytes are byte-identical with

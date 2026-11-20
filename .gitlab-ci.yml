@@ -46,6 +46,12 @@
 #   - a PyPI Trusted Publisher for project `netcanon`: GitLab namespace
 #     `netcanon`, project `netcanon`, top-level pipeline file
 #     `.gitlab-ci.yml`, environment `pypi`
+#   - a project runner tagged `netcanon-release`: registered to this project
+#     alone, locked to it, protected refs only, a docker executor that is
+#     privileged for docker:dind, with the `/certs/client` volume.  Every
+#     job asks for that tag (`default: tags`), so none runs on a
+#     GitLab-hosted runner or spends the group's compute minutes; the
+#     project's instance runners stay off.
 #   - the pins under "Fill before the first run" below.
 
 workflow:
@@ -98,6 +104,9 @@ variables:
 
 default:
   interruptible: false
+  # The dedicated release runner ("Project settings" above).  A job that
+  # names tags of its own replaces these; only the parked MSI build does.
+  tags: [netcanon-release]
 
 # -- Templates ----------------------------------------------------------------
 
@@ -269,14 +278,22 @@ build-dist:
       dotenv: dist.env
     expire_in: 30 days
 
-build-msi:
+# PARKED: the MSI is not built or published on this leg until there is a
+# dedicated Windows release runner; development CI is unchanged.  GitLab
+# never runs a job whose name starts with a dot, so `.build-msi` keeps its
+# pins and its checks (tests/unit/test_release_leg.py) for the day it comes
+# back.  To bring it back: name it `build-msi`, give that runner the tag
+# below, and add it to the `needs` of `pypi`, `image` and `product-assets`,
+# to the files `product-assets` uploads and to the release's links.
+.build-msi:
   extends: .product
   stage: build
   needs: [gate]
-  # UNVERIFIED: the GitLab.com hosted Windows runner tag (beta), and the shell
-  # it runs (PowerShell).  Native commands do not stop a PowerShell script on
-  # failure, so each one checks $LASTEXITCODE.
-  tags: [saas-windows-medium-amd64]
+  # UNVERIFIED: the shell the Windows release runner runs (PowerShell).
+  # Native commands do not stop a PowerShell script on failure, so each one
+  # checks $LASTEXITCODE.  Never a GitLab-hosted `saas-` tag: it would spend
+  # the group's compute minutes.
+  tags: [netcanon-release-windows]
   variables:
     # Python is nuget.org's `python` package -- the Python Software
     # Foundation's reduced install "for use on continuous integration and
@@ -322,7 +339,8 @@ build-msi:
     expire_in: 30 days
 
 # Nothing is published until every artifact of the release is built: both
-# publish jobs and the asset upload need build-dist AND build-msi.
+# publish jobs and the asset upload need build-dist (and, once it is back,
+# build-msi).
 
 pypi:
   extends: .product
@@ -331,8 +349,6 @@ pypi:
   needs:
     - job: build-dist
       artifacts: true
-    - job: build-msi
-      artifacts: false
   environment:
     name: pypi
     url: https://pypi.org/p/netcanon
@@ -366,8 +382,6 @@ image:
   stage: publish
   needs:
     - job: build-dist
-      artifacts: false
-    - job: build-msi
       artifacts: false
   id_tokens:
     SIGSTORE_ID_TOKEN:
@@ -463,8 +477,6 @@ product-assets:
   needs:
     - job: build-dist
       artifacts: true
-    - job: build-msi
-      artifacts: true
   script:
     - apk add --no-cache curl
     - |
@@ -474,7 +486,7 @@ product-assets:
       # built before the release points at it.  Generic packages are not
       # immutable (UNVERIFIED: whether "duplicates not allowed" is on).
       pkg="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/netcanon/${CI_COMMIT_TAG}"
-      files="${WHEEL_FILE} ${SDIST_FILE} ${MSI_FILE}"
+      files="${WHEEL_FILE} ${SDIST_FILE}"
       mkdir -p roundtrip
       # A download may be redirected to object storage: --location, with the
       # job token as HTTP Basic, which curl does not send on to another host.
@@ -491,8 +503,7 @@ product-assets:
         fi
         echo "$a  $f"
       done
-      printf 'WHEEL_FILE=%s\nSDIST_FILE=%s\nMSI_FILE=%s\n' \
-        "$WHEEL_FILE" "$SDIST_FILE" "$MSI_FILE" > assets.env
+      printf 'WHEEL_FILE=%s\nSDIST_FILE=%s\n' "$WHEEL_FILE" "$SDIST_FILE" > assets.env
   artifacts:
     reports:
       dotenv: assets.env
@@ -521,7 +532,7 @@ release-product:
       Image: $CI_REGISTRY_IMAGE@$IMAGE_DIGEST, signed keyless by
       https://gitlab.com/netcanon/netcanon//.gitlab-ci.yml@refs/tags/$CI_COMMIT_TAG
       (issuer https://gitlab.com).  Verify the digest, never a tag; the
-      commands are in SECURITY.md.  The MSI is not code-signed.
+      commands are in SECURITY.md.  No MSI is built on this leg yet.
     assets:
       links:
         - name: $WHEEL_FILE
@@ -529,9 +540,6 @@ release-product:
           link_type: package
         - name: $SDIST_FILE
           url: "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/netcanon/$CI_COMMIT_TAG/$SDIST_FILE"
-          link_type: package
-        - name: $MSI_FILE
-          url: "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/netcanon/$CI_COMMIT_TAG/$MSI_FILE"
           link_type: package
 
 # The landing page, from a product tag.  The check is pages.yml's, word for

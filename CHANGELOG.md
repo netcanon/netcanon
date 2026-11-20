@@ -684,8 +684,8 @@ timestamp if your timezone matters for an audit.
   project's registry, signed keyless with cosign under GitLab.com's
   OIDC identity, with an SPDX SBOM attested, and -- when the project
   holds a Docker Hub token -- the signed digest copied to the Docker
-  Hub mirror, unsigned there as from GitHub; the MSI on a hosted
-  Windows runner; the demo bundle with its `SHA256SUMS` signed; a
+  Hub mirror, unsigned there as from GitHub; the demo bundle with its
+  `SHA256SUMS` signed; a
   GitLab Release whose files are in the generic package registry; and
   the landing page on GitLab Pages.  It builds everything it signs from
   the tag, and it gates itself (lint, the unit tests, the PII guard
@@ -693,7 +693,12 @@ timestamp if your timezone matters for an audit.
   passed.  Every job of the GitHub publishing workflows, and the GitLab
   pipeline itself, runs only while that forge's `RELEASE_LEG` variable
   is `on`, so a tag mirrored to both publishes once -- and nothing
-  publishes from GitHub until the variable is set there.
+  publishes from GitHub until the variable is set there.  Every job
+  runs on a dedicated project runner (tag `netcanon-release`, that
+  project alone, protected refs only), never on a GitLab-hosted one,
+  so a release spends none of the group's compute minutes.  The MSI is
+  not built on this leg until there is a Windows release runner: its
+  job is parked as `.build-msi`, and development CI is unchanged.
   `deploy/VERIFY.md`, `SECURITY.md`, `make verify-bundle` and the
   landing page accept either leg's identity, each exactly; the GitLab
   project path is `netcanon/netcanon`, in a GitLab.com group the
