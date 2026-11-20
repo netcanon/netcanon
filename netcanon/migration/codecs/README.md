@@ -1314,7 +1314,8 @@ the policy locally:
   NX-OS `use-vrf <name>`, EOS and IOS XR `vrf <name>` other than
   `default`, Junos `routing-instance <name>`, RouterOS
   `<address>@<vrf>` other than `@main` and an NTP client's `vrf=`
-  other than `main`).  A canonical server
+  other than `main`, VyOS `vrf <name>` of the NTP service).  A
+  canonical server
   is an address, written in the target's global table, so such a
   server is one the tree has no form for.
   `server_elsewhere_rows(head, count, form)` is a section row (the

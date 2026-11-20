@@ -1542,6 +1542,19 @@ timestamp if your timezone matters for an audit.
   such server; the cross-mesh artefacts move for the DNS servers
   above, and are regenerated in the commit after this one.
 
+- **A VyOS NTP service bound to a VRF had its servers written in the
+  global table.**  `set service ntp vrf <name>` (VyOS 1.4 and later;
+  `set system ntp vrf <name>` on 1.3) binds the whole service to that
+  VRF ("Bind the NTP service to the specified VRF instance"), and the
+  parser did not read it: every server of such a service was written
+  in the target's global table, with no row.  They are now left out
+  and counted (`service ntp: <n> server(s) reached in a VRF other
+  than the global table (vrf <name>) ...`, or `system ntp:`), in
+  whichever order the `vrf` and the servers come.  `vrf default` is
+  read as the global table, as it is for a next hop.  `system
+  name-server` has no VRF on VyOS, and is read as before.  No
+  committed input binds its NTP service to a VRF.
+
 - **An AOS-CX `logging` line's row shows no host.**  AOS-CX takes
   a syslog server's address, FQDN or host name straight after
   `logging`, and the row of a line nothing translates showed the
@@ -7680,14 +7693,6 @@ timestamp if your timezone matters for an audit.
   profile under `tests/fixtures/target_profiles/`.
 
 ### Known limitations
-
-- **A VRF stated for a whole service is not read on VyOS.**  VyOS
-  `set service ntp vrf <name>` puts every server of the service in a
-  VRF, and the parser does not read it: its servers are still written
-  in the target's global table, with no row.  A VRF stated on the
-  line of each server is read on IOS-XE, EOS, NX-OS, IOS XR and
-  Junos, and RouterOS's `<address>@<vrf>` and NTP client `vrf=` are
-  read (the server is left out and counted).
 
 - **A RouterOS server written with its interface is copied as
   written.**  An IPv6 link-local NTP server is `<address>%<interface>`

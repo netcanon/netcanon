@@ -1137,13 +1137,15 @@ and true of the same sentence — they are not in the output:
   ...`** (IOS-XE, EOS; `logging server:` on NX-OS; `ntp:` and
   `logging:` on IOS XR; `system name-server:`, `system ntp server:`
   and `system syslog host:` on Junos; `/ip dns:` and `/system ntp
-  client:` on RouterOS) — a DNS, NTP or syslog server the line
-  reaches in another VRF: IOS-XE `vrf <name>` (any name: IOS-XE
+  client:` on RouterOS; `service ntp:` or `system ntp:` on VyOS) — a
+  DNS, NTP or syslog server the line reaches in another VRF:
+  IOS-XE `vrf <name>` (any name: IOS-XE
   refuses `vrf default`), EOS and IOS XR `vrf <name>` other than
   `default`, NX-OS `use-vrf <name>` other than `default`, Junos
   `routing-instance <name>` on the server or at the `syslog` level,
-  RouterOS `<address>@<vrf>` other than `@main`, or any server of a
-  RouterOS NTP client whose `vrf=` is not `main`.
+  RouterOS `<address>@<vrf>` other than `@main`, any server of a
+  RouterOS NTP client whose `vrf=` is not `main`, or any server of a
+  VyOS NTP service whose `vrf` is not `default`.
   The tree has no form for a server's VRF, and the server is left
   out: written in the target's global table, a management VRF's
   server may not be reachable.  Add it on the target in the VRF it

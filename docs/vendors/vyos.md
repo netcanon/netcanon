@@ -53,7 +53,9 @@ via `dropped_tier3_sections`, **not** translated.
   a route out an interface was written `next-hop <interface>`,
   which is not a next hop VyOS takes: translate a config with such
   routes again
-- NTP servers (`system ntp` / `service ntp`, bare + block form)
+- NTP servers (`system ntp` / `service ntp`, bare + block form) of
+  the global table: the servers of a service bound to another VRF are
+  left out and said (see the gotchas)
 
 [Tier 2](../CAPABILITIES.md#tier-2--translatable-with-caveats) —
 translatable with caveats:
@@ -231,6 +233,17 @@ real set-form) capture are welcomed via
   a job that said `completed`, and VyOS as a target wrote every route
   into its global table: re-check the routes of a VRF on a device
   migrated from or onto VyOS with an earlier release.
+- **An NTP service bound to a VRF is left out and said.**  `set
+  service ntp vrf <name>` (VyOS 1.4 and later; `set system ntp vrf
+  <name>` on 1.3) binds the whole service to that VRF ("Bind the NTP
+  service to the specified VRF instance", VyOS's NTP page), so every
+  server of it is reached there, which the tree has no form for: the
+  servers are not translated, and one `service ntp:` (or `system
+  ntp:`) row of the Tier-3 banner counts them.  Add each on the
+  target in its VRF.  `vrf default` is read as the global table, as
+  it is for a next hop.  `system name-server` has no VRF on VyOS, and
+  is read as before.  ⚠️ Up to 0.7.7 the VRF was not read, and the
+  servers were written in the target's global table.
 - **A next hop in another VRF, or held `disable`, is left out and
   said.**  `next-hop <address> vrf <name>` (and `interface <name>
   vrf <name>`) looks the next hop up in

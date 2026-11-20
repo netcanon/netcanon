@@ -5,7 +5,7 @@ A canonical server (``dns_servers``, ``ntp_servers``,
 ``syslog_servers``) is an address and nothing else, and every renderer
 writes it in the target's global table.  These grammars name the VRF a
 server is reached in, on the line of the server (RouterOS on the line
-of its NTP client as well):
+of its NTP client as well, VyOS on the line of its NTP service only):
 
 * IOS-XE ``ip name-server vrf <name> ...``, ``ntp server vrf <name>
   <host>`` and ``logging host <address> vrf <name>``.  The global table
@@ -31,7 +31,12 @@ of its NTP client as well):
   and the NTP client's own ``vrf=`` for every server of the client --
   one written ``@main`` included, since which VRF the client uses for
   it is not established.  The resolver's ``/ip dns vrf=`` is where it
-  answers clients, and is not read.
+  answers clients, and is not read;
+* VyOS ``vrf <name>`` of the NTP service (``service ntp`` from 1.4,
+  ``system ntp`` on 1.3), for every server of it: "Bind the NTP
+  service to the specified VRF instance".  ``vrf default`` is the
+  global table, as it is for a next hop.  ``system name-server`` has
+  no VRF on VyOS.
 
 Read past its VRF, a management VRF's resolver, time server or syslog
 server was written in the global table on every target, where the
@@ -448,3 +453,92 @@ class TestRouterOS:
         rendered = _job("mikrotik_routeros", self._TEXT, "mikrotik_routeros").rendered
         assert "set servers=203.0.113.1" in rendered.splitlines()
         assert "set enabled=yes servers=203.0.113.2" in rendered.splitlines()
+
+
+def _vyos(*lines: str) -> str:
+    return (
+        "set system host-name v1\n"
+        "set interfaces ethernet eth0 address '192.0.2.1/24'\n"
+        + "".join(line + "\n" for line in lines)
+    )
+
+
+_VYOS_BLOCK = """system {
+    host-name v1
+}
+interfaces {
+    ethernet eth0 {
+        address 192.0.2.1/24
+    }
+}
+service {
+    ntp {
+        server 198.51.100.5 {
+        }
+        vrf mgmt
+    }
+}
+"""
+
+
+def _vyos_row(root: str, count: int) -> str:
+    return (
+        f"{root} ntp: {count} server(s) reached in a VRF other than the global "
+        "table (vrf <name>): the tree has no form for a server's VRF; not translated"
+    )
+
+
+#: VyOS texts: (the text, what is read, the count of each root's row).
+#: The ``vrf`` of a service is for every server of it, so the forms are
+#: whole texts.
+_VYOS = [
+    pytest.param(
+        _vyos("set service ntp server 198.51.100.1", "set service ntp server 198.51.100.2",
+              "set service ntp vrf mgmt"),
+        [], {"service": 2}, id="service-ntp-vrf",
+    ),
+    pytest.param(
+        _vyos("set service ntp vrf mgmt", "set service ntp server 198.51.100.3"),
+        [], {"service": 1}, id="the-vrf-stated-before-the-servers",
+    ),
+    pytest.param(
+        _vyos("set system ntp server 198.51.100.4", "set system ntp vrf mgmt"),
+        [], {"system": 1}, id="system-ntp-vrf-of-1.3",
+    ),
+    pytest.param(_VYOS_BLOCK, [], {"service": 1}, id="block-form"),
+    pytest.param(
+        _vyos("set service ntp server 203.0.113.1", "set service ntp vrf default"),
+        [("ntp", "203.0.113.1")], {}, id="default-is-the-global-table",
+    ),
+    pytest.param(
+        _vyos("set service ntp server 203.0.113.2"), [("ntp", "203.0.113.2")], {},
+        id="no-vrf",
+    ),
+]
+
+
+class TestVyOS:
+    @pytest.mark.parametrize(("text", "read", "counts"), _VYOS)
+    def test_the_parse(self, text: str, read: list, counts: dict) -> None:
+        tree = get_codec("vyos").parse(text)
+        kept = [
+            *(("dns", s) for s in tree.dns_servers),
+            *(("ntp", s) for s in tree.ntp_servers),
+        ]
+        assert kept == read
+        assert tree.dropped_tier3_sections == [
+            _vyos_row(root, counts[root]) for root in ("system", "service")
+            if root in counts
+        ]
+
+    _TEXT = _vyos("set service ntp server 198.51.100.1", "set service ntp vrf mgmt")
+
+    @pytest.mark.parametrize("target", PUBLIC)
+    def test_no_output_has_it(self, target: str) -> None:
+        job = _job("vyos", self._TEXT, target)
+        assert "198.51.100." not in job.rendered, target
+        assert _vyos_row("service", 1) in job.dropped_tier3_sections
+
+    def test_the_servers_of_the_global_table_are_written(self) -> None:
+        text = _vyos("set service ntp server 203.0.113.1", "set service ntp vrf default")
+        assert "203.0.113.1" in _job("vyos", text, "vyos").rendered

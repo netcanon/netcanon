@@ -136,6 +136,7 @@ from .._helpers import (
     _is_link_local_v6,
     a_tag,
     next_hop_elsewhere_rows,
+    server_elsewhere_rows,
     unread_tags_row,
 )
 from .._input_shape import detect_input_shape
@@ -448,6 +449,11 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     users: dict[str, dict] = {}       # name -> {"hash": str, "level": str}
     user_order: list[str] = []
     ntp_servers: list[str] = []
+    # Each NTP server with the root of its service (``system`` on 1.3,
+    # ``service`` from 1.4), and the VRF each service is bound to:
+    # the ``vrf`` of a service may come after its servers.
+    ntp_named: list[tuple[str, str]] = []
+    ntp_vrf: dict[str, str] = {}
     lags: dict[str, dict] = {}        # bondN -> {"mode": str, "members": list}
     lag_order: list[str] = []
     # ── Phase 3 scratch ──
@@ -743,7 +749,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                 and stack[0][0] in ("system", "service")
                 and stack[1][0] == "ntp"
             ):
-                once.add(ntp_servers, node[1])
+                ntp_named.append((stack[0][0], node[1]))
             # ``next-hop <address> interface <name>`` as the set form
             # becomes it, ``interface`` being a tag node there: the
             # interface the open next hop names.
@@ -920,7 +926,19 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             and stack[0][0] in ("system", "service")
             and stack[1][0] == "ntp"
         ):
-            once.add(ntp_servers, value)
+            ntp_named.append((stack[0][0], value))
+            continue
+
+        # The VRF of the whole NTP service (system/service / ntp / vrf
+        # <name>): "Bind the NTP service to the specified VRF instance"
+        # (VyOS, NTP: https://docs.vyos.io/en/latest/configuration/service/ntp.html).
+        if (
+            key == "vrf" and value
+            and len(stack) == 2
+            and stack[0][0] in ("system", "service")
+            and stack[1][0] == "ntp"
+        ):
+            ntp_vrf[stack[0][0]] = value
             continue
 
         # ── Phase 3: SNMP location / contact (service / snmp / <leaf>) ──
@@ -1064,6 +1082,16 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         )
         for name in user_order
     ]
+    # A server of an NTP service bound to a VRF is reached in it, and
+    # the tree has no VRF for a server: it is left out and counted.
+    # ``default`` is the global table, as it is for a next hop.
+    ntp_elsewhere: dict[str, set[tuple[str, str]]] = {"system": set(), "service": set()}
+    for root, host in ticked(ntp_named):
+        vrf = ntp_vrf.get(root, "default")
+        if vrf == "default":
+            once.add(ntp_servers, host)
+        else:
+            ntp_elsewhere[root].add((vrf, host))
     intent.ntp_servers = list(ntp_servers)
     intent.lags = [
         CanonicalLAG(
@@ -1129,6 +1157,12 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             "next-hop <address> vrf <name>, or interface <name> vrf <name>",
         ),
         *_routes_not_held_rows(routes_not_held, routes_srv6),
+        *(
+            row for root in ("system", "service")
+            for row in server_elsewhere_rows(
+                f"{root} ntp", len(ntp_elsewhere[root]), "vrf <name>",
+            )
+        ),
     ]
 
     logger.debug(
