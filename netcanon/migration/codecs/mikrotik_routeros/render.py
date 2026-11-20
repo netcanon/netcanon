@@ -311,6 +311,20 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         lines.append(f'set name={_quote_if_needed(tree.hostname)}')
         lines.append("")
 
+    # ----- /system clock -----
+    # A name of the tz database, which has no space and no quote in it
+    # (:mod:`netcanon.migration._time_zones`).  Detection is turned off
+    # beside it: with ``time-zone-autodetect`` on, the zone found from
+    # the router's public address replaces a name set by hand after the
+    # next startup.
+    if tree.timezone:
+        lines.append("/system clock")
+        lines.append(
+            "set time-zone-autodetect=no "
+            f"time-zone-name={_quote_if_needed(tree.timezone)}"
+        )
+        lines.append("")
+
     # ----- /interface ethernet (tweaks to default ports) -----
     # Filter by exclusion rather than by MikroTik-shape match.
     # When the source intent comes from a non-MikroTik codec the

@@ -121,16 +121,13 @@ per_field_expectation:
     references: [opnsense-vyos-surface]
 
   timezone:
-    disposition: unsupported
-    reason: >
-      Both matrices declare `/system/timezone` unsupported, so this is a
-      symmetric gap in the pair rather than a VyOS limitation — neither
-      codec parses nor renders a time-zone stanza, and vyos states it
-      outright ("Render emits no time-zone stanza; intent.timezone is
-      dropped on migration").  No committed cell populates it, so the gap
-      is declared rather than observed.  Set the time zone on the target by
-      hand; nothing in the migration will carry it, and a firewall with the
-      wrong clock produces logs nobody can correlate.
+    disposition: good
+    note: >
+      The opnsense parser reads the zone a config states in
+      `<system><timezone>`, as a name of the tz database (since
+      2026-11-20), and the vyos renderer writes it in `system
+      time-zone`, read back by its parser.  Measured over 8 cells:
+      drifted on 0, preserved on 7, both sides empty on 1.
     references: [opnsense-vyos-surface]
 
   syslog_servers:

@@ -133,13 +133,11 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      A symmetric gap in the pair rather than a VyOS limitation: BOTH
-      matrices declare `/system/timezone` unsupported.  cisco_iosxe parses no
-      `<system><clock>`; vyos states plainly that its render emits no
-      time-zone stanza and that `intent.timezone` is dropped on migration.
-      No committed cell populates it, so the gap is declared rather than
-      observed — stated that way rather than implied.  Set the timezone on
-      the target by hand; nothing in the migration will carry it.
+      The cisco_iosxe matrix declares `/system/timezone` unsupported:
+      its parser reads no zone, so nothing reaches the vyos renderer
+      writes it in `system time-zone`, read back by its parser (since
+      2026-11-20).  Measured over 1 cell: drifted on 0, preserved on 0,
+      both sides empty on 1.
     references: [iosxe-vyos-surface]
 
   syslog_servers:

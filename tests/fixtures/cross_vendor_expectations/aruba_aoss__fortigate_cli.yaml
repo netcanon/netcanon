@@ -177,18 +177,13 @@ per_field_expectation:
     references: [system_services]
 
   timezone:
-    disposition: lossy
+    disposition: unsupported
     reason: >
-      Aruba emits ``time timezone <minute-offset>`` (e.g. ``-480``
-      for PST) plus separate ``time daylight-time-rule <region>``.
-      FortiOS uses a numeric index ``set timezone <NN>`` per the
-      FortiOS Cookbook timezone table (e.g. ``04`` = US Pacific).
-      Cross-vendor migration requires an operator-curated lookup
-      from minute-offset to FortiOS numeric index.  The aruba_aoss
-      codec does not currently parse the timezone field as a
-      canonical scalar (the directive falls into raw_sections);
-      the FortiGate codec also does not currently emit the
-      timezone field on render.
+      The aruba_aoss matrix declares `/system/timezone` unsupported: its
+      parser reads no zone, so nothing reaches the fortigate_cli
+      renderer writes it in `config system global` / `set timezone`,
+      read back by its parser (since 2026-11-20).  Measured over 7
+      cells: drifted on 0, preserved on 0, both sides empty on 7.
     references: [system_services]
 
   syslog_servers:

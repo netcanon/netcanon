@@ -278,14 +278,15 @@ per_field_expectation:
     references: [junos-initial-config, cisco-fundamentals]
 
   timezone:
-    disposition: lossy
+    disposition: unsupported
     reason: >
-      Junos uses Olson zoneinfo names (``America/Los_Angeles``);
-      Cisco uses abbreviation + offset/minute tokens
-      (``PST -8 0``) plus optional ``clock summer-time`` for DST.
-      Junos -> Cisco render needs an Olson-to-abbreviation
-      translation table for full DST fidelity; canonical preserves
-      the source string verbatim.
+      The juniper_junos parser reads the zone a config states in `set
+      system time-zone`, a name of the tz database or GMT and an offset,
+      as a name of the tz database (since 2026-11-20); the
+      cisco_iosxe_cli matrix declares `/system/timezone` unsupported,
+      its renderer writes no zone, and the zone is dropped under the
+      cross-vendor banner.  Measured over 11 cells: drifted on 3,
+      preserved on 0, both sides empty on 8.
     references: [junos-initial-config, cisco-fundamentals]
 
   syslog_servers:

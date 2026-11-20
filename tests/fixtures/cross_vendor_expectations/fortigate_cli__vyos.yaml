@@ -115,16 +115,13 @@ per_field_expectation:
     references: [fgt-vyos-surface]
 
   timezone:
-    disposition: unsupported
-    reason: >
-      Both matrices declare `/system/timezone` unsupported, so this is a
-      symmetric gap in the pair rather than a VyOS limitation — neither
-      codec parses nor renders a clock/timezone stanza, and each says so
-      plainly (vyos: "Render emits no time-zone stanza; intent.timezone is
-      dropped on migration").  No committed cell populates it, so the gap is
-      declared rather than observed.  Set the timezone on the target by
-      hand; nothing in the migration will carry it, and re-authoring it on
-      the target will not stick through a later round-trip either.
+    disposition: good
+    note: >
+      The fortigate_cli parser reads the zone a config states in `config
+      system global` / `set timezone`, as a name of the tz database
+      (since 2026-11-20), and the vyos renderer writes it in `system
+      time-zone`, read back by its parser.  Measured over 4 cells:
+      drifted on 0, preserved on 2, both sides empty on 2.
     references: [fgt-vyos-surface]
 
   syslog_servers:

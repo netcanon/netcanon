@@ -201,15 +201,13 @@ per_field_expectation:
     references: [opnsense-system, aruba-system-services]
 
   timezone:
-    disposition: lossy
+    disposition: unsupported
     reason: >
-      Aruba ``time timezone <minute-offset>`` (e.g. ``-480`` for
-      PST) plus separate ``time daylight-time-rule <region>``
-      versus OPNsense
-      ``<system>/<timezone>America/Los_Angeles</timezone>`` (Olson
-      zoneinfo) carry different semantics.  Operator-curated
-      mapping required.  Codecs also do not wire timezone into
-      canonical today.
+      The aruba_aoss matrix declares `/system/timezone` unsupported: its
+      parser reads no zone, so nothing reaches the opnsense renderer
+      writes it in `<system><timezone>`, read back by its parser (since
+      2026-11-20).  Measured over 7 cells: drifted on 0, preserved on 0,
+      both sides empty on 7.
     references: [opnsense-system, aruba-system-services]
 
   syslog_servers:

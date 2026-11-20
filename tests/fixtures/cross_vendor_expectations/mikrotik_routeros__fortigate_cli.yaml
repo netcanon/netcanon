@@ -155,13 +155,14 @@ per_field_expectation:
     references: [system_services]
 
   timezone:
-    disposition: lossy
-    reason: >
-      RouterOS ``/system clock / set time-zone-name=America/Los_Angeles``
-      (IANA tz name) versus FortiOS ``set timezone 04`` (numeric
-      index).  Cross-vendor migration requires operator-curated
-      mapping from IANA name to FortiOS numeric index — neither
-      codec currently parses / emits the timezone field.
+    disposition: good
+    note: >
+      The mikrotik_routeros parser reads the zone a config states in
+      `/system clock` `time-zone-name=`, as a name of the tz database
+      (since 2026-11-20), and the fortigate_cli renderer writes it in
+      `config system global` / `set timezone`, read back by its parser.
+      Measured over 5 cells: drifted on 0, preserved on 4, both sides
+      empty on 1.
     references: [system_services]
 
   syslog_servers:

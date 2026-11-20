@@ -56,6 +56,8 @@ via `dropped_tier3_sections`, **not** translated.
 - NTP servers (`system ntp` / `service ntp`, bare + block form) of
   the global table: the servers of a service bound to another VRF are
   left out and said (see the gotchas)
+- The time zone (`system time-zone`), a name of the tz database, in
+  both input forms
 
 [Tier 2](../CAPABILITIES.md#tier-2--translatable-with-caveats) —
 translatable with caveats:
@@ -78,11 +80,11 @@ translatable with caveats:
   VNI, source, multicast group / flood list, UDP port)
 
 > **Management-plane caveat.**  When VyOS is the **target**, the codec
-> renders no `system syslog` / DHCP-server / `radius-server` /
-> `time-zone` config — those surfaces are declared `unsupported` (the
-> live validation report flags the loss rather than reporting
-> `severity: ok`).  **NTP, `system domain-name`, and `system
-> name-server` (DNS) ARE translated** (#347).  See
+> renders no `system syslog` / DHCP-server / `radius-server` config
+> — those surfaces are declared `unsupported` (the live validation
+> report flags the loss rather than reporting `severity: ok`).
+> **NTP, `system domain-name`, and `system name-server` (DNS) ARE
+> translated** (#347), **and so is `system time-zone`**.  See
 > [What we don't do](#what-we-dont-do).
 
 ## Lossy paths
@@ -165,9 +167,9 @@ visible, not silent):
 - **L2 switchport** — VyOS has no access/trunk model (L2 via
   `bridge` / `vif`); switchport mode / access-VLAN / trunk
   allowed-list / native VLAN / voice-VLAN all drop on render
-- **Management plane** — `timezone`, syslog servers, DHCP server
-  pools, RADIUS servers (host + secret).  *(NTP, `domain`, and DNS
-  name-servers ARE supported — #347.)*
+- **Management plane** — syslog servers, DHCP server pools, RADIUS
+  servers (host + secret).  *(NTP, `domain`, and DNS name-servers ARE
+  supported — #347; so is the time zone.)*
 - **Top-level VLAN database** — VyOS has none; 802.1Q VLANs are `vif`
   sub-interfaces (which ARE supported).  Nothing held on a VLAN
   record is written as a VLAN's: neither its name, its description,

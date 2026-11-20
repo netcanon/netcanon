@@ -1007,6 +1007,19 @@ secret, so one that holds a line break or a control character is left
 out first, with what it composes (`secrets_left_out`, over the table
 `SECRETS`), and the job is `partial`.
 
+**A time zone by its name** (`netcanon/migration/_time_zones.py`).
+The tree holds a zone as the tz database names it, or `""`.  Five
+codecs read it from their own grammar and write it back in it; the
+other eight declare `/system/timezone` unsupported.  A name is read by
+its SHAPE (an area and one or two parts, a name of one word from a
+list, or a name of the `Etc` area) and never looked up: a server need
+not have the database, and a list of names typed here would go
+stale.  UTC under any of its names is one zone, and Junos's `GMT±N`
+is the database's `Etc/GMT±N`, whose sign is the same.  A value of
+another shape is a row that names the path and never the value.
+What a platform does with a zone it is not given is not read: a
+config that states none gives the output none.
+
 **A number is read only where Python reads one**
 (`netcanon/migration/_long_numbers.py`).  Python converts a string of
 digits to a number only up to a limit (`sys.get_int_max_str_digits()`),

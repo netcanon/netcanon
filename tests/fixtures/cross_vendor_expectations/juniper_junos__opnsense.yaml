@@ -292,13 +292,14 @@ per_field_expectation:
     references: [junos-initial-config, opnsense-system]
 
   timezone:
-    disposition: lossy
-    reason: >
-      Both vendors use Olson zoneinfo identifiers (``America/New_York``,
-      ``Etc/UTC``), so the SEMANTIC round-trips losslessly when wire-up
-      lands.  Currently the opnsense codec does not wire
-      ``<system>/<timezone>`` into ``CanonicalIntent.timezone``;
-      cross-pair drops the field pending wire-up.
+    disposition: good
+    note: >
+      The juniper_junos parser reads the zone a config states in `set
+      system time-zone`, a name of the tz database or GMT and an offset,
+      as a name of the tz database (since 2026-11-20), and the opnsense
+      renderer writes it in `<system><timezone>`, read back by its
+      parser.  Measured over 11 cells: drifted on 0, preserved on 3,
+      both sides empty on 8.
     references: [junos-initial-config, opnsense-system]
 
   syslog_servers:

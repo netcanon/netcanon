@@ -120,12 +120,11 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      Symmetric gap: BOTH matrices declare `/system/timezone` unsupported, and
-      vyos states its render emits no time-zone stanza at all.  No committed
-      cell populates it, so the gap is declared rather than observed — this is
-      not an NX-OS-specific limitation, neither codec parses or renders a
-      clock stanza.  Set the time zone on the target by hand; nothing in the
-      migration carries it.
+      The cisco_nxos matrix declares `/system/timezone` unsupported: its
+      parser reads no zone, so nothing reaches the vyos renderer writes
+      it in `system time-zone`, read back by its parser (since
+      2026-11-20).  Measured over 13 cells: drifted on 0, preserved on
+      0, both sides empty on 13.
     references: [nxos-vyos-surface]
 
   syslog_servers:

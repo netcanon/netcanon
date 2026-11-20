@@ -48,6 +48,7 @@ from ..._radius_secrets import (
     unwrap_native_secret,
 )
 from ..._said import review
+from ..._time_zones import opnsense_written
 from ..._user_secrets import (
     classify_hash,
     format_empty_hash_comment,
@@ -102,6 +103,7 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
     has_system_content = (
         intent.hostname or intent.domain or intent.local_users
         or intent.radius_servers or intent.dns_servers or intent.ntp_servers
+        or intent.timezone
     )
     if has_system_content:
         sys_el = ET.SubElement(root, "system")
@@ -109,6 +111,10 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
             ET.SubElement(sys_el, "hostname").text = intent.hostname
         if intent.domain:
             ET.SubElement(sys_el, "domain").text = intent.domain
+        # A name of the tz database, UTC as OPNsense's own ``Etc/UTC``
+        # (:mod:`netcanon.migration._time_zones`).
+        if intent.timezone:
+            ET.SubElement(sys_el, "timezone").text = opnsense_written(intent.timezone)
         # System DNS servers — emit one ``<dnsserver>`` per entry to
         # match the real-OPNsense shape (repeated children, NOT a
         # comma-joined single element).  This is the inverse of the

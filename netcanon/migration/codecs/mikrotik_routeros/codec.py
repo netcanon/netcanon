@@ -242,6 +242,8 @@ class MikroTikRouterOSCodec(CodecBase):
             "/system/hostname",
             "/system/dns-server",
             "/system/ntp-server",
+            # ``/system clock`` time-zone-name (netcanon/migration/_time_zones.py).
+            "/system/timezone",
             "/interfaces/interface/name",
             "/interfaces/interface/config/description",
             "/interfaces/interface/config/enabled",
@@ -586,10 +588,6 @@ class MikroTikRouterOSCodec(CodecBase):
             UnsupportedPath(
                 path="/system/domain",
                 reason="Render emits no system domain-name; intent.domain is dropped on migration.",
-            ),
-            UnsupportedPath(
-                path="/system/timezone",
-                reason="Render emits no clock/timezone stanza; intent.timezone is dropped on migration.",
             ),
             UnsupportedPath(
                 path="/system/syslog-server",

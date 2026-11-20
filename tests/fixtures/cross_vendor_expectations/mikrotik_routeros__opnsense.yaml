@@ -237,14 +237,13 @@ per_field_expectation:
     references: [opnsense-system]
 
   timezone:
-    disposition: lossy
-    reason: >
-      RouterOS ``/system clock / set time-zone-name=America/New_York``
-      and OPNsense ``<system>/<timezone>America/New_York</timezone>``
-      both use the IANA tz database name — string shape is
-      compatible.  But the OPNsense codec does not currently wire
-      ``<timezone>`` into ``CanonicalIntent.timezone`` on render, so
-      cross-pair drops on render pending wire-up.
+    disposition: good
+    note: >
+      The mikrotik_routeros parser reads the zone a config states in
+      `/system clock` `time-zone-name=`, as a name of the tz database
+      (since 2026-11-20), and the opnsense renderer writes it in
+      `<system><timezone>`, read back by its parser.  Measured over 5
+      cells: drifted on 0, preserved on 4, both sides empty on 1.
     references: [mikrotik_clock, opnsense-system]
 
   syslog_servers:

@@ -97,14 +97,12 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      The cisco_nxos matrix declares `/system/timezone` unsupported — "Render
-      emits no clock/timezone stanza; intent.timezone is dropped on
-      migration".  No fixture on this pair exercises the field (the
-      mikrotik_routeros matrix declares `/system/timezone` unsupported too, so
-      nothing reaches the target today), but the target-side drop is
-      unconditional: even after the RouterOS parse side is wired up, a
-      RouterOS `/system clock set time-zone-name=` value will not survive.
-      Set `clock timezone` / `clock summer-time` by hand on the Nexus.
+      The mikrotik_routeros parser reads the zone a config states in
+      `/system clock` `time-zone-name=`, as a name of the tz database
+      (since 2026-11-20); the cisco_nxos matrix declares
+      `/system/timezone` unsupported, its renderer writes no zone, and
+      the zone is dropped under the cross-vendor banner.  Measured over
+      5 cells: drifted on 4, preserved on 0, both sides empty on 1.
     references: [routeros-nxos-surface]
 
   syslog_servers:

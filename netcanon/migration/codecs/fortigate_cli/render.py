@@ -801,9 +801,14 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     out += [f"# {said}" for said in one_value_said]
 
     # --- system global ---
-    if tree.hostname:
+    if tree.hostname or tree.timezone:
         out.append("config system global")
-        out.append(f'    set hostname "{_esc(tree.hostname)}"')
+        if tree.hostname:
+            out.append(f'    set hostname "{_esc(tree.hostname)}"')
+        # A name of the tz database, as FortiOS 7.4.2 and later take it
+        # (:mod:`netcanon.migration._time_zones`).
+        if tree.timezone:
+            out.append(f'    set timezone "{_esc(tree.timezone)}"')
         out.append("end")
 
     # --- system dns ---

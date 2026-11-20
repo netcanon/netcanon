@@ -25,6 +25,8 @@ Netcanon translates the shared-network-function subset.
 - Time servers (`<system>/<timeservers>`) -- one setting, its servers
   joined by one space, which ntpd polls (see "Time servers" under
   Common gotchas)
+- The time zone (`<system><timezone>`), a name of the tz database;
+  UTC is written `Etc/UTC`, OPNsense's default
 - Interfaces — `<interfaces>` block with per-zone `<descr>`
   (USERVLAN / MGMTVLAN / SERVERVLAN etc.); IPv4 (`<ipaddr>`),
   IPv6 (`<ipaddrv6>`); track-interface forms

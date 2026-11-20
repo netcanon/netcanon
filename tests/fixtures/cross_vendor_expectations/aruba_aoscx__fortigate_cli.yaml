@@ -112,12 +112,11 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      Both matrices declare `/system/timezone` unsupported, so this is a
-      symmetric gap in the pair rather than a FortiGate limitation — neither
-      codec parses nor renders a clock/timezone stanza, and fortigate_cli says
-      so in its own words ("Render emits no clock/timezone stanza;
-      intent.timezone is dropped on migration").  Set the timezone on the
-      target by hand; nothing in the migration will carry it.
+      The aruba_aoscx matrix declares `/system/timezone` unsupported:
+      its parser reads no zone, so nothing reaches the fortigate_cli
+      renderer writes it in `config system global` / `set timezone`,
+      read back by its parser (since 2026-11-20).  Measured over 7
+      cells: drifted on 0, preserved on 0, both sides empty on 7.
     references: [aoscx-fortigate-surface]
 
   syslog_servers:

@@ -265,15 +265,14 @@ per_field_expectation:
     references: [cisco-fundamentals, junos-initial-config]
 
   timezone:
-    disposition: lossy
+    disposition: unsupported
     reason: >
-      Cisco emits ``clock timezone PST -8 0`` (abbreviation +
-      offset/minute tokens) plus optional ``clock summer-time`` for
-      DST; Junos emits ``set system time-zone America/Los_Angeles``
-      (Olson zoneinfo name).  Canonical preserves the source
-      string verbatim, so a Cisco-derived ``PST -8 0`` token will
-      not round-trip cleanly to Junos without operator-curated
-      translation.
+      The cisco_iosxe_cli matrix declares `/system/timezone`
+      unsupported: its parser reads no zone, so nothing reaches the
+      juniper_junos renderer writes it in `set system time-zone`, a name
+      of the tz database or GMT and an offset, read back by its parser
+      (since 2026-11-20).  Measured over 14 cells: drifted on 0,
+      preserved on 0, both sides empty on 14.
     references: [cisco-fundamentals, junos-initial-config]
 
   syslog_servers:

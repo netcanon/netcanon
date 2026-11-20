@@ -121,12 +121,11 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      Symmetric gap: both matrices declare `/system/timezone` unsupported, and
-      the opnsense reason is explicit — "Render emits no time-zone stanza;
-      intent.timezone is dropped on migration."  Empty on both sides on all 7
-      cells, so this rests on the declarations rather than an observation.
-      Set the timezone on the target by hand; nothing in the migration carries
-      it, and log correlation across the cutover depends on it.
+      The aruba_aoscx matrix declares `/system/timezone` unsupported:
+      its parser reads no zone, so nothing reaches the opnsense renderer
+      writes it in `<system><timezone>`, read back by its parser (since
+      2026-11-20).  Measured over 7 cells: drifted on 0, preserved on 0,
+      both sides empty on 7.
     references: [aoscx-opnsense-surface]
 
   syslog_servers:

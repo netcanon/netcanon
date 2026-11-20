@@ -92,6 +92,17 @@ carried none of its VNIs, and is left out with them for that
 reason.  **Action:** none, unless the overlay is to carry traffic
 on the target — then write it there by hand.
 
+A row that ends `-- the time zone is not translated` is a zone the
+source states in a form the parser does not read: a Junos
+abbreviation (`PDT`) or an offset Junos does not take, a FortiOS index
+into its own table of zones (FortiOS before 7.4.2), RouterOS
+`manual`, or any value that is not a name of the tz database.  The
+tree holds no zone, so the output states none.  A
+`time-zone-autodetect=yes` row is a RouterOS source that finds its
+zone from its public address: the zone it names is translated, and
+the detection is not.  **Action:** set the zone on the target by
+hand, by its name in the tz database.
+
 Some rows are sections the parser itself took out, and are in no
 output: an `interface range ...` header in a text read as IOS-XE or
 IOS XR (configure the ports it covers by hand), a header that names

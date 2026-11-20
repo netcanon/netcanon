@@ -1000,13 +1000,15 @@ class CanonicalIntent(BaseModel):
         dns_servers: Tier 1 — DNS resolver IPs in operator-stated
             order.
         ntp_servers: Tier 1 — NTP peer IPs / hostnames.
-        timezone: Tier 1 *schema slot* — operator-stated timezone string
-            (vendor-specific format; e.g. ``"PST -8"``,
-            ``"Europe/London"``).  NOTE: wired on NO shipped codec as of
-            this release (every ``CapabilityMatrix`` declares
-            ``/system/timezone`` unsupported); a source-side value is
-            currently dropped on parse.  Kept Tier-1 by data shape, not
-            a cross-vendor round-trip guarantee — see docs/CAPABILITIES.md.
+        timezone: Tier 1 — the zone the config states, as the tz
+            database (IANA) names it (``"Europe/London"``,
+            ``"Etc/GMT+5"``, ``"UTC"``), or ``""`` where the config
+            states none or states one in a form that is not read
+            (``netcanon/migration/_time_zones.py``).  Read and written
+            on ``juniper_junos``, ``vyos``, ``opnsense``,
+            ``mikrotik_routeros`` and ``fortigate_cli``; every other
+            ``CapabilityMatrix`` declares ``/system/timezone``
+            unsupported — see docs/CAPABILITIES.md.
         syslog_servers: Tier 1 — syslog destination IPs.  Wired
             (parse harvest + render emit + declared-``supported``) on
             ``juniper_junos`` (``set system syslog host <ip>``),

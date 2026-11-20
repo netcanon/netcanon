@@ -96,14 +96,11 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      The opnsense matrix declares `/system/timezone` unsupported ("Render
-      emits no time-zone stanza; intent.timezone is dropped on migration") and
-      the NX-OS matrix carries the identical declaration, so neither side of
-      this pair can carry a clock timezone.  No fixture populates it (0 of 13
-      cells), so the corpus neither confirms nor contradicts the declaration.
-      OPNsense stores an Olson zone name (`America/Los_Angeles`) in
-      `<system>/<timezone>`, so this is a hand-set value on the target even
-      when one is available.
+      The cisco_nxos matrix declares `/system/timezone` unsupported: its
+      parser reads no zone, so nothing reaches the opnsense renderer
+      writes it in `<system><timezone>`, read back by its parser (since
+      2026-11-20).  Measured over 13 cells: drifted on 0, preserved on
+      0, both sides empty on 13.
     references: [nxos-opnsense-surface]
 
   syslog_servers:

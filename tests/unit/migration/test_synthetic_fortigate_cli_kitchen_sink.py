@@ -11,10 +11,13 @@ Skipped intentionally — the codec's CapabilityMatrix marks these
 unsupported in the current canonical mapping:
 
 * BGP / route-maps / EVPN / VXLAN  — Tier-3 firewall semantics.
-* timezone / syslog_servers        — not wired in the parse dispatcher
-  (FortiOS exports them via ``config system global / set timezone``
-  and ``config log syslogd setting`` respectively, but neither path
-  has a canonical applier yet).
+* syslog_servers                   — not wired in the parse dispatcher
+  (FortiOS exports them via ``config log syslogd setting``, which has
+  no canonical applier yet).
+* timezone                         — wired (``set timezone "<name>"``,
+  FortiOS 7.4.2 on), but the fixture is a 7.4.1 config and states its
+  zone as 7.4.1 does, as an index into FortiOS's own table, which is
+  not read: the tree holds no zone, and a row says so.
 """
 
 from __future__ import annotations
@@ -213,4 +216,12 @@ def test_round_trip_stable():
     d2 = tree2.model_dump()
     d1.pop("source_version", None)
     d2.pop("source_version", None)
+    # The zone the fixture states as an index is no zone of the tree
+    # and a row of the parse; the render writes no zone, so the row
+    # does not come back.  Nothing else may differ.
+    zone_rows = [r for r in d1["dropped_tier3_sections"] if "time zone" in r]
+    assert tree1.timezone == "" and len(zone_rows) == 1
+    d1["dropped_tier3_sections"] = [
+        r for r in d1["dropped_tier3_sections"] if r not in zone_rows
+    ]
     assert d1 == d2

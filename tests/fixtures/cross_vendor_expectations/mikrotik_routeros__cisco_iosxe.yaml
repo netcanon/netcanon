@@ -173,11 +173,12 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      MikroTik parser populates intent.timezone from /system clock set
-      time-zone-name= (IANA tz database identifier).  cisco_iosxe
-      render emits no <system><clock><timezone-name> (render-side gap).
-      Flips to good once wired (OpenConfig also uses IANA tz idents,
-      so the format mapping is direct).
+      The mikrotik_routeros parser reads the zone a config states in
+      `/system clock` `time-zone-name=`, as a name of the tz database
+      (since 2026-11-20); the cisco_iosxe matrix declares
+      `/system/timezone` unsupported, its renderer writes no zone, and
+      the zone is dropped under the cross-vendor banner.  Measured over
+      5 cells: drifted on 4, preserved on 0, both sides empty on 1.
     references: [oc-system, scope-summary]
 
   syslog_servers:

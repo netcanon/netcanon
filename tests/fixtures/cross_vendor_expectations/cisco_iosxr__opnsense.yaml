@@ -114,11 +114,11 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      Both matrices declare `/system/timezone` UNSUPPORTED, so this is a
-      symmetric gap in the pair rather than an OPNsense limitation — neither
-      codec parses nor renders a clock/timezone stanza.  No committed cell
-      populates it, so nothing was measured; the declaration is the whole
-      basis.  Set the timezone on the target by hand.
+      The cisco_iosxr matrix declares `/system/timezone` unsupported:
+      its parser reads no zone, so nothing reaches the opnsense renderer
+      writes it in `<system><timezone>`, read back by its parser (since
+      2026-11-20).  Measured over 12 cells: drifted on 0, preserved on
+      0, both sides empty on 12.
     references: [iosxr-opnsense-surface]
 
   syslog_servers:

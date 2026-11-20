@@ -117,6 +117,7 @@ import logging
 import re
 
 from ..._tier3_detection import left_out_rows
+from ..._time_zones import unread_zone_row, zone_name
 from ...canonical.intent import (
     CanonicalIntent,
     CanonicalInterface,
@@ -288,6 +289,9 @@ _SETFORM_LEAVES = frozenset({
     # hop's ``segments <list>``: each takes a value, and read as
     # containers they were blocks named by the value.
     "dhcp-interface", "segments",
+    # ``system time-zone <name>``: read as a container, a set form's
+    # zone was a block named by the value.
+    "time-zone",
 })
 
 
@@ -602,6 +606,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # ``system name-server`` dedup (perf review P2): a ``seen`` set keeps the
     # per-line membership test O(1) instead of an O(N^2) growing-list scan.
     seen_dns_servers = set(intent.dns_servers)
+    # Whether the last ``system time-zone`` states a zone in a form
+    # that is not read (:mod:`netcanon.migration._time_zones`).
+    zone_unread = False
     # The row of each ``vif-s`` block, and of each ``vif`` whose id
     # is no VLAN id, once each (the codec's ``parse()`` keeps them
     # beside the Tier-3 rows).
@@ -801,6 +808,19 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             and value
         ):
             intent.hostname = value
+            continue
+
+        # system time-zone: a name of the tz database
+        # (:mod:`netcanon.migration._time_zones`); the last one wins.
+        if (
+            len(stack) == 1
+            and stack[0][0] == "system"
+            and key == "time-zone"
+            and value
+        ):
+            zone = zone_name(value)
+            intent.timezone = zone or ""
+            zone_unread = zone is None
             continue
 
         # system domain-name (single scalar).  PATH-GUARDED to the top-level
@@ -1175,6 +1195,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                 f"{root} ntp", len(ntp_elsewhere[root]), "vrf <name>",
             )
         ),
+        *([unread_zone_row(
+            "system time-zone", "not a name of the tz database",
+        )] if zone_unread else []),
     ]
 
     logger.debug(

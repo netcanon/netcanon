@@ -255,6 +255,7 @@ class OPNsenseCodec(CodecBase):
             "/system/domain",
             "/system/dns-server",
             "/system/ntp-server",  # <system><timeservers>, joined by one space
+            "/system/timezone",  # <system><timezone>, UTC as Etc/UTC (_time_zones.py)
             "/interfaces/interface/name",
             "/interfaces/interface/config/enabled",
             "/interfaces/interface/ipv4/address/ip",
@@ -650,10 +651,6 @@ class OPNsenseCodec(CodecBase):
             #    `severity: ok` (2026-06 adversarial review #9).  NB: domain,
             #    dns and ntp DO round-trip (declared supported; ntp since its
             #    <timeservers> are read and written, time_servers.py). ──
-            UnsupportedPath(
-                path="/system/timezone",
-                reason="Render emits no time-zone stanza; intent.timezone is dropped on migration.",
-            ),
             UnsupportedPath(
                 path="/system/syslog-server",
                 reason="Render emits no remote-syslog config; intent.syslog_servers are dropped on migration.",

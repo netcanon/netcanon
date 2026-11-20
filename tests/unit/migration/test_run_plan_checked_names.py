@@ -2248,7 +2248,13 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int]] = {
     # And from (5, 0, 8, 0, 0, 6): a job whose target writes a review line for a
     # record it leaves out, or writes otherwise, is `partial` for that
     # before a name is checked (-1).
-    "juniper_junos": (5, 0, 8, 0, 0, 5),
+    # And from (5, 0, 8, 0, 0, 5): Junos reads the time zone, and a
+    # target that does not write one declares `/system/timezone`
+    # unsupported: onto EOS, IOS-XE CLI and OS10 the job of a capture
+    # that states a zone is `partial` for that before a name is checked
+    # (-2 a name shared with a hardware port, -1 a hardware port
+    # dropped).
+    "juniper_junos": (3, 0, 7, 0, 0, 5),
     # From (0, 0, 0, 0, 21, 7): a RouterOS line broken anywhere and
     # continued is read whole, so the CRS310 capture's ports are
     # called by the names the operator gave them (`Desktop`,
@@ -2277,7 +2283,12 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int]] = {
     # `partial` for that path alone; the validation report passes it
     # now, and the two names it left as the source has them, listed
     # before as well, hold it (+1 left).
-    "mikrotik_routeros": (0, 0, 0, 0, 17, 0),
+    # And from (0, 0, 0, 0, 17, 0): RouterOS reads the time zone, and a
+    # target that does not write one declares `/system/timezone`
+    # unsupported: onto EOS and IOS-XE CLI the job of a capture that
+    # states a zone is `partial` for that before a name is checked (-2
+    # left as the source has it).
+    "mikrotik_routeros": (0, 0, 0, 0, 15, 0),
     # From (4, 0, 0, 0, 23, 1): a VLAN device on a port is a
     # sub-interface of it, so the supergate capture's five devices on
     # `ixl0` are `TenGigE0/0/0/0.10` and the like onto IOS-XR, and
@@ -2334,7 +2345,12 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int]] = {
     # And from (31, 0, 0, 0, 0, 0): a job whose target refuses a credential
     # (a password, an SNMPv3 key, a RADIUS secret) is `partial` for
     # that before a name is checked (-15).
-    "vyos": (16, 0, 0, 0, 0, 0),
+    # And from (16, 0, 0, 0, 0, 0): VyOS reads the time zone, and a
+    # target that does not write one declares `/system/timezone`
+    # unsupported: onto EOS and OS10 the job of a capture that states a
+    # zone is `partial` for that before a name is checked (-2 a name
+    # shared with a hardware port).
+    "vyos": (14, 0, 0, 0, 0, 0),
 }
 
 #: Names the translator left as the source config has them that a
@@ -2416,8 +2432,8 @@ class TestEveryCommittedCapture:
     def test_the_totals(self) -> None:
         """What the documents say moved, kept true by the table."""
         by_reason = [sum(row[i] for row in _MOVES.values()) for i in range(6)]
-        assert by_reason == [48, 0, 35, 1, 27, 13]
-        assert sum(by_reason) == 124
+        assert by_reason == [44, 0, 34, 1, 25, 13]
+        assert sum(by_reason) == 117
         assert sum(sum(row.values()) for row in _STANDS.values()) == 94
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))

@@ -249,11 +249,13 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      Junos's ``set system time-zone <Olson>`` lands on
-      ``CanonicalIntent.timezone`` verbatim.  The aruba_aoss codec
-      render path does not emit ``time timezone <minute-offset>``
-      (no parse path on the codec today), so the field drops on
-      Aruba render.  Codec-side wire-up gap.
+      The juniper_junos parser reads the zone a config states in `set
+      system time-zone`, a name of the tz database or GMT and an offset,
+      as a name of the tz database (since 2026-11-20); the aruba_aoss
+      matrix declares `/system/timezone` unsupported, its renderer
+      writes no zone, and the zone is dropped under the cross-vendor
+      banner.  Measured over 11 cells: drifted on 3, preserved on 0,
+      both sides empty on 8.
     references: [junos-initial-config, aruba-system-services]
 
   syslog_servers:

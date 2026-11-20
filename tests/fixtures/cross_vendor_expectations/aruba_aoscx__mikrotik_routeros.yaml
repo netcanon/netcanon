@@ -114,10 +114,11 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      Both matrices declare `/system/timezone` unsupported — the RouterOS side
-      states plainly that its render emits no clock/timezone stanza.  A
-      symmetric gap in the pair rather than a target limitation; set the clock
-      on the target by hand.
+      The aruba_aoscx matrix declares `/system/timezone` unsupported:
+      its parser reads no zone, so nothing reaches the mikrotik_routeros
+      renderer writes it in `/system clock` `time-zone-name=`, read back
+      by its parser (since 2026-11-20).  Measured over 7 cells: drifted
+      on 0, preserved on 0, both sides empty on 7.
     references: [aoscx-routeros-surface]
 
   syslog_servers:

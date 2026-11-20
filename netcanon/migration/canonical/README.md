@@ -195,7 +195,9 @@ and the codec's `CapabilityMatrix` declarations:
   routes) live in the per-codec matrices as gaps, not bugs.
   `dns_servers` / `ntp_servers` are wired on most
   codecs; `timezone` and `syslog_servers` are wired on only a subset
-  (`timezone` on none as of this release; `syslog_servers` on
+  (`timezone` on `juniper_junos`, `vyos`, `opnsense`,
+  `mikrotik_routeros` and `fortigate_cli`, a name of the tz database;
+  `syslog_servers` on
   `juniper_junos`, `cisco_iosxe_cli`, `arista_eos` — `logging host
   <ip>` / `set system syslog host <ip>`, promotions #1/#11 — plus
   `cisco_nxos` `logging server <ip>` (#4), `cisco_iosxr` bare

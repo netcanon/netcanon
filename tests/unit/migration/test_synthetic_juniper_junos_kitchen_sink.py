@@ -71,9 +71,6 @@ def test_populates_every_expected_canonical_field():
     value populated by the fixture.
 
     Surfaces NOT asserted (and why):
-      * ``intent.timezone`` — Junos parser does not yet wire
-        ``set system time-zone`` into the canonical surface; the line
-        is included in the fixture but parses-and-ignores.
       * ``intent.lags`` — Junos LAG modelling (``set interfaces aeN``
         + ``ether-options 802.3ad``) is parse-and-ignore in v1; the
         codec does NOT populate :attr:`CanonicalIntent.lags`.  Lines
@@ -90,6 +87,7 @@ def test_populates_every_expected_canonical_field():
     # --- system scalars ---
     assert intent.hostname == "kitchen-sink-junos"
     assert intent.domain == "lab.example.net"
+    assert intent.timezone == "America/New_York"
     assert intent.dns_servers == ["10.0.0.53", "10.0.0.54"]
     # NTP `prefer` keyword tail is dropped; both servers list.
     assert "10.0.0.123" in intent.ntp_servers

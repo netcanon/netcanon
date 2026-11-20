@@ -83,6 +83,7 @@ from defusedxml.common import DefusedXmlException
 # docs/security-triage/2026-05-21/01-investigation-A.md alerts #14/#15.
 from defusedxml.ElementTree import fromstring as _safe_fromstring
 
+from ..._time_zones import unread_zone_row, zone_name
 from ...canonical.intent import (
     CanonicalDHCPPool,
     CanonicalIntent,
@@ -227,6 +228,17 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         dm = sys_el.find("domain")
         if dm is not None and dm.text:
             intent.domain = dm.text.strip()
+        # ``<timezone>``: a name of the tz database, ``Etc/UTC`` by
+        # default (:mod:`netcanon.migration._time_zones`).
+        tz = sys_el.find("timezone")
+        if tz is not None and tz.text and tz.text.strip():
+            zone = zone_name(tz.text.strip())
+            if zone is not None:
+                intent.timezone = zone
+            else:
+                intent.dropped_tier3_sections.append(unread_zone_row(
+                    "system timezone", "not a name of the tz database",
+                ))
         # System DNS servers — real OPNsense stores top-level
         # resolver targets as repeated ``<system>/<dnsserver>`` children
         # (one IP per element), distinct from per-DHCP-pool DNS-server

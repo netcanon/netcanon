@@ -80,6 +80,8 @@ def test_populates_every_expected_canonical_field(
 
     # ----- /system/hostname -----
     assert intent.hostname == "ks-edge-01"
+    # ``/system clock`` ``time-zone-name``, a name of the tz database.
+    assert intent.timezone == "America/New_York"
 
     # ----- /system/dns-server -----
     assert "1.1.1.1" in intent.dns_servers

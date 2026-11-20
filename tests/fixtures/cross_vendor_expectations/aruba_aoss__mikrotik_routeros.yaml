@@ -154,18 +154,13 @@ per_field_expectation:
     references: [system_services]
 
   timezone:
-    disposition: lossy
+    disposition: unsupported
     reason: >
-      Aruba emits ``time timezone <minute-offset>`` (e.g.
-      ``-480`` for PST) plus separate ``time daylight-time-rule
-      <region>``.  RouterOS expects ``/system clock / set time-
-      zone-name=<Olson-name>`` (e.g. ``America/Los_Angeles``).
-      The aruba_aoss codec does not currently parse the
-      ``time timezone`` directive (canonical timezone field is
-      empty on Aruba parse); even when wire-up lands, mapping
-      a numeric offset to an Olson name requires operator
-      intervention (``-480`` could be Los_Angeles, Tijuana,
-      Pitcairn, …).
+      The aruba_aoss matrix declares `/system/timezone` unsupported: its
+      parser reads no zone, so nothing reaches the mikrotik_routeros
+      renderer writes it in `/system clock` `time-zone-name=`, read back
+      by its parser (since 2026-11-20).  Measured over 7 cells: drifted
+      on 0, preserved on 0, both sides empty on 7.
     references: [system_services]
 
   syslog_servers:

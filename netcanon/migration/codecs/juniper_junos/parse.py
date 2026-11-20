@@ -103,6 +103,7 @@ from collections.abc import Iterable, Iterator, Sequence
 from typing import Any
 
 from ..._tier3_detection import left_out_rows, shown_words
+from ..._time_zones import junos_zone, unread_zone_row
 from ...canonical.intent import (
     CanonicalDHCPPool,
     CanonicalIntent,
@@ -1334,6 +1335,10 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         *_static_routes_not_held_rows(found.routes_not_held),
         *_routes_of_other_tables_row(found.routes_of_other_tables),
         *server_rows,
+        *([unread_zone_row(
+            "system time-zone",
+            "not a name of the tz database, nor GMT and an offset Junos takes",
+        )] if found.zone_unread else []),
     ]
     if not cut_lines:
         return intent, raw
@@ -2139,6 +2144,9 @@ class _Found:
             "name-server": set(), "ntp": set(), "syslog": set(),
         }
         self.syslog_in_an_instance = False
+        # Whether the last ``system time-zone`` line states a zone in a
+        # form that is not read (:func:`_apply_system`).
+        self.zone_unread = False
 
 
 def _dispatch_set(
@@ -2226,6 +2234,15 @@ def _apply_system(
         found = _Found(intent)
     if tokens[0] == "host-name" and len(tokens) >= 2:
         intent.hostname = tokens[1]
+        return
+    if tokens[0] == "time-zone" and len(tokens) >= 2:
+        # ``set system time-zone <name>``: a name of the tz database, or
+        # GMT and an offset; an abbreviation (``PDT``) is not read
+        # (:mod:`netcanon.migration._time_zones`).  The last line wins,
+        # as on the device.
+        zone = junos_zone(tokens[1])
+        intent.timezone = zone or ""
+        found.zone_unread = zone is None
         return
     # Cluster E.1-B: ``set system services dhcp-local-server group <G>
     # interface <iface>`` (modern grammar — group binding) and the

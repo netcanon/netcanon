@@ -825,6 +825,20 @@ the policy locally:
   character is left out before either mend (`secrets_left_out`): a
   renderer is never handed one with a space in its place.
 
+* **`netcanon/migration/_time_zones.py`** — a time zone by its name in
+  the tz database.  Public API: `zone_name(written)` (the tree's name,
+  or `None` for a value of another shape), `junos_zone(written)` and
+  `junos_written(name)` (Junos's `GMT±N` as the database's
+  `Etc/GMT±N`, and back), `opnsense_written(name)` (UTC as `Etc/UTC`),
+  `unread_zone_row(path, why)` (the row for a zone a config states in
+  a form that is not read; it names the path, never the value), `UTC`.
+  A parser reads its platform's statement through `zone_name` (or a
+  wrapper of it) and appends the row where it returns `None`; a
+  renderer writes the name in its own grammar.  A codec that does both
+  declares `/system/timezone` supported, and joins `WIRED` in
+  `tests/unit/migration/test_time_zones.py` with a reader of its
+  grammar there.
+
 * **`netcanon/migration/_long_numbers.py`** — a number is read only
   where Python reads one.  Public API: `first_long_run_line(text)`
   (the check `CodecBase.parse` makes: a text that holds a run of more

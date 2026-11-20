@@ -282,16 +282,14 @@ per_field_expectation:
     references: [junos-initial-config, fortios-cli-reference]
 
   timezone:
-    disposition: lossy
-    reason: >
-      Junos uses ``set system time-zone America/Los_Angeles`` (Olson
-      zoneinfo names); FortiOS uses a numeric index ``set timezone
-      <NN>`` per the FortiOS Cookbook timezone table.  Cross-vendor
-      migration requires an operator-curated lookup table from
-      Olson zone name to FortiOS numeric index.  The FortiGate codec
-      does not currently parse / render the timezone field, so this
-      lossy disposition is grounded in the schema gap rather than
-      mis-translation.
+    disposition: good
+    note: >
+      The juniper_junos parser reads the zone a config states in `set
+      system time-zone`, a name of the tz database or GMT and an offset,
+      as a name of the tz database (since 2026-11-20), and the
+      fortigate_cli renderer writes it in `config system global` / `set
+      timezone`, read back by its parser.  Measured over 11 cells:
+      drifted on 0, preserved on 3, both sides empty on 8.
     references: [junos-initial-config, fortios-cli-reference]
 
   syslog_servers:

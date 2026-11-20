@@ -145,6 +145,11 @@ def render_intent(tree: CanonicalIntent) -> str:
     for _ns in tree.dns_servers:
         lines.append(f"    name-server {_ns}")
     lines.extend(_render_ntp(tree.ntp_servers))
+    # A name of the tz database, which has no space and no quote in it
+    # (:mod:`netcanon.migration._time_zones`); last, as VyOS orders
+    # the children of ``system``.
+    if tree.timezone:
+        lines.append(f"    time-zone {tree.timezone}")
     lines.append("}")
 
     # ``vrf { name <X> { protocols { static ... } table <N> } }`` —

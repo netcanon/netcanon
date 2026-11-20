@@ -150,15 +150,14 @@ per_field_expectation:
       truncation is not a loss in this direction.
 
   timezone:
-    disposition: lossy
+    disposition: unsupported
     reason: >
-      RouterOS ``/system clock / set time-zone-name=America/
-      Los_Angeles`` (TZ-database name) versus Cisco's ``clock
-      timezone <abbrev> <offset> <dst>`` form.  Auto-rendering an
-      Olson name as Cisco syntax produces a token Cisco accepts
-      grammatically but with default-zero offset and no DST
-      behaviour; operator-curated mapping needed for full
-      fidelity.
+      The mikrotik_routeros parser reads the zone a config states in
+      `/system clock` `time-zone-name=`, as a name of the tz database
+      (since 2026-11-20); the cisco_iosxe_cli matrix declares
+      `/system/timezone` unsupported, its renderer writes no zone, and
+      the zone is dropped under the cross-vendor banner.  Measured over
+      5 cells: drifted on 4, preserved on 0, both sides empty on 1.
     references: [mikrotik_clock]
 
   syslog_servers:

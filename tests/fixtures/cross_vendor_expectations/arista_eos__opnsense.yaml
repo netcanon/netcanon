@@ -219,14 +219,13 @@ per_field_expectation:
     references: [opnsense-system, arista-system-cg]
 
   timezone:
-    disposition: lossy
+    disposition: unsupported
     reason: >
-      Arista ``clock timezone PST -8 0`` (offset+DST tokens)
-      versus OPNsense
-      ``<system>/<timezone>America/Los_Angeles</timezone>`` (Olson
-      zoneinfo) carry different semantics.  Operator-curated
-      mapping required for byte-for-byte fidelity.  Codec wire-up
-      gap on both ends.
+      The arista_eos matrix declares `/system/timezone` unsupported: its
+      parser reads no zone, so nothing reaches the opnsense renderer
+      writes it in `<system><timezone>`, read back by its parser (since
+      2026-11-20).  Measured over 8 cells: drifted on 0, preserved on 0,
+      both sides empty on 8.
     references: [opnsense-system, arista-system-cg]
 
   syslog_servers:

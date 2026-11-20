@@ -187,13 +187,14 @@ per_field_expectation:
     references: [opnsense-system, aruba-system-services]
 
   timezone:
-    disposition: lossy
+    disposition: unsupported
     reason: >
-      OPNsense Olson zoneinfo (``America/Los_Angeles``) versus
-      Aruba ``time timezone <minute-offset>`` (e.g. ``-480``)
-      plus separate ``time daylight-time-rule <region>`` require
-      an operator-curated mapping table.  Codec wire-up gap on
-      both ends.
+      The opnsense parser reads the zone a config states in
+      `<system><timezone>`, as a name of the tz database (since
+      2026-11-20); the aruba_aoss matrix declares `/system/timezone`
+      unsupported, its renderer writes no zone, and the zone is dropped
+      under the cross-vendor banner.  Measured over 8 cells: drifted on
+      7, preserved on 0, both sides empty on 1.
     references: [opnsense-system, aruba-system-services]
 
   syslog_servers:

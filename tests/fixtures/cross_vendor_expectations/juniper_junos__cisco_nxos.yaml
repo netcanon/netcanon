@@ -101,14 +101,13 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      Both matrices declare `/system/timezone` unsupported with the identical
-      reason -- "Render emits no clock/timezone stanza; intent.timezone is
-      dropped on migration" -- so this is a symmetric gap in the pair rather
-      than an NX-OS limitation.  No fixture on this pair populates it, so the
-      declaration rests on the two matrices.  Re-apply `clock timezone <zone>
-      <offset>` on the target by hand; until you do, log timestamps and
-      scheduled jobs read UTC (or whatever the device default is) while the
-      source read its Olson zone.
+      The juniper_junos parser reads the zone a config states in `set
+      system time-zone`, a name of the tz database or GMT and an offset,
+      as a name of the tz database (since 2026-11-20); the cisco_nxos
+      matrix declares `/system/timezone` unsupported, its renderer
+      writes no zone, and the zone is dropped under the cross-vendor
+      banner.  Measured over 11 cells: drifted on 3, preserved on 0,
+      both sides empty on 8.
     references: [junos-nxos-surface]
 
   syslog_servers:

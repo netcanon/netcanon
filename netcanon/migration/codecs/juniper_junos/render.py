@@ -81,6 +81,7 @@ from ..._derived_values import (
 from ..._one_value import ADDRESSES, one_value_tree
 from ..._roles import own_role
 from ..._said import review
+from ..._time_zones import junos_written
 from ..._user_secrets import (
     classify_hash,
     format_empty_hash_comment,
@@ -176,6 +177,10 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         out.append(f"set system host-name {_quote_if_needed(tree.hostname)}")
     if tree.domain:
         out.append(f"set system domain-name {_quote_if_needed(tree.domain)}")
+    if tree.timezone:
+        # A name of the tz database, its ``Etc/GMT+N`` as Junos's own
+        # ``GMT+N`` (:mod:`netcanon.migration._time_zones`).
+        out.append(f"set system time-zone {junos_written(tree.timezone)}")
     for dns in tree.dns_servers:
         out.append(f"set system name-server {dns}")
     for ntp in tree.ntp_servers:

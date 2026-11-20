@@ -1,0 +1,441 @@
+"""A device's time zone, read and written by its name in the tz database.
+
+``CanonicalIntent.timezone`` was a field no codec read or wrote: every
+codec declared ``/system/timezone`` unsupported, and the zone of every
+committed input that states one was in no output.  Five codecs now read
+the zone their platform states and write it in their own grammar
+(:mod:`netcanon.migration._time_zones`); the other eight still declare
+the path unsupported, so a job onto them from a config that states a
+zone is ``partial`` and says why.
+
+Each form below is typed by hand with the name the tree holds, and each
+target's line with the text a reader of the test's own finds in the
+output.  Neither side is the oracle for the other: the reader does not
+ask the codec, and the forms do not ask the module.  The zone of every
+committed input of the five is read back from every one of the five.
+"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+from netcanon.migration import _time_zones as tz
+from netcanon.migration.canonical.intent import CanonicalIntent
+from netcanon.migration.codecs.registry import get_codec, list_public_codecs
+from netcanon.migration.fixture_dirs import DIR_TO_CODEC_NAME
+from netcanon.services.migration_pipeline import run_plan_with_checked_names
+
+pytestmark = pytest.mark.unit
+
+_PUBLIC = list_public_codecs()
+_REAL = Path(__file__).resolve().parents[2] / "fixtures" / "real"
+_NOT_A_CAPTURE = {".md", ".json", ".yaml", ".yml", ".py"}
+_PATH = "/system/timezone"
+
+#: The codecs that read and write a zone.  Compared for equality with
+#: what the capability matrices declare.
+WIRED = frozenset({
+    "fortigate_cli", "juniper_junos", "mikrotik_routeros", "opnsense", "vyos",
+})
+
+
+# --------------------------------------------------------------------------
+# The name, by its shape.
+# --------------------------------------------------------------------------
+
+#: written -> the tree's name, typed by hand.
+NAMES = {
+    "Europe/Berlin": "Europe/Berlin",
+    "America/Argentina/Buenos_Aires": "America/Argentina/Buenos_Aires",
+    "America/Port-au-Prince": "America/Port-au-Prince",
+    "US/Pacific": "US/Pacific",
+    "Etc/GMT+5": "Etc/GMT+5",
+    "Etc/GMT-14": "Etc/GMT-14",
+    "Etc/GMT+12": "Etc/GMT+12",
+    "Etc/GMT": "Etc/GMT",
+    "UTC": "UTC",
+    "Etc/UTC": "UTC",
+    "Etc/UCT": "UTC",
+    "Universal": "UTC",
+    "Zulu": "UTC",
+    "GMT": "GMT",
+    "EST5EDT": "EST5EDT",
+    "WET": "WET",
+    "NZ-CHAT": "NZ-CHAT",
+}
+
+#: Values that are not a name of the tz database, by their shape.
+NOT_NAMES = [
+    "", "PDT", "CEST", "04", "manual", "utc", "europe/berlin",
+    "Europe Berlin", 'Europe/"Berlin"', "Europe/", "Europe/Berlin/a/b",
+    "Mars/Olympus", "Etc/GMT+13", "Etc/GMT-15", "Etc/Foo",
+    "Europe/Berlin\n", "Europe/Berlin;", "Europe/" + "a" * 70,
+]
+
+
+@pytest.mark.parametrize("written", sorted(NAMES))
+def test_a_name_of_the_database_is_read(written: str) -> None:
+    assert tz.zone_name(written) == NAMES[written]
+
+
+@pytest.mark.parametrize("written", NOT_NAMES)
+def test_any_other_value_is_not(written: str) -> None:
+    assert tz.zone_name(written) is None
+
+
+#: Junos's own forms -> the tree's name: GMT and an offset is the
+#: database's Etc/GMT of the same sign, from -14 to +12.
+JUNOS_NAMES = {
+    "GMT+5": "Etc/GMT+5",
+    "GMT-05": "Etc/GMT-5",
+    "GMT-14": "Etc/GMT-14",
+    "GMT+12": "Etc/GMT+12",
+    "GMT+0": "GMT+0",
+    "GMT-0": "GMT-0",
+    "GMT": "GMT",
+    "Europe/Berlin": "Europe/Berlin",
+    "UTC": "UTC",
+}
+JUNOS_NOT_NAMES = ["GMT+13", "GMT-15", "GMT+100", "GMT5", "PDT", "WEST"]
+
+
+@pytest.mark.parametrize("written", sorted(JUNOS_NAMES))
+def test_a_junos_offset_is_the_database_s_own(written: str) -> None:
+    assert tz.junos_zone(written) == JUNOS_NAMES[written]
+
+
+@pytest.mark.parametrize("written", JUNOS_NOT_NAMES)
+def test_an_offset_junos_does_not_take_is_not_read(written: str) -> None:
+    assert tz.junos_zone(written) is None
+
+
+@pytest.mark.parametrize(("name", "written"), [
+    ("Etc/GMT+5", "GMT+5"), ("Etc/GMT-14", "GMT-14"), ("Etc/GMT", "Etc/GMT"),
+    ("Europe/Berlin", "Europe/Berlin"), ("UTC", "UTC"),
+])
+def test_junos_writes_an_offset_as_its_own(name: str, written: str) -> None:
+    assert tz.junos_written(name) == written
+    assert tz.junos_zone(written) == name
+
+
+@pytest.mark.parametrize(("name", "written"), [
+    ("UTC", "Etc/UTC"), ("Europe/Berlin", "Europe/Berlin"), ("GMT", "GMT"),
+])
+def test_opnsense_writes_utc_as_its_default(name: str, written: str) -> None:
+    assert tz.opnsense_written(name) == written
+    assert tz.zone_name(written) == name
+
+
+# --------------------------------------------------------------------------
+# Each source's forms, typed by hand.
+# --------------------------------------------------------------------------
+
+_JUNOS_SET = "set system host-name r1\nset system time-zone {}\n"
+_JUNOS_BLOCK = "system {{\n    host-name r1;\n    time-zone {};\n}}\n"
+_VYOS_BLOCK = "system {{\n    host-name r1\n    time-zone {}\n}}\n"
+_VYOS_SET = "set system host-name r1\nset system time-zone {}\n"
+_OPN = (
+    "<?xml version=\"1.0\"?>\n<opnsense>\n  <system>\n"
+    "    <hostname>r1</hostname>\n    <timezone>{}</timezone>\n"
+    "  </system>\n</opnsense>\n"
+)
+_ROS = (
+    "/system identity\nset name=r1\n/system clock\n"
+    "set time-zone-autodetect=no time-zone-name={}\n"
+)
+_FGT = (
+    "config system global\n    set hostname \"r1\"\n"
+    "    set timezone {}\nend\n"
+)
+
+#: (codec, the text, the tree's name).
+SOURCES = [
+    ("juniper_junos", _JUNOS_SET.format("Europe/Berlin"), "Europe/Berlin"),
+    ("juniper_junos", _JUNOS_SET.format('"America/New_York"'), "America/New_York"),
+    ("juniper_junos", _JUNOS_SET.format("GMT+5"), "Etc/GMT+5"),
+    ("juniper_junos", _JUNOS_BLOCK.format("Europe/Berlin"), "Europe/Berlin"),
+    ("juniper_junos", _JUNOS_SET.format("UTC"), "UTC"),
+    ("vyos", _VYOS_BLOCK.format('"Europe/Berlin"'), "Europe/Berlin"),
+    ("vyos", _VYOS_BLOCK.format("UTC"), "UTC"),
+    ("vyos", _VYOS_SET.format("Europe/Berlin"), "Europe/Berlin"),
+    ("opnsense", _OPN.format("Europe/Berlin"), "Europe/Berlin"),
+    ("opnsense", _OPN.format("Etc/UTC"), "UTC"),
+    ("mikrotik_routeros", _ROS.format("Europe/Berlin"), "Europe/Berlin"),
+    ("mikrotik_routeros", _ROS.format("UTC"), "UTC"),
+    ("fortigate_cli", _FGT.format('"Europe/Berlin"'), "Europe/Berlin"),
+    ("fortigate_cli", _FGT.format('"UTC"'), "UTC"),
+]
+
+
+def _ids(rows: list) -> list[str]:
+    return [f"{r[0]}-{i}" for i, r in enumerate(rows)]
+
+
+def _zone_rows(tree: CanonicalIntent) -> list[str]:
+    return [
+        r for r in tree.dropped_tier3_sections
+        if "time zone" in r or "time-zone-autodetect" in r
+    ]
+
+
+@pytest.mark.parametrize(("codec", "text", "name"), SOURCES, ids=_ids(SOURCES))
+def test_each_source_reads_its_zone(codec: str, text: str, name: str) -> None:
+    tree = get_codec(codec).parse(text)
+    assert tree.timezone == name
+    assert _zone_rows(tree) == []
+
+
+#: (codec, a text that states a zone in a form not read, a word of the
+#: row): the tree holds no zone, and one row says so.
+UNREAD = [
+    ("juniper_junos", _JUNOS_SET.format("PDT"), "nor GMT and an offset Junos takes"),
+    ("juniper_junos", _JUNOS_SET.format("GMT+13"), "nor GMT and an offset Junos takes"),
+    ("vyos", _VYOS_BLOCK.format("PDT"), "not a name of the tz database"),
+    ("opnsense", _OPN.format("Mars/Olympus"), "not a name of the tz database"),
+    ("mikrotik_routeros", _ROS.format("manual"), "/system clock manual"),
+    ("mikrotik_routeros", _ROS.format("PDT"), "not a name of the tz database"),
+    ("fortigate_cli", _FGT.format("04"), "before FortiOS 7.4.2"),
+    ("fortigate_cli", _FGT.format('"Mars/Olympus"'), "not a name of the tz database"),
+]
+
+
+@pytest.mark.parametrize(("codec", "text", "word"), UNREAD, ids=_ids(UNREAD))
+def test_a_form_not_read_is_said(codec: str, text: str, word: str) -> None:
+    tree = get_codec(codec).parse(text)
+    assert tree.timezone == ""
+    rows = _zone_rows(tree)
+    assert len(rows) == 1, rows
+    assert word in rows[0]
+    assert rows[0].endswith("-- the time zone is not translated")
+    # The row names the path; it quotes nothing of the value.
+    for value in ("PDT", "GMT+13", "Mars", "04"):
+        assert value not in rows[0]
+
+
+@pytest.mark.parametrize(("codec", "text", "word"), UNREAD, ids=_ids(UNREAD))
+def test_a_form_not_read_reaches_no_output(codec: str, text: str, word: str) -> None:
+    for target in sorted(WIRED):
+        job = run_plan_with_checked_names(
+            get_codec(codec), get_codec(target), text, port_rename_map={},
+        )
+        assert _READERS[target](job.rendered or "") is None, target
+
+
+def test_the_last_line_wins() -> None:
+    junos = get_codec("juniper_junos")
+    tree = junos.parse(_JUNOS_SET.format("Europe/Berlin") + "set system time-zone PDT\n")
+    assert tree.timezone == "" and len(_zone_rows(tree)) == 1
+    tree = junos.parse(_JUNOS_SET.format("PDT") + "set system time-zone Europe/Berlin\n")
+    assert tree.timezone == "Europe/Berlin" and _zone_rows(tree) == []
+
+
+def test_routeros_says_detection_is_not_translated() -> None:
+    text = (
+        "/system identity\nset name=r1\n/system clock\n"
+        "set time-zone-autodetect=yes time-zone-name=Europe/Berlin\n"
+    )
+    tree = get_codec("mikrotik_routeros").parse(text)
+    assert tree.timezone == "Europe/Berlin"
+    assert _zone_rows(tree) == [
+        "system clock time-zone-autodetect=yes: the router finds its zone "
+        "from its public address at startup -- detection is not translated"
+    ]
+
+
+# --------------------------------------------------------------------------
+# Each target's line, read as text by a reader of the test's own.
+# --------------------------------------------------------------------------
+
+def _one(pattern: str, text: str, flags: int = re.MULTILINE) -> str | None:
+    found = re.findall(pattern, text, flags)
+    assert len(found) <= 1, found
+    return found[0] if found else None
+
+
+def _read_junos(text: str) -> str | None:
+    return _one(r"^set system time-zone (\S+)$", text)
+
+
+def _read_vyos(text: str) -> str | None:
+    # A child of the top-level ``system`` block, four spaces in.
+    block = re.search(r"^system \{\n(.*?)^\}", text, re.MULTILINE | re.DOTALL)
+    if block is None:
+        return None
+    return _one(r"^    time-zone (\S+)$", block.group(1))
+
+
+def _read_opnsense(text: str) -> str | None:
+    block = re.search(r"<system>(.*?)</system>", text, re.DOTALL)
+    if block is None:
+        return None
+    return _one(r"<timezone>([^<]*)</timezone>", block.group(1), 0)
+
+
+def _read_routeros(text: str) -> str | None:
+    found = _one(
+        r"^/system clock\nset time-zone-autodetect=no time-zone-name=(\S+)$", text,
+    )
+    if found is None:
+        assert "time-zone-name" not in text
+    return found
+
+
+def _read_fortios(text: str) -> str | None:
+    block = re.search(r"^config system global\n(.*?)^end$", text, re.MULTILINE | re.DOTALL)
+    if block is None:
+        return None
+    return _one(r'^    set timezone "([^"]*)"$', block.group(1))
+
+
+_READERS = {
+    "juniper_junos": _read_junos,
+    "vyos": _read_vyos,
+    "opnsense": _read_opnsense,
+    "mikrotik_routeros": _read_routeros,
+    "fortigate_cli": _read_fortios,
+}
+
+#: (target, the tree's name, the text its line holds), typed by hand.
+WRITTEN = [
+    ("juniper_junos", "Europe/Berlin", "Europe/Berlin"),
+    ("juniper_junos", "Etc/GMT+5", "GMT+5"),
+    ("juniper_junos", "Etc/GMT-14", "GMT-14"),
+    ("juniper_junos", "UTC", "UTC"),
+    ("vyos", "Europe/Berlin", "Europe/Berlin"),
+    ("vyos", "UTC", "UTC"),
+    ("opnsense", "Europe/Berlin", "Europe/Berlin"),
+    ("opnsense", "UTC", "Etc/UTC"),
+    ("mikrotik_routeros", "Europe/Berlin", "Europe/Berlin"),
+    ("mikrotik_routeros", "UTC", "UTC"),
+    ("fortigate_cli", "Europe/Berlin", "Europe/Berlin"),
+    ("fortigate_cli", "UTC", "UTC"),
+    ("fortigate_cli", "Etc/GMT+5", "Etc/GMT+5"),
+]
+
+
+@pytest.mark.parametrize(("target", "name", "line"), WRITTEN, ids=_ids(WRITTEN))
+def test_each_target_writes_its_line(target: str, name: str, line: str) -> None:
+    codec = get_codec(target)
+    rendered = codec.render(CanonicalIntent(hostname="r1", timezone=name))
+    assert _READERS[target](rendered) == line
+    assert codec.parse(rendered).timezone == name
+
+
+@pytest.mark.parametrize("target", sorted(WIRED))
+def test_no_zone_is_no_line(target: str) -> None:
+    rendered = get_codec(target).render(CanonicalIntent(hostname="r1"))
+    assert _READERS[target](rendered) is None
+
+
+def test_the_readers_are_the_wired_codecs() -> None:
+    assert set(_READERS) == WIRED
+    assert {t for t, _n, _l in WRITTEN} == WIRED
+    assert {c for c, _t, _n in SOURCES} == WIRED
+
+
+# --------------------------------------------------------------------------
+# Every pair, and the codecs that do not carry a zone.
+# --------------------------------------------------------------------------
+
+#: One source of each codec, stating Europe/Berlin.
+_ONE_EACH = {c: t for c, t, n in SOURCES if n == "Europe/Berlin"}
+
+
+@pytest.mark.parametrize("source", sorted(WIRED))
+@pytest.mark.parametrize("target", sorted(WIRED))
+def test_every_pair_carries_the_zone(source: str, target: str) -> None:
+    job = run_plan_with_checked_names(
+        get_codec(source), get_codec(target), _ONE_EACH[source], port_rename_map={},
+    )
+    assert _READERS[target](job.rendered or "") == "Europe/Berlin"
+    assert _PATH not in {p.path for p in job.validation.unsupported_paths}
+
+
+@pytest.mark.parametrize("source", sorted(WIRED))
+def test_onto_the_others_a_zone_holds_the_job(source: str) -> None:
+    for target in sorted(set(_PUBLIC) - WIRED):
+        job = run_plan_with_checked_names(
+            get_codec(source), get_codec(target), _ONE_EACH[source], port_rename_map={},
+        )
+        assert job.status.value == "partial", target
+        assert _PATH in {p.path for p in job.validation.unsupported_paths}, target
+
+
+def _status(codec: str) -> str:
+    matrix = get_codec(codec).capabilities
+    if _PATH in set(matrix.supported):
+        return "supported"
+    if any(p.path == _PATH for p in matrix.lossy):
+        return "lossy"
+    if any(p.path == _PATH for p in matrix.unsupported):
+        return "unsupported"
+    return "undeclared"
+
+
+def test_the_matrices_say_which() -> None:
+    assert {c for c in _PUBLIC if _status(c) == "supported"} == WIRED
+    assert {c for c in _PUBLIC if _status(c) == "unsupported"} == set(_PUBLIC) - WIRED
+
+
+# --------------------------------------------------------------------------
+# The committed inputs.
+# --------------------------------------------------------------------------
+
+def _inputs() -> list[tuple[str, Path]]:
+    found = []
+    for path in sorted(_REAL.rglob("*")):
+        if not path.is_file() or path.suffix.lower() in _NOT_A_CAPTURE:
+            continue
+        codec = DIR_TO_CODEC_NAME.get(path.relative_to(_REAL).parts[0])
+        if codec in WIRED:
+            found.append((codec, path))
+    return found
+
+
+#: What a committed input states, read as text: the statement of each
+#: source's grammar, anchored to a line.
+_STATED = {
+    # At the top, or in a group the config applies.
+    "juniper_junos": re.compile(r"^set (?:groups \S+ )?system time-zone \S", re.MULTILINE),
+    "vyos": re.compile(r"^[^\S\n]+time-zone \S", re.MULTILINE),
+    "opnsense": re.compile(r"<timezone>[^<]"),
+    "mikrotik_routeros": re.compile(r"time-zone-name=\S"),
+    "fortigate_cli": re.compile(r"^[^\S\n]*set timezone \S", re.MULTILINE),
+}
+
+
+def test_every_committed_zone_is_read_or_said() -> None:
+    read = said = 0
+    for codec, path in _inputs():
+        text = path.read_text(encoding="utf-8", errors="replace")
+        tree = get_codec(codec).parse(text)
+        if not _STATED[codec].search(text):
+            assert tree.timezone == "", path.name
+            continue
+        if tree.timezone:
+            read += 1
+        else:
+            said += 1
+            assert any("time zone" in r for r in tree.dropped_tier3_sections), path.name
+    # The committed inputs hold both: zones read, and an index not read.
+    assert read and said
+
+
+def test_every_committed_zone_reaches_every_wired_target() -> None:
+    asked = 0
+    for codec, path in _inputs():
+        text = path.read_text(encoding="utf-8", errors="replace")
+        name = get_codec(codec).parse(text).timezone
+        if not name:
+            continue
+        for target in sorted(WIRED):
+            job = run_plan_with_checked_names(
+                get_codec(codec), get_codec(target), text, port_rename_map={},
+            )
+            rendered = job.rendered or ""
+            assert get_codec(target).parse(rendered).timezone == name, (path.name, target)
+            assert _READERS[target](rendered) is not None, (path.name, target)
+            asked += 1
+    assert asked

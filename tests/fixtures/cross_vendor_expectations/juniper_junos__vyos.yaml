@@ -124,14 +124,14 @@ per_field_expectation:
     references: [junos-vyos-surface]
 
   timezone:
-    disposition: unsupported
-    reason: >
-      Both matrices declare `/system/timezone` unsupported with the same
-      stated cause — neither codec renders a clock/timezone stanza — so
-      this is a symmetric gap in the pair rather than a VyOS limitation.
-      No committed cell populates it (trivially empty on 11 of 11), so
-      the gap is declared rather than observed.  Set the time zone on the
-      target by hand; nothing in the migration will carry it.
+    disposition: good
+    note: >
+      The juniper_junos parser reads the zone a config states in `set
+      system time-zone`, a name of the tz database or GMT and an offset,
+      as a name of the tz database (since 2026-11-20), and the vyos
+      renderer writes it in `system time-zone`, read back by its parser.
+      Measured over 11 cells: drifted on 0, preserved on 3, both sides
+      empty on 8.
     references: [junos-vyos-surface]
 
   syslog_servers:

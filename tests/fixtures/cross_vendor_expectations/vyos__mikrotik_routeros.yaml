@@ -129,15 +129,13 @@ per_field_expectation:
     references: [vyos-mikrotik-surface]
 
   timezone:
-    disposition: unsupported
-    reason: >
-      Both matrices declare `/system/timezone` unsupported, so this is a
-      symmetric gap in the pair rather than a RouterOS limitation —
-      neither codec parses nor renders a clock/timezone stanza, and the
-      target states it plainly ("Render emits no clock/timezone stanza").
-      No committed cell populates it, so the gap is declared rather than
-      observed.  Set the timezone on the target by hand; nothing in the
-      migration will carry it.
+    disposition: good
+    note: >
+      The vyos parser reads the zone a config states in `system
+      time-zone`, as a name of the tz database (since 2026-11-20), and
+      the mikrotik_routeros renderer writes it in `/system clock`
+      `time-zone-name=`, read back by its parser.  Measured over 13
+      cells: drifted on 0, preserved on 3, both sides empty on 10.
     references: [vyos-mikrotik-surface]
 
   syslog_servers:

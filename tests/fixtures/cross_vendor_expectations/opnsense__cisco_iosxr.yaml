@@ -116,12 +116,12 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      Both matrices declare `/system/timezone` unsupported, so this is a
-      symmetric gap in the pair rather than an XR limitation — neither codec
-      parses nor renders a clock/timezone stanza, and the XR reason is
-      explicit ("Render emits no clock/timezone stanza; intent.timezone is
-      dropped on migration").  Set the timezone on the target by hand;
-      nothing in the migration will carry it.
+      The opnsense parser reads the zone a config states in
+      `<system><timezone>`, as a name of the tz database (since
+      2026-11-20); the cisco_iosxr matrix declares `/system/timezone`
+      unsupported, its renderer writes no zone, and the zone is dropped
+      under the cross-vendor banner.  Measured over 8 cells: drifted on
+      7, preserved on 0, both sides empty on 1.
     references: [opnsense-iosxr-surface]
 
   syslog_servers:

@@ -204,13 +204,14 @@ per_field_expectation:
     references: [opnsense-system]
 
   timezone:
-    disposition: lossy
-    reason: >
-      OPNsense's Olson zoneinfo ID (``<timezone>America/Los_Angeles``)
-      matches RouterOS's IANA tz database name directly — string
-      shape compatible.  But the OPNsense codec does not currently
-      parse ``<timezone>`` into canonical, so cross-pair drops on
-      parse pending wire-up.
+    disposition: good
+    note: >
+      The opnsense parser reads the zone a config states in
+      `<system><timezone>`, as a name of the tz database (since
+      2026-11-20), and the mikrotik_routeros renderer writes it in
+      `/system clock` `time-zone-name=`, read back by its parser.
+      Measured over 8 cells: drifted on 0, preserved on 7, both sides
+      empty on 1.
     references: [opnsense-system, mikrotik_clock]
 
   syslog_servers:

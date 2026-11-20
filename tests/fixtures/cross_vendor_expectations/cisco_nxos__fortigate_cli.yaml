@@ -99,15 +99,11 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      The fortigate_cli matrix declares `/system/timezone` unsupported —
-      "Render emits no clock/timezone stanza; intent.timezone is dropped on
-      migration" — and the NX-OS matrix carries the identical declaration, so
-      neither side of this pair can carry a clock timezone.  No fixture
-      populates it (0 of 13 cells), so the corpus neither confirms nor
-      contradicts the declaration.  Set the timezone by hand on the FortiGate
-      (`config system global / set timezone <index>`); FortiOS indexes
-      timezones numerically rather than by zoneinfo name, so this is not a
-      copy-across even when a value is available.
+      The cisco_nxos matrix declares `/system/timezone` unsupported: its
+      parser reads no zone, so nothing reaches the fortigate_cli
+      renderer writes it in `config system global` / `set timezone`,
+      read back by its parser (since 2026-11-20).  Measured over 13
+      cells: drifted on 0, preserved on 0, both sides empty on 13.
     references: [nxos-fortigate-surface]
 
   syslog_servers:

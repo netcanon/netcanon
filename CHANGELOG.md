@@ -578,6 +578,32 @@ timestamp if your timezone matters for an audit.
 
 ### Added
 
+- **Five codecs read and write the time zone.**
+  `CanonicalIntent.timezone` was read and written by no codec: every
+  matrix declared `/system/timezone` unsupported, and the zone of every
+  committed input that states one was in no output.  Junos (`set
+  system time-zone`), VyOS (`system time-zone`, in both forms),
+  OPNsense (`<system><timezone>`), RouterOS (`/system clock`
+  `time-zone-name=`) and FortiOS (`config system global` / `set
+  timezone`) now read the zone as a name of the tz database, write it
+  in their own grammar and declare the path supported; the other eight
+  still declare it unsupported, so a job onto them from a config that
+  states a zone is `partial` and says why.  A name is read by its
+  shape, not looked up (`netcanon/migration/_time_zones.py`): a server
+  need not have the tz database.  UTC under any of its names is one
+  zone (OPNsense writes it `Etc/UTC`, its default), and Junos's
+  `GMT+N` is the database's `Etc/GMT+N`, the same POSIX sign, written
+  back as `GMT+N`.  A zone stated in a form that is not read -- a
+  Junos abbreviation, a FortiOS index (before 7.4.2), RouterOS
+  `manual` -- is a row that names the path and not the value, and the
+  tree holds no zone; a RouterOS source whose `time-zone-autodetect`
+  is on is a row as well, and the RouterOS renderer writes
+  `time-zone-autodetect=no` beside the name so that the router keeps
+  the zone the config states.  A VyOS set form's `time-zone` had been
+  read as a container named by its value; it is a leaf.  The
+  expectation YAMLs of every pair with one of the five are re-authored
+  for `timezone` from the measurement.
+
 - **OPNsense reads and writes its time servers.**  An OPNsense config's
   `<system><timeservers>` was read by nothing and said by nothing,
   so its time servers were in no output, and a tree from another
@@ -7820,6 +7846,17 @@ timestamp if your timezone matters for an audit.
   profile under `tests/fixtures/target_profiles/`.
 
 ### Known limitations
+
+- **A config that states no time zone gives the output none.**
+  What a platform does with a zone it is not given is a fact about the
+  source that is not read yet: the tree holds no zone, the output
+  states none, and the target keeps its own (UTC on Junos, whatever
+  the device had on the others).  A name of the right shape is written
+  as it stands, and whether a target refuses a name its own list does
+  not hold is not established for each platform.  And the FortiOS
+  renderer writes the zone by its name, which FortiOS takes from
+  7.4.2: onto an older FortiGate, which takes an index, set the zone
+  by hand.
 
 - **A RouterOS server written with its interface is copied as
   written.**  An IPv6 link-local NTP server is `<address>%<interface>`

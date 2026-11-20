@@ -35,6 +35,10 @@ firewall translation is your primary need, see
   in a `# review:` line, and so is a source that asks an IPv6
   resolver before an IPv4 one: which family FortiOS asks first is
   not established
+- The time zone (`set timezone "<name>"` in `config system global`),
+  a name of the tz database: the form FortiOS takes from 7.4.2.
+  Before 7.4.2 the value is an index into FortiOS's own table of
+  zones, which is not read, and a row says so (see the gotchas)
 - Interfaces — physical (`port1`-`portN`, `wan1`/`wan2`,
   `internal1`-`internalN`), VLAN sub-interfaces (`VL_<id>`,
   `LAN_TRUNK`), aggregate (`fortilink`, `LAG_INTERNAL`), tunnel
@@ -434,6 +438,13 @@ break as a space, and the job says where
 loses the layout too.
 
 ## Common gotchas
+
+- **A zone goes to FortiOS by its name, which FortiOS takes from
+  7.4.2.**  The renderer writes `set timezone "<name>"` and cannot
+  tell the target's release; a FortiGate before 7.4.2 takes an index
+  into its own table of zones instead (Fortinet Community, "Technical
+  Tip: Setting the system time"), so set the zone there by hand.  A
+  source that states an index is read as no zone, and a row says so.
 
 - **A RADIUS secret typed without `ENC` migrates; an `ENC` secret goes
   to FortiOS only.**  FortiOS prints a stored secret as `set secret

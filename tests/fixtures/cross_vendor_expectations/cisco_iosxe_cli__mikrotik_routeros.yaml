@@ -152,15 +152,14 @@ per_field_expectation:
       anyway.
 
   timezone:
-    disposition: lossy
+    disposition: unsupported
     reason: >
-      Cisco ``clock timezone PST -8 0`` (3-letter abbreviation +
-      offset + DST tokens) versus RouterOS ``/system clock / set
-      time-zone-name=America/Los_Angeles`` (TZ-database name).
-      Cisco accepts arbitrary 3-letter zones; RouterOS uses the
-      IANA tz database.  Cross-vendor render may emit a token the
-      target accepts grammatically but with different DST
-      semantics; operator-curated mapping needed.
+      The cisco_iosxe_cli matrix declares `/system/timezone`
+      unsupported: its parser reads no zone, so nothing reaches the
+      mikrotik_routeros renderer writes it in `/system clock`
+      `time-zone-name=`, read back by its parser (since 2026-11-20).
+      Measured over 14 cells: drifted on 0, preserved on 0, both sides
+      empty on 14.
     references: [mikrotik_clock]
 
   syslog_servers:

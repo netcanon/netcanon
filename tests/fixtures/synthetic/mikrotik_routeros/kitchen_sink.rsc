@@ -111,7 +111,7 @@ add group=full name=admin
 add group=write name=operator
 add group=read name=auditor
 
-# /system clock — timezone context; codec does not model it today.
+# /system clock — the time zone, read as a name of the tz database.
 /system clock
 set time-zone-name=America/New_York
 

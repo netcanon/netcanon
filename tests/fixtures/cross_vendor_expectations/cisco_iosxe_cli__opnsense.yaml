@@ -174,13 +174,13 @@ per_field_expectation:
     references: [opnsense-system]
 
   timezone:
-    disposition: lossy
+    disposition: unsupported
     reason: >
-      Cisco ``clock timezone PST -8 0`` (offset+DST tokens) versus
-      OPNsense ``<system>/<timezone>America/Los_Angeles</timezone>``
-      (Olson zoneinfo) carry different semantics.  Operator-curated
-      mapping required for byte-for-byte fidelity.  Codec also
-      doesn't wire timezone into canonical today.
+      The cisco_iosxe_cli matrix declares `/system/timezone`
+      unsupported: its parser reads no zone, so nothing reaches the
+      opnsense renderer writes it in `<system><timezone>`, read back by
+      its parser (since 2026-11-20).  Measured over 14 cells: drifted on
+      0, preserved on 0, both sides empty on 14.
     references: [opnsense-system]
 
   syslog_servers:

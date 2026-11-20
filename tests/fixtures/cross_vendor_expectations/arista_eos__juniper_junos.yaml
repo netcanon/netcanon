@@ -105,8 +105,14 @@ per_field_expectation:
     note: "Arista 'ntp server X' maps to Junos 'set system ntp server X'."
 
   timezone:
-    disposition: lossy
-    reason: "Both vendors accept Olson timezone names but Arista accepts both abbreviations (PST/EST) and Olson IDs while Junos requires Olson IDs (America/Los_Angeles). Round-trip of operator-typed PST -> Junos requires translation; canonical model preserves the source string verbatim so operator may need to adjust."
+    disposition: unsupported
+    reason: >
+      The arista_eos matrix declares `/system/timezone` unsupported: its
+      parser reads no zone, so nothing reaches the juniper_junos
+      renderer writes it in `set system time-zone`, a name of the tz
+      database or GMT and an offset, read back by its parser (since
+      2026-11-20).  Measured over 8 cells: drifted on 0, preserved on 0,
+      both sides empty on 8.
 
   syslog_servers:
     disposition: good

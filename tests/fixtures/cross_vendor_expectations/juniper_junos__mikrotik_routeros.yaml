@@ -303,10 +303,12 @@ per_field_expectation:
   timezone:
     disposition: good
     note: >
-      Both vendors use Olson zoneinfo names natively.  Junos
-      ``set system time-zone America/New_York`` -> RouterOS
-      ``/system clock / set time-zone-name=America/New_York``.
-      Direct mapping for parsable Olson names.
+      The juniper_junos parser reads the zone a config states in `set
+      system time-zone`, a name of the tz database or GMT and an offset,
+      as a name of the tz database (since 2026-11-20), and the
+      mikrotik_routeros renderer writes it in `/system clock`
+      `time-zone-name=`, read back by its parser.  Measured over 11
+      cells: drifted on 0, preserved on 3, both sides empty on 8.
     references: [junos-initial-config, mikrotik-clock]
 
   syslog_servers:

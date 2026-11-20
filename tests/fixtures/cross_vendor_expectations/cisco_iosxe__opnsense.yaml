@@ -170,11 +170,11 @@ per_field_expectation:
   timezone:
     disposition: not_applicable
     note: >
-      Parse-side wire-up gap.  Once wired, becomes lossy: Cisco/
-      OpenConfig prefers IANA tz database identifiers (e.g.
-      `America/Los_Angeles`); OPNsense's `<timezone>` accepts the
-      same Olson IDs natively (good in principle), but the target
-      codec doesn't currently wire timezone into render either.
+      The cisco_iosxe matrix declares `/system/timezone` unsupported:
+      its parser reads no zone, so nothing reaches the opnsense renderer
+      writes it in `<system><timezone>`, read back by its parser (since
+      2026-11-20).  Measured over 1 cell: drifted on 0, preserved on 0,
+      both sides empty on 1.
     references: [oc-system]
 
   syslog_servers:

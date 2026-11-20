@@ -152,14 +152,14 @@ per_field_expectation:
     references: [system_services]
 
   timezone:
-    disposition: lossy
+    disposition: unsupported
     reason: >
-      Cisco emits ``clock timezone PST -8 0`` (offset+DST tokens)
-      while FortiOS uses a numeric index ``set timezone <NN>`` per
-      the FortiOS Cookbook timezone table.  Cross-vendor migration
-      requires an operator-curated lookup table from offset/DST to
-      FortiOS numeric index.  The FortiGate codec does not currently
-      parse / render the timezone field.
+      The cisco_iosxe_cli matrix declares `/system/timezone`
+      unsupported: its parser reads no zone, so nothing reaches the
+      fortigate_cli renderer writes it in `config system global` / `set
+      timezone`, read back by its parser (since 2026-11-20).  Measured
+      over 14 cells: drifted on 0, preserved on 0, both sides empty on
+      14.
     references: [system_services]
 
   syslog_servers:

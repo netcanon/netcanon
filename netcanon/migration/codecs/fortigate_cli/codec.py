@@ -221,6 +221,9 @@ class FortiGateCLICodec(CodecBase):
             "/system/hostname",
             "/system/dns-server",
             "/system/ntp-server",
+            # ``config system global`` / ``set timezone``, a tz name
+            # (netcanon/migration/_time_zones.py).
+            "/system/timezone",
             "/interfaces/interface/name",
             "/interfaces/interface/config/enabled",
             "/interfaces/interface/ipv4/address/ip",
@@ -627,10 +630,6 @@ class FortiGateCLICodec(CodecBase):
             # ── Tier-1/2 surfaces this codec drops on render — declared so the
             #    live validation report flags the loss instead of reporting
             #    `severity: ok` (2026-06 adversarial review #9). ──
-            UnsupportedPath(
-                path="/system/timezone",
-                reason="Render emits no clock/timezone stanza; intent.timezone is dropped on migration.",
-            ),
             UnsupportedPath(
                 path="/system/syslog-server",
                 reason="Render emits no logging/syslog config; intent.syslog_servers are dropped on migration.",

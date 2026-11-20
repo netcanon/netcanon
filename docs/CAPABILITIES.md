@@ -113,7 +113,8 @@ names the canonical surface, not a blanket guarantee.
   SP/DC codecs cisco_nxos and cisco_iosxr, which historically render-
   dropped the management plane, now wire it — promotions #4/#13); plus
   `syslog_servers` and `timezone`, which are wired on only a **subset**
-  of codecs: `timezone` on none as of this release; `syslog_servers` on
+  of codecs: `timezone` on juniper_junos, vyos, opnsense,
+  mikrotik_routeros and fortigate_cli (below); `syslog_servers` on
   juniper_junos, cisco_iosxe_cli, arista_eos (`logging host <ip>`,
   promotions #1/#11), cisco_nxos (`logging server <ip>`, #4),
   cisco_iosxr (bare `logging <ip>`, #13), dell_os10 (bare
@@ -123,13 +124,26 @@ names the canonical surface, not a blanket guarantee.
   per-codec panels are authoritative.  An unwired field is dropped on
   parse and surfaces the cross-vendor banner where the codec declares it
   unsupported; for `syslog_servers` and `timezone` every codec declares
-  the path (`syslog_servers` supported on the codecs above and
-  unsupported on the rest, `timezone` unsupported on every codec), so
-  those drops are always bannered, never silent.  A server is an
+  the path (each supported on the codecs above and unsupported on the
+  rest), so those drops are always bannered, never silent.  A server is an
   address with no VRF: one the source reaches in another VRF (a
   management VRF's, usually) is left out and said in a row (§ on
   the rows, `... server(s) reached in a VRF other than the global
   table ...`), never written in the target's global table.
+* `timezone` — a name of the tz database (`Europe/Berlin`,
+  `Etc/GMT+5`, `UTC`), read by its shape rather than looked up
+  (`netcanon/migration/_time_zones.py`), and written in each target's
+  grammar: Junos `set system time-zone` (an `Etc/GMT±N` as Junos's own
+  `GMT±N`, the same POSIX sign), VyOS `system time-zone`, OPNsense
+  `<system><timezone>` (UTC as `Etc/UTC`, its default), RouterOS
+  `/system clock` `time-zone-name=` (beside `time-zone-autodetect=no`,
+  so that the router keeps it), FortiOS `set timezone "<name>"` in
+  `config system global` (the form FortiOS takes from 7.4.2).  UTC
+  under any of its names is one zone.  A zone stated in a form that is
+  not a name of the database — a Junos abbreviation, a FortiOS index
+  (before 7.4.2), RouterOS `manual` — is a row (§B) and no zone.  A
+  config that states no zone states none in the output, and the
+  target keeps its own (a known limitation).
 * `interfaces[].vrrp_groups` (v0.2.0 Wave B — classic FHRP
   redundancy, mode discriminator `vrrp` / `hsrp` / `carp`) — wired
   across the bidirectional codecs, most of which write one protocol
@@ -504,6 +518,7 @@ second next hop of the same preference.
 | `/interfaces/interface/ipv6/address/virtual-gateway-address` | Supported (Wave C) | IPv6 form: `family inet6 address X virtual-gateway-address Y`. |
 | `/interfaces/interface/ipv6/address/virtual-gateway-mac` | Supported (Wave C) | `virtual-gateway-v6-mac M`. |
 | `/routing/static-route/vrf` | Supported (v0.2.0) | `set routing-instances <NAME> routing-options static route <dest> next-hop <gw>` harvests onto `CanonicalStaticRoute.vrf` and renders back out (the routing-instances dispatcher now descends into `routing-options static`).  Top-level `set routing-options static route` lines round-trip with `vrf=""`.  next-hop form only — a route of `rib <NAME>.inet.0` and `rib <NAME>.inet6.0` is read the same way (an IPv6 one is written there), and a static route of another table is left out with a row; `discard` / `reject` routes are left out with a row, as in the global table (⚠️ up to 0.7.7 no `rib` line was read); a VRF implied solely by a static route does not materialise an empty routing-instance. |
+| `/system/timezone` | Supported | `set system time-zone <name>`: a name of the tz database, or Junos's `GMT±N` (POSIX: `GMT+1` is an hour behind GMT; -14 to +12), read as the database's `Etc/GMT±N` and written back as `GMT±N` (Juniper, "Configure the Time Zone").  An abbreviation (`PDT`), or an offset Junos does not take, is a row and no zone.  A config that states none gives the output none, and Junos keeps its default, UTC. |
 | `/anycast-gateway-mac` | Unsupported | Junos has no chassis-wide anycast-gateway MAC; per-IRB-unit overrides live on `CanonicalIPv4Address.virtual_gateway_mac` (the `virtual-gateway-v4-mac` / `-v6-mac` grammar) and round-trip through the supported per-address surface instead.  Cross-vendor migration from a source carrying a system-wide MAC (Arista, NX-OS) must distribute the value across every IRB unit's per-address MAC on the receiving Junos side. |
 | `/interfaces/interface/subinterfaces/subinterface` | Lossy | Unit 0 collapses into the parent, unless it carries a tag (`unit 0 vlan-id N` under `vlan-tagging`): then it is `<parent>.0`, beside a parent that keeps its own lines, and onto another vendor it is named by its tag (`Ethernet1.54`); a tagged unit 0 with `family ethernet-switching` is left out, with a row.  A unit of another kind -- one that states a family other than `inet`, `inet6`, `iso` and `mpls` (`bridge`, `ccc`, `vpls`, `ethernet-switching` above unit 0 under `flexible-ethernet-services`), or an `encapsulation` and no inet family (`vlan-bridge`, `vlan-ccc`) -- is left out, with a row; a port's `encapsulation`, and a routed unit's, are said in a row.  Units 1+ materialise as distinct `<parent>.<unit>` interfaces, and per-unit 802.1Q tagging (`unit N vlan-id`) is captured on `/interfaces/interface/dot1q-vlan` (GAP 7 — round-trips), and an inner tag (`vlan-tags outer N inner M`) on `/interfaces/interface/dot1q-inner-vlan`; the device is written `vlan-tagging`, `stacked-vlan-tagging` or `flexible-vlan-tagging` as its units need. From another vendor, a unit numbered above 16,384 (Juniper's range for `unit`) is written as the unit of its tag (of two tags, its inner tag), and one with no tag holds the job. A unit whose tag statement matches more than one tag (a range, a list, a TPID other than 0x8100) is left out, with a row. Per-unit subinterface attributes beyond the address + 802.1Q tags remain unmodelled. |
 | `/groups` | Lossy | Apply-groups inheritance is wired for the dispatch surface (system / login / interfaces / protocols / SNMP / routing-options / routing-instances / vlans); group bodies for unsupported surfaces (policy-options, firewall filters, RADIUS server options) parse-and-ignore. |
@@ -570,6 +585,7 @@ warning of the job (see [`vendors/fortigate.md`](vendors/fortigate.md)
 | `/interfaces/interface/ipv4/address/virtual-gateway-address` | Unsupported | FortiGate is an edge firewall with no native anycast surface (HA is delivered via VRRP groups, not anycast-MAC fabrics).  **Cross-vendor consequence:** the gateway is dropped and the job is `partial`, the validation report listing it; the interface's own address beside it (Junos `address X virtual-gateway-address Y`, AOS-CX `active-gateway`) is written.  ⚠️ Up to 0.7.7 the address was dropped with it. |
 | `/interfaces/interface/ipv6/address/virtual-gateway-address` | Unsupported | Same as IPv4 — FortiGate has no anycast grammar. |
 | `/anycast-gateway-mac` | Unsupported | No chassis-wide anycast MAC concept. |
+| `/system/timezone` | Supported | `set timezone "<name>"` in `config system global`, a name of the tz database: the form FortiOS takes from 7.4.2.  Before 7.4.2 the value is an index into FortiOS's own table of zones, which is a row and no zone; and the renderer cannot tell the target's release, so onto a FortiGate before 7.4.2 set the zone by hand. |
 | `/routing/static-route/vrf` | Unsupported | No VRF is read or written.  A FortiOS route of a VRF other than 0 (`set vrf <id>` on the route, or on the interface its `set device` names) is left out, with a row; a route of another vendor's VRF is left out under a `# review:` line, since the output puts nothing in a VRF.  ⚠️ Up to 0.7.7 a FortiOS route of `set vrf <id>` was read as a route of the global table, and a route of another vendor's VRF was written into it. |
 | `/interfaces/interface/config/description` | Lossy | FortiOS limits the interface alias to 25 characters; longer descriptions from other vendors are truncated. |
 | `/vlans/vlan/id` | Lossy | FortiOS has no VLAN apart from a VLAN interface on a parent (`set vlanid` / `set interface`).  A VLAN on a switch interface (`set type switch`) is read back as a VLAN; one another platform carries on a port or a LAG is written as a VLAN interface on it, which the parser reads back as a routed sub-interface of the port (its tag the VLAN's id), with no VLAN record. |
@@ -640,6 +656,7 @@ made (`routes`, § H).
 | `/interfaces/interface/ipv4/address/virtual-gateway-address` | Unsupported | RouterOS has no anycast-gateway grammar. |
 | `/interfaces/interface/ipv6/address/virtual-gateway-address` | Unsupported | Same as IPv4 — no native anycast grammar. |
 | `/anycast-gateway-mac` | Unsupported | No chassis-wide anycast MAC concept. |
+| `/system/timezone` | Supported | `/system clock` `time-zone-name=<name>`, a name of the tz database, written beside `time-zone-autodetect=no`: with detection on, a zone found from the router's public address replaces one set by hand after the next startup (MikroTik, `/system clock`).  `manual` (the offset and daylight saving of `/system clock manual`, not read) is a row and no zone, and a source with `time-zone-autodetect=yes` is a row as well: the zone it names is translated, the detection is not. |
 | `/routing/static-route/vrf` | Unsupported | No VRF is read or written.  A RouterOS route of another routing table (`routing-table=`, `routing-mark=`), or with a gateway resolved in one (`<gateway>@<table>`), is left out, with a row; a route of another vendor's VRF is left out under a `# review:` line, since the output puts nothing in a VRF.  ⚠️ Up to 0.7.7 a RouterOS route of another table was read as a route of the main table, and a route of another vendor's VRF was written into it. |
 | `/interfaces/interface/config/type` | Lossy | RouterOS does not expose IANA `ifType`; codec infers it from interface-name prefix (`etherN` → ethernetCsmacd, `vlanN` → l3ipvlan). |
 | `/interfaces/interface/dot1q-vlan` | Supported | A routed sub-interface of another vendor (`encapsulation dot1Q 10`, Junos `unit 10 vlan-id 10`) is written as RouterOS's own VLAN interface on its port, `/interface vlan add interface=ether2 name=ether2.10 vlan-id=10`, with its description, MTU and admin state.  RouterOS writes a VLAN interface on a port and on a bridge with the same line, and the parser tells them apart by the parent: on a port or a bond it is a sub-interface of it (read back as one, and, from a RouterOS config, sent onto another vendor where its port goes, named by its tag), on a bridge a VLAN interface and a VLAN.  A sub-interface that an entry names with no port in it (`wan10`) rides on the parent chosen for every VLAN, under a `# review:` line that says so.  A sub-interface of two tags (`/interfaces/interface/dot1q-inner-vlan`, supported) is a VLAN interface on the VLAN interface of its port with its outer tag -- Q-in-Q, "adding one VLAN interface over another" -- made, `<port>.<outer>`, where the source has none, and is read back as two tags; from a RouterOS config, a VLAN interface on a sub-interface of a port is one, named by its inner tag onto another vendor.  One that says `use-service-tag=yes` (802.1ad) on a port, a bond or a VLAN interface, and one on a VLAN interface that is not one 802.1Q tag on a port, is left out with a row of the Tier-3 banner, and so is one whose `vlan-id=` is no VLAN id (0, 4095, or nothing after the `=`).  One that states no `vlan-id=` is VLAN 1, MikroTik's default, which an export leaves out. |
@@ -677,6 +694,7 @@ comment and a warning of the job (see
 | `/interfaces/interface/ipv6/address/virtual-gateway-address` | Unsupported | Same as IPv4 — no native anycast grammar. |
 | `/anycast-gateway-mac` | Unsupported | No chassis-wide anycast MAC concept. |
 | `/system/ntp-server` | Supported | `<system><timeservers>`, its servers joined by one space (OPNsense `services_ntpd.php`, `ntpd.inc`), is read and written; ntpd runs where it is set.  A server `<ntpd><noselect>` names is polled and takes no time, and is left out; `prefer`, and a pool (named in `<ntpd><ispool>`, or a name under `pool.ntp.org`), are not kept; each is counted in a row, and so is a word that is no address or host name; the service's own settings under `<ntpd>` are a row naming their elements.  As a target a server that is no address or host name is a `<!-- review: -->` comment and the job is `partial`.  ⚠️ Up to 0.7.7 no time server was read or written (see [`vendors/opnsense.md`](vendors/opnsense.md)). |
+| `/system/timezone` | Supported | `<system><timezone>`, a name of the tz database; UTC is written `Etc/UTC`, OPNsense's default.  A value of another shape is a row and no zone. |
 | `/routing/static-route` (and `gateway` / `metric` / `description` / `interface`) | Unsupported | The parser harvests routes from `<gateways>` + `<staticroutes>`, so OPNsense-as-**source** translates outward fine — but the `config.xml` renderer emits neither block, so a route translated **into** OPNsense does not survive at all.  A record that vanishes is unsupported, not lossy: validation reports `block`, and an X→OPNsense plan tells the operator to re-create routing on the target rather than warning them past it. |
 | `/routing/static-route/vrf` | Unsupported | Separate rationale from the render gap above: OPNsense's `config.xml` has no VRF model at all, so a per-VRF binding parses-and-ignores and stays unsupported even once `<staticroutes>` rendering lands. |
 | `/interfaces/interface/config/description` | Lossy | OPNsense imposes no length limit on description text; other vendors (Cisco 240 chars, Juniper 900) may truncate on render. |
@@ -853,6 +871,7 @@ curly-brace form.  The lossy / unsupported exceptions:
 | `/interfaces/interface/dot1q-vlan` | Lossy | A routed sub-interface of another vendor (`encapsulation dot1Q 200` under `GigabitEthernet0/0/1.100`, Junos `unit 100 vlan-id 200`) is a `vif` under its port, and a vif's number IS its tag: the port translator names it `eth1.200`, `vif 200`, so its unit number is not kept where it is not its tag, and two units of one port with one tag are one name (listed in `fused_ports`; the job is `partial`).  Only the port translator makes that name: the bare pipeline writes a sub-interface of another vendor's name under that name with no tag, beneath a `/* review */` line that says so.  An entry that names a unit with another number is a warning and a `/* review */` line.  A source's `vif 0` is left out with a row of the Tier-3 banner: VID 0 is a priority tag and no VLAN. |
 | `/vlans/vlan/{id,name,description,tagged-ports,untagged-ports,ipv4/address/ip}` | Unsupported | VyOS has no top-level VLAN database; 802.1Q VLANs are `vif <vid>` sub-interfaces (rendered as `ethN.<vid>` interfaces), which ARE supported.  Nothing held on a VLAN record is written as a VLAN's: neither its name, its description, its port lists nor its address.  ⚠️ Up to 0.7.7 only the id was declared. |
 | `/routing-instances/instance/{description,route-distinguisher,rt-imports,rt-exports}` | Lossy (warn) | VyOS writes a VRF as its name and its table only: its description, route distinguisher and route targets are not written. |
+| `/system/timezone` | Supported | `system time-zone <name>`, in both input forms, a name of the tz database (VyOS, "Time Zone").  A value of another shape is a row and no zone. |
 | `/routing/static-route/interface` | Supported | A route out an interface is written `interface <name>` ("Next-hop IPv4 router interface", vyos-1x), a gateway's own interface `next-hop <address> { interface <name> }`, and a route to `Null0` `blackhole` ("Silently discard pkts when matched").  Each is read back, as is VyOS 1.3's `interface-route <prefix> { next-hop-interface <name> }`, and a `blackhole` is read as a route to `Null0`.  A route the tree has no form for is left out with a `protocols static:` row (see § B).  Up to 0.7.7 a route out an interface was written `next-hop <interface>`, which is not a next hop VyOS takes, and a gateway's interface was not written. |
 | `/snmp/trap-host` | Lossy (warn) | The codec writes no SNMP trap target: the trap hosts are dropped. |
 | Fields of records the codec does not write: `/dhcp-servers/pool/*`, `/interfaces/interface/vrrp-groups/group/{virtual-ips,track-interfaces,virtual-mac}`, `…/{ipv4,ipv6}/address/virtual-gateway-mac`, `/evpn-type5-routes/route` | Unsupported | No DHCP pool, VRRP group, virtual gateway or EVPN route is written, so no field of one is.  Each field is declared on its own (`_NOT_RENDERED`). |
@@ -1158,6 +1177,19 @@ and true of the same sentence — they are not in the output:
   server may not be reachable.  Add it on the target in the VRF it
   is in.  An NX-OS `logging server` that names no VRF is read as the
   global table's; which VRF NX-OS uses for it is not established.
+* **`<path>: <what the value is not> -- the time zone is not
+  translated`** (`system time-zone` on Junos and VyOS, `system
+  timezone` on OPNsense, `system clock time-zone-name` on RouterOS,
+  `system global timezone` on FortiOS) — a zone stated in a form that
+  is not a name of the tz database: a Junos abbreviation (`PDT`) or an
+  offset outside -14 to +12, a FortiOS index into its own table of
+  zones (before FortiOS 7.4.2), RouterOS `manual`, or any other value.
+  The row says what the value is not and never quotes it; the tree
+  holds no zone, and the output states none.  Set the zone on the
+  target by hand.  **`system clock time-zone-autodetect=yes: ...`**
+  (RouterOS) — the router finds its zone from its public address at
+  startup.  The zone the config names is translated, and the
+  detection is not.
 * **`routing-options static: <n> route(s) whose next hop is in
   another VRF (next-table <table>) ...`** and **`routing-options
   static: <n> discard, reject or receive route(s) ...`** (Junos, in

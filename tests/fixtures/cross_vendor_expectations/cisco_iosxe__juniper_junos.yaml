@@ -205,13 +205,12 @@ per_field_expectation:
   timezone:
     disposition: not_applicable
     note: >
-      Parse-side wire-up gap.  Once wired, becomes lossy: OpenConfig
-      prefers IANA tz database identifiers (`America/Los_Angeles`)
-      which match Junos's `set system time-zone <Olson>` form
-      exactly — but if the source XML round-tripped through a Cisco
-      device's CLI form (`clock timezone PST -8 0`) that mapping
-      requires an operator-curated table.  When NETCONF source
-      carries pure IANA names this would actually be `good`.
+      The cisco_iosxe matrix declares `/system/timezone` unsupported:
+      its parser reads no zone, so nothing reaches the juniper_junos
+      renderer writes it in `set system time-zone`, a name of the tz
+      database or GMT and an offset, read back by its parser (since
+      2026-11-20).  Measured over 1 cell: drifted on 0, preserved on 0,
+      both sides empty on 1.
     references: [oc-system]
 
   syslog_servers:

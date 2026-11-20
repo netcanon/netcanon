@@ -174,17 +174,13 @@ per_field_expectation:
     references: [system_services, system_services_fortios]
 
   timezone:
-    disposition: lossy
+    disposition: unsupported
     reason: >
-      Arista emits ``clock timezone US/Pacific`` (zoneinfo name)
-      while FortiOS uses a numeric index ``set timezone <NN>``
-      per the FortiOS Cookbook timezone table (``04`` = US
-      Pacific).  Cross-vendor migration requires an operator-
-      curated lookup table from zoneinfo names to FortiOS
-      numeric index.  The FortiGate codec does not currently
-      parse / render the timezone field at all, so even
-      operator-authored values would not survive round-trip
-      until codec wire-up completes.
+      The arista_eos matrix declares `/system/timezone` unsupported: its
+      parser reads no zone, so nothing reaches the fortigate_cli
+      renderer writes it in `config system global` / `set timezone`,
+      read back by its parser (since 2026-11-20).  Measured over 8
+      cells: drifted on 0, preserved on 0, both sides empty on 8.
     references: [system_services, system_services_fortios]
 
   syslog_servers:

@@ -182,14 +182,14 @@ per_field_expectation:
     references: [oc-system]
 
   timezone:
-    disposition: not_applicable
-    note: >
-      OPNsense parser doesn't currently wire `<system>/<timezone>`
-      into canonical intent.timezone.  Once wired, becomes lossy:
-      OPNsense's Olson zoneinfo (`America/Los_Angeles`) versus
-      OpenConfig's IANA tz database identifier are usually
-      symbol-compatible but the cisco_iosxe target render doesn't
-      emit timezone XML anyway.
+    disposition: unsupported
+    reason: >
+      The opnsense parser reads the zone a config states in
+      `<system><timezone>`, as a name of the tz database (since
+      2026-11-20); the cisco_iosxe matrix declares `/system/timezone`
+      unsupported, its renderer writes no zone, and the zone is dropped
+      under the cross-vendor banner.  Measured over 8 cells: drifted on
+      7, preserved on 0, both sides empty on 1.
     references: [oc-system]
 
   syslog_servers:

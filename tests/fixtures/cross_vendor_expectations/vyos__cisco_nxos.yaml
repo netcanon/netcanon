@@ -121,17 +121,12 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      BOTH matrices declare `/system/timezone` unsupported, so this is a
-      symmetric gap in the pair rather than an NX-OS limitation — neither
-      codec parses nor renders a clock/timezone stanza, and cisco_nxos states
-      it outright ("render emits no clock/timezone stanza; intent.timezone is
-      dropped on migration").
-      The canonical field is empty on both sides of all 13 cells — but that is
-      not because the corpus has nothing to lose: 3 of the 13 raw VyOS configs
-      DO set `system time-zone`, and vyos drops it at parse before NX-OS is
-      ever involved.  This is a real thing an operator loses, not an untested
-      empty field.  Set the timezone on the Nexus by hand; nothing in the
-      migration will carry it.
+      The vyos parser reads the zone a config states in `system
+      time-zone`, as a name of the tz database (since 2026-11-20); the
+      cisco_nxos matrix declares `/system/timezone` unsupported, its
+      renderer writes no zone, and the zone is dropped under the
+      cross-vendor banner.  Measured over 13 cells: drifted on 3,
+      preserved on 0, both sides empty on 10.
     references: [vyos-nxos-surface]
 
   syslog_servers:

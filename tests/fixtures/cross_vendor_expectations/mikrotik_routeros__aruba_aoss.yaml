@@ -142,16 +142,14 @@ per_field_expectation:
     references: [system_services]
 
   timezone:
-    disposition: lossy
+    disposition: unsupported
     reason: >
-      RouterOS ``/system clock / set time-zone-name=America/
-      New_York`` (Olson / IANA tz database) -> Aruba ``time
-      timezone <minute-offset>`` plus separate ``time daylight-
-      time-rule <region>``.  Auto-rendering an Olson name as
-      Aruba syntax produces a numeric offset (e.g. ``-300`` for
-      EST) but loses the region context and DST rule binding;
-      operator must select the matching ``daylight-time-rule``.
-      Inverse direction has the opposite asymmetry.
+      The mikrotik_routeros parser reads the zone a config states in
+      `/system clock` `time-zone-name=`, as a name of the tz database
+      (since 2026-11-20); the aruba_aoss matrix declares
+      `/system/timezone` unsupported, its renderer writes no zone, and
+      the zone is dropped under the cross-vendor banner.  Measured over
+      5 cells: drifted on 4, preserved on 0, both sides empty on 1.
     references: [system_services]
 
   syslog_servers:

@@ -188,6 +188,9 @@ class JunosCodec(CodecBase):
             "/interfaces/interface/config/ip-mtu",  # an IP MTU of its own: `family inet mtu`
             "/interfaces/interface/config/ip-mtu-beside-mtu",  # `family inet mtu` beside the interface MTU
             "/system/hostname",
+            # ``set system time-zone``: a tz name, or GMT and an offset
+            # (netcanon/migration/_time_zones.py).
+            "/system/timezone",
             # `set system syslog host <ip>` — parse+render; was implicit-
             # supported, declared explicit alongside promotions #1/#11.
             "/system/syslog-server",
@@ -459,10 +462,6 @@ class JunosCodec(CodecBase):
             # ── Tier-1/2 surfaces this codec drops on render — declared so the
             #    live validation report flags the loss instead of reporting
             #    `severity: ok` (2026-06 adversarial review #9). ──
-            UnsupportedPath(
-                path="/system/timezone",
-                reason="Render emits no clock/timezone stanza; intent.timezone is dropped on migration.",
-            ),
             UnsupportedPath(
                 path="/radius-servers/server/host",
                 reason="Render emits no AAA radius-server config; RADIUS host is dropped on migration.",

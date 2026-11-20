@@ -154,13 +154,14 @@ per_field_expectation:
     references: [opnsense-system]
 
   timezone:
-    disposition: lossy
+    disposition: unsupported
     reason: >
-      OPNsense's Olson zoneinfo ID (``<timezone>America/Los_Angeles``)
-      versus Cisco's offset+DST tokens (``clock timezone PST -8 0``)
-      carry different semantics.  OPNsense codec also doesn't wire
-      timezone into canonical today.  Operator-curated mapping
-      required.
+      The opnsense parser reads the zone a config states in
+      `<system><timezone>`, as a name of the tz database (since
+      2026-11-20); the cisco_iosxe_cli matrix declares
+      `/system/timezone` unsupported, its renderer writes no zone, and
+      the zone is dropped under the cross-vendor banner.  Measured over
+      8 cells: drifted on 7, preserved on 0, both sides empty on 1.
     references: [opnsense-system]
 
   syslog_servers:

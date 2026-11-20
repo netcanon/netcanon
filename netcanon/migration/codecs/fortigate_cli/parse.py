@@ -77,6 +77,7 @@ from typing import ClassVar
 from ..._bonds import ACTIVE_BACKUP
 from ..._radius_secrets import FORTIOS_ENVELOPE
 from ..._tier3_detection import left_out_rows
+from ..._time_zones import unread_zone_row, zone_name
 from ...canonical.intent import (
     CanonicalIntent,
     CanonicalInterface,
@@ -446,6 +447,20 @@ def _apply_system_global(block: _ConfigBlock, intent: CanonicalIntent) -> None:
     hostname = block.settings.get("hostname")
     if hostname:
         intent.hostname = hostname[0]
+    # ``set timezone``: a name of the tz database from FortiOS 7.4.2,
+    # an index into FortiOS's own table of zones before it -- not read,
+    # and said (:mod:`netcanon.migration._time_zones`).
+    timezone = block.settings.get("timezone")
+    if timezone:
+        zone = zone_name(timezone[0]) if len(timezone) == 1 else None
+        intent.timezone = zone or ""
+        if zone is None:
+            intent.dropped_tier3_sections.append(unread_zone_row(
+                "system global timezone",
+                "an index into FortiOS's own table of zones (before "
+                "FortiOS 7.4.2)" if timezone[0].isdigit()
+                else "not a name of the tz database",
+            ))
 
 
 #: The resolver slots of ``config system dns`` by the address family

@@ -97,13 +97,12 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      Unsupported on BOTH ends and untested by the corpus (empty on both
-      sides of all 8 cells).  The opnsense codec never wires
-      `/system/timezone` into canonical, and the cisco_nxos matrix declares
-      it unsupported on render — "Render emits no clock/timezone stanza;
-      intent.timezone is dropped on migration".  Even a future OPNsense parse
-      fix would not carry the zone across; set the clock timezone on the
-      Nexus by hand.
+      The opnsense parser reads the zone a config states in
+      `<system><timezone>`, as a name of the tz database (since
+      2026-11-20); the cisco_nxos matrix declares `/system/timezone`
+      unsupported, its renderer writes no zone, and the zone is dropped
+      under the cross-vendor banner.  Measured over 8 cells: drifted on
+      7, preserved on 0, both sides empty on 1.
     references: [opnsense-nxos-surface]
 
   syslog_servers:

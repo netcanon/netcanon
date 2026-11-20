@@ -90,6 +90,11 @@ provisioning-script, and CRS310 + Proxmox-cluster fixtures.
   and written to `/system dns`, which RouterOS does not have: no DNS
   server of an export was read, and an output's were under a menu the
   device does not have.
+- The time zone (`/system clock` `time-zone-name=`), a name of the tz
+  database, written beside `time-zone-autodetect=no` so that the
+  router keeps it: with detection on, a zone found from the router's
+  public address replaces one set by hand after the next startup.
+  `manual` is not read, nor is the detection itself; a row says each
 
 [Tier 2](../CAPABILITIES.md#tier-2--translatable-with-caveats):
 

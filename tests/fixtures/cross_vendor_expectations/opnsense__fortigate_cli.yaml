@@ -223,13 +223,14 @@ per_field_expectation:
     references: [opn-system, fgt-system-services]
 
   timezone:
-    disposition: lossy
-    reason: >
-      OPNsense Olson zoneinfo (``<timezone>America/Los_Angeles
-      </timezone>``) versus FortiOS numeric index (``set timezone
-      04`` for US Pacific per the FortiOS Cookbook timezone table)
-      requires an operator-curated lookup.  Codec wire-up gap on
-      both ends.
+    disposition: good
+    note: >
+      The opnsense parser reads the zone a config states in
+      `<system><timezone>`, as a name of the tz database (since
+      2026-11-20), and the fortigate_cli renderer writes it in `config
+      system global` / `set timezone`, read back by its parser.
+      Measured over 8 cells: drifted on 0, preserved on 7, both sides
+      empty on 1.
     references: [opn-system, fgt-system-services]
 
   syslog_servers:

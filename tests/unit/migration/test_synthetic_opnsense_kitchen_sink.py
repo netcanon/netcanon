@@ -23,7 +23,7 @@ Three tests, mirroring the cross-vendor convention:
 
 The fixture also contains XML for CapabilityMatrix-supported paths
 that the parser hasn't wired yet (``<system><dnsserver>``,
-``<ntpd>``, ``<system><timezone>``, ``<staticroutes><route>``).  We
+``<ntpd>``, ``<staticroutes><route>``).  We
 don't assert on those here — when parser support lands, those
 assertions belong in the wire-up commit, not retroactively in this
 file.
@@ -84,7 +84,7 @@ def test_populates_every_expected_canonical_field(raw_xml: str) -> None:
     Every field below is wired in
     ``netcanon/migration/codecs/opnsense/parse.py``.  When wire-up
     expands (``intent.dns_servers``, ``intent.ntp_servers``,
-    ``intent.timezone``, ``intent.syslog_servers``,
+    ``intent.syslog_servers``,
     ``intent.static_routes`` are next on deck), add the new
     assertions in the wire-up commit.
     """
@@ -93,6 +93,8 @@ def test_populates_every_expected_canonical_field(raw_xml: str) -> None:
     # ── Tier 1 — system identity ──
     assert intent.hostname == "fw-kitchensink"
     assert intent.domain == "example.net"
+    # ``<timezone>Etc/UTC</timezone>``: UTC, by the tree's name for it.
+    assert intent.timezone == "UTC"
 
     # ── Tier 1 — interfaces ──
     # Five zones (wan, lan, opt1, opt2, opt5) backed by the physical

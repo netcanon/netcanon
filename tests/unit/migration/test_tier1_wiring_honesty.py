@@ -6,6 +6,10 @@ canonical/README.md, intent.py, several vendor pages) claimed ``timezone`` and
 wired on **none** and ``syslog_servers`` on only ``juniper_junos`` (via a
 fail-open undeclared path).  The docs were corrected to say so.
 
+``timezone`` is now read and written by five codecs, each from its own
+grammar (``netcanon/migration/_time_zones.py``); the roster is
+:data:`_TIMEZONE_WIRED`, and every other codec still declares the path.
+
 Since then the syslog surface graduated on two more codecs — ``cisco_iosxe_cli``
 and ``arista_eos`` now parse-harvest + render ``logging host <ip>`` (promotions
 #1/#11), and ``juniper_junos``'s existing round-trip was declared explicit — so
@@ -42,20 +46,36 @@ def _status(codec_name: str, path: str) -> str:
     return "undeclared"
 
 
-def test_timezone_declared_unsupported_on_every_codec() -> None:
-    """`/system/timezone` must be declared ``unsupported`` on every shipped
-    codec — this both pins the docs' "wired on no codec" claim and keeps the
-    drop DECLARED (banner fires cross-vendor) rather than undeclared
-    (fail-open silent loss)."""
+# Codecs that read and write a zone, each from its own grammar
+# (netcanon/migration/_time_zones.py): Junos ``set system time-zone``, VyOS
+# ``system time-zone``, OPNsense ``<system><timezone>``, RouterOS
+# ``/system clock time-zone-name``, FortiOS ``config system global`` /
+# ``set timezone``.
+_TIMEZONE_WIRED = {
+    "fortigate_cli", "juniper_junos", "mikrotik_routeros", "opnsense", "vyos",
+}
+
+
+def test_timezone_declared_supported_matches_wired_roster() -> None:
+    """`/system/timezone` is ``supported`` on EXACTLY the codecs that read
+    and write it, and declared ``unsupported`` on every other shipped codec --
+    this pins the docs' roster and keeps the drop DECLARED (banner fires
+    cross-vendor) rather than undeclared (fail-open silent loss)."""
+    status = {c: _status(c, "/system/timezone") for c in _REAL_CODECS}
+    declared = {c for c, s in status.items() if s == "supported"}
+    assert declared == _TIMEZONE_WIRED, (
+        f"timezone explicit-supported roster is {sorted(declared)}, expected "
+        f"{sorted(_TIMEZONE_WIRED)} — update the Tier-1 docs (README / "
+        f"CAPABILITIES.md / canonical/README.md / intent.py / vendor pages) in "
+        f"lockstep with this roster change."
+    )
     offenders = {
-        c: _status(c, "/system/timezone")
-        for c in _REAL_CODECS
-        if _status(c, "/system/timezone") != "unsupported"
+        c: s for c, s in status.items()
+        if c not in _TIMEZONE_WIRED and s != "unsupported"
     }
     assert not offenders, (
-        f"/system/timezone is no longer 'unsupported' on {offenders} — update "
-        f"the Tier-1 docs (README / CAPABILITIES.md / canonical/README.md / "
-        f"intent.py / vendor pages) to match before relaxing this guard."
+        f"/system/timezone is neither wired nor declared 'unsupported' on "
+        f"{offenders} — a codec that drops it must say so."
     )
 
 

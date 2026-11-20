@@ -40,6 +40,7 @@ from itertools import groupby
 from typing import Any
 
 from ..._tier3_detection import left_out_rows
+from ..._time_zones import unread_zone_row, zone_name
 from ...canonical.intent import (
     CanonicalDHCPPool,
     CanonicalIntent,
@@ -160,6 +161,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     for section, lines in sections:
         if section == "/system identity":
             _parse_system_identity(lines, intent)
+        elif section == "/system clock":
+            _parse_system_clock(lines, intent)
         elif section == "/ip dns":
             _parse_ip_dns(lines, servers)
         elif section == "/system ntp client":
@@ -487,6 +490,45 @@ def _parse_system_identity(lines: list[str], intent: CanonicalIntent) -> None:
             if "name" in kv:
                 intent.hostname = kv["name"]
                 return
+
+
+def _parse_system_clock(lines: list[str], intent: CanonicalIntent) -> None:
+    """Read the zone of ``/system clock``
+    (:mod:`netcanon.migration._time_zones`).
+
+    ``time-zone-name`` is a name of the tz database, or ``manual``,
+    which "applies the GMT offset and daylight saving period configured
+    in /system/clock/manual" -- not read, and said.  With
+    ``time-zone-autodetect=yes`` the router finds its zone from its
+    public address at startup, which is not translated, and said; the
+    name the config states is.  The last line that states each wins.
+    """
+    named: str | None = None
+    detects = False
+    for line in ticked(lines):
+        if not line.startswith("set"):
+            continue
+        kv = _parse_kv(line)
+        if "time-zone-name" in kv:
+            named = kv["time-zone-name"]
+        if "time-zone-autodetect" in kv:
+            detects = kv["time-zone-autodetect"] == "yes"
+    if named is not None:
+        zone = zone_name(named)
+        intent.timezone = zone or ""
+        if zone is None:
+            intent.dropped_tier3_sections.append(unread_zone_row(
+                "system clock time-zone-name",
+                "manual, the offset and daylight saving of /system clock "
+                "manual, which are not read" if named == "manual"
+                else "not a name of the tz database",
+            ))
+    if detects:
+        intent.dropped_tier3_sections.append(
+            "system clock time-zone-autodetect=yes: the router finds its "
+            "zone from its public address at startup -- detection is not "
+            "translated"
+        )
 
 
 # RouterOS "no server configured" markers: an empty string (``servers=""``,

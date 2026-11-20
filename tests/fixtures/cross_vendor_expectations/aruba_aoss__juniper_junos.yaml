@@ -230,10 +230,12 @@ per_field_expectation:
   timezone:
     disposition: not_applicable
     note: >
-      The aruba_aoss codec parser does not extract ``time timezone``
-      directives (intentionally omitted per the kitchen-sink fixture
-      header comment); the canonical field is always empty on Aruba
-      source so Junos render emits no ``set system time-zone`` line.
+      The aruba_aoss matrix declares `/system/timezone` unsupported: its
+      parser reads no zone, so nothing reaches the juniper_junos
+      renderer writes it in `set system time-zone`, a name of the tz
+      database or GMT and an offset, read back by its parser (since
+      2026-11-20).  Measured over 7 cells: drifted on 0, preserved on 0,
+      both sides empty on 7.
 
   syslog_servers:
     disposition: good

@@ -221,17 +221,13 @@ per_field_expectation:
     references: [arista_system_services, mikrotik_ntp]
 
   timezone:
-    disposition: lossy
+    disposition: unsupported
     reason: >
-      Arista ``clock timezone US/Pacific`` (Olson / IANA tz database
-      name) versus RouterOS ``/system clock / set
-      time-zone-name=America/Los_Angeles`` (also Olson).  Both
-      vendors accept Olson form, BUT Arista's name space is the
-      slightly older ``US/Pacific`` form whereas RouterOS prefers
-      the modern ``America/Los_Angeles`` form.  Both are valid IANA
-      entries, but auto-rendering Arista's older alias on RouterOS
-      may produce a deprecation warning or fail validation on some
-      RouterOS builds.  Operator-curated mapping recommended.
+      The arista_eos matrix declares `/system/timezone` unsupported: its
+      parser reads no zone, so nothing reaches the mikrotik_routeros
+      renderer writes it in `/system clock` `time-zone-name=`, read back
+      by its parser (since 2026-11-20).  Measured over 8 cells: drifted
+      on 0, preserved on 0, both sides empty on 8.
     references: [arista_system_services, mikrotik_clock]
 
   syslog_servers:

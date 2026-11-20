@@ -108,12 +108,12 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      Both matrices declare `/system/timezone` unsupported, so this is a
-      symmetric gap in the pair rather than a Junos limitation.  Confirmed by
-      injection rather than left on the declarations: setting
-      `intent.timezone = "UTC"` on a parsed fixture and rendering emits no
-      `set system time-zone` line at all, and the value re-parses empty.  Set
-      the timezone on the target by hand; nothing in the migration carries it.
+      The cisco_iosxr matrix declares `/system/timezone` unsupported:
+      its parser reads no zone, so nothing reaches the juniper_junos
+      renderer writes it in `set system time-zone`, a name of the tz
+      database or GMT and an offset, read back by its parser (since
+      2026-11-20).  Measured over 12 cells: drifted on 0, preserved on
+      0, both sides empty on 12.
     references: [iosxr-junos-surface]
 
   syslog_servers:

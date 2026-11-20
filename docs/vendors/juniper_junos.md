@@ -26,6 +26,11 @@ welcome.
 
 - `hostname` (via `set system host-name`), `domain`, DNS / NTP /
   syslog servers
+- The time zone (`set system time-zone`): a name of the tz database,
+  or `GMT±N`, which is the database's `Etc/GMT±N` (the same POSIX
+  sign) and is written back as `GMT±N`.  An abbreviation (`PDT`) is
+  not read, and a row says so; a config that states no zone gives the
+  output none, and Junos keeps its default, UTC
 - Interfaces — `set interfaces <name> unit <N> family inet address`
   CIDR form; IPv4 + IPv6; per-unit and bare-interface forms
 - VLANs (`set vlans <name> vlan-id <id>`, and its `description`) with

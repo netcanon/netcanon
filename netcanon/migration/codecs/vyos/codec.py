@@ -268,6 +268,8 @@ class VyOSCodec(CodecBase):
             "/local-users/user/hashed-password",
             # ── Phase 2: NTP servers (`system`/`service` ntp) ──
             "/system/ntp-server",
+            # ``system time-zone``, a tz name (netcanon/migration/_time_zones.py).
+            "/system/timezone",
             # ── Phase 2: bonding LAGs (`interfaces bonding bondN`) ──
             "/lags/lag/name",
             "/lags/lag/members",
@@ -672,10 +674,6 @@ class VyOSCodec(CodecBase):
             # ── Tier-1/2 surfaces this codec drops on render — declared so the
             #    live validation report flags the loss instead of reporting
             #    `severity: ok` (2026-06 adversarial review #9). ──
-            UnsupportedPath(
-                path="/system/timezone",
-                reason="Render emits no time-zone stanza; intent.timezone is dropped on migration.",
-            ),
             UnsupportedPath(
                 path="/system/syslog-server",
                 reason="Render emits no syslog config; intent.syslog_servers are dropped on migration.",

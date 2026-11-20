@@ -1,0 +1,212 @@
+"""A device's time zone, by its name in the tz database.
+
+The tree holds a zone as the tz database (IANA) names it --
+``Europe/Berlin``, ``America/Argentina/Buenos_Aires``, ``Etc/GMT+5``,
+``UTC`` -- in ``CanonicalIntent.timezone``, or ``""`` where the config
+states none, or states one in a form this module does not read.  Five
+codecs read and write it, each from its own grammar:
+
+======================  ==========================================  ===========
+codec                   where the config states it                  UTC as
+======================  ==========================================  ===========
+``juniper_junos``       ``set system time-zone <name>``             ``UTC``
+``vyos``                ``system { time-zone <name> }``             ``UTC``
+``opnsense``            ``<system><timezone>``                      ``Etc/UTC``
+``mikrotik_routeros``   ``/system clock set time-zone-name=<name>`` ``UTC``
+``fortigate_cli``       ``config system global`` /                  ``UTC``
+                        ``set timezone "<name>"``
+======================  ==========================================  ===========
+
+What each of those platforms takes, from its vendor:
+
+* Junos: "time-zone (GMThour-offset | time-zone)", the offset "in the
+  range from -14 to +12", and a zone given "as a continent and major
+  city" or an abbreviation; the offset follows POSIX, so ``GMT+1`` is
+  one hour BEHIND GMT
+  (https://www.juniper.net/documentation/us/en/software/junos/time-mgmt/topics/task/time-zone-configuring.html).
+  That is the sign of the tz database's own ``Etc/GMT+1``, and the
+  range is the range of its ``Etc/GMT-14`` .. ``Etc/GMT+12``, so
+  :func:`junos_zone` reads one as the other, exactly.  An abbreviation
+  (``PDT``) is not a name of the database and is not read.
+* VyOS: ``set system time-zone <timezone>``, "the Region/Location that
+  best defines your location", from the names command completion lists
+  (https://docs.vyos.io/en/latest/configuration/system/time-zone.html).
+* OPNsense keeps the name in ``<system><timezone>``; its default is
+  ``Etc/UTC``, which the renderer writes for UTC.
+* RouterOS: ``time-zone-name``, a name or ``manual`` ("applies the GMT
+  offset and daylight saving period configured in
+  /system/clock/manual", which is not read); with
+  ``time-zone-autodetect`` on, a zone found from the router's public
+  address replaces a name set by hand after the next startup
+  (https://manual.mikrotik.com/docs/7.25/cli-reference/system/clock/).
+  The renderer writes ``time-zone-autodetect=no`` beside the name, so
+  that the zone the config states is the one the router keeps.
+* FortiOS: ``set timezone {string}`` in ``config system global``
+  (FortiOS 7.6.6 CLI reference); before 7.4.2 the value was an index
+  into FortiOS's own table of zones, "from an Integer to an Internet
+  Assigned Numbers Authority (IANA) time zone Datasource" from 7.4.2
+  (Fortinet Community, "Technical Tip: Setting the system time").  An
+  index is not read.
+
+A name is read by its SHAPE, not looked up: a server need not have the
+tz database (``zoneinfo`` on Windows needs a package this project does
+not ship), and a list of names typed here would go stale as the
+database renames zones.  The shape is an area of the database, then one
+or two parts of letters, digits, ``_``, ``+`` and ``-``; or a name of
+one word from :data:`ONE_WORD_ZONES`; or a name of the ``Etc`` area,
+which are listed whole.  A value of another shape -- an abbreviation,
+an index, a word with a space or a quote in it -- is not read, and the
+parser says so in a row of ``dropped_tier3_sections``
+(:func:`unread_zone_row`) that names the path and not the value.  A
+name of the right shape that the TARGET's own list does not hold is
+written as it stands; whether a device refuses it is not established
+for each platform, and the vendor pages say so.
+
+What is not done here: a config that states no zone gives the tree
+none, and so the output states none, and the target keeps its own
+default -- UTC on Junos ("The default local time zone on a router or a
+switching device is UTC", the page above), and on the others whatever
+the device had.  What a platform does with a zone that is not stated is a fact
+about the source, and is not read yet.  The eight codecs that do not
+read a zone declare ``/system/timezone`` unsupported, so a job onto
+them from a config that states one is ``partial`` and says why.
+"""
+
+from __future__ import annotations
+
+import re
+
+#: The tree's name for UTC.
+UTC = "UTC"
+
+#: Names of the database that are UTC under another name; each is read
+#: as :data:`UTC`, so that a job between two platforms that spell it
+#: differently is no change.
+UTC_ALIASES = frozenset({
+    "UTC", "UCT", "Universal", "Zulu",
+    "Etc/UTC", "Etc/UCT", "Etc/Universal", "Etc/Zulu",
+})
+
+#: The names of one word in the tz database (its ``backward`` and
+#: fixed-offset names), and nothing else of one word.
+ONE_WORD_ZONES = frozenset({
+    "CET", "CST6CDT", "Cuba", "EET", "EST", "EST5EDT", "Egypt", "Eire",
+    "GB", "GB-Eire", "GMT", "GMT+0", "GMT-0", "GMT0", "Greenwich",
+    "HST", "Hongkong", "Iceland", "Iran", "Israel", "Jamaica", "Japan",
+    "Kwajalein", "Libya", "MET", "MST", "MST7MDT", "NZ", "NZ-CHAT",
+    "Navajo", "PRC", "PST8PDT", "Poland", "Portugal", "ROC", "ROK",
+    "Singapore", "Turkey", "W-SU", "WET",
+}) | UTC_ALIASES
+
+#: The names of the ``Etc`` area, whole: the fixed offsets, which run
+#: from ``Etc/GMT-14`` to ``Etc/GMT+12``, and the names of UTC and GMT.
+ETC_ZONES = frozenset(
+    {f"Etc/GMT-{n}" for n in range(1, 15)}
+    | {f"Etc/GMT+{n}" for n in range(1, 13)}
+    | {"Etc/GMT", "Etc/GMT0", "Etc/GMT+0", "Etc/GMT-0", "Etc/Greenwich"}
+    | {name for name in UTC_ALIASES if name.startswith("Etc/")}
+)
+
+#: A name of an area of the tz database and one or two parts: the
+#: areas a name of two or three parts begins with (``Etc`` is listed
+#: whole, in :data:`ETC_ZONES`).  ``fullmatch`` only; no part can take
+#: the ``/`` between two, so the pattern does not search again inside a
+#: run it has crossed.
+_AREA_NAME_RE = re.compile(
+    r"(?:Africa|America|Antarctica|Arctic|Asia|Atlantic|Australia|Brazil"
+    r"|Canada|Chile|Europe|Indian|Mexico|Pacific|US)"
+    r"(?:/[A-Za-z0-9_+\-]+){1,2}"
+)
+
+#: The longest name read.  The longest name of the database is 32
+#: characters; past this a value is not a zone, whatever its shape.
+LONGEST = 64
+
+#: Junos's offset form: ``GMT``, a sign and a number of hours.
+_JUNOS_OFFSET_RE = re.compile(r"GMT([+-])([0-9]{1,2})")
+
+
+def zone_name(written: str) -> str | None:
+    """The tree's name for a zone a config writes, or ``None`` where
+    *written* is not a name of the tz database by its shape.
+
+    A name of UTC is read as :data:`UTC`; any other name is kept as it
+    is written, its letter case included (the database's names are
+    case-sensitive).
+
+    Args:
+        written: The value as the config writes it, its quotes taken
+            off.
+
+    Returns:
+        The name, or ``None``.
+    """
+    if not written or len(written) > LONGEST:
+        return None
+    if written in UTC_ALIASES:
+        return UTC
+    if written in ONE_WORD_ZONES or written in ETC_ZONES:
+        return written
+    if _AREA_NAME_RE.fullmatch(written):
+        return written
+    return None
+
+
+def junos_zone(written: str) -> str | None:
+    """The tree's name for a Junos ``time-zone`` value, or ``None``.
+
+    ``GMT+N`` and ``GMT-N`` are the database's ``Etc/GMT+N`` and
+    ``Etc/GMT-N`` (both POSIX, both the same sign), within the range
+    Junos takes, -14 to +12; ``GMT+0`` and ``GMT-0`` are names of
+    their own.  Any other value is read by :func:`zone_name`.
+
+    Args:
+        written: The value as the config writes it, its quotes taken
+            off.
+
+    Returns:
+        The name, or ``None``.
+    """
+    match = _JUNOS_OFFSET_RE.fullmatch(written)
+    if match is not None:
+        sign, hours = match.group(1), int(match.group(2))
+        if hours == 0:
+            return zone_name(f"GMT{sign}0")
+        if (sign == "-" and hours <= 14) or (sign == "+" and hours <= 12):
+            return f"Etc/GMT{sign}{hours}"
+        return None
+    return zone_name(written)
+
+
+def junos_written(name: str) -> str:
+    """How Junos writes the tree's zone *name*: ``Etc/GMT+N`` as its
+    own ``GMT+N`` (the form its documentation gives), any other name
+    as it is."""
+    if name.startswith("Etc/GMT") and name[7:8] in ("+", "-") and name[8:].isdigit():
+        return name[4:]
+    return name
+
+
+def opnsense_written(name: str) -> str:
+    """How OPNsense writes the tree's zone *name*: UTC as
+    ``Etc/UTC``, its default, and any other name as it is."""
+    return "Etc/UTC" if name == UTC else name
+
+
+def unread_zone_row(path: str, why: str) -> str:
+    """The row of ``dropped_tier3_sections`` for a zone a config
+    states in a form that is not read.
+
+    The row names the path and says what the value is not; it never
+    quotes the value, which is whatever was pasted.
+
+    Args:
+        path: Where the config states the zone, as its grammar writes
+            the path (``system time-zone``).
+        why: What the value is, in a few words (``not a name of the tz
+            database``).
+
+    Returns:
+        The row.
+    """
+    return f"{path}: {why} -- the time zone is not translated"
