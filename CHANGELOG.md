@@ -1518,6 +1518,24 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An EOS user's SSH key is no longer an account with no password.**
+  EOS prints a user's SSH key on a `username` line of its own
+  (`username <name> ssh-key <key>`, `sshkey` before EOS 4.20.10, as
+  the arista.eos collection's `eos_user` module writes it), and the
+  EOS parser's pattern, which stopped after its optional groups, took
+  the line for an account of that name with no password.  Every
+  target then wrote a review line saying that no password was read
+  for the account -- on Junos, OS10, IOS XR and VyOS beside the
+  account they had written with its secret -- and a user with only a
+  key line was such an account as well, in a job that was `partial`
+  for an account the config never stated.  A `username` line is now
+  the account's only where its privilege, role and `secret` or
+  `nopassword` are all it says; any other line is a `username` row,
+  as on NX-OS and OS10, since the tree holds no key.  No committed
+  EOS input has such a line, and the parse of each is unchanged.
+  Guarded by
+  `tests/unit/migration/codecs/arista_eos/test_a_key_line_is_no_account.py`.
+
 - **A DNS, NTP or syslog server reached in another VRF is no longer
   written in the global table.**  A canonical server is an address
   and nothing else, and the IOS-XE CLI, EOS, NX-OS, IOS XR and Junos

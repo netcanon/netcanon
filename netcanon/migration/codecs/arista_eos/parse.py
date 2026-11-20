@@ -255,6 +255,17 @@ _SNMP_V3_USER_RE = re.compile(
 #: ``role`` and ``secret``/``nopassword`` are optional; ``privilege``
 #: defaults to 1 when absent.
 #:
+#: The line is the account's only where these are ALL it says (the
+#: pattern ends at the end of the line).  EOS prints a user's SSH key
+#: on a ``username`` line of its own -- ``username <name> ssh-key
+#: <key>``, ``sshkey`` before EOS 4.20.10 (the version test of the
+#: arista.eos collection's ``eos_user`` module) -- and a pattern that
+#: stopped after its optional groups took such a line for a second
+#: account with no password: a second record of the main line's
+#: name, or a record of a user with no line of its own.  The tree holds no
+#: key, so the line is read by nothing and is a ``username`` row
+#: (:func:`_rows_for_what_no_reader_takes`), as on NX-OS and OS10.
+#:
 #: All intra-line whitespace matchers use ``[^\S\n]`` (any whitespace
 #: except newline) rather than ``\s``.  Critical: the plain ``\s``
 #: form bleeds across line boundaries on multi-user blocks — a
@@ -265,7 +276,8 @@ _USERNAME_RE = re.compile(
     rf"^username{_WS}+(?P<name>\S+)"
     rf"(?:{_WS}+privilege{_WS}+(?P<priv>\d+))?"
     rf"(?:{_WS}+role{_WS}+(?P<role>\S+))?"
-    rf"(?:{_WS}+(?P<pwmode>nopassword|secret{_WS}+\S+{_WS}+\S+))?",
+    rf"(?:{_WS}+(?P<pwmode>nopassword|secret{_WS}+\S+{_WS}+\S+))?"
+    rf"{_WS}*$",
     re.MULTILINE,
 )
 

@@ -39,7 +39,13 @@ corpus yet — operator captures from EOS 4.27+ are welcome (see
   `secret 5 $1$` form-preserving cross-vendor migration.  A
   `nopassword` account is a `review:` line on every target, EOS
   included: no target writes an account with no password (on EOS it
-  logs in from the console with none)
+  logs in from the console with none).  A user's SSH key (`username
+  <name> ssh-key <key>`, `sshkey` before EOS 4.20.10) is not
+  translated: the tree holds no key, and the line is a `username`
+  row.  ⚠️ Up to 0.7.7 such a line was read as a second account of
+  that name with no password, and every target said that no password
+  was read for it -- on Junos, OS10, IOS XR and VyOS beside the
+  account they had written with its secret
 - MLAG — peer link + per-Port-Channel `mlag <id>` mapping
 - VRF definitions (`vrf instance ...`)
 - VXLAN — `interface Vxlan1` + `vxlan vlan <id> vni <vni>` mappings
@@ -222,8 +228,10 @@ reads only in one form: a `vlan` line that is a range or a list
 (`vlan 20-30`; one VLAN a line is read), an `ip name-server` line of
 more than one server, a `logging` line that names no address, an
 `snmp-server community` line whose access right does not follow its
-name, and every `snmp-server community` line after the first (the
-tree holds one community).  A line that begins with a word EOS
+name, every `snmp-server community` line after the first (the
+tree holds one community), and a `username` line that says anything
+but the account's privilege, role and `secret` or `nopassword` -- a
+user's SSH key, above.  A line that begins with a word EOS
 configurations are not
 seen to begin with is counted in one row that shows none of its
 text.  Until 2026-11-13 only the kinds a pattern named (IOS-form

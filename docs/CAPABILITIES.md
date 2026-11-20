@@ -1380,7 +1380,10 @@ in rendered output find every such site.
      prints no passwords, are added on the device by hand.  An EOS
      or IOS-XE `nopassword` account is read as such an account (the
      IOS-XE parser used to read nothing of it, and the account was in
-     no output and no job).
+     no output and no job).  An EOS line that gives a user's SSH key
+     (`username <name> ssh-key <key>`) is not an account: the tree
+     holds no key, and the line is a `username` row (up to 0.7.7 it
+     was read as an account with no password).
   8. A role is a name that a device looks up among the roles it
      has (EOS, NX-OS and OS10 `role`, AOS-CX and IOS XR `group`,
      Junos `class`, FortiOS `accprofile`), so it crosses only
