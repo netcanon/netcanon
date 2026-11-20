@@ -366,6 +366,22 @@ jobs:
       - name: Build image
         run: docker build -t netcanon-smoke:pr .
 
+      # Trivy is installed here, not by trivy-action, so that its install
+      # script comes from the server the workflow runs on.  setup-trivy
+      # fetches aquasecurity/trivy from https://github.com unless told
+      # otherwise, and trivy-action passes no server through, so on a forge
+      # the fetch went to github.com with the forge's own token and failed.
+      # On GitHub `github.server_url` is https://github.com, as before.
+      # `version` and `cache` are what trivy-action v0.36.0 passes; bump
+      # them with it.  setup-trivy's own default version is `latest`.
+      # Guarded by tests/unit/test_ci_trivy_setup.py.
+      - name: Install Trivy
+        uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514  # v0.2.6
+        with:
+          version: v0.70.0
+          cache: true
+          github-server-url: ${{ github.server_url }}
+
       # Gating CVE scan (run3): the docker-publish.yml Trivy step is
       # informational (exit-code 0) AND runs AFTER push, so a CRITICAL CVE
       # would already be shipped + signed.  This scan runs pre-merge on the
@@ -376,6 +392,7 @@ jobs:
       - name: Scan image for CRITICAL CVEs (gating)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
         with:
+          skip-setup-trivy: true
           image-ref: netcanon-smoke:pr
           format: table
           severity: CRITICAL

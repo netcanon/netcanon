@@ -1439,7 +1439,8 @@ hardening.
   (`softprops/action-gh-release`, `docker/setup-buildx-action`,
   `docker/login-action`, `docker/metadata-action`,
   `docker/build-push-action`, `aquasecurity/trivy-action`,
-  `sigstore/cosign-installer`, `anchore/sbom-action`,
+  `aquasecurity/setup-trivy`, `sigstore/cosign-installer`,
+  `anchore/sbom-action`,
   `pypa/gh-action-pypi-publish`, `zizmorcore/zizmor-action`) are
   pinned to full commit SHAs with trailing tag comments
   (`@<sha>  # <tag>`) so Dependabot can still propose bumps.  GitHub

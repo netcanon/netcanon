@@ -1,0 +1,101 @@
+"""The gating image scan in ``ci.yml`` installs Trivy itself, from the server it runs on.
+
+``aquasecurity/trivy-action`` installs Trivy through ``aquasecurity/setup-trivy``,
+whose install step checks out ``aquasecurity/trivy`` from ``https://github.com``
+unless given another server, and trivy-action passes none through.  On a forge
+that checkout went to github.com carrying the forge's own job token, and the
+scan never ran.  So the smoke job calls setup-trivy itself with
+``github-server-url: ${{ github.server_url }}`` -- https://github.com on GitHub,
+the forge on a forge -- and tells trivy-action to skip its own setup.
+
+Calling setup-trivy directly loses trivy-action's defaults, and setup-trivy's
+own default version is ``latest``: a gate whose scanner floats to whatever was
+released last is not the gate that was reviewed.  So the step must state a
+version, and the check fails for ``latest`` or none.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import yaml
+
+_CI = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "ci.yml"
+_SETUP = "aquasecurity/setup-trivy"
+_SCAN = "aquasecurity/trivy-action"
+_SERVER = "${{ github.server_url }}"
+_PINNED = re.compile(r"@[0-9a-f]{40}$")
+_VERSION = re.compile(r"^v\d+\.\d+\.\d+$")
+
+
+def _action(step: dict) -> str:
+    return str(step.get("uses", "")).split("@")[0]
+
+
+def setup_problems(job: dict) -> list[str]:
+    """What is wrong with how this job installs the Trivy its scan runs."""
+    steps = job.get("steps") or []
+    scans = [i for i, s in enumerate(steps) if _action(s) == _SCAN]
+    if not scans:
+        return ["no trivy-action step"]
+    setups = [i for i, s in enumerate(steps) if _action(s) == _SETUP]
+    problems = []
+    if not setups:
+        problems.append("no setup-trivy step")
+    for i in scans:
+        if str((steps[i].get("with") or {}).get("skip-setup-trivy")).lower() != "true":
+            problems.append(f"step {i}: trivy-action installs Trivy itself")
+        if not any(j < i for j in setups):
+            problems.append(f"step {i}: no setup-trivy step before it")
+    for j in setups:
+        step = steps[j]
+        given = step.get("with") or {}
+        if not _PINNED.search(str(step.get("uses", ""))):
+            problems.append(f"step {j}: setup-trivy is not pinned to a commit")
+        if given.get("github-server-url") != _SERVER:
+            problems.append(f"step {j}: github-server-url is {given.get('github-server-url')!r}")
+        if not _VERSION.match(str(given.get("version", ""))):
+            problems.append(f"step {j}: version is {given.get('version')!r}")
+    return problems
+
+
+def test_the_smoke_job_installs_trivy_from_its_own_server() -> None:
+    doc = yaml.safe_load(_CI.read_text(encoding="utf-8"))
+    assert setup_problems(doc["jobs"]["docker-build-smoke"]) == []
+
+
+def test_no_other_ci_job_runs_trivy_action() -> None:
+    doc = yaml.safe_load(_CI.read_text(encoding="utf-8"))
+    found = sorted(
+        name
+        for name, job in doc["jobs"].items()
+        if any(_action(s) in (_SCAN, _SETUP) for s in job.get("steps") or [])
+    )
+    assert found == ["docker-build-smoke"]
+
+
+def test_the_check_fails_on_each_defect() -> None:
+    setup = {
+        "uses": f"{_SETUP}@{'a' * 40}",
+        "with": {"version": "v0.70.0", "cache": True, "github-server-url": _SERVER},
+    }
+    scan = {"uses": f"{_SCAN}@{'b' * 40}", "with": {"skip-setup-trivy": True, "image-ref": "x"}}
+    assert setup_problems({"steps": [setup, scan]}) == []
+
+    def with_setup(**given: object) -> dict:
+        return {"steps": [{**setup, "with": {**setup["with"], **given}}, scan]}
+
+    assert setup_problems({"steps": [scan]}) == [
+        "no setup-trivy step", "step 0: no setup-trivy step before it"]
+    assert setup_problems({"steps": [scan, setup]}) == ["step 0: no setup-trivy step before it"]
+    assert setup_problems({"steps": [setup, {**scan, "with": {"image-ref": "x"}}]}) == [
+        "step 1: trivy-action installs Trivy itself"]
+    assert setup_problems({"steps": [{**setup, "uses": f"{_SETUP}@v0.2.6"}, scan]}) == [
+        "step 0: setup-trivy is not pinned to a commit"]
+    assert setup_problems(with_setup(**{"github-server-url": "https://github.com"})) == [
+        "step 0: github-server-url is 'https://github.com'"]
+    assert setup_problems(with_setup(version="latest")) == ["step 0: version is 'latest'"]
+    no_version = {"steps": [{**setup, "with": {"github-server-url": _SERVER}}, scan]}
+    assert setup_problems(no_version) == ["step 0: version is None"]
+    assert setup_problems({"steps": [setup]}) == ["no trivy-action step"]
