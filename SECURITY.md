@@ -1403,7 +1403,12 @@ hardening.
 - **`zizmor` workflow security scanning.**
   `.github/workflows/zizmor.yml` runs on every workflow-file or
   Dependabot-config change + a weekly cron.  SARIF results upload to
-  Code scanning under the `zizmor` category.  Site config at
+  Code scanning under the `zizmor` category.  A forge, which has no
+  code scanning and whose job token github.com refuses, sets
+  `vars.NETCANON_ZIZMOR_ONLINE` and
+  `vars.NETCANON_ZIZMOR_ADVANCED_SECURITY` to `false`, and zizmor runs
+  there offline with its findings in the job's log; both are unset,
+  so `true`, on GitHub.  Site config at
   `.github/zizmor.yml` implements the hybrid action-pinning policy
   (tag-pin allowed for `actions/*` + `github/*` first-party
   publishers; SHA-pin required for third-party publishers).

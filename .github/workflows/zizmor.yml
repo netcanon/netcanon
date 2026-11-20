@@ -80,3 +80,13 @@ jobs:
           # reporting everything) rather than the intended medium baseline.
           # This makes the config actually take effect.
           min-severity: medium
+          # Online audits ask github.com's API about each action, with the
+          # job's own token, and `advanced-security` uploads the SARIF to
+          # GitHub's code scanning.  On a forge the job's token is the
+          # forge's, which github.com refuses, and there is no code scanning
+          # to upload to.  So both follow a repository variable, `true` when
+          # unset, as on GitHub, and such a forge sets them to `false`:
+          # zizmor then runs offline and writes its findings to the job's
+          # log.  Guarded by tests/unit/test_ci_zizmor_inputs.py.
+          online-audits: ${{ vars.NETCANON_ZIZMOR_ONLINE || 'true' }}
+          advanced-security: ${{ vars.NETCANON_ZIZMOR_ADVANCED_SECURITY || 'true' }}

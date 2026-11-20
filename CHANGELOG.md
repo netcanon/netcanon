@@ -1262,6 +1262,17 @@ timestamp if your timezone matters for an audit.
 
 ### Changed
 
+- **The zizmor scan's online audits and upload follow variables.**
+  `zizmor.yml` gives zizmor-action `online-audits` from
+  `vars.NETCANON_ZIZMOR_ONLINE` and `advanced-security` from
+  `vars.NETCANON_ZIZMOR_ADVANCED_SECURITY`, each `true` when unset, as
+  on GitHub, so nothing changes there.  Online audits ask github.com's
+  API about each action with the job's own token, which on a forge is
+  the forge's and is refused, and a forge has no code scanning to take
+  the SARIF: the scan failed there before it reported anything.  Such
+  a forge sets both to `false`, and zizmor runs offline and writes its
+  findings to the job's log.  Guarded by
+  `tests/unit/test_ci_zizmor_inputs.py`.
 - **The gating image scan installs Trivy itself.**  The Docker build
   smoke test in `ci.yml` calls `aquasecurity/setup-trivy` (pinned by
   commit) with `github-server-url: ${{ github.server_url }}`, and tells
