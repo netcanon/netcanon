@@ -1262,6 +1262,16 @@ timestamp if your timezone matters for an audit.
 
 ### Changed
 
+- **CI asks for its runner through one variable.**  Every job in
+  `.github/workflows/ci.yml` runs on `vars.NETCANON_RUNS_ON`, or on
+  `ubuntu-latest` when the variable is unset, as it is on GitHub, so
+  nothing changes there.  A forge whose runners differ in speed sets it
+  to its fast runner's label: the test matrix did not fit its 45-minute
+  limit on the slow one, and which runner a job landed on had been
+  luck.  The variable stays unset on GitHub, where a self-hosted label
+  would run pull requests from forks on that machine.  Guarded by
+  `tests/unit/test_ci_runs_on.py`.
+
 - **Every private-key block of a user-contributed capture is the
   placeholder.**  The FortiGate 100E capture's OpenSSH key blocks
   (under `config firewall ssh local-key` and `local-ca`) hold the
