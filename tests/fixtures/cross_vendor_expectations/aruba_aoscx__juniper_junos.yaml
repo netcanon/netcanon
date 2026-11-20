@@ -68,10 +68,10 @@ meta:
 
 per_field_expectation:
 
-  # -- Tier 1 -- scalars the AOS-CX parser does not produce at all -----------
+  # -- Tier 1 -- system scalars ----------------------------------------------
   #
-  # AOS-CX declares `/system/domain`, `/system/dns-server`,
-  # `/system/ntp-server`, `/system/syslog-server` and `/dhcp-servers/pool`
+  # Since 2026-11-20 the AOS-CX parser reads the domain, the resolvers
+  # and the time servers, measured below.  AOS-CX declares `/system/syslog-server` and `/dhcp-servers/pool`
   # UNSUPPORTED at the exact path — as SOURCE it never emits them, so there is
   # nothing for Junos to lose.  These are `not_applicable` (a source-side gap)
   # rather than `unsupported` (a target-side drop); the distinction is what
@@ -85,30 +85,32 @@ per_field_expectation:
     references: [aoscx-junos-surface]
 
   domain:
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap: the aruba_aoscx matrix declares `/system/domain`
-      unsupported, so the source intent never carries a domain for this pair
-      to migrate.  juniper_junos carries no declaration for it either, so
-      re-authoring on the target is a hand edit outside what this codec pair
-      claims to round-trip.
+      The aruba_aoscx parser reads `ip dns domain-name <name>` of the
+      `default` VRF (since 2026-11-20), and the juniper_junos matrix
+      declares `/system/domain` supported; no committed input of the
+      pair states a domain.  Measured over 7 cells: drifted on 0,
+      preserved on 0, both sides empty on 7.
     references: [aoscx-junos-surface]
 
   dns_servers:
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap: aruba_aoscx declares `/system/dns-server` unsupported,
-      so nothing reaches the target.  Unlike the arista_eos pair, juniper_junos
-      makes no supported-declaration for name-servers either — re-author them
-      by hand and verify, rather than assuming the target will hold them.
+      The aruba_aoscx parser reads `ip dns server-address <address>` of
+      the `default` VRF, in order (since 2026-11-20), and the
+      juniper_junos renderer writes the resolvers it is given.  Measured
+      over 7 cells: drifted on 0, preserved on 1, both sides empty on 6.
     references: [aoscx-junos-surface]
 
   ntp_servers:
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap, same shape as `dns_servers`: aruba_aoscx declares
-      `/system/ntp-server` unsupported and juniper_junos declares nothing.
-      Re-author NTP on the target by hand.
+      The aruba_aoscx parser reads the time servers the switch polls
+      (`ntp server <host>` where `ntp enable` is stated and the client's
+      VRF is `default`) (since 2026-11-20), and the juniper_junos
+      renderer writes the NTP servers it is given.  Measured over 7
+      cells: drifted on 0, preserved on 1, both sides empty on 6.
     references: [aoscx-junos-surface]
 
   timezone:

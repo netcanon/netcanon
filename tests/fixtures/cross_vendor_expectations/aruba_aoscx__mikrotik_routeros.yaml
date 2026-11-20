@@ -84,29 +84,31 @@ per_field_expectation:
   domain:
     disposition: unsupported
     reason: >
-      Symmetric gap: aruba_aoscx declares `/system/domain` unsupported and
-      mikrotik_routeros declares it unsupported too, with the explicit reason
-      that its render emits no system domain-name.  Neither codec parses nor
-      renders the stanza, and no source cell populates it.  Set the domain by
-      hand on the target; nothing in the migration will carry it.
+      The aruba_aoscx parser reads `ip dns domain-name <name>` of the
+      `default` VRF (since 2026-11-20); the mikrotik_routeros matrix
+      declares `/system/domain` unsupported, and no committed input of
+      the pair states a domain.  Measured over 7 cells: drifted on 0,
+      preserved on 0, both sides empty on 7.
     references: [aoscx-routeros-surface]
 
   dns_servers:
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap, not a RouterOS limitation: aruba_aoscx declares
-      `/system/dns-server` unsupported so nothing reaches the target, while
-      mikrotik_routeros declares the field SUPPORTED.  Re-author name-servers
-      on the RouterOS side and they will stick — worth doing by hand as part
-      of the cutover.
+      The aruba_aoscx parser reads `ip dns server-address <address>` of
+      the `default` VRF, in order (since 2026-11-20), and the
+      mikrotik_routeros renderer writes the resolvers it is given.
+      Measured over 7 cells: drifted on 0, preserved on 1, both sides
+      empty on 6.
     references: [aoscx-routeros-surface]
 
   ntp_servers:
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap, same shape as `dns_servers`: aruba_aoscx declares
-      `/system/ntp-server` unsupported while mikrotik_routeros supports it.
-      Re-author the NTP client on the target.
+      The aruba_aoscx parser reads the time servers the switch polls
+      (`ntp server <host>` where `ntp enable` is stated and the client's
+      VRF is `default`) (since 2026-11-20), and the mikrotik_routeros
+      renderer writes the NTP servers it is given.  Measured over 7
+      cells: drifted on 0, preserved on 1, both sides empty on 6.
     references: [aoscx-routeros-surface]
 
   timezone:

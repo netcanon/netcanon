@@ -40,8 +40,8 @@ meta:
     switch carrying the same VLAN IDs and names, interface inventory,
     addressing, LAG bundles, default-VRF static routes, SNMP scalars and
     local user identities.  All of those survive.  What does not is VLAN
-    trunk membership, every system service (DNS / NTP / syslog / domain /
-    DHCP), SNMP trap receivers, everything about a VRF except its name, and
+    trunk membership, the syslog servers and DHCP (DNS, the domain and up
+    to eight time servers arrive since 2026-11-20), SNMP trap receivers, everything about a VRF except its name, and
     the Junos apply-groups structure.
   certainty: medium
   references:
@@ -82,37 +82,32 @@ per_field_expectation:
     references: [junos-aoscx-surface]
 
   domain:
-    disposition: unsupported
-    reason: >
-      A total drop on both cells that populate it, verified on the
-      kitchen-sink round-trip: `lab.example.net` renders as nothing and
-      re-parses as the empty string.  aruba_aoscx declares `/system/domain`
-      unsupported — "Render emits no system domain-name" — so this is a
-      target-side block, not a degradation, and `lossy` (warn +
-      compatible=True) would understate it.  Re-author the domain name on the
-      target by hand; the migration will never carry it.
+    disposition: good
+    note: >
+      The juniper_junos parser reads the domain, and the aruba_aoscx
+      renderer writes `ip dns domain-name <name>` (since 2026-11-20),
+      read back by its parser.  Measured over 11 cells: drifted on 0,
+      preserved on 2, both sides empty on 9.
     references: [junos-aoscx-surface]
 
   dns_servers:
-    disposition: unsupported
-    reason: >
-      Total drop on all 6 cells that populate it — the kitchen sink's two
-      resolvers render as no `name-server` line at all and re-parse as an
-      empty list.  aruba_aoscx declares `/system/dns-server` unsupported;
-      juniper_junos emits it freely.  Name resolution must be re-authored on
-      the target before cutover, and note that nothing in the validation
-      output distinguishes "no resolvers configured" from "resolvers
-      dropped".
+    disposition: good
+    note: >
+      The juniper_junos parser reads the resolvers, and the aruba_aoscx
+      renderer writes `ip dns server-address <address>` (since
+      2026-11-20), read back by its parser.  Measured over 11 cells:
+      drifted on 0, preserved on 6, both sides empty on 5.
     references: [junos-aoscx-surface]
 
   ntp_servers:
-    disposition: unsupported
+    disposition: lossy
     reason: >
-      Total drop on all 6 cells that populate it, same shape as
-      `dns_servers`: aruba_aoscx declares `/system/ntp-server` unsupported
-      and the render emits no NTP configuration.  Re-author time sources on
-      the target — an unsynchronised switch will invalidate every log
-      timestamp you would use to debug the cutover.
+      The juniper_junos parser reads the NTP servers, and the
+      aruba_aoscx renderer writes `ntp server <host>` with `ntp enable`
+      (since 2026-11-20), read back by its parser; AOS-CX takes eight
+      time servers at most; one after the eighth is left out under a `!
+      review:` line and the job is `partial`.  Measured over 11 cells:
+      drifted on 1, preserved on 5, both sides empty on 5.
     references: [junos-aoscx-surface]
 
   timezone:

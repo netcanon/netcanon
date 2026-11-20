@@ -3,6 +3,9 @@
 <!-- os10-management-plane -->
 > **Update 2026-11-12 — OS10 reads and writes its management plane.**  This page was measured when the dell_os10 parser read no `ip domain-name`, `ip name-server`, `ntp server` or `logging server` line and its renderer wrote none.  It now reads each in its bare form and writes it (an NTP or syslog server as a host name or an address, at most three name servers, a value the form does not take left out under a `! review:` line), and the four keys are measured again: `domain` unsupported (none of the 7 cells states one); `dns_servers` unsupported (none of the 7 cells states one); `ntp_servers` unsupported (none of the 7 cells states one); `syslog_servers` unsupported (none of the 7 cells states one).  The sections below for these keys keep the measurement of their date; `tests/fixtures/cross_vendor_expectations/aruba_aoscx__dell_os10.yaml` holds the current one.
 
+<!-- aoscx-management-plane -->
+> **Update 2026-11-20 — AOS-CX reads and writes its domain, resolvers and time servers.**  This page was measured when the aruba_aoscx parser read no `ip dns domain-name`, `ip dns server-address` or `ntp server` line.  It now reads each of the `default` VRF (a time server only where `ntp enable` is stated, a server of another VRF left out and counted in a row), and the three keys are measured again: `domain` good (none of the 7 cells states one); `dns_servers` good (preserved on 1, both sides empty on 6 of 7 cells); `ntp_servers` good (preserved on 1, both sides empty on 6 of 7 cells).  The sections below for these keys keep the measurement of their date; `tests/fixtures/cross_vendor_expectations/aruba_aoscx__dell_os10.yaml` holds the current one.
+
 Cached measurement backing
 `tests/fixtures/cross_vendor_expectations/aruba_aoscx__dell_os10.yaml`.
 

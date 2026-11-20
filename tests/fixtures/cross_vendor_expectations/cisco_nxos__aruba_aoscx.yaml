@@ -54,8 +54,8 @@ meta:
     interface inventory with its descriptions / admin state / MTU / IPv4 +
     IPv6 addressing, VLAN IDs and names, VRF names, VNI-to-VLAN bindings,
     SNMP v1/v2c scalars and local-user identity all survive.  What does not:
-    the system-services scalars (domain, DNS, NTP, syslog) which AOS-CX
-    renders not at all; VLAN port membership, LACP mode and IANA ifType,
+    the syslog servers, which AOS-CX renders not at all (the domain and
+    the time servers arrive since 2026-11-20); VLAN port membership, LACP mode and IANA ifType,
     which are lost only because the audited path does not translate port
     names; HSRP groups; SNMPv3 credential material; local-user passwords; and
     every VRF-bound static route.
@@ -84,41 +84,31 @@ per_field_expectation:
     references: [nxos-aoscx-surface]
 
   domain:
-    disposition: unsupported
-    reason: >
-      Drops to `''` on both cells that populate it (e.g. a lab domain suffix
-      parsed from `ip domain-name`).  The aruba_aoscx matrix declares
-      `/system/domain` unsupported — "Render emits no system domain-name;
-      intent.domain is dropped on migration" — while cisco_nxos declares it
-      supported, so this is a target-side drop and nothing about the source
-      config can avoid it.  Re-set the domain suffix by hand on the target and
-      re-check anything that builds FQDNs from it: certificate SANs, syslog
-      identity, DNS search order.
+    disposition: good
+    note: >
+      The cisco_nxos parser reads the domain, and the aruba_aoscx
+      renderer writes `ip dns domain-name <name>` (since 2026-11-20),
+      read back by its parser.  Measured over 13 cells: drifted on 0,
+      preserved on 2, both sides empty on 11.
     references: [nxos-aoscx-surface]
 
   dns_servers:
-    disposition: unsupported
-    reason: >
-      Declaration-only, stated rather than implied: no committed cell on this
-      pair populates the field (0 preserved / 0 drifted / 13 trivially empty),
-      so no round-trip was observed.  cisco_nxos declares `/system/dns-server`
-      SUPPORTED and aruba_aoscx declares it UNSUPPORTED — "Render emits no
-      name-server config; intent.dns_servers are dropped on migration" — so an
-      NX-OS source that does carry `ip name-server` will lose it.  Not
-      `not_applicable`: the source can emit this, the target discards it.
-      Re-author name-servers on the target during cutover.
+    disposition: good
+    note: >
+      The aruba_aoscx renderer writes `ip dns server-address <address>`
+      (since 2026-11-20), read back by its parser, and the cisco_nxos
+      matrix declares `/system/dns-server` supported; no committed input
+      of the pair states a resolver.  Measured over 13 cells: drifted on
+      0, preserved on 0, both sides empty on 13.
     references: [nxos-aoscx-surface]
 
   ntp_servers:
-    disposition: unsupported
-    reason: >
-      "all 2 ntp_servers dropped" on the one cell that populates the field —
-      a total record drop, not a degradation, which is why this is
-      `unsupported` (block) rather than `lossy` (warn + compatible) per #436.
-      aruba_aoscx declares `/system/ntp-server` unsupported against a
-      cisco_nxos source that declares it supported.  Re-author NTP on the
-      target before cutover: an unsynchronised switch breaks log correlation
-      and certificate validation, and neither failure is loud.
+    disposition: good
+    note: >
+      The cisco_nxos parser reads the NTP servers, and the aruba_aoscx
+      renderer writes `ntp server <host>` with `ntp enable` (since
+      2026-11-20), read back by its parser.  Measured over 13 cells:
+      drifted on 0, preserved on 1, both sides empty on 12.
     references: [nxos-aoscx-surface]
 
   timezone:

@@ -85,6 +85,7 @@ from .._helpers import (
     trunk_list_says,
     wants_no_untagged_vlan,
 )
+from .management_plane import management_lines
 
 #: Synthesised AOS-CX release stamped into the ``!Version`` banner when the
 #: source device's own release is unknown.  When the tree was parsed from THIS
@@ -125,7 +126,9 @@ def render_intent(tree: CanonicalIntent) -> str:
     tree, one_value_said = one_value_tree(
         tree, "AOS-CX",
         names=("hostname", "routing_instances[].name"),
-        addresses=("static_routes[].gateway",),
+        addresses=(
+            "domain", "dns_servers", "ntp_servers", "static_routes[].gateway",
+        ),
     )
     hostname = tree.hostname or "switch"
     lines: list[str] = []
@@ -144,6 +147,11 @@ def render_intent(tree: CanonicalIntent) -> str:
     # ── SNMP (Phase 2b) ──
     if tree.snmp is not None:
         lines.extend(_render_snmp(tree.snmp, tree.source_vendor))
+
+    # ── The domain, the resolvers and the time servers ──
+    # In the ``default`` VRF, the tree's being the global table's; what
+    # AOS-CX is not given is a review line (:mod:`.management_plane`).
+    lines += management_lines(tree.domain, tree.dns_servers, tree.ntp_servers)
 
     lines.append("!")
 

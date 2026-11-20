@@ -578,6 +578,37 @@ timestamp if your timezone matters for an audit.
 
 ### Added
 
+- **AOS-CX reads and writes its domain, resolvers and time servers.**
+  An AOS-CX config's `ip dns domain-name`, `ip dns server-address`
+  and `ntp server` lines were read by nothing (each a row of the
+  sections not translated), and a tree from another platform lost its
+  domain, resolvers and time servers onto AOS-CX under the
+  unsupported banner.  The parser now reads them in the forms HPE's
+  AOS-CX command reference gives, in the `default` VRF -- a time
+  server only where `ntp enable` is stated, since the NTP client is
+  disabled by default (otherwise it is left out and said, `disabled:
+  ntp server`) -- and the renderer writes them after the SNMP
+  block; the three paths are declared supported.  A server of
+  another VRF (`ip dns server-address <address> vrf <name>`, every
+  server under `ntp vrf <name>`, the `mgmt` VRF on most committed
+  inputs that state a server) is left out and counted in a row, as
+  on the other codecs; a domain that a domain list overrides is not
+  read; a time server's poll options are read and not kept, and its
+  `key` and `prefer` are said in a row.  As a target AOS-CX takes six
+  resolvers, each by its address, and eight time servers: a resolver
+  given by a name, one after the sixth and a time server after the
+  eighth are left out under a `! review:` line that names the kind
+  and no value, and the job is `partial`.  `logging` is still a row:
+  no committed input has a syslog server.  The expectation YAMLs of
+  the AOS-CX pairs are re-authored from the measured mesh (one
+  committed Junos input states twelve time servers, so
+  `ntp_servers` is `lossy` from Junos), and the cross-mesh
+  artefacts are regenerated.  Guarded by
+  `tests/unit/migration/codecs/aruba_aoscx/test_management_plane.py`.
+  If you translated an AOS-CX config with 0.7.7, its domain,
+  resolvers and time servers are not in the output; and an output
+  written onto AOS-CX with 0.7.7 has none of the source's.
+
 - **OS10 reads and writes its management plane.**  An OS10 config's
   domain, resolvers, NTP servers and syslog servers were read by
   nothing (each line a row of the sections not translated), and a

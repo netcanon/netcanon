@@ -1047,16 +1047,19 @@ def _digest(codec: str, path: str) -> str:
 #: every input with a DNS, NTP or syslog server reached in a VRF
 #: other than the global table, when such a server was left out and
 #: counted in a row, the rest of its tree as it was
-#: (``test_a_server_in_another_vrf.py``).
+#: (``test_a_server_in_another_vrf.py``); and every AOS-CX input with an
+#: ``ntp`` or ``ip dns`` line, when its domain, resolvers and time
+#: servers were read, its rows for those lines changed and the rest of
+#: its tree as it was (``codecs/aruba_aoscx/test_management_plane.py``).
 BEFORE: dict[str, str] = {
     "real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg": "bfd67696de2a",
     "real/aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg": "f37f1937c656",
-    "real/aruba_aoscx/aoscx_dcn_arch4_core1_1.cfg": "88f22bd520f0",
-    "real/aruba_aoscx/aoscx_dcn_arch4_core1_2.cfg": "709f5b1e2bd7",
-    "real/aruba_aoscx/canu_csm17_spine001_ipv6_vrf.cfg": "f7230bd81190",
+    "real/aruba_aoscx/aoscx_dcn_arch4_core1_1.cfg": "2f3d2db80f0d",
+    "real/aruba_aoscx/aoscx_dcn_arch4_core1_2.cfg": "78716aa0b354",
+    "real/aruba_aoscx/canu_csm17_spine001_ipv6_vrf.cfg": "ec54b7cc53fb",
     # Its `admin` secret is read by its `ciphertext` keyword, not by its
     # shape (test_a_typed_password_is_not_a_hash.py): was "48321a06dd41".
-    "real/aruba_aoscx/netutils_aoscx_snmpv3_glcx1009.cfg": "5376213e3cfe",
+    "real/aruba_aoscx/netutils_aoscx_snmpv3_glcx1009.cfg": "d68610647e3e",
     "synthetic/aruba_aoscx/kitchen_sink.cfg": "1c1097aeb766",
     "real/aruba_aoss/aruba_central_5memberstack_rendered.cfg": "b4aba345d4cb",
     # Moved on purpose: `snmp-server contact "IT" location "1OG"` is read

@@ -1,5 +1,8 @@
 # AOS-CX → MikroTik RouterOS: measured canonical surface
 
+<!-- aoscx-management-plane -->
+> **Update 2026-11-20 — AOS-CX reads and writes its domain, resolvers and time servers.**  This page was measured when the aruba_aoscx parser read no `ip dns domain-name`, `ip dns server-address` or `ntp server` line.  It now reads each of the `default` VRF (a time server only where `ntp enable` is stated, a server of another VRF left out and counted in a row), and the three keys are measured again: `domain` unsupported (none of the 7 cells states one); `dns_servers` good (preserved on 1, both sides empty on 6 of 7 cells); `ntp_servers` good (preserved on 1, both sides empty on 6 of 7 cells).  The sections below for these keys keep the measurement of their date; `tests/fixtures/cross_vendor_expectations/aruba_aoscx__mikrotik_routeros.yaml` holds the current one.
+
 Cached measurement backing
 `tests/fixtures/cross_vendor_expectations/aruba_aoscx__mikrotik_routeros.yaml`.
 

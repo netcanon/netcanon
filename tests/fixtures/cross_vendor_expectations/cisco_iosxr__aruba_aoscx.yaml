@@ -44,7 +44,8 @@ meta:
     inventory with its descriptions, admin state, MTU and IPv4/IPv6 addressing,
     default-VRF static routes, VRF names, VLAN IDs and local-user identity all
     survive.  What does not is the L3VPN identity hung off each VRF, the
-    VRF-bound static routes, the management plane (domain, NTP, DNS, syslog),
+    VRF-bound static routes, the syslog servers (the domain and the time
+    servers arrive since 2026-11-20),
     LACP mode on aggregated links, and every user credential.  This is not a
     like-for-like re-home and the file should not be read as one.
   certainty: medium
@@ -76,42 +77,31 @@ per_field_expectation:
     references: [iosxr-aoscx-surface]
 
   domain:
-    disposition: unsupported
-    reason: >
-      A total drop, verified by round-trip rather than inferred: on
-      `kitchen_sink.cfg` the source domain `lab.example.net` re-parses as the
-      empty string, and on `batfish_vpnv4_pe1.txt` `test.lab` does the same.
-      Drifts on all 8 cells that populate it.  aruba_aoscx declares
-      `/system/domain` unsupported — "Render emits no system domain-name;
-      intent.domain is dropped on migration" — so nothing is degraded, the value
-      simply does not appear in the render at all.  Recorded `unsupported`
-      rather than `lossy` because a vanished value is not lossy (#436): `lossy`
-      warns and stays compatible, which would understate a field that is gone.
-      Re-author `domain-name` on the AOS-CX side.
+    disposition: good
+    note: >
+      The cisco_iosxr parser reads the domain, and the aruba_aoscx
+      renderer writes `ip dns domain-name <name>` (since 2026-11-20),
+      read back by its parser.  Measured over 12 cells: drifted on 0,
+      preserved on 8, both sides empty on 4.
     references: [iosxr-aoscx-surface]
 
   dns_servers:
-    disposition: unsupported
-    reason: >
-      Target-side drop.  cisco_iosxr declares `/system/dns-server` SUPPORTED
-      (it parses and renders `domain name-server`), while aruba_aoscx declares
-      it unsupported — "Render emits no name-server config; intent.dns_servers
-      are dropped on migration".  No committed IOS-XR cell populates the field,
-      so this rests on the two declarations rather than an observed round-trip
-      and is stated that way rather than implied.  A source that does carry
-      name-servers will lose them; re-author on the target.
+    disposition: good
+    note: >
+      The aruba_aoscx renderer writes `ip dns server-address <address>`
+      (since 2026-11-20), read back by its parser, and the cisco_iosxr
+      matrix declares `/system/dns-server` supported; no committed input
+      of the pair states a resolver.  Measured over 12 cells: drifted on
+      0, preserved on 0, both sides empty on 12.
     references: [iosxr-aoscx-surface]
 
   ntp_servers:
-    disposition: unsupported
-    reason: >
-      A total drop, observed on the one cell that populates it: on
-      `iosxr_design_cst_pa3_xr752.cfg` the source carries two configured NTP
-      servers and the re-parsed render carries none.  aruba_aoscx declares
-      `/system/ntp-server` unsupported — "Render emits no NTP config" — against
-      a source that declares it supported.  `unsupported` rather than `lossy`
-      for the same reason as `domain`: the records vanish, they do not degrade.
-      Time sync must be re-established on the target before cutover.
+    disposition: good
+    note: >
+      The cisco_iosxr parser reads the NTP servers, and the aruba_aoscx
+      renderer writes `ntp server <host>` with `ntp enable` (since
+      2026-11-20), read back by its parser.  Measured over 12 cells:
+      drifted on 0, preserved on 1, both sides empty on 11.
     references: [iosxr-aoscx-surface]
 
   timezone:

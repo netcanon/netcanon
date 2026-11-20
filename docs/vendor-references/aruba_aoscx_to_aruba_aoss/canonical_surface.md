@@ -7,6 +7,9 @@
 
 > **Update 2026-10-21 — none of the SVIs below is shut.**  The AOS-CX parser read every VLAN interface as down until a `no shutdown` said otherwise, and AOS-CX prints none under a VLAN interface that is up: the 16 `False` -> `True` moves of finding 1 were that reading, not a shut SVI coming back up.  A VLAN interface is now read as up unless it says `shutdown`.  One that does still arrives up on AOS-S, which holds no admin state for a VLAN's interface, in a job that says `completed`.  Current dispositions are in `tests/fixtures/cross_vendor_expectations/aruba_aoscx__aruba_aoss.yaml`.
 
+<!-- aoscx-management-plane -->
+> **Update 2026-11-20 — AOS-CX reads and writes its domain, resolvers and time servers.**  This page was measured when the aruba_aoscx parser read no `ip dns domain-name`, `ip dns server-address` or `ntp server` line.  It now reads each of the `default` VRF (a time server only where `ntp enable` is stated, a server of another VRF left out and counted in a row), and the three keys are measured again: `domain` good (none of the 7 cells states one); `dns_servers` good (preserved on 1, both sides empty on 6 of 7 cells); `ntp_servers` good (preserved on 1, both sides empty on 6 of 7 cells).  The sections below for these keys keep the measurement of their date; `tests/fixtures/cross_vendor_expectations/aruba_aoscx__aruba_aoss.yaml` holds the current one.
+
 Cached measurement backing
 `tests/fixtures/cross_vendor_expectations/aruba_aoscx__aruba_aoss.yaml`.
 

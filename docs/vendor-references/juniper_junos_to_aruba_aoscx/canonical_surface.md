@@ -8,6 +8,9 @@
 
 > **Update 2026-10-20 — an address held on a VLAN record now reaches AOS-CX.**  The AOS-CX render writes `interface vlan <N>` for a VLAN that carries an address and has no interface of its own in any spelling (`synthesize_svis_from_vlan_l3`), and the matrix no longer declares `/vlans/vlan/ipv4/address/ip` lossy.  Measured after the change: on `saidvandeklundert_snmpv3_junos172` the address of `irb.698`, which the Junos parser folds onto VLAN 698, arrives as `interface vlan 698` / `ip address 10.200.1.1/22` and folds back onto the VLAN, so `vlans[].ipv4_addresses` is preserved (it was recorded `unsupported`).  The interface list of that cell gains that record (49 -> 50), so `interfaces[].name` is declared lossy and the cell's interfaces are not compared record by record.  The table row and any statement below that the address drops describe the render before that change.  Current dispositions are in `tests/fixtures/cross_vendor_expectations/juniper_junos__aruba_aoscx.yaml`.
 
+<!-- aoscx-management-plane -->
+> **Update 2026-11-20 — AOS-CX reads and writes its domain, resolvers and time servers.**  This page was measured when the aruba_aoscx renderer wrote no `ip dns domain-name`, `ip dns server-address` or `ntp server` line.  It now writes each (six resolvers and eight time servers at most, a value AOS-CX does not take left out under a `! review:` line), and the three keys are measured again: `domain` good (preserved on 2, both sides empty on 9 of 11 cells); `dns_servers` good (preserved on 6, both sides empty on 5 of 11 cells); `ntp_servers` lossy (drifted on 1, preserved on 5, both sides empty on 5 of 11 cells).  The sections below for these keys keep the measurement of their date; `tests/fixtures/cross_vendor_expectations/juniper_junos__aruba_aoscx.yaml` holds the current one.
+
 Cached measurement backing
 `tests/fixtures/cross_vendor_expectations/juniper_junos__aruba_aoscx.yaml`.
 

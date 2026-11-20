@@ -13,7 +13,7 @@ and a second line of a local user were dropped in jobs that said
 Now each kind of such line is a row of ``dropped_tier3_sections``
 (``aruba_aoscx.parse._rows_for_what_no_reader_takes``): its command
 word, and the word after it where that says which command it is
-(``ntp server``, ``spanning-tree mode``, ``router vrrp``), never a
+(``ssh server``, ``spanning-tree mode``, ``router vrrp``), never a
 value (a ``logging`` line's row is the word alone).  A line that
 begins with a word AOS-CX configurations are not seen to begin with
 is counted in one row that shows none of its text.
@@ -27,10 +27,15 @@ takes none, with one that takes every community line, every hostname
 line and every ``vlan`` line, and has to fail; and a ``logging``
 line's row, whose next word can be a host's name, is the word alone,
 which a check handed the parser that shows that word sees.
+
+The domain, the DNS resolvers and the NTP servers are read since
+(``aruba_aoscx.management_plane``): their lines are no row of this
+kind, and a server the tree does not hold is said in a row of its own.
 """
 
 from __future__ import annotations
 
+import ipaddress
 import re
 
 import pytest
@@ -61,8 +66,48 @@ READ_ONCE = (
 #: What a secret of a local user or an SNMPv3 user is said to be.
 SECRET_KINDS = ("ciphertext", "plaintext")
 
+#: The options of ``ntp server``, from HPE's command reference: a word
+#: alone, or a word and a number.
+NTP_FLAGS = ("burst", "iburst", "prefer")
+NTP_NUMBERED = ("key", "minpoll", "maxpoll", "version")
 
-def _read_by_hand(words: list[str]) -> bool:
+
+def _an_address(word: str) -> bool:
+    try:
+        ipaddress.ip_address(word)
+    except ValueError:
+        return False
+    return "%" not in word
+
+
+def _a_name(word: str) -> bool:
+    return re.fullmatch(r"[a-z0-9][a-z0-9.-]{0,252}", word) is not None and word != "vrf"
+
+
+def _ntp_tail(words: list[str]) -> bool:
+    """Whether *words* are options of ``ntp server``, none twice and
+    one burst at most."""
+    seen: list[str] = []
+    i = 0
+    while i < len(words):
+        word = words[i]
+        if word in seen or (word in ("burst", "iburst") and ("burst" in seen or "iburst" in seen)):
+            return False
+        seen.append(word)
+        if word in NTP_FLAGS:
+            i += 1
+        elif word in NTP_NUMBERED and i + 1 < len(words) and re.fullmatch(r"[0-9]+", words[i + 1]):
+            i += 2
+        else:
+            return False
+    return True
+
+
+def _in_the_default_vrf(tail: list[str]) -> bool:
+    return tail in ([], ["vrf", "default"])
+
+
+def _read_by_hand(words: list[str], domain_listed: bool = False) -> bool:
     """Whether the parser reads the line of *words* (in lower case),
     whichever line of its kind it is: the forms the parser reads of the
     commands it reads, typed from the AOS-CX grammar.
@@ -75,6 +120,14 @@ def _read_by_hand(words: list[str]) -> bool:
       row of the routes that are not held.
     * ``snmpv3 user <name> auth <algorithm> auth-pass <kind> <value>
       ...``.
+    * ``ntp server <address or host name> [options]``, ``ntp vrf
+      <name>`` and ``ntp enable``: a server is the tree's, or left out
+      in a row of its own (a client that is not enabled, or in another
+      VRF).
+    * ``ip dns server-address <address> [vrf <name>]``: the tree's, or
+      counted in a row of its own.
+    * ``ip dns domain-name <name>`` of the ``default`` VRF, where no
+      ``ip dns domain-list`` of that VRF overrides it (*domain_listed*).
     """
     if words[0] == "interface":
         return len(words) >= 2
@@ -92,6 +145,25 @@ def _read_by_hand(words: list[str]) -> bool:
         return (
             len(words) >= 8 and words[3] == "auth" and words[5] == "auth-pass"
             and words[6] in SECRET_KINDS
+        )
+    if words[:2] == ["ntp", "server"]:
+        return (
+            len(words) >= 3
+            and (_an_address(words[2]) or (_a_name(words[2]) and re.search("[a-z]", words[2])))
+            and _ntp_tail(words[3:])
+        )
+    if words[:2] == ["ntp", "vrf"]:
+        return len(words) == 3
+    if words == ["ntp", "enable"]:
+        return True
+    if words[:3] == ["ip", "dns", "server-address"]:
+        return len(words) >= 4 and _an_address(words[3]) and (
+            len(words) == 4 or (len(words) == 6 and words[4] == "vrf")
+        )
+    if words[:3] == ["ip", "dns", "domain-name"]:
+        return (
+            not domain_listed and len(words) >= 4 and _a_name(words[3])
+            and _in_the_default_vrf(words[4:])
         )
     return False
 
@@ -189,8 +261,6 @@ CONFIG_ROWS = [
     "hostname",
     "user",
     "clock timezone",
-    "ntp server",
-    "ntp enable",
     "ssh server",
     "https-server rest",
     "https-server vrf",
@@ -201,7 +271,6 @@ CONFIG_ROWS = [
     "snmp-server community",
     "snmpv3 user",
     "snmpv3 context",
-    "ip dns",
     "ip prefix-list",
     "router vrrp",
     "apply access-list",
@@ -222,7 +291,9 @@ DISCARD_ROW = (
 #: Every row the committed AOS-CX inputs give, together: typed by hand.
 #: Their other lines in column 0 are read (``hostname``, ``user``,
 #: ``vlan``, ``vrf``, ``interface``, ``ip route``, ``snmpv3 user``, the
-#: first community, location and contact) or a detector's
+#: first community, location and contact, ``ntp``, ``ip dns
+#: server-address``; ``ip dns`` is a domain of the ``mgmt`` VRF) or a
+#: detector's
 #: (``router bgp``, ``router ospf``, ``router pim``, ``access-list
 #: ip``, ``route-map``).
 COMMITTED_ROWS = {
@@ -236,9 +307,6 @@ COMMITTED_ROWS = {
     "ip dns",
     "ip prefix-list",
     "no ip icmp",
-    "ntp enable",
-    "ntp server",
-    "ntp vrf",
     "profile",
     "snmp-server vrf",
     "spanning-tree",
@@ -268,7 +336,13 @@ def _unread_lines(text: str) -> list[tuple[int, list[str]]]:
     found = []
     once_read: set[tuple[str, ...]] = set()
     users: set[str] = set()
-    for number, line in enumerate(cx_parse.without_banner_bodies(text).splitlines(), start=1):
+    lines = cx_parse.without_banner_bodies(text).splitlines()
+    domain_listed = any(
+        _words(line)[:3] == ["ip", "dns", "domain-list"]
+        and _in_the_default_vrf(_words(line)[4:])
+        for line in lines
+    )
+    for number, line in enumerate(lines, start=1):
         if not line[:1].isalpha():
             continue
         words = _words(line)
@@ -283,7 +357,7 @@ def _unread_lines(text: str) -> list[tuple[int, list[str]]]:
             if name not in users:
                 users.add(name)
                 continue
-        elif words[0] in SESSION or _read_by_hand(words):
+        elif words[0] in SESSION or _read_by_hand(words, domain_listed):
             continue
         if detect_tier3_sections_aoscx(line):
             continue
@@ -559,8 +633,11 @@ def test_a_job_says_the_rows() -> None:
     assert job.rendered, job.error
     for row in CONFIG_ROWS:
         assert row in job.dropped_tier3_sections, row
-    for value in ("192.0.2.123", "192.0.2.53", "fakeCommunityB", "192.0.2.40"):
+    for value in ("fakeCommunityB", "192.0.2.40"):
         assert value not in job.rendered, value
+    # The time server and the resolver are read, and are in it.
+    for value in ("192.0.2.123", "192.0.2.53"):
+        assert value in job.rendered, value
 
 
 def test_the_row_that_counts_lines_is_known_by_its_form() -> None:
@@ -593,7 +670,9 @@ def test_a_text_that_is_no_config_is_still_said_to_be_none() -> None:
 
 def test_the_check_fails_without_the_rows(monkeypatch: pytest.MonkeyPatch) -> None:
     """With the rows taken out, the check fails."""
-    monkeypatch.setattr(cx_parse, "_rows_for_what_no_reader_takes", lambda raw: [])
+    monkeypatch.setattr(
+        cx_parse, "_rows_for_what_no_reader_takes", lambda raw, management=None: [],
+    )
     with pytest.raises(AssertionError):
         _check_every_unread_line_is_said(CONFIG)
 

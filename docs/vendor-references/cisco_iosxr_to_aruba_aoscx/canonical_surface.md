@@ -6,6 +6,9 @@
 <!-- an-address-beside-sub-interfaces -->
 > **Update 2026-11-12 — a port's own address beside its sub-interfaces is not written.**  HPE gives a port or an L3 LAG that has sub-interfaces no address of its own.  The AOS-CX render now writes such an address in a `! review:` line of the port's stanza instead, and the job is `partial` (`/interfaces/interface/address-beside-sub-interfaces`, declared unsupported); it also writes each sub-interface's tag (`encapsulation dot1q <id>`), which it wrote for none up to 0.7.7.  Measured after the change: on the synthetic kitchen sink the address of `GigabitEthernet0/0/0/1` is not written, and the reconciler reads the declaration (`EXPECTED_UNSUPPORTED`, not a codec bug); `interfaces[].ipv4_addresses` is preserved on 11 of 12 cells.  The tables below are from before it.
 
+<!-- aoscx-management-plane -->
+> **Update 2026-11-20 — AOS-CX reads and writes its domain, resolvers and time servers.**  This page was measured when the aruba_aoscx renderer wrote no `ip dns domain-name`, `ip dns server-address` or `ntp server` line.  It now writes each (six resolvers and eight time servers at most, a value AOS-CX does not take left out under a `! review:` line), and the three keys are measured again: `domain` good (preserved on 8, both sides empty on 4 of 12 cells); `dns_servers` good (none of the 12 cells states one); `ntp_servers` good (preserved on 1, both sides empty on 11 of 12 cells).  The sections below for these keys keep the measurement of their date; `tests/fixtures/cross_vendor_expectations/cisco_iosxr__aruba_aoscx.yaml` holds the current one.
+
 Cached measurement backing
 `tests/fixtures/cross_vendor_expectations/cisco_iosxr__aruba_aoscx.yaml`.
 

@@ -43,9 +43,9 @@ meta:
     re-expressed on an ArubaOS-CX switch.  Interface inventory, descriptions,
     admin state, MTU, IPv4/IPv6 addressing, VLAN IDs and names, SNMP polling
     scalars and static-route destination/next-hop all survive intact.  What
-    does not survive is everything the switch has no stanza for — the system
-    domain, DNS resolvers, DHCP pools, RADIUS servers, SNMP trap receivers
-    and CARP first-hop redundancy — plus the LACP mode of a bundle, the
+    does not survive is everything the switch has no stanza for — DHCP
+    pools, RADIUS servers, SNMP trap receivers and CARP first-hop redundancy
+    (the system domain and DNS resolvers arrive since 2026-11-20) — plus the LACP mode of a bundle, the
     static-route description, and the IANA interface type.
   certainty: medium
   references:
@@ -85,40 +85,32 @@ per_field_expectation:
     references: [opnsense-aoscx-surface]
 
   domain:
-    disposition: unsupported
-    reason: >
-      A total drop on every cell that carries a domain: 7 of 8 cells populate
-      `domain` and all 7 arrive empty at the target.  aruba_aoscx declares
-      `/system/domain` unsupported at the exact path — "Render emits no system
-      domain-name; intent.domain is dropped on migration" — and the round-trip
-      confirms it.  Recorded `unsupported` rather than `lossy` because the
-      value vanishes entirely; `lossy` warns and stays compatible, which would
-      understate a whole-value drop (#436).  Re-author the domain name on the
-      AOS-CX side by hand.
+    disposition: good
+    note: >
+      The opnsense parser reads the domain, and the aruba_aoscx renderer
+      writes `ip dns domain-name <name>` (since 2026-11-20), read back
+      by its parser.  Measured over 8 cells: drifted on 0, preserved on
+      7, both sides empty on 1.
     references: [opnsense-aoscx-surface]
 
   dns_servers:
-    disposition: unsupported
-    reason: >
-      A total drop on all 4 cells that populate resolvers — the source
-      resolver list arrives as an empty list at the target, verified on the
-      round-trip.  aruba_aoscx declares `/system/dns-server` unsupported:
-      "Render emits no name-server config; intent.dns_servers are dropped on
-      migration."  This is a target-side drop, not a source-side gap: OPNsense
-      emits the resolvers cleanly, the switch render has nowhere to put them.
-      Capture the resolver list before cutover — it is not recoverable from
-      the migrated config.
+    disposition: good
+    note: >
+      The opnsense parser reads the resolvers, and the aruba_aoscx
+      renderer writes `ip dns server-address <address>` (since
+      2026-11-20), read back by its parser.  Measured over 8 cells:
+      drifted on 0, preserved on 4, both sides empty on 4.
     references: [opnsense-aoscx-surface]
 
   ntp_servers:
     disposition: unsupported
     reason: >
-      Symmetric gap rather than a migration loss: BOTH matrices declare
-      `/system/ntp-server` unsupported, so the source never emits NTP servers
-      and the target would not render them either.  No committed cell
-      populates the field, so there is no observation behind this — the
-      disposition rests on the two declarations, stated plainly rather than
-      dressed up as a measurement.  Configure NTP on the target by hand.
+      The opnsense matrix declares `/system/ntp-server` unsupported: its
+      parser reads no time server, so nothing reaches the aruba_aoscx
+      renderer, which writes `ntp server <host>` with `ntp enable`
+      (since 2026-11-20), and no committed input of the pair states a
+      time server.  Measured over 8 cells: drifted on 0, preserved on 0,
+      both sides empty on 8.
     references: [opnsense-aoscx-surface]
 
   timezone:

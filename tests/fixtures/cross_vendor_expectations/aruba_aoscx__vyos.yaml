@@ -76,8 +76,10 @@ per_field_expectation:
 
   # -- Tier 1 -- management-plane scalars ------------------------------------
   #
-  # Only `hostname` is measured here.  The other five are zero-state on both
-  # sides of all 7 cells, and each entry says which side the gap is on.
+  # `hostname` is measured here, and the resolvers and time servers of the
+  # one cell whose AOS-CX config states them (read since 2026-11-20).  The
+  # rest are zero-state on both sides of all 7 cells, and each entry says
+  # which side the gap is on.
 
   hostname:
     disposition: good
@@ -88,31 +90,32 @@ per_field_expectation:
     references: [aoscx-vyos-surface]
 
   domain:
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap, declared and measured: aruba_aoscx declares
-      `/system/domain` unsupported and emits no domain on any of the 7 cells,
-      so nothing reaches the target.  Worth stating which side that leaves the
-      work on — vyos declares `/system/domain` SUPPORTED, so a domain name
-      re-authored on the VyOS side will stick.
+      The aruba_aoscx parser reads `ip dns domain-name <name>` of the
+      `default` VRF (since 2026-11-20), and the vyos matrix declares
+      `/system/domain` supported; no committed input of the pair states
+      a domain.  Measured over 7 cells: drifted on 0, preserved on 0,
+      both sides empty on 7.
     references: [aoscx-vyos-surface]
 
   dns_servers:
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap, same shape as `domain`: aruba_aoscx declares
-      `/system/dns-server` unsupported and produces no resolver list on any
-      cell.  vyos declares the same path SUPPORTED, so re-author resolvers on
-      the target.
+      The aruba_aoscx parser reads `ip dns server-address <address>` of
+      the `default` VRF, in order (since 2026-11-20), and the vyos
+      renderer writes the resolvers it is given.  Measured over 7 cells:
+      drifted on 0, preserved on 1, both sides empty on 6.
     references: [aoscx-vyos-surface]
 
   ntp_servers:
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap: aruba_aoscx declares `/system/ntp-server` unsupported,
-      measured empty on all 7 cells.  vyos declares it SUPPORTED and does have
-      a `system ntp server <host>` emit path, so time sources are something to
-      rebuild on the target rather than something the migration loses.
+      The aruba_aoscx parser reads the time servers the switch polls
+      (`ntp server <host>` where `ntp enable` is stated and the client's
+      VRF is `default`) (since 2026-11-20), and the vyos renderer writes
+      the NTP servers it is given.  Measured over 7 cells: drifted on 0,
+      preserved on 1, both sides empty on 6.
     references: [aoscx-vyos-surface]
 
   timezone:

@@ -60,8 +60,9 @@ meta:
     identity, VRF names and VXLAN VNI-to-VLAN bindings all survive.  What does
     not, under a bare render, is the L2 switchport surface — port VLAN
     membership, LACP mode and the IANA interface type — plus every system
-    service AOS-CX declares unsupported (domain, DNS, NTP, syslog, DHCP,
-    RADIUS, SNMP trap receivers) and the Cisco local-user password encoding.
+    service AOS-CX declares unsupported (syslog, DHCP, RADIUS, SNMP trap
+    receivers; the domain, DNS and NTP arrive since 2026-11-20) and the
+    Cisco local-user password encoding.
   certainty: medium
   references:
     - id: iosxecli-aoscx-surface
@@ -97,31 +98,30 @@ per_field_expectation:
     references: [iosxecli-aoscx-surface]
 
   domain:
-    disposition: unsupported
-    reason: >
-      Total drop on all 3 cells that populate it — the domain string goes to
-      `''`.  aruba_aoscx declares `/system/domain` unsupported: the render
-      emits no `domain-name` line, so the value is gone rather than degraded.
-      Recorded `unsupported` rather than `lossy` because a vanished record is
-      not lossy (#436).  Re-author the DNS domain on the target.
+    disposition: good
+    note: >
+      The cisco_iosxe_cli parser reads the domain, and the aruba_aoscx
+      renderer writes `ip dns domain-name <name>` (since 2026-11-20),
+      read back by its parser.  Measured over 14 cells: drifted on 0,
+      preserved on 3, both sides empty on 11.
     references: [iosxecli-aoscx-surface]
 
   dns_servers:
-    disposition: unsupported
-    reason: >
-      Measured once, and it is total: all 3 name-servers on the kitchen-sink
-      cell are dropped.  aruba_aoscx declares `/system/dns-server`
-      unsupported — the render emits no name-server config at all.  Re-author
-      resolvers on the target by hand.
+    disposition: good
+    note: >
+      The cisco_iosxe_cli parser reads the resolvers, and the
+      aruba_aoscx renderer writes `ip dns server-address <address>`
+      (since 2026-11-20), read back by its parser.  Measured over 14
+      cells: drifted on 0, preserved on 1, both sides empty on 13.
     references: [iosxecli-aoscx-surface]
 
   ntp_servers:
-    disposition: unsupported
-    reason: >
-      Same shape as `dns_servers`: both NTP servers on the one populating cell
-      are dropped, and aruba_aoscx declares `/system/ntp-server` unsupported.
-      Time sync will not survive the migration; re-author it, and do so before
-      cutover if anything on the box does certificate or log-timestamp work.
+    disposition: good
+    note: >
+      The cisco_iosxe_cli parser reads the NTP servers, and the
+      aruba_aoscx renderer writes `ntp server <host>` with `ntp enable`
+      (since 2026-11-20), read back by its parser.  Measured over 14
+      cells: drifted on 0, preserved on 1, both sides empty on 13.
     references: [iosxecli-aoscx-surface]
 
   timezone:

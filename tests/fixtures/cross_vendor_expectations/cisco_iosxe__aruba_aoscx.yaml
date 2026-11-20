@@ -71,12 +71,14 @@ per_field_expectation:
 
   # -- Tier 1 -- system scalars ---------------------------------------------
   #
-  # `domain`, `dns_servers`, `ntp_servers`, `timezone` and `syslog_servers`
-  # are declared unsupported at the exact path by BOTH codecs.  These are
-  # symmetric gaps and are recorded `unsupported`, not `not_applicable`: the
-  # distinction matters operationally, because for a symmetric gap
-  # re-authoring the value on the AOS-CX side will NOT survive a subsequent
-  # pass through this codec either.  `hostname` is the odd one out and is
+  # `timezone` and `syslog_servers` are declared unsupported at the exact
+  # path by BOTH codecs.  These are symmetric gaps and are recorded
+  # `unsupported`, not `not_applicable`: the distinction matters
+  # operationally, because for a symmetric gap re-authoring the value on the
+  # AOS-CX side will NOT survive a subsequent pass through this codec either.
+  # `domain`, `dns_servers` and `ntp_servers` are declared unsupported by
+  # cisco_iosxe, whose parser reads none of them; aruba_aoscx writes all
+  # three since 2026-11-20.  `hostname` is the odd one out and is
   # treated separately below.
 
   hostname:
@@ -103,33 +105,34 @@ per_field_expectation:
   domain:
     disposition: unsupported
     reason: >
-      Symmetric gap: cisco_iosxe declares `/system/domain` unsupported (its
-      Phase 0.5 render emits no `<system>` subtree) and aruba_aoscx declares
-      the same path unsupported ("Render emits no system domain-name").
-      Empty on both sides of the one cell, so this rests on the two
-      declarations rather than on an observed round-trip.  Set the domain name
-      on the target by hand; nothing in this pipeline will carry it in either
-      direction.
+      The cisco_iosxe matrix declares `/system/domain` unsupported: its
+      parser reads no domain, so nothing reaches the aruba_aoscx
+      renderer, which writes `ip dns domain-name <name>` (since
+      2026-11-20), and no committed input of the pair states a domain.
+      Measured over 1 cell: drifted on 0, preserved on 0, both sides
+      empty on 1.
     references: [iosxe-aoscx-surface]
 
   dns_servers:
     disposition: unsupported
     reason: >
-      Symmetric gap, same shape as `domain`: both codecs declare
-      `/system/dns-server` unsupported, aruba_aoscx with the explicit reason
-      "Render emits no name-server config".  Not populated on the one cell, so
-      this is a declaration-based call.  Re-author `ip dns server-address` on
-      the target by hand and keep it out of any round-trip you rely on.
+      The cisco_iosxe matrix declares `/system/dns-server` unsupported:
+      its parser reads no resolver, so nothing reaches the aruba_aoscx
+      renderer, which writes `ip dns server-address <address>` (since
+      2026-11-20), and no committed input of the pair states a resolver.
+      Measured over 1 cell: drifted on 0, preserved on 0, both sides
+      empty on 1.
     references: [iosxe-aoscx-surface]
 
   ntp_servers:
     disposition: unsupported
     reason: >
-      Symmetric gap: both codecs declare `/system/ntp-server` unsupported.
-      Not populated on the one cell — declaration-based.  Time sync is a
-      cutover prerequisite for anything certificate- or log-correlation
-      dependent, so re-author NTP on the AOS-CX side explicitly rather than
-      assuming the migration carried it.
+      The cisco_iosxe matrix declares `/system/ntp-server` unsupported:
+      its parser reads no time server, so nothing reaches the
+      aruba_aoscx renderer, which writes `ntp server <host>` with `ntp
+      enable` (since 2026-11-20), and no committed input of the pair
+      states a time server.  Measured over 1 cell: drifted on 0,
+      preserved on 0, both sides empty on 1.
     references: [iosxe-aoscx-surface]
 
   timezone:

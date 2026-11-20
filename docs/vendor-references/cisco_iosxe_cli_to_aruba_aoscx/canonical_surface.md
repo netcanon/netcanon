@@ -3,6 +3,9 @@
 <!-- an-aoscx-route-keeps-its-vrf -->
 > **Update 2026-11-12 — a route of a VRF is written, and an AOS-CX `vrf <name>` after a next hop is read.**  The AOS-CX render left out every route of a VRF, its parser read past the `vrf <name>` the switch prints after a route's next hop, and its matrix declared `/routing/static-route/vrf` unsupported.  It now writes `ip route <destination> <next hop> [distance <n>] [vrf <name>]`, reads the line back, and declares the path supported.  On this pair the routes of a VRF now arrive in their VRF; what still drifts, on two cells, is a route's description, which the render does not write, so `static_routes` stays `lossy`.  Sentences below that quote the unsupported declaration, or say that a route of a VRF vanishes, describe the codec before that change.  Current dispositions are in `tests/fixtures/cross_vendor_expectations/cisco_iosxe_cli__aruba_aoscx.yaml`.
 
+<!-- aoscx-management-plane -->
+> **Update 2026-11-20 — AOS-CX reads and writes its domain, resolvers and time servers.**  This page was measured when the aruba_aoscx renderer wrote no `ip dns domain-name`, `ip dns server-address` or `ntp server` line.  It now writes each (six resolvers and eight time servers at most, a value AOS-CX does not take left out under a `! review:` line), and the three keys are measured again: `domain` good (preserved on 3, both sides empty on 11 of 14 cells); `dns_servers` good (preserved on 1, both sides empty on 13 of 14 cells); `ntp_servers` good (preserved on 1, both sides empty on 13 of 14 cells).  The sections below for these keys keep the measurement of their date; `tests/fixtures/cross_vendor_expectations/cisco_iosxe_cli__aruba_aoscx.yaml` holds the current one.
+
 Cached measurement backing
 `tests/fixtures/cross_vendor_expectations/cisco_iosxe_cli__aruba_aoscx.yaml`.
 

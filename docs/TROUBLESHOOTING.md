@@ -78,7 +78,9 @@ static edit <id>` row (`static6` for IPv6) a FortiGate route of
 `status disable`; none installs anything.  A `disabled: sntp
 server` or `disabled: ntp server` row is an AOS-S time server the
 switch does not poll: SNTP with no `sntp unicast`, or NTP with no
-`ntp enable`, or a `timesync` line that selects the other protocol.
+`ntp enable`, or a `timesync` line that selects the other protocol;
+on AOS-CX a `disabled: ntp server` row is a time server of a config
+with no `ntp enable`, the client being disabled by default.
 **Action:** none, unless
 the route is to be in force on the target — then write it there by
 hand.
@@ -112,7 +114,8 @@ another VRF's table (the same), and `ip name-server: <n> server(s)
 reached in a VRF other than the global table ...` (and its `ntp
 server:`, `logging host:` and like rows on IOS-XE, EOS, NX-OS, IOS XR
 and Junos, `/ip dns:` and `/system ntp client:` on RouterOS, and
-`service ntp:` on VyOS) for
+`service ntp:` on VyOS, `ip dns server-address:` and `ntp server:`
+on AOS-CX) for
 DNS, NTP and syslog servers of a management or other
 VRF (add them on the target in that VRF), and `router static: <n> route(s) of
 a VRF other than 0 ...`, `router static: <n> blackhole route(s)

@@ -212,6 +212,13 @@ class ArubaAOSCXCodec(CodecBase):
             "/interfaces/interface/dot1q-vlan",  # a sub-interface's `encapsulation dot1q <VLAN-ID>`
             # System
             "/system/hostname",
+            # The domain, the resolvers and the time servers of the
+            # ``default`` VRF (``.management_plane``): a server of
+            # another VRF, and a time server of a client that is not
+            # enabled, are left out with a row.
+            "/system/domain",
+            "/system/dns-server",
+            "/system/ntp-server",
             # Interfaces — name + basic L3 (Phase 1)
             "/interfaces/interface/name",
             "/interfaces/interface/config/description",
@@ -398,7 +405,7 @@ class ArubaAOSCXCodec(CodecBase):
                 reason=(
                     "The `!Version ArubaOS-CX <release>` banner + the "
                     "`!export-password` / service footer lines (`ssh "
-                    "server`, `https-server`, `clock`, `ntp`, "
+                    "server`, `https-server`, `clock`, "
                     "`spanning-tree`, `system interface-group`) are "
                     "discarded on parse and a synthesised banner is "
                     "emitted on render.  The parsed `source_version` is "
@@ -643,20 +650,8 @@ class ArubaAOSCXCodec(CodecBase):
             #    live validation report flags the loss instead of reporting
             #    `severity: ok` (2026-06 adversarial review #9). ──
             UnsupportedPath(
-                path="/system/domain",
-                reason="Render emits no system domain-name; intent.domain is dropped on migration.",
-            ),
-            UnsupportedPath(
                 path="/system/timezone",
                 reason="Render emits no clock/timezone stanza; intent.timezone is dropped on migration.",
-            ),
-            UnsupportedPath(
-                path="/system/dns-server",
-                reason="Render emits no name-server config; intent.dns_servers are dropped on migration.",
-            ),
-            UnsupportedPath(
-                path="/system/ntp-server",
-                reason="Render emits no NTP config; intent.ntp_servers are dropped on migration.",
             ),
             UnsupportedPath(
                 path="/system/syslog-server",

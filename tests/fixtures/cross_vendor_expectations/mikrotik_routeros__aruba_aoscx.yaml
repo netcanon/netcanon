@@ -41,7 +41,8 @@ meta:
     names, descriptions, admin state, MTU and both address families — as do
     VLAN IDs, VLAN names and descriptions, and the SNMP community / location
     / contact scalars.  What does not is the whole router-services layer
-    (DHCP server, DNS resolvers, NTP, RADIUS), every local account, SNMP trap
+    (DHCP server, RADIUS; the DNS resolvers and NTP servers arrive since
+    2026-11-20), every local account, SNMP trap
     receivers, the IANA interface type, and the LACP mode of a bundle.
   certainty: medium
   references:
@@ -77,35 +78,30 @@ per_field_expectation:
   domain:
     disposition: unsupported
     reason: >
-      Both matrices declare `/system/domain` unsupported, so this is a
-      symmetric gap in the pair rather than an Aruba limitation — neither
-      codec parses nor renders a domain-name stanza.  Trivially empty on all
-      5 cells, so this rests on the declarations rather than on an observed
-      round-trip.  Set the domain name on the target by hand.
+      The mikrotik_routeros matrix declares `/system/domain`
+      unsupported: its parser reads no domain, so nothing reaches the
+      aruba_aoscx renderer, which writes `ip dns domain-name <name>`
+      (since 2026-11-20), and no committed input of the pair states a
+      domain.  Measured over 5 cells: drifted on 0, preserved on 0, both
+      sides empty on 5.
     references: [mikrotik-aoscx-surface]
 
   dns_servers:
-    disposition: unsupported
-    reason: >
-      A total drop, not a degradation.  Measured on the one cell that
-      populates it: both resolvers vanish, and the round-trip confirms the
-      rendered AOS-CX config contains no name-server line at all.  The target
-      matrix declares `/system/dns-server` unsupported at the exact path
-      ("Render emits no name-server config").  Recorded `unsupported` rather
-      than `lossy` because a vanished record is not lossy (#436) — `lossy`
-      warns and stays compatible, which would understate this.  A MikroTik
-      branch router is usually the site resolver; point the LAN at an upstream
-      resolver before the cutover.
+    disposition: good
+    note: >
+      The mikrotik_routeros parser reads the resolvers, and the
+      aruba_aoscx renderer writes `ip dns server-address <address>`
+      (since 2026-11-20), read back by its parser.  Measured over 5
+      cells: drifted on 0, preserved on 4, both sides empty on 1.
     references: [mikrotik-aoscx-surface]
 
   ntp_servers:
-    disposition: unsupported
-    reason: >
-      Total drop on all 3 cells that populate it (1-2 servers each, none
-      surviving); the render emits no NTP line.  Target matrix declares
-      `/system/ntp-server` unsupported.  Time sync must be re-authored on the
-      AOS-CX side — worth doing early, because SNMPv3 and log correlation
-      both depend on it.
+    disposition: good
+    note: >
+      The mikrotik_routeros parser reads the NTP servers, and the
+      aruba_aoscx renderer writes `ntp server <host>` with `ntp enable`
+      (since 2026-11-20), read back by its parser.  Measured over 5
+      cells: drifted on 0, preserved on 3, both sides empty on 2.
     references: [mikrotik-aoscx-surface]
 
   timezone:

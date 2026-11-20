@@ -5,6 +5,9 @@
 
 > **Update 2026-10-20 — the AOS-CX render now writes a VLAN interface for an address held on a VLAN record, and its matrix no longer declares `/vlans/vlan/ipv4/address/ip` lossy.**  Where a VLAN carries an address and the tree has no interface for it in any spelling, the render writes `interface vlan <N>` for it (`synthesize_svis_from_vlan_l3`).  No measurement of this pair moved: no VLAN record of it carries an address.  Sentences below that quote the lossy declaration, or say the render never writes an SVI from the VLAN record, describe the render before that change.  Current dispositions are in `tests/fixtures/cross_vendor_expectations/mikrotik_routeros__aruba_aoscx.yaml`.
 
+<!-- aoscx-management-plane -->
+> **Update 2026-11-20 — AOS-CX reads and writes its domain, resolvers and time servers.**  This page was measured when the aruba_aoscx renderer wrote no `ip dns domain-name`, `ip dns server-address` or `ntp server` line.  It now writes each (six resolvers and eight time servers at most, a value AOS-CX does not take left out under a `! review:` line), and the three keys are measured again: `domain` unsupported (none of the 5 cells states one); `dns_servers` good (preserved on 4, both sides empty on 1 of 5 cells); `ntp_servers` good (preserved on 3, both sides empty on 2 of 5 cells).  The sections below for these keys keep the measurement of their date; `tests/fixtures/cross_vendor_expectations/mikrotik_routeros__aruba_aoscx.yaml` holds the current one.
+
 Cached measurement backing
 `tests/fixtures/cross_vendor_expectations/mikrotik_routeros__aruba_aoscx.yaml`.
 

@@ -14,7 +14,7 @@
 # only the MECHANISM prose for a loss the corpus exhibits.
 #
 # Measured: 7 fixture cells, 0 render errors, 0 re-parse errors.
-# Dispositions: {'unsupported': 13, 'good': 15, 'lossy': 17, 'not_applicable': 1}
+# Dispositions: {'unsupported': 10, 'good': 18, 'lossy': 17, 'not_applicable': 1}
 #
 # Schema spec: tests/fixtures/cross_vendor_expectations/README.md
 # Vendor reference cache: docs/vendor-references/aruba_aoscx_to_dell_os10/
@@ -76,22 +76,21 @@ per_field_expectation:
     references: [aoscx-os10-surface]
 
   dns_servers:
-    disposition: unsupported
-    reason: >
-      The dell_os10 renderer writes `ip name-server <ip>` (since
-      2026-11-12), read back by its parser; the aruba_aoscx matrix
-      declares `/system/dns-server` unsupported, and no committed input
-      of the pair states a name server.  Measured over 7 cells: drifted
-      on 0, preserved on 0, both sides empty on 7.
+    disposition: good
+    note: >
+      The aruba_aoscx parser reads `ip dns server-address <address>` of
+      the `default` VRF, in order (since 2026-11-20), and the dell_os10
+      renderer writes the resolvers it is given.  Measured over 7 cells:
+      drifted on 0, preserved on 1, both sides empty on 6.
     references: [aoscx-os10-surface]
 
   domain:
-    disposition: unsupported
-    reason: >
-      The dell_os10 renderer writes `ip domain-name <name>` (since
-      2026-11-12), read back by its parser; the aruba_aoscx matrix
-      declares `/system/domain` unsupported, and no committed input of
-      the pair states a domain.  Measured over 7 cells: drifted on 0,
+    disposition: good
+    note: >
+      The aruba_aoscx parser reads `ip dns domain-name <name>` of the
+      `default` VRF (since 2026-11-20), and the dell_os10 matrix
+      declares `/system/domain` supported; no committed input of the
+      pair states a domain.  Measured over 7 cells: drifted on 0,
       preserved on 0, both sides empty on 7.
     references: [aoscx-os10-surface]
 
@@ -272,13 +271,13 @@ per_field_expectation:
     references: [aoscx-os10-surface]
 
   ntp_servers:
-    disposition: unsupported
-    reason: >
-      The dell_os10 renderer writes `ntp server <host>` (since
-      2026-11-12), read back by its parser; the aruba_aoscx matrix
-      declares `/system/ntp-server` unsupported, and no committed input
-      of the pair states an NTP server.  Measured over 7 cells: drifted
-      on 0, preserved on 0, both sides empty on 7.
+    disposition: good
+    note: >
+      The aruba_aoscx parser reads the time servers the switch polls
+      (`ntp server <host>` where `ntp enable` is stated and the client's
+      VRF is `default`) (since 2026-11-20), and the dell_os10 renderer
+      writes the NTP servers it is given.  Measured over 7 cells:
+      drifted on 0, preserved on 1, both sides empty on 6.
     references: [aoscx-os10-surface]
 
   radius_servers:

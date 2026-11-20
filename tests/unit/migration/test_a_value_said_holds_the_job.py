@@ -178,7 +178,7 @@ def _jobs(target: str) -> list[tuple[str, str, Any]]:
 #: refuses is seen here.
 _SAID: dict[str, int] = {
     "arista_eos": 39,
-    "aruba_aoscx": 18,
+    "aruba_aoscx": 24,
     "aruba_aoss": 20,
     "cisco_iosxe": 0,
     "cisco_iosxe_cli": 42,

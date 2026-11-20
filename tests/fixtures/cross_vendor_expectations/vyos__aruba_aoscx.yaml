@@ -48,9 +48,9 @@ meta:
     routes, VRF and local accounts.  Hostname, the full interface inventory
     with its IPv4/IPv6 addressing, descriptions, MTU and admin state, static
     routes (including metrics and IPv6), VRF names, SNMP v2c scalars and the
-    VXLAN VLAN-to-VNI binding all survive.  What does not is the whole
-    management-plane triad — domain, name-servers and NTP are dropped
-    outright — plus the LACP bundle's identity and mode, any local account
+    VXLAN VLAN-to-VNI binding all survive, and since 2026-11-20 so do the
+    domain, the name-servers and the NTP servers.  What does not is the
+    LACP bundle's identity and mode, any local account
     that carries no password hash, and the SNMPv3 VACM group and engineID.
     Every migrated port also arrives with an IANA type hint the source never
     asserted.
@@ -83,47 +83,30 @@ per_field_expectation:
     references: [vyos-aoscx-surface]
 
   domain:
-    disposition: unsupported
-    reason: >
-      A total drop, measured rather than inferred.  One cell populates it
-      (`scottlaird-vyos-parser.conf`, `internal.sigkill.org`) and the value
-      comes back as the empty string; the rendered AOS-CX config contains no
-      domain-name line anywhere.  vyos declares `/system/domain` SUPPORTED,
-      so the source side is not the problem — aruba_aoscx declares the same
-      path UNSUPPORTED and states why, that the render emits no system
-      domain-name and `intent.domain` is dropped on migration.
-      Recorded `unsupported` rather than `lossy` because the value does not
-      degrade, it vanishes, and the target has no grammar it lands in (#436).
-      Re-enter the DNS domain on the AOS-CX side by hand.
+    disposition: good
+    note: >
+      The vyos parser reads the domain, and the aruba_aoscx renderer
+      writes `ip dns domain-name <name>` (since 2026-11-20), read back
+      by its parser.  Measured over 13 cells: drifted on 0, preserved on
+      1, both sides empty on 12.
     references: [vyos-aoscx-surface]
 
   dns_servers:
-    disposition: unsupported
-    reason: >
-      Same shape as `domain`, measured on the same single cell that populates
-      it: all 3 name-servers on `scottlaird-vyos-parser.conf` come back as an
-      empty list and the render emits no name-server config at all.  vyos
-      declares `/system/dns-server` SUPPORTED; aruba_aoscx declares it
-      UNSUPPORTED.  A vanished record is not lossy (#436), so this is
-      `unsupported`, not a warning.
-      Thin coverage — one cell — but the target-side declaration is
-      unambiguous and the render confirms it.  Re-author resolvers on the
-      target.
+    disposition: good
+    note: >
+      The vyos parser reads the resolvers, and the aruba_aoscx renderer
+      writes `ip dns server-address <address>` (since 2026-11-20), read
+      back by its parser.  Measured over 13 cells: drifted on 0,
+      preserved on 1, both sides empty on 12.
     references: [vyos-aoscx-surface]
 
   ntp_servers:
-    disposition: unsupported
-    reason: >
-      The widest single loss on this pair.  12 of 13 cells carry NTP servers
-      and EVERY one of them arrives as an empty list — pool servers on ten
-      cells, the VyOS project servers on one, and a mixed pool + internal
-      10.1.0.238/.239 pair on `scottlaird-vyos-parser.conf`.  The rendered
-      AOS-CX config contains no NTP stanza on any cell.
-      vyos declares `/system/ntp-server` SUPPORTED; aruba_aoscx declares it
-      UNSUPPORTED, stating that the render emits no NTP config and
-      `intent.ntp_servers` are dropped on migration.  `unsupported` and not
-      `lossy` because the records vanish outright (#436) — and time sync is
-      not something to discover is missing after cutover.
+    disposition: good
+    note: >
+      The vyos parser reads the NTP servers, and the aruba_aoscx
+      renderer writes `ntp server <host>` with `ntp enable` (since
+      2026-11-20), read back by its parser.  Measured over 13 cells:
+      drifted on 0, preserved on 12, both sides empty on 1.
     references: [vyos-aoscx-surface]
 
   timezone:

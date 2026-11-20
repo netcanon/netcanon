@@ -52,8 +52,9 @@ meta:
     bindings.  Hostname, the interface inventory, per-interface description
     / admin-state / MTU / IPv6 addressing, VLAN IDs and names, SNMP
     scalars, VNI bindings, VRF names and the anycast gateway MAC all
-    survive.  What does not is every system-service scalar (domain, DNS,
-    NTP, syslog, DHCP pools, SNMP trap hosts), VRF-bound static routes,
+    survive, and since 2026-11-20 so do the domain, the resolvers and the
+    time servers.  What does not is the syslog servers, DHCP pools and SNMP
+    trap hosts, VRF-bound static routes,
     VLAN port membership, LACP mode, and any local account that carries no
     password.
   certainty: medium
@@ -68,14 +69,14 @@ meta:
 
 per_field_expectation:
 
-  # -- Tier 1 -- system-service scalars the AOS-CX render drops -------------
+  # -- Tier 1 -- system-service scalars ------------------------------------
   #
-  # These are TARGET-side drops, not source-side gaps.  arista_eos declares
-  # dns_servers / ntp_servers / syslog_servers / dhcp_servers SUPPORTED and
-  # populates them in the corpus; aruba_aoscx declares each one unsupported
-  # at the exact path and emits nothing.  That is the opposite shape from
-  # the reverse pair, where the same fields were `not_applicable` because
-  # AOS-CX-as-source never emitted them.  Every one of these must be
+  # arista_eos declares dns_servers / ntp_servers / syslog_servers /
+  # dhcp_servers SUPPORTED and populates them in the corpus.  Since
+  # 2026-11-20 the AOS-CX render writes the domain, the resolvers and the
+  # time servers (measured below).  The syslog servers and DHCP pools are
+  # still TARGET-side drops, not source-side gaps: aruba_aoscx declares each
+  # unsupported at the exact path and emits nothing, and they must be
   # re-authored by hand on the target.
 
   hostname:
@@ -84,36 +85,30 @@ per_field_expectation:
     references: [arista-aoscx-surface]
 
   domain:
-    disposition: unsupported
-    reason: >
-      Total drop, verified in the round-trip: a source domain of
-      `lab.local` re-parses as the empty string, on both of the 2 cells that
-      set one.  aruba_aoscx declares `/system/domain` unsupported — the
-      render emits no `domain-name` line at all, so nothing degrades, the
-      value simply is not there.  Recorded `unsupported` rather than `lossy`
-      because a vanished value is not lossy (#436).  Re-author the domain
-      name on the target.
+    disposition: good
+    note: >
+      The arista_eos parser reads the domain, and the aruba_aoscx
+      renderer writes `ip dns domain-name <name>` (since 2026-11-20),
+      read back by its parser.  Measured over 8 cells: drifted on 0,
+      preserved on 3, both sides empty on 5.
     references: [arista-aoscx-surface]
 
   dns_servers:
-    disposition: unsupported
-    reason: >
-      Total drop on all 4 cells that populate it — two name-servers in, an
-      empty list out.  aruba_aoscx declares `/system/dns-server` unsupported
-      and the render emits no name-server config.  arista_eos declares the
-      field SUPPORTED, so this is a real migration loss rather than a
-      modelling gap on either side: capture the resolver list from the
-      source config and re-author it on the AOS-CX side.
+    disposition: good
+    note: >
+      The arista_eos parser reads the resolvers, and the aruba_aoscx
+      renderer writes `ip dns server-address <address>` (since
+      2026-11-20), read back by its parser.  Measured over 8 cells:
+      drifted on 0, preserved on 2, both sides empty on 6.
     references: [arista-aoscx-surface]
 
   ntp_servers:
-    disposition: unsupported
-    reason: >
-      Same shape as `dns_servers`: total drop on all 4 populated cells,
-      aruba_aoscx declares `/system/ntp-server` unsupported and renders no
-      NTP config.  Time sync will be unconfigured on the target from the
-      moment of cutover — re-author `ntp server <host>` before handing the
-      box over, or certificate and log correlation will drift.
+    disposition: good
+    note: >
+      The arista_eos parser reads the NTP servers, and the aruba_aoscx
+      renderer writes `ntp server <host>` with `ntp enable` (since
+      2026-11-20), read back by its parser.  Measured over 8 cells:
+      drifted on 0, preserved on 2, both sides empty on 6.
     references: [arista-aoscx-surface]
 
   syslog_servers:

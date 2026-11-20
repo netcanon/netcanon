@@ -2,6 +2,9 @@
 
 > **Update 2026-10-20 — the IOS-XE render no longer writes a second VLAN interface beside an AOS-CX `interface vlan <N>`.**  `synthesize_svis_from_vlan_l3` now recognises a VLAN interface however a codec spells it (`Vlan10`, `vlan10`, `vlan 10`), so a VLAN whose address is already on `interface vlan 101` gets no `interface Vlan101` as well.  That duplicate carried the VLAN's address on two interfaces, the second without the first's description or shutdown.  Measured after the change: `mgmt` is not rendered, so five cells drift by one interface record (9 -> 8 on two, 18 -> 17, 42 -> 41, 13 -> 12), and the other two now align record by record, which shows the active gateway lost on the address it belongs to (`vlan 1` on `canu_csm17_spine001_ipv6_vrf`).  What is said below of the synthesized `Vlan101` / `Vlan102`, and the interface counts, describe the render before that change.  Current dispositions are in `tests/fixtures/cross_vendor_expectations/aruba_aoscx__cisco_iosxe_cli.yaml`.
 
+<!-- aoscx-management-plane -->
+> **Update 2026-11-20 — AOS-CX reads and writes its domain, resolvers and time servers.**  This page was measured when the aruba_aoscx parser read no `ip dns domain-name`, `ip dns server-address` or `ntp server` line.  It now reads each of the `default` VRF (a time server only where `ntp enable` is stated, a server of another VRF left out and counted in a row), and the three keys are measured again: `domain` good (none of the 7 cells states one); `dns_servers` good (preserved on 1, both sides empty on 6 of 7 cells); `ntp_servers` good (preserved on 1, both sides empty on 6 of 7 cells).  The sections below for these keys keep the measurement of their date; `tests/fixtures/cross_vendor_expectations/aruba_aoscx__cisco_iosxe_cli.yaml` holds the current one.
+
 Cached measurement backing
 `tests/fixtures/cross_vendor_expectations/aruba_aoscx__cisco_iosxe_cli.yaml`.
 

@@ -72,8 +72,9 @@ per_field_expectation:
 
   # -- Tier 1 -- system scalars ---------------------------------------------
   #
-  # aruba_aoscx declares `/system/domain`, `/system/dns-server`,
-  # `/system/ntp-server`, `/system/syslog-server`, `/system/timezone` and
+  # Since 2026-11-20 the aruba_aoscx parser reads the domain, the
+  # resolvers and the time servers, measured below.  It declares
+  # `/system/syslog-server`, `/system/timezone` and
   # `/dhcp-servers/pool` unsupported at the exact path — as SOURCE it never
   # emits them.  The split below is NOT cosmetic: where opnsense declares the
   # field supported the gap is one-sided and re-authoring on the target will
@@ -90,34 +91,34 @@ per_field_expectation:
     references: [aoscx-opnsense-surface]
 
   domain:
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap: aruba_aoscx declares `/system/domain` unsupported, so
-      the source intent never carries a domain for this pair to migrate.
-      opnsense declares the field SUPPORTED, so setting `<system><domain>` on
-      the target by hand will stick.
+      The aruba_aoscx parser reads `ip dns domain-name <name>` of the
+      `default` VRF (since 2026-11-20), and the opnsense matrix declares
+      `/system/domain` supported; no committed input of the pair states
+      a domain.  Measured over 7 cells: drifted on 0, preserved on 0,
+      both sides empty on 7.
     references: [aoscx-opnsense-surface]
 
   dns_servers:
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap, same shape as `domain`: aruba_aoscx declares
-      `/system/dns-server` unsupported while opnsense declares it supported.
-      Re-author the resolvers on the OPNsense side at cutover.
+      The aruba_aoscx parser reads `ip dns server-address <address>` of
+      the `default` VRF, in order (since 2026-11-20), and the opnsense
+      renderer writes the resolvers it is given.  Measured over 7 cells:
+      drifted on 0, preserved on 1, both sides empty on 6.
     references: [aoscx-opnsense-surface]
 
   ntp_servers:
     disposition: unsupported
     reason: >
-      A symmetric gap, not a source-side one, and that is why it is recorded
-      differently from `dns_servers`.  aruba_aoscx declares
-      `/system/ntp-server` unsupported so nothing is emitted, and opnsense
-      declares the same path unsupported with the render behaviour stated
-      plainly: "Render emits no <system><timeservers>; intent.ntp_servers are
-      dropped on migration."  Nothing measurable happens on any of the 7 cells
-      because the field is empty on both sides throughout — this disposition
-      rests on the two declarations, not on an observed drop.  Configure NTP
-      on the OPNsense box outside the migration path.
+      The aruba_aoscx parser reads the time servers the switch polls
+      (`ntp server <host>` where `ntp enable` is stated and the client's
+      VRF is `default`) (since 2026-11-20); the opnsense matrix declares
+      `/system/ntp-server` unsupported, its renderer writes no time
+      server, and the value is dropped under the cross-vendor banner.
+      Measured over 7 cells: drifted on 1, preserved on 0, both sides
+      empty on 6.
     references: [aoscx-opnsense-surface]
 
   timezone:

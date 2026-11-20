@@ -50,8 +50,9 @@ meta:
     inventory with its descriptions, admin state, IPv4/IPv6 addressing and
     MTU, VLAN IDs and names, gateway-bearing static routes, SNMP community /
     location / contact and admin usernames all survive.  What does not is
-    every system service the AOS-CX render does not emit (DNS, NTP, domain,
-    DHCP pools, SNMP trap receivers, RADIUS), the LACP bundles unless their
+    every system service the AOS-CX render does not emit (DHCP pools, SNMP
+    trap receivers, RADIUS; DNS, NTP and the domain arrive since
+    2026-11-20), the LACP bundles unless their
     names end in digits, and every credential.
   certainty: medium
   references:
@@ -82,38 +83,30 @@ per_field_expectation:
     references: [fgt-aoscx-surface]
 
   domain:
-    disposition: unsupported
-    reason: >
-      Total drop, measured on the one cell that carries a domain name
-      (`example.test` -> empty).  aruba_aoscx declares `/system/domain`
-      unsupported — the render emits no system domain-name line — so nothing
-      about re-authoring the source config helps; set the domain on the switch
-      by hand after cutover.  Worth noting for whoever next reads the
-      matrices: fortigate_cli declares NOTHING for this path (neither
-      supported, lossy nor unsupported) while its parser demonstrably
-      populates it.  That is a source-side matrix under-declaration, left for
-      a codec change rather than fixed here.
+    disposition: good
+    note: >
+      The fortigate_cli parser reads the domain, and the aruba_aoscx
+      renderer writes `ip dns domain-name <name>` (since 2026-11-20),
+      read back by its parser.  Measured over 4 cells: drifted on 0,
+      preserved on 1, both sides empty on 3.
     references: [fgt-aoscx-surface]
 
   dns_servers:
-    disposition: unsupported
-    reason: >
-      Total drop on all 4 cells — both configured name servers vanish on every
-      one of them.  fortigate_cli declares `/system/dns-server` SUPPORTED and
-      aruba_aoscx declares it unsupported, so this is squarely a target-side
-      drop.  Name servers must be configured on the switch by hand; nothing in
-      the migration carries them.
+    disposition: good
+    note: >
+      The fortigate_cli parser reads the resolvers, and the aruba_aoscx
+      renderer writes `ip dns server-address <address>` (since
+      2026-11-20), read back by its parser.  Measured over 4 cells:
+      drifted on 0, preserved on 4, both sides empty on 0.
     references: [fgt-aoscx-surface]
 
   ntp_servers:
-    disposition: unsupported
-    reason: >
-      Same shape as `dns_servers`, one cell smaller: the single cell that
-      configures NTP loses both servers, the other three carry none.
-      aruba_aoscx declares `/system/ntp-server` unsupported (the render emits
-      no NTP config).  Re-author time sources on the target — a switch with no
-      NTP will still forward traffic, so this failure is silent until log
-      timestamps are needed.
+    disposition: good
+    note: >
+      The fortigate_cli parser reads the NTP servers, and the
+      aruba_aoscx renderer writes `ntp server <host>` with `ntp enable`
+      (since 2026-11-20), read back by its parser.  Measured over 4
+      cells: drifted on 0, preserved on 1, both sides empty on 3.
     references: [fgt-aoscx-surface]
 
   timezone:

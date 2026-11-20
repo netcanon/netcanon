@@ -49,6 +49,27 @@ distributed gateway), and VXLAN L2VNI bindings.
   switch's default route.  Look for one in an old output.  A
   route that discards is left out and said (see Common gotchas).
 - VRFs — name (a bare `vrf <name>` stanza in v1)
+- The domain, the resolvers and the time servers — `ip dns
+  domain-name <name>`, `ip dns server-address <address>` and `ntp
+  server <host>` of the `default` VRF, read and written (HPE's AOS-CX
+  command reference; the pages are cited in
+  `netcanon/migration/codecs/aruba_aoscx/management_plane.py`).  The
+  NTP client "is disabled by default", so a time server is read only
+  where `ntp enable` is stated, and is otherwise left out and said
+  (`disabled: ntp server`).  A server of another VRF (`ip dns
+  server-address <address> vrf <name>`, every server under `ntp vrf
+  <name>`) is left out and counted in a row: the tree holds no
+  server's VRF.  A domain that a `default`-VRF `ip dns domain-list`
+  overrides is not read (HPE: with a domain list "the domain name
+  defined with this command is ignored").  A time server's poll
+  options are not kept, and its `key` and `prefer` are said in a row.
+  As a target, AOS-CX takes six resolvers, each by its address, and
+  eight time servers (HPE's "up to six" and "up to eight"); what it is
+  not given is a `! review:` line, and the job is `partial`.  ⚠️ Up to
+  0.7.7 none of the three was read or written: an AOS-CX config's
+  domain, resolvers and time servers were rows of the sections not
+  translated, and a tree from another platform lost them onto AOS-CX
+  under the unsupported banner.
 
 [Tier 2](../CAPABILITIES.md#tier-2--translatable-with-caveats) —
 translatable with caveats:
@@ -70,8 +91,9 @@ translatable with caveats:
   takes another number is not established.
 
 > **Management-plane caveat.**  When AOS-CX is the **target**, the
-> codec renders no `ip domain-name` / `ip dns` / `ntp server` /
-> `logging` / `dhcp-server` / `radius-server` config — those surfaces
+> codec renders no `logging` / `dhcp-server` / `radius-server` config
+> (the domain, the resolvers and the time servers are written; see
+> above) — those surfaces
 > are declared `unsupported` (the live validation report flags the
 > loss rather than reporting `severity: ok`).  See
 > [What we don't do](#what-we-dont-do).
@@ -136,7 +158,7 @@ in v1 (parity with the NX-OS / IOS-XE IPv6-anycast deferral).
   ip` line is omitted on render (the VLAN↔VNI bindings still emit).
 - **`/system/raw-sections/version-banner`** — the `!Version
   ArubaOS-CX <release>` banner + management-plane service footer
-  (`ssh server`, `https-server`, `clock`, `ntp`, `spanning-tree`) is
+  (`ssh server`, `https-server`, `clock`, `spanning-tree`) is
   discarded on parse; a synthesised banner is emitted on render.
 - **`/interfaces/interface/{dhcp-client,dhcp-client-v6}`** — the codec
   reads and writes no DHCP client, IPv4 or IPv6: the interface is
@@ -148,9 +170,10 @@ in v1 (parity with the NX-OS / IOS-XE IPv6-anycast deferral).
 **Surfaces AOS-CX render drops** (declared `unsupported` so the loss
 is visible, not silent):
 
-- **Management plane** — `domain`, `timezone`, DNS / NTP / syslog
-  servers, DHCP server pools, RADIUS servers (host + secret), SNMP
-  trap-hosts (`snmp-server host`)
+- **Management plane** — `timezone`, syslog servers, DHCP server
+  pools, RADIUS servers (host + secret), SNMP trap-hosts
+  (`snmp-server host`).  The domain, the resolvers and the time
+  servers are translated (see What translates well).
 - **VRF detail** — VRF description, route-distinguisher and
   route-target (these live under the deferred `evpn` / `router bgp`
   blocks; only the bare `vrf <name>` is wired)
@@ -181,13 +204,15 @@ Deliberately deferred to [Tier
 Every line in column 0 that no reader of the parser takes and no
 Tier-3 pattern names is a row of the job's Tier-3 list: its command
 word, and the word after it where that says which command it is
-(`vsx`, `evpn`, `ntp server`, `ip dns`, `ip prefix-list`, `ssh
-server`, `spanning-tree priority`, `tacacs-server host`, `apply
-access-list`, `router vrrp`), never a value; one row a kind, however
+(`vsx`, `evpn`, `ip dns`, `ip prefix-list`, `ssh server`,
+`spanning-tree priority`, `tacacs-server host`, `apply access-list`,
+`router vrrp`), never a value; one row a kind, however
 many lines it has.  A `logging` line's row is the word alone, since
 AOS-CX takes a syslog server's host name right after it.  That
 includes the forms of a command the parser
-reads only in one form or only once: a `vlan` line of a list, a range
+reads only in one form or only once: an `ntp server` line with a
+tail HPE does not list, an `ip dns` line of another VRF's domain or
+of a host, a `vlan` line of a list, a range
 or an id no switch has (`vlan 10,20`, `vlan 5000`), a `vrf` line with
 more than a name, an `snmpv3 user` line with no `auth`, a `user` line
 with no `password`, a second `hostname`, `snmp-server community`,
@@ -551,9 +576,13 @@ translate it again from `show running-config` as the switch prints it.
   ProVision (16.x, the `aruba_aoss` codec) are different NOSes — the
   `!Version ArubaOS-CX` banner is the probe discriminator.  Pick the
   right vendor in the target dropdown.
-- **Management services don't carry.**  DNS / NTP / syslog / DHCP /
-  RADIUS / domain / timezone are render-dropped on an AOS-CX target —
-  the validation panel flags each; re-apply them on the device.
+- **Most management services don't carry.**  Syslog / DHCP / RADIUS
+  / timezone are render-dropped on an AOS-CX target — the validation
+  panel flags each; re-apply them on the device.  The domain, the
+  resolvers and the time servers carry, in the `default` VRF only.
+  An AOS-CX switch often reaches its servers in the `mgmt` VRF, and
+  each such server is left out and counted in a row; re-create it on
+  the target in its management VRF.
 
 ## See also
 

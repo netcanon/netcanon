@@ -60,10 +60,10 @@ meta:
 
 per_field_expectation:
 
-  # -- Tier 1 -- scalars the AOS-CX parser does not produce at all -----------
+  # -- Tier 1 -- system scalars ----------------------------------------------
   #
-  # AOS-CX declares `/system/domain`, `/system/dns-server`,
-  # `/system/ntp-server`, `/system/syslog-server`, `/dhcp-servers/pool` and the
+  # Since 2026-11-20 the AOS-CX parser reads the domain, the resolvers
+  # and the time servers, measured below.  AOS-CX declares `/system/syslog-server`, `/dhcp-servers/pool` and the
   # `/radius-servers/server/*` children UNSUPPORTED at the exact path — as
   # SOURCE it never emits them.  Most are `not_applicable` (a source-side gap).
   # `timezone` and `syslog_servers` are NOT: fortigate_cli declares those
@@ -81,29 +81,32 @@ per_field_expectation:
     references: [aoscx-fortigate-surface]
 
   domain:
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap: aruba_aoscx declares `/system/domain` unsupported, so
-      the source intent never carries a domain for this pair to migrate.
-      fortigate_cli declares nothing for the field either, so this is not a
-      FortiGate limitation being reported — there is simply no data.
+      The aruba_aoscx parser reads `ip dns domain-name <name>` of the
+      `default` VRF (since 2026-11-20), and the fortigate_cli matrix
+      declares `/system/domain` supported; no committed input of the
+      pair states a domain.  Measured over 7 cells: drifted on 0,
+      preserved on 0, both sides empty on 7.
     references: [aoscx-fortigate-surface]
 
   dns_servers:
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap: aruba_aoscx declares `/system/dns-server` unsupported,
-      so nothing reaches the target.  fortigate_cli declares the field
-      SUPPORTED, so re-authoring resolvers under `config system dns` on the
-      FortiGate will stick — worth doing by hand as part of the cutover.
+      The aruba_aoscx parser reads `ip dns server-address <address>` of
+      the `default` VRF, in order (since 2026-11-20), and the
+      fortigate_cli renderer writes the resolvers it is given.  Measured
+      over 7 cells: drifted on 0, preserved on 1, both sides empty on 6.
     references: [aoscx-fortigate-surface]
 
   ntp_servers:
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap, same shape as `dns_servers`: aruba_aoscx declares
-      `/system/ntp-server` unsupported while fortigate_cli supports the field.
-      Re-author NTP peers on the target.
+      The aruba_aoscx parser reads the time servers the switch polls
+      (`ntp server <host>` where `ntp enable` is stated and the client's
+      VRF is `default`) (since 2026-11-20), and the fortigate_cli
+      renderer writes the NTP servers it is given.  Measured over 7
+      cells: drifted on 0, preserved on 1, both sides empty on 6.
     references: [aoscx-fortigate-surface]
 
   timezone:

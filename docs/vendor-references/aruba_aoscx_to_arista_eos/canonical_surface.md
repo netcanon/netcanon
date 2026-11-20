@@ -4,6 +4,9 @@
 
 > **Update 2026-11-11 — the EOS parser reads a header written as a type and its number apart as one interface.**  `interface lag 1` and `interface loopback 0` are now `lag1` and `loopback0` on read-back, where before such a header opened no stanza.  On two cells the interface records now line up, and on those description, admin state, MTU and IPv6 arrive intact, so the YAML declares those four `good`.  The table below is the 2026-08-25 measurement.
 
+<!-- aoscx-management-plane -->
+> **Update 2026-11-20 — AOS-CX reads and writes its domain, resolvers and time servers.**  This page was measured when the aruba_aoscx parser read no `ip dns domain-name`, `ip dns server-address` or `ntp server` line.  It now reads each of the `default` VRF (a time server only where `ntp enable` is stated, a server of another VRF left out and counted in a row), and the three keys are measured again: `domain` good (none of the 7 cells states one); `dns_servers` good (preserved on 1, both sides empty on 6 of 7 cells); `ntp_servers` good (preserved on 1, both sides empty on 6 of 7 cells).  The sections below for these keys keep the measurement of their date; `tests/fixtures/cross_vendor_expectations/aruba_aoscx__arista_eos.yaml` holds the current one.
+
 Cached measurement backing
 `tests/fixtures/cross_vendor_expectations/aruba_aoscx__arista_eos.yaml`.
 

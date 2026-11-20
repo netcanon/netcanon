@@ -89,30 +89,34 @@ per_field_expectation:
   domain:
     disposition: unsupported
     reason: >
-      Symmetric declared gap: aruba_aoscx and cisco_iosxe BOTH declare
-      `/system/domain` unsupported, and no committed cell populates it, so
-      there is no observed round-trip behind this — it rests on the two
-      declarations.  Stated as `unsupported` rather than `not_applicable`
-      because the gap is on both sides: re-authoring a domain name on the
-      target would not survive this codec either.
+      The aruba_aoscx parser reads `ip dns domain-name <name>` of the
+      `default` VRF (since 2026-11-20); the cisco_iosxe matrix declares
+      `/system/domain` unsupported, and no committed input of the pair
+      states a domain.  Measured over 7 cells: drifted on 0, preserved
+      on 0, both sides empty on 7.
     references: [aoscx-iosxe-surface]
 
   dns_servers:
     disposition: unsupported
     reason: >
-      Symmetric declared gap, same shape as `domain`: both codecs declare
-      `/system/dns-server` unsupported and the field is empty on all 7 cells.
-      The target reason is explicit — the stub render emits no
-      `<system><dns>` element.  Configure name-servers out of band.
+      The aruba_aoscx parser reads `ip dns server-address <address>` of
+      the `default` VRF, in order (since 2026-11-20); the cisco_iosxe
+      matrix declares `/system/dns-server` unsupported, its renderer
+      writes no resolver, and the value is dropped under the
+      cross-vendor banner.  Measured over 7 cells: drifted on 1,
+      preserved on 0, both sides empty on 6.
     references: [aoscx-iosxe-surface]
 
   ntp_servers:
     disposition: unsupported
     reason: >
-      Symmetric declared gap: both codecs declare `/system/ntp-server`
-      unsupported; empty on all 7 cells.  The stub render emits no
-      `<system><ntp>` element, so even a source that carried NTP servers
-      would not get them across.
+      The aruba_aoscx parser reads the time servers the switch polls
+      (`ntp server <host>` where `ntp enable` is stated and the client's
+      VRF is `default`) (since 2026-11-20); the cisco_iosxe matrix
+      declares `/system/ntp-server` unsupported, its renderer writes no
+      time server, and the value is dropped under the cross-vendor
+      banner.  Measured over 7 cells: drifted on 1, preserved on 0, both
+      sides empty on 6.
     references: [aoscx-iosxe-surface]
 
   timezone:

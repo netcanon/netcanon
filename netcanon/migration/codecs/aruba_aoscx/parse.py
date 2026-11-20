@@ -71,6 +71,10 @@ see ``docs/fixture-research-2015/11-aruba_aoscx.md``:
   opaque ``source_interface`` field).  A VTEP that is down (it says
   ``shutdown``, or no ``no shutdown``) carries none of its VNIs: it
   is left out, with them, and said in a ``shutdown:`` row.
+* The domain, the DNS resolvers and the NTP servers of the ``default``
+  VRF (``ip dns domain-name``, ``ip dns server-address``, ``ntp
+  server`` with ``ntp enable``): :mod:`.management_plane`, which says
+  what is left out and why.
 
 Deferred to later phases (parse-and-ignore in v1): the per-VLAN L2VNI
 RD / route-target (``evpn / vlan N / rd auto / route-target ...`` —
@@ -79,8 +83,8 @@ symmetric-IRB L3VNI (``vni N / vrf <name>``), VSX (incl. the LAG
 ``multi-chassis`` flag), and the Tier-3 protocol / ACL / QoS blocks.
 A line in column 0 that none of these readers takes is a row of
 ``dropped_tier3_sections`` (:func:`_rows_for_what_no_reader_takes`):
-``evpn``, ``vsx``, ``ntp server``, ``ssh server``, ``spanning-tree``,
-``apply access-list``, a second ``hostname``.
+``evpn``, ``vsx``, ``ssh server``, ``spanning-tree``, ``apply
+access-list``, ``logging``, a second ``hostname``.
 """
 
 from __future__ import annotations
@@ -128,6 +132,7 @@ from .._input_shape import detect_input_shape
 from .._scanner import Body, first_flat_stanza, scan_stanzas, without_text_bodies
 from ..base import ParseError
 from . import port_names as _port_names
+from .management_plane import read_management_plane
 
 logger = logging.getLogger(__name__)
 
@@ -610,9 +615,13 @@ def _refuse_a_flat_text(raw: str) -> None:
 #: counted in a row for the routes that are not held
 #: (:func:`_routes_not_held_rows`).  The readers that read one line of
 #: a kind are :data:`_READ_ONCE`, and the local users are read one
-#: line a name (:func:`_rows_for_what_no_reader_takes`).  A reader that
-#: is added to the parse is added to one of them, and the other way
-#: round.
+#: line a name (:func:`_rows_for_what_no_reader_takes`).  The lines of
+#: the management plane are read with the whole text in view (a time
+#: server is the tree's only where the client is enabled, a domain only
+#: where no domain list overrides it), and are the lines
+#: :func:`.management_plane.read_management_plane` says it took.  A
+#: reader that is added to the parse is added to one of them, and the
+#: other way round.
 _TOP_LEVEL_READERS: tuple[Callable[[str], object], ...] = (
     _IFACE_RE.match,
     _VRF_DECL_RE.match,
@@ -679,7 +688,9 @@ def _line_at(raw: str, start: int) -> str:
     return raw[start : end if end != -1 else len(raw)].splitlines()[0]
 
 
-def _rows_for_what_no_reader_takes(raw: str) -> list[str]:
+def _rows_for_what_no_reader_takes(
+    raw: str, management: set[str] | None = None,
+) -> list[str]:
     """The rows of ``dropped_tier3_sections`` for the lines in column
     0 that nothing translates.
 
@@ -717,11 +728,16 @@ def _rows_for_what_no_reader_takes(raw: str) -> list[str]:
             (:func:`without_banner_bodies`) and before any stanza is
             taken out of it, so that a line has the number it has in
             the text that was pasted.
+        management: The lines the management plane's reader took of
+            *raw* (:attr:`.management_plane.Read.taken`); read here
+            where not given.
 
     Returns:
         The rows, in the order their lines come; the row that counts
         lines with no known command word last.
     """
+    if management is None:
+        management = read_management_plane(raw).taken
     once: dict[str, int] = {}
     for read in _READ_ONCE:
         m = read(raw)
@@ -745,7 +761,7 @@ def _rows_for_what_no_reader_takes(raw: str) -> list[str]:
                 return False
             users.add(user.group(1))
             return True
-        if any(reader(line) for reader in _TOP_LEVEL_READERS):
+        if line in management or any(reader(line) for reader in _TOP_LEVEL_READERS):
             return True
         return is_an_aoscx_section_line(line)
 
@@ -789,10 +805,14 @@ def parse_intent(raw: str) -> CanonicalIntent:
     # A text with no indentation is refused in words, before any
     # reader takes a stanza's body for lines of the top level.
     _refuse_a_flat_text(raw)
+    # The domain, the resolvers and the time servers, read from the
+    # lines of the top level with the whole text in view
+    # (:mod:`.management_plane`).
+    management = read_management_plane(raw)
     # Each line in column 0 that no reader below takes is a row, asked
     # before any stanza is taken out so that a row's line number is the
     # line's in the text that was pasted; the rows go after every other.
-    top_level = _rows_for_what_no_reader_takes(raw)
+    top_level = _rows_for_what_no_reader_takes(raw, management.taken)
 
     intent = CanonicalIntent(
         source_vendor="aruba_aoscx",
@@ -849,6 +869,13 @@ def parse_intent(raw: str) -> CanonicalIntent:
     # SNMP (Phase 2b) — v2c community + system-location / system-contact
     # + v3 USM users.
     intent.snmp = _parse_snmp(raw)
+
+    # The domain, the resolvers and the time servers of the ``default``
+    # VRF; a server left out is a row.
+    intent.domain = management.domain
+    intent.dns_servers = management.dns_servers
+    intent.ntp_servers = management.ntp_servers
+    intent.dropped_tier3_sections.extend(management.rows)
 
     # VXLAN (Phase 4) — L2 VLAN↔VNI bindings from the ``interface vxlan``
     # VTEP (``vni N / vlan N``) + the switch-level ``source ip``.

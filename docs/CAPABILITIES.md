@@ -805,13 +805,14 @@ undetected (see [`vendors/aruba_aoscx.md`](vendors/aruba_aoscx.md) §
 | Path | Class | Reason |
 |---|---|---|
 | `/interfaces/interface/config/type` | Lossy | No IANA ifType is declared; inferred from the name shape (`1/1/1` → ethernetCsmacd, `vlan N` → l3ipvlan, `lag N` → ieee8023adLag, `loopback N` → softwareLoopback, `mgmt` → ethernetCsmacd, `vxlan N` → tunnel).  Best-effort. |
-| `/system/raw-sections/version-banner` | Lossy | The `!Version ArubaOS-CX <release>` banner + service footer lines (`ssh server`, `https-server`, `clock`, `ntp`, `spanning-tree`, `system interface-group`) are discarded on parse and a synthesised banner is emitted on render; re-apply management-plane services on the target. |
+| `/system/raw-sections/version-banner` | Lossy | The `!Version ArubaOS-CX <release>` banner + service footer lines (`ssh server`, `https-server`, `clock`, `spanning-tree`, `system interface-group`) are discarded on parse and a synthesised banner is emitted on render; re-apply management-plane services on the target. |
 | `/local-users/user/privilege-level` | Lossy | Named `group` (administrators / operators / auditors / custom), not numeric: administrators → 15, everything else → 1.  The `password ciphertext` blob is AES-encrypted with the device key (portable same-device only); cross-vendor migration requires re-keying. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  It is written as it stands only from a config of AOS-CX.  From another platform the account is given `group administrators` at privilege 15 and `group operators` below it, chosen from the privilege level; the source's role is not carried. |
 | `/snmp/v3-user/auth-passphrase` | Lossy | Two distinct losses.  (1) AOS-CX renders SHA-1 auth / AES-128 priv only, so a stronger source algorithm is DOWNGRADED — a crypto change, not a re-key.  (2) `auth-pass ciphertext <blob>` claims the value is encrypted under this device's key, true only of a key this switch produced, so a key belonging to another agent is refused (review comment, no `snmpv3 user` line).  A source passphrase is portable and renders through `auth-pass plaintext`, which the switch encrypts itself; the parser already accepts both keywords, so the recovered form round-trips. |
 | `/vxlan-vnis/source-interface` | Lossy | AOS-CX states the VTEP source as an IPv4 *address* (`interface vxlan 1 / source ip <X>`), not an interface name (NX-OS / Arista `source-interface loopbackN`).  Stored verbatim in the opaque `source_interface` field; a cross-vendor source carrying an interface *name* has no `source ip` form so the line is omitted on render (VLAN↔VNI bindings still emit).  Set the loopback→IP mapping on the target manually. |
 | `/snmp/trap-host` | Unsupported | The `snmp-server host … trap …` trap-receiver grammar is deferred; v2c community + system-location / system-contact + v3 USM users are supported. |
 | `/routing-instances/instance/{description,route-distinguisher,rt-imports,rt-exports}` | Unsupported | The `vrf <name>` stanza is a bare name in v1; descriptions / RD / route-targets live under the deferred `evpn` / `router bgp` blocks. |
+| `/system/{domain,dns-server,ntp-server}` | Supported | `ip dns domain-name <name>`, `ip dns server-address <address>` and `ntp server <host>` of the `default` VRF are read and written (HPE, AOS-CX command reference).  A time server is read only where `ntp enable` is stated (the NTP client "is disabled by default"), and is otherwise listed as `disabled: ntp server`; a server of another VRF (`vrf <name>` on a resolver, every server under `ntp vrf <name>`) is left out and counted in a row; a domain that a `default`-VRF domain list overrides is not read; a time server's `key` and `prefer` are said in a row.  As a target AOS-CX takes six resolvers, each by its address, and eight time servers: what it is not given is a `! review:` line and the job is `partial`.  ⚠️ Up to 0.7.7 none of the three was read or written. |
 | `/routing/static-route/vrf` | Supported | A route of a VRF is `ip route <destination> <next hop> vrf <name>` (`ipv6 route` alike), and the VRF is the route's own: "If no VRF name is specified, the route is applied to the default VRF" (HPE, AOS-CX IP Routing Guide); `vrf default` is the global table.  A distance is read from `distance <n>`, as HPE's guides write it, and from the bare number this codec's renderer wrote, and is written `distance <n>`; with a VRF it is written first (no HPE page shows the two together).  The VRF's name is written as it stands, the switch's own `mgmt` included.  ⚠️ Up to 0.7.7 the parser read past `vrf <name>`: a route of a VRF, the management default route among them, was a route of the global table onto every target, AOS-CX itself included, in a job that said `completed`; a distance written `distance <n>` was lost; and the renderer left out every route of a VRF.  A route that discards (`nullroute` or `reject` where the next hop goes, HPE) has no form in the tree, and is left out, as is a route that states no next hop (a keyword where the next hop goes) and a route line the parser does not read; one `ip route:` row a kind counts them.  ⚠️ Up to 0.7.7 such a word was read as the route's interface, and the route was written onto IOS-XE and EOS as a route out an interface called `nullroute`; a route line that was not read was dropped with nothing said. |
 | `/interfaces/interface/dot1q-vlan` | Supported | AOS-CX has routed sub-interfaces (`interface 1/1/1.201` with `encapsulation dot1q 10`, HPE, on the 6300/6400 from 10.08 and the 8100, 83xx and 10000 series): the parser reads the tag, and the renderer writes it first in the stanza, onto AOS-CX from AOS-CX itself as from another vendor.  A tag statement that is not one VLAN id (`0`, `4095`, `10 20`) leaves its sub-interface out, and a row of the job says the statement.  HPE numbers a sub-interface 1 to 4,094: from another vendor a unit numbered above that goes by its tag, and one with no tag is listed and holds the job.  A LAG's sub-interface (`interface lag 1.201`, which HPE documents on an L3 LAG) is read and written the same way, and goes where its LAG goes.  A split port's (`1/1/1:1.201`) is not read as one: the classifier does not read the split port's name, and the job lists it and is `partial`.  ⚠️ Up to 0.7.7 the tag was neither read nor written, and nothing said so. |
 | `/interfaces/interface/address-beside-sub-interfaces` | Unsupported | HPE gives a port or an L3 LAG that has sub-interfaces no address of its own; an EOS or IOS-XE routed port has one beside its units.  Such an address is not written: the port's stanza has a `! review:` line that gives it, and the job is `partial`.  Which interface has sub-interfaces is read off the names (`X` beside `X.<digits>`), by the rule the walker yields this path by (`ports_with_sub_interfaces`), so the job and the output agree on any vendor's names.  ⚠️ Up to 0.7.7 the address was written on the port as it stood. |
@@ -971,7 +972,9 @@ IPv6 one).  An AOS-S time server the switch does not poll -- an SNTP
 server where SNTP has no unicast mode or `timesync` selects another
 protocol, an NTP server where NTP is not enabled or `timesync` is
 not `ntp` -- is listed as `disabled: sntp server` or `disabled: ntp
-server`.  An AOS-CX `interface vxlan` that is down (it says
+server`.  An AOS-CX time server of a client that is not enabled (no
+`ntp enable`) is listed as `disabled: ntp server`.  An AOS-CX
+`interface vxlan` that is down (it says
 `shutdown`, or no `no shutdown`) carries none of its VNIs, and is
 listed as `shutdown: interface vxlan <N>`; none of its VNIs is in
 the output.  The banner counts only the sections,
@@ -1050,7 +1053,7 @@ and true of the same sentence — they are not in the output:
   local user's name and the like.  The NX-OS renderer writes its own
   `vdc`, `line` and `boot` lines, which are not the source's, so an
   NX-OS job onto NX-OS has those rows as well.  On AOS-CX: `vsx`,
-  `evpn`, `ntp server`, `ip dns`, `ip prefix-list`, `ssh server`,
+  `evpn`, `ip dns`, `ip prefix-list`, `ssh server`,
   `spanning-tree priority`, `tacacs-server host`, `apply
   access-list`, `router vrrp`, a `logging` line (the word alone:
   AOS-CX takes a syslog server's host name right after it), a
@@ -1137,15 +1140,18 @@ and true of the same sentence — they are not in the output:
   ...`** (IOS-XE, EOS; `logging server:` on NX-OS; `ntp:` and
   `logging:` on IOS XR; `system name-server:`, `system ntp server:`
   and `system syslog host:` on Junos; `/ip dns:` and `/system ntp
-  client:` on RouterOS; `service ntp:` or `system ntp:` on VyOS) — a
+  client:` on RouterOS; `service ntp:` or `system ntp:` on VyOS;
+  `ip dns server-address:` and `ntp server:` on AOS-CX) — a
   DNS, NTP or syslog server the line reaches in another VRF:
   IOS-XE `vrf <name>` (any name: IOS-XE
   refuses `vrf default`), EOS and IOS XR `vrf <name>` other than
   `default`, NX-OS `use-vrf <name>` other than `default`, Junos
   `routing-instance <name>` on the server or at the `syslog` level,
   RouterOS `<address>@<vrf>` other than `@main`, any server of a
-  RouterOS NTP client whose `vrf=` is not `main`, or any server of a
-  VyOS NTP service whose `vrf` is not `default`.
+  RouterOS NTP client whose `vrf=` is not `main`, any server of a
+  VyOS NTP service whose `vrf` is not `default`, an AOS-CX resolver
+  whose `vrf <name>` is not `default`, or any server of an AOS-CX NTP
+  client whose `ntp vrf` is not `default`.
   The tree has no form for a server's VRF, and the server is left
   out: written in the target's global table, a management VRF's
   server may not be reachable.  Add it on the target in the VRF it

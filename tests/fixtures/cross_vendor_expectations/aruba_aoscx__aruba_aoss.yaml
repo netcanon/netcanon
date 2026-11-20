@@ -78,34 +78,32 @@ per_field_expectation:
     references: [aoscx-aoss-surface]
 
   domain:
-    disposition: unsupported
-    reason: >
-      The aruba_aoscx matrix declares `/system/domain` unsupported: its
-      parser reads no domain, so nothing reaches the aruba_aoss
-      renderer, which writes `ip dns domain-name <name>` (since
-      2026-11-13), and no committed input of the pair states a domain.
-      Measured over 7 cells: drifted on 0, preserved on 0, both sides
-      empty on 7.
-    references: [aoscx-aoss-surface]
-
-  dns_servers:
-    disposition: not_applicable
+    disposition: good
     note: >
-      The aruba_aoscx matrix declares `/system/dns-server` unsupported:
-      its parser reads no resolver, so nothing reaches the aruba_aoss
-      renderer, which writes `ip dns server-address priority <1-3> <ip>`
-      (since 2026-11-13).  Measured over 7 cells: drifted on 0,
+      The aruba_aoscx parser reads `ip dns domain-name <name>` of the
+      `default` VRF (since 2026-11-20), and the aruba_aoss matrix
+      declares `/system/domain` supported; no committed input of the
+      pair states a domain.  Measured over 7 cells: drifted on 0,
       preserved on 0, both sides empty on 7.
     references: [aoscx-aoss-surface]
 
-  ntp_servers:
-    disposition: not_applicable
+  dns_servers:
+    disposition: good
     note: >
-      The aruba_aoscx matrix declares `/system/ntp-server` unsupported:
-      its parser reads no time server, so nothing reaches the aruba_aoss
-      renderer, which writes `sntp server priority <1-3> <ip>` with
-      `timesync sntp` and `sntp unicast` (since 2026-11-13).  Measured
-      over 7 cells: drifted on 0, preserved on 0, both sides empty on 7.
+      The aruba_aoscx parser reads `ip dns server-address <address>` of
+      the `default` VRF, in order (since 2026-11-20), and the aruba_aoss
+      renderer writes the resolvers it is given.  Measured over 7 cells:
+      drifted on 0, preserved on 1, both sides empty on 6.
+    references: [aoscx-aoss-surface]
+
+  ntp_servers:
+    disposition: good
+    note: >
+      The aruba_aoscx parser reads the time servers the switch polls
+      (`ntp server <host>` where `ntp enable` is stated and the client's
+      VRF is `default`) (since 2026-11-20), and the aruba_aoss renderer
+      writes the NTP servers it is given.  Measured over 7 cells:
+      drifted on 0, preserved on 1, both sides empty on 6.
     references: [aoscx-aoss-surface]
 
   timezone:

@@ -74,10 +74,10 @@ meta:
 
 per_field_expectation:
 
-  # -- Tier 1 -- scalars the AOS-CX parser does not produce at all -----------
+  # -- Tier 1 -- system scalars ----------------------------------------------
   #
-  # AOS-CX declares `/system/domain`, `/system/dns-server`,
-  # `/system/ntp-server`, `/system/syslog-server`, `/system/timezone`,
+  # Since 2026-11-20 the AOS-CX parser reads the domain, the resolvers
+  # and the time servers, measured below.  AOS-CX declares `/system/syslog-server`, `/system/timezone`,
   # `/dhcp-servers/pool` and both `/radius-servers/server/*` child paths
   # UNSUPPORTED at the exact path — as SOURCE it never emits them, and no
   # committed cell populates any of them.  Where cisco_nxos declares the field
@@ -92,29 +92,32 @@ per_field_expectation:
     references: [aoscx-nxos-surface]
 
   domain:
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap: aruba_aoscx declares `/system/domain` unsupported, so
-      the source intent never carries a domain for this pair to migrate.
-      cisco_nxos declares the field SUPPORTED, so `ip domain-name` re-authored
-      on the target will stick.
+      The aruba_aoscx parser reads `ip dns domain-name <name>` of the
+      `default` VRF (since 2026-11-20), and the cisco_nxos matrix
+      declares `/system/domain` supported; no committed input of the
+      pair states a domain.  Measured over 7 cells: drifted on 0,
+      preserved on 0, both sides empty on 7.
     references: [aoscx-nxos-surface]
 
   dns_servers:
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap: aruba_aoscx declares `/system/dns-server` unsupported,
-      so nothing reaches the target.  cisco_nxos declares it SUPPORTED —
-      re-author `ip name-server <ip>` by hand as part of the cutover and it
-      will hold.
+      The aruba_aoscx parser reads `ip dns server-address <address>` of
+      the `default` VRF, in order (since 2026-11-20), and the cisco_nxos
+      renderer writes the resolvers it is given.  Measured over 7 cells:
+      drifted on 0, preserved on 1, both sides empty on 6.
     references: [aoscx-nxos-surface]
 
   ntp_servers:
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap, same shape as `dns_servers`: aruba_aoscx declares
-      `/system/ntp-server` unsupported while cisco_nxos supports it.
-      Re-author `ntp server <ip>` on the target.
+      The aruba_aoscx parser reads the time servers the switch polls
+      (`ntp server <host>` where `ntp enable` is stated and the client's
+      VRF is `default`) (since 2026-11-20), and the cisco_nxos renderer
+      writes the NTP servers it is given.  Measured over 7 cells:
+      drifted on 0, preserved on 1, both sides empty on 6.
     references: [aoscx-nxos-surface]
 
   timezone:
