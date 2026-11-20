@@ -1270,7 +1270,11 @@ timestamp if your timezone matters for an audit.
   github.com with the forge's own job token, and the scan never ran.  On
   GitHub the server is github.com and the version and cache are the ones
   trivy-action passes, so the gate is the same there; the step states
-  its version because setup-trivy's own default is `latest`.  Guarded by
+  its version because setup-trivy's own default is `latest`.  Its
+  `cache` follows `vars.NETCANON_TRIVY_CACHE`, `true` when unset, as on
+  GitHub: setup-trivy's cache steps use `actions/cache`, and a forge with
+  no cache service sets it to `false` rather than keep a copy of an
+  action that would do nothing there.  Guarded by
   `tests/unit/test_ci_trivy_setup.py`.
 - **CI asks for its runner through a variable.**  Every job in
   `.github/workflows/ci.yml` and `zizmor.yml` runs on

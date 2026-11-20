@@ -374,12 +374,16 @@ jobs:
       # On GitHub `github.server_url` is https://github.com, as before.
       # `version` and `cache` are what trivy-action v0.36.0 passes; bump
       # them with it.  setup-trivy's own default version is `latest`.
-      # Guarded by tests/unit/test_ci_trivy_setup.py.
+      # `cache` follows the repository variable NETCANON_TRIVY_CACHE, `true`
+      # when unset, as on GitHub: setup-trivy's cache steps use
+      # actions/cache, which a forge with no cache service need not have,
+      # so such a forge sets it to `false`.  Guarded by
+      # tests/unit/test_ci_trivy_setup.py.
       - name: Install Trivy
         uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514  # v0.2.6
         with:
           version: v0.70.0
-          cache: true
+          cache: ${{ vars.NETCANON_TRIVY_CACHE || 'true' }}
           github-server-url: ${{ github.server_url }}
 
       # Gating CVE scan (run3): the docker-publish.yml Trivy step is

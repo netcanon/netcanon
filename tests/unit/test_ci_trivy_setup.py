@@ -12,6 +12,13 @@ Calling setup-trivy directly loses trivy-action's defaults, and setup-trivy's
 own default version is ``latest``: a gate whose scanner floats to whatever was
 released last is not the gate that was reviewed.  So the step must state a
 version, and the check fails for ``latest`` or none.
+
+setup-trivy's cache steps use ``actions/cache``, which a forge with no cache
+service need not have, and a step that cannot be fetched fails the job.  So
+``cache`` follows ``vars.NETCANON_TRIVY_CACHE``, ``true`` when unset, as on
+GitHub, and such a forge sets it to ``false``.  The check fails for a
+``cache`` written in place, which would hold one of the two servers to the
+other's answer.
 """
 
 from __future__ import annotations
@@ -25,6 +32,7 @@ _CI = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "ci.yml"
 _SETUP = "aquasecurity/setup-trivy"
 _SCAN = "aquasecurity/trivy-action"
 _SERVER = "${{ github.server_url }}"
+_CACHE = "${{ vars.NETCANON_TRIVY_CACHE || 'true' }}"
 _PINNED = re.compile(r"@[0-9a-f]{40}$")
 _VERSION = re.compile(r"^v\d+\.\d+\.\d+$")
 
@@ -55,6 +63,8 @@ def setup_problems(job: dict) -> list[str]:
             problems.append(f"step {j}: setup-trivy is not pinned to a commit")
         if given.get("github-server-url") != _SERVER:
             problems.append(f"step {j}: github-server-url is {given.get('github-server-url')!r}")
+        if given.get("cache") != _CACHE:
+            problems.append(f"step {j}: cache is {given.get('cache')!r}")
         if not _VERSION.match(str(given.get("version", ""))):
             problems.append(f"step {j}: version is {given.get('version')!r}")
     return problems
@@ -78,7 +88,7 @@ def test_no_other_ci_job_runs_trivy_action() -> None:
 def test_the_check_fails_on_each_defect() -> None:
     setup = {
         "uses": f"{_SETUP}@{'a' * 40}",
-        "with": {"version": "v0.70.0", "cache": True, "github-server-url": _SERVER},
+        "with": {"version": "v0.70.0", "cache": _CACHE, "github-server-url": _SERVER},
     }
     scan = {"uses": f"{_SCAN}@{'b' * 40}", "with": {"skip-setup-trivy": True, "image-ref": "x"}}
     assert setup_problems({"steps": [setup, scan]}) == []
@@ -96,6 +106,8 @@ def test_the_check_fails_on_each_defect() -> None:
     assert setup_problems(with_setup(**{"github-server-url": "https://github.com"})) == [
         "step 0: github-server-url is 'https://github.com'"]
     assert setup_problems(with_setup(version="latest")) == ["step 0: version is 'latest'"]
-    no_version = {"steps": [{**setup, "with": {"github-server-url": _SERVER}}, scan]}
+    assert setup_problems(with_setup(cache=True)) == ["step 0: cache is True"]
+    assert setup_problems(with_setup(cache="false")) == ["step 0: cache is 'false'"]
+    no_version = {"steps": [{**setup, "with": {"github-server-url": _SERVER, "cache": _CACHE}}, scan]}
     assert setup_problems(no_version) == ["step 0: version is None"]
     assert setup_problems({"steps": [setup]}) == ["no trivy-action step"]
