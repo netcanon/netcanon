@@ -1538,6 +1538,31 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A value is read from its own line.**  The EOS, NX-OS, OS10 and
+  AOS-CX parsers read a value with a pattern applied to the whole text,
+  whose white space (`\s`) took in a line break: a word with nothing
+  after it on its line took the first word of the NEXT line for its
+  value, while the row machinery said that line was not read.  A bare
+  `hostname` named the device after the line below it (EOS, OS10), and
+  so did `dns domain`, `ip domain-name`, `version`, `snmp-server
+  location`, `contact`, `host` and `community`; an NX-OS
+  `snmp-server user` line with no `auth` took its authentication key
+  from the line after it; an EOS `ip route` took a gateway, or a
+  distance, from the next line, and an EOS `snmp-server community`
+  line with no `ro`/`rw` took the `ro` of a `router bgp` line after it
+  and was then said by no row; and the anycast gateway MAC (EOS
+  `ip virtual-router mac-address`, NX-OS `fabric forwarding
+  anycast-gateway-mac`, AOS-CX `active-gateway ip mac`) came from the
+  next line.  Every white space of a pattern under `netcanon/migration`
+  that is applied with `re.MULTILINE` is now `[^\S\n]` -- the Tier-3
+  detectors (a bare `route-map` was a row with the next line's first
+  word in it) and the probes included -- and where a parser says the
+  lines it leaves unread (EOS, NX-OS, OS10), the bare line is one.  No
+  committed input parses, probes or is detected otherwise.  Guarded by
+  `tests/unit/migration/test_a_pattern_reads_one_line.py`, which puts a
+  line break into a text built from each pattern and fails for one that
+  reads on, and types each form above by hand.
+
 - **NX-OS `switchname` names the device.**  NX-OS takes `switchname
   <name>` for `hostname <name>` ("The switchname command performs the
   same function as the hostname command", Cisco's NX-OS Fundamentals

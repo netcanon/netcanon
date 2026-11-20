@@ -262,7 +262,7 @@ _COMMENT_RE = re.compile(r"^\s*#")
 #: ``# 2026-04-21 20:35:02 by RouterOS 7.18.2`` → ``7.18.2`` (also matches
 #: the older ``by RouterOS 6.48.6`` form).  Versions are 2-3 dotted
 #: components; ``\d[\w.]*`` captures the whole token.
-_VERSION_RE = re.compile(r"RouterOS\s+(\d[\w.]*)", re.MULTILINE)
+_VERSION_RE = re.compile(r"RouterOS[^\S\n]+(\d[\w.]*)", re.MULTILINE)
 
 
 def _extract_version(raw: str) -> str:

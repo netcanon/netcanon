@@ -81,7 +81,11 @@ whatever was pasted.  A pattern for an indented line begins
 ``^[^\\S\\n]`` — white space that is not a newline — never ``^\\s``:
 ``\\s`` crosses newlines, so from every line start it would walk the
 whole run of blank lines it is in, and a run costs its square.
-``tests/unit/test_untrusted_text_cost.py`` times each of them.
+``tests/unit/test_untrusted_text_cost.py`` times each of them.  And
+every white space in a pattern is ``[^\\S\\n]``, not only the first:
+``^route-map\\s+\\S+`` made a row of a bare ``route-map`` line and the
+first word of the line after it
+(``tests/unit/migration/test_a_pattern_reads_one_line.py``).
 """
 
 from __future__ import annotations
@@ -98,9 +102,9 @@ from .limits import ticked
 # deliberately excluded so the banner doesn't lie about what was
 # dropped.
 _IOSXE_TIER3_HEADERS: tuple[re.Pattern[str], ...] = (
-    re.compile(r"^ip access-list (?:extended|standard)\s+\S+", re.MULTILINE),
-    re.compile(r"^ipv6 access-list\s+\S+", re.MULTILINE),
-    re.compile(r"^access-list\s+\d+\s+(?:permit|deny)\b.*$", re.MULTILINE),
+    re.compile(r"^ip access-list (?:extended|standard)[^\S\n]+\S+", re.MULTILINE),
+    re.compile(r"^ipv6 access-list[^\S\n]+\S+", re.MULTILINE),
+    re.compile(r"^access-list[^\S\n]+\d+[^\S\n]+(?:permit|deny)\b.*$", re.MULTILINE),
     # Indented interface-level ACL binding (`ip access-group BLOCK in`). The
     # ACL *definition* above is column-0, but the per-interface *binding* is
     # indented under `interface`, so it slipped past the column-0 anchors —
@@ -109,11 +113,11 @@ _IOSXE_TIER3_HEADERS: tuple[re.Pattern[str], ...] = (
     # off-box, NOTHING fired). Require `ip`/`ipv6` immediately before
     # `access-group` so `ip igmp access-group` (a multicast join-filter) is
     # excluded, plus a trailing `in`/`out` direction (blind audit 81d9740 T0-4).
-    re.compile(r"^[^\S\n]+ip(?:v6)?\s+access-group\s+\S+\s+(?:in|out)\b", re.MULTILINE),
-    re.compile(r"^ip nat\s+(?:inside|outside|pool)\b.*$", re.MULTILINE),
+    re.compile(r"^[^\S\n]+ip(?:v6)?[^\S\n]+access-group[^\S\n]+\S+[^\S\n]+(?:in|out)\b", re.MULTILINE),
+    re.compile(r"^ip nat[^\S\n]+(?:inside|outside|pool)\b.*$", re.MULTILINE),
     re.compile(r"^class-map\b.*$", re.MULTILINE),
     re.compile(r"^policy-map\b.*$", re.MULTILINE),
-    re.compile(r"^route-map\s+\S+", re.MULTILINE),
+    re.compile(r"^route-map[^\S\n]+\S+", re.MULTILINE),
     # The whole line, cut after a word that names a secret
     # (`_shown_label`): `crypto isakmp key <key> address <peer>` holds
     # the pre-shared key, `crypto pki token <name> user-pin <pin>` a PIN.
@@ -136,7 +140,7 @@ _IOSXE_TIER3_HEADERS: tuple[re.Pattern[str], ...] = (
     # operator told "MLAG existed" cannot act; one told WHICH
     # Port-Channels were dual-homed can.
     re.compile(r"^mlag configuration\b", re.MULTILINE),
-    re.compile(r"^[^\S\n]+mlag\s+\d+\s*$", re.MULTILINE),
+    re.compile(r"^[^\S\n]+mlag[^\S\n]+\d+[^\S\n]*$", re.MULTILINE),
     # A Catalyst stack's own lines: `switch N provision <type>` (a
     # switch that is alone prints it too, as a stack of one) and
     # `switch N priority`; StackPower (`stack-power stack <name>`,
@@ -206,7 +210,7 @@ _FORTIOS_TIER3_HEADERS: tuple[re.Pattern[str], ...] = (
 # `set protocols`, etc. which the Junos parser DOES consume.
 _JUNOS_TIER3_HEADERS: tuple[re.Pattern[str], ...] = (
     re.compile(
-        r"^set firewall(?:\s+family\s+\S+)?\s+filter\s+\S+",
+        r"^set firewall(?:[^\S\n]+family[^\S\n]+\S+)?[^\S\n]+filter[^\S\n]+\S+",
         re.MULTILINE,
     ),
     re.compile(
@@ -214,9 +218,9 @@ _JUNOS_TIER3_HEADERS: tuple[re.Pattern[str], ...] = (
         r"flow|screen|alg|utm|application-tracking|forwarding-options)",
         re.MULTILINE,
     ),
-    re.compile(r"^set policy-options policy-statement\s+\S+", re.MULTILINE),
-    re.compile(r"^set policy-options prefix-list\s+\S+", re.MULTILINE),
-    re.compile(r"^set policy-options community\s+\S+", re.MULTILINE),
+    re.compile(r"^set policy-options policy-statement[^\S\n]+\S+", re.MULTILINE),
+    re.compile(r"^set policy-options prefix-list[^\S\n]+\S+", re.MULTILINE),
+    re.compile(r"^set policy-options community[^\S\n]+\S+", re.MULTILINE),
     re.compile(r"^set class-of-service\b", re.MULTILINE),
 )
 
@@ -240,15 +244,15 @@ _ROUTEROS_TIER3_HEADERS: tuple[re.Pattern[str], ...] = (
 # (discarded / render-derived) which the parser handles.
 _NXOS_TIER3_HEADERS: tuple[re.Pattern[str], ...] = (
     re.compile(r"^router (?:bgp|ospf|eigrp|isis)\b.*$", re.MULTILINE),
-    re.compile(r"^ip access-list\s+\S+", re.MULTILINE),
-    re.compile(r"^ipv6 access-list\s+\S+", re.MULTILINE),
-    re.compile(r"^mac access-list\s+\S+", re.MULTILINE),
-    re.compile(r"^route-map\s+\S+", re.MULTILINE),
+    re.compile(r"^ip access-list[^\S\n]+\S+", re.MULTILINE),
+    re.compile(r"^ipv6 access-list[^\S\n]+\S+", re.MULTILINE),
+    re.compile(r"^mac access-list[^\S\n]+\S+", re.MULTILINE),
+    re.compile(r"^route-map[^\S\n]+\S+", re.MULTILINE),
     re.compile(r"^class-map\b.*$", re.MULTILINE),
     re.compile(r"^policy-map\b.*$", re.MULTILINE),
     re.compile(r"^crypto\b.*$", re.MULTILINE),
     re.compile(r"^aaa\b.*$", re.MULTILINE),
-    re.compile(r"^monitor session\s+\d+", re.MULTILINE),
+    re.compile(r"^monitor session[^\S\n]+\d+", re.MULTILINE),
     re.compile(r"^feature pim\b", re.MULTILINE),
     re.compile(r"^ip pim\b.*$", re.MULTILINE),
 )
@@ -259,9 +263,9 @@ _NXOS_TIER3_HEADERS: tuple[re.Pattern[str], ...] = (
 # (parsed or Phase-2) which the parser handles.
 _IOSXR_TIER3_HEADERS: tuple[re.Pattern[str], ...] = (
     # Routing protocols
-    re.compile(r"^router bgp\s+\d+", re.MULTILINE),
-    re.compile(r"^router ospf(?:v3)?\s+\S+", re.MULTILINE),
-    re.compile(r"^router isis\s+\S+", re.MULTILINE),
+    re.compile(r"^router bgp[^\S\n]+\d+", re.MULTILINE),
+    re.compile(r"^router ospf(?:v3)?[^\S\n]+\S+", re.MULTILINE),
+    re.compile(r"^router isis[^\S\n]+\S+", re.MULTILINE),
     re.compile(r"^router rip\b", re.MULTILINE),
     re.compile(r"^router pim\b", re.MULTILINE),
     # MPLS
@@ -269,21 +273,21 @@ _IOSXR_TIER3_HEADERS: tuple[re.Pattern[str], ...] = (
     re.compile(r"^mpls traffic-eng\b", re.MULTILINE),
     re.compile(r"^mpls oam\b", re.MULTILINE),
     # Policy primitives (XR set-form DSL)
-    re.compile(r"^route-policy\s+\S+", re.MULTILINE),
-    re.compile(r"^prefix-set\s+\S+", re.MULTILINE),
-    re.compile(r"^community-set\s+\S+", re.MULTILINE),
-    re.compile(r"^extcommunity-set\s+\S+", re.MULTILINE),
-    re.compile(r"^as-path-set\s+\S+", re.MULTILINE),
-    re.compile(r"^rd-set\s+\S+", re.MULTILINE),
+    re.compile(r"^route-policy[^\S\n]+\S+", re.MULTILINE),
+    re.compile(r"^prefix-set[^\S\n]+\S+", re.MULTILINE),
+    re.compile(r"^community-set[^\S\n]+\S+", re.MULTILINE),
+    re.compile(r"^extcommunity-set[^\S\n]+\S+", re.MULTILINE),
+    re.compile(r"^as-path-set[^\S\n]+\S+", re.MULTILINE),
+    re.compile(r"^rd-set[^\S\n]+\S+", re.MULTILINE),
     # Filters
-    re.compile(r"^ipv4 access-list\s+\S+", re.MULTILINE),
-    re.compile(r"^ipv6 access-list\s+\S+", re.MULTILINE),
+    re.compile(r"^ipv4 access-list[^\S\n]+\S+", re.MULTILINE),
+    re.compile(r"^ipv6 access-list[^\S\n]+\S+", re.MULTILINE),
     re.compile(r"^class-map\b.*$", re.MULTILINE),
     re.compile(r"^policy-map\b.*$", re.MULTILINE),
     # L2VPN / EVPN
     re.compile(r"^l2vpn\b", re.MULTILINE),
     re.compile(r"^evpn\b", re.MULTILINE),
-    re.compile(r"^bridge group\s+\S+", re.MULTILINE),
+    re.compile(r"^bridge group[^\S\n]+\S+", re.MULTILINE),
     # Misc
     re.compile(r"^multicast-routing\b", re.MULTILINE),
     re.compile(r"^call-home\b", re.MULTILINE),
@@ -304,10 +308,10 @@ _IOSXR_TIER3_HEADERS: tuple[re.Pattern[str], ...] = (
 # The indented lines are under their header's row.
 _AOSCX_TIER3_HEADERS: tuple[re.Pattern[str], ...] = (
     re.compile(r"^router (?:bgp|ospf|ospfv3|rip|pim)\b.*$", re.MULTILINE),
-    re.compile(r"^access-list (?:ip|ipv6|mac)\s+\S+", re.MULTILINE),
-    re.compile(r"^route-map\s+\S+", re.MULTILINE),
-    re.compile(r"^class (?:ip|ipv6|mac)\s+\S+", re.MULTILINE),
-    re.compile(r"^policy\s+\S+", re.MULTILINE),
+    re.compile(r"^access-list (?:ip|ipv6|mac)[^\S\n]+\S+", re.MULTILINE),
+    re.compile(r"^route-map[^\S\n]+\S+", re.MULTILINE),
+    re.compile(r"^class (?:ip|ipv6|mac)[^\S\n]+\S+", re.MULTILINE),
+    re.compile(r"^policy[^\S\n]+\S+", re.MULTILINE),
     re.compile(r"^vsf\b.*$", re.MULTILINE),
 )
 
@@ -364,19 +368,19 @@ _OPNSENSE_TIER3_HEADERS: tuple[str, ...] = (
 # instead of one.
 _DELLOS10_TIER3_HEADERS: tuple[re.Pattern[str], ...] = (
     re.compile(r"^router (?:bgp|ospf|ospfv3|isis|rip)\b.*$", re.MULTILINE),
-    re.compile(r"^ip access-list\s+\S+", re.MULTILINE),
-    re.compile(r"^ipv6 access-list\s+\S+", re.MULTILINE),
-    re.compile(r"^mac access-list\s+\S+", re.MULTILINE),
-    re.compile(r"^route-map\s+\S+", re.MULTILINE),
+    re.compile(r"^ip access-list[^\S\n]+\S+", re.MULTILINE),
+    re.compile(r"^ipv6 access-list[^\S\n]+\S+", re.MULTILINE),
+    re.compile(r"^mac access-list[^\S\n]+\S+", re.MULTILINE),
+    re.compile(r"^route-map[^\S\n]+\S+", re.MULTILINE),
     # DCB / RoCE QoS — heavy in real Azure Local switch configs.
     re.compile(r"^class-map\b.*$", re.MULTILINE),
     re.compile(r"^policy-map\b.*$", re.MULTILINE),
-    re.compile(r"^trust dot1p-map\s+\S+", re.MULTILINE),
-    re.compile(r"^qos-map\s+\S+", re.MULTILINE),
+    re.compile(r"^trust dot1p-map[^\S\n]+\S+", re.MULTILINE),
+    re.compile(r"^qos-map[^\S\n]+\S+", re.MULTILINE),
     re.compile(r"^system qos\b", re.MULTILINE),
     # VLT (Dell's MLAG) — no canonical surface; present in 10 of 12
     # OS10 captures, so this banner fires on most real configs.
-    re.compile(r"^vlt-domain\s+\d+", re.MULTILINE),
+    re.compile(r"^vlt-domain[^\S\n]+\d+", re.MULTILINE),
     # The SECOND half of VLT, and the one that silently changes meaning.
     # `vlt-port-channel <N>` is what makes a bundle dual-homed ACROSS the
     # peer pair; without it the same `port-channel <N>` is local to one
@@ -392,7 +396,7 @@ _DELLOS10_TIER3_HEADERS: tuple[re.Pattern[str], ...] = (
     # WHICH port-channels were dual-homed can.  Cardinality is bounded by
     # the number of dual-homed bundles (1 per capture on the committed
     # corpus), not by port count, so this does not flood the banner.
-    re.compile(r"^[^\S\n]*vlt-port-channel\s+\d+", re.MULTILINE),
+    re.compile(r"^[^\S\n]*vlt-port-channel[^\S\n]+\d+", re.MULTILINE),
     re.compile(r"^interface breakout\b", re.MULTILINE),
     # `system-user linuxadmin` is the switch's underlying LINUX shell
     # account, not a NOS login, so the codec deliberately does not model it
@@ -405,7 +409,7 @@ _DELLOS10_TIER3_HEADERS: tuple[re.Pattern[str], ...] = (
     # SYSTEM-wide setting has no canonical home and is permanently
     # dropped — surfaced here rather than silently discarded.  Matched
     # without the value so the label stays constant.
-    re.compile(r"^vrrp\s+(?:version|delay)\b", re.MULTILINE),
+    re.compile(r"^vrrp[^\S\n]+(?:version|delay)\b", re.MULTILINE),
     re.compile(r"^telemetry\b", re.MULTILINE),
     re.compile(r"^support-assist\b", re.MULTILINE),
     re.compile(r"^aaa\b.*$", re.MULTILINE),

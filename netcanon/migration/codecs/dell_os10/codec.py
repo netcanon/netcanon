@@ -880,7 +880,7 @@ class DellOS10Codec(CodecBase):
             return None
         # Dell OS9 / FTOS — a DIFFERENT Dell grammar, not this codec's.
         if re.search(
-            r"^interface\s+(?:TenGigabitEthernet|GigabitEthernet|"
+            r"^interface[^\S\n]+(?:TenGigabitEthernet|GigabitEthernet|"
             r"fortyGigE|ManagementEthernet)\b",
             raw_prefix, re.IGNORECASE | re.MULTILINE,
         ):
@@ -888,27 +888,27 @@ class DellOS10Codec(CodecBase):
 
         # ── OS10-exclusive markers ──
         if re.search(
-            r"^interface\s+breakout\s+\S+\s+map\b",
+            r"^interface[^\S\n]+breakout[^\S\n]+\S+[^\S\n]+map\b",
             raw_prefix, re.IGNORECASE | re.MULTILINE,
         ):
             return (98, "OS10 `interface breakout ... map` port-splitting")
         if re.search(
-            r"^system-user\s+linuxadmin\b",
+            r"^system-user[^\S\n]+linuxadmin\b",
             raw_prefix, re.IGNORECASE | re.MULTILINE,
         ):
             return (98, "OS10 `system-user linuxadmin` Linux account")
         if re.search(
-            r"^vlt-domain\s+\d+|^[^\S\n]*vlt-port-channel\s+\d+",
+            r"^vlt-domain[^\S\n]+\d+|^[^\S\n]*vlt-port-channel[^\S\n]+\d+",
             raw_prefix, re.IGNORECASE | re.MULTILINE,
         ):
             return (96, "Dell VLT domain / port-channel")
         if re.search(
-            r"^ip\s+vrf\s+default\s*$",
+            r"^ip[^\S\n]+vrf[^\S\n]+default[^\S\n]*$",
             raw_prefix, re.IGNORECASE | re.MULTILINE,
         ):
             return (95, "OS10 explicit `ip vrf default` stanza")
         if re.search(
-            r"^vrrp\s+(?:version\s+\d|delay\s+reload\s+\d)",
+            r"^vrrp[^\S\n]+(?:version[^\S\n]+\d|delay[^\S\n]+reload[^\S\n]+\d)",
             raw_prefix, re.IGNORECASE | re.MULTILINE,
         ):
             return (95, "OS10 chassis-level VRRP configuration")
@@ -918,10 +918,10 @@ class DellOS10Codec(CodecBase):
         # form, so pair it with OS10's three-segment lower-case port
         # naming before claiming the capture.
         has_version = bool(re.search(
-            r"^!\s*Version\s+10\.\d+\.\d+", raw_prefix, re.IGNORECASE | re.MULTILINE,
+            r"^![^\S\n]*Version[^\S\n]+10\.\d+\.\d+", raw_prefix, re.IGNORECASE | re.MULTILINE,
         ))
         has_os10_ports = bool(re.search(
-            r"^interface\s+(?:ethernet\d+/\d+/\d+|mgmt\d+/\d+/\d+)",
+            r"^interface[^\S\n]+(?:ethernet\d+/\d+/\d+|mgmt\d+/\d+/\d+)",
             raw_prefix, re.MULTILINE,
         ))
         if has_version and has_os10_ports:

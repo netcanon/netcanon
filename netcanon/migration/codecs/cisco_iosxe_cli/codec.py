@@ -673,7 +673,7 @@ class CiscoIOSXECLICodec(CodecBase):
         # presence alone produced false positives.  Aruba's own probe
         # will still claim the input via its own banner match.
         if re.search(
-            r"^;\s*(J[A-Z]?\d+[A-Z]*|hpStack_\w+)\s+Configuration",
+            r"^;[^\S\n]*(J[A-Z]?\d+[A-Z]*|hpStack_\w+)[^\S\n]+Configuration",
             raw_prefix, re.MULTILINE,
         ):
             return None
@@ -691,14 +691,14 @@ class CiscoIOSXECLICodec(CodecBase):
         # deliberately NOT in this list: Batfish's IOS-XE interface
         # coverage fixture mixes it in, so it isn't reliably exclusive.)
         if re.search(
-            r"^!!\s+IOS XR Configuration"
-            r"|^interface\s+(?:GigabitEthernet|TenGigE|HundredGigE|"
+            r"^!![^\S\n]+IOS XR Configuration"
+            r"|^interface[^\S\n]+(?:GigabitEthernet|TenGigE|HundredGigE|"
             r"FortyGigE|TwentyFiveGigE|TwoHundredGigE|FourHundredGigE|"
             r"FastEthernet)\d+/\d+/\d+/\d+\b"
-            r"|^interface\s+MgmtEth\d"
-            r"|^route-policy\s+\S+"
-            r"|^end-policy\s*$"
-            r"|^prefix-set\s+\S+",
+            r"|^interface[^\S\n]+MgmtEth\d"
+            r"|^route-policy[^\S\n]+\S+"
+            r"|^end-policy[^\S\n]*$"
+            r"|^prefix-set[^\S\n]+\S+",
             raw_prefix, re.IGNORECASE | re.MULTILINE,
         ):
             return None
@@ -727,12 +727,12 @@ class CiscoIOSXECLICodec(CodecBase):
         # so it is shared, not NX-OS-exclusive (a real IOS-XE EVPN leaf
         # fixture carries it).
         if re.search(
-            r"^feature\s+nv\s+overlay\b"
-            r"|^feature\s+vn-segment-vlan-based\b"
-            r"|^nv\s+overlay\s+evpn\b"
-            r"|^[^\S\n]+vn-segment\s+\d+"
-            r"|^interface\s+lag\s+\d"
-            r"|^[^\S\n]+vrf\s+attach\b"
+            r"^feature[^\S\n]+nv[^\S\n]+overlay\b"
+            r"|^feature[^\S\n]+vn-segment-vlan-based\b"
+            r"|^nv[^\S\n]+overlay[^\S\n]+evpn\b"
+            r"|^[^\S\n]+vn-segment[^\S\n]+\d+"
+            r"|^interface[^\S\n]+lag[^\S\n]+\d"
+            r"|^[^\S\n]+vrf[^\S\n]+attach\b"
             r"|^nxapi\b",  # NX-API mgmt plane — NX-OS-exclusive
             raw_prefix, re.IGNORECASE | re.MULTILINE,
         ):
@@ -748,10 +748,10 @@ class CiscoIOSXECLICodec(CodecBase):
         # (`feature bgp` BGP snippets, no `!Command` banner) tied
         # cisco_iosxe_cli at 70/90 on generic IOS-shape markers and lost
         # the alphabetical tie-break (dogfood detection sweep, 38 configs).
-        if (re.search(r"^feature\s+\S+", raw_prefix,
+        if (re.search(r"^feature[^\S\n]+\S+", raw_prefix,
                       re.IGNORECASE | re.MULTILINE)
                 and not re.search(
-                    r"^[^\S\n]+ip\s+address\s+\d+\.\d+\.\d+\.\d+\s+\d+\.\d+\.\d+\.\d+",
+                    r"^[^\S\n]+ip[^\S\n]+address[^\S\n]+\d+\.\d+\.\d+\.\d+[^\S\n]+\d+\.\d+\.\d+\.\d+",
                     raw_prefix, re.IGNORECASE | re.MULTILINE)):
             return None
 
@@ -779,17 +779,17 @@ class CiscoIOSXECLICodec(CodecBase):
         #   `vlt-domain` / `vlt-port-channel`         — Dell MLAG (Cisco: vPC)
         #   `ip vrf default`                          — OS10 states the
         #       default VRF as an explicit stanza; IOS-XE never does (and
-        #       `\s*$` pins it so a real VRF named "default-x" can't match)
+        #       `[^\S\n]*$` pins it so a real VRF named "default-x" can't match)
         #   column-0 `vrrp version` / `vrrp delay reload` — OS10 configures
         #       VRRP globally; IOS-XE has no such top-level command (its
         #       `vrrp <grp> version` is INDENTED under an interface)
         if re.search(
-            r"^interface\s+breakout\s+\S+\s+map\b"
-            r"|^system-user\s+linuxadmin\b"
-            r"|^vlt-domain\s+\d+"
-            r"|^[^\S\n]*vlt-port-channel\s+\d+"
-            r"|^ip\s+vrf\s+default\s*$"
-            r"|^vrrp\s+(?:version\s+\d|delay\s+reload\s+\d)",
+            r"^interface[^\S\n]+breakout[^\S\n]+\S+[^\S\n]+map\b"
+            r"|^system-user[^\S\n]+linuxadmin\b"
+            r"|^vlt-domain[^\S\n]+\d+"
+            r"|^[^\S\n]*vlt-port-channel[^\S\n]+\d+"
+            r"|^ip[^\S\n]+vrf[^\S\n]+default[^\S\n]*$"
+            r"|^vrrp[^\S\n]+(?:version[^\S\n]+\d|delay[^\S\n]+reload[^\S\n]+\d)",
             raw_prefix, re.IGNORECASE | re.MULTILINE,
         ):
             return None
@@ -816,7 +816,7 @@ class CiscoIOSXECLICodec(CodecBase):
         # 99 committed fixtures: exactly ONE verdict changes, the Dell
         # capture this is for.
         if re.search(
-            r"^interface\s+(?:ethernet|mgmt)\d+/\d+/\d+",
+            r"^interface[^\S\n]+(?:ethernet|mgmt)\d+/\d+/\d+",
             raw_prefix, re.MULTILINE,
         ):
             return None
@@ -856,8 +856,8 @@ class CiscoIOSXECLICodec(CodecBase):
         # detection.  The veto fails toward "decline", so a missed marker
         # is safe and a false marker is not.
         if re.search(
-            r"^boot\s+system\s+stack-unit\s+\d"
-            r"|^logging\s+coredump\s+stack-unit\s+\d",
+            r"^boot[^\S\n]+system[^\S\n]+stack-unit[^\S\n]+\d"
+            r"|^logging[^\S\n]+coredump[^\S\n]+stack-unit[^\S\n]+\d",
             raw_prefix, re.IGNORECASE | re.MULTILINE,
         ):
             return None
@@ -865,9 +865,9 @@ class CiscoIOSXECLICodec(CodecBase):
         # RANCID / oxidized collection header naming bare ``cisco`` —
         # IOS / IOS-XE classic, distinct from ``cisco-nx`` / ``cisco-xr``
         # (which the deferral blocks above already routed to the NX-OS /
-        # XR probes).  ``\s*$`` pins the bare value so ``cisco-nx`` /
+        # XR probes).  ``[^\S\n]*$`` pins the bare value so ``cisco-nx`` /
         # ``cisco-xr`` can't match here.  A definitive vendor declaration.
-        if re.search(r"^!\s*RANCID-CONTENT-TYPE:\s*cisco\s*$",
+        if re.search(r"^![^\S\n]*RANCID-CONTENT-TYPE:[^\S\n]*cisco[^\S\n]*$",
                      raw_prefix, re.MULTILINE | re.IGNORECASE):
             return (97, "RANCID-CONTENT-TYPE: cisco header")
 
@@ -892,17 +892,17 @@ class CiscoIOSXECLICodec(CodecBase):
             )
         # Strong IOS-shape markers (one enough for medium confidence).
         strong_hits = 0
-        if re.search(r"^interface\s+(gigabit|fastether|tengigabit|"
+        if re.search(r"^interface[^\S\n]+(gigabit|fastether|tengigabit|"
                      r"loopback|vlan|port-channel|tunnel|serial)",
                      raw_prefix, re.IGNORECASE | re.MULTILINE):
             strong_hits += 1
-        if re.search(r"^[^\S\n]+ip\s+address\s+\d+\.\d+\.\d+\.\d+\s+\d+\.",
+        if re.search(r"^[^\S\n]+ip[^\S\n]+address[^\S\n]+\d+\.\d+\.\d+\.\d+[^\S\n]+\d+\.",
                      raw_prefix, re.IGNORECASE | re.MULTILINE):
             strong_hits += 1
-        if re.search(r"^[^\S\n]+(no\s+)?shutdown\s*$",
+        if re.search(r"^[^\S\n]+(no[^\S\n]+)?shutdown[^\S\n]*$",
                      raw_prefix, re.IGNORECASE | re.MULTILINE):
             strong_hits += 1
-        if re.search(r"^[^\S\n]+switchport\s+",
+        if re.search(r"^[^\S\n]+switchport[^\S\n]+",
                      raw_prefix, re.IGNORECASE | re.MULTILINE):
             strong_hits += 1
         # If the operator's prompt-echo carries ``show running-config``
@@ -922,7 +922,7 @@ class CiscoIOSXECLICodec(CodecBase):
             return (70, "one IOS CLI marker present")
         # Weakest fallback — `hostname` + `!` is plausible IOS but also
         # plausible many other CLI dialects.  Keep the score low.
-        if (re.search(r"^hostname\s+\S+", raw_prefix, re.IGNORECASE | re.MULTILINE)
+        if (re.search(r"^hostname[^\S\n]+\S+", raw_prefix, re.IGNORECASE | re.MULTILINE)
                 and "!" in raw_prefix):
             return (45, "leading 'hostname' + '!' delimiters — possible IOS")
         return None

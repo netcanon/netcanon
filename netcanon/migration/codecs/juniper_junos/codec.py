@@ -622,7 +622,7 @@ class JunosCodec(CodecBase):
         # declaration that claims block-form / marker-light captures the
         # set-form structural markers below don't match (RANCID collects
         # the hierarchical config; the parser converts block->set-form).
-        if re.search(r"^#\s*RANCID-CONTENT-TYPE:\s*juniper\b",
+        if re.search(r"^#[^\S\n]*RANCID-CONTENT-TYPE:[^\S\n]*juniper\b",
                      raw_prefix, re.MULTILINE | re.IGNORECASE):
             return (97, "RANCID-CONTENT-TYPE: juniper header")
         if re.search(
@@ -632,7 +632,7 @@ class JunosCodec(CodecBase):
             return (90, "Junos 'set version X' banner present")
         hits = 0
         if re.search(
-            r"^set system host-name\s+\S+",
+            r"^set system host-name[^\S\n]+\S+",
             raw_prefix, re.MULTILINE,
         ):
             hits += 1

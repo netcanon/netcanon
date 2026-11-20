@@ -860,25 +860,25 @@ class ArubaAOSCXCodec(CodecBase):
 
         # Structural fallback (no banner — e.g. an operator paste).
         markers = 0
-        if re.search(r"^interface\s+\d+/\d+/\d+\b", raw_prefix, re.MULTILINE):
+        if re.search(r"^interface[^\S\n]+\d+/\d+/\d+\b", raw_prefix, re.MULTILINE):
             markers += 1  # member/slot/port triple
         if re.search(
-            r"^interface\s+lag\s+\d+", raw_prefix,
+            r"^interface[^\S\n]+lag[^\S\n]+\d+", raw_prefix,
             re.MULTILINE | re.IGNORECASE,
         ):
             markers += 1
         if re.search(
-            r"^[^\S\n]+vlan\s+(?:access|trunk)\b", raw_prefix,
+            r"^[^\S\n]+vlan[^\S\n]+(?:access|trunk)\b", raw_prefix,
             re.MULTILINE | re.IGNORECASE,
         ):
             markers += 1
         if re.search(
-            r"^[^\S\n]+vrf\s+attach\s+\S+", raw_prefix,
+            r"^[^\S\n]+vrf[^\S\n]+attach[^\S\n]+\S+", raw_prefix,
             re.MULTILINE | re.IGNORECASE,
         ):
             markers += 1
         if re.search(
-            r"^[^\S\n]+no\s+routing\s*$", raw_prefix,
+            r"^[^\S\n]+no[^\S\n]+routing[^\S\n]*$", raw_prefix,
             re.MULTILINE | re.IGNORECASE,
         ):
             markers += 1

@@ -183,7 +183,7 @@ def _unquote(value: str) -> str:
 #: the ``// vyos-config-version: "..."`` line, which is a config-schema
 #: migration marker, not the OS release (matching "Release version"
 #: literally excludes it).
-_VERSION_RE = re.compile(r"//\s+Release\s+version:\s+(\S+)", re.MULTILINE)
+_VERSION_RE = re.compile(r"//[^\S\n]+Release[^\S\n]+version:[^\S\n]+(\S+)", re.MULTILINE)
 
 
 def _extract_version(raw: str) -> str:

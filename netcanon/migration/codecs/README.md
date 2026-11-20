@@ -521,6 +521,9 @@ for the reference pattern).
    line; and a handler that needs a record an earlier line made finds
    it by key (`GrowingIndex`, below), never by reading the list —
    `next(...)`, `any(...)`, `name in a_list` — once per line.
+   `tests/unit/migration/test_a_pattern_reads_one_line.py` fails for
+   a pattern applied to a whole text under `re.MULTILINE` whose white
+   space is `\s` -- it is `[^\S\n]`, white space on the line -- and
    `tests/unit/test_untrusted_text_cost.py` builds texts from
    every pattern of the codec and times its `probe` and `parse`, and
    needs a small capture under `tests/fixtures/` that detection gives

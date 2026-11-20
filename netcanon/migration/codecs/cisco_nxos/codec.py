@@ -812,15 +812,15 @@ class CiscoNXOSCodec(CodecBase):
 
         # NX-OS-specific structural markers.
         nxos_specific = 0
-        if re.search(r"^feature\s+\S+", raw_prefix, re.MULTILINE | re.IGNORECASE):
+        if re.search(r"^feature[^\S\n]+\S+", raw_prefix, re.MULTILINE | re.IGNORECASE):
             nxos_specific += 1
-        if re.search(r"^vdc\s+\S+\s+id\s+\d+", raw_prefix,
+        if re.search(r"^vdc[^\S\n]+\S+[^\S\n]+id[^\S\n]+\d+", raw_prefix,
                      re.MULTILINE | re.IGNORECASE):
             nxos_specific += 1
-        if re.search(r"^vrf\s+context\s+\S+", raw_prefix,
+        if re.search(r"^vrf[^\S\n]+context[^\S\n]+\S+", raw_prefix,
                      re.MULTILINE | re.IGNORECASE):
             nxos_specific += 1
-        if re.search(r"^interface\s+nve1\b", raw_prefix,
+        if re.search(r"^interface[^\S\n]+nve1\b", raw_prefix,
                      re.MULTILINE | re.IGNORECASE):
             nxos_specific += 1
         # NX-API management plane (``nxapi http port`` / ``feature nxapi``)
@@ -836,7 +836,7 @@ class CiscoNXOSCodec(CodecBase):
             # Banner alone is still unambiguous, but require a CIDR
             # interface address as a minimal structural sanity check so
             # a bare banner pasted with non-NX-OS body doesn't claim it.
-            if re.search(r"^[^\S\n]+ip\s+address\s+\d+\.\d+\.\d+\.\d+/\d+",
+            if re.search(r"^[^\S\n]+ip[^\S\n]+address[^\S\n]+\d+\.\d+\.\d+\.\d+/\d+",
                          raw_prefix, re.MULTILINE | re.IGNORECASE):
                 return (98, "NX-OS !Command banner + CIDR addressing")
             return (90, "NX-OS !Command banner")
@@ -848,7 +848,7 @@ class CiscoNXOSCodec(CodecBase):
         # structural) scored 0-70 here and lost the alphabetical tie to
         # `cisco_iosxe_cli` (dogfood detection sweep).  Mirrors the
         # arista_eos RANCID marker; zero false-positive (it names NX-OS).
-        if re.search(r"^!\s*RANCID-CONTENT-TYPE:\s*cisco-nx\b",
+        if re.search(r"^![^\S\n]*RANCID-CONTENT-TYPE:[^\S\n]*cisco-nx\b",
                      raw_prefix, re.MULTILINE | re.IGNORECASE):
             return (97, "RANCID-CONTENT-TYPE: cisco-nx header")
 

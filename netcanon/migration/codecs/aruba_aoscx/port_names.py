@@ -55,10 +55,10 @@ _PHYSICAL_RE = re.compile(
 #: the keyword and index space-separated.  Order preserved for
 #: deterministic classification.
 _LOGICAL_PATTERNS: tuple[tuple[str, str], ...] = (
-    (r"^vlan\s+(\d+)$", "svi"),
-    (r"^lag\s+(\d+)$", "lag"),
-    (r"^loopback\s+(\d+)$", "loopback"),
-    (r"^vxlan\s+(\d+)$", "vtep"),
+    (r"^vlan[^\S\n]+(\d+)$", "svi"),
+    (r"^lag[^\S\n]+(\d+)$", "lag"),
+    (r"^loopback[^\S\n]+(\d+)$", "loopback"),
+    (r"^vxlan[^\S\n]+(\d+)$", "vtep"),
 )
 _LOGICAL_RES: tuple[tuple[re.Pattern[str], str], ...] = tuple(
     (re.compile(p, re.IGNORECASE), k) for p, k in _LOGICAL_PATTERNS

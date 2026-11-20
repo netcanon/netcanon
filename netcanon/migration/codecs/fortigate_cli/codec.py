@@ -796,16 +796,16 @@ class FortiGateCLICodec(CodecBase):
         if raw_prefix.startswith("#config-version="):
             return (98, "FortiOS '#config-version=' banner present")
         hits = 0
-        if re.search(r"^config\s+system\s+global\s*$",
+        if re.search(r"^config[^\S\n]+system[^\S\n]+global[^\S\n]*$",
                      raw_prefix, re.MULTILINE):
             hits += 1
-        if re.search(r"^config\s+system\s+interface\s*$",
+        if re.search(r"^config[^\S\n]+system[^\S\n]+interface[^\S\n]*$",
                      raw_prefix, re.MULTILINE):
             hits += 1
-        if re.search(r"^[^\S\n]*edit\s+\"?\S+\"?\s*$",
+        if re.search(r"^[^\S\n]*edit[^\S\n]+\"?\S+\"?[^\S\n]*$",
                      raw_prefix, re.MULTILINE):
             hits += 1
-        if re.search(r"^[^\S\n]*(next|end)\s*$", raw_prefix, re.MULTILINE):
+        if re.search(r"^[^\S\n]*(next|end)[^\S\n]*$", raw_prefix, re.MULTILINE):
             hits += 1
         if hits >= 3:
             return (92, f"{hits} FortiOS grammar markers present")

@@ -837,7 +837,7 @@ class VyOSCodec(CodecBase):
             return (99, "VyOS config-version trailer present")
 
         # Set-form candidate — any `set ` line routes here.
-        if re.search(r"^[^\S\n]*set\s+\S", raw_prefix, re.MULTILINE):
+        if re.search(r"^[^\S\n]*set[^\S\n]+\S", raw_prefix, re.MULTILINE):
             return cls._probe_setform(raw_prefix)
 
         # ── Curly-brace structural fallback (no `set ` lines) ──
@@ -845,26 +845,26 @@ class VyOSCodec(CodecBase):
         # terminates a leaf with `;` (its grammar uses bare newlines), so
         # even a single `;`-ended line means this is a Junos
         # `show configuration` capture, not VyOS.
-        if re.search(r";\s*$", raw_prefix, re.MULTILINE):
+        if re.search(r";[^\S\n]*$", raw_prefix, re.MULTILINE):
             return None
 
         markers = 0
-        if re.search(r"^[^\S\n]*interfaces\s*\{", raw_prefix, re.MULTILINE):
+        if re.search(r"^[^\S\n]*interfaces[^\S\n]*\{", raw_prefix, re.MULTILINE):
             markers += 1
         if re.search(
-            r"^[^\S\n]+ethernet\s+eth\d+\s*\{", raw_prefix,
+            r"^[^\S\n]+ethernet[^\S\n]+eth\d+[^\S\n]*\{", raw_prefix,
             re.MULTILINE | re.IGNORECASE,
         ):
             markers += 1
         if re.search(
-            r"^[^\S\n]+(?:loopback\s+lo|dummy\s+dum\d+|bonding\s+bond\d+)\s*\{",
+            r"^[^\S\n]+(?:loopback[^\S\n]+lo|dummy[^\S\n]+dum\d+|bonding[^\S\n]+bond\d+)[^\S\n]*\{",
             raw_prefix, re.MULTILINE | re.IGNORECASE,
         ):
             markers += 1
-        if re.search(r"^[^\S\n]+disable\s*$", raw_prefix, re.MULTILINE):
+        if re.search(r"^[^\S\n]+disable[^\S\n]*$", raw_prefix, re.MULTILINE):
             markers += 1
         if re.search(
-            r"^[^\S\n]+host-name\s+\S", raw_prefix, re.MULTILINE | re.IGNORECASE,
+            r"^[^\S\n]+host-name[^\S\n]+\S", raw_prefix, re.MULTILINE | re.IGNORECASE,
         ):
             markers += 1
 

@@ -551,7 +551,15 @@ tests use these exclusively — never CSS classes or element structure.  See
   spaces held `/detect` for about a minute.  Write `[^\S\n]` (white space
   that is not a newline — `arista_eos/parse.py` already called it `_WS`).
   It was also not what the pattern meant: `^\s+bgp\b` matched a
-  top-level `bgp` line that followed a blank one.
+  top-level `bgp` line that followed a blank one.  Nor is it only the
+  first: EVERY white space of a pattern applied to a whole text under
+  `re.MULTILINE` is `[^\S\n]`, or a word with nothing after it on its
+  line takes the first word of the next line for its value -- a bare
+  `hostname` named the device after the line below it, an NX-OS
+  `snmp-server user` line with no `auth` took its key from the next
+  line, and that line was read a second time as itself.  Guarded by
+  `tests/unit/migration/test_a_pattern_reads_one_line.py`, over every
+  pattern of `netcanon/migration` the cost test finds.
   (2) **a lazy value in front of trailing white space** — `(\S.*?)\s*$`
   re-reads the rest of the line for every character it takes.  Write
   `(\S(?:.*\S)?)\s*$`: from the first character that is not white space

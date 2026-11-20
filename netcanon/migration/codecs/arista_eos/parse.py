@@ -112,14 +112,14 @@ _LAG_MODE_MAP = {"active": "active", "passive": "passive", "on": "static"}
 # Regex patterns — module-level so they compile once per import.
 # ---------------------------------------------------------------------------
 
-_HOSTNAME_RE = re.compile(r"^hostname\s+(\S+)\s*$", re.MULTILINE)
+_HOSTNAME_RE = re.compile(r"^hostname[^\S\n]+(\S+)[^\S\n]*$", re.MULTILINE)
 #: ``ip name-server [vrf <name>] <address>``: the VRF is group 1, the
 #: server group 2.
 _DNS_SERVER_RE = re.compile(
     r"^ip name-server[^\S\n]+(?:vrf[^\S\n]+(\S+)[^\S\n]+)?(\S+)[^\S\n]*$",
     re.MULTILINE,
 )
-_DNS_DOMAIN_RE = re.compile(r"^dns domain\s+(\S+)\s*$", re.MULTILINE)
+_DNS_DOMAIN_RE = re.compile(r"^dns domain[^\S\n]+(\S+)[^\S\n]*$", re.MULTILINE)
 #: ``ntp server [vrf <name>] <host>``: the VRF is group 1, the server
 #: group 2.
 _NTP_SERVER_RE = re.compile(
@@ -140,7 +140,7 @@ _DEFAULT_VRF = "default"
 # on any ``logging`` line and validate it with :mod:`ipaddress` — a numeric
 # sub-command argument is never a valid IPv4/IPv6 literal, so the guard rejects
 # the noise structurally (mirrors cisco_iosxe_cli ``_SYSLOG_LINE_RE``).
-_SYSLOG_LINE_RE = re.compile(r"^[^\S\n]*logging\s+(\S.*)$", re.IGNORECASE | re.MULTILINE)
+_SYSLOG_LINE_RE = re.compile(r"^[^\S\n]*logging[^\S\n]+(\S.*)$", re.IGNORECASE | re.MULTILINE)
 
 
 def _first_address(words: str) -> str:
@@ -175,14 +175,14 @@ _IP_ROUTE_RE = re.compile(
     # ``ip route <agg> Null0 10.1.1.1`` lost the gateway (its leading octet was
     # mis-harvested as the admin distance — HEAD-review L1-1).  A trailing
     # integer (group 6) is the administrative distance (1-255) → ``metric``.
-    # The ``(?=\s|$)`` boundary stops the distance group from biting a partial
+    # The ``(?=[^\S\n]|$)`` boundary stops the distance group from biting a partial
     # digit run off a following token; every optional group keeps the plain
     # ``ip route <prefix> <next-hop>`` form byte-identical.
     # ``egress-vrf <name>`` after the destination (group 4) names the VRF
     # the next hop is in; the next hop then shifts to group 5.
-    r"^ip route\s+(?:vrf\s+(\S+)\s+)?(\d+\.\d+\.\d+\.\d+)/(\d+)\s+"
+    r"^ip route[^\S\n]+(?:vrf[^\S\n]+(\S+)[^\S\n]+)?(\d+\.\d+\.\d+\.\d+)/(\d+)[^\S\n]+"
     r"(?:egress-vrf[ \t]+(\S+)[ \t]+)?(\S+)"
-    r"(?:\s+(\d+\.\d+\.\d+\.\d+))?(?:\s+(\d+))?(?=\s|$)",
+    r"(?:[^\S\n]+(\d+\.\d+\.\d+\.\d+))?(?:[^\S\n]+(\d+))?(?=[^\S\n]|$)",
     re.MULTILINE,
 )
 _IPV6_ROUTE_RE = re.compile(
@@ -191,28 +191,28 @@ _IPV6_ROUTE_RE = re.compile(
     # The optional ``vrf <name>`` infix mirrors the v4 form above.  Group 4 is
     # the optional two-token gateway (``ipv6 route <prefix> <iface> <v6-gw>``);
     # it must contain a colon so a bare admin-distance integer (group 5) is not
-    # mistaken for a gateway.  ``(?=\s|$)`` boundary as in the v4 form.
+    # mistaken for a gateway.  ``(?=[^\S\n]|$)`` boundary as in the v4 form.
     # ``egress-vrf <name>`` as in the v4 form (group 3).
-    r"^ipv6 route\s+(?:vrf\s+(\S+)\s+)?([0-9A-Fa-f:]+/\d+)\s+"
+    r"^ipv6 route[^\S\n]+(?:vrf[^\S\n]+(\S+)[^\S\n]+)?([0-9A-Fa-f:]+/\d+)[^\S\n]+"
     r"(?:egress-vrf[ \t]+(\S+)[ \t]+)?(\S+)"
-    r"(?:\s+([0-9A-Fa-f]*:[0-9A-Fa-f:]*))?(?:\s+(\d+))?(?=\s|$)",
+    r"(?:[^\S\n]+([0-9A-Fa-f]*:[0-9A-Fa-f:]*))?(?:[^\S\n]+(\d+))?(?=[^\S\n]|$)",
     re.MULTILINE,
 )
 _SNMP_COMMUNITY_RE = re.compile(
     # ``snmp-server community public ro`` / ``... rw``.
-    r"^snmp-server community\s+(\S+)\s+(ro|rw)",
+    r"^snmp-server community[^\S\n]+(\S+)[^\S\n]+(ro|rw)",
     re.MULTILINE | re.IGNORECASE,
 )
 _SNMP_LOCATION_RE = re.compile(
-    r"^snmp-server location\s+(.+)$",
+    r"^snmp-server location[^\S\n]+(.+)$",
     re.MULTILINE,
 )
 _SNMP_CONTACT_RE = re.compile(
-    r"^snmp-server contact\s+(.+)$",
+    r"^snmp-server contact[^\S\n]+(.+)$",
     re.MULTILINE,
 )
 _SNMP_HOST_RE = re.compile(
-    r"^snmp-server host\s+(\d+\.\d+\.\d+\.\d+)",
+    r"^snmp-server host[^\S\n]+(\d+\.\d+\.\d+\.\d+)",
     re.MULTILINE,
 )
 # SNMPv3 user on Arista EOS.  Canonical grammar accepts both native
@@ -239,12 +239,12 @@ _SNMP_HOST_RE = re.compile(
 # EOS manual shows no running-config example of the clause, and no committed
 # fixture carries one.
 _SNMP_V3_USER_RE = re.compile(
-    r"^snmp-server\s+user\s+(\S+)\s+(\S+)\s+v3"
-    r"(?:\s+localized\s+(\S+))?"
-    r"(?:\s+auth\s+(md5|sha|sha224|sha256|sha384|sha512)\s+(\S+))?"
-    r"(?:\s+priv\s+(des|3des|aes|aes128|aes192|aes256)"
-    r"(?:\s+(128|192|256))?\s+(\S+))?"
-    r"\s*$",
+    r"^snmp-server[^\S\n]+user[^\S\n]+(\S+)[^\S\n]+(\S+)[^\S\n]+v3"
+    r"(?:[^\S\n]+localized[^\S\n]+(\S+))?"
+    r"(?:[^\S\n]+auth[^\S\n]+(md5|sha|sha224|sha256|sha384|sha512)[^\S\n]+(\S+))?"
+    r"(?:[^\S\n]+priv[^\S\n]+(des|3des|aes|aes128|aes192|aes256)"
+    r"(?:[^\S\n]+(128|192|256))?[^\S\n]+(\S+))?"
+    r"[^\S\n]*$",
     re.IGNORECASE | re.MULTILINE,
 )
 
@@ -330,7 +330,7 @@ def _radius_key(key_type: str, key_val: str) -> str:
 # Accept both so a legacy config's VRFs aren't silently dropped from
 # routing_instances.  RD + RTs are populated later from the router-bgp pass.
 _VRF_INSTANCE_RE = re.compile(
-    r"^vrf\s+(?:instance|definition)\s+(\S+)\s*$", re.MULTILINE
+    r"^vrf[^\S\n]+(?:instance|definition)[^\S\n]+(\S+)[^\S\n]*$", re.MULTILINE
 )
 # (#21) Indented body lines inside a ``vrf instance|definition`` stanza.
 # Pre-4.23 EOS (the ``vrf definition`` dialect) carries rd / description /
@@ -417,7 +417,7 @@ def _parse_vrf_stanzas(raw: str) -> list[CanonicalRoutingInstance]:
 # § "Arista EOS (VARP)" — edge case 3 documents the top-level
 # placement.
 _GLOBAL_VARP_MAC_RE = re.compile(
-    r"^ip\s+virtual-router\s+mac-address\s+(\S+)\s*$",
+    r"^ip[^\S\n]+virtual-router[^\S\n]+mac-address[^\S\n]+(\S+)[^\S\n]*$",
     re.IGNORECASE | re.MULTILINE,
 )
 

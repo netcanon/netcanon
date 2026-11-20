@@ -167,16 +167,16 @@ _VENDOR = "dell_os10"
 # Top-level globals
 # ---------------------------------------------------------------------------
 
-_HOSTNAME_RE = re.compile(r"^hostname\s+(\S+)", re.IGNORECASE | re.MULTILINE)
+_HOSTNAME_RE = re.compile(r"^hostname[^\S\n]+(\S+)", re.IGNORECASE | re.MULTILINE)
 #: ``! Version 10.5.1.0`` — the first line of a device dump.  Operator-authored
 #: configs carry no banner and yield an empty ``source_version``.
-_VERSION_RE = re.compile(r"^!\s*Version\s+(\S+)\s*$", re.IGNORECASE | re.MULTILINE)
+_VERSION_RE = re.compile(r"^![^\S\n]*Version[^\S\n]+(\S+)[^\S\n]*$", re.IGNORECASE | re.MULTILINE)
 
 #: ``ip vrf <name>`` at column 0 declares a VRF.  ``ip vrf default`` is the
 #: global RIB stated explicitly (an OS10 tell, ×8) and is NOT a VRF record;
 #: ``ip vrf forwarding`` is the per-interface bind and must not match here.
 _VRF_DECL_RE = re.compile(
-    r"^ip\s+vrf\s+(?!forwarding\b|default\s*$)(\S+)\s*$",
+    r"^ip[^\S\n]+vrf[^\S\n]+(?!forwarding\b|default[^\S\n]*$)(\S+)[^\S\n]*$",
     re.IGNORECASE | re.MULTILINE,
 )
 
@@ -350,16 +350,16 @@ _USERNAME_RE = re.compile(
 _OS10_ADMIN_ROLES = frozenset({"sysadmin", "secadmin"})
 
 _SNMP_COMMUNITY_RE = re.compile(
-    r"^snmp-server\s+community\s+(\S+)", re.IGNORECASE | re.MULTILINE,
+    r"^snmp-server[^\S\n]+community[^\S\n]+(\S+)", re.IGNORECASE | re.MULTILINE,
 )
 _SNMP_LOCATION_RE = re.compile(
-    r"^snmp-server\s+location\s+(\S.*)$", re.IGNORECASE | re.MULTILINE,
+    r"^snmp-server[^\S\n]+location[^\S\n]+(\S.*)$", re.IGNORECASE | re.MULTILINE,
 )
 _SNMP_CONTACT_RE = re.compile(
-    r"^snmp-server\s+contact\s+(\S.*)$", re.IGNORECASE | re.MULTILINE,
+    r"^snmp-server[^\S\n]+contact[^\S\n]+(\S.*)$", re.IGNORECASE | re.MULTILINE,
 )
 _SNMP_HOST_RE = re.compile(
-    r"^snmp-server\s+host\s+(\d+\.\d+\.\d+\.\d+)",
+    r"^snmp-server[^\S\n]+host[^\S\n]+(\d+\.\d+\.\d+\.\d+)",
     re.IGNORECASE | re.MULTILINE,
 )
 #: ``snmp-server user <name> <group> <security-model>
@@ -379,11 +379,11 @@ _SNMP_HOST_RE = re.compile(
 #: ``priv_protocol`` field (the NX-OS disclosure this shape exists to
 #: avoid).
 _SNMP_V3_USER_RE = re.compile(
-    r"^snmp-server\s+user\s+(\S+)\s+(\S+)\s+(\d+)"
-    r"(?:\s+auth\s+(md5|sha)\s+(\S+))?"
-    r"(?:\s+priv\s+(des|aes)\s+(\S+))?"
-    r"(?:\s+(localized))?"
-    r"(?:\s+access\s+\S+)?\s*$",
+    r"^snmp-server[^\S\n]+user[^\S\n]+(\S+)[^\S\n]+(\S+)[^\S\n]+(\d+)"
+    r"(?:[^\S\n]+auth[^\S\n]+(md5|sha)[^\S\n]+(\S+))?"
+    r"(?:[^\S\n]+priv[^\S\n]+(des|aes)[^\S\n]+(\S+))?"
+    r"(?:[^\S\n]+(localized))?"
+    r"(?:[^\S\n]+access[^\S\n]+\S+)?[^\S\n]*$",
     re.IGNORECASE | re.MULTILINE,
 )
 

@@ -786,40 +786,40 @@ class CiscoIOSXRCodec(CodecBase):
         if detect_input_shape(raw_prefix) is not None:
             return None
 
-        if re.search(r"^!!\s+IOS XR Configuration", raw_prefix, re.MULTILINE):
+        if re.search(r"^!![^\S\n]+IOS XR Configuration", raw_prefix, re.MULTILINE):
             return (98, "IOS XR Configuration banner present")
 
         # RANCID / oxidized collection header — a definitive vendor
         # declaration for marker-light XR captures (bare BGP / SSH
         # snippets lacking the banner and 4-segment ports).  Zero
         # false-positive (it names XR).
-        if re.search(r"^!\s*RANCID-CONTENT-TYPE:\s*cisco-xr\b",
+        if re.search(r"^![^\S\n]*RANCID-CONTENT-TYPE:[^\S\n]*cisco-xr\b",
                      raw_prefix, re.MULTILINE | re.IGNORECASE):
             return (97, "RANCID-CONTENT-TYPE: cisco-xr header")
 
         hits = 0
         if re.search(
-            r"^interface\s+(?:GigabitEthernet|TenGigE|HundredGigE|FortyGigE|"
+            r"^interface[^\S\n]+(?:GigabitEthernet|TenGigE|HundredGigE|FortyGigE|"
             r"TwentyFiveGigE|TwoHundredGigE|FourHundredGigE|FastEthernet)"
             r"\d+/\d+/\d+/\d+\b",
             raw_prefix, re.IGNORECASE | re.MULTILINE,
         ):
             hits += 2  # 4-segment physical port — strong XR signal
-        if re.search(r"^[^\S\n]+ipv4\s+address\s+\d", raw_prefix, re.MULTILINE):
+        if re.search(r"^[^\S\n]+ipv4[^\S\n]+address[^\S\n]+\d", raw_prefix, re.MULTILINE):
             hits += 1
         if re.search(
-            r"^interface\s+MgmtEth\d+/(?:RP|RSP)\d+/CPU\d+/\d+",
+            r"^interface[^\S\n]+MgmtEth\d+/(?:RP|RSP)\d+/CPU\d+/\d+",
             raw_prefix, re.IGNORECASE | re.MULTILINE,
         ):
             hits += 2  # MgmtEth — XR-only
-        if re.search(r"^interface\s+Bundle-Ether\d+",
+        if re.search(r"^interface[^\S\n]+Bundle-Ether\d+",
                      raw_prefix, re.IGNORECASE | re.MULTILINE):
             hits += 1
-        if re.search(r"^route-policy\s+\S+", raw_prefix, re.MULTILINE):
+        if re.search(r"^route-policy[^\S\n]+\S+", raw_prefix, re.MULTILINE):
             hits += 1
-        if re.search(r"^end-policy\s*$", raw_prefix, re.MULTILINE):
+        if re.search(r"^end-policy[^\S\n]*$", raw_prefix, re.MULTILINE):
             hits += 1
-        if re.search(r"^prefix-set\s+\S+", raw_prefix, re.MULTILINE):
+        if re.search(r"^prefix-set[^\S\n]+\S+", raw_prefix, re.MULTILINE):
             hits += 1
 
         if hits >= 4:

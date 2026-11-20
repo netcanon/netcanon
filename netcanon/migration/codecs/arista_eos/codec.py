@@ -605,7 +605,7 @@ class AristaEOSCodec(CodecBase):
         # / banner framing so real captures don't bypass the guard.
         if detect_input_shape(raw_prefix) is not None:
             return None
-        if re.search(r"^!\s*device:.*EOS-", raw_prefix, re.MULTILINE):
+        if re.search(r"^![^\S\n]*device:.*EOS-", raw_prefix, re.MULTILINE):
             return (98, "Arista EOS '! device: ... EOS-' banner present")
         # EOS software image: the ``.swi`` (SWitch Image) extension on a
         # ``boot system`` line is Arista-unique (Cisco boots ``.bin``), and
@@ -623,7 +623,7 @@ class AristaEOSCodec(CodecBase):
         # so marker-light EOS (dhcp-relay / interface / misc feature snippets)
         # stops falling through to cisco_iosxe_cli.  Same dogfood label-noise
         # finding as the .swi marker above.
-        if re.search(r"^!\s*RANCID-CONTENT-TYPE:\s*arista\b",
+        if re.search(r"^![^\S\n]*RANCID-CONTENT-TYPE:[^\S\n]*arista\b",
                      raw_prefix, re.MULTILINE | re.IGNORECASE):
             return (97, "RANCID-CONTENT-TYPE: arista header")
         hits = 0
@@ -634,17 +634,17 @@ class AristaEOSCodec(CodecBase):
         ):
             hits += 1
         if re.search(
-            r"^interface Ethernet\d+(?:/\d+)?\s*$",
+            r"^interface Ethernet\d+(?:/\d+)?[^\S\n]*$",
             raw_prefix, re.MULTILINE,
         ):
             hits += 1
         if re.search(
-            r"^interface Port-Channel\d+\s*$",
+            r"^interface Port-Channel\d+[^\S\n]*$",
             raw_prefix, re.MULTILINE,
         ):
             hits += 1
         if re.search(
-            r"^management api http-commands\s*$",
+            r"^management api http-commands[^\S\n]*$",
             raw_prefix, re.MULTILINE,
         ):
             hits += 1

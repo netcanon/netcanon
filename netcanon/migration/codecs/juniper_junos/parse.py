@@ -1578,7 +1578,7 @@ def _tokenise_set(payload: str) -> list[str]:
 #: The end of the line is one run and then the comment: with a second
 #: run after it, white space ahead of a word could be split two ways.
 _VERSION_RE = re.compile(
-    r'^(?:set\s+)?version\s+(?:"([^"\n]{1,80})"|"?([\w.\-]+)"?);?[ \t\r]*(?:#[^\n]*)?$',
+    r'^(?:set[^\S\n]+)?version[^\S\n]+(?:"([^"\n]{1,80})"|"?([\w.\-]+)"?);?[ \t\r]*(?:#[^\n]*)?$',
     re.MULTILINE,
 )
 

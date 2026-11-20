@@ -827,22 +827,22 @@ class ArubaAOSSCodec(CodecBase):
         # before the actual config — the banner shows up a few lines
         # in.
         if re.search(
-            r"^;\s*(J[A-Z]?\d+[A-Z]*|hpStack_\w+)\s+Configuration",
+            r"^;[^\S\n]*(J[A-Z]?\d+[A-Z]*|hpStack_\w+)[^\S\n]+Configuration",
             raw_prefix, re.MULTILINE,
         ):
             return (98, "AOS-S ProCurve / Aruba configuration banner present")
 
         # Structural: vlan stanzas with inline untagged/tagged.
         has_vlan_with_untagged = bool(re.search(
-            r"^vlan\s+\d+[\s\S]{0,400}?^\s+untagged\s+\d",
+            r"^vlan[^\S\n]+\d+[\s\S]{0,400}?^[^\S\n]+untagged[^\S\n]+\d",
             raw_prefix, re.MULTILINE,
         ))
         has_iface_bare_num = bool(re.search(
-            r"^interface\s+[A-Z]?\d+(/\d+)?\s*$",
+            r"^interface[^\S\n]+[A-Z]?\d+(/\d+)?[^\S\n]*$",
             raw_prefix, re.MULTILINE,
         ))
         has_routing_keyword = bool(re.search(
-            r"^[^\S\n]+routing\s*$", raw_prefix, re.MULTILINE,
+            r"^[^\S\n]+routing[^\S\n]*$", raw_prefix, re.MULTILINE,
         ))
         has_aos_comment = bool(re.search(
             r"^;", raw_prefix, re.MULTILINE,

@@ -133,7 +133,7 @@ _HOSTNAME_RE = re.compile(
 )
 #: ``version 9.2(3) Bios:version`` / ``version 10.3(9)`` — first token
 #: after ``version`` is the NX-OS release string.
-_VERSION_RE = re.compile(r"^version\s+(\S+)", re.IGNORECASE | re.MULTILINE)
+_VERSION_RE = re.compile(r"^version[^\S\n]+(\S+)", re.IGNORECASE | re.MULTILINE)
 
 # ── Management-plane globals (promotion #4) — NX-OS render-dropped these
 #    until this wire-up.  Grammar attested in the codec's own real fixtures:
@@ -141,7 +141,7 @@ _VERSION_RE = re.compile(r"^version\s+(\S+)", re.IGNORECASE | re.MULTILINE)
 #    default`` / ``ntp server 10.2.2.2 prefer use-vrf default``,
 #    ``logging server 10.125.1.171 6 port 7008``. ──
 #: ``ip domain-name <fqdn>`` — NX-OS keeps the ``ip`` prefix (unlike IOS-XR).
-_DOMAIN_RE = re.compile(r"^ip\s+domain-name\s+(\S+)\s*$", re.IGNORECASE | re.MULTILINE)
+_DOMAIN_RE = re.compile(r"^ip[^\S\n]+domain-name[^\S\n]+(\S+)[^\S\n]*$", re.IGNORECASE | re.MULTILINE)
 #: ``ip name-server [vrf <name>] <ip> [<ip> ...]`` — multiple resolvers per line.
 #: The whole match is read for the VRF (:func:`_parse_globals`), so no
 #: run of white space in it crosses a line's end.
@@ -169,7 +169,7 @@ _DEFAULT_VRF = "default"
 #: sub-commands (``logging console``, ``logging monitor``, ``logging level``).
 #: Harvest the first IP-literal token per ``logging`` line and validate with
 #: :mod:`ipaddress` (mirrors cisco_iosxe_cli / arista_eos ``_SYSLOG_LINE_RE``).
-_SYSLOG_LINE_RE = re.compile(r"^[^\S\n]*logging\s+(\S.*)$", re.IGNORECASE | re.MULTILINE)
+_SYSLOG_LINE_RE = re.compile(r"^[^\S\n]*logging[^\S\n]+(\S.*)$", re.IGNORECASE | re.MULTILINE)
 
 #: An interface header, and the word after the first: NX-OS takes a
 #: type and its number written apart (``interface ethernet 1/2``) and
@@ -269,16 +269,16 @@ _UNREAD_GROUP = "unread"
 
 # ── SNMP + local users (Phase 2b) ──
 _SNMP_COMMUNITY_RE = re.compile(
-    r"^snmp-server\s+community\s+(\S+)", re.IGNORECASE | re.MULTILINE,
+    r"^snmp-server[^\S\n]+community[^\S\n]+(\S+)", re.IGNORECASE | re.MULTILINE,
 )
 _SNMP_LOCATION_RE = re.compile(
-    r"^snmp-server\s+location\s+(.+)$", re.IGNORECASE | re.MULTILINE,
+    r"^snmp-server[^\S\n]+location[^\S\n]+(.+)$", re.IGNORECASE | re.MULTILINE,
 )
 _SNMP_CONTACT_RE = re.compile(
-    r"^snmp-server\s+contact\s+(.+)$", re.IGNORECASE | re.MULTILINE,
+    r"^snmp-server[^\S\n]+contact[^\S\n]+(.+)$", re.IGNORECASE | re.MULTILINE,
 )
 _SNMP_HOST_RE = re.compile(
-    r"^snmp-server\s+host\s+(\d+\.\d+\.\d+\.\d+)",
+    r"^snmp-server[^\S\n]+host[^\S\n]+(\d+\.\d+\.\d+\.\d+)",
     re.IGNORECASE | re.MULTILINE,
 )
 # NX-OS SNMPv3 USM user:
@@ -298,11 +298,11 @@ _SNMP_HOST_RE = re.compile(
 # captures).  ``localizedV2key`` (NX-OS 10.x digest) is detected but not
 # modelled — render always emits the older ``localizedkey`` form (lossy).
 _SNMP_V3_USER_RE = re.compile(
-    r"^snmp-server\s+user\s+(\S+)(?:\s+(\S+))?"
-    r"\s+auth\s+(md5|sha|sha224|sha256|sha384|sha512)\s+(\S+)"
-    r"(?:\s+priv\s+(?:(aes-128|aes-192|aes-256|3des|des)\s+)?(\S+))?"
-    r"(?:\s+(localized(?:V2)?key))?"
-    r"(?:\s+engineID\s+(\S+))?\s*$",
+    r"^snmp-server[^\S\n]+user[^\S\n]+(\S+)(?:[^\S\n]+(\S+))?"
+    r"[^\S\n]+auth[^\S\n]+(md5|sha|sha224|sha256|sha384|sha512)[^\S\n]+(\S+)"
+    r"(?:[^\S\n]+priv[^\S\n]+(?:(aes-128|aes-192|aes-256|3des|des)[^\S\n]+)?(\S+))?"
+    r"(?:[^\S\n]+(localized(?:V2)?key))?"
+    r"(?:[^\S\n]+engineID[^\S\n]+(\S+))?[^\S\n]*$",
     re.IGNORECASE | re.MULTILINE,
 )
 # ``username <name> password <type> <hash> role <role>``.  NX-OS uses a
@@ -332,7 +332,7 @@ def _normalise_priv_proto(proto: str | None) -> str:
 #: chassis-wide anycast MAC every DAG SVI shares as its virtual L2
 #: next-hop.  NX-OS emits dotted-triplet (``0001.c73a.0000``).
 _FABRIC_AG_MAC_RE = re.compile(
-    r"^fabric\s+forwarding\s+anycast-gateway-mac\s+(?P<mac>\S+)\s*$",
+    r"^fabric[^\S\n]+forwarding[^\S\n]+anycast-gateway-mac[^\S\n]+(?P<mac>\S+)[^\S\n]*$",
     re.IGNORECASE | re.MULTILINE,
 )
 #: ``fabric forwarding mode anycast-gateway`` inside an ``interface
