@@ -84,6 +84,12 @@ provisioning-script, and CRS310 + Proxmox-cluster fixtures.
   no `/ipv6 route` was read, and an IPv6 route of another vendor
   was written into `/ip route`.
 - LAGs (`/interface bonding`)
+- DNS and NTP servers (`/ip dns`; `/system ntp client` and `/system
+  ntp client servers`) of the main table (the others: [Lossy
+  paths](#lossy-paths)).  ⚠️ Up to 0.7.7 DNS servers were read from
+  and written to `/system dns`, which RouterOS does not have: no DNS
+  server of an export was read, and an output's were under a menu the
+  device does not have.
 
 [Tier 2](../CAPABILITIES.md#tier-2--translatable-with-caveats):
 
@@ -287,6 +293,23 @@ can appear BEFORE `/interface vrrp` in the source.
   carried traffic the source keeps apart, on every target, RouterOS
   included; a disabled route was installed; and a route that discards
   was a route with no next hop, or, with a gateway, one that forwards.
+- **A DNS or NTP server of another VRF is left out, with a row.**  A
+  server written `<address>@<vrf>` in the `servers=` of `/ip dns` or
+  of the NTP client is reached in that VRF ("Upstream servers without
+  a VRF suffix are reached through the main routing table", MikroTik's
+  `ip/dns` reference), and so is every server of an NTP client whose
+  `vrf=` is not `main` -- one written `@main` included, since which
+  VRF the client uses for it is not established.  The tree has no
+  form for a server's VRF: such a server is not translated, and one
+  row a kind (`/ip dns: <n> server(s) reached in a VRF other than the
+  global table ...`, `/system ntp client: ...`) counts them.  Add
+  each on the target in its VRF.  `@main` is the global table, and is
+  read.  The resolver's own `/ip dns vrf=` is where it answers
+  clients, and is not read.  An IPv6 link-local server written
+  `<address>%<interface>` is copied as written: the tree holds a
+  server's address only.  ⚠️ Up to 0.7.7 an NTP server's `@<vrf>` was
+  copied into the tree as part of its address, and a client's `vrf=`
+  was not read.
 - See per-codec `CapabilityMatrix.lossy` declarations.
 
 ## What we don't do

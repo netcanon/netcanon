@@ -120,7 +120,7 @@ set time-zone-name=America/New_York
 add bsd-syslog=no name=remote-syslog remote=10.0.0.20 remote-port=514 \
     target=remote
 
-/system dns
+/ip dns
 set servers=1.1.1.1,8.8.8.8
 
 /system ntp client

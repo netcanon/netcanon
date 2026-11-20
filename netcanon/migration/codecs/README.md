@@ -1312,7 +1312,9 @@ the policy locally:
   DNS, NTP and syslog servers it leaves out because the line reaches
   them in a VRF other than the global table (IOS-XE `vrf <name>`,
   NX-OS `use-vrf <name>`, EOS and IOS XR `vrf <name>` other than
-  `default`, Junos `routing-instance <name>`).  A canonical server
+  `default`, Junos `routing-instance <name>`, RouterOS
+  `<address>@<vrf>` other than `@main` and an NTP client's `vrf=`
+  other than `main`).  A canonical server
   is an address, written in the target's global table, so such a
   server is one the tree has no form for.
   `server_elsewhere_rows(head, count, form)` is a section row (the

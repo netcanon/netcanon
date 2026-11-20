@@ -94,6 +94,11 @@ device, verify:
       `/ip dhcp-server` line was written, so the pool was bound to no
       interface and served nobody: a device migrated with an earlier
       version needs that line added by hand.
+- [ ] **DNS servers**: the FortiGate `set primary` / `set secondary`
+      resolvers are written `/ip dns set servers=...`.  ⚠️ Up to 0.7.7
+      they were written under `/system dns`, which RouterOS does not
+      have: a device migrated with an earlier version needs its DNS
+      servers set in `/ip dns` by hand.
 - [ ] **VLAN sub-interface naming**: FortiGate `VL_10` →
       `/interface vlan` (default-named); rename if you have a
       naming convention.

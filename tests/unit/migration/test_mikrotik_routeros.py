@@ -487,7 +487,8 @@ class TestRender:
             ntp_servers=["pool.ntp.org"],
         )
         out = MikroTikRouterOSCodec().render(tree)
-        assert "/system dns" in out
+        assert "/ip dns" in out
+        assert "/system dns" not in out
         assert "set servers=1.1.1.1,8.8.8.8" in out
         assert "/system ntp client" in out
         assert "set enabled=yes servers=pool.ntp.org" in out

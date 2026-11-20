@@ -26,7 +26,7 @@ add address=192.168.20.1/24 comment="Guest SVI" interface=vlan20 network=192.168
 /ip route
 add comment="Default route" distance=1 dst-address=0.0.0.0/0 gateway=198.51.100.1
 
-/system dns
+/ip dns
 set servers=1.1.1.1,8.8.8.8
 
 /system ntp client

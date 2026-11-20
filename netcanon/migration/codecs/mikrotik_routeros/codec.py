@@ -40,7 +40,7 @@ grammar::
     /ip route
     add dst-address=0.0.0.0/0 gateway=198.51.100.1
 
-    /system dns
+    /ip dns
     set servers=1.1.1.1,8.8.8.8
 
     /system ntp client

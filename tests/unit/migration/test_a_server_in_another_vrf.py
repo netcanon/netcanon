@@ -3,8 +3,9 @@ the global table.
 
 A canonical server (``dns_servers``, ``ntp_servers``,
 ``syslog_servers``) is an address and nothing else, and every renderer
-writes it in the target's global table.  Five grammars name the VRF a
-server is reached in, on the line of the server:
+writes it in the target's global table.  These grammars name the VRF a
+server is reached in, on the line of the server (RouterOS on the line
+of its NTP client as well):
 
 * IOS-XE ``ip name-server vrf <name> ...``, ``ntp server vrf <name>
   <host>`` and ``logging host <address> vrf <name>``.  The global table
@@ -23,7 +24,14 @@ server is reached in, on the line of the server:
 * Junos ``routing-instance <name>`` after a ``name-server``, an ``ntp
   server`` or a ``syslog host``, or at the ``syslog`` level for every
   host that names none (a host's own first, then the level's, and with
-  neither the default instance).
+  neither the default instance);
+* RouterOS ``<address>@<vrf>`` in the ``servers=`` of ``/ip dns`` and
+  of the NTP client, ``@main`` the global table ("Upstream servers
+  without a VRF suffix are reached through the main routing table"),
+  and the NTP client's own ``vrf=`` for every server of the client --
+  one written ``@main`` included, since which VRF the client uses for
+  it is not established.  The resolver's ``/ip dns vrf=`` is where it
+  answers clients, and is not read.
 
 Read past its VRF, a management VRF's resolver, time server or syslog
 server was written in the global table on every target, where the
@@ -125,6 +133,10 @@ _HEAD_FORM = {
         "dns": ("system name-server", "routing-instance <name>"),
         "ntp": ("system ntp server", "routing-instance <name>"),
         "syslog": ("system syslog host", "routing-instance <name>, of the host or of syslog"),
+    },
+    "mikrotik_routeros": {
+        "dns": ("/ip dns", "servers=<address>@<vrf>"),
+        "ntp": ("/system ntp client", "<address>@<vrf>, or vrf=<name> other than main"),
     },
 }
 
@@ -334,3 +346,105 @@ class TestTheOutput:
         for _c, _line, read in (o for o in _OWN if o[0] == source):
             for _kind, address in read:
                 assert address in rendered, address
+
+
+def _ros(*sections: str) -> str:
+    return (
+        "# 2026-01-01 00:00:00 by RouterOS 7.18.2\n"
+        "/system identity\nset name=m1\n"
+        "/ip address\nadd address=192.0.2.1/24 interface=ether1\n"
+        + "".join(section + "\n" for section in sections)
+    )
+
+
+#: RouterOS texts: (the sections, what is read, the count of each
+#: kind's row).  On RouterOS a later ``set servers=`` is the whole
+#: list, and the client's ``vrf=`` is for every server of the client,
+#: so the forms are whole texts, not lines a test may join.
+_ROUTEROS = [
+    pytest.param(
+        ["/ip dns", "set servers=198.51.100.1@mgmt,203.0.113.1,203.0.113.2@main"],
+        [("dns", "203.0.113.1"), ("dns", "203.0.113.2")], {"dns": 1},
+        id="dns-a-vrf-and-main",
+    ),
+    pytest.param(
+        ["/ip dns", "set servers=2001:db8::1@mgmt"], [], {"dns": 1},
+        id="dns-ipv6-in-a-vrf",
+    ),
+    pytest.param(
+        ["/ip dns", "set servers=198.51.100.1@mgmt", "set servers=203.0.113.1"],
+        [("dns", "203.0.113.1")], {},
+        id="dns-a-later-set-is-the-list",
+    ),
+    pytest.param(
+        ["/ip dns", "set allow-remote-requests=yes vrf=mgmt servers=203.0.113.1"],
+        [("dns", "203.0.113.1")], {},
+        id="dns-the-resolvers-vrf-is-where-it-answers",
+    ),
+    pytest.param(
+        ["/system ntp client", "set enabled=yes servers=198.51.100.2@mgmt,203.0.113.3"],
+        [("ntp", "203.0.113.3")], {"ntp": 1},
+        id="ntp-a-server-in-a-vrf",
+    ),
+    pytest.param(
+        ["/system ntp client", "set enabled=yes vrf=mgmt",
+         "/system ntp client servers", "add address=198.51.100.3",
+         "add address=198.51.100.4@main"],
+        [], {"ntp": 2},
+        id="ntp-the-clients-vrf-is-every-servers",
+    ),
+    pytest.param(
+        ["/system ntp client servers", "add address=198.51.100.5",
+         "/system ntp client", "set enabled=yes vrf=mgmt"],
+        [], {"ntp": 1},
+        id="ntp-the-clients-vrf-stated-after-its-servers",
+    ),
+    pytest.param(
+        ["/system ntp client", "set enabled=yes vrf=main servers=203.0.113.4@main"],
+        [("ntp", "203.0.113.4")], {},
+        id="ntp-main-is-the-global-table",
+    ),
+    pytest.param(
+        ["/system ntp client", "set enabled=yes servers=198.51.100.6@mgmt",
+         "/system ntp client servers", "add address=198.51.100.6@mgmt"],
+        [], {"ntp": 1},
+        id="ntp-a-server-said-twice-is-counted-once",
+    ),
+    pytest.param(
+        ["/system ntp client", "set enabled=yes primary-ntp=198.51.100.7@mgmt"],
+        [], {"ntp": 1},
+        id="ntp-routeros-6-slot",
+    ),
+]
+
+
+class TestRouterOS:
+    @pytest.mark.parametrize(("sections", "read", "counts"), _ROUTEROS)
+    def test_the_parse(self, sections: list[str], read: list, counts: dict) -> None:
+        tree = get_codec("mikrotik_routeros").parse(_ros(*sections))
+        kept = [
+            *(("dns", s) for s in tree.dns_servers),
+            *(("ntp", s) for s in tree.ntp_servers),
+        ]
+        assert kept == read
+        assert tree.dropped_tier3_sections == [
+            _row("mikrotik_routeros", kind, counts[kind]) for kind in ("dns", "ntp")
+            if kind in counts
+        ]
+
+    _TEXT = _ros(
+        "/ip dns", "set servers=198.51.100.1@mgmt,203.0.113.1",
+        "/system ntp client", "set enabled=yes servers=198.51.100.2@mgmt,203.0.113.2",
+    )
+
+    @pytest.mark.parametrize("target", PUBLIC)
+    def test_no_output_has_it(self, target: str) -> None:
+        job = _job("mikrotik_routeros", self._TEXT, target)
+        assert "198.51.100." not in job.rendered, target
+        for kind in ("dns", "ntp"):
+            assert _row("mikrotik_routeros", kind, 1) in job.dropped_tier3_sections, kind
+
+    def test_the_servers_of_the_global_table_are_written(self) -> None:
+        rendered = _job("mikrotik_routeros", self._TEXT, "mikrotik_routeros").rendered
+        assert "set servers=203.0.113.1" in rendered.splitlines()
+        assert "set enabled=yes servers=203.0.113.2" in rendered.splitlines()

@@ -1510,6 +1510,38 @@ timestamp if your timezone matters for an audit.
   management VRF lose them from every output; the cross-mesh
   artefacts are regenerated in the commit after this one.
 
+- **RouterOS DNS servers were neither read nor written where
+  RouterOS keeps them.**  RouterOS keeps its resolvers in `/ip dns`
+  (MikroTik's own example is `/ip dns set servers=1.1.1.1`) and has
+  no `/system dns`, yet the parser read DNS servers from a `/system
+  dns` section only and the renderer wrote them under one.  Every
+  committed RouterOS input that states a DNS server lost it from
+  every output, in jobs that said nothing, and every RouterOS output
+  put its servers under a menu the device does not have.  The parser
+  reads `/ip dns` and the renderer writes it; a `/system dns`
+  section, which no device has, is not read.  If you translated a
+  config onto RouterOS with 0.7.7, set its DNS servers in `/ip dns`
+  by hand.
+
+- **A RouterOS DNS or NTP server of another VRF was written in the
+  global table.**  A server written `<address>@<vrf>` in the
+  `servers=` of `/ip dns` or of the NTP client is reached in that VRF
+  ("Upstream servers without a VRF suffix are reached through the
+  main routing table", MikroTik's `ip/dns` reference), and the NTP
+  client's own `vrf=` is the "VRF used for communication with the
+  servers"; the `@<vrf>` was copied into the tree as part of the
+  address, and a client's `vrf=` was not read.  Such a server is now
+  left out and counted, as on the five platforms above (`/ip dns:
+  <n> server(s) reached in a VRF other than the global table ...`,
+  `/system ntp client: ...`): every server of a client whose `vrf=`
+  is not `main`, one written `@main` included -- which VRF the client
+  uses for that one is not established -- and elsewhere every server
+  whose `@<vrf>` is not `@main`.  `@main` is the global table, and
+  is read without it.  The resolver's `/ip dns vrf=` is where it
+  answers clients, and is not read.  The committed inputs state no
+  such server; the cross-mesh artefacts move for the DNS servers
+  above, and are regenerated in the commit after this one.
+
 - **An AOS-CX `logging` line's row shows no host.**  AOS-CX takes
   a syslog server's address, FQDN or host name straight after
   `logging`, and the row of a line nothing translates showed the
@@ -7649,13 +7681,18 @@ timestamp if your timezone matters for an audit.
 
 ### Known limitations
 
-- **A VRF stated for a whole service is not read.**  VyOS `set
-  service ntp vrf <name>` and RouterOS `/system ntp client set vrf=`
-  put every server of the service in a VRF, and neither parser reads
-  it: their servers are still written in the target's global table,
-  with no row.  A VRF stated on the line of each server is read on
-  IOS-XE, EOS, NX-OS, IOS XR and Junos (the server is left out and
-  counted).
+- **A VRF stated for a whole service is not read on VyOS.**  VyOS
+  `set service ntp vrf <name>` puts every server of the service in a
+  VRF, and the parser does not read it: its servers are still written
+  in the target's global table, with no row.  A VRF stated on the
+  line of each server is read on IOS-XE, EOS, NX-OS, IOS XR and
+  Junos, and RouterOS's `<address>@<vrf>` and NTP client `vrf=` are
+  read (the server is left out and counted).
+
+- **A RouterOS server written with its interface is copied as
+  written.**  An IPv6 link-local NTP server is `<address>%<interface>`
+  on RouterOS, and the tree holds a server's address only: the
+  `%<interface>` reaches every target as part of the address.
 
 - **A destination whose next hops mix a stated and an unstated
   distance keeps its order only where the two platforms' defaults

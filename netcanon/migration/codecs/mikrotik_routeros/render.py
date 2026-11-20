@@ -23,7 +23,7 @@ output puts nothing in a VRF),
 ``/snmp`` (+ ``/snmp community`` for v1/v2c + SNMPv3 USM),
 ``/radius``, ``/ip pool`` + ``/ip dhcp-server`` + ``/ip dhcp-server
 network``, ``/user``,
-``/system dns``, ``/system ntp client``.  Non-``vrrp`` modes (HSRP /
+``/ip dns``, ``/system ntp client``.  Non-``vrrp`` modes (HSRP /
 CARP / anycast) surface as ``# review:`` comments and skip.
 
 A VLAN is an ``/interface vlan``, and its one label is the interface's
@@ -1116,9 +1116,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             lines.append(" ".join(parts))
         lines.append("")
 
-    # ----- /system dns -----
+    # ----- /ip dns (RouterOS has no /system dns) -----
     if tree.dns_servers:
-        lines.append("/system dns")
+        lines.append("/ip dns")
         lines.append(f"set servers={_quote_if_needed(','.join(tree.dns_servers))}")
         lines.append("")
 

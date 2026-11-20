@@ -108,7 +108,7 @@ per_field_expectation:
     note: >
       Preserved on the single cell that populates it — three resolvers in
       (`10.1.5.70`, `8.8.8.8`, `8.8.4.4`), the same three out, in order,
-      via `/system dns set servers=...`.  Both matrices declare
+      via `/ip dns set servers=...`.  Both matrices declare
       `/system/dns-server` supported.  One cell is thin coverage; the
       declaration carries the rest of the weight.
     references: [vyos-mikrotik-surface]

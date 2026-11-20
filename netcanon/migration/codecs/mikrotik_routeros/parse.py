@@ -56,7 +56,7 @@ from ...canonical.intent import (
 )
 from ...limits import charge, ticked
 from .._dhcp_pools import as_int, as_text
-from .._helpers import Uniques, a_few_named, a_tag
+from .._helpers import Uniques, a_few_named, a_tag, server_elsewhere_rows
 from .._input_shape import detect_input_shape
 from ..base import ParseError
 from .port_names import classify_port_name, is_factory_port_name
@@ -151,7 +151,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # the cross-reference robust against hand-edited / reordered
     # exports where ``/ip address`` precedes ``/interface vrrp``.
     vrrp_scratch: dict[str, dict[str, Any]] = {}
-    ntp_once = Uniques()
+    servers = _Servers()
     routes_left_out = {section: _RoutesLeftOut(section) for section in _ROUTE_SECTIONS}
     for section, lines in sections:
         if section == "/interface vrrp":
@@ -160,12 +160,12 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     for section, lines in sections:
         if section == "/system identity":
             _parse_system_identity(lines, intent)
-        elif section == "/system dns":
-            _parse_system_dns(lines, intent)
+        elif section == "/ip dns":
+            _parse_ip_dns(lines, servers)
         elif section == "/system ntp client":
-            _parse_system_ntp(lines, intent, ntp_once)
+            _parse_system_ntp(lines, servers)
         elif section == "/system ntp client servers":
-            _parse_system_ntp_client_servers(lines, intent, ntp_once)
+            _parse_system_ntp_client_servers(lines, servers)
         elif section == "/interface ethernet":
             _parse_interface_ethernet(lines, iface_by_name, ethernet_names)
         elif section == "/interface vlan":
@@ -216,6 +216,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     intent.dropped_tier3_sections.extend(left_out_rows(dhcp_left_out, rest="disabled"))
     for left_out in routes_left_out.values():
         intent.dropped_tier3_sections.extend(left_out.rows())
+    intent.dropped_tier3_sections.extend(servers.read(intent))
 
     # VRRP post-pass — materialise scratch records into
     # CanonicalVRRPGroup entries on the parent interface.  Iterate in
@@ -488,60 +489,133 @@ def _parse_system_identity(lines: list[str], intent: CanonicalIntent) -> None:
                 return
 
 
-def _parse_system_dns(lines: list[str], intent: CanonicalIntent) -> None:
-    for line in ticked(lines):
-        if line.startswith("set"):
-            kv = _parse_kv(line)
-            if "servers" in kv:
-                intent.dns_servers = [
-                    s.strip() for s in kv["servers"].split(",") if s.strip()
-                ]
-
-
 # RouterOS "no server configured" markers: an empty string (``servers=""``,
 # ``server-dns-names=""``) and the ``0.0.0.0`` unset sentinel RouterOS 6
 # writes into ``primary-ntp``/``secondary-ntp`` when a slot is unconfigured.
 _NTP_UNSET_TOKENS = frozenset({"", "0.0.0.0"})
 
 
-def _add_ntp_servers(intent: CanonicalIntent, candidates: list[str], once: Uniques) -> None:
-    """Union NTP server tokens onto ``intent.ntp_servers``.
+def _server_and_vrf(written: str) -> tuple[str, str | None]:
+    """The address of a server as a list of servers writes it, and the
+    VRF named after its ``@`` (``None`` where it names none).
 
-    Order-preserving and de-duplicated, skipping empty / ``0.0.0.0``
-    unset sentinels.  Shared by both NTP handlers so the RouterOS 6
-    (``primary-ntp=``/``secondary-ntp=``/``server-dns-names=``), the
-    RouterOS 7 inline (``servers=A,B``) and the RouterOS 7 subsection
-    (``/system ntp client servers``) forms all merge into one list.
-
-    Args:
-        intent: The tree; its ``ntp_servers`` is appended to in place.
-        candidates: The tokens one line gave.
-        once: The parse's :class:`.._helpers.Uniques`, which knows what
-            the list holds.  (The list and a set of it used to be made
-            again for every line: 32,000 ``add address=`` lines took
-            24 seconds.)
+    An upstream server of ``/ip dns`` or of the NTP client is an
+    address and, after an ``@``, the VRF it is reached in.  MikroTik,
+    ``ip/dns`` (https://manual.mikrotik.com/docs/7.25/cli-reference/ip/dns/):
+    "Upstream DNS servers, IPv4 or IPv6 addresses, optionally with
+    ``@<vrf>`` to reach a server in another VRF", and "Upstream servers
+    without a VRF suffix are reached through the main routing table" --
+    the resolver's own ``vrf=`` is where it answers clients, and is not
+    read.  The NTP client's servers take the same suffix
+    (https://manual.mikrotik.com/docs/7.25/cli-reference/system/ntp/client/).
     """
-    for raw in candidates:
-        token = raw.strip()
-        if token not in _NTP_UNSET_TOKENS:
-            once.add(intent.ntp_servers, token)
+    address, at, vrf = written.rpartition("@")
+    return (address, vrf) if at else (written, None)
 
 
-def _parse_system_ntp(lines: list[str], intent: CanonicalIntent, once: Uniques) -> None:
+class _Servers:
+    """The DNS and NTP servers of the parse, each with the VRF its line
+    names, read once the whole file has been: the NTP client's ``vrf=``
+    -- the "VRF used for communication with the servers.  Default:
+    main" -- is for every server of the client, those of ``/system ntp
+    client servers`` included, in whichever order the sections come.
+
+    The tree has no VRF for a server, and every renderer writes one in
+    the target's global table, so a server reached in another VRF is
+    left out and counted (:func:`.._helpers.server_elsewhere_rows`).
+    On a client whose ``vrf=`` is not ``main`` every server is, one
+    written ``<address>@main`` included: which VRF the client uses for
+    that one is not established.
+    """
+
+    def __init__(self) -> None:
+        self.dns: list[tuple[str, str | None]] = []
+        self.ntp: list[tuple[str, str | None]] = []
+        self.ntp_vrf = _MAIN_TABLE
+
+    def set_dns(self, written: str) -> None:
+        """A ``servers=`` of ``/ip dns``: the whole list, as ``set``
+        makes it."""
+        self.dns = [
+            _server_and_vrf(s.strip()) for s in written.split(",") if s.strip()
+        ]
+
+    def add_ntp(self, candidates: Iterable[str]) -> None:
+        """The tokens one NTP line gave, but the unset markers.  The RouterOS 6
+        (``primary-ntp=``/``secondary-ntp=``/``server-dns-names=``), the
+        RouterOS 7 inline (``servers=A,B``) and the RouterOS 7 subsection
+        (``/system ntp client servers``) forms all merge into one list."""
+        for raw in candidates:
+            token = raw.strip()
+            if token not in _NTP_UNSET_TOKENS:
+                self.ntp.append(_server_and_vrf(token))
+
+    def read(self, intent: CanonicalIntent) -> list[str]:
+        """Put the servers of the main table on *intent*, the NTP
+        servers each once and in order; the rows that count the others
+        (each address in a VRF once).
+
+        The NTP servers are made once, after the last line, through one
+        :class:`.._helpers.Uniques`.  (The list and a set of it used to
+        be made again for every line: 32,000 ``add address=`` lines took
+        24 seconds.)
+        """
+        dns_elsewhere: set[tuple[str, str]] = set()
+        for address, vrf in ticked(self.dns):
+            if not address:
+                continue
+            if vrf is None or vrf == _MAIN_TABLE:
+                intent.dns_servers.append(address)
+            else:
+                dns_elsewhere.add((vrf, address))
+        ntp_elsewhere: set[tuple[str, str]] = set()
+        once = Uniques()
+        for address, vrf in ticked(self.ntp):
+            if not address:
+                continue
+            if self.ntp_vrf != _MAIN_TABLE:
+                ntp_elsewhere.add((vrf if vrf not in (None, _MAIN_TABLE) else self.ntp_vrf, address))
+            elif vrf is None or vrf == _MAIN_TABLE:
+                once.add(intent.ntp_servers, address)
+            else:
+                ntp_elsewhere.add((vrf, address))
+        return [
+            *server_elsewhere_rows(
+                "/ip dns", len(dns_elsewhere), "servers=<address>@<vrf>",
+            ),
+            *server_elsewhere_rows(
+                "/system ntp client", len(ntp_elsewhere),
+                "<address>@<vrf>, or vrf=<name> other than main",
+            ),
+        ]
+
+
+def _parse_ip_dns(lines: list[str], servers: _Servers) -> None:
+    """Parse ``/ip dns``: its ``servers=``.  RouterOS has no ``/system
+    dns``; an output of this renderer up to 0.7.7 wrote one, which no
+    device takes."""
+    for line in ticked(lines):
+        if line.startswith("set"):
+            kv = _parse_kv(line)
+            if "servers" in kv:
+                servers.set_dns(kv["servers"])
+
+
+def _parse_system_ntp(lines: list[str], servers: _Servers) -> None:
     """Parse the ``/system ntp client`` ``set`` line across RouterOS versions.
 
     RouterOS 7 uses ``servers=A,B`` (a comma list); RouterOS 6 uses
     ``primary-ntp=A`` / ``secondary-ntp=B`` (IP literals) plus
     ``server-dns-names=`` (a comma list of hostnames).  Union every form
-    so a v6 export no longer silently loses its NTP servers.
-
-    ``once`` is the parse's :class:`.._helpers.Uniques`, handed on to
-    :func:`_add_ntp_servers`.
+    so a v6 export no longer silently loses its NTP servers.  A
+    ``vrf=`` is the client's, for every server (:class:`_Servers`).
     """
     for line in ticked(lines):
         if not line.startswith("set"):
             continue
         kv = _parse_kv(line)
+        if "vrf" in kv:
+            servers.ntp_vrf = kv["vrf"]
         candidates: list[str] = []
         if "servers" in kv:                            # RouterOS 7 inline
             candidates.extend(kv["servers"].split(","))
@@ -550,28 +624,22 @@ def _parse_system_ntp(lines: list[str], intent: CanonicalIntent, once: Uniques) 
                 candidates.append(kv[key])
         if "server-dns-names" in kv:                   # RouterOS 6 hostnames
             candidates.extend(kv["server-dns-names"].split(","))
-        _add_ntp_servers(intent, candidates, once)
+        servers.add_ntp(candidates)
 
 
-def _parse_system_ntp_client_servers(
-    lines: list[str], intent: CanonicalIntent, once: Uniques,
-) -> None:
+def _parse_system_ntp_client_servers(lines: list[str], servers: _Servers) -> None:
     """Parse the RouterOS 7 ``/system ntp client servers`` subsection.
 
     RouterOS 7 moved NTP servers out of the ``set`` line into a dedicated
     subsection of ``add address=X`` rows (each an IP literal or a
-    hostname).  Merge them into ``intent.ntp_servers`` alongside anything
-    the ``set`` line already produced.
-
-    ``once`` is the parse's :class:`.._helpers.Uniques`, handed on to
-    :func:`_add_ntp_servers`.
+    hostname).  Merge them with anything the ``set`` line produced.
     """
     for line in ticked(lines):
         if not line.startswith("add"):
             continue
         kv = _parse_kv(line)
         if "address" in kv:
-            _add_ntp_servers(intent, [kv["address"]], once)
+            servers.add_ntp([kv["address"]])
 
 
 def _parse_interface_ethernet(
