@@ -1043,7 +1043,11 @@ def _digest(codec: str, path: str) -> str:
 #: (``codecs/aruba_aoss/test_what_no_reader_takes.py``); and every
 #: IOS-XE input with a line in column 0 that no reader takes, when each
 #: kind became a row, the rest of its tree as it was
-#: (``codecs/cisco_iosxe_cli/test_what_no_reader_takes.py``).
+#: (``codecs/cisco_iosxe_cli/test_what_no_reader_takes.py``); and
+#: every input with a DNS, NTP or syslog server reached in a VRF
+#: other than the global table, when such a server was left out and
+#: counted in a row, the rest of its tree as it was
+#: (``test_a_server_in_another_vrf.py``).
 BEFORE: dict[str, str] = {
     "real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg": "bfd67696de2a",
     "real/aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg": "f37f1937c656",
@@ -1089,7 +1093,7 @@ BEFORE: dict[str, str] = {
     # it is left out and counted (test_a_next_hop_in_another_vrf.py):
     # was "ab1f0cce8811".
     "real/cisco_iosxe/batfish_cisco_ip_route.txt": "8c473f531317",
-    "real/cisco_iosxe/batfish_cisco_logging.txt": "79e8f7844273",
+    "real/cisco_iosxe/batfish_cisco_logging.txt": "98513693bd56",
     "real/cisco_iosxe/batfish_cisco_snmp.txt": "101c9747868c",
     "real/cisco_iosxe/batfish_iosxe_basic_vrrp.txt": "a815181890bd",
     "real/cisco_iosxe/ciscolive_brkops1104_evpn_leaf_iosxe1715.txt": "c10fddd8dc4c",
@@ -1164,8 +1168,8 @@ BEFORE: dict[str, str] = {
     "real/dell_os10/dellgeos_S5212F-TOR2-Universal.cfg": "36d87c78fda1",
     "synthetic/dell_os10/kitchen_sink.cfg": "2afb408e4714",
     "real/arista_eos/batfish_duplicateprivate_eos4211.txt": "9212a11c378b",
-    "real/arista_eos/batfish_eos_evpn_vlan_based_leaf.txt": "64e5b1968863",
-    "real/arista_eos/batfish_labval_dc1_leaf2a_eos4230.txt": "86b9d11f0259",
+    "real/arista_eos/batfish_eos_evpn_vlan_based_leaf.txt": "68571f8d81a3",
+    "real/arista_eos/batfish_labval_dc1_leaf2a_eos4230.txt": "3ad789f4bc91",
     "real/arista_eos/karneliuk_a_eos1_eos4260.txt": "b6d2f3e1274f",
     "real/arista_eos/ksator_dcs_7150s64_eos4224.txt": "ab4c67297d54",
     # Moved on purpose: its pools are written in EOS's `dhcp server`

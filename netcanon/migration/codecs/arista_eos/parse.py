@@ -84,9 +84,11 @@ from .._helpers import (
     merge_trunk_allowed,
     next_hop_elsewhere_rows,
     one_interface_named,
+    server_elsewhere_rows,
     spaced_port_name,
     tags_every_native_vlan,
     tags_its_native_vlan,
+    vrf_named,
     without_stanzas_of_no_one_interface,
     without_unread_tags,
 )
@@ -111,15 +113,26 @@ _LAG_MODE_MAP = {"active": "active", "passive": "passive", "on": "static"}
 # ---------------------------------------------------------------------------
 
 _HOSTNAME_RE = re.compile(r"^hostname\s+(\S+)\s*$", re.MULTILINE)
+#: ``ip name-server [vrf <name>] <address>``: the VRF is group 1, the
+#: server group 2.
 _DNS_SERVER_RE = re.compile(
-    r"^ip name-server\s+(?:vrf\s+\S+\s+)?(\S+)\s*$",
+    r"^ip name-server[^\S\n]+(?:vrf[^\S\n]+(\S+)[^\S\n]+)?(\S+)[^\S\n]*$",
     re.MULTILINE,
 )
 _DNS_DOMAIN_RE = re.compile(r"^dns domain\s+(\S+)\s*$", re.MULTILINE)
+#: ``ntp server [vrf <name>] <host>``: the VRF is group 1, the server
+#: group 2.
 _NTP_SERVER_RE = re.compile(
-    r"^ntp server\s+(?:vrf\s+\S+\s+)?(\S+)",
+    r"^ntp server[^\S\n]+(?:vrf[^\S\n]+(\S+)[^\S\n]+)?(\S+)",
     re.MULTILINE,
 )
+#: The word EOS writes before the VRF a server is reached in, and the
+#: name of its global table: ``ip name-server vrf default <address>``
+#: is how EOS prints a resolver of the default VRF (Arista, "Managing
+#: the Switch Name").  A server of any other VRF is in no output
+#: (:func:`parse_intent`, ``server_elsewhere_rows``).
+_VRF_WORDS = frozenset({"vrf"})
+_DEFAULT_VRF = "default"
 # Syslog destinations.  EOS spells these ``logging host <ip>`` /
 # ``logging vrf <name> host <ip>``, but ``logging`` also fronts a large family
 # of NON-destination sub-commands (``logging buffered``, ``logging trap``,
@@ -902,22 +915,54 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     if m:
         intent.hostname = m.group(1)
     intent.source_version = _extract_version(raw)
+    # A server reached in a VRF other than ``default`` is one the tree
+    # has no form for: read past its VRF, a management VRF's server
+    # was written in the global table on every target.  It is left
+    # out, and one row a kind says how many.
+    elsewhere: dict[str, dict[tuple[str, str], None]] = {
+        "dns": {}, "ntp": {}, "syslog": {},
+    }
     for dns_m in _DNS_SERVER_RE.finditer(raw):
-        intent.dns_servers.append(dns_m.group(1))
+        if dns_m.group(1) not in (None, _DEFAULT_VRF):
+            elsewhere["dns"][(dns_m.group(1), dns_m.group(2))] = None
+            continue
+        intent.dns_servers.append(dns_m.group(2))
     m = _DNS_DOMAIN_RE.search(raw)
     if m:
         intent.domain = m.group(1)
     for ntp_m in _NTP_SERVER_RE.finditer(raw):
-        intent.ntp_servers.append(ntp_m.group(1))
+        if ntp_m.group(1) not in (None, _DEFAULT_VRF):
+            elsewhere["ntp"][(ntp_m.group(1), ntp_m.group(2))] = None
+            continue
+        intent.ntp_servers.append(ntp_m.group(2))
     seen_syslog = set(intent.syslog_servers)
     for syslog_m in _SYSLOG_LINE_RE.finditer(raw):
         # First IP-literal token on the ``logging`` line is the syslog host;
         # non-destination sub-commands carry no IP token.  De-dup, first-seen
         # (``seen_syslog`` set-guard keeps it O(1) per line -- perf review P2).
         token = _first_address(syslog_m.group(1))
-        if token and token not in seen_syslog:
+        if not token:
+            continue
+        vrf = vrf_named(syslog_m.group(1).split(), _VRF_WORDS)
+        if vrf not in (None, _DEFAULT_VRF):
+            elsewhere["syslog"][(vrf, token)] = None
+            continue
+        if token not in seen_syslog:
             seen_syslog.add(token)
             intent.syslog_servers.append(token)
+    intent.dropped_tier3_sections.extend([
+        *server_elsewhere_rows(
+            "ip name-server", len(elsewhere["dns"]),
+            "ip name-server vrf <name> <address>",
+        ),
+        *server_elsewhere_rows(
+            "ntp server", len(elsewhere["ntp"]), "ntp server vrf <name> <host>",
+        ),
+        *server_elsewhere_rows(
+            "logging host", len(elsewhere["syslog"]),
+            "logging vrf <name> host <address>",
+        ),
+    ])
     # A route whose next hop is in another VRF (``egress-vrf``: Arista,
     # "Static Inter-VRF Route") is one the tree has no form for: read
     # with the keyword for its interface it was a route of its own VRF

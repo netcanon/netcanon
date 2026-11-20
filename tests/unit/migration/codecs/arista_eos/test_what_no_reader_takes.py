@@ -39,6 +39,7 @@ from netcanon.migration._tier3_detection import (
     detect_tier3_sections_iosxe_cli,
     is_no_command_row,
 )
+from netcanon.migration.codecs._helpers import server_elsewhere_rows
 from netcanon.migration.codecs.arista_eos import parse as eos_parse
 from netcanon.migration.codecs.registry import get_codec
 from netcanon.models.migration import MigrationJobStatus
@@ -278,15 +279,21 @@ def _says(row: str, words: list[str]) -> bool:
     return words[: len(shown)] == shown
 
 
+#: What a row that counts the servers of another VRF says.
+_ANOTHER_VRF = "reached in a VRF other than the global table"
+
+
 def _check_every_unread_line_is_said(text: str) -> None:
     """Each line nothing translates is said by a row of its kind or
     counted in the row for lines with no known command, and each such
-    row says a line nothing translates."""
+    row says a line nothing translates.  A row that counts the servers
+    of another VRF is of a line read (``test_a_server_in_another_vrf``)."""
     tree = get_codec("arista_eos").parse(text)
     elsewhere = set(detect_tier3_sections_iosxe_cli(eos_parse.without_bodies(text)))
     rows = [
         row for row in tree.dropped_tier3_sections
         if row not in elsewhere and not row.startswith(("interface ", "("))
+        and _ANOTHER_VRF not in row
     ]
     named = [row for row in rows if not _COUNTS_UNKNOWN.search(row)]
     unread = _unread_lines(text)
@@ -312,7 +319,9 @@ def test_each_kind_of_line_nothing_reads_is_a_row() -> None:
     tree = get_codec("arista_eos").parse(CONFIG)
     assert tree.dropped_tier3_sections == [
         "ip access-list standard MGMT", "route-map RM", "mlag configuration",
-        "interface Ethernet2-4", *CONFIG_ROWS,
+        "interface Ethernet2-4",
+        *server_elsewhere_rows("ip name-server", 1, "ip name-server vrf <name> <address>"),
+        *CONFIG_ROWS,
     ]
     _check_every_unread_line_is_said(CONFIG)
 
@@ -448,16 +457,22 @@ def test_a_text_that_is_no_config_is_still_said_to_be_none() -> None:
 
 def test_a_syslog_server_is_still_read() -> None:
     """The ``logging`` lines that name an address are read as they were,
-    each server once, and give no row; the others are rows."""
+    each server once, and give no row, but a server of a VRF other than
+    ``default``, which is left out and counted
+    (``test_a_server_in_another_vrf``); the others are rows."""
     text = (
         "logging host 192.0.2.20\n"
         "logging vrf MGMT host 192.0.2.21\n"
+        "logging vrf default host 192.0.2.22\n"
         "logging host 192.0.2.20 514\n"
         "logging trap informational\n"
     )
     tree = get_codec("arista_eos").parse(text)
-    assert tree.syslog_servers == ["192.0.2.20", "192.0.2.21"]
-    assert tree.dropped_tier3_sections == ["logging trap"]
+    assert tree.syslog_servers == ["192.0.2.20", "192.0.2.22"]
+    assert tree.dropped_tier3_sections == [
+        *server_elsewhere_rows("logging host", 1, "logging vrf <name> host <address>"),
+        "logging trap",
+    ]
 
 
 def test_the_check_fails_without_the_rows(monkeypatch: pytest.MonkeyPatch) -> None:

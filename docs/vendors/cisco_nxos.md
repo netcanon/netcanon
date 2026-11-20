@@ -404,6 +404,21 @@ translate it again from `show running-config` as the switch prints it.
   after it is the route's.  ⚠️ Up to 0.7.7 the words were read past:
   the route was written into its own VRF, its next hop looked up
   where it is not, and a preference after them was lost.
+- **A DNS, NTP or syslog server of a VRF other than `default` is
+  left out.**  `use-vrf <name>` at the end of `ip name-server`,
+  `ntp server` and `logging server` names the VRF the server is
+  reached in; `use-vrf default` is the global table, and such a
+  server is read as before.  The tree has no form for a server's
+  VRF: such a server is not translated, and one row a kind on the
+  migrate banner (`ip name-server: <n> server(s) reached in a VRF
+  other than the global table ...`, `ntp server: ...`, `logging
+  server: ...`) counts them.  Add each on the target in its VRF.  A
+  `logging server` line that names no VRF is read as the global
+  table's: which VRF NX-OS uses for it is not established by any
+  Cisco page, and reports differ, so check such a server on the
+  target.  ⚠️ Up to 0.7.7 the `use-vrf` was read past, and a
+  `management` server was written in the global table on every
+  target.
 - **A trunk's allowed list means what it says.**  A trunk with no
   `switchport trunk allowed vlan` line — a vPC peer link, usually —
   is read as a trunk of EVERY VLAN, the NX-OS default, and reaches

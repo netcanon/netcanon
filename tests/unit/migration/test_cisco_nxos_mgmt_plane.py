@@ -66,8 +66,13 @@ class TestNxosManagementPlaneHarvest:
         # trailing ``use-vrf management`` modifier must NOT be minted as fake
         # resolvers (pre-fix: dns_servers == ["10.0.80.10", "use-vrf",
         # "management"]).  IP-guard drops the non-address tokens.
+        # A server of a VRF other than ``default`` is left out, and
+        # counted (``test_a_server_in_another_vrf``).
         codec = get_codec("cisco_nxos")
-        intent = codec.parse("ip name-server 10.0.80.10 use-vrf management\n")
+        intent = codec.parse(
+            "ip name-server 10.0.80.10 use-vrf default\n"
+            "ip name-server 10.0.80.11 use-vrf management\n"
+        )
         assert intent.dns_servers == ["10.0.80.10"]
 
     def test_no_mgmt_config_renders_nothing(self) -> None:

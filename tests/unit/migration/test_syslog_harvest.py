@@ -35,6 +35,11 @@ _BATFISH_HOSTS = [
     "1.2.3.4", "dead:beef::1", "10.246.131.130",
     "10.246.131.138", "1.1.1.1", "11.2.3.4",
 ]
+# The hosts a line of the global table names, first-seen order.  The
+# sixth is named only by a line of a VRF and is left out, and the
+# second is named first by lines of a VRF, so it is seen last; each
+# such line is counted in one row (``test_a_server_in_another_vrf``).
+_BATFISH_GLOBAL_HOSTS = [_BATFISH_HOSTS[i] for i in (0, 2, 3, 4, 1)]
 # Non-destination numeric arguments that MUST NOT be harvested as "servers".
 _BATFISH_NOISE = {
     "5000", "5", "100000", "512", "6", "3", "0", "100", "9", "10", "25",
@@ -45,8 +50,15 @@ _BATFISH_NOISE = {
 class TestIosxeCliSyslogHarvest:
     def test_harvests_only_true_hosts_from_minefield(self) -> None:
         codec = get_codec("cisco_iosxe_cli")
-        got = codec.parse(_BATFISH.read_text()).syslog_servers
-        assert got == _BATFISH_HOSTS
+        tree = codec.parse(_BATFISH.read_text())
+        assert tree.syslog_servers == _BATFISH_GLOBAL_HOSTS
+        assert [
+            row for row in tree.dropped_tier3_sections if row.startswith("logging host:")
+        ] == [
+            "logging host: 4 server(s) reached in a VRF other than the global table "
+            "(logging host <address> vrf <name>): the tree has no form for a "
+            "server's VRF; not translated"
+        ]
 
     def test_no_noise_token_leaks(self) -> None:
         codec = get_codec("cisco_iosxe_cli")
@@ -57,7 +69,7 @@ class TestIosxeCliSyslogHarvest:
         codec = get_codec("cisco_iosxe_cli")
         intent = codec.parse(_BATFISH.read_text())
         reparsed = codec.parse(codec.render(intent))
-        assert reparsed.syslog_servers == _BATFISH_HOSTS
+        assert reparsed.syslog_servers == _BATFISH_GLOBAL_HOSTS
 
     def test_render_emits_logging_host(self) -> None:
         codec = get_codec("cisco_iosxe_cli")

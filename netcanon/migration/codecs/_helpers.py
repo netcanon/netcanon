@@ -1986,6 +1986,62 @@ def next_hop_elsewhere_rows(head: str, count: int, form: str) -> list[str]:
     ]
 
 
+def vrf_named(words: Sequence[str], keywords: frozenset[str]) -> str | None:
+    """The VRF a line names after one of *keywords*, among its *words*.
+
+    Args:
+        words: The words of the line.
+        keywords: The words, in lower case, that the platform
+            writes before a VRF's name on such a line (``vrf``,
+            ``use-vrf``).
+
+    Returns:
+        The word after the first such keyword; ``""`` where the
+        keyword is the last word, which names a VRF and not which;
+        ``None`` where the line has none.
+    """
+    for i, word in enumerate(words):
+        if word.lower() in keywords:
+            return words[i + 1] if i + 1 < len(words) else ""
+    return None
+
+
+def server_elsewhere_rows(head: str, count: int, form: str) -> list[str]:
+    """The row that says how many DNS, NTP or syslog servers are not
+    translated because the line reaches them in a VRF other than the
+    global table.
+
+    A canonical server (``dns_servers``, ``ntp_servers``,
+    ``syslog_servers``) is an address and nothing else: the tree has
+    no VRF for it, and every renderer writes it in the target's
+    global table.  A server the source reaches in another VRF --
+    IOS-XE ``vrf <name>``, NX-OS ``use-vrf <name>``, EOS and IOS XR
+    ``vrf <name>`` other than ``default``, Junos ``routing-instance
+    <name>`` -- was read past its VRF and written in the global table
+    on every target, where the device may not reach it, in a job
+    that said nothing.  The parser leaves it out, and one row a kind
+    says how many and in what form, for the operator to find each
+    line.  The server is in force on the source, so the row is a
+    section, not a statement left out.
+
+    Args:
+        head: The kind of server, as the row begins (``ip
+            name-server``, ``ntp server``, ``logging host``).
+        count: How many servers were left out.
+        form: The form of such a line, as the platform writes it.
+
+    Returns:
+        One row, or none where *count* is 0.
+    """
+    if not count:
+        return []
+    return [
+        f"{head}: {count} server(s) reached in a VRF other than the "
+        f"global table ({form}): the tree has no form for a server's "
+        "VRF; not translated"
+    ]
+
+
 def _without_stanzas(
     raw: str, takes_out: Callable[[str], bool],
 ) -> tuple[str, list[str]]:

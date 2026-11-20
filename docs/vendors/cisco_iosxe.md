@@ -780,6 +780,18 @@ translate it again from `show running-config` as the device prints it.
   the route's own table is read as the route.  ⚠️ Up to 0.7.7 the
   words were read past: a VRF's default route to the Internet was
   written as a route to a next hop of the VRF itself.
+- **A DNS, NTP or syslog server reached in a VRF is left out** (CLI
+  codec).  `ip name-server vrf <name> ...`, `ntp server vrf <name>
+  <host>` and `logging host <address> vrf <name>` reach the server
+  in that VRF, and IOS-XE has no name for the global table there:
+  `vrf default` is refused ("% IP routing table default does not
+  exist").  The tree has no form for a server's VRF: such a server
+  is not translated, and one row a kind on the migrate banner (`ip
+  name-server: <n> server(s) reached in a VRF other than the global
+  table ...`, `ntp server: ...`, `logging host: ...`) counts them.
+  Add each on the target in its VRF.  ⚠️ Up to 0.7.7 the VRF was read
+  past, and a management VRF's server was written in the global
+  table on every target.
 - **A VRF is written with the address families it uses** (CLI
   codec, as a target).  An address on an interface bound to a VRF
   "requires that the address family corresponding to the address

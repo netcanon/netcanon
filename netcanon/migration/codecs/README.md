@@ -1307,6 +1307,20 @@ the policy locally:
   none for a count of 0.  A next hop's VRF that is the route's own is
   read past, and the route read without it.
 
+* **`netcanon/migration/codecs/_helpers.py::server_elsewhere_rows`**
+  and **`vrf_named`** -- the one row a kind a parser adds for the
+  DNS, NTP and syslog servers it leaves out because the line reaches
+  them in a VRF other than the global table (IOS-XE `vrf <name>`,
+  NX-OS `use-vrf <name>`, EOS and IOS XR `vrf <name>` other than
+  `default`, Junos `routing-instance <name>`).  A canonical server
+  is an address, written in the target's global table, so such a
+  server is one the tree has no form for.
+  `server_elsewhere_rows(head, count, form)` is a section row (the
+  server is in force on the source) naming how many and the form,
+  or none for a count of 0; `vrf_named(words, keywords)` is the word
+  after the first of a line's VRF keywords, `""` where the keyword
+  ends the line, or `None` where the line has none.
+
 * **`netcanon/migration/codecs/_helpers.py::without_unread_tags`**,
   **`second_dot1q_tags`** and **`a_tag`** -- a sub-interface's tag
   statement, read whole or not at all (IOS-XE CLI, IOS XR and EOS;

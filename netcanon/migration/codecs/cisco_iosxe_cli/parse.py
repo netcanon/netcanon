@@ -96,10 +96,12 @@ from .._helpers import (
     keyword_stanza_rows,
     next_hop_elsewhere_rows,
     second_dot1q_tags,
+    server_elsewhere_rows,
     spaced_port_name,
     tags_every_native_vlan,
     tags_its_native_vlan,
     untags_its_native_vlan,
+    vrf_named,
     without_keyword_stanzas,
     without_unread_tags,
 )
@@ -582,9 +584,10 @@ _LOCAL_USER_RE = re.compile(
 # optional ``vrf <name>`` qualifier between ``name-server`` and the IP
 # list, and Cisco accepts MULTIPLE servers space-separated on one line —
 # e.g. ``ip name-server 1.1.1.1 8.8.8.8`` is two servers, not one.
-# Mirrors arista_eos prior art (same wire syntax in the IOS family).
+# The words after ``name-server`` are group 1; a first word ``vrf``
+# puts the servers in that VRF (:func:`_parse_globals`).
 _TOP_NAME_SERVER_RE = re.compile(
-    r"^ip[^\S\n]+name-server[^\S\n]+(?:vrf[^\S\n]+\S+[^\S\n]+)?(.+)$",
+    r"^ip[^\S\n]+name-server[^\S\n]+(\S.*)$",
     re.IGNORECASE | re.MULTILINE,
 )
 # ``ip domain name X`` is the modern (post-12.4T) form.  ``ip
@@ -596,10 +599,18 @@ _TOP_DOMAIN_RE = re.compile(
     r"^ip[^\S\n]+domain(?:[^\S\n]+name|-name)[^\S\n]+(\S+)[^\S\n]*$",
     re.IGNORECASE | re.MULTILINE,
 )
+#: ``ntp server [vrf <name>] <host>``: the VRF is group 1, the server
+#: group 2.
 _TOP_NTP_SERVER_RE = re.compile(
-    r"^ntp[^\S\n]+server[^\S\n]+(?:vrf[^\S\n]+\S+[^\S\n]+)?(\S+)",
+    r"^ntp[^\S\n]+server[^\S\n]+(?:vrf[^\S\n]+(\S+)[^\S\n]+)?(\S+)",
     re.IGNORECASE | re.MULTILINE,
 )
+
+#: The word IOS-XE writes before the VRF a server is reached in.  The
+#: global table has no name there: IOS-XE refuses ``vrf default``
+#: (``% IP routing table default does not exist``), so a server of
+#: any named VRF is in another table (:func:`_parse_globals`).
+_VRF_WORDS = frozenset({"vrf"})
 # Syslog destinations.  The IOS / IOS-XE / IOS-XR / NX-OS families all spell
 # the target host differently — ``logging <ip>`` (classic / IOS-XR),
 # ``logging host <ip>``, ``logging host {ipv4|ipv6|<vrf>} <ip>``,
@@ -1158,11 +1169,7 @@ def _parse_globals(raw: str, intent: CanonicalIntent) -> None:
 
     * ``ip name-server [vrf <name>] <ip> [<ip> ...]`` →
       :attr:`CanonicalIntent.dns_servers`.  Cisco accepts MULTIPLE
-      servers space-separated on one line — split and extend.  The
-      optional VRF qualifier is matched-and-discarded (canonical
-      doesn't model per-resolver VRF; downstream codecs that emit
-      DNS resolvers in the global VRF are correct for ~all real
-      deployments).  Mirrors arista_eos prior art.
+      servers space-separated on one line — split and extend.
     * ``ip domain name <fqdn>`` (modern) / ``ip domain-name <fqdn>``
       (legacy hyphenated form) → :attr:`CanonicalIntent.domain`.
       Both forms still surface in real captures.
@@ -1176,19 +1183,39 @@ def _parse_globals(raw: str, intent: CanonicalIntent) -> None:
       grammar — the ``logging`` keyword also introduces dozens of non-
       destination sub-commands.  De-duplicated, first-seen order preserved.
 
+    A server a line reaches in a VRF (``vrf <name>``, any name:
+    :data:`_VRF_WORDS`) is one the tree has no form for: a canonical
+    server is an address, written in the target's global table.  Read
+    past its VRF, a management VRF's resolver, time server or syslog
+    server was written in the global table on every target, in a job
+    that said nothing.  It is left out, and one row a kind says how
+    many (:func:`~netcanon.migration.codecs._helpers.server_elsewhere_rows`).
+
     The helper mutates ``intent`` in place — keeps :func:`parse_intent`
     a flat sequence of phase calls.
     """
+    elsewhere: dict[str, dict[tuple[str, str], None]] = {
+        "dns": {}, "ntp": {}, "syslog": {},
+    }
     for m in _TOP_NAME_SERVER_RE.finditer(raw):
         # Cisco allows multiple servers space-separated on one line:
         # ``ip name-server 1.1.1.1 8.8.8.8 9.9.9.9`` is three resolvers.
-        for token in m.group(1).split():
+        words = m.group(1).split()
+        if words[0].lower() in _VRF_WORDS:
+            vrf = words[1] if len(words) > 1 else ""
+            for token in words[2:]:
+                elsewhere["dns"][(vrf, token)] = None
+            continue
+        for token in words:
             intent.dns_servers.append(token)
     m = _TOP_DOMAIN_RE.search(raw)
     if m:
         intent.domain = m.group(1)
     for m in _TOP_NTP_SERVER_RE.finditer(raw):
-        intent.ntp_servers.append(m.group(1))
+        if m.group(1) is not None:
+            elsewhere["ntp"][(m.group(1), m.group(2))] = None
+            continue
+        intent.ntp_servers.append(m.group(2))
     seen_syslog = set(intent.syslog_servers)
     for m in _SYSLOG_LINE_RE.finditer(raw):
         # Harvest the first token on the ``logging`` line that is a valid
@@ -1197,9 +1224,28 @@ def _parse_globals(raw: str, intent: CanonicalIntent) -> None:
         # token, so they contribute nothing.  De-dup, first-seen order
         # (``seen_syslog`` set-guard keeps it O(1) per line -- perf review P2).
         host = _syslog_host(m.group(1))
-        if host is not None and host not in seen_syslog:
+        if host is None:
+            continue
+        vrf = vrf_named(m.group(1).split(), _VRF_WORDS)
+        if vrf is not None:
+            elsewhere["syslog"][(vrf, host)] = None
+            continue
+        if host not in seen_syslog:
             seen_syslog.add(host)
             intent.syslog_servers.append(host)
+    intent.dropped_tier3_sections.extend([
+        *server_elsewhere_rows(
+            "ip name-server", len(elsewhere["dns"]),
+            "ip name-server vrf <name> <address> ...",
+        ),
+        *server_elsewhere_rows(
+            "ntp server", len(elsewhere["ntp"]), "ntp server vrf <name> <host>",
+        ),
+        *server_elsewhere_rows(
+            "logging host", len(elsewhere["syslog"]),
+            "logging host <address> vrf <name>",
+        ),
+    ])
 
 
 def _parse_routing_instances(raw: str) -> list[CanonicalRoutingInstance]:

@@ -485,6 +485,19 @@ EVPN-Type-5 and MPLS L3VPN snapshots).
   with both devices declared (in the Interface rename modal or on
   the API) the route is then listed
   (`stale_next_hops`) and the job is `partial`.
+- **A DNS, NTP or syslog server in a routing instance is left
+  out.**  `routing-instance <name>` after a `name-server`, an `ntp
+  server` or a `syslog host` reaches the server in that instance,
+  and at the `syslog` level it does so for every host that names
+  none (Juniper, "System Logging": the host's own instance, then the
+  level's, and with neither the default instance).  The tree has no
+  form for a server's instance: such a server is not translated, and
+  one row a kind on the migrate banner (`system name-server: <n>
+  server(s) reached in a VRF other than the global table ...`,
+  `system ntp server: ...`, `system syslog host: ...`) counts them.
+  Add each on the target in its VRF.  ⚠️ Up to 0.7.7 the instance
+  was read past, and a `mgmt_junos` server was written in the global
+  table on every target.
 - **A static route the tree has no form for is left out, and
   said.**  A route whose next hop is looked up in another table
   (`next-table <table>`, "the next routing table to the

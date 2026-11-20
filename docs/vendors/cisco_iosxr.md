@@ -458,6 +458,18 @@ a VRF, in jobs that said `completed`.  Detection still reads the text as it came
   names no interface: it is not translated, and is listed on the
   migrate banner as a section (up to 0.7.7 it was an interface
   called `range` or `breakout`).
+- **An NTP or syslog server of a VRF other than `default` is left
+  out.**  `server vrf <name> <address>` in the `ntp` block and
+  `logging <address> vrf <name>` reach the server in that VRF; `vrf
+  default` is the global table, and such a server is read as
+  before.  The tree has no form for a server's VRF: such a server is
+  not translated, and one `ntp: <n> server(s) reached in a VRF other
+  than the global table ...` or `logging: ...` row on the migrate
+  banner counts them.  Add each on the target in its VRF.  A name
+  server of a VRF (`domain vrf <name> name-server`) is not read, and
+  is a row of its own.  ⚠️ Up to 0.7.7 the VRF was read past, and
+  a management VRF's server was written in the global table on
+  every target.
 - **Declaring an IOS XR router as the source or target device.**  The
   Cisco NCS 540 (N540-24Z8Q2C-SYS, N540-28Z4C-SYS, N540-12Z20G-SYS,
   N540X-12Z16G-SYS, N540X-16Z4G8Q2C and N540X-16Z8Q2C-D), the NCS 540

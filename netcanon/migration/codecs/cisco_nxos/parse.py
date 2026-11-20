@@ -88,11 +88,13 @@ from .._helpers import (
     address_key,
     keyword_stanza_rows,
     next_hop_elsewhere_rows,
+    server_elsewhere_rows,
     sole_vlan_id,
     spaced_port_name,
     tags_every_native_vlan,
     tags_its_native_vlan,
     untags_its_native_vlan,
+    vrf_named,
     without_stanzas_of_no_one_interface,
     without_unread_tags,
 )
@@ -129,12 +131,27 @@ _VERSION_RE = re.compile(r"^version\s+(\S+)", re.IGNORECASE | re.MULTILINE)
 #: ``ip domain-name <fqdn>`` — NX-OS keeps the ``ip`` prefix (unlike IOS-XR).
 _DOMAIN_RE = re.compile(r"^ip\s+domain-name\s+(\S+)\s*$", re.IGNORECASE | re.MULTILINE)
 #: ``ip name-server [vrf <name>] <ip> [<ip> ...]`` — multiple resolvers per line.
+#: The whole match is read for the VRF (:func:`_parse_globals`), so no
+#: run of white space in it crosses a line's end.
 _NAME_SERVER_RE = re.compile(
-    r"^ip\s+name-server\s+(?:vrf\s+\S+\s+)?(.+)$", re.IGNORECASE | re.MULTILINE,
+    r"^ip[^\S\n]+name-server[^\S\n]+(?:vrf[^\S\n]+\S+[^\S\n]+)?(\S.*)$",
+    re.IGNORECASE | re.MULTILINE,
 )
 #: ``ntp server <ip> [prefer] [use-vrf <name>]`` — the address is the first
-#: token; the ``prefer`` / ``use-vrf`` tails follow and are dropped.
-_NTP_SERVER_RE = re.compile(r"^ntp\s+server\s+(\S+)", re.IGNORECASE | re.MULTILINE)
+#: token (group 1); the rest of the line is group 2, where a ``use-vrf``
+#: names the VRF the server is reached in (:func:`_parse_globals`).
+_NTP_SERVER_RE = re.compile(
+    r"^ntp[^\S\n]+server[^\S\n]+(\S+)([^\n]*)", re.IGNORECASE | re.MULTILINE,
+)
+#: The words NX-OS writes before the VRF a server is reached in
+#: (``use-vrf <name>``; ``vrf <name>`` on a resolver line), and the
+#: name of its global table.  ``use-vrf default`` is read; a server
+#: of any other VRF is in no output (:func:`_parse_globals`).  A
+#: server line with neither is read as the global table's: no Cisco
+#: page establishes which VRF a bare ``logging server`` uses, and
+#: reports of ``management`` on some platforms are not Cisco's.
+_VRF_WORDS = frozenset({"use-vrf", "vrf"})
+_DEFAULT_VRF = "default"
 #: Syslog destinations — NX-OS spells them ``logging server <ip> [severity]
 #: [port N] [use-vrf X]``, but ``logging`` also fronts non-destination
 #: sub-commands (``logging console``, ``logging monitor``, ``logging level``).
@@ -1035,13 +1052,29 @@ def _parse_globals(raw: str, intent: CanonicalIntent) -> None:
     m = _DOMAIN_RE.search(raw)
     if m:
         intent.domain = m.group(1)
+    # A server reached in a VRF other than ``default`` is one the tree
+    # has no form for: read past its ``use-vrf``, a management VRF's
+    # server was written in the global table on every target.  It is
+    # left out, and one row a kind says how many.
+    elsewhere: dict[str, dict[tuple[str, str], None]] = {
+        "dns": {}, "ntp": {}, "syslog": {},
+    }
     for m in _NAME_SERVER_RE.finditer(raw):
         # ``ip name-server 1.1.1.1 8.8.8.8`` is two resolvers on one line; a
         # trailing ``use-vrf <name>`` modifier must NOT be harvested as a
         # resolver.  IP-guard each token (mirrors the syslog loop below) so
         # ``use-vrf`` / ``management`` are skipped (HEAD-review L1-2).
+        vrf = vrf_named(m.group(0).split(), _VRF_WORDS)
+        if vrf not in (None, _DEFAULT_VRF):
+            for token in _addresses_in(m.group(1)):
+                elsewhere["dns"][(vrf, token)] = None
+            continue
         intent.dns_servers.extend(_addresses_in(m.group(1)))
     for m in _NTP_SERVER_RE.finditer(raw):
+        vrf = vrf_named(m.group(2).split(), _VRF_WORDS)
+        if vrf not in (None, _DEFAULT_VRF):
+            elsewhere["ntp"][(vrf, m.group(1))] = None
+            continue
         intent.ntp_servers.append(m.group(1))
     seen_syslog = set(intent.syslog_servers)
     for m in _SYSLOG_LINE_RE.finditer(raw):
@@ -1049,9 +1082,28 @@ def _parse_globals(raw: str, intent: CanonicalIntent) -> None:
         # non-destination sub-commands carry no IP token.  De-dup, first-seen
         # (``seen_syslog`` set-guard keeps it O(1) per line -- perf review P2).
         found = _addresses_in(m.group(1))
-        if found and found[0] not in seen_syslog:
+        if not found:
+            continue
+        vrf = vrf_named(m.group(1).split(), _VRF_WORDS)
+        if vrf not in (None, _DEFAULT_VRF):
+            elsewhere["syslog"][(vrf, found[0])] = None
+            continue
+        if found[0] not in seen_syslog:
             seen_syslog.add(found[0])
             intent.syslog_servers.append(found[0])
+    intent.dropped_tier3_sections.extend([
+        *server_elsewhere_rows(
+            "ip name-server", len(elsewhere["dns"]),
+            "ip name-server <address> ... use-vrf <name>",
+        ),
+        *server_elsewhere_rows(
+            "ntp server", len(elsewhere["ntp"]), "ntp server <host> use-vrf <name>",
+        ),
+        *server_elsewhere_rows(
+            "logging server", len(elsewhere["syslog"]),
+            "logging server <address> use-vrf <name>",
+        ),
+    ])
 
 
 def _extract_version(raw: str) -> str:

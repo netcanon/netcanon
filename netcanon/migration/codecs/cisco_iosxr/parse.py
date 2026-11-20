@@ -163,7 +163,9 @@ from .._helpers import (
     mtu_read,
     next_hop_elsewhere_rows,
     second_dot1q_tags,
+    server_elsewhere_rows,
     spaced_port_name,
+    vrf_named,
     without_keyword_stanzas,
     without_unread_tags,
 )
@@ -215,10 +217,16 @@ _NTP_BLOCK_RE = re.compile(
 #: (``server vrf MGMT 10.11.23.7``); without it the ``vrf`` keyword was
 #: captured as the server and the real IP lost (HEAD-review L1-3; the
 #: arista_eos ``_NTP_SERVER_RE`` twin already carries this infix).
+#: The VRF is group 1 and the server group 2.
 _NTP_SERVER_LINE_RE = re.compile(
-    r"^[ \t]+server[^\S\n]+(?:vrf[^\S\n]+\S+[^\S\n]+)?(\S+)",
+    r"^[ \t]+server[^\S\n]+(?:vrf[^\S\n]+(\S+)[^\S\n]+)?(\S+)",
     re.IGNORECASE | re.MULTILINE,
 )
+#: The word IOS XR writes before the VRF a server is reached in, and
+#: the name of its global table (``logging <address> vrf default``).
+#: A server of any other VRF is in no output (:func:`_parse_globals`).
+_VRF_WORDS = frozenset({"vrf"})
+_DEFAULT_VRF = "default"
 #: Syslog destinations — XR spells them bare ``logging <ip>``, but ``logging``
 #: also fronts non-destination sub-commands (``logging console debugging``,
 #: ``logging monitor``, ``logging trap``).  Harvest the first IP-literal token
@@ -1043,23 +1051,50 @@ def _extract_domain(raw: str) -> str:
 def _parse_globals(raw: str, intent: CanonicalIntent) -> None:
     """Harvest the XR management-plane globals DNS / NTP / syslog (promotion
     #13) that the codec render-dropped until this wire-up (``domain`` is
-    handled by :func:`_extract_domain`).  Mutates *intent* in place."""
+    handled by :func:`_extract_domain`).  Mutates *intent* in place.
+
+    A time or syslog server reached in a VRF other than ``default``
+    (``server vrf <name> <address>`` in the ``ntp`` block, ``logging
+    <address> vrf <name>``) is one the tree has no form for: read past
+    its VRF, a management VRF's server was written in the global
+    table on every target.  It is left out, and one row a kind says
+    how many (``server_elsewhere_rows``).  ``domain vrf <name>
+    name-server`` is not read, and is a row of its own."""
+    elsewhere: dict[str, dict[tuple[str, str], None]] = {"ntp": {}, "syslog": {}}
     for m in _NAMESERVER_RE.finditer(raw):
         intent.dns_servers.append(m.group(1))
     for block in ticked(_NTP_BLOCK_RE.finditer(raw)):
         # ``server <ip>`` leaves inside the ``ntp`` block; drop the
         # ``maxpoll`` / ``prefer`` tails and the ``source`` / ``update-
         # calendar`` sibling lines (no ``server`` keyword).
-        intent.ntp_servers.extend(_NTP_SERVER_LINE_RE.findall(block.group(1)))
+        for server in ticked(_NTP_SERVER_LINE_RE.finditer(block.group(1))):
+            if server.group(1) not in (None, _DEFAULT_VRF):
+                elsewhere["ntp"][(server.group(1), server.group(2))] = None
+                continue
+            intent.ntp_servers.append(server.group(2))
     seen_syslog = set(intent.syslog_servers)
     for m in _SYSLOG_LINE_RE.finditer(raw):
         # First IP-literal token on a ``logging`` line is the syslog host;
         # non-destination sub-commands carry no IP token.  De-dup, first-seen
         # (``seen_syslog`` set-guard keeps it O(1) per line -- perf review P2).
         token = _syslog_host(m.group(1))
-        if token is not None and token not in seen_syslog:
+        if token is None:
+            continue
+        vrf = vrf_named(m.group(1).split(), _VRF_WORDS)
+        if vrf not in (None, _DEFAULT_VRF):
+            elsewhere["syslog"][(vrf, token)] = None
+            continue
+        if token not in seen_syslog:
             seen_syslog.add(token)
             intent.syslog_servers.append(token)
+    intent.dropped_tier3_sections.extend([
+        *server_elsewhere_rows(
+            "ntp", len(elsewhere["ntp"]), "server vrf <name> <address>",
+        ),
+        *server_elsewhere_rows(
+            "logging", len(elsewhere["syslog"]), "logging <address> vrf <name>",
+        ),
+    ])
 
 
 def _extract_version(raw: str) -> str:

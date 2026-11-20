@@ -1487,6 +1487,29 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A DNS, NTP or syslog server reached in another VRF is no longer
+  written in the global table.**  A canonical server is an address
+  and nothing else, and the IOS-XE CLI, EOS, NX-OS, IOS XR and Junos
+  parsers read a server line past the VRF it names: IOS-XE `ip
+  name-server vrf <name>`, `ntp server vrf <name>` and `logging host
+  <address> vrf <name>`, EOS `vrf <name>` on the same three, NX-OS
+  `use-vrf <name>`, IOS XR `server vrf <name>` in the `ntp` block and
+  `logging <address> vrf <name>`, and Junos `routing-instance <name>`
+  after a `name-server`, an `ntp server` or a `syslog host`, or at the
+  `syslog` level.  A management VRF's resolver, time server or syslog
+  server was written in the global table on every target, where the
+  device may not reach it, in a job that said nothing.  Such a server
+  is now left out, and one row a kind counts them (`ip name-server:
+  <n> server(s) reached in a VRF other than the global table ...`):
+  the tree has no form for a server's VRF.  A server of the global
+  table is read as before -- `vrf default` on EOS and IOS XR,
+  `use-vrf default` on NX-OS, and on IOS-XE, which refuses `vrf
+  default`, a line that names no VRF.  Which VRF an NX-OS `logging
+  server` that names none uses is not established, and it is read as
+  the global table's.  Committed inputs whose servers are in a
+  management VRF lose them from every output; the cross-mesh
+  artefacts are regenerated in the commit after this one.
+
 - **An AOS-CX `logging` line's row shows no host.**  AOS-CX takes
   a syslog server's address, FQDN or host name straight after
   `logging`, and the row of a line nothing translates showed the
@@ -7625,6 +7648,14 @@ timestamp if your timezone matters for an audit.
   profile under `tests/fixtures/target_profiles/`.
 
 ### Known limitations
+
+- **A VRF stated for a whole service is not read.**  VyOS `set
+  service ntp vrf <name>` and RouterOS `/system ntp client set vrf=`
+  put every server of the service in a VRF, and neither parser reads
+  it: their servers are still written in the target's global table,
+  with no row.  A VRF stated on the line of each server is read on
+  IOS-XE, EOS, NX-OS, IOS XR and Junos (the server is left out and
+  counted).
 
 - **A destination whose next hops mix a stated and an unstated
   distance keeps its order only where the two platforms' defaults

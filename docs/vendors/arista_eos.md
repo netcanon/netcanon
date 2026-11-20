@@ -449,6 +449,17 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
   read as the route.  ⚠️ Up to 0.7.7 the keyword was read as the
   route's interface: a route of its own VRF out an interface called
   `egress-vrf`.
+- **A DNS, NTP or syslog server of a VRF other than `default` is
+  left out.**  `ip name-server vrf <name> <address>`, `ntp server
+  vrf <name> <host>` and `logging vrf <name> host <address>` reach
+  the server in that VRF; `vrf default` is the global table, and
+  such a server is read as before.  The tree has no form for a
+  server's VRF: such a server is not translated, and one row a kind
+  on the migrate banner (`ip name-server: <n> server(s) reached in a
+  VRF other than the global table ...`, `ntp server: ...`, `logging
+  host: ...`) counts them.  Add each on the target in its VRF.  ⚠️
+  Up to 0.7.7 the VRF was read past, and a `MGMT` server was
+  written in the global table on every target.
 - **A trunk's allowed list means what it says.**  A trunk with no
   `switchport trunk allowed vlan` line is read as a trunk of EVERY
   VLAN — the EOS default, which EOS states by the absence of the

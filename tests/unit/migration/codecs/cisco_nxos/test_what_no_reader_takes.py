@@ -38,6 +38,7 @@ from netcanon.migration._tier3_detection import (
     detect_tier3_sections_nxos,
     is_no_command_row,
 )
+from netcanon.migration.codecs._helpers import server_elsewhere_rows
 from netcanon.migration.codecs.cisco_nxos import parse as nx_parse
 from netcanon.migration.codecs.registry import get_codec
 from netcanon.models.migration import MigrationJobStatus
@@ -414,6 +415,13 @@ def test_each_kind_of_line_nothing_reads_is_a_row() -> None:
     tree = get_codec("cisco_nxos").parse(CONFIG)
     assert tree.dropped_tier3_sections == [
         *detect_tier3_sections_nxos(nx_parse.without_banner_bodies(CONFIG)),
+        *server_elsewhere_rows(
+            "ip name-server", 2, "ip name-server <address> ... use-vrf <name>",
+        ),
+        *server_elsewhere_rows("ntp server", 1, "ntp server <host> use-vrf <name>"),
+        *server_elsewhere_rows(
+            "logging server", 1, "logging server <address> use-vrf <name>",
+        ),
         *CONFIG_ROWS,
     ]
     _check_every_unread_line_is_said(CONFIG)
@@ -582,11 +590,14 @@ def test_a_text_that_is_no_config_is_still_said_to_be_none() -> None:
 
 def test_the_servers_are_still_read() -> None:
     """The DNS, NTP and syslog lines that name an address are read as
-    they were, each syslog server once, and give no row; the others
-    are rows."""
+    they were, each syslog server once, and give no row, but a server
+    of a VRF other than ``default``, which is left out and counted
+    (``test_a_server_in_another_vrf``); the others are rows."""
     text = (
-        "ip name-server 192.0.2.53 192.0.2.54 use-vrf management\n"
-        "ntp server 192.0.2.123 use-vrf management\n"
+        "ip name-server 192.0.2.53 192.0.2.54 use-vrf default\n"
+        "ip name-server 192.0.2.55 use-vrf management\n"
+        "ntp server 192.0.2.123 use-vrf default\n"
+        "ntp server 192.0.2.124 use-vrf management\n"
         "logging server 192.0.2.20\n"
         "logging server 192.0.2.21 6 use-vrf management\n"
         "logging server 192.0.2.20 5\n"
@@ -595,8 +606,17 @@ def test_the_servers_are_still_read() -> None:
     tree = get_codec("cisco_nxos").parse(text)
     assert tree.dns_servers == ["192.0.2.53", "192.0.2.54"]
     assert tree.ntp_servers == ["192.0.2.123"]
-    assert tree.syslog_servers == ["192.0.2.20", "192.0.2.21"]
-    assert tree.dropped_tier3_sections == ["logging level"]
+    assert tree.syslog_servers == ["192.0.2.20"]
+    assert tree.dropped_tier3_sections == [
+        *server_elsewhere_rows(
+            "ip name-server", 1, "ip name-server <address> ... use-vrf <name>",
+        ),
+        *server_elsewhere_rows("ntp server", 1, "ntp server <host> use-vrf <name>"),
+        *server_elsewhere_rows(
+            "logging server", 1, "logging server <address> use-vrf <name>",
+        ),
+        "logging level",
+    ]
 
 
 def test_a_feature_is_a_row_where_nothing_reads_what_it_enables() -> None:

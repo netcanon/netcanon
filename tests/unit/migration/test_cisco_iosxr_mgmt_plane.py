@@ -40,8 +40,10 @@ class TestXrNtpBlockHarvest:
         # HEAD-review L1-3: ``server vrf MGMT <ip>`` — the vrf infix precedes
         # the address on IOS-XR; pre-fix ``vrf`` was captured as the server and
         # the real IP lost (ntp_servers == ["vrf"]).
+        # A server of another VRF is left out, and counted
+        # (``test_a_server_in_another_vrf``): neither word is a server.
         intent = get_codec("cisco_iosxr").parse(
-            "ntp\n server vrf MGMT 10.11.23.7\n"
+            "ntp\n server vrf default 10.11.23.7\n server vrf MGMT 10.11.23.8\n"
         )
         assert intent.ntp_servers == ["10.11.23.7"]
 

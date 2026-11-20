@@ -125,7 +125,11 @@ names the canonical surface, not a blanket guarantee.
   unsupported; for `syslog_servers` and `timezone` every codec declares
   the path (`syslog_servers` supported on the codecs above and
   unsupported on the rest, `timezone` unsupported on every codec), so
-  those drops are always bannered, never silent.
+  those drops are always bannered, never silent.  A server is an
+  address with no VRF: one the source reaches in another VRF (a
+  management VRF's, usually) is left out and said in a row (§ on
+  the rows, `... server(s) reached in a VRF other than the global
+  table ...`), never written in the target's global table.
 * `interfaces[].vrrp_groups` (v0.2.0 Wave B — classic FHRP
   redundancy, mode discriminator `vrrp` / `hsrp` / `carp`) — wired
   across the bidirectional codecs, most of which write one protocol
@@ -1128,6 +1132,20 @@ and true of the same sentence — they are not in the output:
   written into the route's own table it would carry traffic the
   source keeps apart.  One that names the route's own VRF is read as
   the route it is.
+* **`ip name-server: <n> server(s) reached in a VRF other than the
+  global table ...`**, **`ntp server: ...`** and **`logging host:
+  ...`** (IOS-XE, EOS; `logging server:` on NX-OS; `ntp:` and
+  `logging:` on IOS XR; `system name-server:`, `system ntp server:`
+  and `system syslog host:` on Junos) — a DNS, NTP or syslog server
+  the line reaches in another VRF: IOS-XE `vrf <name>` (any name:
+  IOS-XE refuses `vrf default`), EOS and IOS XR `vrf <name>` other
+  than `default`, NX-OS `use-vrf <name>` other than `default`, Junos
+  `routing-instance <name>` on the server or at the `syslog` level.
+  The tree has no form for a server's VRF, and the server is left
+  out: written in the target's global table, a management VRF's
+  server may not be reachable.  Add it on the target in the VRF it
+  is in.  An NX-OS `logging server` that names no VRF is read as the
+  global table's; which VRF NX-OS uses for it is not established.
 * **`routing-options static: <n> route(s) whose next hop is in
   another VRF (next-table <table>) ...`** and **`routing-options
   static: <n> discard, reject or receive route(s) ...`** (Junos, in

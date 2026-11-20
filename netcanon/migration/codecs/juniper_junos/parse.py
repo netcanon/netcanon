@@ -128,6 +128,7 @@ from .._helpers import (
     ip_mtu_read,
     mtu_read,
     next_hop_elsewhere_rows,
+    server_elsewhere_rows,
     unread_tags_row,
     unstated_trunk_list,
     vlan_id_run,
@@ -1312,6 +1313,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     intent.dns_servers = list(dict.fromkeys(intent.dns_servers))
     intent.ntp_servers = list(dict.fromkeys(intent.ntp_servers))
     intent.syslog_servers = list(dict.fromkeys(intent.syslog_servers))
+    server_rows = _servers_of_the_global_table(intent, found)
     for number, gname, path in ticked(met_in_groups):
         if gname in applied:
             inactive_met[path] = min(number, inactive_met.get(path, number))
@@ -1331,6 +1333,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         *exclusion_rows(split, none_left, unread_exclusions),
         *_static_routes_not_held_rows(found.routes_not_held),
         *_routes_of_other_tables_row(found.routes_of_other_tables),
+        *server_rows,
     ]
     if not cut_lines:
         return intent, raw
@@ -2127,6 +2130,15 @@ class _Found:
         # each once by VRF, table and destination
         # (:func:`_apply_rib_static_route`).
         self.routes_of_other_tables: set[tuple[str, str, str]] = set()
+        # The servers a line puts in a routing instance, by kind
+        # (``name-server``, ``ntp``, ``syslog``), and whether the
+        # ``syslog`` level names one of its own, which every host
+        # that names none is reached in
+        # (:func:`_servers_of_the_global_table`).
+        self.servers_in_an_instance: dict[str, set[str]] = {
+            "name-server": set(), "ntp": set(), "syslog": set(),
+        }
+        self.syslog_in_an_instance = False
 
 
 def _dispatch_set(
@@ -2210,6 +2222,8 @@ def _apply_system(
 ) -> None:
     if not tokens:
         return
+    if found is None:
+        found = _Found(intent)
     if tokens[0] == "host-name" and len(tokens) >= 2:
         intent.hostname = tokens[1]
         return
@@ -2234,8 +2248,12 @@ def _apply_system(
     if tokens[0] == "name-server" and len(tokens) >= 2:
         # ``set system name-server <ip>`` — additive; deduped once at the end
         # of parse_intent (O(1) append here vs an O(N^2) per-line ``not in``
-        # scan — perf review P2).
+        # scan — perf review P2).  ``routing-instance <name>`` after it
+        # puts the server in that instance
+        # (:func:`_servers_of_the_global_table`).
         intent.dns_servers.append(tokens[1])
+        if "routing-instance" in tokens[2:]:
+            found.servers_in_an_instance["name-server"].add(tokens[1])
         return
     if (
         tokens[0] == "ntp"
@@ -2244,8 +2262,11 @@ def _apply_system(
     ):
         # ``set system ntp server <ip> [prefer]`` — additive; ignore
         # trailing ``prefer`` / ``key`` / ``version`` options.  Deduped once
-        # at the end of parse_intent (perf review P2).
+        # at the end of parse_intent (perf review P2).  A
+        # ``routing-instance <name>`` puts the server in that instance.
         intent.ntp_servers.append(tokens[2])
+        if "routing-instance" in tokens[3:]:
+            found.servers_in_an_instance["ntp"].add(tokens[2])
         return
     if (
         tokens[0] == "syslog"
@@ -2253,8 +2274,16 @@ def _apply_system(
         and tokens[1] == "host"
     ):
         # ``set system syslog host <ip> [any ...]`` — additive; deduped once
-        # at the end of parse_intent (perf review P2).
+        # at the end of parse_intent (perf review P2).  A
+        # ``routing-instance <name>`` puts the host in that instance.
         intent.syslog_servers.append(tokens[2])
+        if "routing-instance" in tokens[3:]:
+            found.servers_in_an_instance["syslog"].add(tokens[2])
+        return
+    if tokens[:2] == ["syslog", "routing-instance"]:
+        # ``set system syslog routing-instance <name>``: every host that
+        # names no instance of its own is reached in this one.
+        found.syslog_in_an_instance = True
         return
     if tokens[0] == "login" and len(tokens) >= 3 and tokens[1] == "user":
         # ``set system login user <name> class <class>``
@@ -4171,6 +4200,39 @@ def _resolve_static_preferences(intent: CanonicalIntent, found: _Found) -> None:
         intent.static_routes = [
             route for route in intent.static_routes if id(route) not in left_out
         ]
+
+
+def _servers_of_the_global_table(intent: CanonicalIntent, found: _Found) -> list[str]:
+    """Leave out of *intent* the DNS, NTP and syslog servers reached in
+    a routing instance, and give the rows that count them.
+
+    ``routing-instance <name>`` after a ``name-server``, an ``ntp
+    server`` or a ``syslog host`` -- or at the ``syslog`` level, for
+    every host that names none -- puts the server in that instance
+    (Juniper, "System Logging": a host's own instance first, then
+    the ``syslog`` level's, and with neither the default instance
+    and inet.0).  A canonical server is an address, written in the
+    target's global table, so such a server is one the tree has no
+    form for: read past its instance, a ``mgmt_junos`` server was
+    written in the global table on every target.  It is left out,
+    and one row a kind says how many (``server_elsewhere_rows``).
+    The server is in force on the device, so each row is a section.
+    """
+    held = found.servers_in_an_instance
+    if found.syslog_in_an_instance:
+        held["syslog"] = set(intent.syslog_servers)
+    intent.dns_servers = [s for s in intent.dns_servers if s not in held["name-server"]]
+    intent.ntp_servers = [s for s in intent.ntp_servers if s not in held["ntp"]]
+    intent.syslog_servers = [s for s in intent.syslog_servers if s not in held["syslog"]]
+    form = "routing-instance <name>"
+    return [
+        *server_elsewhere_rows("system name-server", len(held["name-server"]), form),
+        *server_elsewhere_rows("system ntp server", len(held["ntp"]), form),
+        *server_elsewhere_rows(
+            "system syslog host", len(held["syslog"]),
+            "routing-instance <name>, of the host or of syslog",
+        ),
+    ]
 
 
 def _routes_of_other_tables_row(routes: set[tuple[str, str, str]]) -> list[str]:

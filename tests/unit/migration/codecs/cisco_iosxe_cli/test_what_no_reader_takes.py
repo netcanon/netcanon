@@ -39,6 +39,7 @@ from netcanon.migration._tier3_detection import (
     detect_tier3_sections_iosxe_cli,
     is_no_command_row,
 )
+from netcanon.migration.codecs._helpers import server_elsewhere_rows
 from netcanon.migration.codecs.cisco_iosxe_cli import parse as xe_parse
 from netcanon.migration.codecs.registry import get_codec
 from netcanon.models.migration import MigrationJobStatus
@@ -779,8 +780,9 @@ def test_a_text_that_is_no_config_is_still_said_to_be_none() -> None:
 
 def test_the_servers_are_still_read() -> None:
     """The DNS, NTP and syslog lines are read as they were, each syslog
-    server once, and give no row; a ``logging`` line that names no
-    address is a row."""
+    server once, and give no row, but a server of a VRF, which is left
+    out and counted (``test_a_server_in_another_vrf``); a ``logging``
+    line that names no address is a row."""
     text = (
         "ip name-server 192.0.2.53 192.0.2.54\n"
         "ip name-server vrf mgmt 192.0.2.55\n"
@@ -792,10 +794,16 @@ def test_the_servers_are_still_read() -> None:
         "logging trap informational\n"
     )
     tree = get_codec("cisco_iosxe_cli").parse(text)
-    assert tree.dns_servers == ["192.0.2.53", "192.0.2.54", "192.0.2.55"]
-    assert tree.ntp_servers == ["192.0.2.123", "192.0.2.124"]
+    assert tree.dns_servers == ["192.0.2.53", "192.0.2.54"]
+    assert tree.ntp_servers == ["192.0.2.123"]
     assert tree.syslog_servers == ["192.0.2.20", "192.0.2.21"]
-    assert tree.dropped_tier3_sections == ["logging"]
+    assert tree.dropped_tier3_sections == [
+        *server_elsewhere_rows(
+            "ip name-server", 1, "ip name-server vrf <name> <address> ...",
+        ),
+        *server_elsewhere_rows("ntp server", 1, "ntp server vrf <name> <host>"),
+        "logging",
+    ]
     _check_every_unread_line_is_said(text)
 
 
