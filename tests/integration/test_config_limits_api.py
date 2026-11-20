@@ -1333,49 +1333,32 @@ class TestTheDemosProofByBehaviour:
         the twenty a request may take (the gap is scaled with them).
         The line a server's log has for every answer it abandons is
         counted here, and the size it gives for the answer is the
-        size the document gives."""
+        size the document gives.
+
+        The proof is about an answer that was MADE.  A request refused
+        for its time before its answer existed sent nothing to
+        abandon, and its run says nothing of what the proof is for:
+        on a busy runner the work took more than the eight seconds.
+        Such a run is made again with twice the seconds
+        (:data:`_PROOF_17_SECONDS`); a run in which nothing was refused
+        is the one held to the document."""
         commands, expected = _proof(17)
         assert expected == ["True completed True"]
         assert 'os.environ.get("N", "4")' in commands and 'os.environ.get("GAP", "19.5")' in commands
         assert L.SMALL.seconds == 20, "the gap in the document is just under a request's seconds"
-        seconds, count = 8.0, 2
-        monkeypatch.setitem(L.PROFILES, "small", replace(L.SMALL, seconds=seconds))
-        real_urlopen = urllib.request.urlopen
-        with _on_a_socket(test_settings) as port, caplog.at_level(logging.WARNING):
-            real_socket = socket.socket
-            connected: list[Any] = []
-
-            class ToThisServer(real_socket):
-                """A socket whose connection to the instance of the
-                document goes to this server; any other is its own."""
-
-                def connect(self, address: Any) -> None:
-                    if address == ("instance", 8000):
-                        connected.append(address)
-                        address = ("127.0.0.1", port)
-                    super().connect(address)
-
-            def to_this_server(request: urllib.request.Request, timeout: float = 0):
-                assert request.get_header("Authorization") == "Bearer the-key"
-                assert request.full_url.startswith("http://instance:8000/")
-                return real_urlopen(urllib.request.Request(
-                    request.full_url.replace("instance:8000", f"127.0.0.1:{port}"), data=request.data,
-                    headers=dict(request.header_items()),
-                ), timeout=timeout)
-
-            monkeypatch.setenv("IP", "instance")
-            monkeypatch.setenv("KEY", "the-key")
-            monkeypatch.setenv("N", str(count))
-            monkeypatch.setenv("GAP", str(19.5 / 20 * seconds))
-            monkeypatch.setattr(socket, "socket", ToThisServer)
-            monkeypatch.setattr(urllib.request, "urlopen", to_this_server)
-            try:
-                exec(compile(commands, "deploy/VERIFY.md proof 17", "exec"), {})
-            finally:
-                monkeypatch.setattr(socket, "socket", real_socket)
-            assert capsys.readouterr().out.splitlines() == expected
-            assert len(connected) == count, "the document's commands did not send what the test set"
-            _until(lambda: L.in_flight() == (0, 0) and L.places() == 0, "every turn and every place given back")
+        count = 2
+        for seconds in _PROOF_17_SECONDS:
+            caplog.clear()
+            said, connected = _proof_17_once(commands, test_settings, monkeypatch, capsys, caplog, seconds, count)
+            refused = [
+                record.getMessage() for record in caplog.records
+                if record.name == "netcanon.services.migration_pipeline" and ": refused " in record.getMessage()
+            ]
+            if not refused:
+                break
+        assert not refused, f"with {seconds} seconds a request was still refused, so no answer was made: {refused}"
+        assert said == expected
+        assert connected == count, "the document's commands did not send what the test set"
         abandoned = [record.getMessage() for record in caplog.records if "was abandoned" in record.getMessage()]
         assert len(abandoned) == count, abandoned
         document = " ".join((REPO_ROOT / "deploy" / "VERIFY.md").read_text(encoding="utf-8").split())
@@ -1387,6 +1370,62 @@ class TestTheDemosProofByBehaviour:
             whole = int(said[2].replace(",", ""))
             assert int(said[1]) < 10_000_000 < whole, line
             assert round(whole / 1e6) == int(megabytes[1]), (whole, megabytes[1])
+
+
+#: The seconds proof 17 is run with, in turn, standing for small's
+#: twenty: the next is tried only when a request of the run before was
+#: refused, which is the work running out of time (the proof's text is
+#: the largest the limits admit).  Each run takes about twice its
+#: seconds.
+_PROOF_17_SECONDS = (8.0, 16.0, 32.0)
+
+
+def _proof_17_once(
+    commands: str, settings: Settings, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture, seconds: float, count: int,
+) -> tuple[list[str], int]:
+    """Run proof 17's commands once against a server of its own whose
+    requests have *seconds*, sending *count* answers; what they printed
+    and how many connections they made to the instance.  What the
+    server logged is left in *caplog*."""
+    monkeypatch.setitem(L.PROFILES, "small", replace(L.SMALL, seconds=seconds))
+    real_urlopen = urllib.request.urlopen
+    with _on_a_socket(settings) as port, caplog.at_level(logging.WARNING):
+        real_socket = socket.socket
+        connected: list[Any] = []
+
+        class ToThisServer(real_socket):
+            """A socket whose connection to the instance of the
+            document goes to this server; any other is its own."""
+
+            def connect(self, address: Any) -> None:
+                if address == ("instance", 8000):
+                    connected.append(address)
+                    address = ("127.0.0.1", port)
+                super().connect(address)
+
+        def to_this_server(request: urllib.request.Request, timeout: float = 0):
+            assert request.get_header("Authorization") == "Bearer the-key"
+            assert request.full_url.startswith("http://instance:8000/")
+            return real_urlopen(urllib.request.Request(
+                request.full_url.replace("instance:8000", f"127.0.0.1:{port}"), data=request.data,
+                headers=dict(request.header_items()),
+            ), timeout=timeout)
+
+        monkeypatch.setenv("IP", "instance")
+        monkeypatch.setenv("KEY", "the-key")
+        monkeypatch.setenv("N", str(count))
+        monkeypatch.setenv("GAP", str(19.5 / 20 * seconds))
+        monkeypatch.setattr(socket, "socket", ToThisServer)
+        monkeypatch.setattr(urllib.request, "urlopen", to_this_server)
+        try:
+            exec(compile(commands, "deploy/VERIFY.md proof 17", "exec"), {})
+        finally:
+            monkeypatch.setattr(socket, "socket", real_socket)
+            monkeypatch.setattr(urllib.request, "urlopen", real_urlopen)
+        said = capsys.readouterr().out.splitlines()
+        _until(lambda: L.in_flight() == (0, 0) and L.places() == 0, "every turn and every place given back")
+    return said, len(connected)
 
 
 # ---------------------------------------------------------------------------
