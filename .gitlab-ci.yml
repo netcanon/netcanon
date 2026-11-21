@@ -411,8 +411,13 @@ product-image:
   before_script:
     - *install_signing_tools
     # The docker-container driver is what records provenance (as
-    # `provenance: true` does on the GitHub leg).
-    - docker buildx create --use --driver docker-container --name release
+    # `provenance: true` does on the GitHub leg).  It is made on a
+    # context that holds the TLS settings `.docker` gives: from the
+    # environment alone buildx refuses to make a builder ("could not
+    # create a builder instance with TLS data loaded from environment"),
+    # which is how v0.8.0-rc1 published no image.
+    - docker context create release-tls
+    - docker buildx create --use --driver docker-container --name release release-tls
   script:
     - |
       set -eu
@@ -644,7 +649,10 @@ demo-images:
       aud: sigstore
   before_script:
     - *install_signing_tools
-    - docker buildx create --use --driver docker-container --name release
+    # On a context, as in product-image: buildx makes no builder from
+    # the TLS settings in the environment alone.
+    - docker context create release-tls
+    - docker buildx create --use --driver docker-container --name release release-tls
   script:
     # Never a floating tag: both images are consumed by digest.
     - docker buildx build --platform linux/amd64 --provenance=true --sbom=false --target warden -t "${DEMO_WARDEN_IMAGE}:${CI_COMMIT_TAG}" --metadata-file warden-meta.json --push ./demo/warden

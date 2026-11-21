@@ -12,6 +12,8 @@ forges publishes from the one whose switch is set.  What this module holds:
 * no job has a name GitLab reads at the top level as a keyword, which makes
   the whole file invalid;
 * the GitLab pipeline asks GitHub nothing and signs nothing GitHub built;
+* a buildx builder is made on a docker context the job made first, since
+  buildx makes none from the TLS settings in the environment alone;
 * what the GitLab leg shares with the GitHub one is the same text in both
   (the Python base image, the landing page's check, the bundle's files and
   the whitepaper's values), so neither drifts from the other unseen;
@@ -499,6 +501,84 @@ def test_the_image_check_fails_on_each_defect() -> None:
     assert any("redis:7" in p for p in image_pin_problems(service))
     trivy = {**doc, "variables": {**doc["variables"], "TRIVY_IMAGE": "aquasec/trivy:0.1"}}
     assert any("TRIVY_IMAGE" in p for p in image_pin_problems(trivy))
+
+
+# ── A builder is made on a context ───────────────────────────────────────────
+
+# `docker buildx create` options that take a value: the word after one is
+# not the endpoint.
+_BUILDX_VALUE_OPTIONS = {
+    "--name", "--driver", "--driver-opt", "--platform", "--buildkitd-flags",
+    "--buildkitd-config", "--config", "--node",
+}
+
+
+def _script_lines(block: dict) -> list[str]:
+    lines = []
+    for item in _items(block.get("before_script")) + _items(block.get("script")):
+        lines.extend(line.strip() for line in item.splitlines())
+    return lines
+
+
+def _buildx_endpoint(line: str) -> str | None:
+    words = line.split()[3:]
+    i = 0
+    while i < len(words):
+        if words[i] in _BUILDX_VALUE_OPTIONS:
+            i += 2
+        elif words[i].startswith("-"):
+            i += 1
+        else:
+            return words[i]
+    return None
+
+
+def builder_problems(doc: dict) -> list[str]:
+    """Each ``docker buildx create`` names, as its endpoint, a context the
+    same job made before it.  Under ``.docker`` the CLI reaches the dind
+    service over TLS from the environment, and buildx makes no builder from
+    that: "could not create a builder instance with TLS data loaded from
+    environment" -- the v0.8.0-rc1 image job, which published no image."""
+    problems = []
+    for name, block in _blocks(doc).items():
+        made: set[str] = set()
+        for line in _script_lines(block):
+            context = re.match(r"docker context create\s+([\w.-]+)", line)
+            if context:
+                made.add(context.group(1))
+            elif re.match(r"docker buildx create\b", line):
+                endpoint = _buildx_endpoint(line)
+                if endpoint is None:
+                    problems.append(f"{name}: buildx create names no context")
+                elif endpoint not in made:
+                    problems.append(f"{name}: context {endpoint} is not made before it")
+    return problems
+
+
+def test_every_builder_is_made_on_a_context() -> None:
+    doc = _yaml(_GITLAB)
+    assert builder_problems(doc) == []
+    assert sum(
+        line.startswith("docker buildx create")
+        for block in _blocks(doc).values() for line in _script_lines(block)
+    ) == 2, "a buildx create the check did not see"
+
+
+def test_the_builder_check_fails_on_each_defect() -> None:
+    doc = _yaml(_GITLAB)
+    bare = {**doc, "x": {"needs": ["gate"], "script": [
+        "docker buildx create --use --driver docker-container --name release"]}}
+    assert "x: buildx create names no context" in builder_problems(bare)
+    unmade = {**doc, "x": {"needs": ["gate"], "script": [
+        "docker buildx create --use --name release release-tls"]}}
+    assert "x: context release-tls is not made before it" in builder_problems(unmade)
+    late = {**doc, "x": {"needs": ["gate"], "script": [
+        "docker buildx create --use --name release release-tls",
+        "docker context create release-tls"]}}
+    assert "x: context release-tls is not made before it" in builder_problems(late)
+    block = {**doc, "x": {"needs": ["gate"], "script": [
+        "docker context create c\ndocker buildx create --name b --use c"]}}
+    assert not any(p.startswith("x:") for p in builder_problems(block))
 
 
 def _curl_lines(doc: dict) -> dict[str, list[str]]:
