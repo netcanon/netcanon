@@ -1628,6 +1628,17 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An E2E test reads the row that is drawn, not the one it first
+  found.**  The rename table is drawn anew a frame or two after an
+  Apply's plan comes back, and `tests/e2e/drawn.py` measured an
+  element's box after waiting those frames: the element it held was
+  then out of the document, its box was nothing, and the screenshot
+  was refused (`clip.width` must be greater than 0) -- the E2E job failed
+  so on about half of its runs.  The helper now finds and measures the
+  element again until it is in the document and has a box, and says
+  so in words when it never has one; the test that failed waits for
+  the row drawn from the plan.  Guarded by `tests/e2e/test_drawn.py`.
+
 - **A value is read from its own line.**  The EOS, NX-OS, OS10 and
   AOS-CX parsers read a value with a pattern applied to the whole text,
   whose white space (`\s`) took in a line break: a word with nothing

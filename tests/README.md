@@ -154,6 +154,10 @@ No test patches `ConnectHandler` or `paramiko.SSHClient` directly.
    asked for).  A bar down an element's edge and a ring round it are
    read from the pixels there as well (`painted_bar`, `painted_ring`):
    a `box-shadow` no pixels wide has a computed colour all the same.
+   An element the page draws again while it is read is found and
+   measured again, and one that never has a box fails in words
+   (`tests/e2e/test_drawn.py`).  After an Apply, wait for the row
+   drawn from the plan (its `data-plan-state`) before reading it.
    Read an ink on the element that holds the words, not on the box
    they are in.  It also holds the two helpers for the rename table's
    override lists, whose port options are made when a list is first

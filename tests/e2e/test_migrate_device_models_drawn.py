@@ -969,6 +969,11 @@ class TestWhatIsPainted:
         expect(_source_note(page)).to_be_visible()
         _pick_target(page, TARGET_2930M_48G)
         _apply(page)
+        # The answer is drawn a frame or two after it arrives: read the
+        # row once it is the one drawn from the plan.
+        expect(page.locator(_tid("migrate-rename-row-49"))).to_have_attribute(
+            "data-plan-state", re.compile(r".+")
+        )
         # The bar is the leading pixels of the row's first cell: a
         # rule that asks for one no pixels wide draws none.
         needs = page.locator(_tid("migrate-rename-source-49"))

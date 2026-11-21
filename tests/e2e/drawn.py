@@ -31,6 +31,10 @@ from playwright.sync_api import Locator, Page
 
 RGB = tuple[int, int, int]
 
+#: How many times a box is measured before an element is said to have
+#: none (each try waits two frames, and a tenth of a second after it).
+_REMEASURE_TRIES = 50
+
 
 def png_pixels(data: bytes) -> tuple[int, int, list[RGB]]:
     """Width, height and pixels of an 8-bit RGB / RGBA PNG that is not
@@ -109,16 +113,30 @@ def shot(locator: Locator) -> bytes:
 
 def _box_in_view(locator: Locator) -> dict[str, float]:
     """*locator*'s box in the viewport, once it has been brought into
-    view the way :func:`shot` describes."""
-    return locator.evaluate(
-        """async (el) => {
-            el.scrollIntoView({block: 'nearest', inline: 'nearest', behavior: 'instant'});
-            window.scrollTo(0, 0);
-            await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-            const r = el.getBoundingClientRect();
-            return {x: r.left, y: r.top, width: r.width, height: r.height};
-        }"""
-    )
+    view the way :func:`shot` describes.
+
+    The page may draw the element again while the frames pass -- the
+    rename table is drawn anew a frame or two after a plan comes back
+    -- and the element first found is then out of the document, with
+    a box of nothing, which the capture refuses.  So the locator is
+    resolved and measured again until what it finds is in the
+    document and has a box; an element that never has one fails in
+    words."""
+    for _ in range(_REMEASURE_TRIES):
+        box = locator.evaluate(
+            """async (el) => {
+                el.scrollIntoView({block: 'nearest', inline: 'nearest', behavior: 'instant'});
+                window.scrollTo(0, 0);
+                await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+                const r = el.getBoundingClientRect();
+                if (!el.isConnected || r.width === 0 || r.height === 0) return null;
+                return {x: r.left, y: r.top, width: r.width, height: r.height};
+            }"""
+        )
+        if box is not None:
+            return box
+        locator.page.wait_for_timeout(100)
+    raise AssertionError(f"{locator} has no box in the page: it is not drawn, or is drawn again and again")
 
 
 def _snapped(locator: Locator, around: int = 0) -> tuple[int, int, list[RGB]]:
