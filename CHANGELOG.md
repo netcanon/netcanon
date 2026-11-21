@@ -677,7 +677,13 @@ timestamp if your timezone matters for an audit.
   resolvers and time servers are not in the output; and an output
   written onto AOS-CX with 0.7.7 has none of the source's.
 
-- **A second release leg, on GitLab.com (not live).**
+- **Releases are cut on GitLab.com.**  From 0.8.0 the image is
+  `registry.gitlab.com/netcanon/netcanon` (signed there;
+  `docker.io/netcanon/netcanon` is the unsigned mirror), and
+  `ghcr.io/netcanon/netcanon` carries releases up to 0.7.7 — its
+  `:latest` no longer moves.  The 0.8.0 MSI is pending a Windows
+  release runner.  Verify with the GitLab.com identity in
+  `SECURITY.md`.
   `.gitlab-ci.yml` releases a `v<semver>` or `demo-v<semver>` tag from
   GitLab.com: the wheel and sdist to PyPI by Trusted Publishing
   (environment `pypi`); the image, and the demo's two images, to that

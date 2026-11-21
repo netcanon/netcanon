@@ -7,9 +7,8 @@ COMPOSE := docker compose --env-file demo.env
 # demo-v<semver> tag whose pipeline signed it (the cosign identity is the
 # workflow file AT that tag, so it cannot be inferred from the bundle).
 # REPO is the GitHub release leg's repository, GITLAB_REPO the GitLab.com
-# leg's project path, in a GitLab.com group the project holds; nothing has
-# been published by that leg yet, so nothing verifies against it until a
-# release is.
+# leg's project path, in a GitLab.com group the project holds.  A bundle
+# verifies against the leg that cut its demo tag.
 BUNDLE  ?= .
 DEMO_TAG ?=
 REPO    ?= netcanon/netcanon

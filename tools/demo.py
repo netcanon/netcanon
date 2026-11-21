@@ -8,7 +8,7 @@ into the wheel/image::
 
     netcanon demo --pair cisco__junos
     docker run --rm --entrypoint netcanon \\
-        ghcr.io/netcanon/netcanon:latest demo --pair cisco__junos
+        registry.gitlab.com/netcanon/netcanon:latest demo --pair cisco__junos
 
 The scenario definitions live in ``netcanon/tools/demo.py`` (the single
 source of truth, shared by this shim and the ``netcanon demo`` CLI

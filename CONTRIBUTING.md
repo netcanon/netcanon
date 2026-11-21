@@ -155,8 +155,8 @@ including the `netcanon sanitize` step.
 ## Reporting security issues
 
 See [`SECURITY.md`](SECURITY.md).  Do not open public issues for
-security vulnerabilities — use GitHub's private vulnerability reporting
-flow.
+security vulnerabilities — open a confidential issue on GitLab.com, as
+SECURITY.md says.
 
 ## See also
 

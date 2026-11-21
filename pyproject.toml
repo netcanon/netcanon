@@ -134,14 +134,14 @@ desktop-build = [
 netcanon = "netcanon.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/netcanon/netcanon"
+Homepage = "https://gitlab.com/netcanon/netcanon"
 # Rendered in PyPI's sidebar — the fastest path from "found the package" to
 # "watched it translate a config", with no install step in between.
 Demo = "https://demo.netcanon.net"
-Repository = "https://github.com/netcanon/netcanon"
-Issues = "https://github.com/netcanon/netcanon/issues"
-Changelog = "https://github.com/netcanon/netcanon/blob/main/CHANGELOG.md"
-Documentation = "https://github.com/netcanon/netcanon/blob/main/README.md"
+Repository = "https://gitlab.com/netcanon/netcanon"
+Issues = "https://gitlab.com/netcanon/netcanon/-/issues"
+Changelog = "https://gitlab.com/netcanon/netcanon/-/blob/main/CHANGELOG.md"
+Documentation = "https://gitlab.com/netcanon/netcanon/-/blob/main/README.md"
 
 [tool.setuptools_scm]
 # Write the resolved version to a Python file so the running package

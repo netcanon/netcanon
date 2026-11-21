@@ -89,8 +89,8 @@ Notes:
 - The identity is the pipeline **file** at the exact tag. The double slash is
   GitLab's: the project path, then the file.
 - The `netcanon` group on GitLab.com is the project's own, so no one else can
-  sign under that path. Nothing has been published by this leg yet, so nothing
-  verifies against it until a release is.
+  sign under that path. Releases from 0.8.0 on are cut there; an earlier
+  tag verifies only against the GitHub identity above.
 - Each leg builds its own image, so the two digests differ. Verify a GHCR digest
   against the GitHub identity and a `registry.gitlab.com` digest against the
   GitLab one — each exactly, never a regexp that spans both.

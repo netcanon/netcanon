@@ -108,8 +108,8 @@ behaviours the current codec hasn't been tested against.
   your own contributions.  Configs you don't have the right to share
   (employer-confidential, customer-deployed-but-not-yours) cannot
   be accepted.
-* **Open a Fixture Submission issue** via the `fixture_submission.yml`
-  template.  Include the OS version, platform model, sanitization
+* **Open a fixture submission issue** on
+  [GitLab.com](https://gitlab.com/netcanon/netcanon/-/issues/new).  Include the OS version, platform model, sanitization
   notes, and the source provenance.
 * **Or open a PR directly.**  Drop the file into
   `tests/fixtures/real/<vendor>/`, add a row to

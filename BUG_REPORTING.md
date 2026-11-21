@@ -216,8 +216,7 @@ Full rules and limitations in the sanitiser's module docstring at
 
 ## Filing a bug report
 
-Use the `bug_report.yml` issue template (GitHub auto-loads it).
-Required fields:
+Open an [issue on GitLab.com](https://gitlab.com/netcanon/netcanon/-/issues/new) with these fields:
 
 | Field | Example |
 |---|---|
@@ -233,9 +232,9 @@ Plus the confirmation checkboxes:
       the snippets above with synthetic equivalents.
 - [ ] I have searched existing issues for this bug.
 
-The issue template enforces sanitisation by including the checkbox
-as required.  If you didn't sanitise, please **don't submit yet** —
-sanitise first.
+Paste the two boxes into the issue and tick them: nothing on
+GitLab.com enforces them, so they are your own check.  If you didn't
+sanitise, please **don't submit yet** — sanitise first.
 
 ---
 
@@ -328,9 +327,9 @@ reason" is the right outcome — not every issue is a bug.
 
 ## Security vulnerabilities
 
-**Don't open public issues for security vulnerabilities.**  Use
-GitHub's private vulnerability reporting flow:
-[https://github.com/netcanon/netcanon/security/advisories/new](https://github.com/netcanon/netcanon/security/advisories/new).
+**Don't open public issues for security vulnerabilities.**  Open a
+[confidential issue](https://gitlab.com/netcanon/netcanon/-/issues/new?issue%5Bconfidential%5D=true) on GitLab.com
+instead (check that "This issue is confidential" is ticked).
 
 See [`SECURITY.md`](SECURITY.md) for the full policy.
 

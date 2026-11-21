@@ -8,10 +8,13 @@ a security-relevant change is made to the codebase.
 
 ## Reporting a Vulnerability
 
-**Do not open public GitHub issues for security vulnerabilities.**
+**Do not open public issues for security vulnerabilities.**
 
-Use GitHub's private vulnerability reporting flow:
-**https://github.com/netcanon/netcanon/security/advisories/new**
+Open a **confidential** issue on GitLab.com, which only the maintainers
+can read:
+**https://gitlab.com/netcanon/netcanon/-/issues/new?issue%5Bconfidential%5D=true**
+
+Check that "This issue is confidential" is ticked before you submit.
 
 What to include:
 
@@ -123,7 +126,7 @@ python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().d
 Inject via your orchestrator's secret-injection mechanism:
 
 ```bash
-docker run -e NETCANON_FERNET_KEY=<key> ghcr.io/netcanon/netcanon:latest
+docker run -e NETCANON_FERNET_KEY=<key> registry.gitlab.com/netcanon/netcanon:latest
 ```
 
 The key never touches the application's data directory.  This is the
@@ -1370,7 +1373,7 @@ provenance can verify each:
   signature are produced, so the release build deliberately forgoes it.
 - **Cosign signatures via Sigstore (GHCR and the GitLab.com leg's
   registry; not the Docker Hub mirror).**  Published GHCR
-  images (`ghcr.io/netcanon/netcanon`) are signed with keyless cosign
+  images (`ghcr.io/netcanon/netcanon`, releases up to 0.7.7) are signed with keyless cosign
   through GitHub Actions OIDC.  Verify against the **immutable digest**,
   not a mutable tag — a tag can be repointed after you read it, and
   because the build sets `provenance: true` the published reference is a
@@ -1401,8 +1404,8 @@ provenance can verify each:
       --certificate-oidc-issuer https://gitlab.com
   ```
   The `netcanon` group on GitLab.com is the project's own, so no one
-  else can sign under that path, and nothing has been published by
-  this leg yet: until a release is, nothing verifies against it.
+  else can sign under that path.  Releases from 0.8.0 on are cut
+  there; an earlier tag has no signature under this identity.
   Each leg builds its own image, so expect the digests to differ: verify
   each registry's digest against its own leg's identity, exactly, never
   with a regexp spanning both.
@@ -1550,13 +1553,12 @@ hardening.
   or sha256.  The Python image there is held equal to the
   `Dockerfile`'s base by a test, so a Dependabot bump of the
   `Dockerfile` fails until the pipeline follows.
-- **Private vulnerability reporting + secret scanning + push
-  protection + Dependabot malware alerts.**  All enabled at the repo
-  level via GitHub's Advanced Security settings.  Researchers can
-  privately disclose at
-  `https://github.com/netcanon/netcanon/security/advisories/new`;
-  secret scanning runs on history + blocks credential pushes at
-  commit time.
+- **Secret scanning + push protection + Dependabot malware alerts
+  (GitHub).**  Enabled on the GitHub repository via GitHub's Advanced
+  Security settings: secret scanning runs on history + blocks
+  credential pushes at commit time.  Researchers disclose privately
+  through a confidential issue on GitLab.com ("Reporting a
+  Vulnerability", above), not through GitHub's advisory form.
 
 ### Release gate — how every published artefact is tied to green tests
 
@@ -1619,23 +1621,22 @@ re-run CI on that ref first).  See blind-audit `3ec11f3` (T0-4).
 
 | Channel | Image bytes | Cosign signature | SBOM attestation |
 |---|---|---|---|
-| GHCR — `ghcr.io/netcanon/netcanon` | ✅ canonical | ✅ keyless via Sigstore + GitHub OIDC | ✅ SPDX JSON via syft |
+| GHCR — `ghcr.io/netcanon/netcanon` (releases up to 0.7.7) | ✅ built by the GitHub leg (its own digest) | ✅ keyless via Sigstore + GitHub OIDC | ✅ SPDX JSON via syft |
 | Docker Hub — `docker.io/netcanon/netcanon` | ✅ same bytes (mirror, from whichever leg releases) | ❌ unsigned | ❌ no attestation |
 | PyPI — `pip install netcanon` | n/a | ✅ Trusted Publishing (OIDC) | n/a |
-| GitLab.com leg — `registry.gitlab.com/netcanon/netcanon` (not live: nothing has been published by this leg) | ✅ built by that leg (its own digest) | ✅ keyless via Sigstore + GitLab.com OIDC | ✅ SPDX JSON via syft |
-| GitLab.com leg — release files in the project's generic package registry (not live) | n/a | ❌ unsigned (no MSI is built on this leg yet; on GitHub it is not code-signed); the demo bundle's `SHA256SUMS` is signed | n/a |
+| GitLab.com leg — `registry.gitlab.com/netcanon/netcanon` (from 0.8.0) | ✅ built by that leg (its own digest) | ✅ keyless via Sigstore + GitLab.com OIDC | ✅ SPDX JSON via syft |
+| GitLab.com leg — release files in the project's generic package registry (from 0.8.0) | n/a | ❌ unsigned (no MSI is built on this leg yet; on GitHub it is not code-signed); the demo bundle's `SHA256SUMS` is signed | n/a |
 
-Same image manifest is pushed to both registries from the same
-`docker/build-push-action` step; the bytes are byte-identical with
-the same digest.  Cosign signing only attaches signatures to the GHCR
-copy because Docker Hub is treated as a convenience mirror — operators
-in regulated environments should pull from GHCR to get the attested
-provenance chain.  Operators in casual environments who just want
-the image working can use either.  From the GitLab.com leg the copy
-is made after the image is signed: its `image-dockerhub` job copies
-the digest signed in that project's registry and nothing else, checks
-that each Docker Hub tag has that digest, and runs only when the
-project holds a Docker Hub token.
+Docker Hub is a convenience mirror: the same digest as the releasing
+leg's registry, with no signature and no attestation there.  Up to
+0.7.7 one `docker/build-push-action` step pushed to GHCR and Docker
+Hub together.  From the GitLab.com leg the copy is made after the
+image is signed: its `image-dockerhub` job copies the digest signed in
+that project's registry and nothing else, checks that each Docker Hub
+tag has that digest, and runs only when the project holds a Docker
+Hub token.  Operators who need the attested provenance chain pull
+from the signed registry for their version; operators who just want
+the image working can use either.
 
 **Shipped (v0.4.8):** a hash-pinned dependency manifest
 (`requirements.lock`).  The Docker image installs its dependencies with

@@ -1,10 +1,10 @@
 # Netcanon
 
-[![CI](https://github.com/netcanon/netcanon/actions/workflows/ci.yml/badge.svg)](https://github.com/netcanon/netcanon/actions/workflows/ci.yml)
+[![Release](https://gitlab.com/netcanon/netcanon/-/badges/release.svg)](https://gitlab.com/netcanon/netcanon/-/releases)
 [![PyPI](https://img.shields.io/pypi/v/netcanon)](https://pypi.org/project/netcanon/)
 [![Python versions](https://img.shields.io/pypi/pyversions/netcanon)](https://pypi.org/project/netcanon/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Container: GHCR](https://img.shields.io/badge/ghcr.io-netcanon%2Fnetcanon-2496ED?logo=docker&logoColor=white)](https://github.com/netcanon/netcanon/pkgs/container/netcanon)
+[![Container: GitLab registry](https://img.shields.io/badge/registry.gitlab.com-netcanon%2Fnetcanon-2496ED?logo=docker&logoColor=white)](https://gitlab.com/netcanon/netcanon/container_registry)
 [![Live demo](https://img.shields.io/badge/live_demo-demo.netcanon.net-2ea44f)](https://demo.netcanon.net)
 [![Website](https://img.shields.io/badge/website-netcanon.net-2ea44f)](https://netcanon.net)
 
@@ -79,7 +79,7 @@ the identical thing locally and audit it.
 ## See it in 10 seconds — locally
 
 ```bash
-docker run --rm --entrypoint netcanon ghcr.io/netcanon/netcanon:latest demo --pair cisco__junos
+docker run --rm --entrypoint netcanon registry.gitlab.com/netcanon/netcanon:latest demo --pair cisco__junos
 ```
 
 (Installed via pip instead? Just `netcanon demo --pair cisco__junos`.
@@ -204,7 +204,7 @@ backup + sanitiser landscape — in
 > loopback bind (`-e NETCANON_HOST=127.0.0.1`) needs neither.
 
 The published image is **amd64/x86-64 only** today — there is no arm64
-build yet, on GHCR or the Docker Hub mirror.
+build yet, on either registry.
 
 ```bash
 # Optional but recommended for production: setting the key explicitly keeps
@@ -225,7 +225,7 @@ docker run --rm -p 8000:8000 \
     -v $(pwd)/data:/app/data \
     -e NETCANON_FERNET_KEY="$NETCANON_FERNET_KEY" \
     -e NETCANON_API_KEY="$NETCANON_API_KEY" \
-    ghcr.io/netcanon/netcanon:latest
+    registry.gitlab.com/netcanon/netcanon:latest
 # -> http://127.0.0.1:8000        (UI)
 # -> http://127.0.0.1:8000/docs   (Swagger)
 # -> http://127.0.0.1:8000/health (health probe)
@@ -273,9 +273,11 @@ that takes text from people you do not trust still wants a memory limit
 and a limit on requests in flight in front of it.
 
 The published image is signed via Sigstore with an SBOM attestation.
-Verify against the immutable digest (`ghcr.io/netcanon/netcanon@sha256:<digest>`),
+Verify against the immutable digest (`registry.gitlab.com/netcanon/netcanon@sha256:<digest>`),
 not a mutable tag — see [`SECURITY.md`](SECURITY.md) "Supply-Chain
-Integrity" for the exact `cosign verify` invocation.
+Integrity" for the exact `cosign verify` invocation.  Releases up to
+0.7.7 were published to `ghcr.io/netcanon/netcanon` and verify against
+the GitHub identity given there; that registry carries nothing newer.
 
 **Docker Hub mirror** — same image, convenience-mirrored to Docker
 Hub if your tooling defaults to `docker.io`:
@@ -286,7 +288,8 @@ docker run --rm -p 8000:8000 -e NETCANON_ALLOW_INSECURE_BIND=1 netcanon/netcanon
 
 The Docker Hub mirror has the same image bytes but no cosign
 signature or SBOM attestation — operators in regulated environments
-should pull from GHCR for the attested provenance chain.  See
+should pull from `registry.gitlab.com/netcanon/netcanon` for the
+attested provenance chain.  See
 [`SECURITY.md`](SECURITY.md) for the supply-chain story.
 
 ### API stability (v0.x)
@@ -315,9 +318,8 @@ workflow including what gets redacted).
 
 ### Desktop (Windows)
 
-Download the MSI from
-[Releases](https://github.com/netcanon/netcanon/releases), or from
-source:
+The Windows MSI for 0.8.0 is pending: it waits for a Windows release
+runner.  Until then, run the desktop shell from source:
 
 ```bash
 pip install -e ".[desktop]"
@@ -421,8 +423,8 @@ That's the contribution this project values most.  Workflow:
    (no server required).  Both strip hostnames, usernames, IPs,
    hashes, SNMP communities, etc., with a counter-per-session
    stable substitution table you can audit before submission.
-2. Open a [bug report](https://github.com/netcanon/netcanon/issues/new?template=bug_report.yml)
-   or [fixture submission](https://github.com/netcanon/netcanon/issues/new?template=fixture_submission.yml).
+2. Open an [issue on GitLab.com](https://gitlab.com/netcanon/netcanon/-/issues/new) — a bug report or
+   a fixture submission.
 3. The fixture lands in `tests/fixtures/real/<vendor>/`, the
    cross-mesh audit re-runs, and the variance class your fixture
    surfaces gets a row in `tests/fixtures/real/PHASE4_RECONCILIATION.md`.

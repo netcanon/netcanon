@@ -162,13 +162,13 @@ a new distribution path is added (or any of the URLs change):
 
 | Channel | URL / namespace | Provenance |
 |---|---|---|
-| GHCR (primary, signed) | `ghcr.io/netcanon/netcanon` | cosign keyless signature + syft SBOM attestation |
+| GHCR (signed; releases up to 0.7.7) | `ghcr.io/netcanon/netcanon` | cosign keyless signature + syft SBOM attestation, GitHub OIDC |
 | Docker Hub (mirror) | `docker.io/netcanon/netcanon` | Same image bytes, from whichever leg releases; no signature / attestation there |
 | PyPI | `pip install netcanon` | Trusted Publishing via OIDC; no long-lived API token |
-| GitLab.com release leg (planned, not live) | `registry.gitlab.com/netcanon/netcanon`; release files in that project's generic package registry | Built and signed there (`.gitlab-ci.yml`, on a dedicated project runner): cosign keyless under GitLab.com OIDC + syft SBOM attestation; publishes to the same PyPI project; no MSI until there is a Windows release runner |
+| GitLab.com registry (signed; 0.8.0 and later) | `registry.gitlab.com/netcanon/netcanon`; release files in that project's generic package registry | Built and signed there (`.gitlab-ci.yml`, on a dedicated project runner): cosign keyless under GitLab.com OIDC + syft SBOM attestation; publishes to the same PyPI project; no MSI until there is a Windows release runner |
 
 The GitLab.com group `netcanon` is the project's own, as the names
-above are; nothing has been published there yet.  Each leg publishes
+above are.  Each leg publishes
 only while its forge's `RELEASE_LEG` variable is `on`.
 
 All distribution surfaces share the `netcanon` name (GHCR org,
@@ -183,7 +183,7 @@ Where a visitor first meets the project.  Each links the others:
 |---|---|---|
 | Landing page | `https://netcanon.net` | [`site/`](../site/), published by `.github/workflows/pages.yml` on a push to `main` (or, from the GitLab.com leg, by its `pages` job at a product tag) |
 | Live demo | `https://demo.netcanon.net` | [`frontend/`](../frontend/) and [`demo/warden/`](../demo/warden/), shipped in a demo bundle (`.github/workflows/demo-publish.yml`); a change reaches it at the next demo deploy |
-| Source | `https://github.com/netcanon/netcanon` | this repository; About text and topics as above |
+| Source | `https://gitlab.com/netcanon/netcanon` | this repository; About text and topics as above |
 
 ## See also
 

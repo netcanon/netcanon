@@ -45,8 +45,9 @@ Netcanon ships on two platforms.  Both must always be kept at feature parity.
 | Desktop (Windows) | `netcanon_desktop/` | `python -m netcanon_desktop` |
 
 **Distribution variants — NOT separate platforms.**  Docker
-(`ghcr.io/netcanon/netcanon` GHCR primary + `docker.io/netcanon/netcanon`
-Docker Hub mirror), `pip install netcanon`, and the Windows MSI are
+(`registry.gitlab.com/netcanon/netcanon`, signed, + the
+`docker.io/netcanon/netcanon` mirror; `ghcr.io/netcanon/netcanon`
+carries releases up to 0.7.7), `pip install netcanon`, and the Windows MSI are
 all distribution methods, not platforms.  Docker and pip both produce
 a **web-platform** install (the container's entrypoint is
 `netcanon serve`, which starts uvicorn on `netcanon.main:app` — the same

@@ -27,10 +27,12 @@ build go through **Path B**.
 
 ### Path A — Download the CI-built MSI
 
-Every release tag (`v*.*.*` final + `v*.*.*-*` pre-release) triggers
-the `Desktop — build MSI + attach to Release` workflow, which builds
-the MSI on a `windows-latest` runner and attaches it as a release
-asset on https://github.com/netcanon/netcanon/releases.
+On the GitHub release leg every release tag (`v*.*.*` final +
+`v*.*.*-*` pre-release) triggers the `Desktop — build MSI + attach to
+Release` workflow, which builds the MSI on a `windows-latest` runner
+and attaches it to that release.  The GitLab.com leg, which cuts
+releases from 0.8.0, builds no MSI yet: that waits for a Windows
+release runner, so 0.8.0 has none.
 
 The CI MSI is currently **unsigned** — Windows SmartScreen will prompt
 on first install.  Future work: integrate SignPath (free for OSS) or

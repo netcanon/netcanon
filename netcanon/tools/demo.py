@@ -12,7 +12,7 @@ In the Docker image the entrypoint is the FastAPI server, so override
 it to reach the CLI::
 
     docker run --rm --entrypoint netcanon \\
-        ghcr.io/netcanon/netcanon:latest demo --pair cisco__junos
+        registry.gitlab.com/netcanon/netcanon:latest demo --pair cisco__junos
 
 From a source checkout the repo-root shim also works::
 
