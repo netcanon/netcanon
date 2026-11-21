@@ -3,8 +3,7 @@ Guards for the product scope line: which platforms Netcanon is *for*.
 
 The scope rule itself lives in ``AGENTS.md`` § Hard Rules ("Never author or
 change a codec's ``device_classes[0]`` without applying the scope test").  This
-module is its teeth.  Background and the measurements behind the rule are in
-``docs/reviews/2026-08-10-firewall-scope-exit/``.
+module is its teeth.
 
 The short version: a codec's FIRST declared device class is its **primary
 device class**, and that single field is the project's authoritative scope

@@ -810,8 +810,7 @@ tests use these exclusively — never CSS classes or element structure.  See
   not correctness — nothing over-claimed, but two of twelve codecs held a
   disproportionate share of the product's shop window.  Encoding the answer in
   `device_classes[0]` means it is read from a declaration rather than
-  re-derived from a measurement every time someone asks.  Full workings in
-  `docs/reviews/2026-08-10-firewall-scope-exit/`.
+  re-derived from a measurement every time someone asks.
 - **Never** take a target-profile port id from `format_port_identity`, a
   sibling model, or recall.  A profile id is written **verbatim** into the
   generated config when an operator picks it, so it must be the name the
