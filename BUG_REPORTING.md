@@ -178,6 +178,12 @@ Full rules and limitations in the sanitiser's module docstring at
   sentence: it quotes one range, one port name or the name of one
   statement from the config -- never a statement's value -- and
   nothing else.
+- **The time zone is kept.**  A zone the config states
+  (`Europe/Berlin`, `America/Chicago`) is a region, not an address,
+  and the sanitised config keeps it as written.  If the region is
+  itself what you would rather not share, change it by hand (to
+  `Etc/UTC`, say) before you submit; a translation bug rarely
+  depends on it.
 - **Banner / comment text not redacted.**  These aren't in the
   canonical model.  Most are parse-and-ignored.  If your config has
   sensitive banner text, hand-edit it after sanitising.

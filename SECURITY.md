@@ -1272,8 +1272,10 @@ Known limitations are listed in
 [`BUG_REPORTING.md`](BUG_REPORTING.md) — IP-typed redaction covers both
 IPv4 and IPv6, FQDN-form NTP / syslog / SNMP-trap / RADIUS host targets
 and tunnel destinations are redacted to a `host-N.example.test`
-placeholder, and banner / comment
-text is parse-and-ignored rather than redacted.
+placeholder, banner / comment
+text is parse-and-ignored rather than redacted, and a time zone the
+config states is kept as written (a region, not an address;
+`TestTimeZoneKept` in `tests/unit/tools/test_sanitize.py` pins it).
 
 ---
 

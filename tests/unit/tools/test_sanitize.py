@@ -82,6 +82,30 @@ class TestHostnameRedaction:
         assert not any(s.category == "hostname" for s in subs)
 
 
+class TestTimeZoneKept:
+    """The time zone is KEPT: it is a region, not an address.
+
+    SECURITY.md (Sanitiser) and BUG_REPORTING.md ("Limitations of the
+    sanitiser") say so; this pins it, so that redacting the zone is a
+    change somebody makes on purpose, with those two documents.
+    """
+
+    def test_the_tree_keeps_the_zone(self):
+        intent = CanonicalIntent(hostname="r1", timezone="Europe/Berlin")
+        sanitized, subs = sanitize_intent(intent)
+        assert sanitized.timezone == "Europe/Berlin"
+        assert not any(s.original == "Europe/Berlin" for s in subs)
+
+    def test_the_rendered_config_keeps_the_zone(self):
+        raw = (
+            "set system host-name r1\n"
+            "set system time-zone America/Chicago\n"
+        )
+        result = sanitize_text(raw, "juniper_junos")
+        assert "set system host-name r1" not in result.sanitized_text
+        assert "set system time-zone America/Chicago" in result.sanitized_text
+
+
 class TestDomainRedaction:
     def test_domain_redacted(self):
         intent = CanonicalIntent(domain="company-internal.lan")
