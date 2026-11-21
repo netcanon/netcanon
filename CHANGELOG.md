@@ -712,7 +712,10 @@ timestamp if your timezone matters for an audit.
   never from github.com, so an outage of GitHub does not stop a release
   there, and they are put there once before the first release.  Every image the
   pipeline runs in is pinned by digest, and the Windows job's Python is
-  nuget.org's package, pinned by version and SHA-512.  The whitepaper's product-image
+  nuget.org's package, pinned by version and SHA-512, and no job is
+  named after a word GitLab reads at the top level as a keyword (a
+  job named `image` made the whole file invalid, so that every
+  pipeline failed with no job in it).  The whitepaper's product-image
   line names the registry the bundle pins (`NETCANON_IMAGE_REF`)
   instead of printing GHCR.  Guarded by `tests/unit/test_release_leg.py`
   and the GitLab cases of `tests/unit/test_docker_publish_signing_window.py`.

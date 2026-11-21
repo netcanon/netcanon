@@ -9,6 +9,8 @@ forges publishes from the one whose switch is set.  What this module holds:
   a workflow that gains a publishing permission is one of them;
 * the GitLab pipeline runs for nothing but a release tag with the switch on,
   and every job in it waits for its own gate;
+* no job has a name GitLab reads at the top level as a keyword, which makes
+  the whole file invalid;
 * the GitLab pipeline asks GitHub nothing and signs nothing GitHub built;
 * what the GitLab leg shares with the GitHub one is the same text in both
   (the Python base image, the landing page's check, the bundle's files and
@@ -235,7 +237,18 @@ def test_the_rule_check_fails_on_each_defect() -> None:
 
 # ── The GitLab pipeline: every job behind its own gate ───────────────────────
 
-_RESERVED = {"default", "include", "stages", "variables", "workflow"}
+#: The top-level keys GitLab reads as keywords, never as jobs: its five global
+#: keywords and the five deprecated global defaults, which its job-name
+#: limitations list as names a job cannot have.  A job given one of them is
+#: not a job: GitLab validates it as that keyword, the whole file is invalid,
+#: and every pipeline fails at creation with no job in it -- a job named
+#: `image` did exactly that, the first time the file reached GitLab.com.
+_NOT_A_JOB_NAME = {"default", "include", "stages", "variables", "workflow",
+                   "image", "services", "cache", "before_script", "after_script"}
+#: What makes a top-level mapping a job (or meant as one).  Not `rules`:
+#: `workflow` has rules of its own.
+_JOB_KEYS = {"script", "run", "trigger", "extends", "needs", "stage"}
+_RESERVED = _NOT_A_JOB_NAME
 
 
 def _jobs(doc: dict) -> dict:
@@ -283,6 +296,30 @@ def test_the_gate_check_fails_on_each_defect() -> None:
     assert jobs_not_behind_the_gate({**good, "c": {"needs": ["d"]}, "d": {"needs": ["c"]}}) \
         == ["c", "d"]
     assert jobs_not_behind_the_gate({"a": {"needs": ["gate"]}})[0].startswith("gate")
+
+
+def keyword_named_jobs(doc: dict) -> list[str]:
+    """Top-level keys that are written as jobs but are names GitLab reads as keywords."""
+    return sorted(
+        str(name) for name, value in doc.items()
+        if (not isinstance(name, str) or name in _NOT_A_JOB_NAME)
+        and isinstance(value, dict) and set(value) & _JOB_KEYS
+    )
+
+
+def test_no_gitlab_job_is_named_after_a_keyword() -> None:
+    assert keyword_named_jobs(_yaml(_GITLAB)) == []
+
+
+@pytest.mark.parametrize("name", sorted(_NOT_A_JOB_NAME))
+def test_the_keyword_name_check_fails_on_each_defect(name: str) -> None:
+    good = {"default": {"tags": ["netcanon-release"]}, "variables": {"A": "1"},
+            "stages": ["build"], "gate": {"needs": [], "script": ["true"]}}
+    assert keyword_named_jobs(good) == []
+    job = {"extends": [".docker"], "needs": ["gate"], "script": ["true"]}
+    assert keyword_named_jobs({**good, name: job}) == [name]
+    # YAML reads `true:` / `false:` / `nil`-like keys as values, not names.
+    assert keyword_named_jobs({**good, True: {"script": ["true"]}}) == ["True"]
 
 
 # ── The GitLab pipeline: it asks GitHub nothing ──────────────────────────────

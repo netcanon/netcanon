@@ -272,7 +272,7 @@ class _GitLabCase:
 
 
 _GITLAB_CASES = {
-    "image": _GitLabCase(job="image", pushes=1),
+    "product-image": _GitLabCase(job="product-image", pushes=1),
     "demo-images": _GitLabCase(job="demo-images", pushes=2),
 }
 
@@ -399,8 +399,9 @@ def test_the_gitlab_scan_check_fails_on_each_defect() -> None:
 
 # A copy of the image to another registry (the Docker Hub mirror) is not
 # signed there, on either leg.  What keeps it out of the signing window is
-# what it copies and when: the digest `image` signed and verified, from a job
-# that waits for `image`, with the copy's digest compared afterwards.
+# what it copies and when: the digest `product-image` signed and verified,
+# from a job that waits for `product-image`, with the copy's digest compared
+# afterwards.
 _COPY_MARKER = "imagetools create"
 _SIGNED_DIGEST = '"${CI_REGISTRY_IMAGE}@${IMAGE_DIGEST}"'
 
@@ -417,8 +418,8 @@ def gitlab_copy_problems(doc: dict) -> list[str]:
         if not copies:
             continue
         needs = [n.get("job") if isinstance(n, dict) else n for n in job.get("needs") or []]
-        if "image" not in needs:
-            problems.append(f"{name} copies without waiting for `image`")
+        if "product-image" not in needs:
+            problems.append(f"{name} copies without waiting for `product-image`")
         for i in copies:
             if not lines[i].endswith(_SIGNED_DIGEST):
                 problems.append(f"{name} copies something other than the signed digest")
@@ -426,7 +427,7 @@ def gitlab_copy_problems(doc: dict) -> list[str]:
                     not any('!= "$IMAGE_DIGEST"' in ln for ln in lines[i + 1:]):
                 problems.append(f"{name} does not compare the copy's digest with the signed one")
         if _SIGN_MARKER + " " in " ".join(lines):
-            problems.append(f"{name} copies and signs: a signature belongs to `image`")
+            problems.append(f"{name} copies and signs: a signature belongs to `product-image`")
     return problems
 
 
@@ -437,7 +438,7 @@ def test_a_gitlab_copy_is_of_the_signed_digest() -> None:
 
 
 _GOOD_COPY = {
-    "needs": [{"job": "image", "artifacts": True}],
+    "needs": [{"job": "product-image", "artifacts": True}],
     "script": [
         'for t in a; do\n'
         'docker buildx imagetools create --tag "d:$t" "${CI_REGISTRY_IMAGE}@${IMAGE_DIGEST}"\n'

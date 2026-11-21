@@ -302,7 +302,7 @@ build-dist:
 # never runs a job whose name starts with a dot, so `.build-msi` keeps its
 # pins and its checks (tests/unit/test_release_leg.py) for the day it comes
 # back.  To bring it back: name it `build-msi`, give that runner the tag
-# below, and add it to the `needs` of `pypi`, `image` and `product-assets`,
+# below, and add it to the `needs` of `pypi`, `product-image` and `product-assets`,
 # to the files `product-assets` uploads and to the release's links.
 .build-msi:
   extends: .product
@@ -396,7 +396,10 @@ pypi:
       export TWINE_USERNAME=__token__ TWINE_PASSWORD
       python -m twine upload --non-interactive "dist/${WHEEL_FILE}" "dist/${SDIST_FILE}"
 
-image:
+# Not `image`: at the top level GitLab reads that word as its keyword for
+# a default image, never as a job, and the whole file is then invalid
+# (tests/unit/test_release_leg.py, `_NOT_A_JOB_NAME`).
+product-image:
   extends: [.docker, .product]
   stage: publish
   needs:
@@ -454,7 +457,7 @@ image:
 # Docker Hub is a convenience mirror, as on the GitHub leg: the same image --
 # one digest -- under the same tags, with no signature and no SBOM attestation
 # there.  Whoever needs either pulls from this project's registry, where that
-# digest is signed (SECURITY.md).  The copy is made after `image` has signed
+# digest is signed (SECURITY.md).  The copy is made after `product-image` has signed
 # and verified the digest, and it copies that digest and nothing else, so a
 # failure here leaves nothing unsigned that was meant to be signed.  It runs
 # only when the project holds a Docker Hub token.  UNVERIFIED: that
@@ -464,7 +467,7 @@ image-dockerhub:
   extends: [.docker, .product]
   stage: publish
   needs:
-    - job: image
+    - job: product-image
       artifacts: true
   rules:
     - if: '$CI_COMMIT_TAG =~ /^v[0-9]/ && $DOCKERHUB_TOKEN'
@@ -536,7 +539,7 @@ release-product:
       artifacts: true
     - job: pypi
       artifacts: false
-    - job: image
+    - job: product-image
       artifacts: true
   script:
     - echo "Releasing $CI_COMMIT_TAG"
@@ -615,7 +618,7 @@ scan-image:
   extends: [.docker, .product]
   stage: scan
   needs:
-    - job: image
+    - job: product-image
       artifacts: true
   # Reporting, not gating: the image is published and signed before this runs.
   allow_failure: true
