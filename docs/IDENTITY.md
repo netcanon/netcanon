@@ -182,7 +182,7 @@ Where a visitor first meets the project.  Each links the others:
 
 | Surface | URL | Served from |
 |---|---|---|
-| Landing page | `https://netcanon.net` | [`site/`](../site/), published by `.github/workflows/pages.yml` on a push to `main` (or, from the GitLab.com leg, by its `pages` job at a product tag) |
+| Landing page | `https://netcanon.net` | [`site/`](../site/), served by GitLab Pages from the GitLab.com project [`netcanon/site`](https://gitlab.com/netcanon/site), which holds a copy of it (on the GitHub leg, `.github/workflows/pages.yml` publishes it on a push to `main`).  The GitLab.com product pipeline checks the page at a tag (its `site-check` job) and deploys nothing |
 | Live demo | `https://demo.netcanon.net` | [`frontend/`](../frontend/) and [`demo/warden/`](../demo/warden/), shipped in a demo bundle (`.github/workflows/demo-publish.yml`); a change reaches it at the next demo deploy |
 | Source | `https://gitlab.com/netcanon/netcanon` | this repository; About text and topics as above |
 

@@ -831,7 +831,7 @@ def _pages_check_github() -> str:
 
 
 def _pages_check_gitlab() -> str:
-    [run] = [s for s in _items(_yaml(_GITLAB)["pages"]["script"]) if "f=site/index.html" in s]
+    [run] = [s for s in _items(_yaml(_GITLAB)["site-check"]["script"]) if "f=site/index.html" in s]
     return run
 
 
@@ -839,6 +839,70 @@ def test_the_landing_page_is_checked_alike_on_both_legs() -> None:
     github, gitlab = _pages_check_github(), _pages_check_gitlab()
     assert github == gitlab
     assert f"grep -qF '{PLACEHOLDER}' \"$f\"" in github
+
+
+def pages_deployers(doc: dict) -> list[str]:
+    """Jobs that would deploy GitLab Pages for this project: one named
+    ``pages``, or one that says ``pages:`` itself.  netcanon.net is served
+    from the netcanon/site project; a deploy here makes a second copy of
+    the page at another address, which nothing names."""
+    return sorted(
+        name for name, job in _jobs(doc).items() if name == "pages" or "pages" in job
+    )
+
+
+def test_no_gitlab_job_deploys_pages_for_this_project() -> None:
+    assert pages_deployers(_yaml(_GITLAB)) == []
+
+
+def test_the_pages_check_fails_on_each_defect() -> None:
+    good = {"site-check": {"needs": ["gate"], "script": ["true"]}}
+    assert pages_deployers(good) == []
+    assert pages_deployers({**good, "pages": {"script": ["true"]}}) == ["pages"]
+    assert pages_deployers({**good, "site": {"script": ["true"], "pages": True}}) == ["site"]
+
+
+def early_exits(doc: dict) -> list[str]:
+    """Lines that end a job's shell before the lines after them run.
+
+    GitLab writes a job's ``before_script`` and ``script`` items into ONE
+    shell, so an ``exit`` in column 0 of an item ends the job there, with
+    whatever code it gives -- ``exit 0`` included -- and nothing after it
+    runs.  A GitHub step is a shell of its own, which is why the landing
+    page's check could end ``exit \"$fail\"`` there.  On this leg the copy
+    into ``public/`` after it never ran, the job said it succeeded, and
+    v0.8.0-rc3's pipeline failed on GitLab's own ``pages:deploy`` after
+    every package and image was out.  An ``exit`` inside a block (indented)
+    or after ``||`` is a decision, and is not read here; nor is a script a
+    job takes from ``default:``.
+    """
+    found = []
+    for name, job in _jobs(doc).items():
+        lines = [
+            line for item in _items(job.get("before_script")) + _items(job.get("script"))
+            for line in item.splitlines() if line.strip()
+        ]
+        found += [f"{name}: {line.strip()}" for line in lines[:-1] if re.match(r"exit\b", line)]
+    return sorted(found)
+
+
+def test_no_gitlab_script_ends_before_its_last_line() -> None:
+    assert early_exits(_yaml(_GITLAB)) == []
+
+
+def test_the_early_exit_check_fails_on_each_defect() -> None:
+    good = {"a": {"script": [
+        'fail=0\nif [ "$fail" -ne 0 ]; then\n  exit 1\nfi',
+        "cp -r site public",
+        'test -f x || exit 1\nexit "$fail"',
+    ]}}
+    assert early_exits(good) == []
+    # v0.8.0-rc3's: the check's last line ends the shell, the copy never runs.
+    rc3 = {"pages": {"script": ['fail=0\nexit "$fail"', "rm -rf public && cp -r site public"]}}
+    assert early_exits(rc3) == ['pages: exit "$fail"']
+    assert early_exits({"a": {"script": ["exit 0", "true"]}}) == ["a: exit 0"]
+    assert early_exits({"a": {"before_script": ["exit 0"], "script": ["true"]}}) == ["a: exit 0"]
+    assert early_exits({"a": {"script": ["true\nexit 1\necho never"]}}) == ["a: exit 1"]
 
 
 def _github_bundle_files() -> list[str]:

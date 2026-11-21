@@ -569,10 +569,15 @@ release-product:
           url: "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/netcanon/$CI_COMMIT_TAG/$SDIST_FILE"
           link_type: package
 
-# The landing page, from a product tag.  The check is pages.yml's, word for
-# word (a test holds the two equal).  UNVERIFIED: that a `pages` job in a TAG
-# pipeline deploys, and the custom domain (DNS + verification) is set by hand.
-pages:
+# The landing page is checked at a product tag, and deployed from somewhere
+# else: netcanon.net is served by GitLab Pages from the netcanon/site
+# project, a copy of site/.  A job named `pages` deploys Pages for THIS
+# project, and this one was named so until v0.8.0-rc3, whose pipeline its
+# `pages:deploy` failed ("missing pages artifacts"): the check ends
+# `exit "$fail"`, as the GitHub step does, GitLab runs a job's script items
+# in one shell, and the copy into public/ after it never ran.  The check is
+# pages.yml's, word for word (a test holds the two equal).
+site-check:
   extends: .product
   stage: release
   image: $PYTHON_IMAGE
@@ -615,9 +620,6 @@ pages:
         echo "::error::the page still prints the GitLab namespace placeholder"; fail=1
       fi
       exit "$fail"
-    - rm -rf public && cp -r site public
-  artifacts:
-    paths: [public]
 
 scan-image:
   extends: [.docker, .product]

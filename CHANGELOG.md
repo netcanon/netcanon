@@ -697,7 +697,8 @@ timestamp if your timezone matters for an audit.
   so the demo host pulls
   nothing from ghcr.io or Docker Hub; a
   GitLab Release whose files are in the generic package registry; and
-  the landing page on GitLab Pages.  It builds everything it signs from
+  a check of the landing page, which GitLab Pages serves from the
+  `netcanon/site` project.  It builds everything it signs from
   the tag, and it gates itself (lint, the unit tests, the PII guard
   with every layer) rather than asking another forge whether a commit
   passed.  Every job of the GitHub publishing workflows, and the GitLab
@@ -1694,6 +1695,20 @@ timestamp if your timezone matters for an audit.
   --limits standard"), where it spoke of a server.
 
 ### Fixed
+
+- **The release pipeline checks the landing page and deploys
+  nothing.**  The GitLab.com leg's `pages` job checked `site/` and
+  then copied it into `public/` for GitLab Pages.  Its check ends
+  `exit "$fail"`, as the GitHub step does, and GitLab runs a job's
+  script items in one shell, so the copy never ran, the job said it
+  had succeeded, and GitLab's own `pages:deploy` failed the
+  v0.8.0-rc3 pipeline for missing artifacts after every package and
+  image had been published and signed.  netcanon.net is served from
+  the `netcanon/site` project, so the job is now `site-check`: the
+  same check, and no Pages deployed for this project.  A test
+  refuses a job that would deploy them, and another an `exit` in
+  column 0 that is not the last line of a job's shell
+  (`tests/unit/test_release_leg.py`).
 
 - **A cost test times the code it is for, not an expansion the
   limits allow.**  The text that times the OPNsense renderer's walk
