@@ -69,8 +69,9 @@ class TestTrapHostNeedsACommunity:
     populated ('secure', 'dummycommunity', 'xxxx' on real captures).
 
     Measured before the fix: 16 cells across the four targets emitted the
-    bare form.  ``aruba_aoss`` and ``fortigate_cli`` already did this
-    correctly, including the ``or "public"`` fallback this reuses.
+    bare form.  Where the tree holds no community, the host is a review
+    line: up to 0.7.7 it was written with ``public``, a credential
+    nobody wrote (``test_a_trap_host_has_no_invented_community.py``).
     """
 
     @pytest.mark.parametrize("target", _TRAP_HOST_TARGETS)
@@ -101,19 +102,17 @@ class TestTrapHostNeedsACommunity:
             assert not bare, f"{target} (community={community!r}): {bare}"
 
     @pytest.mark.parametrize("target", _TRAP_HOST_TARGETS)
-    def test_a_synthesised_community_is_disclosed(self, target: str) -> None:
-        """Falling back to ``public`` keeps the trap target valid, but it is
-        config the operator never wrote — so it must be said out loud.
-
-        Dropping the host instead would stop their monitoring silently,
-        which is the trade ``fortigate_cli``'s render comment already
-        reasons through.
+    def test_no_community_is_invented(self, target: str) -> None:
+        """With no community in the tree, each host is a review line --
+        a comment the operator finishes -- and no community is made up
+        for it: a host line's community is a credential.
         """
         out = get_codec(target).render(_tree(""))
-        assert "public" in out
-        assert "review:" in out, (
-            f"{target}: synthesised a community without disclosing it"
-        )
+        assert "public" not in out
+        for host in ("10.1.1.1", "10.1.1.2"):
+            assert f"! snmp-server host {host} -- review: " in out, (
+                f"{target}: {host} is not said"
+            )
 
     @pytest.mark.parametrize("target", _TRAP_HOST_TARGETS)
     def test_no_review_note_when_the_source_had_a_community(

@@ -2372,6 +2372,43 @@ def without_unread_tags(
     return "".join(kept), [*left_out_rows(held, rest=_UNTAGGED), *rows]
 
 
+def no_trap_community(comment: str, line: str) -> str:
+    """The line a renderer writes for an SNMP trap host when the tree
+    holds no community.
+
+    A host line names the community its traps are sent with, a
+    "password-like community string" in Cisco's words, and the tree
+    holds one community, the source's first: none when the source
+    sends its traps as SNMPv3 (an OS10 ``traps version 3 priv <user>``
+    host), or names the community on the host line alone.  Up to
+    0.7.7 the EOS, IOS-XE CLI, NX-OS and OS10 renderers wrote
+    ``public`` in its place under a review line, AOS-S wrote it with
+    none, and FortiOS made a ``public`` community record for the host
+    -- a record whose ``query-v1-status`` and ``query-v2c-status``
+    are ``enable`` by default, so that the host could query the
+    device with it.  Cisco documents IOS releases that insert a host
+    line's undefined community as an ``snmp-server community`` of
+    its own.  A community is a credential, and ``public`` the one
+    every scanner tries first: none is invented, and the host is this
+    line, for the operator to finish.
+
+    Args:
+        comment: The target's comment marker, with the white space
+            before it (``!``, ``;``, ``#``).
+        line: The target's words for the host, without a community
+            (``snmp-server host 192.0.2.20``).
+
+    Returns:
+        ``<comment> <line> -- review: ...``, a comment on the target.
+    """
+    return f"{comment} " + review_line(
+        line,
+        "no SNMP community of this trap host is known, and none is "
+        "invented; give it the community its traps are sent with, or a "
+        "v3 user",
+    )
+
+
 def no_vtep_source(indent: str, line: str) -> str:
     """The line a renderer writes where its VTEP's source interface
     would go, when no record of the tree states one.

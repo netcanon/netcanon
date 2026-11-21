@@ -48,7 +48,17 @@ IPv4 Distributed Anycast Gateway.
 translatable with caveats:
 
 - SNMP v2c community + v3 USM (community, location, contact,
-  trap-hosts, v3 users with auth + priv)
+  trap-hosts, v3 users with auth + priv).  A trap host is written
+  with the community the tree holds; with none, it is a `review:`
+  line.
+  Up to 0.7.7 such a host was written `public` under a review
+  line, and a host line that sends SNMPv3 notifications
+  (`... version 3 ...`) was read as a v2c host; it is now a row,
+  and no trap host.
+  The `use-vrf`, `filter-vrf` or `source-interface` line NX-OS
+  prints beside a host's `traps` line is a row as well (its VRF and
+  source interface are not translated); up to 0.7.7 it was read as
+  a host.
 - Local users — named NX-OS `role` (network-admin / network-operator
   / custom) + hashed password, form-preserving
 - VRFs — name, description, route-distinguisher, route-target

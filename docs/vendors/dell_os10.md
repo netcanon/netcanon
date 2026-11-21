@@ -67,7 +67,13 @@ translatable with caveats:
 
 - LAGs (`interface port-channel N`, reconciled with cross-vendor names
   like `Port-channel<N>` / `ae<N>` / `lag N`)
-- SNMP v2c (community / location / contact / trap host) and v3 USM users
+- SNMP v2c (community / location / contact / trap host) and v3 USM users.
+  A trap host is written with the community the tree holds; with
+  none, it is a `review:` line.  Up to 0.7.7 such a host was
+  written `public` under a review line, and a `traps version 3 ...
+  <user>` host was read as a v2c host -- from OS10 to OS10 it came
+  back as `traps version 2c public`; it is now a row, and no trap
+  host.
 - Local users — name, role, `priv-lvl`, hashed password
 - **VRRP** — group ID, priority, preempt, virtual addresses
 

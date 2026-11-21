@@ -1053,7 +1053,10 @@ def _digest(codec: str, path: str) -> str:
 #: its tree as it was (``codecs/aruba_aoscx/test_management_plane.py``);
 #: and the user-contributed Catalyst 9300 capture, when its certificate
 #: bodies, its trustpoint's number and two interface descriptions were
-#: made synthetic (``tests/unit/test_fixture_key_material.py``).
+#: made synthetic (``tests/unit/test_fixture_key_material.py``); and every
+#: OS10 input with a host line that sends SNMPv3 notifications, when
+#: such a line became a row and no trap host, the rest of its tree as
+#: it was (``test_a_trap_host_has_no_invented_community.py``).
 BEFORE: dict[str, str] = {
     "real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg": "bfd67696de2a",
     "real/aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg": "f37f1937c656",
@@ -1148,11 +1151,11 @@ BEFORE: dict[str, str] = {
     # Moved on purpose, by its `interface range` rows and nothing else: each
     # such stanza is listed among the sections not translated
     # (test_a_header_names_one_interface.py): was "254896e1a85a".
-    "real/dell_os10/azlocal_tor1.txt": "88df2936bdcc",
+    "real/dell_os10/azlocal_tor1.txt": "311f99b61d3e",
     # Moved on purpose, by its `interface range` rows and nothing else: each
     # such stanza is listed among the sections not translated
     # (test_a_header_names_one_interface.py): was "88bb0da08716".
-    "real/dell_os10/azlocal_tor2.txt": "9c9dca2a8455",
+    "real/dell_os10/azlocal_tor2.txt": "eb3424ade9ae",
     "real/dell_os10/azsupport_TOR1_Sample.cfg": "4751d5837437",
     "real/dell_os10/azsupport_TOR2_Sample.cfg": "c67c68101040",
     "real/dell_os10/canu_sw-leaf-bmc-001.cfg": "f56a5b1e7f3a",

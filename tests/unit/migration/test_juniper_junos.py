@@ -854,14 +854,29 @@ class TestRenderSnmp:
         assert 'set snmp contact "neteng@example.com"' in out
 
     def test_render_trap_hosts(self):
+        """A trap group's name is the community its traps are sent with:
+        the group is named by the tree's community."""
         intent = CanonicalIntent(
             snmp=CanonicalSNMP(
+                community="fakeCommA",
                 trap_hosts=["10.1.1.100", "10.1.1.101"],
             ),
         )
         out = JunosCodec().render(intent)
-        assert "set snmp trap-group targets targets 10.1.1.100" in out
-        assert "set snmp trap-group targets targets 10.1.1.101" in out
+        assert "set snmp trap-group fakeCommA targets 10.1.1.100" in out
+        assert "set snmp trap-group fakeCommA targets 10.1.1.101" in out
+
+    def test_render_trap_hosts_with_no_community(self):
+        """No community, no group: each host is a review line."""
+        intent = CanonicalIntent(
+            snmp=CanonicalSNMP(trap_hosts=["10.1.1.100"]),
+        )
+        out = JunosCodec().render(intent)
+        assert "trap-group targets" not in out
+        assert (
+            "# set snmp trap-group <community> targets 10.1.1.100 "
+            "-- review: " in out
+        )
 
 
 class TestRenderRoundTrip:

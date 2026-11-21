@@ -62,7 +62,10 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
 [Tier 2](../CAPABILITIES.md#tier-2--translatable-with-caveats):
 
 - SNMP v1/v2c/v3 — `snmpv3 user` + `snmpv3 group` mappings; engine
-  ID; trap-host with `trap-level` filtering
+  ID; trap-host with `trap-level` filtering.  A trap host is written
+  with the community the tree holds; with none, it is a `review:`
+  line.  Up to 0.7.7 such a host was written `community
+  "public"`, with nothing to say so.
 - RADIUS — `radius-server host <ip> key <secret>`
 - DHCP server pools: **read and written.**  The parser reads a
   `dhcp-server pool` where the server is enabled (`dhcp-server

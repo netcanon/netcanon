@@ -44,7 +44,7 @@ from ..._radius_secrets import (
     format_review_comment as format_radius_review_comment,
 )
 from ..._roles import same_platform
-from ..._said import review, review_line
+from ..._said import review
 from ..._user_secrets import (
     classify_hash,
     format_empty_hash_comment,
@@ -62,6 +62,7 @@ from ...canonical.intent import CanonicalIntent
 from .._helpers import (
     charge_id_lines,
     native_vlan_stated,
+    no_trap_community,
     no_vtep_source,
     one_mtu_written,
     switchport_trunk_allowed_value,
@@ -288,25 +289,21 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             out.append(f"snmp-server contact {tree.snmp.contact}")
         # A trap host REQUIRES a community (or v3 user) on EOS: a bare
         # `snmp-server host <ip>` is rejected, and it also threw away
-        # tree.snmp.community, which the source populated.  Fall back to
-        # `public` rather than dropping the target -- the same call
-        # aruba_aoss and fortigate_cli already make -- but SAY SO, because
-        # a synthesised community is config the operator never wrote.
+        # tree.snmp.community, which the source populated.  Where the tree
+        # holds no community the host is a review line: a community is a
+        # credential, and none is invented (`no_trap_community`).
         for host in tree.snmp.trap_hosts:
             if community_splits:
                 out.append(
                     "! " + left_out(f"snmp-server host {host}", "Arista EOS")
                 )
                 continue
-            community = tree.snmp.community or "public"
-            out.append(f"snmp-server host {host} version 2c {community}")
             if not tree.snmp.community:
-                out.append("! " + review_line(
-                    f"snmp-server host {host}",
-                    "the source carried no SNMP community, so `public` was "
-                    "synthesised to keep the trap target valid; set the "
-                    "real community or convert this host to v3",
-                ))
+                out.append(no_trap_community("!", f"snmp-server host {host}"))
+                continue
+            out.append(
+                f"snmp-server host {host} version 2c {tree.snmp.community}"
+            )
         # SNMPv3 users.  ``aes128`` canonical → ``aes`` on EOS wire
         # (Arista accepts both but the bare form is the
         # platform-natural default); ``aes192`` / ``aes256`` emit

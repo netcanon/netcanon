@@ -2493,8 +2493,15 @@ _SNMP_LOCATION_RE = re.compile(
 _SNMP_CONTACT_RE = re.compile(
     r'^snmp-server[^\S\n]+contact[^\S\n]+(.+)$', re.IGNORECASE | re.MULTILINE,
 )
+# A host the tree's trap hosts hold: one sent v1 or v2c notifications,
+# with a community.  A host line that sends SNMPv3 notifications
+# (`... version 3 {auth|noauth|priv} <user>`) names a USER where the
+# community goes, and the tree has no such host: read as one, it was
+# written for every target as a v2c host with the tree's community, or
+# with `public` where the tree has none.  It is not read, and is a row.
 _SNMP_HOST_RE = re.compile(
-    r'^snmp-server[^\S\n]+host[^\S\n]+(\d+\.\d+\.\d+\.\d+)',
+    r'^snmp-server[^\S\n]+host[^\S\n]+(\d+\.\d+\.\d+\.\d+)(?![\d.])'
+    r'(?![^\n]*[^\S\n]version[^\S\n]+3\b)',
     re.IGNORECASE | re.MULTILINE,
 )
 # SNMPv3 user line.  Canonical shape on Cisco IOS-XE CLI:

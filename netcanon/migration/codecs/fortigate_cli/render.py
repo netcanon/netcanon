@@ -87,7 +87,7 @@ from ...canonical.intent import (
     CanonicalVlan,
 )
 from ...canonical.transforms import is_every_vlan
-from .._helpers import one_mtu_written, vlan_carriers
+from .._helpers import no_trap_community, one_mtu_written, vlan_carriers
 from ..base import RenderError
 from .dhcp_pools import render_pools
 from .parse import (
@@ -1309,15 +1309,18 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # destinations" surface independent of a community record.  When
         # the canonical tree carries trap_hosts but no community (e.g.
         # cross-vendor sources where SNMPv3 is the primary monitoring
-        # path and v2c is suppressed), synthesise a minimal ``public``
-        # community so the trap-target list still survives the render.
-        # Without this fallback, ``trap_hosts`` silently drops on
-        # render-side and the operator's monitoring stops working.
-        if tree.snmp.community or tree.snmp.trap_hosts:
+        # path and v2c is suppressed), each host is a review line: a
+        # community record lets its hosts QUERY the device with its name
+        # (``query-v1-status`` / ``query-v2c-status`` are ``enable`` by
+        # default), so a ``public`` record made up for them is a read
+        # credential the source never had (`no_trap_community`).
+        if not tree.snmp.community:
+            for host in tree.snmp.trap_hosts:
+                out.append(no_trap_community("#", f"snmp trap host {host}"))
+        else:
             out.append("config system snmp community")
             out.append("    edit 1")
-            community_name = tree.snmp.community or "public"
-            out.append(f'        set name "{_esc(community_name)}"')
+            out.append(f'        set name "{_esc(tree.snmp.community)}"')
             if tree.snmp.trap_hosts:
                 out.append("        config hosts")
                 for idx, host in enumerate(tree.snmp.trap_hosts, start=1):

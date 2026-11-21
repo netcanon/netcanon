@@ -111,6 +111,13 @@ def _read_once_form(kind: tuple[str, ...], words: list[str]) -> bool:
     return len(words) > len(kind)
 
 
+def _sends_v3(words: list[str]) -> bool:
+    """Whether a host line of *words* sends SNMPv3 notifications
+    (``... version 3 ...``): it names a user where the tree's trap
+    hosts have a community, and the parser does not read it."""
+    return "version" in words and words[words.index("version") + 1:][:1] == ["3"]
+
+
 def _read_by_hand(words: list[str]) -> bool:
     """Whether the parser reads the line of *words* (in lower case),
     whichever line of its kind it is: one that begins as
@@ -125,7 +132,9 @@ def _read_by_hand(words: list[str]) -> bool:
     * ``logging ...``: a line that names an address, a syslog server.
     * ``ip route <IPv4 prefix>/<length> <next hop> ...`` and ``ipv6
       route <prefix>/<length> <next hop> ...``.
-    * ``snmp-server host <IPv4 address> ...``.
+    * ``snmp-server host <IPv4 address> ...``, not one that sends
+      SNMPv3 notifications (:func:`_sends_v3`) nor one that states the
+      host's ``use-vrf``, ``filter-vrf`` or ``source-interface``.
     * ``snmp-server user <name> [<group>] auth <algorithm> ...``.
     """
     line = " ".join(words)
@@ -147,7 +156,12 @@ def _read_by_hand(words: list[str]) -> bool:
     if words[:2] == ["ipv6", "route"]:
         return len(words) > 3 and re.fullmatch(r"[0-9a-f:]+/\d+", words[2]) is not None
     if words[:2] == ["snmp-server", "host"]:
-        return len(words) > 2 and re.fullmatch(r"\d+\.\d+\.\d+\.\d+", words[2]) is not None
+        return (
+            len(words) > 2
+            and re.fullmatch(r"\d+\.\d+\.\d+\.\d+", words[2]) is not None
+            and words[3:4] not in (["use-vrf"], ["filter-vrf"], ["source-interface"])
+            and not _sends_v3(words)
+        )
     if words[:2] == ["snmp-server", "user"]:
         return "auth" in words[3:5] and words.index("auth") + 2 < len(words) and words[
             words.index("auth") + 1
@@ -248,6 +262,8 @@ CONFIG = (
     "frobnicate 1\n"
     "frobnicate 2\n"
     "42 is no command\n"  # 70
+    "snmp-server host 192.0.2.30 use-vrf management\n"
+    "snmp-server host 192.0.2.31 traps version 3 priv fakeUser\n"
     "end\n"
 )
 
@@ -275,6 +291,7 @@ CONFIG_ROWS = [
     "line vty",
     "boot nxos",
     "no password ...",
+    "snmp-server host",
     MANY_UNKNOWN.format(count=2, first=68),
 ]
 

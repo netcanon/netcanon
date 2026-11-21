@@ -48,7 +48,10 @@ pytestmark = pytest.mark.unit
 #: The lines in column 0 the parser reads, or says in a row of their
 #: own (an ``interface`` header names a record, or is a row of
 #: ``test_a_header_names_one_interface.py``), by how each begins:
-#: typed from the OS10 grammar, not taken from the parser.
+#: typed from the OS10 grammar, not taken from the parser.  An
+#: ``snmp-server host`` line that sends SNMPv3 notifications is not
+#: read (:func:`_a_v3_host`): it names a user where the tree's trap
+#: hosts have a community.
 READ_BY_HAND = (
     "hostname ",
     "ip vrf ",
@@ -91,6 +94,14 @@ def _a_bare_management_line(words: list[str]) -> bool:
             or (a_name(words[2]) and re.search(r"[a-z]", words[2]) is not None)
         )
     return False
+
+def _a_v3_host(words: list[str]) -> bool:
+    """Whether *words* are a host line that sends SNMPv3
+    notifications: ``snmp-server host <ip> ... version 3 ...``."""
+    if words[:2] != ["snmp-server", "host"] or "version" not in words:
+        return False
+    return words[words.index("version") + 1:][:1] == ["3"]
+
 
 #: Words of a session, not of the configuration.
 SESSION = frozenset({"configure", "end", "exit", "write"})
@@ -139,7 +150,9 @@ CONFIG = (
     "frobnicate 2\n"
     "42 is no command\n"
     "# a comment\n"
-    "end\n"  # 35
+    "snmp-server host 192.0.2.30 traps version 3 priv fakeUser\n"  # 35
+    "snmp-server host 192.0.2.31 traps version 2c fakeCommB\n"
+    "end\n"
 )
 
 #: What CONFIG's lines in column 0 that nothing reads are, in the order
@@ -153,6 +166,7 @@ CONFIG_ROWS = [
     "nve",
     "virtual-network",
     "no ip ssh",
+    "snmp-server host",
     MANY_UNKNOWN.format(count=2, first=31),
 ]
 
@@ -174,6 +188,7 @@ COMMITTED_ROWS = {
     "rest api",
     "snmp-server enable",
     "snmp-server group",
+    "snmp-server host",
     "snmp-server view",
     "spanning-tree mode",
     "spanning-tree mst",
@@ -196,7 +211,9 @@ def _unread_lines(text: str) -> list[tuple[int, list[str]]]:
         if not line[:1].isalpha():
             continue
         flat = " ".join(_words(line)) + " "
-        if flat.split()[0] in SESSION or flat.startswith(READ_BY_HAND):
+        if flat.split()[0] in SESSION:
+            continue
+        if flat.startswith(READ_BY_HAND) and not _a_v3_host(_words(line)):
             continue
         if _a_bare_management_line(_words(line)):
             continue

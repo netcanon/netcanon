@@ -83,6 +83,7 @@ from ...canonical.transforms import (
 )
 from ...limits import ticked
 from .._dhcp_pools import OwnAddresses
+from .._helpers import no_trap_community
 from ..base import RenderError
 from .accounts import account_lines
 from .dhcp_pools import Rendered, Stanza, render_pools
@@ -858,9 +859,17 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     "; " + left_out(f"snmp-server host {host}", "AOS-S")
                 )
                 continue
-            comm = tree.snmp.community or "public"
+            # A host line names the community its traps are sent
+            # with; where the tree holds none, none is invented
+            # (`no_trap_community`).
+            if not tree.snmp.community:
+                lines.append(
+                    no_trap_community(";", f"snmp-server host {host}")
+                )
+                continue
             lines.append(
-                f'snmp-server host {host} community "{comm}"'
+                f'snmp-server host {host} community '
+                f'"{tree.snmp.community}"'
             )
         # SNMPv3 users — emit the user line + (if group bound)
         # the group-binding line.  ``aes128`` canonical → ``aes``

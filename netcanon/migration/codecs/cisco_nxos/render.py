@@ -34,7 +34,7 @@ import re
 from ..._bonds import ACTIVE_BACKUP, active_backup_review
 from ..._one_value import left_out, one_value_tree, splits
 from ..._roles import own_role
-from ..._said import review, review_line
+from ..._said import review
 from ..._user_secrets import (
     classify_hash,
     format_empty_hash_comment,
@@ -49,6 +49,7 @@ from .._helpers import (
     _coalesce_vlan_ids,
     every_native_vlan_tagged,
     native_vlan_stated,
+    no_trap_community,
     no_vtep_source,
     one_mtu_written,
     same_vendor_version,
@@ -443,21 +444,20 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
     # `snmp-server host <ip>` is rejected AND silently discarded
     # snmp.community.  Authentic corpus form:
     # `snmp-server host 10.1.1.1 traps version 2c networktocode`.
+    # Where the tree holds no community the host is a review line:
+    # none is invented (`no_trap_community`).
     for host in snmp.trap_hosts:
         if community_splits:
             lines.append(
                 "! " + left_out(f"snmp-server host {host}", "Cisco NX-OS")
             )
             continue
-        community = snmp.community or "public"
-        lines.append(f"snmp-server host {host} traps version 2c {community}")
         if not snmp.community:
-            lines.append("! " + review_line(
-                f"snmp-server host {host}",
-                "the source carried no SNMP community, so `public` was "
-                "synthesised to keep the trap target valid; set the real "
-                "community or convert this host to v3",
-            ))
+            lines.append(no_trap_community("!", f"snmp-server host {host}"))
+            continue
+        lines.append(
+            f"snmp-server host {host} traps version 2c {snmp.community}"
+        )
     for user in snmp.v3_users:
         # ⚠️ An SNMPv3 USM key is localised against the agent's OWN engine ID.
         # This render emitted whatever key it was handed and then appended

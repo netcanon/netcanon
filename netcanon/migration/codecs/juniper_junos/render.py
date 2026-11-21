@@ -102,7 +102,7 @@ from ...canonical.transforms import (
     is_every_vlan,
 )
 from ...limits import charge
-from .._helpers import mtu_written
+from .._helpers import mtu_written, no_trap_community
 from ..base import RenderError
 from .dhcp_pools import pool_interfaces, render_pools
 from .port_names import (
@@ -1208,12 +1208,21 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             out.append(
                 f"set snmp contact {_quote_always(tree.snmp.contact)}"
             )
+        # A trap group's NAME is the community its v1 / v2c traps are
+        # sent with (Juniper, "SNMP Traps").  Up to 0.7.7 every host
+        # went into a group called `targets`, a community nobody
+        # wrote.  The group is named by the tree's community, which
+        # every other target sends its traps with; where the tree
+        # holds none, the host is a review line (`no_trap_community`).
         for host in tree.snmp.trap_hosts:
-            # Synthesise a trap-group name keyed by sanitised host
-            # so two trap hosts don't collide.
-            group_name = "targets"
+            if not tree.snmp.community:
+                out.append(no_trap_community(
+                    "#", f"set snmp trap-group <community> targets {host}",
+                ))
+                continue
             out.append(
-                f"set snmp trap-group {group_name} targets {host}"
+                f"set snmp trap-group "
+                f"{_quote_if_needed(tree.snmp.community)} targets {host}"
             )
         # SNMPv3 users — emit USM (auth / priv keys) lines then
         # VACM (group binding).  Inverse mappings of

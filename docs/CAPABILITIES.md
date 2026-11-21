@@ -161,7 +161,14 @@ Modelled and wired across most codecs; cross-vendor mappings can be
 lossy where vendors disagree on representation.
 
 * `snmp` — community, contact, location, trap-host, plus SNMPv3 USM
-  users (auth/priv/group/engine — see per-codec notes below)
+  users (auth/priv/group/engine — see per-codec notes below).  The
+  tree holds ONE community, the source's first, and a trap host is
+  written with it: a host the source sends its traps with another
+  community (named on its host line, or a Junos trap group's name)
+  is sent the first one.  A host with no community is a `review:`
+  line on every target whose host line takes one -- none is
+  invented -- and a host line that sends SNMPv3 notifications is
+  not read on EOS, IOS-XE CLI, NX-OS and OS10 (a row).
 * `lags` — name, mode (LACP / a static aggregate / a bond whose peer
   needs no aggregate, § C), members; vendor-native names
   reconciled via the LAG name-equivalence helper (`Po1` /

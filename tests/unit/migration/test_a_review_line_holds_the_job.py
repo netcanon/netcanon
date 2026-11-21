@@ -5,7 +5,7 @@ A renderer writes a ``review:`` line where it leaves a record out, or
 writes it otherwise than the tree holds it, for a reason of the
 target's own: a VRRP group of a protocol the target does not run, a
 VLAN FortiOS can give no parent, a trunk of every VLAN on OS10, an
-SNMP trap host given a community the source did not state.  The
+SNMP trap host with no community to send its traps with.  The
 validation report is made from the tree before the renderer decides,
 so it listed none of these, and a job whose only loss was such a line
 said ``completed``.  Each such line is made through
@@ -58,6 +58,7 @@ from netcanon.migration.canonical.intent import (
     CanonicalIntent,
     CanonicalInterface,
     CanonicalIPv4Address,
+    CanonicalSNMP,
     CanonicalStaticRoute,
     CanonicalVlan,
     CanonicalVRRPGroup,
@@ -357,9 +358,18 @@ def _a_vlan_alone() -> CanonicalIntent:
     return CanonicalIntent(hostname="s2", vlans=[CanonicalVlan(id=10, name="ten")])
 
 
+def _a_trap_host_alone() -> CanonicalIntent:
+    """A trap host and no community to send its traps with: no target
+    is given one."""
+    return CanonicalIntent(
+        hostname="s3", snmp=CanonicalSNMP(trap_hosts=["192.0.2.20"]),
+    )
+
+
 _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "each kind": _each_kind,
     "a VLAN alone": _a_vlan_alone,
+    "a trap host alone": _a_trap_host_alone,
 }
 
 

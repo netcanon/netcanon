@@ -74,21 +74,21 @@ def test_fortigate_renders_snmp_trap_hosts() -> None:
     assert '                set ip "10.0.0.251 255.255.255.255"' in out
 
 
-def test_fortigate_renders_snmp_trap_hosts_without_community() -> None:
-    """trap_hosts must survive even when the source emitted no v2c
-    community (e.g. SNMPv3-only deployments).  FortiOS nests trap
-    targets inside a community record, so the renderer synthesises a
-    minimal ``public`` community to host them.
+def test_fortigate_makes_no_community_for_trap_hosts_without_one() -> None:
+    """FortiOS nests trap targets inside a community record, and a
+    record lets its hosts QUERY the device with its name
+    (``query-v1-status`` / ``query-v2c-status`` are ``enable`` by
+    default).  Up to 0.7.7 a tree with trap hosts and no community was
+    given a ``public`` record for them: a read credential the source
+    never had.  Each host is a review line now.
     """
     intent = CanonicalIntent()
     intent.snmp = CanonicalSNMP(trap_hosts=["10.0.0.250"])
     out = render_intent(intent)
 
-    assert "config system snmp community" in out
-    # Synthesised default community name keeps the trap-target list
-    # attached to a valid record.
-    assert '        set name "public"' in out
-    assert '                set ip "10.0.0.250 255.255.255.255"' in out
+    assert "config system snmp community" not in out
+    assert "public" not in out
+    assert "# snmp trap host 10.0.0.250 -- review: " in out
 
 
 def test_fortigate_renders_snmp_v3_user_auth_priv() -> None:

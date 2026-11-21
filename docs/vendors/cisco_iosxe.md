@@ -95,7 +95,13 @@ vendors (or vice versa), use `cisco_iosxe_cli`.
 translatable with caveats:
 
 - SNMP v1 / v2c / v3 USM (community, contact, location, trap-hosts;
-  v3 with auth + priv per user)
+  v3 with auth + priv per user).  On the CLI codec a trap host is
+  written with the community the tree holds; with none, it is a
+  `review:` line.
+  Up to 0.7.7 such a host was written `public` under a review
+  line, and a host line that sends SNMPv3 notifications
+  (`... version 3 ...`) was read as a v2c host; it is now a row,
+  and no trap host.
 - RADIUS servers
 - DHCP server pools (network, range, the interface that serves the
   pool, default router, DNS servers, domain name and lease; not an

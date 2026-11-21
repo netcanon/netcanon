@@ -203,7 +203,12 @@ firewall translation is your primary need, see
 
 - SNMP v1/v2c/v3 USM — `config system snmp community` for v1/v2c;
   `config system snmp user` with `auth-proto` / `priv-proto` /
-  `auth-pwd ENC ...` for v3
+  `auth-pwd ENC ...` for v3.  A trap host is a host of the
+  community record the tree's community makes; with no community,
+  each host is a `review:` line.  Up to 0.7.7 a `public`
+  community record was made for such hosts -- one whose hosts may
+  query the device with that name, `query-v1-status` and
+  `query-v2c-status` being `enable` by default.
 - RADIUS servers — `config user radius` with shared secret
 - DHCP servers — `config system dhcp server`, read as the server
   hands addresses out: every `config ip-range` less every `config

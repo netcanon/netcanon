@@ -331,18 +331,13 @@ per_field_expectation:
     references: [os10-fortigate-surface]
 
   snmp.community:
-    disposition: lossy
-    reason: >
-      `'' -> 'public'` on `azlocal_tor1`/`tor2`: when the source carries no
-      v2c community the FortiGate renderer SYNTHESISES one
-      (`fortigate_cli/render.py:832`, `tree.snmp.community or "public"`).
-      That is deliberate and commented in the render path, but it invents a
-      community string the operator never wrote -- and `public` is the
-      default every scanner tries.
-      DECLARED, NOT BLESSED: this is carried as a known product question
-      (2026-09-22 review, confirmed smaller findings) and the disposition
-      records what the code does today rather than endorsing it.  If the
-      synthesis is removed, flip this back to `good`.
+    disposition: good
+    note: >
+      FortiOS carries the OS10 community as a `config system snmp
+      community` record of that name (the tree holds its name, not its
+      access).  Up to 0.7.7 a tree with trap hosts and no community was
+      given a `public` record, the only loss this pair showed; no
+      community is made up now (`no_trap_community`).
     references: [os10-fortigate-surface]
 
   snmp.contact:

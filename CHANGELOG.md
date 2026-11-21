@@ -1793,6 +1793,34 @@ timestamp if your timezone matters for an audit.
   the same tree.  If you translated a VyOS set form with 0.7.7, check
   the target's DNS servers, domain and NTP servers.
 
+- **No SNMP trap host is given a community the source did not give
+  it.**  A host line names the community its traps are sent with,
+  and the tree holds one community, the source's first.  Where it
+  held none -- the source sends its traps as SNMPv3, or names a
+  community on the host line alone -- EOS, IOS-XE CLI, NX-OS and
+  OS10 wrote the host with `public` under a review line, AOS-S
+  wrote it with `public` and nothing to say so, FortiOS made a
+  `public` community record for it (one whose hosts may query the
+  device with that name, `query-v1-status` and `query-v2c-status`
+  being `enable` by default), and Junos put every host, community
+  or none, in a trap group called `targets`, the name Junos sends
+  as the community.  Those targets now write such a host as a
+  `review:` line and make up no community (`no_trap_community` in
+  `codecs/_helpers.py`), and Junos names the trap group by the
+  tree's community.  And the EOS, IOS-XE CLI, NX-OS and OS10 parsers
+  read a host line that sends SNMPv3 notifications (`... version 3
+  priv <user>`) as a v1 / v2c host, so that an OS10 v3 host came
+  back from OS10 itself as `traps version 2c public`: such a line is
+  now a row of `dropped_tier3_sections` and no trap host, as is the
+  `use-vrf`, `filter-vrf` or `source-interface` line NX-OS prints
+  beside a host's `traps` line, which was read as a host.  Guarded by
+  `tests/unit/migration/test_a_trap_host_has_no_invented_community.py`,
+  which reads every public target's output as text, by a reader of
+  its own for each grammar.  The OS10 → FortiOS expectation YAML
+  rated `snmp.community` lossy on the strength of that `public`
+  record alone, and the one OS10 capture with a community keeps it:
+  it is `good`.
+
 - **An AOS-CX `logging` line's row shows no host.**  AOS-CX takes
   a syslog server's address, FQDN or host name straight after
   `logging`, and the row of a line nothing translates showed the

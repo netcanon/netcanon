@@ -79,6 +79,13 @@ def _an_address(word: str) -> bool:
     return True
 
 
+def _sends_v3(words: list[str]) -> bool:
+    """Whether a host line of *words* sends SNMPv3 notifications
+    (``... version 3 ...``): it names a user where the tree's trap
+    hosts have a community, and the parser does not read it."""
+    return "version" in words and words[words.index("version") + 1:][:1] == ["3"]
+
+
 def _read_by_hand(words: list[str]) -> bool:
     """Whether the parser reads the line of *words* (in lower case):
     one that begins as :data:`READ_BY_HAND` has it, or one of the forms
@@ -90,7 +97,8 @@ def _read_by_hand(words: list[str]) -> bool:
     * ``snmp-server community <name> ro|rw``: the access right first;
       and only the first such line (:func:`_unread_lines`), as the
       tree holds one community.
-    * ``snmp-server host <IPv4 address>``.
+    * ``snmp-server host <IPv4 address>``, not one that sends SNMPv3
+      notifications (:func:`_sends_v3`).
     * ``snmp-server user <name> <group> v3 ...``.
     * ``dhcp server [vrf <name>]``.
     """
@@ -106,7 +114,11 @@ def _read_by_hand(words: list[str]) -> bool:
     if words[:2] == ["snmp-server", "community"]:
         return len(words) > 3 and words[3] in ("ro", "rw")
     if words[:2] == ["snmp-server", "host"]:
-        return len(words) > 2 and re.fullmatch(r"\d+\.\d+\.\d+\.\d+", words[2]) is not None
+        return (
+            len(words) > 2
+            and re.fullmatch(r"\d+\.\d+\.\d+\.\d+", words[2]) is not None
+            and not _sends_v3(words)
+        )
     if words[:2] == ["snmp-server", "user"]:
         return len(words) > 4 and words[4] == "v3"
     if words[:2] == ["dhcp", "server"]:
@@ -185,6 +197,7 @@ CONFIG = (
     "frobnicate 1\n"
     "frobnicate 2\n"
     "42 is no command\n"
+    "snmp-server host 192.0.2.30 version 3 priv fakeUser\n"
     "end\n"
 )
 
@@ -205,6 +218,7 @@ CONFIG_ROWS = [
     "management api",
     "daemon",
     "no aaa root",
+    "snmp-server host",
     MANY_UNKNOWN.format(count=2, first=56),
 ]
 

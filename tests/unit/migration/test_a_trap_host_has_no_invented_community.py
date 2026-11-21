@@ -1,0 +1,231 @@
+"""An SNMP trap host is never given a community the source did not give it.
+
+A host line names the community its traps are sent with -- a
+"password-like community string" in Cisco's words -- and the tree holds
+one community, the source's first.  Up to 0.7.7 a tree with trap hosts
+and no community was written ``public`` onto EOS, IOS-XE CLI, NX-OS and
+OS10 (under a review line) and onto AOS-S (with none), and onto FortiOS
+as a ``public`` community record, which by default lets its hosts query
+the device with it; and Junos put every host, community or none, in a
+trap group called ``targets`` -- the name Junos sends as the community.
+And the EOS, IOS-XE CLI, NX-OS and OS10 parsers read a host that sends
+SNMPv3 notifications as a v1 / v2c one, so an OS10 ``traps version 3
+priv <user>`` host came back from OS10 itself as ``traps version 2c
+public``.
+
+Every public codec is a target here, and its output is read as text, by
+a reader typed below for each grammar: where each host is written (a line
+in force, a review line, nowhere), compared for EQUALITY with a table
+typed by hand, so that a target that changes its way fails until the
+table is changed too; no word ``public`` and no trap group ``targets``;
+with a community, every line in force that names a host sends it.  Each
+reader is handed the defect it is for.
+"""
+
+from __future__ import annotations
+
+import re
+
+import pytest
+
+from netcanon.migration.canonical.intent import (
+    CanonicalIntent,
+    CanonicalSNMP,
+)
+from netcanon.migration.codecs.registry import get_codec, list_public_codecs
+
+pytestmark = pytest.mark.unit
+
+HOSTS = ("192.0.2.20", "192.0.2.21")
+
+#: The comment marker of each target that writes a review line for a host.
+COMMENT = {
+    "arista_eos": "!",
+    "cisco_iosxe_cli": "!",
+    "cisco_nxos": "!",
+    "dell_os10": "!",
+    "aruba_aoss": ";",
+    "fortigate_cli": "#",
+    "juniper_junos": "#",
+}
+
+#: Where each target writes a trap host when the tree holds no community,
+#: typed by hand.  ``review``: a review line, nothing in force (the target's
+#: host line takes a community).  ``bare``: a line in force with no
+#: community -- the host is a trap target of its own, and the device's own
+#: setting says what its traps are sent with (RouterOS ``trap-community``,
+#: OPNsense's trap string).  ``none``: no line names it (the codec declares
+#: the loss, or writes no trap host at all).
+WITH_NO_COMMUNITY = {
+    "arista_eos": "review",
+    "aruba_aoscx": "none",
+    "aruba_aoss": "review",
+    "cisco_iosxe": "none",
+    "cisco_iosxe_cli": "review",
+    "cisco_iosxr": "none",
+    "cisco_nxos": "review",
+    "dell_os10": "review",
+    "fortigate_cli": "review",
+    "juniper_junos": "review",
+    "mikrotik_routeros": "bare",
+    "opnsense": "bare",
+    "vyos": "none",
+}
+
+#: Words a renderer would have had to make up: the community every
+#: scanner tries first, and Junos's old trap group.
+_INVENTED = re.compile(r"\bpublic\b|trap-group[ \t]+targets\b", re.IGNORECASE)
+
+
+def _naming(out: str, host: str) -> list[str]:
+    """The lines of *out* that name *host*, an address that is not part
+    of a longer one."""
+    pattern = re.compile(rf"(?<![\d.]){re.escape(host)}(?![\d.])")
+    return [ln.strip() for ln in out.splitlines() if pattern.search(ln)]
+
+
+def _how_written(codec: str, out: str, host: str) -> str:
+    """``none``, ``bare``/``in force``, ``review`` or ``comment``: how
+    *out* writes *host*, read from its text."""
+    lines = _naming(out, host)
+    if not lines:
+        return "none"
+    marker = COMMENT.get(codec)
+    in_force = [ln for ln in lines if not (marker and ln.startswith(marker))]
+    if in_force:
+        return "bare" if codec not in COMMENT else "in force"
+    if all(" -- review: " in ln for ln in lines):
+        return "review"
+    return "comment"
+
+
+def _tree(community: str = "") -> CanonicalIntent:
+    return CanonicalIntent(
+        source_vendor="cisco_iosxe_cli",
+        hostname="r1",
+        snmp=CanonicalSNMP(
+            community=community,
+            location="lab",
+            trap_hosts=list(HOSTS),
+        ),
+    )
+
+
+def test_the_table_names_every_public_codec() -> None:
+    assert set(WITH_NO_COMMUNITY) == set(list_public_codecs())
+
+
+def test_with_no_community_each_host_is_written_as_the_table_says() -> None:
+    measured = {}
+    for name in list_public_codecs():
+        out = get_codec(name).render(_tree())
+        ways = {_how_written(name, out, host) for host in HOSTS}
+        assert len(ways) == 1, (name, ways)
+        measured[name] = ways.pop()
+    assert measured == WITH_NO_COMMUNITY
+
+
+@pytest.mark.parametrize("name", sorted(WITH_NO_COMMUNITY))
+def test_no_community_is_made_up(name: str) -> None:
+    out = get_codec(name).render(_tree())
+    made_up = [ln.strip() for ln in out.splitlines() if _INVENTED.search(ln)]
+    assert not made_up, (name, made_up)
+
+
+@pytest.mark.parametrize("name", sorted(COMMENT))
+def test_with_a_community_each_host_is_sent_it(name: str) -> None:
+    """Every line in force that names a host holds the tree's community
+    -- on FortiOS, the host is in the record that has its name."""
+    out = get_codec(name).render(_tree("fakeCommA"))
+    assert not [ln for ln in out.splitlines() if _INVENTED.search(ln)], name
+    for host in HOSTS:
+        assert _how_written(name, out, host) == "in force", (name, host)
+        if name == "fortigate_cli":
+            assert 'set name "fakeCommA"' in out
+            continue
+        for line in _naming(out, host):
+            assert "fakeCommA" in line, (name, line)
+
+
+#: An SNMPv3 notification host and a v2c one, in each grammar that has a
+#: host line naming its version.
+V3_HOST = {
+    "arista_eos": (
+        "snmp-server host 192.0.2.20 version 3 priv fakeUser\n"
+        "snmp-server host 192.0.2.21 version 2c fakeCommB\n"
+    ),
+    "cisco_iosxe_cli": (
+        "snmp-server host 192.0.2.20 version 3 priv fakeUser\n"
+        "snmp-server host 192.0.2.21 version 2c fakeCommB\n"
+    ),
+    "cisco_nxos": (
+        "snmp-server host 192.0.2.20 traps version 3 priv fakeUser\n"
+        "snmp-server host 192.0.2.21 traps version 2c fakeCommB\n"
+    ),
+    "dell_os10": (
+        "snmp-server host 192.0.2.20 traps version 3 priv fakeUser\n"
+        "snmp-server host 192.0.2.21 traps version 2c fakeCommB\n"
+    ),
+}
+
+
+@pytest.mark.parametrize("source", sorted(V3_HOST))
+def test_a_v3_host_is_no_v2c_host(source: str) -> None:
+    """It names a user where the community goes, and the tree has no such
+    host: it is not read, and is a row."""
+    tree = get_codec(source).parse("hostname r1\n" + V3_HOST[source])
+    assert tree.snmp is not None
+    assert tree.snmp.trap_hosts == ["192.0.2.21"]
+    assert "snmp-server host" in tree.dropped_tier3_sections
+
+
+@pytest.mark.parametrize("source", sorted(V3_HOST))
+def test_a_v3_host_is_in_force_on_no_target(source: str) -> None:
+    tree = get_codec(source).parse("hostname r1\n" + V3_HOST[source])
+    for name in list_public_codecs():
+        out = get_codec(name).render(tree)
+        assert _how_written(name, out, "192.0.2.20") == "none", (source, name)
+
+
+def test_a_line_of_an_nxos_host_of_its_own_is_no_host() -> None:
+    """NX-OS prints a host's VRF and source interface on lines of their
+    own: no second host, and no first one for a v3 host."""
+    nxos = get_codec("cisco_nxos")
+    tree = nxos.parse(
+        "hostname n1\n"
+        "snmp-server host 192.0.2.20 traps version 2c fakeCommA\n"
+        "snmp-server host 192.0.2.20 use-vrf management\n"
+        "snmp-server host 192.0.2.20 source-interface mgmt0\n"
+        "snmp-server host 192.0.2.21 traps version 3 priv fakeUser\n"
+        "snmp-server host 192.0.2.21 use-vrf management\n"
+    )
+    assert tree.snmp is not None
+    assert tree.snmp.trap_hosts == ["192.0.2.20"]
+    assert "snmp-server host" in tree.dropped_tier3_sections
+
+
+# --- each reader, handed the defect it is for ------------------------------
+
+
+def test_the_readers_see_an_invented_community() -> None:
+    old = (
+        "snmp-server host 192.0.2.20 version 2c public\n"
+        "! snmp-server host 192.0.2.20 -- review: the source carried no SNMP "
+        "community, so `public` was synthesised\n"
+    )
+    assert _how_written("arista_eos", old, "192.0.2.20") == "in force"
+    assert _INVENTED.search(old)
+    assert _INVENTED.search("set snmp trap-group targets targets 192.0.2.20")
+    assert _INVENTED.search('        set name "public"')
+
+
+def test_the_readers_tell_the_ways_apart() -> None:
+    said = "! snmp-server host 192.0.2.20 -- review: give it a community\n"
+    assert _how_written("arista_eos", said, "192.0.2.20") == "review"
+    assert _how_written("arista_eos", "! 192.0.2.20\n", "192.0.2.20") == "comment"
+    assert _how_written("arista_eos", "hostname r1\n", "192.0.2.20") == "none"
+    assert _how_written("opnsense", "<traphost>192.0.2.20</traphost>\n",
+                        "192.0.2.20") == "bare"
+    # An address is not found inside a longer one.
+    assert _how_written("arista_eos", "ip route 192.0.2.200/32\n",
+                        "192.0.2.20") == "none"

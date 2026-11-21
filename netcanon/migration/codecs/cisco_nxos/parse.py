@@ -277,8 +277,21 @@ _SNMP_LOCATION_RE = re.compile(
 _SNMP_CONTACT_RE = re.compile(
     r"^snmp-server[^\S\n]+contact[^\S\n]+(.+)$", re.IGNORECASE | re.MULTILINE,
 )
+# A host the tree's trap hosts hold: one sent v1 or v2c notifications,
+# with a community.  A host line that sends SNMPv3 notifications
+# (`... version 3 {auth|noauth|priv} <user>`) names a USER where the
+# community goes, and the tree has no such host: read as one, it was
+# written for every target as a v2c host with the tree's community, or
+# with `public` where the tree has none.  It is not read, and is a row.
+# And NX-OS prints a host's VRF and source interface on lines of
+# their own (`snmp-server host <ip> use-vrf <vrf>`, `... source-interface
+# <if>`, beside its `traps` line): such a line is no second host -- nor
+# a first, for a v3 host -- and what it states is not translated, so
+# it is a row.
 _SNMP_HOST_RE = re.compile(
-    r"^snmp-server[^\S\n]+host[^\S\n]+(\d+\.\d+\.\d+\.\d+)",
+    r"^snmp-server[^\S\n]+host[^\S\n]+(\d+\.\d+\.\d+\.\d+)(?![\d.])"
+    r"(?![^\S\n]+(?:use-vrf|filter-vrf|source-interface)\b)"
+    r"(?![^\n]*[^\S\n]version[^\S\n]+3\b)",
     re.IGNORECASE | re.MULTILINE,
 )
 # NX-OS SNMPv3 USM user:

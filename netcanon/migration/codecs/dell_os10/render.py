@@ -115,6 +115,7 @@ from .._helpers import (
     TRUNK_ALL,
     mtu_written,
     native_vlan_stated,
+    no_trap_community,
     one_interface_named,
     same_vendor_version,
     switchport_trunk_allowed_value,
@@ -437,22 +438,22 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
     # `snmp-server host 10.0.0.20 traps version 3 priv iicsnmp`.
     # Batfish does not parse OS10, so the independent-parser oracle that
     # surfaced this class on the three Cisco/Arista targets could not see
-    # this site -- it was found by reading the render paths.
+    # this site -- it was found by reading the render paths.  Where the
+    # tree holds no community the host is a review line: none is
+    # invented (`no_trap_community`), and an OS10 host that sends its
+    # traps as v3 is not made a v2c one.
     for host in snmp.trap_hosts:
         if community_splits:
             lines.append(
                 "! " + left_out(f"snmp-server host {host}", "Dell OS10")
             )
             continue
-        community = snmp.community or "public"
-        lines.append(f"snmp-server host {host} traps version 2c {community}")
         if not snmp.community:
-            lines.append("! " + review_line(
-                f"snmp-server host {host}",
-                "the source carried no SNMP community, so `public` was "
-                "synthesised to keep the trap target valid; set the real "
-                "community or convert this host to v3",
-            ))
+            lines.append(no_trap_community("!", f"snmp-server host {host}"))
+            continue
+        lines.append(
+            f"snmp-server host {host} traps version 2c {snmp.community}"
+        )
 
     for user in snmp.v3_users:
         if refuses_snmpv3_user(user, source_vendor):

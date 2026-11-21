@@ -90,6 +90,7 @@ from .._helpers import (
     every_native_vlan_tagged,
     ip_mtu_written,
     native_vlan_stated,
+    no_trap_community,
     no_vtep_source,
     switchport_trunk_allowed_value,
     switchport_trunk_native_value,
@@ -962,22 +963,19 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # IOS-XE requires the community (or v3 user) as the trailing
         # argument; a bare `snmp-server host <ip>` is rejected AND
         # silently discarded s.community.  Authentic corpus form:
-        # `snmp-server host 10.1.2.3 version 2c dummycommunity`.
+        # `snmp-server host 10.1.2.3 version 2c dummycommunity`.  Where
+        # the tree holds no community the host is a review line: none
+        # is invented (`no_trap_community`).
         for host in s.trap_hosts:
             if community_splits:
                 out.append(
                     "! " + left_out(f"snmp-server host {host}", "Cisco IOS-XE")
                 )
                 continue
-            community = s.community or "public"
-            out.append(f"snmp-server host {host} version 2c {community}")
             if not s.community:
-                out.append("! " + review_line(
-                    f"snmp-server host {host}",
-                    "the source carried no SNMP community, so `public` was "
-                    "synthesised to keep the trap target valid; set the "
-                    "real community or convert this host to v3",
-                ))
+                out.append(no_trap_community("!", f"snmp-server host {host}"))
+                continue
+            out.append(f"snmp-server host {host} version 2c {s.community}")
         # SNMPv3 USM users.  Cisco syntax pairs auth/priv with
         # the v3 keyword; ``aes128`` canonical → ``aes 128`` two
         # tokens; ``aes192``/``aes256`` similarly split.

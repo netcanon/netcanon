@@ -121,6 +121,13 @@ def _read_once_value(kind: tuple[str, ...], words: list[str]) -> bool:
     return True
 
 
+def _sends_v3(words: list[str]) -> bool:
+    """Whether a host line of *words* sends SNMPv3 notifications
+    (``... version 3 ...``): it names a user where the tree's trap
+    hosts have a community, and the parser does not read it."""
+    return "version" in words and words[words.index("version") + 1:][:1] == ["3"]
+
+
 def _a_v3_user(words: list[str]) -> bool:
     """``snmp-server user <name> <group> v3 [encrypted] [auth
     <algorithm> <password>] [priv des|3des|aes [128|192|256]
@@ -159,7 +166,8 @@ def _read_by_hand(words: list[str]) -> bool:
     * ``ip route [vrf <name>] <address> <mask> <next hop> ...``, ``ipv6
       route [vrf <name>] <prefix>/<length> <next hop> ...`` and ``ip
       default-gateway <address>``.
-    * ``snmp-server host <IPv4 address> ...`` and an SNMPv3 user
+    * ``snmp-server host <IPv4 address> ...``, not one that sends
+      SNMPv3 notifications (:func:`_sends_v3`), and an SNMPv3 user
       (:func:`_a_v3_user`).
     * ``ip dhcp pool <name>``, ``ip dhcp excluded-address ...`` and
       ``[no] service dhcp``.
@@ -189,7 +197,7 @@ def _read_by_hand(words: list[str]) -> bool:
     if words[:2] == ["ip", "default-gateway"]:
         return len(words) >= 3 and _dotted(words[2])
     if words[:2] == ["snmp-server", "host"]:
-        return len(words) >= 3 and _dotted(words[2])
+        return len(words) >= 3 and _dotted(words[2]) and not _sends_v3(words)
     if words[:2] == ["snmp-server", "user"]:
         return _a_v3_user(words)
     if words[:3] == ["ip", "dhcp", "pool"]:
@@ -317,6 +325,7 @@ CONFIG = (
     "frobnicate 1\n"
     "frobnicate 2\n"
     "42 is no command\n"  # 85
+    "snmp-server host 192.0.2.21 informs version 3 priv fakeUser\n"
     "end\n"
 )
 

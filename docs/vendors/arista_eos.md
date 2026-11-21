@@ -33,7 +33,12 @@ corpus yet — operator captures from EOS 4.27+ are welcome (see
 [Tier 2](../CAPABILITIES.md#tier-2--translatable-with-caveats):
 
 - SNMP v1/v2c/v3 — community, contact, location, traps; v3 USM
-  with auth + priv per user
+  with auth + priv per user.  A trap host is written with the
+  community the tree holds; with none, it is a `review:` line.
+  Up to 0.7.7 such a host was written `public` under a review
+  line, and a host line that sends SNMPv3 notifications
+  (`... version 3 ...`) was read as a v2c host; it is now a row,
+  and no trap host.
 - RADIUS — `radius-server host`
 - Local users with hashed passwords — `secret sha512 $6$` and
   `secret 5 $1$` form-preserving cross-vendor migration.  A

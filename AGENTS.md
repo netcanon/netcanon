@@ -491,6 +491,15 @@ tests use these exclusively — never CSS classes or element structure.  See
   the secrets in every row and every job's rows, and is handed the
   defect.  A new place that shows a client text of the config is a
   credential surface: plant a secret in it before calling it safe.
+  (5) A credential the source did not state is not filled in.  A
+  trap host names the community its traps are sent with; with no
+  community in the tree, six renderers wrote `public` -- on FortiOS
+  a community record its hosts could QUERY the device with -- and
+  Junos a trap group called `targets`, the name it sends as the
+  community.  A missing secret is a `review:` line for the operator
+  to finish (`no_trap_community`), never a default, and least of
+  all the word every scanner tries first.  Guarded by
+  `tests/unit/migration/test_a_trap_host_has_no_invented_community.py`.
 - **Never** write a local user's role from another platform's config.
   A role is a NAME the target looks up among the roles it has, and
   another platform's name is one the target does not ship, or ships
