@@ -703,11 +703,14 @@ timestamp if your timezone matters for an audit.
   landing page accept either leg's identity, each exactly; the GitLab
   project path is `netcanon/netcanon`, in a GitLab.com group the
   project holds, and the landing page's publish check fails if it
-  prints the placeholder that path replaced.  The cosign and
-  syft versions and checksums are left empty, and the jobs that sign
-  refuse to start until they are pinned; the two binaries are read from
-  that project's own package registry, never from github.com, so an
-  outage of GitHub does not stop a release there.  Every image the
+  prints the placeholder that path replaced.  It signs and describes
+  an image with the tools the GitHub leg runs -- cosign 3.0.6 and syft
+  1.54.0, each pinned by version and the sha256 of its release's
+  checksum file, and Trivy 0.70.0 by digest -- and a job that signs
+  refuses to start while a pin is empty or a binary does not match it;
+  the two binaries are read from that project's own package registry,
+  never from github.com, so an outage of GitHub does not stop a release
+  there, and they are put there once before the first release.  Every image the
   pipeline runs in is pinned by digest, and the Windows job's Python is
   nuget.org's package, pinned by version and SHA-512.  The whitepaper's product-image
   line names the registry the bundle pins (`NETCANON_IMAGE_REF`)

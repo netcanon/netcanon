@@ -52,7 +52,12 @@
 #     job asks for that tag (`default: tags`), so none runs on a
 #     GitLab-hosted runner or spends the group's compute minutes; the
 #     project's instance runners stay off.
-#   - the pins under "Fill before the first run" below.
+#   - cosign and syft at the versions pinned below, put once into this
+#     project's generic package registry as
+#     `cosign/<COSIGN_VERSION>/cosign-linux-amd64` and
+#     `syft/<SYFT_VERSION>/syft_<SYFT_VERSION>_linux_amd64.tar.gz`, each
+#     the file of the tool's own release; a job that signs checks each
+#     against its pinned sha256 (.install-signing-tools).
 
 workflow:
   rules:
@@ -87,18 +92,32 @@ variables:
   # release with glab when the job's image has it (generally available in
   # GitLab 18.4) and otherwise falls back to release-cli, which is
   # deprecated and goes in GitLab 20.0 -- so glab's own image, by version
-  # and digest (registry.gitlab.com, read 2026-11-16).  UNVERIFIED: that
-  # this glab version is one the keyword takes.
+  # and digest (registry.gitlab.com, read 2026-11-16; the digest is the
+  # same on 2026-11-21).  UNVERIFIED: that this glab version is one the
+  # keyword takes.
   RELEASE_IMAGE: "registry.gitlab.com/gitlab-org/cli:v1.130.0@sha256:28e300ff31bc0bb914ca983274177b9a9b12c77a9bd8478d420d4edfb3ec49cd"
-  # -- Fill before the first run.  Left empty on purpose: a version and a
-  # checksum written from memory would be invented.  The jobs that need them
-  # refuse to start while any is empty, and the two binaries come from this
-  # project's package registry, seeded once (see .install-signing-tools).
-  COSIGN_VERSION: ""        # e.g. the version sigstore/cosign-installer installs
-  COSIGN_SHA256: ""         # sha256 of cosign-linux-amd64 at that version
-  SYFT_VERSION: ""
-  SYFT_SHA256: ""           # sha256 of syft_<version>_linux_amd64.tar.gz
-  TRIVY_IMAGE: ""           # e.g. aquasec/trivy:<version>@sha256:<digest>; scans only
+  # -- The signing tools: the versions the GitHub leg runs, so the two legs
+  # sign and describe an image with the same tools.  Read 2026-11-21, none
+  # from memory.  The jobs that need them refuse to start while any is
+  # empty, and the two binaries come from this project's package registry,
+  # seeded once (see .install-signing-tools); a seeded file whose sha256 is
+  # not the one below fails the job.
+  # cosign: the default of sigstore/cosign-installer v4.1.2 (6f9f1778, the
+  # pin of docker-publish.yml); the sha256 is the line of the release's
+  # cosign_checksums.txt for cosign-linux-amd64, and the installer's own
+  # bootstrap checksum is the same.
+  COSIGN_VERSION: "v3.0.6"
+  COSIGN_SHA256: "c956e5dfcac53d52bcf058360d579472f0c1d2d9b69f55209e256fe7783f4c74"
+  # syft: the VERSION of anchore/sbom-action v0.24.3 (66cbf4bc, the pin of
+  # docker-publish.yml); the sha256 is the line of the release's
+  # syft_1.54.0_checksums.txt for syft_1.54.0_linux_amd64.tar.gz.  No `v`:
+  # the version is also the archive's name.
+  SYFT_VERSION: "1.54.0"
+  SYFT_SHA256: "54a87372498168b2d033e876fd41fa4e8035b872699e525a57046e1f2f09c860"
+  # Trivy: the default of aquasecurity/trivy-action v0.36.0 (ed142fd0, the
+  # pin of docker-publish.yml), by the digest Docker Hub gives the tag (the
+  # multi-platform list).  Scans only; it signs nothing.
+  TRIVY_IMAGE: "aquasec/trivy:0.70.0@sha256:be1190afcb28352bfddc4ddeb71470835d16462af68d310f9f4bca710961a41e"
   DEMO_WARDEN_IMAGE: "$CI_REGISTRY_IMAGE/netcanon-demo-warden"
   DEMO_SHIM_IMAGE: "$CI_REGISTRY_IMAGE/netcanon-demo-warden-shim"
 
