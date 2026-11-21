@@ -17,6 +17,7 @@ CSS class names or element structure — so UI refactoring does not break tests.
 | `nav-devices`      | `<a>`   | Link to `/devices`; active on Devices page |
 | `nav-definitions`  | `<a>`   | Link to `/definitions`; active on Definitions page |
 | `nav-api-docs`     | `<a>`   | Link to `/docs` |
+| `skip-link`        | `<a>`   | "Skip to main content" link to `#main`; the first element of every page (class `sr-only skip-link`) |
 | `kbd-cheatsheet-open-btn` | `<button>` | Right-rail `?` nav button; opens the keyboard-shortcut cheatsheet modal.  Sits before the palette picker and theme toggle |
 | `nav-palette` | `<details>` | Right-rail palette-picker disclosure (popover); holds the vendored `<nc-theme-picker compact>`.  Sits between `kbd-cheatsheet-open-btn` and `nav-theme-toggle`; dismissed on outside-click/Escape by `_partials/palette-popover.js` |
 | `nav-palette-summary` | `<summary>` | The 🎨 button that opens/closes the palette popover |
@@ -319,6 +320,7 @@ The page exposes four sections — one `section-*` testid per container.
 
 | `data-testid`             | Element | Notes |
 |---------------------------|---------|-------|
+| `jobs-refresh-btn`        | `<button>` | Reloads the page (`window.location.reload()`); the list does not update by itself |
 | `no-jobs-msg`             | `<p>`   | Shown when no jobs exist |
 | `job-card`                | `<div>` | One collapsible card per job; also has `data-job-id` and `id="job-{full-id}"` for anchor linking |
 | `job-card-header`         | `<div>` | Disclosure header row (`role="button"`, focusable, `aria-expanded`); click or Enter/Space calls `toggleJob()` to expand/collapse body |
@@ -339,6 +341,14 @@ The page exposes four sections — one `section-*` testid per container.
 | `job-config-open-btn`     | `<button>` | Opens file in OS default editor; **only rendered when `open_in_editor=True`** (desktop app) |
 | `job-result-error`        | `<span>`| Error text (≤100 chars, full text in `title` tooltip); shown when no config file exists |
 | `job-result-duration`     | `<td>`  | Per-device duration in seconds |
+
+## Error page (`error.html`)
+
+| `data-testid`       | Element | Notes |
+|---------------------|---------|-------|
+| `error-page`        | `<div>` | Container of the error page |
+| `error-status-code` | `<div>` | The HTTP status code |
+| `error-home-link`   | `<a>`   | "Back to Dashboard" link to `/` |
 
 ## Schedules page (`schedules.html`)
 
@@ -552,6 +562,7 @@ diff page's banner severity palette (`diff-banner-*` / `mig-banner-*`).
 | `data-testid`                         | Element    | Notes |
 |---------------------------------------|------------|-------|
 | `migrate-download-output-btn`         | `<button>` | Downloads the rendered text as a file (uses the extension from the target codec's `output_extension`) |
+| `migrate-output-review-note`          | `<p>`      | The "Review before applying" note above the rendered output |
 
 ### Validation-details headings
 

@@ -1338,7 +1338,7 @@ Key dependencies and their security relevance:
 
 Run `pip-audit` or `safety check` regularly to detect known CVEs.
 Dependabot is also configured (`.github/dependabot.yml`) with a 7-day
-cooldown across all 3 ecosystems (pip / github-actions / docker) to
+cooldown across every ecosystem it watches (pip / github-actions / docker) to
 let upstream yank windows close before bumps land automatically.
 
 ---
@@ -1478,8 +1478,15 @@ hardening.
   is signed, SBOM-attested and signature-verified.  It scans the
   published image by digest for OS-package + Python-package CVEs at
   HIGH+CRITICAL severity (`ignore-unfixed: true` filters noise).  Results
-  upload to Code scanning under the `trivy-image` category.  Fires on
-  every release tag push (`v*.*.*`).
+  upload to Code scanning under the `trivy-image` category.  Runs in
+  every image publish (a `v*.*.*` or pre-release tag, or a manual
+  dispatch), while that leg's `RELEASE_LEG` is `on`.
+
+  The GitLab.com leg scans the same way and at the same point — its
+  `scan-image` and `scan-demo-images` jobs run Trivy on the signed
+  digest, after the release is made — but it has no code-scanning view
+  to upload to: the findings are in the job's log, and the job is
+  allowed to fail.
 
   The ordering is a security property, not a preference.  `Build and
   push` makes every tag live — `:latest` included — the instant it
@@ -1521,7 +1528,7 @@ hardening.
   `id-token: write` for publish jobs; `security-events: write` for
   SARIF upload).
 - **`persist-credentials: false` on all `actions/checkout` calls.**
-  Closes the default behaviour of `actions/checkout@v6` writing
+  Closes the default behaviour of `actions/checkout` writing
   `GITHUB_TOKEN` into `.git/config` for later steps.  No netcanon
   workflow performs a git push / fetch / tag / config write that
   needs the persisted credential helper; registry logins use
@@ -1531,11 +1538,16 @@ hardening.
   interpolation with `env:`-mediated indirection so a tag name with
   shell metacharacters can't execute arbitrary code with access to
   `DOCKERHUB_TOKEN` / signing keys.
-- **Dependabot cooldown blocks.**  All 3 ecosystems (pip /
-  github-actions / docker) wait 7 days after upstream release before
+- **Dependabot cooldown blocks.**  Every ecosystem it watches (pip /
+  github-actions / docker) waits 7 days after upstream release before
   opening a bump PR.  Closes the rare-but-real window where a
   briefly-hijacked release tag gets picked up automatically before
-  the upstream maintainer notices.
+  the upstream maintainer notices.  Dependabot does not read
+  `.gitlab-ci.yml`: its pins — the Docker and release-CLI images,
+  cosign, syft, Trivy — are moved by hand, each by version and digest
+  or sha256.  The Python image there is held equal to the
+  `Dockerfile`'s base by a test, so a Dependabot bump of the
+  `Dockerfile` fails until the pipeline follows.
 - **Private vulnerability reporting + secret scanning + push
   protection + Dependabot malware alerts.**  All enabled at the repo
   level via GitHub's Advanced Security settings.  Researchers can
@@ -1577,6 +1589,15 @@ tied to passing tests even if one layer is bypassed.
      green for the exact commit. It polls briefly in case the tag was pushed
      before the on-main CI run finished, and fails closed (a missing /
      non-`success` / never-completing CI run blocks the publish).
+
+   A release cut by the GitLab.com leg is gated in its own pipeline and
+   by nothing else: its `gate` job checks that the tag is a release tag
+   and that its commit is on `main`, runs the PII guard with every
+   layer, the linter and the unit tier (and the demo tier for a demo
+   tag), and every other job waits for it.  It does not run the
+   integration, E2E or desktop tiers, and it does not ask anyone
+   whether that commit's CI passed — so for such a release, layer 1 is
+   what vouches for those tiers.
 
 **Residual risks (explicitly accepted).**  Layer 1 lives in GitHub
 branch-protection settings, which are not committed to the tree, and the
@@ -1642,7 +1663,7 @@ constrains the *application* (the container).
 | Banner / comment text not sanitised | Operator-submitted bug reports may leak banner content | Documented | Sanitiser is canonical-model-driven; banner text is parse-and-ignored.  See `BUG_REPORTING.md`; hand-redact banners before submission. |
 | DNS-name in an UNMODELLED host region | An FQDN inside a Tier-3 / banner / comment region the canonical model doesn't type as a host passes through verbatim | Documented (narrowed) | The modelled host fields (NTP / syslog / SNMP-trap / RADIUS) now redact an FQDN target to `host-N.example.test`; only hosts the model can't see (Tier-3 / banner text, itself parse-and-ignored) remain.  Hand-redact those before submission. |
 | Backup artifacts (`configs/`) stored plaintext | Fetched device configs contain device secrets (`$9$`/type-7/`$6$`, SNMP/RADIUS/IKE) written verbatim | Yes (deliberate) | A backup must be the real, complete, diffable config; recommended at-rest control is an OS-encrypted volume (covers `configs/` + the key in one layer; offline-threat only).  See "Credential Storage → Backup artifacts" |
-| A RADIUS key stored in a platform's own form | An IOS-XE `key 7` / `key 6`, an EOS `key 7`, an AOS-S `encrypted-key` or a FortiOS `ENC` secret is not decoded: onto another platform the server is written with no key and a review line, and the job still says `completed`.  A plaintext secret that begins with one of the envelopes the parsers put on such a form (`iosxe:`, `eos:`, `aoss:`, `fortios:`) is read as that form | Documented | Refusing keeps the server where the operator can see and finish it, and writes no secret that authenticates nobody.  Cisco type 7 could be decoded and is not; whether EOS type 7 is Cisco's is not established (`netcanon/migration/_radius_secrets.py`) |
+| A RADIUS key stored in a platform's own form | An IOS-XE `key 7` / `key 6`, an EOS `key 7`, an AOS-S `encrypted-key` or a FortiOS `ENC` secret is not decoded: onto another platform the server is written with no key and a review line, and the job is `partial`.  A plaintext secret that begins with one of the envelopes the parsers put on such a form (`iosxe:`, `eos:`, `aoss:`, `fortios:`) is read as that form | Documented | Refusing keeps the server where the operator can see and finish it, and writes no secret that authenticates nobody.  Cisco type 7 could be decoded and is not; whether EOS type 7 is Cisco's is not established (`netcanon/migration/_radius_secrets.py`) |
 | Translation requests in flight are limited only under `small` | Every config limit is for one request.  Under `small` (the public demo) one request that reads config text works at a time and 2 may wait; under `standard`, `large` and `unlimited` several large ones at once multiply the memory, and nothing counts them.  Under `small` a request is also counted before its body is read and an answer nobody reads is let go at the request's deadline; under the other sets every body is read and every answer kept.  Under every set nothing limits how many connections are opened and kept | Accepted | A deployment that takes text from people it does not trust puts a limit on connections, a memory limit that stops the worker and -- unless it runs `small` -- a limit on requests in flight, in front of the application.  See "Input Validation — Config Text" |
 | A renderer is not stopped by the request's deadline | The deadline is looked at by parsers.  A request whose time runs out in a renderer, a transform or one call into C runs to its end, and its job reads as any other | Accepted | A thread cannot be stopped from outside.  What bounds a renderer is the counts on the tree it is handed.  See "Input Validation — Config Text" |
 | The size of an answer, and records no limit counts | A job's validation report grows with the memberships it reports (188 MB at the `standard` limit, to a target that reports each as unsupported); addresses are bounded only by the cap on the text, and static routes by `routes` as well | Documented | See "Input Validation — Config Text" |

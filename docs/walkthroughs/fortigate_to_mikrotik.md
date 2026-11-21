@@ -15,6 +15,8 @@ scope and you'll handle those separately.
 
 - `config system global / set hostname` → `/system identity`
 - `config system dns / set primary` → `/ip dns`
+- `config system global / set timezone` → `/system clock` (where the
+  FortiOS config states the zone by its tz-database name)
 - `config system interface / edit <port> / set ip <addr> <mask>`
   → `/interface ethernet` + `/ip address`
 - `config system dhcp server` → `/ip pool` + `/ip dhcp-server` on

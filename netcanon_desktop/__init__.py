@@ -4,8 +4,9 @@ Netcanon Desktop — Windows desktop shell for the Netcanon web application.
 This package wraps the ``netcanon`` FastAPI application in a native Windows
 desktop experience:
 
-* An embedded Edge/WebView2 window shows the full web UI.
-* A system tray icon provides Show and Quit actions when the window is hidden.
+* An embedded PySide6 ``QWebEngineView`` window shows the full web UI.
+* A system tray icon provides Show, Preferences, Open configs folder and
+  Quit when the window is hidden.
 * The Uvicorn HTTP server runs on a loopback port in a daemon thread.
 
 Entry point::

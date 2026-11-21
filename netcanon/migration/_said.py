@@ -4,8 +4,8 @@ A renderer writes a ``review:`` comment where it leaves a record out,
 or writes it otherwise than the tree holds it, for a reason of the
 target's own: a VRRP group of a protocol the target does not run, a
 trunk of every VLAN on a platform with no word for that, a VLAN
-interface with no port to ride on, an SNMP trap host given a community
-the source did not state.  The validation report is made from the tree
+interface with no port to ride on, an SNMP trap host with no community
+to send its traps with.  The validation report is made from the tree
 before the renderer decides, so it lists none of these, and a job
 whose only loss was such a line said ``completed`` (AGENTS.md: "a
 warning is not a status").

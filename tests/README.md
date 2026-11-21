@@ -1,6 +1,9 @@
 # Netcanon Test Suite
 
-Four-layer test infrastructure: **unit → integration → E2E → desktop**.
+Four-layer test infrastructure: **unit → integration → E2E → desktop**,
+plus `tests/demo/` (the public demo's own checks, run when a demo release
+is published rather than on every pull request) and `tests/support/`
+(helpers shared between tiers).
 
 ## Layout
 
@@ -26,9 +29,7 @@ tests/
 │   ├── api/                 API helper unit tests
 │   ├── audit/               Reconciler-internal unit tests
 │   └── migration/           Codec + canonical-layer unit tests
-│       └── codecs/          Per-vendor codec deep-dive units (arista_eos, aruba_aoss,
-│                            cisco_iosxe, cisco_iosxe_cli, fortigate_cli, juniper_junos,
-│                            mikrotik_routeros, opnsense)
+│       └── codecs/          Per-vendor codec deep-dive units, one directory per codec
 ├── integration/             API-level tests via FastAPI TestClient
 │   ├── conftest.py          TestClient fixture with mocked get_collector
 │   ├── test_definitions_api.py
@@ -43,7 +44,7 @@ tests/
 ├── e2e/                     Full browser tests via Playwright
 │   ├── conftest.py          Live Uvicorn server + Playwright base_url
 │   ├── helpers.py           Page-object helpers (NavBar, BackupFormPage, …)
-│   └── test_backup_flow.py
+│   └── test_*.py            One module per page or flow
 └── desktop/                 Desktop-shell unit tests (no display required)
     ├── conftest.py          mock_pyside6, mock_pystray, mock_generate_tray_image fixtures
     ├── test_app.py          DesktopApp orchestration and startup order
@@ -73,6 +74,11 @@ pytest tests/e2e -m e2e -v
 
 # Desktop tests (no display needed — PySide6/pystray fully mocked)
 pytest tests/desktop/ -v
+
+# Demo tier (the public demo's warden, bundle and documents).  Not part
+# of pull-request CI: run it by hand after touching README.md, site/,
+# frontend/, deploy/ or docs/DEMO_WHITEPAPER.md
+pytest tests/demo -q
 
 # Full suite with coverage
 pytest --cov=netcanon --cov-report=term-missing
@@ -228,6 +234,7 @@ migrate and sanitise pages paint it).
 | `integration` | API-level tests using `TestClient`, no real SSH |
 | `e2e`         | Full browser tests via Playwright against a live server |
 | `desktop`     | Desktop-shell tests (PySide6 / pystray fully mocked).  Deselect with `-m "not desktop"`. |
+| `demo_live`   | Ephemeral-demo proofs that need a running demo stack and a real Docker daemon.  Skipped unless `NETCANON_DEMO_SMOKE=1`, so they never run in PR CI — see [`tests/demo/test_live_stack_smoke.py`](demo/test_live_stack_smoke.py). |
 | `cross_mesh`  | Cross-codec translation matrix tests (category × source × target).  **Aggregate runtime under this marker must stay under 30 seconds** as the matrix grows; cases running >500ms each should get demoted to Layer A per-codec unit tests.  See [`tests/unit/migration/test_cross_mesh_overrides.py`](unit/migration/test_cross_mesh_overrides.py). |
 
 ## See also

@@ -21,6 +21,8 @@ silently dropping it.
 
 - `<hostname>` → `set system host-name`
 - `<dnsserver>` → `set system name-server`
+- `<timeservers>` → `set system ntp server`
+- `<timezone>` → `set system time-zone` (the tz-database name)
 - `<interfaces><lan><ipaddr>` / `<subnet>` → `set interfaces <name>
   unit 0 family inet address <ip>/<prefix>`
 - VLANs from `<vlans><vlan>` → `set vlans <name> vlan-id <id>`

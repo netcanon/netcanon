@@ -292,6 +292,6 @@ only via `resolve()`.
 
 ## See also
 
-- [`../ARCHITECTURE.md`](../ARCHITECTURE.md) — four-layer design (definitions feed both the backup collectors and the migration target-profile picker)
-- [`../netcanon/migration/codecs/README.md`](../netcanon/migration/codecs/README.md) — codec authorship guide (each codec consumes target-profile shape)
-- [`../netcanon/collectors/README.md`](../netcanon/collectors/README.md) — collector strategies a definition's `connection` block selects from
+- [`ARCHITECTURE.md`](../../../ARCHITECTURE.md) — four-layer design (definitions feed both the backup collectors and the migration target-profile picker)
+- [`netcanon/migration/codecs/README.md`](../../migration/codecs/README.md) — codec authorship guide (each codec consumes target-profile shape)
+- [`netcanon/collectors/README.md`](../../collectors/README.md) — collector strategies a definition's `connection` block selects from

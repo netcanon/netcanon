@@ -24,11 +24,12 @@ warden/shim live in [`demo/warden/`](../demo/warden/).
 cd deploy
 cp demo.env.example demo.env    # edit: CADDY_IMAGE=caddy:2, ACME_EMAIL=...
                                 #       SOCKET_PROXY_IMAGE=ghcr.io/tecnativa/docker-socket-proxy:v0.4.2
-                                #       NETCANON_INSTANCE_IMAGE=ghcr.io/netcanon/netcanon:0.6.3
+                                #       NETCANON_INSTANCE_IMAGE=ghcr.io/netcanon/netcanon:X.Y.Z
+                                #       (X.Y.Z: the tag in PINNED_PRODUCT_TAG, without its v)
                                 # socket-proxy must be v0.4.0+ — older tags render
                                 # haproxy.cfg outside the tmpfs and crash-loop
                                 # against the service's read-only rootfs.
-docker pull ghcr.io/netcanon/netcanon:0.6.3
+docker pull ghcr.io/netcanon/netcanon:X.Y.Z
 make dev-up
 ```
 

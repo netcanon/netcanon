@@ -12,10 +12,10 @@ matching `tests/unit/migration/test_<vendor>.py`.
 
 ## Shape of a codec
 
-Twelve codecs have shipped (see `RESULTS.md` for the authoritative
+The codecs that have shipped (see `RESULTS.md` for the authoritative
 roster): the Cisco family `cisco_iosxe_cli` / `cisco_iosxe` /
 `cisco_nxos` / `cisco_iosxr`, `arista_eos`, `aruba_aoss` / `aruba_aoscx`,
-`juniper_junos`, `vyos`, `opnsense`, `mikrotik_routeros`, and
+`dell_os10`, `juniper_junos`, `vyos`, `opnsense`, `mikrotik_routeros`, and
 `fortigate_cli` (plus `_mock`).  The first one you should copy is
 whichever vendor is closest in structure to yours:
 

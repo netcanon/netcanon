@@ -11,7 +11,7 @@ refuses -- in words an operator can act on -- past a limit.  It also
 carries the request's deadline, which the same places look at, and so
 does every parser's loop over the lines of a config.
 
-Four things:
+These things:
 
 * :class:`Limits` -- the numbers.  Four named sets ship
   (:data:`PROFILES`): ``small`` (the public demo), ``standard`` (the

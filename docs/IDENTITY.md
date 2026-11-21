@@ -172,7 +172,7 @@ above are; nothing has been published there yet.  Each leg publishes
 only while its forge's `RELEASE_LEG` variable is `on`.
 
 All distribution surfaces share the `netcanon` name (GHCR org,
-Docker Hub user, GitHub org, PyPI project).  Easy mnemonic for
+Docker Hub user, GitHub org, GitLab.com group, PyPI project).  Easy mnemonic for
 operators.
 
 ## Front doors

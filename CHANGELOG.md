@@ -717,7 +717,11 @@ timestamp if your timezone matters for an audit.
   job named `image` made the whole file invalid, so that every
   pipeline failed with no job in it).  The whitepaper's product-image
   line names the registry the bundle pins (`NETCANON_IMAGE_REF`)
-  instead of printing GHCR.  Guarded by `tests/unit/test_release_leg.py`
+  instead of printing GHCR.  The identity each image is verified
+  against is written out (`netcanon/netcanon`), not taken from the
+  pipeline that runs: a copy of the project with the switch on fails
+  its own verification rather than publishing under another name.
+  Guarded by `tests/unit/test_release_leg.py`
   and the GitLab cases of `tests/unit/test_docker_publish_signing_window.py`.
 
 - **OS10 reads and writes its management plane.**  An OS10 config's
@@ -8611,10 +8615,11 @@ timestamp if your timezone matters for an audit.
   and 3.5:1 in the dark, and the amber count on a section's header
   ("4 need a decision") is 4.2:1 in the light theme.  The chips on
   the strip are on the opaque surface and meet it.
-- **Model families cover two Aruba AOS-S series.**  Every other device is
-  declared through its target profile, as one device in the one state the
-  profile documents, with its ports in the profile's list order — which
-  the mapping plan flags as not checked against the faceplate.
+- **Model families do not cover every device.**  A device no shipped
+  family describes is declared through its target profile, as one device
+  in the one state the profile documents, with its ports in the profile's
+  list order — which the mapping plan flags as not checked against the
+  faceplate.
 - **A Catalyst source reports interfaces of modules that are not
   fitted.**  IOS-XE lists every network module's interfaces whichever one
   is installed; declared with one module, the rest come back as "not
@@ -8798,14 +8803,6 @@ timestamp if your timezone matters for an audit.
   there, or its name where it has none, so a VLAN with both loses its
   name; and read back, every VLAN is named after its device.  The
   job lists `/vlans/vlan/name` as a loss for each VLAN.
-- **A sub-interface onto OPNsense is not written as a VLAN device.**
-  Its zone names the port and its unit (`igb1.35`), which no `<vlan>`
-  of the output defines, and the VLAN the IOS XR parser makes of its
-  `encapsulation dot1q` tag is written as a device of its own,
-  `<parent>_vlan<id>` on a port the renderer picks -- on two IOS XR
-  captures `opt_mgmt`, the name the port translator gives a
-  management port, which is no device either.  The jobs are
-  `partial` for other reasons; nothing names this.
 - **A RouterOS port an operator named is not placed by its factory
   name onto another vendor.**  With no devices declared it is
   translated only by an entry of `port_rename_map`; the job lists it
@@ -8819,7 +8816,7 @@ timestamp if your timezone matters for an audit.
   were wrong.**  An `interface Null0` stanza is off-inventory, and a
   VRRP `track <object number>` is read as a port name and can be
   displaced.
-- **netcanon does not know whether a model has a management port.**
+- **A management port is paired only with a management port.**
   A source management port with no management port in the target
   model is always left for the operator to decide.
 - **Only port names are translated between models.**  An AOS-S config

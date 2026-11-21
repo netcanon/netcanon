@@ -112,8 +112,17 @@ pytest tests/e2e           # ~5min; full browser via Playwright
 pytest tests/desktop       # ~30s; desktop shell with mocked PySide6
 ```
 
-The unit + integration tiers run in CI on every PR.  Local pre-commit
+All four tiers run in CI on every PR.  Local pre-commit
 hooks should catch most issues before push.
+
+The workflows ask for their runners, and for two tool settings,
+through repository variables (`NETCANON_RUNS_ON`,
+`NETCANON_LIGHT_RUNS_ON`, `NETCANON_DOCKER_RUNS_ON`,
+`NETCANON_TRIVY_CACHE`, `NETCANON_ZIZMOR_ONLINE`,
+`NETCANON_ZIZMOR_ADVANCED_SECURITY`).  Unset, every job runs on
+`ubuntu-latest` with the defaults; a copy of the repository whose
+runners differ sets them.  The comment at the top of
+`.github/workflows/ci.yml` says what each is for.
 
 ## Doc-sync discipline
 

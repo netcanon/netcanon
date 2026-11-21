@@ -369,10 +369,12 @@ across vendors.  Full per-codec matrix is in
   `set system syslog host <ip>`), `cisco_nxos` (`logging server
   <ip>`), `dell_os10` (`logging server <host>`), `cisco_iosxr`
   and `aruba_aoss` (bare `logging <ip>`), while `timezone` is wired on
-  no codec — check the per-codec matrices in
-  [`docs/CAPABILITIES.md`](docs/CAPABILITIES.md), and note that where a
-  codec doesn't wire a field the source-side value is currently dropped
-  without a banner.
+  `juniper_junos`, `vyos`, `opnsense`, `mikrotik_routeros` and
+  `fortigate_cli`, by its tz-database name — check the per-codec
+  matrices in [`docs/CAPABILITIES.md`](docs/CAPABILITIES.md).  Where a
+  codec doesn't wire one of these two fields it declares the path
+  unsupported, so the source-side value is dropped and the drop is
+  reported.
 * **Tier 2 — translatable with caveats.**  SNMP (incl. SNMPv3 USM),
   LAGs, local users, RADIUS, DHCP server pools, VXLAN VNIs, EVPN
   type-5 routes, routing instances / VRFs, Junos `apply-groups`.

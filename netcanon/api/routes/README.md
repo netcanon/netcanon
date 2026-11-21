@@ -26,7 +26,7 @@ inner layers.
 
 | File | Mount prefix | Concern |
 |---|---|---|
-| `backups.py` | `/api/v1/backups` | Device backup orchestration via `BackgroundTasks`; job creation + polling |
+| `backups.py` | `/api/v1/backups` | Device backup orchestration on a dedicated executor (`backup_runner.submit_backup_job`); job creation + polling |
 | `configs.py` | `/api/v1/configs` | Stored config CRUD + plain-text viewer + open-in-editor (desktop only) |
 | `definitions.py` | `/api/v1/definitions` | Vendor definition browsing + `POST /reload` |
 | `device_profiles.py` | `/api/v1/devices` | Device-class metadata (saved connection profiles) |
@@ -68,23 +68,23 @@ define inline schemas in route files — they should be importable
 from tests and from the service layer.  When a route needs a new
 shape, add it to `netcanon/models/` and import it.
 
-### `BackgroundTasks` rule
+### Background-job rule
 
 `POST /api/v1/backups` returns a `BackupJob` with status `pending`
-**immediately**, before the background task has run.  To read the
-final state, GET the job by ID:
+**immediately**; the job runs on a dedicated executor
+(`backup_runner.submit_backup_job`), not before the response — under
+`TestClient` too.  To read the final state, poll the job by ID until
+its status is terminal:
 
 ```python
 resp = client.post("/api/v1/backups", json={...})
-job_id = resp.json()["id"]
-final = client.get(f"/api/v1/backups/{job_id}").json()
+final = wait_for_job(client, resp.json()["id"])   # tests/conftest.py
 ```
 
 This is a **Hard Rule** in `AGENTS.md`: never assert on the POST
-response body for final job state.  Under `TestClient`, background
-tasks are executed before the response returns, so the GET reflects
-the completed state — but the POST body itself is serialised before
-that runs.
+response body for final job state, and never assume one GET is late
+enough.  The integration `client` fixture waits after a backups POST
+for you.
 
 ### Mock-point for backup tests
 
@@ -217,7 +217,7 @@ handlers.  **Never change them**; add new functions instead.
 - `POST /api/v1/backups` response shape — the entire test tier
   assumes the synchronous response is `pending` and that final
   state comes from a follow-up GET.  Changing this would silently
-  break the BackgroundTasks timing convention.
+  break the pending-then-poll convention.
 
 If you need different behaviour, ship a NEW endpoint or a NEW
 function alongside the frozen one.

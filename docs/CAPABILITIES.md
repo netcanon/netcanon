@@ -1545,7 +1545,8 @@ in rendered output find every such site.
       ; radius-server host 192.0.2.10 -- review: the source device stored this shared secret in its own encoded form (Cisco IOS-XE type 7), which is not carried to Aruba AOS-S; re-enter the secret manually
 
   The secret is not decoded (Cisco type 7 could be, and is not), and the
-  job still says `completed`: the review line is where it is said.
+  job is `partial`: a credential the target cannot carry holds the job,
+  and the review line says which.
 
 * **Aruba AOS-S DHCP pool review lines**
   ([`aruba_aoss/dhcp_pools.py`](../netcanon/migration/codecs/aruba_aoss/dhcp_pools.py)).
@@ -3515,7 +3516,7 @@ matter; the matrix is honest about both.
   Cisco's rule; Juniper states it as a requirement to receive, for
   the ELS grammar this codec writes; for EOS it is not established.
   The sentences are in the
-  [vendor reference](../vendor-references/cisco_iosxe_cli_to_juniper_junos/vlans.md#a-trunks-untagged-vlan-and-its-allowed-list-platform-by-platform).
+  [vendor reference](vendor-references/cisco_iosxe_cli_to_juniper_junos/vlans.md#a-trunks-untagged-vlan-and-its-allowed-list-platform-by-platform).
   These limits remain:
   * **A port that carries no VLAN untagged, on IOS-XE and NX-OS
     beside one that does.**  A trunk that states no native VLAN has

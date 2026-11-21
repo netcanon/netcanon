@@ -736,7 +736,7 @@ persisted under
 Moving to a different device (different hostname), different
 codec pair, or pressing Reset-all clears or scopes away saved
 state.  Version segments for source/target are omitted from the
-key today: all 12 parsers populate `CanonicalIntent.source_version`
+key today: the parsers populate `CanonicalIntent.source_version`
 now, but the ack key is not yet version-scoped (it would only matter
 once version-targeted rendering grows an operator-facing surface).
 
@@ -763,7 +763,7 @@ where rename overrides apply to the canonical tree but vanish
 from rendered output.
 
 **Current state:** every shipped bidirectional codec has the
-attribute empty EXCEPT `OpnSenseCodec` and `CiscoIOSXECodec` (the
+attribute empty EXCEPT `OPNsenseCodec` and `CiscoIOSXECodec` (the
 NETCONF Phase-0.5 stub), which each declare `frozenset({"snmpv3"})`
 because their parse + render paths don't yet round-trip that category
 (operators renaming SNMPv3 users on either of those codecs as the

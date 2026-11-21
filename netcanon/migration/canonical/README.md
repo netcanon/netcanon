@@ -62,14 +62,7 @@ lives entirely in `../codecs/`.
 | `snmpv3_user_names.py` | SNMPv3 USM user names | `build_snmpv3_user_rename_transform(rename_map)` |
 
 Each module exposes a `<Category>RenameResult` pydantic model alongside
-its factory; the pipeline collects these into a `RenameOutcomes`
-container before returning.
-
-**Loader (stub)**
-
-| File | Role |
-|---|---|
-| `loader.py` | Phase-0.5 placeholder for the libyang context loader.  Both `get_libyang_context()` and `validate_against_canonical()` raise `NotImplementedError` with a pointer to the roadmap.  Do not call from production code. |
+its factory.
 
 ---
 

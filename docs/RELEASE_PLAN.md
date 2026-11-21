@@ -145,14 +145,10 @@ that file.
   cooldown blocks.  Triage trail at
   [`docs/security-triage/2026-05-21/`](security-triage/).
 
-**Next (in flight):**
-
-* **v0.2.0 overlay-authoring + fixture corpus expansion** —
-  Wave A landing: 12 per-version overlay files +  8 new
-  real-capture fixtures.  Tracked in
-  [`docs/fixture-research-2015/README.md`](fixture-research-2015/README.md).
-* **v0.3.0+ Tier-D codecs** — NX-OS first, then IOS-XR.  Initial
-  scope at [`docs/v0.2.0-planning/03-nxos-codec/`](v0.2.0-planning/03-nxos-codec/).
+**Since v0.1.2:** see [`../CHANGELOG.md`](../CHANGELOG.md) — it is the
+shipping log; this block is not maintained past v0.1.2.  The work it
+listed as next (the v0.2.0 overlays and fixtures, the NX-OS and IOS XR
+codecs) has shipped.
 
 ---
 
