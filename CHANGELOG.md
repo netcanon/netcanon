@@ -1361,6 +1361,16 @@ timestamp if your timezone matters for an audit.
 
 ### Changed
 
+- **The short CI jobs ask for a small runner of their own.**  Lint,
+  the sdist and wheel build and the PII scan (`pii-guard.yml`) now
+  run on `vars.NETCANON_LIGHT_RUNS_ON`, and on `vars.NETCANON_RUNS_ON`
+  when it is unset, so nothing changes on GitHub.  A forge with a
+  small runner sets it, and those jobs stop waiting behind the test
+  matrix on the fast one; the test matrix, E2E and the desktop tests,
+  which install Qt, stay where they were.  The PII scan named
+  `ubuntu-latest` itself, so on a forge it now asks through the
+  variables too.  Guarded by `tests/unit/test_ci_runs_on.py`, whose
+  table of short jobs is held to the jobs that exist.
 - **Off GitHub, the demo's uptime probe runs only by hand.**  A forge
   that holds a copy of the repository runs `demo-uptime.yml` too, on
   shared CI runners: its cron was two jobs every fifteen minutes on a

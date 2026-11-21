@@ -31,7 +31,9 @@ permissions:
 jobs:
   scan-tracked-files:
     name: No leaked personal identifiers
-    runs-on: ubuntu-latest
+    # A short job: on a forge, the small runner (see the runner note in
+    # ci.yml); `ubuntu-latest` with the variables unset, as on GitHub.
+    runs-on: ${{ fromJSON(vars.NETCANON_LIGHT_RUNS_ON || vars.NETCANON_RUNS_ON || '"ubuntu-latest"') }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7.0.1

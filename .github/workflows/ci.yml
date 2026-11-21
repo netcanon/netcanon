@@ -27,18 +27,23 @@ permissions:
 # The runner each job asks for.  With the repository variables unset, as on
 # GitHub, every job asks for `ubuntu-latest`.  A forge whose runners differ
 # sets them, each to a label as a JSON string (`"fast"`) or a JSON list:
-# NETCANON_RUNS_ON for every job, since the test matrix does not fit its
-# `timeout-minutes` on a slow runner and with every job asking for
-# `ubuntu-latest` which runner it got was luck; NETCANON_DOCKER_RUNS_ON for
-# a job that runs Docker, which needs a runner that exposes it.  `fromJSON`
-# is the form Forgejo was seen to expand.  Leave both unset on GitHub: a
-# variable is not hidden, and naming a self-hosted runner there would run
-# pull requests from forks on that machine.  Guarded by
+# NETCANON_RUNS_ON for every job not named below, since the test matrix does
+# not fit its `timeout-minutes` on a slow runner and with every job asking
+# for `ubuntu-latest` which runner it got was luck; NETCANON_DOCKER_RUNS_ON
+# for a job that runs Docker, which needs a runner that exposes it; and
+# NETCANON_LIGHT_RUNS_ON for the short jobs that fit a small runner (lint,
+# the sdist and wheel build, and pii-guard.yml's scan), so that they do not
+# wait behind the test matrix on the fast one -- unset, they ask for
+# NETCANON_RUNS_ON, as before.  The desktop tests install Qt and stay on the
+# general variable until a small runner's time for them is known.
+# `fromJSON` is the form Forgejo was seen to expand.  Leave them unset on
+# GitHub: a variable is not hidden, and naming a self-hosted runner there
+# would run pull requests from forks on that machine.  Guarded by
 # tests/unit/test_ci_runs_on.py.
 jobs:
   lint:
     name: Lint (ruff)
-    runs-on: ${{ fromJSON(vars.NETCANON_RUNS_ON || '"ubuntu-latest"') }}
+    runs-on: ${{ fromJSON(vars.NETCANON_LIGHT_RUNS_ON || vars.NETCANON_RUNS_ON || '"ubuntu-latest"') }}
 
     steps:
       - uses: actions/checkout@v7.0.1
@@ -237,7 +242,7 @@ jobs:
 
   build-distribution:
     name: Build sdist + wheel
-    runs-on: ${{ fromJSON(vars.NETCANON_RUNS_ON || '"ubuntu-latest"') }}
+    runs-on: ${{ fromJSON(vars.NETCANON_LIGHT_RUNS_ON || vars.NETCANON_RUNS_ON || '"ubuntu-latest"') }}
 
     steps:
       - uses: actions/checkout@v7.0.1
