@@ -298,6 +298,30 @@ def test_the_uptime_probe_needs_no_secrets_or_third_party_actions():
     assert wf["permissions"] == {"contents": "read"}, "workflow-level permissions widened"
 
 
+def test_off_github_the_probe_runs_only_by_hand():
+    """Another forge that holds a copy of the repository runs its
+    workflows on shared CI runners.  There the cron was two jobs every
+    fifteen minutes on a tier that builds and tests, and the alert job --
+    which files a GitHub issue with `gh` and does nothing else -- failed
+    every run, while the demo answered: a monitor that is red while the
+    site is up teaches its reader to look away.
+
+    So off GitHub `liveness` skips the cron (a run started by hand still
+    probes) and `alert` does not run; on GitHub both run as before, and
+    `alert` still runs after a probe failed (`always()`), or an outage
+    would file no issue."""
+    wf = yaml.safe_load((REPO_ROOT / ".github/workflows/demo-uptime.yml").read_text(encoding="utf-8"))
+    probe = str(wf["jobs"]["liveness"].get("if", ""))
+    assert probe == "github.server_url == 'https://github.com' || github.event_name != 'schedule'", (
+        f"the liveness probe's cron is not limited to GitHub: {probe!r}"
+    )
+    gate = str(wf["jobs"]["alert"].get("if", ""))
+    assert "github.server_url == 'https://github.com'" in gate, (
+        f"the alert job runs off GitHub, where it has no gh and no issue to file: {gate!r}"
+    )
+    assert "always()" in gate, f"the alert job no longer runs after a probe failed: {gate!r}"
+
+
 def test_every_healthz_counter_is_documented():
     """`/healthz` is a published operator surface and the sampler writes every
     key in it to disk, so each counter is a claim about what we observe. An

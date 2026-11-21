@@ -15,7 +15,15 @@ name: Demo — uptime & synthetic probe
 # deployment posture rests on. It also lives in the repo, so the monitor goes
 # through the same PR review, zizmor scan and pinned-action discipline as the
 # thing it monitors. It uses NO third-party actions at all — curl, jq, openssl
-# and gh are all present on the runner.
+# and gh are all present on GitHub's runner, and the one job that needs gh
+# runs only on GitHub (see `alert`).
+#
+# ── On another forge ──────────────────────────────────────────────────────────
+# A forge that holds a copy of this repository runs its workflows too, and its
+# runners are shared CI machines, not a monitor: the cron there was two jobs
+# every fifteen minutes on a tier that builds and tests, with no one to alert.
+# Off GitHub the probe therefore runs only by hand (`liveness` skips the cron
+# there), and `alert` runs only on GitHub.
 #
 # ── Known limitations. Read these before trusting it ──────────────────────────
 # 1. THE CADENCE BELOW IS FICTION — measured on this workflow over its first 11
@@ -80,6 +88,9 @@ env:
 jobs:
   liveness:
     name: Liveness (read-only)
+    # Every trigger on GitHub; off GitHub, everything but the cron (see "On
+    # another forge" above).
+    if: github.server_url == 'https://github.com' || github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       # Read-only by construction: GETs only, so this tier mints no session and
@@ -189,7 +200,12 @@ jobs:
     # by definition. A healthy manual dispatch exercises auth, permissions and
     # the issue lookup for real, with no side effect (it prints "healthy" and
     # stops), so the path is provably working before it is needed.
-    if: always()
+    # Only on GitHub: the job files a GitHub issue with `gh` and does nothing
+    # else. Another forge that runs this file has no `gh` on its runner and no
+    # GitHub issue to file, and ungated the job failed every run there while
+    # the demo answered. There it is skipped, and a run started by hand is
+    # its own signal: red when a probe failed.
+    if: always() && github.server_url == 'https://github.com'
     runs-on: ubuntu-latest
     permissions:
       contents: read

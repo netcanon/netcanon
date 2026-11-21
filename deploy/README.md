@@ -237,6 +237,11 @@ one incident is one thread rather than one issue per probe. The alert step also
 runs on a manual dispatch: alerting is the least-exercised code in any monitor,
 so a healthy dispatch proves auth, permissions and the issue lookup work — with
 no side effect — rather than leaving the first real execution to an incident.
+The issue is a GitHub issue, so the alert job runs only on GitHub. Another
+forge that holds a copy of the repository runs its workflows on shared CI
+runners, so there the probe does not run on the cron at all: only a run
+started by hand probes, and its own status is the signal — red when a probe
+failed. Off GitHub, nothing watches the demo on a schedule.
 
 ⚠️⚠️ **The cron does not run on its cadence — measured on this workflow, over
 its first 11 hours.** It fires, and every run so far has succeeded, but GitHub

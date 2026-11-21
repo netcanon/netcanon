@@ -1361,6 +1361,17 @@ timestamp if your timezone matters for an audit.
 
 ### Changed
 
+- **Off GitHub, the demo's uptime probe runs only by hand.**  A forge
+  that holds a copy of the repository runs `demo-uptime.yml` too, on
+  shared CI runners: its cron was two jobs every fifteen minutes on a
+  tier that builds and tests, and the alert job -- which files or
+  closes a GitHub issue with `gh` and does nothing else -- failed every
+  run there while the demo answered.  The liveness job now runs `if:
+  github.server_url == 'https://github.com' || github.event_name !=
+  'schedule'`, and the alert job `if: always() && github.server_url ==
+  'https://github.com'`: off GitHub a run started by hand still probes,
+  and its own status is the signal; on GitHub nothing changes.  Guarded
+  by `tests/demo/test_demo_docs_truth.py`.
 - **The zizmor scan's online audits and upload follow variables.**
   `zizmor.yml` gives zizmor-action `online-audits` from
   `vars.NETCANON_ZIZMOR_ONLINE` and `advanced-security` from
