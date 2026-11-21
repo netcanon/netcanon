@@ -410,10 +410,12 @@ class TestTheProofs:
         named = 0
         for rel in ("SECURITY.md", "CHANGELOG.md", "deploy/README.md", "docs/demo-plan/04-container-hardening.md",
                     "docs/demo-plan/07-budget.md", "docs/demo-plan/08-testing-verification.md"):
-            # Only what this work wrote: the changelog's older entries name proofs of documents long gone.
+            # Only what this work wrote: the changelog's entries up to 0.7.7 name proofs of documents
+            # long gone.  The slice ends AT 0.7.7, not at the next heading: the work shipped in 0.8.0,
+            # and the heading that cut it emptied an "up to the next heading" slice.
             text = _read(rel)
             if rel == "CHANGELOG.md":
-                text = text[:text.index("\n## [", text.index("## [Unreleased]") + 1)]
+                text = text[text.index("## [Unreleased]"):text.index("\n## [0.7.7] - ")]
             for n in re.findall(r"`deploy/VERIFY\.md`,? proofs? (\d+)|[Pp]roofs? (1[4-9]|[2-9]\d)\b", text):
                 number = int(n[0] or n[1])
                 named += 1

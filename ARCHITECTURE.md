@@ -2405,6 +2405,13 @@ that have shipped:
   catalogue + overlay-priority synthesis for v0.2.0+ overlay
   authoring backlog.  See
   [`docs/fixture-research-2015/`](docs/fixture-research-2015/).
+- **v0.8.0 — a second release leg** — releases are built, signed and
+  published from GitLab.com (`.gitlab-ci.yml`): PyPI by Trusted
+  Publishing, the image on `registry.gitlab.com/netcanon/netcanon`
+  with a keyless cosign signature and an SBOM attestation, the Docker
+  Hub mirror, a GitLab Release.  Each leg publishes only while
+  its `RELEASE_LEG` variable is `on`.  No MSI is built on this leg
+  yet.  See [`SECURITY.md`](SECURITY.md) § "Supply-Chain Integrity".
 
 What's queued:
 - Opportunistic grammar-diversity fixtures (FortiGate multi-VDOM,

@@ -26,6 +26,8 @@ timestamp if your timezone matters for an audit.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-11-21
+
 ### Security
 
 - **A long quoted value no longer holds memory for each of its
