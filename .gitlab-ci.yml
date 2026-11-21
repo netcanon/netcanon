@@ -703,6 +703,13 @@ demo-bundle:
     # tests/demo/test_demo_docs_truth.py, SOCKET_PROXY_TMPFS_SAFE).
     SOCKET_PROXY_TAG: "ghcr.io/tecnativa/docker-socket-proxy:v0.4.2"
     CADDY_TAG: "docker.io/library/caddy:2"
+    # Each is copied into this project's registry, digest for digest, and
+    # the bundle pins the copy, so the demo host pulls nothing from
+    # ghcr.io or Docker Hub.  A copy is not a fork: its digest is the
+    # upstream image's, and every demo tag resolves the two tags above
+    # again, as it did before the copies.
+    SOCKET_PROXY_COPY: "$CI_REGISTRY_IMAGE/third-party/docker-socket-proxy"
+    CADDY_COPY: "$CI_REGISTRY_IMAGE/third-party/caddy"
   before_script:
     - *install_signing_tools
     - apk add --no-cache python3
@@ -723,11 +730,31 @@ demo-bundle:
       cosign verify "${CI_REGISTRY_IMAGE}@${product_digest}" \
         --certificate-identity "https://gitlab.com/netcanon/netcanon//.gitlab-ci.yml@refs/tags/${pinned}" \
         --certificate-oidc-issuer https://gitlab.com
-      socket_proxy_digest="$(docker buildx imagetools inspect "$SOCKET_PROXY_TAG" --format '{{json .Manifest}}' | jq -r '.digest')"
-      caddy_digest="$(docker buildx imagetools inspect "$CADDY_TAG" --format '{{json .Manifest}}' | jq -r '.digest')"
+      # The linux/amd64 image of each, by its own digest: the host is
+      # linux/amd64, as is every image this pipeline builds, and the
+      # caddy:2 index also holds two Windows images of over 2 GB each,
+      # which a copy of the whole index would move on every demo tag.
+      amd64_of() {
+        docker buildx imagetools inspect "$1" --format '{{json .Manifest}}' \
+          | jq -r '[.manifests[]? | select(.platform.os == "linux" and .platform.architecture == "amd64")] | if length == 1 then .[0].digest else "" end'
+      }
+      socket_proxy_digest="$(amd64_of "$SOCKET_PROXY_TAG")"
+      caddy_digest="$(amd64_of "$CADDY_TAG")"
       for d in "$socket_proxy_digest" "$caddy_digest"; do
         echo "$d" | grep -Eq '^sha256:[0-9a-f]{64}$' || { echo "ERROR: a third-party digest did not resolve"; exit 1; }
       done
+      # Copy each by its digest, under its upstream tag, and read the copy
+      # back: it is the upstream digest or the job stops (without
+      # --prefer-index=false one image is wrapped in a new index, whose
+      # digest is not the upstream one).  Nothing names a copy until the
+      # signed bundle does, and the bundle pins the digest.
+      copy_by_digest() {
+        docker buildx imagetools create --prefer-index=false --tag "$3:${1##*:}" "${1%:*}@$2"
+        copied="$(docker buildx imagetools inspect "$3:${1##*:}" --format '{{json .Manifest}}' | jq -r '.digest')"
+        [ "$copied" = "$2" ] || { echo "ERROR: $3:${1##*:} is ${copied}, not $2"; exit 1; }
+      }
+      copy_by_digest "$SOCKET_PROXY_TAG" "$socket_proxy_digest" "$SOCKET_PROXY_COPY"
+      copy_by_digest "$CADDY_TAG" "$caddy_digest" "$CADDY_COPY"
       printf 'PINNED=%s\nPRODUCT_DIGEST=%s\nSOCKET_PROXY_DIGEST=%s\nCADDY_DIGEST=%s\n' \
         "$pinned" "$product_digest" "$socket_proxy_digest" "$caddy_digest" > resolved.env
     - |
@@ -744,8 +771,8 @@ demo-bundle:
       NETCANON_INSTANCE_IMAGE=${CI_REGISTRY_IMAGE}@${PRODUCT_DIGEST}
       WARDEN_IMAGE=${DEMO_WARDEN_IMAGE}@${WARDEN_DIGEST}
       WARDEN_SHIM_IMAGE=${DEMO_SHIM_IMAGE}@${SHIM_DIGEST}
-      SOCKET_PROXY_IMAGE=ghcr.io/tecnativa/docker-socket-proxy@${SOCKET_PROXY_DIGEST}
-      CADDY_IMAGE=docker.io/library/caddy@${CADDY_DIGEST}
+      SOCKET_PROXY_IMAGE=${SOCKET_PROXY_COPY}@${SOCKET_PROXY_DIGEST}
+      CADDY_IMAGE=${CADDY_COPY}@${CADDY_DIGEST}
       ENVEOF
       cat > bundle/whitepaper-values.json <<JSONEOF
       {
@@ -756,9 +783,9 @@ demo-bundle:
         "WARDEN_IMAGE_DIGEST": "${WARDEN_DIGEST#sha256:}",
         "SHIM_IMAGE_REF": "${DEMO_SHIM_IMAGE}",
         "SHIM_IMAGE_DIGEST": "${SHIM_DIGEST#sha256:}",
-        "SOCKET_PROXY_IMAGE_REF": "ghcr.io/tecnativa/docker-socket-proxy",
+        "SOCKET_PROXY_IMAGE_REF": "${SOCKET_PROXY_COPY}",
         "SOCKET_PROXY_IMAGE_DIGEST": "${SOCKET_PROXY_DIGEST#sha256:}",
-        "CADDY_IMAGE_REF": "docker.io/library/caddy",
+        "CADDY_IMAGE_REF": "${CADDY_COPY}",
         "CADDY_IMAGE_DIGEST": "${CADDY_DIGEST#sha256:}",
         "COMPOSE_SHA256": "${compose_sha}"
       }

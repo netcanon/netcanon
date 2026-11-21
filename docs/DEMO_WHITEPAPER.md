@@ -168,6 +168,14 @@ compose sha256    : <COMPOSE_SHA256>
 deployed          : <DEPLOY_DATE>   hard TTL: 900s (15 min)   idle TTL: 600s (10 min)   instance cap (MAX_ACTIVE): 32
 ```
 
+On a bundle cut on GitLab.com the socket-proxy and Caddy references are copies in
+that project's registry (`registry.gitlab.com/netcanon/netcanon/third-party/`),
+made digest for digest from the linux/amd64 image of
+`ghcr.io/tecnativa/docker-socket-proxy` and of `docker.io/library/caddy` when
+the bundle is built. A digest names the image's bytes, so the digest above is
+that upstream image's: the host pulls neither from its upstream registry, and
+nothing in either image is ours.
+
 ## Residual risks, stated plainly
 
 ### Trusted Computing Base — the honest worst case

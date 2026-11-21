@@ -358,9 +358,10 @@ def test_the_coupling_check_fails_on_each_defect() -> None:
 #: until it is taken out.
 KNOWN_GITHUB_FETCHES = {
     "ghcr.io/tecnativa/docker-socket-proxy": (
-        "the demo bundle pins the socket proxy the GitHub leg pins, by the "
-        "reference that leg uses; resolving its digest needs ghcr.io before "
-        "the bundle is signed, and the demo host pulls it from there"
+        "the demo bundle copies the linux/amd64 image of the socket proxy "
+        "the GitHub leg pins into this project's registry, digest for "
+        "digest, before the bundle is signed; the copy reads ghcr.io, and "
+        "the demo host pulls the copy"
     ),
 }
 
@@ -879,6 +880,117 @@ def test_both_legs_fill_every_value_the_whitepaper_leaves_for_the_build() -> Non
     assert for_the_build <= github, sorted(for_the_build - github)
     assert for_the_build <= gitlab, sorted(for_the_build - gitlab)
     assert github == gitlab
+
+
+
+# ── The demo host pulls only from this project's registry ────────────────────
+
+#: The images this pipeline builds; every other image the bundle pins is a
+#: copy, and has to be made here.
+_BUILT_HERE = {"CI_REGISTRY_IMAGE", "DEMO_WARDEN_IMAGE", "DEMO_SHIM_IMAGE"}
+_PIN = re.compile(r"^\s*([A-Z0-9_]+_IMAGE)=(\S+)$", re.MULTILINE)
+_COPY_CALL = re.compile(r'^\s*copy_by_digest "\$[A-Z0-9_]+" "\$([a-z_]+)" "\$([A-Z0-9_]+)"$',
+                        re.MULTILINE)
+_ONE_PLATFORM = 'select(.platform.os == "linux" and .platform.architecture == "amd64")'
+_REF_VALUE = re.compile(r'^\s*"[A-Z0-9_]+_IMAGE_REF": "\$\{([A-Z0-9_]+)\}",?$', re.MULTILINE)
+
+
+def bundle_image_problems(doc: dict) -> list[str]:
+    """Each image ``demo.env`` pins is in this project's registry at a
+    digest; each one the pipeline does not build is copied there by a step
+    that reads the copy back and holds it to the upstream digest; and the
+    whitepaper names the same references ``demo.env`` pins.  A copy is of
+    one upstream image, linux/amd64, at that image's own digest: a copy of
+    the whole caddy:2 index would move two Windows images of over 2 GB."""
+    job = doc["demo-bundle"]
+    variables = {**doc["variables"], **(job.get("variables") or {})}
+    script = "\n".join(_items(job["script"]))
+    calls = _COPY_CALL.findall(script)
+    copied = {dst for _, dst in calls}
+    problems = []
+    for digest, _ in calls:
+        if not re.search(rf'^\s*{digest}="\$\(amd64_of "', script, re.MULTILINE):
+            problems.append(f"{digest} is not one platform's image")
+    one = re.search(r"amd64_of\(\) \{\n(.*?)\n\s*\}", script, re.DOTALL)
+    if calls and not (one and _ONE_PLATFORM in one.group(1) and "length == 1" in one.group(1)):
+        problems.append("amd64_of does not take the one linux/amd64 image")
+    for var in sorted(copied):
+        if not str(variables.get(var, "")).startswith("$CI_REGISTRY_IMAGE/third-party/"):
+            problems.append(f"{var} copies outside third-party/: {variables.get(var)}")
+    pinned = set()
+    pins = _PIN.findall(script)
+    if not pins:
+        problems.append("demo.env pins no image")
+    for key, value in pins:
+        m = re.fullmatch(r"\$\{([A-Z0-9_]+)\}@\$\{[A-Z0-9_]+\}", value)
+        if not m:
+            problems.append(f"{key} is not a reference at a digest: {value}")
+            continue
+        var = m.group(1)
+        pinned.add(var)
+        ref = "$CI_REGISTRY_IMAGE" if var == "CI_REGISTRY_IMAGE" else str(variables.get(var, ""))
+        if not ref.startswith("$CI_REGISTRY_IMAGE"):
+            problems.append(f"{key} is pulled from {ref or var}, not this project's registry")
+        elif var not in _BUILT_HERE and var not in copied:
+            problems.append(f"{key}: nothing copies {var}")
+    body = re.search(r"copy_by_digest\(\) \{\n(.*?)\n\s*\}", script, re.DOTALL)
+    if copied and not (body and "imagetools inspect" in body.group(1)
+                       and '[ "$copied" = "$2" ]' in body.group(1) and "exit 1" in body.group(1)):
+        problems.append("a copy is not read back and held to its digest")
+    if copied and not (body and "--prefer-index=false" in body.group(1)):
+        problems.append("a copy wraps its image in a new index")
+    named = set(_REF_VALUE.findall(script)) - {"CI_REGISTRY_IMAGE"}
+    for var in sorted(named - pinned):
+        problems.append(f"the whitepaper names {var}, which demo.env does not pin")
+    return problems
+
+
+def test_the_demo_host_pulls_only_from_this_projects_registry() -> None:
+    doc = _yaml(_GITLAB)
+    assert bundle_image_problems(doc) == []
+    script = "\n".join(_items(doc["demo-bundle"]["script"]))
+    assert len(_COPY_CALL.findall(script)) == 2, "a copy the check did not see"
+
+
+def _bundle_with(doc: dict, old: str, new: str, variables: dict | None = None) -> dict:
+    job = dict(doc["demo-bundle"])
+    items = _items(job["script"])
+    assert sum(old in item for item in items) == 1, old
+    job["script"] = [item.replace(old, new) for item in items]
+    if variables:
+        job["variables"] = {**job["variables"], **variables}
+    return {**doc, "demo-bundle": job}
+
+
+def test_the_registry_check_fails_on_each_defect() -> None:
+    doc = _yaml(_GITLAB)
+    upstream = _bundle_with(doc, "CADDY_IMAGE=${CADDY_COPY}@", "CADDY_IMAGE=${CADDY_COPY}@",
+                            {"CADDY_COPY": "docker.io/library/caddy"})
+    assert "CADDY_IMAGE is pulled from docker.io/library/caddy, not this project's registry" \
+        in bundle_image_problems(upstream)
+    literal = _bundle_with(doc, "CADDY_IMAGE=${CADDY_COPY}@",
+                           "CADDY_IMAGE=docker.io/library/caddy@")
+    assert any(p.startswith("CADDY_IMAGE is not a reference at a digest")
+               for p in bundle_image_problems(literal))
+    uncopied = _bundle_with(doc, 'copy_by_digest "$CADDY_TAG" "$caddy_digest" "$CADDY_COPY"', "true")
+    assert "CADDY_IMAGE: nothing copies CADDY_COPY" in bundle_image_problems(uncopied)
+    unchecked = _bundle_with(doc, '[ "$copied" = "$2" ]', "true")
+    assert "a copy is not read back and held to its digest" in bundle_image_problems(unchecked)
+    over_ours = _bundle_with(doc, "CADDY_IMAGE=${CADDY_COPY}@", "CADDY_IMAGE=${CADDY_COPY}@",
+                             {"CADDY_COPY": "$CI_REGISTRY_IMAGE"})
+    assert "CADDY_COPY copies outside third-party/: $CI_REGISTRY_IMAGE" \
+        in bundle_image_problems(over_ours)
+    whole = _bundle_with(doc, 'caddy_digest="$(amd64_of "$CADDY_TAG")"',
+                         'caddy_digest="$(docker buildx imagetools inspect "$CADDY_TAG")"')
+    assert "caddy_digest is not one platform's image" in bundle_image_problems(whole)
+    any_platform = _bundle_with(doc, _ONE_PLATFORM, "select(.platform.os == \"linux\")")
+    assert "amd64_of does not take the one linux/amd64 image" in bundle_image_problems(any_platform)
+    wrapped = _bundle_with(doc, "create --prefer-index=false --tag", "create --tag")
+    assert "a copy wraps its image in a new index" in bundle_image_problems(wrapped)
+    elsewhere = _bundle_with(doc, '"CADDY_IMAGE_REF": "${CADDY_COPY}"',
+                             '"CADDY_IMAGE_REF": "${CADDY_TAG}"')
+    assert "the whitepaper names CADDY_TAG, which demo.env does not pin" \
+        in bundle_image_problems(elsewhere)
 
 
 # ── The documents print both identities ──────────────────────────────────────

@@ -1626,6 +1626,7 @@ re-run CI on that ref first).  See blind-audit `3ec11f3` (T0-4).
 | PyPI — `pip install netcanon` | n/a | ✅ Trusted Publishing (OIDC) | n/a |
 | GitLab.com leg — `registry.gitlab.com/netcanon/netcanon` (from 0.8.0) | ✅ built by that leg (its own digest) | ✅ keyless via Sigstore + GitLab.com OIDC | ✅ SPDX JSON via syft |
 | GitLab.com leg — release files in the project's generic package registry (from 0.8.0) | n/a | ❌ unsigned (no MSI is built on this leg yet; on GitHub it is not code-signed); the demo bundle's `SHA256SUMS` is signed | n/a |
+| GitLab.com leg — `registry.gitlab.com/netcanon/netcanon/third-party/` (the demo stack's socket proxy and Caddy; not ours) | ✅ the upstream linux/amd64 image's digest, copied by the `demo-bundle` job and read back against it | ❌ not signed by this project; the signed demo bundle pins each by digest | n/a |
 
 Docker Hub is a convenience mirror: the same digest as the releasing
 leg's registry, with no signature and no attestation there.  Up to

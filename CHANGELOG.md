@@ -691,7 +691,11 @@ timestamp if your timezone matters for an audit.
   OIDC identity, with an SPDX SBOM attested, and -- when the project
   holds a Docker Hub token -- the signed digest copied to the Docker
   Hub mirror, unsigned there as from GitHub; the demo bundle with its
-  `SHA256SUMS` signed; a
+  `SHA256SUMS` signed, and the two third-party images the demo
+  stack runs (the socket proxy and Caddy, their linux/amd64
+  images) copied into that project's registry digest for digest,
+  so the demo host pulls
+  nothing from ghcr.io or Docker Hub; a
   GitLab Release whose files are in the generic package registry; and
   the landing page on GitLab Pages.  It builds everything it signs from
   the tag, and it gates itself (lint, the unit tests, the PII guard

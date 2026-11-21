@@ -404,6 +404,14 @@ def test_the_gitlab_scan_check_fails_on_each_defect() -> None:
 # afterwards.
 _COPY_MARKER = "imagetools create"
 _SIGNED_DIGEST = '"${CI_REGISTRY_IMAGE}@${IMAGE_DIGEST}"'
+# A copy INTO this project's registry of an image it does not build -- the
+# demo stack's socket proxy and Caddy, by `demo-bundle` -- is no copy of a
+# release: nothing of ours is in it and nothing here signs it.  It is told
+# apart by its one line, and `bundle_image_problems` in test_release_leg.py
+# holds it to the upstream digest and to `third-party/`.  Any other form of
+# copy is held to the rules below.
+_THIRD_PARTY_COPY = ('docker buildx imagetools create --prefer-index=false '
+                     '--tag "$3:${1##*:}" "${1%:*}@$2"')
 
 
 def gitlab_copy_problems(doc: dict) -> list[str]:
@@ -414,7 +422,7 @@ def gitlab_copy_problems(doc: dict) -> list[str]:
             continue
         lines = [ln.strip() for item in _items(job.get("script")) + _items(job.get("before_script"))
                  for ln in item.splitlines()]
-        copies = [i for i, ln in enumerate(lines) if _COPY_MARKER in ln]
+        copies = [i for i, ln in enumerate(lines) if _COPY_MARKER in ln and ln != _THIRD_PARTY_COPY]
         if not copies:
             continue
         needs = [n.get("job") if isinstance(n, dict) else n for n in job.get("needs") or []]
@@ -460,3 +468,12 @@ def test_the_gitlab_copy_check_fails_on_each_defect(change: dict, expected: str)
     assert gitlab_copy_problems({"c": _GOOD_COPY}) == []
     problems = gitlab_copy_problems({"c": {**_GOOD_COPY, **change}})
     assert any(expected in p for p in problems), problems
+
+
+def test_a_third_party_copy_is_told_apart_by_its_one_line() -> None:
+    script = "\n".join(_items(_gitlab_doc()["demo-bundle"]["script"]))
+    assert _THIRD_PARTY_COPY in [ln.strip() for ln in script.splitlines()]
+    job = {"needs": ["demo-images"], "script": [_THIRD_PARTY_COPY]}
+    assert gitlab_copy_problems({"c": job}) == []
+    loose = {"needs": ["demo-images"], "script": [_THIRD_PARTY_COPY.replace("@$2", ":latest")]}
+    assert any("without waiting" in p for p in gitlab_copy_problems({"c": loose}))

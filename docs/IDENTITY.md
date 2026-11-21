@@ -166,6 +166,7 @@ a new distribution path is added (or any of the URLs change):
 | Docker Hub (mirror) | `docker.io/netcanon/netcanon` | Same image bytes, from whichever leg releases; no signature / attestation there |
 | PyPI | `pip install netcanon` | Trusted Publishing via OIDC; no long-lived API token |
 | GitLab.com registry (signed; 0.8.0 and later) | `registry.gitlab.com/netcanon/netcanon`; release files in that project's generic package registry | Built and signed there (`.gitlab-ci.yml`, on a dedicated project runner): cosign keyless under GitLab.com OIDC + syft SBOM attestation; publishes to the same PyPI project; no MSI until there is a Windows release runner |
+| GitLab.com registry, `third-party/` (not ours) | `registry.gitlab.com/netcanon/netcanon/third-party/docker-socket-proxy`, `registry.gitlab.com/netcanon/netcanon/third-party/caddy` | Copies of the linux/amd64 images the demo stack runs, made digest for digest from upstream by the `demo-bundle` job at a demo tag and read back against that digest; not signed by this project; the signed demo bundle pins each by its digest, which is the upstream image's |
 
 The GitLab.com group `netcanon` is the project's own, as the names
 above are.  Each leg publishes
