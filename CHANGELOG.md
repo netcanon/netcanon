@@ -1695,6 +1695,18 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A cost test times the code it is for, not an expansion the
+  limits allow.**  The text that times the OPNsense renderer's walk
+  over VLANs, LAGs and their members wrote its port-channels as
+  trunks with no allowed list, which on IOS-XE carry every VLAN: the
+  tree held every VLAN on every trunk, the square of the units, and
+  a slower runner read that as the defect the test looks for.  Each
+  trunk now names one VLAN, and every timed translation text is held
+  to a tree whose interfaces, VLANs, LAGs, allowed ids and
+  memberships each grow as its units do, with a control that fails
+  the old text (`tests/unit/test_untrusted_text_cost.py`).  No
+  product code changed.
+
 - **An E2E test reads the row that is drawn, not the one it first
   found.**  The rename table is drawn anew a frame or two after an
   Apply's plan comes back, and `tests/e2e/drawn.py` measured an

@@ -2333,11 +2333,20 @@ def _iosxe_vlans_and_lags(count: int) -> str:
     """As many VLANs as port-channels as member ports.  To find the
     parent of each VLAN the OPNsense renderer walked every interface
     for every LAG, and again for every member: three kinds that grow
-    together, and 400 of each took twelve seconds."""
+    together, and 400 of each took twelve seconds.
+
+    Each port-channel names one VLAN.  A trunk that states no list
+    carries every VLAN on IOS-XE, so with none stated the tree held
+    every VLAN on every trunk -- the square of ``count`` -- and the
+    test timed that expansion, which is meant, and not the renderer:
+    a slower runner read it as the defect it is here to find."""
     return _config(
         "hostname sw", "!",
         *(line for v in range(count) for line in (f"vlan {v % 4000 + 2}", f" name v{v}", "!")),
-        *(line for k in range(1, count + 1) for line in (f"interface Port-channel{k}", " switchport mode trunk", "!")),
+        *(line for k in range(1, count + 1) for line in (
+            f"interface Port-channel{k}", " switchport mode trunk",
+            f" switchport trunk allowed vlan {(k - 1) % 4000 + 2}", "!",
+        )),
         *(line for k in range(1, count + 1)
           for line in (f"interface GigabitEthernet1/0/{k}", f" channel-group {k} mode active", "!")),
     )
@@ -2404,6 +2413,56 @@ class TestATranslationFitsWhatItIsGiven:
         for title, (read, _small, make, made) in TRANSLATIONS.items():
             job = read(make(40))
             assert job.rendered and made(job) >= 40, title
+
+    @pytest.mark.parametrize("title", sorted(TRANSLATIONS))
+    def test_each_text_makes_a_tree_that_grows_as_it_does(self, title: str) -> None:
+        """A text whose tree grows as the square of its units is timed
+        for the expansion, which the limits count and allow, and not
+        for the code it is written for: where the rest is quick the
+        step still looks gentle, and on a slower machine it does not."""
+        _read, small, make, _made = TRANSLATIONS[title]
+        source = re.match(r"[a-z0-9_]+", title).group(0)
+        kind, grows = _tree_growth(source, make, small)
+        assert grows <= _TREE_STEEP, f"{title}: its {kind} grow {grows:.1f} times for 4 times the units"
+
+    def test_the_tree_check_fails_a_text_that_expands(self) -> None:
+        """The text this table held before its trunks named a VLAN."""
+        def no_list(count: int) -> str:
+            return _iosxe_vlans_and_lags(count).replace(" switchport trunk allowed vlan ", " description ")
+
+        assert "allowed" not in no_list(4)
+        kind, grows = _tree_growth("cisco_iosxe_cli", no_list, 100)
+        assert kind == "memberships" and grows > _TREE_STEEP, (kind, grows)
+
+
+#: Four times the units makes about four times the tree; past this a
+#: text expands, and what is timed is the expansion.
+_TREE_STEEP = 6.0
+
+
+def _tree_counts(tree: Any) -> dict[str, int]:
+    """What a tree holds, kind by kind, as the limits count it.  Each
+    kind is judged alone: a trunk of every VLAN holds 4,094 ids, which
+    grow as the trunks do and would hide a square beside them."""
+    interfaces = list(getattr(tree, "interfaces", None) or [])
+    vlans = list(getattr(tree, "vlans", None) or [])
+    lags = list(getattr(tree, "lags", None) or [])
+    return {
+        "interfaces": len(interfaces),
+        "VLANs": len(vlans),
+        "LAGs": len(lags),
+        "allowed ids": sum(len(i.trunk_allowed_vlans) for i in interfaces),
+        "memberships": sum(len(v.tagged_ports) + len(v.untagged_ports) for v in vlans)
+        + sum(len(lag.members) for lag in lags),
+    }
+
+
+def _tree_growth(source: str, make: Callable[[int], str], small: int) -> tuple[str, float]:
+    """The kind that grows most for four times the units, and by how
+    many times."""
+    parse = get_codec(source).parse
+    low, high = _tree_counts(parse(make(small))), _tree_counts(parse(make(4 * small)))
+    return max(((kind, high[kind] / max(1, low[kind])) for kind in low), key=lambda kv: kv[1])
 
 
 # ---------------------------------------------------------------------------
