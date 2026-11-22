@@ -41,8 +41,12 @@
 #   - CI/CD variables DOCKERHUB_USERNAME (plain) and DOCKERHUB_TOKEN
 #     (protected + masked) -- optional: with no token, nothing is copied
 #     to the Docker Hub mirror, as on the GitHub leg.
-#   - protected tags `v*` and `demo-v*`          (a protected variable reaches
-#     protected refs only)
+#   - protected tags `*`, `v*` and `demo-v*`     (a protected variable reaches
+#     protected refs only), each allowing Maintainers and the forge push
+#     mirror's deploy key; and protected branches `refs/tags/v*` and
+#     `refs/tags/demo-v*` allowing that key alone, since GitLab.com checks
+#     a deploy key's tag push against the branch rules too (SECURITY.md,
+#     "How a release tag reaches GitLab.com")
 #   - a PyPI Trusted Publisher for project `netcanon`: GitLab namespace
 #     `netcanon`, project `netcanon`, top-level pipeline file
 #     `.gitlab-ci.yml`, environment `pypi`

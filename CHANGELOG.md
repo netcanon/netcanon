@@ -32,11 +32,17 @@ timestamp if your timezone matters for an audit.
   mirror, and no runner but the project's own can take a release
   job.**  The GitLab.com project's instance and group runners are
   off.  SECURITY.md now says how a release tag gets to GitLab.com
-  and what holds it to the release gate: not the protected-tag
-  rule, which a write deploy key passes on GitLab.com's Free tier,
-  but a check of GitLab.com's `main` and release tags against what
-  the gate passed, which detects a tag made another way and does
-  not prevent it.
+  and what holds it to the release gate.  The mirror's deploy key
+  is allowed on the protected-tag rules and on two protected-branch
+  rules for the tag refs (`refs/tags/v*`, `refs/tags/demo-v*`),
+  since GitLab.com matches a deploy key's tag push against the
+  branch rules too, and the catch-all that protects every branch but
+  `main` would refuse it.  The tag rules name who may make a release
+  tag only while that key is the project's one deploy key: on
+  GitLab.com's Free tier a rule that lists one deploy key lets every
+  write deploy key through.  A check of GitLab.com's `main` and
+  release tags against what the gate passed detects a tag made
+  another way; it does not prevent it.
 
 ## [0.8.0] - 2026-11-21
 

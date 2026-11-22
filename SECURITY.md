@@ -1460,19 +1460,32 @@ provenance can verify each:
   after 0.8.0, a release tag is made on the project's own development
   forge, after that forge's release gate has passed the commit, and
   the forge's push mirror carries it to GitLab.com with the mirror's
-  deploy key; nobody pushes a release tag to GitLab.com by hand.  The
-  protected-tag rules for `v*` and `demo-v*` are not what decides who
-  can start a release: on GitLab.com's Free tier a deploy key with
-  write access creates a protected tag whatever the rule lists
-  (GitLab issue 384371, "Protected Tags Bypass Using Deploy Keys").
-  What the rules do hold is that a protected tag, once made, is moved
-  or deleted by no push.  A release is held to the gate by a check
-  that runs on a timer away from GitLab.com: it reads GitLab.com's
-  `main` and its release tags, and raises an alarm for any commit or
-  tag the gate did not pass.  It detects; it does not prevent -- a
-  tag made some other way publishes before the alarm is answered.  So
-  what a deploy key can push is kept small: every branch but `main`
-  is protected against every push.
+  deploy key; nobody pushes a release tag to GitLab.com by hand.  To
+  keep small what a deploy key can push, every branch on GitLab.com
+  but `main` is protected against every push (a catch-all rule `*`).
+  A push of a tag alone does not start the mirror's sync, so the
+  forge's operator starts it once the tag is made, and GitLab.com
+  then checks the push twice.  First, for a deploy key, its push
+  check matches the tag's full ref (`refs/tags/v0.8.1`) against the
+  protected-BRANCH rules, where the catch-all would refuse it: two
+  branch rules, `refs/tags/v*` and `refs/tags/demo-v*`, let the
+  mirror's key alone push those refs.  They also match a branch of
+  that literal name, which the mirror's key could therefore create;
+  no pipeline runs for a branch (`workflow:rules` starts one for a
+  release tag only).  Second, every protected-tag rule that matches
+  the tag must allow it: `*`, `v*` and `demo-v*` each allow
+  Maintainers and the mirror's key.  Those rules hold less than they
+  list: on GitLab.com's Free tier a rule that lists one deploy key
+  lets every deploy key of the project with write access through it
+  (GitLab issue 384371, "Protected Tags Bypass Using Deploy Keys"),
+  so they say who may create a release tag only while the mirror's
+  key is the project's one deploy key.  What they hold whatever the
+  keys are is that a protected tag, once made, is moved or deleted by
+  no push.  A release is held to the gate by a check that runs on a
+  timer away from GitLab.com: it reads GitLab.com's `main` and its
+  release tags, and raises an alarm for any commit or tag the gate
+  did not pass.  It detects; it does not prevent -- a tag made some
+  other way publishes before the alarm is answered.
 
 ### v0.1.2 supply-chain hardening
 
