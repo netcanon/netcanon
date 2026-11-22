@@ -1096,8 +1096,12 @@ The parsers' half: a body of text the device prints inside its config
 (a banner, a FortiOS quoted value of several lines -- a certificate, a
 replacement message) is read as text, ended where the vendor ends it,
 and never as lines of configuration; a body that does not end, or
-whose lines end where the device would not end them, is refused.  The
-vendor pages say where each platform ends one.
+whose lines end where the device would not end them, is refused, and
+so is an AOS-CX banner line that may or may not be the banner's end
+where the two readings put different lines in the configuration.  A
+line of an AOS-CX banner's text that is its delimiter alone is still
+read as the end, a known limitation.  The vendor pages say where each
+platform ends one.
 
 A number is read only where Python reads one
 (`netcanon/migration/_long_numbers.py`).  Python converts a string of

@@ -473,6 +473,18 @@ FORMS: dict[str, dict[str, tuple[str, tuple]]] = {
             "banner motd !\nWARNING! Authorised access only\nvlan 3998 ! here\nvlan 3997\n!\nvlan 3999\n",
             WITH_3999,
         ),
+        # Under `WARNING!` the delimiter alone: the end on one reading, a
+        # comment on the other, and the same lines are config on both.
+        "a line that ends with the delimiter, the delimiter alone under it": (
+            "banner motd !\nvlan 3998\nWARNING!\n!\nvlan 3999\n", WITH_3999,
+        ),
+        "the same with an empty line between them": (
+            "banner motd !\nvlan 3998\nWARNING!\n\n!\nvlan 3999\n", WITH_3999,
+        ),
+        # No later line ends with `!`, so the text cannot go on past it.
+        "the closing ! at the end of the last line, another banner after it": (
+            "banner motd !\nvlan 3998\nlast!\nbanner exec $\nvlan 3997\n$\nvlan 3999\n", WITH_3999,
+        ),
         "another delimiter": ("banner motd $\nvlan 3998\n$\nvlan 3999\n", WITH_3999),
         "a delimiter compared by its case": ("banner motd x\nX\nvlan 3998\nx\nvlan 3999\n", WITH_3999),
         "an empty banner": ("banner motd !\n!\nvlan 3999\n", WITH_3999),
@@ -786,6 +798,25 @@ REFUSED: dict[str, tuple[str, str, str, dict[str, int], str]] = {
         + AFTER["aruba_aoscx"],
         aoscx_parse.UNENDED_BODY_MESSAGE, {"line": 3}, "!",
     ),
+    # The line is the banner's end or a line of its text, and which
+    # decides whether the account is an account.
+    "aruba_aoscx: a line that ends with the delimiter, an account under it": (
+        "aruba_aoscx", HEAD["aruba_aoscx"] + "banner motd !\nWARNING!\n" + ACCOUNT["aruba_aoscx"] + "\n!\n"
+        + AFTER["aruba_aoscx"],
+        aoscx_parse.TWO_READINGS_MESSAGE, {"line": 4}, "!",
+    ),
+    "aruba_aoscx: the same with empty lines under it": (
+        "aruba_aoscx", HEAD["aruba_aoscx"] + "banner motd !\nWARNING!\n\n\n" + ACCOUNT["aruba_aoscx"] + "\n!\n"
+        + AFTER["aruba_aoscx"],
+        aoscx_parse.TWO_READINGS_MESSAGE, {"line": 4}, "!",
+    ),
+    # As a switch can print a text typed with no line end after it: the
+    # comment further on is what leaves the two readings open.
+    "aruba_aoscx: a last line as printed, a comment further on": (
+        "aruba_aoscx", HEAD["aruba_aoscx"] + "banner motd !\nAccess prohibited!\nvlan 3998\n!\n"
+        + AFTER["aruba_aoscx"],
+        aoscx_parse.TWO_READINGS_MESSAGE, {"line": 4}, "!",
+    ),
     "aruba_aoscx: more than one character on the line that opens it": (
         "aruba_aoscx", HEAD["aruba_aoscx"] + "banner motd !Welcome!\nvlan 3999\n" + AFTER["aruba_aoscx"],
         aoscx_parse.MORE_ON_THE_OPENER_MESSAGE, {"line": 3}, "!",
@@ -932,6 +963,7 @@ def test_the_sentences_name_no_delimiter_and_say_what_to_paste() -> None:
     sentences = [
         ios_parse.UNENDED_BODY_MESSAGE, ios_parse.ORPHAN_MESSAGE, nxos_parse.UNENDED_BODY_MESSAGE,
         aoscx_parse.UNENDED_BODY_MESSAGE, aoscx_parse.MORE_ON_THE_OPENER_MESSAGE,
+        aoscx_parse.TWO_READINGS_MESSAGE,
         os10_parse.UNENDED_BODY_MESSAGE, os10_parse.MORE_ON_THE_OPENER_MESSAGE, os10_parse.ORPHAN_MESSAGE,
         aoss_parse.UNENDED_BODY_MESSAGE, aoss_parse.TEXT_AFTER_THE_END_MESSAGE, aoss_parse.ORPHAN_MESSAGE,
         xr_parse.UNENDED_BODY_MESSAGE, xr_parse.UNKNOWN_BANNER_MESSAGE, xr_parse.CARET_MESSAGE,
@@ -1467,7 +1499,7 @@ def test_the_case_checks_fail_when_a_delimiter_is_compared_without_its_case(
         lambda delimiter: lambda text, number: text.rstrip().lower().endswith(delimiter.lower()),
     )
     for codec in ("cisco_iosxe_cli", "aruba_aoscx"):
-        with pytest.raises(AssertionError):
+        with pytest.raises((AssertionError, ParseError)):
             _check_form(codec, "a delimiter compared by its case")
 
 
@@ -1476,10 +1508,61 @@ def test_the_aoscx_checks_fail_when_a_delimiter_anywhere_ends_a_banner(monkeypat
     after it on its line is the text's, and a banner such as ``WARNING!
     Authorised access only`` runs on past it."""
     monkeypatch.setattr(aoscx_parse, "_ends_at_the_end_of_a_line", _scanner.ends_anywhere)
-    with pytest.raises(AssertionError):
+    with pytest.raises((AssertionError, ParseError)):
         _check_form("aruba_aoscx", "the delimiter with text after it, in the text")
     with pytest.raises((AssertionError, pytest.fail.Exception)):
         _check_refused("aruba_aoscx: a banner whose delimiter has text after it, and no other")
+
+
+_TWO_READINGS = "aruba_aoscx: a line that ends with the delimiter, an account under it"
+
+
+def _check_two_readings_on_every_target() -> None:
+    text = REFUSED[_TWO_READINGS][1]
+    for target in list_public_codecs():
+        job = run_plan_with_checked_names(
+            get_codec("aruba_aoscx"), get_codec(target), text, port_rename_map={},
+        )
+        assert job.status.value == "failed", target
+        assert job.error == "parse failed: " + aoscx_parse.TWO_READINGS_MESSAGE.format(line=4), target
+        assert "intruder" not in (job.rendered or ""), target
+
+
+def test_aoscx_a_line_read_two_ways_reaches_no_target() -> None:
+    """Read as the banner's end, the account under ``WARNING!`` was in
+    the output of nearly every target, most of them in a job that said
+    ``completed``."""
+    _check_two_readings_on_every_target()
+
+
+def test_the_two_readings_check_fails_when_the_line_is_taken_for_the_end(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        aoscx_parse._LinesAfterABanner, "text_may_go_on", lambda self, number, delimiter: False,
+    )
+    with pytest.raises((AssertionError, pytest.fail.Exception)):
+        _check_refused(_TWO_READINGS)
+    with pytest.raises(AssertionError):
+        _check_two_readings_on_every_target()
+
+
+def test_aoscx_each_of_many_banners_is_asked_about_its_own_line() -> None:
+    """The cursor over the later lines only goes forward: a question for
+    a later banner is answered from that banner's own next line."""
+    banner = "banner motd !\nlast!\n\n!\n"
+    assert aoscx_parse.without_banner_bodies(banner * 50).count("last") == 0
+    with pytest.raises(ParseError) as refused:
+        aoscx_parse.without_banner_bodies(banner * 3 + "banner exec !\nlast!\nvlan 3998\n!\n")
+    assert refused.value.path == "line 14"
+
+
+def test_aoscx_known_limit_a_text_line_of_the_delimiter_alone_ends_the_banner() -> None:
+    """The form every banner is printed in: nothing tells such a line
+    of the text from the end, so what follows it is read as config.  A
+    known limitation, pinned so that closing it fails here."""
+    text = HEAD["aruba_aoscx"] + "banner motd !\nhello\n!\n" + ACCOUNT["aruba_aoscx"] + "\n!\n" + AFTER["aruba_aoscx"]
+    assert "intruder" in [user.name for user in _parse("aruba_aoscx", text).local_users]
 
 
 def test_the_macro_check_fails_when_an_at_sign_anywhere_ends_a_macro(monkeypatch: pytest.MonkeyPatch) -> None:

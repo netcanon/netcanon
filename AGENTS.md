@@ -1357,8 +1357,10 @@ tests use these exclusively — never CSS classes or element structure.  See
   can see -- AOS-S text after its quote, and the end a device printed
   left outside every body because the banner's own text held it
   (IOS-XE, AOS-S, OS10) -- and the rest is a stated limitation, not a
-  guarantee: a text that holds its end at the end of a line on AOS-CX,
-  or holds it and then opens another banner, ends there unseen; and
+  guarantee: a text that holds its end ALONE on a line on AOS-CX, or
+  holds it and then opens another banner, ends there unseen (on AOS-CX
+  a line with text before its end is refused wherever the two readings
+  of it put different lines in the configuration); and
   an IOS XR banner set through NETCONF can be printed with no end, and
   runs on over the configuration after it -- read by nothing, and
   counted in the banner's row, but not translated.  Where two readings

@@ -94,6 +94,7 @@ import logging
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from itertools import islice
 
 from ..._tier3_detection import (
     is_an_aoscx_section_line,
@@ -129,7 +130,7 @@ from .._helpers import (
     without_unread_tags,
 )
 from .._input_shape import detect_input_shape
-from .._scanner import Body, first_flat_stanza, scan_stanzas, without_text_bodies
+from .._scanner import Body, _lines, first_flat_stanza, scan_stanzas, without_text_bodies
 from ..base import ParseError
 from . import port_names as _port_names
 from .management_plane import read_management_plane
@@ -491,6 +492,19 @@ MORE_ON_THE_OPENER_MESSAGE = (
     "configuration goes on, cannot be told.  Paste the output of `show "
     "running-config` whole."
 )
+#: Said of a line of a banner that ends with the delimiter after text of
+#: its own, where more of the text could follow it
+#: (:meth:`_LinesAfterABanner.text_may_go_on`).
+TWO_READINGS_MESSAGE = (
+    "aruba_aoscx: line {line} is a line of a banner that ends with the "
+    "character that ends the banner, after text of its own, and a later "
+    "line ends with that character too.  The switch prints the end of a "
+    "banner that way, and a line of the banner's own text can read the "
+    "same, so the lines after line {line} are either configuration or "
+    "more of the banner, and the printout does not say which.  A banner "
+    "is not translated: remove the banner's lines from this text and "
+    "translate the rest."
+)
 
 #: Said of a text with no indentation whose stanzas have their bodies
 #: at the left margin (:func:`_refuse_a_flat_text`).  It quotes
@@ -531,7 +545,69 @@ def _ends_at_the_end_of_a_line(delimiter: str) -> Callable[[str, int], bool]:
     return ends
 
 
-def _opens_a_body(text: str, number: int) -> Body | None:
+class _LinesAfterABanner:
+    """What the lines of a text say about a banner's last line.
+
+    Nothing is read until a banner has a last line with text in front
+    of its delimiter, which most have not.  Then the text is read once
+    for the last line that ends with each character a banner opened
+    with, and once more, by a cursor that only goes forward, for the
+    line after each such last line.  No list of the lines is made.
+    """
+
+    def __init__(self, raw: str) -> None:
+        self._raw = raw
+        self._last_ending: dict[str, int] | None = None
+        self._cursor = iter(ticked(_lines(raw)))
+        self._read_to = 0
+
+    def _last_line_ending_with(self, delimiter: str) -> int:
+        if self._last_ending is None:
+            last: dict[str, int] = {}
+            opened: set[str] = set()
+            for number, (start, stop, _) in enumerate(ticked(_lines(self._raw)), 1):
+                line = self._raw[start:stop]
+                match = _OPENS_A_BANNER_RE.match(line)
+                if match is not None:
+                    opened.add(line[match.end():].rstrip())
+                kept = line.rstrip()
+                if kept and kept[-1] in opened:
+                    last[kept[-1]] = number
+            self._last_ending = last
+        return self._last_ending.get(delimiter, 0)
+
+    def _next_line_with_text(self, number: int) -> str | None:
+        """The first line after line *number* that is not empty, without
+        its white space.  A later question asks about a later line: the
+        banner this one is for ends at *number* or is refused."""
+        for _ in islice(self._cursor, number - self._read_to):
+            pass
+        self._read_to = max(self._read_to, number)
+        for start, stop, _ in self._cursor:
+            self._read_to += 1
+            following = self._raw[start:stop].strip()
+            if following:
+                return following
+        return None
+
+    def text_may_go_on(self, number: int, delimiter: str) -> bool:
+        """Whether the banner's text could go on past line *number*, a
+        line that ends with *delimiter* after text of its own, with
+        something else read as configuration if it does.
+
+        It cannot where no later line ends with the delimiter, since a
+        banner has an end.  And it makes no difference where the next
+        line that is not empty is the delimiter alone: that line is the
+        banner's end on the one reading, and on the other a comment
+        (under the usual ``!``) or the end of a text that held the
+        delimiter, and the configuration goes on after it on both.
+        """
+        if self._last_line_ending_with(delimiter) <= number:
+            return False
+        return self._next_line_with_text(number) != delimiter
+
+
+def _opens_a_body(text: str, number: int, after: _LinesAfterABanner) -> Body | None:
     """The banner *text* opens, or ``None`` (:func:`without_banner_bodies`)."""
     match = _OPENS_A_BANNER_RE.match(text)
     if match is None:
@@ -542,7 +618,16 @@ def _opens_a_body(text: str, number: int) -> Body | None:
             MORE_ON_THE_OPENER_MESSAGE.format(line=number),
             path=f"line {number}", snippet="",
         )
-    return Body(_ends_at_the_end_of_a_line(delimiter))
+    ends = _ends_at_the_end_of_a_line(delimiter)
+
+    def ends_on_every_reading(line: str, at: int) -> bool:
+        if not ends(line, at):
+            return False
+        if line.strip() != delimiter and after.text_may_go_on(at, delimiter):
+            raise ParseError(TWO_READINGS_MESSAGE.format(line=at), path=f"line {at}", snippet="")
+        return True
+
+    return Body(ends_on_every_reading)
 
 
 def without_banner_bodies(raw: str) -> str:
@@ -552,20 +637,30 @@ def without_banner_bodies(raw: str) -> str:
     A banner (:data:`_OPENS_A_BANNER_RE`) ends at the first later line
     that ends with its delimiter, white space after it allowed; the
     delimiter is compared by case, and one with text after it on its
-    line is the text's.  A banner whose text holds the delimiter at the
-    end of a line (``WARNING!``) ends there: nothing in the printout
-    tells that from the end, and since the delimiter is also the
-    comment mark, nor does the line the switch printed after the text
-    (a known limitation).  Not handled: a ``ta-certificate`` paste (its
-    lines are base64, which no reader takes).
+    line is the text's.  A line that ends with the delimiter after text
+    of its own (``WARNING!``) is printed for a banner's last line and
+    can be a line of its text, and nothing in the printout tells which.
+    Where the two readings would read other lines as configuration, it
+    is refused (:data:`TWO_READINGS_MESSAGE`).  Still read as the end,
+    with nothing to tell it from the printed one: a line of the text
+    that is the delimiter ALONE (a known limitation).  Not handled: a
+    ``ta-certificate`` paste (its lines are base64, which no reader
+    takes).
 
     Raises:
         ParseError: A banner has no end before the end of the text; its
-            line has more than one character after its type; or a line
-            of one ends in another character than a line feed.  Each
-            message names the line and quotes nothing of the text.
+            line has more than one character after its type; a line of
+            one ends with the delimiter and can be read two ways; or a
+            line of one ends in another character than a line feed.
+            Each message names the line and quotes nothing of the text.
     """
-    return without_text_bodies(raw, _opens_a_body, UNENDED_BODY_MESSAGE, codec="aruba_aoscx")
+    after = _LinesAfterABanner(raw)
+    return without_text_bodies(
+        raw,
+        lambda text, number: _opens_a_body(text, number, after),
+        UNENDED_BODY_MESSAGE,
+        codec="aruba_aoscx",
+    )
 
 
 def _refuse_a_flat_text(raw: str) -> None:

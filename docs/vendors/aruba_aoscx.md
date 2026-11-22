@@ -300,15 +300,26 @@ the text as it came.
   character that ends it (which the switch discards) runs on to a later
   line that ends with the character, or to that first refusal: the safe
   side.
-- **The known limit**: a banner whose text holds its delimiter at the
-  END of a line (`WARNING!` alone, under the usual `!`) ends there.
-  Nothing in the printout tells that line from the end -- and, since
-  `!` is also the comment mark, nor does the line the switch printed
-  after the text -- and the switch itself, loading the printout again,
-  would end the banner there too (inferred from HPE's input rule; HPE
-  says nothing of a banner in a loaded CLI file).  The lines after it
-  are then read as configuration (measured: an account line there is
-  an account on the target).
+- **A line that ends with the character after text of its own**
+  (`WARNING!`, under the usual `!`) is how the switch prints a last
+  line typed with no line end after it, and it can as well be a line
+  of the text: nothing in the printout tells which.  It is read as the
+  end where both readings come to the same: no later line ends with
+  the character, or the next line that is not empty is the character
+  alone.  Anywhere else it is refused in words, naming the line,
+  because the lines after it would be configuration on one reading
+  and the banner's text on the other.  Since `!` is also the comment
+  mark, most configs have a later line that ends with it, so a banner
+  printed this way is usually refused: remove its lines from the
+  paste, or retype the banner on the switch with its closing character
+  on a line of its own.
+- **The known limits**: a line of the text that is the character ALONE
+  ends the banner, since that is the form in which the switch prints
+  the end of nearly every banner, and the lines after it are read as
+  configuration (measured: an account line there is an account on the
+  target).  And a paste cut short before the banner's real end, with
+  no later line ending in the character, is read as ending at the last
+  line that does.
 - **Not handled**: a `ta-certificate` paste, up to its
   `END_OF_CERTIFICATE` line (its lines are base64, which no reader
   takes).

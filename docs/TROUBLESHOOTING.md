@@ -1662,6 +1662,15 @@ the text, nor the delimiter (which is yours).
   `show running-configuration`) has there, so where the banner's text
   ends cannot be told.  The text was typed or edited by hand: paste
   the device's own printout.
+- **`aruba_aoscx: line <n> is a line of a banner that ends with the
+  character that ends the banner ...`** -- the line has text and then
+  the banner's closing character, and a later line ends with that
+  character too.  The switch prints a banner's last line that way, and
+  a line of the banner's own text can read the same, so the lines
+  after it are either configuration or more of the banner.  A banner
+  is not translated: remove the banner's lines from the text you
+  paste.  To stop it recurring, retype the banner on the switch with
+  its closing character on a line of its own.
 - **`aruba_aoss: line <n> ends a banner, and has text after the
   double quote that ends it`** -- a double quote inside the banner's
   text ended it early, or the listing lost a line and the next quote is

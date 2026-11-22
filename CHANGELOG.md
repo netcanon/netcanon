@@ -28,6 +28,25 @@ timestamp if your timezone matters for an audit.
 
 ### Security
 
+- **An AOS-CX banner line that may or may not be the banner's end is
+  refused where the answer decides what is configuration.**  The
+  switch can print a banner's last line with the delimiter at its end,
+  and a line of the banner's text can read the same (`WARNING!` under
+  the usual `!`).  The parser took every such line for the end, so an
+  account line under it in the banner's text was written as an account
+  (measured over the public codecs: in the output of 12 of 13, and 8
+  of those jobs said `completed`).  Such a line is now refused in
+  words, naming the line and
+  quoting nothing, unless both readings put the same lines in the
+  configuration.  This refuses some real printouts: `!` is also the
+  comment mark, so a banner printed with its delimiter at the end of
+  its last line usually has a later line that ends the same way.  The
+  operator removes the banner's lines from the paste, and a banner is
+  not translated in any case.  Still open: a line of the text that is
+  the delimiter alone ends the banner, and a paste cut short before
+  the banner's real end is read as ending at the last line that holds
+  the delimiter at its end.
+
 - **A release tag reaches GitLab.com through the forge's push
   mirror, and no runner but the project's own can take a release
   job.**  The GitLab.com project's instance and group runners are
