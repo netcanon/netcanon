@@ -26,6 +26,18 @@ timestamp if your timezone matters for an audit.
 
 ## [Unreleased]
 
+### Security
+
+- **A release tag reaches GitLab.com through the forge's push
+  mirror, and no runner but the project's own can take a release
+  job.**  The GitLab.com project's instance and group runners are
+  off.  SECURITY.md now says how a release tag gets to GitLab.com
+  and what holds it to the release gate: not the protected-tag
+  rule, which a write deploy key passes on GitLab.com's Free tier,
+  but a check of GitLab.com's `main` and release tags against what
+  the gate passed, which detects a tag made another way and does
+  not prevent it.
+
 ## [0.8.0] - 2026-11-21
 
 ### Security

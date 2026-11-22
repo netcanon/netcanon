@@ -51,7 +51,7 @@
 #     privileged for docker:dind, with the `/certs/client` volume.  Every
 #     job asks for that tag (`default: tags`), so none runs on a
 #     GitLab-hosted runner or spends the group's compute minutes; the
-#     project's instance runners stay off.
+#     project's instance and group runners stay off.
 #   - cosign and syft at the versions pinned below, put once into this
 #     project's generic package registry as
 #     `cosign/<COSIGN_VERSION>/cosign-linux-amd64` and

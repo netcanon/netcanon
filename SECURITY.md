@@ -1444,7 +1444,11 @@ provenance can verify each:
   digest.  What it still fetches from a GitHub host is listed, with the
   reason, in `KNOWN_GITHUB_FETCHES`.  Every job runs on a dedicated
   project runner (tag `netcanon-release`, registered to that project
-  alone, protected refs only), never on a GitLab-hosted one.  While a
+  alone, protected refs only), never on a GitLab-hosted one: the
+  project's instance runners and group runners are both off (the
+  `netcanon` group allows no instance runners in any of its projects),
+  so no job, whatever its tags, can be taken by any runner but the
+  project's own.  While a
   job runs, that machine holds the PyPI upload token, the signing
   token and the registry logins, so it must be a VM of its own that
   runs no other project's jobs: the signature vouches for the pipeline
@@ -1452,6 +1456,23 @@ provenance can verify each:
   leg until there is a Windows release runner; its job is parked
   (`.build-msi`), its Python still nuget.org's `python` package, pinned
   by version and SHA-512.  Guarded by `tests/unit/test_release_leg.py`.
+- **How a release tag reaches GitLab.com.**  From the first release
+  after 0.8.0, a release tag is made on the project's own development
+  forge, after that forge's release gate has passed the commit, and
+  the forge's push mirror carries it to GitLab.com with the mirror's
+  deploy key; nobody pushes a release tag to GitLab.com by hand.  The
+  protected-tag rules for `v*` and `demo-v*` are not what decides who
+  can start a release: on GitLab.com's Free tier a deploy key with
+  write access creates a protected tag whatever the rule lists
+  (GitLab issue 384371, "Protected Tags Bypass Using Deploy Keys").
+  What the rules do hold is that a protected tag, once made, is moved
+  or deleted by no push.  A release is held to the gate by a check
+  that runs on a timer away from GitLab.com: it reads GitLab.com's
+  `main` and its release tags, and raises an alarm for any commit or
+  tag the gate did not pass.  It detects; it does not prevent -- a
+  tag made some other way publishes before the alarm is answered.  So
+  what a deploy key can push is kept small: every branch but `main`
+  is protected against every push.
 
 ### v0.1.2 supply-chain hardening
 
