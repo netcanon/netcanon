@@ -230,6 +230,9 @@ markers = [
 ]
 # -x: stop on first failure; --strict-markers: fail on unknown markers
 addopts = "-x --strict-markers -q"
+# A parametrised test over a list that came back empty (a fixture folder
+# that is not there) fails, where the default would skip it.
+empty_parameter_set_mark = "fail_at_collect"
 
 [tool.coverage.run]
 source = ["netcanon"]

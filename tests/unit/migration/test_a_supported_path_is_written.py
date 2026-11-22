@@ -602,13 +602,14 @@ def test_a_supported_path_comes_back(target: str, probe: str) -> None:
     )
 
 
-@pytest.mark.parametrize("pin", sorted(KNOWN_OPEN))
-def test_each_pin_is_still_open(pin: tuple[str, str]) -> None:
+def test_each_pin_is_still_open() -> None:
     """A pin is a path still called supported and still not read back:
-    the change that mends it, or declares it, takes the pin out."""
-    target, path = pin
-    assert get_codec(target).capabilities.classify(path) == "supported", pin
-    assert path in _not_written(target, _PIN_PROBE[pin]), pin
+    the change that mends it, or declares it, takes the pin out.  A loop
+    and not a parameter: this table is meant to reach empty."""
+    for pin in sorted(KNOWN_OPEN):
+        target, path = pin
+        assert get_codec(target).capabilities.classify(path) == "supported", pin
+        assert path in _not_written(target, _PIN_PROBE[pin]), pin
 
 
 def test_every_pin_names_its_probe() -> None:

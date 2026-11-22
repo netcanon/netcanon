@@ -132,10 +132,10 @@ jobs:
           pip install -e ".[dev]"
 
       - name: Run unit tests
-        run: pytest tests/unit -q --no-header
+        run: pytest tests/unit -q --no-header --pin-skips=unit
 
       - name: Run integration tests
-        run: pytest tests/integration -q --no-header
+        run: pytest tests/integration -q --no-header --pin-skips=integration
 
   e2e:
     name: E2E (Playwright)

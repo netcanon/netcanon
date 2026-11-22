@@ -67,6 +67,17 @@ timestamp if your timezone matters for an audit.
   workflow action (`github-token-required`) and proposes no action
   bump until one is added.
 
+### Tests
+
+- **A fixture folder that goes missing fails CI instead of skipping.**
+  A parametrised test over an empty list now fails at collection, and
+  the test job of `ci.yml` (unit and integration) and the GitLab
+  pipeline (unit) compare every skip with a committed table, by module
+  and reason (`--pin-skips`, `tests/allowed_skips.py`).  The publish
+  workflows do not pass the option.  A new reason, or a count that moved either
+  way, fails the run.  Two skips that depend on the git history may be
+  absent.
+
 ## [0.8.0] - 2026-11-21
 
 ### Security

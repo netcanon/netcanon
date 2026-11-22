@@ -24,6 +24,7 @@ from netcanon.config import Settings
 from netcanon.definitions import LIBRARY_DIR
 from netcanon.definitions.schema import DeviceDefinition
 from netcanon.models.device import DeviceTarget
+from tests.skip_pin import pytest_addoption, pytest_configure  # noqa: F401  (hooks of this conftest)
 
 # ---------------------------------------------------------------------------
 # Canned YAML strings written to tmp directories

@@ -452,6 +452,14 @@ with an instance's limits, by hand, and recorded in
 none of this shows: that the numbers are right for a device nobody
 here has a capture of.
 
+**A test that does not run is counted.**  A fixture folder that goes
+missing must not turn into a green run with fewer tests in it.  A
+parametrised test over an empty list fails at collection, and the test
+job of `ci.yml` (unit and integration) and the GitLab pipeline (unit)
+are held to a committed list of the skips each is allowed, by module
+and reason (`tests/allowed_skips.py`).
+A new reason, or a count that moves either way, fails the run.
+
 ### Layer 2: Integration tests
 
 `pytest tests/integration` — HTTP API surface via FastAPI

@@ -119,6 +119,25 @@ costs in the tree that is kept.  Those
 ceilings are several times what is measured, so one that fails means
 an entry has come to cost several times what it did.
 
+### A skip is pinned
+
+A test that skips fails nothing, so a fixture folder that goes missing
+would leave the run green with less of the product under test.  Two
+things stop that.  A parametrised test over a list that came back empty
+fails at collection (`empty_parameter_set_mark` in `pyproject.toml`); a
+table that is meant to reach empty is read in a loop, not as a
+parameter.  And the test job of `ci.yml` (unit and integration) and the
+GitLab pipeline (unit) run with `--pin-skips=<tier>`, which compares
+every skip with `tests/allowed_skips.py`, by module and reason, and
+fails on a new reason or a count that moved either way.  The publish
+workflows under `.github/workflows/` do not pass it.
+
+A skip that is meant goes in that table in the commit that adds it, and
+one that is mended comes out in the commit that mends it.  The option
+is for a whole tier on Linux: a partial run, or a run on Windows, skips
+other things and does not pass it.  Guarded by
+`tests/unit/test_skip_pin.py`.
+
 ## Test Isolation
 
 | Layer       | Isolation mechanism |
