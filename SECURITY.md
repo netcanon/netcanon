@@ -1586,7 +1586,9 @@ hardening.
   registry gives no publish time is held, never proposed early
   (`minimumReleaseAgeBehaviour: timestamp-required`).  A Docker digest
   update is timed by when its tag was last pushed to Docker Hub, so it
-  can wait longer than 7 days, never less.  This closes the
+  can wait longer than 7 days, never less.  A lookup that fails (an
+  anonymous Docker Hub request refused for its rate, say) proposes
+  nothing.  This closes the
   rare-but-real window where a briefly-hijacked release tag gets picked
   up automatically before the upstream maintainer notices.  Nothing
   merges without review.  Renovate reads what Dependabot read:
@@ -1594,7 +1596,10 @@ hardening.
     one PR.  A `>=` floor stays a floor, and an exact pin such as ruff's
     moves.
   - What a workflow `uses:`, weekly on Monday, in one PR.  It does not
-    touch a runner label or a setup action's `python-version`.
+    touch a runner label or a setup action's `python-version`.  Renovate
+    looks action versions up on github.com, which takes a github.com
+    token in its host rules: without one it skips every action
+    (`github-token-required`) and proposes no action bump.
   - The `FROM` lines of `Dockerfile`, monthly.  It does not touch the
     `# syntax=` line or `demo/`.
 
