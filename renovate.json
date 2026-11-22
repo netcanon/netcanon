@@ -1,0 +1,69 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "The policy .github/dependabot.yml held, carried over: SECURITY.md (Supply-Chain Integrity, 'Renovate cooldown') says what it promises, and tests/unit/test_renovate_policy.py holds the two together.",
+  "extends": ["config:recommended"],
+  "timezone": "Etc/UTC",
+  "enabledManagers": ["poetry", "github-actions", "dockerfile", "custom.regex"],
+  "minimumReleaseAge": "7 days",
+  "minimumReleaseAgeBehaviour": "timestamp-required",
+  "internalChecksFilter": "strict",
+  "prConcurrentLimit": 10,
+  "prHourlyLimit": 0,
+  "labels": ["dependencies"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The Python base image the release pipeline and the lock generator use. Tests hold each equal to the Dockerfile's base, so it moves in the Dockerfile's branch.",
+      "managerFilePatterns": ["/^\\.gitlab-ci\\.yml$/", "/^tools/gen_requirements_lock\\.sh$/"],
+      "matchStrings": [
+        "(?:PYTHON_IMAGE: |BASE=)\"(?<depName>python):(?<currentValue>[A-Za-z0-9][A-Za-z0-9._-]*)@(?<currentDigest>sha256:[a-f0-9]{64})\""
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "pip: pyproject.toml, which Renovate reads with its poetry manager. Weekly, on Monday. A >= floor stays a floor; an exact pin (ruff) moves.",
+      "matchManagers": ["poetry"],
+      "rangeStrategy": "replace",
+      "schedule": ["* * * * 1"],
+      "addLabels": ["python"]
+    },
+    {
+      "matchManagers": ["poetry"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "python-minor-and-patch"
+    },
+    {
+      "description": "github-actions: only what a workflow `uses:`, as Dependabot did. Not a runner label, a container or service image, or a setup action's input such as python-version.",
+      "matchManagers": ["github-actions"],
+      "enabled": false
+    },
+    {
+      "matchManagers": ["github-actions"],
+      "matchDepTypes": ["action", "workflow"],
+      "enabled": true,
+      "schedule": ["* * * * 1"],
+      "groupName": "actions-all",
+      "separateMajorMinor": false,
+      "addLabels": ["github-actions"]
+    },
+    {
+      "description": "docker: the FROM lines of the product Dockerfile, as Dependabot did. Not its `# syntax=` line, and not demo/.",
+      "matchManagers": ["dockerfile"],
+      "enabled": false
+    },
+    {
+      "matchManagers": ["dockerfile"],
+      "matchFileNames": ["Dockerfile"],
+      "matchDepTypes": ["stage", "final"],
+      "enabled": true
+    },
+    {
+      "description": "Docker images, monthly, on the 1st.",
+      "matchDatasources": ["docker"],
+      "schedule": ["* * 1 * *"],
+      "addLabels": ["docker"]
+    }
+  ]
+}

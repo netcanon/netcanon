@@ -6,9 +6,11 @@
 # ===========================================================================
 # Stage 1 — wheel builder
 # ===========================================================================
-# Base image pinned by digest (the multi-arch index for 3.14.6-slim-bookworm)
-# so the build is reproducible and not silently re-tagged upstream.  Dependabot's
-# docker ecosystem bumps both the tag and this digest together.
+# Base image pinned by digest (the multi-arch index for its tag) so the build
+# is reproducible and not silently re-tagged upstream.  Renovate (renovate.json)
+# bumps both the tag and this digest together, in one branch with the pins
+# tests hold equal to it (.gitlab-ci.yml's PYTHON_IMAGE, the lock generator's
+# BASE=).
 FROM python:3.14.7-slim-bookworm@sha256:9ab8d9c8514b44f90cf0029dd42fdd7e9e211e639c8b995304cc04568dee900f AS builder
 
 # build-essential lets cryptography / paramiko / pyyaml fall back to source

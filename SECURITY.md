@@ -1342,9 +1342,10 @@ Key dependencies and their security relevance:
 | `defusedxml` | Safe XML parsing for operator-uploaded input | Added v0.1.2. Drop-in replacement for `xml.etree.ElementTree.fromstring` at the OPNsense + Cisco IOS-XE NETCONF parse sites; rejects entity-bomb / billion-laughs / quadratic-blowup payloads.  Stdlib ET expands internal entities by default on Python 3.x (verified empirically on 3.14.4) — `defusedxml` closes that DoS class without altering legitimate-config behaviour |
 
 Run `pip-audit` or `safety check` regularly to detect known CVEs.
-Dependabot is also configured (`.github/dependabot.yml`) with a 7-day
-cooldown across every ecosystem it watches (pip / github-actions / docker) to
-let upstream yank windows close before bumps land automatically.
+Renovate, which runs on the forge, is configured (`renovate.json`) with a
+7-day cooldown across everything it watches (Python dependencies, workflow
+actions, the Docker base image) so that upstream yank windows close before a
+bump is proposed.  See "Renovate cooldown" under Supply-Chain Integrity.
 
 ---
 
@@ -1502,7 +1503,7 @@ hardening.
   Copilot Autofix suggestions.
 - **`zizmor` workflow security scanning.**
   `.github/workflows/zizmor.yml` runs on every workflow-file or
-  Dependabot-config change + a weekly cron.  SARIF results upload to
+  zizmor-config change + a weekly cron.  SARIF results upload to
   Code scanning under the `zizmor` category.  A forge, which has no
   code scanning and whose job token github.com refuses, sets
   `vars.NETCANON_ZIZMOR_ONLINE` and
@@ -1555,7 +1556,7 @@ hardening.
   `anchore/sbom-action`,
   `pypa/gh-action-pypi-publish`, `zizmorcore/zizmor-action`) are
   pinned to full commit SHAs with trailing tag comments
-  (`@<sha>  # <tag>`) so Dependabot can still propose bumps.  GitHub
+  (`@<sha>  # <tag>`) so Renovate can still propose bumps.  GitHub
   first-party actions (`actions/*`, `github/*`) retain tag-pins per
   the hybrid policy — GitHub controls those repos with force-push
   protection.
@@ -1577,16 +1578,37 @@ hardening.
   interpolation with `env:`-mediated indirection so a tag name with
   shell metacharacters can't execute arbitrary code with access to
   `DOCKERHUB_TOKEN` / signing keys.
-- **Dependabot cooldown blocks.**  Every ecosystem it watches (pip /
-  github-actions / docker) waits 7 days after upstream release before
-  opening a bump PR.  Closes the rare-but-real window where a
-  briefly-hijacked release tag gets picked up automatically before
-  the upstream maintainer notices.  Dependabot does not read
-  `.gitlab-ci.yml`: its pins — the Docker and release-CLI images,
-  cosign, syft, Trivy — are moved by hand, each by version and digest
-  or sha256.  The Python image there is held equal to the
-  `Dockerfile`'s base by a test, so a Dependabot bump of the
-  `Dockerfile` fails until the pipeline follows.
+- **Renovate cooldown.**  Renovate runs on the forge and replaced
+  Dependabot, whose policy `renovate.json` carries over.  Every update it
+  proposes waits 7 days after the upstream release
+  (`minimumReleaseAge`).  A release still inside those days gets no
+  branch at all (`internalChecksFilter: strict`).  A release whose
+  registry gives no publish time is held, never proposed early
+  (`minimumReleaseAgeBehaviour: timestamp-required`).  A Docker digest
+  update is timed by when its tag was last pushed to Docker Hub, so it
+  can wait longer than 7 days, never less.  This closes the
+  rare-but-real window where a briefly-hijacked release tag gets picked
+  up automatically before the upstream maintainer notices.  Nothing
+  merges without review.  Renovate reads what Dependabot read:
+  - `pyproject.toml`, weekly on Monday, with minor and patch updates in
+    one PR.  A `>=` floor stays a floor, and an exact pin such as ruff's
+    moves.
+  - What a workflow `uses:`, weekly on Monday, in one PR.  It does not
+    touch a runner label or a setup action's `python-version`.
+  - The `FROM` lines of `Dockerfile`, monthly.  It does not touch the
+    `# syntax=` line or `demo/`.
+
+  It reads one thing Dependabot did not: the `PYTHON_IMAGE` pin in
+  `.gitlab-ci.yml` and the `BASE=` pin in
+  `tools/gen_requirements_lock.sh`, each held equal to the
+  `Dockerfile`'s base by a test, so the three move in one branch.
+  Every other pin in `.gitlab-ci.yml` (the Docker and release-CLI
+  images, cosign, syft, Trivy) is moved by hand, each by version and
+  digest or sha256.  So are `requirements.lock`, regenerated with
+  `tools/gen_requirements_lock.sh`, and the demo's pins.
+  `tests/unit/test_renovate_policy.py` holds the config to this
+  paragraph: the cooldown, the managers, what each reads, and that no
+  rule sets the cooldown or automerge for itself.
 - **Secret scanning + push protection + Dependabot malware alerts
   (GitHub).**  Enabled on the GitHub repository via GitHub's Advanced
   Security settings: secret scanning runs on history + blocks

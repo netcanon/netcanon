@@ -762,7 +762,7 @@ tests use these exclusively — never CSS classes or element structure.  See
   never repeat that version in a second file.  CI installs fresh on every
   run and pip resolves to the newest match, so a range silently adopts
   releases: `ruff>=0.15,<0.16` took 0.15.18 through 0.15.22 with no PR and
-  no review (#442).  Pin exactly, in the manifest Dependabot watches
+  no review (#442).  Pin exactly, in the manifest Renovate watches
   (`pyproject.toml` — a pin buried in a workflow `run:` block is invisible
   to it and freezes the tool instead), and have the workflow DERIVE the
   value rather than restate it — a duplicated constraint is what makes a

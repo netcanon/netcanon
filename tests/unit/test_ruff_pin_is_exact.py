@@ -12,9 +12,9 @@ Two properties make the stated rule true rather than aspirational, and this
 module holds both:
 
 1. **The pin is exact.**  Only ``ruff==X.Y.Z`` prevents a new release from
-   reaching the gate on its own.  Dependabot watches ``pyproject.toml`` — that
+   reaching the gate on its own.  Renovate watches ``pyproject.toml`` — that
    is where its ruff PRs are raised — so every bump then arrives as a
-   reviewable, CI-tested PR after the cooldown in ``.github/dependabot.yml``.
+   reviewable, CI-tested PR after the cooldown in ``renovate.json``.
 
 2. **``ci.yml`` does not repeat the version.**  The lint job derives the pin
    from ``pyproject.toml``.  The old instruction was a comment saying "keep
@@ -71,7 +71,7 @@ def test_pyproject_pins_ruff_exactly() -> None:
         f"ruff is pinned as {specs[0]!r}, which is not an exact ==X.Y.Z pin.  A "
         f"range does not keep new releases out of CI: pip resolves to the "
         f"newest match on every fresh install, which is how 0.15.18-0.15.22 "
-        f"were adopted without a single PR.  Pin exactly and let Dependabot "
+        f"were adopted without a single PR.  Pin exactly and let Renovate "
         f"propose each bump."
     )
 

@@ -82,14 +82,15 @@ variables:
   # range reaches back to the previous tag: both need the whole history.
   GIT_DEPTH: "0"
   # The product Dockerfile's own base, digest and all; a test holds the two
-  # equal, so a Dependabot bump of the Dockerfile moves this too or fails.
+  # equal, and Renovate (renovate.json) moves this in the Dockerfile's branch.
   PYTHON_IMAGE: "python:3.14.7-slim-bookworm@sha256:9ab8d9c8514b44f90cf0029dd42fdd7e9e211e639c8b995304cc04568dee900f"
   # Pinned by digest (Docker Hub, read 2026-11-16).  The official image's
   # default variant IS dind, so docker:<version> and docker:<version>-dind
   # are one image with one digest.  29.9.3, the newest release that is not
-  # a day old (29.10.0 appeared the same day).  Nothing bumps a pin in this
-  # file for you: Dependabot does not read it.  UNVERIFIED: that the image
-  # ships the buildx plugin (imagetools, the docker-container driver).
+  # a day old (29.10.0 appeared the same day).  Renovate reads only
+  # PYTHON_IMAGE in this file: every other pin here is moved by hand.
+  # UNVERIFIED: that the image ships the buildx plugin (imagetools, the
+  # docker-container driver).
   DOCKER_IMAGE: "docker:29.9.3@sha256:7bf70dcb85c822e3fa6f2d332143e474b99147b9d7b39102b0cfe8b04a7dd61b"
   DIND_IMAGE: "docker:29.9.3-dind@sha256:7bf70dcb85c822e3fa6f2d332143e474b99147b9d7b39102b0cfe8b04a7dd61b"
   # The image the `release:` keyword runs in.  The keyword creates the

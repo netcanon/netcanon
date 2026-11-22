@@ -11,7 +11,7 @@ lands).  It asserts the committed lock stays *consistent* with the declared
 dependencies: every direct dependency in ``pyproject.toml`` is present in the
 lock at a version its specifier allows, and every pinned line carries a hash.
 So a dep added / removed / range-tightened in pyproject without regenerating the
-lock (e.g. a Dependabot bump that would otherwise silently ship a stale pin)
+lock (e.g. a dependency-bot bump that would otherwise silently ship a stale pin)
 turns CI red, pointing at ``tools/gen_requirements_lock.sh``.
 """
 from __future__ import annotations
@@ -96,11 +96,13 @@ def test_lock_targets_the_runtime_python() -> None:
 def test_lock_script_base_digest_matches_dockerfile() -> None:
     """``tools/gen_requirements_lock.sh``'s ``BASE=`` image digest must equal
     the ``FROM`` digest in the Dockerfile (P9c).  The script comment requires
-    keeping them "in lock-step" BY HAND; a Dependabot base bump that touches the
-    Dockerfile but not the script would regenerate the lock inside the OLD image
-    (wrong-platform wheels), surfacing only as a ``--require-hashes`` failure at
-    the next image build.  This guards the manual invariant the same greppable
-    way test_requirements_lock does for the lock itself."""
+    keeping them "in lock-step"; a base bump that touches the Dockerfile but not
+    the script would regenerate the lock inside the OLD image (wrong-platform
+    wheels), surfacing only as a ``--require-hashes`` failure at the next image
+    build.  Renovate moves the two in one branch (renovate.json), and
+    test_renovate_policy holds its pattern to this pin; this guards the
+    invariant the same greppable way test_requirements_lock does for the lock
+    itself."""
     df = _BASE_DIGEST_RE.search(_DOCKERFILE.read_text(encoding="utf-8"))
     sh = _BASE_DIGEST_RE.search(_LOCK_SCRIPT.read_text(encoding="utf-8"))
     assert df is not None, "no `python:...@sha256:` FROM digest found in Dockerfile"
@@ -108,7 +110,7 @@ def test_lock_script_base_digest_matches_dockerfile() -> None:
     assert df.group(1) == sh.group(1), (
         "base-image digest drift: Dockerfile FROM pins sha256:"
         f"{df.group(1)} but tools/gen_requirements_lock.sh BASE= pins sha256:"
-        f"{sh.group(1)}.  A Dependabot base bump updated one but not the other; "
+        f"{sh.group(1)}.  A base bump updated one but not the other; "
         "sync gen_requirements_lock.sh's BASE= to the Dockerfile and regenerate "
         "the lock inside the new image."
     )

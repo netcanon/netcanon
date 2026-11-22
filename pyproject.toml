@@ -110,9 +110,9 @@ dev = [
     # keep a new ruff release from reaching the gate on its own.
     #
     # This line is the SINGLE source of truth for the linter version:
-    # Dependabot watches pyproject.toml (that is where its ruff PRs are
+    # Renovate watches pyproject.toml (that is where its ruff PRs are
     # raised), so each bump now arrives as a reviewable, CI-tested PR
-    # after the 7-day cooldown in .github/dependabot.yml.  ci.yml's lint
+    # after the 7-day cooldown in renovate.json.  ci.yml's lint
     # job READS this value rather than repeating it -- a duplicated
     # constraint there is what made the ruff bump PR inert, since the two
     # could disagree with nothing noticing.

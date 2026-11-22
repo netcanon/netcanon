@@ -16,26 +16,26 @@ on:
     paths:
       - '.github/workflows/**'
       - '.github/actions/**'
-      - '.github/dependabot.yml'
+      - '.github/zizmor.yml'
   push:
     branches: [main, master]
     paths:
       - '.github/workflows/**'
       - '.github/actions/**'
-      # Also re-scan when the Dependabot config or the zizmor site
-      # config itself changes — zizmor's `dependabot-cooldown` rule
-      # reads dependabot.yml, and the `.github/zizmor.yml` config
-      # changes the rule policies.  Without these, edits to either
-      # only re-trigger on the weekly cron (or via PR).  Discovered
-      # 2026-05-21 when a cooldown-only commit didn't re-scan and
-      # alert #81 stayed visibly-open for hours.
-      - '.github/dependabot.yml'
+      # Also re-scan when the zizmor site config changes — the
+      # `.github/zizmor.yml` config changes the rule policies.  Without
+      # this, an edit to it only re-triggers on the weekly cron (or via
+      # PR).  Discovered 2026-05-21 when a cooldown-only commit to the
+      # Dependabot config this repository then had didn't re-scan and
+      # alert #81 stayed visibly-open for hours.  Renovate replaced
+      # Dependabot; zizmor does not read renovate.json, and
+      # tests/unit/test_renovate_policy.py holds its cooldown instead.
       - '.github/zizmor.yml'
   schedule:
     # Weekly run catches drift from new rule releases — zizmor adds
     # new checks frequently and a workflow clean last month may have
-    # a new finding today.  Monday early-UTC to land before the
-    # weekly Dependabot Monday cadence.
+    # a new finding today.  Monday early-UTC: the day Renovate
+    # proposes the week's action bumps.
     - cron: '17 4 * * 1'
   workflow_dispatch:
 
@@ -65,8 +65,8 @@ jobs:
       - name: Run zizmor
         # zizmor-action does not publish a `v0` major-version alias —
         # only specific `v0.x.y` tags.  Pin to a concrete tag; bump
-        # manually (Dependabot can manage this on the github-actions
-        # ecosystem).
+        # manually, or take Renovate's (it proposes it with the other
+        # actions).
         uses: zizmorcore/zizmor-action@cc914d7f3750a2d13d75c7f184a1060aa0e9d482  # v0.6.4
         with:
           # `medium` is the conservative starting baseline.  Loosen to
