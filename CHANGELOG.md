@@ -102,6 +102,17 @@ timestamp if your timezone matters for an audit.
   way, fails the run.  Two skips that depend on the git history may be
   absent.
 
+### Changed
+
+- **The landing page points where releases are cut.**  `site/index.html`
+  links to GitLab.com instead of GitHub, runs the demo and the server
+  from `registry.gitlab.com/netcanon/netcanon`, prints the GitLab verify
+  command first and the GitHub one for releases up to 0.7.7, whose
+  registry can't be pulled at the moment, and says the 0.8.0 MSI is not
+  published yet, as the README does.  The published page had been
+  edited apart from `site/` and lacked the FortiGate to MikroTik pane's
+  `/ip dns` line; the two are one page again.
+
 ## [0.8.0] - 2026-11-21
 
 ### Security

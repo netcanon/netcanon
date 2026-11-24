@@ -259,7 +259,7 @@ set snmp community public authorization read-only</code></pre>
         &nbsp;&nbsp;- ip nat inside source list MGMT-PROTECT interface GigabitEthernet1/0/24 overload</div>
       <div class="repro">
         <p class="small muted">This pane is the unedited output of:</p>
-<pre><code>docker run --rm --entrypoint netcanon ghcr.io/netcanon/netcanon:latest demo --pair cisco__junos</code></pre>
+<pre><code>docker run --rm --entrypoint netcanon registry.gitlab.com/netcanon/netcanon:latest demo --pair cisco__junos</code></pre>
         <p class="small muted">Installed via pip instead? <code>netcanon demo --pair cisco__junos</code>.
         Image is amd64/x86-64 only today.</p>
       </div>
@@ -346,11 +346,11 @@ set servers=192.168.1.10,192.168.1.11</code></pre>
       carry the L2-switch membership &mdash; verify the target port&rsquo;s physical cabling and L2 role.</p>
       <div class="repro">
         <p class="small muted">This pane is the unedited output of:</p>
-<pre><code>docker run --rm --entrypoint netcanon ghcr.io/netcanon/netcanon:latest demo --pair fortigate__mikrotik</code></pre>
+<pre><code>docker run --rm --entrypoint netcanon registry.gitlab.com/netcanon/netcanon:latest demo --pair fortigate__mikrotik</code></pre>
         <p class="small muted">Image is amd64/x86-64 only today.</p>
       </div>
     </div>
-    <p class="small"><a href="https://github.com/netcanon/netcanon/tree/main/docs/walkthroughs">More pairs &mdash; Aruba&nbsp;AOS-S&nbsp;&rarr;&nbsp;Arista, OPNsense&nbsp;&rarr;&nbsp;Junos: walkthroughs &rarr;</a></p>
+    <p class="small"><a href="https://gitlab.com/netcanon/netcanon/-/tree/main/docs/walkthroughs">More pairs &mdash; Aruba&nbsp;AOS-S&nbsp;&rarr;&nbsp;Arista, OPNsense&nbsp;&rarr;&nbsp;Junos: walkthroughs &rarr;</a></p>
   </div>
 
   <p class="capacity muted">Every visitor gets a real, isolated instance &mdash; and when they run out, the
@@ -372,29 +372,29 @@ set servers=192.168.1.10,192.168.1.11</code></pre>
   the wrong tool to claim it does the firewall portion.</p>
   <p>Every codec but Dell OS10 and the IOS-XE NETCONF codec is certified on committed real
   captures; the per-codec state is in
-  <a href="https://github.com/netcanon/netcanon/blob/main/tests/fixtures/real/RESULTS.md">RESULTS.md</a>.</p>
+  <a href="https://gitlab.com/netcanon/netcanon/-/blob/main/tests/fixtures/real/RESULTS.md">RESULTS.md</a>.</p>
   <p>Netcanon is built and maintained by one person. The audit machinery below exists because
   you shouldn&rsquo;t have to take one person&rsquo;s word for fidelity.</p>
   <p class="small">What works for <em>your</em> vendor:
-  <a href="https://github.com/netcanon/netcanon/blob/main/docs/vendors/cisco_iosxe.md">Cisco IOS-XE</a> &middot;
-  <a href="https://github.com/netcanon/netcanon/blob/main/docs/vendors/cisco_nxos.md">NX-OS</a> &middot;
-  <a href="https://github.com/netcanon/netcanon/blob/main/docs/vendors/cisco_iosxr.md">IOS-XR</a> &middot;
-  <a href="https://github.com/netcanon/netcanon/blob/main/docs/vendors/juniper_junos.md">Junos</a> &middot;
-  <a href="https://github.com/netcanon/netcanon/blob/main/docs/vendors/arista_eos.md">Arista EOS</a> &middot;
-  <a href="https://github.com/netcanon/netcanon/blob/main/docs/vendors/aruba_aoss.md">Aruba AOS-S</a> &middot;
-  <a href="https://github.com/netcanon/netcanon/blob/main/docs/vendors/aruba_aoscx.md">Aruba AOS-CX</a> &middot;
-  <a href="https://github.com/netcanon/netcanon/blob/main/docs/vendors/dell_os10.md">Dell OS10</a> &middot;
-  <a href="https://github.com/netcanon/netcanon/blob/main/docs/vendors/fortigate.md">FortiGate</a> &middot;
-  <a href="https://github.com/netcanon/netcanon/blob/main/docs/vendors/mikrotik_routeros.md">MikroTik</a> &middot;
-  <a href="https://github.com/netcanon/netcanon/blob/main/docs/vendors/opnsense.md">OPNsense</a> &middot;
-  <a href="https://github.com/netcanon/netcanon/blob/main/docs/vendors/vyos.md">VyOS</a></p>
+  <a href="https://gitlab.com/netcanon/netcanon/-/blob/main/docs/vendors/cisco_iosxe.md">Cisco IOS-XE</a> &middot;
+  <a href="https://gitlab.com/netcanon/netcanon/-/blob/main/docs/vendors/cisco_nxos.md">NX-OS</a> &middot;
+  <a href="https://gitlab.com/netcanon/netcanon/-/blob/main/docs/vendors/cisco_iosxr.md">IOS-XR</a> &middot;
+  <a href="https://gitlab.com/netcanon/netcanon/-/blob/main/docs/vendors/juniper_junos.md">Junos</a> &middot;
+  <a href="https://gitlab.com/netcanon/netcanon/-/blob/main/docs/vendors/arista_eos.md">Arista EOS</a> &middot;
+  <a href="https://gitlab.com/netcanon/netcanon/-/blob/main/docs/vendors/aruba_aoss.md">Aruba AOS-S</a> &middot;
+  <a href="https://gitlab.com/netcanon/netcanon/-/blob/main/docs/vendors/aruba_aoscx.md">Aruba AOS-CX</a> &middot;
+  <a href="https://gitlab.com/netcanon/netcanon/-/blob/main/docs/vendors/dell_os10.md">Dell OS10</a> &middot;
+  <a href="https://gitlab.com/netcanon/netcanon/-/blob/main/docs/vendors/fortigate.md">FortiGate</a> &middot;
+  <a href="https://gitlab.com/netcanon/netcanon/-/blob/main/docs/vendors/mikrotik_routeros.md">MikroTik</a> &middot;
+  <a href="https://gitlab.com/netcanon/netcanon/-/blob/main/docs/vendors/opnsense.md">OPNsense</a> &middot;
+  <a href="https://gitlab.com/netcanon/netcanon/-/blob/main/docs/vendors/vyos.md">VyOS</a></p>
 </section>
 
 <!-- ============================ matrix slice ============================ -->
 <section class="col wide" id="matrix">
   <h2>Every field has a declared fate</h2>
   <p>An excerpt from the capability matrix &mdash; the <code>cisco_iosxe_cli</code> panel of
-  <a href="https://github.com/netcanon/netcanon/blob/main/docs/CAPABILITIES.md">docs/CAPABILITIES.md</a>,
+  <a href="https://gitlab.com/netcanon/netcanon/-/blob/main/docs/CAPABILITIES.md">docs/CAPABILITIES.md</a>,
   its reasons quoted verbatim (classes shortened, paths abbreviated):</p>
   <div class="tbl-wrap">
   <table>
@@ -422,7 +422,7 @@ set servers=192.168.1.10,192.168.1.11</code></pre>
   </div>
   <p style="margin-top:12px">Round-trip validated against real configs. The output is a draft for your review,
   not a deploy artifact.</p>
-  <p class="small">The full matrix is <a href="https://github.com/netcanon/netcanon/blob/main/docs/CAPABILITIES.md">in the docs</a>
+  <p class="small">The full matrix is <a href="https://gitlab.com/netcanon/netcanon/-/blob/main/docs/CAPABILITIES.md">in the docs</a>
   &mdash; and queryable from the running app: <code>GET /api/v1/migration/adapters/{name}/capabilities</code></p>
 </section>
 
@@ -440,7 +440,7 @@ set servers=192.168.1.10,192.168.1.11</code></pre>
     </ul>
     <p>None of that is a promise you have to take on trust: the
     <a href="https://demo.netcanon.net/whitepaper">demo whitepaper</a> states each claim, and
-    <a href="https://github.com/netcanon/netcanon/blob/main/deploy/VERIFY.md">VERIFY</a> gives you
+    <a href="https://gitlab.com/netcanon/netcanon/-/blob/main/deploy/VERIFY.md">VERIFY</a> gives you
     the commands to check them yourself.</p>
     <p class="small muted">The running bundle, its image digests and its deploy date are on the
     <a href="https://demo.netcanon.net/whitepaper">demo whitepaper</a>.</p>
@@ -453,13 +453,13 @@ set servers=192.168.1.10,192.168.1.11</code></pre>
 <section class="col" id="install">
   <h2>Run it on your machine</h2>
 <pre><code>docker run --rm -p 8000:8000 -e NETCANON_ALLOW_INSECURE_BIND=1 \
-    ghcr.io/netcanon/netcanon:latest</code></pre>
+    registry.gitlab.com/netcanon/netcanon:latest</code></pre>
   <p>then open <code>http://localhost:8000</code>. The image refuses an unauthenticated non-loopback
   bind by default; the flag acknowledges you&rsquo;re running it locally. For anything reachable by
   other hosts, set <code>NETCANON_API_KEY</code> instead.</p>
   <p class="small muted">Image is amd64/x86-64 only today.</p>
-  <p>Prefer pip? <code>pip install netcanon</code> &mdash; same app, same CLI. Windows? There&rsquo;s an MSI on
-  <a href="https://github.com/netcanon/netcanon/releases">Releases</a>.</p>
+  <p>Prefer pip? <code>pip install netcanon</code> &mdash; same app, same CLI. Windows? The MSI for 0.8.0 is
+  not published yet: it waits for a Windows release runner.</p>
   <p><strong>No telemetry, no phone-home, no update checks &mdash; on any install path (pip, Docker,
   MSI).</strong> The only network connections netcanon makes are the SSH sessions you configure
   for backups.</p>
@@ -470,8 +470,8 @@ set servers=192.168.1.10,192.168.1.11</code></pre>
   <h2>The audit underneath</h2>
   <p>Every covered vendor pair is audited cell-by-cell for silent translation loss &mdash; the kind
   that produces output that <em>looks</em> valid but quietly drops a field. The
-  <a href="https://github.com/netcanon/netcanon/blob/main/docs/METHODOLOGY.md">methodology is published</a>.
-  So is the <a href="https://github.com/netcanon/netcanon/blob/main/tests/fixtures/real/phase4_findings_residuals.md">list
+  <a href="https://gitlab.com/netcanon/netcanon/-/blob/main/docs/METHODOLOGY.md">methodology is published</a>.
+  So is the <a href="https://gitlab.com/netcanon/netcanon/-/blob/main/tests/fixtures/real/phase4_findings_residuals.md">list
   of cells currently open</a>: every residual is enumerated and triaged, nothing swept under the rug.</p>
   <p>The honest follow-up: the audit only covers cells we have fixtures for. Real-world configs
   reach paths synthetic fixtures haven&rsquo;t. That&rsquo;s where you come in &mdash;
@@ -521,10 +521,10 @@ set servers=192.168.1.10,192.168.1.11</code></pre>
   </table>
   </div>
   <p class="small" style="margin-top:12px">
-  <a href="https://github.com/netcanon/netcanon/blob/main/docs/walkthroughs/cisco_iosxe_to_junos.md">Cisco IOS-XE &rarr; Junos</a> &middot;
-  <a href="https://github.com/netcanon/netcanon/blob/main/docs/walkthroughs/fortigate_to_mikrotik.md">FortiGate &rarr; MikroTik</a> &middot;
-  <a href="https://github.com/netcanon/netcanon/blob/main/docs/walkthroughs/aruba_to_arista.md">Aruba AOS-S &rarr; Arista EOS</a> &middot;
-  <a href="https://github.com/netcanon/netcanon/blob/main/docs/walkthroughs/opnsense_to_junos.md">OPNsense &rarr; Junos</a>
+  <a href="https://gitlab.com/netcanon/netcanon/-/blob/main/docs/walkthroughs/cisco_iosxe_to_junos.md">Cisco IOS-XE &rarr; Junos</a> &middot;
+  <a href="https://gitlab.com/netcanon/netcanon/-/blob/main/docs/walkthroughs/fortigate_to_mikrotik.md">FortiGate &rarr; MikroTik</a> &middot;
+  <a href="https://gitlab.com/netcanon/netcanon/-/blob/main/docs/walkthroughs/aruba_to_arista.md">Aruba AOS-S &rarr; Arista EOS</a> &middot;
+  <a href="https://gitlab.com/netcanon/netcanon/-/blob/main/docs/walkthroughs/opnsense_to_junos.md">OPNsense &rarr; Junos</a>
   &mdash; each walkthrough ends in a manual-review checklist.</p>
 </section>
 
@@ -550,7 +550,7 @@ set servers=192.168.1.10,192.168.1.11</code></pre>
   <p class="small muted">Response excerpt &mdash; bookkeeping fields elided; the full shape is in the
   running app&rsquo;s own <code>/docs</code> (OpenAPI).</p>
   <p>v0.x promise: <code>/api/v1</code> request/response shapes don&rsquo;t break; changes ship as new
-  endpoints; the <a href="https://github.com/netcanon/netcanon/blob/main/CHANGELOG.md">CHANGELOG</a>
+  endpoints; the <a href="https://gitlab.com/netcanon/netcanon/-/blob/main/CHANGELOG.md">CHANGELOG</a>
   names every break.</p>
 </section>
 
@@ -559,7 +559,7 @@ set servers=192.168.1.10,192.168.1.11</code></pre>
   <h2>Found a config it gets wrong?</h2>
   <p>That&rsquo;s the contribution this project values most. Sanitize it first &mdash; the sanitizer shows
   every substitution for your review &mdash; then submit it as a fixture.</p>
-  <p><a class="btn btn-secondary" href="https://github.com/netcanon/netcanon/blob/main/BUG_REPORTING.md">Sanitize + submit</a></p>
+  <p><a class="btn btn-secondary" href="https://gitlab.com/netcanon/netcanon/-/blob/main/BUG_REPORTING.md">Sanitize + submit</a></p>
 </section>
 
 </main>
@@ -568,33 +568,34 @@ set servers=192.168.1.10,192.168.1.11</code></pre>
 <footer>
   <div class="col">
     <div class="strip">
-      <a href="https://github.com/netcanon/netcanon/blob/main/LICENSE">MIT license</a>
-      <a href="https://github.com/netcanon/netcanon/blob/main/SECURITY.md">SECURITY.md</a>
-      <a href="https://github.com/netcanon/netcanon/blob/main/docs/CAPABILITIES.md">Capability matrix</a>
-      <a href="https://github.com/netcanon/netcanon/blob/main/CHANGELOG.md">CHANGELOG</a>
-      <a href="https://github.com/netcanon/netcanon/releases">Releases</a>
+      <a href="https://gitlab.com/netcanon/netcanon/-/blob/main/LICENSE">MIT license</a>
+      <a href="https://gitlab.com/netcanon/netcanon/-/blob/main/SECURITY.md">SECURITY.md</a>
+      <a href="https://gitlab.com/netcanon/netcanon/-/blob/main/docs/CAPABILITIES.md">Capability matrix</a>
+      <a href="https://gitlab.com/netcanon/netcanon/-/blob/main/CHANGELOG.md">CHANGELOG</a>
+      <a href="https://gitlab.com/netcanon/netcanon/-/releases">Releases</a>
       <a href="https://demo.netcanon.net/whitepaper">Demo whitepaper</a>
-      <a href="https://github.com/netcanon/netcanon/blob/main/deploy/VERIFY.md">VERIFY</a>
+      <a href="https://gitlab.com/netcanon/netcanon/-/blob/main/deploy/VERIFY.md">VERIFY</a>
       <a href="#integrators">/api/v1 stability</a>
     </div>
-    <p class="small muted">Releases are cosign-signed with an SBOM attestation. Verify the image against its
-    immutable digest (substitute the release tag and the digest from
-    <a href="https://github.com/netcanon/netcanon/releases">Releases</a>):</p>
-<pre><code>cosign verify ghcr.io/netcanon/netcanon@sha256:&lt;digest&gt; \
-    --certificate-identity 'https://github.com/netcanon/netcanon/.github/workflows/docker-publish.yml@refs/tags/vX.Y.Z' \
-    --certificate-oidc-issuer https://token.actions.githubusercontent.com</code></pre>
-    <p class="small muted">A release cut on the GitLab.com release leg is signed there, by its
-    pipeline file at the tag:</p>
+    <p class="small muted">Releases are cosign-signed with an SBOM attestation, by the release
+    pipeline file at the tag. Verify the image against its immutable digest (substitute the release
+    tag and the digest from <a href="https://gitlab.com/netcanon/netcanon/-/releases">Releases</a>):</p>
 <pre><code>cosign verify registry.gitlab.com/netcanon/netcanon@sha256:&lt;digest&gt; \
     --certificate-identity 'https://gitlab.com/netcanon/netcanon//.gitlab-ci.yml@refs/tags/vX.Y.Z' \
     --certificate-oidc-issuer https://gitlab.com</code></pre>
+    <p class="small muted">Docker Hub (<code>docker.io/netcanon/netcanon</code>) has the same image, by the
+    same digest, without the signature. Releases up to 0.7.7 were signed by the GitHub workflow that
+    built them and kept on <code>ghcr.io/netcanon/netcanon</code>, which can&rsquo;t be pulled at the moment:</p>
+<pre><code>cosign verify ghcr.io/netcanon/netcanon@sha256:&lt;digest&gt; \
+    --certificate-identity 'https://github.com/netcanon/netcanon/.github/workflows/docker-publish.yml@refs/tags/vX.Y.Z' \
+    --certificate-oidc-issuer https://token.actions.githubusercontent.com</code></pre>
     <p class="small muted">What this page sees: nothing. One hand-written HTML file &mdash; no JavaScript,
     no cookies, no storage, no third-party requests. Analytics: none.</p>
     <p class="small">Useful someday but not today?
-    <a href="https://github.com/netcanon/netcanon">Star it</a> so you can find it again &mdash; or
-    <a href="https://github.com/netcanon/netcanon/releases">watch releases</a> if you&rsquo;d rather be
-    told when it changes.</p>
-    <p class="small"><a href="https://github.com/netcanon/netcanon">github.com/netcanon/netcanon</a></p>
+    <a href="https://gitlab.com/netcanon/netcanon">Star it</a> so you can find it again &mdash; or
+    follow the <a href="https://pypi.org/rss/project/netcanon/releases.xml">release feed</a> if you&rsquo;d
+    rather be told when it changes.</p>
+    <p class="small"><a href="https://gitlab.com/netcanon/netcanon">gitlab.com/netcanon/netcanon</a></p>
   </div>
 </footer>
 </body>
