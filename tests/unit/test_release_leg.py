@@ -279,9 +279,11 @@ def jobs_not_behind_the_gate(doc: dict) -> list[str]:
             if listed and any(n in behind for n in listed):
                 behind.add(name)
                 changed = True
-    problems = sorted(set(jobs) - behind)
-    if "gate" not in jobs or jobs["gate"].get("needs") != []:
-        problems.insert(0, "gate (missing, or it waits for something)")
+    problems = sorted(set(jobs) - behind - {"approve"})
+    if "gate" not in jobs or needs(jobs["gate"]) != ["approve"]:
+        problems.insert(0, "gate (missing, or it does not wait for approve alone)")
+    if "approve" not in jobs or jobs["approve"].get("needs") != []:
+        problems.insert(0, "approve (missing, or it waits for something)")
     return problems
 
 
@@ -290,14 +292,64 @@ def test_every_gitlab_job_waits_for_the_gate() -> None:
 
 
 def test_the_gate_check_fails_on_each_defect() -> None:
-    good = {"gate": {"needs": [], "script": "x"}, "a": {"needs": ["gate"]},
+    good = {"approve": {"needs": [], "script": "x"},
+            "gate": {"needs": [{"job": "approve", "artifacts": False}], "script": "x"},
+            "a": {"needs": ["gate"]},
             "b": {"needs": [{"job": "a", "artifacts": True}]}}
     assert jobs_not_behind_the_gate(good) == []
+    # Waiting for the click is not waiting for the gate.
+    assert jobs_not_behind_the_gate({**good, "c": {"needs": ["approve"]}}) == ["c"]
+    assert jobs_not_behind_the_gate({**good, "gate": {"needs": [], "script": "x"}})[0] \
+        .startswith("gate")
+    assert jobs_not_behind_the_gate({**good, "approve": {"needs": ["a"], "script": "x"}})[0] \
+        .startswith("approve")
     assert jobs_not_behind_the_gate({**good, "c": {"script": "x"}}) == ["c"]
     assert jobs_not_behind_the_gate({**good, "c": {"needs": []}}) == ["c"]
     assert jobs_not_behind_the_gate({**good, "c": {"needs": ["d"]}, "d": {"needs": ["c"]}}) \
         == ["c", "d"]
-    assert jobs_not_behind_the_gate({"a": {"needs": ["gate"]}})[0].startswith("gate")
+    assert any(p.startswith("gate") for p in jobs_not_behind_the_gate({"a": {"needs": ["gate"]}}))
+
+
+def approve_job_problems(doc: dict) -> list[str]:
+    """What would let a release pipeline run, or run something, before the click."""
+    job = _jobs(doc).get("approve")
+    if job is None:
+        return ["no approve job"]
+    wanted = {"stage": "approve", "when": "manual", "allow_failure": False, "needs": [],
+              "before_script": [], "after_script": [], "script": ["true"],
+              "image": "$PYTHON_IMAGE", "inherit": {"default": ["tags"]},
+              "variables": {"GIT_STRATEGY": "none"}}
+    problems = [key for key, value in wanted.items() if key not in job or job[key] != value]
+    problems += sorted(set(job) - set(wanted))
+    if (doc.get("stages") or [None])[0] != "approve":
+        problems.append("approve is not the first stage")
+    return problems
+
+
+def test_a_release_waits_for_one_approval() -> None:
+    assert approve_job_problems(_yaml(_GITLAB)) == []
+
+
+@pytest.mark.parametrize(("key", "value"), [
+    ("stage", "gate"), ("when", "on_success"), ("allow_failure", True),
+    ("needs", ["gate"]), ("before_script", ["x"]), ("after_script", ["x"]),
+    ("script", ["python3 tools/x.py"]), ("image", "alpine:3"),
+    ("inherit", {"default": True}), ("variables", {}),
+    ("rules", [{"when": "always"}]), ("extends", ".docker"), ("services", ["x"]),
+    ("artifacts", {"paths": ["x"]}), ("id_tokens", {"X": {"aud": "x"}}),
+])
+def test_the_approval_check_fails_on_each_defect(key: str, value: object) -> None:
+    doc = _yaml(_GITLAB)
+    broken = {**doc, "approve": {**doc["approve"], key: value}}
+    assert key in approve_job_problems(broken)
+
+
+def test_the_approval_check_fails_without_the_job_or_its_stage() -> None:
+    doc = _yaml(_GITLAB)
+    assert approve_job_problems({k: v for k, v in doc.items() if k != "approve"}) \
+        == ["no approve job"]
+    moved = {**doc, "stages": [*doc["stages"][1:], "approve"]}
+    assert approve_job_problems(moved) == ["approve is not the first stage"]
 
 
 def keyword_named_jobs(doc: dict) -> list[str]:

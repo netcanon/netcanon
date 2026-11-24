@@ -1491,6 +1491,14 @@ provenance can verify each:
   release tags, and raises an alarm for any commit or tag the gate
   did not pass.  It detects; it does not prevent -- a tag made some
   other way publishes before the alarm is answered.
+- **One approval before a release pipeline runs.**  Every release
+  pipeline starts with a manual job, `approve`, that checks nothing
+  out and runs nothing from the repository.  The gate waits for it,
+  so a tag that reaches GitLab.com starts a pipeline that does
+  nothing until someone plays that job.  It holds less than it
+  looks: the job is in the pipeline file of the tagged commit, so a
+  commit that edits the file can take it out, and the project's
+  Owner account, or anything holding a token for it, can play it.
 
 ### v0.1.2 supply-chain hardening
 

@@ -9,12 +9,16 @@
 # mirrored to both forges publishes from the one forge whose switch is on.
 # Set it on exactly one.
 #
-# Two rules it keeps.
+# Three rules it keeps.
 #   1. Build what you sign.  Every artifact is built in this pipeline, from
 #      the tag, and nothing built anywhere else is signed or published.
 #   2. Its own gate.  Lint, the unit tests and the PII guard run here; no job
 #      asks another forge whether a commit passed.  Every job needs `gate`,
 #      directly or through another job (tests/unit/test_release_leg.py).
+#   3. One approval first.  `approve` is a manual job that blocks the
+#      pipeline and runs nothing from the repository, and `gate` needs it,
+#      so no job starts until someone plays it.  WHO may play it is
+#      GitLab's rule for the protected tag, not this file's.
 #
 # The signer identity (cosign keyless, GitLab.com OIDC) is the pipeline FILE
 # at the tag -- one identity for the whole file, so product and demo
@@ -70,6 +74,7 @@ workflow:
     - when: never
 
 stages:
+  - approve
   - gate
   - build
   - publish
@@ -200,12 +205,37 @@ default:
     syft version
     echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
 
+# -- Approve --------------------------------------------------------------------
+
+# Blocks the pipeline until someone plays it.  It checks nothing out and takes
+# only the runner tag from `default:`, so a key added there later cannot put a
+# command in front of the click.  `allow_failure: false` is what makes a manual
+# job block: GitLab's default for one lets the pipeline go on without it.
+# UNVERIFIED: this job on a real pipeline.  The first rc has to show the
+# pipeline blocked with no other job started.
+approve:
+  stage: approve
+  image: $PYTHON_IMAGE
+  inherit:
+    default: [tags]
+  needs: []
+  when: manual
+  allow_failure: false
+  before_script: []
+  after_script: []
+  variables:
+    GIT_STRATEGY: none
+  script:
+    - "true"
+
 # -- Gate -----------------------------------------------------------------------
 
 gate:
   stage: gate
   image: $PYTHON_IMAGE
-  needs: []
+  needs:
+    - job: approve
+      artifacts: false
   script:
     - apt-get update && apt-get install -y --no-install-recommends git
     - git config --global --add safe.directory "$CI_PROJECT_DIR"
