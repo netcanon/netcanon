@@ -2412,6 +2412,13 @@ that have shipped:
   Hub mirror, a GitLab Release.  Each leg publishes only while
   its `RELEASE_LEG` variable is `on`.  No MSI is built on this leg
   yet.  See [`SECURITY.md`](SECURITY.md) § "Supply-Chain Integrity".
+- **v0.8.1 — one approval before a release runs** — the GitLab
+  release pipeline starts with a manual `approve` job that runs
+  nothing from the repository, and the gate waits for it, for
+  product and demo tags alike.  Dependency updates are proposed by
+  Renovate on the forge (`renovate.json`), with the cooldown
+  Dependabot had.  See [`SECURITY.md`](SECURITY.md) §
+  "Supply-Chain Integrity".
 
 What's queued:
 - Opportunistic grammar-diversity fixtures (FortiGate multi-VDOM,

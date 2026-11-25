@@ -26,12 +26,15 @@ timestamp if your timezone matters for an audit.
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-11-24
+
 ### Security
 
 - **A release pipeline waits for one approval.**  The GitLab release
   pipeline now starts with a manual `approve` job that runs nothing
   from the repository, and the gate waits for it, for product and demo
-  tags alike.  It has not yet run on a real pipeline.
+  tags alike.  It first ran on v0.8.1-rc2, where no other job started
+  before the click.
 
 - **An AOS-CX banner line that may or may not be the banner's end is
   refused where the answer decides what is configuration.**  The
