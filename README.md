@@ -1,6 +1,5 @@
 # Netcanon
 
-[![Release](https://gitlab.com/netcanon/netcanon/-/badges/release.svg)](https://gitlab.com/netcanon/netcanon/-/releases)
 [![PyPI](https://img.shields.io/pypi/v/netcanon)](https://pypi.org/project/netcanon/)
 [![Python versions](https://img.shields.io/pypi/pyversions/netcanon)](https://pypi.org/project/netcanon/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)

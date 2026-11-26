@@ -26,6 +26,18 @@ timestamp if your timezone matters for an audit.
 
 ## [Unreleased]
 
+### Changed
+
+- **The demo bundle pins product v0.8.1.**  A demo tag's pipeline on
+  GitLab verifies the pinned product image on GitLab's own registry,
+  which holds no release before 0.8.0, so the old pin (v0.7.7) would
+  stop it at its first check.  Nothing is deployed by the pin.
+
+- **The README has no GitLab release badge.**  A demo tag makes a
+  GitLab Release of its own, and the badge shows the newest Release,
+  so it would show a demo bundle's tag as the project's release.  The
+  PyPI badge beside it shows the product's version.
+
 ## [0.8.1] - 2026-11-24
 
 ### Security
