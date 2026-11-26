@@ -14,6 +14,8 @@ forges publishes from the one whose switch is set.  What this module holds:
 * the GitLab pipeline asks GitHub nothing and signs nothing GitHub built;
 * a buildx builder is made on a docker context the job made first, since
   buildx makes none from the TLS settings in the environment alone;
+* no entry of a job's script leaves the shell in a directory the next entry
+  then starts in, since every entry of a job runs in one shell;
 * what the GitLab leg shares with the GitHub one is the same text in both
   (the Python base image, the landing page's check, the bundle's files and
   the whitepaper's values), so neither drifts from the other unseen;
@@ -634,6 +636,115 @@ def test_the_builder_check_fails_on_each_defect() -> None:
     block = {**doc, "x": {"needs": ["gate"], "script": [
         "docker context create c\ndocker buildx create --name b --use c"]}}
     assert not any(p.startswith("x:") for p in builder_problems(block))
+
+
+# ── No entry leaves the next one in another directory ────────────────────────
+
+# GitLab runs a job's before_script and script, every entry of both, in ONE
+# shell, so the directory one entry goes into is where the next one starts.
+# The demo bundle's self-check went into bundle/ to verify the signature, and
+# the upload after it looked for bundle/bundle/demo.env: demo-v0.1.11
+# published its images and no bundle.  So a change of directory that is not
+# in a job's last entry begins a subshell opened on its line,
+# ``( cd <dir> && ... )``, which the shell leaves again.  Stricter than it has
+# to be, perhaps; it is the shape this file writes.
+
+_DIRECTORY_CHANGE = re.compile(r"(?<![\w./$-])(?:cd|pushd|popd)(?![\w./-])")
+#: What may stand before a command on its line.
+_COMMAND_POSITION = re.compile(r"(?:^|[;&|{]|\b(?:then|do|else))$")
+
+
+def _effective(doc: dict, block: dict, key: str, seen: frozenset = frozenset()):
+    """A job's own key, or the one it extends (the last template named wins)."""
+    if key in block:
+        return block[key]
+    parents = block.get("extends") or []
+    for parent in reversed([parents] if isinstance(parents, str) else parents):
+        if parent in seen or not isinstance(doc.get(parent), dict):
+            continue
+        value = _effective(doc, doc[parent], key, seen | {parent})
+        if value is not None:
+            return value
+    return None
+
+
+def directory_leaks(doc: dict) -> list[str]:
+    """Each line, in a job's entries but its last, that changes the shell's
+    directory outside a subshell begun on that line."""
+    default = doc.get("default") if isinstance(doc.get("default"), dict) else {}
+    problems = []
+    for name, job in _jobs(doc).items():
+        before = _effective(doc, job, "before_script")
+        if before is None:
+            before = default.get("before_script")
+        entries = _items(before) + _items(_effective(doc, job, "script"))
+        for k, entry in enumerate(entries[:-1], start=1):
+            for line in entry.splitlines():
+                text = line.strip()
+                if text.startswith("#"):
+                    continue
+                for m in _DIRECTORY_CHANGE.finditer(text):
+                    ahead = text[: m.start()].rstrip()
+                    if _COMMAND_POSITION.search(ahead) and not ahead.endswith("("):
+                        problems.append(f"{name}: entry {k} of {len(entries)}: {text}")
+                        break
+    return problems
+
+
+def test_no_entry_leaves_the_next_in_another_directory() -> None:
+    assert directory_leaks(_yaml(_GITLAB)) == []
+
+
+_LEAVES_A_DIRECTORY = (
+    "cd bundle",
+    "  cd bundle",
+    "cd",
+    "pushd bundle",
+    "popd",
+    "true && cd bundle",
+    "true; cd bundle",
+    "true || cd bundle",
+    "if true; then cd bundle; fi",
+    "for d in a; do cd $d; done",
+    "{ cd bundle; }",
+)
+_STAYS_PUT = (
+    "( cd bundle && sha256sum -c SHA256SUMS )",
+    "(cd bundle && true)",
+    'here="$(cd bundle && pwd)"',
+    "# cd bundle",
+    'echo "now cd bundle"',
+    "abcd bundle",
+    "make cd-check",
+    "ls ./cd",
+    "echo $cd",
+)
+
+
+@pytest.mark.parametrize("line", _LEAVES_A_DIRECTORY)
+def test_the_directory_check_fails_on_each_defect(line: str) -> None:
+    job = {"needs": ["gate"], "script": ["set -eu\n" + line, "true"]}
+    assert directory_leaks({"x": job}) == [f"x: entry 1 of 2: {line.strip()}"]
+    # The same line in the before_script, in a template the job extends, and
+    # in the default before_script.
+    assert directory_leaks({"x": {"needs": ["gate"], "before_script": [line],
+                                  "script": ["true"]}})
+    assert directory_leaks({".t": {"script": [line, "true"]},
+                            "x": {"extends": [".t"], "needs": ["gate"]}})
+    assert directory_leaks({"default": {"before_script": [line]},
+                            "x": {"needs": ["gate"], "script": ["true"]}})
+
+
+@pytest.mark.parametrize("line", _STAYS_PUT)
+def test_the_directory_check_passes_each_shape_it_allows(line: str) -> None:
+    assert directory_leaks({"x": {"needs": ["gate"], "script": [line, "true"]}}) == []
+
+
+def test_the_directory_check_lets_the_last_entry_move() -> None:
+    assert directory_leaks({"x": {"needs": ["gate"], "script": ["true", "cd roundtrip"]}}) == []
+    # A job's own script replaces the one it extends.
+    assert directory_leaks({".t": {"script": ["cd a", "true"]},
+                            "x": {"extends": ".t", "needs": ["gate"], "script": ["true"]}}) == []
 
 
 def _curl_lines(doc: dict) -> dict[str, list[str]]:

@@ -1,6 +1,8 @@
-# Netcanon -- the GitLab.com release leg.  DRAFT: nothing in this file has run
-# on GitLab.com yet.  Every line marked UNVERIFIED is a runner tag, an image, a
-# keyword or a limit that has not been checked against GitLab.com itself.
+# Netcanon -- the GitLab.com release leg.  The product releases have run from
+# it since v0.8.0, and a demo tag's pipeline first ran at demo-v0.1.11.  A line
+# marked UNVERIFIED is a runner tag, an image, a keyword or a limit that was
+# not checked against GitLab.com when it was written; a run since may have
+# settled it, and the marker stays until someone reads that run.
 #
 # What it is for.  Development CI runs elsewhere; this pipeline only RELEASES.
 # It runs for a `v<semver>` or `demo-v<semver>` tag, and only while the
@@ -863,11 +865,14 @@ demo-bundle:
     - |
       set -eu
       # Self-verify exactly as the operator will (deploy/Makefile verify-bundle).
-      cd bundle
-      cosign verify-blob SHA256SUMS --bundle SHA256SUMS.cosign.bundle \
-        --certificate-identity "https://gitlab.com/netcanon/netcanon//.gitlab-ci.yml@refs/tags/${CI_COMMIT_TAG}" \
-        --certificate-oidc-issuer https://gitlab.com
-      sha256sum -c SHA256SUMS
+      # In a subshell: every entry of a job's script runs in one shell, so a
+      # `cd` left here is where the upload below starts, and it looked for
+      # bundle/bundle/demo.env (demo-v0.1.11 published no bundle).
+      ( cd bundle \
+        && cosign verify-blob SHA256SUMS --bundle SHA256SUMS.cosign.bundle \
+          --certificate-identity "https://gitlab.com/netcanon/netcanon//.gitlab-ci.yml@refs/tags/${CI_COMMIT_TAG}" \
+          --certificate-oidc-issuer https://gitlab.com \
+        && sha256sum -c SHA256SUMS )
     - |
       set -eu
       # Upload, read back, and verify what the registry holds before the

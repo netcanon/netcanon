@@ -46,6 +46,17 @@ timestamp if your timezone matters for an audit.
   then waits.  A test now holds the line and those lines to one shape,
   so such an edit fails in CI instead.
 
+### Fixed
+
+- **A GitLab demo release uploads its bundle.**  GitLab runs every
+  entry of a job's script in one shell.  The bundle's self-check went
+  into `bundle/` to verify its signature, and the upload that came next
+  started there and looked for `bundle/bundle/demo.env`.  So
+  `demo-v0.1.11` published its two images, signed, but no bundle and no
+  release.  The self-check now runs in a subshell.  A test fails a job
+  whose script changes directory in any entry but its last, outside a
+  subshell begun on that line.
+
 ## [0.8.1] - 2026-11-24
 
 ### Security
