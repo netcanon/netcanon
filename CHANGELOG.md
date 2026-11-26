@@ -38,6 +38,14 @@ timestamp if your timezone matters for an audit.
   so it would show a demo bundle's tag as the project's release.  The
   PyPI badge beside it shows the product's version.
 
+- **The Python base image's line stays in a shape the release gate
+  reads.**  When a base-image update reaches the gate, it reads the
+  `PYTHON_IMAGE` line of `.gitlab-ci.yml` and the lines above it, up to
+  `variables:`, and it refuses what it cannot read there.  A comment
+  holding a character outside printable ASCII is enough, and the update
+  then waits.  A test now holds the line and those lines to one shape,
+  so such an edit fails in CI instead.
+
 ## [0.8.1] - 2026-11-24
 
 ### Security

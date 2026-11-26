@@ -17,6 +17,8 @@ forges publishes from the one whose switch is set.  What this module holds:
 * what the GitLab leg shares with the GitHub one is the same text in both
   (the Python base image, the landing page's check, the bundle's files and
   the whitepaper's values), so neither drifts from the other unseen;
+* the Python base image's line, and the lines above it up to
+  ``variables:``, stay in the one shape the release gate reads;
 * every document that prints the GitHub signer identity prints the GitLab
   one beside it, exactly, and the placeholder the GitLab project path
   replaced is named only where a check refuses it.
@@ -874,6 +876,123 @@ def test_the_gitlab_python_image_is_the_dockerfiles_base() -> None:
     bases = dockerfile_base(_text("Dockerfile"))
     assert bases == {_yaml(_GITLAB)["variables"]["PYTHON_IMAGE"]}
     assert dockerfile_base("FROM a@sha256:1 AS b\nFROM c\n") == {"a@sha256:1", "c"}
+
+
+# ── The base image's line stays in the shape the gate reads ──────────────────
+
+# The release gate reads the PYTHON_IMAGE line when a base-image update
+# reaches it, and the lines above it up to the top-level key, to find the
+# block the line is in.  What it cannot read there it refuses, and the update
+# then waits: a comment that holds a character outside printable ASCII (an
+# em dash, say) is enough.  So the line, and every line from ``variables:``
+# down to it, stay in one shape, and an edit that breaks it fails here.
+
+_PYTHON_IMAGE_LINE = re.compile(
+    r"( +)PYTHON_IMAGE: ([\"'])[a-z0-9][a-z0-9._/-]*:[A-Za-z0-9_][A-Za-z0-9._-]*"
+    r"@sha256:[0-9a-f]{64}\2 *"
+)
+#: A key beside it whose value is all on its own line: quoted, or one word.
+#: Stricter than it has to be, perhaps; it is the shape this file writes.
+_ONE_LINE_KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_]*: (?:\"[^\"]*\"|'[^']*'|[A-Za-z0-9._/:@$-]+) *")
+
+
+def _lines(text: str) -> list[str]:
+    """Each line without its line break, the CR before the LF included (a
+    Windows checkout has one), and nothing else taken off."""
+    return [line[:-1] if line.endswith("\r") else line for line in text.split("\n")]
+
+
+def python_image_line_problems(text: str) -> list[str]:
+    """``PYTHON_IMAGE`` is defined on one line, indented, as one quoted
+    ``<image>:<tag>@sha256:<64 hex>``, under the top-level ``variables:``;
+    and each line from there down to it is printable ASCII and is blank, an
+    indented comment, or a key beside it whose value is all on its line."""
+    lines = _lines(text)
+    found = [i for i, line in enumerate(lines) if re.match(r" *PYTHON_IMAGE *:", line)]
+    if len(found) != 1:
+        return [f"PYTHON_IMAGE is defined on {len(found)} lines, not one"]
+    [at] = found
+    m = _PYTHON_IMAGE_LINE.fullmatch(lines[at])
+    if not m:
+        return [f'line {at + 1}: not an indented PYTHON_IMAGE: "<image>:<tag>@sha256:<64 hex>"']
+    indent = m.group(1)
+    for i in range(at - 1, -1, -1):
+        line = lines[i]
+        if any(not " " <= c <= "~" for c in line):
+            return [f"line {i + 1}: a character outside printable ASCII"]
+        if line.rstrip(" ") == "variables:":
+            return []
+        body = line.lstrip(" ")
+        if not body or (body.startswith("#") and body != line):
+            continue
+        if line == indent + body and _ONE_LINE_KEY.fullmatch(body):
+            continue
+        return [f"line {i + 1}: not blank, an indented comment or a key whose value is on its line"]
+    return ["PYTHON_IMAGE is not under the top-level variables:"]
+
+
+def test_the_python_image_line_is_in_the_shape_the_gate_reads() -> None:
+    assert python_image_line_problems(_GITLAB.read_bytes().decode("utf-8")) == []
+
+
+def _with(above: list[str], change) -> str:
+    """The pipeline file with ``above`` put above the PYTHON_IMAGE line and
+    the line itself replaced by what ``change`` makes of it."""
+    lines = _lines(_GITLAB.read_bytes().decode("utf-8"))
+    [at] = [i for i, line in enumerate(lines) if line.startswith("  PYTHON_IMAGE: ")]
+    lines[at : at + 1] = above + (change(lines[at]) if change else [lines[at]])
+    return "\n".join(lines)
+
+
+def _key(line: str) -> str:
+    return line.partition(": ")[0]
+
+
+def _value(line: str) -> str:
+    return line.partition(": ")[2]
+
+
+#: id: (lines put above it, what becomes of the line, what the check says)
+_BREAKS_THE_SHAPE = {
+    "an em dash in a comment": (["  # the base \u2014 and its digest"], None, "printable ASCII"),
+    "a tab": (["\t# the base and its digest"], None, "printable ASCII"),
+    "a CR inside a line": (["  # the base\rand its digest"], None, "printable ASCII"),
+    "a comment at column 0": (["# the base and its digest"], None, "not blank"),
+    "under another top-level key": (["default:"], None, "not blank"),
+    "a value on two lines above it": (["  NOTE: >-", "    on two lines"], None, "not blank"),
+    "a key at another indent above it": (['    NOTE: "a value"'], None, "not blank"),
+    "the value on the next line": ([], lambda s: [_key(s) + ":", "    " + _value(s)], "not an indented"),
+    "a folded value": ([], lambda s: [_key(s) + ": >-", "    " + _value(s).strip("\"'")], "not an indented"),
+    "unquoted": ([], lambda s: [_key(s) + ": " + _value(s).strip("\"'")], "not an indented"),
+    "a quote not closed": ([], lambda s: [s.rstrip(" ")[:-1]], "not an indented"),
+    "quotes that differ": ([], lambda s: [s.rstrip(" ")[:-1] + "'"], "not an indented"),
+    "at column 0": ([], lambda s: [s.lstrip(" ")], "not an indented"),
+    "no tag": ([], lambda s: [s.partition("@")[0].rpartition(":")[0] + "@" + s.partition("@")[2]], "not an indented"),
+    "63 hex digits": ([], lambda s: [re.sub(r"[0-9a-f](?=[\"'] *$)", "", s)], "not an indented"),
+    "defined twice": ([], lambda s: [s, s], "defined on 2 lines"),
+}
+#: id: (lines put above it, what becomes of the line)
+_KEEPS_THE_SHAPE = {
+    "single quotes": ([], lambda s: [s.replace('"', "'")]),
+    "a blank line and a quoted key above it": (["", '  OTHER: "a value"'], None),
+    "a new tag and digest": (
+        [],
+        lambda s: [re.sub(r":[^:@]+@sha256:[0-9a-f]{64}", ":3.15.0-slim-bookworm@sha256:" + "a" * 64, s)],
+    ),
+}
+
+
+@pytest.mark.parametrize(("above", "change", "said"), list(_BREAKS_THE_SHAPE.values()), ids=list(_BREAKS_THE_SHAPE))
+def test_the_python_image_line_check_fails_on_each_defect(above, change, said) -> None:
+    problems = python_image_line_problems(_with(above, change))
+    assert problems and said in problems[0], problems
+
+
+@pytest.mark.parametrize(("above", "change"), list(_KEEPS_THE_SHAPE.values()), ids=list(_KEEPS_THE_SHAPE))
+def test_the_python_image_line_check_passes_each_shape_it_allows(above, change) -> None:
+    text = _with(above, change)
+    assert text != _GITLAB.read_bytes().decode("utf-8").replace("\r\n", "\n")
+    assert python_image_line_problems(text) == []
 
 
 def _pages_check_github() -> str:
