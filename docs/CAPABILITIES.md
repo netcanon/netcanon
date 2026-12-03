@@ -1232,13 +1232,14 @@ and true of the same sentence — they are not in the output:
   text that no reader of the parser takes: `service ssh`, `service
   dhcp-server`, `service dns`, `system syslog`, `system console`,
   `system config-management`, `interfaces bridge`, `interfaces
-  wireguard`, `qos interface`, `high-availability vrrp` and the like.
-  The row is the node's path, two words at most (a word of another
-  shape -- a quoted one -- is not shown, and the row is the word
-  above it), never a name or a value under it; a node one of the
-  detector's patterns below takes is that pattern's row (`nat`,
-  `bgp`, and `policy`, which it also takes from `qos policy`); one row
-  a path, and past the bound one row counts the nodes not listed.  A
+  wireguard`, `qos interface`, `qos policy`, `high-availability vrrp`
+  and the like.  The row is the node's path, two words at most (a word
+  of another shape -- a quoted one -- is not shown, and the row is the
+  word above it), never a name or a value under it; a node that is a
+  Tier-3 section in the table below is that section's row (`nat`,
+  `bgp`) -- by its place in the tree, so the `policy` node of `qos`, a
+  traffic policy, is `qos policy` and not the `policy` section; one
+  row a path, and past the bound one row counts the nodes not listed.  A
   line in no node -- a line at the top that opens none, or a line of
   a node at the top whose word is not one a committed VyOS
   configuration or a `set` line of VyOS's configuration guide begins
@@ -1477,7 +1478,7 @@ Per-vendor detection patterns
 | `juniper_junos` (set form, and the hierarchical form as it is read: converted to set form first) | `set firewall [family X] filter <name>`, `set security {policies\|nat\|ike\|ipsec\|zones\|address-book\|flow\|screen\|alg\|utm\|application-tracking\|forwarding-options}`, `set policy-options {policy-statement\|prefix-list\|community} <name>`, `set class-of-service`; and the parser's row for every other statement no reader takes, at the top and in an applied group (§ B, "A statement's path") |
 | `fortigate_cli` | `config firewall {policy\|policy6\|vip\|vip6\|central-snat-map\|address\|addrgrp\|service\|shaper}`, `config vpn {ipsec\|ssl}`, `config {webfilter\|antivirus\|ips\|dlp\|application}`, `config router {policy\|route-map}`; and the parser's row for every other block at the top that no reader takes (§ B, "A block's path") |
 | `mikrotik_routeros` | `/ip firewall {filter\|nat\|mangle\|raw\|address-list}`, `/ipv6 firewall …`, `/queue`, `/ip ipsec`, `/routing {filter\|bgp\|ospf}`; and the parser's row for every other menu no handler reads (§ B, "A menu's path") |
-| `vyos` (the curly-brace form, and the `set` form as it is read: converted to curly braces first) | A node, at the top or further in, whose word is `nat`, `nat66`, `firewall`, `policy` or `vpn`; further in, `bgp`, `ospf`, `ospfv3`, `rip` or `isis`; and the parser's row for every other node in the top two levels that no reader takes (§ B, "A node's path") |
+| `vyos` (the curly-brace form, and the `set` form as it is read: converted to curly braces first) | A node by its place in the tree, whatever its indentation: at the top, `nat`, `nat66`, `firewall`, `policy` or `vpn`; under `protocols` -- at the top or in a VRF -- `bgp`, `ospf`, `ospfv3`, `rip` or `isis`.  The same word anywhere else is another node (`qos policy`, a `redistribute bgp` setting), and no section; and the parser's row for every other node in the top two levels that no reader takes (§ B, "A node's path") |
 | `opnsense` | XML elements: `<filter>`, `<nat>`, `<ipsec>`, `<openvpn>`, `<wireguard>`, `<shaper>`, `<load_balancer>`, `<captiveportal>`, where the parser's walk does not meet them; and the parser's row for every other element at the top, under `<system>` and under `<OPNsense>` that no reader takes (§ B, "An element's path") |
 | `cisco_iosxe` (NETCONF) | No-op (NETCONF input rarely carries Tier-3 stanzas — retained for codec-hook symmetry) |
 

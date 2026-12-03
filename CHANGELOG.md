@@ -168,8 +168,23 @@ timestamp if your timezone matters for an audit.
   VyOS prints it.  The committed VyOS inputs give rows for nodes that
   had none.  Not reached: what a node the parser reads holds that its
   reader does not take (`system login radius`, a setting of an
-  `interfaces ethernet` node) has no row, and the detector still
-  names `qos policy` by its word, `policy`.
+  `interfaces ethernet` node) has no row.
+
+- **A VyOS Tier-3 row names the node it stands for.**  The detector
+  of Tier-3 sections took a word at the start of a line at any depth:
+  `nat`, `nat66`, `firewall`, `policy` and `vpn` with any
+  indentation, the routing protocols with some.  So the `policy` node
+  of `qos` -- a traffic policy -- was given the row of the top-level
+  `policy` node (route maps and prefix lists) and had none of its
+  own; `redistribute bgp` under `protocols ospf` was a row for a BGP
+  the config does not run; the `nat-traversal` setting of `vpn ipsec`
+  was a `nat` row; and a `protocols` node written with no indentation
+  gave no protocol's row.  A node is now a section by its place in
+  the tree, which the parser's walk knows from the braces whatever the
+  indentation: the five words at the top, and the routing protocols
+  under `protocols`, at the top or in a VRF.  One committed VyOS input
+  changes: its `qos` node's `policy` is the row `qos policy` now, not
+  `policy`.  The other committed inputs give the rows they gave.
 
 - **A Junos statement that nothing reads is said, and so is a line in
   no hierarchy level.**  The parser reads a handful of hierarchy

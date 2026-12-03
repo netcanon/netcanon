@@ -17,9 +17,10 @@ was dropped.  (The detectors here are not the list's only writers:
 a parser that reads something and does not translate it adds a row
 itself -- the IOS-XE CLI and IOS XR parsers for a stanza a keyword
 opens -- and its codec's ``parse()`` puts those rows after the
-detector's.  The VyOS parser calls its detector itself, on the
-curly-brace text a ``set`` form is converted to, and puts its own rows
-after.  The Junos codec puts its parser's rows ahead of the
+detector's.  The VyOS parser has no detector of text: it asks
+:func:`vyos_section_row` of each node as it walks the tree (a ``set``
+form converted to curly braces first), and puts its own rows after
+those.  The Junos codec puts its parser's rows ahead of the
 detector's.  The OPNsense parser calls its detector itself too, keeps
 a detector's row only for a tag it did not meet where it looks, and
 puts its own rows after.)
@@ -36,8 +37,7 @@ Public functions:
       retained for symmetry so the per-codec hook is structurally
       identical.
     * :func:`detect_tier3_sections_aoss`, ``_nxos``, ``_iosxr``,
-      ``_aoscx``, ``_dellos10`` and ``_vyos`` — each its platform's
-      CLI; :func:`is_an_iosxe_cli_section_line`,
+      ``_aoscx`` and ``_dellos10`` — each its platform's CLI; :func:`is_an_iosxe_cli_section_line`,
       :func:`is_a_nxos_section_line`,
       :func:`is_an_iosxr_section_line`,
       :func:`is_an_aoss_section_line`,
@@ -76,8 +76,9 @@ Public functions:
       parser takes, each a node's path, and the row that counts the
       lines in no node the parser knows (:func:`no_node_row`, which
       :func:`is_no_command_row` knows as well);
-      :func:`is_a_vyos_section_line` asks one line what
-      :func:`detect_tier3_sections_vyos` asks a text.
+      :func:`vyos_section_row` names the Tier-3 section a node is, by
+      its place in the tree, and :func:`vyos_section_rows` puts such
+      rows in order.
     * :func:`unread_level_rows` — the rows for the Junos statements
       that no reader of its parser takes, each ``set`` and the path of
       its hierarchy level, and the row that counts the lines in no
@@ -357,27 +358,40 @@ _AOSCX_TIER3_HEADERS: tuple[re.Pattern[str], ...] = (
     re.compile(r"^vsf\b.*$", re.MULTILINE),
 )
 
-# VyOS curly-brace shape — block openers for the routing-protocol / NAT /
-# firewall / policy sections the codec does NOT consume.  Excludes
-# `interfaces`, `protocols static` (parsed), `system` (host-name parsed),
-# `service` and `vrf`.  These name a FAMILY of nodes; the parser gives a
-# row of its own to every other node in the top two levels that no
-# reader takes (`unread_node_rows`: `service ssh`, `system syslog`), and
-# none to a node one of these takes (`is_a_vyos_section_line`).
-# Matches the keyword at a line start (with optional indent for the
-# blocks nested under `protocols {`); `\b` keeps the label to the bare
-# keyword (the trailing ` {` is not captured).
-_VYOS_TIER3_HEADERS: tuple[re.Pattern[str], ...] = (
-    re.compile(r"^[^\S\n]*nat\b", re.MULTILINE),
-    re.compile(r"^[^\S\n]*nat66\b", re.MULTILINE),
-    re.compile(r"^[^\S\n]*firewall\b", re.MULTILINE),
-    re.compile(r"^[^\S\n]*policy\b", re.MULTILINE),
-    re.compile(r"^[^\S\n]*vpn\b", re.MULTILINE),
-    re.compile(r"^[^\S\n]+bgp\b", re.MULTILINE),
-    re.compile(r"^[^\S\n]+ospf(?:v3)?\b", re.MULTILINE),
-    re.compile(r"^[^\S\n]+rip\b", re.MULTILINE),
-    re.compile(r"^[^\S\n]+isis\b", re.MULTILINE),
-)
+# VyOS: the nodes whose whole tree the codec does NOT consume (the
+# routing protocols, NAT, firewall, policy, VPN), each named by its
+# PLACE in the tree, never by a line's indentation or by its word
+# alone.  Five are nodes at the top.  The routing protocols are nodes
+# under ``protocols``, which VyOS has at the top and in a VRF (``set vrf
+# name <name> protocols ...``, VyOS, "VRF").  The same word anywhere
+# else is another node: ``qos policy`` is a traffic policy of ``qos``,
+# ``redistribute bgp`` under ``protocols ospf`` a setting of OSPF, and
+# ``nat-traversal`` a setting of ``vpn ipsec`` -- each is the parser's
+# row for the node it is in (``unread_node_rows``), or in a node that
+# has one.  Up to 0.8.1 a pattern took the word on a line at any depth,
+# so ``qos policy`` was given the row of the top-level ``policy`` node,
+# and ``redistribute bgp`` a row for a BGP the config did not run.  The
+# parser walks the tree, which ends a node at its brace whatever the
+# indentation, and asks ``vyos_section_row`` of each node.
+
+#: The VyOS nodes at the top that are Tier 3 whole, in the order their
+#: rows come (:func:`vyos_section_rows`).
+VYOS_SECTIONS_AT_THE_TOP: tuple[str, ...] = ("nat", "nat66", "firewall", "policy", "vpn")
+
+#: The VyOS routing protocols, each a node under ``protocols`` -- at the
+#: top, or in a VRF -- in the order their rows come, after those above.
+VYOS_SECTIONS_UNDER_PROTOCOLS: tuple[str, ...] = ("bgp", "ospf", "ospfv3", "rip", "isis")
+
+#: The paths of the ``protocols`` nodes VyOS has: at the top, and in a
+#: VRF (``vrf name <name> protocols``), as the first word of each node.
+_VYOS_PROTOCOLS_PATHS: frozenset[tuple[str, ...]] = frozenset({
+    ("protocols",), ("vrf", "name", "protocols"),
+})
+
+#: How deep a VyOS Tier-3 section can be: a protocol of a VRF, ``vrf
+#: name <name> protocols <protocol>``.  A caller need not ask of a node
+#: deeper than this.
+VYOS_SECTION_DEPTH = 4
 
 # OPNsense XML element shape (heuristic — substring presence check on
 # top-level elements that the parser doesn't currently extract).  The
@@ -840,17 +854,46 @@ def unread_top_level_rows(
     return shown
 
 
-def detect_tier3_sections_vyos(raw: str) -> list[str]:
-    """Detect Tier-3 block keywords in VyOS curly-brace config text."""
-    return _detect_regex(raw, _VYOS_TIER3_HEADERS)
+def vyos_section_row(path: Sequence[str]) -> str | None:
+    """The Tier-3 row of the VyOS node whose path is *path*, or ``None``
+    where that node is no Tier-3 section.
+
+    Args:
+        path: The node's place in the tree, as the first word of each
+            node's header from the top down -- ``("nat",)``,
+            ``("qos", "policy")``, ``("vrf", "name", "protocols",
+            "bgp")`` -- never a name or a value.  A node no deeper than
+            :data:`VYOS_SECTION_DEPTH` can be a section.
+
+    Returns:
+        The node's word, for a node of :data:`VYOS_SECTIONS_AT_THE_TOP`
+        at the top or a node of :data:`VYOS_SECTIONS_UNDER_PROTOCOLS`
+        directly under ``protocols`` (at the top, or in a VRF);
+        ``None`` for every other node, whatever its word.  Such a node
+        has this row and none of the parser's
+        (:func:`unread_node_rows`).
+    """
+    if len(path) == 1:
+        return path[0] if path[0] in VYOS_SECTIONS_AT_THE_TOP else None
+    if (
+        len(path) <= VYOS_SECTION_DEPTH
+        and path[-1] in VYOS_SECTIONS_UNDER_PROTOCOLS
+        and tuple(path[:-1]) in _VYOS_PROTOCOLS_PATHS
+    ):
+        return path[-1]
+    return None
 
 
-def is_a_vyos_section_line(line: str) -> bool:
-    """Whether a pattern of :func:`detect_tier3_sections_vyos` takes
-    *line*, one line of the curly-brace text as it stands (its
-    indentation kept): such a node has the detector's row, and is
-    given none of the parser's (:func:`unread_node_rows`)."""
-    return any(pattern.match(line) for pattern in _VYOS_TIER3_HEADERS)
+def vyos_section_rows(rows: Iterable[str]) -> list[str]:
+    """Rows of :func:`vyos_section_row`, each once, in the order of
+    :data:`VYOS_SECTIONS_AT_THE_TOP` and then
+    :data:`VYOS_SECTIONS_UNDER_PROTOCOLS`: the order the rows came in
+    when a pattern of each word was run over the text in turn."""
+    order = {
+        word: n
+        for n, word in enumerate((*VYOS_SECTIONS_AT_THE_TOP, *VYOS_SECTIONS_UNDER_PROTOCOLS))
+    }
+    return sorted(dict.fromkeys(rows), key=order.__getitem__)
 
 
 def unread_node_rows(
@@ -867,11 +910,11 @@ def unread_node_rows(
 
     One row a path, however often it comes, cut after a word that names
     a secret as every row is; past :data:`LEFT_OUT_ROWS_SHOWN` rows one
-    counts the rest.  A node one of the detector's patterns takes
-    (:func:`is_a_vyos_section_line`) is the detector's row, and is not
-    given here.  The other lines are counted in one row with nothing of
-    their text (:func:`no_node_row`), which is no sign that the text was
-    a config.  Not reached: a node or a setting inside a node a reader
+    counts the rest.  A node that is a Tier-3 section
+    (:func:`vyos_section_row`) has that row, and is not given here.
+    The other lines are counted in one row with nothing of their text
+    (:func:`no_node_row`), which is no sign that the text was a
+    config.  Not reached: a node or a setting inside a node a reader
     takes that the reader does not take.
     """
     return _unread_rows(

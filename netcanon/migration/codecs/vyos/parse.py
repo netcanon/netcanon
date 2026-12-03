@@ -129,10 +129,11 @@ import logging
 import re
 
 from ..._tier3_detection import (
-    detect_tier3_sections_vyos,
-    is_a_vyos_section_line,
+    VYOS_SECTION_DEPTH,
     left_out_rows,
     unread_node_rows,
+    vyos_section_row,
+    vyos_section_rows,
 )
 from ..._time_zones import unread_zone_row, zone_name
 from ...canonical.intent import (
@@ -231,18 +232,18 @@ _READ_PATHS = frozenset({
 #: is the word above it.  Anchored at both ends.
 _NODE_WORD_RE = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9_+-]{0,63}\Z")
 
-#: What a node at the top is to :func:`parse_intent`: a node the
-#: Tier-3 detector takes (its row is the detector's), one of
+#: What a node at the top is to :func:`parse_intent`: a Tier-3 section
+#: (its row is :func:`.._tier3_detection.vyos_section_row`'s), one of
 #: :data:`_ROOTS` (each node under it that no reader takes is a row),
 #: or a node whose word the parser does not know (its lines are
 #: counted).
 _DETECTORS, _KNOWN, _UNKNOWN = "detector's", "known", "unknown"
 
 
-def _root_kind(line: str, word: str) -> str:
-    """What the node at the top that *line* opens, with the word *word*,
-    is (:data:`_DETECTORS`, :data:`_KNOWN` or :data:`_UNKNOWN`)."""
-    if is_a_vyos_section_line(line):
+def _root_kind(word: str) -> str:
+    """What the node at the top whose word is *word* is
+    (:data:`_DETECTORS`, :data:`_KNOWN` or :data:`_UNKNOWN`)."""
+    if vyos_section_row((word,)) is not None:
         return _DETECTORS
     return _KNOWN if word in _ROOTS else _UNKNOWN
 
@@ -251,8 +252,8 @@ def _set_lines_in_no_node(raw: str) -> tuple[int, int]:
     """How many lines of a set-form text are in no node at the top the
     parser knows, and the number of the first (0 where there is none):
     a line that is no ``set`` line, and a ``set`` line whose path begins
-    with a word that is not one of :data:`_ROOTS` and that the Tier-3
-    detector does not take.  A comment and an empty line are passed
+    with a word that is not one of :data:`_ROOTS` and is no Tier-3
+    section at the top.  A comment and an empty line are passed
     over, as :func:`_looks_like_setform` passes them over.
 
     Counted here, from the lines as they were written: the curly-brace
@@ -266,7 +267,7 @@ def _set_lines_in_no_node(raw: str) -> tuple[int, int]:
             continue
         if s.startswith("set "):
             words = s[4:].split()
-            if words and (words[0] in _ROOTS or is_a_vyos_section_line(words[0])):
+            if words and (words[0] in _ROOTS or vyos_section_row(words[:1]) is not None):
                 continue
         count += 1
         first = first or number
@@ -758,13 +759,26 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     first_in_no_node = 0
     # What the node open at the top is (:func:`_root_kind`).
     root_kind = _KNOWN
+    # The Tier-3 sections met, by their rows (vyos_section_row): a node
+    # is one by its place in the tree, never by its indentation.
+    sections: dict[str, None] = {}
 
-    def _note(word: str, line: str) -> None:
-        """Note *word*, a node or a setting that *line* holds in the
-        node open at the top, as a path no reader takes -- unless a
-        reader takes it or the Tier-3 detector does."""
+    def _section(word: str) -> str | None:
+        """The Tier-3 row of *word*, a node or a setting of the node open
+        at the top of :data:`stack`, if it is a section (and note it)."""
+        if len(stack) >= VYOS_SECTION_DEPTH:
+            return None  # no section is deeper than a VRF's protocol
+        row = vyos_section_row([*(node[0] for node in ticked(stack)), word])
+        if row is not None:
+            sections[row] = None
+        return row
+
+    def _note(word: str) -> None:
+        """Note *word*, a node or a setting of the node open at the top,
+        as a path no reader takes -- unless a reader takes it or it is a
+        Tier-3 section."""
         root = stack[0][0]
-        if (root, word) in _READ_PATHS or is_a_vyos_section_line(line):
+        if (root, word) in _READ_PATHS or vyos_section_row((root, word)) is not None:
             return
         unread_paths[(root, word) if _NODE_WORD_RE.match(word) else (root,)] = None
 
@@ -801,13 +815,15 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         if line.endswith("{"):
             header = line[:-1].strip()
             node = _split_header(header)
+            _section(node[0])
             stack.append(node)
             # A node at the top says what the nodes under it are; one
-            # under a node the parser knows is a path, unless it is read.
+            # under a node the parser knows is a path, unless it is read
+            # or is a Tier-3 section.
             if len(stack) == 1:
-                root_kind = _root_kind(raw_line, node[0])
+                root_kind = _root_kind(node[0])
             elif len(stack) == 2 and root_kind == _KNOWN:
-                _note(node[0], raw_line)
+                _note(node[0])
             if root_kind == _UNKNOWN:
                 in_no_node += 1
                 first_in_no_node = first_in_no_node or number
@@ -982,12 +998,14 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         value = _unquote(rest) if rest else ""
 
         # A line at the top that opens no node is in none; a setting of
-        # a node at the top is a path, unless it is read.
+        # a node at the top is a path, unless it is read.  A setting can
+        # be a section with nothing under it (``protocols { rip }``).
+        _section(key)
         if not stack or root_kind == _UNKNOWN:
             in_no_node += 1
             first_in_no_node = first_in_no_node or number
         elif len(stack) == 1 and root_kind == _KNOWN:
-            _note(key, raw_line)
+            _note(key)
 
         # system host-name
         if (
@@ -1395,10 +1413,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     vtep_source_by_its_address(intent)
     if in_set_lines is not None:
         in_no_node, first_in_no_node = in_set_lines
-    # The Tier-3 detector's rows first, from the text the walker read (a
-    # set form converted), then the parser's own, each kept once.
+    # The rows of the Tier-3 sections first, from the tree the walker
+    # read (a set form converted), then the parser's own, each kept once.
     intent.dropped_tier3_sections = list(dict.fromkeys([
-        *detect_tier3_sections_vyos(raw),
+        *vyos_section_rows(sections),
         *vif_s_rows,
         *left_out_rows(routes_left_out, rest="disabled-route"),
         *next_hop_elsewhere_rows(

@@ -21,8 +21,8 @@ in one row that shows none of their text; for a ``set`` form, by the
 lines as they were written.
 
 The check reads the text with a list of the paths the parser reads,
-the words of the nodes the detector takes and a reading of where a node
-ends, all typed here, and holds the rows to it: each path that list
+the Tier-3 sections by their place in the tree and a reading of where
+a node ends, all typed here, and holds the rows to it: each path that list
 does not read is said by a row, each row says such a path, and the
 lines in no node are counted.  It is handed the parser with the rows
 taken out, with a row for a path that is read, with every word at the
@@ -68,13 +68,14 @@ READ = frozenset({
     ("vrf", "name"),
 })
 
-#: The words of the nodes the Tier-3 detector takes, typed from its
-#: patterns: at the top of the text, and further in.  Such a node has
-#: the detector's row, and none of this kind.  A word is compared up to
-#: its first character that is not a letter, a digit or ``_``, as the
-#: detector's ``\b`` compares it.
+#: The Tier-3 sections, typed here: a node at the top whose word is one
+#: of the first set, and a node under ``protocols`` whose word is one of
+#: the second.  Such a node has its section's row, and none of this
+#: kind.  The same word anywhere else is another node (``qos policy``),
+#: and has a row of this kind where it is in the top two levels
+#: (``test_a_row_names_its_node.py`` holds the sections themselves).
 DETECTORS_AT_THE_TOP = frozenset({"nat", "nat66", "firewall", "policy", "vpn"})
-DETECTORS_FURTHER_IN = DETECTORS_AT_THE_TOP | {"bgp", "ospf", "ospfv3", "rip", "isis"}
+PROTOCOLS = frozenset({"bgp", "ospf", "ospfv3", "rip", "isis"})
 
 #: The words of the nodes at the top of the committed VyOS inputs
 #: (``test_the_roots_are_the_committed_inputs_and_the_guide``).
@@ -100,9 +101,9 @@ MANY_UNKNOWN = (
 
 #: A word of a path as a row shows it, as this test reads one.
 _A_WORD = re.compile(r"[A-Za-z0-9][A-Za-z0-9_+-]{0,63}")
-#: A row of this kind: the word of a node at the top that the detector
-#: does not take (``nat`` and ``policy`` are the detector's rows) and at
-#: most one more word.
+#: A row of this kind: the word of a node at the top that is no Tier-3
+#: section (``nat`` and ``policy`` are sections' rows) and at most one
+#: more word.
 _A_NODE_ROW = re.compile(
     r"\A(?:"
     + "|".join(sorted(map(re.escape, ROOTS - DETECTORS_AT_THE_TOP), key=len, reverse=True))
@@ -205,16 +206,15 @@ CONFIG = "\n".join((
     "",
 ))
 
-#: CONFIG's rows, typed by hand.  First the detector's, from the text,
-#: in the order of its patterns (``nat``, then ``policy`` -- which it
-#: takes from ``qos policy`` as well -- then ``vpn`` and ``bgp``); then
-#: the parser's, for the paths nothing reads in the order they come,
-#: ``service`` alone for a word that is not shown; and last the three
-#: lines in no node it knows: ``lorem`` and its line, whose word is no
-#: node's, and the prompt.
+#: CONFIG's rows, typed by hand.  First the sections', in the order of
+#: their tables (``nat`` and ``vpn`` at the top, then ``bgp`` under
+#: ``protocols``); then the parser's, for the paths nothing reads in the
+#: order they come, ``service`` alone for a word that is not shown, and
+#: ``qos policy`` for the ``policy`` node of ``qos``, which is no
+#: section; and last the three lines in no node it knows: ``lorem`` and
+#: its line, whose word is no node's, and the prompt.
 CONFIG_ROWS = [
     "nat",
-    "policy",
     "vpn",
     "bgp",
     "interfaces bridge",
@@ -225,6 +225,7 @@ CONFIG_ROWS = [
     "service",
     "system syslog",
     "high-availability vrrp",
+    "qos policy",
     "qos interface",
     "vrf bind-to-all",
     MANY_UNKNOWN.format(count=3, first=84),
@@ -257,8 +258,10 @@ SET_CONFIG = "\n".join((
 ))
 
 #: How many distinct rows of this kind the committed VyOS inputs give
-#: together.  It moves when a path is read, or an input is added.
-COMMITTED_NODE_ROWS = 14
+#: together.  It moves when a path is read, or an input is added; it
+#: moved from 14 when ``qos policy`` was no longer taken for the
+#: ``policy`` section.
+COMMITTED_NODE_ROWS = 15
 
 
 def _lines(text: str) -> Iterator[tuple[int, str]]:
@@ -270,16 +273,10 @@ def _lines(text: str) -> Iterator[tuple[int, str]]:
             yield number, stripped
 
 
-def _cut(word: str) -> str:
-    """*word* up to its first character that is not a letter, a digit or
-    ``_``."""
-    return re.match(r"\w*", word).group(0)
-
-
 def _by_hand(text: str) -> tuple[list[str], list[int]]:
     """Each path in the top two levels of curly-brace *text* that is not
-    read, under a node whose word is one of ROOTS and that the detector
-    does not take, as its words -- the word of the root alone where the
+    read and is no section, under a node whose word is one of ROOTS and
+    that is no section, as its words -- the word of the root alone where the
     second is of another shape -- in the order first met, each once; and
     the numbers of the lines in no node, or in a node at the top whose
     word is not one of ROOTS.  A node opens at a line that ends in
@@ -301,7 +298,7 @@ def _by_hand(text: str) -> tuple[list[str], list[int]]:
                 nowhere.append(number)
                 continue
             root = word
-            if _cut(word) in DETECTORS_AT_THE_TOP:
+            if word in DETECTORS_AT_THE_TOP:
                 kind = "detector's"
             elif word in ROOTS:
                 kind = "known"
@@ -309,7 +306,8 @@ def _by_hand(text: str) -> tuple[list[str], list[int]]:
                 kind = "unknown"
         elif (
             depth == 1 and kind == "known"
-            and (root, word) not in READ and _cut(word) not in DETECTORS_FURTHER_IN
+            and (root, word) not in READ
+            and not (root == "protocols" and word in PROTOCOLS)
         ):
             unread[f"{root} {word}" if _A_WORD.fullmatch(word) else root] = None
         if kind == "unknown":
@@ -353,7 +351,7 @@ def _check_every_unread_path_is_said(
 
 
 def test_each_node_nothing_reads_is_a_row() -> None:
-    """CONFIG's rows are the detector's, the paths nothing reads and the
+    """CONFIG's rows are the sections', the paths nothing reads and the
     lines in no node counted; and what its nodes that are read state is
     in the tree."""
     tree = get_codec("vyos").parse(CONFIG)
@@ -486,7 +484,7 @@ def test_a_text_that_is_no_config_is_still_said_to_be_none() -> None:
 
 
 def test_the_codec_reads_with_the_parser() -> None:
-    """The codec's parse is the parser's: the detector's rows are put in
+    """The codec's parse is the parser's: the sections' rows are put in
     by the parser, once, and the codec adds none."""
     assert get_codec("vyos").parse(CONFIG).dropped_tier3_sections == (
         vp.parse_intent(CONFIG).dropped_tier3_sections

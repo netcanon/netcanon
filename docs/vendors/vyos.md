@@ -196,18 +196,24 @@ visible, not silent):
 Deliberately deferred to [Tier
 3](../CAPABILITIES.md#tier-3--opaque-carry--not-auto-rendered):
 
-- **Routing protocols** — `protocols bgp` / `protocols ospf`
-  (surfaced on the `dropped_tier3_sections` banner; not auto-rendered)
+- **Routing protocols** — `protocols bgp` / `protocols ospf`, and
+  the same under a VRF's `protocols` (surfaced on the
+  `dropped_tier3_sections` banner; not auto-rendered).  A protocol
+  named as a setting of another (`redistribute bgp` under `protocols
+  ospf`) is no section of its own
 - **Firewall** — `firewall` rule-sets (auto-translating firewall
   policy across vendors risks subtly-permissive rules)
 - **NAT** — `nat source` / `nat destination`
-- **Policy** — `policy` route-maps / prefix-lists
+- **Policy** — `policy` route-maps / prefix-lists, the node at the
+  top.  A section is named by its place in the tree, never by its
+  word alone: the `policy` node of `qos` (a traffic policy) is the
+  row `qos policy` below
 - **Everything else no reader takes** — each node in the top two
   levels that the parser does not read is a row of the banner, its
   path and never a name or a value under it: `service ssh`, `service
   dhcp-server`, `service dns`, `system syslog`, `system console`,
-  `interfaces bridge`, `interfaces wireguard`, `qos interface`,
-  `high-availability vrrp`, `vrf bind-to-all`.  A line in no node
+  `interfaces bridge`, `interfaces wireguard`, `qos interface`, `qos
+  policy`, `high-availability vrrp`, `vrf bind-to-all`.  A line in no node
   this parser knows (a prompt pasted with the config, a node at the
   top whose word no VyOS configuration is seen to begin with) is
   counted in one row that shows none of its text; for a `set` form,
