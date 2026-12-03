@@ -368,6 +368,51 @@ timestamp if your timezone matters for an audit.
   it fails.  If you translated an AOS-CX config with such a route,
   look in the output for a route out `loopback` or `vlan`.
 
+- **A trunk line makes no trunk on NX-OS or EOS.**  `switchport
+  trunk allowed vlan` and `switchport trunk native vlan` say what a
+  port carries WHEN it is a trunk.  An NX-OS or EOS port is an access
+  port until `switchport mode trunk`, and keeps such a line without
+  acting on it.  Up to 0.8.1 both parsers took a port with a trunk
+  line and no mode line for a trunk, and it was written as a trunk on
+  every target (with `switchport trunk allowed vlan none` under it
+  where only a native line was stated).  On EOS the line also dropped
+  an access VLAN stated above it, even under `switchport mode
+  access`: an access port in VLAN 10 that kept a trunk line lost VLAN
+  10 on every target, in a job that said `completed`.  Such a port is
+  now what its mode line says (with no mode line, an access VLAN makes
+  an access port, the default of both platforms).  It keeps its trunk
+  lines, and the EOS and NX-OS renderers write them back under it, as
+  the IOS-XE renderer did.  It was listed among 0.8.0's known
+  limitations.  A trunk keeps an access line the same way: IOS-XE,
+  NX-OS and EOS keep `switchport access vlan` on a trunk without
+  acting on it, and it takes effect when the port is made an access
+  port again.  Up to 0.8.1 the EOS parser dropped it where it came
+  ahead of `switchport mode trunk` (the order EOS prints), and the
+  NX-OS and EOS renderers wrote none, so an IOS-XE trunk that kept
+  one lost it onto both.  It is now written back under the trunk and
+  read back.  With the inference gone, a stanza met twice is read as
+  the device applies it: a stanza of trunk lines and no mode, of an
+  interface whose mode stated last is trunk, is a record of that
+  trunk.  Up to 0.8.1 an `allowed vlan add 100` in a second IOS-XE
+  stanza that states no mode was carried on no target that writes a
+  list for a trunk alone (NX-OS, OS10, AOS-CX, AOS-S), also a known
+  limitation.  What is not settled: on a port that is NOT a trunk, an
+  `add` or a `remove` on its first allowed line is read from nothing,
+  not from the platform's list.  So a `remove` alone writes no line,
+  and such a port, should it become a trunk, carries more than the
+  source would.  Tests in
+  `tests/unit/migration/test_a_trunk_says_none_nothing_or_all.py` send
+  such ports, and trunks that keep an access line, from IOS-XE, NX-OS
+  and EOS onto every target that writes a trunk's VLANs, and read each
+  output as text and with the target's own parser.  They fail with the
+  old parsers put back, with the old renderers where the lines are to
+  come back, and, on the `add`, without the rule for a stanza met
+  twice.  If you translated an NX-OS or EOS config, look in it for a
+  port with a `switchport trunk` line and no `switchport mode trunk`
+  line: it was written as a trunk.  If you translated onto NX-OS or
+  EOS, a trunk that kept `switchport access vlan` in the source has no
+  such line in the output.
+
 ### Security
 
 - **The sanitiser redacts a VTEP's source address.**  Up to 0.8.1 an
@@ -7215,7 +7260,8 @@ timestamp if your timezone matters for an audit.
   And the platform's list is given only where the interface SAYS it
   is a trunk: the NX-OS and EOS parsers take a port for a trunk from a
   trunk line alone, and a trunk taken that way gets nothing from the
-  default (Known limitations, below).
+  default (Known limitations, below).  (Mended after 0.8.1: neither
+  parser takes a trunk line for a trunk; see `[Unreleased]`, Fixed.)
   Each renderer writes its target's form: IOS-XE, NX-OS and EOS write
   `switchport trunk allowed vlan none` for no VLAN and no allowed line
   for every VLAN — they wrote the 4,094 ids on one line of some
@@ -7236,7 +7282,8 @@ timestamp if your timezone matters for an audit.
   the source did not print: an NX-OS or EOS port with a trunk line
   and no `switchport mode trunk`, which was and is written back as a
   trunk, now has `switchport trunk allowed vlan none` under it (Known
-  limitations).  Of the 1,495 outputs every
+  limitations; mended after 0.8.1: such a port is no trunk, and its
+  lines are written back as they were).  Of the 1,495 outputs every
   capture makes onto every codec, 57 change, none of them onto its
   own; no job changes status and, with no VLAN map given, no job's
   warnings change.  What else moves with it:
@@ -9054,7 +9101,8 @@ timestamp if your timezone matters for an audit.
   mode trunk`, and it is read as one, defaults and all.**  A port
   that says `switchport mode trunk` anywhere under its name is not
   affected.  No committed capture has such a port; pinned by
-  tests.
+  tests.  (Mended after 0.8.1: such a port is what its mode line
+  says, and keeps its trunk lines; see `[Unreleased]`, Fixed.)
 - **`switchport trunk allowed vlan none` on a port that is not
   `switchport mode trunk` is dropped**, same vendor included.  On
   such a port the canonical tree has one value, an empty list, for
@@ -9086,7 +9134,10 @@ timestamp if your timezone matters for an audit.
   `add` in it is not written on NX-OS, OS10, AOS-CX or AOS-S, which
   write a list for a trunk alone.  Both are older than this release.
   Where the parser makes two records of the name, the job warns of
-  duplicate stanzas.
+  duplicate stanzas.  (Mended after 0.8.1 for the second: a stanza of
+  trunk lines and no mode, of an interface whose mode stated last is
+  trunk, is a record of that trunk; see `[Unreleased]`, Fixed.  The
+  first stands.)
 - **Selecting a profile in the rename modal still does not change
   auto-translated names.**  The translator derives a target name from the
   shape of the source name (Cisco `GigabitEthernet1/0/1` becomes AOS-S

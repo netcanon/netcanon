@@ -1308,7 +1308,8 @@ class TestTheRenderersCountFirst:
         texts = [("built", "cisco_nxos", nxos_trunks(30, "2-4000", 4)), ("built", "arista_eos", eos_trunks(9, "all"))]
         # A list means what it says: a trunk of every VLAN is no line, a
         # trunk of no VLAN the word for it, and on a port that is not a
-        # trunk IOS-XE writes every id as its word.
+        # trunk the list is kept, every id as its word (EOS kept none
+        # up to 0.8.1).
         texts += [
             ("every", "cisco_iosxe_cli", default_trunks("cisco_iosxe_cli", 7)),
             ("none", "juniper_junos", "set system host-name T\n" + "".join(
@@ -1317,6 +1318,11 @@ class TestTheRenderersCountFirst:
             ("not a trunk", "cisco_iosxe_cli", "hostname T\n" + "".join(
                 f"interface Gi1/0/{n}\n switchport mode access\n switchport trunk allowed vlan {ids}\n!\n"
                 for n, ids in enumerate(("all", "10,20", "none"))
+            )),
+            # A routed port is written no list by EOS, and none counted.
+            ("routed", "arista_eos", (
+                "hostname T\ninterface Ethernet9\n   no switchport\n"
+                "   ip address 10.0.0.1/24\n   switchport trunk allowed vlan 30\n!\n"
             )),
         ]
         words: dict[str, list[str]] = {}
@@ -1340,7 +1346,8 @@ class TestTheRenderersCountFirst:
         assert seen_lists > 100, "the captures held too few lists for this to mean anything"
         # The built texts wrote what they were built to write.
         assert words["every"] == [] and words["none"] == ["none"] * 5
-        assert words["not a trunk"] == (["all", "10,20"] if target == "cisco_iosxe_cli" else [])
+        assert words["not a trunk"] == ["all", "10,20"]
+        assert words["routed"] == ([] if target == "arista_eos" else ["30"])
 
     @pytest.mark.parametrize("target", sorted(_ID_LINE))
     def test_wide_lists_are_refused_before_a_character(self, target: str) -> None:

@@ -411,8 +411,9 @@ for the reference pattern).
    been read.  Do not resolve "no allowed line" a stanza: a stanza
    can be met twice, and the list is the interface's.  And tell it
    only what the config STATES — `says_trunk` for a port that says it
-   is a trunk, not for one the parser takes for a trunk from another
-   line: the platform's default is not given to a guess.
+   is a trunk, never for a port with a trunk line and no mode line,
+   which the switch keeps without acting on: the parser makes no
+   trunk of it, and the platform's default is not given to a guess.
    Read the platform's own words for all and none as what they say
    (`all` is `vlan_id_run(1, 4094)`, counted first: step 4).
    **And say where the platform's text states a trunk's untagged
@@ -442,7 +443,7 @@ for the reference pattern).
    then gives a trunk that says it is one and states no native VLAN
    the default, where its list holds it, and gives a trunk whose
    native VLAN is sent tagged none at all.  The default is a trunk's: a
-   port the parser takes for a trunk from a trunk line alone gets
+   port with trunk lines and no mode line that says trunk gets
    none.  A test fails for a codec that is in one of the three
    tables and not in all of them.
    **And say what the platform's interface `mtu` counts.**  The
@@ -1072,7 +1073,9 @@ the policy locally:
   the renderer will write them — nothing for a trunk of every VLAN,
   which is no line; the word for a trunk of none; else the ids, and
   `joined_ids_length` says how long a list is written out, without
-  writing it — and charges before the first character.
+  writing it; and the list a port that is not a trunk keeps, where
+  the renderer says it writes one (`kept`) — and charges before the
+  first character.
   Callers: `grep -rn "limits import" netcanon/migration`.  See
   `ARCHITECTURE.md` "Config limits".
 
@@ -1102,7 +1105,8 @@ the policy locally:
     interfaces.  A stanza met
     twice is one interface; a trunk that states no list has the
     platform's only where the interface says it is a trunk, and a
-    trunk the parser inferred from a trunk line has nothing of it.
+    stanza of trunk lines and no mode is a record of that trunk where
+    the mode the interface states last is trunk (`settle()`).
     Callers: `grep -rn "TrunksByName(" netcanon/migration/codecs`
     (the five parsers of the table with the `switchport` or `vlan
     trunk` grammar; `juniper_junos` keeps its members by name itself).
@@ -1211,9 +1215,8 @@ the policy locally:
     is a trunk, of an interface that SAYS it is one (`switchport
     mode trunk`; on AOS-CX a `vlan trunk` line), after the record
     has its list -- a trunk with no allowed line holds the default
-    by the platform's list.  A port in another mode that keeps
-    trunk lines, and a port the parser took for a trunk from a
-    trunk line alone, are given none: the same test `settle()`
+    by the platform's list.  A port in another mode, or in no mode,
+    that keeps trunk lines is given none: the same test `settle()`
     makes before it gives the platform's LIST.  It does not ask
     for an interface that states a native VLAN in any of its
     stanzas (`native_line`), nor for one whose text says the
@@ -1233,9 +1236,13 @@ the policy locally:
     the platform's default where the trunk's list holds it (no real
     capture of the three prints one), the line for any other
     native VLAN and for the default itself where the list leaves it
-    out.  The IOS-XE renderer also writes the trunk lines of a port
-    in another mode, and writes the native line of such a port as
-    it stands: the parser puts no default back for it.
+    out.  The IOS-XE, NX-OS and EOS renderers also write the trunk
+    lines of a port in another mode, or in none (`kept_trunk_lines`),
+    and write the native line of such a port as it stands: the parser
+    puts no default back for it.  The other way round, the access
+    line a trunk keeps is written under it (`kept_access_line`, for
+    NX-OS and EOS; the IOS-XE renderer writes an access VLAN in any
+    mode).
     (`aruba_aoscx` writes `vlan trunk native 1`, as its captures
     do; `juniper_junos`, `dell_os10` and `aruba_aoss` write the
     untagged VLAN they are given.)

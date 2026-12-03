@@ -493,20 +493,22 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
   as a trunk of every VLAN, and a trunk with no list reached Junos,
   OS10 and AOS-S carrying none — check trunks translated that way.
   A port with a `switchport trunk` line and no `switchport mode
-  trunk` line is read as a trunk — even after `switchport mode
-  access` — though an EOS port is an access port until it is told
-  otherwise and keeps a trunk line without acting on it.  That is an
-  older fault of the parser.  Such a port is given nothing from the
-  default: it is a trunk of the VLANs its lines name, or of NO VLAN
-  (`switchport trunk native vlan 999` alone comes back with
-  `switchport trunk allowed vlan none`), never of every VLAN, and
-  it is given no default native VLAN either: VLAN 1 on its list is
-  a tagged VLAN of it.  The last of its lines decides what it is
-  read as: `switchport access vlan 10` followed by `switchport
-  trunk allowed vlan 1,10,20` is a trunk with NO access VLAN, and
-  the two lines the other way round are an access port in VLAN 10
-  that keeps the list.  Take the trunk lines off an access port
-  before translating, or add `switchport mode trunk` to a trunk.  The
+  trunk` line is NOT a trunk: an EOS port is an access port until it
+  is told otherwise, and keeps a trunk line without acting on it.
+  Such a port is what its mode line says, or, with none, an access
+  port where it states an access VLAN.  It keeps its trunk lines, is
+  given nothing from the default (no list, no native VLAN), and its
+  lines are written back under it when EOS is the target, as EOS
+  keeps them.  Up to 0.8.1 the parser read such a port as a trunk,
+  even after `switchport mode access`, and a trunk line below
+  `switchport access vlan 10` dropped the access VLAN: an access port
+  in VLAN 10 that kept a trunk line lost VLAN 10 on every target.
+  On such a port an `add` or a `remove` on its first allowed line is
+  read from nothing, not from every VLAN (a known limitation).  A
+  trunk keeps a `switchport access vlan` line the same way, without
+  acting on it, and the line is written back under the trunk.  Up to
+  0.8.1 the parser dropped it where it came ahead of `switchport mode
+  trunk` (the order EOS prints), and the renderer wrote none.  The
   vendors' own sentences are in the
   [vendor reference](../vendor-references/cisco_iosxe_cli_to_juniper_junos/vlans.md#a-trunk-that-states-no-allowed-list-platform-by-platform).
 - **A trunk's native VLAN, and whether its allowed list names it.**

@@ -1098,8 +1098,10 @@ so the parser, which knows its platform, puts it in the list, from
 the one table.  It does so for an INTERFACE, when the whole config
 has been read (`TrunksByName` in the same module): a stanza met twice
 is one interface whose allowed lines are applied to one list, and
-the platform's list is given only to a port that says it is a trunk,
-not to one the parser took for a trunk from a trunk line alone.  A
+the platform's list is given only to a port that says it is a trunk.
+A trunk line alone makes no trunk: a port in another mode, or in
+none, keeps its lines as the switch does, and a renderer of its
+platform writes them back.  A
 renderer writes its target's form for each of the
 three statements, and no allowed line where the list is the target's
 own default (what the device prints, and what makes a default trunk

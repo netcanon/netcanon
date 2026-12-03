@@ -3473,21 +3473,15 @@ matter; the matrix is honest about both.
     allowed vlan none` comes back with no allowed line, and carries
     every VLAN if it negotiates a trunk.  A VLAN drop that empties
     the list kept on such a port gives no line and no warning.
-  * **A trunk line with no `switchport mode trunk` line is read as a
-    trunk** by `cisco_nxos` and `arista_eos`, though a port of
-    either platform is an access port until it is told otherwise.
-    Such a port is a trunk of the VLANs its lines name, or of no
-    VLAN — never of every VLAN: the platform's defaults are a
-    trunk's, and are given only to a port that says it is one.
-    That holds for the default native VLAN as well: VLAN 1 on such
-    a port's list is a tagged VLAN of it, and no output states
-    VLAN 1 untagged for it.  The EOS parser reads an allowed line
-    below an access line as making the port a trunk, and drops
-    its access VLAN, even under `switchport mode access`; the NX-OS
-    parser takes the first of the two lines.  (What the switches
-    do is not stated here: this is how the two parsers read it.)  Look for such ports in the source: take the
-    trunk lines off an access port, or add `switchport mode trunk`
-    to a trunk.
+  * **On a port that is not a trunk, `add` and `remove` start from
+    nothing.**  `cisco_iosxe_cli`, `cisco_nxos` and `arista_eos` keep
+    a trunk line on a port that does not say `switchport mode trunk`
+    (no parser takes such a line for a trunk), and write it back
+    when that platform is the target.  An `add` or a `remove` on such
+    a port's first allowed line is read from an empty list, not from
+    the platform's list of every VLAN, so a `remove` alone writes no
+    line: should the port become a trunk, it carries more than the
+    source would.
   * **A trunk whose list is stated where the parser does not read it
     is a trunk of every VLAN:** a port-channel member that states
     the mode and leaves the list to its port-channel, and a port
@@ -3496,7 +3490,9 @@ matter; the matrix is honest about both.
     `1-4094` and AOS-S tags on such a port.
   * **A stanza met twice is one interface for its allowed list
     only.**  Its allowed lines are applied to one list, in order;
-    each stanza is still written, with the mode it states.
+    each stanza is still written, with the mode it states (a stanza
+    of trunk lines and no mode line, of an interface whose mode
+    stated last is trunk, is written as that trunk).
 * **A trunk's allowed list holds its native VLAN.**  The list is
   what the trunk carries, the native VLAN among them, and a native
   VLAN the list leaves out is stated and not carried.  The platforms

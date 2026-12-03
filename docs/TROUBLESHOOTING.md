@@ -474,13 +474,15 @@ its own form for it.  What you may see:
   port-profile` or a `source template` — the output is every VLAN
   where the switch has that list.  **Action:** write the list on the
   port.
-* **`switchport trunk allowed vlan none` (or a Junos trunk with no
-  members) for a port that had `switchport trunk native vlan <N>`
-  and no `switchport mode trunk`** (NX-OS, EOS sources).  The port
-  was read as a trunk from its trunk line, and a trunk read that way
-  is given no VLAN the config does not name.  On the switch it is an
-  access port.  **Action:** state the port's mode in the source, or
-  correct the stanza in the output.
+* **A port that has `switchport trunk` lines and no `switchport mode
+  trunk` is not a trunk in the output** (IOS-XE, NX-OS, EOS
+  sources).  A trunk line says what a port carries when it is a
+  trunk, and the switch keeps it on a port in another mode without
+  acting on it; so does the translation.  Up to release 0.8.1 the
+  NX-OS and EOS parsers read such a port as a trunk, and it was
+  written as one (with `switchport trunk allowed vlan none` where it
+  stated only a native VLAN).  **Action:** if the port is meant to be
+  a trunk, add `switchport mode trunk` in the source.
 * **`! review: the source trunk allows every VLAN ...`** above
   `switchport trunk allowed vlan 1-4094` on OS10.  OS10 has no word
   for every VLAN, its ids end at 4093, and it lists only VLANs that

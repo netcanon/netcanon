@@ -833,6 +833,72 @@ def switchport_trunk_allowed_value(
     return ",".join(str(vid) for vid in allowed)
 
 
+def kept_trunk_lines(
+    allowed: Sequence[int], native: int | None, *, indent: str, coalesce: bool,
+) -> list[str]:
+    """The ``switchport trunk`` lines of a port that is NOT a trunk, as
+    they stand, for EOS and NX-OS.
+
+    IOS-XE, NX-OS and EOS keep such a line on an access port without
+    acting on it, and it takes effect when the mode is changed to trunk
+    (the IOS-XE renderer writes it back the same way).  Up to 0.8.1 the
+    NX-OS and EOS parsers took a port with such a line for a trunk; now
+    that it stays what its mode line says, its lines are written back
+    so that the config comes back as it went.
+
+    A native VLAN is written as it is.  A list of every id is ``all``;
+    any other list is written as ranges with *coalesce*, as the ids in
+    their order without.  An empty list is no line: on a port that is
+    not a trunk the tree does not tell ``none`` from no list at all (a
+    known limitation).
+
+    Args:
+        allowed: The port's ``trunk_allowed_vlans``.
+        native: The port's ``trunk_native_vlan``.
+        indent: What each line begins with.
+        coalesce: Write a list as ranges.
+
+    Returns:
+        The lines, native first; none for a port that keeps no trunk line.
+    """
+    lines = []
+    if native is not None:
+        lines.append(f"{indent}switchport trunk native vlan {native}")
+    says = trunk_list_says(allowed)
+    if says == TRUNK_ALL:
+        lines.append(f"{indent}switchport trunk allowed vlan all")
+    elif says == TRUNK_SOME:
+        value = (
+            _coalesce_vlan_ids(sorted(set(allowed))) if coalesce
+            else ",".join(str(vid) for vid in allowed)
+        )
+        lines.append(f"{indent}switchport trunk allowed vlan {value}")
+    return lines
+
+
+def kept_access_line(access_vlan: int | None, *, indent: str) -> list[str]:
+    """The ``switchport access vlan`` line of a TRUNK, as it stands, for
+    EOS and NX-OS.
+
+    The mirror of :func:`kept_trunk_lines`: IOS-XE, NX-OS and EOS keep
+    an access line on a trunk without acting on it, and it takes
+    effect when the mode is changed to access (the IOS-XE renderer
+    writes it back the same way).  Up to 0.8.1 the EOS parser dropped
+    such a line where it came before ``switchport mode trunk`` -- the
+    order EOS prints -- and the NX-OS and EOS renderers wrote none.
+
+    Args:
+        access_vlan: The trunk's ``access_vlan``.
+        indent: What the line begins with.
+
+    Returns:
+        The line; none for a trunk that keeps no access VLAN.
+    """
+    if access_vlan is None:
+        return []
+    return [f"{indent}switchport access vlan {access_vlan}"]
+
+
 def vlan_carriers(intent: CanonicalIntent) -> dict[int, str]:
     """For every VLAN of *intent* that something carries, the LAG or the
     plain interface that carries it: the parent of the VLAN's interface
@@ -1433,10 +1499,10 @@ class TrunksByName:
     when the config has been read (:meth:`settle`).  Each of those
     takes a KEY that says which interface is meant.  For a parser
     that reads stanzas the key is :meth:`key` of the stanza's header
-    line, and not the name it gives the record: the NX-OS parser
-    reads ``interface port-channel 1`` and ``interface port-channel 2``
-    as one name, ``port-channel`` (the IOS-XE parser did, before
-    :func:`spaced_port_name`), and those are two interfaces.  (A
+    line, and not the name it gives the record: the IOS-XE and NX-OS
+    parsers read ``interface port-channel 1`` and ``interface
+    port-channel 2`` as one name, ``port-channel``, before
+    :func:`spaced_port_name`, and those are two interfaces.  (A
     parser that keeps one record a name has nothing better than that
     name.)  Each record is then given its interface's list:
 
@@ -1449,28 +1515,40 @@ class TrunksByName:
       is left with it.
     * A trunk whose interface states none, in any stanza, has the
       platform's list (:data:`TRUNK_THAT_STATES_NO_LIST`) -- where
-      the interface SAYS it is a trunk.  Two parsers take a port for
-      a trunk from a trunk line alone (NX-OS and EOS: ``switchport
-      trunk native vlan N`` and no ``switchport mode trunk``, on
-      platforms whose port is an access port until it is told
-      otherwise and keeps such a line without acting on it).  A trunk
-      the parser inferred is given nothing from the platform's list:
-      the empty list where it states none, and an ``add`` or a
-      ``remove`` on its first allowed line starts from nothing.  That
-      is fewer VLANs than a trunk would carry, and never more.
+      the interface SAYS it is a trunk.  No parser of the table takes
+      a port for a trunk from a trunk line alone (``switchport trunk
+      native vlan N`` and no ``switchport mode trunk``): the NX-OS
+      and EOS parsers did up to 0.8.1, on platforms whose port is an
+      access port until it is told otherwise and keeps such a line
+      without acting on it.  A trunk a parser inferred would be given
+      nothing from the platform's list: the empty list where it
+      states none, and an ``add`` or a ``remove`` on its first allowed
+      line starting from nothing.  That is fewer VLANs than a trunk
+      would carry, and never more.
     * A port that is not a trunk has the list its own stanza states
-      (IOS-XE keeps one on such a port), and none otherwise.
+      (IOS-XE, NX-OS and EOS keep one on such a port), and none
+      otherwise.
+
+    A stanza that states trunk lines and NO mode, of an interface
+    whose mode line in another stanza says it is a trunk (the mode
+    stated last, :meth:`mode_line`), is a record of that trunk, and is
+    made one: the device applies every line of the name to one
+    interface.  A parser that took a trunk line for a trunk had made
+    such a record a trunk by its inference; without it, an ``allowed
+    vlan add 100`` in a second stanza was a record of no mode, and
+    VLAN 100 was carried on no target that writes a list for a trunk
+    alone.  A stanza that states nothing of a trunk (a description
+    added later) is left as it is.
 
     And the record of a TRUNK is given its interface's NATIVE VLAN
     where the interface states none (:meth:`native_line`), in any
     stanza: the platform's default, where the record's list holds it
     (:func:`unstated_native_vlan`) -- where the interface SAYS it is
     a trunk, as for the platform's list.  The default is a trunk's.
-    A port in another mode that keeps trunk lines (IOS-XE), and a
-    port the parser took for a trunk from a trunk line alone (NX-OS,
-    EOS), are given nothing from it: a native VLAN put there would
-    be written as the untagged VLAN of a port whose text does not
-    say it is a trunk.  It is given AFTER the list, since a trunk
+    A port in another mode, or in none, that keeps trunk lines
+    (IOS-XE, NX-OS, EOS) is given nothing from it: a native VLAN put
+    there would be written as the untagged VLAN of a port whose text
+    does not say it is a trunk.  It is given AFTER the list, since a trunk
     with no allowed line holds the default by the platform's list
     and not by a line.  And where the text says the native VLAN is
     sent tagged (:meth:`native_is_tagged`), a trunk is given NO native
@@ -1521,6 +1599,9 @@ class TrunksByName:
         # part of what the lines come to.
         self._from_nothing: dict[str, list[int]] = {}
         self._said_trunk: set[str] = set()
+        # The mode each interface states LAST, in any stanza: the mode
+        # the device has once every line of the name is applied.
+        self._last_mode: dict[str, str] = {}
         # The interfaces that state a native VLAN; and whether the
         # text says the native VLAN is sent tagged, by interface
         # (``None``: the line for every trunk of the config).
@@ -1552,13 +1633,15 @@ class TrunksByName:
         mode trunk``; on AOS-CX a ``vlan trunk`` line, which is how a
         trunk is stated there)."""
         self._said_trunk.add(key)
+        self._last_mode[key] = "trunk"
 
     def mode_line(self, key: str, mode: str) -> None:
         """Interface *key* states ``switchport mode <mode>``, in lower
-        case: :meth:`says_trunk` where the mode is ``trunk``, and
-        nothing for any other."""
+        case: :meth:`says_trunk` where the mode is ``trunk``.  The
+        mode stated last is the interface's (:meth:`settle`)."""
         if mode == "trunk":
             self._said_trunk.add(key)
+        self._last_mode[key] = mode
 
     def native_line(self, key: str) -> None:
         """Interface *key* states its native VLAN, in this stanza or
@@ -1685,6 +1768,19 @@ class TrunksByName:
         """
         handed: set[int] = set()
         for iface, key, in_its_stanza, allowed, from_nothing in self._made:
+            if (
+                iface.switchport_mode is None
+                and (in_its_stanza or iface.trunk_native_vlan is not None)
+                and self._last_mode.get(key) == "trunk"
+            ):
+                # Trunk lines in a stanza that states no mode, of an
+                # interface whose mode line -- in another stanza --
+                # says it is a trunk.  The device applies every line
+                # of the name to ONE interface, which is a trunk, and
+                # this record is that trunk too.  (An access VLAN its
+                # stanza keeps stays, as a trunk keeps one: not acted
+                # on, and written back -- :func:`kept_access_line`.)
+                iface.switchport_mode = "trunk"
             if iface.switchport_mode != "trunk":
                 # No trunk: the list its own stanza states, if any.
                 if not in_its_stanza or allowed is None:
@@ -1696,8 +1792,10 @@ class TrunksByName:
                     allowed = self._allowed.get(key)
                     from_nothing = self._from_nothing.get(key, allowed)
                 if key not in self._said_trunk:
-                    # A trunk the parser inferred: nothing of the
-                    # platform's list.
+                    # A trunk no line of its interface says is one:
+                    # nothing of the platform's list.  (No parser of
+                    # the table makes such a record after 0.8.1; one
+                    # that did would carry fewer VLANs, never more.)
                     allowed = [] if from_nothing is None else from_nothing
                 elif allowed is None:
                     allowed = unstated_trunk_list(self._codec, iface.name)
@@ -1749,7 +1847,8 @@ def joined_ids_length(ids: list[int]) -> int:
 
 
 def charge_id_lines(
-    interfaces: Iterable[Any], lead: str, *, codec: str, trunks_only: bool,
+    interfaces: Iterable[Any], lead: str, *, codec: str,
+    kept: Callable[[Any], bool],
 ) -> None:
     """Count the lines that carry a port's allowed-VLAN list, BEFORE a
     renderer writes any of them.
@@ -1766,16 +1865,18 @@ def charge_id_lines(
     list that is the platform's own for a trunk with no line -- every
     VLAN, for both of these -- is no line, and nothing is counted
     for that port; no VLAN is the line that says ``none``; any other
-    list is its ids.  On a port that is not a trunk a list is
-    written by IOS-XE alone, and every id is the word ``all`` there.
+    list is its ids.  On a port that is not a trunk a list is kept as
+    it stands (:func:`kept_trunk_lines`): every id is the word ``all``
+    there, and no VLAN is no line.
 
     Args:
         interfaces: The interfaces the renderer is about to write.
         lead: The line up to the first id, as the renderer writes it.
         codec: The renderer's codec, a key of
             :data:`TRUNK_THAT_STATES_NO_LIST`.
-        trunks_only: The renderer writes the line for a port in trunk
-            mode only (EOS); otherwise for any port with a list.
+        kept: Whether the renderer writes the list of a port that is
+            NOT a trunk: IOS-XE for every such port, EOS for one that
+            it does not write as a routed port.
 
     Raises:
         LimitExceeded: Those lines alone are longer than the output
@@ -1791,7 +1892,7 @@ def charge_id_lines(
             if says == unwritten:
                 continue
             value = len("none") if says == TRUNK_NONE else joined_ids_length(ids)
-        elif trunks_only or not ids:
+        elif not ids or not kept(iface):
             continue
         else:
             value = len("all") if is_every_vlan(ids) else joined_ids_length(ids)

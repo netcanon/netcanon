@@ -1503,17 +1503,17 @@ def _parse_interfaces(  # noqa: C901
             return
         tam = _SWITCHPORT_TRUNK_ALLOWED_RE.match(line)
         if tam:
-            # A trunk line and no mode line: the port is TAKEN for a
-            # trunk here, which NX-OS does not say (its port is an
-            # access port until ``switchport mode trunk``).  A trunk
-            # taken this way is given nothing from the platform's
-            # list (``TrunksByName``).
-            current["switchport_mode"] = current["switchport_mode"] or "trunk"
+            # The line says what the port carries WHEN it is a trunk,
+            # not that it is one: an NX-OS port is an access port until
+            # ``switchport mode trunk``.  Taken for a trunk (up to
+            # 0.8.1), a port with a trunk line and no mode line was a
+            # trunk on every target.  The mode is the mode line's; the
+            # list is kept on the record (``TrunksByName``).
             trunks.allowed_line(current["trunk_key"], tam.group(1).strip())
             return
         tnm = _SWITCHPORT_TRUNK_NATIVE_RE.match(line)
         if tnm:
-            current["switchport_mode"] = current["switchport_mode"] or "trunk"
+            # Like the allowed line, it makes no port a trunk.
             current["trunk_native"] = int(tnm.group(1))
             trunks.native_line(current["trunk_key"])
             return
@@ -1556,9 +1556,9 @@ def _parse_interfaces(  # noqa: C901
     # A port that is not a trunk and states no list has none to keep.
     # And a trunk that states no native VLAN has the platform's, VLAN
     # 1, where its list holds it: given after the list, and before
-    # the ports are put on the VLANs' member lists.  The default is
-    # a trunk's as well: a port taken for a trunk from a trunk line
-    # alone, with no ``switchport mode trunk``, is given none.
+    # the ports are put on the VLANs' member lists.  A port with trunk
+    # lines and no ``switchport mode trunk`` is no trunk, and is given
+    # neither.
     trunks.settle()
     return interfaces
 

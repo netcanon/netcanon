@@ -15,10 +15,9 @@ Each of the four parsers now puts the default
 (``TRUNK_THAT_STATES_NO_NATIVE`` in ``codecs/_helpers.py``): a port
 that SAYS it is a trunk and states no native VLAN has VLAN 1 where
 its list holds VLAN 1, and none where the list leaves VLAN 1 out.
-The default is a trunk's.  A port in another mode that keeps trunk
-lines, and a port a parser took for a trunk from a trunk line alone,
-are given nothing from it, as they are given nothing of the
-platform's list.  This module is the four parsers on small texts,
+The default is a trunk's.  A port in another mode, or in no mode,
+that keeps trunk lines is given nothing from it, as it is given
+nothing of the platform's list (a trunk line alone makes no trunk).  This module is the four parsers on small texts,
 one statement at a time, with what each tree has written beside it
 by hand -- the port's native VLAN, and who is in VLAN 1 -- and the
 three renderers that leave out the native line no capture of theirs
@@ -279,9 +278,8 @@ def test_aoscx_tag_sends_it_tagged() -> None:
 
 class TestAPortThatDoesNotSayItIsATrunk:
     """The default native VLAN is a trunk's.  A port that keeps
-    trunk lines in another mode, and a port a parser took for a
-    trunk from a trunk line alone, are given nothing from it -- as
-    they are given nothing of the platform's list."""
+    trunk lines in another mode, or in none, is given nothing from
+    it -- as it is given nothing of the platform's list."""
 
     def test_iosxe_in_another_mode(self) -> None:
         """IOS-XE keeps trunk lines on a port in any mode.  The record
@@ -296,11 +294,12 @@ class TestAPortThatDoesNotSayItIsATrunk:
         ports, one, _tree = read(IOSXE, config(IOSXE, ("switchport mode dynamic auto",)))
         assert ports == [("dynamic", None, False)] and one is None
         # A second stanza of the name that says it is a trunk makes a
-        # trunk of ITS record, which has the default; the record of the
-        # stanza that does not say so is still no trunk, and has none.
+        # trunk of the INTERFACE: the record of the stanza that states
+        # its list and no mode is that trunk too, and has the default.
+        # (Up to 0.8.1 it was no trunk, and had none.)
         twice = config(IOSXE, (allowed(IOSXE, "1,10,20"),), TRUNK[IOSXE], names=(port(IOSXE),) * 2)
         ports, one, _tree = read(IOSXE, twice)
-        assert ports == [(None, None, True), ("trunk", 1, True)] and one == ([], [port(IOSXE)])
+        assert ports == [("trunk", 1, True), ("trunk", 1, True)] and one == ([], [port(IOSXE)])
         ports, _one, _tree = read(IOSXE, config(IOSXE, (native(IOSXE, 99),)))
         assert ports == [(None, 99, False)]
 
@@ -319,13 +318,16 @@ class TestAPortThatDoesNotSayItIsATrunk:
 
     @pytest.mark.parametrize("codec", [NXOS, EOS])
     def test_a_trunk_line_and_no_mode_line(self, codec: str) -> None:
-        """These two parsers take a port for a trunk from a trunk
-        line alone.  Such a trunk is given nothing from the platform's
-        LIST, and nothing from its default native VLAN either: VLAN
-        1 on its own list is a tagged VLAN of it, as the text has
-        it."""
-        ports, one, _tree = read(codec, config(codec, (allowed(codec, "1,10,20"),)))
-        assert ports == [("trunk", None, True)] and one == ([port(codec)], [])
+        """An NX-OS or EOS port is an access port until it is told
+        otherwise, and keeps a trunk line without acting on it.  A
+        trunk line alone makes no trunk (these two parsers took such
+        a port for one up to 0.8.1): the record keeps its list and no
+        native VLAN, is on no VLAN's member list, and its own codec
+        writes the line back."""
+        text = config(codec, (allowed(codec, "1,10,20"),))
+        ports, one, _tree = read(codec, text)
+        assert ports == [(None, None, True)] and one is None
+        assert read(codec, get_codec(codec).render(get_codec(codec).parse(text)))[0] == ports
         # ... and the same port once its interface says it is a
         # trunk: in the same stanza, or in another of its name.
         said = config(codec, (allowed(codec, "1,10,20"), "switchport mode trunk"))
@@ -334,10 +336,13 @@ class TestAPortThatDoesNotSayItIsATrunk:
         twice = config(codec, (allowed(codec, "1,10,20"),), ("switchport mode trunk",), names=(port(codec),) * 2)
         ports, one, _tree = read(codec, twice)
         assert set(ports) == {("trunk", 1, True)} and one == ([], [port(codec)])
-        # A native line alone: no list is made up for it, and no default.
-        ports, one, tree = read(codec, config(codec, (native(codec, 99),)))
-        assert ports == [("trunk", 99, False)] and one is None
+        # A native line alone: no list is made up for it, and no
+        # default; the line is kept, and written back.
+        text = config(codec, (native(codec, 99),))
+        ports, one, tree = read(codec, text)
+        assert ports == [(None, 99, False)] and one is None
         assert tree.interfaces[0].trunk_allowed_vlans == []
+        assert read(codec, get_codec(codec).render(get_codec(codec).parse(text)))[0] == ports
 
 
 class TestAnInterfaceNotAStanza:
@@ -441,16 +446,28 @@ class TestAnInterfaceNotAStanza:
             assert settled(codec, ("native_is_tagged",)).trunk_native_vlan is None, codec
             assert settled(codec, ("native_is_tagged", "another")).trunk_native_vlan == 1, codec
             assert settled(codec, ("native_line", "another")).trunk_native_vlan == 1, codec
-            # A trunk the parser inferred -- the record is a trunk and
-            # its interface never says so -- is given none, and keeps
-            # the list its lines name.  Neither is a record in
-            # another mode, whatever its interface says elsewhere.
+            # A trunk a parser inferred -- the record is a trunk and
+            # its interface never says so; no parser of the table
+            # makes one after 0.8.1 -- is given none, and keeps the
+            # list its lines name.  Neither is a record in another
+            # mode, whatever its interface says elsewhere.
             inferred = settled(codec, ("allowed_is", "a", [1, 10]), says=False)
             assert (inferred.trunk_native_vlan, inferred.trunk_allowed_vlans) == (None, [1, 10]), codec
             assert settled(codec, ("says_trunk", "another"), says=False).trunk_native_vlan is None, codec
-            for mode in ("access", "dynamic", None):
+            for mode in ("access", "dynamic"):
                 other = settled(codec, ("allowed_is", "a", [1, 10]), mode=mode)
                 assert (other.trunk_native_vlan, other.trunk_allowed_vlans) == (None, [1, 10]), (codec, mode)
+            # A record of NO mode whose stanza states a trunk line, of
+            # an interface whose mode stated last is trunk, is that
+            # trunk: it has the default.  Where the mode stated last
+            # is another, or its stanza states nothing of a trunk, it
+            # is left as it is.
+            of_the_trunk = settled(codec, ("allowed_is", "a", [1, 10]), mode=None)
+            assert (of_the_trunk.switchport_mode, of_the_trunk.trunk_native_vlan) == ("trunk", 1), codec
+            assert of_the_trunk.trunk_allowed_vlans == [1, 10], codec
+            later = settled(codec, ("allowed_is", "a", [1, 10]), ("mode_line", "a", "access"), mode=None)
+            assert (later.switchport_mode, later.trunk_native_vlan, later.trunk_allowed_vlans) == (None, None, [1, 10])
+            assert settled(codec, mode=None).switchport_mode is None, codec
         for codec in ("dell_os10", "juniper_junos"):
             assert settled(codec, ("allowed_is", "a", [1, 10])).trunk_native_vlan is None, codec
 

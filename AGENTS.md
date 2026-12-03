@@ -1453,12 +1453,17 @@ tests use these exclusively — never CSS classes or element structure.  See
   keyed by that name a trunk with no list of its own would be given
   its neighbour's.  (2) **A default is given to what the config
   STATES, never to what the parser inferred.**  The NX-OS and EOS
-  parsers take a port for a trunk from a trunk line with no
+  parsers took a port for a trunk from a trunk line with no
   `switchport mode trunk`; filling "every VLAN" into a trunk the
   parser guessed turned a guess about the mode into every VLAN on
-  every target.  Such a trunk keeps what its lines name, or nothing:
-  when a default has to rest on an inference, choose the reading that
-  carries fewer.  (3) **A value that now holds thousands of entries
+  every target.  Such a trunk was given what its lines name, or
+  nothing: when a default has to rest on an inference, choose the
+  reading that carries fewer.  And then mend the inference: on both
+  platforms a port is an access port until a mode line says
+  otherwise, and keeps a trunk line without acting on it, so a trunk
+  line makes no port a trunk -- read as one, an EOS access port in
+  VLAN 10 that kept a trunk line lost its VLAN on every target.
+  (3) **A value that now holds thousands of entries
   is read once.**  A list of every id costs 4,094 comparisons to
   recognise; asked of every port again for every VLAN, it was half a
   minute for a config of a thousand trunks and a thousand VLAN
@@ -1570,7 +1575,7 @@ tests use these exclusively — never CSS classes or element structure.  See
   one is a trunk's, and is put only for a port that SAYS it is a
   trunk.  Given to any port that had a list (caught before
   release), it made an untagged VLAN 1 of an access port that
-  keeps a trunk line -- which two parsers already took for a
+  keeps a trunk line -- which two parsers then took for a
   trunk -- and the guard, which read the source through the same
   parser, agreed: who says it is a trunk is now read from the
   TEXT, in the test.  A default is put only where the text does

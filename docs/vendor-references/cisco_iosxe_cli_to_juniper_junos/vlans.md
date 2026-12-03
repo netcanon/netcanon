@@ -262,10 +262,11 @@ exactly, what it says is given in other words and marked "says".
   platform's own default for the list.
 - The table's second column is about a TRUNK.  The default mode of a
   port is not trunk on any of these platforms (C2, N2, A1, D1, J3),
-  so the list is filled only for a port that says it is a trunk.  The
-  NX-OS and EOS parsers take a port for a trunk from a trunk line
-  with no mode line, which A1 says has no effect on an access port;
-  a trunk read that way is given nothing from the second column.
+  so the list is filled only for a port that says it is a trunk.  A
+  port with a trunk line and no mode line is no trunk (A1 says such a
+  line has no effect on an access port), and keeps its line; up to
+  0.8.1 the NX-OS and EOS parsers took such a port for a trunk, given
+  nothing from the second column.
 - Some cells have no form.  AOS-CX cannot be told "no VLAN": neither
   `vlan trunk` line is written, and a review line says so.  OS10
   cannot be told "every VLAN": the range is written, under a review
@@ -827,9 +828,8 @@ default (`wants_no_untagged_vlan`, same module):
 - The default is a TRUNK's, like the list of the first section, and
   is put only for a port that SAYS it is a trunk: `switchport mode
   trunk`, or on AOS-CX a `vlan trunk` line, which is how a trunk is
-  stated there.  A port in another mode that keeps trunk lines
-  (IOS-XE), and a port the NX-OS and EOS parsers take for a trunk
-  from a trunk line with no mode line, are given none: the default
+  stated there.  A port in another mode, or in no mode, that keeps
+  trunk lines (IOS-XE, NX-OS, EOS) is given none: the default
   mode of a port is not trunk on any of these platforms (C2, N2,
   A1), and A1 says such a line has no effect on an access port.
 - Junos, OS10 and AOS-S are then written VLAN 1 untagged for such a

@@ -1455,14 +1455,12 @@ def _parse_stanzas(raw: str, intent: CanonicalIntent) -> None:
     # carries by default -- every VLAN on EOS -- and the list says so.
     # An empty list is a trunk that allows NO VLAN (``switchport trunk
     # allowed vlan none``, or a ``remove`` that left nothing).  A port
-    # this parser took for a trunk from a trunk line alone, with no
-    # ``switchport mode trunk``, is given nothing from the platform's
-    # list: EOS keeps such a line on an access port without acting on
-    # it.  And a trunk that states no native VLAN has the platform's,
-    # VLAN 1, where its list holds it: given after the list, and
-    # before the ports are put on the VLANs' member lists.  The
-    # default is a trunk's as well: a port taken for a trunk from a
-    # trunk line alone is given none.
+    # with trunk lines and no ``switchport mode trunk`` is no trunk
+    # (EOS keeps such a line on an access port without acting on it),
+    # and keeps the list its lines state.  And a trunk that states no
+    # native VLAN has the platform's, VLAN 1, where its list holds it:
+    # given after the list, and before the ports are put on the VLANs'
+    # member lists.
     for iface in iface_by_name.values():
         trunks.made(iface.name, iface)
     trunks.settle()
@@ -1773,9 +1771,10 @@ def _apply_iface_subcommand(  # noqa: C901
     ``trunks`` is told what the interface states about its trunk --
     each ``switchport trunk allowed vlan`` line, and ``switchport mode
     trunk`` -- so that the stanza reader can tell a trunk that states
-    no list (every VLAN on EOS) from one that states an empty one,
-    and a port that says it is a trunk from one taken for a trunk
-    (:class:`.._helpers.TrunksByName`).  A caller that has none may
+    no list (every VLAN on EOS) from one that states an empty one
+    (:class:`.._helpers.TrunksByName`).  Only a mode line makes a
+    port a trunk: a trunk line on a port that states no mode is kept
+    and not acted on, as EOS does.  A caller that has none may
     leave it out; the interface's list is then taken as stated.
     """
     if line == "shutdown":
@@ -1978,19 +1977,21 @@ def _apply_iface_subcommand(  # noqa: C901
     if line.startswith("switchport access vlan "):
         try:
             iface.access_vlan = int(line.split()[-1])
-            iface.switchport_mode = "access"
+            # A port that states no mode is in EOS's default mode,
+            # access.  A mode a mode line stated is that line's: EOS
+            # keeps an access VLAN on a trunk without acting on it.
+            iface.switchport_mode = iface.switchport_mode or "access"
         except ValueError:
             pass
         return
     if line.startswith("switchport trunk allowed vlan "):
-        # ``switchport trunk allowed vlan 10,20,30-35``
-        iface.switchport_mode = "trunk"
-        # A trunk port has no access VLAN.  Clear any access_vlan set by
-        # an earlier (now-superseded) ``switchport access vlan`` line in
-        # the same stanza so the canonical is internally consistent —
-        # render's trunk branch never emits ``switchport access vlan``,
-        # so a lingering access_vlan would silently drop on round-trip.
-        iface.access_vlan = None
+        # ``switchport trunk allowed vlan 10,20,30-35``.  The line says
+        # what the port carries WHEN it is a trunk, not that it is one:
+        # EOS keeps it on an access port without acting on it, and
+        # prints it ahead of ``switchport mode trunk``.  Read as a
+        # trunk (up to 0.8.1), an access port in VLAN 10 that kept a
+        # trunk line was a trunk on every target, and its VLAN was
+        # gone.  The mode is the mode line's, and the access VLAN stays.
         tail = line.split(None, 4)[-1]
         if trunks is None:
             iface.trunk_allowed_vlans = merge_trunk_allowed(
@@ -2010,9 +2011,9 @@ def _apply_iface_subcommand(  # noqa: C901
         # The id and ``tag`` are one argument of one command on EOS
         # (``switchport trunk native vlan VLAN_ID``, whose options
         # are a VLAN number or ``tag``): the line met last stands.
+        # Like the allowed line, it makes no port a trunk.
         try:
             iface.trunk_native_vlan = int(line.split()[-1])
-            iface.switchport_mode = "trunk"
             if trunks is not None:
                 trunks.native_is_tagged(iface.name, tagged=False)
         except ValueError:
@@ -2027,9 +2028,11 @@ def _apply_iface_subcommand(  # noqa: C901
         iface.switchport_mode = "trunk"
         if trunks is not None:
             trunks.says_trunk(iface.name)
-        # Trunk ports carry no access VLAN — clear a stale access_vlan
-        # (see the ``switchport trunk allowed vlan`` handler above).
-        iface.access_vlan = None
+        # An access VLAN an earlier ``switchport access vlan`` line set
+        # stays: EOS keeps the line and does not act on it while the
+        # port is a trunk, and prints it ahead of the mode line.  The
+        # renderer writes it back (``kept_access_line``).  Up to 0.8.1
+        # it was cleared here, and lost.
         return
     if line == "switchport mode access":
         iface.switchport_mode = "access"

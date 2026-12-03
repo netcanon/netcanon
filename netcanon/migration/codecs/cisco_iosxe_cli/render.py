@@ -208,7 +208,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     # lines are counted here, before the first character.
     charge_id_lines(
         [*tree.interfaces, *synth_svis], _ALLOWED_VLAN_LEAD,
-        codec="cisco_iosxe_cli", trunks_only=False,
+        codec="cisco_iosxe_cli", kept=lambda iface: True,
     )
 
     out: list[str] = []

@@ -32,19 +32,21 @@ output.  What each platform's text says of the two is the subject of
 
 Two things about WHO states a list follow from that, and have a
 section each.  A stanza met twice is one interface: what it states is
-kept by its name, not resolved a stanza.  And the platform's list is
-given to a port that SAYS it is a trunk, not to one a parser took for
-a trunk from a trunk line with no mode line.
+kept by its name, not resolved a stanza, and a stanza of trunk lines
+and no mode is a record of the trunk its interface says it is.  And a
+trunk line with no mode line makes no trunk: the port keeps the line,
+as IOS-XE, NX-OS and EOS do, and carries nothing by it.  (Up to 0.8.1
+the NX-OS and EOS parsers took such a port for a trunk, and a second
+stanza with no mode line was a record with no mode: two gaps that
+were pinned here, and are closed.)
 
-Four gaps are known and NOT closed by the code under test.  Each is a
+Two gaps are known and NOT closed by the code under test.  Each is a
 named set that is compared for equality with what is measured, so the
 change that closes one fails here until its pin is taken out:
-`CANNOT_BE_TOLD_ALL` (OS10 has no word for every VLAN),
-`AOSS_WRITES_NO_PORT_OF` (AOS-S has no name for some sources' ports),
-`TAKES_A_TRUNK_LINE_FOR_A_TRUNK` (two parsers infer a trunk) and
-`THE_ADD_IS_LOST_ON` (a second stanza with no mode line is a record
-with no mode).  A fifth is pinned by a test of its own: `none` on a
-port that is not a trunk is dropped.
+`CANNOT_BE_TOLD_ALL` (OS10 has no word for every VLAN) and
+`AOSS_WRITES_NO_PORT_OF` (AOS-S has no name for some sources' ports).
+A third is pinned by a test of its own: `none` on a port that is not
+a trunk is dropped.
 
 At the foot: a public codec whose parser can make a trunk is in the
 table or is named, with its reason, among those that have no allowed
@@ -497,11 +499,14 @@ def _ports_in(parsed, vid: int) -> set[str]:
     """The ports the tree puts in VLAN *vid*, by either record.  A
     trunk's native VLAN is on the port where the trunk's list holds
     it, which the look in the list finds; one the list leaves out is
-    stated and not carried, and is on no port."""
+    stated and not carried, and is on no port.  A list on a port that
+    is NOT a trunk (IOS-XE, NX-OS and EOS keep one, and do not act on
+    it) puts the port in no VLAN, and so does an access VLAN on a
+    trunk (the same three keep that line too)."""
     names = {
         iface.name for iface in parsed.interfaces
-        if vid in (iface.trunk_allowed_vlans or [])
-        or vid == iface.access_vlan
+        if (iface.switchport_mode == "trunk" and vid in (iface.trunk_allowed_vlans or []))
+        or (iface.switchport_mode != "trunk" and vid == iface.access_vlan)
     }
     for vlan in parsed.vlans:
         if vlan.id == vid:
@@ -1023,20 +1028,16 @@ TWICE: dict[tuple[str, str], tuple[tuple[str, ...], tuple[str, ...], set[int]]] 
 }
 
 
-#: KNOWN GAP, pinned, and older than this module's subject.  A stanza
-#: met twice is still two records for everything but the allowed
-#: list, and IOS-XE's parser gives a stanza with no mode line a record
-#: with no mode (which is right for a port met once: it is `dynamic
-#: auto`).  Here the interface said `switchport mode trunk` in its
-#: first stanza and `add 100` in a second that states no mode: the
-#: second record holds VLANs 10 and 100 and is no trunk, the first is
-#: a trunk of VLAN 10, and the targets below write a list for a trunk
-#: alone.  VLAN 100 is not carried there -- fewer than the device
-#: carries, as it was, where for a while it was every VLAN.  The
-#: other targets make a trunk of the second record from the VLANs
-#: that list it.  Measured below.
-THE_ADD_IS_LOST_ON = frozenset({"aruba_aoscx", "aruba_aoss", "cisco_nxos", "dell_os10"})
-_THE_ADD = ("cisco_iosxe_cli", "its list, then an add")
+#: A stanza met twice is still two records for everything but the
+#: allowed list.  In "its list, then an add" the interface says
+#: `switchport mode trunk` in its first stanza and `add 100` in a
+#: second that states no mode.  Up to 0.8.1 the second record was of
+#: no mode on IOS-XE -- and on NX-OS a trunk only by the inference
+#: the next section takes out -- and VLAN 100 was carried on no target
+#: that writes a list for a trunk alone (AOS-CX, AOS-S, NX-OS, OS10).
+#: A stanza of trunk lines and no mode, of an interface whose mode
+#: stated last is trunk, is now a record of that trunk
+#: (`TrunksByName`), and VLAN 100 is carried on every target below.
 
 
 def _twice(source: str, title: str) -> str:
@@ -1079,8 +1080,6 @@ def test_a_stanza_met_twice_on_each_target(source: str, title: str, target: str)
     if target == "aruba_aoss" and source in AOSS_WRITES_NO_PORT_OF:
         return                      # the pinned gap above
     carried = TWICE[(source, title)][2]
-    if (source, title) == _THE_ADD and target in THE_ADD_IS_LOST_ON:
-        carried = carried - {100}   # the pinned gap above
     job = run_plan_with_overrides(
         get_codec(source), get_codec(target), _twice(source, title), port_rename_map={}, force=True,
     )
@@ -1096,17 +1095,6 @@ def test_a_stanza_met_twice_on_each_target(source: str, title: str, target: str)
         assert len(_ports_in(parsed, vid)) == (vid in carried) + (vid == 10), (
             f"{source} ({title}) to {target}: VLAN {vid} is on {sorted(_ports_in(parsed, vid))}"
         )
-
-
-def test_where_the_add_is_lost_is_as_pinned() -> None:
-    measured = set()
-    for target in sorted(WRITES_A_TRUNKS_VLANS):
-        job = run_plan_with_overrides(
-            get_codec(_THE_ADD[0]), get_codec(target), _twice(*_THE_ADD), port_rename_map={}, force=True,
-        )
-        if not _ports_in(get_codec(target).parse(job.rendered), 100):
-            measured.add(target)
-    assert measured == THE_ADD_IS_LOST_ON
 
 
 def test_a_stanza_that_is_no_trunk_has_none() -> None:
@@ -1195,18 +1183,15 @@ def test_the_key_of_a_header() -> None:
 # A trunk line and no mode line
 # ---------------------------------------------------------------------------
 
-#: KNOWN GAP, pinned, and older than this module's subject.  The
-#: parsers that take a port for a trunk from a trunk line alone
-#: (`switchport trunk native vlan N` and no `switchport mode trunk`).
-#: An NX-OS or EOS port is an access port until it is told otherwise,
-#: and EOS keeps a trunk line on an access port without acting on it;
-#: IOS-XE's parser leaves such a port with no mode.  Measured below.
-#: The change that mends the inference takes them out of here.
-#:
-#: What IS built: a trunk taken this way is given nothing from the
-#: platform's list.  Its list is what its lines name, or empty --
-#: fewer VLANs than a trunk would carry, and never every VLAN.
-TAKES_A_TRUNK_LINE_FOR_A_TRUNK = frozenset({"arista_eos", "cisco_nxos"})
+#: The parsers of the Cisco trunk grammar.  An NX-OS or EOS port is an
+#: access port until it is told otherwise, and an IOS-XE port is in
+#: `dynamic auto`; each platform keeps a trunk line on a port that is
+#: not a trunk, and does not act on it.  None of the three parsers
+#: takes such a port for a trunk.  (The NX-OS and EOS parsers did, up
+#: to 0.8.1: a port with a trunk line and no mode line was a trunk on
+#: every target, and an EOS access port in VLAN 10 that had kept a
+#: trunk line lost VLAN 10.)
+_KEEPS_A_TRUNK_LINE = ("arista_eos", "cisco_iosxe_cli", "cisco_nxos")
 
 
 def _no_mode_line(source: str, *trunk: str) -> str:
@@ -1222,56 +1207,83 @@ def _trunks(parsed) -> list:
     return [iface for iface in parsed.interfaces if iface.switchport_mode == "trunk"]
 
 
-def test_who_infers_a_trunk_is_as_pinned() -> None:
-    measured = {
-        source for source in ("cisco_iosxe_cli", "arista_eos", "cisco_nxos")
-        if _trunks(get_codec(source).parse(_no_mode_line(source, _NATIVE)))
-    }
-    assert measured == TAKES_A_TRUNK_LINE_FOR_A_TRUNK
+def _the_port(source: str) -> str:
+    """The name of the port the writers make the trunk of."""
+    return _TRUNK_STANZA[source][0].split(None, 1)[1]
 
 
-#: What the trunk's lines are -> the VLANs of its list.
-_INFERRED: dict[str, tuple[tuple[str, ...], set[int]]] = {
-    "a native line": ((_NATIVE,), set()),
-    "a list": ((f"{_ALLOWED} 10,100",), {10, 100}),
-    "an add on its first line": ((f"{_ALLOWED} add 100",), {100}),
-    "a remove on its first line": ((f"{_ALLOWED} remove 100",), set()),
-    "an add, then a remove": ((f"{_ALLOWED} add 10,100", f"{_ALLOWED} remove 10"), {100}),
+def _records(parsed, name: str) -> list:
+    return [iface for iface in parsed.interfaces if iface.name == name]
+
+
+def _a_trunk_in_text(target: str, rendered: str) -> bool:
+    """Whether the TEXT of an output says some port is a trunk, in the
+    target's grammar."""
+    lines = [line.strip() for line in rendered.splitlines()]
+    if target == "aruba_aoscx":
+        return any(line.startswith("vlan trunk") for line in lines)
+    if target == "juniper_junos":
+        return any("interface-mode trunk" in line for line in lines)
+    if target == "aruba_aoss":
+        return any(line.startswith("tagged") for line in lines)
+    return "switchport mode trunk" in lines
+
+
+#: What the port's lines are -> (the list it keeps, the native VLAN it
+#: keeps).  Neither is carried: the port is no trunk.
+_KEPT: dict[str, tuple[tuple[str, ...], list[int], int | None]] = {
+    "a native line": ((_NATIVE,), [], 999),
+    "a list": ((f"{_ALLOWED} 10,100",), [10, 100], None),
+    "a native line and a list": ((_NATIVE, f"{_ALLOWED} 10,100"), [10, 100], 999),
 }
 
 
-@pytest.mark.parametrize("title", sorted(_INFERRED))
-@pytest.mark.parametrize("source", sorted(TAKES_A_TRUNK_LINE_FOR_A_TRUNK))
-def test_an_inferred_trunk_has_its_own_list(source: str, title: str) -> None:
-    lines, listed = _INFERRED[title]
-    trunks = _trunks(get_codec(source).parse(_no_mode_line(source, *lines)))
-    assert len(trunks) == 1, (source, title)
-    assert set(trunks[0].trunk_allowed_vlans) == listed, (source, title, len(trunks[0].trunk_allowed_vlans))
+@pytest.mark.parametrize("title", sorted(_KEPT))
+@pytest.mark.parametrize("source", _KEEPS_A_TRUNK_LINE)
+def test_a_trunk_line_makes_no_trunk(source: str, title: str) -> None:
+    """The record is no trunk and keeps what its lines state; and the
+    codec's own output gives the lines back, as the platform keeps
+    them."""
+    lines, listed, native = _KEPT[title]
+    codec = get_codec(source)
+    parsed = codec.parse(_no_mode_line(source, *lines))
+    assert not _trunks(parsed), (source, title)
+    (port,) = _records(parsed, _the_port(source))
+    assert (port.switchport_mode, port.trunk_allowed_vlans, port.trunk_native_vlan) == (None, listed, native)
+    again = codec.parse(codec.render(parsed))
+    (port,) = _records(again, _the_port(source))
+    assert (port.switchport_mode, port.trunk_allowed_vlans, port.trunk_native_vlan) == (None, listed, native)
 
 
 @pytest.mark.parametrize("target", sorted(WRITES_A_TRUNKS_VLANS))
-@pytest.mark.parametrize("title", sorted(_INFERRED))
-@pytest.mark.parametrize("source", sorted(TAKES_A_TRUNK_LINE_FOR_A_TRUNK))
-def test_an_inferred_trunk_is_not_every_vlan(source: str, title: str, target: str) -> None:
-    """On every target: no VLAN where its lines name none, and the
-    VLANs they name where they name some."""
+@pytest.mark.parametrize("title", sorted(_KEPT))
+@pytest.mark.parametrize("source", _KEEPS_A_TRUNK_LINE)
+def test_a_trunk_line_carries_nothing_on_each_target(source: str, title: str, target: str) -> None:
+    """On every target: no trunk, as text or with the target's parser;
+    VLANs 100 and 999 on no port, and VLAN 10 on the access port
+    beside it alone.  The three targets that keep such a line give it
+    back, on the port the job says it went to."""
     if target == "aruba_aoss" and source in AOSS_WRITES_NO_PORT_OF:
         return                      # the pinned gap above
-    lines, listed = _INFERRED[title]
+    lines, listed, native = _KEPT[title]
     job = run_plan_with_overrides(
         get_codec(source), get_codec(target), _no_mode_line(source, *lines), port_rename_map={}, force=True,
     )
     assert job.rendered, (source, title, target, job.status)
-    said = _says_in_text(target, job.rendered)
-    assert said == (_SOME if listed else NONE), f"{source} ({title}) to {target}: the output says {said}"
-    # (VLAN 999 is the native VLAN of one of these trunks, whose list
-    # is empty: it is on no port either.)
+    assert not _a_trunk_in_text(target, job.rendered), f"{source} ({title}) to {target}: a trunk in the text"
     parsed = get_codec(target).parse(job.rendered)
-    for vid in (100, 999):
-        assert len(_ports_in(parsed, vid)) == (vid in listed), (source, title, target, vid)
+    assert not _trunks(parsed), f"{source} ({title}) to {target}: a trunk in the tree"
+    for vid in DECLARED:
+        assert len(_ports_in(parsed, vid)) == (vid == 10), (
+            f"{source} ({title}) to {target}: VLAN {vid} is on {sorted(_ports_in(parsed, vid))}"
+        )
+    if target in _KEEPS_A_TRUNK_LINE:
+        name = job.port_renames.get(_the_port(source), _the_port(source))
+        (port,) = _records(parsed, name)
+        assert (port.trunk_allowed_vlans, port.trunk_native_vlan) == (listed, native), (source, title, target)
 
 
-@pytest.mark.parametrize("source", sorted(TAKES_A_TRUNK_LINE_FOR_A_TRUNK))
+@pytest.mark.parametrize("source", _KEEPS_A_TRUNK_LINE)
 def test_the_mode_line_may_come_second(source: str) -> None:
     """The mode line may come after the trunk line: the interface says
     it is a trunk, and its list is the platform's."""
@@ -1279,30 +1291,105 @@ def test_the_mode_line_may_come_second(source: str) -> None:
     assert [set(iface.trunk_allowed_vlans) for iface in trunks] == [EVERY_ID], source
 
 
-def test_nxos_says_so_in_another_stanza() -> None:
-    """NX-OS makes a record a stanza.  The trunk line in one and the
-    mode line in the next is one interface that says it is a trunk."""
-    text = _met_again("cisco_nxos", _no_mode_line("cisco_nxos", _NATIVE), _MODE)
-    trunks = _trunks(get_codec("cisco_nxos").parse(text))
-    assert [set(iface.trunk_allowed_vlans) for iface in trunks] == [EVERY_ID, EVERY_ID]
+@pytest.mark.parametrize("source", _KEEPS_A_TRUNK_LINE)
+def test_the_mode_line_in_another_stanza(source: str) -> None:
+    """The trunk line in one stanza and the mode line in the next is
+    one interface, which says it is a trunk.  IOS-XE and NX-OS make a
+    record a stanza, and the record of the stanza that states no mode
+    is that trunk as well: every record of the name is a trunk of the
+    platform's list."""
+    parsed = get_codec(source).parse(_met_again(source, _no_mode_line(source, _NATIVE), _MODE))
+    records = _records(parsed, _the_port(source))
+    assert records, source
+    assert [(iface.switchport_mode, set(iface.trunk_allowed_vlans)) for iface in records] == (
+        [("trunk", EVERY_ID)] * len(records)
+    ), source
 
 
-def test_eos_access_port_with_a_trunk_line() -> None:
-    """The older half, on EOS, as it stands: `switchport access vlan
-    10` and a trunk line left behind is read as a trunk -- even after
-    `switchport mode access`.  It is a trunk of NO VLAN, where it was
-    a trunk of every VLAN on every target."""
+@pytest.mark.parametrize("source", ["cisco_iosxe_cli", "cisco_nxos"])
+def test_the_mode_stated_last_decides(source: str) -> None:
+    """...where the mode stated LAST is trunk.  A trunk, then an `add`
+    in a stanza of no mode, then `switchport mode access`: the device
+    has an access port at the end, and the record of the `add` is
+    made no trunk.  (The record of the first stanza is still a trunk,
+    by its own mode line: a record a stanza, as before.)"""
+    text = _met_again(source, _met_again(source, _WRITERS[source](f"{_ALLOWED} 10"), f"{_ALLOWED} add 100"),
+                      "switchport mode access")
+    records = _records(get_codec(source).parse(text), _the_port(source))
+    assert [iface.switchport_mode for iface in records] == ["trunk", None, "access"], source
+
+
+@pytest.mark.parametrize("source", ["arista_eos", "cisco_nxos"])
+def test_an_access_port_that_keeps_a_trunk_line(source: str) -> None:
+    """`switchport access vlan 10` and a trunk line left behind, with
+    `switchport mode access` and without it: an access port in VLAN 10
+    on every target, where it was a trunk of no VLAN up to 0.8.1."""
     for lines in (
         ("switchport access vlan 10", _NATIVE),
         ("switchport mode access", "switchport access vlan 10", _NATIVE),
+        ("switchport access vlan 10", f"{_ALLOWED} 10,100"),
     ):
-        text = _no_mode_line("arista_eos", *lines)
-        trunks = _trunks(get_codec("arista_eos").parse(text))
-        assert len(trunks) == 1 and trunks[0].trunk_allowed_vlans == [], lines
-        job = run_plan_with_overrides(
-            get_codec("arista_eos"), get_codec("juniper_junos"), text, port_rename_map={}, force=True,
-        )
-        assert _says_in_text("juniper_junos", job.rendered) == NONE, lines
+        text = _no_mode_line(source, *lines)
+        (port,) = _records(get_codec(source).parse(text), _the_port(source))
+        assert (port.switchport_mode, port.access_vlan) == ("access", 10), (source, lines)
+        for target in sorted(WRITES_A_TRUNKS_VLANS):
+            if target == "aruba_aoss" and source in AOSS_WRITES_NO_PORT_OF:
+                continue            # the pinned gap above
+            job = run_plan_with_overrides(
+                get_codec(source), get_codec(target), text, port_rename_map={}, force=True,
+            )
+            parsed = get_codec(target).parse(job.rendered)
+            assert not _a_trunk_in_text(target, job.rendered) and not _trunks(parsed), (source, lines, target)
+            for vid in DECLARED:
+                assert len(_ports_in(parsed, vid)) == 2 * (vid == 10), (
+                    f"{source} {lines} to {target}: VLAN {vid} is on {sorted(_ports_in(parsed, vid))}"
+                )
+
+
+# ---------------------------------------------------------------------------
+# An access line on a trunk
+# ---------------------------------------------------------------------------
+
+#: A trunk of VLAN 10 that keeps an access line for VLAN 100, with the
+#: mode line first (as the writers put it and NX-OS prints it) and last
+#: (as EOS prints it).
+_ACCESS_ON_A_TRUNK = ("switchport access vlan 100", f"{_ALLOWED} 10")
+
+
+def _access_on_a_trunk(source: str, mode_last: bool) -> str:
+    if mode_last:
+        return _no_mode_line(source, *_ACCESS_ON_A_TRUNK, _MODE)
+    return _WRITERS[source](*_ACCESS_ON_A_TRUNK)
+
+
+@pytest.mark.parametrize("mode_last", [False, True])
+@pytest.mark.parametrize("source", _KEEPS_A_TRUNK_LINE)
+def test_a_trunk_keeps_its_access_line(source: str, mode_last: bool) -> None:
+    """The three platforms keep an access line on a trunk, and do not
+    act on it.  The record is a trunk of VLAN 10 that keeps VLAN 100;
+    on every target VLAN 100 is on no port, and VLAN 10 is on the trunk
+    and the access port; the three that keep the line write it back
+    under the trunk, and their parser reads it back on a trunk.  (Up to
+    0.8.1 the EOS parser dropped the line where the mode line came
+    after it, and the NX-OS and EOS renderers wrote none.)"""
+    text = _access_on_a_trunk(source, mode_last)
+    (port,) = _records(get_codec(source).parse(text), _the_port(source))
+    assert (port.switchport_mode, port.access_vlan, port.trunk_allowed_vlans) == ("trunk", 100, [10]), source
+    for target in sorted(WRITES_A_TRUNKS_VLANS):
+        if target == "aruba_aoss" and source in AOSS_WRITES_NO_PORT_OF:
+            continue                # the pinned gap above
+        job = run_plan_with_overrides(get_codec(source), get_codec(target), text, port_rename_map={}, force=True)
+        assert job.rendered, (source, target, job.status)
+        parsed = get_codec(target).parse(job.rendered)
+        for vid in DECLARED:
+            assert len(_ports_in(parsed, vid)) == 2 * (vid == 10), (
+                f"{source} to {target}: VLAN {vid} is on {sorted(_ports_in(parsed, vid))}"
+            )
+        if target in _KEEPS_A_TRUNK_LINE:
+            assert "switchport access vlan 100" in _the_trunk(target, job.rendered), (source, target)
+            name = job.port_renames.get(_the_port(source), _the_port(source))
+            (port,) = _records(parsed, name)
+            assert (port.switchport_mode, port.access_vlan) == ("trunk", 100), (source, target)
 
 
 # ---------------------------------------------------------------------------
@@ -1472,8 +1559,9 @@ class TestWhatAnInterfaceStates:
         assert port.trunk_allowed_vlans == [30, 50]
 
     def test_a_stated_list_ends_the_adding(self) -> None:
-        """After `add 30`, a line that states the list is the list for
-        an inferred trunk as for any other; a later `add` adds to it."""
+        """After `add 30`, a line that states the list is the list, on
+        a port that is not (yet) a trunk as on any other; a later
+        `add` adds to it."""
         trunks = TrunksByName("arista_eos")
         for line in ("add 30", "10,20", "add 40"):
             trunks.allowed_line("Port1", line)

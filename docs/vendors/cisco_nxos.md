@@ -456,19 +456,22 @@ translate it again from `show running-config` as the switch prints it.
   that states no list: a `none` trunk came out here as a trunk of
   every VLAN, and a peer link reached Junos, OS10 and AOS-S carrying
   none — check trunks translated that way.  A port with a
-  `switchport trunk` line and no `switchport mode trunk` line is read
-  as a trunk, though an NX-OS port is an access port until it is told
-  otherwise.  That is an older fault of the parser.  Such a port is
-  given nothing from the default: it is a trunk of the VLANs its
-  lines name, or of NO VLAN, never of every VLAN, and it is given
-  no default native VLAN either: VLAN 1 on its list is a tagged
-  VLAN of it.  The first of its lines decides what it is read as:
-  `switchport trunk allowed vlan 1,10,20` followed by `switchport
-  access vlan 10` is a trunk that keeps the access VLAN beside its
-  list, and the two lines the other way round, or under
-  `switchport mode access`, are an access port that keeps the
-  list.  Take the trunk lines off an access port before
-  translating, or add `switchport mode trunk` to a trunk.  A port
+  `switchport trunk` line and no `switchport mode trunk` line is NOT
+  a trunk: an NX-OS port is an access port until it is told
+  otherwise.  Such a port is what its mode line says, or, with none,
+  an access port where it states an access VLAN.  It keeps its trunk
+  lines, is given nothing from the default (no list, no native VLAN),
+  and its lines are written back under it when NX-OS is the target.
+  Up to 0.8.1 the parser read such a port as a trunk where the trunk
+  line came before any access line, and it was written as a trunk on
+  every target.  The stanza of an interface met twice that states
+  trunk lines and no mode is a record of that trunk where the mode
+  the interface states last is trunk.  On a port that is not a trunk
+  an `add` or a `remove` on its first allowed line is read from
+  nothing, not from every VLAN (a known limitation).  A trunk keeps a
+  `switchport access vlan` line the same way, without acting on it,
+  and the line is written back under the trunk (up to 0.8.1 the
+  renderer wrote none).  A port
   that says
   `switchport mode trunk` and takes its list from `inherit
   port-profile`, which is not read, is a trunk of every VLAN; so is a

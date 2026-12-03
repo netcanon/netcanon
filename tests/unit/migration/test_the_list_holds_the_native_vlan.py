@@ -71,8 +71,8 @@ untagged VLAN as far as the text AND the default go.
 The default is a TRUNK's.  It is put for a port that SAYS it is a
 trunk (``switchport mode trunk``; on AOS-CX a ``vlan trunk`` line,
 which is how a trunk is stated there) and for no other: not for a
-port that keeps trunk lines in another mode, and not for one a
-parser took for a trunk from a trunk line alone.  This module holds
+port that keeps trunk lines in another mode, or in no mode (a trunk
+line alone makes no trunk).  This module holds
 every tree to that BOTH ways -- a trunk of the four that says it is
 one, with a list that holds VLAN 1 and no native VLAN, is a tree the
 default was left out of; a port that does not say it is a trunk and
@@ -2105,28 +2105,31 @@ _AN_ACCESS_VLAN = "switchport access vlan 10"
 #: trunk`` line itself, which is how a trunk is stated there) and no
 #: other does.
 #:
-#: The MODE and the access VLAN of the rest are what the parsers read
-#: today, pinned here and not endorsed.  EOS takes such a port for a
-#: trunk and keeps no access VLAN, even under ``switchport mode
-#: access``; NX-OS takes it for a trunk when the trunk line comes
-#: before the access line.  A known limitation, in the CHANGELOG, and
-#: older than the default: what is held here is that such a port is
-#: not ALSO given an untagged VLAN 1 its text does not state.
+#: The MODE and the access VLAN of the rest are what the text states:
+#: a trunk line makes no trunk, an access line on a port that states
+#: no mode makes an access port on EOS and NX-OS (their default mode),
+#: and IOS-XE leaves such a port in no mode (a Catalyst port is in
+#: ``dynamic auto`` by default).  Up to 0.8.1 the EOS parser took each
+#: of its three for a trunk, keeping no access VLAN even under
+#: ``switchport mode access``, and the NX-OS parser took a port for a
+#: trunk when the trunk line came before the access line.  What is
+#: held here besides is that no such port is given an untagged VLAN 1
+#: its text does not state.
 WITH_A_TRUNK_LINE: dict[tuple[str, str], tuple[str, tuple[str | None, int | None, int | None]]] = {
     ("arista_eos", "an access VLAN, then the list"): (
-        _no_mode_line(_eos(_AN_ACCESS_VLAN, _THE_LIST)), ("trunk", None, None)),
+        _no_mode_line(_eos(_AN_ACCESS_VLAN, _THE_LIST)), ("access", 10, None)),
     ("arista_eos", "mode access, an access VLAN, then the list"): (
-        _no_mode_line(_eos("switchport mode access", _AN_ACCESS_VLAN, _THE_LIST)), ("trunk", None, None)),
-    ("arista_eos", "the list alone"): (_no_mode_line(_eos(_THE_LIST)), ("trunk", None, None)),
+        _no_mode_line(_eos("switchport mode access", _AN_ACCESS_VLAN, _THE_LIST)), ("access", 10, None)),
+    ("arista_eos", "the list alone"): (_no_mode_line(_eos(_THE_LIST)), (None, None, None)),
     ("arista_eos", "mode trunk, and the list"): (_eos(_THE_LIST), ("trunk", None, 1)),
     ("cisco_nxos", "the list, then an access VLAN"): (
-        _no_mode_line(_nxos("switchport", _THE_LIST, _AN_ACCESS_VLAN)), ("trunk", 10, None)),
+        _no_mode_line(_nxos("switchport", _THE_LIST, _AN_ACCESS_VLAN)), ("access", 10, None)),
     ("cisco_nxos", "an access VLAN, then the list"): (
         _no_mode_line(_nxos("switchport", _AN_ACCESS_VLAN, _THE_LIST)), ("access", 10, None)),
     ("cisco_nxos", "mode access, an access VLAN, then the list"): (
         _no_mode_line(_nxos("switchport", "switchport mode access", _AN_ACCESS_VLAN, _THE_LIST)),
         ("access", 10, None)),
-    ("cisco_nxos", "the list alone"): (_no_mode_line(_nxos("switchport", _THE_LIST)), ("trunk", None, None)),
+    ("cisco_nxos", "the list alone"): (_no_mode_line(_nxos("switchport", _THE_LIST)), (None, None, None)),
     ("cisco_iosxe_cli", "an access VLAN, then the list"): (
         _no_mode_line(_iosxe(_AN_ACCESS_VLAN, _THE_LIST)), (None, 10, None)),
     ("cisco_iosxe_cli", "mode dynamic auto, then the list"): (
@@ -2202,13 +2205,9 @@ _READ_TWO_WAYS = ("cisco_iosxe_cli", "an access VLAN, then the list", "cisco_ios
 def test_a_port_with_a_trunk_line_onto_each_target(source: str, what: str, target: str) -> None:
     """...and through the judgement, onto every target: nothing is
     lost or gained against what the TREE has, and no tree has a
-    default it is not owed.  A port the parser took for a trunk is
-    WRITTEN as one, with ``switchport mode trunk`` (on AOS-CX a
-    ``vlan trunk`` line), and carries no VLAN untagged there, as in
-    the tree: on the four targets whose trunk has a default native
-    VLAN it is written their form for that (on IOS-XE and NX-OS the
-    line for every trunk, this output having no other), and VLAN 1
-    is untagged by no default."""
+    default it is not owed.  A port that does not say it is a trunk
+    is written as no trunk on any target, and VLAN 1 is untagged on
+    it by no default."""
     text, _made = WITH_A_TRUNK_LINE[(source, what)]
     job, _final = _job_of_a_port(source, text, target)
     verdict = judge(get_codec(source), get_codec(target), text, job)

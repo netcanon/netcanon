@@ -185,39 +185,38 @@ per_field_expectation:
     references: [iosxecli-nxos-surface]
 
   "interfaces[].access_vlan":
-    disposition: lossy
-    reason: >
-      Drops on ports whose ACTIVE mode is trunk.  The NX-OS render emits only
-      the switchport attributes that apply to the port's current mode, so a
-      Catalyst port configured `switchport mode trunk` with a leftover
-      `switchport access vlan 150` arrives with `access_vlan = null`
-      (1 of the 3 cells carrying access VLANs; the 2 where mode and attribute
-      agree preserve).  IOS-XE operators routinely keep both sets of lines on
-      a port so it can be flipped between access and trunk without
-      re-typing -- that safety net is gone on the target.  Re-enter the access
-      VLAN before flipping any migrated trunk port back to access.
+    disposition: good
+    note: >
+      Survives on every cell that carries access VLANs, a trunk's included.
+      IOS-XE operators routinely keep both sets of lines on a port so it can
+      be flipped between access and trunk without re-typing, and NX-OS keeps
+      an access line on a trunk without acting on it.  Up to 0.8.1 the NX-OS
+      render emitted only the switchport attributes of the port's current
+      mode, so a Catalyst port configured `switchport mode trunk` with a
+      leftover `switchport access vlan <N>` arrived with `access_vlan = null`
+      (1 of the 3 cells carrying access VLANs).  It now writes that line back
+      under the trunk.  Flipped from `lossy` in the same change.
     references: [iosxecli-nxos-surface]
 
   "interfaces[].trunk_native_vlan":
-    disposition: lossy
-    reason: >
-      The mirror of the access-VLAN case: on ports whose active mode is
-      `access`, the source's `switchport trunk native vlan <N>` is dropped
-      (`100 -> null`) because the NX-OS render emits no trunk grammar for an
-      access port.  1 of the 4 cells carrying a native VLAN.  Re-enter it
-      before converting a migrated access port to a trunk.
+    disposition: good
+    note: >
+      Survives on every cell that carries a native VLAN, an access port's
+      included.  Up to 0.8.1 the NX-OS render wrote no trunk grammar for a
+      port that is not a trunk, so the `switchport trunk native vlan <N>` an
+      IOS-XE access port keeps was dropped (`100 -> null`, 1 of the cells).
+      It now writes the trunk lines such a port keeps back under it, as
+      NX-OS keeps them, and its parser reads them back on a port that is not
+      a trunk.  Flipped from `lossy` in the same change.
     references: [iosxecli-nxos-surface]
 
   "interfaces[].trunk_allowed_vlans":
-    disposition: lossy
-    reason: >
-      Same mode-directed drop as the native VLAN: the allowed-VLAN list on an
-      `access`-mode port is not rendered (`[100] -> []`), 1 of the 4 cells
-      that carry one.  Trunks that are actually trunks keep their allowed
-      list intact -- this is not a general failure to carry the list.  The
-      operator consequence is a port that silently becomes "allow all VLANs"
-      the moment it is converted to a trunk on the target, which is a wider
-      L2 domain than the source permitted.
+    disposition: good
+    note: >
+      Same as the native VLAN: the allowed-VLAN list an access port keeps is
+      written back under it and read back (`[100]` was `[]` up to 0.8.1, 1
+      of the cells).  Trunks that are trunks kept their list throughout.
+      Flipped from `lossy` in the same change.
     references: [iosxecli-nxos-surface]
 
   "interfaces[].voice_vlan":

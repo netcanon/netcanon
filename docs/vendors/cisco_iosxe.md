@@ -652,7 +652,11 @@ translate it again from `show running-config` as the device prints it.
   an interface whose stanza is met twice has ONE list: `add 30` in a
   second stanza is added to the list the first one stated, and a
   second stanza that says `switchport mode trunk` and states no list
-  is a trunk of that same list.  As a target:
+  is a trunk of that same list.  A stanza of trunk lines and no mode
+  line, of an interface whose mode stated last (in another stanza)
+  is trunk, is a record of that trunk; up to 0.8.1 it was a record
+  of no mode, and an `add` in it was not carried on NX-OS, OS10,
+  AOS-CX or AOS-S.  As a target:
   every VLAN is written as a trunk with no allowed line, which is
   what the device prints for its default (never the ids, which are
   one line of some 19,000 characters); no VLAN is `switchport trunk

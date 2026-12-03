@@ -48,6 +48,8 @@ from ...canonical.transforms import synthesize_svis_from_vlan_l3
 from .._helpers import (
     _coalesce_vlan_ids,
     every_native_vlan_tagged,
+    kept_access_line,
+    kept_trunk_lines,
     native_vlan_stated,
     no_trap_community,
     no_vtep_source,
@@ -669,9 +671,20 @@ def _render_switchport_lines(iface, may_review: bool = False) -> list[str]:
         )
         if vlist is not None:
             out.append(f"  switchport trunk allowed vlan {vlist}")
+        # An access line on a trunk: NX-OS keeps it without acting on
+        # it, and so does the output.  Up to 0.8.1 it was dropped.
+        out.extend(kept_access_line(iface.access_vlan, indent="  "))
     elif iface.ipv4_addresses or iface.ipv6_addresses:
         # Routed physical / LAG port — state the L3 intent explicitly.
         out.append("  no switchport")
+        return out
+    if iface.switchport_mode != "trunk":
+        # Trunk lines on a port that is not a trunk: NX-OS keeps them
+        # without acting on them, and so does the output.
+        out.extend(kept_trunk_lines(
+            iface.trunk_allowed_vlans, iface.trunk_native_vlan,
+            indent="  ", coalesce=True,
+        ))
     return out
 
 

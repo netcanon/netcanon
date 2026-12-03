@@ -2279,22 +2279,29 @@ def _rt(raw: str) -> tuple[CanonicalIntent, CanonicalIntent]:
 
 
 class TestRoundTripFixes:
-    def test_trunk_clears_stale_access_vlan(self):
-        """Defect 3: a port set to ``switchport access vlan N`` and THEN
-        made a trunk must not retain the access VLAN — render's trunk
-        branch never emits ``switchport access vlan`` so a lingering
-        value silently drops on round-trip (Port-Channel100 in the AVD
-        capture: access_vlan 200 -> None)."""
+    @pytest.mark.parametrize("mode_first", [False, True])
+    def test_a_trunk_keeps_its_access_line(self, mode_first):
+        """Defect 3: a port with ``switchport access vlan N`` that is
+        made a trunk (Port-Channel100 in the AVD capture).  EOS keeps
+        the access line without acting on it, and prints it ahead of
+        the mode line.  Up to 0.8.1 the parser cleared the access VLAN
+        for a stable round trip, since the renderer wrote none on a
+        trunk; the line is now kept, and written back, in either
+        order."""
+        lines = [
+            "   switchport access vlan 200\n",
+            "   switchport trunk allowed vlan 10-11\n",
+        ]
+        mode = "   switchport mode trunk\n"
         raw = (
             "interface Port-Channel20\n"
-            "   switchport access vlan 200\n"
-            "   switchport trunk allowed vlan 10-11\n"
-            "!\n"
+            + (mode + "".join(lines) if mode_first else "".join(lines) + mode)
+            + "!\n"
         )
         first, second = _rt(raw)
         po = next(i for i in first.interfaces if i.name == "Port-Channel20")
-        assert po.switchport_mode == "trunk"
-        assert po.access_vlan is None  # cleared when the port became a trunk
+        assert (po.switchport_mode, po.access_vlan, po.trunk_allowed_vlans) == ("trunk", 200, [10, 11])
+        assert "   switchport access vlan 200" in AristaEOSCodec().render(first).splitlines()
         # And the round-trip is stable on the interface set.
         def ifaces(intent):
             return sorted(
@@ -2303,6 +2310,22 @@ class TestRoundTripFixes:
                 for i in intent.interfaces
             )
         assert ifaces(first) == ifaces(second)
+
+    def test_a_trunk_line_alone_makes_no_trunk(self):
+        """The same stanza with no mode line: an access port in VLAN
+        200 that keeps a trunk line (up to 0.8.1 it was taken for a
+        trunk, and its access VLAN dropped)."""
+        raw = (
+            "interface Port-Channel20\n"
+            "   switchport access vlan 200\n"
+            "   switchport trunk allowed vlan 10-11\n"
+            "!\n"
+        )
+        first, second = _rt(raw)
+        po = next(i for i in first.interfaces if i.name == "Port-Channel20")
+        assert (po.switchport_mode, po.access_vlan, po.trunk_allowed_vlans) == ("access", 200, [10, 11])
+        po2 = next(i for i in second.interfaces if i.name == "Port-Channel20")
+        assert (po2.switchport_mode, po2.access_vlan, po2.trunk_allowed_vlans) == ("access", 200, [10, 11])
 
     def test_svi_description_vlan_name_and_macvrf_stable(self):
         """Defect 1: an ``interface Vlan<N>`` whose only label is a
