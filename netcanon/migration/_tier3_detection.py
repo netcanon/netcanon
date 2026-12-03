@@ -17,7 +17,9 @@ was dropped.  (The detectors here are not the list's only writers:
 a parser that reads something and does not translate it adds a row
 itself -- the IOS-XE CLI and IOS XR parsers for a stanza a keyword
 opens, the OPNsense parser for a DHCP pool with no interface -- and
-its codec's ``parse()`` puts those rows after the detector's.)
+its codec's ``parse()`` puts those rows after the detector's.  The
+VyOS parser calls its detector itself, on the curly-brace text a
+``set`` form is converted to, and puts its own rows after.)
 
 Public functions:
     * :func:`detect_tier3_sections_iosxe_cli` — IOS-XE / Arista CLI shape
@@ -64,6 +66,13 @@ Public functions:
       each ``config`` and the block's path, and the row that counts the
       statements in no block the parser knows (:func:`no_block_row`,
       which :func:`is_no_command_row` tells from the others too).
+    * :func:`unread_node_rows` — the rows for the VyOS configuration
+      nodes in the top two levels of a text that no reader of its
+      parser takes, each a node's path, and the row that counts the
+      lines in no node the parser knows (:func:`no_node_row`, which
+      :func:`is_no_command_row` knows as well);
+      :func:`is_a_vyos_section_line` asks one line what
+      :func:`detect_tier3_sections_vyos` asks a text.
 
 Each returns a list of section labels like::
 
@@ -330,8 +339,10 @@ _AOSCX_TIER3_HEADERS: tuple[re.Pattern[str], ...] = (
 # VyOS curly-brace shape — block openers for the routing-protocol / NAT /
 # firewall / policy sections the codec does NOT consume.  Excludes
 # `interfaces`, `protocols static` (parsed), `system` (host-name parsed),
-# and the deferred Tier-2 `service` (SSH/NTP/SNMP/DHCP) / `vrf` blocks
-# (planned canonical surfaces, so flagging them Tier-3 would mislead).
+# `service` and `vrf`.  These name a FAMILY of nodes; the parser gives a
+# row of its own to every other node in the top two levels that no
+# reader takes (`unread_node_rows`: `service ssh`, `system syslog`), and
+# none to a node one of these takes (`is_a_vyos_section_line`).
 # Matches the keyword at a line start (with optional indent for the
 # blocks nested under `protocols {`); `\b` keeps the label to the bare
 # keyword (the trailing ` {` is not captured).
@@ -519,16 +530,33 @@ def no_block_row(count: int, first: int) -> str:
     )
 
 
+def no_node_row(count: int, first: int) -> str:
+    """The row that counts the *count* lines of a VyOS text that are in
+    no configuration node its parser knows -- a line at the top that
+    opens no node, or a line of a node whose word the parser does not
+    know as the top of one -- the first of them line *first*.
+    :func:`no_command_row` for a text made of nodes: it shows none of
+    their text either, and is no sign that the text was a config
+    (:func:`is_no_command_row`)."""
+    if count == 1:
+        return f"a line in no configuration node this parser knows (line {first})"
+    return (
+        f"{count} lines in no configuration node this parser knows "
+        f"(the first is line {first})"
+    )
+
+
 _NO_COMMAND_ROW = re.compile(
     r"(?:(?:a line|[1-9][0-9]* lines) in column 0 that begins? with no command"
-    r"|(?:a statement|[1-9][0-9]* statements) in no config block)"
+    r"|(?:a statement|[1-9][0-9]* statements) in no config block"
+    r"|(?:a line|[1-9][0-9]* lines) in no configuration node)"
     r" this parser knows \((?:the first is )?line [1-9][0-9]*\)\Z"
 )
 
 
 def is_no_command_row(label: str) -> bool:
-    """Whether *label* is a row made by :func:`no_command_row` or
-    :func:`no_block_row`.
+    """Whether *label* is a row made by :func:`no_command_row`,
+    :func:`no_block_row` or :func:`no_node_row`.
 
     A reader of ``dropped_tier3_sections`` that takes a row for a sign
     that the parser recognised something has to ask this, as it asks
@@ -710,6 +738,41 @@ def unread_top_level_rows(
 def detect_tier3_sections_vyos(raw: str) -> list[str]:
     """Detect Tier-3 block keywords in VyOS curly-brace config text."""
     return _detect_regex(raw, _VYOS_TIER3_HEADERS)
+
+
+def is_a_vyos_section_line(line: str) -> bool:
+    """Whether a pattern of :func:`detect_tier3_sections_vyos` takes
+    *line*, one line of the curly-brace text as it stands (its
+    indentation kept): such a node has the detector's row, and is
+    given none of the parser's (:func:`unread_node_rows`)."""
+    return any(pattern.match(line) for pattern in _VYOS_TIER3_HEADERS)
+
+
+def unread_node_rows(
+    paths: Iterable[Sequence[str]], *, in_no_node: int, first_in_no_node: int,
+) -> list[str]:
+    """The rows of ``dropped_tier3_sections`` for the VyOS configuration
+    nodes whose paths are *paths* -- each a node in the top two levels of
+    the text (``service ssh``, ``system syslog``, ``interfaces bridge``,
+    ``qos``) that no reader of the parser takes
+    (``vyos.parse.parse_intent``), given as its words, never the name
+    or the value after a word -- and for the *in_no_node* lines that the
+    parser reads as in no node it knows, the first of them line
+    *first_in_no_node*.
+
+    One row a path, however often it comes, cut after a word that names
+    a secret as every row is; past :data:`LEFT_OUT_ROWS_SHOWN` rows one
+    counts the rest.  A node one of the detector's patterns takes
+    (:func:`is_a_vyos_section_line`) is the detector's row, and is not
+    given here.  The other lines are counted in one row with nothing of
+    their text (:func:`no_node_row`), which is no sign that the text was
+    a config.  Not reached: a node or a setting inside a node a reader
+    takes that the reader does not take.
+    """
+    return _unread_rows(
+        (" ".join(path) for path in paths), (), "configuration nodes", no_node_row,
+        in_none=in_no_node, first_in_none=first_in_no_node,
+    )
 
 
 def detect_tier3_sections_routeros(raw: str) -> list[str]:

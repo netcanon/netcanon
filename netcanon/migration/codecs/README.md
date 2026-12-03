@@ -796,7 +796,12 @@ the policy locally:
   FortiOS parser adds a row for each `config` block at the top that
   no reader of it takes, and a row made by `no_block_row` that counts
   the statements in no block, by `unread_block_rows`;
-  `is_no_command_row` knows that one too.)  A
+  `is_no_command_row` knows that one too.  The VyOS parser adds a row
+  for each node in the top two levels that no reader of it takes, and
+  a row made by `no_node_row` that counts the lines in no node, by
+  `unread_node_rows`; it puts the detector's rows in itself, from the
+  curly-brace text, so that a `set` form's lines are counted as they
+  were written.)  A
   row shows a path
   and never a value: a detector's
   whole-line label is cut after a word that names a secret

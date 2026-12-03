@@ -146,6 +146,31 @@ timestamp if your timezone matters for an audit.
   begins with a word no committed input begins one with is counted
   rather than named.
 
+- **A VyOS node that nothing reads is said, and so is a line in no
+  node.**  The parser reads a handful of nodes (the host name, time
+  zone, domain and name servers, users, NTP, SNMP, the Ethernet,
+  loopback, dummy, bonding and VXLAN interfaces, static routes and
+  VRFs), and the detector gave a row to NAT, the firewall, policy,
+  VPN and the routing protocols.  Every other node was in no output
+  and no row -- SSH, the DHCP server, DNS forwarding, syslog, a
+  bridge, a WireGuard tunnel, QoS, high availability -- in jobs that
+  said `completed`, and a line in no node (a prompt pasted with the
+  config) was dropped with nothing said.  Each node in the top two
+  levels that no reader takes is now a row of the Tier-3 banner, its
+  path (`service ssh`), never a name or a value under it; a line in
+  no node, or in a node at the top whose word no committed VyOS input
+  and no `set` line of VyOS's configuration guide begins with, is
+  counted in one row that shows none of its text, and is no sign that
+  the text was a config.  A `set` form's lines are counted as they
+  were written.  And `set vrf bind-to-all`, a setting of the `vrf`
+  node at the top, was read as an interface's VRF binding and
+  converted to a line in no node; it is now in the `vrf` node, as
+  VyOS prints it.  The committed VyOS inputs give rows for nodes that
+  had none.  Not reached: what a node the parser reads holds that its
+  reader does not take (`system login radius`, a setting of an
+  `interfaces ethernet` node) has no row, and the detector still
+  names `qos policy` by its word, `policy`.
+
 - **AOS-CX keeps the VLANs of a port under a name it cannot read.**
   As a target, AOS-CX wrote a port's `vlan access` / `vlan trunk`
   lines only where the port's name read as an AOS-CX port or LAG.  A

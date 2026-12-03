@@ -363,10 +363,12 @@ class VyOSCodec(CodecBase):
                 path="/system/raw-sections/version-banner",
                 reason=(
                     "The `// vyos-config-version` component-version trailer "
-                    "+ the `service` / `system` management-plane blocks not "
-                    "yet modelled (SSH / syslog / DNS) are discarded on parse "
-                    "and a synthesised trailer is emitted on render.  The "
-                    "operator must re-apply those services on the target."
+                    "is discarded on parse and a synthesised trailer is "
+                    "emitted on render.  The `service` / `system` "
+                    "management-plane nodes no reader takes (SSH / syslog / "
+                    "DNS) are not translated, and each is a row of the "
+                    "Tier-3 banner.  The operator must re-apply those "
+                    "services on the target."
                 ),
                 severity="warn",
             ),
@@ -771,21 +773,11 @@ class VyOSCodec(CodecBase):
     # -----------------------------------------------------------------
 
     def parse(self, raw: str) -> CanonicalIntent:
-        from ..._tier3_detection import detect_tier3_sections_vyos
-        from .parse import _setform_to_brace
-
-        # Normalise set-form → curly-brace once so the Tier-3 banner
-        # detector (curly-shape patterns) fires for set-form input too;
-        # idempotent on curly-brace input.
-        brace = _setform_to_brace(raw)
-        intent = parse_intent(brace)
-        # After the Tier-3 rows, the rows the parser itself made: a
-        # ``vif-s`` service VLAN, which is not translated.
-        intent.dropped_tier3_sections = list(dict.fromkeys([
-            *detect_tier3_sections_vyos(brace),
-            *intent.dropped_tier3_sections,
-        ]))
-        return intent
+        # The parser converts a set form to curly braces once, and puts
+        # the Tier-3 detector's rows, read from that text, before its
+        # own: it is given the text as it was written, so that a row
+        # that counts lines can name a line of it.
+        return parse_intent(raw)
 
     def render(self, tree: Any) -> str:
         return render_intent(tree)

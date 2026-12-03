@@ -890,7 +890,7 @@ curly-brace form.  The lossy / unsupported exceptions:
 | Path | Class | Reason |
 |---|---|---|
 | `/interfaces/interface/config/type` | Lossy | No IANA ifType; inferred from the name shape (`ethN` → ethernetCsmacd, `lo`/`dumN` → softwareLoopback, `bondN` → ieee8023adLag).  Best-effort. |
-| `/system/raw-sections/version-banner` | Lossy | The `// vyos-config-version` trailer + not-yet-modelled `service` / `system` management blocks (SSH / syslog / DNS) are discarded on parse and a synthesised trailer is emitted on render; re-apply those services on the target. |
+| `/system/raw-sections/version-banner` | Lossy | The `// vyos-config-version` trailer is discarded on parse and a synthesised trailer is emitted on render.  The `service` / `system` management nodes no reader takes (SSH / syslog / DNS) are not translated: each is a row of the Tier-3 banner (§ B, "A node's path"); re-apply those services on the target. |
 | `/local-users/user/privilege-level` | Lossy | `system login user` accounts have no numeric privilege in the common case; every login user is read as privilege 15 with no role.  The `encrypted-password` hash round-trips verbatim same-vendor; cross-vendor migration requires re-keying. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  VyOS states no role: every login user on VyOS 1.3 to 1.5 has full configuration access and sudo.  An account at privilege 15 is written without its role, and one below it is a review comment rather than an administrator. |
 | `/lags/lag/mode` | Lossy | Bonding `mode 802.3ad`, and a bond with no `mode` (the default), → LACP `active`; `round-robin` / `xor-hash` / `broadcast` → a static aggregate, written `mode xor-hash`; `active-backup` / `transmit-load-balance` / `adaptive-load-balance` → `active-backup`, a bond whose peer needs no aggregate, written `mode active-backup`.  A passive bundle is written with no `mode`.  The balancing algorithm is dropped — re-select it on the target. |
@@ -1201,6 +1201,29 @@ and true of the same sentence — they are not in the output:
   of this kind.  Until 2026-12-03 only the detector's blocks had a
   row: every other block was in no output and no row, and a statement
   in no block was dropped with nothing said.
+* **A node's path** (VyOS) — each node in the top two levels of the
+  text that no reader of the parser takes: `service ssh`, `service
+  dhcp-server`, `service dns`, `system syslog`, `system console`,
+  `system config-management`, `interfaces bridge`, `interfaces
+  wireguard`, `qos interface`, `high-availability vrrp` and the like.
+  The row is the node's path, two words at most (a word of another
+  shape -- a quoted one -- is not shown, and the row is the word
+  above it), never a name or a value under it; a node one of the
+  detector's patterns below takes is that pattern's row (`nat`,
+  `bgp`, and `policy`, which it also takes from `qos policy`); one row
+  a path, and past the bound one row counts the nodes not listed.  A
+  line in no node -- a line at the top that opens none, or a line of
+  a node at the top whose word is not one a committed VyOS
+  configuration or a `set` line of VyOS's configuration guide begins
+  with -- is counted in one row, `<n> lines in no configuration node
+  this parser knows (the first is line <k>)`, which shows none of
+  its text and is no sign that the text was a config.  A `set` form's
+  lines are counted as they were written.  What a node the parser
+  reads holds that its reader does not take (`system login radius`, a
+  setting of an `interfaces ethernet` node) has no row of this kind.
+  Until 2026-12-03 only the detector's nodes had a row: every other
+  node was in no output and no row, and a line in no node was dropped
+  with nothing said.
 * **`<dhcpd><zone>: no <zone> in <interfaces>, so its DHCP pool has
   no interface`** (OPNsense) — a DHCP pool keyed by a zone no
   device is assigned to.  It has no interface to be on, and is
@@ -1348,6 +1371,7 @@ Per-vendor detection patterns
 | `juniper_junos` (set form, and the hierarchical form as it is read: converted to set form first) | `set firewall [family X] filter <name>`, `set security {policies\|nat\|ike\|ipsec\|zones\|address-book\|flow\|screen\|alg\|utm\|application-tracking\|forwarding-options}`, `set policy-options {policy-statement\|prefix-list\|community} <name>`, `set class-of-service` |
 | `fortigate_cli` | `config firewall {policy\|policy6\|vip\|vip6\|central-snat-map\|address\|addrgrp\|service\|shaper}`, `config vpn {ipsec\|ssl}`, `config {webfilter\|antivirus\|ips\|dlp\|application}`, `config router {policy\|route-map}`; and the parser's row for every other block at the top that no reader takes (§ B, "A block's path") |
 | `mikrotik_routeros` | `/ip firewall {filter\|nat\|mangle\|raw\|address-list}`, `/ipv6 firewall …`, `/queue`, `/ip ipsec`, `/routing {filter\|bgp\|ospf}`; and the parser's row for every other menu no handler reads (§ B, "A menu's path") |
+| `vyos` (the curly-brace form, and the `set` form as it is read: converted to curly braces first) | A node, at the top or further in, whose word is `nat`, `nat66`, `firewall`, `policy` or `vpn`; further in, `bgp`, `ospf`, `ospfv3`, `rip` or `isis`; and the parser's row for every other node in the top two levels that no reader takes (§ B, "A node's path") |
 | `opnsense` | XML elements: `<filter>`, `<nat>`, `<ipsec>`, `<openvpn>`, `<wireguard>`, `<shaper>`, `<load_balancer>`, `<captiveportal>` |
 | `cisco_iosxe` (NETCONF) | No-op (NETCONF input rarely carries Tier-3 stanzas — retained for codec-hook symmetry) |
 

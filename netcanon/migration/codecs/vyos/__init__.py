@@ -28,7 +28,15 @@ Certainty: ``certified`` — Phase 1 (Tier-1: ``system host-name``;
     VNI each).  Round-trip-validated against a real-capture corpus of VyOS
     1.4 ``config.boot`` files: 6 MIT ``cisagov/prescup-challenges`` +
     2 Apache-2.0 ``zhouleyan/wcni-kind`` VXLAN configs.  ``set``-form
-    ``config`` input follows in a later phase.
+    input (``show configuration commands``) is converted to the
+    curly-brace form before the walk.
+
+What no reader takes is said: the Tier-3 detector's rows (NAT, the
+firewall, policy, VPN, the routing protocols), then a row for every
+other node in the top two levels that no reader takes (``service
+ssh``, ``system syslog``; ``_tier3_detection.unread_node_rows``), and
+one that counts the lines in no node the parser knows.  The parser
+puts all of them in ``dropped_tier3_sections`` itself.
 """
 
 from __future__ import annotations

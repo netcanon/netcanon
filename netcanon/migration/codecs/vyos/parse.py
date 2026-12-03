@@ -94,11 +94,17 @@ set-parser.  The conversion is idempotent on curly-brace input.  Render
 always emits curly-brace ``config.boot`` (the native backup form); a
 ``set``-form-in / ``set``-form-out round-trip is not a goal.
 
-Deferred to later phases (parse-and-ignore for now): the remaining
-``service`` management-plane blocks (SSH / DHCP / syslog / DNS), the
-VXLAN-to-bridge L2 VLAN binding (``interfaces bridge`` membership) +
-single-device SVD ``vlan-to-vni``, and the Tier-3 ``protocols
-bgp/ospf`` / ``nat`` / ``firewall`` / ``policy`` blocks.
+Not translated: the Tier-3 ``protocols bgp/ospf`` / ``nat`` /
+``firewall`` / ``policy`` / ``vpn`` blocks (the detector's rows); and
+every other node in the top two levels that no reader here takes --
+the remaining ``service`` blocks (SSH, DHCP, DNS), ``system syslog``,
+the VXLAN-to-bridge L2 binding (``interfaces bridge``), ``qos`` --
+each a row that is the node's path (``service ssh``), never a name or
+a value under it.  The lines in no node this parser knows are counted
+in one row that shows none of their text.  Up to 0.8.1 the second
+kind was dropped with nothing said.  What a node a reader takes holds
+that the reader does not take (``system login radius``, a setting of
+an ``interfaces ethernet`` node) is not reached by those rows.
 
 A static route is read at the top of the config (the global table)
 and under ``vrf name <X>`` (a route of VRF X: VyOS, "VRF", ``set
@@ -122,7 +128,12 @@ import ipaddress
 import logging
 import re
 
-from ..._tier3_detection import left_out_rows
+from ..._tier3_detection import (
+    detect_tier3_sections_vyos,
+    is_a_vyos_section_line,
+    left_out_rows,
+    unread_node_rows,
+)
 from ..._time_zones import unread_zone_row, zone_name
 from ...canonical.intent import (
     CanonicalIntent,
@@ -173,6 +184,93 @@ _VYOS_BOND_MODE_TO_CANONICAL = {
 #: Interface block types that materialise a :class:`CanonicalInterface`
 #: in Phase 1 (``bonding`` is deferred to the LAG phase).
 _IFACE_BLOCK_TYPES = frozenset({"ethernet", "loopback", "dummy"})
+
+#: The words of the nodes at the top of a VyOS configuration: those the
+#: committed VyOS inputs have (``firewall``, ``interfaces``, ``nat``,
+#: ``protocols``, ``qos``, ``service``, ``system``, ``vrf``), and those
+#: a ``set`` line of VyOS's own configuration guide begins with
+#: (``container``, ``high-availability``, ``load-balancing``,
+#: ``nat64``, ``nat66``, ``pki``, ``policy``, ``traffic-policy``, and
+#: 1.3's ``zone-policy``).  A node at the top whose word is not here is
+#: counted in a row that shows none of its text
+#: (:func:`.._tier3_detection.no_node_row`): any text that is not a
+#: config can hold ``word {``, and a row shows a path, never what was
+#: pasted.  A word missing here costs a row its name, never the row.
+#: A node the Tier-3 detector takes (``vpn``) has its row whether or
+#: not its word is here.
+_ROOTS = frozenset({
+    "container", "firewall", "high-availability", "interfaces",
+    "load-balancing", "nat", "nat64", "nat66", "pki", "policy",
+    "protocols", "qos", "service", "system", "traffic-policy", "vrf",
+    "zone-policy",
+})
+
+#: The nodes in the top two levels that a reader of :func:`parse_intent`
+#: takes, as their two words: no row of :func:`unread_node_rows` is
+#: given for one.  What such a node holds that its reader does not take
+#: is not reached by those rows (``system login radius``, a setting of
+#: an ``interfaces ethernet`` node that is not read).
+_READ_PATHS = frozenset({
+    ("system", "host-name"),
+    ("system", "time-zone"),
+    ("system", "domain-name"),
+    ("system", "name-server"),
+    ("system", "login"),
+    ("system", "ntp"),
+    ("service", "snmp"),
+    ("service", "ntp"),
+    *(("interfaces", kind) for kind in (*_IFACE_BLOCK_TYPES, "bonding", "vxlan")),
+    ("protocols", "static"),
+    ("vrf", "name"),
+})
+
+#: A word of a node's path as a row shows it (``syslog``,
+#: ``high-availability``, ``router-advert``): a letter or a digit, then
+#: letters, digits, ``_``, ``+`` and hyphens, 64 characters at most.  A
+#: word of another shape -- a quoted value -- is not shown, and the row
+#: is the word above it.  Anchored at both ends.
+_NODE_WORD_RE = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9_+-]{0,63}\Z")
+
+#: What a node at the top is to :func:`parse_intent`: a node the
+#: Tier-3 detector takes (its row is the detector's), one of
+#: :data:`_ROOTS` (each node under it that no reader takes is a row),
+#: or a node whose word the parser does not know (its lines are
+#: counted).
+_DETECTORS, _KNOWN, _UNKNOWN = "detector's", "known", "unknown"
+
+
+def _root_kind(line: str, word: str) -> str:
+    """What the node at the top that *line* opens, with the word *word*,
+    is (:data:`_DETECTORS`, :data:`_KNOWN` or :data:`_UNKNOWN`)."""
+    if is_a_vyos_section_line(line):
+        return _DETECTORS
+    return _KNOWN if word in _ROOTS else _UNKNOWN
+
+
+def _set_lines_in_no_node(raw: str) -> tuple[int, int]:
+    """How many lines of a set-form text are in no node at the top the
+    parser knows, and the number of the first (0 where there is none):
+    a line that is no ``set`` line, and a ``set`` line whose path begins
+    with a word that is not one of :data:`_ROOTS` and that the Tier-3
+    detector does not take.  A comment and an empty line are passed
+    over, as :func:`_looks_like_setform` passes them over.
+
+    Counted here, from the lines as they were written: the curly-brace
+    text a set form becomes has its own line numbers, which are no
+    line of what was pasted.
+    """
+    count = first = 0
+    for number, line in ticked(enumerate(raw.splitlines(), start=1)):
+        s = line.strip()
+        if not s or s.startswith(("#", "//", "/*", "*")):
+            continue
+        if s.startswith("set "):
+            words = s[4:].split()
+            if words and (words[0] in _ROOTS or is_a_vyos_section_line(words[0])):
+                continue
+        count += 1
+        first = first or number
+    return count, first
 
 
 def _unquote(value: str) -> str:
@@ -349,6 +447,12 @@ def _chunk_setline(tokens: list[str]) -> tuple[list[str], str | None]:
                 headers.append("vrf")          # container; `name` follows
                 i += 1
                 continue
+            if i == 0:
+                # A setting of the ``vrf`` node at the top (``set vrf
+                # bind-to-all``), which VyOS prints ``vrf { bind-to-all
+                # }``.  Read as the per-interface binding, it was a
+                # line at the top of the text, in no node.
+                return ["vrf"], " ".join(tokens[1:]) or None
             return headers, " ".join(tokens[i:])   # per-interface leaf
         if (
             tok == "table" and i + 1 < n
@@ -440,6 +544,14 @@ def _serialise_brace(node: dict, depth: int) -> list[str]:
 def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     """Parse VyOS ``config.boot`` text into a :class:`CanonicalIntent`.
 
+    The text may be the curly-brace form or the ``set`` form, which is
+    converted once.  ``dropped_tier3_sections`` holds the Tier-3
+    detector's rows, read from the curly-brace text, then the rows this
+    parser makes: what it read and left out, the nodes in the top two
+    levels no reader takes and the lines in no node it knows
+    (``unread_node_rows``; a set form's lines are counted as they were
+    written).
+
     Raises:
         ParseError: If the input is empty or looks like XML / JSON.
     """
@@ -460,6 +572,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # trailing comment block is a brace-form artifact and may not survive
     # conversion).
     _source_version = _extract_version(raw)
+
+    # A set form's lines in no node are counted from the lines as they
+    # were written, before it is converted (:func:`_set_lines_in_no_node`).
+    in_set_lines = _set_lines_in_no_node(raw) if _looks_like_setform(raw) else None
 
     # Accept set-form (`show configuration commands`) by converting it to
     # the equivalent curly-brace text up front; idempotent on brace input.
@@ -634,7 +750,25 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # is no VLAN id, once each (the codec's ``parse()`` keeps them
     # beside the Tier-3 rows).
     vif_s_rows: dict[str, None] = {}
-    for raw_line in ticked(raw.splitlines()):
+    # What no reader takes in the top two levels (``unread_node_rows``):
+    # the path of each such node or setting, and the lines in no node
+    # the parser knows, with the first of them.
+    unread_paths: dict[tuple[str, ...], None] = {}
+    in_no_node = 0
+    first_in_no_node = 0
+    # What the node open at the top is (:func:`_root_kind`).
+    root_kind = _KNOWN
+
+    def _note(word: str, line: str) -> None:
+        """Note *word*, a node or a setting that *line* holds in the
+        node open at the top, as a path no reader takes -- unless a
+        reader takes it or the Tier-3 detector does."""
+        root = stack[0][0]
+        if (root, word) in _READ_PATHS or is_a_vyos_section_line(line):
+            return
+        unread_paths[(root, word) if _NODE_WORD_RE.match(word) else (root,)] = None
+
+    for number, raw_line in ticked(enumerate(raw.splitlines(), start=1)):
         line = raw_line.strip()
         if (
             not line or line.startswith(("//", "/*", "*"))
@@ -668,6 +802,15 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             header = line[:-1].strip()
             node = _split_header(header)
             stack.append(node)
+            # A node at the top says what the nodes under it are; one
+            # under a node the parser knows is a path, unless it is read.
+            if len(stack) == 1:
+                root_kind = _root_kind(raw_line, node[0])
+            elif len(stack) == 2 and root_kind == _KNOWN:
+                _note(node[0], raw_line)
+            if root_kind == _UNKNOWN:
+                in_no_node += 1
+                first_in_no_node = first_in_no_node or number
             # Materialise an interface stub on block-open so an empty
             # interface (no leaves) still round-trips.  ``bonding bondN``
             # is L3-capable AND declares a LAG.
@@ -837,6 +980,14 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         # ── Leaf line: "<key> <value...>" or bare "<key>" ──
         key, _, rest = line.partition(" ")
         value = _unquote(rest) if rest else ""
+
+        # A line at the top that opens no node is in none; a setting of
+        # a node at the top is a path, unless it is read.
+        if not stack or root_kind == _UNKNOWN:
+            in_no_node += 1
+            first_in_no_node = first_in_no_node or number
+        elif len(stack) == 1 and root_kind == _KNOWN:
+            _note(key, raw_line)
 
         # system host-name
         if (
@@ -1242,7 +1393,12 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # kernel's ``dev``), not the address its packets leave from, so no
     # address is taken from it: only an address is read for a name.
     vtep_source_by_its_address(intent)
-    intent.dropped_tier3_sections = [
+    if in_set_lines is not None:
+        in_no_node, first_in_no_node = in_set_lines
+    # The Tier-3 detector's rows first, from the text the walker read (a
+    # set form converted), then the parser's own, each kept once.
+    intent.dropped_tier3_sections = list(dict.fromkeys([
+        *detect_tier3_sections_vyos(raw),
         *vif_s_rows,
         *left_out_rows(routes_left_out, rest="disabled-route"),
         *next_hop_elsewhere_rows(
@@ -1260,7 +1416,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             "system time-zone", "not a name of the tz database",
         )] if zone_unread else []),
         *communities.rows("service snmp community"),
-    ]
+        *unread_node_rows(
+            unread_paths, in_no_node=in_no_node, first_in_no_node=first_in_no_node,
+        ),
+    ]))
 
     logger.debug(
         "vyos parsed: hostname=%r ifaces=%d routes=%d users=%d lags=%d "

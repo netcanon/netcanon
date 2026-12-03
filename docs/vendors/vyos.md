@@ -16,7 +16,10 @@ codec).  The codec targets VyOS 1.3 / 1.4 / 1.5: interfaces with
 `interfaces bonding` LAGs, `service snmp`, VRFs, and `interfaces
 vxlan` netdevs.  Routing-protocol + firewall stanzas (`protocols bgp`
 / `protocols ospf` / `firewall`) are surfaced on the migrate banner
-via `dropped_tier3_sections`, **not** translated.
+via `dropped_tier3_sections`, **not** translated; so is every other
+node in the top two levels that no reader takes (`service ssh`,
+`system syslog`, `interfaces bridge`, `qos interface`), each by its
+path, and the lines in no node are counted in one row.
 
 > **Input forms.**  Both `config.boot` (curly-brace) and `show
 > configuration commands` (set-form) are accepted — set-form is
@@ -199,6 +202,20 @@ Deliberately deferred to [Tier
   policy across vendors risks subtly-permissive rules)
 - **NAT** — `nat source` / `nat destination`
 - **Policy** — `policy` route-maps / prefix-lists
+- **Everything else no reader takes** — each node in the top two
+  levels that the parser does not read is a row of the banner, its
+  path and never a name or a value under it: `service ssh`, `service
+  dhcp-server`, `service dns`, `system syslog`, `system console`,
+  `interfaces bridge`, `interfaces wireguard`, `qos interface`,
+  `high-availability vrrp`, `vrf bind-to-all`.  A line in no node
+  this parser knows (a prompt pasted with the config, a node at the
+  top whose word no VyOS configuration is seen to begin with) is
+  counted in one row that shows none of its text; for a `set` form,
+  by the lines as they were written.  What a node the parser reads
+  holds that its reader does not take (`system login radius`, a
+  setting of an `interfaces ethernet` node) has no row of this kind.
+  Up to 0.8.1 each of these was dropped with nothing said.  See
+  [`../CAPABILITIES.md`](../CAPABILITIES.md) § B, "A node's path".
 
 If your migration involves these surfaces, plan to hand-translate
 them or pair Netcanon with a complementary tool — see
@@ -224,7 +241,8 @@ VyOS majors (1.3 / 1.4 / 1.5):
 
 The round-tripping surface is interfaces + hostname + local-users +
 NTP (bare + block form) + `interfaces vxlan` + `service snmp`;
-OSPF / BGP / firewall are Tier-3.  **Honest scope:** only **VRF**
+OSPF / BGP / firewall are Tier-3, and every other node the parser
+does not read is a row of the banner.  **Honest scope:** only **VRF**
 round-trip remains validated by the synthetic kitchen-sink alone — a
 2026-06 hunt found no permissive + curly-brace real capture carrying
 `vrf name` (only GPL `vyos-1x` smoketests or unlicensed configs), so
