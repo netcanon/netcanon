@@ -98,7 +98,7 @@ Real configs from carriers, Batfish parser tests, and vendor-published examples.
 | junos/tsg8139_evpn_leaf_dhcpv6_junos232.set | WARN 19/21 | WARN 18/21 | WARN 20/21 | WARN 20/21 | WARN 19/21 | WARN 17/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 18/21 |
 | mikrotik/ntc_ip_address_export.rsc | WARN 20/21 | WARN 19/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | WARN 19/21 |
 | mikrotik/routeros_diff_verbose_export.rsc | WARN 17/21 | WARN 16/21 | WARN 16/21 | WARN 20/21 | WARN 17/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 18/21 | WARN 19/21 | OK 21/21 | WARN 19/21 | WARN 17/21 |
-| mikrotik/taqavi_initial_provisioning.rsc | WARN 19/21 | WARN 17/21 | WARN 17/21 | WARN 20/21 | WARN 19/21 | WARN 17/21 | WARN 17/21 | WARN 18/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | WARN 18/21 |
+| mikrotik/taqavi_initial_provisioning.rsc | WARN 18/21 | WARN 17/21 | WARN 16/21 | WARN 20/21 | WARN 18/21 | WARN 17/21 | WARN 17/21 | WARN 17/21 | WARN 19/21 | WARN 19/21 | OK 21/21 | WARN 19/21 | WARN 18/21 |
 | mikrotik/user_contrib_crs310_ros7.rsc | WARN 17/21 | WARN 18/21 | WARN 17/21 | WARN 20/21 | WARN 17/21 | WARN 18/21 | WARN 17/21 | WARN 17/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | WARN 18/21 | WARN 18/21 |
 | opnsense/opnsense_acl_test_config.xml | WARN 18/21 | WARN 17/21 | WARN 16/21 | WARN 20/21 | WARN 18/21 | WARN 17/21 | WARN 17/21 | WARN 17/21 | WARN 19/21 | WARN 20/21 | WARN 18/21 | WARN 20/21 | WARN 18/21 |
 | opnsense/opnsense_core_default.xml | WARN 18/21 | WARN 18/21 | WARN 17/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 18/21 | OK 21/21 | WARN 19/21 |
@@ -8155,23 +8155,24 @@ One section per non-OK real-capture cell (1146 total).  Sections are ordered by 
 | dhcp_servers | DRIFT | [{"interface": "gn-mgmt", "network": "10.99.99.0/24", "start_ip": "10.99.99.10", "end_ip": "10.99.99.100", "gateway": "10.99.99.1", "dns_servers": ["10.99.99.1"], "lease_time": 600, "domain_name": ... | [] | all 2 dhcp_servers dropped |
 | snmp | DRIFT | {"community": "", "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "public", "group": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", "priv_protocol": "des... | {"community": "", "location": "", "contact": "", "trap_hosts": [], "v3_users": []} | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["v3_users"]} |
 
-### mikrotik/taqavi_initial_provisioning.rsc → arista_eos  (WARN 19/21)
+### mikrotik/taqavi_initial_provisioning.rsc → arista_eos  (WARN 18/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | timezone | DRIFT | Asia/Tehran |  | timezone: 'Asia/Tehran' → '' |
 | interfaces | DRIFT | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.... | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_le... | {"interfaces[0] {'name': 'bridge-lan'}": {"interface_type": {"source": "ianaift:bridge", "target": ""}}, "interfaces[1] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ""}, "in... |
+| local_users | DRIFT | [{"name": "netadmin", "privilege_level": 15, "hashed_password": "ChangeMe123!", "role": "full"}] | [{"name": "netadmin", "privilege_level": 15, "hashed_password": "arista:plaintext:ChangeMe123!", "role": "network-admin"}] | {"local_users[0] {'name': 'netadmin'}": {"hashed_password": {"source": "ChangeMe123!", "target": "arista:plaintext:ChangeMe123!"}, "role": {"source": "full", "target": "network-admin"}}} |
 
 ### mikrotik/taqavi_initial_provisioning.rsc → aruba_aoscx  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| hostname | DRIFT |  | switch | hostname: '' → 'switch' |
 | timezone | DRIFT | Asia/Tehran |  | timezone: 'Asia/Tehran' → '' |
 | interfaces | DRIFT | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.... | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1... | {"interfaces[0] {'name': 'bridge-lan'}": {"interface_type": {"source": "ianaift:bridge", "target": "ianaift:other"}}, "interfaces[1] {'name': 'ether2'}": {"default_name": {"source": "ether2", "targ... |
 | dhcp_servers | DRIFT | [{"interface": "bridge-lan", "network": "192.168.1.0/24", "start_ip": "192.168.1.20", "end_ip": "192.168.1.199", "gateway": "192.168.1.1", "dns_servers": ["192.168.1.1", "8.8.8.8"], "lease_time": 8... | [] | all 1 dhcp_servers dropped |
+| local_users | DRIFT | [{"name": "netadmin", "privilege_level": 15, "hashed_password": "ChangeMe123!", "role": "full"}] | [{"name": "netadmin", "privilege_level": 15, "hashed_password": "ChangeMe123!", "role": "administrators"}] | {"local_users[0] {'name': 'netadmin'}": {"role": {"source": "full", "target": "administrators"}}} |
 
-### mikrotik/taqavi_initial_provisioning.rsc → aruba_aoss  (WARN 17/21)
+### mikrotik/taqavi_initial_provisioning.rsc → aruba_aoss  (WARN 16/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
@@ -8179,75 +8180,83 @@ One section per non-OK real-capture cell (1146 total).  Sections are ordered by 
 | timezone | DRIFT | Asia/Tehran |  | timezone: 'Asia/Tehran' → '' |
 | interfaces | DRIFT | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.... | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "19... | {"interfaces[0] {'name': 'bridge-lan'}": {"interface_type": {"source": "ianaift:bridge", "target": "ianaift:ethernetCsmacd"}}, "interfaces[1] {'name': 'ether2'}": {"default_name": {"source": "ether... |
 | dhcp_servers | DRIFT | [{"interface": "bridge-lan", "network": "192.168.1.0/24", "start_ip": "192.168.1.20", "end_ip": "192.168.1.199", "gateway": "192.168.1.1", "dns_servers": ["192.168.1.1", "8.8.8.8"], "lease_time": 8... | [{"interface": "", "network": "192.168.1.0/24", "start_ip": "192.168.1.20", "end_ip": "192.168.1.199", "gateway": "192.168.1.1", "dns_servers": ["192.168.1.1", "8.8.8.8"], "lease_time": 86400, "dom... | {"dhcp_servers[0] {'network': '192.168.1.0/24'}": {"interface": {"source": "bridge-lan", "target": ""}}} |
+| local_users | DRIFT | [{"name": "netadmin", "privilege_level": 15, "hashed_password": "ChangeMe123!", "role": "full"}] | [{"name": "netadmin", "privilege_level": 15, "hashed_password": "plaintext:ChangeMe123!", "role": "manager"}] | {"local_users[0] {'name': 'netadmin'}": {"hashed_password": {"source": "ChangeMe123!", "target": "plaintext:ChangeMe123!"}, "role": {"source": "full", "target": "manager"}}} |
 
 ### mikrotik/taqavi_initial_provisioning.rsc → cisco_iosxe  (WARN 20/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
+| hostname | UNSUPPORTED (by design) | MikroTik-Office |  | hostname: 'MikroTik-Office' → '' |
 | dns_servers | UNSUPPORTED (by design) | ["8.8.8.8", "4.2.2.4"] | [] | all 2 dns_servers dropped |
 | ntp_servers | UNSUPPORTED (by design) | ["time.google.com"] | [] | all 1 ntp_servers dropped |
 | timezone | UNSUPPORTED (by design) | Asia/Tehran |  | timezone: 'Asia/Tehran' → '' |
 | interfaces | DRIFT | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.... | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.... | {"interfaces[1] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ""}}, "interfaces[2] {'name': 'ether3'}": {"default_name": {"source": "ether3", "target": ""}}, "interfaces[3] {... |
 | dhcp_servers | UNSUPPORTED (by design) | [{"interface": "bridge-lan", "network": "192.168.1.0/24", "start_ip": "192.168.1.20", "end_ip": "192.168.1.199", "gateway": "192.168.1.1", "dns_servers": ["192.168.1.1", "8.8.8.8"], "lease_time": 8... | [] | all 1 dhcp_servers dropped |
+| local_users | UNSUPPORTED (by design) | [{"name": "netadmin", "privilege_level": 15, "hashed_password": "ChangeMe123!", "role": "full"}] | [] | all 1 local_users dropped |
 
-### mikrotik/taqavi_initial_provisioning.rsc → cisco_iosxe_cli  (WARN 19/21)
+### mikrotik/taqavi_initial_provisioning.rsc → cisco_iosxe_cli  (WARN 18/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | timezone | DRIFT | Asia/Tehran |  | timezone: 'Asia/Tehran' → '' |
 | interfaces | DRIFT | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.... | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1... | {"interfaces[0] {'name': 'bridge-lan'}": {"interface_type": {"source": "ianaift:bridge", "target": "ianaift:other"}}, "interfaces[1] {'name': 'ether2'}": {"default_name": {"source": "ether2", "targ... |
+| local_users | DRIFT | [{"name": "netadmin", "privilege_level": 15, "hashed_password": "ChangeMe123!", "role": "full"}] | [{"name": "netadmin", "privilege_level": 15, "hashed_password": "ChangeMe123!", "role": ""}] | {"local_users[0] {'name': 'netadmin'}": {"role": {"source": "full", "target": ""}}} |
 
 ### mikrotik/taqavi_initial_provisioning.rsc → cisco_iosxr  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| hostname | DRIFT |  | Router | hostname: '' → 'Router' |
 | timezone | DRIFT | Asia/Tehran |  | timezone: 'Asia/Tehran' → '' |
 | interfaces | DRIFT | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.... | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1... | {"interfaces[0] {'name': 'bridge-lan'}": {"interface_type": {"source": "ianaift:bridge", "target": "ianaift:other"}}, "interfaces[1] {'name': 'ether2'}": {"default_name": {"source": "ether2", "targ... |
 | dhcp_servers | DRIFT | [{"interface": "bridge-lan", "network": "192.168.1.0/24", "start_ip": "192.168.1.20", "end_ip": "192.168.1.199", "gateway": "192.168.1.1", "dns_servers": ["192.168.1.1", "8.8.8.8"], "lease_time": 8... | [] | all 1 dhcp_servers dropped |
+| local_users | DRIFT | [{"name": "netadmin", "privilege_level": 15, "hashed_password": "ChangeMe123!", "role": "full"}] | [{"name": "netadmin", "privilege_level": 15, "hashed_password": "ChangeMe123!", "role": "root-lr"}] | {"local_users[0] {'name': 'netadmin'}": {"role": {"source": "full", "target": "root-lr"}}} |
 
 ### mikrotik/taqavi_initial_provisioning.rsc → cisco_nxos  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| hostname | DRIFT |  | switch | hostname: '' → 'switch' |
 | timezone | DRIFT | Asia/Tehran |  | timezone: 'Asia/Tehran' → '' |
 | interfaces | DRIFT | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.... | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1... | {"interfaces[0] {'name': 'bridge-lan'}": {"interface_type": {"source": "ianaift:bridge", "target": "ianaift:other"}}, "interfaces[1] {'name': 'ether2'}": {"default_name": {"source": "ether2", "targ... |
 | dhcp_servers | DRIFT | [{"interface": "bridge-lan", "network": "192.168.1.0/24", "start_ip": "192.168.1.20", "end_ip": "192.168.1.199", "gateway": "192.168.1.1", "dns_servers": ["192.168.1.1", "8.8.8.8"], "lease_time": 8... | [] | all 1 dhcp_servers dropped |
+| local_users | DRIFT | [{"name": "netadmin", "privilege_level": 15, "hashed_password": "ChangeMe123!", "role": "full"}] | [{"name": "netadmin", "privilege_level": 15, "hashed_password": "ChangeMe123!", "role": "network-admin"}] | {"local_users[0] {'name': 'netadmin'}": {"role": {"source": "full", "target": "network-admin"}}} |
 
-### mikrotik/taqavi_initial_provisioning.rsc → dell_os10  (WARN 18/21)
+### mikrotik/taqavi_initial_provisioning.rsc → dell_os10  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | timezone | DRIFT | Asia/Tehran |  | timezone: 'Asia/Tehran' → '' |
 | interfaces | DRIFT | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.... | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1... | {"interfaces[0] {'name': 'bridge-lan'}": {"interface_type": {"source": "ianaift:bridge", "target": "ianaift:other"}}, "interfaces[1] {'name': 'ether2'}": {"default_name": {"source": "ether2", "targ... |
 | dhcp_servers | DRIFT | [{"interface": "bridge-lan", "network": "192.168.1.0/24", "start_ip": "192.168.1.20", "end_ip": "192.168.1.199", "gateway": "192.168.1.1", "dns_servers": ["192.168.1.1", "8.8.8.8"], "lease_time": 8... | [] | all 1 dhcp_servers dropped |
+| local_users | DRIFT | [{"name": "netadmin", "privilege_level": 15, "hashed_password": "ChangeMe123!", "role": "full"}] | [{"name": "netadmin", "privilege_level": 15, "hashed_password": "ChangeMe123!", "role": "sysadmin"}] | {"local_users[0] {'name': 'netadmin'}": {"role": {"source": "full", "target": "sysadmin"}}} |
 
-### mikrotik/taqavi_initial_provisioning.rsc → fortigate_cli  (WARN 20/21)
+### mikrotik/taqavi_initial_provisioning.rsc → fortigate_cli  (WARN 19/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.... | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "19... | {"interfaces[0] {'name': 'bridge-lan'}": {"interface_type": {"source": "ianaift:bridge", "target": "ianaift:ethernetCsmacd"}}, "interfaces[1] {'name': 'ether2'}": {"default_name": {"source": "ether... |
+| local_users | DRIFT | [{"name": "netadmin", "privilege_level": 15, "hashed_password": "ChangeMe123!", "role": "full"}] | [{"name": "netadmin", "privilege_level": 15, "hashed_password": "fortios:ChangeMe123!", "role": "super_admin"}] | {"local_users[0] {'name': 'netadmin'}": {"hashed_password": {"source": "ChangeMe123!", "target": "fortios:ChangeMe123!"}, "role": {"source": "full", "target": "super_admin"}}} |
 
-### mikrotik/taqavi_initial_provisioning.rsc → juniper_junos  (WARN 20/21)
-
-| Field | Disposition | Source | Target | Drift |
-|---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.... | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_le... | {"interfaces[0] {'name': 'bridge-lan'}": {"interface_type": {"source": "ianaift:bridge", "target": ""}}, "interfaces[1] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ""}, "in... |
-
-### mikrotik/taqavi_initial_provisioning.rsc → opnsense  (WARN 20/21)
+### mikrotik/taqavi_initial_provisioning.rsc → juniper_junos  (WARN 19/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.... | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_le... | {"interfaces[0] {'name': 'bridge-lan'}": {"interface_type": {"source": "ianaift:bridge", "target": ""}}, "interfaces[1] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ""}, "in... |
+| local_users | DRIFT | [{"name": "netadmin", "privilege_level": 15, "hashed_password": "ChangeMe123!", "role": "full"}] | [] | all 1 local_users dropped |
+
+### mikrotik/taqavi_initial_provisioning.rsc → opnsense  (WARN 19/21)
+
+| Field | Disposition | Source | Target | Drift |
+|---|---|---|---|---|
+| interfaces | DRIFT | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.... | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_le... | {"interfaces[0] {'name': 'bridge-lan'}": {"interface_type": {"source": "ianaift:bridge", "target": ""}}, "interfaces[1] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ""}, "in... |
+| local_users | DRIFT | [{"name": "netadmin", "privilege_level": 15, "hashed_password": "ChangeMe123!", "role": "full"}] | [] | all 1 local_users dropped |
 
 ### mikrotik/taqavi_initial_provisioning.rsc → vyos  (WARN 18/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| hostname | DRIFT |  | vyos | hostname: '' → 'vyos' |
 | interfaces | DRIFT | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.... | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_le... | {"interfaces[0] {'name': 'bridge-lan'}": {"interface_type": {"source": "ianaift:bridge", "target": ""}}, "interfaces[1] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ""}, "in... |
 | dhcp_servers | DRIFT | [{"interface": "bridge-lan", "network": "192.168.1.0/24", "start_ip": "192.168.1.20", "end_ip": "192.168.1.199", "gateway": "192.168.1.1", "dns_servers": ["192.168.1.1", "8.8.8.8"], "lease_time": 8... | [] | all 1 dhcp_servers dropped |
+| local_users | DRIFT | [{"name": "netadmin", "privilege_level": 15, "hashed_password": "ChangeMe123!", "role": "full"}] | [{"name": "netadmin", "privilege_level": 15, "hashed_password": "ChangeMe123!", "role": ""}] | {"local_users[0] {'name': 'netadmin'}": {"role": {"source": "full", "target": ""}}} |
 
 ### mikrotik/user_contrib_crs310_ros7.rsc → arista_eos  (WARN 17/21)
 

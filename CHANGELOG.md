@@ -48,6 +48,36 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A RouterOS menu that nothing reads is said, and a command written
+  with its menu's path is read in that menu.**  The parser reads a
+  handful of menus (the hostname and clock, DNS and NTP, the interface
+  menus of ports, VLANs, bridges, bonds and tunnels, addresses,
+  routes, SNMP, users, RADIUS and the DHCP server), and the detector
+  gave a row to the firewall and NAT, the queues, IPsec and three
+  menus of `/routing`, where the usual export's form wrote them.
+  Every other menu was in no output and no row -- services, wireless
+  settings, a bridge's ports and VLAN table, PPP secrets, WireGuard,
+  scripts and schedulers -- in jobs that said `completed`, and the
+  vendor page said a bridge's ports and VLAN table were translated.
+  Each such menu is now a row of the Tier-3 banner, its path and
+  never a value; a line in no menu (before the first, or one whose
+  path begins with a word that is no menu's) is counted in one row
+  that shows none of its text, and is no sign that the text was a
+  config.  And the parser took a line's menu from the last line that
+  was a path alone: a line that begins with a menu's path and goes on
+  with a command (`/system identity set name=R1`, as `export terse`
+  prints every line, or `/ip/address/add ...`) was read as a line of
+  the menu above it, or not at all before the first menu, so a terse
+  export's hostname and users were in no output.  Such a line is now
+  that command in that menu, and the lines after it stay in the menu
+  above, as the router takes them.  The committed inputs give rows
+  for menus that had none, and one of them gains the hostname and the
+  local user it writes that way.  Not reached: a line of a menu a
+  handler reads that the handler does not take has no row, and a menu
+  at the top of the tree that no committed input writes is counted in
+  the row of lines in no menu rather than named (MikroTik's manual
+  does not list them).
+
 - **AOS-CX keeps the VLANs of a port under a name it cannot read.**
   As a target, AOS-CX wrote a port's `vlan access` / `vlan trunk`
   lines only where the port's name read as an AOS-CX port or LAG.  A

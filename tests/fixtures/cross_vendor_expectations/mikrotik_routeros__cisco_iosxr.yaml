@@ -60,8 +60,9 @@ meta:
     IOS-XR does not model in v1: the VLAN table, DHCP server pools, SNMP in
     its entirety, RADIUS servers, per-record interface typing, the
     operator-chosen bundle names, and static-route descriptions; and no
-    local account arrives, since the export holds no password for any of
-    them and each is a review comment in its place.
+    local account of an export arrives, since an export holds no password
+    and each is a review comment in its place (an account whose `add` line
+    carries its password, as typed, arrives with it).
   certainty: medium
   references:
     - id: mikrotik-iosxr-surface
@@ -79,14 +80,14 @@ per_field_expectation:
   hostname:
     disposition: lossy
     reason: >
-      Drifts on 3 of 5 cells, by two distinct mechanisms — worth separating
-      because only one is a loss in the ordinary sense.  MATERIALISATION on 2
-      cells: the source hostname is empty (neither export sets
+      Drifts on 2 of 5 cells, by two distinct mechanisms — worth separating
+      because only one is a loss in the ordinary sense.  MATERIALISATION on 1
+      cell: the source hostname is empty (that export sets no
       `/system identity`) and the IOS-XR render emits a default
       `hostname Router`, so the migration invents a name the source never had.
-      TRUNCATION on 1 cell: `Quinta Router` -> `Quinta`, because a RouterOS
-      identity may contain spaces while an IOS-XR `hostname` line is a single
-      token and everything after the first word is lost on re-parse.  Both
+      SUBSTITUTION on 1 cell: `Quinta Router` -> `Quinta_Router`, because a
+      RouterOS identity may contain spaces while an IOS-XR `hostname` line is
+      a single token, and the render writes `_` for each run of them.  Both
       matrices declare `hostname` supported and both are right — a hostname is
       always carried, it is the value that degrades — so this is `lossy`, not
       `unsupported`.  Check the identity of any RouterOS box whose name
@@ -484,9 +485,10 @@ per_field_expectation:
   "local_users[].name":
     disposition: unsupported
     reason: >
-      No account arrives: 0 of 3 on the 1 cell that populates local users. A
-      RouterOS `/user` export holds no password and the parser reads none, so
-      every account reaches the IOS-XR render with no stored secret; the
+      No account of an export arrives: 0 of 3 on the 1 cell whose export
+      holds accounts. A RouterOS `/user` export holds no password and the
+      parser reads none, so each such account reaches the IOS-XR render with
+      no stored secret; the
       render writes a review comment naming each, in place of the account,
       since an account written for IOS-XR with no password could log in with
       none. Up to 0.7.7 each was written as a `username` with its `group` and
@@ -496,7 +498,11 @@ per_field_expectation:
       in the IOS-XR user model. Create a console admin on the target out of
       band before cutover; then search the render for `review:` comments and
       re-create each account with a password, or as an account for remote
-      (RADIUS or TACACS+) login.
+      (RADIUS or TACACS+) login.  A script written by hand can carry an
+      account's password on its `add` line, as typed: the 1 committed cell
+      that does gives its account to IOS-XR with that password, preserved.
+      The declaration stays `unsupported`: it is made for an export, the form
+      a migration is usually given.
     references: [mikrotik-iosxr-surface]
 
   "local_users[].role":
@@ -508,19 +514,23 @@ per_field_expectation:
       at privilege 15 and `group operator` below it, chosen from the privilege
       level.  No account of a committed RouterOS export arrives on any target:
       an export prints no passwords, and an account with none is a review
-      comment (see `local_users[].name`).
+      comment (see `local_users[].name`).  The one account of a committed
+      script whose `add` line carries its password arrives, under the group
+      its privilege level chooses.
     references: [mikrotik-iosxr-surface]
 
   "local_users[].hashed_password":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap, and an unusually clean one: a RouterOS `/user` export
-      does not carry the password hash at all, so the field is empty on every
-      source record and there is no hash-format incompatibility to describe.
-      Do not read `not_applicable` as "credentials migrated" — it means there
-      was never a credential to migrate, and because of that no account
-      arrives on IOS-XR (see `local_users[].name`). No secret material is
-      quoted in this file or in the reference doc.
+      Carried wherever its account is.  A RouterOS `/user` export does not
+      carry the password at all, so the 3 accounts of the one export that
+      holds accounts have none, and vanish with their record (see
+      `local_users[].name`): that cell's drift here is the record count, not
+      a value.  The 1 account of a script written by hand whose `add` line
+      carries its password, as typed, arrives on IOS-XR with it, preserved.
+      Up to 0.8.1 the parser did not read that script's lines, and this key
+      was recorded `not_applicable`, as empty on every source record. No
+      secret material is quoted in this file or in the reference doc.
     references: [mikrotik-iosxr-surface]
 
   radius_servers:

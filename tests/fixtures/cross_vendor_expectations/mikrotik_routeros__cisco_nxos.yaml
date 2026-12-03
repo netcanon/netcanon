@@ -60,14 +60,16 @@ per_field_expectation:
   hostname:
     disposition: lossy
     reason: >
-      Drifts on 3 of 5 cells, and the drift is a silent rename.  A RouterOS
+      Drifts on 2 of 5 cells, and each drift is a silent rename.  A RouterOS
       `/export` omits `/system identity` when the identity is left at its
       default, so `intent.hostname` arrives empty; the NX-OS renderer then
       substitutes the literal placeholder `switch` (`tree.hostname or
       "switch"` in cisco_nxos/render.py) and the migrated device comes up
-      named `switch`.  When the source DOES carry an identity it round-trips
-      verbatim (the other 2 cells).  Set `hostname` explicitly on the Nexus
-      rather than trusting the migration to carry it.
+      named `switch` (1 cell).  An identity that holds a space is written
+      with `_` for it, as an NX-OS hostname is one word: `Quinta Router` ->
+      `Quinta_Router` (1 cell).  A one-word identity round-trips verbatim
+      (the other 3 cells).  Set `hostname` explicitly on the Nexus rather
+      than trusting the migration to carry it.
     references: [routeros-nxos-surface]
 
   domain:
@@ -538,9 +540,10 @@ per_field_expectation:
   local_users:
     disposition: unsupported
     reason: >
-      THE headline loss on this pair, and a whole-record one: 0 preserved / 1
-      drifted, "all 3 local_users dropped". RouterOS `/export` never surfaces
-      `/user` password material, so `hashed_password` arrives empty; the NX-OS
+      THE headline loss on this pair, and a whole-record one: 0 preserved / 2
+      drifted.  On the cell whose export holds accounts, "all 3 local_users
+      dropped": RouterOS `/export` never surfaces `/user` password material,
+      so `hashed_password` arrives empty; the NX-OS
       render then writes a review comment naming each account, in place of the
       account, since an account written with no password could log in with
       none. The accounts therefore do not exist on the far side of the
@@ -548,7 +551,10 @@ per_field_expectation:
       Combined with `radius_servers` below, a Nexus cut over from this config
       has NO local and NO remote authentication source. Re-create every
       account (name, role, password) on the target before cutover, out of band
-      from this migration.
+      from this migration.  The other drifted cell is a script written by
+      hand whose `add` line carries its account's password, as typed: that
+      account arrives with its password, and drifts by its role, the group
+      RouterOS names it by, for the one NX-OS gives it.
     references: [routeros-nxos-surface]
 
   radius_servers:

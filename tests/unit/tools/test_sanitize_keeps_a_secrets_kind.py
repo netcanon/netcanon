@@ -65,11 +65,13 @@ def _inputs() -> list[tuple[str, Path]]:
 INPUTS = _inputs()
 
 #: The codecs whose parser reads a stored secret, typed by hand.  RouterOS
-#: is not one: an export never prints a user's password.
+#: is one through a script written by hand: an export never prints a
+#: user's password, but a `/user add` line can carry one as typed, and a
+#: committed script's does.
 _READS_A_SECRET = {
     "arista_eos", "aruba_aoscx", "aruba_aoss", "cisco_iosxe_cli",
     "cisco_iosxr", "cisco_nxos", "dell_os10", "fortigate_cli",
-    "juniper_junos", "opnsense", "vyos",
+    "juniper_junos", "mikrotik_routeros", "opnsense", "vyos",
 }
 
 

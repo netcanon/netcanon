@@ -296,13 +296,16 @@ per_field_expectation:
       not surface hashed passwords in /export, so the canonical
       ``hashed_password`` arrives empty. The IOS-XE render therefore writes a
       review comment naming each account, in place of the account, since an
-      account written with no password could log in with none: no account
-      arrives (0 of 3 on the 1 cell that populates local users), and the
+      account written with no password could log in with none: no account of
+      an export arrives (0 of 3 on the 1 cell whose export holds accounts), and the
       operator MUST create the accounts with passwords, or as accounts for
       remote (RADIUS or TACACS+) login, on the target Cisco device after
       migration. Recorded `unsupported` rather than `lossy`: no account can
       arrive from a RouterOS export, because it prints no passwords, so the
-      record vanishes entirely (#436).
+      record vanishes entirely (#436).  A script written by hand can carry an
+      account's password on its `add` line, as typed: the 1 committed cell
+      that does gives its account to IOS-XE with that password, at the
+      privilege its group maps to.
     references: [mikrotik_user]
 
   radius_servers:

@@ -1115,7 +1115,8 @@ class CanonicalIntent(BaseModel):
             ``interface breakout`` header in a text read as IOS-XE
             or IOS XR, an OPNsense ``<dhcpd>`` zone that has no
             device, each kind of OS10, EOS, NX-OS, AOS-CX, IOS XR,
-            AOS-S or IOS-XE line in column 0 that no reader takes); the
+            AOS-S or IOS-XE line in column 0 that no reader takes,
+            each RouterOS menu that no handler reads); the
             codec's
             ``parse()`` puts a
             parser's rows after the detector's.  The row that counts

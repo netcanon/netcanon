@@ -1,5 +1,8 @@
 # Local users + hash formats: MikroTik RouterOS versus Aruba AOS-S
 
+<!-- a-command-with-its-menus-path -->
+> **Update 2026-12-03 — a command written with its menu's path is read.**  RouterOS runs a line that begins with a menu's path and goes on with a command (`/system identity set name=…`, `/user add …`) as that command in that menu, and `export terse` prints every line that way; the parser read such a line as a line of the menu above it, or not at all.  It reads it now, and one committed cell, a provisioning script written in that form, gains its hostname and its one local account, whose `add` line carries its password as typed.  Measured on this pair after the change: the account arrives as `password manager user-name … plaintext …`, as the manager, with its password; the 3 accounts of the export, which holds no password, still do not arrive.  Any statement below that every source record's password is empty, that this cell's hostname is empty, or that no account arrives from this source describes the parser before this change.  Current dispositions are in `tests/fixtures/cross_vendor_expectations/mikrotik_routeros__aruba_aoss.yaml`.
+
 ## MikroTik RouterOS
 
 Source: [User — RouterOS](https://help.mikrotik.com/docs/spaces/ROS/pages/8978504/User)

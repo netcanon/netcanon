@@ -614,29 +614,37 @@ def test_expectation_yaml_coverage_not_reduced(mesh_and_recon, baseline):
 # context`` for such a route.  The loss is real, and
 # ``test_a_next_hop_in_another_vrf.py`` shows it on a config of its own;
 # the YAML's reason says so.
+#
+# Re-measured when the RouterOS parser began to read a command written with
+# its menu's path (``/system identity set name=...``, ``/user add ...``):
+# METHODOLOGY_under rose by 11 and no entry moved, since each field that a
+# committed script now preserves is lost on another cell of its pair.  The
+# re-measure found fifteen entries with slack, each by one, left by earlier
+# changes, and lowered them to what they observe; fortigate_cli__aruba_aoss
+# observes none and is no longer listed.
 # ---------------------------------------------------------------------------
 
 _UNEVIDENCED_BASELINE: dict[str, int] = {
     "arista_eos__aruba_aoss": 2,
     "arista_eos__cisco_iosxe": 3,
     "arista_eos__cisco_iosxe_cli": 2,
-    "arista_eos__fortigate_cli": 3,
+    "arista_eos__fortigate_cli": 2,
     "arista_eos__juniper_junos": 4,
     "arista_eos__mikrotik_routeros": 1,
     "arista_eos__opnsense": 4,
-    "aruba_aoss__arista_eos": 3,
+    "aruba_aoss__arista_eos": 2,
     "aruba_aoss__cisco_iosxe": 2,
-    "aruba_aoss__cisco_iosxe_cli": 3,
-    "aruba_aoss__fortigate_cli": 3,
-    "aruba_aoss__juniper_junos": 3,
-    "aruba_aoss__mikrotik_routeros": 5,
-    "aruba_aoss__opnsense": 6,
+    "aruba_aoss__cisco_iosxe_cli": 2,
+    "aruba_aoss__fortigate_cli": 2,
+    "aruba_aoss__juniper_junos": 2,
+    "aruba_aoss__mikrotik_routeros": 4,
+    "aruba_aoss__opnsense": 5,
     "cisco_iosxe__aruba_aoss": 1,
     "cisco_iosxe__cisco_iosxe_cli": 1,
     "cisco_iosxe__fortigate_cli": 1,
     "cisco_iosxe__juniper_junos": 1,
     "cisco_iosxe_cli__arista_eos": 2,
-    "cisco_iosxe_cli__aruba_aoss": 2,
+    "cisco_iosxe_cli__aruba_aoss": 1,
     "cisco_iosxe_cli__cisco_iosxe": 1,
     "cisco_iosxe_cli__cisco_nxos": 1,
     "cisco_iosxe_cli__fortigate_cli": 3,
@@ -645,32 +653,31 @@ _UNEVIDENCED_BASELINE: dict[str, int] = {
     "cisco_iosxe_cli__opnsense": 5,
     "dell_os10__opnsense": 1,
     "fortigate_cli__arista_eos": 1,
-    "fortigate_cli__aruba_aoss": 1,
     "fortigate_cli__cisco_iosxe": 2,
     "fortigate_cli__cisco_iosxe_cli": 1,
     "fortigate_cli__juniper_junos": 4,
     "fortigate_cli__mikrotik_routeros": 3,
     "fortigate_cli__opnsense": 4,
     "juniper_junos__arista_eos": 2,
-    "juniper_junos__aruba_aoss": 2,
+    "juniper_junos__aruba_aoss": 1,
     "juniper_junos__cisco_iosxe": 2,
     "juniper_junos__cisco_iosxe_cli": 7,
-    "juniper_junos__fortigate_cli": 4,
+    "juniper_junos__fortigate_cli": 3,
     "juniper_junos__mikrotik_routeros": 3,
     "juniper_junos__opnsense": 4,
     "mikrotik_routeros__arista_eos": 1,
     "mikrotik_routeros__aruba_aoss": 1,
     "mikrotik_routeros__cisco_iosxe": 1,
     "mikrotik_routeros__cisco_iosxe_cli": 2,
-    "mikrotik_routeros__fortigate_cli": 3,
+    "mikrotik_routeros__fortigate_cli": 2,
     "mikrotik_routeros__juniper_junos": 1,
     "mikrotik_routeros__opnsense": 6,
     "opnsense__arista_eos": 3,
-    "opnsense__cisco_iosxe": 3,
+    "opnsense__cisco_iosxe": 2,
     "opnsense__aruba_aoss": 1,
     "opnsense__cisco_iosxe_cli": 1,
-    "opnsense__fortigate_cli": 5,
-    "opnsense__juniper_junos": 4,
+    "opnsense__fortigate_cli": 4,
+    "opnsense__juniper_junos": 3,
     "opnsense__mikrotik_routeros": 4,
 }
 

@@ -789,7 +789,11 @@ the policy locally:
   `unread_top_level_rows`, given the parser's own readers, its
   command words and the words whose second word names a command
   (`command_label`): a parser of another IOS-like grammar that
-  wants the same asks it the same way.)  A row shows a path
+  wants the same asks it the same way.  The RouterOS parser, whose
+  lines are in menus rather than stanzas, adds a row for each menu
+  that has lines and that no handler of it reads, and the same
+  counting row for the lines in no menu, by `unread_menu_rows`.)  A
+  row shows a path
   and never a value: a detector's
   whole-line label is cut after a word that names a secret
   (`_shown_label`), so a new pattern that takes a whole line needs no

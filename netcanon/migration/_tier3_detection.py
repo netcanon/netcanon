@@ -55,6 +55,10 @@ Public functions:
       :func:`is_no_command_row` — the row that counts such lines that
       begin with no command the parser knows, and the test that tells
       it from the others.
+    * :func:`unread_menu_rows` — the rows for the RouterOS menus that
+      have lines and that no handler of its parser reads, each a
+      menu's path, and the row that counts the lines in no menu
+      (:func:`no_command_row` again).
 
 Each returns a list of section labels like::
 
@@ -685,6 +689,47 @@ def detect_tier3_sections_vyos(raw: str) -> list[str]:
 def detect_tier3_sections_routeros(raw: str) -> list[str]:
     """Detect Tier-3 stanza headers in RouterOS ``.rsc`` text."""
     return _detect_regex(raw, _ROUTEROS_TIER3_HEADERS)
+
+
+def unread_menu_rows(
+    menus: Iterable[str], *, in_no_menu: int, first_in_no_menu: int,
+) -> list[str]:
+    """The rows of ``dropped_tier3_sections`` for the RouterOS menus
+    *menus* -- each a menu that has lines and that no handler of the
+    parser reads (``mikrotik_routeros.parse.parse_intent``) -- and for
+    the *in_no_menu* lines that are in no menu, the first of them line
+    *first_in_no_menu*.
+
+    A menu is its path (``/ip service``, ``/interface wireguard``),
+    one row however often it comes, cut after a word that names a
+    secret as every row is (``/ppp secret``); one a pattern of
+    :func:`detect_tier3_sections_routeros` takes is that pattern's row
+    (``/queue``), which the detector gives too, from the text, and the
+    codec keeps once -- so a menu written ``/ip/firewall/filter``,
+    which no pattern of the text takes, has its row all the same.  Past
+    :data:`LEFT_OUT_ROWS_SHOWN` rows one counts the rest.  The lines
+    in no menu (before the first, or a line that begins with ``/`` and
+    names none) are counted in one row with nothing of their text
+    (:func:`no_command_row`), which is no sign that the text was a
+    config.  Not reached: a line of a menu a handler reads that the
+    handler does not take.
+    """
+    rows: dict[str, None] = {}
+    for menu in ticked(menus):
+        named = ""
+        for pattern in _ROUTEROS_TIER3_HEADERS:
+            match = pattern.match(menu)
+            if match is not None:
+                named = match.group()
+                break
+        rows[named or _shown_label(menu)] = None
+    shown = list(rows)
+    if len(shown) > LEFT_OUT_ROWS_SHOWN:
+        unlisted = len(shown) - LEFT_OUT_ROWS_SHOWN
+        shown[LEFT_OUT_ROWS_SHOWN:] = [f"({unlisted} more menus not read; not listed)"]
+    if in_no_menu:
+        shown.append(no_command_row(in_no_menu, first_in_no_menu))
+    return shown
 
 
 def detect_tier3_sections_opnsense(raw: str) -> list[str]:

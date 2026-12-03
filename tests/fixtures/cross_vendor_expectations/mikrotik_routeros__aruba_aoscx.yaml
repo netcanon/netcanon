@@ -61,18 +61,18 @@ per_field_expectation:
   hostname:
     disposition: lossy
     reason: >
-      Drifts on 3 of 5 cells, by two different mechanisms — neither of them a
-      plain dropped value, and each needing a different response.  On 2 cells
+      Drifts on 2 of 5 cells, by two different mechanisms — neither of them a
+      plain dropped value, and each needing a different response.  On 1 cell
       the RouterOS export carries no `/system identity` line, the canonical
       hostname is empty, and the AOS-CX renderer substitutes its platform
       default (`hostname = tree.hostname or "switch"`), so the re-parse reads
-      back `switch`: a name was INVENTED, not lost.  On the third cell the
-      identity contains a space; the render emits it verbatim and the AOS-CX
-      parser's `^hostname\s+(\S+)` stops at the space, truncating a two-word
-      identity to its first word.  That one is a real loss and it generalises
-      — RouterOS identities routinely contain spaces and AOS-CX hostnames
-      cannot.  Audit source identities for whitespace, and set the hostname
-      explicitly rather than accepting a device called `switch`.
+      back `switch`: a name was INVENTED, not lost.  On the other cell the
+      identity contains a space, which an AOS-CX hostname cannot, and the
+      render writes `_` for it: `Quinta Router` -> `Quinta_Router`.  That one
+      is a real change of name and it generalises — RouterOS identities
+      routinely contain spaces.  Audit source identities for whitespace, and
+      set the hostname explicitly rather than accepting a device called
+      `switch`.
     references: [mikrotik-aoscx-surface]
 
   domain:
@@ -460,11 +460,10 @@ per_field_expectation:
   "local_users[].name":
     disposition: unsupported
     reason: >
-      Every local account vanishes: 3 users in, 0 users out on the one cell
-      that populates them. Proved by round-trip, and the mechanism is two
-      steps. (1) The RouterOS parser sets `hashed_password` empty
-      unconditionally — its own comment records that `/export` omits hashes,
-      so this source can never carry a user secret. (2) The AOS-CX render
+      Every local account of an export vanishes: 3 users in, 0 users out on
+      the one cell whose export holds them. Proved by round-trip, and the
+      mechanism is two steps. (1) A RouterOS `/export` omits passwords, so
+      the parser reads none for such an account. (2) The AOS-CX render
       writes a review comment naming each account with no stored secret, in
       place of the account, since an account written with no password could
       log in with none. Up to 0.7.7 it wrote the short form `user <name> group
@@ -476,7 +475,11 @@ per_field_expectation:
       paths); the drop is a property of a source that holds no secret, not a
       gap in the target. Create a console admin on the target out of band,
       then re-create every account with a password, or as an account for
-      remote (RADIUS or TACACS+) login, before cutover.
+      remote (RADIUS or TACACS+) login, before cutover.  A script written by
+      hand can carry an account's password on its `add` line, as typed: the
+      1 committed cell that does gives its account to AOS-CX with that
+      password, preserved.  The declaration stays `unsupported`: it is made
+      for an export, the form a migration is usually given.
     references: [mikrotik-aoscx-surface]
 
   "local_users[].role":
@@ -488,18 +491,23 @@ per_field_expectation:
       administrators` at privilege 15 and `group operators` below it, chosen
       from the privilege level.  No account of a committed RouterOS export
       arrives on any target: an export prints no passwords, and an account
-      with none is a review comment (see `local_users[].name`).
+      with none is a review comment (see `local_users[].name`).  The one
+      account of a committed script whose `add` line carries its password
+      arrives, in the group its privilege level chooses.
     references: [mikrotik-aoscx-surface]
 
   "local_users[].hashed_password":
-    disposition: unsupported
-    reason: >
-      Drifts for the same single reason as `local_users[].name` — the record
-      vanishes — and NOT because of a hash-format incompatibility: RouterOS
-      `/export` omits password hashes entirely, so the source side of this key
-      is empty on every cell of the corpus.  There is no credential to
-      migrate, in either direction, on this pair.  Every account must be
-      created with a fresh password on the AOS-CX side.
+    disposition: good
+    note: >
+      Carried wherever its account is.  Where it drifts, it drifts for the
+      same single reason as `local_users[].name` — the record vanishes — and
+      NOT because of a hash-format incompatibility: RouterOS `/export` omits
+      passwords entirely, so the 3 accounts of the one export that holds
+      accounts have none, and each must be created with a fresh password on
+      the AOS-CX side.  The 1 account of a script written by hand whose
+      `add` line carries its password, as typed, arrives with it, preserved.
+      Up to 0.8.1 the parser did not read that script's lines, and this key
+      was recorded `unsupported`, as empty on every cell of the corpus.
       AOS-CX stores user secrets as device-key ciphertext blobs with a
       distinctive three-letter prefix; only the shape is described here and in
       the reference doc, never the value — an encrypted secret is still

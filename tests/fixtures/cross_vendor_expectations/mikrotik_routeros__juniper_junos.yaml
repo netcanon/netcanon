@@ -650,7 +650,10 @@ per_field_expectation:
       typically empty after RouterOS parse, so the Junos render writes a
       review comment naming each account, in place of the account, since an
       account written with no password could log in with none: no account
-      arrives (0 of 3 on the 1 cell that populates local users). Operator MUST
+      arrives (0 of 4 on the 2 cells that populate local users: the 3 of an
+      export hold no password, and the 1 of a script written by hand carries
+      its password as typed, which Junos takes into its config only as a
+      hash, so it too is a review comment in its place). Operator MUST
       create the accounts with passwords, or as accounts for remote (RADIUS or
       TACACS+) login, on the target. SSH public-key auth (RouterOS `/user
       ssh-keys`) is outside canonical scope. Recorded `unsupported` rather

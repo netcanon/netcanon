@@ -466,11 +466,13 @@ per_field_expectation:
     disposition: unsupported
     reason: >
       MikroTik parser populates intent.local_users from /user records
-      (without password material — RouterOS does not surface hashed
-      passwords in /export).  cisco_iosxe render does NOT walk
-      <system><aaa><authentication><users>.  Render-side gap.  Even
+      (without password material for an export — RouterOS does not
+      surface hashed passwords in /export; a password on an `add` line
+      of a script is read as typed).  cisco_iosxe render does NOT walk
+      <system><aaa><authentication><users>, so no account arrives,
+      the one with a typed password included.  Render-side gap.  Even
       if wired, the lossy classification would dominate because
-      hashed_password arrives empty on this direction (RouterOS-side
+      hashed_password arrives empty from an export (RouterOS-side
       structural blocker), forcing operator re-set on the target.
     references: [oc-system]
 

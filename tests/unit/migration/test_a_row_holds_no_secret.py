@@ -158,6 +158,9 @@ PLANTS: dict[str, tuple[str, ...]] = {
         "/radius\nadd address=192.0.2.5 secret={m}",
         "/interface wireless security-profiles\nadd name=p1 wpa2-pre-shared-key={m}",
         "/routing bgp connection\nadd name=b1 remote.address=192.0.2.9 tcp-md5-key={m}",
+        # A command written with its menu's path: the menu's row.
+        "/ppp secret add name=p1 password={m}",
+        "/interface/wireguard/peers/add interface=wg1 preshared-key={m}",
     ),
     "vyos": (
         "system {{\n    login {{\n        user planted {{\n            authentication {{\n"

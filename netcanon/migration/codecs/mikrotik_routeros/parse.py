@@ -35,11 +35,11 @@ from __future__ import annotations
 import ipaddress
 import logging
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from itertools import groupby, islice
-from typing import Any
+from typing import Any, NamedTuple
 
-from ..._tier3_detection import left_out_rows
+from ..._tier3_detection import left_out_rows, unread_menu_rows
 from ..._time_zones import unread_zone_row, zone_name
 from ...canonical.intent import (
     CanonicalDHCPPool,
@@ -105,11 +105,12 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     )
     intent.source_version = _extract_version(raw)
 
-    # Pre-process: join `\` line continuations.
-    joined = _join_continuations(raw)
-
-    # Group lines by their /section context.
-    sections = _group_by_section(joined)
+    # Group lines, their `\` continuations joined on, by the menu each
+    # is in.
+    menus = _group_by_section(raw)
+    sections = menus.groups
+    # The menus that have lines and that no handler below reads.
+    unread: list[str] = []
 
     # Walk each section with a section-specific handler.
     # Interfaces need to be assembled across multiple sections
@@ -216,7 +217,11 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             dhcp.other.setdefault(section, []).extend(lines)
         elif section == "/radius":
             _parse_radius(lines, intent)
-        # Other sections silently ignored — not in scope yet.
+        elif lines:
+            # No handler reads this menu: a row says so
+            # (:func:`.._tier3_detection.unread_menu_rows`).  Up to
+            # 0.8.1 it was in no output and no row.
+            unread.append(section)
 
     intent.dhcp_servers, dhcp_rows, dhcp_left_out = dhcp.read()
     intent.dropped_tier3_sections.extend(dhcp_rows)
@@ -236,6 +241,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     )
     intent.dropped_tier3_sections.extend(_a_vlan_on_a_vlan_is_two_tags(
         vlan_ifaces, service_tagged, no_id, iface_by_name, intent,
+    ))
+    intent.dropped_tier3_sections.extend(unread_menu_rows(
+        unread, in_no_menu=menus.in_no_menu, first_in_no_menu=menus.first_in_no_menu,
     ))
     _name_the_hardware(iface_by_name.values())
 
@@ -263,7 +271,6 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
 # ---------------------------------------------------------------------------
 
 
-_SECTION_RE = re.compile(r"^(/[a-zA-Z][a-zA-Z0-9 \-]*)$")
 _COMMENT_RE = re.compile(r"^\s*#")
 #: RouterOS release from the export header comment, e.g.
 #: ``# 2026-04-21 20:35:02 by RouterOS 7.18.2`` → ``7.18.2`` (also matches
@@ -288,7 +295,14 @@ def _extract_version(raw: str) -> str:
 
 
 def _join_continuations(raw: str) -> str:
-    """Collapse RouterOS ``\\`` line continuations into single lines.
+    """*raw* with its RouterOS ``\\`` line continuations collapsed into
+    single lines (:func:`_joined_lines`)."""
+    return "\n".join(line for _, line in _joined_lines(raw))
+
+
+def _joined_lines(raw: str) -> Iterator[tuple[int, str]]:
+    """Each line of *raw* with its RouterOS ``\\`` continuations joined
+    on, and the number (from 1) of the line of *raw* it begins on.
 
     A line that ends in a backslash (white space after it aside) goes
     on in the next one.  The backslash, the line break and the
@@ -312,10 +326,12 @@ def _join_continuations(raw: str) -> str:
     -- each line cost the length of everything before it, and 3 MB of
     continued lines held a plan request for minutes.
     """
-    out: list[str] = []
     pieces: list[str] = []
     ends: list[int] = []
-    for line in ticked(raw.splitlines()):
+    first = 0
+    for number, line in enumerate(ticked(raw.splitlines()), start=1):
+        if not pieces:
+            first = number
         piece = line.lstrip() if pieces else line
         # Where this line ends once trailing white space is looked
         # past -- found without changing it, because a line that is
@@ -330,41 +346,146 @@ def _join_continuations(raw: str) -> str:
             ends.append(stop - 1)
             continue
         ends.append(len(piece))
-        out.append("".join(p[:e] for p, e in zip(pieces, ends, strict=True)))
+        yield first, "".join(p[:e] for p, e in zip(pieces, ends, strict=True))
         pieces, ends = [], []
     if pieces:
-        out.append("".join(p[:e] for p, e in zip(pieces, ends, strict=True)))
-    return "\n".join(out)
+        yield first, "".join(p[:e] for p, e in zip(pieces, ends, strict=True))
 
 
-def _group_by_section(raw: str) -> list[tuple[str, list[str]]]:
-    """Group lines by their ``/section`` heading.
+#: The commands MikroTik's manual names as common to nearly all menus
+#: ("Command Line Interface", General Commands:
+#: https://help.mikrotik.com/docs/spaces/ROS/pages/328134/Command+Line+Interface
+#: -- ``edit`` has an entry there and is not in its list).  The menu
+#: path a line begins with ends before the first of them.
+_GENERAL_COMMANDS = frozenset({
+    "add", "comment", "disable", "edit", "enable", "export", "find", "get",
+    "move", "print", "remove", "set",
+})
+#: A word of a menu path: a letter or a digit, then letters, digits and
+#: hyphens (``/interface 6to4``, ``/ip dhcp-server``).  A word with any
+#: other character (``=``, ``[``, a quote, a dot) is no menu's.
+#: Anchored at both ends, so that no search of it starts again inside
+#: the run it has just crossed.
+_MENU_WORD_RE = re.compile(r"\A[a-zA-Z0-9][a-zA-Z0-9-]*\Z")
+#: A word of a line: what lies between its white space.
+_A_WORD_RE = re.compile(r"\S+")
+#: The menus at the top of RouterOS's tree that its configurations are
+#: seen to write (the first word of a menu's path), from the committed
+#: RouterOS inputs; MikroTik's manual does not list them.  A line whose
+#: path begins with another word is in no menu, and is counted in a
+#: row that shows none of its text (:func:`_group_by_section`): any
+#: text that is not a config has such lines, and ``/usr/bin/...`` is no
+#: menu.  A word missing here costs a row its name, never the row.
+_TOP_MENUS = frozenset({
+    "caps-man", "certificate", "console", "disk", "interface", "ip", "ipv6",
+    "log", "mpls", "port", "ppp", "queue", "radius", "routing", "snmp",
+    "system", "tool", "user",
+})
 
-    Returns a list of (section, lines) pairs preserving order.  Lines
-    that don't belong to any section (file-level banner) are dropped.
+
+def _menu_and_command(line: str) -> tuple[str, str] | None:
+    """The menu *line*, which begins with ``/``, names, as the parser's
+    sections are named (``/ip address``), and the command after it:
+    empty where the line is a menu's path alone.  ``None`` where its
+    first word is no menu's (``/export``, ``/:put``): it names no menu.
+
+    The words of a path are parted by white space or by ``/`` (MikroTik:
+    "Each word in the path can be separated by space" or by "/", so
+    ``/ip/address/add`` is ``/ip address add``), and the path ends
+    before a general command (:data:`_GENERAL_COMMANDS`) or a word that
+    is no menu's (:data:`_MENU_WORD_RE`); the command is the rest of the
+    line from there, as the line has it.
+    """
+    path: list[str] = []
+    for word in _A_WORD_RE.finditer(line):
+        text = word.group()
+        if word.start() == 0:
+            text = text[1:]
+        parts = text.split("/")
+        for at, part in enumerate(parts):
+            if not part:
+                continue
+            if part in _GENERAL_COMMANDS or not _MENU_WORD_RE.match(part):
+                if not path:
+                    return None
+                return "/" + " ".join(path), "/".join(parts[at:]) + line[word.end():]
+            path.append(part)
+    if not path:
+        return None
+    return "/" + " ".join(path), ""
+
+
+class _Menus(NamedTuple):
+    """The lines of a RouterOS text by the menu they are in
+    (:func:`_group_by_section`)."""
+
+    #: Each menu with its lines, in the order they come; one entry for
+    #: each run of lines of one menu.
+    groups: list[tuple[str, list[str]]]
+    #: How many lines are in no menu, and the number of the first.
+    in_no_menu: int
+    first_in_no_menu: int
+
+
+def _group_by_section(raw: str) -> _Menus:
+    """The lines of *raw* by the menu each is in.
+
+    A line that is a menu's path alone (``/ip address``) moves the
+    current menu there, and the lines after it are that menu's.  A line
+    that begins with a menu's path and goes on with a command
+    (``/ip address add address=...``) is that command in that menu,
+    and leaves the current menu where it was: MikroTik's CLI takes
+    such a line "to execute commands from other menu levels without
+    changing the current level" ("Command Line Interface"), and
+    ``export terse`` prints every line so ("full commands on separate
+    lines, each including the corresponding menu path",
+    "Configuration Management").  Up to 0.8.1 such a line was read as
+    a line of the menu above it, or not at all before the first menu,
+    so an export's hostname and users written that way were in no
+    output.  Each command is given to its menu without the path, as
+    the usual export prints it under the menu's line.
+
+    A line before the first menu is in no menu, and so is a line that
+    begins with ``/`` and names no menu (:func:`_menu_and_command`) or
+    a menu whose first word is not one of :data:`_TOP_MENUS`; such a
+    line is counted.  A path alone of such a menu is a menu too, and
+    the lines after it are in no menu: read as the lines of the menu
+    above it, ``/container`` and then ``add ...`` would have been read
+    as an address.  A comment and an empty line are in none and are
+    not counted.
     """
     groups: list[tuple[str, list[str]]] = []
-    current_section: str | None = None
-    current_lines: list[str] = []
-
-    for line in ticked(raw.splitlines()):
+    current: str | None = None
+    in_no_menu = 0
+    first_in_no_menu = 0
+    for number, line in _joined_lines(raw):
         stripped = line.rstrip()
         if not stripped or _COMMENT_RE.match(stripped):
             continue
-        m = _SECTION_RE.match(stripped)
-        if m:
-            if current_section is not None:
-                groups.append((current_section, current_lines))
-            current_section = m.group(1)
-            current_lines = []
+        menu = current
+        command = stripped
+        if stripped.startswith("/"):
+            named = _menu_and_command(stripped)
+            if named is None:
+                menu = None
+            else:
+                menu, command = named
+                if menu[1:].split(" ", 1)[0] not in _TOP_MENUS:
+                    menu = None
+                if not command:
+                    current = menu
+                    if menu is not None:
+                        groups.append((menu, []))
+                        continue
+        if menu is None:
+            in_no_menu += 1
+            first_in_no_menu = first_in_no_menu or number
             continue
-        if current_section is None:
-            continue
-        current_lines.append(stripped)
-
-    if current_section is not None:
-        groups.append((current_section, current_lines))
-    return groups
+        if groups and groups[-1][0] == menu:
+            groups[-1][1].append(command)
+        else:
+            groups.append((menu, [command]))
+    return _Menus(groups, in_no_menu, first_in_no_menu)
 
 
 _KV_RE = re.compile(

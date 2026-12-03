@@ -118,9 +118,10 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 5 cells: drifted on 1, preserved on 2, both
-      sides empty on 2. Sample drift: hostname: 'Quinta Router' →
-      'Quinta'.
+      trip. Measured over 5 cells: drifted on 1, preserved on 3, both
+      sides empty on 1. Sample drift: hostname: 'Quinta Router' →
+      'Quinta_Router' (an OS10 hostname is one word, and the render
+      writes `_` for the space).
     references: [routeros-os10-surface]
 
   interfaces[].description:
@@ -235,9 +236,10 @@ per_field_expectation:
   local_users:
     disposition: unsupported
     reason: >
-      No account arrives: 0 of 3 on the 1 cell that populates local users. A
-      RouterOS export holds no password and the parser reads none, so every
-      account reaches the OS10 render with no stored secret; the render writes
+      No account of an export arrives: 0 of 3 on the 1 cell whose export
+      holds accounts. A RouterOS export holds no password and the parser
+      reads none, so each such account reaches the OS10 render with no
+      stored secret; the render writes
       a review comment naming each, in place of the account, since an account
       written for OS10 with no password could log in with none. Up to 0.7.7
       each was written as `username <name> role <role> priv-lvl <n>` with no
@@ -247,26 +249,34 @@ per_field_expectation:
       not a gap in the OS10 user model. Create a console admin on the target
       out of band before cutover; then search the render for `review:`
       comments and re-create each account with a password, or as an account
-      for remote (RADIUS or TACACS+) login.
+      for remote (RADIUS or TACACS+) login.  A script written by hand can
+      carry an account's password on its `add` line, as typed: the 1
+      committed cell that does gives its account to OS10 with that password,
+      in the role its privilege level chooses.  The declaration stays
+      `unsupported`: it is made for an export, the form a migration is
+      usually given.
     references: [routeros-os10-surface]
 
   local_users[].name:
     disposition: unsupported
     reason: >
-      The same accounts as under `local_users`: 0 of 3 names arrive, each
-      replaced by a review comment because the source holds no password for
-      it. This key, ahead of the others on the record, carries the
-      record-count change; it is one loss, recorded `unsupported` for the
-      reason given under `local_users`.
+      The same accounts as under `local_users`: 0 of the 3 names of the
+      export arrive, each replaced by a review comment because the source
+      holds no password for it; the 1 name of a committed script that
+      carries its password arrives. This key, ahead of the others on the
+      record, carries the record-count change; it is one loss, recorded
+      `unsupported` for the reason given under `local_users`.
     references: [routeros-os10-surface]
 
   local_users[].hashed_password:
     disposition: good
     note: >
-      No source record populates this field: a RouterOS export holds no
-      password. On the 1 cell with accounts none arrives (see
-      `local_users[].name`), and that is the only drift; the other 4 cells
-      hold no accounts. Neither codec declares the surface unsupported, so
+      An export's records do not populate this field: a RouterOS export
+      holds no password. On the 1 cell whose export holds accounts none
+      arrives (see `local_users[].name`), and that is the only drift. The 1
+      account of a script written by hand whose `add` line carries its
+      password, as typed, arrives with it, preserved; the other 3 cells hold
+      no accounts. Neither codec declares the surface unsupported, so
       nothing more is claimed lost here.
     references: [routeros-os10-surface]
 
@@ -279,7 +289,9 @@ per_field_expectation:
       privilege 15 and `role netoperator` below it, chosen from the privilege
       level.  No account of a committed RouterOS export arrives on any target:
       an export prints no passwords, and an account with none is a review
-      comment (see `local_users[].name`).
+      comment (see `local_users[].name`).  The one account of a committed
+      script whose `add` line carries its password arrives, in the role its
+      privilege level chooses.
     references: [routeros-os10-surface]
 
   ntp_servers:

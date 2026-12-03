@@ -322,11 +322,15 @@ per_field_expectation:
       their permission semantics on FortiGate without operator-curated
       ``config system accprofile`` re-creation. CRITICAL: RouterOS does NOT
       surface its hashed password material in /export — the MikroTik codec
-      parses no ``hashed_password`` for any user, so canonical
+      parses no ``hashed_password`` for a user of an export, so canonical
       ``hashed_password`` is empty. The FortiOS render therefore writes a
-      review comment naming each account, in place of the account, since an
-      admin written with no password could log in with none: no account
-      arrives (0 of 3 on the 1 cell that populates local users). Operators
+      review comment naming each such account, in place of the account,
+      since an admin written with no password could log in with none: no
+      account of an export arrives (0 of 3 on the 1 cell whose export holds
+      accounts). A script written by hand can carry an account's password on
+      its `add` line, as typed: the 1 committed cell that does gives its
+      account to FortiOS with that password (which the FortiOS parser reads
+      back under its own tag), under the accprofile its group maps to. Operators
       MUST create the admins with passwords, or as accounts for remote (RADIUS
       or TACACS+) login, on the FortiGate target after migration. Per- user
       IP-restriction (RouterOS ``address=<CIDR>``; FortiOS ``set trusthost1``)

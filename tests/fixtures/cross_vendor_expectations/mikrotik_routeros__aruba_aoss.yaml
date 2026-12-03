@@ -318,9 +318,12 @@ per_field_expectation:
       account with no password each also carry a job warning, and
       `/local-users/user/privilege-level` is lossy on aruba_aoss
       (`docs/vendors/aruba_aoss.md`).
-      Measured over the committed inputs: 3 accounts on 1 cell, none
-      arrives.  Operator MUST create the accounts on the Aruba target
-      after migration: the manager first, then at most one operator.
+      Measured over the committed inputs: 4 accounts on 2 cells.  The
+      3 of an export, which holds no password, do not arrive; the 1 of
+      a script written by hand, whose `add` line carries its password
+      as typed, arrives with it as the manager.  Operator MUST create
+      the accounts on the Aruba target after migration: the manager
+      first, then at most one operator.
     references: [local_users]
 
   radius_servers:

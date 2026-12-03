@@ -2503,7 +2503,13 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int]] = {
     # unsupported: onto EOS and IOS-XE CLI the job of a capture that
     # states a zone is `partial` for that before a name is checked (-2
     # left as the source has it).
-    "mikrotik_routeros": (0, 0, 0, 0, 15, 0),
+    # And from (0, 0, 0, 0, 15, 0): RouterOS reads a command written
+    # with its menu's path, and a committed script's one account carries
+    # its password on its `add` line, as typed.  Junos and OPNsense take
+    # a password only as a hash, so onto each the account is a comment
+    # line in its place, and the job is `partial` for that before a name
+    # is checked (-2 left as the source has it).
+    "mikrotik_routeros": (0, 0, 0, 0, 13, 0),
     # From (4, 0, 0, 0, 23, 1): a VLAN device on a port is a
     # sub-interface of it, so the supergate capture's five devices on
     # `ixl0` are `TenGigE0/0/0/0.10` and the like onto IOS-XR, and
@@ -2647,8 +2653,8 @@ class TestEveryCommittedCapture:
     def test_the_totals(self) -> None:
         """What the documents say moved, kept true by the table."""
         by_reason = [sum(row[i] for row in _MOVES.values()) for i in range(6)]
-        assert by_reason == [44, 0, 34, 1, 25, 12]
-        assert sum(by_reason) == 116
+        assert by_reason == [44, 0, 34, 1, 23, 12]
+        assert sum(by_reason) == 114
         assert sum(sum(row.values()) for row in _STANDS.values()) == 94
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))

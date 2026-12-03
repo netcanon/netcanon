@@ -1146,6 +1146,25 @@ and true of the same sentence — they are not in the output:
   reads that the stanza's reader does not take has no row.  Until
   2026-11-12 (OS10) and 2026-11-13 (EOS, NX-OS, AOS-CX, IOS XR,
   AOS-S, IOS-XE) such lines were in no output and no row.
+* **A menu's path** (RouterOS) — each menu that has lines and that
+  no handler of the parser reads, in whichever form its lines are
+  written: under a line of the menu's path, or each with the path
+  before it, as `export terse` writes them, the path's words parted
+  by spaces or by `/`.  `/ip service`, `/interface bridge port`,
+  `/interface bridge vlan`, `/interface wireless security-profiles`,
+  `/interface wireguard`, `/ppp secret`, `/system scheduler`,
+  `/routing table` and the like; a menu one of the detector's
+  patterns below takes is that pattern's row (`/queue`).  The row is
+  the path, never a value; one row a menu, and past the bound one
+  row counts the menus not listed.  A line in no menu -- before the
+  first, or one whose path begins with a word the parser does not
+  know as the top of a menu (`/container`, a file's path) -- is
+  counted in the one row, as above, that shows none of its text and
+  is no sign that the text was a config.  A line of a menu a handler
+  reads that the handler does not take has no row.  Until 2026-12-03
+  only the detector's menus had a row, and only where the usual
+  export's form wrote them: every other menu was in no output and no
+  row.
 * **`<dhcpd><zone>: no <zone> in <interfaces>, so its DHCP pool has
   no interface`** (OPNsense) — a DHCP pool keyed by a zone no
   device is assigned to.  It has no interface to be on, and is
@@ -1292,7 +1311,7 @@ Per-vendor detection patterns
 | `cisco_iosxe_cli` / `arista_eos` / `aruba_aoss` (IOS-style CLI heuristic) | `ip access-list extended/standard <name>`, `ipv6 access-list <name>`, numbered `access-list N permit/deny`, `ip nat inside/outside/pool`, `class-map`, `policy-map`, `route-map <name>`, `crypto isakmp/ipsec/map/pki` (the whole line, cut after a word that names a secret), `zone-pair security` |
 | `juniper_junos` (set form, and the hierarchical form as it is read: converted to set form first) | `set firewall [family X] filter <name>`, `set security {policies\|nat\|ike\|ipsec\|zones\|address-book\|flow\|screen\|alg\|utm\|application-tracking\|forwarding-options}`, `set policy-options {policy-statement\|prefix-list\|community} <name>`, `set class-of-service` |
 | `fortigate_cli` | `config firewall {policy\|policy6\|vip\|vip6\|central-snat-map\|address\|addrgrp\|service\|shaper}`, `config vpn {ipsec\|ssl}`, `config {webfilter\|antivirus\|ips\|dlp\|application}`, `config router {policy\|route-map}` |
-| `mikrotik_routeros` | `/ip firewall {filter\|nat\|mangle\|raw\|address-list}`, `/ipv6 firewall …`, `/queue`, `/ip ipsec`, `/routing {filter\|bgp\|ospf}` |
+| `mikrotik_routeros` | `/ip firewall {filter\|nat\|mangle\|raw\|address-list}`, `/ipv6 firewall …`, `/queue`, `/ip ipsec`, `/routing {filter\|bgp\|ospf}`; and the parser's row for every other menu no handler reads (§ B, "A menu's path") |
 | `opnsense` | XML elements: `<filter>`, `<nat>`, `<ipsec>`, `<openvpn>`, `<wireguard>`, `<shaper>`, `<load_balancer>`, `<captiveportal>` |
 | `cisco_iosxe` (NETCONF) | No-op (NETCONF input rarely carries Tier-3 stanzas — retained for codec-hook symmetry) |
 

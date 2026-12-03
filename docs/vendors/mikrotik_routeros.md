@@ -12,6 +12,17 @@ Netcanon does for you, this is the page.
 The codec covers RouterOS 6.48.x and 7.18+ across home-router (RB952),
 provisioning-script, and CRS310 + Proxmox-cluster fixtures.
 
+It reads the usual export (a menu's path on a line of its own, its
+commands under it), `export terse` (each command written with its
+menu's path) and a path written with `/` between its words
+(`/ip/address/add ...`), and any mix of them: a command written with
+its path is read in that menu, and the lines after it stay in the
+menu above, as the router takes them ("execute commands from other
+menu levels without changing the current level", MikroTik, "Command
+Line Interface").  ⚠️ Up to 0.8.1 such a line was read as a line of
+the menu above it, or not at all before the first menu: a terse
+export's hostname and users were in no output.
+
 ## What translates well
 
 [Tier 1](../CAPABILITIES.md#tier-1--auto-translatable-cross-vendor-stable):
@@ -77,8 +88,11 @@ provisioning-script, and CRS310 + Proxmox-cluster fixtures.
   name, comment and `mtu`.  The endpoints are not translated: they
   come out as `remote-address=0.0.0.0`, for you to fill in.
   ⚠️ Up to 0.7.7 a tunnel's MTU was not written or read.
-- VLANs — `/interface bridge port` with vlan-id mappings + tagged
-  / untagged port assignment
+- VLANs — as `/interface vlan` (above).  A bridge's ports and its
+  VLAN table (`/interface bridge port`, `/interface bridge vlan`) are
+  neither read nor written: each is a row of the Tier-3 banner
+  ([What we don't do](#what-we-dont-do)).  ⚠️ Up to 0.8.1 this page
+  said they were translated, and no row said they were not.
 - Static routes (`/ip route`, `/ipv6 route`) of the main table, in
   force (the others: [Lossy paths](#lossy-paths)).  ⚠️ Up to 0.7.7
   no `/ipv6 route` was read, and an IPv6 route of another vendor
@@ -348,6 +362,22 @@ can appear BEFORE `/interface vrrp` in the source.
   `/routing rip`
 - **MPLS** — `/mpls`
 - **PKI** — `/certificate`
+
+Every menu the parser does not read is a row of the banner, by its
+path and never a value (`/ip service`, `/interface bridge port`,
+`/interface wireless security-profiles`, `/ppp secret`, `/system
+scheduler`), in whichever form its lines are written.  A line in no
+menu -- before the first, or one whose path begins with a word the
+parser does not know as the top of a menu (`/container`, a file's
+path) -- is counted in one row that shows none of its text.  The
+words it knows are the ones the committed inputs begin a menu with,
+since MikroTik's manual does not list them: a menu at the top of the
+tree that no committed input writes is counted in that row rather
+than named.  ⚠️ Up to 0.8.1 only the firewall and NAT, the queues,
+IPsec and the BGP, OSPF and filter menus of `/routing` had a row,
+and only where written as the usual export writes them: every other
+menu -- WireGuard, MPLS and the certificates above among them -- was
+in no output and no row, in jobs that said `completed`.
 
 ## Real-world fixtures we've validated against
 
