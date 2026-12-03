@@ -396,6 +396,27 @@ _ROUTES_THAT_DISCARD = frozenset({"nullroute", "reject"})
 #: above do not read (``ip route`` and ``ipv6 route``; ``ip
 #: route-map`` is no route).
 _ROUTE_LINE_RE = re.compile(r"^(?:ip|ipv6)[ \t]+route[ \t]", re.IGNORECASE)
+#: The interface types whose name is a type word and a number apart
+#: (``interface loopback 0``, ``interface vlan 11``, ``interface lag
+#: 1.201``).  Where a route's next hop goes, the word and its number
+#: are one name, the one the interface's own stanza makes
+#: (:func:`_iface_name`); read a word at a time (up to 0.8.1),
+#: ``loopback 77`` was a route out an interface called ``loopback``, at
+#: distance 77.  No word of these is a next hop alone, so the number
+#: after one is never the distance.  A name written joined
+#: (``loopback77``) is left as it is written, the name the stanza
+#: ``interface loopback77`` makes: a route is out the interface of the
+#: tree whose name its line spells.  What the switch prints for a
+#: route out such an interface is not established: no printout of one
+#: was found.
+_SPACED_TYPES = frozenset({"vlan", "lag", "loopback", "vxlan", "tunnel"})
+_TYPE_NUMBER_RE = re.compile(r"\d+(?:\.\d+)?")
+#: A word that is a gateway after the number (matched whole, with
+#: ``fullmatch``).  Each says where it begins, so that a search over a
+#: long run of digits does not start again inside the run it has just
+#: crossed.
+_IPV4_WORD_RE = re.compile(r"(?<![\d.])\d+\.\d+\.\d+\.\d+")
+_IPV6_WORD_RE = re.compile(r"(?<![0-9A-Fa-f:])[0-9A-Fa-f]*:[0-9A-Fa-f:]*")
 #: The rows of :func:`_routes_not_held_rows`, a kind each, as each ends.
 _ROUTES_NOT_HELD: dict[str, str] = {
     "discard": (
@@ -1694,6 +1715,40 @@ def _route_tail(rest: str) -> tuple[int, str]:
     return distance, vrf
 
 
+def _spaced_next_hop(
+    word: str, gateway: str | None, rest: str, address: re.Pattern[str],
+) -> tuple[str, str | None, str]:
+    """A route's next hop as one name, where the line writes it apart.
+
+    *word* is the first word where the next hop goes, *gateway* the
+    address the route pattern read after it (or ``None``) and *rest*
+    the line after both.  A word of :data:`_SPACED_TYPES` followed by
+    its number is the interface the stanza ``interface <word> <n>``
+    names, and an address after the number is the route's gateway.
+    Anything else -- a name written joined (``vlan10``) among it, which
+    is the name the stanza ``interface vlan10`` makes -- is returned as
+    it came.
+
+    Args:
+        word: The first word where the next hop goes.
+        gateway: The address the route pattern read after *word*.
+        rest: The line after *word* (and *gateway*).
+        address: What an address of the route's family is.
+
+    Returns:
+        The next hop, the gateway and the rest of the line.
+    """
+    if gateway is not None or word.lower() not in _SPACED_TYPES:
+        return word, gateway, rest
+    words = rest.split(None, 2)
+    if not words or not _TYPE_NUMBER_RE.fullmatch(words[0]):
+        return word, gateway, rest
+    name = f"{word} {words[0]}"
+    if len(words) > 1 and address.fullmatch(words[1]):
+        return name, words[1], words[2] if len(words) > 2 else ""
+    return name, None, " ".join(words[1:])
+
+
 def _parse_static_routes(
     raw: str, not_held: dict[str, set[str]] | None = None,
 ) -> list[CanonicalStaticRoute]:
@@ -1704,7 +1759,8 @@ def _parse_static_routes(
     :attr:`CanonicalStaticRoute.metric` and the VRF to
     :attr:`CanonicalStaticRoute.vrf` (:func:`_route_tail`).  A next-hop
     that parses as an IPv4 address becomes ``gateway``; otherwise it's
-    an egress ``interface``.
+    an egress ``interface``, read whole where its type and number are
+    written apart (``loopback 77``; :func:`_spaced_next_hop`).
 
     A word where the next hop goes is not always a next hop.  A route
     of ``nullroute`` or ``reject`` (:data:`_ROUTES_THAT_DISCARD`) and
@@ -1730,6 +1786,9 @@ def _parse_static_routes(
         m6 = _STATIC_ROUTE_V6_RE.match(line)
         if m6:
             dest, gw_or_iface, gw2, rest = m6.groups()
+            gw_or_iface, gw2, rest = _spaced_next_hop(
+                gw_or_iface, gw2, rest, _IPV6_WORD_RE,
+            )
             metric, vrf = _route_tail(rest)
             kind = _not_a_next_hop(gw_or_iface)
             if kind:
@@ -1761,6 +1820,9 @@ def _parse_static_routes(
                 not_held["unread"].add(line.strip())
             continue
         dest_ip, prefix, gw_or_iface, gw2, rest = m.groups()
+        gw_or_iface, gw2, rest = _spaced_next_hop(
+            gw_or_iface, gw2, rest, _IPV4_WORD_RE,
+        )
         metric, vrf = _route_tail(rest)
         kind = _not_a_next_hop(gw_or_iface)
         if kind:

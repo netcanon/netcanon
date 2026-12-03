@@ -32,6 +32,9 @@ would take as meant:
   interface called ``dhcp``.  The canonical route has no way to say
   "the next hop comes from DHCP", so such a route is left out and a
   row says how many (section 3).
+* AOS-CX ``ip route 198.51.100.0/24 loopback 77`` -- the form its own
+  renderer writes for a route out a loopback -- was a route out an
+  interface called ``loopback`` at distance 77 (section 3).
 
 Each is read here from the OUTPUT, not from the tree alone: a small
 config goes through the plan path the API uses
@@ -67,6 +70,7 @@ from netcanon.migration.codecs._helpers import (
     spaced_port_name,
     without_keyword_stanzas,
 )
+from netcanon.migration.codecs.aruba_aoscx import parse as aoscx_parse
 from netcanon.migration.codecs.cisco_iosxe_cli import parse as ios_parse
 from netcanon.migration.codecs.juniper_junos import parse as junos_parse
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
@@ -637,7 +641,8 @@ class TestAKeywordWhereATypeWouldBe:
 
 
 # ---------------------------------------------------------------------------
-# 3. IOS-XE static routes: a spaced interface, and the keyword dhcp
+# 3. IOS-XE static routes: a spaced interface, and the keyword dhcp;
+#    and AOS-CX static routes out a spaced interface
 # ---------------------------------------------------------------------------
 
 _ROUTES = "real/cisco_iosxe/batfish_cisco_ip_route.txt"
@@ -666,13 +671,6 @@ _NO_ROUTE_OUT_THE_LOOPBACK = {
     "opnsense",         # renders no static route
 }
 
-#: AOS-CX writes the loopback as its own grammar does, ``loopback 77``,
-#: and its own parser then reads the interface as ``loopback``: the
-#: fault mended here for IOS-XE, in another parser.  (Its distance is
-#: read right, from ``distance 123``; up to 0.7.7 the renderer wrote a
-#: bare number, and the parser read the 77 for the distance.)  The line
-#: it writes is pinned as text below.
-_READS_ITS_OWN_SPACE_APART = {"aruba_aoscx"}
 
 
 def _dhcp_route_lines(text: str) -> list[str]:
@@ -681,6 +679,25 @@ def _dhcp_route_lines(text: str) -> list[str]:
         " ".join(line.split()) for line in text.splitlines()
         if re.match(r"ip route .* dhcp\s*$", line)
     )
+
+
+def _check_the_loopbacks_route() -> None:
+    no_route = set()
+    for target in PUBLIC:
+        job = _job("cisco_iosxe_cli", _XE_ROUTES, target)
+        back = get_codec(target).parse(job.rendered)
+        assert "loopback" not in [iface.name.lower() for iface in back.interfaces], target
+        routes = [route for route in back.static_routes if route.destination == "198.51.100.0/24"]
+        if not routes:
+            no_route.add(target)
+            continue
+        (route,) = routes
+        out = route.interface or route.gateway
+        assert out == job.port_renames.get("loopback77", "loopback77"), target
+        assert route.metric == 123, target
+    assert no_route == _NO_ROUTE_OUT_THE_LOOPBACK
+    cx = _job("cisco_iosxe_cli", _XE_ROUTES, "aruba_aoscx").rendered
+    assert "ip route 198.51.100.0/24 loopback 77 distance 123" in cx.splitlines()
 
 
 def _route_words(line: str):
@@ -764,26 +781,10 @@ class TestARouteOutASpacedInterface:
 
     def test_it_is_the_loopbacks_route(self) -> None:
         """Read back: the route to 198.51.100.0/24 is out the port the
-        job says ``loopback77`` became, at distance 123."""
-        no_route, apart = set(), set()
-        for target in PUBLIC:
-            job = _job("cisco_iosxe_cli", _XE_ROUTES, target)
-            back = get_codec(target).parse(job.rendered)
-            assert "loopback" not in [iface.name.lower() for iface in back.interfaces], target
-            routes = [route for route in back.static_routes if route.destination == "198.51.100.0/24"]
-            if not routes:
-                no_route.add(target)
-                continue
-            (route,) = routes
-            out = route.interface or route.gateway
-            if out != job.port_renames.get("loopback77", "loopback77"):
-                apart.add(target)
-                continue
-            assert route.metric == 123, target
-        assert no_route == _NO_ROUTE_OUT_THE_LOOPBACK
-        assert apart == _READS_ITS_OWN_SPACE_APART
-        cx = _job("cisco_iosxe_cli", _XE_ROUTES, "aruba_aoscx").rendered
-        assert "ip route 198.51.100.0/24 loopback 77 distance 123" in cx.splitlines()
+        job says ``loopback77`` became, at distance 123.  AOS-CX writes
+        the loopback as its own grammar does, ``loopback 77``; up to
+        0.8.1 its own parser read that as a route out ``loopback``."""
+        _check_the_loopbacks_route()
 
     def test_the_capture_that_writes_them_apart(self) -> None:
         text = _capture(_ROUTES)
@@ -796,6 +797,145 @@ class TestARouteOutASpacedInterface:
         own = _job("cisco_iosxe_cli", text, "cisco_iosxe_cli").rendered.splitlines()
         assert "ip route 0.0.0.0 0.0.0.0 loopback66 100" in own
         assert "ipv6 route ::/0 dialer1 250" in own
+
+
+#: AOS-CX names a loopback, a VLAN interface and a LAG's sub-interface
+#: by a type word and a number apart (``interface loopback 77``), and
+#: its renderer writes a route out one the same way.
+_CX_ROUTES = """hostname cx1
+interface loopback 77
+    ip address 10.255.0.77/32
+interface vlan 10
+    ip address 10.1.0.1/24
+ip route 198.51.100.0/24 loopback 77 distance 123
+ip route 192.0.2.0/24 vlan 10 10.1.0.2 distance 45
+ipv6 route 2001:db8:9::/48 loopback 77 7
+"""
+
+#: What the source holds: each route out the interface its line names.
+_CX_ROUTES_HELD = [
+    ("198.51.100.0/24", "loopback 77", "", 123),
+    ("192.0.2.0/24", "vlan 10", "10.1.0.2", 45),
+    ("2001:db8:9::/48", "loopback 77", "", 7),
+]
+
+
+def _cx_route_words(line: str) -> list[tuple]:
+    """(interface, gateway, distance, VRF) of the route of one AOS-CX
+    route line."""
+    tree = get_codec("aruba_aoscx").parse("hostname cx\n" + line + "\n")
+    assert tree.dropped_tier3_sections == []
+    return [(route.interface, route.gateway, route.metric, route.vrf) for route in tree.static_routes]
+
+
+def _check_the_cx_routes() -> None:
+    """The source's routes are held as their lines name them, and onto
+    every public codec each route that is written goes out the name the
+    job says its interface became, at its distance, with its gateway;
+    read back, no target has an interface or a route out ``loopback`` or
+    ``vlan`` alone."""
+    tree = get_codec("aruba_aoscx").parse(_CX_ROUTES)
+    held = [(r.destination, r.interface, r.gateway, r.metric) for r in tree.static_routes]
+    assert held == _CX_ROUTES_HELD
+    no_route = set()
+    for target in PUBLIC:
+        job = _job("aruba_aoscx", _CX_ROUTES, target)
+        back = get_codec(target).parse(job.rendered)
+        names = [iface.name.lower() for iface in back.interfaces]
+        assert "loopback" not in names and "vlan" not in names, target
+        routes = {route.destination: route for route in back.static_routes}
+        if "198.51.100.0/24" not in routes:
+            no_route.add(target)
+        for destination, interface, gateway, metric in _CX_ROUTES_HELD:
+            route = routes.get(destination)
+            if route is None:
+                continue
+            assert route.interface.lower() not in ("loopback", "vlan"), (target, destination)
+            if route.interface:
+                assert route.interface == job.port_renames.get(interface, interface), (target, destination)
+            assert (route.gateway, route.metric) == (gateway, metric), (target, destination)
+    assert no_route == _NO_ROUTE_OUT_THE_LOOPBACK
+
+
+class TestAnAosCxRouteOutASpacedInterface:
+    """Up to 0.8.1 the AOS-CX parser read a route's next hop a word at a
+    time: ``loopback 77`` -- the form its own renderer writes -- was a
+    route out ``loopback`` at distance 77, and ``vlan 10 10.1.0.2`` one
+    out ``vlan`` at distance 10, its gateway lost.  The word and its
+    number are one name, the one ``interface loopback 77`` makes."""
+
+    @pytest.mark.parametrize(
+        ("line", "read"),
+        [
+            ("ip route 198.51.100.0/24 loopback 77", ("loopback 77", "", 0, "")),
+            ("ip route 198.51.100.0/24 loopback 77 distance 123", ("loopback 77", "", 123, "")),
+            ("ip route 198.51.100.0/24 loopback 77 5", ("loopback 77", "", 5, "")),
+            ("ip route 198.51.100.0/24 Loopback 7 vrf red", ("Loopback 7", "", 0, "red")),
+            ("ip route 198.51.100.0/24 vlan 10 10.0.0.2 distance 20", ("vlan 10", "10.0.0.2", 20, "")),
+            ("ip route 198.51.100.0/24 vlan 10 10.0.0.2 20", ("vlan 10", "10.0.0.2", 20, "")),
+            ("ip route 198.51.100.0/24 lag 1.201", ("lag 1.201", "", 0, "")),
+            ("ip route 198.51.100.0/24 tunnel 3 9", ("tunnel 3", "", 9, "")),
+            ("ipv6 route 2001:db8::/32 vlan 10 2001:db8::1 distance 30", ("vlan 10", "2001:db8::1", 30, "")),
+            ("ipv6 route 2001:db8::/32 loopback 3 7", ("loopback 3", "", 7, "")),
+            # Written joined, it is the name ``interface loopback77`` makes.
+            ("ip route 198.51.100.0/24 loopback77 5", ("loopback77", "", 5, "")),
+            ("ipv6 route 2001:db8::/32 vlan10", ("vlan10", "", 0, "")),
+            # A name that is whole already: the number after it is the distance.
+            ("ip route 198.51.100.0/24 1/1/1 5", ("1/1/1", "", 5, "")),
+            ("ip route 198.51.100.0/24 1/1/1 10.0.0.2 5", ("1/1/1", "10.0.0.2", 5, "")),
+            ("ip route 198.51.100.0/24 10.0.0.2 5 vrf red", ("", "10.0.0.2", 5, "red")),
+            ("ipv6 route 2001:db8::/32 2001:db8::1 7", ("", "2001:db8::1", 7, "")),
+            # A type word with no number is left as it was.
+            ("ip route 198.51.100.0/24 vlan", ("vlan", "", 0, "")),
+        ],
+    )
+    def test_the_type_and_its_number_are_one_name(self, line: str, read: tuple) -> None:
+        assert _cx_route_words(line) == [read]
+
+    @pytest.mark.parametrize(
+        ("header", "next_hop"),
+        [
+            ("loopback 77", "loopback 77"),
+            ("loopback77", "loopback77"),
+            ("vlan 10", "vlan 10 10.1.0.2"),
+            ("vlan10", "vlan10 10.1.0.2"),
+            ("Tunnel100", "Tunnel100"),
+        ],
+    )
+    def test_the_route_is_out_an_interface_of_the_tree(self, header: str, next_hop: str) -> None:
+        """A route is out the name its interface's own stanza makes,
+        written apart or joined: in the tree a parse makes, the route
+        and the interface are one name."""
+        tree = get_codec("aruba_aoscx").parse(
+            f"hostname cx\ninterface {header}\n    ip address 10.1.0.1/24\n"
+            f"ip route 198.51.100.0/24 {next_hop} distance 5\n",
+        )
+        (route,) = tree.static_routes
+        assert route.interface in [iface.name for iface in tree.interfaces]
+
+    def test_every_target_writes_the_route_out_the_interface(self) -> None:
+        _check_the_cx_routes()
+
+    def test_its_own_output_reads_back_the_same(self) -> None:
+        own = _job("aruba_aoscx", _CX_ROUTES, "aruba_aoscx").rendered
+        assert "ip route 198.51.100.0/24 loopback 77 distance 123" in own.splitlines()
+        assert "ip route 192.0.2.0/24 vlan 10 10.1.0.2 distance 45" in own.splitlines()
+        back = get_codec("aruba_aoscx").parse(own)
+        assert [(r.destination, r.interface, r.gateway, r.metric) for r in back.static_routes] == _CX_ROUTES_HELD
+
+    def test_the_checks_fail_when_the_name_is_read_a_word_at_a_time(
+        self, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """With the 0.8.1 reading put back, the route out the loopback
+        read back from AOS-CX is out ``loopback``, and the AOS-CX source
+        loses its routes' names and its gateway."""
+        monkeypatch.setattr(
+            aoscx_parse, "_spaced_next_hop", lambda word, gateway, rest, address: (word, gateway, rest),
+        )
+        with pytest.raises(AssertionError):
+            _check_the_loopbacks_route()
+        with pytest.raises(AssertionError):
+            _check_the_cx_routes()
 
     def test_its_own_output_reads_back_right(self) -> None:
         """Two lines, two routes: each out the one name its words

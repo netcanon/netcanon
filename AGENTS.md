@@ -1699,8 +1699,11 @@ tests use these exclusively — never CSS classes or element structure.  See
   showed that the EOS output for a Junos address with a virtual
   gateway beside it — `ip address virtual <gateway>`, then `ip
   address <own>` — reads back as two address records.
-  Still open, each a change of its own: the parsers that still read
-  a spaced name a word at a time (AOS-CX route lines).  A VTEP's
+  A parser that reads a spaced name a word at a time reads its OWN
+  output wrong: AOS-CX writes a route out `loopback 77` as its
+  interface stanza names it, and its route parser read `loopback` and
+  a distance of 77, until it was taught the types whose name is a word
+  and a number apart.  A VTEP's
   source ADDRESS (AOS-CX `source ip`, VyOS `source-address`) was one
   such place: it has a field of its own
   (`vxlan_vnis[].source_address`), and the source interface is the

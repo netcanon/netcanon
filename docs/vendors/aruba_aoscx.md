@@ -515,6 +515,23 @@ translate it again from `show running-config` as the switch prints it.
   read as the route's interface, and the route was written onto
   IOS-XE and EOS as a route out an interface called `nullroute`,
   in a job that said `completed`.  Look for one in an old output.
+- **A route out an interface named by a type and a number is out
+  that interface.**  A loopback, a VLAN interface, a LAG, a VXLAN
+  interface and a tunnel are named by a type word and a number apart
+  (`interface loopback 77`), and as a target this codec writes a
+  route out one the same way (`ip route 198.51.100.0/24 loopback 77
+  distance 123`).  The parser reads the word and its number as one
+  name, the one the interface's own stanza makes, and an address
+  after the number as the route's gateway; a name written joined
+  (`loopback77`) stays as it is written, the name the stanza
+  `interface loopback77` makes.  What the switch
+  prints for a route out such an interface is not established: no
+  printout of one was found.  ⚠️ Up to 0.8.1 the parser read the
+  next hop a word at a time: `loopback 77` was a route out an
+  interface called `loopback`, at distance 77, and `vlan 10
+  10.1.0.2` a route out `vlan` at distance 10 with no gateway --
+  written so onto every target, its own included.  Look in an old
+  output for a route out `loopback` or `vlan`.
 - **AOS-CX is L3-by-default; `no routing` opts into L2.**  This is the
   **inverse** of NX-OS (where ports are L2 by default).  A physical
   port with no `no routing` is a routed interface; the switchport L2

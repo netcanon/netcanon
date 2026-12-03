@@ -346,6 +346,28 @@ timestamp if your timezone matters for an audit.
   taken out, it fails.  If you translated an IOS-XE config with such
   a route, look in the output for a route out `dhcp`.
 
+- **An AOS-CX route out a loopback or a VLAN interface is out that
+  interface.**  AOS-CX names a loopback, a VLAN interface, a LAG, a
+  VXLAN interface and a tunnel by a type word and a number apart
+  (`interface loopback 77`), and this codec writes a route out one the
+  same way.  Its parser read the route's next hop a word at a time:
+  `ip route 198.51.100.0/24 loopback 77` was a route out an interface
+  called `loopback` at distance 77, and `vlan 10 10.1.0.2` a route out
+  `vlan` at distance 10 with no gateway.  So an IOS-XE route out
+  `Loopback77` translated onto AOS-CX read back as a route out
+  `loopback`, and an AOS-CX source wrote such a route onto every
+  target.  The word and its number are now one name, the one the
+  interface's own stanza makes, and an address after the number is
+  the gateway.  A name written joined (`loopback77`) stays as it is
+  written, the name the stanza `interface loopback77` makes.  What
+  the switch prints for a route out such an interface is not
+  established.  A test in
+  `tests/unit/migration/test_a_word_is_not_a_name.py` sends an AOS-CX
+  config with such routes onto every public codec and reads each
+  output with the target's own parser; with the old reading put back,
+  it fails.  If you translated an AOS-CX config with such a route,
+  look in the output for a route out `loopback` or `vlan`.
+
 ### Security
 
 - **The sanitiser redacts a VTEP's source address.**  Up to 0.8.1 an
@@ -7107,7 +7129,9 @@ timestamp if your timezone matters for an audit.
   `set interfaces st0 unit 0 family inet` itself — for an empty
   `st0` it has a bare `set interfaces st0` where the config has a
   unit of it too or a routing instance names it, and no line where
-  it stands alone.
+  it stands alone.  (Mended after 0.8.1: the IOS-XE route whose next
+  hop is learned from DHCP is left out and counted, and AOS-CX reads
+  `loopback 77` as one name; see `[Unreleased]`, Fixed.)
 - **An AOS-S port with no `interface` stanza was in no line of the
   output, and its VLANs with it.**  An AOS-S switch prints an
   `interface` stanza only for a port that has a setting of its own.
