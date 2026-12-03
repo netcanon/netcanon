@@ -114,7 +114,7 @@ def render_intent(tree: CanonicalIntent) -> str:
     lines: list[str] = [_review(said) for said in one_value_said]
 
     iface_lines = _render_interfaces(tree.interfaces, tree.lags)
-    vxlan_lines = _render_vxlan(tree.vxlan_vnis)
+    vxlan_lines = _render_vxlan(tree.vxlan_vnis, tree.interfaces)
     if iface_lines or vxlan_lines:
         lines.append("interfaces {")
         lines.extend(iface_lines)
@@ -734,17 +734,7 @@ def _render_vrf(instances: list, routes: list = ()) -> list[str]:
     return out
 
 
-def _is_ipv4(value: str) -> bool:
-    """True iff *value* is a bare dotted-quad IPv4 address (vs an interface
-    name).  Chooses ``source-address`` (IP) vs ``source-interface`` (name)
-    when rendering a VXLAN netdev's VTEP source."""
-    parts = value.split(".")
-    return len(parts) == 4 and all(
-        p.isdigit() and 0 <= int(p) <= 255 for p in parts
-    )
-
-
-def _render_vxlan(vxlans: list) -> list[str]:
+def _render_vxlan(vxlans: list, interfaces: list = ()) -> list[str]:
     """Render ``vxlan vxlanN { ... }`` netdev blocks (inside ``interfaces``).
 
     VyOS models ONE VNI per netdev (no vlan->vni table — the L2 VLAN
@@ -753,24 +743,36 @@ def _render_vxlan(vxlans: list) -> list[str]:
     regenerated deterministically as ``vxlan<sort-index>`` (sorted by vni
     — the round-trip does not normalise ``vxlan_vnis`` order; the
     canonical ``vlan_id`` has no VyOS home, so it is dropped here and
-    re-synthesised on parse).  ``source-address`` is emitted when the
-    source parses as an IPv4 address, else ``source-interface``.  ``port``
+    re-synthesised on parse).  ``source-address`` is the tree's
+    ``source_address``; ``source-interface`` is written where the tree
+    names an interface and it is not the one whose first address that
+    is (which the parser of an address source names for a target that
+    takes a name, and a VyOS ``source-interface`` is the device the
+    VXLAN rides on).  Up to 0.8.1 the tree held one of the two in
+    ``source_interface``, and an address was told from a name by its
+    shape.  ``port``
     is always emitted for round-trip symmetry (VyOS's native default 8472
     differs from the canonical 4789).
     """
     usable = [v for v in vxlans if v.vni]
     if not usable:
         return []
+    firsts = {
+        i.name: {a.ip for a in (*i.ipv4_addresses, *i.ipv6_addresses)
+                 if not a.is_secondary}
+        for i in interfaces
+    }
     out: list[str] = []
     for idx, v in enumerate(sorted(usable, key=lambda x: x.vni)):
         out.append(f"    vxlan vxlan{idx} {{")
         out.append(f"        vni {v.vni}")
-        if v.source_interface:
-            kw = (
-                "source-address" if _is_ipv4(v.source_interface)
-                else "source-interface"
-            )
-            out.append(f"        {kw} {v.source_interface}")
+        if v.source_address:
+            out.append(f"        source-address {v.source_address}")
+        if v.source_interface and not (
+            v.source_address
+            and v.source_address in firsts.get(v.source_interface, ())
+        ):
+            out.append(f"        source-interface {v.source_interface}")
         if v.mcast_group:
             out.append(f"        group {v.mcast_group}")
         for remote in v.flood_list:

@@ -271,6 +271,9 @@ class ArubaAOSCXCodec(CodecBase):
             # ── Phase 4: VXLAN L2 VLAN↔VNI binding (`interface vxlan 1`
             # / `vni <VNI>` / nested `vlan <VLAN>`). ──
             "/vxlan-vnis/vni",
+            # `source ip <address>`; an address that is not IPv4 is a
+            # comment line that says why and holds the job.
+            "/vxlan-vnis/source-address",
         ],
         lossy=[
             LossyPath(
@@ -498,14 +501,12 @@ class ArubaAOSCXCodec(CodecBase):
                 reason=(
                     "AOS-CX states the VTEP source as an IPv4 *address* "
                     "(`interface vxlan 1 / source ip <X>`), not an interface "
-                    "name like NX-OS / Arista (`source-interface loopbackN`). "
-                    "The address is stored verbatim in the opaque "
-                    "`source_interface` field and round-trips losslessly "
-                    "same-vendor; a cross-vendor source carrying an interface "
-                    "*name* there has no AOS-CX `source ip` form, so the "
-                    "`source ip` line is omitted on render (the VLAN↔VNI "
-                    "bindings still emit).  Operators set the loopback->IP "
-                    "mapping on the target manually."
+                    "name like NX-OS / Arista (`source-interface loopbackN`), "
+                    "so the interface is not written: the address is "
+                    "(/vxlan-vnis/source-address).  Read back, the source "
+                    "interface is the one interface whose first address "
+                    "that is, and none where no interface, or more than "
+                    "one, has it first."
                 ),
                 severity="warn",
             ),

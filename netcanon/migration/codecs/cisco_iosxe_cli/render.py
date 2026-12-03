@@ -95,6 +95,7 @@ from .._helpers import (
     switchport_trunk_allowed_value,
     switchport_trunk_native_value,
     trunk_list_says,
+    vtep_source_address_of,
     wants_no_untagged_vlan,
 )
 from .._hsrp import V1_GROUP_MAX
@@ -858,7 +859,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         if source_iface:
             out.append(f" source-interface {source_iface}")
         else:
-            out.append(no_vtep_source(" ", "source-interface"))
+            out.append(no_vtep_source(
+                " ", "source-interface", vtep_source_address_of(ordered_vx),
+            ))
         out.append(" host-reachability protocol bgp")
         for vx in ordered_vx:
             if vx.mcast_group:

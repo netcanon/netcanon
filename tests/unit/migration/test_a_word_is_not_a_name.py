@@ -21,6 +21,12 @@ device would take as meant:
   interface: Junos bound a DHCP server to ``interface lan``.
 * Junos ``set interfaces irb unit 100 ...`` made an empty interface
   ``irb`` beside ``irb.100``, which no target has a name for.
+* AOS-CX ``source ip <address>`` and VyOS ``source-address <address>``
+  put a VTEP's ADDRESS in its source interface: EOS, NX-OS and IOS-XE
+  wrote ``source-interface 10.255.0.1``, and the sanitiser, which
+  redacts no interface name, left a public one as it was.  The address
+  has a field of its own now, and a target that names an interface
+  names the one that holds it (section 7).
 
 One word is still where a name goes, and is pinned here as it stands:
 IOS-XE ``ip route <prefix> <mask> dhcp`` keeps the keyword in the
@@ -41,6 +47,7 @@ The committed captures that carry each form are read by path.
 from __future__ import annotations
 
 import functools
+import ipaddress
 import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -48,6 +55,13 @@ from pathlib import Path
 import pytest
 
 from netcanon.migration._tier3_detection import LEFT_OUT_ROWS_SHOWN, is_left_out_row
+from netcanon.migration.canonical.intent import (
+    CanonicalIntent,
+    CanonicalInterface,
+    CanonicalIPv4Address,
+    CanonicalVlan,
+    CanonicalVxlan,
+)
 from netcanon.migration.codecs._helpers import (
     NOT_AN_INTERFACE_TYPE,
     keyword_stanza_rows,
@@ -56,8 +70,9 @@ from netcanon.migration.codecs._helpers import (
 )
 from netcanon.migration.codecs.juniper_junos import parse as junos_parse
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
-from netcanon.models.migration import MigrationJob
+from netcanon.models.migration import MigrationJob, MigrationJobStatus
 from netcanon.services.migration_pipeline import run_plan_with_checked_names
+from netcanon.tools.sanitize import sanitize_intent, sanitize_text
 
 pytestmark = pytest.mark.unit
 
@@ -1473,3 +1488,261 @@ class TestAnIosXrNextHopInAnotherVrf:
             assert gone not in job.rendered, (target, gone)
         assert "vrf" not in [name.lower() for name in _listed(job)], target
         assert _elsewhere(2) in job.dropped_tier3_sections, target
+
+
+# ---------------------------------------------------------------------------
+# 7. AOS-CX and VyOS: a VTEP's address where its interface goes
+# ---------------------------------------------------------------------------
+
+_VTEP = "10.255.0.1"
+
+#: A VTEP stated by its address, with the loopback that holds it.
+_BY_ITS_ADDRESS = {
+    "aruba_aoscx": f"""!Version ArubaOS-CX FL.10.13.1000
+hostname leaf1
+vlan 10
+interface loopback 0
+    ip address {_VTEP}/32
+interface vxlan 1
+    source ip {_VTEP}
+    no shutdown
+    vni 10010
+        vlan 10
+""",
+    "vyos": f"""interfaces {{
+    loopback lo {{
+        address {_VTEP}/32
+    }}
+    vxlan vxlan0 {{
+        source-address {_VTEP}
+        vni 10010
+    }}
+}}
+system {{
+    host-name leaf2
+}}
+""",
+}
+
+#: A VTEP stated by its interface.
+_BY_ITS_NAME = {
+    "arista_eos": f"""hostname leaf3
+!
+vlan 10
+!
+interface Loopback1
+   ip address {_VTEP}/32
+!
+interface Vxlan1
+   vxlan source-interface Loopback1
+   vxlan udp-port 4789
+   vxlan vlan 10 vni 10010
+!
+end
+""",
+    "juniper_junos": f"""set system host-name leaf4
+set interfaces lo0 unit 0 family inet address {_VTEP}/32
+set vlans V10 vlan-id 10
+set vlans V10 vxlan vni 10010
+set switch-options vtep-source-interface lo0.0
+""",
+}
+
+#: Where each target that names a VTEP's interface writes it, typed
+#: from the grammar and not asked of the renderer.
+_NAME_LINE = {
+    "arista_eos": re.compile(r"^ +vxlan source-interface (\S+)$"),
+    "cisco_iosxe_cli": re.compile(r"^ source-interface (\S+)$"),
+    "cisco_nxos": re.compile(r"^  source-interface (\S+)$"),
+    "juniper_junos": re.compile(r"^set switch-options vtep-source-interface (\S+)$"),
+}
+
+#: Where each target that states a VTEP's address writes it.
+_ADDRESS_LINE = {
+    "aruba_aoscx": re.compile(r"^    source ip (\S+)$"),
+    "vyos": re.compile(r"^ +source-address (\S+)$"),
+}
+
+#: (source, target) cells whose output the target's parser reads no VNI
+#: from, for a reason that is not the VTEP's: a VyOS VXLAN has no VLAN,
+#: and Junos writes a VNI under its VLAN.  The text is still read.
+_NO_VNI_READ_BACK = {("vyos", "juniper_junos")}
+
+
+def _is_an_address(word: str) -> bool:
+    try:
+        ipaddress.ip_address(word)
+    except ValueError:
+        return False
+    return True
+
+
+def _stated(pattern: re.Pattern, text: str) -> list[str]:
+    return [m.group(1) for line in text.splitlines() if (m := pattern.match(line))]
+
+
+def _vtep_named(target: str, text: str, *, read_back: bool = True) -> list[str]:
+    """What is wrong with how *text* names its VTEP's source on
+    *target*: ``[]`` where the one source-interface line names the
+    interface that holds :data:`_VTEP`, by the text and by the target's
+    own parser."""
+    wrong = []
+    named = _stated(_NAME_LINE[target], text)
+    if len(named) != 1:
+        wrong.append(f"source-interface lines: {named}")
+    back = get_codec(target).parse(text)
+    holders = {name.casefold() for name in _holder(back, _VTEP)}
+    for name in named:
+        if _is_an_address(name):
+            wrong.append(f"an address where a name goes: {name}")
+        elif name.casefold().removesuffix(".0") not in holders:
+            wrong.append(f"{name} does not hold {_VTEP}: {sorted(holders)}")
+    if read_back:
+        if not back.vxlan_vnis:
+            wrong.append("no VNI read back")
+        for record in back.vxlan_vnis:
+            if _is_an_address(record.source_interface):
+                wrong.append(f"read back an address as a name: {record.source_interface}")
+            if record.source_address != _VTEP:
+                wrong.append(f"read back the address {record.source_address!r}")
+    return wrong
+
+
+def _vtep_addressed(target: str, text: str) -> list[str]:
+    """What is wrong with how *text* states its VTEP's address on
+    *target*: ``[]`` where the one line states :data:`_VTEP`, by the
+    text and by the target's own parser."""
+    wrong = []
+    stated = _stated(_ADDRESS_LINE[target], text)
+    if stated != [_VTEP]:
+        wrong.append(f"address lines: {stated}")
+    back = get_codec(target).parse(text)
+    if not back.vxlan_vnis:
+        wrong.append("no VNI read back")
+    for record in back.vxlan_vnis:
+        if record.source_address != _VTEP:
+            wrong.append(f"read back the address {record.source_address!r}")
+        if _is_an_address(record.source_interface):
+            wrong.append(f"read back an address as a name: {record.source_interface}")
+    return wrong
+
+
+def _as_the_old_parsers_read_it(**vxlan) -> CanonicalIntent:
+    """The tree up to 0.8.1: the AOS-CX and VyOS parsers put the address
+    in ``source_interface``, and the name parsers filled no address."""
+    loopback = CanonicalInterface(
+        name="Loopback1", interface_type="ianaift:softwareLoopback",
+        ipv4_addresses=[CanonicalIPv4Address(ip=_VTEP, prefix_length=32)],
+    )
+    return CanonicalIntent(
+        hostname="leaf", interfaces=[loopback], vlans=[CanonicalVlan(id=10, name="V10")],
+        vxlan_vnis=[CanonicalVxlan(vlan_id=10, vni=10010, **vxlan)],
+    )
+
+
+class TestAVtepSendsFromItsAddress:
+    """A VTEP's address and the interface that holds it are two fields.
+    AOS-CX ``source ip`` and VyOS ``source-address`` state the address,
+    and the interface is the one whose first address it is; EOS, NX-OS,
+    IOS-XE and Junos name the interface, and the address is its first.
+    Up to 0.8.1 the address was put where the interface goes, and EOS,
+    NX-OS and IOS-XE wrote ``source-interface 10.255.0.1``."""
+
+    @pytest.mark.parametrize("target", sorted(_NAME_LINE))
+    @pytest.mark.parametrize("source", sorted(_BY_ITS_ADDRESS))
+    def test_a_target_that_names_it_names_the_loopback(self, source: str, target: str) -> None:
+        job = _job(source, _BY_ITS_ADDRESS[source], target)
+        read_back = (source, target) not in _NO_VNI_READ_BACK
+        assert _vtep_named(target, job.rendered, read_back=read_back) == [], (source, target)
+        assert not [w for w in job.warnings if "VTEP" in w], (source, target)
+
+    @pytest.mark.parametrize("target", sorted(_ADDRESS_LINE))
+    @pytest.mark.parametrize("source", sorted({*_BY_ITS_ADDRESS, *_BY_ITS_NAME}))
+    def test_a_target_that_states_an_address_states_it(self, source: str, target: str) -> None:
+        """From its own config too: the round trip keeps the address."""
+        text = {**_BY_ITS_ADDRESS, **_BY_ITS_NAME}[source]
+        job = _job(source, text, target)
+        assert _vtep_addressed(target, job.rendered) == [], (source, target)
+        assert not [w for w in job.warnings if "VTEP" in w], (source, target)
+
+    def test_the_cells_with_no_vni_read_back(self) -> None:
+        measured = {
+            (source, target)
+            for source in _BY_ITS_ADDRESS for target in _NAME_LINE
+            if not get_codec(target).parse(_job(source, _BY_ITS_ADDRESS[source], target).rendered).vxlan_vnis
+        }
+        assert measured == _NO_VNI_READ_BACK
+
+    @pytest.mark.parametrize("target", PUBLIC)
+    @pytest.mark.parametrize("source", sorted(_BY_ITS_ADDRESS))
+    def test_no_output_has_an_address_where_a_name_goes(self, source: str, target: str) -> None:
+        job = _job(source, _BY_ITS_ADDRESS[source], target)
+        lines = [
+            line.strip() for line in job.rendered.splitlines()
+            if re.search(r"source-interface\s+\S", line)
+            and _is_an_address(line.split("source-interface", 1)[1].split()[0])
+        ]
+        assert lines == [], (source, target)
+        for record in get_codec(target).parse(job.rendered).vxlan_vnis:
+            assert not _is_an_address(record.source_interface), (source, target)
+
+    @pytest.mark.parametrize(
+        "holders",
+        [
+            "",
+            # Two interfaces hold it first: which one the VTEP is, is
+            # not for the parser to choose.
+            f"interface loopback 0\n    ip address {_VTEP}/32\n"
+            f"interface loopback 1\n    ip address {_VTEP}/32\n",
+        ],
+        ids=["none", "two"],
+    )
+    @pytest.mark.parametrize("target", sorted(_NAME_LINE))
+    def test_an_address_no_one_interface_holds_is_said(self, target: str, holders: str) -> None:
+        text = (
+            "!Version ArubaOS-CX FL.10.13.1000\nhostname leaf1\nvlan 10\n" + holders
+            + f"interface vxlan 1\n    source ip {_VTEP}\n    no shutdown\n    vni 10010\n        vlan 10\n"
+        )
+        job = _job("aruba_aoscx", text, target)
+        assert _stated(_NAME_LINE[target], job.rendered) == []
+        said = [line for line in job.rendered.splitlines() if "review:" in line and _VTEP in line]
+        assert len(said) == 1, (target, said)
+        assert job.status == MigrationJobStatus.partial
+        assert [w for w in job.warnings if w.startswith("Review:") and _VTEP in w], target
+
+    @pytest.mark.parametrize("source", sorted(_BY_ITS_ADDRESS))
+    def test_the_sanitiser_redacts_a_public_one(self, source: str) -> None:
+        """Up to 0.8.1 it sat in ``source_interface``, which the
+        sanitiser keeps as a port name."""
+        public = "8.8.8.8"
+        text = _BY_ITS_ADDRESS[source].replace(_VTEP, public)
+        _, subs = sanitize_intent(get_codec(source).parse(text))
+        assert [s.field for s in subs if s.category == "vtep-source"] == ["vxlan_vnis[0].source_address"]
+        out = sanitize_text(text, source).sanitized_text
+        assert public not in out
+        (stated,) = _stated(_ADDRESS_LINE[source], out)
+        # The VTEP keeps the address its loopback was given.
+        assert _holder(get_codec(source).parse(out), stated), source
+
+
+class TestTheVtepChecksSeeTheOldOutput:
+    """Each check above, handed what the output was up to 0.8.1, fails."""
+
+    @pytest.mark.parametrize("target", sorted(_NAME_LINE))
+    def test_an_address_where_the_name_goes(self, target: str) -> None:
+        old = get_codec(target).render(_as_the_old_parsers_read_it(source_interface=_VTEP))
+        assert _stated(_NAME_LINE[target], old) == [_VTEP], target
+        assert _vtep_named(target, old) != []
+
+    @pytest.mark.parametrize("target", sorted(_NAME_LINE))
+    def test_a_review_line_in_place_of_the_name(self, target: str) -> None:
+        said = get_codec(target).render(_as_the_old_parsers_read_it(source_address=_VTEP))
+        assert _vtep_named(target, said) != []
+
+    @pytest.mark.parametrize("target", sorted(_ADDRESS_LINE))
+    def test_a_name_with_no_address(self, target: str) -> None:
+        old = get_codec(target).render(_as_the_old_parsers_read_it(source_interface="Loopback1"))
+        assert _vtep_addressed(target, old) != []
+
+    def test_an_address_line_found_where_none_is(self) -> None:
+        assert _vtep_addressed("aruba_aoscx", "hostname leaf\ninterface vxlan 1\n    vni 10010\n") != []

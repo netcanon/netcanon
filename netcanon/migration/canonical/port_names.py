@@ -2155,7 +2155,9 @@ def _strip_dropped_ports(
           names filtered out (a dangling track ref silently disables
           failover on the target).
         * ``intent.vxlan_vnis[].source_interface`` — cleared if dropped
-          (a dangling VTEP source breaks the whole overlay binding).
+          (a dangling VTEP source breaks the whole overlay binding),
+          and its ``source_address`` with it where the dropped
+          interface held that address.
         * ``intent.interfaces[].tunnel_source_interface`` — cleared if
           dropped (a tunnel cannot leave from an interface the output
           does not have).
@@ -2171,6 +2173,13 @@ def _strip_dropped_ports(
     named = {iface.name for iface in intent.interfaces}
     if taken is not None:
         taken.add(_what_goes(intent, dropped, named))
+    # The addresses a dropped interface held: a VTEP that sent from one
+    # loses it with the interface (below).
+    held = {
+        address.ip
+        for iface in intent.interfaces if iface.name in dropped
+        for address in (*iface.ipv4_addresses, *iface.ipv6_addresses)
+    }
     intent.interfaces = [
         i for i in intent.interfaces if i.name not in dropped
     ]
@@ -2202,10 +2211,15 @@ def _strip_dropped_ports(
     intent.dhcp_servers = [
         p for p in intent.dhcp_servers if not _pool_goes(p, dropped)
     ]
-    # (#3) Clear dangling VXLAN VTEP source-interface references.
+    # (#3) Clear dangling VXLAN VTEP source-interface references, and
+    # the VTEP's address where the dropped interface held it: a target
+    # that states an address (AOS-CX, VyOS) would otherwise send from
+    # an address the output gives no interface.
     for vx in intent.vxlan_vnis:
         if vx.source_interface in dropped:
             vx.source_interface = ""
+            if vx.source_address in held:
+                vx.source_address = ""
 
 
 def _route_goes(

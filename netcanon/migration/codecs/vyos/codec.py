@@ -286,6 +286,7 @@ class VyOSCodec(CodecBase):
             # ── Phase 5: VXLAN netdevs (`interfaces vxlan vxlanN`) — one
             # VNI per netdev (vni + source + mcast/flood + udp port).
             "/vxlan-vnis/vni",
+            "/vxlan-vnis/source-address",
             "/vxlan-vnis/mcast-group",
             "/vxlan-vnis/flood-list",
             "/vxlan-vnis/udp-port",
@@ -466,11 +467,13 @@ class VyOSCodec(CodecBase):
             LossyPath(
                 path="/vxlan-vnis/source-interface",
                 reason=(
-                    "VyOS states the VTEP source as `source-address <ip>` (or "
-                    "`source-interface <if>`) on the vxlan netdev; the opaque "
-                    "string round-trips same-vendor but a cross-vendor source "
-                    "(e.g. `Loopback0`) is re-emitted verbatim and may need an "
-                    "operator port-rename."
+                    "VyOS states the VTEP source as `source-address <ip>` "
+                    "(/vxlan-vnis/source-address); its `source-interface` is "
+                    "the device the VXLAN rides on.  A source interface that "
+                    "only holds the source address is not written beside it; "
+                    "read back, it is the one interface whose first address "
+                    "that is, and none where no interface, or more than one, "
+                    "has it first."
                 ),
                 severity="warn",
             ),

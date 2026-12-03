@@ -248,12 +248,15 @@ def test_populates_every_expected_canonical_field(codec, raw_text):
     assert v3.auth_passphrase == "FAKEAUTHBLOB"
     assert v3.priv_passphrase == "FAKEPRIVBLOB"
 
-    # /vxlan-vnis/vni + source-interface + udp-port.
+    # /vxlan-vnis/vni + source-address + udp-port.  The source
+    # interface is the one interface whose first address the source
+    # address is (up to 0.8.1 the address was kept there).
     assert len(intent.vxlan_vnis) == 2
     vni_map = {v.vlan_id: v.vni for v in intent.vxlan_vnis}
     assert vni_map == {10: 10010, 20: 10020}
     for v in intent.vxlan_vnis:
-        assert v.source_interface == "10.255.0.1"
+        assert v.source_address == "10.255.0.1"
+        assert v.source_interface == "loopback 0"
         assert v.udp_port == 4789
 
 

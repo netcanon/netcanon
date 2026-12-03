@@ -67,8 +67,9 @@ see ``docs/fixture-research-2015/11-aruba_aoscx.md``:
 
 * ``interface vxlan <N>`` VTEP (Phase 4) → :class:`CanonicalVxlan`
   L2 VLAN↔VNI bindings (``vni <VNI>`` / nested ``vlan <VLAN>``) + the
-  switch-level ``source ip`` (an IPv4 address, stashed verbatim in the
-  opaque ``source_interface`` field).  A VTEP that is down (it says
+  switch-level ``source ip`` (an IPv4 address, in ``source_address``;
+  ``source_interface`` names the one interface whose first address it
+  is, or nothing).  A VTEP that is down (it says
   ``shutdown``, or no ``no shutdown``) carries none of its VNIs: it
   is left out, with them, and said in a ``shutdown:`` row.
 * The domain, the DNS resolvers and the NTP servers of the ``default``
@@ -127,6 +128,7 @@ from .._helpers import (
     address_key,
     ip_mtu_read,
     vlan_id_run,
+    vtep_source_by_its_address,
     without_unread_tags,
 )
 from .._input_shape import detect_input_shape
@@ -298,9 +300,13 @@ _ACTIVE_GW_IP_RE = re.compile(
 #             vlan 11
 #
 # Unlike NX-OS / Arista (whose VTEP source is an interface *name*),
-# AOS-CX states the source as an IPv4 *address*; it is stashed verbatim
-# in :attr:`CanonicalVxlan.source_interface` (an opaque per-vendor
-# string) so it survives a same-vendor round-trip.  The per-VLAN L2VNI
+# AOS-CX states the source as an IPv4 *address*; it is kept in
+# :attr:`CanonicalVxlan.source_address`, and the interface whose first
+# address it is goes in ``source_interface``
+# (:func:`~netcanon.migration.codecs._helpers.vtep_source_by_its_address`).
+# Up to 0.8.1 the address itself was put in ``source_interface``, and
+# EOS, IOS-XE, NX-OS and Junos wrote it where an interface name goes.
+# The per-VLAN L2VNI
 # RD / route-target (``evpn / vlan N / rd auto / route-target ...``) is
 # almost always ``auto`` (derived) and has no cross-vendor canonical
 # home — it is parse-and-ignore (declared unsupported).  An L3VNI
@@ -978,6 +984,9 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.dropped_tier3_sections.extend(
         left_out_rows(vteps_left_out, rest="shutdown"),
     )
+    # The VTEP's ``source ip`` is an address: the interface whose first
+    # address it is is the source a target that names one writes.
+    vtep_source_by_its_address(intent)
 
     # Shared switchport→VLAN projection: mirror per-port switchport state
     # into the VLAN-centric tagged/untagged lists so VLAN-centric
@@ -1901,7 +1910,7 @@ def _parse_vxlan(
         vlan_by_vni.update(vtep.vlan_by_vni)
 
     records = [
-        CanonicalVxlan(vlan_id=vlan, vni=vni, source_interface=source_ip)
+        CanonicalVxlan(vlan_id=vlan, vni=vni, source_address=source_ip)
         for vni, vlan in vlan_by_vni.items()
     ]
     records.sort(key=lambda r: r.vlan_id)

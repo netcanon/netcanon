@@ -231,6 +231,11 @@ class CiscoIOSXECLICodec(CodecBase):
             "/vxlan-vnis/vni",
             "/vxlan-vnis/source-interface",
             "/vxlan-vnis/mcast-group",
+            # The VTEP's address is written as the interface that holds
+            # it, and read back from that interface's first address; a
+            # VTEP the source names no interface for is a comment line
+            # that says why and holds the job.
+            "/vxlan-vnis/source-address",
             "/routing-instances/instance/l3-vni",
         ],
         lossy=[

@@ -292,8 +292,9 @@ def test_interface_vxlan_not_materialised_as_interface(
 
 def test_parse_vxlan_l2vni_binding(codec: ArubaAOSCXCodec) -> None:
     """`interface vxlan / vni N / vlan M` populates a CanonicalVxlan with
-    the VLAN↔VNI binding; the `source ip` lands in source_interface
-    (verbatim — AOS-CX states the VTEP source as an address)."""
+    the VLAN↔VNI binding; the `source ip` lands in source_address
+    (AOS-CX states the VTEP source as an address), and source_interface
+    holds a name only: no interface of this config holds the address."""
     raw = (
         "!Version ArubaOS-CX FL.10.13.1000\n"
         "hostname leaf\n"
@@ -308,8 +309,9 @@ def test_parse_vxlan_l2vni_binding(codec: ArubaAOSCXCodec) -> None:
     intent = codec.parse(raw)
     # Records are returned sorted by vlan_id regardless of file order.
     assert [
-        (v.vlan_id, v.vni, v.source_interface) for v in intent.vxlan_vnis
-    ] == [(10, 10010, "10.0.0.1"), (20, 10020, "10.0.0.1")]
+        (v.vlan_id, v.vni, v.source_address, v.source_interface)
+        for v in intent.vxlan_vnis
+    ] == [(10, 10010, "10.0.0.1", ""), (20, 10020, "10.0.0.1", "")]
 
 
 def test_render_vxlan_grammar(codec: ArubaAOSCXCodec) -> None:
@@ -337,9 +339,9 @@ def test_render_vxlan_grammar(codec: ArubaAOSCXCodec) -> None:
 
 
 def test_render_vxlan_omits_non_ip_source(codec: ArubaAOSCXCodec) -> None:
-    """A cross-vendor source whose source_interface is an interface NAME
-    (not an IP) renders the VNI bindings but omits the malformed
-    `source ip` line."""
+    """A cross-vendor source that names its VTEP's interface and gives
+    no address for it renders the VNI bindings, and in place of the
+    `source ip` line a comment that says why there is none."""
     from netcanon.migration.canonical.intent import (
         CanonicalIntent,
         CanonicalVxlan,
@@ -353,7 +355,12 @@ def test_render_vxlan_omits_non_ip_source(codec: ArubaAOSCXCodec) -> None:
     out = codec.render(intent)
     assert "interface vxlan 1" in out
     assert "    vni 10010" in out
-    assert "source ip" not in out
+    assert not [line for line in out.splitlines() if line.strip().startswith("source ip")]
+    assert (
+        "    ! source ip -- review: the source's VTEP sends from loopback0, and the "
+        "source config gives that interface no address, so none is written; give "
+        "it the address the VTEP sends from"
+    ) in out.splitlines()
 
 
 def test_non_default_udp_port_drops_on_render(codec: ArubaAOSCXCodec) -> None:

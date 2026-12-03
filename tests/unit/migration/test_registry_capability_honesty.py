@@ -244,7 +244,7 @@ def _maximal_intent() -> CanonicalIntent:
         vxlan_vnis=[CanonicalVxlan(
             vlan_id=10, vni=10010, mcast_group="239.1.1.1",
             flood_list=["10.0.0.5"], source_interface="Loopback0",
-            udp_port=4789)],
+            source_address="10.0.0.1", udp_port=4789)],
         evpn_type5_routes=[CanonicalEvpnType5Route(
             vrf="TENANT", prefix="10.0.0.0/16")],
         routing_instances=[CanonicalRoutingInstance(

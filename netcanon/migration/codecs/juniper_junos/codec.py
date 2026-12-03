@@ -232,6 +232,11 @@ class JunosCodec(CodecBase):
             "/local-users/user/hashed-password",
             "/vxlan-vnis/vni",                   # GAP 6
             "/vxlan-vnis/source-interface",      # GAP-EVPN-2
+            # The VTEP's address is written as the interface that holds
+            # it, and read back from that interface's first address; a
+            # VTEP the source names no interface for is a comment line
+            # that says why and holds the job.
+            "/vxlan-vnis/source-address",
             "/vxlan-vnis/udp-port",              # GAP-EVPN-2
             "/routing-instances/instance",       # GAP 6
             "/dhcp-servers/pool",                # Cluster E.1-B

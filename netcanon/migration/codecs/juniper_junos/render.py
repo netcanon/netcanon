@@ -102,7 +102,12 @@ from ...canonical.transforms import (
     is_every_vlan,
 )
 from ...limits import charge
-from .._helpers import mtu_written, no_trap_community
+from .._helpers import (
+    mtu_written,
+    no_trap_community,
+    no_vtep_source,
+    vtep_source_address_of,
+)
 from ..base import RenderError
 from .dhcp_pools import pool_interfaces, render_pools
 from .port_names import (
@@ -1057,6 +1062,13 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             out.append(
                 f"set switch-options vtep-source-interface {src_iface}"
             )
+        else:
+            # A source no record names is not invented, and the line
+            # says so where it would go (up to 0.8.1 nothing did).
+            out.append(no_vtep_source(
+                "", "set switch-options vtep-source-interface",
+                vtep_source_address_of(tree.vxlan_vnis), comment="#",
+            ))
         if udp_port != 4789:
             out.append(f"set switch-options vxlan-port {udp_port}")
 

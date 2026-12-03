@@ -365,6 +365,8 @@ def _walk_canonical(intent: CanonicalIntent) -> Iterable[str]:  # noqa: C901
         yield "/vxlan-vnis/vni"
         if vx.source_interface:
             yield "/vxlan-vnis/source-interface"
+        if vx.source_address:
+            yield "/vxlan-vnis/source-address"
         if vx.mcast_group:
             yield "/vxlan-vnis/mcast-group"
         if vx.flood_list:

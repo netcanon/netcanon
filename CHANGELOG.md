@@ -237,6 +237,47 @@ timestamp if your timezone matters for an audit.
   line as a warning, or the port's name in `unresolved_ports`.  Each
   check is also handed the job with nothing said, and fails.
 
+- **A VTEP's source address is no longer written where an interface
+  name goes.**  AOS-CX (`source ip <address>`) and VyOS
+  (`source-address <address>`) state the address a VTEP sends from;
+  EOS, NX-OS, IOS-XE and Junos name the interface that holds it.  The
+  two parsers put the address in the field for the interface, so EOS,
+  NX-OS and IOS-XE wrote `source-interface 10.255.0.1`, a line no
+  such switch takes, in a job that could say `completed`.  The other
+  way, AOS-CX left its `source ip` line out with nothing said.  The
+  tree now holds the address in a field of its own
+  (`vxlan_vnis[].source_address`).  Read from an address, the source
+  interface is the one interface whose first address it is; read from
+  a name, the address is that interface's first.  A target that names
+  an interface names the one that holds the address, and a target
+  that states an address states it.  Where the tree has no
+  interface, or no IPv4 address, for the target's line, the line is
+  a comment line that says why and the job is `partial`.  Junos, which
+  wrote no `vtep-source-interface` line and said nothing for such a
+  VTEP, now writes that comment line too.  A dropped loopback takes
+  the VTEP's address with it where it held it, and the job says the
+  VTEP lost its source, as before.  Two AOS-CX EVPN inputs now say so
+  onto Junos: their VTEP sends from a second loopback of the global
+  table, which Junos has no name for.  A test in
+  `tests/unit/migration/test_a_word_is_not_a_name.py` sends each form
+  onto every target and reads the output as text and with the
+  target's own parser; each check fails on the output as it was.  If
+  you translated an AOS-CX or VyOS VTEP onto EOS, NX-OS or IOS-XE,
+  look at the `source-interface` line of the output.
+
+### Security
+
+- **The sanitiser redacts a VTEP's source address.**  Up to 0.8.1 an
+  AOS-CX `source ip` or VyOS `source-address` was kept in the VTEP's
+  source-interface field, which the sanitiser keeps as a port name,
+  so a public address there was left as it was in a sanitised
+  config.  The address has a field of its own now, redacted to the
+  documentation ranges from the table the interface addresses use, so
+  the VTEP keeps the address of the loopback that holds it.  A
+  substitution of category `vtep-source` says each.  If you shared a
+  sanitised AOS-CX or VyOS config with a VTEP that sends from a public
+  address, that address was in it.
+
 ## [0.8.1] - 2026-11-24
 
 ### Security

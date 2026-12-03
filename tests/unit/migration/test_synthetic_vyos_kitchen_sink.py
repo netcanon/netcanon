@@ -190,12 +190,15 @@ def test_populates_every_expected_canonical_field(codec, raw_text):
     assert v3.priv_passphrase == "$6$FAKEsnmpPRIVaes"
     assert v3.engine_id == "0xFEEDFACE00"
 
-    # /vxlan-vnis — vni + flood-list + source-interface + udp-port.
+    # /vxlan-vnis — vni + flood-list + source-address + udp-port.  The
+    # source interface is the one interface whose first address the
+    # source address is (up to 0.8.1 the address was kept there).
     assert len(intent.vxlan_vnis) == 1
     vx = intent.vxlan_vnis[0]
     assert vx.vni == 10100
     assert vx.flood_list == ["198.51.100.9"]
-    assert vx.source_interface == "10.255.0.1"
+    assert vx.source_address == "10.255.0.1"
+    assert vx.source_interface == "lo"
     assert vx.udp_port == 4789
 
 

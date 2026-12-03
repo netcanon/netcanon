@@ -83,6 +83,7 @@ _SENSITIVE_REDACTED = frozenset({
     ("CanonicalStaticRoute", "gateway"),
     ("CanonicalVxlan", "flood_list"),
     ("CanonicalVxlan", "mcast_group"),
+    ("CanonicalVxlan", "source_address"),
     ("CanonicalLocalUser", "hashed_password"),
     ("CanonicalIntent", "anycast_gateway_mac"),
     ("CanonicalVRRPGroup", "authentication"),

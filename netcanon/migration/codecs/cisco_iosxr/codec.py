@@ -674,6 +674,10 @@ class CiscoIOSXRCodec(CodecBase):
                 reason="See /vxlan-vnis/vni — same scope.",
             ),
             UnsupportedPath(
+                path="/vxlan-vnis/source-address",
+                reason="See /vxlan-vnis/vni — same scope.",
+            ),
+            UnsupportedPath(
                 path="/vxlan-vnis/udp-port",
                 reason="See /vxlan-vnis/vni — same scope.",
             ),

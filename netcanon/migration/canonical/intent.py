@@ -873,7 +873,26 @@ class CanonicalVxlan(BaseModel):
             is a switch-level / global attribute on the
             VTEP — codecs populate it on EVERY CanonicalVxlan record
             for that switch so the value survives even when only a
-            subset of VNIs is consumed downstream.
+            subset of VNIs is consumed downstream.  Always an
+            interface's NAME: a platform that states the source as an
+            address (AOS-CX ``source ip``, VyOS ``source-address``)
+            puts the address in ``source_address``, and the name of
+            the one interface whose first address it is here
+            (:func:`netcanon.migration.codecs._helpers.vtep_source_by_its_address`),
+            or nothing.  Up to 0.8.1 the address was put here, and EOS,
+            IOS-XE, NX-OS and Junos wrote it where an interface name
+            goes.
+        source_address: The address the VTEP's packets leave from
+            (``192.0.2.1``), or empty where none is known.  Filled by
+            every parser that reads a VTEP: from the config's own
+            address where it states one, and otherwise from the first
+            address of the interface ``source_interface`` names (EOS,
+            NX-OS, IOS-XE and Junos source a VTEP from that address:
+            :func:`netcanon.migration.codecs._helpers.vtep_source_by_its_interface`).
+            Written by a target that states the source as an address
+            (AOS-CX, VyOS); the sanitiser redacts it as it redacts an
+            interface's address.  Same per-switch broadcast model as
+            ``source_interface``.
         udp_port: VXLAN UDP destination port.  Defaults to 4789 (the
             IANA-assigned standard); operators occasionally override
             (e.g. legacy 8472 from early Linux VXLAN deployments).
@@ -885,6 +904,7 @@ class CanonicalVxlan(BaseModel):
     mcast_group: str = ""                           # empty = no mcast; use flood_list
     flood_list: list[str] = Field(default_factory=list)
     source_interface: str = ""                      # opaque per-vendor name (Loopback0 / lo0.0 / loopback0)
+    source_address: str = ""                        # the VTEP's own address (AOS-CX source ip, VyOS source-address)
     udp_port: int = 4789                            # IANA default; rare operator override
 
 

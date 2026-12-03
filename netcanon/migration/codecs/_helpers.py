@@ -2409,9 +2409,15 @@ def no_trap_community(comment: str, line: str) -> str:
     )
 
 
-def no_vtep_source(indent: str, line: str) -> str:
+def no_vtep_source(indent: str, line: str, address: str = "", comment: str = "!") -> str:
     """The line a renderer writes where its VTEP's source interface
     would go, when no record of the tree states one.
+
+    A source config that states the VTEP's source as an ADDRESS which
+    is the first address of no one interface (AOS-CX, VyOS:
+    :func:`vtep_source_by_its_address`) gives the tree an address and
+    no interface: the line then gives the address, for the operator to
+    find the interface that holds it.
 
     The tree holds no source when the source config states none (a
     VyOS ``vxlan`` interface with neither ``source-interface`` nor
@@ -2421,18 +2427,128 @@ def no_vtep_source(indent: str, line: str) -> str:
     NX-OS renderers wrote ``Loopback0`` / ``loopback0`` in its place:
     an interface nothing names, which the target may not have.  None
     is written now, and this line says so where the source line
-    would be.
+    would be.  Junos wrote no ``vtep-source-interface`` line and said
+    nothing up to 0.8.1; it writes this line too.
 
     Args:
         indent: The white space of the stanza's own lines.
         line: The target's words for the source line, without a
             value (``vxlan source-interface``, ``source-interface``).
+        address: The VTEP's source address, where the tree has one
+            (:func:`vtep_source_address_of`).
+        comment: The target's comment marker (``#`` on Junos).
 
     Returns:
-        ``<indent>! <line> -- review: ...``, a comment on the target.
+        ``<indent><comment> <line> -- review: ...``, a comment on the
+        target.
     """
-    return f"{indent}! " + review_line(
-        line,
+    return f"{indent}{comment} " + review_line(line, _no_vtep_source_why(address))
+
+
+def _no_vtep_source_why(address: str) -> str:
+    if address:
+        return (
+            f"the source's VTEP sends from {address}, which is the first "
+            "address of no interface of the source config (or of more than "
+            "one), so no source interface is written; give it the "
+            "interface that holds that address"
+        )
+    return (
         "no source interface of this VTEP is known, so none is written; "
-        "give it one",
+        "give it one"
     )
+
+
+def vtep_source_address_of(vxlans: Sequence[Any]) -> str:
+    """The VTEP's source address: the first record's that states one."""
+    return next((v.source_address for v in vxlans if v.source_address), "")
+
+
+def _first_address(iface: Any, family: int) -> str:
+    """*iface*'s first address of *family* (4 or 6) that is not a
+    secondary one, or ``""``."""
+    held = iface.ipv4_addresses if family == 4 else iface.ipv6_addresses
+    return next((a.ip for a in held if not a.is_secondary), "")
+
+
+def vtep_source_by_its_interface(intent: Any) -> None:
+    """Give each VTEP record the address its source interface sends
+    from, where the config states the source as an INTERFACE.
+
+    EOS (``vxlan source-interface``), NX-OS and IOS-XE (``nve``
+    ``source-interface``) and Junos (``vtep-source-interface``) send a
+    VTEP's packets from that interface's first address.  The record
+    keeps the name, and ``source_address`` is that address, where the
+    tree has the interface and it has one: a target that states the
+    source as an address (AOS-CX, VyOS) writes it, and a config of
+    either kind gives the same tree.  A record that states an address
+    already keeps it.  Junos names the unit (``lo0.0``), whose unit 0
+    is the device's record (``lo0``).
+
+    Args:
+        intent: The finished tree; its ``vxlan_vnis`` are changed in
+            place.
+    """
+    wanted = [
+        r for r in intent.vxlan_vnis
+        if r.source_interface and not r.source_address
+    ]
+    if not wanted:
+        return
+    by_name = {i.name.casefold(): i for i in ticked(intent.interfaces)}
+    for record in ticked(wanted):
+        name = record.source_interface.casefold()
+        iface = by_name.get(name)
+        if iface is None and name.endswith(".0"):
+            iface = by_name.get(name[:-2])
+        if iface is not None:
+            record.source_address = (
+                _first_address(iface, 4) or _first_address(iface, 6)
+            )
+
+
+def vtep_source_by_its_address(intent: Any) -> None:
+    """Give each VTEP record the interface its source address is the
+    first address of, where the config states the source as an
+    ADDRESS (AOS-CX ``source ip``, VyOS ``source-address``).
+
+    A target that states the source as an interface (EOS, NX-OS,
+    IOS-XE, Junos) sends from that interface's first address, so the
+    interface is named only where the address is the FIRST address of
+    exactly one interface: an address that is a secondary one, or is
+    held by none or by more than one, names none, and such a target
+    writes a review line where the source line would be
+    (:func:`no_vtep_source`).  The address stays in
+    ``source_address`` either way, for a target that states an
+    address.  Up to 0.8.1 the address was put in ``source_interface``,
+    and those four targets wrote it where an interface name goes.
+
+    Args:
+        intent: The finished tree; its ``vxlan_vnis`` are changed in
+            place.
+    """
+    wanted = {
+        _one_spelling(r.source_address) for r in ticked(intent.vxlan_vnis)
+        if r.source_address and not r.source_interface
+    }
+    if not wanted:
+        return
+    holders: dict[str, list[str]] = {address: [] for address in wanted}
+    for iface in ticked(intent.interfaces):
+        for family in (4, 6):
+            first = _one_spelling(_first_address(iface, family))
+            if first in holders:
+                holders[first].append(iface.name)
+    for record in ticked(intent.vxlan_vnis):
+        named = holders.get(_one_spelling(record.source_address), [])
+        if not record.source_interface and len(named) == 1:
+            record.source_interface = named[0]
+
+
+def _one_spelling(address: str) -> str:
+    """*address* as :mod:`ipaddress` writes it (an IPv6 address has
+    many spellings), or as it stands where it is not one."""
+    try:
+        return ipaddress.ip_address(address).compressed
+    except ValueError:
+        return address

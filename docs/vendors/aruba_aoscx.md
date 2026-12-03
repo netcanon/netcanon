@@ -153,9 +153,18 @@ in v1 (parity with the NX-OS / IOS-XE IPv6-anycast deferral).
   operator must re-key on the target.
 - **`/vxlan-vnis/source-interface`** — AOS-CX states the VTEP source
   as an IPv4 *address* (`interface vxlan 1 / source ip <X>`), not an
-  interface name like NX-OS / Arista.  A cross-vendor source carrying
-  an interface *name* has no AOS-CX `source ip` form, so the `source
-  ip` line is omitted on render (the VLAN↔VNI bindings still emit).
+  interface name like NX-OS / Arista, so the interface is not written:
+  the address is.  Read back, the VTEP's source interface is the one
+  interface whose first address that is (none where no interface, or
+  more than one, has it first), and EOS, IOS-XE (CLI), NX-OS and Junos
+  name that interface.  From a source that names an interface, the
+  address is that interface's first; where the source gives it none,
+  or one that is not IPv4, the `source ip` line is a comment line that
+  says why and the job is `partial`.  ⚠️ Up to 0.8.1 the address was
+  kept where the interface name goes: EOS, IOS-XE and NX-OS wrote
+  `source-interface 10.255.0.1`, the sanitiser left a public address
+  as it was, and from a source that names an interface the `source
+  ip` line was left out with nothing said.
 - **`/system/raw-sections/version-banner`** — the `!Version
   ArubaOS-CX <release>` banner + management-plane service footer
   (`ssh server`, `https-server`, `clock`, `spanning-tree`) is

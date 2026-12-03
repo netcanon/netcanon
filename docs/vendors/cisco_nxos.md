@@ -70,7 +70,11 @@ translatable with caveats:
   states none, one whose loopback the map dropped, an overlay of L3
   VNIs only) is written with a review line where `source-interface`
   would go.  ⚠️ Up to 0.7.7 it was written `loopback0`, an interface
-  nothing named
+  nothing named.  A VTEP the source states by its address (AOS-CX
+  `source ip`, VyOS `source-address`) is written as the interface
+  that holds that address, and where no one interface holds it, the
+  review line names the address.  ⚠️ Up to 0.8.1 the address itself
+  was written there (`source-interface 10.255.0.1`)
 
 > **Management-plane caveat.**  When NX-OS is the **target**, the codec
 > now renders `ip domain-name` / `ip name-server` / `ntp server` /

@@ -1088,17 +1088,21 @@ def _digest(codec: str, path: str) -> str:
 #: made synthetic (``tests/unit/test_fixture_key_material.py``); and every
 #: OS10 input with a host line that sends SNMPv3 notifications, when
 #: such a line became a row and no trap host, the rest of its tree as
-#: it was (``test_a_trap_host_has_no_invented_community.py``).
+#: it was (``test_a_trap_host_has_no_invented_community.py``); and every
+#: input with a VTEP, when a VTEP's address got a field of its own
+#: (``CanonicalVxlan.source_address``) and the source interface became
+#: the interface that holds it, the rest of each tree as it was
+#: (``test_a_word_is_not_a_name.py``).
 BEFORE: dict[str, str] = {
-    "real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg": "bfd67696de2a",
-    "real/aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg": "f37f1937c656",
+    "real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg": "9042d453dc8e",
+    "real/aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg": "e5064adfc3c3",
     "real/aruba_aoscx/aoscx_dcn_arch4_core1_1.cfg": "2f3d2db80f0d",
     "real/aruba_aoscx/aoscx_dcn_arch4_core1_2.cfg": "78716aa0b354",
     "real/aruba_aoscx/canu_csm17_spine001_ipv6_vrf.cfg": "ec54b7cc53fb",
     # Its `admin` secret is read by its `ciphertext` keyword, not by its
     # shape (test_a_typed_password_is_not_a_hash.py): was "48321a06dd41".
     "real/aruba_aoscx/netutils_aoscx_snmpv3_glcx1009.cfg": "d68610647e3e",
-    "synthetic/aruba_aoscx/kitchen_sink.cfg": "1c1097aeb766",
+    "synthetic/aruba_aoscx/kitchen_sink.cfg": "d5f28cd2a58e",
     "real/aruba_aoss/aruba_central_5memberstack_rendered.cfg": "b4aba345d4cb",
     # Moved on purpose: `snmp-server contact "IT" location "1OG"` is read
     # as a contact and a location (test_snmp_contact_and_location.py).
@@ -1137,7 +1141,7 @@ BEFORE: dict[str, str] = {
     "real/cisco_iosxe/batfish_cisco_logging.txt": "98513693bd56",
     "real/cisco_iosxe/batfish_cisco_snmp.txt": "101c9747868c",
     "real/cisco_iosxe/batfish_iosxe_basic_vrrp.txt": "a815181890bd",
-    "real/cisco_iosxe/ciscolive_brkops1104_evpn_leaf_iosxe1715.txt": "c10fddd8dc4c",
+    "real/cisco_iosxe/ciscolive_brkops1104_evpn_leaf_iosxe1715.txt": "2ec5c1582fdb",
     # The IOSv capture whose every line is at column 0 was here: the
     # IOS-XE CLI parser refuses it, and it is kept under ``refused/``
     # (``test_a_flat_text_is_refused.py``).
@@ -1160,11 +1164,11 @@ BEFORE: dict[str, str] = {
     # was "70caca86d542".
     "synthetic/cisco_iosxe_cli/kitchen_sink.txt": "3e948e029613",
     "iosxe/show_run_simple.txt": "b7afff98990f",
-    "real/cisco_nxos/akarneliuk_evpn_vxlan_mcast_leaf_c1l1_nxos939.txt": "c32f6b4c0c4f",
+    "real/cisco_nxos/akarneliuk_evpn_vxlan_mcast_leaf_c1l1_nxos939.txt": "46008b538eab",
     "real/cisco_nxos/batfish_nxos_bgp_redist_d1.txt": "b738b9483d97",
-    "real/cisco_nxos/batfish_nxos_evpn_l2vni_nx1.txt": "35430cc997e7",
-    "real/cisco_nxos/batfish_nxos_evpn_l3vni_nx1.txt": "bbf4a05d250e",
-    "real/cisco_nxos/batfish_nxos_evpn_l3vni_nx2.txt": "90127de4fd2b",
+    "real/cisco_nxos/batfish_nxos_evpn_l2vni_nx1.txt": "8828fd1669be",
+    "real/cisco_nxos/batfish_nxos_evpn_l3vni_nx1.txt": "2df531a46cde",
+    "real/cisco_nxos/batfish_nxos_evpn_l3vni_nx2.txt": "3e23e2365e7c",
     "real/cisco_nxos/batfish_nxos_hsrp_nxos1.txt": "453349b09d8b",
     "real/cisco_nxos/batfish_nxos_hsrp_nxos2.txt": "c3dfe660f1db",
     "real/cisco_nxos/batfish_nxos_n9kv_ebgp_r1.txt": "94e61b7147cf",
@@ -1172,14 +1176,14 @@ BEFORE: dict[str, str] = {
     # `key-string 7` is a type-7 key that is not read (the "7" was read
     # as the key), and the statements of the group that are not
     # translated are rows (test_hsrp_is_read.py): was "d0775abcee6e".
-    "real/cisco_nxos/busterswt_spine_leaf_xk32_1_nxos9312.txt": "0c0c6344d17f",
+    "real/cisco_nxos/busterswt_spine_leaf_xk32_1_nxos9312.txt": "502e6b32e870",
     "real/cisco_nxos/nautobot_gc_nxos_snmp_spine01_nxos933.txt": "ab2db5600a07",
-    "real/cisco_nxos/networklessons_clab_dag_symmetric_irb_leaf1_nxos1027.cfg": "24bbf45ec1f2",
-    "real/cisco_nxos/networklessons_clab_vxlan_mcast_leaf2_nxos.cfg": "672429421340",
+    "real/cisco_nxos/networklessons_clab_dag_symmetric_irb_leaf1_nxos1027.cfg": "fcfd6d8304a2",
+    "real/cisco_nxos/networklessons_clab_vxlan_mcast_leaf2_nxos.cfg": "37f3d591b64b",
     # Moved on purpose, by a row and nothing else: its `hsrp version 2`
     # is not kept, and a row says so (test_hsrp_is_read.py): was
     # "f3cb7a5a89f3".
-    "synthetic/cisco_nxos/kitchen_sink.cfg": "9f40d6a86ae0",
+    "synthetic/cisco_nxos/kitchen_sink.cfg": "0bdd33c6106b",
     # Moved on purpose, by its `interface range` rows and nothing else: each
     # such stanza is listed among the sections not translated
     # (test_a_header_names_one_interface.py): was "254896e1a85a".
@@ -1209,14 +1213,14 @@ BEFORE: dict[str, str] = {
     "real/dell_os10/dellgeos_S5212F-TOR2-Universal.cfg": "36d87c78fda1",
     "synthetic/dell_os10/kitchen_sink.cfg": "2afb408e4714",
     "real/arista_eos/batfish_duplicateprivate_eos4211.txt": "9212a11c378b",
-    "real/arista_eos/batfish_eos_evpn_vlan_based_leaf.txt": "68571f8d81a3",
-    "real/arista_eos/batfish_labval_dc1_leaf2a_eos4230.txt": "3ad789f4bc91",
-    "real/arista_eos/karneliuk_a_eos1_eos4260.txt": "b6d2f3e1274f",
+    "real/arista_eos/batfish_eos_evpn_vlan_based_leaf.txt": "eae1bfcebc23",
+    "real/arista_eos/batfish_labval_dc1_leaf2a_eos4230.txt": "2d6a763da423",
+    "real/arista_eos/karneliuk_a_eos1_eos4260.txt": "edd6d4065879",
     "real/arista_eos/ksator_dcs_7150s64_eos4224.txt": "ab4c67297d54",
     # Moved on purpose: its pools are written in EOS's `dhcp server`
     # grammar, and one is served on `Vlan100` (dhcp_pools.py): was
     # "5f8ca989330b".
-    "synthetic/arista_eos/kitchen_sink.txt": "22799702d769",
+    "synthetic/arista_eos/kitchen_sink.txt": "63fc03383c80",
     "real/cisco_iosxr/batfish_ebgp_border01.txt": "cc14bfa1bb77",
     "real/cisco_iosxr/batfish_ebgp_border02.txt": "18026db9c1da",
     "real/cisco_iosxr/batfish_ibgp_border01.txt": "9cdd850814e4",

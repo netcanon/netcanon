@@ -654,6 +654,16 @@ EVPN-Type-5 and MPLS L3VPN snapshots).
   -- unless it holds what a VLAN record cannot: a description, a
   VRF, an IPv6 address or an MTU.  Such a unit stays `irb.100`.
   ⚠️ Until then an IRB unit's MTU was lost where it was folded.
+- **A VTEP's source.**  `set switch-options vtep-source-interface`
+  names the interface the VTEP sends from, and its address is that
+  interface's first.  A VTEP the source states by its address
+  (AOS-CX `source ip`, VyOS `source-address`) is written as the
+  interface that holds that address.  A VTEP whose source no record
+  names — no one interface holds its address, the loopback it sent
+  from has no place on Junos, or the source states none — is a
+  `# set switch-options vtep-source-interface -- review:` line that
+  says why, and the job is `partial`.  ⚠️ Up to 0.8.1 no line was
+  written for such a VTEP and nothing was said.
 - **A device's `mtu` is a media MTU.**  It counts the 14-byte
   Ethernet header, and 4 bytes more for each 802.1Q tag its tagging
   statement names (Juniper's overhead table: 14, and 18 for 802.1Q):

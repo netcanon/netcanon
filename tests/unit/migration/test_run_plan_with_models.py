@@ -1930,15 +1930,24 @@ class TestTheOtherNamesAreCapturedToo:
         assert job.source_ports == [] and job.source_other_names == []
 
     def test_a_reference_to_no_interface_is_one(self) -> None:
-        """The translator sweeps a VTEP source without asking what it
-        holds, so an address there is a name it rewrites."""
+        """The translator sweeps a route's interface without asking what
+        it names, so `Null0` there is a name it rewrites."""
+        ios = get_codec("cisco_iosxe_cli")
+        job = run_plan_with_overrides(ios, ios, _IOS_ROUTES_TO_NOWHERE, port_rename_map={})
+        assert "Null0" in job.source_other_names
+        assert "Null0" not in job.source_ports
+
+    def test_a_vtep_address_is_no_name(self) -> None:
+        """Up to 0.8.1 an AOS-CX VTEP's address was kept in the field for
+        its source interface, and listed here as a name.  It has a field
+        of its own: the loopback that holds it is the name."""
         aoscx = get_codec("aruba_aoscx")
         raw = (
             REPO_ROOT / "tests/fixtures/real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg"
         ).read_text(encoding="utf-8")
         job = run_plan_with_overrides(aoscx, aoscx, raw, port_rename_map={})
-        assert "192.168.100.1" in job.source_other_names
-        assert "192.168.100.1" not in job.source_ports
+        assert "192.168.100.1" not in [*job.source_other_names, *job.source_ports]
+        assert "loopback 1" in job.source_other_names
 
     def test_the_two_lists_are_every_name(self) -> None:
         """Each name the translator rewrites is in exactly one of
@@ -2384,7 +2393,7 @@ ip route 10.0.0.0 255.0.0.0 Null0
 
 class TestTokensThatAreNotPorts:
     """A route to ``Null0`` or to the keyword ``dhcp``, a VTEP source
-    address, a DHCP pool keyed by a zone name: the rename sweep visits
+    address (up to 0.8.1), a DHCP pool keyed by a zone name: the rename sweep visits
     those fields, and none of them holds a port.  A correctly declared
     device must not be told to check its source model on their
     account."""
@@ -2404,7 +2413,10 @@ class TestTokensThatAreNotPorts:
         raw = (
             REPO_ROOT / "tests/fixtures/real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg"
         ).read_text(encoding="utf-8")
-        assert "192.168.100.1" in collect_port_names(aoscx.parse(raw))
+        # Up to 0.8.1 the sweep visited the address as a name; it is a
+        # field of its own now, and the loopback that holds it is.
+        names = collect_port_names(aoscx.parse(raw))
+        assert "192.168.100.1" not in names and "loopback 1" in names
         device = _profile("aruba_aoscx/6300M-48G-PoE4-SFP56")
         job = run_plan_with_models(aoscx, aoscx, raw, device, device)
         assert "192.168.100.1" not in job.source_ports

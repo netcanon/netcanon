@@ -237,6 +237,20 @@ interface Tunnel0
 _SAID = "port_rename: "
 
 
+#: An AOS-CX VTEP stated by its address, which its loopback holds.
+_AOSCX_VTEP = """!Version ArubaOS-CX FL.10.13.1000
+hostname leaf1
+vlan 10
+interface loopback 0
+    ip address 10.255.0.1/32
+interface vxlan 1
+    source ip 10.255.0.1
+    no shutdown
+    vni 10010
+        vlan 10
+"""
+
+
 def _checked(source_name: str, target_name: str, text: str, port_map=None):
     return run_plan_with_checked_names(
         get_codec(source_name), get_codec(target_name), text,
@@ -380,7 +394,12 @@ _RECORDS = {
     # `Loopback1`, which Junos has no name for, as the two EVPN
     # captures' already was.
     "arista_eos": 3,
-    "aruba_aoscx": 6,
+    # 8, from 6: the two AOS-CX EVPN captures state their VTEP by its
+    # address, which `loopback 1` holds.  The address was read as the
+    # source interface; it is the VTEP's address now, and the loopback
+    # its interface, which Junos has no name for (a second loopback of
+    # the global table), so onto Junos the VTEP loses its source.
+    "aruba_aoscx": 8,
     "aruba_aoss": 0,
     "cisco_iosxe_cli": 9,
     "cisco_iosxr": 0,
@@ -494,9 +513,34 @@ class TestTheJobSaysIt:
         job = _checked("cisco_iosxe_cli", "juniper_junos", LEAF.read_text(encoding="utf-8"))
         assert job.status == MigrationJobStatus.partial
         assert "Loopback2" in job.unresolved_ports
-        assert "vtep-source-interface" not in job.rendered
+        lines = job.rendered.splitlines()
+        assert not [line for line in lines if line.startswith("set switch-options vtep-source-interface")]
+        # The line says so where it would go, and with the loopback its
+        # address went too: the comment names none.
+        (said,) = [line for line in lines if "vtep-source-interface" in line]
+        assert said.startswith("# set switch-options vtep-source-interface -- review:")
+        assert "Loopback2" not in said and "no source interface" in said
         assert _what_went(job) == [
             "port_rename: the VXLAN source interface was dropped (Loopback2), "
+            "so the VTEP is left without the source it was bound to — give it one",
+        ]
+
+    @pytest.mark.parametrize(("target", "address_line"), [
+        ("aruba_aoscx", "source ip"), ("vyos", "source-address"),
+    ])
+    def test_the_vtep_address_goes_with_its_loopback(self, target: str, address_line: str) -> None:
+        """A VTEP stated by its address keeps the address apart from the
+        interface that holds it.  Dropped, the loopback takes the address
+        with it: a target that writes an address would otherwise send from
+        one the output gives no interface."""
+        job = _checked("aruba_aoscx", target, _AOSCX_VTEP, {"loopback 0": None})
+        assert job.status == MigrationJobStatus.partial
+        assert "10.255.0.1" not in job.rendered
+        assert not [
+            line for line in job.rendered.splitlines() if line.strip().startswith(address_line)
+        ]
+        assert _what_went(job) == [
+            "port_rename: the VXLAN source interface was dropped (loopback 0), "
             "so the VTEP is left without the source it was bound to — give it one",
         ]
 

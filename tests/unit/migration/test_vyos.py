@@ -231,7 +231,10 @@ def test_setform_parses_all_surfaces(codec: VyOSCodec) -> None:
     assert intent.ntp_servers == ["0.pool.ntp.org"]
     assert any(r.destination == "0.0.0.0/0" for r in intent.static_routes)
     assert intent.vxlan_vnis[0].vni == 5000
-    assert intent.vxlan_vnis[0].source_interface == "10.0.0.1"
+    # `source-address` is the VTEP's address, and its source interface
+    # the one interface whose first address that is.
+    assert intent.vxlan_vnis[0].source_address == "10.0.0.1"
+    assert intent.vxlan_vnis[0].source_interface == "eth0"
 
 
 def test_setform_vrf_bigram(codec: VyOSCodec) -> None:
@@ -749,7 +752,7 @@ system {
 def test_parse_vxlan_vni_source_group(codec: VyOSCodec) -> None:
     vx = {v.vni: v for v in codec.parse(_P5).vxlan_vnis}
     assert set(vx) == {5000, 10100}
-    assert vx[5000].source_interface == "10.0.0.1"
+    assert vx[5000].source_address == "10.0.0.1"
     assert vx[5000].mcast_group == "239.1.1.1"
     assert vx[5000].udp_port == 4789
 

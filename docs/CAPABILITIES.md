@@ -335,7 +335,7 @@ place for is a row of the sections not translated (see
 | `/interfaces/interface/config/type` | Lossy | CLI parser infers IANA type from name prefix (GigabitEthernet → ethernetCsmacd, Loopback → softwareLoopback) but cannot detect all IANA types. |
 | `/evpn-type5-routes/route` | Lossy | Per-prefix EVPN Type-5 records are a VRF property; no codec populates them today (lossy-by-default extension point). |
 | `/interfaces/interface/subinterfaces/subinterface/ipv6` | Unsupported | Phase 0.5 scope — IPv4 only. |
-| `/vxlan-vnis/{vni,source-interface,mcast-group}` | Supported (#351) | IOS-XE VXLAN-EVPN L2 VNI: `interface nve1` VTEP + `member vni <V>` + `vlan configuration` VLAN↔VNI binding round-trips through parse + render; `/routing-instances/instance/l3-vni` is supported too. |
+| `/vxlan-vnis/{vni,source-interface,source-address,mcast-group}` | Supported (#351) | IOS-XE VXLAN-EVPN L2 VNI: `interface nve1` VTEP + `member vni <V>` + `vlan configuration` VLAN↔VNI binding round-trips through parse + render; `/routing-instances/instance/l3-vni` is supported too.  A VTEP's address (from AOS-CX `source ip` or VyOS `source-address`) is written as the interface that holds it, and read back as that interface's first address; where no one interface of the source holds it, the `source-interface` line is a comment line that says why, and the job is `partial` (EOS, NX-OS and Junos alike). |
 | `/vxlan-vnis/{udp-port,flood-list}` | Lossy | The nve1 render keeps the VNI identity but normalizes the UDP port and drops head-end static ingress-replication flood peers (no IOS-XE grammar in v1). |
 | `/routing-instances/instance` | Lossy | VRF declarations parse and render bidirectionally (`parse._parse_routing_instances` → `vrf definition` emit loop; cross-vendor confirmed via Wave 10β-B / commit `40de39c`).  Lossy because the `address-family ipv4` / `address-family ipv6` blocks inside `vrf definition` are not read and EVPN `l2vpn evpn` sub-stanzas are parse-and-ignore: a VRF is written with the families its interfaces' addresses and its routes use (`ipv4` also where route targets are written, or nothing in the VRF is IPv6), so a family enabled with nothing in it is not carried, and a route target of the `ipv6` block is written under `ipv4`.  (Per-VRF static-route membership now round-trips via the supported `/routing/static-route/vrf` surface above.) |
 | `/access-list/{extended,standard,ipv6}` | Unsupported | Tier 3 — auto-translating ACL semantics across vendors risks shipping subtly-permissive rules. |
@@ -368,7 +368,7 @@ masquerading as drift.
 | `/routing/static-route` | Unsupported |
 | `/routing/static-route/vrf` | Unsupported (ship-before-wire v0.2.0; schema present but stub renders interfaces only) |
 | `/snmp/{community,location,contact,trap-host,v3-user}` | Unsupported |
-| `/vxlan-vnis/{vni,source-interface,udp-port}` | Unsupported |
+| `/vxlan-vnis/{vni,source-interface,source-address,udp-port}` | Unsupported |
 | `/routing-instances/instance` | Unsupported |
 | `/evpn-type5-routes/route` | Unsupported |
 | `/interfaces/interface/vrrp-groups/group` | Unsupported (ship-before-wire v0.2.0 Wave B; stub renders interfaces only) |
@@ -471,7 +471,7 @@ text").
 | `/filter/rule` | Unsupported | AOS-S access-lists are Tier 3 (informational) and not yet auto-rendered. |
 | `/snmp/v3-user/auth-passphrase` | Lossy | `snmpv3 user "<n>" auth <proto> "<value>"` takes the operator's passphrase and AOS-S derives the localised USM key from it, so a value that is already another agent's key cannot be re-derived: the render refuses it (review comment, no `snmpv3 user` line, and the `snmpv3 group` binding drops with it) rather than deriving a key from a key.  A source passphrase is portable and is emitted unchanged. |
 | `/snmp/v3-user/priv-passphrase` | Lossy | Same as the auth key — refused with the user unless it is a portable passphrase or came from AOS-S itself; re-key the v3 user on the target. |
-| `/vxlan-vnis/{vni,source-interface,udp-port}` | Unsupported | VXLAN not modelled — AOS-S is a campus L2/L3 codec. |
+| `/vxlan-vnis/{vni,source-interface,source-address,udp-port}` | Unsupported | VXLAN not modelled — AOS-S is a campus L2/L3 codec. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  AOS-S has two accounts, `manager` and `operator`, and chooses between them by the privilege level (15 is `manager`) from any source; a role the source names is not carried. |
 
 #### `juniper_junos` (bidirectional)
@@ -604,7 +604,7 @@ warning of the job (see [`vendors/fortigate.md`](vendors/fortigate.md)
 | `/snmp/v3-user/auth-passphrase` | Lossy | `set auth-pwd "ENC <v>"` claims the value is encrypted under this FortiGate's key, true only of a value this device produced, so a key belonging to another agent is refused (review comment, no `edit` block).  A source passphrase is portable and is emitted WITHOUT the `ENC` prefix, which is how an operator types one and FortiOS encrypts it on save. |
 | `/snmp/v3-user/priv-passphrase` | Lossy | Same as the auth key — a foreign privacy key is refused with the user; a portable passphrase is emitted without the prefix. |
 | `/nat/rule` | Unsupported | FortiGate NAT lives inside firewall policy and address / VIP objects — not auto-translatable. |
-| `/vxlan-vnis/{vni,source-interface,udp-port}` | Unsupported | VXLAN not modelled — FortiGate is a firewall codec. |
+| `/vxlan-vnis/{vni,source-interface,source-address,udp-port}` | Unsupported | VXLAN not modelled — FortiGate is a firewall codec. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  An admin profile is written as it stands only from a config of a FortiGate.  From another platform an account at privilege 15 is given `super_admin`, and one below it is a review comment, since FortiOS documents no built-in profile below super_admin (prof_admin can change the configuration); the source's role is not carried. |
 
 #### `mikrotik_routeros` (bidirectional)
@@ -674,7 +674,7 @@ made (`routes`, § H).
 | `/snmp/v3-user/auth-passphrase` | Lossy | `authentication-password=` takes the operator's passphrase and RouterOS derives the localised USM key from it, so a value that is already another agent's key cannot be re-derived: the render refuses it (review comment, no `add name=` line).  A source passphrase is portable and is emitted unchanged. |
 | `/snmp/v3-user/priv-passphrase` | Lossy | Same as the auth key — refused with the user unless it is a portable passphrase or came from RouterOS itself. |
 | `/nat/rule` | Unsupported | NAT rules are Tier 3 — informational only. |
-| `/vxlan-vnis/{vni,source-interface,udp-port}` | Unsupported | RouterOS VXLAN exists but is rare in canonical scope and not modelled in v1. |
+| `/vxlan-vnis/{vni,source-interface,source-address,udp-port}` | Unsupported | RouterOS VXLAN exists but is rare in canonical scope and not modelled in v1. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  RouterOS writes `group=full` at privilege 15, `group=write` from 10 to 14 and `group=read` below 10, chosen from the privilege level from any source, a RouterOS one included: a custom group is read as privilege 1 and written `read`. |
 
 #### `opnsense` (bidirectional) — L2/L3 layer only (firewall policy is Tier 3, never translated)
@@ -713,7 +713,7 @@ comment and a warning of the job (see
 | `/filter/rule` | Unsupported | `<filter>` is Tier 3. |
 | `/nat/outbound` | Unsupported | `<nat>` is Tier 3. |
 | `/snmp/v3-user` (and every field of one) | Unsupported | OPNsense's SNMPv3 lives in raw `snmpd.conf` — Tier 3.  No user is written, so neither is its passphrase or its engine ID. |
-| `/vxlan-vnis/{vni,source-interface,udp-port}` | Unsupported | VXLAN not modelled — OPNsense is a firewall codec. |
+| `/vxlan-vnis/{vni,source-interface,source-address,udp-port}` | Unsupported | VXLAN not modelled — OPNsense is a firewall codec. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  OPNsense writes `<groupname>admins</groupname>` at privilege 15 and `users` below it, chosen from the privilege level from any source, an OPNsense one included: a custom group is not carried. |
 
 #### `cisco_nxos` (Cisco NX-OS, bidirectional, certified)
@@ -800,7 +800,7 @@ banner is text").  The lossy / unsupported exceptions:
 | `/routing/isis` | Unsupported | `router isis <name>` parse-and-ignore (Tier-3). |
 | `/mpls` | Unsupported | `mpls ldp` / `mpls traffic-eng` / `mpls oam` are SP-platform fundamentals with no canonical model; Tier-3 banner notes the dropped surface. |
 | `/policy/{route-policy,prefix-set,community-set,as-path-set}` | Unsupported | The IOS-XR RPL `… end-policy` / `… end-set` set-form DSL is structurally distinct from IOS-XE `route-map` sequence form; Tier-3 by design (parity with Junos `policy-options`). |
-| `/vxlan-vnis/{vni,source-interface,udp-port}` | Unsupported | IOS-XR VXLAN (NCS 5500 / 540 `nve`) is rare in the SP corpus; no canonical demand surfaced.  Parse-and-ignore in v1. |
+| `/vxlan-vnis/{vni,source-interface,source-address,udp-port}` | Unsupported | IOS-XR VXLAN (NCS 5500 / 540 `nve`) is rare in the SP corpus; no canonical demand surfaced.  Parse-and-ignore in v1. |
 | `/evpn-type5-routes/route` | Unsupported | IOS-XR EVPN runs under top-level `l2vpn` + `evpn` + `bridge group` — grammatically distant from the IOS-XE / Arista / NX-OS model.  No canonical mapping in v1. |
 | `/access-list/{extended,ipv6}` | Unsupported | `ipv4 access-list NAME / N permit …` is Tier-3 — auto-translating ACL semantics risks subtly-permissive rules (parity with IOS-XE). |
 | `/firewall` | Unsupported | IOS-XR firewall features are Tier-3 stateful surfaces (parity with IOS-XE). |
@@ -843,7 +843,7 @@ undetected (see [`vendors/aruba_aoscx.md`](vendors/aruba_aoscx.md) §
 | `/local-users/user/privilege-level` | Lossy | Named `group` (administrators / operators / auditors / custom), not numeric: administrators → 15, everything else → 1.  The `password ciphertext` blob is AES-encrypted with the device key (portable same-device only); cross-vendor migration requires re-keying. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  It is written as it stands only from a config of AOS-CX.  From another platform the account is given `group administrators` at privilege 15 and `group operators` below it, chosen from the privilege level; the source's role is not carried. |
 | `/snmp/v3-user/auth-passphrase` | Lossy | Two distinct losses.  (1) AOS-CX renders SHA-1 auth / AES-128 priv only, so a stronger source algorithm is DOWNGRADED — a crypto change, not a re-key.  (2) `auth-pass ciphertext <blob>` claims the value is encrypted under this device's key, true only of a key this switch produced, so a key belonging to another agent is refused (review comment, no `snmpv3 user` line).  A source passphrase is portable and renders through `auth-pass plaintext`, which the switch encrypts itself; the parser already accepts both keywords, so the recovered form round-trips. |
-| `/vxlan-vnis/source-interface` | Lossy | AOS-CX states the VTEP source as an IPv4 *address* (`interface vxlan 1 / source ip <X>`), not an interface name (NX-OS / Arista `source-interface loopbackN`).  Stored verbatim in the opaque `source_interface` field; a cross-vendor source carrying an interface *name* has no `source ip` form so the line is omitted on render (VLAN↔VNI bindings still emit).  Set the loopback→IP mapping on the target manually. |
+| `/vxlan-vnis/source-interface` | Lossy | AOS-CX states the VTEP source as an IPv4 *address* (`interface vxlan 1 / source ip <X>`), not an interface name (NX-OS / Arista `source-interface loopbackN`), so the interface is not written: the address is (`/vxlan-vnis/source-address`, supported).  Read back, the source interface is the one interface whose first address that is, and none where no interface, or more than one, has it first.  An address that is not IPv4, or a VTEP the source gives no address, is a `! source ip -- review:` line that says why, and the job is `partial`.  ⚠️ Up to 0.8.1 the address was kept in the source-interface field: EOS, NX-OS and IOS-XE wrote it where an interface name goes (`source-interface 10.255.0.1`), and the sanitiser left a public one as it was. |
 | `/snmp/trap-host` | Unsupported | The `snmp-server host … trap …` trap-receiver grammar is deferred; v2c community + system-location / system-contact + v3 USM users are supported. |
 | `/routing-instances/instance/{description,route-distinguisher,rt-imports,rt-exports}` | Unsupported | The `vrf <name>` stanza is a bare name in v1; descriptions / RD / route-targets live under the deferred `evpn` / `router bgp` blocks. |
 | `/system/{domain,dns-server,ntp-server}` | Supported | `ip dns domain-name <name>`, `ip dns server-address <address>` and `ntp server <host>` of the `default` VRF are read and written (HPE, AOS-CX command reference).  A time server is read only where `ntp enable` is stated (the NTP client "is disabled by default"), and is otherwise listed as `disabled: ntp server`; a server of another VRF (`vrf <name>` on a resolver, every server under `ntp vrf <name>`) is left out and counted in a row; a domain that a `default`-VRF domain list overrides is not read; a time server's `key` and `prefer` are said in a row.  As a target AOS-CX takes six resolvers, each by its address, and eight time servers: what it is not given is a `! review:` line and the job is `partial`.  ⚠️ Up to 0.7.7 none of the three was read or written. |
@@ -880,7 +880,7 @@ curly-brace form.  The lossy / unsupported exceptions:
 | `/snmp/v3-user/auth-passphrase` | Lossy | v3 USM auth/privacy keys carry one of two leaves under both `auth` and `privacy`: `encrypted-password` (localised against VyOS's own engine ID) or `plaintext-password` (VyOS hashes it on commit).  Both are parsed — `plaintext-password` was previously dropped on the floor, building the user with an empty key — and each is re-emitted through the leaf matching its recorded kind, so a passphrase is never relabelled as this agent's own localised key.  Round-trips verbatim same-vendor; cross-vendor migration requires re-keying (vendor-specific salts), and a foreign key is never accepted INTO VyOS. |
 | `/snmp/v3-user/engine-id` | Lossy | VyOS declares a single config-wide `engineid` for the whole agent; the canonical model carries it per-user, so the one value maps onto every v3 user (and a single `engineid` is emitted when the users share one). |
 | `/routing-instances/instance/table` | Lossy | VyOS requires a numeric `table <id>` on every `vrf name <X>`; the canonical RoutingInstance carries no table number, so a deterministic id (`100 + sort-index`) is synthesised on render.  The original table id is not preserved. |
-| `/vxlan-vnis/source-interface` | Lossy | The VTEP source is `source-address <ip>` (or `source-interface <if>`) on the vxlan netdev; the opaque string round-trips same-vendor but a cross-vendor source (e.g. `Loopback0`) is re-emitted verbatim and may need an operator port-rename. |
+| `/vxlan-vnis/source-interface` | Lossy | VyOS states the VTEP source as `source-address <ip>` (`/vxlan-vnis/source-address`, supported); its `source-interface` is the device the VXLAN rides on.  A source interface that only holds the source address is not written beside it; read back, it is the one interface whose first address that is, and none where no interface, or more than one, has it first.  ⚠️ Up to 0.8.1 the address was kept in the source-interface field, and written onto EOS, NX-OS and IOS-XE where an interface name goes. |
 | `/vxlan-vnis/vlan-id` | Lossy | VyOS models ONE VNI per `vxlan vxlanN` netdev with no on-device VLAN (the L2 binding lives on a separate `bridge`); the required canonical `vlan_id` is synthesised from the VNI and the netdev name regenerated `vxlan<index>` on render — both deterministic (stable same-vendor, advisory cross-vendor). |
 | `/interfaces/interface/dot1q-inner-vlan` | Unsupported | VyOS QinQ (`vif-s <id> vif-c <id>`) is not this field: its service tag is 802.1ad, Ethertype 0x88a8 by default.  The parser leaves a `vif-s` block out with a row of the Tier-3 banner, and a source's inner 802.1Q tag is reported as a drop. |
 | `/interfaces/interface/dot1q-vlan` | Lossy | A routed sub-interface of another vendor (`encapsulation dot1Q 200` under `GigabitEthernet0/0/1.100`, Junos `unit 100 vlan-id 200`) is a `vif` under its port, and a vif's number IS its tag: the port translator names it `eth1.200`, `vif 200`, so its unit number is not kept where it is not its tag, and two units of one port with one tag are one name (listed in `fused_ports`; the job is `partial`).  Only the port translator makes that name: the bare pipeline writes a sub-interface of another vendor's name under that name with no tag, beneath a `/* review */` line that says so.  An entry that names a unit with another number is a warning and a `/* review */` line.  A source's `vif 0` is left out with a row of the Tier-3 banner: VID 0 is a priority tag and no VLAN. |
@@ -948,7 +948,7 @@ text").  The lossy / unsupported exceptions:
 | `/interfaces/interface/vrrp-groups/group/mode` | Lossy | OS10 renders **real VRRP**, so a cross-family source mode (HSRP / CARP) is reinterpreted as VRRP: the operator's redundancy intent for the virtual IP survives but the wire protocol changes.  Same-vendor VRRP round-trips losslessly. |
 | `/interfaces/interface/vrrp-groups/group/{advertisement-interval,authentication,virtual-mac,track-interfaces,description}` | Lossy | Not modelled in the v1 VRRP surface; the group renders (id / priority / preempt / virtual addresses) without them.  OS10 tracks a track-OBJECT id, not an interface name, so a canonical track-interface list has no faithful form. |
 | `/interfaces/interface/vrrp-groups/group/virtual-ipv6s` | Lossy | OS10 expresses IPv6 VRRP through a SEPARATE `vrrp-ipv6-group` stanza that v1 does not render, so IPv6 virtual addresses drop while the IPv4 group survives. |
-| `/vxlan-vnis/{vni,vlan-id,source-interface,mcast-group,flood-list,udp-port}` | Unsupported | OS10 reaches an overlay through a `virtual-network <vnid>` indirection deferred past v1; no VXLAN is rendered. |
+| `/vxlan-vnis/{vni,vlan-id,source-interface,source-address,mcast-group,flood-list,udp-port}` | Unsupported | OS10 reaches an overlay through a `virtual-network <vnid>` indirection deferred past v1; no VXLAN is rendered. |
 | `/evpn-type5-routes/route` | Unsupported | No EVPN is rendered; BGP / EVPN is Tier-3 on OS10. |
 | `/anycast-gateway-mac` | Unsupported | No distributed-anycast-gateway concept (see the virtual-gateway rows above). |
 | `/system/timezone` | Unsupported | No `clock timezone` line is read (it is a row) or written.  Re-apply the time zone on the target. |
@@ -2174,7 +2174,9 @@ the port), and, where the source platform's names have no letter
 case, another spelling of a name in the lists.
 `source_other_names` also holds what
 a config writes where an interface name goes without naming one —
-a route to `Null0`, a VTEP source given as an address.
+a route to `Null0`.  (A VTEP source given as an address was one up
+to 0.8.1; the address has a field of its own now, and the interface
+that holds it is the VTEP's source interface.)
 
 **A rename or a drop entered on a row of *Other names in the
 config* is recorded, and the output does not always show it.**  The
@@ -2761,7 +2763,8 @@ What you get back, on the job's `port_mapping_plan`:
   that stays loses a VRRP track entry that named the port
   (`lost_tracking` lists the interface); and a VXLAN source
   interface that was dropped leaves the VTEP without the source it
-  was bound to; a tunnel that stays loses the source interface it
+  was bound to, and without the address that interface held, so a
+  target that states a VTEP's address (AOS-CX, VyOS) writes none; a tunnel that stays loses the source interface it
   left from (`lost_tunnel_sources` lists the tunnel).
 * **`unused_target`** — target ports nothing ended on.  Between two
   stacks that includes every port of a target member the source has

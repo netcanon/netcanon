@@ -133,6 +133,7 @@ from .._helpers import (
     unread_tags_row,
     unstated_trunk_list,
     vlan_id_run,
+    vtep_source_by_its_interface,
 )
 from .._input_shape import detect_input_shape
 from ..base import ParseError
@@ -1160,6 +1161,9 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
             object.__delattr__(intent, attr)
         except AttributeError:
             pass
+    # The VTEP's source interface sends from its first address: the
+    # address a target that states one (AOS-CX, VyOS) writes.
+    vtep_source_by_its_interface(intent)
 
     # A routed device's ``native-vlan-id`` names the unit that takes
     # its untagged frames, before any VLAN is made of the id.

@@ -502,9 +502,11 @@ def _vxlan(at: _At, **kw) -> CanonicalIntent:
 
 
 @_probe("/vxlan-vnis/vni", "/vxlan-vnis/vlan-id", "/vxlan-vnis/mcast-group",
-        "/vxlan-vnis/source-interface", "/vxlan-vnis/udp-port")
+        "/vxlan-vnis/source-interface", "/vxlan-vnis/source-address", "/vxlan-vnis/udp-port")
 def vxlan(at):
-    return _vxlan(at, mcast_group="239.7.7.7")
+    """The VTEP's address is its loopback's, as a parser that reads one
+    of the two fills the other."""
+    return _vxlan(at, mcast_group="239.7.7.7", source_address="10.255.0.1")
 
 
 @_probe("/vxlan-vnis/flood-list")

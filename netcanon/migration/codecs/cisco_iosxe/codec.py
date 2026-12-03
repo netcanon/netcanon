@@ -763,6 +763,10 @@ class CiscoIOSXECodec(CodecBase):
                 reason="VXLAN not modelled in this codec (see /vxlan-vnis/vni).",
             ),
             UnsupportedPath(
+                path="/vxlan-vnis/source-address",
+                reason="VXLAN not modelled in this codec (see /vxlan-vnis/vni).",
+            ),
+            UnsupportedPath(
                 path="/vxlan-vnis/udp-port",
                 reason="VXLAN not modelled in this codec (see /vxlan-vnis/vni).",
             ),

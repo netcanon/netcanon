@@ -59,7 +59,11 @@ corpus yet — operator captures from EOS 4.27+ are welcome (see
   loopback the map dropped, an overlay of L3 VNIs only) is written
   with a review line where `vxlan source-interface` would go.  ⚠️
   Up to 0.7.7 it was written `Loopback0`, an interface nothing
-  named
+  named.  A VTEP the source states by its address (AOS-CX `source
+  ip`, VyOS `source-address`) is written as the interface that holds
+  that address, and where no one interface holds it, the review line
+  names the address.  ⚠️ Up to 0.8.1 the address itself was written
+  there (`vxlan source-interface 10.255.0.1`)
 - Routing instances (`/routing-instances/instance` declared
   supported on Arista — VRF + EVPN paths translate cleanly)
 - DHCP server pools — `dhcp server [vrf <name>]`, a `subnet

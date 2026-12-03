@@ -89,6 +89,7 @@ from .._helpers import (
     tags_every_native_vlan,
     tags_its_native_vlan,
     vrf_named,
+    vtep_source_by_its_interface,
     without_stanzas_of_no_one_interface,
     without_unread_tags,
 )
@@ -1282,6 +1283,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     )
     project_switchport_to_vlan(intent, keep=legitimate_vlan_ids)
     intent.vlans = [v for v in intent.vlans if v.id in legitimate_vlan_ids]
+
+    # The VTEP's source interface sends from its first address: the
+    # address a target that states one (AOS-CX, VyOS) writes.
+    vtep_source_by_its_interface(intent)
 
     logger.debug(
         "arista_eos parsed: hostname=%r ifaces=%d vlans=%d "

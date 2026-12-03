@@ -76,7 +76,13 @@ Phase 2 added ``bonding`` LAGs, ``system login`` local users, and
 name <X> { table <N> }`` routing instances + the per-interface ``vrf
 <X>`` binding).  **Phase 5** (this commit) adds ``interfaces vxlan
 vxlanN`` netdevs → :class:`CanonicalVxlan` (one VNI per netdev:
-``vni`` / ``source-address`` / ``group`` / ``remote`` / ``port``).
+``vni`` / ``source-address`` / ``group`` / ``remote`` / ``port``).  A
+``source-address`` is an address, in ``source_address``, and the
+interface whose first address it is goes in ``source_interface``; a
+``source-interface`` is the device the VXLAN rides on, in
+``source_interface`` alone (up to 0.8.1 both were put in
+``source_interface``, and EOS, IOS-XE, NX-OS and Junos wrote an
+address where an interface name goes).
 
 **set-form input**: the parser also accepts VyOS *set-form* text (the
 output of ``show configuration commands`` — a flat sequence of ``set
@@ -139,6 +145,7 @@ from .._helpers import (
     next_hop_elsewhere_rows,
     server_elsewhere_rows,
     unread_tags_row,
+    vtep_source_by_its_address,
 )
 from .._input_shape import detect_input_shape
 from ..base import ParseError
@@ -540,7 +547,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         vx = vxlans.get(name)
         if vx is None:
             vx = {
-                "vni": None, "mcast": "", "source": "",
+                "vni": None, "mcast": "", "source": "", "address": "",
                 "udp_port": None, "flood": [],
             }
             vxlans[name] = vx
@@ -1060,7 +1067,12 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                 vx["mcast"] = value
             elif key == "remote":
                 once.add(vx["flood"], value)
-            elif key in ("source-address", "source-interface", "link", "dev"):
+            elif key == "source-address":
+                # An address, never an interface's name: the interface
+                # whose first address it is is found when the config
+                # has been read (``vtep_source_by_its_address``).
+                vx["address"] = value
+            elif key in ("source-interface", "link", "dev"):
                 vx["source"] = value
             elif key == "port" and value.isdigit():
                 vx["udp_port"] = int(value)
@@ -1177,10 +1189,15 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                 mcast_group=vx["mcast"],
                 flood_list=list(vx["flood"]),
                 source_interface=vx["source"],
+                source_address=vx["address"],
                 udp_port=vx["udp_port"] if vx["udp_port"] is not None else 8472,
             )
         )
     intent.vxlan_vnis = sorted(vxlan_vnis, key=lambda v: v.vni)
+    # A ``source-interface`` is the device the VXLAN rides on (the
+    # kernel's ``dev``), not the address its packets leave from, so no
+    # address is taken from it: only an address is read for a name.
+    vtep_source_by_its_address(intent)
     intent.dropped_tier3_sections = [
         *vif_s_rows,
         *left_out_rows(routes_left_out, rest="disabled-route"),

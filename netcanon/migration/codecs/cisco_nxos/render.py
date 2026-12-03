@@ -55,6 +55,7 @@ from .._helpers import (
     same_vendor_version,
     switchport_trunk_allowed_value,
     switchport_trunk_native_value,
+    vtep_source_address_of,
     wants_no_untagged_vlan,
 )
 from .._hsrp import V1_GROUP_MAX
@@ -602,7 +603,9 @@ def _render_nve(tree: CanonicalIntent) -> list[str]:
         "  no shutdown",
         "  host-reachability protocol bgp",
         f"  source-interface {source_iface}" if source_iface
-        else no_vtep_source("  ", "source-interface"),
+        else no_vtep_source(
+            "  ", "source-interface", vtep_source_address_of(tree.vxlan_vnis),
+        ),
     ]
     for v in sorted(tree.vxlan_vnis, key=lambda x: x.vni):
         block.append(f"  member vni {v.vni}")

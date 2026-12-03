@@ -67,6 +67,7 @@ from .._helpers import (
     one_mtu_written,
     switchport_trunk_allowed_value,
     switchport_trunk_native_value,
+    vtep_source_address_of,
     wants_no_untagged_vlan,
 )
 from ..base import RenderError
@@ -1007,7 +1008,10 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         if src_iface:
             out.append(f"   vxlan source-interface {src_iface}")
         else:
-            out.append(no_vtep_source("   ", "vxlan source-interface"))
+            out.append(no_vtep_source(
+                "   ", "vxlan source-interface",
+                vtep_source_address_of(tree.vxlan_vnis),
+            ))
         out.append(f"   vxlan udp-port {udp_port}")
         for v in tree.vxlan_vnis:
             out.append(f"   vxlan vlan {v.vlan_id} vni {v.vni}")

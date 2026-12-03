@@ -91,7 +91,9 @@ def test_each_form(form):
 
 def test_a_vtep_that_is_up_keeps_its_source():
     tree = get_codec("aruba_aoscx").parse(_HEAD + _UP)
-    assert [v.source_interface for v in tree.vxlan_vnis] == ["198.51.100.1"]
+    # The address is the VTEP's address, not its interface's name (up
+    # to 0.8.1 it was kept in the field for the name).
+    assert [v.source_address for v in tree.vxlan_vnis] == ["198.51.100.1"]
 
 
 #: The public targets that write an AOS-CX VTEP's VNIs at all (read from

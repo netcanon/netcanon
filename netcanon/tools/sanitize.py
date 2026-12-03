@@ -76,6 +76,9 @@ Field-typed rules (counter-per-session):
   and ``CanonicalInterface.tunnel_destination`` (public, or an FQDN →
   ``host-N.example.test``) — a tunnel's far end is as often as not
   another site's public WAN address
+* ``CanonicalVxlan.source_address`` and ``CanonicalVxlan.flood_list``
+  (public) → docs range, from the table the interface addresses use,
+  so a VTEP keeps the address of the loopback that holds it
 * ``CanonicalDHCPPool.dns_servers`` (public entries) → docs range
 * ``CanonicalDHCPPool.gateway`` (public) → docs range
 * ``CanonicalDHCPPool.start_ip`` / ``end_ip`` (public) → docs range
@@ -985,6 +988,21 @@ def sanitize_intent(  # noqa: C901
         vni.flood_list = _redact_ip_list(
             vni.flood_list, f"vxlan_vnis[{i}].flood_list", "vtep-flood", table, subs
         )
+        # The VTEP's own address (AOS-CX ``source ip``, VyOS
+        # ``source-address``), from the table the interface addresses
+        # use, so that it stays the address of the loopback that holds
+        # it.  Up to 0.8.1 it sat in ``source_interface``, which no
+        # pass redacts, and a public one was written out as it was.
+        if vni.source_address:
+            new_src = table.redact_ip_string(vni.source_address)
+            if new_src != vni.source_address:
+                subs.append(Substitution(
+                    category="vtep-source",
+                    field=f"vxlan_vnis[{i}].source_address",
+                    original=vni.source_address,
+                    redacted=new_src,
+                ))
+                vni.source_address = new_src
     for i, r5 in enumerate(sanitized.evpn_type5_routes):
         if r5.vrf:
             new_vrf = table.redact_vrf_name(r5.vrf)

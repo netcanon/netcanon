@@ -615,6 +615,10 @@ class DellOS10Codec(CodecBase):
                 reason="No VXLAN overlay is rendered.",
             ),
             UnsupportedPath(
+                path="/vxlan-vnis/source-address",
+                reason="No VXLAN overlay is rendered.",
+            ),
+            UnsupportedPath(
                 path="/vxlan-vnis/mcast-group",
                 reason="No VXLAN overlay is rendered.",
             ),

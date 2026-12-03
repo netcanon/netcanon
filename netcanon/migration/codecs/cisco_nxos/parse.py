@@ -101,6 +101,7 @@ from .._helpers import (
     tags_its_native_vlan,
     untags_its_native_vlan,
     vrf_named,
+    vtep_source_by_its_interface,
     without_stanzas_of_no_one_interface,
     without_unread_tags,
 )
@@ -1049,6 +1050,10 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.vlans = [v for v in intent.vlans if v.id in legitimate_vlan_ids]
 
     intent.dropped_tier3_sections.extend(top_level)
+
+    # The VTEP's source interface sends from its first address: the
+    # address a target that states one (AOS-CX, VyOS) writes.
+    vtep_source_by_its_interface(intent)
 
     logger.debug(
         "cisco_nxos parsed: hostname=%r ifaces=%d vlans=%d routes=%d "

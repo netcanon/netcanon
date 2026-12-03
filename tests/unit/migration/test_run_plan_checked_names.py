@@ -2256,7 +2256,11 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int]] = {
     # And from (0, 0, 16, 1, 0, 2): a job whose target refuses a credential
     # (a password, an SNMPv3 key, a RADIUS secret) is `partial` for
     # that before a name is checked (-13).
-    "arista_eos": (0, 0, 4, 0, 0, 2),
+    # And from (0, 0, 4, 0, 0, 2): onto Junos a VTEP with no source
+    # interface is a comment line that holds the job, so the 7050SX3's
+    # job, whose VTEP source `Loopback1` Junos has no name for, is
+    # `partial` before a name is checked (-1 several).
+    "arista_eos": (0, 0, 4, 0, 0, 1),
     # From (0, 0, 6, 0, 0, 0): onto Junos the global table has one
     # loopback, unit 0 of lo0.  The two arch3 leafs have `loopback 0`
     # and `loopback 1` there; `loopback 1` was written `lo1`, an
@@ -2627,8 +2631,8 @@ class TestEveryCommittedCapture:
     def test_the_totals(self) -> None:
         """What the documents say moved, kept true by the table."""
         by_reason = [sum(row[i] for row in _MOVES.values()) for i in range(6)]
-        assert by_reason == [44, 0, 34, 1, 25, 13]
-        assert sum(by_reason) == 117
+        assert by_reason == [44, 0, 34, 1, 25, 12]
+        assert sum(by_reason) == 116
         assert sum(sum(row.values()) for row in _STANDS.values()) == 94
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))

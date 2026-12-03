@@ -1702,9 +1702,12 @@ tests use these exclusively — never CSS classes or element structure.  See
   Still open, each a change of its own: IOS-XE `ip route ... dhcp`,
   which keeps the keyword in the route's interface so that the line
   is written back to IOS-XE as it was (a canonical route cannot say
-  "from DHCP"); a VTEP's source ADDRESS in `vxlan_vnis[].source_interface`
-  on AOS-CX and VyOS; and the parsers that still read a spaced name
-  a word at a time (AOS-CX route lines).
+  "from DHCP"); and the parsers that still read a spaced name a word
+  at a time (AOS-CX route lines).  A VTEP's source ADDRESS (AOS-CX
+  `source ip`, VyOS `source-address`) was one such place: it has a
+  field of its own (`vxlan_vnis[].source_address`), and the source
+  interface is the one interface whose first address it is, never
+  the address itself.
   Guarded by
   `tests/unit/migration/test_a_word_is_not_a_name.py`, which sends
   each form through the plan path onto every public codec and reads

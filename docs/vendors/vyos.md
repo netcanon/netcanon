@@ -112,9 +112,18 @@ translatable with caveats:
   (`100 + sort-index`) on render.  The original table id is not
   preserved.
 - **`/vxlan-vnis/source-interface`** — the VTEP source is
-  `source-address <ip>` (or `source-interface <if>`); a cross-vendor
-  source (e.g. `Loopback0`) is re-emitted verbatim and may need an
-  operator port-rename.  A VyOS VTEP that states neither is written
+  `source-address <ip>`, and `source-interface <if>` is the device
+  the VXLAN rides on.  The address is a field of its own: read back,
+  the VTEP's source interface is the one interface whose first
+  address it is (none where no interface, or more than one, has it
+  first), and EOS, IOS-XE (CLI), NX-OS and Junos name that interface.
+  As a target, VyOS writes `source-address` from the source's address
+  (from a source that names an interface, that interface's first
+  address), and `source-interface` only for an interface that does
+  more than hold that address.  ⚠️ Up to 0.8.1 `source-address` was
+  read into the source-interface field: EOS, IOS-XE and NX-OS wrote
+  the address where an interface name goes, and the sanitiser left a
+  public one as it was.  A VyOS VTEP that states neither is written
   with no source onto every target, and onto EOS, IOS-XE (CLI) and
   NX-OS with a review line where the source line would go.  ⚠️ Up
   to 0.7.7 those three wrote `Loopback0` / `loopback0` there, an

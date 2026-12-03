@@ -58,7 +58,7 @@ import re
 from ..._bonds import ACTIVE_BACKUP, active_backup_review
 from ..._one_value import left_out, one_value_tree, splits
 from ..._roles import own_role
-from ..._said import review
+from ..._said import review, review_line
 from ..._user_secrets import (
     classify_hash,
     format_empty_hash_comment,
@@ -83,6 +83,7 @@ from .._helpers import (
     native_vlan_stated,
     same_vendor_version,
     trunk_list_says,
+    vtep_source_address_of,
     wants_no_untagged_vlan,
 )
 from .management_plane import management_lines
@@ -278,6 +279,28 @@ def _carrier_review(iface) -> str:
     )
 
 
+def _no_source_ip_why(vxlans: list, address: str) -> str:
+    """What the review line in place of ``source ip`` says: why the
+    tree gives no IPv4 address for it."""
+    if address:
+        return (
+            f"the source's VTEP sends from {address}, which is not an IPv4 "
+            "address, and AOS-CX takes an IPv4 address here, so none is "
+            "written; give it one"
+        )
+    named = next((v.source_interface for v in vxlans if v.source_interface), "")
+    if named:
+        return (
+            f"the source's VTEP sends from {named}, and the source config "
+            "gives that interface no address, so none is written; give it "
+            "the address the VTEP sends from"
+        )
+    return (
+        "no source address of this VTEP is known, so none is written; "
+        "give it one"
+    )
+
+
 def _render_vxlan(tree: CanonicalIntent) -> list[str]:
     """Render the ``interface vxlan 1`` VTEP stanza from VXLAN data.
 
@@ -285,29 +308,29 @@ def _render_vxlan(tree: CanonicalIntent) -> list[str]:
     a VTEP in the tree is one the source runs (an AOS-CX VTEP that is
     down is left out where it is read).  Each L2 VNI emits a ``vni
     <VNI>`` sub-block carrying a nested ``vlan <VLAN>`` (the L2 binding);
-    the switch-level ``source ip <X>`` is taken from the first record
-    whose ``source_interface`` parses as an IPv4 address.  AOS-CX states
-    the VTEP source as an address (not an interface name), so a
-    cross-vendor source carrying an interface *name* there has no AOS-CX
-    ``source ip`` form — the line is omitted rather than emitting a
-    malformed address (the VNI bindings still render).  Records are
+    the switch-level ``source ip <X>`` is the tree's ``source_address``
+    (:func:`~netcanon.migration.codecs._helpers.vtep_source_address_of`),
+    which a source that names an interface fills from that interface's
+    first address.  AOS-CX states the VTEP source as an IPv4 address, so
+    where the tree holds none (the source states none, names an
+    interface the config gives no address, or sends from an IPv6
+    address) a review line takes the place of ``source ip`` and says
+    which.  Up to 0.8.1 the line was left out with nothing said, unless
+    the source was AOS-CX or a VyOS ``source-address``.  Records are
     emitted sorted by ``vlan_id`` so a same-vendor round-trip is stable
     (the real-capture round-trip compares ``vxlan_vnis`` by list equality
     without re-sorting).  Returns an empty list when there is no overlay.
     """
     if not tree.vxlan_vnis:
         return []
-    source_ip = next(
-        (
-            v.source_interface
-            for v in tree.vxlan_vnis
-            if v.source_interface and _is_ipv4(v.source_interface)
-        ),
-        "",
-    )
+    source_ip = vtep_source_address_of(tree.vxlan_vnis)
     block = ["interface vxlan 1"]
-    if source_ip:
+    if source_ip and _is_ipv4(source_ip):
         block.append(f"    source ip {source_ip}")
+    else:
+        block.append("    ! " + review_line(
+            "source ip", _no_source_ip_why(tree.vxlan_vnis, source_ip),
+        ))
     block.append("    no shutdown")
     for v in sorted(tree.vxlan_vnis, key=lambda x: x.vlan_id):
         block.append(f"    vni {v.vni}")
