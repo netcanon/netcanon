@@ -325,6 +325,27 @@ timestamp if your timezone matters for an audit.
   handed the defect it is for, fails.  If you translated an IOS-XE
   config with either, look in the output for the lines of its text.
 
+- **An IOS-XE route whose next hop is learned from DHCP is left out
+  and said.**  `ip route <prefix> <mask> [<interface>] dhcp` takes
+  its next hop from a DHCP server (Cisco's command reference: the
+  keyword "enables a Dynamic Host Configuration Protocol (DHCP)
+  server to assign a static route to a default gateway (option 3)").
+  The tree has no form for that.  Up to 0.8.1 the parser kept the
+  keyword where the route's interface goes, so that the line was
+  written back to IOS-XE as it was; onto EOS, AOS-CX, IOS XR, NX-OS,
+  OS10, FortiOS, RouterOS and VyOS it was a route out an interface
+  called `dhcp`, and with the ports settled the job said `completed`
+  with one warning line.  After an interface the keyword was read
+  past, and the route went out that port with no next hop.  Such a
+  route is now left out, onto IOS-XE as well, and one row says how
+  many: `ip route: <n> route(s) whose next hop is learned from DHCP
+  ...`.  One committed capture has twenty.  A test in
+  `tests/unit/migration/test_a_word_is_not_a_name.py` sends both
+  forms onto every public codec and reads the output as text and with
+  the target's own parser; with the old reading put back, or the row
+  taken out, it fails.  If you translated an IOS-XE config with such
+  a route, look in the output for a route out `dhcp`.
+
 ### Security
 
 - **The sanitiser redacts a VTEP's source address.**  Up to 0.8.1 an
@@ -9123,6 +9144,8 @@ timestamp if your timezone matters for an audit.
   `gateway=Null0`; onto EOS it is right as it stands.  Over the
   committed captures 25 of the 385 jobs that are still `completed`
   have such a name.  Read a finished job's warnings for that line.
+  (Mended after 0.8.1 for the keyword `dhcp`: such a route is left
+  out and a row says how many; see `[Unreleased]`, Fixed.)
 - **A FortiGate aggregate under a name the translator cannot read
   is no LAG on EOS, OS10 and VyOS.**  `agg1` keeps its name, and
   those three write an interface `agg1` that is no LAG, beside its

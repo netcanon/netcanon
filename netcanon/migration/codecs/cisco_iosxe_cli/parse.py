@@ -1097,7 +1097,8 @@ def parse_intent(raw: str) -> CanonicalIntent:
             ri.l3_vni = _l3vni_by_vrf[ri.name]
 
     # Static routes.  One the router does not install is left out,
-    # and a row says so; so is one whose next hop is in another VRF.
+    # and a row says so; so is one whose next hop is in another VRF
+    # or comes from DHCP.
     intent.static_routes, routes_left_out, route_rows = _parse_static_routes(raw)
     intent.dropped_tier3_sections.extend(
         left_out_rows(routes_left_out, rest="distance-255"),
@@ -2356,7 +2357,7 @@ def _route_path(family: str, vrf: str, dest: str) -> list[str]:
 
 def _route_after_destination(
     words: list[str], is_address: Callable[[str], bool], own: str,
-) -> tuple[str, str, int, str, bool]:
+) -> tuple[str, str, int, str, bool, bool]:
     """Read what follows the destination of an ``ip route`` or
     ``ipv6 route`` line.
 
@@ -2377,14 +2378,20 @@ def _route_after_destination(
       administrative distance, kept on ``metric``, and a second is
       read past; ``name <NAME>`` is kept on ``description``; ``tag``
       and ``track`` are read past with their values.
-    * ``dhcp`` in the first place is kept where an interface goes, as
-      the config has it, and after an interface it is read past.  It
-      is no interface: it says the next hop is the default router a
-      DHCP server hands out, and the canonical route has no way to
-      say that.  Kept in the name field the line is written back to
-      IOS-XE as it was, and onto a platform that cannot say it the
-      validation report holds the job.  The word is never joined to
-      a distance after it (``dhcp 200`` is not ``dhcp200``).
+    * ``dhcp``, in the first place or after an interface, says the
+      next hop is the one a DHCP server hands out: Cisco's command
+      reference has the keyword "enables a Dynamic Host Configuration
+      Protocol (DHCP) server to assign a static route to a default
+      gateway (option 3)", and its example writes it after an
+      interface, whose next hop is then learned from DHCP.  It is no
+      interface, and the canonical route has no way to say "from
+      DHCP", so such a route is said to come FROM DHCP and left out.
+      Up to 0.8.1 the word was kept where an interface goes, and
+      written onto other platforms as a route out an interface called
+      ``dhcp`` in jobs that said ``completed``; after an interface it
+      was read past, and the route went out that port with no next
+      hop.  The word is never joined to a distance after it (``dhcp
+      200`` is not ``dhcp200``), and ``name dhcp`` is a route's name.
     * ``global`` says the next hop is in the global table, and
       ``nexthop-vrf`` names the VRF it is in (``default`` for the
       global table).  A route whose next hop is in a table other than
@@ -2401,15 +2408,16 @@ def _route_after_destination(
         own: The route's own VRF, ``""`` for the global table.
 
     Returns:
-        ``(gateway, interface, distance, name, elsewhere)``.
+        ``(gateway, interface, distance, name, elsewhere, from_dhcp)``.
     """
     first, tail = words[0], words[1:]
     gateway = ""
     iface = ""
+    from_dhcp = False
     if is_address(first):
         gateway = first
     elif first.lower() == "dhcp":
-        iface = first
+        from_dhcp = True
     else:
         number = tail[0] if tail and not _is_an_address(tail[0]) else None
         iface = spaced_port_name(first, number)
@@ -2438,6 +2446,9 @@ def _route_after_destination(
             else:
                 elsewhere = True
                 t += 1
+        elif tok == "dhcp":
+            from_dhcp = True
+            t += 1
         elif gateway == "" and is_address(tail[t]):
             gateway = tail[t]
             t += 1
@@ -2446,7 +2457,30 @@ def _route_after_destination(
             t += 1
         else:
             t += 1
-    return gateway, iface, metric, description, elsewhere
+    return gateway, iface, metric, description, elsewhere, from_dhcp
+
+
+def _from_dhcp_rows(counts: dict[str, int]) -> list[str]:
+    """The rows that say how many static routes are not translated
+    because their next hop comes from DHCP (``ip route <prefix> <mask>
+    [<interface>] dhcp``), one for each family that has any.
+
+    Such a route is in force on the source, so a row is a section, not
+    a statement left out.  It counts, and quotes nothing of a line.
+
+    Args:
+        counts: How many routes of each family (``ip``, ``ipv6``) were
+            left out.
+
+    Returns:
+        A row for each family whose count is not 0.
+    """
+    return [
+        f"{family} route: {count} route(s) whose next hop is learned from "
+        f"DHCP ({family} route ... dhcp): the tree has no form for one; "
+        "not translated"
+        for family, count in counts.items() if count
+    ]
 
 
 def _parse_static_routes(
@@ -2462,7 +2496,8 @@ def _parse_static_routes(
     What follows the destination is read by
     :func:`_route_after_destination`.  A route whose next hop is in
     another VRF (``global``, ``nexthop-vrf``) is left out, and a row
-    says how many (:func:`next_hop_elsewhere_rows`).
+    says how many (:func:`next_hop_elsewhere_rows`); so is a route
+    whose next hop comes from DHCP (``dhcp``, :func:`_from_dhcp_rows`).
 
     A route of administrative distance 255 is one the router does not
     install: Cisco gives 255 as the distance of a source the router
@@ -2476,21 +2511,26 @@ def _parse_static_routes(
         ``(routes, left_out, rows)``: the routes; ``(kind, path)`` for
         each route the router does not install, for
         :func:`netcanon.migration._tier3_detection.left_out_rows`; and
-        the row for the routes whose next hop is in another VRF.
+        the rows for the routes whose next hop is in another VRF or
+        comes from DHCP.
     """
     routes: list[CanonicalStaticRoute] = []
     left_out: list[tuple[str, list[str]]] = []
     elsewhere = 0
+    from_dhcp = {"ip": 0, "ipv6": 0}
     for line in ticked(raw.splitlines()):
         m6 = _STATIC_ROUTE_V6_RE.match(line)
         if m6:
             vrf = m6.group(1) or ""
             dest = m6.group(2)  # already <prefix>/<len> form
-            gateway, iface, metric, description, away = _route_after_destination(
+            gateway, iface, metric, description, away, dhcp = _route_after_destination(
                 [m6.group(3), *(m6.group(4) or "").split()], _is_ipv6_literal, vrf,
             )
             if metric == _NOT_INSTALLED:
                 left_out.append(("distance-255", _route_path("ipv6", vrf, dest)))
+                continue
+            if dhcp:
+                from_dhcp["ipv6"] += 1
                 continue
             if away:
                 elsewhere += 1
@@ -2512,11 +2552,14 @@ def _parse_static_routes(
             gw_or_iface = m.group(4)
             prefix_len = _mask_to_prefix(mask, vendor="cisco_iosxe_cli")
             dest = f"{dest_ip}/{prefix_len}"
-            gateway, iface, metric, description, away = _route_after_destination(
+            gateway, iface, metric, description, away, dhcp = _route_after_destination(
                 [gw_or_iface, *(m.group(5) or "").split()], _is_ipv4_literal, vrf,
             )
             if metric == _NOT_INSTALLED:
                 left_out.append(("distance-255", _route_path("ip", vrf, dest)))
+                continue
+            if dhcp:
+                from_dhcp["ip"] += 1
                 continue
             if away:
                 elsewhere += 1
@@ -2543,7 +2586,7 @@ def _parse_static_routes(
         "ip route", elsewhere,
         "ip route vrf <name> ... <next hop> global, ipv6 route ... nexthop-vrf <name>",
     )
-    return routes, left_out, rows
+    return routes, left_out, [*rows, *_from_dhcp_rows(from_dhcp)]
 
 
 # -- SNMP parse helpers (shared via re-export for sibling codecs if needed)
@@ -2906,7 +2949,7 @@ def _a_syslog_line(line: str) -> bool:
 #: ``ip dhcp pool`` or ``radius server`` line is the header of a stanza
 #: whose lines are read; an ``ip route`` line is a route, or counted in
 #: the row for routes the router does not install or whose next hop is
-#: in another VRF; ``ip dhcp excluded-address`` is read or counted in a
+#: in another VRF or comes from DHCP; ``ip dhcp excluded-address`` is read or counted in a
 #: row of its own; a ``logging`` line is a syslog host where it names
 #: one's address.  The readers that read one line of a kind are
 #: :data:`_READ_ONCE`, and the local users are read one line a name

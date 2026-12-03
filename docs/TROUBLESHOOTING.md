@@ -121,7 +121,9 @@ prohibit route(s) ...` for RouterOS routes of a VRF or that discard
 `router static: <n> route(s) whose next hop is in another VRF ...`
 (IOS XR) or `ip route: <n> route(s) whose next hop is in another VRF
 ...` (IOS-XE, NX-OS, EOS) for routes whose next hop is resolved in
-another VRF's table (the same), and `ip name-server: <n> server(s)
+another VRF's table (the same), and `ip route: <n> route(s) whose
+next hop is learned from DHCP ...` (IOS-XE) for `ip route ... dhcp`
+(write the target's own form by hand), and `ip name-server: <n> server(s)
 reached in a VRF other than the global table ...` (and its `ntp
 server:`, `logging host:` and like rows on IOS-XE, EOS, NX-OS, IOS XR
 and Junos, `/ip dns:` and `/system ntp client:` on RouterOS, and

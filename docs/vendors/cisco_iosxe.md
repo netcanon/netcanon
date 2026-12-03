@@ -837,18 +837,24 @@ translate it again from `show running-config` as the device prints it.
   ipv6`: IOS-XE refuses every address of such an interface, from
   every source, IOS-XE itself included; and a VRF no instance
   declared was named and not defined.
-- **`ip route <prefix> <mask> dhcp` keeps a word where a name
-  goes** (CLI codec).  The keyword says the next hop is the default
-  router a DHCP server hands out, and a translated route holds an
-  address or an interface name and nothing else, so `dhcp` is kept
-  as the route's interface.  From IOS-XE to IOS-XE the line is
-  written back as it was.  Onto another platform it is a route out
-  an interface called `dhcp` (`ip route 0.0.0.0/0 dhcp`, `set
-  device "dhcp"`, `gateway=dhcp`), and onto Junos the validation
-  report holds the job: write the target's own form for a
-  DHCP-learned route by hand.  After an interface (`ip route ...
-  GigabitEthernet1 dhcp`) the keyword is read past, and the route
-  is an ordinary one out that port.
+- **A route whose next hop comes from DHCP is left out and said**
+  (CLI codec).  `ip route <prefix> <mask> [<interface>] dhcp` takes
+  its next hop from a DHCP server (Cisco's IP Routing
+  Protocol-Independent Command Reference, `ip route`: the keyword
+  "enables a Dynamic Host Configuration Protocol (DHCP) server to
+  assign a static route to a default gateway (option 3)"), and a
+  translated route holds an address or an interface name and
+  nothing else.  Such a route is not translated, onto IOS-XE as
+  onto any other platform, and one row says how many: `ip route: <n>
+  route(s) whose next hop is learned from DHCP ...`.  Write the
+  target's own form for a DHCP-learned route by hand (on many
+  platforms the DHCP client on the interface installs it).  ⚠️ Up
+  to 0.8.1 the keyword was kept where the route's interface goes:
+  written back to IOS-XE as it was, and onto other platforms a route
+  out an interface called `dhcp` (`ip route 0.0.0.0/0 dhcp`, `set
+  device "dhcp"`, `gateway=dhcp`) in a job that said `completed`;
+  after an interface (`ip route ... GigabitEthernet1 dhcp`) it was
+  read past, and the route went out that port with no next hop.
 - **No `terminal length 0`.**  Netcanon uses `--More--`
   space-injection for paging.  This is a hard rule (see
   [`../../AGENTS.md`](../../AGENTS.md)) — don't try to bypass.

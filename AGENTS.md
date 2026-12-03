@@ -1699,15 +1699,19 @@ tests use these exclusively — never CSS classes or element structure.  See
   showed that the EOS output for a Junos address with a virtual
   gateway beside it — `ip address virtual <gateway>`, then `ip
   address <own>` — reads back as two address records.
-  Still open, each a change of its own: IOS-XE `ip route ... dhcp`,
-  which keeps the keyword in the route's interface so that the line
-  is written back to IOS-XE as it was (a canonical route cannot say
-  "from DHCP"); and the parsers that still read a spaced name a word
-  at a time (AOS-CX route lines).  A VTEP's source ADDRESS (AOS-CX
-  `source ip`, VyOS `source-address`) was one such place: it has a
-  field of its own (`vxlan_vnis[].source_address`), and the source
-  interface is the one interface whose first address it is, never
-  the address itself.
+  Still open, each a change of its own: the parsers that still read
+  a spaced name a word at a time (AOS-CX route lines).  A VTEP's
+  source ADDRESS (AOS-CX `source ip`, VyOS `source-address`) was one
+  such place: it has a field of its own
+  (`vxlan_vnis[].source_address`), and the source interface is the
+  one interface whose first address it is, never the address itself.
+  So was IOS-XE `ip route ... dhcp`, whose next hop is learned from
+  DHCP: a canonical route cannot say that, and the keyword kept
+  where the route's interface goes was a route out an interface
+  called `dhcp` on other platforms, in jobs that said `completed`.
+  Such a route is left out, and a row says how many -- onto IOS-XE
+  too, since a value the tree cannot hold is not carried in a field
+  that means something else for the sake of one target.
   Guarded by
   `tests/unit/migration/test_a_word_is_not_a_name.py`, which sends
   each form through the plan path onto every public codec and reads

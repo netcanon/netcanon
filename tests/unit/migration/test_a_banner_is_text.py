@@ -1211,7 +1211,9 @@ def _digest(codec: str, path: str) -> str:
 #: input with a VTEP, when a VTEP's address got a field of its own
 #: (``CanonicalVxlan.source_address``) and the source interface became
 #: the interface that holds it, the rest of each tree as it was
-#: (``test_a_word_is_not_a_name.py``).
+#: (``test_a_word_is_not_a_name.py``); and the IOS-XE input with routes
+#: whose next hop is learned from DHCP, when such a route was left out
+#: and counted in a row, the rest of its tree as it was (the same).
 BEFORE: dict[str, str] = {
     "real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg": "9042d453dc8e",
     "real/aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg": "e5064adfc3c3",
@@ -1270,8 +1272,10 @@ BEFORE: dict[str, str] = {
     "real/cisco_iosxe/racc_csr1000v_iosxe169_bgp_ospf.txt": "4342112a3c23",
     # Moved on purpose, by its tunnels' ends and nothing else
     # (codecs/cisco_iosxe_cli/test_a_tunnels_two_ends.py): was
-    # "a4c84dfdfed7".
-    "real/cisco_iosxe/racc_csr1_iosxe173_umbrella_sig.txt": "25f529f54c46",
+    # "a4c84dfdfed7".  And again, by its twenty routes whose next hop
+    # is learned from DHCP and a row and nothing else: each is left out
+    # and counted (test_a_word_is_not_a_name.py): was "25f529f54c46".
+    "real/cisco_iosxe/racc_csr1_iosxe173_umbrella_sig.txt": "0052ea1b1707",
     # Moved on purpose, by a row and nothing else: `switch 1 provision
     # c9300-24ux` is listed among the sections not translated
     # (TestCatalystStack): was "7192fbc5fd5e".

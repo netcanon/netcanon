@@ -1170,6 +1170,14 @@ and true of the same sentence — they are not in the output:
   written into the route's own table it would carry traffic the
   source keeps apart.  One that names the route's own VRF is read as
   the route it is.
+* **`ip route: <n> route(s) whose next hop is learned from DHCP
+  ...`** (IOS-XE; `ipv6 route` for IPv6) — `ip route <prefix>
+  <mask> [<interface>] dhcp`, a route whose next hop a DHCP server
+  hands out.  The tree has no form for it, and the route is left
+  out, onto IOS-XE as well: up to 0.8.1 the keyword was written onto
+  other platforms as a route out an interface called `dhcp`.  Write
+  the target's own form by hand (on many platforms the DHCP client
+  on the interface installs the route).
 * **`ip name-server: <n> server(s) reached in a VRF other than the
   global table ...`**, **`ntp server: ...`** and **`logging host:
   ...`** (IOS-XE, EOS; `logging server:` on NX-OS; `ntp:` and
@@ -1980,8 +1988,7 @@ What still says `completed`, and is yours to check:
   DHCP pool, a tracking entry or a VXLAN source that the translator
   cannot read is left as it is, with the same `could not classify`
   warning, and holds no job: what those places hold is not always
-  an interface (a route to `Null0`, the keyword `dhcp` of an IOS-XE
-  route, a source address).  `ip route
+  an interface (a route to `Null0`, a source address).  `ip route
   10.50.0.0 255.255.0.0 Null0` onto
   RouterOS is `gateway=Null0`, in a job that can be `completed`.
   Read a finished job's warnings for that line.

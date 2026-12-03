@@ -400,9 +400,9 @@ class PortRenameResult(BaseModel):
     """As :attr:`untranslated`, for a name the tree holds only where
     it REFERS to an interface: a static route's or a DHCP pool's
     interface, a VRRP track entry, a VXLAN source.  What those
-    places hold is not always an interface -- a route to ``Null0``
-    or to the keyword ``dhcp``, a pool keyed by a zone name, a track
-    object number, a source ADDRESS -- and nothing says such a name
+    places hold is not always an interface -- a route to ``Null0``,
+    a pool keyed by a zone name, a track object number, a source
+    ADDRESS -- and nothing says such a name
     is one: the classifier, which alone could, did not read it.
     Kept apart so that a caller can hold a job for a port left under
     another vendor's name without holding one for every route to
@@ -690,9 +690,9 @@ def collect_hardware_port_names(
     A static route's or a DHCP pool's interface, a VRRP track entry and
     a VTEP source are REFERENCES.  The rename sweep rewrites them, so a
     real port named only there must be part of any mapping — but what
-    those fields hold is not always an interface: a route to ``Null0``
-    or to the keyword ``dhcp``, a pool keyed by a zone name, a track
-    OBJECT number, a VTEP source address.  A reference therefore counts
+    those fields hold is not always an interface: a route to ``Null0``,
+    a pool keyed by a zone name, a track OBJECT number, a VTEP source
+    address.  A reference therefore counts
     only when something says it is a port: the declared inventory lists
     it (*always*), or *classify* positively calls it a hardware kind.
 

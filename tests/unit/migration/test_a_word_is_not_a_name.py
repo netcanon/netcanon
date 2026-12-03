@@ -2,9 +2,9 @@
 
 A field that holds a port name is given a port name or nothing, and an
 interface record is made only for a name the config configures
-something under.  Four parsers broke one half of that or the other, in
-the five forms below, and each put a line into the output that no
-device would take as meant:
+something under.  Six parsers broke one half of that or the other, in
+the forms below, and each put a line into the output that no device
+would take as meant:
 
 * IOS XR ``interface preconfigure TenGigE0/0/0/12`` -- configuration
   the router holds for an interface it does not have -- made an
@@ -27,12 +27,11 @@ device would take as meant:
   redacts no interface name, left a public one as it was.  The address
   has a field of its own now, and a target that names an interface
   names the one that holds it (section 7).
-
-One word is still where a name goes, and is pinned here as it stands:
-IOS-XE ``ip route <prefix> <mask> dhcp`` keeps the keyword in the
-route's interface.  The canonical route has no way to say "the next
-hop comes from DHCP", and kept there the line is written back to
-IOS-XE as it was.
+* IOS-XE ``ip route <prefix> <mask> dhcp`` kept the keyword in the
+  route's interface: other platforms were given a route out an
+  interface called ``dhcp``.  The canonical route has no way to say
+  "the next hop comes from DHCP", so such a route is left out and a
+  row says how many (section 3).
 
 Each is read here from the OUTPUT, not from the tree alone: a small
 config goes through the plan path the API uses
@@ -68,6 +67,7 @@ from netcanon.migration.codecs._helpers import (
     spaced_port_name,
     without_keyword_stanzas,
 )
+from netcanon.migration.codecs.cisco_iosxe_cli import parse as ios_parse
 from netcanon.migration.codecs.juniper_junos import parse as junos_parse
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.models.migration import MigrationJob, MigrationJobStatus
@@ -807,62 +807,153 @@ class TestARouteOutASpacedInterface:
         ]
 
 
-class TestTheKeywordDhcpStaysWhereItWas:
-    """``ip route <prefix> <mask> dhcp``: the next hop is the default
-    router a DHCP server hands out.  The canonical route cannot say
-    that, so the keyword stays in the route's interface, where the
-    IOS-XE renderer writes it back.  A word in a name field, known and
-    pinned: these lines are read as they were before the spaced
-    interface was."""
+def _dhcp_row(family: str, count: int) -> str:
+    """The row a route whose next hop comes from DHCP gives, as written
+    out here and not taken from the parser."""
+    return (
+        f"{family} route: {count} route(s) whose next hop is learned from DHCP "
+        f"({family} route ... dhcp): the tree has no form for one; not translated"
+    )
+
+
+#: Routes whose next hop comes from DHCP, beside one that has its own,
+#: which reaches every target that writes a route (so that a check of
+#: the output cannot pass on an output with no routes in it).
+_XE_DHCP = """hostname xe1
+!
+ip route 0.0.0.0 0.0.0.0 dhcp
+ip route 198.51.100.0 255.255.255.0 GigabitEthernet1 dhcp 200
+ipv6 route ::/0 dhcp
+ip route 192.0.2.0 255.255.255.0 10.1.0.9
+!
+end
+"""
+_DHCP_DESTINATIONS = {"0.0.0.0/0", "198.51.100.0/24", "::/0"}
+
+#: Targets whose output has no static route at all.
+_RENDERS_NO_STATIC_ROUTE = {"cisco_iosxe", "opnsense"}
+
+
+def _check_no_route_from_dhcp(target: str, job: MigrationJob) -> None:
+    """*job* (``_XE_DHCP`` onto *target*) wrote no route whose next hop
+    comes from DHCP, kept the one beside them, and says each.
+
+    Read three ways: the text, for the keyword as a word of its own;
+    the target's own parser, for a route to each of those destinations
+    or out ``dhcp``; and the job's rows."""
+    assert _lines_with(job.rendered, "dhcp") == [], target
+    back = get_codec(target).parse(job.rendered)
+    assert not [
+        route for route in back.static_routes
+        if route.destination in _DHCP_DESTINATIONS
+        or "dhcp" in (route.interface.lower(), route.gateway.lower())
+    ], target
+    kept = [route.gateway for route in back.static_routes if route.destination == "192.0.2.0/24"]
+    assert kept == ([] if target in _RENDERS_NO_STATIC_ROUTE else ["10.1.0.9"]), target
+    assert _dhcp_row("ip", 2) in job.dropped_tier3_sections, target
+    assert _dhcp_row("ipv6", 1) in job.dropped_tier3_sections, target
+
+
+class TestARouteFromDhcpIsLeftOutAndSaid:
+    """``ip route <prefix> <mask> [<interface>] dhcp``: the next hop is
+    the one a DHCP server hands out (Cisco's command reference: the
+    keyword "enables a Dynamic Host Configuration Protocol (DHCP)
+    server to assign a static route to a default gateway (option 3)",
+    and its example writes it after an interface).  The canonical
+    route cannot say that.  Up to 0.8.1 the keyword was kept where the
+    route's interface goes, and onto other platforms the route went
+    out an interface called ``dhcp`` in a job that said ``completed``;
+    after an interface it was read past, and the route went out that
+    port with no next hop.  Such a route is left out now, and a row
+    says how many."""
 
     @pytest.mark.parametrize(
-        ("line", "read"),
+        ("line", "family"),
         [
-            ("ip route 203.0.113.0 255.255.255.0 dhcp", ("dhcp", "", 0, "")),
-            ("ip route 203.0.113.0  255.255.255.0   DHCP", ("DHCP", "", 0, "")),
-            # Never joined to the distance after it, as a type is to its number,
-            # in whatever letter case the keyword is written.
-            ("ip route 203.0.113.0 255.255.255.0 dhcp 200", ("dhcp", "", 200, "")),
-            ("ip route 203.0.113.0 255.255.255.0 DHCP 200", ("DHCP", "", 200, "")),
-            ("ipv6 route 2001:db8:dc::/48 Dhcp 5", ("Dhcp", "", 5, "")),
-            ("ip route vrf red 203.0.113.0 255.255.255.0 dhcp", ("dhcp", "", 0, "")),
-            ("ipv6 route 2001:db8:dc::/48 dhcp", ("dhcp", "", 0, "")),
-            # After an interface the keyword is read past.
-            ("ip route 203.0.113.0 255.255.255.0 GigabitEthernet1/0/1 dhcp", ("GigabitEthernet1/0/1", "", 0, "")),
-            ("ip route 203.0.113.0 255.255.255.0 GigabitEthernet 1/0/1 dhcp 10", ("GigabitEthernet1/0/1", "", 10, "")),
-            ("ip route 192.0.2.0 255.255.255.0 10.1.0.9 name dhcp", ("", "10.1.0.9", 0, "dhcp")),
+            ("ip route 203.0.113.0 255.255.255.0 dhcp", "ip"),
+            ("ip route 203.0.113.0  255.255.255.0   DHCP", "ip"),
+            ("ip route 203.0.113.0 255.255.255.0 dhcp 200", "ip"),
+            ("ip route 203.0.113.0 255.255.255.0 DHCP 200", "ip"),
+            ("ip route vrf red 203.0.113.0 255.255.255.0 dhcp", "ip"),
+            ("ipv6 route 2001:db8:dc::/48 dhcp", "ipv6"),
+            ("ipv6 route 2001:db8:dc::/48 Dhcp 5", "ipv6"),
+            # After an interface, as Cisco's own example writes it.
+            ("ip route 203.0.113.0 255.255.255.0 ethernet1 dhcp", "ip"),
+            ("ip route 203.0.113.0 255.255.255.0 GigabitEthernet1/0/1 dhcp", "ip"),
+            ("ip route 203.0.113.0 255.255.255.0 GigabitEthernet 1/0/1 dhcp 10", "ip"),
         ],
     )
-    def test_how_the_line_is_read(self, line: str, read: tuple) -> None:
-        assert _route_words(line) == read
+    def test_the_route_is_left_out_and_said(self, line: str, family: str) -> None:
+        tree = get_codec("cisco_iosxe_cli").parse("hostname r1\n!\n" + line + "\n!\nend\n")
+        assert tree.static_routes == []
+        assert tree.dropped_tier3_sections == [_dhcp_row(family, 1)]
 
-    @pytest.mark.parametrize(
-        "line",
-        [
-            "ip route 203.0.113.0 255.255.255.0 dhcp",
-            "ip route 192.0.2.0 255.255.255.0 dhcp 200",
-            "ipv6 route 2001:db8:dc::/48 dhcp",
-        ],
-    )
-    def test_iosxe_writes_it_back_as_it_was(self, line: str) -> None:
-        job = _job("cisco_iosxe_cli", "hostname r1\n!\n" + line + "\n!\nend\n", "cisco_iosxe_cli")
-        assert line in job.rendered.splitlines()
-        assert job.dropped_tier3_sections == []
+    def test_a_route_the_router_does_not_install_is_a_statement_left_out(self) -> None:
+        """At distance 255 the route is not in force at all, which is
+        what its row says."""
+        tree = get_codec("cisco_iosxe_cli").parse(
+            "hostname r1\n!\nip route 203.0.113.0 255.255.255.0 dhcp 255\n!\nend\n",
+        )
+        assert tree.static_routes == []
+        (row,) = tree.dropped_tier3_sections
+        assert is_left_out_row(row) and "dhcp" not in row
+
+    def test_a_route_named_dhcp_is_a_route(self) -> None:
+        assert _route_words("ip route 192.0.2.0 255.255.255.0 10.1.0.9 name dhcp") == (
+            "", "10.1.0.9", 0, "dhcp",
+        )
+
+    def test_one_row_a_family(self) -> None:
+        tree = get_codec("cisco_iosxe_cli").parse(_XE_DHCP)
+        assert tree.dropped_tier3_sections == [_dhcp_row("ip", 2), _dhcp_row("ipv6", 1)]
+        assert [(r.destination, r.gateway) for r in tree.static_routes] == [("192.0.2.0/24", "10.1.0.9")]
+
+    @pytest.mark.parametrize("target", PUBLIC)
+    def test_no_target_writes_it(self, target: str) -> None:
+        _check_no_route_from_dhcp(target, _job("cisco_iosxe_cli", _XE_DHCP, target))
 
     def test_the_capture_that_has_twenty(self) -> None:
         text = _capture(_DHCP_ROUTES)
-        lines = _dhcp_route_lines(text)
-        assert len(lines) == 20
+        assert len(_dhcp_route_lines(text)) == 20
         tree = get_codec("cisco_iosxe_cli").parse(text)
-        assert [route.interface for route in tree.static_routes].count("dhcp") == 20
-        assert not [row for row in tree.dropped_tier3_sections if row.endswith(" dhcp")]
-        own = _job("cisco_iosxe_cli", text, "cisco_iosxe_cli")
-        assert _dhcp_route_lines(own.rendered) == lines
-        # Onto a platform that cannot say it, the validation report
-        # holds the job: the route's interface is no interface there.
-        junos = _job("cisco_iosxe_cli", text, "juniper_junos")
-        assert junos.validation is not None and junos.validation.severity == "block"
-        assert junos.status.value == "partial"
+        assert not [r for r in tree.static_routes if "dhcp" in (r.interface.lower(), r.gateway.lower())]
+        assert _dhcp_row("ip", 20) in tree.dropped_tier3_sections
+        for target in PUBLIC:
+            back = get_codec(target).parse(_job("cisco_iosxe_cli", text, target).rendered)
+            assert not [
+                r for r in back.static_routes if "dhcp" in (r.interface.lower(), r.gateway.lower())
+            ], target
+        assert _dhcp_route_lines(_job("cisco_iosxe_cli", text, "cisco_iosxe_cli").rendered) == []
+
+    @pytest.mark.parametrize("target", ["arista_eos", "mikrotik_routeros", "cisco_iosxe_cli"])
+    def test_the_check_fails_when_the_keyword_is_a_name(
+        self, target: str, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """The reading of 0.8.1 put back: the keyword where an interface
+        goes, and read past after one."""
+        read = ios_parse._route_after_destination
+
+        def as_it_was(words, is_address, own):
+            gateway, iface, metric, name, away, dhcp = read(words, is_address, own)
+            if dhcp and not iface and words[0].lower() == "dhcp":
+                iface = words[0]
+            return gateway, iface, metric, name, away, False
+
+        monkeypatch.setattr(ios_parse, "_route_after_destination", as_it_was)
+        job = run_plan_with_checked_names(
+            get_codec("cisco_iosxe_cli"), get_codec(target), _XE_DHCP, port_rename_map={},
+        )
+        with pytest.raises(AssertionError):
+            _check_no_route_from_dhcp(target, job)
+
+    def test_the_check_fails_when_nothing_says_it(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Left out with no row."""
+        monkeypatch.setattr(ios_parse, "_from_dhcp_rows", lambda counts: [])
+        job = run_plan_with_checked_names(
+            get_codec("cisco_iosxe_cli"), get_codec("arista_eos"), _XE_DHCP, port_rename_map={},
+        )
+        with pytest.raises(AssertionError):
+            _check_no_route_from_dhcp("arista_eos", job)
 
 
 # ---------------------------------------------------------------------------

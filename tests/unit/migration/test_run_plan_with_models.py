@@ -2392,8 +2392,9 @@ ip route 10.0.0.0 255.0.0.0 Null0
 
 
 class TestTokensThatAreNotPorts:
-    """A route to ``Null0`` or to the keyword ``dhcp``, a VTEP source
-    address (up to 0.8.1), a DHCP pool keyed by a zone name: the rename sweep visits
+    """A route to ``Null0`` or (up to 0.8.1, when such a route was not
+    left out) to the keyword ``dhcp``, a VTEP source address (up to
+    0.8.1), a DHCP pool keyed by a zone name: the rename sweep visits
     those fields, and none of them holds a port.  A correctly declared
     device must not be told to check its source model on their
     account."""
