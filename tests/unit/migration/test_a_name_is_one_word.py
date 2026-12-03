@@ -43,6 +43,7 @@ judged.
 from __future__ import annotations
 
 import copy
+import re
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -67,18 +68,20 @@ _QUOTES: dict[str, str | None] = {
     "vyos": None,
 }
 
-#: Targets this guard does not judge yet, and why.  RouterOS writes its
-#: values bare on this base; PR #530 quotes every RouterOS value and has
-#: a guard of its own.  Whichever of the two merges second takes this
-#: entry out.
-_NOT_YET = {"mikrotik_routeros"}
-
 #: Targets that quote in some places only: how such a line begins.
 #: Dell documents a quoted description, location and contact, and no
 #: escape for a ``"`` in one.
 _QUOTED_PLACES: dict[str, tuple[str, ...]] = {
     "dell_os10": (
         "description ", "snmp-server location ", "snmp-server contact "),
+}
+
+#: Places whose one value joins the value to another, by (target,
+#: field): what stands between them.  MikroTik's IP routing reference
+#: writes a route's gateway and the interface it is reached through as
+#: one value, ``gateway=<address>%<interface>``.
+_JOINED: dict[tuple[str, str], str] = {
+    ("mikrotik_routeros", "static_routes[].gateway"): "%",
 }
 
 #: Places that read the rest of the line, by target: (the stanza the
@@ -342,7 +345,12 @@ def _judge(source: str, target: str, field: str, value: str) -> list[str]:
             altered_forms = _quoted(None, apostrophe) + (
                 [] if any(ch.isspace() for ch in apostrophe) else [apostrophe])
         rest = line
+        joined = _JOINED.get((target, field))
         for form in forms:
+            if joined is not None and form.startswith('"'):
+                # The value, what joins it, and a word, between one
+                # pair of quotes.
+                rest = re.sub(re.escape(form[:-1] + joined) + r'[^"\\\s]+"', "", rest)
             rest = rest.replace(form, "")
         if _ONE_WORD in rest and kind in ("text", "name") and _rest_of_line(
             target, stanza, rest, value,
@@ -379,7 +387,7 @@ _CASES = [
     pytest.param(source, target, field, id=f"{source}->{target}:{field}")
     for source in _sources()
     for target in list_public_codecs()
-    if target not in _XML and target not in _NOT_YET
+    if target not in _XML
     for field in FIELDS
 ]
 
@@ -419,6 +427,10 @@ class _Writes:
             "route without its gateway": (
                 f"! review: gateway left out\nip route {_DEST} 255.255.255.255\n"),
             "quoted": f'hostname "{host}"\nsnmp-server location "{host}"\n',
+            "joined to its interface, bare": (
+                f"add dst-address={_DEST}/32 gateway={route.gateway}%port1\n"),
+            "joined to its interface, a quote unescaped": (
+                f'add dst-address={_DEST}/32 gateway="{route.gateway}%port1"\n'),
         }[self.shape]
 
 
@@ -439,6 +451,12 @@ class _Writes:
         ("quoted", "dell_os10", "hostname", _SPACED, "not one value"),
         # And a quote with no escape ends the value.
         ("quoted", "aruba_aoss", "hostname", _QUOTED, "not one value"),
+        # A value joined to another is one value only between its quotes,
+        # and with its own quote escaped.
+        ("joined to its interface, bare", "mikrotik_routeros", "static_routes[].gateway",
+         _SPACED, "not one value"),
+        ("joined to its interface, a quote unescaped", "mikrotik_routeros",
+         "static_routes[].gateway", _QUOTED, "not one value"),
     ],
 )
 def test_the_judge_sees_each_defect(

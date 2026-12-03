@@ -52,7 +52,8 @@ _NAME = "zqtyped"
 #: * NX-OS ``username <name> password 0 <password>`` (0: clear text).
 #: * OS10 ``username <name> password <password> role <role>``: the
 #:   switch takes the password in clear text and stores a hash.
-#: * FortiOS ``set password <password>`` under ``edit "<name>"``.
+#: * FortiOS ``set password <password>`` under ``edit "<name>"``; a
+#:   value may be written between quotes, as FortiOS prints a string.
 #: * RouterOS ``/user add name=<name> password=<password>``.
 #: * VyOS ``authentication plaintext-password <password>``.
 #: * Junos: ``encrypted-password`` takes a hash; ``plain-text-password``
@@ -72,7 +73,7 @@ _TYPED_FORM: dict[str, re.Pattern[str] | None] = {
     "cisco_iosxr": re.compile(rf"^ secret 0 {_TYPED}$"),
     "cisco_nxos": re.compile(rf"^username {_NAME} password 0 {_TYPED}( |$)"),
     "dell_os10": re.compile(rf"^username {_NAME} password {_TYPED} role "),
-    "fortigate_cli": re.compile(rf"^ *set password {_TYPED}$"),
+    "fortigate_cli": re.compile(rf'^ *set password (?:{_TYPED}|"{_TYPED}")$'),
     "mikrotik_routeros": re.compile(rf"^add .*\bpassword={_TYPED}( |$)"),
     "vyos": re.compile(rf"^ *plaintext-password {_TYPED}$"),
     "juniper_junos": None,
@@ -82,17 +83,16 @@ _TYPED_FORM: dict[str, re.Pattern[str] | None] = {
 #: Cells known to fail, each mended by another change.  Compared for
 #: equality with what is measured, so the change that mends one fails
 #: here until its pin is taken out.
-_MENDED_ELSEWHERE: dict[str, str] = {
-    # ``set password ENC <typed>``: ENC says the value is FortiOS's own
-    # ciphertext.  #533 writes ``set password <typed>``; whichever of it
-    # and this change merges second takes this pin out.
-    "fortigate_cli": "#533",
-}
+_MENDED_ELSEWHERE: dict[str, str] = {}
 
 #: Targets whose parser does not read an account's password back.
 _NOT_READ_BACK: dict[str, str] = {
     "mikrotik_routeros": "the RouterOS parser reads no `password=`",
-    "fortigate_cli": "read as `fortios:ENC ...` until #533",
+    # FortiOS prints a password as `ENC <ciphertext>`; the parser tags
+    # every value it reads `fortios:`, a typed one included, so a typed
+    # password reads back as FortiOS's own and is refused on another
+    # target (the safe side).
+    "fortigate_cli": "the FortiOS parser tags every password `fortios:`, a typed one included",
 }
 
 #: The comment markers of every target's grammar, XML's included.

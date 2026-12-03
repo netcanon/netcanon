@@ -55,12 +55,6 @@ _QUOTES: dict[str, str | None] = {
     "vyos": None,
 }
 
-#: Targets this guard does not judge yet, and why.  RouterOS writes its
-#: values bare on this base; PR #530 quotes every RouterOS value and has
-#: a guard of its own.  Whichever of the two merges second takes this
-#: entry out.
-_NOT_YET = {"mikrotik_routeros"}
-
 #: The comment markers of the line grammars.
 _COMMENT = ("!", "#", "/*", "//", ";")
 
@@ -229,7 +223,7 @@ _CASES = [
     pytest.param(source, target, field, id=f"{source}->{target}:{field}")
     for source in _sources()
     for target in list_public_codecs()
-    if target not in _XML and target not in _NOT_YET
+    if target not in _XML
     for field in FIELDS
 ]
 

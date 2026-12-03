@@ -74,7 +74,7 @@ main thread seeds this file + writes 99-synthesis.md + is the sole actor that ve
 <what this run examines/decides — 1-3 bullets>
 
 ## Hard constraints (apply to every report)
-<the non-negotiables for THIS run — e.g. behaviour-preserving (cross-mesh CODEC_BUG flat at 5; artifacts
+<the non-negotiables for THIS run — e.g. behaviour-preserving (cross-mesh CODEC_BUG flat at its baseline; artifacts
 byte-identical); no over-engineering; the pseudonym/PII commit rules; matrix-honesty (declare what you drop)>
 
 ## File roster
@@ -147,7 +147,7 @@ The orchestrator executes fixes **one logical theme per PR/commit**, with ration
 behaviour-affecting change is gated on the netcanon proof bar before commit:
 
 > ruff clean → `compileall` → `pytest tests/unit tests/integration` green → (for codec changes) regen
-> `run_full_mesh --matrix` + `run_phase4_reconciliation`, confirm **CODEC_BUG flat at 5** and
+> `run_full_mesh --matrix` + `run_phase4_reconciliation`, confirm **CODEC_BUG flat at the committed baseline** and
 > `CROSS_MESH_RESULTS.md` / `PHASE4_RECONCILIATION.md` byte-identical → prune the regen `*Z.json` + revert
 > `_phase4_runs/latest.json`. For UI changes, add live preview verification (visual testing catches what CI
 > doesn't).

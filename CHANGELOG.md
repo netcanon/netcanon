@@ -46,6 +46,17 @@ timestamp if your timezone matters for an audit.
   then waits.  A test now holds the line and those lines to one shape,
   so such an edit fails in CI instead.
 
+- **Guards that had set a closed gap aside now judge it.**  A password
+  typed at FortiOS is checked on its target, written bare or between
+  FortiOS's quotes; a value written onto RouterOS is held to one value,
+  including a route's gateway joined to its interface
+  (`gateway="<address>%<interface>"`, one value between its quotes); and
+  the VyOS fixture whose NTP server has an empty node round-trips with
+  the rest.  The IOS-XE SNMP fixture stays set aside, under the reason
+  that still holds: none of its communities is read, so each of its trap
+  hosts is a comment line.  And the cross-mesh guard's fixed ceiling on
+  codec defects is lowered to the count it measures.
+
 ### Fixed
 
 - **A trap host is sent the community its source sends it.**  The

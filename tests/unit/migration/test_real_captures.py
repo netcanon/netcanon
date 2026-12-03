@@ -119,20 +119,14 @@ _KNOWN_UNSUPPORTED: dict[str, str] = {
 # a round-trip.  These are TODOs on the codec, not the harness — the
 # fixture stays in the corpus for parse-coverage validation.
 _KNOWN_ROUNDTRIP_GAPS: dict[str, str] = {
-    # The parser reads `server time1.vyos.net { }` as the NTP server
-    # "time1.vyos.net { }", an address with white space in it, which the
-    # render now leaves out and says.  #532 reads the empty node; whichever
-    # of #532 and this change merges second takes this entry out.
-    "vyos/houdev_vyos_dhcpv6_pd_client.conf": (
-        "an NTP server read with its empty `{ }` node (#532)"
-    ),
     # Every community it states is restricted (an ACL, a view), so none
-    # is read, and its trap hosts -- sent the first community -- have
-    # none: each is written as a review line, which the parser reads
-    # as no host.  The job is `partial` and says each.  A host line's
-    # own community is not read yet.
+    # is read.  Its trap hosts then name no community of the tree: one
+    # that names none is sent the first, and there is none; one that
+    # names its own names a community IOS would make a read community of
+    # its own.  Each is written as a comment line, which the parser reads
+    # as no host.  The job is `partial` and says each.
     "cisco_iosxe/batfish_cisco_snmp.txt": (
-        "trap hosts whose every community is restricted are review lines"
+        "trap hosts whose every community is restricted are comment lines"
     ),
 }
 
