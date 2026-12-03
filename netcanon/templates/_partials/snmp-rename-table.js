@@ -44,7 +44,7 @@
     var emptyEl = document.getElementById('mig-rename-snmp-empty');
     if (!sectionsEl) return;
     var focusKept = renameFocusUnder(sectionsEl);
-    sectionsEl.innerHTML = '';
+    renameEmptyForRebuild(sectionsEl, renderSnmpRenameTable);
 
     var currentCommunity = (_lastJob && _lastJob.source_snmp_community) || '';
     // Empty-state: no SNMP block parsed OR bare SNMP block without

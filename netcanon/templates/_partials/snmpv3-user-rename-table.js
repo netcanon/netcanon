@@ -38,7 +38,7 @@
     var emptyEl = document.getElementById('mig-rename-snmpv3-empty');
     if (!sectionsEl) return;
     var focusKept = renameFocusUnder(sectionsEl);
-    sectionsEl.innerHTML = '';
+    renameEmptyForRebuild(sectionsEl, renderSnmpV3UserRenameTable);
 
     var sourceUsers = (_lastJob && _lastJob.source_snmpv3_users) || [];
     if (!sourceUsers.length) {

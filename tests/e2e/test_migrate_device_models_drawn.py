@@ -1251,8 +1251,14 @@ class TestApplyIsHeldOnlyForAReasonItStates:
         # uplink was dropped by the server; the link keeps it.)  A
         # click is a press and a release on ONE element, and a hand
         # takes a moment between the two: the press is held here while
-        # the page runs everything it has queued.
+        # the page runs everything it has queued.  The link is measured
+        # once the page has run what it had queued before: a rebuild
+        # that lands between finding the link and measuring it leaves
+        # no box to read.  (One rebuild follows the field left: see
+        # TestAFieldLeftIsOneRebuild.)
         link = page.locator(_tid("migrate-rename-drop-TenGigabitEthernet1/1/1"))
+        _settle(page)
+        expect(link).to_be_visible()
         box = link.bounding_box()
         page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
         page.mouse.down()
@@ -3579,6 +3585,73 @@ class TestTheOtherPanesCanBeTypedIn:
         (record,) = [json.loads(text) for text in kept]
         assert record["local_users"] == {"constructor": "builder"}
         assert record["snmpv3_users"] == {"toString": "stringer"}
+
+
+#: Count every rebuild of a rename table from now on: each empties the
+#: table's container, one record that takes nodes out of it.
+_COUNT_THE_REBUILDS = """(id) => {
+    window.__rename_rebuilds = 0;
+    new MutationObserver((records) => {
+        window.__rename_rebuilds += records.filter((r) => r.removedNodes.length).length;
+    }).observe(document.getElementById(id), {childList: true});
+}"""
+
+
+class TestAFieldLeftIsOneRebuild:
+    """A field left for another, and typed into at once, rebuilt the
+    table twice.  The rebuild the press puts off lands after the keys
+    typed next (the browser runs input before timers); it took out the
+    field just typed into, whose ``change`` asked for a rebuild again,
+    on the next turn.  On a slow runner that second rebuild replaced a
+    link between ``bounding_box()`` finding it and measuring it, and
+    the test that presses a link straight out of a field read no box.
+    (The SNMP pane has one field, and is not here: no field of it can
+    be left for another.)"""
+
+    @pytest.mark.parametrize(
+        "rail,sections,first,second,typed",
+        [
+            ("ports", "mig-rename-sections",
+             "migrate-rename-override-GigabitEthernet1/0/1",
+             "migrate-rename-override-AppGigabitEthernet1/0/1", ("1/17", "1/9")),
+            ("vlans", "mig-rename-vlans-sections",
+             "migrate-rename-vlan-override-10", "migrate-rename-vlan-override-20",
+             ("30", "40")),
+            ("local-users", "mig-rename-local-users-sections",
+             "migrate-rename-local-user-override-netops",
+             "migrate-rename-local-user-override-constructor", ("alpha", "beta")),
+            ("snmpv3", "mig-rename-snmpv3-sections",
+             "migrate-rename-snmpv3-user-override-opsuser",
+             "migrate-rename-snmpv3-user-override-toString", ("ops9", "str9")),
+        ],
+    )
+    def test_one_rebuild(
+        self, page: Page, live_server_url: str,
+        rail: str, sections: str, first: str, second: str, typed: tuple[str, str],
+    ) -> None:
+        if rail == "ports":
+            _translate(
+                page, live_server_url, "cisco_iosxe_cli", "aruba_aoss", _CISCO_TWO_ON_ONE_NAME,
+            )
+            page.locator(_tid("migrate-rename-open-btn")).click()
+        else:
+            _open_pane(page, live_server_url, rail, _CISCO_NAMED_LIKE_PROPERTIES)
+        one = page.locator(_tid(first))
+        one.click()
+        one.press_sequentially(typed[0])
+        expect(one).to_have_value(typed[0])
+        page.evaluate(_COUNT_THE_REBUILDS, sections)
+        two = page.locator(_tid(second))
+        two.click()
+        two.press_sequentially(typed[1])
+        expect(two).to_have_value(typed[1])
+        _settle(page)
+        # One rebuild, for the field that was left -- counted, so the
+        # watch is not blind -- and the focus where it was being typed.
+        assert page.evaluate("window.__rename_rebuilds") == 1
+        expect(two).to_be_focused()
+        expect(two).to_have_value(typed[1])
+        expect(one).to_have_value(typed[0])
 
 
 # ---------------------------------------------------------------------------

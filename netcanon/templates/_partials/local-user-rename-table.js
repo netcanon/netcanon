@@ -38,7 +38,7 @@
     var emptyEl = document.getElementById('mig-rename-local-users-empty');
     if (!sectionsEl) return;
     var focusKept = renameFocusUnder(sectionsEl);
-    sectionsEl.innerHTML = '';
+    renameEmptyForRebuild(sectionsEl, renderLocalUserRenameTable);
 
     var sourceUsers = (_lastJob && _lastJob.source_local_users) || [];
     if (!sourceUsers.length) {

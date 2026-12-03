@@ -64,7 +64,9 @@
    * The tables of the other four panes are rebuilt by the same
    * clock: their fields ask for it when they are left
    * (rebuildRenamePaneSoon), and their renderers keep the focus with
-   * renameFocusUnder / renameFocusBack.
+   * renameFocusUnder / renameFocusBack.  Every table is emptied by
+   * renameEmptyForRebuild, which answers the request for a rebuild
+   * that taking out a typed-into field makes: one rebuild, not two.
    * ────────────────────────────────────────────────────────────────── */
 
   // When a key that types a name last went to a closed list of target
@@ -124,6 +126,29 @@
       try { kept.caret = [active.selectionStart, active.selectionEnd]; } catch (_) { kept.caret = null; }
     }
     return kept.testid ? kept : null;
+  }
+
+  /** Empty *root* for a rebuild of its table (*render* is the pane's
+   *  renderer, or null for the table of ports), and answer the request
+   *  for a rebuild that emptying it makes.
+   *
+   *  A text field taken out of the page while it has the focus fires
+   *  its ``change`` when it was typed into since it had the focus
+   *  (Chromium does), and the field's ``change`` asks for a rebuild --
+   *  of the table being rebuilt now, whose map the field's ``input``
+   *  has already written.  Asked for again, the table was rebuilt a
+   *  second time on the next turn, the row the operator was about to
+   *  press with it; and the rebuild put off by a press lands after the
+   *  keys typed next, since the browser runs input before timers, so
+   *  that second rebuild came every time a field was typed into
+   *  straight after another was left. */
+  function renameEmptyForRebuild(root, render) {
+    root.textContent = '';
+    if (render) {
+      _renamePanesDue = _renamePanesDue.filter(function(r) { return r !== render; });
+    } else {
+      _renameTableDue = false;
+    }
   }
 
   // A link that is gone once it is pressed ("keep this name", the
@@ -249,7 +274,6 @@
     var sectionsEl = document.getElementById('mig-rename-sections');
     var emptyEl = document.getElementById('mig-rename-table-empty');
     if (!sectionsEl) return;
-    _renameTableDue = false;
     // What had the focus, so that it has it again after the rebuild.
     var active = document.activeElement;
     var focusId = (active && sectionsEl.contains(active))
@@ -262,7 +286,7 @@
       try { caret = [active.selectionStart, active.selectionEnd]; } catch (_) { caret = null; }
       typed = active.value;
     }
-    sectionsEl.textContent = '';
+    renameEmptyForRebuild(sectionsEl, null);
 
     /** A <span> with a class, text, and optionally a title and a test id. */
     function mark(className, text, title, testid) {

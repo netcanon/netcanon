@@ -74,6 +74,25 @@ timestamp if your timezone matters for an audit.
   port a name of your own, or with names the job listed as
   untranslated, look in the output for those ports' VLAN lines.
 
+- **A field left for another rebuilds the rename table once.**  In
+  the Interface rename modal a table is rebuilt when a field is left,
+  and the rebuild waits until the button pressed to leave it is
+  released.  Typed into at once, the next field was rebuilt out from
+  under the keys: the browser runs typed keys ahead of the waiting
+  rebuild.  Taken out with the focus and what was typed in it, the
+  field asked for a rebuild of its own, and the table was rebuilt a
+  second time, with the row about to be pressed.  Nothing typed was
+  lost, since each key writes the map.  A test that presses a link
+  straight out of a field failed on a slow runner when the second
+  rebuild replaced the link between the test finding it and measuring
+  it.  Every table, the ports and the four other panes, now answers
+  that request as it empties itself.  A new test counts the rebuilds
+  when a field is left for the next, in each of the four tables that
+  have more than one field (the SNMP pane has one), and with the old
+  order it fails on all four.  The test that pressed the link now waits
+  for the page to settle and for the link to be visible before it
+  measures it.
+
 - **A GitLab demo release uploads its bundle.**  GitLab runs every
   entry of a job's script in one shell.  The bundle's self-check went
   into `bundle/` to verify its signature, and the upload that came next

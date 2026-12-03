@@ -35,7 +35,7 @@
     var emptyEl = document.getElementById('mig-rename-vlans-empty');
     if (!sectionsEl) return;
     var focusKept = renameFocusUnder(sectionsEl);
-    sectionsEl.innerHTML = '';
+    renameEmptyForRebuild(sectionsEl, renderVlanRenameTable);
 
     var sourceVlans = (_lastJob && _lastJob.source_vlans) || [];
     if (!sourceVlans.length) {
