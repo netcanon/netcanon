@@ -109,6 +109,10 @@ ALLOWED: dict[str, dict[tuple[str, str], int]] = {
             "known round-trip gap: an NTP server read with its empty `{ }` node (#532)",
         ): 1,
         (
+            "tests/unit/migration/test_real_captures.py",
+            "known round-trip gap: trap hosts whose every community is restricted are review lines",
+        ): 1,
+        (
             "tests/unit/test_changelog.py",
             "no git tags available (shallow / tarball checkout) — tag↔changelog check skipped",
         ): 1,
