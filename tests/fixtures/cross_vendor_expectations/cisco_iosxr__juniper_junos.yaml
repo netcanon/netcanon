@@ -318,7 +318,7 @@ per_field_expectation:
       path SUPPORTED, so re-authoring pools on the target will stick.
     references: [iosxr-junos-surface]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: not_applicable
     note: >
       Source-side gap: cisco_iosxr declares `/snmp/community` unsupported, and

@@ -333,7 +333,7 @@ per_field_expectation:
   # `intent.snmp` is None on every cell.  All five keys below are therefore
   # source-side gaps, and each says which side the re-authoring belongs on.
 
-  "snmp.community":
+  "snmp.communities":
     disposition: not_applicable
     note: >
       Source-side gap, declared and measured: cisco_iosxr declares

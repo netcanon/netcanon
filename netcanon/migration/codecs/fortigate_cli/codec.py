@@ -257,6 +257,7 @@ class FortiGateCLICodec(CodecBase):
             "/routing/static-route/interface",   # run3 — `set device <iface>`
             # Tier 2 — SNMP
             "/snmp/community",
+            "/snmp/community/more-than-one",
             "/snmp/location",
             "/snmp/contact",
             "/snmp/trap-host",
@@ -375,6 +376,15 @@ class FortiGateCLICodec(CodecBase):
                     "A label the interface's own description displaces "
                     "is written in a `# review:` line, and a VLAN "
                     "description beside a name of its own is lost."
+                ),
+                severity="warn",
+            ),
+            LossyPath(
+                path="/snmp/community/read-write",
+                reason=(
+                    "FortiOS SNMP is read-only: a community that writes on "
+                    "the source is written as a read community, with a "
+                    "`# review:` line that says so."
                 ),
                 severity="warn",
             ),

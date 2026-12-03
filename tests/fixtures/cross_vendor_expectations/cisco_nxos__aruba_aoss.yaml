@@ -383,7 +383,7 @@ per_field_expectation:
   # -- SNMP.  Top-level key omitted: the record survives (7 preserved /
   # 4 drifted) and only the v3 user list drops an attribute. --
 
-  "snmp.community":
+  "snmp.communities":
     disposition: good
     references: [nxos-aoss-surface]
 

@@ -304,7 +304,7 @@ def test_local_users_keep_role_and_hash_with_its_type_marker(tree) -> None:
 def test_snmp_v2c_and_v3_are_both_exercised(tree) -> None:
     snmp = tree.snmp
     assert snmp is not None
-    assert snmp.community == "public-ro"
+    assert snmp.trap_community == "public-ro"
     assert snmp.location == "DataCenter-1-RackB"
     assert snmp.contact == "netops@example.net"
     assert snmp.trap_hosts == ["192.0.2.50"]

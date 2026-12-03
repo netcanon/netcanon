@@ -1,6 +1,6 @@
 """An Aruba AOS-S line in column 0 that nothing translates is a row.
 
-The AOS-S parser reads a hostname, SNMP (the first community, the
+The AOS-S parser reads a hostname, SNMP (every community, the
 location and contact, a trap host named by an IPv4 address, SNMPv3
 users and their groups), the management plane (DNS, SNTP and NTP, the
 time, logging), the default gateway and static routes, RADIUS servers
@@ -13,7 +13,9 @@ Every other line in column 0 was in no output and no
 row: an AOS-S config's spanning tree, its authorised managers, its SSH
 and port-access settings, ``ip routing``, a second SNMP community, an
 SNMP host or a RADIUS server named by an IPv6 address were dropped in
-jobs that said ``completed``.
+jobs that said ``completed``.  (Every community is read since, or
+counted in the row of the ones its line says more of than the tree
+holds.)
 
 Now each kind of such line is a row of ``dropped_tier3_sections``
 (``aruba_aoss.parse._rows_for_what_no_reader_takes``): its command
@@ -32,9 +34,10 @@ or at a line in column 0 that the top reads or that enters another
 context -- and holds the rows to it: each line the list does not read
 is said by a row, and each row says a line the list does not read.  It
 is handed the parser with the rows taken out, with every line taken
-for another row's, with no line taken for another row's, with every
-community line read, with no context's flat body passed, and with
-``logging`` a word whose next word a row shows, and has to fail.
+for another row's, with no line taken for another row's, with the
+first community alone read, with a community read whatever its line
+says, with no context's flat body passed, and with ``logging`` a word
+whose next word a row shows, and has to fail.
 """
 
 from __future__ import annotations
@@ -108,8 +111,9 @@ def _a_line_of_the_top(words: list[str]) -> bool:
     the AOS-S grammar the parser takes.
 
     * ``hostname <name>``, every one (the last is the switch's).
-    * ``snmp-server community <name> ...`` (the first is read:
-      :func:`_unread_lines`), ``snmp-server location|contact <text>``,
+    * ``snmp-server community <name> ...`` (a community, or counted
+      in the row of the restricted ones: :func:`_communities_by_hand`),
+      ``snmp-server location|contact <text>``,
       ``snmp-server host <IPv4 address> ...``.
     * ``snmpv3 user <name> [auth <algorithm> <key>] [priv <algorithm>
       <key>]``; ``snmpv3 group <group> user <name> sec-model ver3``.
@@ -230,15 +234,13 @@ def _unread_lines(text: str) -> list[tuple[int, list[str]]]:
     """(number, words) of each line in column 0 of *text* that begins
     with a letter and that the lists above, :data:`SESSION` and the
     detector do not account for, and that no context holds: what
-    nothing translates.  Of the community lines the first with a value
-    is read.  A context's body ends at its ``exit`` (one of a context
+    nothing translates.  A context's body ends at its ``exit`` (one of a context
     nested in it first), an ``end``, or a line in column 0 that the top
     reads or that enters another context; the body of a context the
     top reads nothing of is held by it only where it is in column 0
     (where it is indented, the top passes its lines anyway)."""
     lines = aoss_parse.without_banner_bodies(text).splitlines()
     found = []
-    community_read = False
     stanza, depth = "", 0
     for index, line in enumerate(lines):
         stripped = line.strip()
@@ -264,12 +266,9 @@ def _unread_lines(text: str) -> list[tuple[int, list[str]]]:
             stanza, depth = "", 0
         if line[0].isspace() or not line[:1].isalpha():
             continue
-        if words[:2] == ["snmp-server", "community"] and len(words) >= 3 and not community_read:
-            community_read = True
-            continue
         if words[0] in SESSION or words == ["running", "configuration:"]:
             continue
-        if _a_line_of_the_top(words) and words[:2] != ["snmp-server", "community"]:
+        if _a_line_of_the_top(words):
             stanza = _opens_a_stanza(words)
             continue
         if not detect_tier3_sections_aoss(line):
@@ -297,6 +296,60 @@ def _says(row: str, words: list[str]) -> bool:
     return words[: len(shown)] == shown
 
 
+#: How the row that counts the restricted communities begins and ends.
+COMMUNITY_ROW = "snmp-server community: {count} community(ies) restricted to "
+_COMMUNITY_ROW_END = "; not translated"
+
+
+def _communities_by_hand(text: str) -> tuple[list[tuple[str, bool]], int]:
+    """The communities of *text*'s ``snmp-server community <name>
+    [operator | manager] [restricted | unrestricted]`` lines in column
+    0, each name once (without its quotes), in the order first stated,
+    with its access: read and set where the last line that says says
+    ``unrestricted``, read-only where it says ``restricted`` or none
+    says (HPE's default).  ``operator`` and ``manager`` name the MIB
+    view it reads, which the tree does not hold.  A line that says any
+    other word after the name is not one this list reads, and its name
+    is counted as left out, whatever another line says of it."""
+    access: dict[str, bool] = {}
+    restricted: set[str] = set()
+    for line in aoss_parse.without_banner_bodies(text).splitlines():
+        if line[:1].isspace():
+            continue
+        words = line.split()
+        if [w.lower() for w in words[:2]] != ["snmp-server", "community"] or len(words) < 3:
+            continue
+        name, rest = words[2].strip('"'), [w.lower() for w in words[3:]]
+        access.setdefault(name, False)
+        if rest[:1] in (["operator"], ["manager"]):
+            rest = rest[1:]
+        if rest == ["unrestricted"]:
+            access[name] = True
+        elif rest == ["restricted"]:
+            access[name] = False
+        elif rest:
+            restricted.add(name)
+    read = [(name, rw) for name, rw in access.items() if name not in restricted]
+    return read, len(restricted)
+
+
+def _check_the_communities(text: str) -> None:
+    """The tree holds each community the lines state and nothing else
+    of, with its access, and one row counts the others (none where
+    there are none)."""
+    tree = get_codec("aruba_aoss").parse(text)
+    read, restricted = _communities_by_hand(text)
+    held = [(c.community, c.read_write) for c in (tree.snmp.communities if tree.snmp else [])]
+    assert held == read
+    rows = [r for r in tree.dropped_tier3_sections if r.startswith("snmp-server community:")]
+    if restricted:
+        assert len(rows) == 1, rows
+        assert rows[0].startswith(COMMUNITY_ROW.format(count=restricted)), rows
+        assert rows[0].endswith(_COMMUNITY_ROW_END), rows
+    else:
+        assert rows == []
+
+
 def _rows_of_this_kind(tree_rows: list[str], text: str) -> list[str]:
     """The rows of *tree_rows* that the walk of the top level could
     have made: not a detector's, and not a row of a statement read and
@@ -314,6 +367,7 @@ def _check_every_unread_line_is_said(text: str) -> None:
     counted in the row for lines with no known command, and each such
     row says a line nothing translates."""
     tree = get_codec("aruba_aoss").parse(text)
+    _check_the_communities(text)
     rows = _rows_of_this_kind(tree.dropped_tier3_sections, text)
     named = [row for row in rows if not _COUNTS_UNKNOWN.search(row)]
     unread = _unread_lines(text)
@@ -418,7 +472,6 @@ CONFIG = (
 #: their own; the route of a form not read is said in a row of its own.
 CONFIG_ROWS = [
     "module",
-    "snmp-server community",
     "snmp-server host",
     "snmp-server enable",
     "snmpv3 enable",
@@ -511,14 +564,17 @@ def test_a_text_without_its_indentation_has_the_same_rows() -> None:
 
 def test_what_the_parser_reads_is_still_read() -> None:
     """The lines CONFIG's rows leave out are read as they were: the last
-    hostname, the first community, the location, the trap host named by
+    hostname, every community, the location, the trap host named by
     an IPv4 address, the SNMPv3 user whose form is read, the routes, the
     RADIUS server named by an IPv4 address, the accounts, the trunk and
     the VLANs."""
     tree = get_codec("aruba_aoss").parse(CONFIG)
     assert tree.hostname == "sw2"
     assert tree.snmp is not None
-    assert (tree.snmp.community, tree.snmp.location) == ("fakeCommunityA", "lab")
+    assert [(c.community, c.read_write) for c in tree.snmp.communities] == [
+        ("fakeCommunityA", False), ("fakeCommunityB", True),
+    ]
+    assert tree.snmp.location == "lab"
     assert tree.snmp.trap_hosts == ["192.0.2.162"]
     assert [u.name for u in tree.snmp.v3_users] == ["v3u"]
     assert [(r.destination, r.gateway) for r in tree.static_routes] == [
@@ -566,7 +622,6 @@ def test_a_row_shows_no_value() -> None:
     name, so ``no logging loghost`` is the row ``no logging``."""
     rows = get_codec("aruba_aoss").parse(VALUES).dropped_tier3_sections
     assert rows == [
-        "snmp-server community",
         "password",
         "radius-server host",
         "snmpv3 user",
@@ -579,24 +634,29 @@ def test_a_row_shows_no_value() -> None:
     _check_every_unread_line_is_said(VALUES)
 
 
-#: Two communities: the tree holds one, and the parser reads the first.
+#: Two communities, the second read and set; a third whose line says
+#: a word this parser does not read; a fourth that says nothing, which
+#: is read-only.
 TWO_COMMUNITIES = (
     'hostname "sw1"\n'
     'snmp-server community "fakeCommunityA" operator\n'
-    'snmp-server community "fakeCommunityB" operator\n'
+    'snmp-server community "fakeCommunityB" manager unrestricted\n'
+    'snmp-server community "fakeCommunityC" operator fakeword\n'
+    'snmp-server community "fakeCommunityD"\n'
 )
 
 
-def test_a_second_community_is_a_row() -> None:
-    """The tree holds one SNMP community, the first line of one the
-    parser reads: a second line is in no output, and a row says so --
-    one row, with no community in it."""
-    one = get_codec("aruba_aoss").parse(TWO_COMMUNITIES.rsplit("snmp", 1)[0])
-    assert one.snmp is not None and one.snmp.community == "fakeCommunityA"
-    assert one.dropped_tier3_sections == []
-    two = get_codec("aruba_aoss").parse(TWO_COMMUNITIES)
-    assert two.snmp is not None and two.snmp.community == "fakeCommunityA"
-    assert two.dropped_tier3_sections == ["snmp-server community"]
+def test_a_second_community_is_read() -> None:
+    """Every community line is read, each with its access, and one whose
+    line says more than this parser reads is counted in a row that
+    shows no community."""
+    tree = get_codec("aruba_aoss").parse(TWO_COMMUNITIES)
+    assert tree.snmp is not None
+    assert [(c.community, c.read_write) for c in tree.snmp.communities] == [
+        ("fakeCommunityA", False), ("fakeCommunityB", True), ("fakeCommunityD", False),
+    ]
+    assert "snmp-server community" not in tree.dropped_tier3_sections
+    assert not [row for row in tree.dropped_tier3_sections if "fake" in row.lower()]
     _check_every_unread_line_is_said(TWO_COMMUNITIES)
 
 
@@ -684,8 +744,10 @@ def test_a_job_says_the_rows() -> None:
     assert job.rendered, job.error
     for row in CONFIG_ROWS:
         assert row in job.dropped_tier3_sections, row
-    for value in ("fakeCommunityB", "2001:db8::162", "2001:db8::50", "rapid-pvst", "authorized-managers"):
+    for value in ("2001:db8::162", "2001:db8::50", "rapid-pvst", "authorized-managers"):
         assert value not in job.rendered, value
+    # Every community is read, and is in it.
+    assert "fakeCommunityB" in job.rendered
 
 
 def test_the_row_that_counts_lines_is_known_by_its_form() -> None:
@@ -749,16 +811,26 @@ def test_the_check_fails_with_no_line_taken_for_another_rows(
         _check_every_unread_line_is_said(CONFIG)
 
 
-def test_the_check_fails_with_every_community_read(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Were every community line read, nothing would say the second,
-    which the tree does not hold: the check sees it."""
-    rows = aoss_parse._rows_for_what_no_reader_takes
-    monkeypatch.setattr(
-        aoss_parse, "_rows_for_what_no_reader_takes",
-        lambda lines, unread: rows(
-            lines, [n for n in unread if not lines[n].startswith("snmp-server community")],
-        ),
-    )
+def test_the_check_fails_for_a_reader_of_the_first_community_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Were the first community read and no other, the others would be
+    in no output and no row: the check sees it."""
+
+    class FirstAlone(aoss_parse.Communities):
+        def read(self):  # type: ignore[no-untyped-def]
+            return super().read()[:1]
+
+    monkeypatch.setattr(aoss_parse, "Communities", FirstAlone)
+    with pytest.raises(AssertionError):
+        _check_every_unread_line_is_said(TWO_COMMUNITIES)
+
+
+def test_the_check_fails_for_a_reader_of_any_word(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Were a community read whatever its line says, one whose line
+    says a word this parser does not know would be read as read-only:
+    the check sees it."""
+    monkeypatch.setattr(aoss_parse, "community_access", lambda words, ro, rw: (False, ""))
     with pytest.raises(AssertionError):
         _check_every_unread_line_is_said(TWO_COMMUNITIES)
 

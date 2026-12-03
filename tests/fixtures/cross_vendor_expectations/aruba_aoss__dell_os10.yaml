@@ -327,7 +327,7 @@ per_field_expectation:
       nothing is claimed lost.
     references: [aoss-os10-surface]
 
-  snmp.community:
+  snmp.communities:
     disposition: good
     note: >
       Preserved on 6 of 7 cells; no cell drifts. Both codecs model

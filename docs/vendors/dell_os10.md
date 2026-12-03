@@ -67,8 +67,10 @@ translatable with caveats:
 
 - LAGs (`interface port-channel N`, reconciled with cross-vendor names
   like `Port-channel<N>` / `ae<N>` / `lag N`)
-- SNMP v2c (community / location / contact / trap host) and v3 USM users.
-  A trap host is written with the community the tree holds; with
+- SNMP v2c (communities / location / contact / trap host) and v3 USM
+  users.  A community is `ro` or `rw`, as OS10 requires; a line
+  that states neither, or names an ACL, is left out, with a row.
+  A trap host is written with the first community the tree holds; with
   none, it is a `review:` line.  Up to 0.7.7 such a host was
   written `public` under a review line, and a `traps version 3 ...
   <user>` host was read as a v2c host -- from OS10 to OS10 it came

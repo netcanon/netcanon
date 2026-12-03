@@ -1250,6 +1250,79 @@ interface GigabitEthernet1/0/1
         assert resp.status_code == 200
         assert resp.json()["source_snmp_community"] == ""
 
+    def test_every_source_community_is_listed(self, client):
+        """A source of two communities lists both, in its order, and
+        ``source_snmp_community`` stays as the first."""
+        cfg = (
+            "hostname CoreSw01\n!\n"
+            "snmp-server community zzro RO\n"
+            "snmp-server community zzrw RW\n!\n"
+        )
+        resp = client.post(
+            "/api/v1/migration/plan",
+            json={
+                "source": "cisco_iosxe_cli",
+                "target": "arista_eos",
+                "raw_text": cfg,
+                "snmp_community_rename_map": {},
+            },
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["source_snmp_communities"] == ["zzro", "zzrw"]
+        assert body["source_snmp_community"] == "zzro"
+        rendered = body["rendered"] or ""
+        assert "snmp-server community zzro ro" in rendered
+        assert "snmp-server community zzrw rw" in rendered
+
+    def test_a_rename_of_the_second_community_keeps_its_access(self, client):
+        cfg = (
+            "hostname CoreSw01\n!\n"
+            "snmp-server community zzro RO\n"
+            "snmp-server community zzrw RW\n!\n"
+        )
+        resp = client.post(
+            "/api/v1/migration/plan",
+            json={
+                "source": "cisco_iosxe_cli",
+                "target": "arista_eos",
+                "raw_text": cfg,
+                "snmp_community_rename_map": {"zzrw": "zznew"},
+            },
+        )
+        assert resp.status_code == 200
+        rendered = resp.json()["rendered"] or ""
+        assert "snmp-server community zzro ro" in rendered
+        assert "snmp-server community zznew rw" in rendered
+        assert "zzrw" not in rendered
+
+    def test_a_rename_onto_another_community_is_refused(self, client):
+        """Two communities on one string would be one community with
+        one access: the rewrite is skipped and the job says so."""
+        cfg = (
+            "hostname CoreSw01\n!\n"
+            "snmp-server community zzro RO\n"
+            "snmp-server community zzrw RW\n!\n"
+        )
+        resp = client.post(
+            "/api/v1/migration/plan",
+            json={
+                "source": "cisco_iosxe_cli",
+                "target": "arista_eos",
+                "raw_text": cfg,
+                "snmp_community_rename_map": {"zzrw": "zzro"},
+            },
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        rendered = body["rendered"] or ""
+        assert "snmp-server community zzro ro" in rendered
+        assert "snmp-server community zzrw rw" in rendered
+        assert any(
+            "would give two communities one string" in w
+            for w in body["warnings"]
+        ), body["warnings"]
+
     def test_source_snmp_community_captured_before_rename(self, client):
         """Pre-mutation snapshot: the rename modal still sees the
         original community after the pipeline rewrites it."""

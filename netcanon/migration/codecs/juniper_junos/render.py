@@ -1204,12 +1204,14 @@ def render_intent(tree: Any) -> str:  # noqa: C901
 
     # --- snmp ---
     if tree.snmp is not None:
-        if tree.snmp.community:
+        for c in tree.snmp.communities:
+            access = "read-write" if c.read_write else "read-only"
             out.append(
                 f"set snmp community "
-                f"{_quote_if_needed(tree.snmp.community)} "
-                f"authorization read-only"
+                f"{_quote_if_needed(c.community)} "
+                f"authorization {access}"
             )
+        trap_community = tree.snmp.trap_community
         if tree.snmp.location:
             out.append(
                 f"set snmp location {_quote_always(tree.snmp.location)}"
@@ -1221,18 +1223,18 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # A trap group's NAME is the community its v1 / v2c traps are
         # sent with (Juniper, "SNMP Traps").  Up to 0.7.7 every host
         # went into a group called `targets`, a community nobody
-        # wrote.  The group is named by the tree's community, which
-        # every other target sends its traps with; where the tree
-        # holds none, the host is a review line (`no_trap_community`).
+        # wrote.  The group is named by the tree's first community,
+        # which every other target sends its traps with; where the tree
+        # holds none, the host is a comment line (`no_trap_community`).
         for host in tree.snmp.trap_hosts:
-            if not tree.snmp.community:
+            if not trap_community:
                 out.append(no_trap_community(
                     "#", f"set snmp trap-group <community> targets {host}",
                 ))
                 continue
             out.append(
                 f"set snmp trap-group "
-                f"{_quote_if_needed(tree.snmp.community)} targets {host}"
+                f"{_quote_if_needed(trap_community)} targets {host}"
             )
         # SNMPv3 users — emit USM (auth / priv keys) lines then
         # VACM (group binding).  Inverse mappings of

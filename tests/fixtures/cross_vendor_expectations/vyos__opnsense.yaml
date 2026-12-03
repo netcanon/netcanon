@@ -371,16 +371,17 @@ per_field_expectation:
   # `v3_users`.  The four `good` entries below and the one `unsupported` are
   # separate measurements on the same block, not one finding restated.
 
-  "snmp.community":
-    disposition: good
-    note: >
-      Preserved on all 4 cells that populate an SNMP block — `ro`, `public`
-      and `FAKEPUBLIC` all survive, as does the empty community on the cell
-      that sets only location/contact.  Both matrices declare
-      `/snmp/community` supported.
-      Worth saying out loud even though it is not a fidelity loss: a
-      community string is a shared secret in transit, and it crosses this
-      pair verbatim.  Rotate it on the target rather than inheriting it.
+  "snmp.communities":
+    disposition: lossy
+    reason: >
+      OPNsense's `<snmpd>` holds one community, a read community
+      (`<rocommunity>`).  The first VyOS community is written
+      there, read-only even where it may write (`authorization rw`), and each
+      further one is counted in a comment, not written.  One committed input states a read-only and a read-write community.
+      Pinned by `tests/unit/migration/test_snmp_communities.py`.
+      A community string is a shared secret in transit, and the one
+      written crosses this pair verbatim: rotate it on the target
+      rather than inheriting it.
     references: [vyos-opnsense-surface]
 
   "snmp.location":

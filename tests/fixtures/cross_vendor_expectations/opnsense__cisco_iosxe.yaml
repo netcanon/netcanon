@@ -429,7 +429,7 @@ per_field_expectation:
   snmp:
     disposition: unsupported
     reason: >
-      OPNsense source populates intent.snmp.community / location /
+      OPNsense source populates intent.snmp.communities / location /
       contact / trap_hosts from `<snmpd>` (v1/v2c surface).
       cisco_iosxe target render emits NO `<snmp>` element
       regardless of what the canonical tree carries.  Render-side
@@ -439,7 +439,7 @@ per_field_expectation:
       lives in plugin's snmpd.conf, not config.xml).
     references: [oc-system, cisco-snmp-yang, opnsense-snmp]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: unsupported
     reason: Render-side wire-up gap. Same as `snmp` above.
     references: [opnsense-snmp]

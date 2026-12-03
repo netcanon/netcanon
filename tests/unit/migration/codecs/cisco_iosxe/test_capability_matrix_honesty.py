@@ -51,6 +51,7 @@ from netcanon.migration.canonical.intent import (
     CanonicalRADIUSServer,
     CanonicalRoutingInstance,
     CanonicalSNMP,
+    CanonicalSNMPCommunity,
     CanonicalSNMPv3User,
     CanonicalStaticRoute,
     CanonicalVlan,
@@ -128,7 +129,7 @@ def _populate_kitchen_sink_intent() -> CanonicalIntent:
             ),
         ],
         snmp=CanonicalSNMP(
-            community="readonly-guard",
+            communities=[CanonicalSNMPCommunity(community="readonly-guard")],
             location="lab",
             contact="netops@example.test",
             trap_hosts=["10.255.0.10"],

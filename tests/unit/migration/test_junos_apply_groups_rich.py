@@ -72,7 +72,7 @@ class TestSyntheticGroupInheritance:
         )
         intent = JunosCodec().parse(raw)
         assert intent.snmp is not None
-        assert intent.snmp.community == "public"
+        assert intent.snmp.trap_community == "public"
 
     def test_ntp_server_from_group(self):
         raw = (
@@ -190,7 +190,7 @@ class TestKsatorFixturesRichInheritance:
         assert intent.hostname == "QFX5100-183"
         assert any(u.name == "lab" for u in intent.local_users)
         assert intent.snmp is not None
-        assert intent.snmp.community == "public"
+        assert intent.snmp.trap_community == "public"
         # 4 static routes from `set groups POC_Lab routing-options
         # static route ...` blocks.
         assert len(intent.static_routes) == 4
@@ -339,7 +339,7 @@ class TestApplyGroupsRenderPreservation:
         assert first.group_content == second.group_content
         assert first.ntp_servers == second.ntp_servers == ["10.0.0.1"]
         assert len(first.static_routes) == len(second.static_routes) == 1
-        assert first.snmp.community == second.snmp.community == "public"
+        assert first.snmp.trap_community == second.snmp.trap_community == "public"
 
     def test_multi_word_quoted_body_roundtrips(self):
         """Multi-word quoted values (like banner messages) must

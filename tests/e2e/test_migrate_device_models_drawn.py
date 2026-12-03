@@ -1544,8 +1544,8 @@ class TestWhatApplySendsForEveryFieldItOwns:
             ("local-users", "migrate-rename-local-user-override-netops",
              "migrate-rename-local-user-row-netops", "netadmin",
              "local_user_rename_map", {"netops": "netadmin"}),
-            ("snmp", "migrate-rename-snmp-community-override",
-             "migrate-rename-snmp-community-row", "fakeOtherCommunity",
+            ("snmp", "migrate-rename-snmp-community-override-0",
+             "migrate-rename-snmp-community-row-0", "fakeOtherCommunity",
              "snmp_community_rename_map", {"fakeCommunity": "fakeOtherCommunity"}),
             ("snmpv3", "migrate-rename-snmpv3-user-override-opsuser",
              "migrate-rename-snmpv3-user-row-opsuser", "opsuser2",
@@ -3441,7 +3441,7 @@ class TestTheOtherPanesCanBeTypedIn:
         [
             ("local-users", "migrate-rename-local-user-override-netops", "netadmin9",
              "local_user_rename_map", {"netops": "netadmin9"}),
-            ("snmp", "migrate-rename-snmp-community-override", "private9",
+            ("snmp", "migrate-rename-snmp-community-override-0", "private9",
              "snmp_community_rename_map", {"fakeCommunity": "private9"}),
             ("snmpv3", "migrate-rename-snmpv3-user-override-opsuser", "opsuser9",
              "snmpv3_user_rename_map", {"opsuser": "opsuser9"}),
@@ -4083,7 +4083,7 @@ class TestTheKeyboardReachesIt:
         [
             ("ports", "migrate-rename-drop-GigabitEthernet1/0/1"),
             ("local-users", "migrate-rename-local-user-drop-netops"),
-            ("snmp", "migrate-rename-snmp-community-drop"),
+            ("snmp", "migrate-rename-snmp-community-drop-0"),
             ("snmpv3", "migrate-rename-snmpv3-user-drop-opsuser"),
         ],
     )

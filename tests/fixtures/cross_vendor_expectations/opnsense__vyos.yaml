@@ -469,7 +469,7 @@ per_field_expectation:
   # `/snmp/community`, `/snmp/location` and `/snmp/contact` supported and
   # all three round-trip on every cell that sets them.
 
-  "snmp.community":
+  "snmp.communities":
     disposition: good
     note: >
       The community string is preserved on all 3 cells that carry an SNMP
@@ -479,10 +479,9 @@ per_field_expectation:
       described rather than quoted: an SNMPv2c community IS the
       authentication token, and a document that reproduces the token it
       describes defeats its own redaction.
-      Note the authorization mode is synthesised as `ro` on render rather
-      than carried — the canonical model has no per-community access mode
-      to lose, so this is not recorded as a loss, but a read-write
-      community will arrive read-only.
+      OPNsense's `<snmpd>` holds one read community (`<rocommunity>`),
+      so the community arrives as `authorization ro`, which is what it
+      was.
     references: [opnsense-vyos-surface]
 
   "snmp.location":

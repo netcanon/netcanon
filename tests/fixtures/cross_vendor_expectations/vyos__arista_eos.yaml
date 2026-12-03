@@ -415,17 +415,15 @@ per_field_expectation:
   # 4 of 13 cells produce an SNMP block.  The four scalar keys below are
   # preserved on all 4; the USM surface is not.
 
-  "snmp.community":
+  "snmp.communities":
     disposition: good
     note: >
       Preserved on all 4 cells that produce an SNMP block, rendered as
       `snmp-server community <name> ro` and re-parsed intact.  Both matrices
       declare `/snmp/community` supported.
-      One source-side limit worth knowing, since it is not this pair's fault
-      and will not show as drift: `CanonicalSNMP` holds a SINGLE community,
-      so a VyOS config with several (`metasploit-vyos-config.conf` declares
-      both a read-only and a read-write one) loses the extras at PARSE, before
-      the target is involved.
+      Each community crosses with its access (`authorization rw` -> `rw`).
+      Up to 0.8.1 the tree held one community, and a VyOS config with a
+      read-only and a read-write one lost the second at parse.
     references: [vyos-arista-surface]
 
   "snmp.location":

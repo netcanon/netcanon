@@ -834,8 +834,9 @@ def actual_disposition(
       look up directly.
     * ``interfaces[].name``, ``vlans[].id`` — list sub-field; look up
       the parent then drill into per-record drift drill-down.
-    * ``snmp.community`` — dict sub-field; look up the parent then
-      compare the attribute on the source/target snapshots.
+    * ``snmp.communities``, ``snmp.location`` — dict sub-field; look
+      up the parent then compare the attribute on the source/target
+      snapshots.
 
     Returns ``(disposition, drift_detail)`` where drift_detail is the
     raw Phase 1 record (or a sub-field slice of it) when drifted, or
@@ -845,7 +846,7 @@ def actual_disposition(
     — but we fail open rather than crash).
     """
     # Form: "interfaces[].name" — list sub-field.  Checked BEFORE the
-    # "snmp.community" dot-split because list-subfield keys also contain
+    # "snmp.location" dot-split because list-subfield keys also contain
     # a dot ("[].").
     if yaml_field_key.endswith("[]") or "[]." in yaml_field_key:
         if "[]." in yaml_field_key:

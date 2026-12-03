@@ -663,20 +663,23 @@ def _render_service(snmp, source_vendor: str = "") -> list[str]:
     """Render the top-level ``service { snmp { ... } }`` block.
 
     Returns ``[]`` when there is no SNMP configuration so the caller
-    omits the enclosing ``service { }`` block entirely.  The v1/v2c
-    community is rendered read-only (``authorization ro``) — the
-    canonical model carries only the community string, not the ro/rw
-    flag.
+    omits the enclosing ``service { }`` block entirely.  Each v1/v2c
+    community is a block of its own, ``authorization ro`` or ``rw`` as
+    the tree says (VyOS, SNMP).
     """
     if snmp is None:
         return []
     body: list[str] = []
-    if splits(snmp.community):
-        # A community is a tag node, one word.
-        body.append("        " + _review(left_out("an SNMP community", "VyOS")))
-    elif snmp.community:
-        body.append(f"        community {snmp.community} {{")
-        body.append("            authorization ro")
+    for c in snmp.communities:
+        if splits(c.community):
+            # A community is a tag node, one word.
+            body.append(
+                "        " + _review(left_out("an SNMP community", "VyOS")),
+            )
+            continue
+        access = "rw" if c.read_write else "ro"
+        body.append(f"        community {c.community} {{")
+        body.append(f"            authorization {access}")
         body.append("        }")
     if snmp.contact:
         body.append(f"        contact {_q(snmp.contact)}")

@@ -433,21 +433,29 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
     lines: list[str] = []
     # A community is one word: `snmp-server community public rw` is a
     # READ-WRITE community `public`.  One that holds white space is left
-    # out, with every trap host that would carry it.
-    community_splits = splits(snmp.community)
-    if community_splits:
-        lines.append("! " + left_out("an SNMP community", "Cisco NX-OS"))
-    elif snmp.community:
-        lines.append(f"snmp-server community {snmp.community}")
+    # out, with every trap host that would carry it.  A read-only
+    # community is the default (role ``network-operator``); a read-write
+    # one is given the role the switch prints for ``rw``.
+    for c in snmp.communities:
+        if splits(c.community):
+            lines.append("! " + left_out("an SNMP community", "Cisco NX-OS"))
+        elif c.read_write:
+            lines.append(
+                f"snmp-server community {c.community} group network-admin",
+            )
+        else:
+            lines.append(f"snmp-server community {c.community}")
+    trap_community = snmp.trap_community
+    community_splits = splits(trap_community)
     if snmp.location:
         lines.append(f"snmp-server location {snmp.location}")
     if snmp.contact:
         lines.append(f"snmp-server contact {snmp.contact}")
     # NX-OS needs `traps version 2c <community>`; a bare
     # `snmp-server host <ip>` is rejected AND silently discarded
-    # snmp.community.  Authentic corpus form:
+    # the community.  Authentic corpus form:
     # `snmp-server host 10.1.1.1 traps version 2c networktocode`.
-    # Where the tree holds no community the host is a review line:
+    # Where the tree holds no community the host is a comment line:
     # none is invented (`no_trap_community`).
     for host in snmp.trap_hosts:
         if community_splits:
@@ -455,11 +463,11 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
                 "! " + left_out(f"snmp-server host {host}", "Cisco NX-OS")
             )
             continue
-        if not snmp.community:
+        if not trap_community:
             lines.append(no_trap_community("!", f"snmp-server host {host}"))
             continue
         lines.append(
-            f"snmp-server host {host} traps version 2c {snmp.community}"
+            f"snmp-server host {host} traps version 2c {trap_community}"
         )
     for user in snmp.v3_users:
         # ⚠️ An SNMPv3 USM key is localised against the agent's OWN engine ID.

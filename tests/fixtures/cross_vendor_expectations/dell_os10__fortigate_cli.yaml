@@ -330,14 +330,17 @@ per_field_expectation:
       sides empty on 0.
     references: [os10-fortigate-surface]
 
-  snmp.community:
-    disposition: good
-    note: >
-      FortiOS carries the OS10 community as a `config system snmp
-      community` record of that name (the tree holds its name, not its
-      access).  Up to 0.7.7 a tree with trap hosts and no community was
-      given a `public` record, the only loss this pair showed; no
-      community is made up now (`no_trap_community`).
+  snmp.communities:
+    disposition: lossy
+    reason: >
+      FortiOS SNMP is read-only.  Every OS10 community crosses as
+      a `config system snmp community` record of its own name, and one
+      that may write (`rw`) is written read-only, with a comment
+      line saying so.  No committed input shows it.  Pinned by
+      `tests/unit/migration/test_snmp_communities.py`.
+      Up to 0.7.7 a tree with trap hosts and no community was given a
+      `public` record; no community is made up now
+      (`no_trap_community`).
     references: [os10-fortigate-surface]
 
   snmp.contact:

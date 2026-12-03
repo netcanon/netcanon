@@ -360,7 +360,7 @@ per_field_expectation:
 
   # -- SNMP.  Sub-field keys; nothing under this parent drifts. --
 
-  "snmp.community":
+  "snmp.communities":
     disposition: good
     references: [aoss-nxos-surface]
 

@@ -243,6 +243,8 @@ class CiscoNXOSCodec(CodecBase):
             "/lags/lag/mode",
             # SNMP (Phase 2b) — v2c community + v3 USM
             "/snmp/community",
+            "/snmp/community/read-write",
+            "/snmp/community/more-than-one",
             "/snmp/location",
             "/snmp/contact",
             "/snmp/trap-host",

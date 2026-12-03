@@ -32,7 +32,7 @@ Field-typed rules (counter-per-session):
   ``ENC ...`` form preserved; Cisco type-7 hex preserved; every crypt(3)
   ``$id$`` and bcrypt ``$2y$`` shape preserved; AOS-CX ``AQB`` ciphertext
   preserved; a parser's tag such as ``arista:sha512:`` or ``5 `` kept)
-* ``CanonicalSNMP.community`` → ``public_redacted_N``
+* each ``CanonicalSNMPCommunity.community`` → ``public_redacted_N``
 * ``CanonicalSNMP.contact`` → ``<contact redacted>`` (operator PII —
   email / name)
 * ``CanonicalSNMP.location`` → ``<location redacted>`` (operator PII —
@@ -657,15 +657,17 @@ def sanitize_intent(  # noqa: C901
 
     # ---- SNMP (community + v3 passphrases) ----
     if sanitized.snmp:
-        if sanitized.snmp.community:
-            new_value = table.redact_community(sanitized.snmp.community)
+        for index, community in enumerate(sanitized.snmp.communities):
+            if not community.community:
+                continue
+            new_value = table.redact_community(community.community)
             subs.append(Substitution(
                 category="snmp-community",
-                field="snmp.community",
-                original=sanitized.snmp.community,
+                field=f"snmp.communities[{index}].community",
+                original=community.community,
                 redacted=new_value,
             ))
-            sanitized.snmp.community = new_value
+            community.community = new_value
 
         # R-16 / CF-04: SNMP contact + location are operator PII.
         # ``contact`` commonly carries an email / name
@@ -1036,7 +1038,7 @@ def sanitize_intent(  # noqa: C901
     # Junos renderer re-emits them byte-for-byte — so a password hash,
     # SNMP community, or username placed INSIDE an apply-group bypasses
     # every field-typed redaction above and round-trips unredacted.  The
-    # flattened canonical surfaces (local_users, snmp.community, ...) are
+    # flattened canonical surfaces (local_users, snmp.communities, ...) are
     # already redacted, so dropping the verbatim group bodies loses no
     # *modelled* intent; strip fail-closed like raw_sections rather than
     # re-parsing arbitrary group bodies (same defense-in-depth posture).

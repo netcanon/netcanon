@@ -48,8 +48,12 @@ IPv4 Distributed Anycast Gateway.
 translatable with caveats:
 
 - SNMP v2c community + v3 USM (community, location, contact,
-  trap-hosts, v3 users with auth + priv).  A trap host is written
-  with the community the tree holds; with none, it is a `review:`
+  trap-hosts, v3 users with auth + priv).  Every community is read:
+  `rw` or `group network-admin` writes, `ro` or `group
+  network-operator` reads (read-only where the line says nothing);
+  one with another group or an ACL is left out, with a row.  A trap
+  host is written with the first community the tree holds; with
+  none, it is a `review:`
   line.
   Up to 0.7.7 such a host was written `public` under a review
   line, and a host line that sends SNMPv3 notifications
@@ -246,8 +250,8 @@ gateway, which Cisco's VXLAN BGP EVPN design guide configures with no
 That includes the forms of a command the parser reads only in one
 form or only once: a `logging` or `ip name-server` line that names no
 address, a `vlan configuration` line, an `snmp-server user` line with
-no `auth`, a second `hostname` or `switchname`, `ip domain-name`, `snmp-server
-community`, `location` or `contact` line, and a second line of a local
+no `auth`, a second `hostname` or `switchname`, `ip domain-name`,
+`location` or `contact` line, and a second line of a local
 user's name (`username <name> sshkey ...`; the tree holds one line of
 each).  The renderer writes its own `vdc`, `line` and `boot` lines,
 which are not the source's, so their rows are on an NX-OS job onto

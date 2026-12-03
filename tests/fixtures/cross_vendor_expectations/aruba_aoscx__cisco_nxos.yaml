@@ -411,7 +411,7 @@ per_field_expectation:
       Rebuild DHCP scopes outside this migration.
     references: [aoscx-nxos-surface]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: good
     note: >
       Preserved on all 4 cells that populate SNMP.  Only the synthetic kitchen

@@ -1293,7 +1293,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
 
     # --- system snmp (Tier 2) ---
     if tree.snmp is not None and (
-        tree.snmp.community or tree.snmp.location
+        tree.snmp.communities or tree.snmp.location
         or tree.snmp.contact or tree.snmp.trap_hosts
         or tree.snmp.v3_users
     ):
@@ -1314,21 +1314,33 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # (``query-v1-status`` / ``query-v2c-status`` are ``enable`` by
         # default), so a ``public`` record made up for them is a read
         # credential the source never had (`no_trap_community`).
-        if not tree.snmp.community:
+        #
+        # Each community is a record of its own, the trap hosts under
+        # the first.  FortiOS SNMP is read-only, so a community the source
+        # let write is written read-only, with a comment line.
+        if not tree.snmp.communities:
             for host in tree.snmp.trap_hosts:
                 out.append(no_trap_community("#", f"snmp trap host {host}"))
         else:
             out.append("config system snmp community")
-            out.append("    edit 1")
-            out.append(f'        set name "{_esc(tree.snmp.community)}"')
-            if tree.snmp.trap_hosts:
-                out.append("        config hosts")
-                for idx, host in enumerate(tree.snmp.trap_hosts, start=1):
-                    out.append(f"            edit {idx}")
-                    out.append(f'                set ip "{host} 255.255.255.255"')
-                    out.append("            next")
-                out.append("        end")
-            out.append("    next")
+            for number, c in enumerate(tree.snmp.communities, start=1):
+                out.append(f"    edit {number}")
+                out.append(f'        set name "{_esc(c.community)}"')
+                if c.read_write:
+                    out.append("        # review: " + review(
+                        "a read-write SNMP community on the source; "
+                        "FortiOS SNMP is read-only, so it is written "
+                        "read-only",
+                        f"snmp community {number}",
+                    ))
+                if number == 1 and tree.snmp.trap_hosts:
+                    out.append("        config hosts")
+                    for idx, host in enumerate(tree.snmp.trap_hosts, start=1):
+                        out.append(f"            edit {idx}")
+                        out.append(f'                set ip "{host} 255.255.255.255"')
+                        out.append("            next")
+                    out.append("        end")
+                out.append("    next")
             out.append("end")
         # SNMPv3 users.  security-level derives from auth/priv
         # presence (noAuthNoPriv / auth-no-priv / auth-priv — the

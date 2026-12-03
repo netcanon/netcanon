@@ -329,7 +329,7 @@ per_field_expectation:
       this surface.
     references: [junos-os10-surface]
 
-  snmp.community:
+  snmp.communities:
     disposition: good
     note: >
       Preserved on 6 of 11 cells; no cell drifts. Both codecs model

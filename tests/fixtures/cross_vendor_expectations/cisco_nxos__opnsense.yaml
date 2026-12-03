@@ -510,13 +510,14 @@ per_field_expectation:
 
   # -- Management plane --
 
-  "snmp.community":
-    disposition: good
-    note: >
-      Preserved verbatim on both cells that carry a v1/v2c community
-      (`<snmpd>/<rocommunity>`).  Note the RW/RO distinction: OPNsense's
-      `<rocommunity>` is read-only, so an NX-OS community configured `rw`
-      arrives read-only on the target.
+  "snmp.communities":
+    disposition: lossy
+    reason: >
+      OPNsense's `<snmpd>` holds one community, a read community
+      (`<rocommunity>`).  The first NX-OS community is written
+      there, read-only even where it may write (`group network-admin`), and each
+      further one is counted in a comment, not written.  One committed input shows it.
+      Pinned by `tests/unit/migration/test_snmp_communities.py`.
     references: [nxos-opnsense-surface]
 
   "snmp.location":

@@ -399,14 +399,13 @@ per_field_expectation:
     note: >
       The cisco_iosxe parser doesn't walk SNMP XML.  `intent.snmp`
       is None after parse.  FortiGate render emits no SNMP stanzas
-      regardless.  Flips to lossy once wired (multi-community
-      collapse: FortiGate's edit-table can carry multiple community
-      strings but canonical holds a single scalar; vendor-specific
-      engineID-salting on v3 passphrases requires re-keying on
-      target).
+      regardless.  Flips to lossy once wired (FortiOS SNMP is
+      read-only, so a read-write community is written read-only;
+      vendor-specific engineID-salting on v3 passphrases requires
+      re-keying on target).
     references: [snmp_render_gap]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: not_applicable
     note: Parse-side wire-up gap. Same as `snmp` above.
     references: [snmp_render_gap]

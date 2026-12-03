@@ -294,7 +294,7 @@ per_field_expectation:
       nothing is claimed lost.
     references: [iosxe-nc-os10-surface]
 
-  snmp.community:
+  snmp.communities:
     disposition: not_applicable
     note: >
       Measured empty on both sides of all 1 cells: Cisco IOS-XE

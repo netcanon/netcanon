@@ -622,6 +622,24 @@ def test_expectation_yaml_coverage_not_reduced(mesh_and_recon, baseline):
 # re-measure found fifteen entries with slack, each by one, left by earlier
 # changes, and lowered them to what they observe; fortigate_cli__aruba_aoss
 # observes none and is no longer listed.
+#
+# Raised for ``snmp.communities`` when the tree began to hold every SNMP
+# community with its access, where it had held one string:
+# aruba_aoscx__fortigate_cli (0 to 1), aruba_aoscx__opnsense (0 to 1),
+# dell_os10__fortigate_cli (0 to 1) and dell_os10__opnsense (1 to 2).
+# FortiOS SNMP is read-only, so a community that may write is written
+# read-only; OPNsense takes one read community, so the first is written and
+# the rest are counted in a comment.  The loss is real and pinned by
+# ``tests/unit/migration/test_snmp_communities.py``; no committed AOS-CX or
+# OS10 input states a read-write community or a second one, and the YAML
+# reasons say so.  The same declaration on the NX-OS, Junos and VyOS pairs
+# is observed and moves nothing.  Lowered in the same change:
+# cisco_iosxe_cli__arista_eos (2 to 1) and cisco_iosxe_cli__aruba_aoss (1 to
+# 0, no longer listed), whose ``snmp`` loss is now observed -- a committed
+# input that restricts every community it states holds none, so each of its
+# trap hosts is a comment line, not a host; and fortigate_cli__juniper_junos
+# (4 to 3), whose ``snmp.communities`` is no longer declared lost, the
+# FortiGate parser reading every community.
 # ---------------------------------------------------------------------------
 
 _UNEVIDENCED_BASELINE: dict[str, int] = {
@@ -632,6 +650,8 @@ _UNEVIDENCED_BASELINE: dict[str, int] = {
     "arista_eos__juniper_junos": 4,
     "arista_eos__mikrotik_routeros": 1,
     "arista_eos__opnsense": 4,
+    "aruba_aoscx__fortigate_cli": 1,
+    "aruba_aoscx__opnsense": 1,
     "aruba_aoss__arista_eos": 2,
     "aruba_aoss__cisco_iosxe": 2,
     "aruba_aoss__cisco_iosxe_cli": 2,
@@ -643,19 +663,19 @@ _UNEVIDENCED_BASELINE: dict[str, int] = {
     "cisco_iosxe__cisco_iosxe_cli": 1,
     "cisco_iosxe__fortigate_cli": 1,
     "cisco_iosxe__juniper_junos": 1,
-    "cisco_iosxe_cli__arista_eos": 2,
-    "cisco_iosxe_cli__aruba_aoss": 1,
+    "cisco_iosxe_cli__arista_eos": 1,
     "cisco_iosxe_cli__cisco_iosxe": 1,
     "cisco_iosxe_cli__cisco_nxos": 1,
     "cisco_iosxe_cli__fortigate_cli": 3,
     "cisco_iosxe_cli__juniper_junos": 4,
     "cisco_iosxe_cli__mikrotik_routeros": 2,
     "cisco_iosxe_cli__opnsense": 5,
-    "dell_os10__opnsense": 1,
+    "dell_os10__fortigate_cli": 1,
+    "dell_os10__opnsense": 2,
     "fortigate_cli__arista_eos": 1,
     "fortigate_cli__cisco_iosxe": 2,
     "fortigate_cli__cisco_iosxe_cli": 1,
-    "fortigate_cli__juniper_junos": 4,
+    "fortigate_cli__juniper_junos": 3,
     "fortigate_cli__mikrotik_routeros": 3,
     "fortigate_cli__opnsense": 4,
     "juniper_junos__arista_eos": 2,

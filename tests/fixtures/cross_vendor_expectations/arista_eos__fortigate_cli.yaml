@@ -289,10 +289,9 @@ per_field_expectation:
     disposition: lossy
     reason: >
       v1/v2c surface (community / location / contact / trap_hosts)
-      round-trips cleanly with one caveat: FortiGate's edit-table
-      can carry multiple community strings but canonical holds a
-      single scalar.  Arista source typically has only one
-      community so this isn't a practical loss in this direction.
+      round-trips cleanly with one caveat: every community crosses
+      as a record of its own, but FortiOS SNMP is read-only, so an
+      Arista ``rw`` community is written read-only.
       v3 USM round-trips username / group / protocol enum but
       auth/priv passphrases are NOT cross-compatible — Arista
       hashes (``$9$<scrypt>`` for service-encryption-keyed blobs;

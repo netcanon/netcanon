@@ -454,7 +454,7 @@ per_field_expectation:
   # cleanly; the two losses below are separate mechanisms measured on
   # separate keys, and neither is offered as evidence for the other.
 
-  "snmp.community":
+  "snmp.communities":
     disposition: good
     note: >
       Preserved on every cell that populates it — `public` in, `public`

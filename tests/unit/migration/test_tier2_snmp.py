@@ -19,6 +19,7 @@ import netcanon.migration  # noqa: F401
 from netcanon.migration.canonical.intent import (
     CanonicalIntent,
     CanonicalSNMP,
+    CanonicalSNMPCommunity,
 )
 from netcanon.migration.codecs.aruba_aoss import ArubaAOSSCodec
 from netcanon.migration.codecs.cisco_iosxe_cli import CiscoIOSXECLICodec
@@ -44,7 +45,7 @@ class TestCiscoIOSXECLISNMP:
         )
         tree = CiscoIOSXECLICodec().parse(raw)
         assert tree.snmp is not None
-        assert tree.snmp.community == "mysecret"
+        assert tree.snmp.trap_community == "mysecret"
 
     def test_parse_location_and_contact(self):
         raw = (
@@ -86,7 +87,7 @@ class TestOPNsenseSNMP:
         )
         tree = OPNsenseCodec().parse(xml)
         assert tree.snmp is not None
-        assert tree.snmp.community == "public"
+        assert tree.snmp.trap_community == "public"
         assert tree.snmp.location == "DC A"
         assert tree.snmp.contact == "admin"
         assert tree.snmp.trap_hosts == ["10.0.0.1"]
@@ -95,7 +96,7 @@ class TestOPNsenseSNMP:
         intent = CanonicalIntent(
             hostname="fw01",
             snmp=CanonicalSNMP(
-                community="public",
+                communities=[CanonicalSNMPCommunity(community="public")],
                 location="DC A",
                 contact="admin",
                 trap_hosts=["10.0.0.1"],
@@ -112,7 +113,7 @@ class TestOPNsenseSNMP:
         intent = CanonicalIntent(
             hostname="fw01",
             snmp=CanonicalSNMP(
-                community="pub", location="DC A", contact="admin",
+                communities=[CanonicalSNMPCommunity(community="pub")], location="DC A", contact="admin",
                 trap_hosts=["10.0.0.1"],
             ),
         )
@@ -120,7 +121,7 @@ class TestOPNsenseSNMP:
         rendered = codec.render(intent)
         back = codec.parse(rendered)
         assert back.snmp is not None
-        assert back.snmp.community == "pub"
+        assert back.snmp.trap_community == "pub"
         assert back.snmp.location == "DC A"
         assert back.snmp.contact == "admin"
         assert back.snmp.trap_hosts == ["10.0.0.1"]
@@ -144,19 +145,19 @@ class TestMikroTikSNMP:
         )
         tree = MikroTikRouterOSCodec().parse(raw)
         assert tree.snmp is not None
-        assert tree.snmp.community == "mycomm"
+        assert tree.snmp.trap_community == "mycomm"
 
     def test_roundtrip(self):
         intent = CanonicalIntent(
             snmp=CanonicalSNMP(
-                community="pub", location="DC A", contact="admin",
+                communities=[CanonicalSNMPCommunity(community="pub")], location="DC A", contact="admin",
                 trap_hosts=["10.0.0.1"],
             ),
         )
         codec = MikroTikRouterOSCodec()
         back = codec.parse(codec.render(intent))
         assert back.snmp is not None
-        assert back.snmp.community == "pub"
+        assert back.snmp.trap_community == "pub"
         assert back.snmp.location == "DC A"
         assert back.snmp.contact == "admin"
         assert back.snmp.trap_hosts == ["10.0.0.1"]
@@ -172,7 +173,7 @@ class TestArubaAOSSSNMP:
         )
         tree = ArubaAOSSCodec().parse(raw)
         assert tree.snmp is not None
-        assert tree.snmp.community == "public"
+        assert tree.snmp.trap_community == "public"
         assert tree.snmp.location == "DC A"
         assert tree.snmp.contact == "admin"
         assert "10.0.0.1" in tree.snmp.trap_hosts
@@ -180,7 +181,7 @@ class TestArubaAOSSSNMP:
     def test_render_emits_aos_s_syntax(self):
         intent = CanonicalIntent(
             snmp=CanonicalSNMP(
-                community="pub", location="DC A", contact="admin",
+                communities=[CanonicalSNMPCommunity(community="pub")], location="DC A", contact="admin",
                 trap_hosts=["10.0.0.1"],
             ),
         )
@@ -193,14 +194,14 @@ class TestArubaAOSSSNMP:
     def test_roundtrip(self):
         intent = CanonicalIntent(
             snmp=CanonicalSNMP(
-                community="pub", location="DC A", contact="admin",
+                communities=[CanonicalSNMPCommunity(community="pub")], location="DC A", contact="admin",
                 trap_hosts=["10.0.0.1"],
             ),
         )
         codec = ArubaAOSSCodec()
         back = codec.parse(codec.render(intent))
         assert back.snmp is not None
-        assert back.snmp.community == "pub"
+        assert back.snmp.trap_community == "pub"
         assert back.snmp.location == "DC A"
         assert back.snmp.contact == "admin"
 
@@ -226,7 +227,7 @@ class TestFortiGateSNMP:
         )
         tree = FortiGateCLICodec().parse(raw)
         assert tree.snmp is not None
-        assert tree.snmp.community == "public"
+        assert tree.snmp.trap_community == "public"
         assert tree.snmp.location == "DC A"
         assert tree.snmp.contact == "admin"
         assert "10.0.0.1" in tree.snmp.trap_hosts
@@ -234,7 +235,7 @@ class TestFortiGateSNMP:
     def test_render_emits_fortios_blocks(self):
         intent = CanonicalIntent(
             snmp=CanonicalSNMP(
-                community="pub", location="DC A", contact="admin",
+                communities=[CanonicalSNMPCommunity(community="pub")], location="DC A", contact="admin",
                 trap_hosts=["10.0.0.1"],
             ),
         )
@@ -249,14 +250,14 @@ class TestFortiGateSNMP:
     def test_roundtrip(self):
         intent = CanonicalIntent(
             snmp=CanonicalSNMP(
-                community="pub", location="DC A", contact="admin",
+                communities=[CanonicalSNMPCommunity(community="pub")], location="DC A", contact="admin",
                 trap_hosts=["10.0.0.1"],
             ),
         )
         codec = FortiGateCLICodec()
         back = codec.parse(codec.render(intent))
         assert back.snmp is not None
-        assert back.snmp.community == "pub"
+        assert back.snmp.trap_community == "pub"
         assert back.snmp.location == "DC A"
         assert back.snmp.contact == "admin"
         assert back.snmp.trap_hosts == ["10.0.0.1"]
@@ -270,7 +271,7 @@ class TestFortiGateSNMP:
 _CANONICAL_SNMP_TREE = CanonicalIntent(
     hostname="snmp-test",
     snmp=CanonicalSNMP(
-        community="sharedsecret",
+        communities=[CanonicalSNMPCommunity(community="sharedsecret")],
         location="Rack 42",
         contact="netops@example.com",
         trap_hosts=["10.0.0.1", "10.0.0.2"],
@@ -306,6 +307,6 @@ def test_snmp_lossless_roundtrip_per_codec(codec_cls):
     rendered = codec.render(_CANONICAL_SNMP_TREE)
     back = codec.parse(rendered)
     assert back.snmp is not None, f"{codec_cls.__name__} lost SNMP block"
-    assert back.snmp.community == "sharedsecret"
+    assert back.snmp.trap_community == "sharedsecret"
     assert back.snmp.location == "Rack 42"
     assert back.snmp.contact == "netops@example.com"

@@ -281,9 +281,8 @@ per_field_expectation:
     disposition: lossy
     reason: >
       v1/v2c surface (community / location / contact / trap_hosts)
-      mostly round-trips: FortiOS multi-edit communities collapse
-      to a single canonical scalar (first community wins);
-      multi-host trap targets collapse to RouterOS's single
+      mostly round-trips: every community of FortiOS's edit-table
+      crosses, each read-only; multi-host trap targets collapse to RouterOS's single
       ``trap-target=`` (first wins).  v3 USM has multiple cliffs:
       (1) FortiOS supports SHA-2 family (sha224/256/384/512) and
       AES-192/256 but RouterOS supports only MD5 / SHA1 / AES-128

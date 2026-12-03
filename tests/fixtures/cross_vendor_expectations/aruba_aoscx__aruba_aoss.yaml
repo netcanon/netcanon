@@ -393,7 +393,7 @@ per_field_expectation:
       rather than serving it.
     references: [aoscx-aoss-surface]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: good
     note: >
       No drift on any of the 4 cells that populate an SNMP block.  Be precise

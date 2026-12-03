@@ -361,7 +361,7 @@ per_field_expectation:
       entirely target-side.
     references: [mikrotik-aoscx-surface]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: good
     note: "Preserved on all 3 cells that populate SNMP; rendered as `snmp-server community <name>`."
     references: [mikrotik-aoscx-surface]

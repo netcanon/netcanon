@@ -192,6 +192,8 @@ class DellOS10Codec(CodecBase):
             "/routing/static-route/vrf",
             # SNMP (Phase 3a) — v2c identity + v3 USM users
             "/snmp/community",
+            "/snmp/community/read-write",
+            "/snmp/community/more-than-one",
             "/snmp/location",
             "/snmp/contact",
             "/snmp/trap-host",

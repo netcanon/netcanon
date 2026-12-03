@@ -535,8 +535,9 @@ per_field_expectation:
       round-trips cleanly — Arista ``snmp-server community /
       location / contact / host`` ↔ OPNsense
       ``<snmpd>/<rocommunity>/<syslocation>/<syscontact>/
-      <traphost>``.  Arista's ``rw`` keyword degrades to RO on
-      canonical (only the first community survives).  v3 USM is
+      <traphost>``.  OPNsense takes one community, a read
+      community: the first is written there, read-only, and a
+      comment counts the rest.  v3 USM is
       unsupported on OPNsense (lives in plugin's snmpd.conf, not
       config.xml — see codec's ``/snmp/v3-user`` unsupported
       entry); ``v3_users`` records drop on the cross-pair and

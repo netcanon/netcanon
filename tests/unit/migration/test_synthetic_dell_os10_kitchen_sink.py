@@ -183,7 +183,7 @@ def test_populates_every_expected_canonical_field(codec, raw_text):
     assert users["admin"].hashed_password
 
     # /snmp — v2c scalars + trap host.
-    assert intent.snmp.community == "publicro"
+    assert intent.snmp.trap_community == "publicro"
     assert intent.snmp.location == "DataCenter-1-RackB"
     assert intent.snmp.contact == "netops@example.net"
     assert "192.0.2.50" in intent.snmp.trap_hosts

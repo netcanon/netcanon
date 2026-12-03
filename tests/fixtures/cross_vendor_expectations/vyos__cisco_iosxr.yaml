@@ -411,7 +411,7 @@ per_field_expectation:
   # supported, and only the v3 USM secret material lossy.  Neither codec
   # declares a `/snmp/trap-host` path at all.
 
-  "snmp.community":
+  "snmp.communities":
     disposition: unsupported
     reason: >
       Drops with the whole SNMP block on all 3 cells that set a community
@@ -466,7 +466,7 @@ per_field_expectation:
       of 4.  That is an empty-to-empty match — it is NOT evidence that trap
       destinations survive.  A source that carried them would lose them with
       the block, and that concept-level drop is claimed exactly once, under
-      `snmp.community`.  Recording a second loss here would double-count one
+      `snmp.communities`.  Recording a second loss here would double-count one
       event on evidence that does not exist.
       Neither matrix declares a `/snmp/trap-host` path: vyos declares
       `/snmp/community`, `/snmp/location`, `/snmp/contact` and `/snmp/v3-user`

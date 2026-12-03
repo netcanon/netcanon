@@ -48,6 +48,44 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A device's SNMP communities reach the output, each with its
+  access, and a community the source restricts is left out and said.**
+  The canonical tree held one community string, and each parser kept
+  one of a device's communities (the first, or the last a line set):
+  a device with a read-only and a read-write community came out with
+  one of them on every target, a read-write community came out
+  read-only on most, and nothing said so -- the validation report
+  counted the community as supported.  And a community the source
+  restricts -- to an ACL or a MIB view on IOS-XE, EOS and NX-OS, to a
+  view on AOS-CX, to a list of clients on Junos, to a network on VyOS,
+  to a list of addresses on RouterOS -- was written without its
+  restriction, open to every host and every object.  The tree now
+  holds every community (`snmp.communities`, each a string and
+  whether it may write), read as each platform reads its line:
+  read-only where the line states no access, on every platform but
+  OS10, which requires the word.  A restricted community is left out
+  with a row that counts it and never quotes it, and so is one the
+  source holds disabled (FortiOS `status disable`, RouterOS
+  `disabled=yes`).  FortiOS has no write access for a community, so a
+  read-write one is written read-only there
+  (`/snmp/community/read-write` is lossy); OPNsense's snmpd takes one
+  read community, so it writes the first and a `review:` comment
+  counts the rest (`/snmp/community/more-than-one` is unsupported).
+  Trap hosts are sent their traps with the first community, as
+  before; a source whose every community is restricted holds none,
+  so its hosts are `review:` lines in a `partial` job that says each
+  -- where they had been written with a community open to every
+  host.  The SNMP pane of the rename panel has one row per
+  community, and a rename that would give two communities one string
+  is refused.  For an API client, a job's `source_snmp_communities`
+  lists the strings and `source_snmp_community` stays as the first;
+  code that builds a `CanonicalSNMP` with `community=` is refused with
+  a `TypeError` that quotes no value, and the cross-vendor expectation
+  files name the field `snmp.communities`.  Not reached: a FortiOS
+  community answers queries only from its hosts, which is not
+  carried, so on another platform it answers any host; and a trap
+  host that the source sends another community is sent the first.
+
 - **A RouterOS menu that nothing reads is said, and a command written
   with its menu's path is read in that menu.**  The parser reads a
   handful of menus (the hostname and clock, DNS and NTP, the interface

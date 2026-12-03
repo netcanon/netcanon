@@ -928,7 +928,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
 
     # ----- /snmp (Tier 2) -----
     if tree.snmp is not None and (
-        tree.snmp.community or tree.snmp.location
+        tree.snmp.communities or tree.snmp.location
         or tree.snmp.contact or tree.snmp.trap_hosts
         or tree.snmp.v3_users
     ):
@@ -944,12 +944,16 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             )
         lines.append(" ".join(parts))
         lines.append("")
-        if tree.snmp.community or tree.snmp.v3_users:
+        if tree.snmp.communities or tree.snmp.v3_users:
             lines.append("/snmp community")
-            if tree.snmp.community:
+            # The first community is the router's default one, renamed;
+            # each other is added.  A community does not write unless
+            # ``write-access=yes`` (MikroTik, SNMP).
+            for number, c in enumerate(tree.snmp.communities):
+                command = "set [ find default=yes ]" if number == 0 else "add"
+                write = " write-access=yes" if c.read_write else ""
                 lines.append(
-                    f"set [ find default=yes ] "
-                    f"name={_quote_if_needed(tree.snmp.community)}"
+                    f"{command} name={_quote_if_needed(c.community)}{write}"
                 )
             # Canonical auth/priv → RouterOS names.  RouterOS
             # only accepts ``MD5`` / ``SHA1`` / ``SHA256`` /

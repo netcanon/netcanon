@@ -262,11 +262,9 @@ per_field_expectation:
     disposition: lossy
     reason: >
       v1/v2c surface (community / location / contact) round-trips
-      cleanly.  Aruba uses ``Operator`` / ``Manager`` access
-      keywords; the canonical model stores only the bare community
-      string, so RouterOS render maps Aruba Operator -> RouterOS
-      ``read-access=yes`` and Aruba Manager -> ``write-access=yes``
-      via the codec's per-community defaults.  Trap hosts: Aruba
+      cleanly.  Each community crosses with its access: AOS-S
+      ``restricted`` (the default) -> RouterOS ``read-access=yes``
+      and ``unrestricted`` -> ``write-access=yes``.  Trap hosts: Aruba
       supports multiple ``snmp-server host`` lines; RouterOS
       supports only a single ``trap-target=`` — multi-target Aruba
       source drops to the first host with a banner, the rest land

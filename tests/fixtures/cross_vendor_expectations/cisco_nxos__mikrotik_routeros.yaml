@@ -399,7 +399,7 @@ per_field_expectation:
   # -- Tier 2 -- translatable with caveats.  SNMP top-level key omitted: the
   # snmp object survives on every populated cell and only v3_users drifts. --
 
-  "snmp.community":
+  "snmp.communities":
     disposition: good
     note: >
       Preserved on all 11 populated cells — the Phase-1 dict diff never names

@@ -151,7 +151,7 @@ def test_populates_every_expected_canonical_field():
 
     # --- Tier 2: SNMP community + sysinfo ---
     assert tree.snmp is not None
-    assert tree.snmp.community == "public-ro"
+    assert tree.snmp.trap_community == "public-ro"
     assert tree.snmp.location == "data-center-rack-7"
     assert tree.snmp.contact == "noc@example.org"
     # Trap-host targets sourced from the nested `config hosts` block.

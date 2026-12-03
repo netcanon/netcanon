@@ -254,7 +254,7 @@ class TestParseSnmp:
         )
         intent = AristaEOSCodec().parse(raw)
         assert intent.snmp is not None
-        assert intent.snmp.community == "public"
+        assert intent.snmp.trap_community == "public"
 
     def test_snmp_community_first_match_wins(self):
         """EOS permits multiple community lines.  First one wins."""
@@ -264,7 +264,7 @@ class TestParseSnmp:
             "snmp-server community secondary rw\n"
         )
         intent = AristaEOSCodec().parse(raw)
-        assert intent.snmp.community == "primary"
+        assert intent.snmp.trap_community == "primary"
 
     def test_snmp_location_contact(self):
         raw = (
@@ -1160,9 +1160,9 @@ class TestRoundTrip:
         assert len(tree1.local_users) == len(tree2.local_users)
         assert len(tree1.static_routes) == len(tree2.static_routes)
         assert (
-            tree1.snmp.community if tree1.snmp else ""
+            tree1.snmp.trap_community if tree1.snmp else ""
         ) == (
-            tree2.snmp.community if tree2.snmp else ""
+            tree2.snmp.trap_community if tree2.snmp else ""
         )
 
 

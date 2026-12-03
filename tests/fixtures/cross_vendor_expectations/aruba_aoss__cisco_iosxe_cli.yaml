@@ -250,10 +250,10 @@ per_field_expectation:
     disposition: lossy
     reason: >
       v1/v2c surface (community / location / contact / trap_hosts)
-      round-trips cleanly.  Aruba uses Operator/Manager access
-      keywords; the canonical model stores only the bare community
-      string, so cross-vendor render maps Aruba Operator -> Cisco
-      RO and Aruba Manager -> Cisco RW.  v3 USM round-trips the
+      round-trips cleanly.  Each community crosses with its access:
+      AOS-S ``restricted`` (the default) -> Cisco RO and
+      ``unrestricted`` -> Cisco RW; the ``operator`` / ``manager``
+      MIB view is not carried.  v3 USM round-trips the
       structured fields (name, group, auth_protocol, priv_protocol)
       but the opaque auth_passphrase / priv_passphrase blobs are
       NOT cross-compatible: USM keys are salted with vendor-specific

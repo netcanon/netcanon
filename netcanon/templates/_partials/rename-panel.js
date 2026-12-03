@@ -100,11 +100,10 @@
       _renameLocalUserMap,
       _lastJob && _lastJob.local_user_renames,
     );
-    // SNMP community rename preview — single-entry map but shares the
-    // same whole-word-substitution technique as VLAN / local_users.
-    // Drops (community cleared) still require a server re-render since
-    // the whole SNMP stanza disappears; preview just shows the
-    // rename case.
+    // SNMP community rename preview — shares the same
+    // whole-word-substitution technique as VLAN / local_users.  Drops
+    // (a community cleared) still require a server re-render since
+    // its lines disappear; preview just shows the rename case.
     applySubstitutionPreview(
       _renameSnmpCommunityMap,
       _lastJob && _lastJob.snmp_community_renames,
@@ -321,17 +320,28 @@
       _lastJob && _lastJob.local_user_renames,
       userAutoDrops,
     );
-    // SNMP community is a scalar — collisions are definitionally
-    // impossible (one slot, one value).  Pass through countCollisions
-    // for uniformity; always returns 0.
+    // SNMP communities — counted over EVERY source community, not
+    // only the entries of the maps: renaming one onto the string of a
+    // community nobody touched is a collision too, and the server
+    // applies neither entry that makes one.
     var snmpAutoDrops = new Set(
       (_lastJob && _lastJob.snmp_community_drops) || []
     );
-    var snmpCollisions = countCollisions(
-      _renameSnmpCommunityMap,
-      _lastJob && _lastJob.snmp_community_renames,
-      snmpAutoDrops,
-    );
+    var snmpApplied = _nameMap(_lastJob && _lastJob.snmp_community_renames);
+    var snmpHits = Object.create(null);
+    snmpSourceCommunities(_lastJob).forEach(function(src) {
+      var userVal = _renameSnmpCommunityMap[src];
+      if (userVal === null) return;
+      if (userVal === undefined && snmpAutoDrops.has(src)) return;
+      var effective = userVal !== undefined
+        ? userVal
+        : (snmpApplied[src] !== undefined ? snmpApplied[src] : src);
+      snmpHits[effective] = (snmpHits[effective] || 0) + 1;
+    });
+    var snmpCollisions = 0;
+    Object.keys(snmpHits).forEach(function(tgt) {
+      if (snmpHits[tgt] > 1) snmpCollisions += snmpHits[tgt];
+    });
 
     // SNMPv3 user totals — list-oriented, uses same counters as
     // local_users.  Server does first-wins merge on collision

@@ -159,12 +159,14 @@ from ...canonical.intent import (
 )
 from ...limits import ticked
 from .._helpers import (
+    Communities,
     TrunksByName,
     Uniques,
     _is_link_local_v6,
     _mask_to_prefix,
     a_tag,
     address_key,
+    community_access,
     keyword_stanza_rows,
     mtu_read,
     one_interface_named,
@@ -368,9 +370,17 @@ _USERNAME_RE = re.compile(
 #: states no explicit ``priv-lvl``.
 _OS10_ADMIN_ROLES = frozenset({"sysadmin", "secadmin"})
 
+# ``snmp-server community <name> {ro | rw} [acl <acl>]``: the string and
+# the rest of its line.
 _SNMP_COMMUNITY_RE = re.compile(
-    r"^snmp-server[^\S\n]+community[^\S\n]+(\S+)", re.IGNORECASE | re.MULTILINE,
+    r"^snmp-server[^\S\n]+community[^\S\n]+(\S+)([^\n]*)",
+    re.IGNORECASE | re.MULTILINE,
 )
+#: The words of a community line that say its access and nothing else.
+#: OS10 requires one of them and documents no default, so a line with
+#: neither is not read (``Communities(default=None)``).
+_COMMUNITY_RO = frozenset({"ro"})
+_COMMUNITY_RW = frozenset({"rw"})
 _SNMP_LOCATION_RE = re.compile(
     r"^snmp-server[^\S\n]+location[^\S\n]+(\S.*)$", re.IGNORECASE | re.MULTILINE,
 )
@@ -1016,7 +1026,8 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.static_routes = _parse_static_routes(raw)
     intent.lags = _parse_lags(raw)
     intent.local_users = _parse_local_users(raw)
-    intent.snmp = _parse_snmp(raw)
+    intent.snmp, community_rows = _parse_snmp(raw)
+    intent.dropped_tier3_sections.extend(community_rows)
     _parse_management_plane(raw, intent)
     intent.dropped_tier3_sections += unread
 
@@ -1631,11 +1642,18 @@ def _parse_local_users(raw: str) -> list[CanonicalLocalUser]:
     return users
 
 
-def _parse_snmp(raw: str) -> CanonicalSNMP | None:
-    """Extract SNMP config (v2c community + v3 USM users).
+def _parse_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:
+    """Extract SNMP config (v2c communities + v3 USM users).
 
-    Returns ``None`` when the config carries no ``snmp-server`` line, so the
-    tree does not gain an empty stub.
+    Every ``snmp-server community`` line is read, one record a string,
+    with its access; a community whose line names an ACL, or that
+    states no access (which OS10 requires), is left out and counted in
+    a row (:class:`.._helpers.Communities`).
+
+    Returns:
+        The SNMP record, or ``None`` when the config carries no
+        ``snmp-server`` line, so the tree does not gain an empty stub;
+        and the rows for the communities left out.
 
     ⚠️ The per-line ``localized`` keyword is recorded into ``auth_kind`` /
     ``priv_kind`` rather than inferred from the value.  One keyword governs
@@ -1647,17 +1665,22 @@ def _parse_snmp(raw: str) -> CanonicalSNMP | None:
     synthetically, not by a real capture.  ``snmp-server community`` appears
     in no capture at all and is likewise manual-attested.
     """
-    community_m = _SNMP_COMMUNITY_RE.search(raw)
+    communities = Communities(default=None)
+    for m in ticked(_SNMP_COMMUNITY_RE.finditer(raw)):
+        access, why = community_access(
+            m.group(2).split(), _COMMUNITY_RO, _COMMUNITY_RW,
+        )
+        communities.state(m.group(1), access, why)
+    rows = communities.rows("snmp-server community")
+    read = communities.read()
     location_m = _SNMP_LOCATION_RE.search(raw)
     contact_m = _SNMP_CONTACT_RE.search(raw)
     hosts = _SNMP_HOST_RE.findall(raw)
     v3_matches = list(_SNMP_V3_USER_RE.finditer(raw))
-    if not (community_m or location_m or contact_m or hosts or v3_matches):
-        return None
+    if not (read or location_m or contact_m or hosts or v3_matches):
+        return None, rows
 
-    snmp = CanonicalSNMP()
-    if community_m:
-        snmp.community = community_m.group(1).strip()
+    snmp = CanonicalSNMP(communities=read)
     if location_m:
         snmp.location = location_m.group(1).strip().strip('"')
     if contact_m:
@@ -1679,7 +1702,7 @@ def _parse_snmp(raw: str) -> CanonicalSNMP | None:
             priv_passphrase=priv_pw or "",
             priv_kind=kind,
         ))
-    return snmp
+    return snmp, rows
 
 
 def _parse_management_plane(raw: str, intent: CanonicalIntent) -> None:

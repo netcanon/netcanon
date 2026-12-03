@@ -107,7 +107,7 @@ def test_the_bare_form_reads_what_it_says() -> None:
     assert tree.interfaces[0].description == "uplink # 1"
     assert [user.name for user in tree.local_users] == ["admin"]
     assert tree.dns_servers == ["192.0.2.53"]
-    assert tree.snmp is not None and tree.snmp.community == "fakeCommunity"
+    assert tree.snmp is not None and tree.snmp.trap_community == "fakeCommunity"
 
 
 @pytest.mark.parametrize("form", sorted(FORMS))

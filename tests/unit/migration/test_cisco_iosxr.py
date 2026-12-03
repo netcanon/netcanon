@@ -515,6 +515,7 @@ class TestRoundTrip:
         from netcanon.migration.canonical.intent import (
             CanonicalLAG,
             CanonicalSNMP,
+            CanonicalSNMPCommunity,
             CanonicalVlan,
         )
         tree = CanonicalIntent(
@@ -530,7 +531,7 @@ class TestRoundTrip:
             ],
             vlans=[CanonicalVlan(id=10, name="X")],
             lags=[CanonicalLAG(name="Bundle-Ether1")],
-            snmp=CanonicalSNMP(community="public"),
+            snmp=CanonicalSNMP(communities=[CanonicalSNMPCommunity(community="public")]),
         )
         out = codec.render(tree)
         assert "interface GigabitEthernet0/0/0/0" in out

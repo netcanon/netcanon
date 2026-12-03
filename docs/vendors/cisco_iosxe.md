@@ -95,9 +95,12 @@ vendors (or vice versa), use `cisco_iosxe_cli`.
 translatable with caveats:
 
 - SNMP v1 / v2c / v3 USM (community, contact, location, trap-hosts;
-  v3 with auth + priv per user).  On the CLI codec a trap host is
-  written with the community the tree holds; with none, it is a
-  `review:` line.
+  v3 with auth + priv per user).  The CLI codec reads every
+  community, `RO` or `RW` (read-only where the line says neither);
+  one with a `view` or an ACL is left out, with a row.  A trap host
+  is written with the first community the tree holds; with none --
+  a config whose every community has a `view` or an ACL holds none
+  -- it is a `review:` line, and the job is `partial`.
   Up to 0.7.7 such a host was written `public` under a review
   line, and a host line that sends SNMPv3 notifications
   (`... version 3 ...`) was read as a v2c host; it is now a row,
@@ -344,8 +347,8 @@ however many lines it has.  That includes the forms of a command the
 parser reads only in one form or only once: an SNMP host named by an
 IPv6 address, a `username` line of a form the parser does not read
 (`username <name> algorithm-type ...`), a `logging` line that names
-no host address, a second `hostname`, `ip domain` or `snmp-server
-community` line, and a second line of a local user's name (the tree
+no host address, a second `hostname` or `ip domain`
+line, and a second line of a local user's name (the tree
 holds one of each).  A `logging` line's row is the word alone:
 Cisco's System Message Logging guide gives the syslog host, by name
 or address, right after `logging`, the form its Embedded Syslog

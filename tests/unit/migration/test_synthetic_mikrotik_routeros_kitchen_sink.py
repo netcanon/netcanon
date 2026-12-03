@@ -211,7 +211,7 @@ def test_populates_every_expected_canonical_field(
 
     # ----- SNMP community + v3 (Tier 2) -----
     assert intent.snmp is not None
-    assert intent.snmp.community == "public"
+    assert intent.snmp.trap_community == "public"
     assert intent.snmp.contact == "noc@example.net"
     assert intent.snmp.location == "Synthetic Lab Rack 7"
     assert "10.0.0.250" in intent.snmp.trap_hosts

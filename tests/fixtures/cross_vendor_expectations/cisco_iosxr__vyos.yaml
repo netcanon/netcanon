@@ -418,7 +418,7 @@ per_field_expectation:
   # belongs.  vyos is a capable SNMP target, which is what makes the
   # distinction worth drawing.
 
-  "snmp.community":
+  "snmp.communities":
     disposition: not_applicable
     note: >
       Source-side gap, declared and measured: cisco_iosxr declares

@@ -295,7 +295,7 @@ per_field_expectation:
       this surface.
     references: [os10-aoscx-surface]
 
-  snmp.community:
+  snmp.communities:
     disposition: good
     note: >
       Preserved on 1 of 1 cells; no cell drifts. Both codecs model

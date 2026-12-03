@@ -558,12 +558,13 @@ per_field_expectation:
 
   # ── Tier 2 — SNMP ──
 
-  snmp.community:
+  snmp.communities:
     disposition: good
     note: >
       Junos's ``set snmp community public authorization read-only``
       maps to Aruba's quoted ``snmp-server community "public"
-      Operator``.  Junos ``read-write`` -> Aruba ``Manager``.
+      Operator``.  Junos ``read-write`` -> Aruba ``Operator
+      unrestricted``.
     references: [junos-snmp-overview, aruba-snmp]
 
   snmp.location:

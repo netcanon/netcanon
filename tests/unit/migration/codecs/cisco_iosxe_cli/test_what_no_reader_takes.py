@@ -9,7 +9,8 @@ line in column 0 was in no output and no row: an IOS-XE config's
 spanning tree, its ``line``, SSH, HTTP and AAA settings, its
 ``logging`` settings, its routing protocols, its prefix lists, a
 second SNMP community and a second line of a local user were dropped
-in jobs that said ``completed``.
+in jobs that said ``completed``.  (Every community is read since, or
+counted in the row of the ones a view or an ACL restricts.)
 
 Now each kind of such line is a row of ``dropped_tier3_sections``
 (``cisco_iosxe_cli.parse._rows_for_what_no_reader_takes``): its command
@@ -24,7 +25,9 @@ it: each line the list does not read is said by a row, and each row
 says a line the list does not read.  It is handed the parser with the
 rows taken out, with a reader that takes every line, with one that
 takes none, with ones that take every line of a kind the parser reads
-once, and with the printout's lines read as config, and has to fail.
+once, with one that reads the first community alone, with one that
+reads a restricted community as an open one, and with the printout's
+lines read as config, and has to fail.
 """
 
 from __future__ import annotations
@@ -57,7 +60,6 @@ READ_ONCE = (
     ("version",),
     ("ip", "domain", "name"),
     ("ip", "domain-name"),
-    ("snmp-server", "community"),
     ("snmp-server", "location"),
     ("snmp-server", "contact"),
     ("fabric", "forwarding", "anycast-gateway-mac"),
@@ -173,6 +175,9 @@ def _read_by_hand(words: list[str]) -> bool:
       ``[no] service dhcp``.
     * ``radius server <name>`` and ``radius-server host <IPv4
       address> ...``.
+    * ``snmp-server community <string> ...``: every line with a string
+      is a community, or counted in the row of the restricted ones
+      (:func:`_communities_by_hand`).
     """
     if words[0] == "interface":
         return len(words) >= 2
@@ -210,6 +215,8 @@ def _read_by_hand(words: list[str]) -> bool:
         return len(words) >= 3
     if words[:2] == ["radius-server", "host"]:
         return len(words) >= 3 and _dotted(words[2])
+    if words[:2] == ["snmp-server", "community"]:
+        return len(words) >= 3
     return False
 
 
@@ -350,7 +357,6 @@ CONFIG_ROWS = [
     "vlan internal",
     "ip prefix-list",
     "logging",
-    "snmp-server community",
     "snmp-server host",
     "snmp-server enable",
     "ntp source",
@@ -408,7 +414,7 @@ COMMITTED_ROWS = {
     "sampler",
     "service call-home", "service password-encryption", "service timestamps",
     "snmp-server", "snmp-server aaa-user", "snmp-server chassis-id",
-    "snmp-server community", "snmp-server community-map", "snmp-server context",
+    "snmp-server community-map", "snmp-server context",
     "snmp-server enable", "snmp-server engineid", "snmp-server file-transfer",
     "snmp-server group", "snmp-server ifindex", "snmp-server ifmib",
     "snmp-server logging", "snmp-server manager",
@@ -482,6 +488,54 @@ def _says(row: str, words: list[str]) -> bool:
     return words[: len(shown)] == shown
 
 
+#: How the row that counts the restricted communities begins and ends.
+COMMUNITY_ROW = "snmp-server community: {count} community(ies) restricted to "
+_COMMUNITY_ROW_END = "; not translated"
+
+
+def _communities_by_hand(text: str) -> tuple[list[tuple[str, bool]], int]:
+    """The communities of *text*'s ``snmp-server community <string>
+    [RO | RW]`` lines in column 0, each string once, in the order first
+    stated, with its access (the last line that states one decides;
+    read-only where none does: "An SNMP community string permits
+    read-only access to all objects", Cisco); and how many strings a
+    line restricts (a ``view``, an ACL, an ``ipv6`` ACL), which are not
+    read at all, whatever another line says of them."""
+    access: dict[str, bool] = {}
+    restricted: set[str] = set()
+    for line in xe_parse.without_banner_bodies(text).splitlines():
+        words = line.split()
+        if [w.lower() for w in words[:2]] != ["snmp-server", "community"] or len(words) < 3:
+            continue
+        name, rest = words[2], [w.lower() for w in words[3:]]
+        access.setdefault(name, False)
+        if rest == ["rw"]:
+            access[name] = True
+        elif rest == ["ro"]:
+            access[name] = False
+        elif rest:
+            restricted.add(name)
+    read = [(name, rw) for name, rw in access.items() if name not in restricted]
+    return read, len(restricted)
+
+
+def _check_the_communities(text: str) -> None:
+    """The tree holds each community the lines state and nothing
+    restricts, with its access, and one row counts the restricted
+    ones (none where there are none)."""
+    tree = get_codec("cisco_iosxe_cli").parse(text)
+    read, restricted = _communities_by_hand(text)
+    held = [(c.community, c.read_write) for c in (tree.snmp.communities if tree.snmp else [])]
+    assert held == read
+    rows = [r for r in tree.dropped_tier3_sections if r.startswith("snmp-server community:")]
+    if restricted:
+        assert len(rows) == 1, rows
+        assert rows[0].startswith(COMMUNITY_ROW.format(count=restricted)), rows
+        assert rows[0].endswith(_COMMUNITY_ROW_END), rows
+    else:
+        assert rows == []
+
+
 def _rows_of_this_kind(tree_rows: list[str], text: str) -> list[str]:
     """The rows of *tree_rows* that the walk of the top level could
     have made: not a detector's, not a header's (``interface ...``),
@@ -503,6 +557,7 @@ def _check_every_unread_line_is_said(text: str) -> None:
     counted in the row for lines with no known command, and each such
     row says a line nothing translates."""
     tree = get_codec("cisco_iosxe_cli").parse(text)
+    _check_the_communities(text)
     rows = _rows_of_this_kind(tree.dropped_tier3_sections, text)
     named = [row for row in rows if not _COUNTS_UNKNOWN.search(row)]
     unread = _unread_lines(text)
@@ -554,7 +609,9 @@ def test_what_the_parser_reads_is_still_read() -> None:
         ("", "0.0.0.0/0"), ("", "0.0.0.0/0"), ("", "::/0"), ("blue", "10.1.0.0/16"),
     ]
     assert tree.snmp is not None
-    assert tree.snmp.community == "fakeCommunityA"
+    assert [(c.community, c.read_write) for c in tree.snmp.communities] == [
+        ("fakeCommunityA", False), ("fakeCommunityB", True),
+    ]
     assert tree.snmp.location == "lab"
     assert tree.snmp.trap_hosts == ["192.0.2.20"]
     assert [s.host for s in tree.radius_servers] == ["192.0.2.30", "192.0.2.31"]
@@ -574,7 +631,7 @@ def test_a_row_shows_no_value() -> None:
         "username admin secret 9 $9$fake$hashA\n"
         "username admin secret 9 $9$fake$hashB\n"
         "snmp-server community fakeCommunityA RO\n"
-        "snmp-server community fakeCommunityB RO\n"
+        "snmp-server community fakeCommunityB view fakeView RO\n"
         "key chain fakeChain\n"
         "sampler fakeSampler\n"
         "fakeword fakeSecret\n"
@@ -584,7 +641,7 @@ def test_a_row_shows_no_value() -> None:
     assert "radius-server key" in rows
     assert "enable secret" in rows
     assert "username" in rows
-    assert "snmp-server community" in rows
+    assert any(row.startswith(COMMUNITY_ROW.format(count=1)) for row in rows), rows
     assert "key ..." in rows
     assert "sampler" in rows
     assert ONE_UNKNOWN.format(first=13) in rows
@@ -636,9 +693,10 @@ def test_the_check_fails_with_logging_a_family(
 
 
 def test_a_line_read_once_is_read_once() -> None:
-    """Of a hostname, a domain, an SNMP community, an anycast-gateway MAC
-    and a local user's name the parser reads one line, the first: a
-    second is a row, and a MAC that is no MAC is not read at all."""
+    """Of a hostname, a domain, an anycast-gateway MAC and a local
+    user's name the parser reads one line, the first: a second is a row,
+    and a MAC that is no MAC is not read at all.  Every SNMP community
+    is read."""
     text = (
         "hostname r1\n"
         "hostname r2\n"
@@ -654,11 +712,12 @@ def test_a_line_read_once_is_read_once() -> None:
     tree = get_codec("cisco_iosxe_cli").parse(text)
     assert tree.hostname == "r1"
     assert tree.domain == "example.net"
-    assert tree.snmp is not None and tree.snmp.community == "fakeCommunityA"
+    assert tree.snmp is not None
+    assert [c.community for c in tree.snmp.communities] == ["fakeCommunityA", "fakeCommunityB"]
     assert tree.anycast_gateway_mac == "00:00:22:22:33:33"
     assert [u.name for u in tree.local_users] == ["ops"]
     assert tree.dropped_tier3_sections == [
-        "hostname", "ip domain-name", "snmp-server community", "fabric forwarding", "username",
+        "hostname", "ip domain-name", "fabric forwarding", "username",
     ]
     _check_every_unread_line_is_said(text)
     bad = "fabric forwarding anycast-gateway-mac nothing\n" + text
@@ -754,8 +813,10 @@ def test_a_job_says_the_rows() -> None:
     assert job.rendered, job.error
     for row in CONFIG_ROWS:
         assert row in job.dropped_tier3_sections, row
-    for value in ("loghost.example.net", "fakeCommunityB", "example.org", "rapid-pvst"):
+    for value in ("loghost.example.net", "example.org", "rapid-pvst"):
         assert value not in job.rendered, value
+    # Every community is read, and is in it.
+    assert "fakeCommunityB" in job.rendered
 
 
 def test_the_row_that_counts_lines_is_known_by_its_form() -> None:
@@ -868,11 +929,6 @@ def test_the_check_fails_for_rows_of_lines_that_are_read(
             id="every-domain",
         ),
         pytest.param(
-            xe_parse._SNMP_COMMUNITY_RE.match,
-            "snmp-server community fakeCommunityA RO\nsnmp-server community fakeCommunityB RO\n",
-            id="every-community",
-        ),
-        pytest.param(
             re.compile(r"logging\b").match,
             "logging 192.0.2.10\nlogging buffered 5000\n",
             id="every-logging-line",
@@ -888,9 +944,9 @@ def test_the_check_fails_for_a_reader_of_lines_the_parse_does_not_read(
     monkeypatch: pytest.MonkeyPatch, reader: object, text: str,
 ) -> None:
     """Were every line of a kind taken -- a second hostname, a second
-    domain, a second community, a ``logging`` line that names no host,
-    a second line of a user's name -- nothing would say the one the
-    parse does not read, and the check sees it."""
+    domain, a ``logging`` line that names no host, a second line of a
+    user's name -- nothing would say the one the parse does not read,
+    and the check sees it."""
     if "username" in text:
         monkeypatch.setattr(xe_parse, "_LOCAL_USER_RE", re.compile(r"(?!)"))
     monkeypatch.setattr(
@@ -898,6 +954,63 @@ def test_the_check_fails_for_a_reader_of_lines_the_parse_does_not_read(
     )
     with pytest.raises(AssertionError):
         _check_every_unread_line_is_said(text)
+
+
+#: Two communities, a third that a view restricts, a fourth whose
+#: ACL is on a second line of it, and a line with no access, which is
+#: read-only.
+TWO_COMMUNITIES = (
+    "hostname r1\n"
+    "snmp-server community fakeCommunityA RO\n"
+    "snmp-server community fakeCommunityB RW\n"
+    "snmp-server community fakeCommunityC view fakeView RO\n"
+    "snmp-server community fakeCommunityD RO\n"
+    "snmp-server community fakeCommunityD RO 10\n"
+    "snmp-server community fakeCommunityE\n"
+)
+
+
+def test_a_second_community_is_read() -> None:
+    """Every community line is read, each with its access, and one a
+    view or an ACL restricts is counted in a row that shows no
+    community."""
+    tree = get_codec("cisco_iosxe_cli").parse(TWO_COMMUNITIES)
+    assert tree.snmp is not None
+    assert [(c.community, c.read_write) for c in tree.snmp.communities] == [
+        ("fakeCommunityA", False), ("fakeCommunityB", True), ("fakeCommunityE", False),
+    ]
+    assert "snmp-server community" not in tree.dropped_tier3_sections
+    assert not [row for row in tree.dropped_tier3_sections if "fake" in row.lower()]
+    _check_every_unread_line_is_said(TWO_COMMUNITIES)
+
+
+def test_the_check_fails_for_a_reader_of_the_first_community_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Were the first community line read and no other, the others
+    would be in no output and no row, and the check sees it."""
+    whole = xe_parse._parse_snmp
+
+    def first_alone(raw: str) -> tuple[object, list[str]]:
+        snmp, rows = whole(raw)
+        if snmp is not None:
+            snmp = snmp.model_copy(update={"communities": snmp.communities[:1]})
+        return snmp, rows
+
+    monkeypatch.setattr(xe_parse, "_parse_snmp", first_alone)
+    with pytest.raises(AssertionError):
+        _check_every_unread_line_is_said(TWO_COMMUNITIES)
+
+
+def test_the_check_fails_for_a_reader_that_drops_a_restriction(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Were a community a view or an ACL restricts read as a read-only
+    one, it would answer every host for every object, and the check
+    sees it."""
+    monkeypatch.setattr(xe_parse, "community_access", lambda words, ro, rw: (False, ""))
+    with pytest.raises(AssertionError):
+        _check_every_unread_line_is_said(TWO_COMMUNITIES)
 
 
 def test_the_check_fails_with_the_printout_read_as_config(

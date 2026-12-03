@@ -78,6 +78,7 @@ _CLASS_CONTAINERS: dict[str, tuple[str, ...]] = {
     "CanonicalVRRPGroup": ("/interfaces/interface/vrrp-groups/group/",),
     "CanonicalStaticRoute": ("/routing/static-route/",),
     "CanonicalSNMP": ("/snmp/",),
+    "CanonicalSNMPCommunity": ("/snmp/community/",),
     "CanonicalSNMPv3User": ("/snmp/v3-user/",),
     "CanonicalLAG": ("/lags/lag/",),
     "CanonicalLocalUser": ("/local-users/user/",),
@@ -166,6 +167,7 @@ _WALK_EXEMPT: dict[tuple[str, str], tuple[str, str]] = {
     # ── Identity discriminators that travel with their walked anchor ──
     ("CanonicalVRRPGroup", "group_id"): ("DISCRIMINATOR_TRAVELS", "/vrrp-groups/group anchor keyed by it"),
     ("CanonicalSNMPv3User", "name"): ("DISCRIMINATOR_TRAVELS", "/snmp/v3-user anchor keyed by it"),
+    ("CanonicalSNMPCommunity", "community"): ("DISCRIMINATOR_TRAVELS", "/snmp/community anchor, one a community"),
     ("CanonicalStaticRoute", "destination"): ("DISCRIMINATOR_TRAVELS", "/routing/static-route anchor is the dest"),
     # ── Envelope-covered sub-leaves: anchor walked; loss caught by the offline
     #    cross-mesh model_dump audit (live migrate-report blind, audit is not) ──

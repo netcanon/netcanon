@@ -634,13 +634,14 @@ per_field_expectation:
 
   # ── Tier 2 — SNMP ──
 
-  snmp.community:
-    disposition: good
-    note: >
-      Junos ``set snmp community NAME authorization read-only`` ↔
-      OPNsense ``<rocommunity>``.  Junos ``read-write`` maps to
-      OPNsense ``<rwcommunity>`` (canonical takes the first community;
-      multi-community Junos sources collapse on render).
+  snmp.communities:
+    disposition: lossy
+    reason: >
+      OPNsense's `<snmpd>` holds one community, a read community
+      (`<rocommunity>`).  The first Junos community is written
+      there, read-only even where it may write (`authorization read-write`), and each
+      further one is counted in a comment, not written.  The synthetic kitchen sink shows it.
+      Pinned by `tests/unit/migration/test_snmp_communities.py`.
     references: [junos-snmp-overview, opnsense-snmp]
 
   snmp.location:

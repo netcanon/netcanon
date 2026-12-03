@@ -478,7 +478,7 @@ def test_local_users(codec: ArubaAOSCXCodec) -> None:
 def test_parse_snmp(codec: ArubaAOSCXCodec) -> None:
     intent = codec.parse(_SAMPLE)
     assert intent.snmp is not None
-    assert intent.snmp.community == "FAKECOMMUNITY"
+    assert intent.snmp.trap_community == "FAKECOMMUNITY"
     # `system-location` value carries spaces — captured to end of line.
     assert intent.snmp.location == "Data Center 1"
     assert intent.snmp.contact == "noc@example.net"
@@ -599,7 +599,7 @@ def _normalise(intent):
         ),
         "snmp": (
             None if intent.snmp is None else (
-                intent.snmp.community,
+                intent.snmp.trap_community,
                 intent.snmp.location,
                 intent.snmp.contact,
                 tuple(

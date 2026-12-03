@@ -424,7 +424,7 @@ per_field_expectation:
   # `good` on measurement rather than on declaration.  Values are not quoted
   # anywhere in this file: a community string is a shared secret.
 
-  "snmp.community":
+  "snmp.communities":
     disposition: good
     note: >
       Preserved on all 3 cells that set a community — the string round-trips

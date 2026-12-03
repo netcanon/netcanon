@@ -298,7 +298,7 @@ per_field_expectation:
       this surface.
     references: [os10-iosxr-surface]
 
-  snmp.community:
+  snmp.communities:
     disposition: unsupported
     reason: >
       Cisco IOS-XR renders no instance of this surface, so the record

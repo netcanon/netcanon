@@ -619,14 +619,14 @@ per_field_expectation:
 
   # ── Tier 2 — SNMP ──
 
-  snmp.community:
-    disposition: good
-    note: >
-      Junos's ``set snmp community X authorization read-only`` ->
-      FortiGate's ``config system snmp community / edit N / set
-      name "X"``.  Single canonical community scalar; Junos source
-      with multiple communities loses tail on canonical-side (Junos
-      codec parses only the first into the scalar).
+  snmp.communities:
+    disposition: lossy
+    reason: >
+      FortiOS SNMP is read-only.  Every Junos community crosses as
+      a `config system snmp community` record of its own name, and one
+      that may write (`authorization read-write`) is written read-only, with a comment
+      line saying so.  The synthetic kitchen sink shows it.  Pinned by
+      `tests/unit/migration/test_snmp_communities.py`.
     references: [junos-snmp-overview, fortios-snmp-cli]
 
   snmp.location:

@@ -276,9 +276,10 @@ per_field_expectation:
     disposition: lossy
     reason: >
       v1/v2c surface (community / location / contact / trap_hosts)
-      mostly round-trips: RouterOS supports multiple ``/snmp
-      community`` records but canonical holds a single scalar (first
-      community wins).  Single ``trap-target=`` populates the
+      mostly round-trips: every RouterOS ``/snmp community`` record
+      crosses, but FortiOS SNMP is read-only, so one with
+      ``write-access=yes`` is written read-only.  Single
+      ``trap-target=`` populates the
       canonical list as a one-element list; FortiOS render emits one
       trap host record.  v3 USM has multiple cliffs: (1) RouterOS
       auth set is narrower (MD5 / SHA1, with some recent versions

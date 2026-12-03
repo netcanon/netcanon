@@ -734,12 +734,10 @@ def plan_migration_snmp(
     ``snmp_community_rename_map`` populated.
 
     SNMP-community rename is a string → string rewrite applied to
-    :attr:`CanonicalSNMP.community` — a single-value scalar field.
-    The rename map is effectively single-entry (at most one key
-    can match the current community); using the dict shape keeps
-    API symmetry with the other three per-pane endpoints.  ``None``
-    as a map value clears the community string; render paths then
-    omit the entire SNMP block on output.
+    the string of each of :attr:`CanonicalSNMP.communities`; what a
+    community allows stays as it was.  ``None`` as a map value leaves
+    that community out, and an entry that would give two communities
+    one string is not applied (a warning says so).
 
     Explicitly NOT in scope:
         * SNMPv3 users.  :class:`CanonicalSNMP` models v1/v2c only

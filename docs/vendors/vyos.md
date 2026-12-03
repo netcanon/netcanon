@@ -72,7 +72,9 @@ translatable with caveats:
   'ethN'` in the set form — and written the first way; a `vif <vid>`
   under a bond is a unit of the LAG, `bondN.<vid>`, as it is under an
   ethernet port
-- SNMP — `service snmp` v1/v2c community + v3 USM (community,
+- SNMP — `service snmp` v1/v2c communities (`authorization ro`
+  or `rw`; one with a `client` or a `network` is left out, with a
+  row) + v3 USM (community,
   location, contact, v3 users)
 - VRFs — `vrf name <X>` instances + the per-interface binding
   (`interfaces ethernet ethN { vrf X }`)

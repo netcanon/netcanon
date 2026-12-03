@@ -544,8 +544,9 @@ per_field_expectation:
       community`` edit-table + ``config system snmp sysinfo``
       (description / contact-info) ↔ OPNsense ``<snmpd>/
       <rocommunity> / <syslocation> / <syscontact> / <traphost>``.
-      FortiOS multi-community configs collapse to the first
-      community on canonical.  Note FortiOS labels the location
+      OPNsense takes one community: the first FortiOS community is
+      written as ``<rocommunity>`` and a comment counts the rest.
+      Note FortiOS labels the location
       field ``description`` while OPNsense uses ``syslocation`` —
       the canonical field is ``location``.  v3 USM is unsupported
       on OPNsense (lives in plugin's snmpd.conf, not config.xml —

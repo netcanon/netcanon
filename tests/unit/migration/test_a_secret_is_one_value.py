@@ -94,9 +94,11 @@ def _groups(tree: Any) -> list[Any]:
 
 
 def _community(tree: Any, value: str) -> bool:
-    if tree.snmp is None or not tree.snmp.community:
+    # The first community: the one a trap host is sent its traps
+    # with, so the value is written in a trap line as well.
+    if tree.snmp is None or not tree.snmp.communities:
         return False
-    tree.snmp.community = value
+    tree.snmp.communities[0].community = value
     return True
 
 
@@ -109,7 +111,7 @@ FIELDS: dict[str, tuple[bool, Callable[[Any, str], bool]]] = {
         True, lambda t, v: _each(t.local_users, "hashed_password", v)),
     "local_users[].role": (
         False, lambda t, v: _each(t.local_users, "role", v)),
-    "snmp.community": (True, _community),
+    "snmp.communities[].community": (True, _community),
     "snmp.v3_users[].name": (
         False, lambda t, v: _each(_v3(t), "name", v)),
     "snmp.v3_users[].group": (
@@ -249,7 +251,7 @@ class _Writes:
         self.shape = shape
 
     def render(self, tree: Any) -> str:
-        value = tree.snmp.community
+        value = tree.snmp.trap_community
         if value == _ONE_WORD:
             return f"snmp-server community {value}\n"
         return {
@@ -284,7 +286,7 @@ def test_the_judge_sees_each_defect(
     monkeypatch.setattr(sys.modules[__name__], "get_codec", fake)
     source = next(
         s for s in _sources()
-        if _tree(s).snmp is not None and _tree(s).snmp.community
+        if _tree(s).snmp is not None and _tree(s).snmp.communities
     )
-    wrong = _judge(source, target, "snmp.community", value)
+    wrong = _judge(source, target, "snmp.communities[].community", value)
     assert any(w.startswith(said) for w in wrong), wrong

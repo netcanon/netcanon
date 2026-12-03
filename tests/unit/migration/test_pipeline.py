@@ -316,12 +316,13 @@ class TestOrchestratorDebugUniformity:
         from netcanon.migration.canonical.intent import (
             CanonicalIntent,
             CanonicalSNMP,
+            CanonicalSNMPCommunity,
         )
         from netcanon.migration.canonical.snmp_names import (
             translate_snmp_community,
         )
 
-        intent = CanonicalIntent(snmp=CanonicalSNMP(community="public"))
+        intent = CanonicalIntent(snmp=CanonicalSNMP(communities=[CanonicalSNMPCommunity(community="public")]))
         with caplog.at_level(
             "DEBUG", logger="netcanon.migration.canonical.snmp_names",
         ):

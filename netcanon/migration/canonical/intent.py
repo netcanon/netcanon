@@ -77,7 +77,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from ..limits import charge
 
@@ -610,17 +610,51 @@ class CanonicalSNMPv3User(BaseModel):
     engine_id: str = ""                             # hex; empty = vendor default
 
 
+class CanonicalSNMPCommunity(BaseModel):
+    """One SNMPv1/v2c community: its string and whether it may write.
+
+    A device holds several communities, each with its own access
+    (``public`` read-only beside a read-write ``private`` is the usual
+    pair), and up to 0.8.1 the tree held one string: a later community
+    was in no output, and a read-write one came out read-only.
+
+    Attributes:
+        community: The community string, a shared secret.  The field
+            is named for what it is, so that a reader that finds
+            secrets by name finds it.
+        read_write: Whether the community may set MIB objects.  A
+            parser resolves a line that states no access to what its
+            platform does with one (read-only on every platform whose
+            vendor says, the codec's ``_parse`` notes the source), and
+            a platform that has no form for write access (FortiOS, an
+            OPNsense read community) reads every community as
+            read-only.
+
+    What restricts a community (an ACL, a MIB view, a list of clients)
+    has no place here: a community whose source states one is not
+    read, and a row says so, since written without it the community
+    would be open to every host, or to every object.
+    """
+
+    community: str
+    read_write: bool = False
+
+
 class CanonicalSNMP(BaseModel):
     """SNMP configuration (Tier 2 — translate-with-review; v3 USM key grammar diverges).
 
-    Models both SNMPv1/v2c (the ``community`` string surface) and
-    SNMPv3 (the :attr:`v3_users` USM list).  The two are
-    independent — a device can carry v2c community-string
-    configuration alongside one or more v3 users — and codecs
-    parse / render them independently.
+    Models both SNMPv1/v2c (the :attr:`communities`) and SNMPv3 (the
+    :attr:`v3_users` USM list).  The two are independent — a device
+    can carry v2c community-string configuration alongside one or more
+    v3 users — and codecs parse / render them independently.
+
+    A trap host is sent its traps with the FIRST community
+    (:attr:`trap_community`): the tree holds no community per host.
     """
 
-    community: str = ""
+    #: The v1/v2c communities, in the order the source states them,
+    #: one record a community string.  Empty: the source has none.
+    communities: list[CanonicalSNMPCommunity] = Field(default_factory=list)
     location: str = ""
     contact: str = ""
     trap_hosts: list[str] = Field(default_factory=list)
@@ -632,6 +666,33 @@ class CanonicalSNMP(BaseModel):
     #: per-pane category after ports / vlans / local_users /
     #: snmp_community).
     v3_users: list[CanonicalSNMPv3User] = Field(default_factory=list)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _one_string_is_gone(cls, data: object) -> object:
+        """Refuse the shape the tree had up to 0.8.1 (``community=...``).
+
+        A model ignores a field it does not have, so a caller that still
+        passes one string would build an SNMP block with no community and
+        hear nothing.  ``TypeError`` rather than ``ValueError``: pydantic
+        quotes the input of a validation error, and this input holds a
+        secret.
+        """
+        if isinstance(data, dict) and "community" in data:
+            raise TypeError(
+                "CanonicalSNMP has no field 'community': pass "
+                "communities=[CanonicalSNMPCommunity(community=...)]"
+            )
+        return data
+
+    @property
+    def trap_community(self) -> str:
+        """The community a renderer sends the trap hosts' traps with:
+        the first, as before the tree held more than one (a parser
+        reads no community per host), or ``""`` where there is none,
+        and then no community is invented for a host
+        (``codecs._helpers.no_trap_community``)."""
+        return self.communities[0].community if self.communities else ""
 
 
 class CanonicalLAG(BaseModel):

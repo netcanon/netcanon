@@ -394,7 +394,7 @@ per_field_expectation:
       re-authoring `/ip dhcp-server` on RouterOS is worthwhile and will stick.
     references: [aoscx-routeros-surface]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: good
     note: "Preserved on all 4 cells that populate SNMP."
     references: [aoscx-routeros-surface]

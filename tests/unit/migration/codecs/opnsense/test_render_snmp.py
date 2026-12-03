@@ -29,6 +29,7 @@ import pytest
 from netcanon.migration.canonical.intent import (
     CanonicalIntent,
     CanonicalSNMP,
+    CanonicalSNMPCommunity,
     CanonicalSNMPv3User,
 )
 from netcanon.migration.codecs.juniper_junos.parse import (
@@ -42,7 +43,7 @@ pytestmark = pytest.mark.unit
 
 def test_opnsense_renders_snmp_community() -> None:
     intent = CanonicalIntent()
-    intent.snmp = CanonicalSNMP(community="public")
+    intent.snmp = CanonicalSNMP(communities=[CanonicalSNMPCommunity(community="public")])
     out = render_intent(intent)
 
     assert "<snmpd>" in out
@@ -64,7 +65,7 @@ def test_opnsense_renders_snmp_location_contact() -> None:
 def test_opnsense_renders_snmp_trap_hosts() -> None:
     intent = CanonicalIntent()
     intent.snmp = CanonicalSNMP(
-        community="public",
+        communities=[CanonicalSNMPCommunity(community="public")],
         trap_hosts=["10.0.0.250", "10.0.0.251"],
     )
     out = render_intent(intent)
@@ -82,7 +83,7 @@ def test_opnsense_v3_users_drop_by_design() -> None:
     pins this as ``disposition: unsupported``."""
     intent = CanonicalIntent()
     intent.snmp = CanonicalSNMP(
-        community="public",
+        communities=[CanonicalSNMPCommunity(community="public")],
         v3_users=[
             CanonicalSNMPv3User(
                 name="monitor",
@@ -138,7 +139,7 @@ def test_junos_to_opnsense_snmp_round_trips() -> None:
     back = parse_intent(rendered)
 
     assert back.snmp is not None
-    assert back.snmp.community == "public"
+    assert back.snmp.trap_community == "public"
     assert back.snmp.location == "Synthetic Lab Rack 7"
     assert back.snmp.contact == "noc@example.net"
     assert back.snmp.trap_hosts == ["10.0.0.250", "10.0.0.251"]

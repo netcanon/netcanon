@@ -365,7 +365,7 @@ per_field_expectation:
       Re-author DHCP on the target, or move it off the router entirely.
     references: [junos-iosxr-surface]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: unsupported
     reason: >
       SNMP does not survive this pair at all.  On all 6 cells that populate
@@ -384,7 +384,7 @@ per_field_expectation:
   "snmp.location":
     disposition: unsupported
     reason: >
-      Drops with the whole SNMP sub-object (see `snmp.community`) on the 2
+      Drops with the whole SNMP sub-object (see `snmp.communities`) on the 2
       cells that set a location.  Not independent evidence — one measurement,
       five keys — but it is stated per key because each carries different
       re-authoring work on the target, and there is none available here: the
@@ -394,14 +394,14 @@ per_field_expectation:
   "snmp.contact":
     disposition: unsupported
     reason: >
-      Drops with the whole SNMP sub-object (see `snmp.community`) on the 1
+      Drops with the whole SNMP sub-object (see `snmp.communities`) on the 1
       cell that sets a contact.  Same single measurement as its siblings.
     references: [junos-iosxr-surface]
 
   "snmp.trap_hosts":
     disposition: unsupported
     reason: >
-      Drops with the whole SNMP sub-object (see `snmp.community`) on the 1
+      Drops with the whole SNMP sub-object (see `snmp.communities`) on the 1
       cell that sets trap hosts.  Trap destinations are the part of this loss
       most likely to go unnoticed after cutover — the device stays reachable,
       it just stops telling anyone anything.
@@ -410,7 +410,7 @@ per_field_expectation:
   "snmp.v3_users":
     disposition: unsupported
     reason: >
-      Drops with the whole SNMP sub-object (see `snmp.community`) on the 2
+      Drops with the whole SNMP sub-object (see `snmp.communities`) on the 2
       cells that define v3 users.  cisco_iosxr additionally declares
       `/snmp/v3-user/auth-protocol`, `/priv-protocol`, `/priv-passphrase` and
       `/group` unsupported by name, so even a future partial SNMP render would

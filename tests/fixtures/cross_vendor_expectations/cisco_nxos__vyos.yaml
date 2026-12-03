@@ -451,7 +451,7 @@ per_field_expectation:
   # scalars.  The three scalar keys below are clean; the two record-carrying
   # keys are not, and they fail in different ways — one vanishes, one degrades.
 
-  "snmp.community":
+  "snmp.communities":
     disposition: good
     note: >
       Preserved on both cells that set it — the community string and its

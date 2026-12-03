@@ -260,11 +260,10 @@ per_field_expectation:
     disposition: lossy
     reason: >
       v1/v2c surface (community / location / contact) round-trips
-      cleanly.  RouterOS does not have Aruba's Operator/Manager
-      access-keyword distinction (uses read-access= / write-
-      access= flags); cross-vendor render to Aruba defaults
-      RouterOS source communities to Operator unless the source
-      had write-access=yes set.  Trap hosts: RouterOS supports
+      cleanly.  Each community crosses with its access: RouterOS
+      ``read-access=yes`` -> Aruba ``Operator`` and
+      ``write-access=yes`` -> ``Operator unrestricted``.  Trap
+      hosts: RouterOS supports
       only one trap target — single-element list collapses
       cleanly to one Aruba ``snmp-server host`` line.  v3 USM:
       RouterOS source ``MD5`` / ``SHA1`` and ``AES`` (= AES-128)

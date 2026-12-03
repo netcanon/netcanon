@@ -24,6 +24,7 @@ from netcanon.migration.canonical.intent import (
     CanonicalLAG,
     CanonicalRoutingInstance,
     CanonicalSNMP,
+    CanonicalSNMPCommunity,
     CanonicalSNMPv3User,
     CanonicalStaticRoute,
     CanonicalVlan,
@@ -294,14 +295,14 @@ def test_snmp_v3_passphrase_hash_is_cosmetic_cross_vendor() -> None:
     not operator intent).  See ``_COSMETIC_SNMP_V3_SUBFIELDS`` (scoped
     subset of promotion #20)."""
     src = CanonicalIntent(snmp=CanonicalSNMP(
-        community="public",
+        communities=[CanonicalSNMPCommunity(community="public")],
         v3_users=[CanonicalSNMPv3User(
             name="admin", auth_protocol="sha", auth_passphrase="abc123hash",
             priv_protocol="aes", priv_passphrase="def456hash",
         )],
     ))
     tgt = CanonicalIntent(snmp=CanonicalSNMP(
-        community="public",
+        communities=[CanonicalSNMPCommunity(community="public")],
         v3_users=[CanonicalSNMPv3User(
             name="admin", auth_protocol="sha", auth_passphrase="ENC xyz789",
             priv_protocol="aes", priv_passphrase="ENC uvw321",
@@ -333,9 +334,9 @@ def test_snmp_non_passphrase_drift_is_still_detected() -> None:
     assert compute_field_disposition(src, tgt)["snmp"]["preserved"] is False
     # (b) trap_hosts drop
     src2 = CanonicalIntent(snmp=CanonicalSNMP(
-        community="public", trap_hosts=["10.0.0.1"],
+        communities=[CanonicalSNMPCommunity(community="public")], trap_hosts=["10.0.0.1"],
     ))
-    tgt2 = CanonicalIntent(snmp=CanonicalSNMP(community="public", trap_hosts=[]))
+    tgt2 = CanonicalIntent(snmp=CanonicalSNMP(communities=[CanonicalSNMPCommunity(community="public")], trap_hosts=[]))
     assert compute_field_disposition(src2, tgt2)["snmp"]["preserved"] is False
 
 
@@ -731,7 +732,7 @@ def test_mixed_drift_example() -> None:
                 destination="0.0.0.0/0", gateway="10.0.0.254",
             ),
         ],
-        snmp=CanonicalSNMP(community="public"),
+        snmp=CanonicalSNMP(communities=[CanonicalSNMPCommunity(community="public")]),
         lags=[CanonicalLAG(name="bond0", members=["eth0", "eth1"])],
         dhcp_servers=[
             CanonicalDHCPPool(network="10.0.0.0/24", start_ip="10.0.0.10"),
@@ -745,7 +746,7 @@ def test_mixed_drift_example() -> None:
             # field (gateway), not the whole list.
             CanonicalStaticRoute(destination="0.0.0.0/0", gateway=""),
         ],
-        snmp=CanonicalSNMP(community="public"),
+        snmp=CanonicalSNMP(communities=[CanonicalSNMPCommunity(community="public")]),
         lags=[CanonicalLAG(name="bond0", members=["eth0", "eth1"])],
         # dhcp_servers dropped entirely.
     )
@@ -862,7 +863,7 @@ def test_subfields_with_data_on_a_dict_lists_its_attributes_with_data() -> None:
     assert rec["preserved"] is True
     swd = rec["subfields_with_data"]
     assert "location" in swd
-    assert "community" not in swd
+    assert "communities" not in swd
     assert "trap_hosts" not in swd
 
 
@@ -876,7 +877,7 @@ def test_subfields_with_data_on_a_dict_the_target_does_not_write() -> None:
     swd = rec["subfields_with_data"]
     assert "location" in swd
     assert "trap_hosts" not in swd
-    assert "community" not in swd
+    assert "communities" not in swd
 
 
 def test_a_scalar_against_none_records_no_attributes() -> None:
@@ -886,10 +887,12 @@ def test_a_scalar_against_none_records_no_attributes() -> None:
 
 
 def test_subfields_with_data_on_a_dict_unions_the_two_sides() -> None:
-    src = CanonicalIntent(snmp=CanonicalSNMP(community="fakeCommA"))
+    src = CanonicalIntent(snmp=CanonicalSNMP(
+        communities=[CanonicalSNMPCommunity(community="fakeCommA")],
+    ))
     tgt = CanonicalIntent(snmp=CanonicalSNMP(location="lab"))
     swd = compute_field_disposition(src, tgt)["snmp"]["subfields_with_data"]
-    assert "community" in swd
+    assert "communities" in swd
     assert "location" in swd
     assert "contact" not in swd
 

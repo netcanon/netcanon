@@ -521,7 +521,7 @@ per_field_expectation:
 
   # ── Tier 2 — SNMP ──
 
-  snmp.community:
+  snmp.communities:
     disposition: good
     note: >
       Cisco's ``snmp-server community X RO`` maps to Junos's
@@ -537,12 +537,17 @@ per_field_expectation:
     references: [cisco-snmp-cg, junos-snmp-overview]
 
   snmp.trap_hosts:
-    disposition: good
-    note: >
+    disposition: lossy
+    reason: >
       Cisco's ``snmp-server host X version 2c <community>`` maps to
-      Junos's ``set snmp trap-group <name> targets X`` +
-      ``version v2``.  Canonical ``trap_hosts: list[str]`` flattens
-      both forms.
+      Junos's ``set snmp trap-group <community> targets X``: a trap
+      group's name is the community its traps are sent with.  The tree
+      holds none where every community the source states is restricted
+      (an ACL or a view) and so left out: each host is then a comment
+      line, not a target, and no community is invented.  One committed
+      input shows it: every community it states is restricted to an
+      ACL.  Up to 0.8.1 its hosts were written with a restricted
+      community, which the output left open to every host.
     references: [cisco-snmp-cg, junos-snmp-overview]
 
   snmp.v3_users:

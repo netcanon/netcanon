@@ -35,6 +35,7 @@ import pytest
 from netcanon.migration.canonical.intent import (
     CanonicalIntent,
     CanonicalSNMP,
+    CanonicalSNMPCommunity,
     CanonicalSNMPv3User,
 )
 from netcanon.migration.codecs.vyos.render import render_intent
@@ -54,7 +55,10 @@ def _intent(source_vendor: str, **user_kw) -> CanonicalIntent:
     return CanonicalIntent(
         hostname="edge1",
         source_vendor=source_vendor,
-        snmp=CanonicalSNMP(community="public", v3_users=[CanonicalSNMPv3User(**kw)]),
+        snmp=CanonicalSNMP(
+            communities=[CanonicalSNMPCommunity(community="public")],
+            v3_users=[CanonicalSNMPv3User(**kw)],
+        ),
     )
 
 
@@ -86,7 +90,7 @@ def test_the_refusal_comment_survives_a_re_parse() -> None:
     out = render_intent(_intent("cisco_nxos"))
     back = parse_intent(out)
     assert back.hostname == "edge1"
-    assert back.snmp is not None and back.snmp.community == "public"
+    assert back.snmp is not None and back.snmp.trap_community == "public"
     assert back.snmp.v3_users == []
 
 

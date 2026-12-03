@@ -55,6 +55,7 @@ from netcanon.migration.canonical.intent import (
     CanonicalLAG,
     CanonicalRADIUSServer,
     CanonicalSNMP,
+    CanonicalSNMPCommunity,
     CanonicalStaticRoute,
 )
 from netcanon.migration.codecs.mikrotik_routeros import parse as ros_parse
@@ -357,7 +358,7 @@ def _round_trip_tree() -> CanonicalIntent:
             CanonicalStaticRoute(destination="10.8.0.0/16", interface="my port"),
         ],
         snmp=CanonicalSNMP(
-            community="pub lic;$x", contact=_HOSTILE, location=_HOSTILE,
+            communities=[CanonicalSNMPCommunity(community="pub lic;$x")], contact=_HOSTILE, location=_HOSTILE,
         ),
         radius_servers=[CanonicalRADIUSServer(host="192.0.2.10", key="s e;c$[r]et")],
         dhcp_servers=[CanonicalDHCPPool(
@@ -392,7 +393,7 @@ class TestTheValueComesBack:
             ("10.8.0.0/16", "", "my port", ""),
         ]
         assert back.snmp is not None
-        assert (back.snmp.community, back.snmp.contact, back.snmp.location) == (
+        assert (back.snmp.trap_community, back.snmp.contact, back.snmp.location) == (
             "pub lic;$x", _HOSTILE, _HOSTILE,
         )
         assert [s.key for s in back.radius_servers] == ["s e;c$[r]et"]

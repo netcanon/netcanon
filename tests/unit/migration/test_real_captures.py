@@ -126,6 +126,14 @@ _KNOWN_ROUNDTRIP_GAPS: dict[str, str] = {
     "vyos/houdev_vyos_dhcpv6_pd_client.conf": (
         "an NTP server read with its empty `{ }` node (#532)"
     ),
+    # Every community it states is restricted (an ACL, a view), so none
+    # is read, and its trap hosts -- sent the first community -- have
+    # none: each is written as a review line, which the parser reads
+    # as no host.  The job is `partial` and says each.  A host line's
+    # own community is not read yet.
+    "cisco_iosxe/batfish_cisco_snmp.txt": (
+        "trap hosts whose every community is restricted are review lines"
+    ),
 }
 
 

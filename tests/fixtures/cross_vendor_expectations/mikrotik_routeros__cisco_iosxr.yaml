@@ -395,7 +395,7 @@ per_field_expectation:
       interface and lease time, so the loss is entirely target-side.
     references: [mikrotik-iosxr-surface]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: unsupported
     reason: >
       SNMP does not cross this pair at all.  Verified by round-trip because the
@@ -416,7 +416,7 @@ per_field_expectation:
   "snmp.location":
     disposition: unsupported
     reason: >
-      Dropped with the whole SNMP object — see `snmp.community` for the
+      Dropped with the whole SNMP object — see `snmp.communities` for the
       round-trip proof and the matrix disagreement it settles.  Drifts on the
       1 cell that sets a location and is trivially empty on the other 2.  Not
       independent evidence: it vanishes for the same single reason every other
@@ -427,7 +427,7 @@ per_field_expectation:
     disposition: unsupported
     reason: >
       Dropped with the whole SNMP object — same single cause as
-      `snmp.community`, not a separate finding.  Drifts on the 1 cell that sets
+      `snmp.communities`, not a separate finding.  Drifts on the 1 cell that sets
       a contact, trivially empty on the other 2.
     references: [mikrotik-iosxr-surface]
 
@@ -435,7 +435,7 @@ per_field_expectation:
     disposition: unsupported
     reason: >
       Dropped with the whole SNMP object — same single cause as
-      `snmp.community`.  Drifts on the 1 cell that configures a trap target,
+      `snmp.communities`.  Drifts on the 1 cell that configures a trap target,
       trivially empty on the other 2.  Trap destinations must be re-authored on
       the target: nothing about the migration will preserve them, and a silent
       loss of trap hosts is the failure mode most likely to go unnoticed after

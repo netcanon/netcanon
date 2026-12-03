@@ -160,15 +160,32 @@ names the canonical surface, not a blanket guarantee.
 Modelled and wired across most codecs; cross-vendor mappings can be
 lossy where vendors disagree on representation.
 
-* `snmp` — community, contact, location, trap-host, plus SNMPv3 USM
-  users (auth/priv/group/engine — see per-codec notes below).  The
-  tree holds ONE community, the source's first, and a trap host is
-  written with it: a host the source sends its traps with another
-  community (named on its host line, or a Junos trap group's name)
-  is sent the first one.  A host with no community is a `review:`
-  line on every target whose host line takes one -- none is
-  invented -- and a host line that sends SNMPv3 notifications is
-  not read on EOS, IOS-XE CLI, NX-OS and OS10 (a row).
+* `snmp` — communities, contact, location, trap-host, plus SNMPv3
+  USM users (auth/priv/group/engine — see per-codec notes below).
+  The tree holds every v1/v2c community of the source, in its
+  order, each with whether it may write (read-only where the line
+  states no access, on every platform but OS10, which requires the
+  word).  A community the source restricts -- to an ACL, a MIB
+  view, a list of clients or addresses, a custom group -- is LEFT
+  OUT and a row counts it: the tree has no form for the
+  restriction, and written without it the community would answer
+  more hosts or more objects.  So is a community the source holds
+  disabled (FortiOS `status disable`, RouterOS `disabled=yes`).
+  FortiOS has no write access for a community, so a read-write
+  community is written read-only there (`/snmp/community/read-write`
+  is lossy); OPNsense's snmpd takes one read community, so it
+  writes the first, read-only, and a `review:` comment for the
+  rest (`/snmp/community/more-than-one` is unsupported).  A trap
+  host is written with the FIRST community: a host the source
+  sends its traps with another community (named on its host line,
+  or a Junos trap group's name) is sent the first one.  A host with
+  no community -- every host of a source whose every community is
+  left out -- is a `review:` line on every target whose host line
+  takes one (none is invented; the job is `partial` and says each
+  host), and a host line that sends
+  SNMPv3 notifications is not read on EOS, IOS-XE CLI, NX-OS and
+  OS10 (a row).  Up to 0.8.1 the tree held one community: a second
+  was in no output and a read-write one came out read-only.
 * `lags` — name, mode (LACP / a static aggregate / a bond whose peer
   needs no aggregate, § C), members; vendor-native names
   reconciled via the LAG name-equivalence helper (`Po1` /
@@ -1084,7 +1101,7 @@ and true of the same sentence — they are not in the output:
   nxos`, a `feature` line of a service nothing translates (`feature
   bgp`, `feature ssh`; one whose configuration is read, such as
   `feature interface-vlan` or `feature lacp`, is not a row), a second
-  `hostname` or `snmp-server community` line, a second line of a
+  `hostname` line, a second line of a
   local user's name and the like.  The NX-OS renderer writes its own
   `vdc`, `line` and `boot` lines, which are not the source's, so an
   NX-OS job onto NX-OS has those rows as well.  On AOS-CX: `vsx`,
@@ -1093,7 +1110,7 @@ and true of the same sentence — they are not in the output:
   access-list`, `router vrrp`, a `logging` line (the word alone:
   AOS-CX takes a syslog server's host name right after it), a
   `vlan` line of a list, a range or an id no switch has, a second
-  `hostname` or `snmp-server community` line, a second line of a
+  `hostname` line, a second line of a
   local user's name and the like.  On IOS XR: `snmp-server
   community`, `ssh server`, `line default`, `telemetry
   model-driven`, `group` and `apply-group`, `segment-routing`,
@@ -1112,8 +1129,7 @@ and true of the same sentence — they are not in the output:
   their indentation or without), an SNMP host or a RADIUS server
   named by an IPv6 address, an `snmpv3 user` line of a form the
   parser does not read, a `vlan` line of a list, a `password` line
-  that sets no account (`password minimum-length`), a second
-  `snmp-server community` line, a `no logging` line (its row is
+  that sets no account (`password minimum-length`), a `no logging` line (its row is
   those words alone: what follows `logging` is a server) and the
   like; the line the switch prints before the configuration
   (`Running configuration:`) is not.  On IOS-XE: `spanning-tree
@@ -1125,7 +1141,7 @@ and true of the same sentence — they are not in the output:
   line of a form the parser does not read (`algorithm-type`), a
   `logging` line that names no host address (its row is the word
   alone: a syslog host's name or address can come right after
-  it), a second `hostname`, `ip domain` or `snmp-server community`
+  it), a second `hostname` or `ip domain`
   line, a second line of a local user's name and the like; the
   lines the device prints around the configuration (`Building
   configuration...`, `Current configuration : <n> bytes`, `Using
@@ -1609,8 +1625,8 @@ in rendered output find every such site.
       quote, which <target> does not read as one value; it is left out,
       re-create it on the device
 
-  A local user and an SNMPv3 user go whole; a community goes with every
-  trap host that would carry it; a VRRP/HSRP key goes alone and the
+  A local user and an SNMPv3 user go whole; a community goes alone,
+  and the first with every trap host that would carry it; a VRRP/HSRP key goes alone and the
   group stays.  The line never holds the secret.  RADIUS keys are not
   yet under this rule.
 
@@ -1739,17 +1755,18 @@ SNMP community, an SNMPv3 passphrase, a local user's password, a
 RADIUS key or an FHRP authentication that holds a line break or a
 control character is left out with what it composes:
 
-* a community with every trap host that would carry it;
+* a community -- the first with every trap host that would carry
+  it, since the hosts are sent their traps with the first;
 * a local user or an SNMPv3 user whole;
 * a RADIUS key or an FHRP authentication alone -- the server and the
   group are kept.
 
 The job says each place, never the value, and is `partial`:
 
-    snmp.community held a line break or a control character: with a
-    space in its place it would be another secret, so it is left out,
-    with every trap host that would carry it; re-create them on the
-    device
+    snmp.communities[0] held a line break or a control character:
+    with a space in its place it would be another secret, so it is
+    left out, with every trap host that would carry it; re-create
+    them on the device
 
 ### D. Validation severity (`ok` / `warn` / `block`)
 

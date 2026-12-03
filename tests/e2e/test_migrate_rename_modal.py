@@ -3066,3 +3066,51 @@ class TestRenameModalLocalUsersPane:
         # Status line reflects user-count in restore notice.
         status = page.locator('[data-testid="migrate-rename-status"]')
         expect(status).to_contain_text("user")
+
+
+_CISCO_TWO_COMMUNITIES = """\
+hostname CoreSw01
+!
+snmp-server community zzro RO
+snmp-server community zzrw RW
+!
+end
+"""
+
+
+class TestRenameModalSnmpCommunities:
+    """The SNMP pane has a row for each community of the source, by
+    position, and holds Apply while two of them end on one string."""
+
+    def test_a_row_for_each_community(self, page: Page, live_server_url: str):
+        _open_modal_on(page, live_server_url, "cisco_iosxe_cli", "arista_eos", _CISCO_TWO_COMMUNITIES)
+        page.locator(_tid("migrate-rename-rail-snmp")).click()
+        expect(page.locator(_tid("migrate-rename-snmp-community-row-0"))).to_contain_text("zzro")
+        expect(page.locator(_tid("migrate-rename-snmp-community-row-1"))).to_contain_text("zzrw")
+        expect(page.locator(_tid("migrate-rename-snmp-community-row-2"))).to_have_count(0)
+
+    def test_two_communities_typed_onto_one_hold_apply(
+        self, page: Page, live_server_url: str,
+    ):
+        _open_modal_on(page, live_server_url, "cisco_iosxe_cli", "arista_eos", _CISCO_TWO_COMMUNITIES)
+        page.locator(_tid("migrate-rename-rail-snmp")).click()
+        override = page.locator(_tid("migrate-rename-snmp-community-override-1"))
+        override.click()
+        override.press_sequentially("zzro")
+        override.press("Tab")
+        apply_btn = page.locator(_tid("migrate-rename-apply-btn"))
+        expect(apply_btn).to_be_disabled()
+        assert page.locator(_tid("migrate-rename-apply-why")).inner_text() == (
+            "Apply is held: two SNMP communities end on one name."
+        )
+        expect(page.locator(_tid("migrate-rename-snmp-community-row-1"))).to_have_class(
+            re.compile(r"\bhas-collision\b")
+        )
+        # Another string: free again, and the map names the second only.
+        override.click()
+        override.press("Control+a")
+        override.press_sequentially("zznew")
+        override.press("Tab")
+        expect(apply_btn).to_be_enabled()
+        expect(page.locator(".has-collision")).to_have_count(0)
+        assert _apply(page)["snmp_community_rename_map"] == {"zzrw": "zznew"}

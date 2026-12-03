@@ -479,9 +479,14 @@ per_field_expectation:
 
   # -- Management plane --
 
-  "snmp.community":
-    disposition: good
-    note: "v1/v2c community round-trips on every cell that populates SNMP."
+  "snmp.communities":
+    disposition: lossy
+    reason: >
+      FortiOS SNMP is read-only.  Every NX-OS community crosses as
+      a `config system snmp community` record of its own name, and one
+      that may write (`group network-admin`) is written read-only, with a comment
+      line saying so.  One committed input shows it.  Pinned by
+      `tests/unit/migration/test_snmp_communities.py`.
     references: [nxos-fortigate-surface]
 
   "snmp.location":

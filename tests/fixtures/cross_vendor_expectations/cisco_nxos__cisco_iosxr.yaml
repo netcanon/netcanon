@@ -354,7 +354,7 @@ per_field_expectation:
       cells — so this is declaration-based rather than measured.
     references: [nxos-iosxr-surface]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: unsupported
     reason: >
       SNMP is dropped in its entirety, not degraded.  Verified by round-trip:
@@ -374,7 +374,7 @@ per_field_expectation:
   "snmp.location":
     disposition: unsupported
     reason: >
-      Same total drop as `snmp.community` — the whole SNMP record is absent
+      Same total drop as `snmp.communities` — the whole SNMP record is absent
       from the render on all 11 populated cells, so sysLocation has no target
       stanza to land in.  Note this is NOT independent corroboration of the
       community finding: all five `snmp.*` keys fail for the one reason, that
@@ -384,14 +384,14 @@ per_field_expectation:
   "snmp.contact":
     disposition: unsupported
     reason: >
-      Same total drop as `snmp.community`, same single cause (SNMP out of the
+      Same total drop as `snmp.communities`, same single cause (SNMP out of the
       v1 XR scope).  sysContact does not migrate.
     references: [nxos-iosxr-surface]
 
   "snmp.trap_hosts":
     disposition: unsupported
     reason: >
-      Same total drop as `snmp.community`, same single cause.  Trap
+      Same total drop as `snmp.communities`, same single cause.  Trap
       destinations do not migrate, which means a freshly cut-over XR node is
       silent to the NMS until they are re-authored — worth putting on the
       cutover checklist rather than discovering afterwards.
@@ -400,7 +400,7 @@ per_field_expectation:
   "snmp.v3_users":
     disposition: unsupported
     reason: >
-      Same total drop as `snmp.community` and the most consequential of the
+      Same total drop as `snmp.communities` and the most consequential of the
       five: drifts on 11 of 13 cells, being the `snmp.*` key the corpus
       actually populates.  cisco_iosxr declares `/snmp/v3-user/auth-protocol`,
       `/priv-protocol`, `/priv-passphrase` and `/group` unsupported

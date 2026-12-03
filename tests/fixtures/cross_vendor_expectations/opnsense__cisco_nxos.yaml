@@ -437,7 +437,7 @@ per_field_expectation:
 
   # -- SNMP --
 
-  "snmp.community":
+  "snmp.communities":
     disposition: good
     note: "Round-trips on all 3 cells that configure SNMP."
     references: [opnsense-nxos-surface]

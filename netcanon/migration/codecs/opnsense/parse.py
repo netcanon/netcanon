@@ -94,6 +94,7 @@ from ...canonical.intent import (
     CanonicalLocalUser,
     CanonicalRADIUSServer,
     CanonicalSNMP,
+    CanonicalSNMPCommunity,
     CanonicalStaticRoute,
     CanonicalVlan,
     CanonicalVRRPGroup,
@@ -547,9 +548,12 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     snmpd_el = root.find("snmpd")
     if snmpd_el is not None:
         snmp = CanonicalSNMP()
+        # The snmpd element holds one community, a read community.
         ro_el = snmpd_el.find("rocommunity")
-        if ro_el is not None and ro_el.text:
-            snmp.community = ro_el.text.strip()
+        if ro_el is not None and ro_el.text and ro_el.text.strip():
+            snmp.communities = [
+                CanonicalSNMPCommunity(community=ro_el.text.strip()),
+            ]
         loc_el = snmpd_el.find("syslocation")
         if loc_el is not None and loc_el.text:
             snmp.location = loc_el.text.strip()
@@ -559,7 +563,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         for host_el in ticked(snmpd_el.findall("traphost")):
             if host_el.text and host_el.text.strip():
                 snmp.trap_hosts.append(host_el.text.strip())
-        if (snmp.community or snmp.location or snmp.contact
+        if (snmp.communities or snmp.location or snmp.contact
                 or snmp.trap_hosts):
             intent.snmp = snmp
 

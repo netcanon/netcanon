@@ -253,7 +253,7 @@ per_field_expectation:
 
   # -- Tier 2 -- translatable with caveats --
 
-  "snmp.community":
+  "snmp.communities":
     disposition: good
     note: "Preserved on all 11 cells that configure SNMP."
     references: [nxos-iosxecli-surface]

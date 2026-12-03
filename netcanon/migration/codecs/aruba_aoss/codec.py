@@ -287,6 +287,8 @@ class ArubaAOSSCodec(CodecBase):
             "/dhcp-servers/pool",
             # Tier 2 — SNMP
             "/snmp/community",
+            "/snmp/community/read-write",
+            "/snmp/community/more-than-one",
             "/snmp/location",
             "/snmp/contact",
             "/snmp/trap-host",

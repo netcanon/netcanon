@@ -485,7 +485,7 @@ per_field_expectation:
 
   # -- SNMP -- the scalars are clean, the credentials are not ----------------
 
-  "snmp.community":
+  "snmp.communities":
     disposition: good
     note: >
       Preserved on all 6 cells that produce an SNMP block — `public` on

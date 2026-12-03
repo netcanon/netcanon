@@ -26,6 +26,7 @@ import pytest
 from netcanon.migration.canonical.intent import (
     CanonicalIntent,
     CanonicalSNMP,
+    CanonicalSNMPCommunity,
     CanonicalSNMPv3User,
 )
 from netcanon.migration.codecs.registry import get_codec
@@ -44,7 +45,7 @@ def _render(source_vendor: str, auth=_KEY, priv=_PRIV) -> str:
         hostname="leaf1",
         source_vendor=source_vendor,
         snmp=CanonicalSNMP(
-            community="public",
+            communities=[CanonicalSNMPCommunity(community="public")],
             v3_users=[CanonicalSNMPv3User(
                 name="monitor", group="ops", auth_protocol="sha",
                 auth_passphrase=auth, priv_protocol="aes128",

@@ -385,7 +385,7 @@ per_field_expectation:
       stick.
     references: [aoscx-junos-surface]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: good
     note: >
       Preserved on all 4 cells that carry an SNMP record.  Only one of them

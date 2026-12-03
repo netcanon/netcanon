@@ -465,12 +465,27 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
 
     # SNMP (Tier 2) — OPNsense snmpd plugin element.
     if intent.snmp is not None and (
-        intent.snmp.community or intent.snmp.location
+        intent.snmp.communities or intent.snmp.location
         or intent.snmp.contact or intent.snmp.trap_hosts
     ):
         snmpd = ET.SubElement(root, "snmpd")
-        if intent.snmp.community:
-            ET.SubElement(snmpd, "rocommunity").text = intent.snmp.community
+        # The snmpd element takes one community, a read community: the
+        # first is written, read-only, and a comment says what is not.
+        communities = intent.snmp.communities
+        if communities:
+            ET.SubElement(snmpd, "rocommunity").text = communities[0].community
+            if communities[0].read_write:
+                snmpd.append(ET.Comment(" review: " + review(
+                    "the SNMP community was read-write on the source; "
+                    "OPNsense's snmpd takes a read community only, so it "
+                    "is written read-only"
+                ) + " "))
+            if len(communities) > 1:
+                snmpd.append(ET.Comment(" review: " + review(
+                    f"{len(communities) - 1} more SNMP community(ies) on "
+                    f"the source, not written: OPNsense's snmpd takes one "
+                    f"community"
+                ) + " "))
         if intent.snmp.location:
             ET.SubElement(snmpd, "syslocation").text = intent.snmp.location
         if intent.snmp.contact:

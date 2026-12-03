@@ -458,14 +458,14 @@ per_field_expectation:
       the migration.
     references: [aoscx-opnsense-surface]
 
-  "snmp.community":
-    disposition: good
-    note: >
-      Preserved on all 4 cells where the SNMP record is populated.  Read that
-      precisely: exactly 1 of the 4 carries a non-empty community (the kitchen
-      sink) and it round-trips into `<snmpd><rocommunity>`; on the other 3 the
-      scalar is empty on both sides and the audit scores "unchanged" as
-      preserved.
+  "snmp.communities":
+    disposition: lossy
+    reason: >
+      OPNsense's `<snmpd>` holds one community, a read community
+      (`<rocommunity>`).  The first AOS-CX community is written
+      there, read-only even where it may write (`access-level rw`), and each
+      further one is counted in a comment, not written.  No committed input shows it.
+      Pinned by `tests/unit/migration/test_snmp_communities.py`.
     references: [aoscx-opnsense-surface]
 
   "snmp.location":

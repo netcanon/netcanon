@@ -441,7 +441,7 @@ per_field_expectation:
   # `/snmp/*` path unsupported.  All five keys below are therefore source-side
   # gaps, and each says which side the re-authoring belongs on.
 
-  "snmp.community":
+  "snmp.communities":
     disposition: not_applicable
     note: >
       Source-side gap, declared and measured: cisco_iosxe declares
@@ -456,7 +456,7 @@ per_field_expectation:
   "snmp.location":
     disposition: not_applicable
     note: >
-      Source-side gap, same mechanism as `snmp.community`: `/snmp/location`
+      Source-side gap, same mechanism as `snmp.communities`: `/snmp/location`
       is declared unsupported on cisco_iosxe and no SNMP block is emitted on
       any cell.  vyos declares `/snmp/location` SUPPORTED — re-author it on
       the target.

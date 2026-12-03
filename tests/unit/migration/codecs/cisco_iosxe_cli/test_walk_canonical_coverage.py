@@ -34,6 +34,7 @@ from netcanon.migration.canonical.intent import (
     CanonicalRADIUSServer,
     CanonicalRoutingInstance,
     CanonicalSNMP,
+    CanonicalSNMPCommunity,
     CanonicalSNMPv3User,
     CanonicalStaticRoute,
     CanonicalVlan,
@@ -99,7 +100,7 @@ def _kitchen_sink() -> CanonicalIntent:
             CanonicalDHCPPool(network="192.0.2.0/24", start_ip="192.0.2.10"),
         ],
         snmp=CanonicalSNMP(
-            community="ro",
+            communities=[CanonicalSNMPCommunity(community="ro")],
             location="lab",
             contact="ops@example.test",
             trap_hosts=["10.0.0.10"],

@@ -7,8 +7,8 @@ local_user_names.py (user-name rewrite).  Where the first three
 operate on LIST-like canonical surfaces (``interfaces``, ``vlans``,
 ``local_users``), the SNMP canonical surface is narrower —
 :class:`CanonicalIntent.snmp` is a single :class:`CanonicalSNMP`
-object, not a list.  The rename operation therefore touches ONLY
-the ``community`` scalar field.
+object, not a list.  The rename operation touches ONLY the string
+of each of its ``communities``; what a community allows stays.
 
 Why community-only:
 
@@ -19,29 +19,23 @@ Why community-only:
   * **Location / contact are metadata, not identities.**  Operators
     edit sysLocation and sysContact per-device in their CMDB; the
     migration tool keeping them unchanged is correct.
-  * **Trap-host rename is a list-surface problem** (one community
-    but N trap hosts).  Deferred to a follow-up commit — the
-    orchestrator API + pane UI can grow a parallel
-    ``trap_host_rename_map`` field in the same shape as the
-    local-user rename map.
+  * **Trap-host rename is a list-surface problem** (N trap hosts).
+    Deferred to a follow-up commit — the orchestrator API + pane UI
+    can grow a parallel ``trap_host_rename_map`` field in the same
+    shape as the local-user rename map.
 
 Rename-map shape (``dict[str, str | None]``):
 
-  * ``{src: tgt}`` where ``tgt`` is a non-empty str → rewrite
-    ``intent.snmp.community`` from ``src`` to ``tgt``.
-  * ``{src: None}`` → clear ``intent.snmp.community`` entirely (empty
-    string, which every codec's render path treats as
-    "don't emit the SNMP block").
+  * ``{src: tgt}`` where ``tgt`` is a non-empty str → rewrite the
+    community whose string is ``src`` to ``tgt``.
+  * ``{src: None}`` → leave the community whose string is ``src`` out.
   * key NOT in map → community passes through unchanged.
   * map is empty / None → no-op.
 
-Because there's at most ONE community string in the canonical tree,
-the map is effectively single-entry.  Using the dict shape (rather
-than a scalar ``snmp_community: str | None``) keeps symmetry with
-the other three orchestrators: the pipeline param is always
-``dict[T, T | None] | None``, the None-vs-empty-dict sentinel
-semantics are universal, and the UI sends a ``dict[str, str]``
-over the wire identically per pane.
+The dict shape keeps symmetry with the other three orchestrators:
+the pipeline param is always ``dict[T, T | None] | None``, the
+None-vs-empty-dict sentinel semantics are universal, and the UI
+sends a ``dict[str, str]`` over the wire identically per pane.
 
 Intentionally NOT in scope for this orchestrator:
 
@@ -54,20 +48,19 @@ Intentionally NOT in scope for this orchestrator:
   * **Trap hosts.**  See above.
   * **Location / contact.**  See above.
 
-Rename semantics quirk (single-value field):
+Collisions:
 
-  * The "collision" concept from the list-oriented panes doesn't
-    apply — there's only one slot for the community string, so
-    two-sources-map-to-same-target is impossible.  The map may
-    contain at most one meaningful entry; additional entries whose
-    source doesn't match the current community produce warnings
-    (same policy as local-user rename when the source name
+  * An entry that would give two communities one string is not
+    applied, and a warning says so: the two may differ in what they
+    allow.  Entries whose source matches no community produce
+    warnings (same policy as local-user rename when the source name
     doesn't exist in the tree).
 """
 
 from __future__ import annotations
 
 import logging
+from collections import Counter
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
@@ -87,9 +80,7 @@ class SnmpRenameResult(BaseModel):
     exactly what changed, what was cleared, and which override
     entries produced warnings.
 
-    ``applied`` is effectively single-entry because there's only one
-    community slot, but the dict shape is preserved for symmetry
-    with the other three per-pane results.
+    ``applied`` holds one entry per community that was rewritten.
     """
 
     applied: dict[str, str] = Field(default_factory=dict)
@@ -99,8 +90,7 @@ class SnmpRenameResult(BaseModel):
 
     dropped: list[str] = Field(default_factory=list)
     """Source community names the operator explicitly cleared (map
-    value was ``None``).  At most a single-entry list because the
-    community is a scalar field."""
+    value was ``None``), in the tree's order."""
 
     warnings: list[str] = Field(default_factory=list)
     """Per-entry advisories — typically "source community name X
@@ -113,8 +103,13 @@ def translate_snmp_community(
     intent: CanonicalIntent,
     rename_map: dict[str, str | None] | None = None,
 ) -> SnmpRenameResult:
-    """Apply *rename_map* to ``intent.snmp.community`` in-place and
-    return a summary.
+    """Apply *rename_map* to each of ``intent.snmp.communities``
+    in-place and return a summary.
+
+    Every entry is applied at once, so that two communities can trade
+    names.  An entry that would give two communities one string is not
+    applied: the two may differ in what they allow, and on most targets
+    the second line would change the first.
 
     Edge cases:
 
@@ -122,20 +117,17 @@ def translate_snmp_community(
       No-op; empty result returned.  An over-eager operator rename
       map produces a warning so the UI can surface "your rename
       applied to a field the source didn't define".
-    * ``intent.snmp.community`` is empty string — the source had a
-      bare SNMP block (sysLocation only, say) without a community
-      configured.  Rename is a no-op; any non-empty target in the
-      map is advisory only.  Warning emitted.
-    * Multiple entries in the map — only one can match (the scalar
-      can't hold multiple values).  Entries whose source doesn't
-      match the current community produce warnings; the matching
-      entry (if any) takes effect.
+    * An entry whose source names no community of the tree — the
+      rename is a no-op for it, and a warning says so.
+    * The first community dropped while trap hosts remain — the hosts
+      are sent their traps with the first community, so they now go
+      with the next one, and a warning says so.
 
     Args:
         intent: Canonical tree to mutate in-place.
         rename_map: ``{source_community: target_community | None}``.
-            Empty dict / None → no-op.  Value of None clears the
-            community string.
+            Empty dict / None → no-op.  Value of None leaves that
+            community out.
 
     Returns:
         :class:`SnmpRenameResult` summarising the change.
@@ -143,17 +135,17 @@ def translate_snmp_community(
     from .intent import CanonicalIntent  # isinstance guard
 
     # Entry log — uniform across all four per-pane orchestrators.
-    current_community = ""
+    communities = []
     if isinstance(intent, CanonicalIntent) and intent.snmp is not None:
-        current_community = intent.snmp.community or ""
-    # The SNMP community is a shared secret — log only its presence, never
-    # its value (CodeQL py/clear-text-logging-sensitive-data), matching the
-    # count-only convention of the three sibling per-pane orchestrators.
+        communities = intent.snmp.communities
+    # A community is a shared secret — log only how many there are,
+    # never a value (CodeQL py/clear-text-logging-sensitive-data),
+    # matching the count-only convention of the sibling orchestrators.
     logger.debug(
-        "translate_snmp_community: entry rename_map=%s has_community=%s",
+        "translate_snmp_community: entry rename_map=%s communities=%d",
         "None" if rename_map is None
         else f"{len(rename_map)}-entry dict",
-        bool(current_community),
+        len(communities),
     )
 
     result = SnmpRenameResult()
@@ -199,48 +191,83 @@ def translate_snmp_community(
         )
         return result
 
-    current = intent.snmp.community or ""
-
-    # Iterate the map in insertion order.  The first entry whose
-    # source matches the current community wins; others are
-    # advisory-only warnings.
-    matched = False
+    present = {c.community for c in communities}
+    active: dict[str, str | None] = {}
     for src, tgt in valid_map.items():
-        if src != current:
-            # Do NOT interpolate the parsed community value: these warnings
-            # surface to the operator (SnmpRenameResult.warnings) and land in
-            # logs — the community is a shared secret. Name the source key
-            # (operator-supplied) only.
+        if src not in present:
+            # Do NOT interpolate a parsed community value: these warnings
+            # surface to the operator (SnmpRenameResult.warnings) and land
+            # in logs — a community is a shared secret.  Name the source
+            # key (operator-supplied) only.
             result.warnings.append(
                 f"snmp_community_rename: source name {src!r} does not "
-                f"match the parsed community — rewrite skipped"
+                f"match a parsed community — rewrite skipped"
             )
             continue
-        if matched:
-            # Defensive — shouldn't happen because src is compared
-            # literally and the current community is a single string.
+        active[src] = tgt
+
+    # An entry that gives two communities one string is set aside.  Set
+    # aside, it gives its community back its own string, which another
+    # entry may move a community onto: that entry is set aside in turn.
+    # Each string of the outcome is counted once and each entry is set
+    # aside at most once, so a config of many communities and a map of
+    # many entries cost one pass each, never one for each pair (the
+    # communities are config text nobody vouches for).
+    counts: Counter[str] = Counter()
+    for c in communities:
+        name = active.get(c.community, c.community)
+        if name is not None:
+            counts[name] += 1
+    onto: dict[str, list[str]] = {}
+    for src, tgt in active.items():
+        if tgt is not None and tgt != src:
+            onto.setdefault(tgt, []).append(src)
+    taken_twice = [name for name in onto if counts[name] > 1]
+    while taken_twice:
+        name = taken_twice.pop()
+        for src in onto.pop(name, ()):
             result.warnings.append(
-                "snmp_community_rename: multiple entries matched the parsed "
-                "community; using the first"
+                f"snmp_community_rename: {src!r} → {name!r} would "
+                f"give two communities one string — rewrite skipped"
             )
+            del active[src]
+            counts[name] -= 1
+            counts[src] += 1
+            if counts[src] > 1 and src in onto:
+                taken_twice.append(src)
+
+    if not active:
+        return result
+
+    first = communities[0].community if communities else None
+    renamed = []
+    for c in communities:
+        if c.community not in active:
+            renamed.append(c)
             continue
+        tgt = active[c.community]
         if tgt is None:
-            # Drop / clear — render paths treat empty-string
-            # community as "don't emit the SNMP block".
-            result.dropped.append(current)
-            intent.snmp.community = ""
-        else:
-            result.applied[current] = tgt
-            intent.snmp.community = tgt
-        matched = True
+            result.dropped.append(c.community)
+            continue
+        result.applied[c.community] = tgt
+        renamed.append(c.model_copy(update={"community": tgt}))
+    intent.snmp.communities = renamed
+    if (
+        first is not None and active.get(first, first) is None
+        and intent.snmp.trap_hosts and renamed
+    ):
+        result.warnings.append(
+            "snmp_community_rename: the community dropped was the one the "
+            "trap hosts are sent their traps with; they are now sent them "
+            "with the next community"
+        )
 
     logger.debug(
         "translate_snmp_community: exit applied=%d dropped=%d "
-        "warnings=%d matched=%s",
+        "warnings=%d",
         len(result.applied),
         len(result.dropped),
         len(result.warnings),
-        "yes" if matched else "no",
     )
     return result
 

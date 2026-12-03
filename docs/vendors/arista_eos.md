@@ -32,9 +32,12 @@ corpus yet — operator captures from EOS 4.27+ are welcome (see
 
 [Tier 2](../CAPABILITIES.md#tier-2--translatable-with-caveats):
 
-- SNMP v1/v2c/v3 — community, contact, location, traps; v3 USM
-  with auth + priv per user.  A trap host is written with the
-  community the tree holds; with none, it is a `review:` line.
+- SNMP v1/v2c/v3 — communities (each `ro` or `rw`, read-only where
+  the line says neither), contact, location, traps; v3 USM with
+  auth + priv per user.  A community with a `view` or an ACL is
+  left out, with a row: the tree has no form for what restricts
+  it.  A trap host is written with the first community the tree
+  holds; with none, it is a `review:` line.
   Up to 0.7.7 such a host was written `public` under a review
   line, and a host line that sends SNMPv3 notifications
   (`... version 3 ...`) was read as a v2c host; it is now a row,
@@ -236,9 +239,8 @@ many lines it has.  That includes the forms of a command the parser
 reads only in one form: a `vlan` line that is a range or a list
 (`vlan 20-30`; one VLAN a line is read), an `ip name-server` line of
 more than one server, a `logging` line that names no address, an
-`snmp-server community` line whose access right does not follow its
-name, every `snmp-server community` line after the first (the
-tree holds one community), and a `username` line that says anything
+`snmp-server community` line that names a view or an ACL (counted
+in a row of its own, never quoted), and a `username` line that says anything
 but the account's privilege, role and `secret` or `nopassword` -- a
 user's SSH key, above.  A line that begins with a word EOS
 configurations are not

@@ -360,7 +360,7 @@ per_field_expectation:
       cells).  Re-author any DHCP scope on the target by hand.
     references: [iosxr-nxos-surface]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: not_applicable
     note: >
       Source-side gap: cisco_iosxr declares `/snmp/community` unsupported —
@@ -375,7 +375,7 @@ per_field_expectation:
   "snmp.location":
     disposition: not_applicable
     note: >
-      Source-side gap under the same umbrella as `snmp.community` — SNMP is
+      Source-side gap under the same umbrella as `snmp.communities` — SNMP is
       out of the v1 IOS-XR scope, so the source emits no `snmp-server
       location` and the field is empty on all 12 cells.  cisco_nxos declares
       `/snmp/location` supported; re-author it on the target.
@@ -384,7 +384,7 @@ per_field_expectation:
   "snmp.contact":
     disposition: not_applicable
     note: >
-      Source-side gap, same umbrella as `snmp.community`.  Empty on all 12
+      Source-side gap, same umbrella as `snmp.communities`.  Empty on all 12
       cells; cisco_nxos declares `/snmp/contact` supported, so the target
       will hold it once re-authored.
     references: [iosxr-nxos-surface]
@@ -392,7 +392,7 @@ per_field_expectation:
   "snmp.trap_hosts":
     disposition: not_applicable
     note: >
-      Source-side gap, same umbrella as `snmp.community`.  Empty on all 12
+      Source-side gap, same umbrella as `snmp.communities`.  Empty on all 12
       cells; cisco_nxos declares `/snmp/trap-host` supported.
     references: [iosxr-nxos-surface]
 

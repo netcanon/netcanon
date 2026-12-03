@@ -548,16 +548,14 @@ per_field_expectation:
 
   # ── Tier 2 — SNMP ──
 
-  snmp.community:
-    disposition: lossy
-    reason: >
-      FortiOS ``config system snmp community / edit N / set name
-      "X"`` carries a single community string into the canonical
-      scalar (FortiGate codec parses only the first edit-ID into
-      canonical).  Junos's ``set snmp community X authorization
-      read-only`` accepts unbounded.  Multi-community FortiOS
-      configs lose all but one on canonical-side; the loss is on
-      the FortiGate parse side, not the Junos render.
+  snmp.communities:
+    disposition: good
+    note: >
+      Every FortiOS ``config system snmp community / edit N / set
+      name "X"`` record crosses as ``set snmp community X
+      authorization read-only``: FortiOS SNMP is read-only, so a
+      FortiOS community has no write access to carry.  Up to 0.8.1
+      the FortiGate parser read the first record only.
     references: [fortios-snmp-cli, junos-snmp-overview]
 
   snmp.location:

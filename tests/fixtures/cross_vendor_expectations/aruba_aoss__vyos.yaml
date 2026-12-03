@@ -432,7 +432,7 @@ per_field_expectation:
 
   # -- SNMP -- three keys clean, three losses of three different kinds -------
 
-  "snmp.community":
+  "snmp.communities":
     disposition: good
     note: >
       Preserved on all 6 cells that carry an SNMP block (the seventh,

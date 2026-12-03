@@ -343,7 +343,7 @@ per_field_expectation:
       round-trip.
     references: [iosxr-aoscx-surface]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: not_applicable
     note: >
       Source-side gap: cisco_iosxr declares `/snmp/community` unsupported
@@ -356,7 +356,7 @@ per_field_expectation:
   "snmp.location":
     disposition: not_applicable
     note: >
-      Source-side gap, same cause as `snmp.community` — the whole SNMP subtree
+      Source-side gap, same cause as `snmp.communities` — the whole SNMP subtree
       is out of scope for the v1 IOS-XR codec.  aruba_aoscx declares
       `/snmp/location` supported; re-author `snmp-server system-location` on
       the target.
@@ -365,7 +365,7 @@ per_field_expectation:
   "snmp.contact":
     disposition: not_applicable
     note: >
-      Source-side gap, same cause as `snmp.community`.  aruba_aoscx declares
+      Source-side gap, same cause as `snmp.communities`.  aruba_aoscx declares
       `/snmp/contact` supported; re-author `snmp-server system-contact` on the
       target.
     references: [iosxr-aoscx-surface]

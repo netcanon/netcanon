@@ -94,9 +94,9 @@ def _read_by_hand(words: list[str]) -> bool:
     * ``vlan <id>``: one VLAN; a range or a list is not read.
     * ``ip name-server [vrf <name>] <server>``: one server a line.
     * ``logging ...``: a line that names an address, a syslog server.
-    * ``snmp-server community <name> ro|rw``: the access right first;
-      and only the first such line (:func:`_unread_lines`), as the
-      tree holds one community.
+    * ``snmp-server community <name> ...``: every line with a string
+      is a community, or counted in the row of the restricted ones
+      (:func:`_communities_by_hand`).
     * ``snmp-server host <IPv4 address>``, not one that sends SNMPv3
       notifications (:func:`_sends_v3`).
     * ``snmp-server user <name> <group> v3 ...``.
@@ -112,7 +112,7 @@ def _read_by_hand(words: list[str]) -> bool:
     if words[0] == "logging":
         return any(_an_address(word) for word in words[1:])
     if words[:2] == ["snmp-server", "community"]:
-        return len(words) > 3 and words[3] in ("ro", "rw")
+        return len(words) > 2
     if words[:2] == ["snmp-server", "host"]:
         return (
             len(words) > 2
@@ -248,7 +248,6 @@ COMMITTED_ROWS = {
     "service routing",
     "service running-config",
     "service unsupported-transceiver",
-    "snmp-server community",
     "spanning-tree mode",
     "spanning-tree mst",
     "switchport default",
@@ -269,16 +268,11 @@ def _unread_lines(text: str) -> list[tuple[int, list[str]]]:
     with a letter and that :func:`_read_by_hand`, :data:`SESSION` and
     the detector do not account for: what nothing translates."""
     found = []
-    communities = 0
     for number, line in enumerate(eos_parse.without_bodies(text).splitlines(), start=1):
         if not line[:1].isalpha():
             continue
         words = _words(line)
-        if words[:2] == ["snmp-server", "community"] and _read_by_hand(words):
-            communities += 1
-            if communities == 1:
-                continue
-        elif words[0] in SESSION or _read_by_hand(words):
+        if words[0] in SESSION or _read_by_hand(words):
             continue
         if detect_tier3_sections_iosxe_cli(line):
             continue
@@ -296,6 +290,53 @@ def _says(row: str, words: list[str]) -> bool:
 #: What a row that counts the servers of another VRF says.
 _ANOTHER_VRF = "reached in a VRF other than the global table"
 
+#: How the row that counts the restricted communities begins and ends.
+COMMUNITY_ROW = "snmp-server community: {count} community(ies) restricted to "
+_COMMUNITY_ROW_END = "; not translated"
+
+
+def _communities_by_hand(text: str) -> tuple[list[tuple[str, bool]], int]:
+    """The communities of *text*'s ``snmp-server community <name>
+    [ro | rw]`` lines in column 0, each string once, in the order first
+    stated, with its access (read-write where its last such line says
+    ``rw``; read-only where none says, by the EOS default); and how many
+    strings a line restricts (any other words after the string -- a
+    view, an ACL), which are not read at all, whatever another line says
+    of them."""
+    access: dict[str, bool] = {}
+    restricted: set[str] = set()
+    for line in eos_parse.without_bodies(text).splitlines():
+        words = line.split()
+        if [w.lower() for w in words[:2]] != ["snmp-server", "community"] or len(words) < 3:
+            continue
+        name, rest = words[2], [w.lower() for w in words[3:]]
+        access.setdefault(name, False)
+        if rest == ["rw"]:
+            access[name] = True
+        elif rest == ["ro"]:
+            access[name] = False
+        elif rest:
+            restricted.add(name)
+    read = [(name, rw) for name, rw in access.items() if name not in restricted]
+    return read, len(restricted)
+
+
+def _check_the_communities(text: str) -> None:
+    """The tree holds each community the lines state and nothing
+    restricts, with its access, and one row counts the restricted
+    ones (none where there are none)."""
+    tree = get_codec("arista_eos").parse(text)
+    read, restricted = _communities_by_hand(text)
+    held = [(c.community, c.read_write) for c in (tree.snmp.communities if tree.snmp else [])]
+    assert held == read
+    rows = [r for r in tree.dropped_tier3_sections if r.startswith("snmp-server community:")]
+    if restricted:
+        assert len(rows) == 1, rows
+        assert rows[0].startswith(COMMUNITY_ROW.format(count=restricted)), rows
+        assert rows[0].endswith(_COMMUNITY_ROW_END), rows
+    else:
+        assert rows == []
+
 
 def _check_every_unread_line_is_said(text: str) -> None:
     """Each line nothing translates is said by a row of its kind or
@@ -306,9 +347,10 @@ def _check_every_unread_line_is_said(text: str) -> None:
     elsewhere = set(detect_tier3_sections_iosxe_cli(eos_parse.without_bodies(text)))
     rows = [
         row for row in tree.dropped_tier3_sections
-        if row not in elsewhere and not row.startswith(("interface ", "("))
+        if row not in elsewhere and not row.startswith(("interface ", "(", "snmp-server community:"))
         and _ANOTHER_VRF not in row
     ]
+    _check_the_communities(text)
     named = [row for row in rows if not _COUNTS_UNKNOWN.search(row)]
     unread = _unread_lines(text)
     uncounted = [(n, words) for n, words in unread if not any(_says(r, words) for r in named)]
@@ -358,43 +400,56 @@ def test_a_row_shows_no_value() -> None:
     rows = get_codec("arista_eos").parse(text).dropped_tier3_sections
     assert "radius-server key" in rows
     assert "ntp authentication-key" in rows
-    assert "snmp-server community" in rows
+    assert any(row.startswith(COMMUNITY_ROW.format(count=1)) for row in rows), rows
     assert ONE_UNKNOWN.format(first=12) in rows
     assert not [row for row in rows if "fake" in row.lower() or "$6$" in row], rows
     _check_every_unread_line_is_said(text)
 
 
-#: Two communities: the tree holds one, and the parser reads the first.
+#: Two communities, a third that a view restricts, and a line with no
+#: access, which is read-only on EOS.
 TWO_COMMUNITIES = (
     "hostname leaf1\n"
     "snmp-server community fakeCommunityA ro\n"
     "snmp-server community fakeCommunityB rw\n"
+    "snmp-server community fakeCommunityC view all ro\n"
+    "snmp-server community fakeCommunityD\n"
 )
 
 
-def test_a_second_community_is_a_row() -> None:
-    """The tree holds one SNMP community, the first line of one the
-    parser reads: a second line is in no output, and a row says so --
-    one row, with no community in it."""
-    one = get_codec("arista_eos").parse(TWO_COMMUNITIES.rsplit("snmp", 1)[0])
-    assert one.snmp is not None and one.snmp.community == "fakeCommunityA"
-    assert "snmp-server community" not in one.dropped_tier3_sections
-    two = get_codec("arista_eos").parse(TWO_COMMUNITIES)
-    assert two.snmp is not None and two.snmp.community == "fakeCommunityA"
-    assert two.dropped_tier3_sections.count("snmp-server community") == 1
-    assert not [row for row in two.dropped_tier3_sections if "fake" in row.lower()]
+def test_a_second_community_is_read() -> None:
+    """Every community line is read, each with its access, and one a
+    view restricts is counted in a row that shows no community."""
+    tree = get_codec("arista_eos").parse(TWO_COMMUNITIES)
+    assert tree.snmp is not None
+    assert [(c.community, c.read_write) for c in tree.snmp.communities] == [
+        ("fakeCommunityA", False), ("fakeCommunityB", True), ("fakeCommunityD", False),
+    ]
+    assert "snmp-server community" not in tree.dropped_tier3_sections
+    assert not [row for row in tree.dropped_tier3_sections if "fake" in row.lower()]
     _check_every_unread_line_is_said(TWO_COMMUNITIES)
 
 
-def test_the_check_fails_for_a_reader_of_every_community(
+def test_the_check_fails_for_a_reader_of_the_first_community_alone(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Were every community line taken, the second would be said by
-    nothing, and the check sees it."""
+    """Were the first community line read and no other, the others
+    would be in no output and no row, and the check sees it."""
+    whole = eos_parse._parse_snmp_communities
     monkeypatch.setattr(
-        eos_parse, "_TOP_LEVEL_READERS",
-        (*eos_parse._TOP_LEVEL_READERS, eos_parse._SNMP_COMMUNITY_RE.match),
+        eos_parse, "_parse_snmp_communities",
+        lambda raw: (whole(raw)[0][:1], whole(raw)[1]),
     )
+    with pytest.raises(AssertionError):
+        _check_every_unread_line_is_said(TWO_COMMUNITIES)
+
+
+def test_the_check_fails_for_a_reader_that_drops_a_restriction(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Were a community a view restricts read as a read-only one, it
+    would be open to every object, and the check sees it."""
+    monkeypatch.setattr(eos_parse, "community_access", lambda words, ro, rw: (False, ""))
     with pytest.raises(AssertionError):
         _check_every_unread_line_is_said(TWO_COMMUNITIES)
 

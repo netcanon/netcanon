@@ -74,6 +74,7 @@ from netcanon.migration.canonical.intent import (
     CanonicalRADIUSServer,
     CanonicalRoutingInstance,
     CanonicalSNMP,
+    CanonicalSNMPCommunity,
     CanonicalSNMPv3User,
     CanonicalStaticRoute,
     CanonicalVlan,
@@ -442,8 +443,17 @@ def radius(at):
 
 @_probe("/snmp/community", "/snmp/location", "/snmp/contact", "/snmp/trap-host")
 def snmp(at):
-    return _tree(at, snmp=CanonicalSNMP(community="zzcomm", location="zzloc", contact="zzcontact",
+    return _tree(at, snmp=CanonicalSNMP(communities=[CanonicalSNMPCommunity(community="zzcomm")],
+                                        location="zzloc", contact="zzcontact",
                                         trap_hosts=["10.9.9.9"]))
+
+
+@_probe("/snmp/community/read-write", "/snmp/community/more-than-one")
+def snmp_communities(at):
+    return _tree(at, snmp=CanonicalSNMP(communities=[
+        CanonicalSNMPCommunity(community="zzcomm"),
+        CanonicalSNMPCommunity(community="zzrw", read_write=True),
+    ]))
 
 
 @_probe("/snmp/v3-user", "/snmp/v3-user/auth-protocol", "/snmp/v3-user/auth-passphrase",
@@ -709,6 +719,7 @@ OWNER: dict[str, str | None] = {
     "/routing/static-route": "/static_routes",
     "/evpn-type5-routes/route": "/evpn_type5_routes",
     "/snmp/v3-user/": "/snmp/v3-user",
+    "/snmp/community/": "/snmp/community",
     "/snmp/": "/snmp",
     "/vxlan-vnis/": "/vxlan-vnis/vni",
     "/vxlan-vnis/vni": "/vxlan_vnis",

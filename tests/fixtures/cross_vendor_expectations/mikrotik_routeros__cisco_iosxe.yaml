@@ -418,7 +418,7 @@ per_field_expectation:
       bridging").
     references: [snmp-render-gap, cisco-snmp-yang]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: unsupported
     reason: Same render-side wire-up gap as snmp.
     references: [snmp-render-gap]

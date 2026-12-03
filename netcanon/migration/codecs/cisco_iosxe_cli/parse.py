@@ -18,8 +18,8 @@ Tunnel; a type and its number written apart, ``interface ethernet
 1/11``, are one name), VLANs (top-level + SVI-synthesised), static routes
 (what follows the destination is read by
 :func:`_route_after_destination`),
-``ip default-gateway``, SNMP (community / location / contact / trap-host
-/ v3 USM), local users, DHCP pools, RADIUS servers (modern named
+``ip default-gateway``, SNMP (each community with its access / location
+/ contact / trap-host / v3 USM), local users, DHCP pools, RADIUS servers (modern named
 stanza + legacy one-liner), LAGs (``Port-channelN`` declarations +
 per-member ``channel-group N mode M`` lines), classic single-line
 **VRRP groups** (``vrrp N ip X / priority / preempt / description /
@@ -34,7 +34,8 @@ A line in column 0 that none of these readers takes, and that no Tier-3
 pattern names, is a row of ``dropped_tier3_sections``
 (:func:`_rows_for_what_no_reader_takes`): ``spanning-tree``, ``line``,
 ``ip ssh``, ``ip http``, ``service``, ``logging`` settings, a second
-``snmp-server community``, a second ``hostname``.
+``hostname``.  A community a view or an ACL restricts is counted in a
+row of its own (:func:`_parse_snmp`).
 
 Extracted verbatim from ``codec.py`` during the parse/render split;
 behaviour is identical to the prior in-class implementation.  The
@@ -83,6 +84,7 @@ from ...canonical.intent import (
 )
 from ...limits import ticked
 from .._helpers import (
+    Communities,
     Tags,
     TrunksByName,
     Uniques,
@@ -92,6 +94,7 @@ from .._helpers import (
     a_few_named,
     a_tag,
     address_key,
+    community_access,
     ip_mtu_read,
     keyword_stanza_rows,
     next_hop_elsewhere_rows,
@@ -1105,8 +1108,9 @@ def parse_intent(raw: str) -> CanonicalIntent:
     )
     intent.dropped_tier3_sections.extend(route_rows)
 
-    # SNMP (Tier 2)
-    intent.snmp = _parse_snmp(raw)
+    # SNMP (Tier 2); a community a view or an ACL restricts is a row.
+    intent.snmp, community_rows = _parse_snmp(raw)
+    intent.dropped_tier3_sections.extend(community_rows)
 
     # Local users (Tier 2).
     intent.local_users = _parse_local_users(raw)
@@ -2592,9 +2596,17 @@ def _parse_static_routes(
 # -- SNMP parse helpers (shared via re-export for sibling codecs if needed)
 
 # Each reads one line (``[^\S\n]``, never ``\s``): see _HOSTNAME_RE.
+# ``snmp-server community <string> [view <v>] [RO | RW] [ipv6 <acl>]
+# [<acl>]``, the string and the rest of its line.
 _SNMP_COMMUNITY_RE = re.compile(
-    r'^snmp-server[^\S\n]+community[^\S\n]+(\S+)', re.IGNORECASE | re.MULTILINE,
+    r'^snmp-server[^\S\n]+community[^\S\n]+(\S+)([^\n]*)',
+    re.IGNORECASE | re.MULTILINE,
 )
+#: The words of a community line that say its access and nothing else.
+#: "An SNMP community string permits read-only access to all objects"
+#: where neither is given (Cisco, ``snmp-server community``).
+_COMMUNITY_RO = frozenset({"ro"})
+_COMMUNITY_RW = frozenset({"rw"})
 _SNMP_LOCATION_RE = re.compile(
     r'^snmp-server[^\S\n]+location[^\S\n]+(.+)$', re.IGNORECASE | re.MULTILINE,
 )
@@ -2873,13 +2885,24 @@ def _parse_local_users(raw: str) -> list[CanonicalLocalUser]:
     return users
 
 
-def _parse_snmp(raw: str) -> CanonicalSNMP | None:
+def _parse_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:
     """Extract SNMP server config from IOS CLI text.
 
-    Returns None when no snmp-server lines are present so the
-    downstream canonical tree doesn't carry an empty stub.
+    Every ``snmp-server community`` line is read, one record a string;
+    a community whose line names a view or an ACL is left out, and
+    counted in a row (:class:`.._helpers.Communities`).
+
+    Returns:
+        The SNMP record, or None when no snmp-server lines are present
+        so the downstream canonical tree doesn't carry an empty stub;
+        and the rows for the communities left out.
     """
-    community_m = _SNMP_COMMUNITY_RE.search(raw)
+    communities = Communities(default=False)
+    for m in ticked(_SNMP_COMMUNITY_RE.finditer(raw)):
+        access, why = community_access(
+            m.group(2).split(), _COMMUNITY_RO, _COMMUNITY_RW,
+        )
+        communities.state(m.group(1), access, why)
     location_m = _SNMP_LOCATION_RE.search(raw)
     contact_m = _SNMP_CONTACT_RE.search(raw)
     hosts = _SNMP_HOST_RE.findall(raw)
@@ -2887,12 +2910,12 @@ def _parse_snmp(raw: str) -> CanonicalSNMP | None:
     # priv_proto, priv_keybits, priv_pass).  Last three are empty when
     # the user is auth-no-priv; middle two empty when no-auth-no-priv.
     v3_matches = list(_SNMP_V3_USER_RE.finditer(raw))
-    if not (community_m or location_m or contact_m or hosts or v3_matches):
-        return None
+    rows = communities.rows("snmp-server community")
+    read = communities.read()
+    if not (read or location_m or contact_m or hosts or v3_matches):
+        return None, rows
     from ...canonical.intent import CanonicalSNMPv3User  # lazy local import
-    snmp = CanonicalSNMP()
-    if community_m:
-        snmp.community = community_m.group(1).strip()
+    snmp = CanonicalSNMP(communities=read)
     if location_m:
         snmp.location = location_m.group(1).strip().strip('"')
     if contact_m:
@@ -2925,7 +2948,7 @@ def _parse_snmp(raw: str) -> CanonicalSNMP | None:
             priv_passphrase=priv_pw or "",
             priv_kind=kind,
         ))
-    return snmp
+    return snmp, rows
 
 
 # ---------------------------------------------------------------------------
@@ -2967,6 +2990,7 @@ _TOP_LEVEL_READERS: tuple[Callable[[str], object], ...] = (
     _STATIC_ROUTE_RE.match,
     _STATIC_ROUTE_V6_RE.match,
     _DEFAULT_GATEWAY_RE.match,
+    _SNMP_COMMUNITY_RE.match,
     _SNMP_HOST_RE.match,
     _SNMP_V3_USER_RE.match,
     _DHCP_POOL_HEADER_RE.match,
@@ -2977,14 +3001,14 @@ _TOP_LEVEL_READERS: tuple[Callable[[str], object], ...] = (
 
 #: The readers that read the first line of their kind and no other,
 #: each giving the match it reads or ``None``: the tree holds one
-#: hostname, release, domain, SNMP community, location and contact,
-#: and one anycast-gateway MAC.  A later line of the kind is in no
-#: output, and a row says so.
+#: hostname, release, domain, SNMP location and contact, and one
+#: anycast-gateway MAC.  A later line of the kind is in no output, and
+#: a row says so.  Every ``snmp-server community`` line is read, or
+#: counted in the row of communities left out (:func:`_parse_snmp`).
 _READ_ONCE: tuple[Callable[[str], re.Match[str] | None], ...] = (
     _HOSTNAME_RE.search,
     _VERSION_RE.search,
     _TOP_DOMAIN_RE.search,
-    _SNMP_COMMUNITY_RE.search,
     _SNMP_LOCATION_RE.search,
     _SNMP_CONTACT_RE.search,
     _anycast_mac_read,

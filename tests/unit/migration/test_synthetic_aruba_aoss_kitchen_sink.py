@@ -214,7 +214,7 @@ class TestPopulatesEveryExpectedCanonicalField:
 
     def test_snmp_community(self, tree) -> None:
         assert tree.snmp is not None
-        assert tree.snmp.community == "public"
+        assert tree.snmp.trap_community == "public"
 
     def test_snmp_location(self, tree) -> None:
         assert tree.snmp.location == "Synthetic-Lab Rack 7"

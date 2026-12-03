@@ -396,7 +396,7 @@ per_field_expectation:
   # involved.  RouterOS is the stronger side here (supported=5), so every one
   # of these will stick if re-authored on the target.
 
-  "snmp.community":
+  "snmp.communities":
     disposition: not_applicable
     note: >
       Source-side gap: the IOS-XR codec parses no SNMP, and its matrix

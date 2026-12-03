@@ -292,7 +292,7 @@ per_field_expectation:
       this surface.
     references: [iosxr-os10-surface]
 
-  snmp.community:
+  snmp.communities:
     disposition: not_applicable
     note: >
       Measured empty on both sides of all 12 cells: Cisco IOS-XR

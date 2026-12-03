@@ -366,7 +366,7 @@ per_field_expectation:
       round-trip.  Neither direction of this pair would migrate a pool.
     references: [iosxr-iosxe-surface]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: unsupported
     reason: >
       Both ends are shut.  cisco_iosxr declares `/snmp/community` unsupported
@@ -387,7 +387,7 @@ per_field_expectation:
     reason: >
       cisco_iosxe declares `/snmp/location` unsupported (same render-side gap
       as `/snmp/community`), and the source never populates `intent.snmp` at
-      all — see `snmp.community` for the parse-side verification.  Rests on the
+      all — see `snmp.communities` for the parse-side verification.  Rests on the
       declarations plus that parse observation, not on a round-trip.
     references: [iosxr-iosxe-surface]
 

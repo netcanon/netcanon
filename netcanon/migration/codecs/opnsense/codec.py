@@ -292,6 +292,15 @@ class OPNsenseCodec(CodecBase):
         ],
         lossy=[
             LossyPath(
+                path="/snmp/community/read-write",
+                reason=(
+                    "The snmpd element takes a read community only: a "
+                    "community that writes on the source is written "
+                    "read-only, with a `review:` comment that says so."
+                ),
+                severity="warn",
+            ),
+            LossyPath(
                 path="/local-users/user/role",
                 reason=(
                     "A local user's role is a name of the platform that defines"
@@ -672,6 +681,14 @@ class OPNsenseCodec(CodecBase):
                 reason=(
                     "NAT table translation needs netcanon-ext + careful "
                     "semantic mapping to target stateful engines."
+                ),
+            ),
+            UnsupportedPath(
+                path="/snmp/community/more-than-one",
+                reason=(
+                    "The snmpd element takes one community: a community "
+                    "past the first is not written, and a `review:` "
+                    "comment counts them."
                 ),
             ),
             UnsupportedPath(

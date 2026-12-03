@@ -366,7 +366,7 @@ per_field_expectation:
       than a defect — but the pools must be re-homed somewhere before cutover.
     references: [iosxecli-iosxr-surface]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: unsupported
     reason: >
       SNMP is not degraded on this pair; it is absent.  Rendering
@@ -384,7 +384,7 @@ per_field_expectation:
   "snmp.location":
     disposition: unsupported
     reason: >
-      Same single cause as `snmp.community` — the whole SNMP block is dropped,
+      Same single cause as `snmp.communities` — the whole SNMP block is dropped,
       not this field in particular.  Cited separately only because the schema
       addresses it separately: on `batfish_cisco_snmp.txt` the source location
       string is present and the render carries no SNMP stanza to hold it.
@@ -393,7 +393,7 @@ per_field_expectation:
   "snmp.contact":
     disposition: unsupported
     reason: >
-      Same single cause as `snmp.community`.  The source contact string
+      Same single cause as `snmp.communities`.  The source contact string
       survives parsing and then has nowhere to go: XR SNMP render is out of v1
       scope, so the field is dropped with the rest of the block.
     references: [iosxecli-iosxr-surface]
@@ -401,7 +401,7 @@ per_field_expectation:
   "snmp.trap_hosts":
     disposition: unsupported
     reason: >
-      Same single cause as `snmp.community`.  `batfish_cisco_snmp.txt` carries
+      Same single cause as `snmp.communities`.  `batfish_cisco_snmp.txt` carries
       5 trap-host entries and `kitchen_sink.txt` carries 2; both render to
       nothing.  Trap destinations must be re-authored on the target, and until
       they are, the migrated box is silent to the NMS.
@@ -410,7 +410,7 @@ per_field_expectation:
   "snmp.v3_users":
     disposition: unsupported
     reason: >
-      Same single cause as `snmp.community`: `kitchen_sink.txt` carries 2
+      Same single cause as `snmp.communities`: `kitchen_sink.txt` carries 2
       SNMPv3 users and the round-trip returns none.  The XR matrix declares
       `/snmp/v3-user/auth-protocol`, `priv-protocol`, `priv-passphrase` and
       `group` all unsupported for the same v1-scope reason.

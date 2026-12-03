@@ -1037,11 +1037,9 @@
       </div>
 
       <!-- SNMP category pane — community-string rename.  Fourth per-
-           pane override after ports + VLANs + local_users.  Distinct
-           shape from the other three panes: SNMP community is a
-           SINGLE scalar on the canonical tree (not a list), so this
-           pane renders ONE row rather than a table.  Future commit
-           can extend with a trap-host rename table here — see
+           pane override after ports + VLANs + local_users: one row
+           per v1/v2c community of the source.  Future commit can
+           extend with a trap-host rename table here — see
            snmp-rename-table.js for the extension point comment. -->
       <div id="mig-rename-snmp-pane"
            class="mig-rename-category-pane"
@@ -1149,8 +1147,8 @@
  *   _partials/local-user-rename-table.js — renderLocalUserRenameTable
  *                                  (third per-pane category; P2C4)
  *   _partials/snmp-rename-table.js — renderSnmpRenameTable (fourth per-
- *                                  pane category, single-row scalar
- *                                  community rename; P2C5)
+ *                                  pane category, one row per
+ *                                  community; P2C5)
  *   _partials/snmpv3-user-rename-table.js — renderSnmpV3UserRenameTable
  *                                  (fifth per-pane category)
  *   _partials/rename-panel.js    — renderRenamePreview + renderRenameSummary
@@ -2248,7 +2246,7 @@
       ports: ports,
       vlans: new Set((job.source_vlans || []).map(String)),
       local_users: new Set(job.source_local_users || []),
-      snmp_community: new Set(job.source_snmp_community ? [job.source_snmp_community] : []),
+      snmp_community: new Set(snmpSourceCommunities(job)),
       snmpv3_users: new Set(job.source_snmpv3_users || []),
     };
   }
@@ -2724,8 +2722,8 @@
       _renameLocalUserMap = ours(ack.local_users, here.local_users, 'local_users');
     }
     if (ack.snmp_community && typeof ack.snmp_community === 'object') {
-      // Single-entry map keyed on source community string; same
-      // no-coercion story as local_users.
+      // Keyed on source community string; same no-coercion story
+      // as local_users.
       _renameSnmpCommunityMap = ours(ack.snmp_community, here.snmp_community, 'snmp_community');
     }
     if (ack.snmpv3_users && typeof ack.snmpv3_users === 'object') {
@@ -3010,10 +3008,9 @@
       usersCount.textContent = String(u);
     }
     if (snmpCount) {
-      // SNMP count is 1 when the source has a community string to
-      // rename, 0 otherwise.  Matches the "rows operator can act on"
-      // semantic used by the other panes.
-      var s = (_lastJob.source_snmp_community) ? 1 : 0;
+      // SNMP count = number of source communities.  Matches the
+      // "rows operator can act on" semantic used by the other panes.
+      var s = snmpSourceCommunities(_lastJob).length;
       snmpCount.textContent = String(s);
     }
     if (snmpv3Count) {
@@ -3064,8 +3061,7 @@
       && job.source_vlans.length > 0;
     var hasLocalUsers = job && Array.isArray(job.source_local_users)
       && job.source_local_users.length > 0;
-    var hasSnmpCommunity = job && typeof job.source_snmp_community === 'string'
-      && job.source_snmp_community.length > 0;
+    var hasSnmpCommunity = snmpSourceCommunities(job).length > 0;
     // A same-vendor translation renames nothing and may warn about
     // nothing, and is exactly where declaring the two devices does
     // the most: the ports the config uses are enough to open on.

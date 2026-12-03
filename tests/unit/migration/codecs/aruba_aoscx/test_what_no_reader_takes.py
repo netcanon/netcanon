@@ -8,7 +8,8 @@ no output and no row: an AOS-CX config's VSX and EVPN stanzas, its
 NTP, DNS and SSH settings, its spanning tree, its prefix lists, its
 TACACS servers, the access lists it applies, a second SNMP community
 and a second line of a local user were dropped in jobs that said
-``completed``.
+``completed``.  (Every community is read since, or counted in the row
+of the ones a view or an ACL restricts.)
 
 Now each kind of such line is a row of ``dropped_tier3_sections``
 (``aruba_aoscx.parse._rows_for_what_no_reader_takes``): its command
@@ -23,8 +24,10 @@ here from the AOS-CX grammar the parser takes, and holds the rows to
 it: each line the list does not read is said by a row, and each row
 says a line the list does not read.  It is handed the parser with the
 rows taken out, with a reader that takes every line, with one that
-takes none, with one that takes every community line, every hostname
-line and every ``vlan`` line, and has to fail; and a ``logging``
+takes none, with one that takes every hostname line and every
+``vlan`` line, with one that reads the first community alone and with
+one that reads a restricted community as an open one, and has to
+fail; and a ``logging``
 line's row, whose next word can be a host's name, is the word alone,
 which a check handed the parser that shows that word sees.
 
@@ -58,7 +61,6 @@ pytestmark = pytest.mark.unit
 #: after its words, and no other.
 READ_ONCE = (
     ("hostname",),
-    ("snmp-server", "community"),
     ("snmp-server", "system-location"),
     ("snmp-server", "system-contact"),
 )
@@ -128,6 +130,9 @@ def _read_by_hand(words: list[str], domain_listed: bool = False) -> bool:
       counted in a row of its own.
     * ``ip dns domain-name <name>`` of the ``default`` VRF, where no
       ``ip dns domain-list`` of that VRF overrides it (*domain_listed*).
+    * ``snmp-server community <name> ...``: every line with a name is a
+      community, or counted in the row of the restricted ones
+      (:func:`_communities_by_hand`).
     """
     if words[0] == "interface":
         return len(words) >= 2
@@ -165,6 +170,8 @@ def _read_by_hand(words: list[str], domain_listed: bool = False) -> bool:
             not domain_listed and len(words) >= 4 and _a_name(words[3])
             and _in_the_default_vrf(words[4:])
         )
+    if words[:2] == ["snmp-server", "community"]:
+        return len(words) >= 3
     return False
 
 
@@ -268,7 +275,6 @@ CONFIG_ROWS = [
     "spanning-tree mode",
     "vrf",
     "vlan",
-    "snmp-server community",
     "snmpv3 user",
     "snmpv3 context",
     "ip prefix-list",
@@ -290,8 +296,8 @@ DISCARD_ROW = (
 
 #: Every row the committed AOS-CX inputs give, together: typed by hand.
 #: Their other lines in column 0 are read (``hostname``, ``user``,
-#: ``vlan``, ``vrf``, ``interface``, ``ip route``, ``snmpv3 user``, the
-#: first community, location and contact, ``ntp``, ``ip dns
+#: ``vlan``, ``vrf``, ``interface``, ``ip route``, ``snmpv3 user``,
+#: every community, the first location and contact, ``ntp``, ``ip dns
 #: server-address``; ``ip dns`` is a domain of the ``mgmt`` VRF) or a
 #: detector's
 #: (``router bgp``, ``router ospf``, ``router pim``, ``access-list
@@ -372,6 +378,65 @@ def _says(row: str, words: list[str]) -> bool:
     return words[: len(shown)] == shown
 
 
+#: How the row that counts the restricted communities begins and ends.
+COMMUNITY_ROW = "snmp-server community: {count} community(ies) restricted to "
+_COMMUNITY_ROW_END = "; not translated"
+
+
+def _communities_by_hand(text: str) -> tuple[list[tuple[str, bool]], int]:
+    """The communities of *text*, each string once, in the order first
+    stated, with its access; and how many strings are restricted, which
+    are not read at all.
+
+    ``snmp-server community <name>`` in column 0 opens the community's
+    context: its indented lines, a blank line passed over, up to the
+    next line in column 0.  ``access-level rw`` there makes it
+    read-write and ``access-level ro`` read-only (read-only where no
+    line says, HPE's default); any other line of the context (a
+    ``view``, an ``access-list``), or a word after the name on its own
+    line, restricts it."""
+    access: dict[str, bool] = {}
+    restricted: set[str] = set()
+    open_name: str | None = None
+    for line in cx_parse.without_banner_bodies(text).splitlines():
+        if not line.strip():
+            continue
+        words = line.split()
+        if not line[0].isspace():
+            open_name = None
+            if [w.lower() for w in words[:2]] == ["snmp-server", "community"] and len(words) >= 3:
+                open_name = words[2]
+                access.setdefault(open_name, False)
+                if words[3:]:
+                    restricted.add(open_name)
+            continue
+        if open_name is None:
+            continue
+        if words in (["access-level", "ro"], ["access-level", "rw"]):
+            access[open_name] = words[1] == "rw"
+        else:
+            restricted.add(open_name)
+    read = [(name, rw) for name, rw in access.items() if name not in restricted]
+    return read, len(restricted)
+
+
+def _check_the_communities(text: str) -> None:
+    """The tree holds each community the text states and nothing
+    restricts, with its access, and one row counts the restricted
+    ones (none where there are none)."""
+    tree = get_codec("aruba_aoscx").parse(text)
+    read, restricted = _communities_by_hand(text)
+    held = [(c.community, c.read_write) for c in (tree.snmp.communities if tree.snmp else [])]
+    assert held == read
+    rows = [r for r in tree.dropped_tier3_sections if r.startswith("snmp-server community:")]
+    if restricted:
+        assert len(rows) == 1, rows
+        assert rows[0].startswith(COMMUNITY_ROW.format(count=restricted)), rows
+        assert rows[0].endswith(_COMMUNITY_ROW_END), rows
+    else:
+        assert rows == []
+
+
 def _rows_of_this_kind(tree_rows: list[str], text: str) -> list[str]:
     """The rows of *tree_rows* that the walk of the top level could
     have made: not a detector's, not a header's (``interface ...``),
@@ -391,6 +456,7 @@ def _check_every_unread_line_is_said(text: str) -> None:
     counted in the row for lines with no known command, and each such
     row says a line nothing translates."""
     tree = get_codec("aruba_aoscx").parse(text)
+    _check_the_communities(text)
     rows = _rows_of_this_kind(tree.dropped_tier3_sections, text)
     named = [row for row in rows if not _COUNTS_UNKNOWN.search(row)]
     unread = _unread_lines(text)
@@ -423,16 +489,16 @@ def test_each_kind_of_line_nothing_reads_is_a_row() -> None:
 
 def test_what_the_parser_reads_is_still_read() -> None:
     """The lines CONFIG's rows leave out are read as they were: the
-    first hostname, community, location and contact, the first line of
-    a user's name, the VRF and the VLAN on lines of their own, the
-    SNMPv3 user whose secrets are stated."""
+    first hostname, location and contact, every community, the first
+    line of a user's name, the VRF and the VLAN on lines of their own,
+    the SNMPv3 user whose secrets are stated."""
     tree = get_codec("aruba_aoscx").parse(CONFIG)
     assert tree.hostname == "leaf1"
     assert [(u.name, u.role) for u in tree.local_users] == [("admin", "administrators")]
     assert [r.name for r in tree.routing_instances] == ["red"]
     assert [v.id for v in tree.vlans] == [10]
     assert tree.snmp is not None
-    assert tree.snmp.community == "fakeCommunityA"
+    assert [c.community for c in tree.snmp.communities] == ["fakeCommunityA", "fakeCommunityB"]
     assert (tree.snmp.location, tree.snmp.contact) == ("lab", "noc")
     assert [u.name for u in tree.snmp.v3_users] == ["v3u"]
 
@@ -448,7 +514,9 @@ def test_a_row_shows_no_value() -> None:
         "user admin group administrators password ciphertext AQBfakeCipherA==\n"
         "user admin group operators password ciphertext AQBfakeCipherB==\n"
         "snmp-server community fakeCommunityA\n"
+        "    view fakeView\n"
         "snmp-server community fakeCommunityB\n"
+        "    access-list fakeAcl\n"
         "ntp authentication-key 1 sha1 ciphertext AQBfakeNtpKey==\n"
         "fakeword fakeSecret\n"
         "logging loghost vrf mgmt\n"
@@ -456,7 +524,7 @@ def test_a_row_shows_no_value() -> None:
     rows = get_codec("aruba_aoscx").parse(text).dropped_tier3_sections
     assert "tacacs-server key" in rows
     assert "user" in rows
-    assert "snmp-server community" in rows
+    assert any(row.startswith(COMMUNITY_ROW.format(count=2)) for row in rows), rows
     assert "ntp authentication-key" in rows
     # ``radius-server`` is no word the committed inputs begin a line
     # with: its line is counted with the other, and shows nothing.
@@ -508,26 +576,63 @@ def test_the_check_fails_with_logging_a_family(
         _check_no_host_name_in_a_row(LOGGING_BY_NAME)
 
 
-#: Two communities: the tree holds one, and the parser reads the first.
+#: Two communities, one read-write by its context; a third that a
+#: view restricts; a fourth whose access is stated and then an ACL.
 TWO_COMMUNITIES = (
     "hostname leaf1\n"
     "snmp-server community fakeCommunityA\n"
     "snmp-server community fakeCommunityB\n"
+    "    access-level rw\n"
+    "\n"
+    "snmp-server community fakeCommunityC\n"
+    "    view fakeView\n"
+    "snmp-server community fakeCommunityD\n"
+    "    access-level ro\n"
+    "    access-list fakeAcl\n"
 )
 
 
-def test_a_second_community_is_a_row() -> None:
-    """The tree holds one SNMP community, the first line of one the
-    parser reads: a second line is in no output, and a row says so --
-    one row, with no community in it."""
-    one = get_codec("aruba_aoscx").parse(TWO_COMMUNITIES.rsplit("snmp", 1)[0])
-    assert one.snmp is not None and one.snmp.community == "fakeCommunityA"
-    assert "snmp-server community" not in one.dropped_tier3_sections
-    two = get_codec("aruba_aoscx").parse(TWO_COMMUNITIES)
-    assert two.snmp is not None and two.snmp.community == "fakeCommunityA"
-    assert two.dropped_tier3_sections.count("snmp-server community") == 1
-    assert not [row for row in two.dropped_tier3_sections if "fake" in row.lower()]
+def test_a_second_community_is_read() -> None:
+    """Every community is read, each with what its context says of its
+    access, and one that its context restricts is counted in a row that
+    shows no community."""
+    tree = get_codec("aruba_aoscx").parse(TWO_COMMUNITIES)
+    assert tree.snmp is not None
+    assert [(c.community, c.read_write) for c in tree.snmp.communities] == [
+        ("fakeCommunityA", False), ("fakeCommunityB", True),
+    ]
+    assert "snmp-server community" not in tree.dropped_tier3_sections
+    assert not [row for row in tree.dropped_tier3_sections if "fake" in row.lower()]
     _check_every_unread_line_is_said(TWO_COMMUNITIES)
+
+
+def test_the_check_fails_for_a_reader_of_the_first_community_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Were the first community read and no other, the others would be
+    in no output and no row, and the check sees it."""
+    whole = cx_parse._parse_snmp
+
+    def first_alone(raw: str) -> tuple[object, list[str]]:
+        snmp, rows = whole(raw)
+        if snmp is not None:
+            snmp = snmp.model_copy(update={"communities": snmp.communities[:1]})
+        return snmp, rows
+
+    monkeypatch.setattr(cx_parse, "_parse_snmp", first_alone)
+    with pytest.raises(AssertionError):
+        _check_every_unread_line_is_said(TWO_COMMUNITIES)
+
+
+def test_the_check_fails_for_a_reader_that_drops_a_restriction(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Were every line of a community's context read as its access, a
+    community a view or an ACL restricts would be open to every host,
+    and the check sees it."""
+    monkeypatch.setattr(cx_parse, "_COMMUNITY_ACCESS_RE", re.compile(r"(.*)"))
+    with pytest.raises(AssertionError):
+        _check_every_unread_line_is_said(TWO_COMMUNITIES)
 
 
 def test_a_line_read_once_is_read_once() -> None:
@@ -633,10 +738,10 @@ def test_a_job_says_the_rows() -> None:
     assert job.rendered, job.error
     for row in CONFIG_ROWS:
         assert row in job.dropped_tier3_sections, row
-    for value in ("fakeCommunityB", "192.0.2.40"):
-        assert value not in job.rendered, value
-    # The time server and the resolver are read, and are in it.
-    for value in ("192.0.2.123", "192.0.2.53"):
+    assert "192.0.2.40" not in job.rendered
+    # The time server, the resolver and the second community are read,
+    # and are in it.
+    for value in ("192.0.2.123", "192.0.2.53", "fakeCommunityB"):
         assert value in job.rendered, value
 
 
@@ -700,9 +805,6 @@ def test_the_check_fails_for_rows_of_lines_that_are_read(
     ("reader", "text"),
     [
         pytest.param(
-            cx_parse._SNMP_COMMUNITY_RE.match, TWO_COMMUNITIES, id="every-community",
-        ),
-        pytest.param(
             cx_parse._HOSTNAME_RE.match, "hostname leaf1\nhostname leaf2\n", id="every-hostname",
         ),
         pytest.param(cx_parse._VLAN_TOP_RE.match, "vlan 10\nvlan 5000\n", id="every-vlan-line"),
@@ -711,8 +813,8 @@ def test_the_check_fails_for_rows_of_lines_that_are_read(
 def test_the_check_fails_for_a_reader_of_lines_the_parse_does_not_read(
     monkeypatch: pytest.MonkeyPatch, reader: object, text: str,
 ) -> None:
-    """Were every line of a kind taken -- a second community, a second
-    hostname, a ``vlan`` line of an id no switch has -- nothing would
+    """Were every line of a kind taken -- a second hostname, a ``vlan``
+    line of an id no switch has -- nothing would
     say the one the parse does not read, and the check sees it."""
     monkeypatch.setattr(
         cx_parse, "_TOP_LEVEL_READERS", (*cx_parse._TOP_LEVEL_READERS, reader),

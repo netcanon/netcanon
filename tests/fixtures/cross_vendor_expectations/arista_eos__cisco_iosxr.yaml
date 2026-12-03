@@ -382,7 +382,7 @@ per_field_expectation:
   # declared separately because the schema keys them separately, not because
   # five independent losses were observed.
 
-  "snmp.community":
+  "snmp.communities":
     disposition: unsupported
     reason: >
       The whole SNMP subtree is dropped, not degraded.  Verified by round-trip
@@ -403,7 +403,7 @@ per_field_expectation:
   "snmp.location":
     disposition: unsupported
     reason: >
-      Same single cause as `snmp.community`: the entire `snmp` object is
+      Same single cause as `snmp.communities`: the entire `snmp` object is
       dropped by the IOS-XR render, taking `location` with it.  This is not
       independent corroboration of the community finding — it is the same
       observation keyed differently.
@@ -416,7 +416,7 @@ per_field_expectation:
   "snmp.contact":
     disposition: unsupported
     reason: >
-      Same single cause as `snmp.community` — the whole `snmp` object is
+      Same single cause as `snmp.communities` — the whole `snmp` object is
       dropped on render, so the contact string never reaches the target.  Same
       caveat as `snmp.location`: only one of the two SNMP-populated cells sets
       a contact.
@@ -425,7 +425,7 @@ per_field_expectation:
   "snmp.trap_hosts":
     disposition: unsupported
     reason: >
-      Same single cause as `snmp.community`.  Trap destinations are dropped
+      Same single cause as `snmp.communities`.  Trap destinations are dropped
       entirely — no `snmp-server host` equivalent is emitted — so a migrated
       device goes silent to the NMS rather than trapping to a wrong target.
       Re-create trap hosts on IOS-XR before cutover if alerting depends on
@@ -435,7 +435,7 @@ per_field_expectation:
   "snmp.v3_users":
     disposition: unsupported
     reason: >
-      Same single cause as `snmp.community`, and the most consequential
+      Same single cause as `snmp.communities`, and the most consequential
       instance of it: cisco_iosxr declares
       `/snmp/v3-user/auth-protocol`, `/priv-protocol`, `/priv-passphrase` and
       `/group` each individually unsupported, and the whole `snmp` object is

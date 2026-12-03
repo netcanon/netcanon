@@ -337,7 +337,7 @@ per_field_expectation:
       this surface.
     references: [nxos-os10-surface]
 
-  snmp.community:
+  snmp.communities:
     disposition: good
     note: >
       Preserved on 11 of 13 cells; no cell drifts. Both codecs model

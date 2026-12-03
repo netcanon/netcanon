@@ -228,7 +228,7 @@ def test_populates_every_expected_canonical_field(raw_xml: str) -> None:
 
     # ── Tier 2 — SNMP v2c community + sysinfo + traps ──
     assert intent.snmp is not None
-    assert intent.snmp.community == "kitchensink-ro"
+    assert intent.snmp.trap_community == "kitchensink-ro"
     assert intent.snmp.location == "Synthetic Lab Rack 7"
     assert intent.snmp.contact == "noc@example.net"
     assert intent.snmp.trap_hosts == ["10.0.0.250", "10.0.0.251"]

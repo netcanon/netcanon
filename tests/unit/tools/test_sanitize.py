@@ -36,6 +36,7 @@ from netcanon.migration.canonical.intent import (
     CanonicalRADIUSServer,
     CanonicalRoutingInstance,
     CanonicalSNMP,
+    CanonicalSNMPCommunity,
     CanonicalSNMPv3User,
     CanonicalStaticRoute,
     CanonicalVlan,
@@ -349,7 +350,7 @@ class TestSNMPv3UserNameRedaction:
     def test_v3_user_name_redacted_to_snmpv3user1(self):
         intent = CanonicalIntent(
             snmp=CanonicalSNMP(
-                community="",
+                communities=[],
                 v3_users=[CanonicalSNMPv3User(name="ops")],
             )
         )
@@ -363,7 +364,7 @@ class TestSNMPv3UserNameRedaction:
     def test_multiple_v3_users_iteratively_numbered(self):
         intent = CanonicalIntent(
             snmp=CanonicalSNMP(
-                community="",
+                communities=[],
                 v3_users=[
                     CanonicalSNMPv3User(name="alice"),
                     CanonicalSNMPv3User(name="bob"),
@@ -381,7 +382,7 @@ class TestSNMPv3UserNameRedaction:
         intent = CanonicalIntent(
             local_users=[CanonicalLocalUser(name="root")],
             snmp=CanonicalSNMP(
-                community="",
+                communities=[],
                 v3_users=[CanonicalSNMPv3User(name="monitor")],
             ),
         )
@@ -392,15 +393,15 @@ class TestSNMPv3UserNameRedaction:
 
 class TestSNMPRedaction:
     def test_community_redacted(self):
-        intent = CanonicalIntent(snmp=CanonicalSNMP(community="SuperSecret"))
+        intent = CanonicalIntent(snmp=CanonicalSNMP(communities=[CanonicalSNMPCommunity(community="SuperSecret")]))
         sanitized, subs = sanitize_intent(intent)
-        assert sanitized.snmp.community == "public_redacted_1"
+        assert sanitized.snmp.trap_community == "public_redacted_1"
         assert any(s.category == "snmp-community" for s in subs)
 
     def test_v3_passphrases_redacted(self):
         intent = CanonicalIntent(
             snmp=CanonicalSNMP(
-                community="",
+                communities=[],
                 v3_users=[
                     CanonicalSNMPv3User(
                         name="ops",
@@ -846,7 +847,7 @@ class TestResultContract:
 # in lockstep with the sanitiser — both directions are enforced below.
 _REGISTERED_SECRET_FIELDS = {
     ("CanonicalLocalUser", "hashed_password"),
-    ("CanonicalSNMP", "community"),
+    ("CanonicalSNMPCommunity", "community"),
     ("CanonicalSNMPv3User", "auth_passphrase"),
     ("CanonicalSNMPv3User", "priv_passphrase"),
     ("CanonicalRADIUSServer", "key"),
@@ -886,7 +887,7 @@ class TestSecretRedactionCoverage:
                 )
             ],
             snmp=CanonicalSNMP(
-                community="SENTINEL-community",
+                communities=[CanonicalSNMPCommunity(community="SENTINEL-community")],
                 v3_users=[
                     CanonicalSNMPv3User(
                         name="ops",
@@ -963,7 +964,7 @@ class TestSNMPContactLocationRedaction:
 
     def test_contact_redacted_to_placeholder(self):
         intent = CanonicalIntent(
-            snmp=CanonicalSNMP(community="", contact="admin@corp.example")
+            snmp=CanonicalSNMP(communities=[], contact="admin@corp.example")
         )
         sanitized, subs = sanitize_intent(intent)
         assert sanitized.snmp.contact == "<contact redacted>"
@@ -975,14 +976,14 @@ class TestSNMPContactLocationRedaction:
 
     def test_location_redacted_to_placeholder(self):
         intent = CanonicalIntent(
-            snmp=CanonicalSNMP(community="", location="Rack 7, 12 Real Street")
+            snmp=CanonicalSNMP(communities=[], location="Rack 7, 12 Real Street")
         )
         sanitized, subs = sanitize_intent(intent)
         assert sanitized.snmp.location == "<location redacted>"
         assert any(s.category == "snmp-location" for s in subs)
 
     def test_empty_contact_and_location_no_substitution(self):
-        intent = CanonicalIntent(snmp=CanonicalSNMP(community="x"))
+        intent = CanonicalIntent(snmp=CanonicalSNMP(communities=[CanonicalSNMPCommunity(community="x")]))
         sanitized, subs = sanitize_intent(intent)
         assert sanitized.snmp.contact == ""
         assert sanitized.snmp.location == ""
@@ -997,7 +998,7 @@ class TestSNMPTrapHostRedaction:
     def test_public_trap_host_redacted_private_preserved(self):
         intent = CanonicalIntent(
             snmp=CanonicalSNMP(
-                community="",
+                communities=[],
                 trap_hosts=["8.8.8.8", "192.168.50.5"],
             )
         )
@@ -1011,7 +1012,7 @@ class TestSNMPTrapHostRedaction:
 
     def test_fqdn_trap_target_redacted(self):
         intent = CanonicalIntent(
-            snmp=CanonicalSNMP(community="", trap_hosts=["nms.corp.example"])
+            snmp=CanonicalSNMP(communities=[], trap_hosts=["nms.corp.example"])
         )
         sanitized, _ = sanitize_intent(intent)
         # An FQDN trap target re-leaks the org domain — now redacted to a
@@ -1153,7 +1154,7 @@ class TestPiiTailRenderedOutputClean:
                     ],
                 )
             ],
-            snmp=CanonicalSNMP(community="", contact="admin@corp.example"),
+            snmp=CanonicalSNMP(communities=[], contact="admin@corp.example"),
         )
         sanitized, _ = sanitize_intent(intent)
         rendered = get_codec("aruba_aoss").render(sanitized)
@@ -1890,7 +1891,7 @@ class TestOverlayFieldRedaction:
     def test_snmpv3_engine_id_redacted(self):
         intent = CanonicalIntent(
             snmp=CanonicalSNMP(
-                community="",
+                communities=[],
                 v3_users=[
                     CanonicalSNMPv3User(name="ops", engine_id="80001f8880e5817264"),
                 ],

@@ -139,6 +139,8 @@ from ...canonical.intent import (
 )
 from ...limits import charge, ticked
 from .._helpers import (
+    RESTRICTED,
+    Communities,
     Uniques,
     _is_link_local_v6,
     a_tag,
@@ -206,6 +208,16 @@ def _extract_version(raw: str) -> str:
     """
     m = _VERSION_RE.search(raw)
     return m.group(1) if m else ""
+
+
+def _community_access(word: str) -> tuple[bool | None, str]:
+    """What an SNMP community's ``authorization <word>`` says of it,
+    for :meth:`.._helpers.Communities.state`: ``ro`` reads, ``rw``
+    writes as well (VyOS, SNMP), and any other word is not read.  The
+    word may be in the quotes ``show configuration commands`` puts
+    round a value (a block of the set form keeps them)."""
+    access = {"ro": False, "rw": True}.get(_unquote(word.strip()).lower())
+    return access, "" if access is not None else RESTRICTED
 
 
 def _split_header(header: str) -> tuple[str, str]:
@@ -481,7 +493,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     lag_order: list[str] = []
     # ── Phase 3 scratch ──
     snmp_seen = False                 # any `service snmp` content present
-    snmp_community = ""
+    # Each v1/v2c community with what its statements say; read after
+    # the last line.
+    communities = Communities(default=False)
     snmp_location = ""
     snmp_contact = ""
     snmp_engine_id = ""               # config-wide v3 engineID (mapped per-user)
@@ -744,16 +758,33 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                 and stack[0][0] == "service"
             ):
                 snmp_seen = True
-            # ── Phase 3: ``snmp { community <name> { ... } }`` (v1/v2c) —
-            # only the community name is canonical (authorization dropped).
+            # ── Phase 3: ``snmp { community <name> { ... } }`` (v1/v2c),
+            # read-only unless its ``authorization`` is ``rw``; a
+            # ``client`` or ``network`` under it restricts it (VyOS,
+            # SNMP), and it is not read.
             elif (
                 node[0] == "community" and node[1]
                 and len(stack) == 3
                 and stack[0][0] == "service" and stack[1][0] == "snmp"
             ):
                 snmp_seen = True
-                if not snmp_community:
-                    snmp_community = node[1]
+                communities.state(node[1])
+            # A block under a community: the set form writes
+            # ``authorization ro`` as a block holding ``ro``.
+            elif (
+                len(stack) == 4
+                and stack[0][0] == "service" and stack[1][0] == "snmp"
+                and stack[2][0] == "community" and stack[2][1]
+            ):
+                if not (node[0] == "authorization" and not node[1]):
+                    communities.state(stack[2][1], why=RESTRICTED)
+            elif (
+                len(stack) == 5
+                and stack[0][0] == "service" and stack[1][0] == "snmp"
+                and stack[2][0] == "community" and stack[2][1]
+                and stack[3] == ("authorization", "")
+            ):
+                communities.state(stack[2][1], *_community_access(node[0]))
             # ── Phase 3: an SNMP v3 ``user <name>`` block (distinct from
             # the ``system login user`` block above — guarded by path).
             elif (
@@ -980,6 +1011,19 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             ntp_vrf[stack[0][0]] = value
             continue
 
+        # ── Phase 3: a statement of an SNMP community
+        # (service / snmp / community <name> / <leaf>) ──
+        if (
+            len(stack) == 3
+            and stack[0][0] == "service" and stack[1][0] == "snmp"
+            and stack[2][0] == "community" and stack[2][1]
+        ):
+            if key == "authorization":
+                communities.state(stack[2][1], *_community_access(value))
+            else:
+                communities.state(stack[2][1], why=RESTRICTED)
+            continue
+
         # ── Phase 3: SNMP location / contact (service / snmp / <leaf>) ──
         if (
             key in ("location", "contact") and value
@@ -1149,7 +1193,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # ── Phase 3 surfaces ──
     if snmp_seen:
         intent.snmp = CanonicalSNMP(
-            community=snmp_community,
+            communities=communities.read(),
             location=snmp_location,
             contact=snmp_contact,
             v3_users=[
@@ -1215,6 +1259,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         *([unread_zone_row(
             "system time-zone", "not a name of the tz database",
         )] if zone_unread else []),
+        *communities.rows("service snmp community"),
     ]
 
     logger.debug(

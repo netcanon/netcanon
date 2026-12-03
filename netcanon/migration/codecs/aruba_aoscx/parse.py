@@ -119,6 +119,8 @@ from ...canonical.intent import (
 )
 from ...limits import charge, ticked
 from .._helpers import (
+    RESTRICTED,
+    Communities,
     TrunksByName,
     Uniques,
     _is_link_local_v6,
@@ -240,9 +242,17 @@ _AOSCX_ADMIN_GROUPS = {"administrators"}
 # AOS-CX uses `system-location` / `system-contact` (not `location` /
 # `contact`), `snmp-server community <name>`, and a `snmpv3 user` block
 # whose auth / priv keys are `<ciphertext|plaintext> <blob>`.
+#
+# ``snmp-server community <name>`` opens the community's context, whose
+# lines say its access (``access-level {ro | rw}``, read-only where none
+# is given), its MIB view (``view``) and its ACL (``access-list``).
 _SNMP_COMMUNITY_RE = re.compile(
-    r"^snmp-server[^\S\n]+community[^\S\n]+(\S+)", re.IGNORECASE | re.MULTILINE,
+    r"^snmp-server[^\S\n]+community[^\S\n]+(\S+)([^\n]*)",
+    re.IGNORECASE | re.MULTILINE,
 )
+#: The line of a community's context that says its access, and nothing
+#: else; any other line of the context restricts the community.
+_COMMUNITY_ACCESS_RE = re.compile(r"^[^\S\n]+access-level[^\S\n]+(ro|rw)[^\S\n]*$")
 _SNMP_LOCATION_RE = re.compile(
     r"^snmp-server[^\S\n]+system-location[^\S\n]+(.+)$",
     re.IGNORECASE | re.MULTILINE,
@@ -750,15 +760,17 @@ _TOP_LEVEL_READERS: tuple[Callable[[str], object], ...] = (
     _vlan_declared,
     _ROUTE_LINE_RE.match,
     _SNMPV3_USER_RE.match,
+    _SNMP_COMMUNITY_RE.match,
 )
 
 #: The readers that read the first line of their kind and no other,
 #: each giving the match it reads or ``None``: the tree holds one
-#: hostname, SNMP community, location and contact.  A later line of
-#: the kind is in no output, and a row says so.
+#: hostname, SNMP location and contact.  A later line of the kind is in
+#: no output, and a row says so.  Every ``snmp-server community`` is
+#: read, or counted in the row of communities left out
+#: (:func:`_parse_communities`).
 _READ_ONCE: tuple[Callable[[str], re.Match[str] | None], ...] = (
     _HOSTNAME_RE.search,
-    _SNMP_COMMUNITY_RE.search,
     _SNMP_LOCATION_RE.search,
     _SNMP_CONTACT_RE.search,
 )
@@ -990,7 +1002,8 @@ def parse_intent(raw: str) -> CanonicalIntent:
 
     # SNMP (Phase 2b) — v2c community + system-location / system-contact
     # + v3 USM users.
-    intent.snmp = _parse_snmp(raw)
+    intent.snmp, community_rows = _parse_snmp(raw)
+    intent.dropped_tier3_sections.extend(community_rows)
 
     # The domain, the resolvers and the time servers of the ``default``
     # VRF; a server left out is a row.
@@ -1557,27 +1570,64 @@ def _stored_secret(kind: str, value: str) -> str:
     return f"aoscx:{algorithm}:{value}"
 
 
-def _parse_snmp(raw: str) -> CanonicalSNMP | None:
-    """Extract SNMP config from AOS-CX text (v2c community + v3 USM).
+def _parse_communities(raw: str) -> Communities:
+    """Every ``snmp-server community`` of the text, with what the lines
+    of its context say: ``access-level rw`` makes it read-write, and any
+    other line of the context (a ``view``, an ``access-list``), or a word
+    after the name on its own line, restricts it, and it is not read.
+
+    A context is the indented lines straight after its header; a blank
+    line is passed over, and the next line in column 0 ends it.
+    """
+    communities = Communities(default=False)
+    open_name: str | None = None
+    for line in ticked(raw.splitlines()):
+        if not line.strip():
+            continue
+        if not line[0].isspace():
+            open_name = None
+            m = _SNMP_COMMUNITY_RE.match(line)
+            if m:
+                open_name = m.group(1)
+                communities.state(
+                    open_name, why=RESTRICTED if m.group(2).strip() else "",
+                )
+            continue
+        if open_name is None:
+            continue
+        access = _COMMUNITY_ACCESS_RE.match(line)
+        if access:
+            communities.state(open_name, access.group(1) == "rw")
+        else:
+            communities.state(open_name, why=RESTRICTED)
+    return communities
+
+
+def _parse_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:
+    """Extract SNMP config from AOS-CX text (v2c communities + v3 USM).
 
     AOS-CX diverges from NX-OS: ``snmp-server system-location`` /
     ``system-contact`` (not ``location`` / ``contact``), and a ``snmpv3
     user`` block whose auth / priv keys are ``<ciphertext|plaintext>
     <blob>``.  The auth protocol is lower-cased; the privacy cipher is
-    lower-cased too (``des`` / ``aes``).  Returns ``None`` when no SNMP
-    lines are present so the tree doesn't carry an empty stub.  Trap
-    hosts (``snmp-server host``) and the ``snmp-server vrf`` binding are
-    deferred (parse-and-ignore).
+    lower-cased too (``des`` / ``aes``).  Trap hosts (``snmp-server
+    host``) and the ``snmp-server vrf`` binding are deferred
+    (parse-and-ignore).  The communities are :func:`_parse_communities`.
+
+    Returns:
+        The SNMP record, or ``None`` when no SNMP lines are present so
+        the tree doesn't carry an empty stub; and the rows for the
+        communities left out.
     """
-    community_m = _SNMP_COMMUNITY_RE.search(raw)
+    communities = _parse_communities(raw)
+    rows = communities.rows("snmp-server community")
+    read = communities.read()
     location_m = _SNMP_LOCATION_RE.search(raw)
     contact_m = _SNMP_CONTACT_RE.search(raw)
     v3_matches = list(_SNMPV3_USER_RE.finditer(raw))
-    if not (community_m or location_m or contact_m or v3_matches):
-        return None
-    snmp = CanonicalSNMP()
-    if community_m:
-        snmp.community = community_m.group(1).strip()
+    if not (read or location_m or contact_m or v3_matches):
+        return None, rows
+    snmp = CanonicalSNMP(communities=read)
     if location_m:
         snmp.location = location_m.group(1).strip().strip('"')
     if contact_m:
@@ -1602,7 +1652,7 @@ def _parse_snmp(raw: str) -> CanonicalSNMP | None:
             priv_passphrase=priv_pw or "",
             priv_kind=_kind(priv_mark),
         ))
-    return snmp
+    return snmp, rows
 
 
 def _parse_vlans(raw: str) -> list[CanonicalVlan]:

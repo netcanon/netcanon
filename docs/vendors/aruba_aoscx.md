@@ -76,7 +76,9 @@ translatable with caveats:
 
 - LAGs (`interface lag N`, reconciled with cross-vendor names like
   `Port-channel<N>` / `ae<N>`)
-- SNMP v2c community + v3 USM (community, location, contact, v3 users)
+- SNMP v2c communities + v3 USM (communities, location, contact, v3
+  users).  A community is read-only unless its context says
+  `access-level rw`; one with a `view` is left out, with a row.
 - Local users — named AOS-CX `group` (administrators / operators /
   auditors / custom) + `password ciphertext` blob
 - VXLAN — VLAN↔VNI binding (`interface vxlan 1 / vni <VNI>` with
@@ -224,7 +226,7 @@ tail HPE does not list, an `ip dns` line of another VRF's domain or
 of a host, a `vlan` line of a list, a range
 or an id no switch has (`vlan 10,20`, `vlan 5000`), a `vrf` line with
 more than a name, an `snmpv3 user` line with no `auth`, a `user` line
-with no `password`, a second `hostname`, `snmp-server community`,
+with no `password`, a second `hostname`,
 `system-location` or `system-contact` line, and a second line of a
 local user's name (the tree holds one line of each).  A line that
 begins with a word AOS-CX configurations are not seen to begin with

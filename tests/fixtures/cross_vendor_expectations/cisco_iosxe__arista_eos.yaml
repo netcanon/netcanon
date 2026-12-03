@@ -410,7 +410,7 @@ per_field_expectation:
       across vendors (re-keying required on the target).
     references: [cisco-snmp-yang, arista-user-security]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: not_applicable
     note: Parse-side wire-up gap. Same as `snmp` above.
     references: [cisco-snmp-yang]

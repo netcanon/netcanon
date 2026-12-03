@@ -375,7 +375,7 @@ per_field_expectation:
 
   # -- SNMP -- dropped whole ------------------------------------------------
 
-  "snmp.community":
+  "snmp.communities":
     disposition: unsupported
     reason: >
       The entire SNMP record is dropped, not degraded: on each of the 4 cells
@@ -395,7 +395,7 @@ per_field_expectation:
     reason: >
       Set on 3 of the 4 cells that carry SNMP and gone on all 3 — it vanishes
       with the whole SNMP record rather than degrading, so the same total-drop
-      reasoning as `snmp.community` applies.  Worth capturing from the source
+      reasoning as `snmp.communities` applies.  Worth capturing from the source
       config before cutover, because a chassis location string is rarely
       recorded anywhere else — and the netcanon IOS-XR renderer emits no SNMP
       stanza of any kind, so it will not appear in the generated config for
@@ -406,7 +406,7 @@ per_field_expectation:
     disposition: unsupported
     reason: >
       Set on 3 of the 4 cells that carry SNMP and gone on all 3, with the
-      whole SNMP record — same mechanism as `snmp.community` and
+      whole SNMP record — same mechanism as `snmp.communities` and
       `snmp.location`.  Note the contact string in this corpus is an operator
       e-mail address, so it is also the kind of field a migration report
       should carry forward deliberately rather than silently drop.
@@ -420,7 +420,7 @@ per_field_expectation:
       canonical field is empty on all 4 cells that carry SNMP and empty
       arrives as empty.  There is no trap-host data on this pair for IOS-XR
       to lose.  Do not read this as "trap hosts migrate" — the SNMP block
-      itself does not survive at all (see `snmp.community`), and AOS-CX trap
+      itself does not survive at all (see `snmp.communities`), and AOS-CX trap
       destinations must be read out of the source config by hand.
     references: [aoscx-iosxr-surface]
 

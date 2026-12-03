@@ -1742,7 +1742,7 @@ def test_the_tree_holds_what_the_text_says(name: str, form: str) -> None:
         elif key == "ntp":
             assert tree.ntp_servers == value
         elif key == "community":
-            assert tree.snmp is not None and tree.snmp.community == value
+            assert tree.snmp is not None and tree.snmp.trap_community == value
         elif key == "groups":
             assert tree.apply_groups == value
         elif key == "routes":

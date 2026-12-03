@@ -22,6 +22,7 @@ from netcanon.migration.canonical.intent import (
     CanonicalLAG,
     CanonicalLocalUser,
     CanonicalSNMP,
+    CanonicalSNMPCommunity,
     CanonicalStaticRoute,
     CanonicalVlan,
     CanonicalVRRPGroup,
@@ -319,7 +320,7 @@ class TestParseSnmp:
         )
         intent = JunosCodec().parse(raw)
         assert intent.snmp is not None
-        assert intent.snmp.community == "public"
+        assert intent.snmp.trap_community == "public"
 
     def test_location_and_contact(self):
         raw = (
@@ -836,7 +837,7 @@ class TestRenderRouting:
 
 class TestRenderSnmp:
     def test_render_community_read_only(self):
-        intent = CanonicalIntent(snmp=CanonicalSNMP(community="public"))
+        intent = CanonicalIntent(snmp=CanonicalSNMP(communities=[CanonicalSNMPCommunity(community="public")]))
         out = JunosCodec().render(intent)
         assert (
             "set snmp community public authorization read-only" in out
@@ -858,7 +859,7 @@ class TestRenderSnmp:
         the group is named by the tree's community."""
         intent = CanonicalIntent(
             snmp=CanonicalSNMP(
-                community="fakeCommA",
+                communities=[CanonicalSNMPCommunity(community="fakeCommA")],
                 trap_hosts=["10.1.1.100", "10.1.1.101"],
             ),
         )
@@ -914,7 +915,7 @@ class TestRenderRoundTrip:
         # SNMP field-by-field.
         assert (second.snmp is None) == (first.snmp is None)
         if first.snmp is not None:
-            assert second.snmp.community == first.snmp.community
+            assert second.snmp.trap_community == first.snmp.trap_community
             assert second.snmp.location == first.snmp.location
 
     def test_roundtrip_user_with_hash(self):

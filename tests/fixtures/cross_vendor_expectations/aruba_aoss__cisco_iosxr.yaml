@@ -358,7 +358,7 @@ per_field_expectation:
       them off the router entirely.
     references: [aoss-iosxr-surface]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: unsupported
     reason: >
       Total drop, verified by round-trip: `snmp` is populated on 6 of the 7
@@ -380,7 +380,7 @@ per_field_expectation:
       Drifts on the 1 cell that actually sets a location
       (`kitchen_sink.cfg`); the other 5 SNMP-bearing cells leave it empty, so
       there is nothing to lose there.  Same single cause as
-      `snmp.community` — the entire `snmp` record is dropped, not this field
+      `snmp.communities` — the entire `snmp` record is dropped, not this field
       individually — so this is not independent corroboration of that key,
       it is the same event seen through another attribute.  `unsupported`
       because the record vanishes.
@@ -390,7 +390,7 @@ per_field_expectation:
     disposition: unsupported
     reason: >
       Drifts on the 3 cells that set a contact and is trivially empty
-      elsewhere.  Same single cause as `snmp.community`: the whole SNMP
+      elsewhere.  Same single cause as `snmp.communities`: the whole SNMP
       record is dropped by the render, not this attribute in isolation.
       `unsupported` rather than `lossy` for the same #436 reason.
     references: [aoss-iosxr-surface]
@@ -399,7 +399,7 @@ per_field_expectation:
     disposition: unsupported
     reason: >
       Drifts on the 2 cells that configure trap destinations.  Same cause as
-      `snmp.community` — the record vanishes wholesale.  Worth calling out
+      `snmp.communities` — the record vanishes wholesale.  Worth calling out
       separately in a cutover plan even so: losing trap hosts is silent, the
       device simply stops reporting, and nothing in the rendered config hints
       that a destination used to exist.
@@ -409,7 +409,7 @@ per_field_expectation:
     disposition: unsupported
     reason: >
       Drifts on the 1 cell that defines SNMPv3 users.  Same cause as
-      `snmp.community` — the record vanishes.  cisco_iosxr additionally
+      `snmp.communities` — the record vanishes.  cisco_iosxr additionally
       declares `/snmp/v3-user/auth-protocol`, `priv-protocol`,
       `priv-passphrase` and `group` unsupported in their own right, and
       aruba_aoss declares `engine-id`, `auth-protocol` and `priv-protocol`

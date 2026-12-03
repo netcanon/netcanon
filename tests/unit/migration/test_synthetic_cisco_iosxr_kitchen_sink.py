@@ -293,7 +293,7 @@ def test_snmp_is_absent_and_that_is_deliberate(tree) -> None:
     the fixture, update this assertion — do not delete it, or the next reader
     cannot tell whether absence was intended.
     """
-    assert tree.snmp is None or not tree.snmp.community
+    assert tree.snmp is None or not tree.snmp.trap_community
 
 
 def test_the_fixture_still_covers_what_this_module_claims(tree) -> None:

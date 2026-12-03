@@ -276,6 +276,8 @@ class VyOSCodec(CodecBase):
             "/interfaces/interface/lag-member-of",
             # ── Phase 3: SNMP (`service snmp`) — v1/v2c + v3 USM ──
             "/snmp/community",
+            "/snmp/community/read-write",
+            "/snmp/community/more-than-one",
             "/snmp/location",
             "/snmp/contact",
             "/snmp/v3-user",

@@ -139,6 +139,8 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
         "SNMPv3 user reaches the output.",
         (
             "/snmp",
+            "/snmp/community/read-write",
+            "/snmp/community/more-than-one",
             "/snmp/location",
             "/snmp/contact",
             "/snmp/trap-host",

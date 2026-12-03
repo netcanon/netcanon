@@ -294,14 +294,10 @@ per_field_expectation:
     disposition: lossy
     reason: >
       v1/v2c surface (community / location / contact / trap_hosts)
-      round-trips cleanly with one caveat: FortiGate's edit-table
-      can carry multiple community strings; the FortiGate codec
-      parses only the first into the canonical scalar.  Multi-
-      community FortiOS configs lose all but one on canonical-side.
-      Aruba uses Operator/Manager access keywords (instead of
-      FortiGate community-permission); the canonical model stores
-      only the bare community string, so cross-vendor render
-      defaults FortiGate-source to Aruba Operator (read-mostly).
+      round-trips cleanly: every community of FortiGate's
+      edit-table crosses, each as Aruba ``Operator`` (FortiOS SNMP
+      is read-only, so a FortiOS community has no write access to
+      carry).
       v3 USM round-trips username / group / protocol enum with
       auth-protocol enum coercion (FortiOS ``sha224`` / ``sha384``
       / ``sha512`` flatten to Aruba ``sha`` since AOS-S only

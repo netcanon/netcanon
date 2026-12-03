@@ -175,7 +175,7 @@ def test_populates_every_expected_canonical_field(codec, raw_text):
 
     # /snmp/community + location + contact.
     assert intent.snmp is not None
-    assert intent.snmp.community == "FAKEPUBLIC"
+    assert intent.snmp.trap_community == "FAKEPUBLIC"
     assert intent.snmp.location == "rack 4 / row B"
     assert intent.snmp.contact == "netops@example.com"
 

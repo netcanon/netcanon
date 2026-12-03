@@ -953,19 +953,25 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # A community is one word ("Blank spaces are not permitted"):
         # one that holds white space is left out, with every trap host
         # that would carry it -- a second word would be read as the
-        # next argument (an ACL), not refused.
-        community_splits = splits(s.community)
-        if community_splits:
-            out.append("! " + left_out("an SNMP community", "Cisco IOS-XE"))
-        elif s.community:
-            out.append(f"snmp-server community {s.community} RO")
+        # next argument (an ACL), not refused.  Each community is
+        # written with its access, ``RO`` or ``RW``.
+        for c in s.communities:
+            if splits(c.community):
+                out.append(
+                    "! " + left_out("an SNMP community", "Cisco IOS-XE"),
+                )
+            else:
+                access = "RW" if c.read_write else "RO"
+                out.append(f"snmp-server community {c.community} {access}")
+        trap_community = s.trap_community
+        community_splits = splits(trap_community)
         if s.location:
             out.append(f"snmp-server location {s.location}")
         if s.contact:
             out.append(f"snmp-server contact {s.contact}")
         # IOS-XE requires the community (or v3 user) as the trailing
         # argument; a bare `snmp-server host <ip>` is rejected AND
-        # silently discarded s.community.  Authentic corpus form:
+        # silently discarded the community.  Authentic corpus form:
         # `snmp-server host 10.1.2.3 version 2c dummycommunity`.  Where
         # the tree holds no community the host is a review line: none
         # is invented (`no_trap_community`).
@@ -975,10 +981,10 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     "! " + left_out(f"snmp-server host {host}", "Cisco IOS-XE")
                 )
                 continue
-            if not s.community:
+            if not trap_community:
                 out.append(no_trap_community("!", f"snmp-server host {host}"))
                 continue
-            out.append(f"snmp-server host {host} version 2c {s.community}")
+            out.append(f"snmp-server host {host} version 2c {trap_community}")
         # SNMPv3 USM users.  Cisco syntax pairs auth/priv with
         # the v3 keyword; ``aes128`` canonical → ``aes 128`` two
         # tokens; ``aes192``/``aes256`` similarly split.
@@ -1039,7 +1045,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                         f"priv {u.priv_protocol} {u.priv_passphrase}"
                     )
             out.append(" ".join(line))
-        if (s.community or s.location or s.contact
+        if (s.communities or s.location or s.contact
                 or s.trap_hosts or s.v3_users):
             out.append("!")
 

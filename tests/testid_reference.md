@@ -786,14 +786,14 @@ surfaces under a shared left-rail navigation):
 | `migrate-rename-vlans-fitcheck`       | `<div>`    | Per-pane fit-check banner inside the VLANs pane.  Shows when the active target profile declares `max_vlans`.  Three CSS states: hidden (no profile / no limit), `mig-banner-ok` (source count ≤ limit), `mig-banner-block` (source count > limit) |
 | `migrate-rename-local-users-fitcheck` | `<div>`    | Per-pane fit-check banner inside the local-users pane.  Same three-state contract as the VLAN banner, driven by target profile's `max_local_users` field |
 | `migrate-rename-rail-snmp`            | `<button>` | Activates the SNMP category pane.  `data-category="snmp"`.  Fourth per-pane category (P2C5) |
-| `migrate-rename-rail-snmp-count`      | `<span>`   | Row-count badge on the SNMP rail button.  Shows `1` when the source config declared a community string, `0` otherwise (scalar canonical surface, not a list) |
+| `migrate-rename-rail-snmp-count`      | `<span>`   | Row-count badge on the SNMP rail button.  Shows how many v1/v2c communities the source config declared |
 | `migrate-rename-snmp-pane`            | `<div>`    | SNMP category pane wrapper.  `active` CSS class when visible |
 | `migrate-rename-snmp-empty`           | `<div>`    | Empty-state message when the source config has no SNMP block or a bare block without a community configured |
-| `migrate-rename-snmp-sections`        | `<div>`    | Container the SNMP pane renderer clears and rebuilds on each call.  Holds the single-row community-rename table |
-| `migrate-rename-snmp-table`           | `<table>`  | The single-row SNMP community rewrite table.  Structurally a table for visual parity with the list-oriented panes; always exactly one data row because the canonical tree holds one community string |
-| `migrate-rename-snmp-community-row`   | `<tr>`     | The single community-rename row.  No per-row `<src>` suffix — there's only one.  CSS classes `has-override` / `has-drop` / `has-auto-drop` signal row state |
-| `migrate-rename-snmp-community-override` | `<input>` | Free-text new-community input.  `type="text"`; blank = keep current / accept auto.  Non-empty value triggers a rename on Apply |
-| `migrate-rename-snmp-community-drop`  | `<button>` | Inline clear / un-clear / keep-verbatim link.  "clear" is the SNMP equivalent of "drop" — renders the SNMP block out entirely rather than removing an identity |
+| `migrate-rename-snmp-sections`        | `<div>`    | Container the SNMP pane renderer clears and rebuilds on each call.  Holds the community-rename table |
+| `migrate-rename-snmp-table`           | `<table>`  | The SNMP community rewrite table: one data row per community, in the tree's order |
+| `migrate-rename-snmp-community-row-{n}` | `<tr>`   | One community-rename row; `{n}` is the community's position, from 0 (the first is the one trap hosts are sent their traps with).  The suffix is a position, never the community string, which is a secret.  CSS classes `has-override` / `has-drop` / `has-auto-drop` / `has-collision` signal row state |
+| `migrate-rename-snmp-community-override-{n}` | `<input>` | Free-text new-community input of row `{n}`.  `type="text"`; blank = keep current / accept auto.  Non-empty value triggers a rename on Apply |
+| `migrate-rename-snmp-community-drop-{n}` | `<button>` | Inline clear / un-clear / keep-verbatim link of row `{n}`.  "clear" leaves that community out of the output |
 | `migrate-rename-summary-snmp`         | `<span>`   | Nested sub-summary inside `migrate-rename-summary` — "SNMP: A auto / B overrides / C clears".  Only present when any SNMP-category state exists |
 | `migrate-rename-snmp-compat`          | `<div>`    | Amber target-codec compatibility banner inside the SNMP pane.  Shows when the active target codec's `unsupported_rename_categories` list includes `snmp`.  Mirrors the local-users pane's banner pattern |
 | `migrate-rename-rail-snmpv3`          | `<button>` | Activates the SNMPv3 category pane.  `data-category="snmpv3"`.  Fifth per-pane category (P2C6) |

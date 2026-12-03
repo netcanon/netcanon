@@ -422,19 +422,24 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
     """
     lines: list[str] = []
     # A community is one word; one that holds white space is left out,
-    # with every trap host that would carry it.
-    community_splits = splits(snmp.community)
-    if community_splits:
-        lines.append("! " + left_out("an SNMP community", "Dell OS10"))
-    elif snmp.community:
-        lines.append(f"snmp-server community {snmp.community}")
+    # with every trap host that would carry it.  OS10 requires the
+    # access (``snmp-server community <name> {ro | rw}``): a line without
+    # it, as written up to 0.8, is not a command the switch takes.
+    for c in snmp.communities:
+        if splits(c.community):
+            lines.append("! " + left_out("an SNMP community", "Dell OS10"))
+        else:
+            access = "rw" if c.read_write else "ro"
+            lines.append(f"snmp-server community {c.community} {access}")
+    trap_community = snmp.trap_community
+    community_splits = splits(trap_community)
     if snmp.location:
         lines.append(f'snmp-server location "{snmp.location}"')
     if snmp.contact:
         lines.append(f'snmp-server contact "{snmp.contact}"')
     # OS10 needs `traps version <v> <community|user>`; a bare
     # `snmp-server host <ip>` is rejected AND silently discarded
-    # snmp.community.  Authentic corpus form:
+    # the community.  Authentic corpus form:
     # `snmp-server host 10.0.0.20 traps version 3 priv iicsnmp`.
     # Batfish does not parse OS10, so the independent-parser oracle that
     # surfaced this class on the three Cisco/Arista targets could not see
@@ -448,11 +453,11 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
                 "! " + left_out(f"snmp-server host {host}", "Dell OS10")
             )
             continue
-        if not snmp.community:
+        if not trap_community:
             lines.append(no_trap_community("!", f"snmp-server host {host}"))
             continue
         lines.append(
-            f"snmp-server host {host} traps version 2c {snmp.community}"
+            f"snmp-server host {host} traps version 2c {trap_community}"
         )
 
     for user in snmp.v3_users:

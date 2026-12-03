@@ -6,7 +6,7 @@ logical interface naming), vlan_names.py (VLAN-ID rewrite),
 local_user_names.py (local-admin user-name rewrite), and
 snmp_names.py (v1/v2c community rename).  Where the previous four
 operate on list-like surfaces (``interfaces``, ``vlans``,
-``local_users``) or a scalar (``snmp.community``), this
+``local_users``) or the strings of ``snmp.communities``, this
 orchestrator operates on :attr:`CanonicalSNMP.v3_users` — a list
 of :class:`CanonicalSNMPv3User` records keyed by USM
 ``securityName`` (the user's login-like identity).

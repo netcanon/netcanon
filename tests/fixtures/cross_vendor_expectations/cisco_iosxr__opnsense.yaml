@@ -376,7 +376,7 @@ per_field_expectation:
   # None on every one).  Four of the five keys below are therefore
   # `not_applicable`; only `snmp.v3_users` is a symmetric declared gap.
 
-  "snmp.community":
+  "snmp.communities":
     disposition: not_applicable
     note: >
       Source-side gap: cisco_iosxr declares `/snmp/community` UNSUPPORTED and

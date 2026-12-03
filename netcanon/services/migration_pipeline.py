@@ -97,8 +97,9 @@ enumerations and stashes them onto the :class:`MigrationJob` as:
 
   * ``source_vlans`` — VLAN IDs as parsed.
   * ``source_local_users`` — local-user names as parsed.
-  * ``source_snmp_community`` — SNMP community string (empty when
-    the source had no SNMP block or no community).
+  * ``source_snmp_communities`` — SNMP community strings, in the
+    tree's order (empty when the source had no SNMP block or no
+    community), and ``source_snmp_community``, the first of them.
   * ``source_snmpv3_users`` — SNMPv3 USM user names as parsed.
   * ``source_hostname`` — canonical hostname (drives the modal's
     localStorage ack key).
@@ -637,12 +638,9 @@ def run_plan_with_overrides(  # noqa: C901
             drop the user entirely.  Collisions merge on highest
             privilege_level + first-wins role + first-wins hash.
         snmp_community_rename_map: Optional source_community →
-            target_community override map for
-            :class:`CanonicalSNMP.community`.  Effectively single-
-            entry (the canonical tree holds one community string)
-            but uses the dict shape for API symmetry with the other
-            categories.  ``None`` value clears the community string
-            (render paths then omit the SNMP block).
+            target_community override map for the string of each
+            of :attr:`CanonicalSNMP.communities`.  ``None`` value
+            leaves that community out.
         snmpv3_user_rename_map: Optional source_name → target_name
             override map for :attr:`CanonicalSNMPv3User.name`
             (USM securityName).  Fifth per-pane category.  ``None``
@@ -677,8 +675,9 @@ def run_plan_with_overrides(  # noqa: C901
             config, before any rewrites.
           * ``source_local_users`` — local-user names as parsed
             from source config, before any rewrites.
-          * ``source_snmp_community`` — current community string
-            from source config, before any rewrites.  Empty string
+          * ``source_snmp_communities`` — the community strings
+            from source config, in order, before any rewrites, and
+            ``source_snmp_community``, the first of them.  Empty
             when the source config has no SNMP block or a bare
             SNMP block without a community configured.
           * ``source_snmpv3_users`` — SNMPv3 USM user names as
@@ -760,7 +759,7 @@ def run_plan_with_overrides(  # noqa: C901
         "vlan_ids": [],
         "local_user_names": [],
         "hostname": "",
-        "snmp_community": "",
+        "snmp_communities": [],
         "snmpv3_user_names": [],
         "ports": [],
         "other_names": [],
@@ -782,9 +781,11 @@ def run_plan_with_overrides(  # noqa: C901
         ]
         captured["hostname"] = getattr(tree, "hostname", "") or ""
         snmp = getattr(tree, "snmp", None)
-        captured["snmp_community"] = (
-            getattr(snmp, "community", "") or ""
-        ) if snmp is not None else ""
+        captured["snmp_communities"] = [
+            c.community
+            for c in (getattr(snmp, "communities", []) or [])
+            if getattr(c, "community", "")
+        ] if snmp is not None else []
         # SNMPv3 user names — drives the v3 rename pane's
         # enumeration.  Empty list when source had v1/v2c only
         # or no SNMP block at all.
@@ -946,7 +947,10 @@ def run_plan_with_overrides(  # noqa: C901
     # the UI handles that by showing each pane's empty state.
     job.source_vlans = list(captured.get("vlan_ids", []))
     job.source_local_users = list(captured.get("local_user_names", []))
-    job.source_snmp_community = captured.get("snmp_community", "") or ""
+    job.source_snmp_communities = list(captured.get("snmp_communities", []))
+    job.source_snmp_community = (
+        job.source_snmp_communities[0] if job.source_snmp_communities else ""
+    )
     job.source_snmpv3_users = list(captured.get("snmpv3_user_names", []))
     job.source_hostname = captured.get("hostname", "") or ""
     job.source_ports = list(captured.get("ports", []))
@@ -960,14 +964,14 @@ def run_plan_with_overrides(  # noqa: C901
     # actually applied.
     logger.debug(
         "run_plan_with_overrides %s: %s → %s captured "
-        "vlans=%d users=%d snmp=%s v3_users=%d hostname=%r | applied "
+        "vlans=%d users=%d snmp=%d v3_users=%d hostname=%r | applied "
         "ports=%d vlans=%d users=%d snmp=%d v3=%d | drops "
         "ports=%d vlans=%d users=%d snmp=%d v3=%d",
         job.id[:8],
         source.name, target.name,
         len(job.source_vlans),
         len(job.source_local_users),
-        "yes" if job.source_snmp_community else "no",
+        len(job.source_snmp_communities),
         len(job.source_snmpv3_users),
         job.source_hostname,
         len(job.port_renames),

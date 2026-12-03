@@ -224,7 +224,7 @@ def test_setform_parses_all_surfaces(codec: VyOSCodec) -> None:
     bond0 = next(lag for lag in intent.lags if lag.name == "bond0")
     assert bond0.members == ["eth1"] and bond0.mode == "active"
     assert intent.snmp is not None
-    assert intent.snmp.community == "FAKEPUB"
+    assert intent.snmp.trap_community == "FAKEPUB"
     assert intent.snmp.v3_users[0].name == "monitor"
     assert intent.snmp.v3_users[0].auth_protocol == "sha"
     assert intent.local_users[0].name == "vyos"
@@ -643,7 +643,7 @@ vrf {
 def test_parse_snmp_community_location_contact(codec: VyOSCodec) -> None:
     snmp = codec.parse(_P3).snmp
     assert snmp is not None
-    assert snmp.community == "FAKEPUB"
+    assert snmp.trap_community == "FAKEPUB"
     assert snmp.location == "rack 4"
     assert snmp.contact == "netops@example.com"
 
@@ -868,7 +868,7 @@ def _normalise(intent):
             for lag in intent.lags
         ),
         "snmp": None if intent.snmp is None else (
-            intent.snmp.community,
+            intent.snmp.trap_community,
             intent.snmp.location,
             intent.snmp.contact,
             tuple(sorted(

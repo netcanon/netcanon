@@ -264,9 +264,9 @@ per_field_expectation:
     disposition: lossy
     reason: >
       v1/v2c surface (community / location / contact / trap_hosts)
-      round-trips cleanly.  Cross-vendor render maps Arista
-      ``ro`` -> Aruba ``Operator`` and Arista ``rw`` -> Aruba
-      ``Manager``.  v3 USM round-trips the structured fields
+      round-trips cleanly.  Each community crosses with its
+      access: Arista ``ro`` -> Aruba ``Operator`` and Arista
+      ``rw`` -> Aruba ``Operator unrestricted``.  v3 USM round-trips the structured fields
       but the auth_protocol enum DOWNGRADES on Aruba: Arista's
       ``sha224`` / ``sha256`` / ``sha384`` / ``sha512`` collapse
       to plain ``sha`` (SHA-1 on Aruba) and Arista's ``aes192``

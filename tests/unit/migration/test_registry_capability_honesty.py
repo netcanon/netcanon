@@ -80,6 +80,7 @@ from netcanon.migration.canonical.intent import (
     CanonicalRADIUSServer,
     CanonicalRoutingInstance,
     CanonicalSNMP,
+    CanonicalSNMPCommunity,
     CanonicalSNMPv3User,
     CanonicalStaticRoute,
     CanonicalVlan,
@@ -230,7 +231,13 @@ def _maximal_intent() -> CanonicalIntent:
             # /dhcp-servers/pool/interface, beside its range.
             domain_name="lab.example", lease_time=7200, interface="Ethernet1")],
         snmp=CanonicalSNMP(
-            community="c", location="l", contact="ct", trap_hosts=["10.0.0.9"],
+            # Two communities, the second read-write: walked as
+            # /snmp/community/more-than-one and /snmp/community/read-write.
+            communities=[
+                CanonicalSNMPCommunity(community="c"),
+                CanonicalSNMPCommunity(community="c2", read_write=True),
+            ],
+            location="l", contact="ct", trap_hosts=["10.0.0.9"],
             v3_users=[CanonicalSNMPv3User(
                 name="u", group="g", auth_protocol="sha",
                 auth_passphrase="$9$a", priv_protocol="aes",
@@ -612,7 +619,7 @@ def test_maximal_intent_exercises_every_top_level_field():
     # The one model-valued marked field: assert its primary sub-field is
     # populated (an empty CanonicalSNMP() dumps truthy but would gut the
     # /snmp/* walker coverage).
-    assert intent.snmp and intent.snmp.community, "_maximal_intent snmp.community empty"
+    assert intent.snmp and intent.snmp.communities, "_maximal_intent snmp.communities empty"
 
 
 # ---------------------------------------------------------------------------

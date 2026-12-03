@@ -369,7 +369,7 @@ class TestCanonicalCoverage:
         # ``community`` field).  RW + view-restricted communities are
         # in the wire form for cross-vendor realism but the canonical
         # surface is single-valued.
-        assert parsed_intent.snmp.community == "publicRO"
+        assert parsed_intent.snmp.trap_community == "publicRO"
 
     def test_snmp_location_and_contact(self, parsed_intent) -> None:
         assert parsed_intent.snmp.location == "Lab-A Rack 12 Unit 4"
@@ -505,7 +505,7 @@ def test_round_trip_stable(kitchen_sink_text: str) -> None:
         if intent.snmp is None:
             return None
         return (
-            intent.snmp.community,
+            intent.snmp.trap_community,
             intent.snmp.location,
             intent.snmp.contact,
             tuple(sorted(intent.snmp.trap_hosts)),

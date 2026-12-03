@@ -1836,11 +1836,11 @@ An SNMP community, an SNMPv3 user's passphrase, a local user's
 password, a RADIUS key or an FHRP authentication held a line break or
 a control character.  With a space in its place it would be another
 secret, and so would it with the character taken out, so it was left
-out with what it composes: a community with every trap host that
-would carry it, a user whole, a RADIUS key or an FHRP authentication
+out with what it composes: a community (the first with every trap
+host that would carry it), a user whole, a RADIUS key or an FHRP authentication
 alone (the server and the group are kept).  A warning names each
-place, never the value (`snmp.community held a line break or a
-control character: ...`).  Re-create what was left out on the
+place, never the value (`snmp.communities[0] held a line break or
+a control character: ...`).  Re-create what was left out on the
 device.  See [`CAPABILITIES.md`](CAPABILITIES.md) § C3.
 
 ### The job says "The target left out N record(s)"

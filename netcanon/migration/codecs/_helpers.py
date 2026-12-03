@@ -32,7 +32,11 @@ from ..limits import charge, ticked
 from .base import ParseError, RenderError
 
 if TYPE_CHECKING:
-    from ..canonical.intent import CanonicalIntent, CanonicalInterface
+    from ..canonical.intent import (
+        CanonicalIntent,
+        CanonicalInterface,
+        CanonicalSNMPCommunity,
+    )
 
 _K = TypeVar("_K", bound=Hashable)
 _T = TypeVar("_T")
@@ -2479,9 +2483,11 @@ def no_trap_community(comment: str, line: str) -> str:
 
     A host line names the community its traps are sent with, a
     "password-like community string" in Cisco's words, and the tree
-    holds one community, the source's first: none when the source
-    sends its traps as SNMPv3 (an OS10 ``traps version 3 priv <user>``
-    host), or names the community on the host line alone.  Up to
+    sends every trap host the source's first community
+    (``CanonicalSNMP.trap_community``): none when the source sends its
+    traps as SNMPv3 (an OS10 ``traps version 3 priv <user>`` host),
+    names the community on the host line alone, or restricts every
+    community it states, so that none is read.  Up to
     0.7.7 the EOS, IOS-XE CLI, NX-OS and OS10 renderers wrote
     ``public`` in its place under a review line, AOS-S wrote it with
     none, and FortiOS made a ``public`` community record for the host
@@ -2508,6 +2514,138 @@ def no_trap_community(comment: str, line: str) -> str:
         "invented; give it the community its traps are sent with, or a "
         "v3 user",
     )
+
+
+#: Why a community a config states is not read: what restricts it.
+RESTRICTED = "restricted"
+
+
+def community_access(
+    words: Sequence[str],
+    read_only: frozenset[str],
+    read_write: frozenset[str],
+) -> tuple[bool | None, str]:
+    """What the words after a community's string on its line say of it,
+    for :meth:`Communities.state`.
+
+    Args:
+        words: The words of the line after the community string.
+        read_only: The platform's words for read-only access, each a
+            phrase in lower case (``ro``, ``group network-operator``).
+        read_write: Its words for read-write access.
+
+    Returns:
+        ``(access, why)``: ``(None, "")`` where the line says nothing
+        after the string, the access where the words are exactly one of
+        the phrases, and ``(None, RESTRICTED)`` where they are anything
+        else -- an ACL, a view, a word this reader does not know, which
+        is never taken for nothing.
+    """
+    if not words:
+        return None, ""
+    said = " ".join(words).lower()
+    if said in read_write:
+        return True, ""
+    if said in read_only:
+        return False, ""
+    return None, RESTRICTED
+
+
+class Communities:
+    """The SNMP v1/v2c communities a config states, gathered from the
+    lines that state them, one record a community string.
+
+    A platform states a community on one line or on several (NX-OS
+    prints a community's ACL on a line of its own; a Junos or VyOS
+    community is a block of statements; a RouterOS one is changed by a
+    later ``set``), so a parser hands each statement here as it meets
+    it, and the records are made after the last.  A statement says one
+    of three things of its community:
+
+    * its access -- read-write (``True``) or read-only (``False``).
+      The last statement that states one decides, as a later command
+      does on the device;
+    * nothing of it (``None``): the community keeps what another
+      statement says, or its platform's default (*default*);
+    * that something restricts it -- an ACL, a MIB view, a list of
+      clients -- or an access the tree has no word for (*why* names
+      it).  The tree has no form for a restriction, and written
+      without one a community is open to every host or every object,
+      so the WHOLE community is left out, whichever statement said it,
+      and counted in a row (:meth:`rows`), never shown.
+
+    Each statement is one dictionary lookup: a config of many
+    communities costs a line each.
+    """
+
+    def __init__(self, default: bool | None) -> None:
+        """Args:
+            default: What a community none of whose statements states
+                an access is on its platform: ``False`` (read-only)
+                where the vendor says so, ``None`` where the platform
+                requires the access and has no default (OS10): such a
+                community is left out, as one the parser cannot read.
+        """
+        self._default = default
+        self._access: dict[str, bool | None] = {}
+        self._why: dict[str, str] = {}
+
+    def state(
+        self, community: str, access: bool | None = None, why: str = "",
+    ) -> None:
+        """One statement of *community*: its *access*, or *why* it is
+        not read (``""``: nothing restricts it)."""
+        if community not in self._access:
+            self._access[community] = None
+        if why:
+            self._why.setdefault(community, why)
+        elif access is not None:
+            self._access[community] = access
+
+    def read(self) -> list[CanonicalSNMPCommunity]:
+        """The communities that are read, in the order the config first
+        states them."""
+        from ..canonical.intent import CanonicalSNMPCommunity
+        out = []
+        for community, access in self._access.items():
+            if community in self._why:
+                continue
+            if access is None:
+                access = self._default
+            if access is None:
+                continue
+            out.append(CanonicalSNMPCommunity(
+                community=community, read_write=access,
+            ))
+        return out
+
+    def rows(self, head: str) -> list[str]:
+        """One row for each reason a community is left out, with how
+        many, never which.
+
+        Args:
+            head: Where the communities are, as the row begins
+                (``snmp-server community``, ``/snmp community``).
+        """
+        by_reason: dict[str, int] = {}
+        for community, access in self._access.items():
+            why = self._why.get(community)
+            if why is None and access is None and self._default is None:
+                why = "no access stated, which the platform requires"
+            if why is not None:
+                by_reason[why] = by_reason.get(why, 0) + 1
+        return [
+            f"{head}: {count} community(ies) "
+            + (
+                "restricted to an ACL, a view or a list of clients: the "
+                "tree has no form for what restricts a community, and "
+                "written without it the community would be open to more "
+                "hosts or objects"
+                if why == RESTRICTED else why
+            )
+            + "; not translated"
+            for why, count in by_reason.items()
+        ]
 
 
 def no_vtep_source(indent: str, line: str, address: str = "", comment: str = "!") -> str:

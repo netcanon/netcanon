@@ -369,7 +369,7 @@ class TestMikroTikRouterOSSNMPv3:
             'authentication-password="pw1"\n'
         )
         tree = MikroTikRouterOSCodec().parse(raw)
-        assert tree.snmp.community == "public"
+        assert tree.snmp.trap_community == "public"
         assert len(tree.snmp.v3_users) == 1
         assert tree.snmp.v3_users[0].name == "netadmin"
 
@@ -389,7 +389,7 @@ class TestMikroTikRouterOSSNMPv3:
         c = MikroTikRouterOSCodec()
         tree = c.parse(raw)
         retree = c.parse(c.render(tree))
-        assert tree.snmp.community == retree.snmp.community
+        assert tree.snmp.trap_community == retree.snmp.trap_community
         assert tree.snmp.v3_users == retree.snmp.v3_users
 
 

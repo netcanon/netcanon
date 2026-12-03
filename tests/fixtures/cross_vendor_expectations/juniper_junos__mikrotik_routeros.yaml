@@ -592,7 +592,7 @@ per_field_expectation:
 
   # ── Tier 2 — SNMP ──
 
-  snmp.community:
+  snmp.communities:
     disposition: good
     note: >
       Junos ``set snmp community X authorization read-only`` ->

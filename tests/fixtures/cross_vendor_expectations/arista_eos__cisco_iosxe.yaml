@@ -403,7 +403,7 @@ per_field_expectation:
       Cisco-IOS-XE-snmp native YANG bridging").
     references: [arista-user-security, cisco-snmp-yang]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: unsupported
     reason: Same render-side wire-up gap as snmp.
     references: [arista-user-security]

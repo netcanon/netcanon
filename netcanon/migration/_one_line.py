@@ -289,7 +289,7 @@ def said_of_a_control_character(where: str) -> str:
 #: The places of the tree that hold a secret, by field.  A test holds
 #: them to the schema, and :func:`secrets_left_out` to each.
 SECRETS = (
-    "snmp.community",
+    "snmp.communities.community",
     "snmp.v3_users.auth_passphrase",
     "snmp.v3_users.priv_passphrase",
     "local_users.hashed_password",
@@ -327,13 +327,25 @@ def secrets_left_out(tree: Any) -> list[str]:
     said: list[str] = []
     snmp = getattr(tree, "snmp", None)
     if snmp is not None:
-        if _not_text(snmp.community):
-            snmp.community = ""
-            snmp.trap_hosts = []
+        # A community is named by its place, never by its string.  The
+        # first is the one every trap host is sent its traps with, so
+        # the hosts go with it: the next would be a secret nobody chose
+        # for them.
+        kept_communities = []
+        for index, community in enumerate(snmp.communities):
+            if not _not_text(community.community):
+                kept_communities.append(community)
+                continue
+            first = index == 0
             said.append(_secret_said(
-                "snmp.community",
+                f"snmp.communities[{index}]",
                 "it is left out, with every trap host that would carry "
-                "it; re-create them on the device"))
+                "it; re-create them on the device" if first and snmp.trap_hosts
+                else "it is left out; re-create it on the device"))
+            if first:
+                snmp.trap_hosts = []
+        if len(kept_communities) != len(snmp.communities):
+            snmp.communities = kept_communities
         kept = []
         for index, user in enumerate(snmp.v3_users):
             if _not_text(user.auth_passphrase) or _not_text(user.priv_passphrase):

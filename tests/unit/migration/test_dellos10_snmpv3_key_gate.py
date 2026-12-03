@@ -37,6 +37,7 @@ from netcanon.migration._usm_keys import LOCALISED
 from netcanon.migration.canonical.intent import (
     CanonicalIntent,
     CanonicalSNMP,
+    CanonicalSNMPCommunity,
     CanonicalSNMPv3User,
 )
 from netcanon.migration.codecs.dell_os10 import DellOS10Codec
@@ -53,7 +54,7 @@ def _render(source_vendor: str, auth=_KEY, priv=_PRIV, **kinds) -> str:
         hostname="leaf1",
         source_vendor=source_vendor,
         snmp=CanonicalSNMP(
-            community="public",
+            communities=[CanonicalSNMPCommunity(community="public")],
             v3_users=[CanonicalSNMPv3User(
                 name="monitor", group="netadmin", auth_protocol="sha",
                 auth_passphrase=auth, priv_protocol="aes128",

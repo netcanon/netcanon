@@ -438,7 +438,7 @@ per_field_expectation:
   # 4 of 13 cells produce an SNMP block.  The scalars round-trip perfectly;
   # the only loss on the whole SNMP surface is inside the v3 user record.
 
-  "snmp.community":
+  "snmp.communities":
     disposition: good
     note: >
       Preserved on all 3 cells that set a community — every one round-trips

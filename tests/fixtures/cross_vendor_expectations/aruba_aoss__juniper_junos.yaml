@@ -520,14 +520,16 @@ per_field_expectation:
 
   # ── Tier 2 — SNMP ──
 
-  snmp.community:
+  snmp.communities:
     disposition: good
     note: >
       Aruba's quoted ``snmp-server community "public" Operator``
       maps to Junos's
-      ``set snmp community public authorization read-only``.  The
-      Aruba access-keyword (Operator/Manager) maps to Junos
-      authorization (read-only/read-write) on render.
+      ``set snmp community public authorization read-only``.  Each
+      community crosses with its access: AOS-S ``restricted`` (the
+      default) -> ``read-only`` and ``unrestricted`` ->
+      ``read-write``; the ``operator`` / ``manager`` MIB view is
+      not carried.
     references: [aruba-snmp, junos-snmp-overview]
 
   snmp.location:

@@ -161,6 +161,8 @@ class AristaEOSCodec(CodecBase):
             "/routing/static-route/vrf",   # per-VRF ``ip route vrf X ...`` (donor: cisco_iosxe_cli #24)
             "/routing/static-route/interface",   # interface next-hop ``ip route <dest> Null0`` (donor: cisco_iosxe_cli)
             "/snmp/community",
+            "/snmp/community/read-write",
+            "/snmp/community/more-than-one",
             "/snmp/location",
             "/snmp/contact",
             "/snmp/trap-host",

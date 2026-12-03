@@ -62,8 +62,12 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
 [Tier 2](../CAPABILITIES.md#tier-2--translatable-with-caveats):
 
 - SNMP v1/v2c/v3 — `snmpv3 user` + `snmpv3 group` mappings; engine
-  ID; trap-host with `trap-level` filtering.  A trap host is written
-  with the community the tree holds; with none, it is a `review:`
+  ID; trap-host with `trap-level` filtering.  Every
+  `snmp-server community` is read: `unrestricted` writes, and
+  `restricted` (the default) reads; `operator` and `manager` name
+  the MIB view a community reads, which is not carried.  A trap
+  host is written with the first community the tree holds; with
+  none, it is a `review:`
   line.  Up to 0.7.7 such a host was written `community
   "public"`, with nothing to say so.
 - RADIUS — `radius-server host <ip> key <secret>`
@@ -774,9 +778,8 @@ ssh`, `aaa port-access`, `dhcp-snooping vlan`, `router ospf`,
 lines it has.  That includes the forms of a command the parser reads
 only in one form or only once: an SNMP host or a RADIUS server named
 by an IPv6 address, an `snmpv3 user` line of a form the parser does
-not read, a `vlan` line of a list, a `password` line that sets no account
-(`password minimum-length`), and a second `snmp-server community`
-line (the tree holds one community, the first).  A `no logging`
+not read, a `vlan` line of a list, and a `password` line that sets no account
+(`password minimum-length`).  A `no logging`
 line's row is those two words: what follows `logging` is a server.
 A line that begins with a word AOS-S configurations are not seen to
 begin with is counted in one row that shows none of its text; the
@@ -829,13 +832,14 @@ no row; a banner's lines are text, and have no row.
   secret itself on every target, AOS-S included (`key "<blob>"`).
   Look for such a key in an old output.
 - **A credential that holds a `"` is left out as a target.**  AOS-S
-  writes a password, the SNMP community, an SNMPv3 user and its keys
+  writes a password, an SNMP community, an SNMPv3 user and its keys
   and a VRRP password between double quotes, and HPE documents no
   escape for a quote there (only `banner motd` takes escape
   characters): a `"` would end the value and the rest of it would be
   read as CLI words.  Such a record is left out with a `review:` line
   that names it and not the value — a local user and an SNMPv3 user
-  whole, the community with its trap hosts, a VRRP password alone.
+  whole, a community alone (the first with its trap hosts), a VRRP
+  password alone.
   See [`../CAPABILITIES.md`](../CAPABILITIES.md) § C.
 - **A `"` in a host name, VLAN name, description or the SNMP location
   or contact is written `'` as a target**, for the same reason, with a

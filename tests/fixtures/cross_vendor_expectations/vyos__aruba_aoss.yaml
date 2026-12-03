@@ -421,7 +421,7 @@ per_field_expectation:
   # The drift is confined to `v3_users` — the community/location/contact
   # surface is measured clean on every one.
 
-  "snmp.community":
+  "snmp.communities":
     disposition: good
     note: >
       Zero differing on the 4 cells that carry an SNMP block; the community

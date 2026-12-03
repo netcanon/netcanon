@@ -444,14 +444,14 @@ per_field_expectation:
       on the FortiGate as greenfield work outside the migration.
     references: [aoscx-fortigate-surface]
 
-  "snmp.community":
-    disposition: good
-    note: >
-      Preserved on all 4 cells that populate the SNMP record.  Read that
-      precisely: a NON-empty community is observed and preserved on 1 cell
-      (the synthetic kitchen sink); on the other 3 the scalar is empty on both
-      sides and the audit scores "unchanged" as preserved.  Both matrices
-      declare the community path supported.
+  "snmp.communities":
+    disposition: lossy
+    reason: >
+      FortiOS SNMP is read-only.  Every AOS-CX community crosses as
+      a `config system snmp community` record of its own name, and one
+      that may write (`access-level rw`) is written read-only, with a comment
+      line saying so.  No committed input shows it.  Pinned by
+      `tests/unit/migration/test_snmp_communities.py`.
     references: [aoscx-fortigate-surface]
 
   "snmp.location":

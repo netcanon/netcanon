@@ -57,7 +57,14 @@ from ...canonical.intent import (
 )
 from ...limits import charge, ticked
 from .._dhcp_pools import as_int, as_text
-from .._helpers import Uniques, a_few_named, a_tag, server_elsewhere_rows
+from .._helpers import (
+    RESTRICTED,
+    Communities,
+    Uniques,
+    a_few_named,
+    a_tag,
+    server_elsewhere_rows,
+)
 from .._input_shape import detect_input_shape
 from ..base import ParseError
 from .port_names import classify_port_name, is_factory_port_name
@@ -155,6 +162,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     vrrp_scratch: dict[str, dict[str, Any]] = {}
     servers = _Servers()
     routes_left_out = {section: _RoutesLeftOut(section) for section in _ROUTE_SECTIONS}
+    # The v1/v2c communities, each with what its lines say
+    # (:func:`_parse_snmp_community`); read after the last section.
+    communities = Communities(default=False)
     for section, lines in sections:
         if section == "/interface vrrp":
             _parse_interface_vrrp(lines, vrrp_scratch)
@@ -202,7 +212,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         elif section == "/snmp":
             _parse_snmp_root(lines, intent)
         elif section == "/snmp community":
-            _parse_snmp_community(lines, intent)
+            _parse_snmp_community(lines, intent, communities)
         elif section == "/user":
             _parse_user(lines, intent)
         elif section == "/ip dhcp-server":
@@ -223,6 +233,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             # 0.8.1 it was in no output and no row.
             unread.append(section)
 
+    if intent.snmp is not None:
+        intent.snmp.communities = communities.read()
+    intent.dropped_tier3_sections.extend(communities.rows("/snmp community"))
     intent.dhcp_servers, dhcp_rows, dhcp_left_out = dhcp.read()
     intent.dropped_tier3_sections.extend(dhcp_rows)
     intent.dropped_tier3_sections.extend(left_out_rows(dhcp_left_out, rest="disabled"))
@@ -2268,7 +2281,9 @@ _MT_PRIV_MAP = {
 }
 
 
-def _parse_snmp_community(lines: list[str], intent: CanonicalIntent) -> None:
+def _parse_snmp_community(
+    lines: list[str], intent: CanonicalIntent, communities: Communities,
+) -> None:
     """Parse ``/snmp community set [ find default=yes ] name=X``
     + ``add name=Y`` lines.
 
@@ -2276,14 +2291,17 @@ def _parse_snmp_community(lines: list[str], intent: CanonicalIntent) -> None:
     v1/v2c communities AND v3 USM users — disambiguated by the
     presence of ``authentication-protocol=`` on the line:
 
-    * No auth-proto → v1/v2c community (populates
-      :attr:`CanonicalSNMP.community`; first wins).
+    * No auth-proto → a v1/v2c community, stated to *communities*,
+      which the caller reads after the last section.
     * Has auth-proto → SNMPv3 user (populates
       :attr:`CanonicalSNMP.v3_users`).
 
-    RouterOS supports multiple community entries; we record the first
-    one as the canonical community (CanonicalSNMP has a single
-    community field — full multi-community is a Tier 2.5 refinement).
+    A community reads (``read-access``, ``yes`` by default) and does
+    not write (``write-access``, ``no`` by default) (MikroTik, SNMP).
+    One whose ``addresses`` are not every address, that does not read,
+    or whose ``security`` asks for more than none, is restricted, and
+    one that is ``disabled`` is not in force: neither is read, and a
+    row counts them.
     """
     from ...canonical.intent import CanonicalSNMPv3User  # lazy local import
     for line in ticked(lines):
@@ -2310,8 +2328,36 @@ def _parse_snmp_community(lines: list[str], intent: CanonicalIntent) -> None:
             ))
         else:
             # Plain v1/v2c community.
-            if not intent.snmp.community:
-                intent.snmp.community = name
+            communities.state(name, *_community_says(kv))
+
+
+#: What ``addresses`` of a community is where it admits every host.
+_EVERY_ADDRESS = frozenset({"::/0", "0.0.0.0/0"})
+
+
+def _community_says(kv: dict[str, str]) -> tuple[bool | None, str]:
+    """What one ``/snmp community`` line says of its community, for
+    :meth:`.._helpers.Communities.state`: its access where the line
+    states ``write-access``, and why it is not read where the line
+    disables or restricts it."""
+    def said(key: str) -> str:
+        return kv.get(key, "").strip().lower()
+
+    if said("disabled") in ("yes", "true"):
+        return None, "disabled on the source, so not in force"
+    addresses = {a.strip() for a in said("addresses").split(",") if a.strip()}
+    if (
+        addresses - _EVERY_ADDRESS
+        or said("read-access") in ("no", "false")
+        or said("security") not in ("", "none")
+    ):
+        return None, RESTRICTED
+    write = said("write-access")
+    if write in ("yes", "true"):
+        return True, ""
+    if write in ("no", "false"):
+        return False, ""
+    return None, ""
 
 
 #: The routing table every route is in, and every gateway resolved

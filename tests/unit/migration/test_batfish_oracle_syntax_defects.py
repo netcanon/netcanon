@@ -27,6 +27,7 @@ import pytest
 from netcanon.migration.canonical.intent import (
     CanonicalIntent,
     CanonicalSNMP,
+    CanonicalSNMPCommunity,
 )
 from netcanon.migration.codecs.registry import get_codec
 
@@ -54,7 +55,7 @@ def _tree(community: str) -> CanonicalIntent:
         source_vendor="cisco_nxos",
         hostname="sw1",
         snmp=CanonicalSNMP(
-            community=community,
+            communities=[CanonicalSNMPCommunity(community=community)],
             trap_hosts=["10.1.1.1", "10.1.1.2"],
         ),
     )
@@ -65,7 +66,7 @@ class TestTrapHostNeedsACommunity:
 
     Two defects in one line.  It is invalid on IOS-XE / EOS / NX-OS / OS10,
     where the community (or v3 user) is a required trailing argument — and it
-    silently discarded ``tree.snmp.community``, which the source had
+    silently discarded the tree's SNMP community, which the source had
     populated ('secure', 'dummycommunity', 'xxxx' on real captures).
 
     Measured before the fix: 16 cells across the four targets emitted the

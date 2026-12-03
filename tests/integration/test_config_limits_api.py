@@ -1794,8 +1794,9 @@ class TestAnAnswerNobodyReads:
     #: sub-interface of it: the rendered config did not change.
     #: 9,507,913 since a Nexus 9300 is described, and the job's
     #: sentence offers both devices again.  9,507,933 since the job
-    #: has an ``untagged_units`` field, empty here.)
-    LENGTH = 9_507_933
+    #: has an ``untagged_units`` field, empty here.  9,507,962 since
+    #: it has a ``source_snmp_communities`` field, empty here.)
+    LENGTH = 9_507_962
 
     @staticmethod
     def _client_that_does_not_read(port: int) -> socket.socket:

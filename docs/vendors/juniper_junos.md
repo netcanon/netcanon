@@ -55,12 +55,16 @@ welcome.
 
 - SNMP v1/v2c/v3 USM — `set snmp v3 usm local-engine user`
   authentication-key + privacy-key forms; VACM mappings via
-  `security-to-group`.  A trap group's name is the community its
+  `security-to-group`.  Every `snmp community` is read,
+  `authorization read-write` as read-write, and `read-only` or no
+  statement as read-only; one with any other statement (`clients`,
+  a `view`, a `routing-instance`) is left out, with a row.  A trap
+  group's name is the community its
   v1 / v2c traps are sent with: a trap host goes in a group named by
-  the tree's community, and with none it is a `review:` line.  Up to
+  the tree's first community, and with none it is a `review:` line.  Up to
   0.7.7 every host went into a group called `targets`, a
   community nobody wrote.  A source trap group's own name is not
-  read: its hosts are sent the tree's community.
+  read: its hosts are sent the tree's first community.
 - RADIUS — `set system radius-server`
 - DHCP server pools — `access address-assignment pool` and a
   `dhcp-local-server` group that binds the pool's interface; the

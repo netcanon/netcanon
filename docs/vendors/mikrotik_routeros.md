@@ -114,7 +114,11 @@ export's hostname and users were in no output.
 
 - SNMP — `/snmp community` (RouterOS overloads its `/snmp community`
   section for both v1/v2c and v3 — community + auth-protocol +
-  auth-password + encryption-protocol + encryption-password)
+  auth-password + encryption-protocol + encryption-password).
+  Every v1/v2c community is read, `write-access=yes` as
+  read-write; one with `addresses` narrower than every host,
+  `read-access=no` or a `security` level is left out, with a row,
+  and so is one with `disabled=yes`, which is not in force.
 - RADIUS — `/radius`
 - Local users — `/user`.  An export prints no passwords, so as a
   source every user of an export is a `review:` line on every target,

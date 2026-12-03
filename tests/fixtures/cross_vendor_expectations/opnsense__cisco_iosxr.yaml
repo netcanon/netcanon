@@ -360,7 +360,7 @@ per_field_expectation:
       rather than lossy per #436.
     references: [opnsense-iosxr-surface]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: unsupported
     reason: >
       The whole SNMP block is dropped: on all 3 cells that carry one, the
@@ -376,13 +376,13 @@ per_field_expectation:
   "snmp.location":
     disposition: unsupported
     reason: >
-      Same cause as `snmp.community` — the whole `snmp` object goes to
+      Same cause as `snmp.communities` — the whole `snmp` object goes to
       `None`, taking sysLocation with it.  It measures as drifted on only 1
       of the 3 populated cells because just one fixture sets a non-empty
       location; the other two are empty on both sides and score preserved.
       That is a fixture-coverage artifact, not evidence that location
       survives anywhere.  Deliberately NOT cited as corroboration for
-      `snmp.community`: all four SNMP keys drift for the one shared reason.
+      `snmp.communities`: all four SNMP keys drift for the one shared reason.
     references: [opnsense-iosxr-surface]
 
   "snmp.contact":
@@ -411,7 +411,7 @@ per_field_expectation:
       its child paths unsupported, so the source never emits a v3 user.  The
       field is empty on both sides, which the audit scores as preserved.
       Do NOT read this `good` as "SNMPv3 survives".  The entire SNMP block is
-      dropped on this pair (see `snmp.community`), and cisco_iosxr
+      dropped on this pair (see `snmp.communities`), and cisco_iosxr
       independently declares every `/snmp/v3-user/*` child path unsupported.
       SNMPv3 users must be created on the target from scratch; there is no
       source material to migrate and no target surface to migrate it into.

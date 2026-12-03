@@ -383,7 +383,7 @@ per_field_expectation:
       usually carries) on the target by hand.
     references: [aoss-aoscx-surface]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: good
     note: "Preserved on all 6 cells that carry an SNMP block; the render emits `snmp-server community <name>`."
     references: [aoss-aoscx-surface]

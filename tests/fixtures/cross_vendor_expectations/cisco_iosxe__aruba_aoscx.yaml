@@ -432,7 +432,7 @@ per_field_expectation:
       pointing at an external server.
     references: [iosxe-aoscx-surface]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: not_applicable
     note: >
       Source-side gap: cisco_iosxe declares the whole `/snmp` surface
@@ -448,7 +448,7 @@ per_field_expectation:
   "snmp.location":
     disposition: not_applicable
     note: >
-      Source-side gap, same cause as `snmp.community` — `intent.snmp` is
+      Source-side gap, same cause as `snmp.communities` — `intent.snmp` is
       `None` after the cisco_iosxe parse, so nothing reaches the target on the
       one cell.  aruba_aoscx declares system-location supported; re-author it
       on the target and it will render.
@@ -457,7 +457,7 @@ per_field_expectation:
   "snmp.contact":
     disposition: not_applicable
     note: >
-      Source-side gap, same cause as `snmp.community`.  aruba_aoscx declares
+      Source-side gap, same cause as `snmp.communities`.  aruba_aoscx declares
       system-contact supported, so this is re-authorable on the target rather
       than lost to it.
     references: [iosxe-aoscx-surface]

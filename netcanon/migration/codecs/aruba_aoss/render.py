@@ -833,7 +833,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
 
     # SNMP (Tier 2)
     if tree.snmp is not None and (
-        tree.snmp.community or tree.snmp.location
+        tree.snmp.communities or tree.snmp.location
         or tree.snmp.contact or tree.snmp.trap_hosts
         or tree.snmp.v3_users
     ):
@@ -842,13 +842,20 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # value and the rest is CLI words.  A community that cannot stand
         # in its quotes is left out, with every trap host that would
         # carry it.  Policy: :mod:`netcanon.migration._one_value`.
-        community_breaks = breaks_its_quotes(tree.snmp.community)
-        if community_breaks:
-            lines.append("; " + left_out("an SNMP community", "AOS-S"))
-        elif tree.snmp.community:
+        # Every community is given the ``Operator`` view, which leaves
+        # out the CONFIG MIB: of the two views it opens fewer objects,
+        # and the tree states none.  A read-write one is
+        # ``unrestricted`` (read and set).
+        for c in tree.snmp.communities:
+            if breaks_its_quotes(c.community):
+                lines.append("; " + left_out("an SNMP community", "AOS-S"))
+                continue
+            access = " unrestricted" if c.read_write else ""
             lines.append(
-                f'snmp-server community "{tree.snmp.community}" Operator'
+                f'snmp-server community "{c.community}" Operator{access}'
             )
+        trap_community = tree.snmp.trap_community
+        community_breaks = breaks_its_quotes(trap_community)
         if tree.snmp.location:
             lines.append(f'snmp-server location "{tree.snmp.location}"')
         if tree.snmp.contact:
@@ -862,14 +869,14 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             # A host line names the community its traps are sent
             # with; where the tree holds none, none is invented
             # (`no_trap_community`).
-            if not tree.snmp.community:
+            if not trap_community:
                 lines.append(
                     no_trap_community(";", f"snmp-server host {host}")
                 )
                 continue
             lines.append(
                 f'snmp-server host {host} community '
-                f'"{tree.snmp.community}"'
+                f'"{trap_community}"'
             )
         # SNMPv3 users — emit the user line + (if group bound)
         # the group-binding line.  ``aes128`` canonical → ``aes``

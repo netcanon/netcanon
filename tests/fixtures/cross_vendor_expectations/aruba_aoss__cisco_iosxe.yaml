@@ -396,7 +396,7 @@ per_field_expectation:
       Cisco-IOS-XE-snmp native YANG bridging").
     references: [aoss-mcg, cisco-snmp-yang]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: unsupported
     reason: Same render-side wire-up gap as snmp.
     references: [aoss-mcg]

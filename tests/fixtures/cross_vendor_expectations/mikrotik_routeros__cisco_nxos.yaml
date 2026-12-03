@@ -455,7 +455,7 @@ per_field_expectation:
       before the Nexus takes over.
     references: [routeros-nxos-surface]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: good
     note: "v1/v2c community string preserved on every populated cell."
     references: [routeros-nxos-surface]

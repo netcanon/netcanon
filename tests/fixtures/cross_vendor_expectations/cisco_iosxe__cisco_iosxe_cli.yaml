@@ -398,7 +398,7 @@ per_field_expectation:
       for v3 same-vendor (engineID stable) once wired.
     references: [iosxe-snmp-17]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: not_applicable
     note: Parse-side wire-up gap. Same as `snmp` above.
     references: [iosxe-snmp-17]

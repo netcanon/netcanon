@@ -203,8 +203,15 @@ firewall translation is your primary need, see
 
 - SNMP v1/v2c/v3 USM — `config system snmp community` for v1/v2c;
   `config system snmp user` with `auth-proto` / `priv-proto` /
-  `auth-pwd ENC ...` for v3.  A trap host is a host of the
-  community record the tree's community makes; with no community,
+  `auth-pwd ENC ...` for v3.  Every community record is read, and
+  read-only: FortiOS has no write access for a community, so a
+  read-write community from another platform is written read-only.
+  A record with `status disable` is left out, with a row.  A
+  record's hosts are read as trap hosts; that FortiOS answers a
+  community's queries only from its hosts is not carried, so on
+  another platform the community answers any host (a known
+  limitation).  A trap host is a host of the community record the
+  tree's first community makes; with no community,
   each host is a `review:` line.  Up to 0.7.7 a `public`
   community record was made for such hosts -- one whose hosts may
   query the device with that name, `query-v1-status` and

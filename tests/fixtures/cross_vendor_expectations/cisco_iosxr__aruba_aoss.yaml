@@ -377,7 +377,7 @@ per_field_expectation:
       serving it.
     references: [iosxr-aoss-surface]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: not_applicable
     note: >
       Source-side gap: cisco_iosxr declares `/snmp/community` unsupported and
@@ -390,7 +390,7 @@ per_field_expectation:
   "snmp.location":
     disposition: not_applicable
     note: >
-      Source-side gap, same shape as `snmp.community`: the IOS-XR parse never
+      Source-side gap, same shape as `snmp.communities`: the IOS-XR parse never
       populates the snmp block, so there is nothing to migrate.  aruba_aoss
       declares `/snmp/location` supported — re-author it on the target.
     references: [iosxr-aoss-surface]
@@ -398,14 +398,14 @@ per_field_expectation:
   "snmp.contact":
     disposition: not_applicable
     note: >
-      Source-side gap, same shape as `snmp.community`.  aruba_aoss declares
+      Source-side gap, same shape as `snmp.communities`.  aruba_aoss declares
       `/snmp/contact` supported — re-author it on the target.
     references: [iosxr-aoss-surface]
 
   "snmp.trap_hosts":
     disposition: not_applicable
     note: >
-      Source-side gap, same shape as `snmp.community`.  aruba_aoss declares
+      Source-side gap, same shape as `snmp.communities`.  aruba_aoss declares
       `/snmp/trap-host` supported, so trap destinations re-authored on the
       target will stick — re-point them before the old device is retired or
       the NMS goes quiet without an alarm.

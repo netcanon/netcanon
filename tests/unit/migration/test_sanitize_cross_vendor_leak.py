@@ -38,6 +38,7 @@ from netcanon.migration.canonical.intent import (
     CanonicalLocalUser,
     CanonicalRADIUSServer,
     CanonicalSNMP,
+    CanonicalSNMPCommunity,
     CanonicalSNMPv3User,
     CanonicalVRRPGroup,
 )
@@ -55,7 +56,7 @@ _CANARY = "LEAKCANARY"
 #: so a failure can name exactly which secret class leaked.
 _SENTINELS = (
     "LEAKCANARYhash",        # local_users[].hashed_password
-    "LEAKCANARYcommunity",   # snmp.community
+    "LEAKCANARYcommunity",   # snmp.communities[].community
     "LEAKCANARYauth",        # snmp.v3_users[].auth_passphrase
     "LEAKCANARYpriv",        # snmp.v3_users[].priv_passphrase
     "LEAKCANARYradius",      # radius_servers[].key
@@ -78,7 +79,7 @@ def _secret_laden_intent() -> CanonicalIntent:
             ),
         ],
         snmp=CanonicalSNMP(
-            community="LEAKCANARYcommunity",
+            communities=[CanonicalSNMPCommunity(community="LEAKCANARYcommunity")],
             v3_users=[
                 CanonicalSNMPv3User(
                     name="v3user",

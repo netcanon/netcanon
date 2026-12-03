@@ -610,7 +610,7 @@ def test_three_category_overrides_in_one_call():
 
 # Source configs carrying an SNMP community.  Only a representative
 # set of codecs — all five parse snmp-community lines into
-# CanonicalSNMP.community, but keeping the list narrow bounds the
+# CanonicalSNMP.communities, but keeping the list narrow bounds the
 # cross-mesh runtime budget.  Codecs omitted here are still covered
 # by the Layer-A ``test_snmp_names.py`` tests.
 _SNMP_SRC_CONFIGS = {

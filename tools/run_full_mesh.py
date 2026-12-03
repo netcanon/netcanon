@@ -62,7 +62,7 @@ Architecture
   (e.g. ``interfaces`` populated but every row's ``switchport_mode``
   is None) routes to ``TRIVIAL_EMPTY``.
   On a dict field (``snmp``), the attributes that have data on either
-  side, so that an ``snmp.community`` empty on both sides routes there
+  side, so that an ``snmp.location`` empty on both sides routes there
   as well -- also where only one side holds the dict (a target that
   writes no ``snmp``).
 
@@ -386,7 +386,7 @@ _COSMETIC_LIST_SUBFIELDS: dict[str, dict[str, tuple[str, ...]]] = {
 #: sub-field walk unit tests pin that per-codec.  Blanked on BOTH sides before
 #: the snmp-dict compare so
 #: a passphrase-only difference reads as preserved; any OTHER snmp drift
-#: (community / contact / location / trap_hosts / v3 group / protocols) still
+#: (communities / contact / location / trap_hosts / v3 group / protocols) still
 #: surfaces.  (Scoped subset of promotion #20 — the whole-``snmp``-dict flip
 #: stays blocked on those other, matrix-undeclared surfaces.)
 #: ``auth_kind`` / ``priv_kind`` ride along for the same reason: they describe

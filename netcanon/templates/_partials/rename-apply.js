@@ -98,10 +98,10 @@
           && Object.keys(_renameLocalUserMap).length > 0) {
         body.local_user_rename_map = _plainMap(_renameLocalUserMap);
       }
-      // SNMP-community category — scalar but the wire contract uses
-      // the same dict shape.  Only send when the operator actually
-      // touched the community row; otherwise the pipeline stays on
-      // the auto path (no override, no drop).
+      // SNMP-community category — same gate-on-non-empty pattern.
+      // Only send when the operator actually touched a community row;
+      // otherwise the pipeline stays on the auto path (no override,
+      // no drop).
       if (typeof _renameSnmpCommunityMap === 'object'
           && _renameSnmpCommunityMap
           && Object.keys(_renameSnmpCommunityMap).length > 0) {

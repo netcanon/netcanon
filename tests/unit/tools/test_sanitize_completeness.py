@@ -72,7 +72,7 @@ _SENSITIVE_REDACTED = frozenset({
     ("CanonicalRoutingInstance", "route_distinguisher"),
     ("CanonicalRoutingInstance", "rt_exports"),
     ("CanonicalRoutingInstance", "rt_imports"),
-    ("CanonicalSNMP", "community"),
+    ("CanonicalSNMPCommunity", "community"),
     ("CanonicalSNMP", "contact"),
     ("CanonicalSNMP", "location"),
     ("CanonicalSNMP", "trap_hosts"),

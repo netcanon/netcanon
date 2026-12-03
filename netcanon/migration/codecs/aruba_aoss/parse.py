@@ -113,7 +113,15 @@ from ...canonical.intent import (
     CanonicalVRRPGroup,
 )
 from ...limits import census, charge, distinct, tick, ticked
-from .._helpers import GrowingIndex, _coalesce_vlan_ids, _mask_to_prefix, _parse_vlan_list, a_few_named
+from .._helpers import (
+    Communities,
+    GrowingIndex,
+    _coalesce_vlan_ids,
+    _mask_to_prefix,
+    _parse_vlan_list,
+    a_few_named,
+    community_access,
+)
 from .._input_shape import detect_input_shape
 from .._scanner import Body, ends_anywhere, without_text_bodies
 from ..base import ParseError
@@ -139,9 +147,24 @@ logger = logging.getLogger(__name__)
 # ``\s+(.+)$`` form would introduce.
 _HOSTNAME_RE = re.compile(r"^hostname\s+(\S.*)", re.IGNORECASE)
 # Capture the quoted community token.  AOS-S: `snmp-server community "public" Operator`
+# ``snmp-server community <name> [operator | manager] [restricted |
+# unrestricted]``: the name and the rest of its line.
 _SNMP_COMMUNITY_LINE_RE = re.compile(
-    r'^snmp-server\s+community\s+"?([^"\s]+)"?', re.IGNORECASE,
+    r'^snmp-server\s+community\s+"?([^"\s]+)"?(.*)', re.IGNORECASE,
 )
+#: The words of a community line that say its access.  A community is
+#: ``restricted`` (read-only) where neither is given, and
+#: ``unrestricted`` is read and set (HPE, ``snmp-server community``).
+#: ``operator`` (the default) and ``manager`` name the MIB view the
+#: community reads, which the tree has no place for: it is not carried,
+#: and the vendor page says so.  Any other word is not read.
+_COMMUNITY_RO = frozenset({
+    "operator", "manager", "restricted",
+    "operator restricted", "manager restricted",
+})
+_COMMUNITY_RW = frozenset({
+    "unrestricted", "operator unrestricted", "manager unrestricted",
+})
 # ``snmp-server [contact <text>] [location <text>]``: one line may set
 # both (HPE prints ``snmp-server contact "IT" location "1OG"``).  A
 # quoted value ends at the quote no backslash escapes (as ``_unquote``
@@ -2350,8 +2373,7 @@ def _rows_for_what_no_reader_takes(lines: list[str], unread: Iterable[int]) -> l
     A line in column 0 is a statement of the top level, or the header
     of a stanza whose lines are under it.  One the walk of
     :func:`parse_intent` reads nothing of (*unread*) -- no branch of it
-    takes the line, or it is an ``snmp-server community`` line after
-    the first, the tree holding one community -- is in no output, and
+    takes the line -- is in no output, and
     unless a Tier-3 pattern gives it a row of its own, it is the
     printout's own first line, or it is a word of a session
     (:data:`_SESSION_WORDS`), a row says so
@@ -2495,6 +2517,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # The lines in column 0 the walk reads nothing of, which are rows
     # once the config has been read (`_rows_for_what_no_reader_takes`).
     unread: list[int] = []
+    # The SNMP communities, each with what its line says
+    # (:data:`_COMMUNITY_RO`).
+    communities = Communities(default=False)
     i = 0
     while i < len(lines):
         tick()
@@ -2519,14 +2544,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
 
         comm = _SNMP_COMMUNITY_LINE_RE.match(stripped_line)
         if comm:
-            if intent.snmp is None:
-                intent.snmp = CanonicalSNMP()
-            if not intent.snmp.community:
-                intent.snmp.community = comm.group(1)
-            else:
-                # The tree holds one community: a later line is read
-                # for nothing.
-                unread.append(i)
+            access, why = community_access(
+                comm.group(2).split(), _COMMUNITY_RO, _COMMUNITY_RW,
+            )
+            communities.state(comm.group(1), access, why)
             i += 1
             continue
 
@@ -2999,9 +3020,16 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     intent.dns_servers = plane_read.dns_servers
     intent.ntp_servers = plane_read.ntp_servers
     intent.syslog_servers = plane_read.syslog_servers
+    # The communities, once a later line has said all it does of each.
+    read_communities = communities.read()
+    if read_communities:
+        if intent.snmp is None:
+            intent.snmp = CanonicalSNMP()
+        intent.snmp.communities = read_communities
     intent.dropped_tier3_sections = [
         *memberships.rows(),
         *left_out_rows([*dhcp_left_out, *plane_read.left_out], rest="disabled"),
+        *communities.rows("snmp-server community"),
         *_rows_for_what_no_reader_takes(lines, unread),
     ]
 

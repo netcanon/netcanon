@@ -268,6 +268,8 @@ class MikroTikRouterOSCodec(CodecBase):
             "/routing/static-route/metric",       # #7 — `distance=<n>` admin distance
             # Tier 2 — SNMP
             "/snmp/community",
+            "/snmp/community/read-write",
+            "/snmp/community/more-than-one",
             "/snmp/location",
             "/snmp/contact",
             "/snmp/trap-host",

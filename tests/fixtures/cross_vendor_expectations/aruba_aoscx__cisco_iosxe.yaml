@@ -399,7 +399,7 @@ per_field_expectation:
       interfaces.
     references: [aoscx-iosxe-surface]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: unsupported
     reason: >
       The entire `snmp` object is dropped: on all 4 cells that populate SNMP
@@ -447,7 +447,7 @@ per_field_expectation:
       EMPTY trap-host list arriving empty.  No committed AOS-CX cell configures
       a trap host, so nothing was ever at risk.
       Do NOT read this as "traps migrate".  The `snmp` object as a whole is
-      dropped by the render (see `snmp.community`), aruba_aoscx declares
+      dropped by the render (see `snmp.communities`), aruba_aoscx declares
       `/snmp/trap-host` unsupported on the SOURCE side, and cisco_iosxe
       declares it unsupported on the target side.  A populated trap-host list
       would not survive.  This `good` is a true statement about this corpus and

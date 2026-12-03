@@ -407,11 +407,15 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
     Policy: :mod:`netcanon.migration._usm_keys`.
     """
     lines: list[str] = []
-    # A community is one word ("spaces are not allowed").
-    if splits(snmp.community):
-        lines.append("! " + left_out("an SNMP community", "ArubaOS-CX"))
-    elif snmp.community:
-        lines.append(f"snmp-server community {snmp.community}")
+    # A community is one word ("spaces are not allowed").  Its access is
+    # a line of its context, read-only where the context has none.
+    for c in snmp.communities:
+        if splits(c.community):
+            lines.append("! " + left_out("an SNMP community", "ArubaOS-CX"))
+            continue
+        lines.append(f"snmp-server community {c.community}")
+        if c.read_write:
+            lines.append("    access-level rw")
     if snmp.location:
         lines.append(f"snmp-server system-location {snmp.location}")
     if snmp.contact:

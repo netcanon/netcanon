@@ -295,7 +295,7 @@ per_field_expectation:
       this surface.
     references: [vyos-os10-surface]
 
-  snmp.community:
+  snmp.communities:
     disposition: good
     note: >
       Preserved on 4 of 13 cells; no cell drifts. Both codecs model

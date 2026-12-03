@@ -317,8 +317,15 @@ def _walk_canonical(intent: CanonicalIntent) -> Iterable[str]:  # noqa: C901
         yield "/anycast-gateway-mac"
     # ── Tier 2 — emit only what's populated ──
     if intent.snmp is not None:
-        if intent.snmp.community:
+        # Each community; one that writes, and each past the first (a
+        # target that takes one community), walked so that a codec that
+        # cannot carry them says so.
+        for number, community in enumerate(intent.snmp.communities):
             yield "/snmp/community"
+            if community.read_write:
+                yield "/snmp/community/read-write"
+            if number:
+                yield "/snmp/community/more-than-one"
         if intent.snmp.location:
             yield "/snmp/location"
         if intent.snmp.contact:

@@ -92,7 +92,7 @@ from ...canonical.intent import (
     CanonicalVRRPGroup,
 )
 from ...limits import ticked
-from .._helpers import _mask_to_prefix, a_few_named, a_tag
+from .._helpers import Communities, _mask_to_prefix, a_few_named, a_tag
 from .._helpers import _prefix_to_mask as _shared_prefix_to_mask
 from .._input_shape import detect_input_shape
 from .._scanner import Body, without_text_bodies
@@ -1072,15 +1072,30 @@ def _apply_snmp_community(
     block: _ConfigBlock, intent: CanonicalIntent,
 ) -> None:
     """Parse ``config system snmp community`` — community strings +
-    trap host sub-tables."""
+    trap host sub-tables.
+
+    Every community is read, and read-only: "The FortiGate SNMP
+    implementation is read-only" (Fortinet, SNMP), so FortiOS has no
+    form for write access.  A community's ``config hosts`` table names
+    the hosts its traps go to, which are the tree's trap hosts; the
+    same table also limits which hosts may query it, which the tree has
+    no place for (the vendor page says so).  A community of ``set status
+    disable`` is not in force: it is not read, and a row counts it.
+    """
+    communities = Communities(default=False)
     for edit in ticked(block.edits):
         name = edit.settings.get("name")
         if not name:
             continue
         if intent.snmp is None:
             intent.snmp = CanonicalSNMP()
-        if not intent.snmp.community:
-            intent.snmp.community = name[0]
+        status = edit.settings.get("status")
+        if status and status[0].lower() == "disable":
+            communities.state(
+                name[0], why="disabled on the source, so not in force",
+            )
+            continue
+        communities.state(name[0])
         # Nested hosts sub-block records trap targets.
         for sub in edit.sub_blocks:
             if sub.config_path != "hosts":
@@ -1094,6 +1109,14 @@ def _apply_snmp_community(
                 # Split on whitespace to pull out just the IP.
                 first_token = ip_tokens[0].split()[0]
                 intent.snmp.trap_hosts.append(first_token)
+    if intent.snmp is not None:
+        seen = {c.community for c in intent.snmp.communities}
+        intent.snmp.communities.extend(
+            c for c in communities.read() if c.community not in seen
+        )
+    intent.dropped_tier3_sections.extend(
+        communities.rows("config system snmp community"),
+    )
 
 
 def _apply_snmp_user(

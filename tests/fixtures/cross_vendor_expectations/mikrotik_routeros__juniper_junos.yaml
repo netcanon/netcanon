@@ -568,7 +568,7 @@ per_field_expectation:
 
   # ── Tier 2 — SNMP ──
 
-  snmp.community:
+  snmp.communities:
     disposition: good
     note: >
       RouterOS ``/snmp community add name=X read-access=yes`` ->

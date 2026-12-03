@@ -176,7 +176,7 @@ def test_populates_every_expected_canonical_field(codec, raw_text):
 
     # /snmp/community + /snmp/location + /snmp/contact + /snmp/trap-host
     assert intent.snmp is not None
-    assert intent.snmp.community == "public"
+    assert intent.snmp.trap_community == "public"
     assert intent.snmp.location == "Synthetic Lab Rack 7"
     assert intent.snmp.contact == "noc@example.net"
     assert "10.0.0.250" in intent.snmp.trap_hosts
@@ -329,7 +329,7 @@ def test_round_trip_stable(codec, raw_text):
 
     # SNMP — community / location / contact / trap-hosts / v3 users.
     assert intent2.snmp is not None
-    assert intent1.snmp.community == intent2.snmp.community
+    assert intent1.snmp.trap_community == intent2.snmp.trap_community
     assert intent1.snmp.location == intent2.snmp.location
     assert intent1.snmp.contact == intent2.snmp.contact
     assert set(intent1.snmp.trap_hosts) == set(intent2.snmp.trap_hosts)

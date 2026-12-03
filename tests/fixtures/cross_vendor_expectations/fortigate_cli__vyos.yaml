@@ -455,7 +455,7 @@ per_field_expectation:
   # sides.  The rendered VyOS `service snmp` node emits community, contact,
   # location and the v3 users — and no trap target at all.
 
-  "snmp.community":
+  "snmp.communities":
     disposition: good
     note: >
       Preserved on both cells that carry SNMP.  Both matrices declare

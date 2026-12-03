@@ -392,7 +392,7 @@ per_field_expectation:
   # unchanged; the v3 USM users survive as records but lose their VACM group
   # and engineID.  Nothing in this block vanishes.
 
-  "snmp.community":
+  "snmp.communities":
     disposition: good
     note: >
       Preserved on all 4 cells that populate an SNMP block — `ro`, `public`,

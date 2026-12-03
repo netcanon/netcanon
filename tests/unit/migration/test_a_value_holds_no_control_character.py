@@ -59,6 +59,7 @@ from netcanon.migration.canonical.intent import (
     CanonicalLocalUser,
     CanonicalRADIUSServer,
     CanonicalSNMP,
+    CanonicalSNMPCommunity,
     CanonicalSNMPv3User,
     CanonicalVRRPGroup,
 )
@@ -349,7 +350,7 @@ class TestASecretIsLeftOut:
         tree = CanonicalIntent(
             hostname="r1",
             snmp=CanonicalSNMP(
-                community="a" + _ESC + "b", trap_hosts=["192.0.2.9"],
+                communities=[CanonicalSNMPCommunity(community="a" + _ESC + "b")], trap_hosts=["192.0.2.9"],
                 v3_users=[
                     CanonicalSNMPv3User(name="u1", priv_passphrase="p" + _ESC + "q"),
                     CanonicalSNMPv3User(name="u2", auth_passphrase="fakeKey"),
@@ -366,7 +367,7 @@ class TestASecretIsLeftOut:
         )
         said = secrets_left_out(tree)
         assert [line.split(" held ")[0] for line in said] == [
-            "snmp.community",
+            "snmp.communities[0]",
             "snmp.v3_users[u1]",
             "local_users[alice].hashed_password",
             "radius_servers[192.0.2.5].key",
@@ -374,7 +375,7 @@ class TestASecretIsLeftOut:
         ]
         assert not [line for line in said if _not_text(line) or "fake" in line]
         # A community with every trap host that would carry it.
-        assert tree.snmp.community == "" and tree.snmp.trap_hosts == []
+        assert tree.snmp.trap_community == "" and tree.snmp.trap_hosts == []
         # A user whole.
         assert [user.name for user in tree.snmp.v3_users] == ["u2"]
         assert [user.name for user in tree.local_users] == ["bob"]
@@ -420,7 +421,7 @@ def test_a_community_that_held_one_is_left_out(source: str, target: str) -> None
     assert "ab cd" not in out and "abcd" not in out
     assert job.status is MigrationJobStatus.partial
     assert "left out with what they compose" in (job.error or "")
-    assert [line for line in job.warnings if line.startswith("snmp.community held a line ")]
+    assert [line for line in job.warnings if line.startswith("snmp.communities[0] held a line ")]
 
 
 # ---------------------------------------------------------------------------

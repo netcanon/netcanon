@@ -85,6 +85,7 @@ from ...canonical.intent import (
 )
 from ...limits import ticked
 from .._helpers import (
+    Communities,
     TrunksByName,
     Uniques,
     _is_link_local_v6,
@@ -92,6 +93,7 @@ from .._helpers import (
     _parse_vlan_list,
     a_tag,
     address_key,
+    community_access,
     keyword_stanza_rows,
     next_hop_elsewhere_rows,
     server_elsewhere_rows,
@@ -269,9 +271,20 @@ _NXOS_LAG_MODE_MAP = {"active": "active", "passive": "passive", "on": "static"}
 _UNREAD_GROUP = "unread"
 
 # ── SNMP + local users (Phase 2b) ──
+# ``snmp-server community <name> [group <group> | ro | rw]``, or a line
+# of its ACLs (``use-ipv4acl <acl> [use-ipv6acl <acl>]``): the string and
+# the rest of its line.
 _SNMP_COMMUNITY_RE = re.compile(
-    r"^snmp-server[^\S\n]+community[^\S\n]+(\S+)", re.IGNORECASE | re.MULTILINE,
+    r"^snmp-server[^\S\n]+community[^\S\n]+(\S+)([^\n]*)",
+    re.IGNORECASE | re.MULTILINE,
 )
+#: The words of a community line that say its access and nothing else.
+#: ``ro`` is the role ``network-operator`` and ``rw`` ``network-admin``,
+#: which is how the switch prints them; read-only where none is given
+#: (Cisco, ``snmp-server community``).  Another group is a role whose
+#: access is not known here, and such a community is not read.
+_COMMUNITY_RO = frozenset({"ro", "group network-operator"})
+_COMMUNITY_RW = frozenset({"rw", "group network-admin"})
 _SNMP_LOCATION_RE = re.compile(
     r"^snmp-server[^\S\n]+location[^\S\n]+(.+)$", re.IGNORECASE | re.MULTILINE,
 )
@@ -754,6 +767,7 @@ _TOP_LEVEL_READERS: tuple[Callable[[str], object], ...] = (
     _syslog_server_of,
     _STATIC_ROUTE_RE.match,
     _STATIC_ROUTE_V6_RE.match,
+    _SNMP_COMMUNITY_RE.match,
     _SNMP_HOST_RE.match,
     _SNMP_V3_USER_RE.match,
     _a_feature_read,
@@ -761,14 +775,14 @@ _TOP_LEVEL_READERS: tuple[Callable[[str], object], ...] = (
 
 #: The readers that read the first line of their kind and no other,
 #: each giving the match it reads or ``None``: the tree holds one
-#: hostname, release, domain, SNMP community, location and contact,
-#: and one anycast-gateway MAC.  A later line of the kind is in no
-#: output, and a row says so.
+#: hostname, release, domain, SNMP location and contact, and one
+#: anycast-gateway MAC.  A later line of the kind is in no output, and
+#: a row says so.  Every ``snmp-server community`` line is read, or
+#: counted in the row of communities left out (:func:`_parse_snmp`).
 _READ_ONCE: tuple[Callable[[str], re.Match[str] | None], ...] = (
     _HOSTNAME_RE.search,
     _VERSION_RE.search,
     _DOMAIN_RE.search,
-    _SNMP_COMMUNITY_RE.search,
     _SNMP_LOCATION_RE.search,
     _SNMP_CONTACT_RE.search,
     _anycast_mac_read,
@@ -1015,8 +1029,10 @@ def parse_intent(raw: str) -> CanonicalIntent:
     # and per-member ``channel-group N mode M`` lines contribute.
     intent.lags = _parse_lags(raw)
 
-    # SNMP (Phase 2b) — v2c community + v3 USM users.
-    intent.snmp = _parse_snmp(raw)
+    # SNMP (Phase 2b) — v2c communities + v3 USM users; a community an
+    # ACL or another group restricts is a row.
+    intent.snmp, community_rows = _parse_snmp(raw)
+    intent.dropped_tier3_sections.extend(community_rows)
 
     # Local users (Phase 2b) — ``username ... role <role>``.
     intent.local_users = _parse_local_users(raw)
@@ -2048,26 +2064,38 @@ def _parse_vxlan(raw: str) -> list[CanonicalVxlan]:
     ]
 
 
-def _parse_snmp(raw: str) -> CanonicalSNMP | None:
-    """Extract SNMP config from NX-OS text (v2c community + v3 USM).
+def _parse_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:
+    """Extract SNMP config from NX-OS text (v2c communities + v3 USM).
 
-    Returns ``None`` when no ``snmp-server`` lines are present so the
-    tree doesn't carry an empty stub.  Mirrors cisco_iosxe_cli
-    conventions: privacy cipher normalised to the canonical short form,
-    opaque keys preserved verbatim, location / contact quote-stripped.
-    The ``engineID`` (NX-OS colon-decimal) is preserved verbatim for the
-    same-vendor round-trip; it is declared lossy cross-vendor.
+    Mirrors cisco_iosxe_cli conventions: privacy cipher normalised to
+    the canonical short form, opaque keys preserved verbatim, location
+    / contact quote-stripped.  The ``engineID`` (NX-OS colon-decimal) is
+    preserved verbatim for the same-vendor round-trip; it is declared
+    lossy cross-vendor.  Every ``snmp-server community`` line is read,
+    one record a string; a community that a line of its own restricts
+    to an ACL, or gives a group other than the two roles, is left out,
+    and counted in a row (:class:`.._helpers.Communities`).
+
+    Returns:
+        The SNMP record, or ``None`` when no ``snmp-server`` lines are
+        present so the tree doesn't carry an empty stub; and the rows
+        for the communities left out.
     """
-    community_m = _SNMP_COMMUNITY_RE.search(raw)
+    communities = Communities(default=False)
+    for m in ticked(_SNMP_COMMUNITY_RE.finditer(raw)):
+        access, why = community_access(
+            m.group(2).split(), _COMMUNITY_RO, _COMMUNITY_RW,
+        )
+        communities.state(m.group(1), access, why)
+    rows = communities.rows("snmp-server community")
+    read = communities.read()
     location_m = _SNMP_LOCATION_RE.search(raw)
     contact_m = _SNMP_CONTACT_RE.search(raw)
     hosts = _SNMP_HOST_RE.findall(raw)
     v3_matches = list(_SNMP_V3_USER_RE.finditer(raw))
-    if not (community_m or location_m or contact_m or hosts or v3_matches):
-        return None
-    snmp = CanonicalSNMP()
-    if community_m:
-        snmp.community = community_m.group(1).strip()
+    if not (read or location_m or contact_m or hosts or v3_matches):
+        return None, rows
+    snmp = CanonicalSNMP(communities=read)
     if location_m:
         snmp.location = location_m.group(1).strip().strip('"')
     if contact_m:
@@ -2094,7 +2122,7 @@ def _parse_snmp(raw: str) -> CanonicalSNMP | None:
             priv_kind=kind,
             engine_id=eng or "",
         ))
-    return snmp
+    return snmp, rows
 
 
 def _parse_local_users(raw: str) -> list[CanonicalLocalUser]:

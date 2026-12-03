@@ -357,7 +357,7 @@ per_field_expectation:
       under-declaration worth a codec change.
     references: [fgt-aoscx-surface]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: good
     note: >
       Preserved on the 2 cells that configure SNMP; the AOS-CX render emits an

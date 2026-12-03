@@ -466,16 +466,16 @@ per_field_expectation:
   # are `good` were each measured on the cells that populate them; the fifth
   # is where the whole SNMP drift on this pair lives.
 
-  "snmp.community":
-    disposition: good
-    note: >
-      Preserved byte-identical on all 3 cells that set a community
-      (`metasploit-vyos-config.conf`, `scottlaird-vyos-parser.conf` and the
-      synthetic kitchen sink) — the render emits `config system snmp
-      community / edit 1 / set name` and the parser reads it straight back.
-      Both matrices declare `/snmp/community` supported.  The value itself is
-      deliberately not quoted here: a community string is a credential, and a
-      document that reproduces what it describes defeats its own redaction.
+  "snmp.communities":
+    disposition: lossy
+    reason: >
+      FortiOS SNMP is read-only.  Every VyOS community crosses as
+      a `config system snmp community` record of its own name, and one
+      that may write (`authorization rw`) is written read-only, with a comment
+      line saying so.  One committed input states a read-only and a read-write community.  Pinned by
+      `tests/unit/migration/test_snmp_communities.py`.
+      The values are not quoted here: a community string is a
+      credential.
     references: [vyos-fortigate-surface]
 
   "snmp.location":

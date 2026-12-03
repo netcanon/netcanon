@@ -483,20 +483,21 @@ class MigrationJob(BaseModel):
             rewrites applied during :func:`run_plan_with_overrides`
             when the caller supplied a ``snmp_community_rename_map``.
             Fourth per-pane category after ``port_renames`` /
-            ``vlan_renames`` / ``local_user_renames``.  Effectively
-            single-entry (the canonical tree holds one community
-            string) but uses the dict shape for symmetry with the
-            sibling fields.  Unchanged community → empty dict.
+            ``vlan_renames`` / ``local_user_renames``.  One entry
+            for each community rewritten.  Unchanged communities →
+            empty dict.
             :class:`CanonicalSNMP` models v1/v2c only; SNMPv3 users
             are NOT in scope for this map (see
             :mod:`netcanon.migration.canonical.snmp_names`).
         snmp_community_drops: SNMP community names the operator
-            explicitly cleared via a ``None`` value in the rename
-            map.  Effectively single-entry list.  Render paths treat
-            an empty :attr:`CanonicalSNMP.community` as "don't emit
-            the SNMP block".
-        source_snmp_community: Source-tree SNMP community string
-            captured post-parse, pre-transform.  Lets the Tier-3
+            explicitly left out via a ``None`` value in the rename
+            map, one for each community left out.
+        source_snmp_communities: Source-tree SNMP community strings
+            captured post-parse, pre-transform, in the tree's order.
+        source_snmp_community: The first of
+            ``source_snmp_communities``, kept for clients that read
+            one community: the one trap hosts are sent their traps
+            with.  Captured post-parse, pre-transform.  Lets the Tier-3
             rename modal's SNMP pane show the current community
             value so the operator can rewrite knowingly.  Empty
             when the source config had no SNMP block or a bare
@@ -713,25 +714,29 @@ class MigrationJob(BaseModel):
     #: :func:`run_plan_with_overrides` when the caller supplied a
     #: ``snmp_community_rename_map``.  Fourth per-pane category
     #: after ``port_renames`` / ``vlan_renames`` / ``local_user_renames``.
-    #: Effectively single-entry (the canonical tree holds one
-    #: community string) but uses the dict shape for symmetry with
-    #: the sibling fields.  Unchanged community → empty dict.
+    #: One entry for each community rewritten.  Unchanged
+    #: communities → empty dict.
     #: CanonicalSNMP models v1/v2c only; SNMPv3 users are NOT in
     #: scope for this map (see :mod:`netcanon.migration.canonical.snmp_names`).
     snmp_community_renames: dict[str, str] = Field(default_factory=dict)
 
-    #: SNMP community names the operator explicitly cleared via a
-    #: ``None`` value in the rename map.  Effectively single-entry
-    #: list.  Render paths treat an empty
-    #: :attr:`CanonicalSNMP.community` as "don't emit the SNMP block".
+    #: SNMP community names the operator explicitly left out via a
+    #: ``None`` value in the rename map, one for each.
     snmp_community_drops: list[str] = Field(default_factory=list)
 
     #: Source-tree SNMP community string captured post-parse, pre-
     #: transform.  Lets the Tier-3 rename modal's SNMP pane show
     #: the current community value so the operator can rewrite
     #: knowingly.  Empty when the source config had no SNMP block
-    #: or a bare SNMP block without a community configured.
+    #: or a bare SNMP block without a community configured.  The
+    #: first of :attr:`source_snmp_communities`, kept for clients that
+    #: read one community.
     source_snmp_community: str = ""
+
+    #: Every source-tree SNMP community string, in the tree's order,
+    #: captured post-parse, pre-transform: the rows of the rename
+    #: modal's SNMP pane.  Empty as :attr:`source_snmp_community` is.
+    source_snmp_communities: list[str] = Field(default_factory=list)
 
     #: Source→target SNMPv3 user-name rewrites applied during
     #: :func:`run_plan_with_overrides` when the caller supplied a
@@ -1254,22 +1259,21 @@ class MigrationPlanRequest(BaseModel):
     """Optional SNMP-community rename map.  Fourth per-pane surface
     after :attr:`port_rename_map` / :attr:`vlan_rename_map` /
     :attr:`local_user_rename_map`.  Only affects
-    :attr:`CanonicalSNMP.community` (v1/v2c string); SNMPv3 user
+    the string of each of :attr:`CanonicalSNMP.communities`
+    (v1/v2c); SNMPv3 user
     identities have their own :attr:`snmpv3_user_rename_map`.
 
     Entry value semantics:
 
-    * ``str`` — rewrite the community string to this value.
-    * ``None`` — clear the community string (render paths then
-      omit the SNMP block).
-    * key NOT matching the current community → advisory-only
-      warning; no rewrite happens.
+    * ``str`` — rewrite the community with this string as key to
+      this value.
+    * ``None`` — leave that community out.
+    * key NOT matching a community → advisory-only warning; no
+      rewrite happens.
 
-    Because the canonical tree holds a SINGLE community string,
-    the map is effectively single-entry.  Multiple entries are
-    permitted (for API-symmetry with the list-oriented panes) but
-    at most one can match the current community; others generate
-    warnings.
+    Every entry applies at once, so two communities can trade
+    strings; an entry that would give two communities one string is
+    not applied, and a warning says so.
 
     Backwards-compatible: callers that don't set this get the
     legacy behaviour (community unchanged).  Callers that set it

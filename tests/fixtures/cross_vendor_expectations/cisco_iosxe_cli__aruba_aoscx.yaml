@@ -388,7 +388,7 @@ per_field_expectation:
       dedicated server or re-author them on the target.
     references: [iosxecli-aoscx-surface]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: good
     note: "Preserved on both cells that populate SNMP; rendered as `snmp-server community <name>`."
     references: [iosxecli-aoscx-surface]

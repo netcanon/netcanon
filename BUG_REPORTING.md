@@ -79,7 +79,7 @@ output — review every replacement before committing:
   [interface-description] interfaces[0].description
     'Uplink to ISP-PRD'
     -> 'description redacted'
-  [snmp-community] snmp.community
+  [snmp-community] snmp.communities[0].community
     'SuperSecret'
     -> 'public_redacted_1'
   [ipv4-public] interfaces[2].ipv4_addresses[0].ip

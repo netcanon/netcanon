@@ -122,6 +122,8 @@ from ...canonical.intent import (
 from ...canonical.port_names import HARDWARE_PORT_KINDS
 from ...limits import LimitExceeded, charge, tick, ticked
 from .._helpers import (
+    RESTRICTED,
+    Communities,
     GrowingIndex,
     Tags,
     Uniques,
@@ -1329,6 +1331,8 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     intent.ntp_servers = list(dict.fromkeys(intent.ntp_servers))
     intent.syslog_servers = list(dict.fromkeys(intent.syslog_servers))
     server_rows = _servers_of_the_global_table(intent, found)
+    if intent.snmp is not None:
+        intent.snmp.communities = found.communities.read()
     for number, gname, path in ticked(met_in_groups):
         if gname in applied:
             inactive_met[path] = min(number, inactive_met.get(path, number))
@@ -1349,6 +1353,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         *_static_routes_not_held_rows(found.routes_not_held),
         *_routes_of_other_tables_row(found.routes_of_other_tables),
         *server_rows,
+        *found.communities.rows("snmp community"),
         *([unread_zone_row(
             "system time-zone",
             "not a name of the tz database, nor GMT and an offset Junos takes",
@@ -2122,6 +2127,9 @@ class _Found:
         # Each device that states an ``encapsulation`` of its own, in
         # the order read (:func:`_encapsulation_row`).
         self.encapsulated: dict[str, None] = {}
+        # The SNMP communities, with what each statement of each says
+        # (:func:`_apply_snmp`); read after the last line.
+        self.communities = Communities(default=False)
         # A VLAN's description, by the VLAN's name: a set-form config
         # may state it ahead of ``vlan-id``, so the record it belongs
         # to may not be made yet when the line is read.
@@ -4341,9 +4349,20 @@ def _apply_snmp(
     if intent.snmp is None:
         intent.snmp = CanonicalSNMP()
     if head == "community" and len(tokens) >= 2:
-        # First community wins (matches EOS + Cisco convention).
-        if not intent.snmp.community:
-            intent.snmp.community = tokens[1]
+        # Every community, read-only unless a statement of it says
+        # ``authorization read-write`` (Juniper, ``authorization``).
+        # Any other statement under it (``clients``, ``view``,
+        # ``routing-instance``) restricts it, and it is not read.
+        rest = tokens[2:]
+        if not rest:
+            access, why = None, ""
+        elif rest == ["authorization", "read-only"]:
+            access, why = False, ""
+        elif rest == ["authorization", "read-write"]:
+            access, why = True, ""
+        else:
+            access, why = None, RESTRICTED
+        (found or _Found(intent)).communities.state(tokens[1], access, why)
     elif head == "location" and len(tokens) >= 2:
         intent.snmp.location = tokens[1]
     elif head == "contact" and len(tokens) >= 2:

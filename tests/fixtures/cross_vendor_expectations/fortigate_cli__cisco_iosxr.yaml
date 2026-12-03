@@ -365,7 +365,7 @@ per_field_expectation:
       because the records vanish (#436).
     references: [fortigate-iosxr-surface]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: unsupported
     reason: >
       The ENTIRE snmp object is dropped, not this field individually: on both
@@ -384,7 +384,7 @@ per_field_expectation:
     disposition: unsupported
     reason: >
       Carried away by the whole-object drop described under
-      `snmp.community` — the location string is not separately degraded, it
+      `snmp.communities` — the location string is not separately degraded, it
       simply has no object left to live on.  Cited as one mechanism rather
       than as independent evidence.
     references: [fortigate-iosxr-surface]
@@ -392,7 +392,7 @@ per_field_expectation:
   "snmp.contact":
     disposition: unsupported
     reason: >
-      Same single mechanism as `snmp.community`: the snmp object is dropped
+      Same single mechanism as `snmp.communities`: the snmp object is dropped
       whole, so the contact string goes with it.  Not independent evidence of
       a second loss.
     references: [fortigate-iosxr-surface]
@@ -400,7 +400,7 @@ per_field_expectation:
   "snmp.trap_hosts":
     disposition: unsupported
     reason: >
-      Same single mechanism as `snmp.community`.  Called out separately only
+      Same single mechanism as `snmp.communities`.  Called out separately only
       because the operational consequence is the quietest one on this pair: a
       migrated router with no trap destinations does not fail, it simply
       stops telling anyone.  Re-author trap hosts explicitly and verify a
@@ -410,7 +410,7 @@ per_field_expectation:
   "snmp.v3_users":
     disposition: unsupported
     reason: >
-      Goes with the whole-object drop (`snmp.community`), and is additionally
+      Goes with the whole-object drop (`snmp.communities`), and is additionally
       unsupported on its own terms: cisco_iosxr declares
       `/snmp/v3-user/auth-protocol`, `/priv-protocol`, `/priv-passphrase` and
       `/group` unsupported, so even a target that grew an SNMP renderer would

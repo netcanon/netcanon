@@ -391,7 +391,7 @@ per_field_expectation:
       `unsupported` rather than `lossy` because the pool vanishes whole.
     references: [opnsense-aoscx-surface]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: good
     note: "Preserved on all 3 cells that populate SNMP; the render emits `snmp-server community <name>` and it re-parses intact."
     references: [opnsense-aoscx-surface]

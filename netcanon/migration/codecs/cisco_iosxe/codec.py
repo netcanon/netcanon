@@ -711,6 +711,14 @@ class CiscoIOSXECodec(CodecBase):
                 ),
             ),
             UnsupportedPath(
+                path="/snmp/community/read-write",
+                reason="Same render-side wire-up gap as /snmp/community.",
+            ),
+            UnsupportedPath(
+                path="/snmp/community/more-than-one",
+                reason="Same render-side wire-up gap as /snmp/community.",
+            ),
+            UnsupportedPath(
                 path="/snmp/location",
                 reason="Same render-side wire-up gap as /snmp/community.",
             ),

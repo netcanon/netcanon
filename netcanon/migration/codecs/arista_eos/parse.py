@@ -66,6 +66,7 @@ from ...canonical.intent import (
     CanonicalRADIUSServer,
     CanonicalRoutingInstance,
     CanonicalSNMP,
+    CanonicalSNMPCommunity,
     CanonicalSNMPv3User,
     CanonicalStaticRoute,
     CanonicalVlan,
@@ -75,11 +76,13 @@ from ...canonical.intent import (
 from ...limits import charge, ticked
 from .._helpers import (
     VLAN_IDS,
+    Communities,
     GrowingIndex,
     Tags,
     TrunksByName,
     Uniques,
     a_tag,
+    community_access,
     keyword_stanza_rows,
     merge_trunk_allowed,
     next_hop_elsewhere_rows,
@@ -200,10 +203,15 @@ _IPV6_ROUTE_RE = re.compile(
     re.MULTILINE,
 )
 _SNMP_COMMUNITY_RE = re.compile(
-    # ``snmp-server community public ro`` / ``... rw``.
-    r"^snmp-server community[^\S\n]+(\S+)[^\S\n]+(ro|rw)",
+    # ``snmp-server community <name> [view <v>] [ro | rw] [ipv6 <acl>]
+    # [<acl>]``: the string and the rest of its line.
+    r"^snmp-server community[^\S\n]+(\S+)([^\n]*)",
     re.MULTILINE | re.IGNORECASE,
 )
+#: The words of a community line that say its access and nothing else;
+#: read-only where neither is given (Arista, ``snmp-server community``).
+_COMMUNITY_RO = frozenset({"ro"})
+_COMMUNITY_RW = frozenset({"rw"})
 _SNMP_LOCATION_RE = re.compile(
     r"^snmp-server location[^\S\n]+(.+)$",
     re.MULTILINE,
@@ -711,9 +719,9 @@ def _indent(line: str) -> int:
 #: header is not here: it is a record or a row of its own
 #: (:func:`_an_interface_header_is_said`).  Nor is ``router bgp``, read
 #: only for what it says of a VRF and of an EVPN VLAN: its sessions are
-#: not translated, and its header is a row.  Nor is ``snmp-server
-#: community``: the tree holds one community, and one line of it is
-#: read (:func:`_rows_for_what_no_reader_takes`).
+#: not translated, and its header is a row.  An ``snmp-server
+#: community`` line is a community, or counted in the row of
+#: communities a view or an ACL restricts (:func:`_parse_snmp_communities`).
 _TOP_LEVEL_READERS: tuple[Callable[[str], object], ...] = (
     _HOSTNAME_RE.match,
     _DNS_SERVER_RE.match,
@@ -723,6 +731,7 @@ _TOP_LEVEL_READERS: tuple[Callable[[str], object], ...] = (
     _IP_ROUTE_RE.match,
     _IPV6_ROUTE_RE.match,
     _GLOBAL_VARP_MAC_RE.match,
+    _SNMP_COMMUNITY_RE.match,
     _SNMP_LOCATION_RE.match,
     _SNMP_CONTACT_RE.match,
     _SNMP_HOST_RE.match,
@@ -817,10 +826,7 @@ def _rows_for_what_no_reader_takes(raw: str) -> list[str]:
     with the number of the first such line and nothing of its text
     (``_tier3_detection.no_command_row``), which is no sign that the
     text was a config.  A line that does not begin with a letter is no
-    command, and is not counted.  Of the ``snmp-server community``
-    lines, the one the parser reads is taken and no other: the tree
-    holds one community (``CanonicalSNMP.community``), so a second is
-    in no output, and the row ``snmp-server community`` says so.
+    command, and is not counted.
 
     Up to 0.7.7 only the kinds a Tier-3 pattern named had a row, and an
     EOS config's BGP and OSPF, its access and prefix lists, its spanning
@@ -841,28 +847,32 @@ def _rows_for_what_no_reader_takes(raw: str) -> list[str]:
         The rows, in the order their lines come; the row that counts
         lines with no known command word last.
     """
-    community = _SNMP_COMMUNITY_RE.search(raw)
-    read: str | None = None
-    if community:
-        end = raw.find("\n", community.start())
-        read = raw[community.start() : end if end != -1 else len(raw)].splitlines()[0]
-
-    def taken(line: str) -> bool:
-        # The lines come in order: the community line that was read is
-        # taken once, as the parse reads it once.
-        nonlocal read
-        if read is not None and line == read:
-            read = None
-            return True
-        return _taken(line)
-
     return unread_top_level_rows(
         raw,
-        taken=taken,
+        taken=_taken,
         command_words=_COMMAND_WORDS,
         families=_FAMILIES,
         session_words=_SESSION_WORDS,
     )
+
+
+def _parse_snmp_communities(
+    raw: str,
+) -> tuple[list[CanonicalSNMPCommunity], list[str]]:
+    """Every ``snmp-server community`` line, one record a string, with
+    its access; a community whose line names a view or an ACL is left
+    out, and counted in a row (:class:`.._helpers.Communities`).
+
+    Returns:
+        The communities, and the rows for the ones left out.
+    """
+    communities = Communities(default=False)
+    for m in ticked(_SNMP_COMMUNITY_RE.finditer(raw)):
+        access, why = community_access(
+            m.group(2).split(), _COMMUNITY_RO, _COMMUNITY_RW,
+        )
+        communities.state(m.group(1), access, why)
+    return communities.read(), communities.rows("snmp-server community")
 
 
 def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
@@ -1068,9 +1078,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # --- SNMP block (single CanonicalSNMP assembled from lines) ---
     snmp = CanonicalSNMP()
     snmp_hit = False
-    m = _SNMP_COMMUNITY_RE.search(raw)
-    if m:
-        snmp.community = m.group(1)
+    snmp.communities, community_rows = _parse_snmp_communities(raw)
+    intent.dropped_tier3_sections.extend(community_rows)
+    if snmp.communities:
         snmp_hit = True
     m = _SNMP_LOCATION_RE.search(raw)
     if m:

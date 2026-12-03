@@ -225,6 +225,8 @@ class JunosCodec(CodecBase):
             # v0.2.0 — per-VRF binding (set routing-instances <NAME> routing-options static)
             "/routing/static-route/vrf",
             "/snmp/community",
+            "/snmp/community/read-write",
+            "/snmp/community/more-than-one",
             "/snmp/location",
             "/snmp/contact",
             "/snmp/v3-user",

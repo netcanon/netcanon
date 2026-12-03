@@ -300,7 +300,7 @@ per_field_expectation:
       under that name (see `routing_instances`).
     references: [os10-vyos-surface]
 
-  snmp.community:
+  snmp.communities:
     disposition: good
     note: >
       Preserved on 1 of 1 cells; no cell drifts. Both codecs model

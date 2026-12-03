@@ -728,8 +728,8 @@ class TestRender:
                 for i in second.interfaces]
         assert [(r.destination, r.gateway) for r in first.static_routes] == \
                [(r.destination, r.gateway) for r in second.static_routes]
-        assert (first.snmp.community if first.snmp else "") == \
-               (second.snmp.community if second.snmp else "")
+        assert (first.snmp.trap_community if first.snmp else "") == \
+               (second.snmp.trap_community if second.snmp else "")
 
 
 class TestTopLevelVrfHarvest:

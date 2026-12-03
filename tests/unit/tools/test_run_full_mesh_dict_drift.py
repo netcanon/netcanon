@@ -28,6 +28,7 @@ import pytest
 from netcanon.migration.canonical.intent import (
     CanonicalIntent,
     CanonicalSNMP,
+    CanonicalSNMPCommunity,
     CanonicalSNMPv3User,
 )
 
@@ -73,7 +74,7 @@ def _intent_with_snmp(
     return CanonicalIntent(
         hostname="r1",
         snmp=CanonicalSNMP(
-            community=community,
+            communities=[CanonicalSNMPCommunity(community=community)],
             location=location,
             contact=contact,
             v3_users=v3_users or [],
@@ -110,8 +111,9 @@ def test_snmp_drift_record_carries_full_dicts_not_key_lists() -> None:
         f"{type(snmp_record['source']).__name__}: {snmp_record['source']!r}"
     )
     assert isinstance(snmp_record["target"], dict)
-    assert snmp_record["source"]["community"] == "public"
-    assert snmp_record["target"]["community"] == "public"
+    public = [{"community": "public", "read_write": False}]
+    assert snmp_record["source"]["communities"] == public
+    assert snmp_record["target"]["communities"] == public
     assert snmp_record["source"]["location"] == "rack-7"
 
 
@@ -134,9 +136,9 @@ def test_subfield_drift_in_dict_resolves_to_preserved_for_unchanged_scalars() ->
     )
     field_disposition = compute_field_disposition(src, tgt)
 
-    # community / location / contact unchanged → reconciler must treat
-    # them as preserved.
-    for attr in ("community", "location", "contact"):
+    # communities / location / contact unchanged → reconciler must
+    # treat them as preserved.
+    for attr in ("communities", "location", "contact"):
         actual, _ = recon.actual_disposition(
             field_disposition, f"snmp.{attr}",
         )
@@ -163,7 +165,7 @@ def test_subfield_drift_in_dict_resolves_to_drifted_for_changed_scalars() -> Non
     )
     field_disposition = compute_field_disposition(src, tgt)
     actual, _ = recon.actual_disposition(
-        field_disposition, "snmp.community",
+        field_disposition, "snmp.communities",
     )
     assert actual == "drifted"
     # Other attributes still preserved.

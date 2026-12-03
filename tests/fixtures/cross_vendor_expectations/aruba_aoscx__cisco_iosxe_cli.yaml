@@ -388,7 +388,7 @@ per_field_expectation:
       canonical pool is never populated from this source.
     references: [aoscx-iosxecli-surface]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: good
     note: >
       Preserved on all 4 cells that populate SNMP.  The community string is

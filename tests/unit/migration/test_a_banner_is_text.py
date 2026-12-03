@@ -1213,7 +1213,10 @@ def _digest(codec: str, path: str) -> str:
 #: the interface that holds it, the rest of each tree as it was
 #: (``test_a_word_is_not_a_name.py``); and the IOS-XE input with routes
 #: whose next hop is learned from DHCP, when such a route was left out
-#: and counted in a row, the rest of its tree as it was (the same).
+#: and counted in a row, the rest of its tree as it was (the same); and
+#: every input with an SNMP community, when the tree held each community
+#: with its access and a restricted one was left out and counted in a
+#: row, the rest of its tree as it was (``test_snmp_communities.py``).
 BEFORE: dict[str, str] = {
     "real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg": "9042d453dc8e",
     "real/aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg": "e5064adfc3c3",
@@ -1223,7 +1226,7 @@ BEFORE: dict[str, str] = {
     # Its `admin` secret is read by its `ciphertext` keyword, not by its
     # shape (test_a_typed_password_is_not_a_hash.py): was "48321a06dd41".
     "real/aruba_aoscx/netutils_aoscx_snmpv3_glcx1009.cfg": "d68610647e3e",
-    "synthetic/aruba_aoscx/kitchen_sink.cfg": "d5f28cd2a58e",
+    "synthetic/aruba_aoscx/kitchen_sink.cfg": "788b562a1a59",
     "real/aruba_aoss/aruba_central_5memberstack_rendered.cfg": "b4aba345d4cb",
     # Moved on purpose: `snmp-server contact "IT" location "1OG"` is read
     # as a contact and a location (test_snmp_contact_and_location.py).
@@ -1231,22 +1234,22 @@ BEFORE: dict[str, str] = {
     # `password manager` and `password operator` are each an account
     # that holds no secret (codecs/aruba_aoss/test_every_account_form.py):
     # was "fffcddd76bc4".
-    "real/aruba_aoss/hpe_community_2920_wb1608_dhcp_snooping.cfg": "736c923a0c9b",
+    "real/aruba_aoss/hpe_community_2920_wb1608_dhcp_snooping.cfg": "2bac4c837012",
     # Moved on purpose, by its local users and nothing else: its bare
     # `password manager` is an account that holds no secret
     # (test_every_account_form.py): was "06c7aeab8a24".
-    "real/aruba_aoss/hpe_community_2930f_wc1607_intervlan.cfg": "386a7f7716ce",
+    "real/aruba_aoss/hpe_community_2930f_wc1607_intervlan.cfg": "1a36732a17d9",
     # Moved on purpose, by its DHCP pools and nothing else: the switch's
     # server is enabled, and its three `dhcp-server pool` stanzas are
     # read (test_dhcp_server_pools.py): was "dd1030133a7a".
-    "real/aruba_aoss/hpe_community_2930f_wc1610_dhcp_server.cfg": "b9a2b80cba09",
+    "real/aruba_aoss/hpe_community_2930f_wc1610_dhcp_server.cfg": "1b2e918b6cb1",
     # Moved on purpose, by a row each and nothing else: the `oobm` and
     # `stacking` stanzas are listed among the sections not translated
     # (TestArubaAOSSStack): were "a4e275c2c670" and "fa27e0f87457".
-    "real/aruba_aoss/hpe_community_5406rzl2_kb1515.cfg": "eb6adfb91aef",
-    "real/aruba_aoss/user_contrib_2930m_wc1611.cfg": "ab3497fb3bca",
-    "synthetic/aruba_aoss/kitchen_sink.cfg": "c2e9eba32004",
-    "aruba_aoss/show_run_simple.txt": "8ccfd240ba66",
+    "real/aruba_aoss/hpe_community_5406rzl2_kb1515.cfg": "d7586dbd6f65",
+    "real/aruba_aoss/user_contrib_2930m_wc1611.cfg": "53d8fd9bf5f1",
+    "synthetic/aruba_aoss/kitchen_sink.cfg": "f2189d80490f",
+    "aruba_aoss/show_run_simple.txt": "3f86d912a75c",
     "real/cisco_iosxe/batfish_cisco_aaa.txt": "efa50219e6d1",
     # Moved on purpose, by its tunnels' ends and a row and nothing
     # else: `tunnel source` and `tunnel destination` are read, and its
@@ -1260,7 +1263,7 @@ BEFORE: dict[str, str] = {
     # was "ab1f0cce8811".
     "real/cisco_iosxe/batfish_cisco_ip_route.txt": "8c473f531317",
     "real/cisco_iosxe/batfish_cisco_logging.txt": "98513693bd56",
-    "real/cisco_iosxe/batfish_cisco_snmp.txt": "101c9747868c",
+    "real/cisco_iosxe/batfish_cisco_snmp.txt": "cbbfdba8fa66",
     "real/cisco_iosxe/batfish_iosxe_basic_vrrp.txt": "a815181890bd",
     "real/cisco_iosxe/ciscolive_brkops1104_evpn_leaf_iosxe1715.txt": "2ec5c1582fdb",
     # The IOSv capture whose every line is at column 0 was here: the
@@ -1285,7 +1288,7 @@ BEFORE: dict[str, str] = {
     # the server hands it out, with a range and the interface whose
     # subnet is its network (test_a_pool_as_the_server_hands_it_out.py):
     # was "70caca86d542".
-    "synthetic/cisco_iosxe_cli/kitchen_sink.txt": "3e948e029613",
+    "synthetic/cisco_iosxe_cli/kitchen_sink.txt": "24684df93e00",
     "iosxe/show_run_simple.txt": "b7afff98990f",
     "real/cisco_nxos/akarneliuk_evpn_vxlan_mcast_leaf_c1l1_nxos939.txt": "46008b538eab",
     "real/cisco_nxos/batfish_nxos_bgp_redist_d1.txt": "b738b9483d97",
@@ -1300,13 +1303,13 @@ BEFORE: dict[str, str] = {
     # as the key), and the statements of the group that are not
     # translated are rows (test_hsrp_is_read.py): was "d0775abcee6e".
     "real/cisco_nxos/busterswt_spine_leaf_xk32_1_nxos9312.txt": "502e6b32e870",
-    "real/cisco_nxos/nautobot_gc_nxos_snmp_spine01_nxos933.txt": "ab2db5600a07",
+    "real/cisco_nxos/nautobot_gc_nxos_snmp_spine01_nxos933.txt": "0e088a47cad4",
     "real/cisco_nxos/networklessons_clab_dag_symmetric_irb_leaf1_nxos1027.cfg": "fcfd6d8304a2",
     "real/cisco_nxos/networklessons_clab_vxlan_mcast_leaf2_nxos.cfg": "37f3d591b64b",
     # Moved on purpose, by a row and nothing else: its `hsrp version 2`
     # is not kept, and a row says so (test_hsrp_is_read.py): was
     # "f3cb7a5a89f3".
-    "synthetic/cisco_nxos/kitchen_sink.cfg": "0bdd33c6106b",
+    "synthetic/cisco_nxos/kitchen_sink.cfg": "994d3fb5a92f",
     # Moved on purpose, by its `interface range` rows and nothing else: each
     # such stanza is listed among the sections not translated
     # (test_a_header_names_one_interface.py): was "254896e1a85a".
@@ -1334,16 +1337,16 @@ BEFORE: dict[str, str] = {
     # such stanza is listed among the sections not translated
     # (test_a_header_names_one_interface.py): was "c6abd209a7bc".
     "real/dell_os10/dellgeos_S5212F-TOR2-Universal.cfg": "36d87c78fda1",
-    "synthetic/dell_os10/kitchen_sink.cfg": "2afb408e4714",
+    "synthetic/dell_os10/kitchen_sink.cfg": "39800efd97c6",
     "real/arista_eos/batfish_duplicateprivate_eos4211.txt": "9212a11c378b",
     "real/arista_eos/batfish_eos_evpn_vlan_based_leaf.txt": "eae1bfcebc23",
     "real/arista_eos/batfish_labval_dc1_leaf2a_eos4230.txt": "2d6a763da423",
     "real/arista_eos/karneliuk_a_eos1_eos4260.txt": "edd6d4065879",
-    "real/arista_eos/ksator_dcs_7150s64_eos4224.txt": "ab4c67297d54",
+    "real/arista_eos/ksator_dcs_7150s64_eos4224.txt": "f529e8644519",
     # Moved on purpose: its pools are written in EOS's `dhcp server`
     # grammar, and one is served on `Vlan100` (dhcp_pools.py): was
     # "5f8ca989330b".
-    "synthetic/arista_eos/kitchen_sink.txt": "63fc03383c80",
+    "synthetic/arista_eos/kitchen_sink.txt": "0d56364a5c17",
     "real/cisco_iosxr/batfish_ebgp_border01.txt": "cc14bfa1bb77",
     "real/cisco_iosxr/batfish_ebgp_border02.txt": "18026db9c1da",
     "real/cisco_iosxr/batfish_ibgp_border01.txt": "9cdd850814e4",

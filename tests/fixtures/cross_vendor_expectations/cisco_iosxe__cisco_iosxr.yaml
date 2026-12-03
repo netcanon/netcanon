@@ -396,7 +396,7 @@ per_field_expectation:
       the field is empty on the one cell.
     references: [iosxe-iosxr-surface]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: unsupported
     reason: >
       Symmetric gap: both matrices declare `/snmp/community` unsupported.  The

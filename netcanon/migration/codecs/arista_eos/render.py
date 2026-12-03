@@ -300,20 +300,26 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # A community is one word: a second word would be read as the
         # next argument (a view, or an ACL name), not refused.  One that
         # holds white space is left out, with every trap host that would
-        # carry it.  Policy: :mod:`netcanon.migration._one_value`.
-        community_splits = splits(tree.snmp.community)
-        if community_splits:
-            out.append("! " + left_out("an SNMP community", "Arista EOS"))
-        elif tree.snmp.community:
-            out.append(f"snmp-server community {tree.snmp.community} ro")
+        # carry it.  Policy: :mod:`netcanon.migration._one_value`.  Each
+        # community is written with its access, ``ro`` or ``rw``.
+        for c in tree.snmp.communities:
+            if splits(c.community):
+                out.append(
+                    "! " + left_out("an SNMP community", "Arista EOS"),
+                )
+            else:
+                access = "rw" if c.read_write else "ro"
+                out.append(f"snmp-server community {c.community} {access}")
+        trap_community = tree.snmp.trap_community
+        community_splits = splits(trap_community)
         if tree.snmp.location:
             out.append(f"snmp-server location {tree.snmp.location}")
         if tree.snmp.contact:
             out.append(f"snmp-server contact {tree.snmp.contact}")
         # A trap host REQUIRES a community (or v3 user) on EOS: a bare
         # `snmp-server host <ip>` is rejected, and it also threw away
-        # tree.snmp.community, which the source populated.  Where the tree
-        # holds no community the host is a review line: a community is a
+        # the community the source populated.  Where the tree holds no
+        # community the host is a comment line: a community is a
         # credential, and none is invented (`no_trap_community`).
         for host in tree.snmp.trap_hosts:
             if community_splits:
@@ -321,11 +327,11 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     "! " + left_out(f"snmp-server host {host}", "Arista EOS")
                 )
                 continue
-            if not tree.snmp.community:
+            if not trap_community:
                 out.append(no_trap_community("!", f"snmp-server host {host}"))
                 continue
             out.append(
-                f"snmp-server host {host} version 2c {tree.snmp.community}"
+                f"snmp-server host {host} version 2c {trap_community}"
             )
         # SNMPv3 users.  ``aes128`` canonical → ``aes`` on EOS wire
         # (Arista accepts both but the bare form is the
@@ -382,7 +388,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 parts.append(f"priv {wire_priv} {u.priv_passphrase}")
             out.append(" ".join(parts))
         if (
-            tree.snmp.community or tree.snmp.location
+            tree.snmp.communities or tree.snmp.location
             or tree.snmp.contact or tree.snmp.trap_hosts
             or tree.snmp.v3_users
         ):

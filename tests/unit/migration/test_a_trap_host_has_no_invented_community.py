@@ -1,8 +1,8 @@
 """An SNMP trap host is never given a community the source did not give it.
 
 A host line names the community its traps are sent with -- a
-"password-like community string" in Cisco's words -- and the tree holds
-one community, the source's first.  Up to 0.7.7 a tree with trap hosts
+"password-like community string" in Cisco's words -- and the tree sends
+every host the source's first community.  Up to 0.7.7 a tree with trap hosts
 and no community was written ``public`` onto EOS, IOS-XE CLI, NX-OS and
 OS10 (under a review line) and onto AOS-S (with none), and onto FortiOS
 as a ``public`` community record, which by default lets its hosts query
@@ -31,6 +31,7 @@ import pytest
 from netcanon.migration.canonical.intent import (
     CanonicalIntent,
     CanonicalSNMP,
+    CanonicalSNMPCommunity,
 )
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 
@@ -104,7 +105,9 @@ def _tree(community: str = "") -> CanonicalIntent:
         source_vendor="cisco_iosxe_cli",
         hostname="r1",
         snmp=CanonicalSNMP(
-            community=community,
+            communities=(
+                [CanonicalSNMPCommunity(community=community)] if community else []
+            ),
             location="lab",
             trap_hosts=list(HOSTS),
         ),

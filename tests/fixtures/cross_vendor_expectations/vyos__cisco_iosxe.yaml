@@ -442,7 +442,7 @@ per_field_expectation:
   # is measured.  These are ONE mechanism, not five independent findings, and
   # none is cited as evidence for any other.
 
-  "snmp.community":
+  "snmp.communities":
     disposition: unsupported
     reason: >
       Drifts on the 3 cells that set a community (`metasploit-vyos-config.conf`,
@@ -461,11 +461,11 @@ per_field_expectation:
     reason: >
       Drifts on the 2 cells that set a location
       (`vyos_forum_snmpv3_user_eq13.conf`, `kitchen_sink.conf`), by the same
-      mechanism as `snmp.community` — the whole `snmp` object becomes None.
+      mechanism as `snmp.communities` — the whole `snmp` object becomes None.
       vyos declares `/snmp/location` supported; cisco_iosxe declares it
       unsupported ("same render-side wire-up gap as /snmp/community").
       Recorded here because it is measured here, on its own 2 cells, not
-      because `snmp.community` also drifts.
+      because `snmp.communities` also drifts.
     references: [vyos-iosxe-surface]
 
   "snmp.contact":
@@ -489,7 +489,7 @@ per_field_expectation:
       What IS true and is recorded elsewhere: the stub drops the whole `snmp`
       object, so a trap host that existed would go with it, and cisco_iosxe
       declares `/snmp/trap-host` unsupported.  That concept-level drop is
-      claimed once, on `snmp.community`, where it is measured.  Recording it a
+      claimed once, on `snmp.communities`, where it is measured.  Recording it a
       second time here would double-count one mechanism.
       Operationally: assume no trap destination reaches the target, and
       re-enter it.

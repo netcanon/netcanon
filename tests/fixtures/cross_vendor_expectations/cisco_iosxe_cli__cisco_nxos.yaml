@@ -387,7 +387,7 @@ per_field_expectation:
 
   # -- Tier 2 -- translatable with caveats --
 
-  "snmp.community":
+  "snmp.communities":
     disposition: good
     note: "Preserved on both cells that configure SNMP."
     references: [iosxecli-nxos-surface]
@@ -401,7 +401,16 @@ per_field_expectation:
     references: [iosxecli-nxos-surface]
 
   "snmp.trap_hosts":
-    disposition: good
+    disposition: lossy
+    reason: >
+      NX-OS sends a trap with a community (`snmp-server host <ip> traps
+      version 2c <community>`), and the tree holds none where every
+      community the source states is restricted (an ACL or a view) and
+      so left out: each host is then a comment line, not a host, and no
+      community is invented.  One committed input shows it: every
+      community it states is restricted to an ACL.  Up to 0.8.1 its hosts
+      were written with a restricted community, which the output left
+      open to every host.
     references: [iosxecli-nxos-surface]
 
   "snmp.v3_users":

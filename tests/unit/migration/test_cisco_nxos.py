@@ -29,6 +29,7 @@ from netcanon.migration.canonical.intent import (
     CanonicalLAG,
     CanonicalRoutingInstance,
     CanonicalSNMP,
+    CanonicalSNMPCommunity,
     CanonicalStaticRoute,
     CanonicalVlan,
     CanonicalVRRPGroup,
@@ -410,7 +411,7 @@ class TestRoundTrip:
         tree.lags = [
             CanonicalLAG(name="port-channel1", members=["Ethernet3"], mode="active"),
         ]
-        tree.snmp = CanonicalSNMP(community="public")
+        tree.snmp = CanonicalSNMP(communities=[CanonicalSNMPCommunity(community="public")])
         tree.routing_instances = [
             CanonicalRoutingInstance(name="MGMT", route_distinguisher="65000:1"),
         ]
@@ -681,7 +682,7 @@ class TestPhase2bSNMPUsers:
         assert users["noc"].privilege_level == 1
 
     def test_snmp_v2c(self, tree):
-        assert tree.snmp.community == "public-ro"
+        assert tree.snmp.trap_community == "public-ro"
         assert tree.snmp.location == "DC1-RackB"
         assert tree.snmp.contact == "netops@example.net"
         assert tree.snmp.trap_hosts == ["192.0.2.50"]

@@ -19,6 +19,7 @@ import pytest
 from netcanon.migration.canonical.intent import (
     CanonicalIntent,
     CanonicalSNMP,
+    CanonicalSNMPCommunity,
     CanonicalSNMPv3User,
 )
 from netcanon.migration.canonical.snmpv3_user_names import (
@@ -112,7 +113,7 @@ class TestSnmpV3UserNameRename:
 
     def test_warning_when_source_has_no_v3_users(self):
         intent = CanonicalIntent()
-        intent.snmp = CanonicalSNMP(community="public")  # v1/v2c only
+        intent.snmp = CanonicalSNMP(communities=[CanonicalSNMPCommunity(community="public")])  # v1/v2c only
         r = translate_snmpv3_users(
             intent, rename_map={"netadmin": "new-admin"},
         )

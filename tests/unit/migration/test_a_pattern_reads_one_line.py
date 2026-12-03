@@ -45,6 +45,7 @@ from typing import Any
 
 import pytest
 
+from netcanon.migration.canonical.intent import CanonicalSNMP, CanonicalSNMPCommunity
 from netcanon.migration.codecs.registry import get_codec
 from tests.unit.test_untrusted_text_cost import _every_regex, _flat, _sample
 
@@ -150,12 +151,15 @@ FORMS: list[tuple[str, str, Callable[[Any], object], object, list[str]]] = [
     ("arista_eos", "dns domain\nexample\n", lambda t: t.domain, "", ["dns domain"]),
     ("arista_eos", "logging\nhost 192.0.2.5\n", lambda t: t.syslog_servers, [], ["logging"]),
     ("arista_eos", "snmp-server community\nzzword ro\n", _snmp, None, ["snmp-server community"]),
+    # A community line that states no access is read-only on EOS; the
+    # words of the next line, taken for the rest of it, would have been
+    # a restriction, and the community left out.
     (
         "arista_eos",
         "snmp-server community public\nrouter bgp 65000\n",
         _snmp,
-        None,
-        ["snmp-server community", "router bgp"],
+        CanonicalSNMP(communities=[CanonicalSNMPCommunity(community="public")]),
+        ["router bgp"],
     ),
     ("arista_eos", "snmp-server location\nzzword more\n", _snmp, None, ["snmp-server location"]),
     ("arista_eos", "snmp-server contact\nzzword more\n", _snmp, None, ["snmp-server contact"]),

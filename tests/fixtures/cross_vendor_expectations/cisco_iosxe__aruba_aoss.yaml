@@ -398,7 +398,7 @@ per_field_expectation:
       Cisco-IOS-XE-snmp native YANG module that isn't bridged).
     references: [oc-system, cisco-snmp-yang]
 
-  "snmp.community":
+  "snmp.communities":
     disposition: not_applicable
     note: Parse-side wire-up gap. Same as `snmp` above.
     references: [aoss-mcg]

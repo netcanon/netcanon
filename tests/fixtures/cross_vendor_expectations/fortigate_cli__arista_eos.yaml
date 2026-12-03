@@ -286,13 +286,10 @@ per_field_expectation:
     disposition: lossy
     reason: >
       v1/v2c surface (community / location / contact / trap_hosts)
-      round-trips cleanly with one caveat: FortiGate's edit-table
-      can carry multiple community strings; the FortiGate codec
-      parses only the first into the canonical scalar.  Multi-
-      community FortiOS configs lose all but one on canonical-
-      side.  Arista's per-community access-mode (``ro`` / ``rw``)
-      is not preserved on FortiGate parse, so cross-vendor render
-      defaults FortiGate-source to Arista ``ro``.  v3 USM round-
+      round-trips cleanly: every community of FortiGate's
+      edit-table crosses, each as Arista ``ro`` (FortiOS SNMP is
+      read-only, so a FortiOS community has no write access to
+      carry).  v3 USM round-
       trips username / group / protocol enum.  Auth/priv
       passphrases NOT cross-compatible: FortiOS ``ENC <opaque-
       base64>`` requires the FortiGate device's master key for
