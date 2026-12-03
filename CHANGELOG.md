@@ -284,6 +284,27 @@ timestamp if your timezone matters for an audit.
   you translated an AOS-CX or VyOS VTEP onto EOS, NX-OS or IOS-XE,
   look at the `source-interface` line of the output.
 
+- **Junos names a VTEP's source by its unit.**  As a target, Junos
+  wrote `set switch-options vtep-source-interface lo0`, the device.
+  Juniper's statement reference says the interface "is usually the
+  name of a logical interface configured on the loopback interface",
+  and every Juniper EVPN-VXLAN example names `lo0.0`; whether a switch
+  commits the device's name is not established, and the job said
+  `completed`.  The line now names the loopback's unit 0 (or the unit
+  itself where the name already has one), as the routing-instance
+  `interface` lines of the same output already did.  The Junos parser
+  read `lo0.0` and `lo0` alike, so a round trip hid it.  As a source,
+  the parser now keeps a VTEP's `lo0.0` in the loopback's own record,
+  `lo0`, as it does a routing instance's `interface lo0.0`: up to
+  0.8.1 the tree held `lo0.0`, a name no interface of it has, and a
+  Junos output read back gave the unit where the source had named
+  the device.  A test in
+  `tests/unit/migration/test_a_word_is_not_a_name.py` sends a VTEP
+  from EOS, NX-OS, IOS-XE, AOS-CX and VyOS onto Junos and reads the
+  output as text and with the Junos parser; with the change taken out
+  it fails.  If you translated a VTEP onto Junos, look at the
+  `vtep-source-interface` line of the output.
+
 ### Security
 
 - **The sanitiser redacts a VTEP's source address.**  Up to 0.8.1 an

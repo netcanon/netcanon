@@ -1696,7 +1696,9 @@ class TestBlockFormParse:
 class TestVxlanSwitchOptions:
     """GAP-EVPN-2: ``set switch-options vtep-source-interface ...`` and
     ``set switch-options vxlan-port ...`` are switch-level globals; they
-    stamp onto every CanonicalVxlan record."""
+    stamp onto every CanonicalVxlan record.  The source ``lo0.0`` is
+    the loopback's unit 0, which the tree keeps in the device's own
+    record, ``lo0``; the renderer writes the unit again."""
 
     def test_parse_vtep_source_interface(self):
         raw = (
@@ -1707,7 +1709,7 @@ class TestVxlanSwitchOptions:
         intent = JunosCodec().parse(raw)
         assert len(intent.vxlan_vnis) == 1
         rec = intent.vxlan_vnis[0]
-        assert rec.source_interface == "lo0.0"
+        assert rec.source_interface == "lo0"
         assert rec.udp_port == 4789  # default
 
     def test_parse_vxlan_port_override(self):
@@ -1719,7 +1721,7 @@ class TestVxlanSwitchOptions:
         )
         intent = JunosCodec().parse(raw)
         rec = intent.vxlan_vnis[0]
-        assert rec.source_interface == "lo0.0"
+        assert rec.source_interface == "lo0"
         assert rec.udp_port == 8472
 
     def test_parse_switch_options_before_vni_records(self):
@@ -1734,7 +1736,7 @@ class TestVxlanSwitchOptions:
         intent = JunosCodec().parse(raw)
         assert len(intent.vxlan_vnis) == 2
         for rec in intent.vxlan_vnis:
-            assert rec.source_interface == "lo0.0"
+            assert rec.source_interface == "lo0"
 
     def test_render_emits_switch_options_when_set(self):
         from netcanon.migration.canonical.intent import (
@@ -1789,9 +1791,11 @@ class TestVxlanSwitchOptions:
         first = codec.parse(raw)
         rendered = codec.render(first)
         second = codec.parse(rendered)
+        # Written by its unit, as it was read.
+        assert "set switch-options vtep-source-interface lo0.0" in rendered
         assert len(second.vxlan_vnis) == 2
         for rec in second.vxlan_vnis:
-            assert rec.source_interface == "lo0.0"
+            assert rec.source_interface == "lo0"
 
 
 # ---------------------------------------------------------------------------

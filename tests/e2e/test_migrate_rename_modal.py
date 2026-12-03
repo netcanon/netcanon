@@ -857,11 +857,16 @@ interface GigabitEthernet1/0/2
 end
 """
 
-#: A Junos switch whose VXLAN source is named as Junos names it, with
-#: its unit: ``lo0.0`` where the interface is ``lo0``.  Both names end
-#: on ``Loopback0`` on EOS, and they are one interface.
-_JUNOS_VTEP_SOURCE = """set system host-name r1
+#: A Junos switch with a VRRP group that tracks the loopback as Junos
+#: names it, by its unit: ``lo0.0`` where the interface is ``lo0``.
+#: Both names end on ``Loopback0`` on EOS, and they are one interface.
+#: (The VTEP's source was this example; the tree keeps it in the
+#: loopback's own record now, and it stays for the output's
+#: ``vxlan source-interface`` line.)
+_JUNOS_UNIT_0_BESIDE_LO0 = """set system host-name r1
 set interfaces ge-0/0/1 unit 0 family inet address 10.1.0.1/24
+set interfaces ge-0/0/1 unit 0 family inet address 10.1.0.1/24 vrrp-group 1 virtual-address 10.1.0.254
+set interfaces ge-0/0/1 unit 0 family inet address 10.1.0.1/24 vrrp-group 1 track interface lo0.0 priority-cost 10
 set interfaces lo0 unit 0 family inet address 192.0.2.1/32
 set switch-options vtep-source-interface lo0.0
 set vlans VLAN100 vlan-id 100
@@ -954,12 +959,11 @@ set interfaces vlan unit 100 family inet address 192.0.2.2/32
 """
 
 #: ... and the loopback, with a line that refers to it as Junos does,
-#: with its unit: ``lo0`` and ``lo0.0`` both end on ``Loopback0``, and
-#: they are one interface.
-_JUNOS_ONE_TWICE_AND_TWO_ON_ONE = _JUNOS_TWO_ON_VLAN100 + """set interfaces lo0 unit 0 family inet address 192.0.2.1/32
-set switch-options vtep-source-interface lo0.0
-set vlans VLAN100 vlan-id 100
-set vlans VLAN100 vxlan vni 10100
+#: by its unit (a VRRP track): ``lo0`` and ``lo0.0`` both end on
+#: ``Loopback0``, and they are one interface.
+_JUNOS_ONE_TWICE_AND_TWO_ON_ONE = _JUNOS_TWO_ON_VLAN100 + """set interfaces ge-0/0/1 unit 0 family inet address 10.1.0.1/24 vrrp-group 1 virtual-address 10.1.0.254
+set interfaces ge-0/0/1 unit 0 family inet address 10.1.0.1/24 vrrp-group 1 track interface lo0.0 priority-cost 10
+set interfaces lo0 unit 0 family inet address 192.0.2.1/32
 """
 
 #: A port the IOS-XE classifier does not read, and a tunnel AOS-S has
@@ -1416,8 +1420,8 @@ class TestRenameModalTheJobsAccountAndApply:
         """``lo0.0`` is how Junos refers to ``lo0``.  Both rows show
         ``Loopback0``, the job is ``completed``, and nothing is
         marked, counted or held: renaming or dropping either row to
-        free Apply would have broken the VXLAN source."""
-        _open_modal_on(page, live_server_url, "juniper_junos", "arista_eos", _JUNOS_VTEP_SOURCE)
+        free Apply would have broken the VRRP track."""
+        _open_modal_on(page, live_server_url, "juniper_junos", "arista_eos", _JUNOS_UNIT_0_BESIDE_LO0)
         assert "status: completed" in _status_line(page)
         expect(_strip(page)).to_be_hidden()
         _unfold(page, "loopback")
@@ -1449,7 +1453,7 @@ class TestRenameModalTheJobsAccountAndApply:
         The two loopback rows still show ``Loopback0``, and are still
         not two interfaces: nothing marks them, and Apply is not held
         on a job the server called completed."""
-        _open_modal_on(page, live_server_url, "juniper_junos", "arista_eos", _JUNOS_VTEP_SOURCE)
+        _open_modal_on(page, live_server_url, "juniper_junos", "arista_eos", _JUNOS_UNIT_0_BESIDE_LO0)
         page.locator(_tid("migrate-device-source-model-select")).select_option(
             value="profile:EX4300-48T"
         )
@@ -1473,7 +1477,7 @@ class TestRenameModalTheJobsAccountAndApply:
     ):
         """Typed before Apply, in no job yet: the page is all there
         is to say that two rows now end on one name."""
-        _open_modal_on(page, live_server_url, "juniper_junos", "arista_eos", _JUNOS_VTEP_SOURCE)
+        _open_modal_on(page, live_server_url, "juniper_junos", "arista_eos", _JUNOS_UNIT_0_BESIDE_LO0)
         _unfold(page, "loopback")
         for name in ("ge-0/0/1", "lo0"):
             override = page.locator(_tid(f"migrate-rename-override-{name}"))
@@ -1514,7 +1518,7 @@ class TestRenameModalTheJobsAccountAndApply:
         """The job put ``lo0`` and ``lo0.0`` on ``Loopback0`` and
         called that one interface.  A third row typed onto the same
         name is the operator's, and is in no job: it collides."""
-        _open_modal_on(page, live_server_url, "juniper_junos", "arista_eos", _JUNOS_VTEP_SOURCE)
+        _open_modal_on(page, live_server_url, "juniper_junos", "arista_eos", _JUNOS_UNIT_0_BESIDE_LO0)
         override = page.locator(_tid("migrate-rename-override-ge-0/0/1"))
         override.click()
         override.press_sequentially("Loopback0")
@@ -1536,7 +1540,7 @@ class TestRenameModalTheJobsAccountAndApply:
         which the job counts as the same interface: one row of that
         pair being listed, with a row of another spelling, does not
         make the pair a collision of two."""
-        _open_modal_on(page, live_server_url, "juniper_junos", "arista_eos", _JUNOS_VTEP_SOURCE)
+        _open_modal_on(page, live_server_url, "juniper_junos", "arista_eos", _JUNOS_UNIT_0_BESIDE_LO0)
         override = page.locator(_tid("migrate-rename-override-ge-0/0/1"))
         override.click()
         override.press_sequentially("loopback0")

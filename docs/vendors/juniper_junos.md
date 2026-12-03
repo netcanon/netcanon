@@ -658,7 +658,14 @@ EVPN-Type-5 and MPLS L3VPN snapshots).
   names the interface the VTEP sends from, and its address is that
   interface's first.  A VTEP the source states by its address
   (AOS-CX `source ip`, VyOS `source-address`) is written as the
-  interface that holds that address.  A VTEP whose source no record
+  interface that holds that address.  The line names a logical
+  interface, the loopback's unit (`lo0.0`, or the unit itself where
+  the name already has one), as Juniper's statement reference and
+  every Juniper EVPN-VXLAN example do; the reference says the
+  interface "is usually the name of a logical interface configured on
+  the loopback interface".  ⚠️ Up to 0.8.1 the device was written
+  (`vtep-source-interface lo0`); whether a switch commits that is not
+  established.  A VTEP whose source no record
   names — no one interface holds its address, the loopback it sent
   from has no place on Junos, or the source states none — is a
   `# set switch-options vtep-source-interface -- review:` line that

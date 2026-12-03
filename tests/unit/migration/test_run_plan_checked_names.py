@@ -375,8 +375,9 @@ vlan 1
    exit
 """
 
-#: A Junos router: a port, the loopback, and a line that refers to
-#: the loopback as Junos does, with its unit.
+#: A Junos router: a port, the loopback, and a VTEP whose source names
+#: the loopback as Junos does, by its unit (which the tree keeps in the
+#: device's record, ``lo0``).
 _JUNOS = "\n".join([
     "set system host-name r1",
     "set interfaces ge-0/0/1 unit 0 family inet address 10.1.0.1/24",
@@ -384,6 +385,17 @@ _JUNOS = "\n".join([
     "set switch-options vtep-source-interface lo0.0",
     "set vlans VLAN100 vlan-id 100",
     "set vlans VLAN100 vxlan vni 10100",
+    "",
+])
+#: ... and a statement that refers to the loopback as ``lo0.0``, by the
+#: name the tree keeps: a VRRP group that tracks it.  (The VTEP line
+#: above was this example, and its source is the device's record now:
+#: ``lo0.0`` there is ``lo0`` in the tree.)
+_JUNOS_UNIT_0 = _JUNOS + "\n".join([
+    "set interfaces ge-0/0/1 unit 0 family inet address 10.1.0.1/24 "
+    "vrrp-group 1 virtual-address 10.1.0.254",
+    "set interfaces ge-0/0/1 unit 0 family inet address 10.1.0.1/24 "
+    "vrrp-group 1 track interface lo0.0 priority-cost 10",
     "",
 ])
 #: ... and an ``irb`` and a ``vlan`` unit of one VLAN beside it (the
@@ -972,11 +984,13 @@ class TestAUnitIsOnItsPort:
 
 
 class TestWhatIsNotASecondInterface:
-    @pytest.mark.parametrize("target_name", ["arista_eos", "cisco_nxos", "aruba_aoscx"])
+    # (AOS-CX was the third target: it tracks no interface, and the job
+    # is `partial` for that before a name is checked.)
+    @pytest.mark.parametrize("target_name", ["arista_eos", "cisco_nxos", "cisco_iosxe_cli"])
     def test_unit_0_beside_its_interface(self, target_name: str) -> None:
         """Junos refers to ``lo0`` as ``lo0.0``.  Both names end on
         the target's loopback, and they are one interface."""
-        job = _checked("juniper_junos", target_name, _JUNOS)
+        job = _checked("juniper_junos", target_name, _JUNOS_UNIT_0)
         assert job.port_renames["lo0.0"] == job.port_renames["lo0"]
         assert (job.status, job.fused_ports, job.error) == (COMPLETED, {}, None)
 
@@ -984,7 +998,7 @@ class TestWhatIsNotASecondInterface:
         """``lo0.2`` is the loopback of a routing instance.  Put on
         ``Loopback0`` beside ``lo0`` by an entry, it is two interfaces
         in one -- and the reference ``lo0.0`` is still not a third."""
-        text = _JUNOS + "set interfaces lo0 unit 2 family inet address 192.0.2.2/32\n"
+        text = _JUNOS_UNIT_0 + "set interfaces lo0 unit 2 family inet address 192.0.2.2/32\n"
         job = _checked("juniper_junos", "arista_eos", text, {"lo0.2": "Loopback0"})
         assert job.port_renames["lo0.0"] == "Loopback0"
         assert job.fused_ports == {"Loopback0": ["lo0", "lo0.2"]}
@@ -1048,13 +1062,15 @@ class TestWhatIsNotASecondInterface:
             return tree
 
         job = _checked(
-            "juniper_junos", "arista_eos", _JUNOS, transforms=[with_a_second_loopback],
+            "juniper_junos", "arista_eos", _JUNOS_UNIT_0, transforms=[with_a_second_loopback],
         )
         assert job.rendered.count("\ninterface Loopback0\n") == 2
         assert job.port_renames["lo0.0"] == job.port_renames["lo0"] == "Loopback0"
-        assert job.fused_ports == {"Loopback0": ["lo0", "lo0.0"]}
+        # In the order the config names them: the track, under
+        # ``ge-0/0/1``, before the loopback's own stanza.
+        assert job.fused_ports == {"Loopback0": ["lo0.0", "lo0"]}
         assert job.status == PARTIAL
-        assert _checked("juniper_junos", "arista_eos", _JUNOS).fused_ports == {}
+        assert _checked("juniper_junos", "arista_eos", _JUNOS_UNIT_0).fused_ports == {}
 
     def test_no_more_are_set_aside_than_missing(self) -> None:
         """Four names on one name, three interfaces under it in the

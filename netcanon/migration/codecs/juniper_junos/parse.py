@@ -1149,6 +1149,16 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     # record uniformly (matches Junos's switch-level semantic).
     pending_si = getattr(intent, "_pending_vxlan_source_interface", "")
     pending_up = getattr(intent, "_pending_vxlan_udp_port", 4789)
+    # The statement names a logical interface (``lo0.0``), and the tree
+    # keeps unit 0 in the device's record (``lo0``), as it does for a
+    # routing instance's ``interface lo0.0``: the source is that record,
+    # unless the unit is a record of its own.  The renderer writes the
+    # unit back.  Up to 0.8.1 the tree held ``lo0.0``, a name no
+    # interface record has.
+    if pending_si.endswith(".0") and pending_si not in {
+        i.name for i in intent.interfaces
+    }:
+        pending_si = pending_si[:-2]
     if intent.vxlan_vnis and (pending_si or pending_up != 4789):
         for rec in intent.vxlan_vnis:
             if pending_si and not rec.source_interface:

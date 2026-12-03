@@ -127,9 +127,13 @@ def test_populates_every_expected_canonical_field():
     # --- VXLAN VNIs (3 — USERS / VOICE / TENANT_A_DATA) ---
     vni_by_vlan = {x.vlan_id: x.vni for x in intent.vxlan_vnis}
     assert vni_by_vlan == {10: 10010, 20: 10020, 100: 10100}
-    # Switch-options globals stamped on every VXLAN record.
+    # Switch-options globals stamped on every VXLAN record.  The
+    # statement names the unit (``lo0.0``); the tree keeps unit 0 in the
+    # device's record, as a routing instance's ``interface lo0.0`` does,
+    # and the renderer writes the unit back (up to 0.8.1 the tree held
+    # ``lo0.0``, a name no record has).
     for x in intent.vxlan_vnis:
-        assert x.source_interface == "lo0.0"
+        assert x.source_interface == "lo0"
         assert x.udp_port == 4789
 
     # --- static routes (3 global + 1 per-VRF) ---

@@ -1059,8 +1059,14 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 udp_port = v.udp_port
                 break
         if src_iface:
+            # The statement takes a logical interface: Juniper's
+            # reference says it is "usually the name of a logical
+            # interface configured on the loopback interface", and
+            # every Juniper EVPN-VXLAN example names ``lo0.0``.  Up to
+            # 0.8.1 the device (``lo0``) was written.
             out.append(
-                f"set switch-options vtep-source-interface {src_iface}"
+                "set switch-options vtep-source-interface "
+                f"{_logical_unit(src_iface)}"
             )
         else:
             # A source no record names is not invented, and the line
@@ -1166,20 +1172,12 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     f"set routing-instances {_quote_if_needed(ri.name)} "
                     f"vrf-target export target:{rt}"
                 )
-        # Interface bindings.  Interfaces that are physical
-        # sub-iface compound names (``ge-0/0/1.0``) get emitted
-        # as-is; parent-only names get a ``.0`` suffix since
-        # Junos routing-instances always reference a UNIT (the
-        # codec's canonical-name convention collapses unit 0
-        # into the parent — we have to reverse that on render).
+        # Interface bindings: Junos routing-instances always
+        # reference a UNIT (:func:`_logical_unit`).
         for iface_name in ifaces_by_vrf.get(ri.name, []):
-            if "." in iface_name:
-                ri_iface_name = iface_name
-            else:
-                ri_iface_name = f"{iface_name}.0"
             out.append(
                 f"set routing-instances {_quote_if_needed(ri.name)} "
-                f"interface {ri_iface_name}"
+                f"interface {_logical_unit(iface_name)}"
             )
         # Type-5 L3 VNI.
         if ri.l3_vni is not None:
@@ -2031,6 +2029,24 @@ def _emit_unit_tags(
         out.append(
             f"set interfaces {device} unit {unit} vlan-id {iface.dot1q_vlan}"
         )
+
+
+def _logical_unit(name: str) -> str:
+    """The logical interface a statement that takes one names for the
+    interface *name*: *name* itself where it is already a unit
+    (``ge-0/0/1.100``, ``lo0.5``), else its unit 0 (``lo0`` ->
+    ``lo0.0``), on which this renderer writes the device's own
+    addresses.  The tree's names keep unit 0 in the device (the parser
+    makes the record ``lo0`` of ``set interfaces lo0 unit 0``), so a
+    reference to the device is a reference to that unit.
+
+    Args:
+        name: An interface name of the tree.
+
+    Returns:
+        The name of the unit to write.
+    """
+    return name if "." in name else f"{name}.0"
 
 
 def _split_subiface_name(name: str) -> tuple[str | None, int | None]:

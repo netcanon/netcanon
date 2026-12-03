@@ -1540,6 +1540,31 @@ interface Vxlan1
 !
 end
 """,
+    "cisco_iosxe_cli": f"""hostname leaf5
+vlan 10
+vlan configuration 10
+ member evpn-instance 1 vni 10010
+interface Loopback1
+ ip address {_VTEP} 255.255.255.255
+interface nve1
+ no ip address
+ source-interface Loopback1
+ host-reachability protocol bgp
+ member vni 10010 ingress-replication
+""",
+    "cisco_nxos": f"""hostname leaf6
+feature nv overlay
+feature vn-segment-vlan-based
+vlan 10
+  vn-segment 10010
+interface loopback1
+  ip address {_VTEP}/32
+interface nve1
+  no shutdown
+  host-reachability protocol bgp
+  source-interface loopback1
+  member vni 10010
+""",
     "juniper_junos": f"""set system host-name leaf4
 set interfaces lo0 unit 0 family inet address {_VTEP}/32
 set vlans V10 vlan-id 10
@@ -1746,3 +1771,70 @@ class TestTheVtepChecksSeeTheOldOutput:
 
     def test_an_address_line_found_where_none_is(self) -> None:
         assert _vtep_addressed("aruba_aoscx", "hostname leaf\ninterface vxlan 1\n    vni 10010\n") != []
+
+
+#: Junos's ``vtep-source-interface`` takes a logical interface: Juniper's
+#: reference says the interface "is usually the name of a logical
+#: interface configured on the loopback interface", and every Juniper
+#: EVPN-VXLAN example names ``lo0.0``.  Up to 0.8.1 the renderer wrote the
+#: device (``lo0``), which the Junos parser reads back as the same record:
+#: the tree keeps unit 0 in the device's record.
+_JUNOS_UNIT = "lo0.0"
+
+
+def _junos_names_the_unit(text: str, *, read_back: bool = True) -> list[str]:
+    """What is wrong with how a Junos *text* names its VTEP's source:
+    ``[]`` where the one ``vtep-source-interface`` line names unit 0 of
+    the loopback that holds :data:`_VTEP`, by the text; and the Junos
+    parser gives back that loopback's record."""
+    wrong = []
+    named = _stated(_NAME_LINE["juniper_junos"], text)
+    if named != [_JUNOS_UNIT]:
+        wrong.append(f"vtep-source-interface lines: {named}")
+    back = get_codec("juniper_junos").parse(text)
+    if "lo0" not in _holder(back, _VTEP):
+        wrong.append(f"lo0 does not hold {_VTEP}: {_holder(back, _VTEP)}")
+    if read_back:
+        if not back.vxlan_vnis:
+            wrong.append("no VNI read back")
+        for record in back.vxlan_vnis:
+            if (record.source_interface, record.source_address) != ("lo0", _VTEP):
+                wrong.append(
+                    f"read back {record.source_interface!r} {record.source_address!r}"
+                )
+    return wrong
+
+
+class TestJunosNamesTheLoopbacksUnit:
+    """From every grammar that states a VTEP, the Junos output names the
+    unit of the loopback, not the device."""
+
+    @pytest.mark.parametrize("source", sorted({*_BY_ITS_ADDRESS, *_BY_ITS_NAME}))
+    def test_the_unit(self, source: str) -> None:
+        text = {**_BY_ITS_ADDRESS, **_BY_ITS_NAME}[source]
+        job = _job(source, text, "juniper_junos")
+        read_back = (source, "juniper_junos") not in _NO_VNI_READ_BACK
+        assert _junos_names_the_unit(job.rendered, read_back=read_back) == [], source
+        assert not [w for w in job.warnings if "VTEP" in w], source
+
+    @pytest.mark.parametrize(
+        ("name", "written"),
+        [("lo0", "lo0.0"), ("lo0.0", "lo0.0"), ("lo0.5", "lo0.5")],
+    )
+    def test_a_unit_stays_the_unit(self, name: str, written: str) -> None:
+        """A name that is already a unit is written as it is."""
+        tree = _as_the_old_parsers_read_it(source_interface=name)
+        out = get_codec("juniper_junos").render(tree)
+        assert _stated(_NAME_LINE["juniper_junos"], out) == [written]
+
+    @pytest.mark.parametrize("source", sorted({*_BY_ITS_ADDRESS, *_BY_ITS_NAME} - {"juniper_junos"}))
+    def test_the_check_sees_the_device(self, source: str) -> None:
+        """Handed the output as it was made up to 0.8.1, the check fails."""
+        text = {**_BY_ITS_ADDRESS, **_BY_ITS_NAME}[source]
+        made = _job(source, text, "juniper_junos").rendered
+        old = made.replace(
+            f"vtep-source-interface {_JUNOS_UNIT}\n", "vtep-source-interface lo0\n",
+        )
+        assert old != made, source
+        read_back = (source, "juniper_junos") not in _NO_VNI_READ_BACK
+        assert _junos_names_the_unit(old, read_back=read_back) != [], source
