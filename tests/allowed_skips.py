@@ -94,7 +94,7 @@ ALLOWED: dict[str, dict[tuple[str, str], int]] = {
         (
             "tests/unit/migration/test_port_name_universe.py",
             "no two physical ports (or two LAGs) of one name shape",
-        ): 40,
+        ): 32,
         (
             "tests/unit/migration/test_port_name_universe.py",
             "no two ports of one shape that the config calls by their hardware names: a LAG is no port of a "
