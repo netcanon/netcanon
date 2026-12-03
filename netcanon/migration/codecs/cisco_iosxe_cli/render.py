@@ -84,6 +84,7 @@ from ...canonical.intent import (
 )
 from ...limits import ticked
 from .._helpers import (
+    ONE_HOST_LINE_IOS,
     TRAP_ONLY_IOS,
     TRUNK_ALL,
     _prefix_to_mask,
@@ -93,6 +94,7 @@ from .._helpers import (
     native_vlan_stated,
     no_trap_community,
     no_vtep_source,
+    second_host_line_said,
     switchport_trunk_allowed_value,
     switchport_trunk_native_value,
     trap_only_community,
@@ -979,6 +981,11 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # that is no `snmp-server community` as a read community of its
         # own (Cisco, `snmp-server host`), open to every host: a host
         # whose community is none of the tree's is a review line too.
+        # A later host line for one address overwrites the earlier
+        # (Cisco, `snmp-server host`, Usage Guidelines), so an address
+        # is written with its first host's community, and a host of it
+        # sent another is a review line (`second_host_line_said`).
+        written: dict[str, str] = {}
         for host in s.trap_hosts:
             community = s.community_of(host)
             if splits(community):
@@ -996,6 +1003,12 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             if not s.is_a_read_community(community):
                 out.append(trap_only_community(
                     "!", f"snmp-server host {host.address}", TRAP_ONLY_IOS,
+                ))
+                continue
+            first = written.setdefault(host.address, community)
+            if first != community:
+                out.append("! " + second_host_line_said(
+                    f"snmp-server host {host.address}", ONE_HOST_LINE_IOS,
                 ))
                 continue
             out.append(

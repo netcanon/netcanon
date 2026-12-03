@@ -67,6 +67,7 @@ from .._helpers import (
     no_trap_community,
     no_vtep_source,
     one_mtu_written,
+    second_host_line_doubted,
     switchport_trunk_allowed_value,
     switchport_trunk_native_value,
     vtep_source_address_of,
@@ -319,7 +320,11 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # the community the source populated.  Where the tree holds no
         # community the host is a comment line: a community is a
         # credential, and none is invented (`no_trap_community`).
-        # Each host is sent its own community.
+        # Each host is sent its own community.  A second host of one
+        # address, sent another community, is written under a doubt line:
+        # no Arista page found says whether that line adds a receiver or
+        # replaces the first (`second_host_line_doubted`).
+        written: dict[str, set[str]] = {}
         for host in tree.snmp.trap_hosts:
             community = tree.snmp.community_of(host)
             if splits(community):
@@ -332,6 +337,12 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     "!", f"snmp-server host {host.address}",
                 ))
                 continue
+            before = written.setdefault(host.address, set())
+            if before and community not in before:
+                out.append(second_host_line_doubted(
+                    "!", f"snmp-server host {host.address}", "Arista EOS",
+                ))
+            before.add(community)
             out.append(
                 f"snmp-server host {host.address} version 2c {community}"
             )

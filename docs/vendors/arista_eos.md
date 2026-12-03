@@ -39,7 +39,12 @@ corpus yet — operator captures from EOS 4.27+ are welcome (see
   it.  A trap host is read with the community its host line names,
   and written with the community its source sends it (the tree's
   first, where the source names none for it), one the device does
-  not state included; with none, it is a `review:` line.  Up to
+  not state included; with none, it is a `review:` line.  An
+  address the source sends two communities is two host lines, the
+  second under a `review:` line that asks for a check on the
+  device: no Arista page found says whether a second host line for
+  one address adds a receiver or replaces the first.  The line does
+  not hold the job.  Up to
   0.8.1 every host was written with the tree's first community.
   Up to 0.7.7 such a host was written `public` under a review
   line, and a host line that sends SNMPv3 notifications

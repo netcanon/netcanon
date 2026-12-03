@@ -87,7 +87,9 @@ _DOUBTS = (
     # refuses it when the VLAN is saved again.
     "OPNsense's VLAN form refuses the device name",
     # A value written as it stands where no page says its place reads
-    # to the end of the line (``_one_value``).
+    # to the end of the line (``_one_value``); and a second host line
+    # for one address, sent another community, where no page says
+    # whether it adds a receiver (EOS, NX-OS, OS10).
     "check it on the device",
     # A trunk's untagged VLAN, written as the tree holds it, where the
     # vendor's pages disagree on what the switch does with it (OS10)
@@ -384,8 +386,9 @@ def _trap_hosts_of_their_own() -> CanonicalIntent:
     """Trap hosts sent the first community, another of the device's, and
     one the device does not have, and an address sent two: a target
     with one community for every trap host (RouterOS, OPNsense) cannot
-    send the second its own, nor a VyOS trap target one address two,
-    and no committed input sends two hosts two communities onto those."""
+    send the second its own, nor a VyOS trap target or an IOS-XE host
+    line one address two, and no committed input sends two hosts two
+    communities onto those."""
     return CanonicalIntent(
         hostname="s6",
         snmp=CanonicalSNMP(

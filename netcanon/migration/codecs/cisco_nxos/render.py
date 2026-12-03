@@ -55,6 +55,7 @@ from .._helpers import (
     no_vtep_source,
     one_mtu_written,
     same_vendor_version,
+    second_host_line_doubted,
     switchport_trunk_allowed_value,
     switchport_trunk_native_value,
     vtep_source_address_of,
@@ -455,7 +456,11 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
     # `snmp-server host 10.1.1.1 traps version 2c networktocode`.
     # Where the tree holds no community the host is a comment line:
     # none is invented (`no_trap_community`).
-    # Each host is sent its own community.
+    # Each host is sent its own community.  A second host of one
+    # address, sent another community, is written under a doubt line:
+    # no NX-OS page found says whether that line adds a receiver or
+    # replaces the first (`second_host_line_doubted`).
+    written: dict[str, set[str]] = {}
     for host in snmp.trap_hosts:
         community = snmp.community_of(host)
         if splits(community):
@@ -468,6 +473,12 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
                 "!", f"snmp-server host {host.address}",
             ))
             continue
+        before = written.setdefault(host.address, set())
+        if before and community not in before:
+            lines.append(second_host_line_doubted(
+                "!", f"snmp-server host {host.address}", "Cisco NX-OS",
+            ))
+        before.add(community)
         lines.append(
             f"snmp-server host {host.address} traps version 2c {community}"
         )

@@ -73,7 +73,13 @@ translatable with caveats:
   A trap host is read with the community its host line names, and
   written with the community its source sends it (the tree's first,
   where the source names none for it), one the device does not
-  state included; with none, it is a `review:` line.  Up to 0.8.1
+  state included; with none, it is a `review:` line.  An address
+  the source sends two communities is two host lines, the second
+  under a `review:` line that asks for a check on the device: no
+  OS10 page found says whether a second host line for one address
+  adds a receiver or replaces the first (Dell's OS9 guides say a
+  later line replaces the earlier, which is another OS).  The line
+  does not hold the job.  Up to 0.8.1
   every host was written with the tree's first community.  Up to 0.7.7 such a host was
   written `public` under a review line, and a `traps version 3 ...
   <user>` host was read as a v2c host -- from OS10 to OS10 it came

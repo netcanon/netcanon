@@ -74,7 +74,16 @@ timestamp if your timezone matters for an audit.
   send every trap host one community, a VyOS trap target holds one
   community for its address, and on IOS-XE CLI, FortiOS and RouterOS
   a community the device does not state would become one it answers
-  queries with.  The sanitiser redacts a host's own community as the
+  queries with.  An address the source sends two communities is
+  each target's to say: AOS-S keeps two entries for one station (as
+  HPE documents), FortiOS and Junos a record each, and both are
+  written; on IOS-XE a later host line for the same host overwrites
+  the earlier (Cisco, `snmp-server host`), so the address is written
+  once, with the first, and each other host is a `review:` line
+  (`partial`); and on EOS, NX-OS and OS10, where no vendor page found
+  says which, both lines are written, the second under a `review:`
+  line that asks for a check on the device and does not hold the
+  job.  The sanitiser redacts a host's own community as the
   community it is, and one that holds a line break is left out with
   its host.  A host's SNMPv3 user is not in the tree yet.  See
   `docs/CAPABILITIES.md` (Tier 2, `snmp`) and `SECURITY.md` ("A trap

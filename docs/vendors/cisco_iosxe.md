@@ -106,7 +106,13 @@ translatable with caveats:
   no `snmp-server community` of the tree is a `review:` line too:
   IOS makes a host line's community that is no community of the
   device one of its own (Cisco, `snmp-server host`), and any host
-  could query with it.  Up to 0.8.1 every host was written with the
+  could query with it.  An address the source sends two
+  communities is written once, with the first: "each succeeding
+  command overwrites the previous command" for the same host and
+  kind of notification (Cisco, `snmp-server host`), so two lines
+  would say two hosts of a device that keeps the last.  Each other
+  host of the address is a `review:` line, and the job is
+  `partial`.  Up to 0.8.1 every host was written with the
   tree's first community.
   Up to 0.7.7 such a host was written `public` under a review
   line, and a host line that sends SNMPv3 notifications

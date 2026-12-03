@@ -69,7 +69,12 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
   host is read with the `community` its host line names, and
   written with the community its source sends it (the tree's first,
   where the source names none for it), one the device does not
-  state included; with none, it is a `review:` line.  Up to 0.7.7
+  state included; with none, it is a `review:` line.  An address
+  the source sends two communities is two host lines: HPE documents
+  that a second community name for an address already in use makes
+  two entries for the same management station (ArubaOS-Switch 16.05
+  Management and Configuration Guide, "SNMP Trap Receivers"; up to
+  ten receivers).  Up to 0.7.7
   such a host was written `community "public"`, with nothing to say
   so, and up to 0.8.1 every host was written with the tree's first
   community.

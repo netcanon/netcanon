@@ -2658,6 +2658,69 @@ def another_trap_community_why(why: str) -> str:
     )
 
 
+#: Why a target holds ONE host line for an address: a later line for
+#: the address replaces the earlier.  Cisco's IOS SNMP Support Command
+#: Reference, ``snmp-server host``, Usage Guidelines: for the same host
+#: and kind of notification, "each succeeding command overwrites the
+#: previous command", and only the last is in effect.
+ONE_HOST_LINE_IOS = (
+    "Cisco's IOS command reference says a later snmp-server host line "
+    "for the same host and kind of notification overwrites the earlier"
+)
+
+
+def second_host_line_said(line: str, why: str) -> str:
+    """What a target that holds one host line for an address writes for
+    a second host of that address sent another community, with no
+    comment marker: the address is written with its first host's
+    community, and this host is not written.
+
+    A Cisco-style source can send one address its traps with two
+    communities (two host lines; two Junos trap groups that list it).
+    Written as two lines on a target where the second line replaces the
+    first, the output says two hosts and the device keeps one -- the
+    LAST.  Written once, it keeps the first, and this line says the
+    rest.
+
+    Args:
+        line: The target's words for the host, without a community.
+        why: Why the target holds one line for an address (one of the
+            ``ONE_HOST_LINE_*`` sentences).
+    """
+    return review_line(
+        line,
+        f"the source sends this address its traps with another SNMP "
+        f"community as well, and {why}: the address is written with the "
+        f"first; not written: this host, sent the other",
+    )
+
+
+def second_host_line_doubted(comment: str, line: str, vendor: str) -> str:
+    """The line a renderer writes above a second host line for an
+    address, sent another community, on a target where no vendor page
+    found says whether that line adds a receiver or replaces the first.
+
+    A DOUBT, not a loss (``netcanon/migration/_said.py``): both lines
+    are written, as the source holds them, and the line asks for a check
+    on the device.  It makes no warning and does not hold the job.
+
+    Args:
+        comment: The target's comment marker (``!``).
+        line: The target's words for the host, without a community.
+        vendor: The target's name, as its pages give it.
+
+    Returns:
+        ``<comment> <line> -- review: ...``, a comment on the target.
+    """
+    return (
+        f"{comment} {line} -- review: the source sends this address its "
+        f"traps with another SNMP community as well, and no {vendor} page "
+        f"found says whether a second host line for one address adds a "
+        f"receiver or replaces the first; each is written as the source "
+        f"holds it, check it on the device"
+    )
+
+
 #: Why a community a config states is not read: what restricts it.
 RESTRICTED = "restricted"
 

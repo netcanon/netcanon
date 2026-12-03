@@ -118,6 +118,7 @@ from .._helpers import (
     no_trap_community,
     one_interface_named,
     same_vendor_version,
+    second_host_line_doubted,
     switchport_trunk_allowed_value,
     trunk_list_says,
     trunk_list_written,
@@ -445,7 +446,12 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
     # tree holds no community the host is a review line: none is
     # invented (`no_trap_community`), and an OS10 host that sends its
     # traps as v3 is not made a v2c one.
-    # Each host is sent its own community.
+    # Each host is sent its own community.  A second host of one
+    # address, sent another community, is written under a doubt line:
+    # no OS10 page found says whether that line adds a receiver or
+    # replaces the first (`second_host_line_doubted`; Dell's OS9 guides
+    # say a later line replaces, which is another OS).
+    written: dict[str, set[str]] = {}
     for host in snmp.trap_hosts:
         community = snmp.community_of(host)
         if splits(community):
@@ -458,6 +464,12 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
                 "!", f"snmp-server host {host.address}",
             ))
             continue
+        before = written.setdefault(host.address, set())
+        if before and community not in before:
+            lines.append(second_host_line_doubted(
+                "!", f"snmp-server host {host.address}", "Dell OS10",
+            ))
+        before.add(community)
         lines.append(
             f"snmp-server host {host.address} traps version 2c {community}"
         )

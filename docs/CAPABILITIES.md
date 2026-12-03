@@ -189,7 +189,15 @@ lossy where vendors disagree on representation.
   one community for its address, and on IOS-XE CLI, FortiOS and
   RouterOS a community the device does not state would be made one
   it answers queries with (`/snmp/trap-host/trap-only-community` is
-  lossy).  A host with
+  lossy).  An address the source sends two communities is a host
+  each on AOS-S (as HPE documents), FortiOS and Junos; IOS-XE CLI
+  writes it once, with the first, since a later host line for the
+  same host overwrites the earlier (Cisco, `snmp-server host`), and
+  each other host is a `review:` line (`partial`); and on EOS,
+  NX-OS and OS10, where no vendor page found says whether a second
+  host line for one address adds a receiver or replaces the first,
+  both lines are written, the second under a `review:` line that
+  asks for a check on the device and does not hold the job.  A host with
   no community -- every host of a source whose every community is
   left out -- is a `review:` line on every target whose host line
   takes one (none is invented; the job is `partial` and says each
@@ -370,7 +378,7 @@ place for is a row of the sections not translated (see
 | `/access-list/{extended,standard,ipv6}` | Unsupported | Tier 3 — auto-translating ACL semantics across vendors risks shipping subtly-permissive rules. |
 | `/snmp/v3-user/auth-passphrase` | Lossy | `snmp-server user <n> <grp> v3 auth <proto> <value>` takes the operator's passphrase and IOS-XE derives the localised USM key from it, so a value that is already another agent's key cannot be re-derived: the render refuses it (review comment, no `snmp-server user` line) rather than deriving a key from a key.  A source passphrase is portable and is emitted unchanged.  The optional `encrypted` keyword (`v3 encrypted auth …`, per the Cisco command reference) IS parsed: it marks the value as the stored, already-derived key, and it is re-emitted behind the same keyword so the device does not re-derive it. |
 | `/snmp/v3-user/priv-passphrase` | Lossy | Same as the auth key — refused with the user unless it is a portable passphrase or came from IOS-XE itself. |
-| `/snmp/trap-host/trap-only-community` | Lossy | A trap host whose community is none of the device's: IOS inserts a host line's community that is no `snmp-server community` as a community of its own (Cisco, `snmp-server host`), which any host could query with, so the host is a `!` comment line with `review:`, not written, and the job is `partial`.  A host sent one of the device's communities is an `snmp-server host <address> version 2c <community>` line. |
+| `/snmp/trap-host/trap-only-community` | Lossy | A trap host whose community is none of the device's: IOS inserts a host line's community that is no `snmp-server community` as a community of its own (Cisco, `snmp-server host`), which any host could query with, so the host is a `!` comment line with `review:`, not written, and the job is `partial`.  A host sent one of the device's communities is an `snmp-server host <address> version 2c <community>` line.  An address the source sends two communities is one such line, with the first: a later host line for the same host and kind of notification overwrites the earlier (the same page), so each other host of the address is a `!` comment line with `review:`, and the job is `partial`. |
 | `/firewall` | Unsupported | Zone-based firewall (zone-pair / policy-map type inspect) is Tier 3. |
 | `/interfaces/interface/dot1q-native` | Supported | `encapsulation dot1Q N native` -- the sub-interface that takes the untagged frames of its port -- is read and written, and reaches Junos as `native-vlan-id N` with `flexible-vlan-tagging`.  What such a sub-interface sends untagged is not established.  A second one on a port (a device prints none: "only one subinterface can have the encapsulation as native") is written without `native`, with a row.  Every other target reports `/interfaces/interface/dot1q-native` unsupported, and the job is `partial`. |
 | `/nat` | Unsupported | NAT is Tier 3 — semantics are tightly coupled to interface zone designations. |
