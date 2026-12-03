@@ -565,6 +565,16 @@ that ends in a form feed or the like, is refused (see
 [`vendors/fortigate.md`](vendors/fortigate.md) § "A quoted value of
 several lines").  Such a value reaches every target on one line (§ C1).
 
+An entry ends at its `next`, and a block at its `end`, which ends
+the entry open in the block as well and keeps it, as FortiOS's own
+description of the command says.  A text that stops inside a block --
+a paste cut short, or a block whose `end` was lost -- is refused, in
+words that name the line of the block at the top that is open, as is
+an `edit` inside an entry that no `next` has ended (see
+[`vendors/fortigate.md`](vendors/fortigate.md) § "Where a block
+ends").  Until 2026-12-03 an entry left open at the end of the text was
+dropped, and an entry an `end` closed was dropped, with nothing said.
+
 The resolvers are read from and written to the four slots of
 `config system dns`, two a family: `set primary` and `set
 secondary` take an IPv4 address, `set ip6-primary` and `set
@@ -1191,12 +1201,17 @@ and true of the same sentence — they are not in the output:
   is that pattern's row (`config vpn ipsec`); one row a path, and
   past the bound one row counts the blocks not listed.  A statement
   in no block -- a `set` or an `edit` before the first `config` or
-  after an `end`, a statement of a block whose path begins with a
-  word no FortiOS configuration is seen to begin one with, or of a
-  block the parser ends at a `next` with no `edit` open -- is
+  after an `end`, or a statement of a block whose path begins with a
+  word no FortiOS configuration is seen to begin one with -- is
   counted in one row, `<n> statements in no config block this parser
   knows (the first is line <k>)`, which shows none of its text and
-  is no sign that the text was a config.  A table or a setting inside
+  is no sign that the text was a config.  A `next` with no entry open
+  where it stands, or an `end` with no block open, closes nothing: it
+  is counted in a row of the same kind, `<n> next or end lines that
+  close nothing open (the first is line <k>)`, and the lines after it
+  are read where they stand.  Until 2026-12-03 such a `next` ended
+  the entry of the block it was in, and every entry after it in the
+  table was a statement in no block.  A table or a setting inside
   a block the parser reads that its reader does not take has no row
   of this kind.  Until 2026-12-03 only the detector's blocks had a
   row: every other block was in no output and no row, and a statement

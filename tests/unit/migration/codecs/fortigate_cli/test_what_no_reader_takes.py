@@ -307,13 +307,13 @@ def test_a_row_shows_no_value() -> None:
     assert not [row for row in rows if "fake" in row.lower() or "lorem" in row], rows
 
 
-def test_a_next_with_no_edit_open_ends_the_block_unread() -> None:
-    """This parser ends the block at the top at a ``next`` with no
-    ``edit`` open, and gives that block to no reader (what FortiOS makes
-    of such a line is not established): its statements are counted, and
-    the interface in it is in no tree.  Up to this change it was
-    dropped with nothing said.  The check's reader ends a block at its
-    ``end`` alone, so this text is not handed to the check."""
+def test_a_next_with_no_edit_open_closes_nothing() -> None:
+    """A ``next`` in a block with no ``edit`` open in it closes nothing:
+    it is counted where it is, and the block is read to its ``end``
+    (``test_where_a_block_ends``).  Up to that change the block was
+    ended there and given to no reader, the interface in it in no tree.
+    The check's reader does not count such a line, so this text is not
+    handed to the check."""
     text = "\n".join((
         "config system interface",
         '    edit "port1"',
@@ -325,8 +325,10 @@ def test_a_next_with_no_edit_open_ends_the_block_unread() -> None:
         "",
     ))
     tree = get_codec("fortigate_cli").parse(text)
-    assert tree.interfaces == []
-    assert tree.dropped_tier3_sections == [MANY_UNKNOWN.format(count=4, first=1)]
+    assert [iface.name for iface in tree.interfaces] == ["port1"]
+    assert tree.dropped_tier3_sections == [
+        "a next or end line that closes nothing open (line 5)",
+    ]
 
 
 def test_an_edit_in_no_block_takes_no_block_after_it() -> None:

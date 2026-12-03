@@ -449,6 +449,43 @@ break as a space, and the job says where
 ([`../CAPABILITIES.md`](../CAPABILITIES.md) § C1).  A FortiGate target
 loses the layout too.
 
+## Where a block ends
+
+FortiOS ends an entry of a table (`edit`) with `next`, and a block
+(`config`) with `end`.  Fortinet's Administration Guide ("Command
+syntax") says that `next` saves the entry and goes back to the table,
+and that `end` saves the entry and the table and leaves it.  A
+FortiGate prints every block ended, and the parser reads a text so:
+
+- an `end` with an entry open ends the entry and the block, and the
+  entry is kept;
+- a `next` with no entry open where it stands -- inside an interface's
+  `config ipv6`, which `end` ends -- or an `end` with no block open
+  closes nothing.  It is counted in one row of the migrate page's
+  Tier-3 banner, `<n> next or end lines that close nothing open (the
+  first is line <k>)`, which shows none of the text, and the lines
+  after it are read where they stand.  Like the row of the statements
+  in no block, it is no sign that the text was a config.
+
+Refused, in words that name a line and quote nothing of the text:
+
+- **a text that stops inside a block** -- a paste cut short, or a block
+  whose `end` was lost, so that every block after it was read into the
+  one left open.  The sentence names the line of the block at the top
+  that is open.  What the block holds after the last line given cannot
+  be told, nor whether the FortiGate would keep an entry the text
+  leaves open: Fortinet's pages say what `next`, `end` and `abort` do,
+  and nothing of a text that stops before them;
+- **an `edit` inside an entry that no `next` has ended** -- FortiOS
+  opens a table inside an entry with `config`, so the text lost a
+  line, and which entry the lines after it belong to cannot be told.
+
+Up to 2026-12-03 an entry open at the end of the text was dropped, and
+so was an entry an `end` closed, with nothing said; and a stray `next`
+dropped the block it was in and ended the entry around it, so the
+entry's `config ipv6` was lost and every entry after it in the table
+was a statement in no block.
+
 ## Common gotchas
 
 - **A zone goes to FortiOS by its name, which FortiOS takes from

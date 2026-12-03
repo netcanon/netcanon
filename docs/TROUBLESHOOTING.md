@@ -1777,6 +1777,21 @@ missing](#detection-proposes-a-device-and-says-ports-are-missing)).
   Read as it stands, the rest of the config would be the value's text.
   Paste the configuration whole, as the FortiGate prints it (a backup
   file, or the output of `show`).
+- **`fortigate_cli: line <n> opens a block that no later line ends
+  ...`** -- the text stops inside the block that line opens: it was cut
+  short, or the `end` of that block was lost, and every block after it
+  was read into it.  What the block holds after the last line given,
+  and whether the FortiGate would keep an entry the text leaves open,
+  cannot be told.  Paste the configuration whole, each block ended by
+  its `end`.  Until 2026-12-03 such a text was read with the open entry
+  dropped, and the job said nothing of it.
+- **``fortigate_cli: line <n> opens an entry (`edit`) inside an entry
+  that no `next` has ended ...``** -- FortiOS ends each entry with
+  `next` and opens a table inside an entry with `config`, so a line was
+  lost before line `<n>`, and which entry the lines after it belong to
+  cannot be told.  Paste the configuration whole.
+
+  See [`vendors/fortigate.md`](vendors/fortigate.md#where-a-block-ends).
 - **`fortigate_cli: line <n> is a line of a banner, or of another
   block of text, and ends in a character ...`** -- a line of a quoted
   value ends in a form feed, a vertical tab, a carriage return on its

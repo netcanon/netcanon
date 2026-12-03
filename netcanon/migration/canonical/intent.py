@@ -1189,7 +1189,8 @@ class CanonicalIntent(BaseModel):
             puts a parser's rows after the detector's, each once --
             the Junos codec puts them before it.  The row that counts
             lines of no command the parser knows, FortiOS
-            statements in no config block, VyOS lines in no
+            statements in no config block or ``next`` and ``end``
+            lines that close nothing, VyOS lines in no
             configuration node or Junos lines in no hierarchy level,
             is no sign that the text was a
             config, and is told apart with ``is_no_command_row``.

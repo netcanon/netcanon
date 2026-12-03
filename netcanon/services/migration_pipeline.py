@@ -221,7 +221,9 @@ def _input_not_recognized(raw_text: str, tree: Any, job: MigrationJob) -> bool:
         the OS10, EOS, NX-OS, AOS-CX, IOS XR, AOS-S and IOS-XE CLI
         parsers', the RouterOS parser's for lines in no menu, the
         FortiOS parser's for statements in no config block, made by
-        ``_tier3_detection.no_block_row``, the VyOS parser's for
+        ``_tier3_detection.no_block_row``, and for ``next`` and ``end``
+        lines that close nothing, made by
+        ``_tier3_detection.closes_nothing_row``, the VyOS parser's for
         lines in no configuration node, made by
         ``_tier3_detection.no_node_row``, and the Junos parser's for
         lines in no hierarchy level, made by

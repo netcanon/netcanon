@@ -228,6 +228,28 @@ timestamp if your timezone matters for an audit.
   `<vip>` that is not CARP or VRRP, an `<authserver>` that is not
   RADIUS) has no row.
 
+- **A FortiOS text that stops inside a block is refused in words, and
+  a stray `next` loses nothing.**  The parser read a block's entries
+  by a stack of what was open, and three lines lost what was in it:
+  a text that stopped inside an entry -- a paste cut short -- was read
+  with that entry dropped; an `end` with an entry open closed the
+  block and dropped the entry, where FortiOS's own description of
+  `end` says it saves the entry and the table; and a `next` with no
+  entry open where it stood (inside an interface's `config ipv6`,
+  which `end` ends) dropped that block and ended the entry around it,
+  so every entry after it in the table was a statement in no block.
+  Each of them in a job that said what the rest of the text said.  An
+  `end` now keeps the entry it closes.  A `next` or an `end` that
+  closes nothing is counted where it is, in one row of the Tier-3
+  banner that shows none of the text and is no sign that the text was
+  a config, and the lines after it are read where they stand.  A text
+  that stops inside a block is refused, in a sentence that names the
+  line of the block at the top that is open and quotes nothing of the
+  text, and so is an `edit` inside an entry that no `next` has ended:
+  the text lost a line, and which entry the lines after it belong to
+  cannot be told.  No committed FortiOS input changes: each prints
+  every block ended.
+
 - **AOS-CX keeps the VLANs of a port under a name it cannot read.**
   As a target, AOS-CX wrote a port's `vlan access` / `vlan trunk`
   lines only where the port's name read as an AOS-CX port or LAG.  A

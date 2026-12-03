@@ -68,7 +68,9 @@ Public functions:
       blocks at the top of a text that no reader of its parser takes,
       each ``config`` and the block's path, and the row that counts the
       statements in no block the parser knows (:func:`no_block_row`,
-      which :func:`is_no_command_row` tells from the others too).
+      which :func:`is_no_command_row` tells from the others too), and
+      the one that counts the ``next`` and ``end`` lines that close
+      nothing (:func:`closes_nothing_row`, which it knows as well).
     * :func:`unread_node_rows` — the rows for the VyOS configuration
       nodes in the top two levels of a text that no reader of its
       parser takes, each a node's path, and the row that counts the
@@ -595,6 +597,22 @@ def no_block_row(count: int, first: int) -> str:
     )
 
 
+def closes_nothing_row(count: int, first: int) -> str:
+    """The row that counts the *count* ``next`` and ``end`` lines of a
+    FortiOS text that close nothing -- a ``next`` with no entry open in
+    the innermost block, an ``end`` with no block open -- the first of
+    them line *first*.  The parser reads on past such a line as if it
+    were not there; what FortiOS makes of one is not established, so it
+    is said.  It shows nothing else of the text, and is no sign that the
+    text was a config (:func:`is_no_command_row`)."""
+    if count == 1:
+        return f"a next or end line that closes nothing open (line {first})"
+    return (
+        f"{count} next or end lines that close nothing open "
+        f"(the first is line {first})"
+    )
+
+
 def no_node_row(count: int, first: int) -> str:
     """The row that counts the *count* lines of a VyOS text that are in
     no configuration node its parser knows -- a line at the top that
@@ -629,17 +647,21 @@ def no_level_row(count: int, first: int) -> str:
 
 
 _NO_COMMAND_ROW = re.compile(
-    r"(?:(?:a line|[1-9][0-9]* lines) in column 0 that begins? with no command"
+    r"(?:(?:(?:a line|[1-9][0-9]* lines) in column 0 that begins? with no command"
     r"|(?:a statement|[1-9][0-9]* statements) in no config block"
     r"|(?:a line|[1-9][0-9]* lines) in no configuration node"
     r"|(?:a line|[1-9][0-9]* lines) in no hierarchy level)"
-    r" this parser knows \((?:the first is )?line [1-9][0-9]*\)\Z"
+    r" this parser knows"
+    r"|(?:a next or end line that closes|[1-9][0-9]* next or end lines that close)"
+    r" nothing open)"
+    r" \((?:the first is )?line [1-9][0-9]*\)\Z"
 )
 
 
 def is_no_command_row(label: str) -> bool:
     """Whether *label* is a row made by :func:`no_command_row`,
-    :func:`no_block_row`, :func:`no_node_row` or :func:`no_level_row`.
+    :func:`no_block_row`, :func:`closes_nothing_row`,
+    :func:`no_node_row` or :func:`no_level_row`.
 
     A reader of ``dropped_tier3_sections`` that takes a row for a sign
     that the parser recognised something has to ask this, as it asks
@@ -894,6 +916,7 @@ def unread_menu_rows(
 
 def unread_block_rows(
     paths: Iterable[Sequence[str]], *, in_no_block: int, first_in_no_block: int,
+    closing_nothing: int = 0, first_closing_nothing: int = 0,
 ) -> list[str]:
     """The rows of ``dropped_tier3_sections`` for the FortiOS ``config``
     blocks at the top of a text whose paths are *paths* -- each a block
@@ -914,13 +937,19 @@ def unread_block_rows(
     the top of a path) are counted in one row with nothing of their
     text (:func:`no_block_row`), which is no sign that the text was a
     config.  Not reached: a block or a setting inside a block a reader
-    takes that the reader does not take.
+    takes that the reader does not take.  Last, the *closing_nothing*
+    ``next`` and ``end`` lines that close nothing, the first of them
+    line *first_closing_nothing*, are counted in a row of their own
+    (:func:`closes_nothing_row`).
     """
-    return _unread_rows(
+    rows = _unread_rows(
         ("config " + " ".join(path) for path in paths),
         _FORTIOS_TIER3_HEADERS, "config blocks", no_block_row,
         in_none=in_no_block, first_in_none=first_in_no_block,
     )
+    if closing_nothing:
+        rows.append(closes_nothing_row(closing_nothing, first_closing_nothing))
+    return rows
 
 
 def _unread_rows(

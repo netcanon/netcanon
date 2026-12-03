@@ -402,6 +402,55 @@ class _Blocks(NamedTuple):
     #: the line the first of them begins on (0 where there is none).
     in_no_block: int
     first_in_no_block: int
+    #: How many ``next`` and ``end`` lines close nothing, and the number
+    #: of the first of them (0 where there is none).
+    closing_nothing: int = 0
+    first_closing_nothing: int = 0
+
+
+#: Said of a text that stops inside a block.  It quotes nothing of the
+#: text: a parse failure is logged.
+UNENDED_BLOCK_MESSAGE = (
+    "fortigate_cli: line {line} opens a block that no later line ends, "
+    "so the text stops inside it: what the block holds after the last "
+    "line given, and whether the FortiGate would keep an entry the text "
+    "leaves open, cannot be told.  Paste the configuration whole, as the "
+    "FortiGate prints it (a backup file, or the output of `show`), each "
+    "block ended by its `end`."
+)
+
+
+#: Said of an entry opened inside another entry.  It quotes nothing of
+#: the text: a parse failure is logged.
+ENTRY_IN_AN_ENTRY_MESSAGE = (
+    "fortigate_cli: line {line} opens an entry (`edit`) inside an entry "
+    "that no `next` has ended.  FortiOS ends each entry with `next`, and "
+    "opens a table inside an entry with `config`, so the text lost a "
+    "line, and which entry the lines after it belong to cannot be told.  "
+    "Paste the configuration whole, as the FortiGate prints it (a backup "
+    "file, or the output of `show`)."
+)
+
+
+def _close(stack: list[_ConfigBlock | _EditBlock], blocks: list[_ConfigBlock]) -> None:
+    """Close the container at the top of *stack*: an entry goes to the
+    ``edits`` of its block, a block to the ``sub_blocks`` of what holds
+    it, or to *blocks* where it is at the top.
+
+    Under an entry there is always a block: an ``edit`` is opened only
+    with a block open, and never with an entry innermost
+    (:data:`ENTRY_IN_AN_ENTRY_MESSAGE`).
+    """
+    top = stack.pop()
+    parent = stack[-1] if stack else None
+    if isinstance(top, _EditBlock):
+        if isinstance(parent, _ConfigBlock):
+            parent.edits.append(top)
+    elif parent is not None:
+        # Both _EditBlock and _ConfigBlock have ``sub_blocks``.
+        parent.sub_blocks.append(top)
+    else:
+        blocks.append(top)
 
 
 def _read_blocks(raw: str) -> _Blocks:
@@ -412,15 +461,32 @@ def _read_blocks(raw: str) -> _Blocks:
     enclosing :class:`_EditBlock.sub_blocks`; otherwise they become
     new top-level entries.
 
+    ``next`` ends the entry (``edit``) that is open; ``end`` ends the
+    block that is open, and the entry open in it, which it keeps, as
+    FortiOS's own description of the command says.  A ``next`` with a
+    block innermost -- no entry open in it -- and an ``end`` with
+    nothing open close nothing: they are counted where they are, and
+    the entries after them are read.  What FortiOS makes of such a line
+    is not established; read as the end of the entry beneath, a stray
+    ``next`` lost every entry after it in its table.
+
     A statement at the top that opens no block -- an ``edit``, a
-    ``set``, any other line; a comment, an empty line and a stray
-    ``end`` or ``next`` apart -- is in no block and is counted, and so
-    is every statement of a block at the top that a ``next`` ends with
-    no ``edit`` open, which no reader is given.  An ``edit`` at the top
-    opens nothing: had it been kept open, each block after it would have
-    been taken into it, out of every reader's reach.  So an ``edit`` is
-    only ever open inside a block, and the stack is empty exactly when
-    no block is open.
+    ``set``, any other line; a comment and an empty line apart -- is in
+    no block and is counted.  An ``edit`` at the top opens nothing: had
+    it been kept open, each block after it would have been taken into
+    it, out of every reader's reach.  So an ``edit`` is only ever open
+    inside a block, and the stack is empty exactly when no block is
+    open.
+
+    Raises:
+        ParseError: The text stops inside a block
+            (:data:`UNENDED_BLOCK_MESSAGE`, naming the line of the block
+            at the top that is open).  A FortiGate prints every block
+            ended, so such a text was cut short, or lost an ``end``,
+            and every block after the lost one was read into it.  Or an
+            ``edit`` comes with an entry innermost
+            (:data:`ENTRY_IN_AN_ENTRY_MESSAGE`): the text lost a
+            ``next``.
     """
     blocks: list[_ConfigBlock] = []
 
@@ -432,6 +498,8 @@ def _read_blocks(raw: str) -> _Blocks:
     outermost = _ConfigBlock("")
     in_no_block = 0
     first_in_no_block = 0
+    closing_nothing = 0
+    first_closing_nothing = 0
 
     for number, raw_line in _numbered_statements(raw):
         line = raw_line.strip()
@@ -439,38 +507,18 @@ def _read_blocks(raw: str) -> _Blocks:
             continue
 
         # Stanza terminators.
-        if line == "end":
-            # Pop everything up to and including the innermost
-            # ``_ConfigBlock``.  Spurious extra ``end`` tokens are
-            # tolerated silently — real FortiOS exports are
-            # well-formed, but misbehaved-input resilience is cheap.
-            while stack:
-                top = stack.pop()
-                if isinstance(top, _ConfigBlock):
-                    if not stack:
-                        blocks.append(top)
-                    else:
-                        parent = stack[-1]
-                        # Nested config attaches to whichever enclosing
-                        # container has a ``sub_blocks`` list — both
-                        # _EditBlock and _ConfigBlock do.
-                        parent.sub_blocks.append(top)
-                    break
+        if line == "end" and stack:
+            # The entry open in the block, then the block.
+            if isinstance(stack[-1], _EditBlock):
+                _close(stack, blocks)
+            _close(stack, blocks)
             continue
-        if line == "next":
-            # Pop the innermost ``_EditBlock``, re-attach to its
-            # enclosing ``_ConfigBlock``.
-            while stack:
-                top = stack.pop()
-                if isinstance(top, _EditBlock):
-                    if stack and isinstance(stack[-1], _ConfigBlock):
-                        stack[-1].edits.append(top)
-                    break
-                if not stack:
-                    # The block at the top, ended with no ``edit`` open:
-                    # no reader is given it.
-                    in_no_block += top.statements
-                    first_in_no_block = min(first_in_no_block or top.line, top.line)
+        if line == "next" and stack and isinstance(stack[-1], _EditBlock):
+            _close(stack, blocks)
+            continue
+        if line in ("end", "next"):
+            closing_nothing += 1
+            first_closing_nothing = first_closing_nothing or number
             continue
 
         cm = _CONFIG_HEADER_RE.match(line)
@@ -491,6 +539,11 @@ def _read_blocks(raw: str) -> _Blocks:
 
         em = _EDIT_HEADER_RE.match(line)
         if em:
+            if isinstance(stack[-1], _EditBlock):
+                raise ParseError(
+                    ENTRY_IN_AN_ENTRY_MESSAGE.format(line=number),
+                    path=f"line {number}", snippet="",
+                )
             edit_id = _edit_id(em.group(1))
             stack.append(_EditBlock(edit_id=edit_id))
             continue
@@ -501,13 +554,14 @@ def _read_blocks(raw: str) -> _Blocks:
             tokens = _tokenize_set(sm.group(2))
             stack[-1].settings[key] = tokens
 
-    # Any unclosed containers at EOF — best-effort rescue.
-    while stack:
-        top = stack.pop()
-        if isinstance(top, _ConfigBlock) and not stack:
-            blocks.append(top)
-
-    return _Blocks(blocks, in_no_block, first_in_no_block)
+    if stack:
+        raise ParseError(
+            UNENDED_BLOCK_MESSAGE.format(line=outermost.line),
+            path=f"line {outermost.line}", snippet="",
+        )
+    return _Blocks(
+        blocks, in_no_block, first_in_no_block, closing_nothing, first_closing_nothing,
+    )
 
 
 def _header_path(header: re.Match[str]) -> str:
@@ -1773,7 +1827,11 @@ def _unread_block_rows(read: _Blocks) -> list[str]:
             first = min(first or block.line, block.line)
             continue
         paths.append(words)
-    return unread_block_rows(paths, in_no_block=count, first_in_no_block=first)
+    return unread_block_rows(
+        paths, in_no_block=count, first_in_no_block=first,
+        closing_nothing=read.closing_nothing,
+        first_closing_nothing=read.first_closing_nothing,
+    )
 
 
 def parse_intent(raw: str) -> CanonicalIntent:
@@ -1788,9 +1846,11 @@ def parse_intent(raw: str) -> CanonicalIntent:
 
     Raises:
         ParseError: On empty input, input that looks like a different
-            format (XML / JSON), a quoted value no line ends, or the
-            configuration of a FortiGate with VDOMs
-            (:data:`VDOMS_MESSAGE`).
+            format (XML / JSON), a quoted value no line ends, a text
+            that stops inside a block (:data:`UNENDED_BLOCK_MESSAGE`)
+            or opens an entry inside an entry
+            (:data:`ENTRY_IN_AN_ENTRY_MESSAGE`), or the configuration
+            of a FortiGate with VDOMs (:data:`VDOMS_MESSAGE`).
     """
     if not raw.strip():
         raise ParseError(
