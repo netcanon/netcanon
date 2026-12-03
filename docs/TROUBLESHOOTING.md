@@ -1713,6 +1713,16 @@ the text, nor the delimiter (which is yours).
   device's printout cannot say where such a banner ends.  Change the
   banner on the device so that its text does not hold its end, or
   remove the banner's lines from the text you paste.
+- **`cisco_iosxe_cli: line <n> opens an Auto Smartports macro ...`**
+  -- the line is `macro auto execute <trigger>` with a body in braces:
+  a shell function the switch runs when the trigger fires, which is
+  not configuration in force.  How a switch prints that body is not
+  established, and a function can hold braces of its own, so where it
+  ends cannot be told; read as lines of the config, an account line in
+  it would be an account on the target.  A macro is not translated:
+  remove its lines from the paste (this line, its body and the line of
+  its closing brace).  `macro auto execute` with `builtin` or `remote`
+  has no body, and is not refused.
 - **`cisco_iosxr: line <n> names a banner that IOS XR does not
   print`** -- a line in column 0 begins `banner` (or `aaa banner`) and
   is not `banner` with one of its six types and a delimiter, or `aaa

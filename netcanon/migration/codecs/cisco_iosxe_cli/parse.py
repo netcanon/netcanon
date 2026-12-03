@@ -752,6 +752,35 @@ _OPENS_A_DELIMITED_BODY_RE = re.compile(
 #: (Cisco documents ``macro name`` for the Catalyst switches of IOS;
 #: that IOS-XE prints it the same way is inferred.)
 _OPENS_A_MACRO_RE = re.compile(r"^macro[ \t]+name[ \t]+[^ \t]", re.IGNORECASE)
+#: ``crypto isakmp client configuration group <name>`` in column 0 opens
+#: an Easy VPN server's group, which ends at the next line that begins
+#: in column 0.  An indented ``banner`` in it opens a body written
+#: between two delimiters, as the global ``banner`` does: Cisco's Easy
+#: VPN configuration guide gives ``banner c banner-text c``, typed in
+#: ISAKMP group configuration mode.  No Cisco page shows it printed;
+#: that a device prints ``^C`` round its text, as it does round every
+#: global banner's, is inferred, and the body is read as a global
+#: banner's is either way -- to the next occurrence of the delimiter
+#: after ``banner``, the two characters ``^C`` as one.  In the group,
+#: ``text`` and ``title`` after ``banner`` are no web authentication
+#: words: the first character is the delimiter, as the device takes a
+#: typed one.  A group's ``banner`` whose indentation was lost is a
+#: column-0 ``banner``, read the same way.
+_OPENS_A_GROUP_RE = re.compile(
+    r"^crypto[ \t]+isakmp[ \t]+client[ \t]+configuration[ \t]+group[ \t]+[^ \t]",
+    re.IGNORECASE,
+)
+_OPENS_A_GROUP_BANNER_RE = re.compile(r"^[ \t]+banner[ \t]+(?=[^ \t])", re.IGNORECASE)
+#: ``macro auto execute <trigger>`` in column 0 with a brace on its line
+#: opens an Auto Smartports macro whose body is a shell function written
+#: between braces, run when the trigger fires (Cisco: ``macro auto
+#: execute event_trigger {function body}``).  No printed form of it was
+#: found, and a function can hold braces of its own (``${VAR}``), so
+#: where its body ends -- and so where the configuration goes on --
+#: cannot be told: such a line is refused (:data:`AUTO_MACRO_MESSAGE`).
+#: The forms with no body (``builtin``, ``remote``) hold no brace, and
+#: open nothing.
+_OPENS_AN_AUTO_MACRO_RE = re.compile(r"^macro[ \t]+auto[ \t]+execute[ \t]", re.IGNORECASE)
 
 #: The delimiter IOS prints for every ``banner`` and ``aaa
 #: authentication`` text, whatever was typed: the two characters ``^``
@@ -799,6 +828,18 @@ ORPHAN_MESSAGE = (
     "the banner on the device so that its text does not hold those "
     "characters, or remove the banner's lines from the text you paste."
 )
+#: Said of a line that opens an Auto Smartports macro with a body
+#: (:data:`_OPENS_AN_AUTO_MACRO_RE`).  It quotes nothing of the text.
+AUTO_MACRO_MESSAGE = (
+    "cisco_iosxe_cli: line {line} opens an Auto Smartports macro, "
+    "`macro auto execute` with a body in braces: a shell function that "
+    "runs when its event fires, and is not configuration in force.  How "
+    "a device prints that body, and so where it ends, is not "
+    "established, and read as lines of the config a line of it would "
+    "be configuration on the target.  Paste the output of `show "
+    "running-config` with the macro's lines removed: this line, the "
+    "lines of its body and the line of its closing brace."
+)
 
 #: Said of a text with no indentation whose stanzas have their bodies
 #: at the left margin (:func:`_refuse_a_flat_text`).  It quotes
@@ -829,12 +870,23 @@ def _openers() -> Callable[[str, int], Body | None]:
     :data:`_DEVICE_DELIMITERS` opened, and refuses a later line outside
     every body that holds that delimiter (:data:`ORPHAN_MESSAGE`).  Not
     seen so: a stored text whose part after its own ``^C`` opens another
-    body, which then takes the ``^C`` the device wrote for its end.
+    body, which then takes the ``^C`` the device wrote for its end.  It
+    remembers too whether the lines are in an Easy VPN group
+    (:data:`_OPENS_A_GROUP_RE`), whose indented ``banner`` opens a body;
+    and it refuses a line that opens an Auto Smartports macro with a
+    body (:data:`AUTO_MACRO_MESSAGE`).
     """
     opened: dict[str, int] = {}
+    in_group = False
 
     def opens(text: str, number: int) -> Body | None:
-        match = _OPENS_A_DELIMITED_BODY_RE.match(text)
+        nonlocal in_group
+        # A line in column 0 ends a group, or opens one.
+        if text[:1] not in ("", " ", "\t"):
+            in_group = _OPENS_A_GROUP_RE.match(text) is not None
+        match = _OPENS_A_GROUP_BANNER_RE.match(text) if in_group else None
+        if match is None:
+            match = _OPENS_A_DELIMITED_BODY_RE.match(text)
         if match is not None:
             rest = text[match.end():]
             delimiter = _PRINTED_DELIMITER if rest.startswith(_PRINTED_DELIMITER) else rest[0]
@@ -844,6 +896,11 @@ def _openers() -> Callable[[str, int], Body | None]:
             return Body(ends_anywhere(delimiter), ended=delimiter in rest[len(delimiter):])
         if _OPENS_A_MACRO_RE.match(text):
             return Body(_is_the_macros_end)
+        if _OPENS_AN_AUTO_MACRO_RE.match(text) and "{" in text:
+            raise ParseError(
+                AUTO_MACRO_MESSAGE.format(line=number),
+                path=f"line {number}", snippet="",
+            )
         for delimiter, at in opened.items():
             if delimiter in text:
                 raise ParseError(
@@ -865,21 +922,24 @@ def without_banner_bodies(raw: str) -> str:
     that opens it, in the middle of a later line, or at its start.  The
     delimiter is the first character after the keyword that is not
     white space, compared by case; the two characters ``^C`` are one
-    (:data:`_PRINTED_DELIMITER`).  A macro (:data:`_OPENS_A_MACRO_RE`)
-    ends at a line that is ``@``.  Not handled: ``crypto pki
-    certificate chain`` (its body is hexadecimal words and ``quit``,
-    indented, which no reader takes), ``macro auto execute`` (no printed
-    form of it was found), and an Easy VPN group's ``banner`` under
-    ``crypto isakmp client configuration group`` (no Cisco page that
-    shows it was found).
+    (:data:`_PRINTED_DELIMITER`).  An Easy VPN group's ``banner``, indented
+    under ``crypto isakmp client configuration group``
+    (:data:`_OPENS_A_GROUP_BANNER_RE`), is read the same way; its printed
+    form is inferred.  A macro (:data:`_OPENS_A_MACRO_RE`) ends at a line
+    that is ``@``.  An Auto Smartports macro with a body (``macro auto
+    execute``, :data:`_OPENS_AN_AUTO_MACRO_RE`) is refused: where it
+    ends cannot be told.  Not handled: ``crypto pki certificate chain``
+    (its body is hexadecimal words and ``quit``, indented, which no
+    reader takes).
 
     Raises:
         ParseError: A body has no end before the end of the text; a
-            line of one ends in another character than a line feed; or
-            a line outside every body holds what a device writes round
+            line of one ends in another character than a line feed; a
+            line outside every body holds what a device writes round
             a banner's text, after a banner it opened
-            (:data:`ORPHAN_MESSAGE`).  Each message names the line and
-            quotes nothing of the text.
+            (:data:`ORPHAN_MESSAGE`); or a line opens an Auto Smartports
+            macro with a body (:data:`AUTO_MACRO_MESSAGE`).  Each
+            message names the line and quotes nothing of the text.
     """
     return without_text_bodies(raw, _openers(), UNENDED_BODY_MESSAGE, codec="cisco_iosxe_cli")
 

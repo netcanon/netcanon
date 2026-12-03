@@ -430,7 +430,17 @@ came.
   `refuse-message`, and a web authentication parameter map's `banner
   text` and `banner title` -- the device prints them indented, and in a
   text whose indentation was lost `text` and `title` after `banner` are
-  still those words, never a delimiter.  A keyword with nothing after
+  still those words, never a delimiter.  Indented under an Easy VPN
+  server's `crypto isakmp client configuration group <name>`, up to the
+  next line in column 0: the group's `banner`.  Cisco's Easy VPN
+  configuration guide gives `banner c banner-text c` in ISAKMP group
+  configuration mode and shows it typed only; that a device prints it
+  with `^C` round its text, as it prints every global banner, is
+  inferred, and it is read as a global banner is either way.  In the
+  group the first character after `banner` is the delimiter, as the
+  device takes a typed one, even where the word is `text` or `title`;
+  and a group banner whose indentation was lost is a column-0 `banner`,
+  read the same way.  A keyword with nothing after
   it (`banner motd`, a bare `vacant-message`) opens nothing, nor does a
   `no` form, nor `exec-banner` / `motd-banner`.  (Cisco's configuration
   guides for the syntax, the end and most types: "one or more blank
@@ -498,7 +508,17 @@ came.
     the text is left on a later line.  Read as it stands, the lines
     between were configuration: an account line in such a text was an
     account on the target.  Change the banner on the device so its text
-    does not hold `^C`, or remove the banner's lines from the paste.
+    does not hold `^C`, or remove the banner's lines from the paste;
+  - a line in column 0 that opens an Auto Smartports macro with a body,
+    `macro auto execute <trigger>` with a brace on its line (`opens an
+    Auto Smartports macro ...`).  The body is a shell function written
+    between braces (Cisco shows it typed, ended by `}`), which runs when
+    its event fires and is not configuration in force.  No printed form
+    of it was found, and a function can hold braces of its own
+    (`${VAR}`), so where it ends cannot be told: read as lines of the
+    config, an account line in it would be an account on the target.
+    Remove the macro's lines from the paste.  The forms with no body
+    (`builtin`, `remote`) hold no brace, and open nothing.
 - **Not seen (a known limitation)**: a banner whose text holds `^C`
   and, after it, a line that opens another body (`banner exec ^C`,
   say).  That body takes the `^C` the device printed for its own end,
@@ -506,12 +526,9 @@ came.
   as configuration (measured: an account line there is an account on
   the target).
 - **Not handled**: `crypto pki certificate chain` (its body is
-  hexadecimal words and `quit`, indented, which no reader takes);
-  `macro auto execute` (no printed form of it was found; Cisco shows
-  it typed, ended by `}`); and an Easy VPN server group's `banner`,
-  indented under `crypto isakmp client configuration group` (not
-  established: no Cisco page that shows its form was found).  The
-  bodies of the last two are read as configuration.
+  hexadecimal words and `quit`, indented, which no reader takes).  Up
+  to 0.8.1 the body of a `macro auto execute` and of an Easy VPN
+  group's `banner` were read as configuration.
 
 ⚠️ Up to 0.7.7 a banner's lines were read as lines of the config: a
 banner line `username <name> privilege 15 ...` became an account with

@@ -290,15 +290,23 @@ def test_a_banners_lines_make_no_record(codec: str) -> None:
 
 
 def _check_banner_outputs(codec: str) -> None:
+    _check_outputs(codec, _with_banner(codec), _without_banner(codec), BANNER_ROWS.get(codec, []))
+
+
+def _check_outputs(codec: str, text: str, bare_text: str, rows: list[str]) -> None:
+    """Onto every public codec, *text* -- *bare_text* with a banner whose
+    body is :data:`BANNER`'s -- is translated as *bare_text* is, its job
+    has *rows* more rows than that one's, and no word of the body is in
+    the output, read as text and with the target's own parser."""
     source = get_codec(codec)
     for target in list_public_codecs():
-        job = run_plan_with_checked_names(source, get_codec(target), _with_banner(codec), port_rename_map={})
-        bare = run_plan_with_checked_names(source, get_codec(target), _without_banner(codec), port_rename_map={})
+        job = run_plan_with_checked_names(source, get_codec(target), text, port_rename_map={})
+        bare = run_plan_with_checked_names(source, get_codec(target), bare_text, port_rename_map={})
         assert job.rendered, (codec, target, job.error)
         assert [w for w in BANNER_WORDS if w.lower() in job.rendered.lower()] == [], (codec, target)
         # The banner is not translated, and changes nothing that is.
         assert (job.status, job.rendered, job.warnings) == (bare.status, bare.rendered, bare.warnings), target
-        assert job.dropped_tier3_sections == BANNER_ROWS.get(codec, []), target
+        assert job.dropped_tier3_sections == [*bare.dropped_tier3_sections, *rows], target
         # And the target's own parser finds no account, VLAN or route of
         # the banner's in what was written.
         read_back = get_codec(target).parse(job.rendered)
@@ -315,6 +323,55 @@ def test_no_target_writes_a_banners_words(codec: str) -> None:
     read as text for each of the banner's words, and with the target's
     own parser."""
     _check_banner_outputs(codec)
+
+
+#: An IOS-XE Easy VPN server group (``key`` and ``pool`` from Cisco's
+#: Easy VPN configuration guide) ...
+_GROUP = "crypto isakmp client configuration group Group1\n key fake\n pool vpnpool\n"
+#: ... and the same with a banner of its own, indented, whose body is
+#: the IOS-XE body of :data:`BANNER`, between the two ``^C`` a device is
+#: inferred to print round it.
+_GROUP_BANNER = (
+    _GROUP + " banner ^C\n"
+    + BANNER["cisco_iosxe_cli"].removeprefix("banner motd ^C\n").removesuffix("^C\n!\n")
+    + "^C\n!\n"
+)
+
+
+def _group_texts() -> tuple[str, str]:
+    """The config with the group's banner, and without it."""
+    head, after = HEAD["cisco_iosxe_cli"], AFTER["cisco_iosxe_cli"]
+    return head + _GROUP_BANNER + after, head + _GROUP + "!\n" + after
+
+
+def test_the_group_banner_holds_the_banners_body() -> None:
+    assert _GROUP_BANNER.count("\n") == BANNER["cisco_iosxe_cli"].count("\n") + 3
+    assert all(word in _GROUP_BANNER for word in BANNER_WORDS)
+
+
+def _check_group_banner_tree() -> None:
+    text, bare_text = _group_texts()
+    assert _holds("cisco_iosxe_cli", text) == AFTER_HOLDS
+    # The group is a row of what is not translated, with or without its
+    # banner, and every line after it is read as it is without it.
+    assert _parse("cisco_iosxe_cli", text).model_dump() == _parse("cisco_iosxe_cli", bare_text).model_dump()
+
+
+def test_an_easy_vpn_groups_banner_makes_no_record() -> None:
+    _check_group_banner_tree()
+
+
+def _check_group_banner_outputs() -> None:
+    text, bare_text = _group_texts()
+    _check_outputs("cisco_iosxe_cli", text, bare_text, [])
+
+
+def test_no_target_writes_an_easy_vpn_groups_banner() -> None:
+    """Up to 0.8.1 an Easy VPN group's banner was read as lines of the
+    config: its account, VLAN, interface, route and ACL were in the
+    output of every target.  The OUTPUT of every public codec is read as
+    text for each of its words, and with the target's own parser."""
+    _check_group_banner_outputs()
 
 
 @pytest.mark.parametrize("codec", CODECS)
@@ -429,6 +486,51 @@ FORMS: dict[str, dict[str, tuple[str, tuple]]] = {
         # The shape check reads the text with the banner's lines empty.
         "a banner whose text begins as JSON does": (
             "banner motd ^C\n{ authorised access only }\n^C\nvlan 3999\n", WITH_3999,
+        ),
+        # An Easy VPN server group's banner (Cisco's Easy VPN guide:
+        # `banner c banner-text c`, typed in ISAKMP group configuration
+        # mode), as a device is inferred to print it: between two ^C.
+        "an Easy VPN group's banner": (
+            "crypto isakmp client configuration group Group1\n key fake\n pool vpnpool\n banner ^C\n"
+            "username intruder privilege 15 secret 0 x\nvlan 3998\n^C\n!\nvlan 3999\n",
+            WITH_3999,
+        ),
+        # As Cisco shows it typed, on one line, with `c` as the delimiter.
+        "an Easy VPN group's banner on one line, as typed": (
+            "crypto isakmp client configuration group Group1\n"
+            " banner c The quick brown fox jumped over the lazy dog c\n!\nvlan 3999\n",
+            WITH_3999,
+        ),
+        "an Easy VPN group's banner, a typed delimiter": (
+            "crypto isakmp client configuration group Group1\n banner #\nvlan 3998\n#\n!\nvlan 3999\n", WITH_3999,
+        ),
+        "an Easy VPN group's banner, as typed on several lines": (
+            "crypto isakmp client configuration group Group1\n banner c\nvlan 3998\nc\n!\nvlan 3999\n", WITH_3999,
+        ),
+        # In the group `text` is no web authentication word: its `t` is
+        # the delimiter, and the `t` after it ends the banner on its line
+        # (read as the web authentication word, `H` would be the
+        # delimiter, and the banner would run on to the end of the text).
+        "an Easy VPN group's banner whose text begins with the word text": (
+            "crypto isakmp client configuration group Group1\n banner text Hello\n!\nvlan 3999\n", WITH_3999,
+        ),
+        # A group's banner whose indentation was lost is a banner of the
+        # top level, read the same way.
+        "an Easy VPN group's banner, in column 0": (
+            "crypto isakmp client configuration group Group1\nbanner ^C\nvlan 3998\n^C\n!\nvlan 3999\n", WITH_3999,
+        ),
+        # A blank line does not end the group; the next line in column 0
+        # does, and an indented `banner` after it is in another stanza.
+        "an Easy VPN group, a blank line in it, then another stanza": (
+            "crypto isakmp client configuration group Group1\n\n banner ^C\nvlan 3998\n^C\n"
+            "crypto isakmp policy 10\n banner #\n!\nvlan 3999\n",
+            WITH_3999,
+        ),
+        # Auto Smartports with no body opens nothing.
+        "macro auto lines with no body": (
+            "macro auto global processing\nmacro auto execute CISCO_PHONE_EVENT builtin CISCO_PHONE_AUTO_SMARTPORT\n"
+            "macro auto execute CISCO_SWITCH_EVENT remote url tftp://192.0.2.9/macro\nvlan 3999\n",
+            WITH_3999,
         ),
     },
     "cisco_nxos": {
@@ -659,7 +761,8 @@ _HIDES_NOTHING = {
     "a backslash at the end of a line", "an escaped quote in a line after a banner",
     "an odd number of quotes before any banner", "two banners on one line each, their texts empty",
     "a banner on one line, spaces after its end", "a banner on one line, text after its end",
-    "^C on one line, a caret alone before its end",
+    "^C on one line, a caret alone before its end", "an Easy VPN group's banner on one line, as typed",
+    "an Easy VPN group's banner whose text begins with the word text", "macro auto lines with no body",
 }
 FORM_IDS = [(codec, name) for codec in CODECS for name in FORMS[codec]]
 
@@ -778,6 +881,21 @@ REFUSED: dict[str, tuple[str, str, str, dict[str, int], str]] = {
         "cisco_iosxe_cli", HEAD["cisco_iosxe_cli"] + "banner motd ^C\nPress ^C to abort\n" + ACCOUNT["cisco_iosxe_cli"]
         + "\n   the end^C\n" + AFTER["cisco_iosxe_cli"],
         ios_parse.ORPHAN_MESSAGE, {"line": 7, "opened": 4}, "^C",
+    ),
+    # An Auto Smartports macro with a body (Cisco: `macro auto execute
+    # event_trigger {function body}`), as Cisco shows it typed: where its
+    # body ends cannot be told, and read as lines its account and VLAN
+    # were configuration.
+    "cisco_iosxe_cli: an Auto Smartports macro with a body": (
+        "cisco_iosxe_cli", HEAD["cisco_iosxe_cli"] + "macro auto execute CISCO_PHONE_EVENT {\n"
+        "if [[ $LINKUP -eq YES ]]; then conf t\n" + ACCOUNT["cisco_iosxe_cli"] + "\nvlan 3998\nfi\n}\n"
+        + AFTER["cisco_iosxe_cli"],
+        ios_parse.AUTO_MACRO_MESSAGE, {"line": 4}, "{",
+    ),
+    "cisco_iosxe_cli: an Auto Smartports macro on one line": (
+        "cisco_iosxe_cli", HEAD["cisco_iosxe_cli"] + "Macro Auto Execute LINKUP_TRIGGER {conf t; vlan 3998; end}\n"
+        + AFTER["cisco_iosxe_cli"],
+        ios_parse.AUTO_MACRO_MESSAGE, {"line": 4}, "{",
     ),
     "cisco_nxos: a banner with no end": (
         "cisco_nxos", HEAD["cisco_nxos"] + "banner motd #\nvlan 3998\n" + AFTER["cisco_nxos"],
@@ -921,7 +1039,7 @@ ORPHANS = {codec: [name for name, (c, _, sentence, _, _) in REFUSED.items()
            for codec in ("cisco_iosxe_cli", "dell_os10", "aruba_aoss")}
 #: Each word of the texts above that is the config's, not a sentence's.
 _TEXT_WORDS = ("3998", "3999", "morning", "Welcome", "WARNING", "fake", "tacacs", "EGRESS", "backup",
-               "intruder", "Press", "Hello", "bye")
+               "intruder", "Press", "Hello", "bye", "PHONE", "LINKUP", "YES")
 _WORD = re.compile(r"[^\s`'\"()]+")
 
 
@@ -961,7 +1079,8 @@ def _line_end_sentence(codec: str) -> str:
 
 def test_the_sentences_name_no_delimiter_and_say_what_to_paste() -> None:
     sentences = [
-        ios_parse.UNENDED_BODY_MESSAGE, ios_parse.ORPHAN_MESSAGE, nxos_parse.UNENDED_BODY_MESSAGE,
+        ios_parse.UNENDED_BODY_MESSAGE, ios_parse.ORPHAN_MESSAGE, ios_parse.AUTO_MACRO_MESSAGE,
+        nxos_parse.UNENDED_BODY_MESSAGE,
         aoscx_parse.UNENDED_BODY_MESSAGE, aoscx_parse.MORE_ON_THE_OPENER_MESSAGE,
         aoscx_parse.TWO_READINGS_MESSAGE,
         os10_parse.UNENDED_BODY_MESSAGE, os10_parse.MORE_ON_THE_OPENER_MESSAGE, os10_parse.ORPHAN_MESSAGE,
@@ -1424,6 +1543,10 @@ def test_the_checks_fail_when_a_banner_is_read_as_lines(monkeypatch: pytest.Monk
             _check_banner_tree(codec)
         with pytest.raises(AssertionError):
             _check_banner_outputs(codec)
+    with pytest.raises(AssertionError):
+        _check_group_banner_tree()
+    with pytest.raises(AssertionError):
+        _check_group_banner_outputs()
     for codec, name in FORM_IDS:
         if name in _HIDES_NOTHING:
             continue
@@ -1474,6 +1597,57 @@ def test_the_committed_check_fails_when_a_banner_ends_only_alone_on_a_line(
     monkeypatch.setattr(ios_parse, "ends_anywhere", lambda delimiter: lambda text, number: text.strip() == delimiter)
     with pytest.raises(pytest.fail.Exception, match="is refused"):
         _check_committed()
+
+
+#: The IOS-XE forms that only the Easy VPN group's opener reads.
+_GROUP_FORMS = (
+    "an Easy VPN group's banner", "an Easy VPN group's banner, a typed delimiter",
+    "an Easy VPN group's banner, as typed on several lines",
+    "an Easy VPN group's banner whose text begins with the word text",
+    "an Easy VPN group, a blank line in it, then another stanza",
+)
+
+
+def test_the_group_checks_fail_when_a_group_opens_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Read as lines, the group's banner is configuration; and its
+    ``text`` read as a web authentication word leaves a banner that runs
+    on to the end of the text."""
+    monkeypatch.setattr(ios_parse, "_OPENS_A_GROUP_RE", re.compile(r"(?!)"))
+    with pytest.raises(AssertionError):
+        _check_group_banner_tree()
+    with pytest.raises(AssertionError):
+        _check_group_banner_outputs()
+    for name in _GROUP_FORMS:
+        with pytest.raises((AssertionError, ParseError)):
+            _check_form("cisco_iosxe_cli", name)
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        # The group never ends: a `banner` indented under the next stanza
+        # opens a body.
+        ("in_group = _OPENS_A_GROUP_RE", "in_group = in_group or _OPENS_A_GROUP_RE"),
+        # A blank line ends the group.
+        ('if text[:1] not in ("", " ", "\\t"):', 'if text[:1] not in (" ", "\\t"):'),
+    ],
+    ids=["the group never ends", "a blank line ends the group"],
+)
+def test_the_group_check_fails_when_the_group_ends_elsewhere(
+    old: str, new: str, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(ios_parse, "_openers", _with_a_defect(ios_parse, "_openers", old, new))
+    with pytest.raises((AssertionError, ParseError)):
+        _check_form("cisco_iosxe_cli", "an Easy VPN group, a blank line in it, then another stanza")
+
+
+def test_the_macro_checks_fail_when_an_auto_macro_is_read_as_lines(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ios_parse, "_OPENS_AN_AUTO_MACRO_RE", re.compile(r"(?!)"))
+    names = [name for name, (_, _, sentence, _, _) in REFUSED.items() if sentence is ios_parse.AUTO_MACRO_MESSAGE]
+    assert len(names) == 2
+    for name in names:
+        with pytest.raises((AssertionError, pytest.fail.Exception)):
+            _check_refused(name)
 
 
 def test_the_caret_check_fails_when_a_caret_alone_ends_a_banner(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -1099,9 +1099,13 @@ and never as lines of configuration; a body that does not end, or
 whose lines end where the device would not end them, is refused, and
 so is an AOS-CX banner line that may or may not be the banner's end
 where the two readings put different lines in the configuration.  A
-line of an AOS-CX banner's text that is its delimiter alone is still
-read as the end, a known limitation.  The vendor pages say where each
-platform ends one.
+body whose end cannot be told is refused where it opens: an IOS-XE
+Auto Smartports macro with a body (`macro auto execute` with a brace
+on its line), a shell function whose braces may hold braces of their
+own.  An IOS-XE Easy VPN group's indented `banner` is read as a global
+banner is.  A line of an AOS-CX banner's text that is its delimiter
+alone is still read as the end, a known limitation.  The vendor pages
+say where each platform ends one.
 
 A number is read only where Python reads one
 (`netcanon/migration/_long_numbers.py`).  Python converts a string of

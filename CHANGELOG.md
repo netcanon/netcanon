@@ -305,6 +305,26 @@ timestamp if your timezone matters for an audit.
   it fails.  If you translated a VTEP onto Junos, look at the
   `vtep-source-interface` line of the output.
 
+- **Two more IOS-XE bodies of text are no longer read as
+  configuration.**  Both were among 0.8.0's known limitations.  An
+  Easy VPN server group's `banner`, indented under `crypto isakmp
+  client configuration group`, is read as a global banner is, to the
+  next occurrence of its delimiter.  Cisco's Easy VPN configuration
+  guide gives `banner c banner-text c` in that mode and shows it typed
+  only, so that a device prints it with `^C` round its text is
+  inferred.  An Auto Smartports macro with a body, `macro auto execute
+  <trigger>` with a brace on its line, is refused in words, naming
+  the line and quoting nothing.  Its body is a shell function between
+  braces, no printed form of it was found, and a function can hold
+  braces of its own, so where it ends cannot be told.  Up to 0.8.1 the
+  lines of both were read as configuration: an account line in either
+  was an account on the target, in a job that said `completed`.  The
+  banner tests send a group banner that holds an account, a VLAN, an
+  interface, a route and an ACL onto every public codec and read each
+  output as text and with the target's own parser.  Each new check,
+  handed the defect it is for, fails.  If you translated an IOS-XE
+  config with either, look in the output for the lines of its text.
+
 ### Security
 
 - **The sanitiser redacts a VTEP's source address.**  Up to 0.8.1 an
@@ -8661,7 +8681,9 @@ timestamp if your timezone matters for an audit.
   `macro name`, which ends at `@`, is read as text.  Nor is an Easy VPN
   server group's indented `banner` (under `crypto isakmp client
   configuration group`) passed over: no Cisco page that shows its form
-  was found.
+  was found.  (Mended after 0.8.1: such a macro is refused in words,
+  and the group's banner is read as a global banner is; see
+  `[Unreleased]`, Fixed.)
 - **An IOS XR banner set through NETCONF can be printed with no end of
   its own**: Cisco's xrdocs.io shows `banner login ! <text>` with no
   second `!`.  Its text then runs on to the next occurrence of its
