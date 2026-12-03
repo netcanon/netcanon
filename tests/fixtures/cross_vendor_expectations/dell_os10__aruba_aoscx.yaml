@@ -14,7 +14,7 @@
 # only the MECHANISM prose for a loss the corpus exhibits.
 #
 # Measured: 1 fixture cell, 0 render errors, 0 re-parse errors.
-# Dispositions: {'not_applicable': 6, 'good': 23, 'unsupported': 7, 'lossy': 10}
+# Dispositions: {'not_applicable': 6, 'good': 25, 'unsupported': 7, 'lossy': 8}
 #
 # Schema spec: tests/fixtures/cross_vendor_expectations/README.md
 # Vendor reference cache: docs/vendor-references/dell_os10_to_aruba_aoscx/
@@ -406,19 +406,22 @@ per_field_expectation:
     references: [os10-aoscx-surface]
 
   vlans[].tagged_ports:
-    disposition: lossy
-    reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
-      sides empty on 0.
+    disposition: good
+    note: >
+      The OS10 names are not translated on this path, and the AOS-CX
+      render writes `no routing` and the `vlan trunk` lines under a port
+      whose name it cannot read when the tree says the port switches,
+      which its parser reads back.  Until it did, every such membership
+      was lost here.  Measured over 10 cells: drifted on 0, preserved on
+      10, both sides empty on 0.
     references: [os10-aoscx-surface]
 
   vlans[].untagged_ports:
-    disposition: lossy
-    reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
-      sides empty on 0.
+    disposition: good
+    note: >
+      By the same render as `vlans[].tagged_ports`, with `vlan access`.
+      Measured over 10 cells: drifted on 0, preserved on 10, both sides
+      empty on 0.
     references: [os10-aoscx-surface]
 
   vxlan_vnis:

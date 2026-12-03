@@ -12,9 +12,9 @@
 #
 # The dominant loss is NOT structural in the way the aruba_aoscx__arista_eos
 # pair is. The interface list does not shrink: 312 interface records in, 312
-# out, name-for-name, on all 7 cells. Instead ONE root cause produces three
-# separate symptoms, and it is worth naming once so the entries below are not
-# read as three independent findings:
+# out, name-for-name, on all 7 cells. Instead ONE root cause produces two
+# separate symptoms (it produced a third, now mended), and it is worth naming
+# once so the entries below are not read as independent findings:
 #
 #   The aruba_aoscx codec derives an interface's kind from the SHAPE of its
 #   name (`classify_port_name`: `1/1/25` -> physical, `vlan 10` -> svi,
@@ -23,12 +23,14 @@
 #   `netcanon/migration/codecs/aruba_aoscx/port_names.py`.
 #
 #   From that single fact follow: (a) `interfaces[].interface_type` degrades
-#   to `ianaift:other` on all 312 records; (b) the render's L2 branch
-#   (`kind in ("physical","lag")`) never fires, so NO per-port `vlan access` /
-#   `vlan trunk` line is emitted anywhere, and `vlans[].untagged_ports` /
-#   `tagged_ports` drop to empty; (c) the names themselves survive, precisely
-#   because an unrecognised name is left verbatim — which is why
-#   `interfaces[].name` is `good`.
+#   to `ianaift:other` on all 312 records; (b) the names themselves survive,
+#   precisely because an unrecognised name is left verbatim — which is why
+#   `interfaces[].name` is `good`.  A third symptom is mended: the render's
+#   L2 branch once fired only for `kind in ("physical","lag")`, so no
+#   per-port `vlan access` / `vlan trunk` line was written and VLAN
+#   membership dropped to empty.  It now fires under a name it cannot read
+#   as well, wherever the tree says the port switches and the port holds no
+#   address (see `vlans[].untagged_ports` for the one that does).
 #
 # Dispositions are grounded in the codecs' `CapabilityMatrix` declarations
 # and a full `run_full_mesh.py` pass over the committed corpus (7 fixture
@@ -53,8 +55,9 @@ meta:
     and the same uplink bundle.  Hostname, the full port inventory, port
     descriptions, admin state, routed-port addressing, VLAN IDs and names,
     static routes, SNMP community / location / contact and local-user
-    identity (including the password material) all survive.  What does not is
-    per-port VLAN membership, the interface type discriminator, the SNMPv3
+    identity (including the password material) all survive, and so does
+    per-port VLAN membership but for a port that holds an address as well.
+    What does not is the interface type discriminator, the SNMPv3
     group binding, and every out-of-band service the AOS-CX render does not
     emit: RADIUS and SNMP trap receivers (the resolvers and time servers
     arrive since 2026-11-20).
@@ -246,7 +249,7 @@ per_field_expectation:
       pair that can silently cost you your default gateway.
     references: [aoss-aoscx-surface]
 
-  # -- VLANs -- identity survives, membership does not -----------------------
+  # -- VLANs -- identity and membership survive, but for one port ------------
 
   "vlans[].id":
     disposition: good
@@ -286,48 +289,31 @@ per_field_expectation:
     references: [aoss-aoscx-surface]
 
   "vlans[].untagged_ports":
-    disposition: unsupported
+    disposition: lossy
     reason: >
-      A total drop, measured across the whole corpus rather than inferred:
-      495 VLAN member-port tokens in the source intent, 0 in the re-parsed
-      render, and ZERO `vlan access` / `vlan trunk` / `no routing` lines in
-      any of the 7 rendered configs.  Cause is the port-name classification
-      described in the file header — the AOS-CX render only takes its L2
-      branch for a port whose name classifies as `physical` or `lag`, and no
-      AOS-S name does — so per-port `switchport_mode` and `access_vlan` are
-      dropped and the VLAN membership rebuilt from them comes back empty.
-      Recorded `unsupported` rather than `lossy` because `lossy` warns and
-      stays compatible: a config in which every access port lands in no VLAN
-      is not a nuance, and this should block.
-      Two things a reader must not misread.  First, this is NOT an AOS-CX
-      capability limit — the platform and the codec both model `vlan access
-      <id>` perfectly well, and the aruba_aoscx matrix declares
-      `/vlans/vlan/untagged-ports` SUPPORTED.  That declaration is a matrix
-      under-declaration against this pair's measured behaviour; it is flagged
-      here and left for a codec change rather than fixed in this file.
-      Second, there is a remediation: routing the migration through the
-      port-rename path (`run_plan_with_overrides`, which engages
-      `translate_port_names`) rewrites `1/25` -> `1/1/25` and restores real
-      `vlan access` / `vlan trunk allowed` lines — measured over the corpus,
-      352 of 353 member tokens come back, 30 of 31 on the kitchen-sink cell.
-      The one that does not is on a port under an `A<N>`-shaped name, which
-      still does not map.  (That path brought back only 11 of the kitchen
-      sink's 31 until the AOS-S parser gave a port named only in a VLAN's
-      list an interface record: the other 20 had mapped names and no record
-      for a `vlan access` line to be written on.)
+      Preserved on 6 of the 7 cells, and on the seventh one member token
+      of the corpus is lost.  The AOS-S names are not translated on this
+      path, and the AOS-CX render writes `no routing` and `vlan access`
+      under a port whose name it cannot read when the tree says the port
+      switches, which its parser reads back.  Until it did, the render took
+      its L2 branch only for a name it reads as a port or a LAG, no AOS-S
+      name is one, and every member token was lost here.  The one that is
+      lost is port `A1`'s VLAN 1, on a port that holds a routed address as
+      well: the tree says two things of it, and the render keeps the
+      address and writes the port routed, as it always has.  On the
+      port-rename path `A1` is not translated either, and the job is
+      `partial` with the name listed.  Check that port's VLAN on the target
+      by hand.  Measured over 7 cells: drifted on 1, preserved on 6, both
+      sides empty on 0.
     references: [aoss-aoscx-surface]
 
   "vlans[].tagged_ports":
-    disposition: unsupported
-    reason: >
-      Identical mechanism and identical evidence to
-      `vlans[].untagged_ports` — the same zero `vlan trunk allowed` lines in
-      the same 7 renders — so this carries no independent signal and is not
-      cited as corroborating it.  Recorded separately because the operational
-      consequence differs: a trunk that arrives with no allowed-VLAN list is
-      an uplink that passes no tagged traffic, which will be noticed
-      immediately on cutover, whereas a mis-VLANed access port may not be.
-      Rebuild uplink trunks on the target first.
+    disposition: good
+    note: >
+      Preserved on all 6 cells that populate it, by the same render as
+      `vlans[].untagged_ports`: the `vlan trunk allowed` line is written
+      under a name the AOS-CX render cannot read.  Measured over 7 cells:
+      drifted on 0, preserved on 6, both sides empty on 1.
     references: [aoss-aoscx-surface]
 
   "vlans[].description":

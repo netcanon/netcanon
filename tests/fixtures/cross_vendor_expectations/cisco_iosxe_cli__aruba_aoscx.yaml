@@ -28,7 +28,10 @@
 #
 # Those four are ONE loss reported four times.  None of them is independent
 # corroboration for any other, and each entry below says so rather than
-# citing its siblings.
+# citing its siblings.  Two are mended: the render writes the switchport
+# surface, and with it the VLAN membership, under a name it cannot read when
+# the tree says the port switches and the port holds no address.  One port
+# of the corpus holds one (see `vlans[].untagged_ports`).
 #
 # The loss is an artifact of a BARE render and is recoverable: re-running the
 # kitchen-sink cell through `translate_port_names()` before the aruba_aoscx
@@ -58,8 +61,9 @@ meta:
     (names, descriptions, admin state, MTU, IPv4 and IPv6 addressing), VLAN
     IDs and names, default-VRF static routes, SNMP scalars, local user
     identity, VRF names and VXLAN VNI-to-VLAN bindings all survive.  What does
-    not, under a bare render, is the L2 switchport surface — port VLAN
-    membership, LACP mode and the IANA interface type — plus every system
+    not, under a bare render, is LACP mode and the IANA interface type (port
+    VLAN membership survives, but for one port that also holds an address)
+    — plus every system
     service AOS-CX declares unsupported (syslog, DHCP, RADIUS, SNMP trap
     receivers; the domain, DNS and NTP arrive since 2026-11-20) and the
     Cisco local-user password encoding.
@@ -259,14 +263,15 @@ per_field_expectation:
       the validation report listing the path.
     references: [iosxecli-aoscx-surface]
 
-  # -- VLANs -- the database survives, the membership does not ---------------
+  # -- VLANs -- the database and its members survive, but for one port -------
 
   "vlans[].id":
     disposition: good
     note: >
       Preserved on all 5 cells that populate VLANs.  The render emits a
       `vlan <id>` stanza per record, so the VLAN database itself arrives
-      intact — it just arrives with no members (see `vlans[].untagged_ports`).
+      intact, with its members but for one port's (see
+      `vlans[].untagged_ports`).
     references: [iosxecli-aoscx-surface]
 
   "vlans[].name":
@@ -297,38 +302,31 @@ per_field_expectation:
   "vlans[].untagged_ports":
     disposition: lossy
     reason: >
-      Drifts to `[]` on all 5 cells that populate VLANs, and the aggregate is
-      stark: 112 port-to-VLAN bindings in the source corpus, 37 of them
-      untagged, and 0 on the target.
-      Cause is the name-shape gate — `aruba_aoscx/render.py` emits the L2
-      block (`no routing` + `vlan access` / `vlan trunk`) only when
-      `classify_port_name(name).kind` is `physical` or `lag`, and every
-      Cisco-shaped name classifies `unknown`, so 40 L2 ports render with no
-      VLAN configuration and membership rebuilds as empty.  Recorded lossy
-      rather than unsupported despite being a total drop, because the target
-      genuinely models the concept: aruba_aoscx declares
-      `/interfaces/interface/switchport-mode` and its access / trunk siblings
-      SUPPORTED, and the codec renders them correctly once port names are
-      translated.  Calling this `unsupported` would tell an operator AOS-CX
-      cannot hold VLAN port membership, which is false.  (That the matrix says
-      supported while the bare cross-vendor render drops the surface is an
-      over-declaration in aruba_aoscx — flagged in the reference note, left for
-      a codec change rather than papered over here.)  The practical instruction
-      is blunt anyway: under a bare render every access port lands in the
-      default VLAN, so run the port-name translation or re-apply access
-      assignment by hand.
+      Preserved on 4 of the 5 cells that populate it; on the fifth one
+      port's untagged VLAN is lost.  This path translates no name, and the
+      AOS-CX render writes `no routing` and `vlan access` / `vlan trunk`
+      under a port whose name it cannot read when the tree says the port
+      switches, which its parser reads back.  Until it did, the render wrote
+      the L2 block only for a name it reads as a port or a LAG, every
+      Cisco-shaped name classifies `unknown`, and every binding of the
+      corpus was lost here.  The port that still loses its VLAN is
+      `Ethernet0` on one cell, which states trunk lines and holds a routed
+      address as well: the tree says two things of it, and the render keeps
+      the address and writes the port routed, as it always has.  On the
+      port-rename path the name is not translated either, and the job is
+      `partial` with it listed.  Check that port's VLANs on the target by
+      hand.  Measured over 14 cells: drifted on 1, preserved on 4, both
+      sides empty on 9.
     references: [iosxecli-aoscx-surface]
 
   "vlans[].tagged_ports":
     disposition: lossy
     reason: >
-      Drifts to `[]` on all 3 cells that carry trunk membership, same single
-      mechanism as `vlans[].untagged_ports` and NOT independent evidence for
-      it — the two are one loss counted on two keys.  Trunk allowed-lists and
-      native VLANs disappear with the switchport block; on the Catalyst 9300
-      cell that is six VLANs' worth of trunk membership across three
-      port-channels and eleven physical ports.  Same fix: translate port names
-      before rendering, or rebuild trunks by hand on the target.
+      Preserved on 2 of the 3 cells that populate it, by the same render as
+      `vlans[].untagged_ports`, and lost on the third for the same one port
+      — the two are one loss counted on two keys, not independent evidence.
+      Measured over 14 cells: drifted on 1, preserved on 2, both sides empty
+      on 11.
     references: [iosxecli-aoscx-surface]
 
   "vlans[].description":

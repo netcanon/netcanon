@@ -39,8 +39,8 @@ meta:
     Junos-to-Aruba refresh: a QFX or EX switch replaced by an ArubaOS-CX
     switch carrying the same VLAN IDs and names, interface inventory,
     addressing, LAG bundles, default-VRF static routes, SNMP scalars and
-    local user identities.  All of those survive.  What does not is VLAN
-    trunk membership, the syslog servers and DHCP (DNS, the domain and up
+    local user identities, and VLAN trunk membership.  All of those
+    survive.  What does not is the syslog servers and DHCP (DNS, the domain and up
     to eight time servers arrive since 2026-11-20), SNMP trap receivers, everything about a VRF except its name, and
     the Junos apply-groups structure.
   certainty: medium
@@ -240,8 +240,7 @@ per_field_expectation:
       `irb.100` and `lo0` alike collapse to `ianaift:other`.  Nothing
       forwarding-relevant changes — this is a metadata collapse, and it is
       the single reason the raw `interfaces` drift count on this pair looks
-      alarming.  Do not spend cutover time on it; spend it on
-      `vlans[].tagged_ports`.
+      alarming.  Do not spend cutover time on it.
     references: [junos-aoscx-surface]
 
   "interfaces[].lag_member_of":
@@ -277,7 +276,7 @@ per_field_expectation:
       the AOS-CX side from the source config by hand.
     references: [junos-aoscx-surface]
 
-  # -- VLANs -- identity survives, membership does not ----------------------
+  # -- VLANs -- identity and membership survive -----------------------------
 
   "vlans[].id":
     disposition: good
@@ -292,8 +291,7 @@ per_field_expectation:
     note: >
       Preserved on all 7 populated cells.  Junos `vlans <name> vlan-id <n>`
       maps cleanly onto the AOS-CX `vlan <id>` / `name <name>` pair with no
-      normalisation, so operator labelling survives even where membership
-      does not.
+      normalisation, so operator labelling survives.
     references: [junos-aoscx-surface]
 
   "vlans[].ipv4_addresses":
@@ -311,40 +309,28 @@ per_field_expectation:
     references: [junos-aoscx-surface]
 
   "vlans[].untagged_ports":
-    disposition: unsupported
-    reason: >
-      Lost with `vlans[].tagged_ports`, below, and by the same render.
-      One Junos source in this corpus carries a VLAN untagged on a port:
-      the synthetic kitchen sink, whose trunk `ge-0/0/1` states VLAN 1
-      (`default`) as its native VLAN in the grammar before ELS.  The
-      AOS-CX render writes `no routing` and the `vlan trunk` lines only
-      for a name its own classifier reads as a port or a LAG, and the
-      mesh renders without the port translator, so `ge-0/0/1` gets no
-      `vlan trunk native` line and VLAN 1 comes back with no untagged
-      port -- 1 cell, 1 record.  aruba_aoscx declares the path
-      supported; as with `tagged_ports`, the measured behaviour decides
-      for this pair.  Re-apply the native VLAN with the trunk.
+    disposition: good
+    note: >
+      Preserved on the one cell that populates it: the synthetic kitchen
+      sink, whose trunk `ge-0/0/1` states VLAN 1 (`default`) as its native
+      VLAN in the grammar before ELS.  The mesh renders without the port
+      translator, and the AOS-CX render writes `no routing` and the `vlan
+      trunk` lines under a port whose name it cannot read when the tree
+      says the port switches, which its parser reads back.  Until it did,
+      `ge-0/0/1` got no `vlan trunk native` line and VLAN 1 came back with
+      no untagged port.  Measured over 11 cells: drifted on 0, preserved on
+      1, both sides empty on 10.
     references: [junos-aoscx-surface]
 
   "vlans[].tagged_ports":
-    disposition: unsupported
-    reason: >
-      The most consequential loss on this pair, and a silent one.  All 120
-      VLAN records that carry `tagged_ports` on the source lose them —
-      6 cells, 120 of 120 records, target list empty every time.  Verified
-      against the rendered text rather than the drift summary: the AOS-CX
-      render emits `vlan <id>` / `name <name>` and no `vlan trunk allowed`
-      line anywhere in the file.  The same loss appears a second time on the
-      interface side (`switchport_mode: trunk -> None` and
-      `trunk_allowed_vlans -> []` on 25 records), so an operator checking
-      only one of the two surfaces would still miss it.  Recorded
-      `unsupported`, which contradicts the aruba_aoscx matrix — that codec
-      declares `/vlans/vlan/tagged-ports` SUPPORTED.  The declaration is
-      defensible same-vendor and is an over-declaration for this pair; the
-      measured behaviour decides here, and `lossy` (warn + compatible=True)
-      would badly understate a change that black-holes every trunk.
-      Re-apply trunk membership on the target by hand and treat the
-      migration output as L2-incomplete until you have.
+    disposition: good
+    note: >
+      Preserved on all 6 cells that populate it, by the same render as
+      `vlans[].untagged_ports`: the `vlan trunk allowed` line is written
+      under a name the AOS-CX render cannot read.  Until it was, all 120
+      VLAN records that carry `tagged_ports` lost them, with no line of the
+      output to say so.  Measured over 11 cells: drifted on 0, preserved on
+      6, both sides empty on 5.
     references: [junos-aoscx-surface]
 
   "vlans[].description":

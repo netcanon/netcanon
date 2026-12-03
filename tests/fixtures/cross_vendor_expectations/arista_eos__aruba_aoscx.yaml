@@ -21,12 +21,12 @@
 # record-count collapse showing up nine times — and the sub-fields recorded
 # `good` are genuinely good rather than good-by-luck.
 #
-# The dominant loss instead is ONE root cause with three symptoms: the mesh
-# round-trip carries EOS port names through verbatim, and the AOS-CX
-# renderer emits its L2 membership grammar only for AOS-CX-shaped port
-# names. See `vlans[].untagged_ports` for the controlled experiment that
-# proves it. Those three keys are NOT independent corroboration of each
-# other and are not written as if they were.
+# The mesh round-trip carries EOS port names through verbatim.  That was
+# once the dominant loss, with three symptoms: the AOS-CX renderer wrote its
+# L2 membership grammar only for AOS-CX-shaped port names.  It writes it
+# under a name it cannot read as well now, and VLAN membership is preserved
+# (`vlans[].untagged_ports`, `vlans[].tagged_ports`); the inferred IANA type
+# is what the verbatim names still cost.
 #
 # Dispositions are grounded in the codecs' `CapabilityMatrix` declarations
 # and a full `run_full_mesh.py` pass over the committed corpus (6 fixture
@@ -52,11 +52,10 @@ meta:
     bindings.  Hostname, the interface inventory, per-interface description
     / admin-state / MTU / IPv6 addressing, VLAN IDs and names, SNMP
     scalars, VNI bindings, VRF names and the anycast gateway MAC all
-    survive, and since 2026-11-20 so do the domain, the resolvers and the
-    time servers.  What does not is the syslog servers, DHCP pools and SNMP
-    trap hosts, VRF-bound static routes,
-    VLAN port membership, LACP mode, and any local account that carries no
-    password.
+    survive, and so do the domain, the resolvers and the time servers
+    (since 2026-11-20) and VLAN port membership.  What does not is the
+    syslog servers, DHCP pools and SNMP trap hosts, VRF-bound static routes,
+    LACP mode, and any local account that carries no password.
   certainty: medium
   references:
     - id: arista-aoscx-surface
@@ -151,8 +150,7 @@ per_field_expectation:
       Preserved on 6 of 6 cells with no record-count change (17->17, 30->30,
       39->39, 4->4, 66->66, 13->13).  The AOS-CX render carries EOS interface
       names through verbatim rather than translating them to the `1/1/N`
-      form — which is why the name survives here, and also the root cause of
-      the L2-membership loss recorded under `vlans[].untagged_ports`.
+      form — which is why the name survives here.
     references: [arista-aoscx-surface]
 
   "interfaces[].description":
@@ -226,9 +224,8 @@ per_field_expectation:
       carries no IANA ifType and the codec infers one from the interface-name
       shape, so an EOS name like `Ethernet1` is unrecognised.  Renaming ports
       to the `1/1/N` form before render restores `ianaift:ethernetCsmacd`,
-      which confirms the mechanism.  Cosmetic on its own — but it shares a
-      root cause with the L2-membership loss, so treat a config full of
-      `other` as the signal that port translation did not run.
+      which confirms the mechanism.  Cosmetic on its own — treat a config
+      full of `other` as the signal that port translation did not run.
     references: [arista-aoscx-surface]
 
   "interfaces[].lag_member_of":
@@ -261,7 +258,7 @@ per_field_expectation:
       way rather than implied.  Re-author FHRP on the AOS-CX side by hand.
     references: [arista-aoscx-surface]
 
-  # -- VLANs -- identity survives, membership and SVI mount do not ----------
+  # -- VLANs -- identity and membership survive, the SVI mount does not -----
 
   "vlans[].id":
     disposition: good
@@ -307,36 +304,25 @@ per_field_expectation:
     references: [arista-aoscx-surface]
 
   "vlans[].untagged_ports":
-    disposition: lossy
-    reason: >
-      Drifts on both cells that populate access membership; the round-tripped
-      list is empty and the render emits ZERO `vlan access` / `no routing`
-      lines across all six cells.  Proven by controlled experiment rather
-      than inferred: re-rendering the SAME parsed intent with ports renamed
-      `EthernetN` -> `1/1/N` produces `interface 1/1/2 / no routing / vlan
-      access 10` and the round-trip returns `untagged_ports == ['1/1/2']`.
-      The cause is the source port-name shape, not a target capability gap —
-      aruba_aoscx declares `/vlans/vlan/untagged-ports` and
-      `/interfaces/interface/access-vlan` SUPPORTED and honours both once the
-      names match.  Recorded `lossy` rather than `unsupported` for that
-      reason: `unsupported` blocks, and blocking would be wrong for a
-      migration that is fully recoverable.  Operator action: apply the
-      port-rename map (the bare mesh round-trip runs no port translation)
-      before rendering; otherwise re-apply access-port assignment by hand.
+    disposition: good
+    note: >
+      Preserved on all 4 cells that populate it.  The bare mesh round-trip
+      runs no port translation, and the AOS-CX render writes `no routing`
+      and `vlan access` under a port whose name it cannot read when the
+      tree says the port switches, which its parser reads back.  Until it
+      did, the render wrote those lines only for an AOS-CX-shaped name, and
+      every such membership was lost here.  Measured over 8 cells: drifted
+      on 0, preserved on 4, both sides empty on 4.
     references: [arista-aoscx-surface]
 
   "vlans[].tagged_ports":
-    disposition: lossy
-    reason: >
-      Drifts on all 3 cells that populate trunk membership, 27 record-cells
-      in the aggregate — the same single root cause as
-      `vlans[].untagged_ports`, and NOT independent corroboration of it.
-      The underlying `interfaces[].switchport_mode` (11 record-cells),
-      `trunk_allowed_vlans` (9) and `trunk_native_vlan` (1) drift for the
-      same reason.  The rename experiment restores `tagged_ports` and emits
-      `vlan trunk native 1` / `vlan trunk allowed 10,20,100,200`.  Same
-      operator action: translate port names, or re-apply trunk membership by
-      hand on the target.
+    disposition: good
+    note: >
+      Preserved on all 4 cells that populate it, by the same render as
+      `vlans[].untagged_ports`: the `vlan trunk native` / `vlan trunk
+      allowed` lines are written under a name the AOS-CX render cannot
+      read.  Measured over 8 cells: drifted on 0, preserved on 4, both
+      sides empty on 4.
     references: [arista-aoscx-surface]
 
   # -- Routing --------------------------------------------------------------

@@ -48,6 +48,32 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **AOS-CX keeps the VLANs of a port under a name it cannot read.**
+  As a target, AOS-CX wrote a port's `vlan access` / `vlan trunk`
+  lines only where the port's name read as an AOS-CX port or LAG.  A
+  port left under its source name, or given a name of the operator's
+  own in the port map (`{"1": "uplink-x"}`), had its `interface`
+  stanza and no VLAN in it, in a job that could say `completed` with
+  nothing reported.  An AOS-CX config with such a stanza lost its
+  VLAN lines on a translation to AOS-CX itself, although the parser
+  reads them.  Such a port is now written `no routing` with its VLAN
+  lines, as a port is.  A VLAN interface, a loopback, the management
+  port and the VTEP stay routed.  It was listed among 0.8.0's known
+  limitations.  The test that gives a port of each committed capture
+  a name of the operator's own, onto each switch target whose output
+  it reads as text, now expects none to lose the VLAN, and a new test
+  holds AOS-CX's round trip to itself.  A port of that kind that
+  holds an address as well (two committed inputs have one) stays
+  routed with its address, as it always was, and its VLANs are still
+  not written; on the plan path its name is listed as untranslated
+  and the job is `partial`.  Over the cross-vendor mesh, VLAN
+  membership onto AOS-CX now survives from Arista EOS, NX-OS, OS10
+  and Junos, and from AOS-S and IOS-XE CLI but for that one port
+  each; the expectations of those six pairs say so.  If you
+  translated onto AOS-CX with a port map entry that gives a switch
+  port a name of your own, or with names the job listed as
+  untranslated, look in the output for those ports' VLAN lines.
+
 - **A GitLab demo release uploads its bundle.**  GitLab runs every
   entry of a job's script in one shell.  The bundle's self-check went
   into `bundle/` to verify its signature, and the upload that came next
@@ -8837,7 +8863,8 @@ timestamp if your timezone matters for an audit.
   name of the operator's own (`{"1": "uplink-x"}`), has its stanza
   on AOS-CX and no `vlan access` / `vlan trunk` line in it, with
   nothing said: that renderer writes a port's VLANs only where the
-  name classifies as a port or a LAG.
+  name classifies as a port or a LAG.  (Mended after 0.8.1: see
+  `[Unreleased]`, Fixed.)
 - **Two spellings the target reads as one name are not seen as
   one.**  IOS-XE onto Junos with `{"GigabitEthernet1/0/2":
   "ge-1/0/1.0"}`: both addresses under `ge-1/0/1 unit 0`, which the

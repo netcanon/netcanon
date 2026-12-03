@@ -1967,13 +1967,6 @@ What still says `completed`, and is yours to check:
   and earlier; each parser now gives it a record
   (see [`vendors/opnsense.md`](vendors/opnsense.md),
   [`vendors/aruba_aoss.md`](vendors/aruba_aoss.md)).
-* **A port on AOS-CX under a name AOS-CX cannot read as a port.**
-  That renderer writes a port's VLANs only where the port's name
-  reads as a port or a LAG.  A port left under its source name, or
-  given a name of your own in the port map (`{"3": "uplink-x"}`),
-  has its stanza and no `vlan access` / `vlan trunk` line in it.
-  A name that was left is listed (`untranslated_ports`); a name you
-  chose is not, and that job can be `completed`.
 * **A Junos next hop that names a unit keeps the old name across
   vendors.**  `next-hop ge-0/0/0.0` onto EOS is `ip route
   10.9.0.0/16 ge-0/0/0.0`, beside a `ge-0/0/0` that became

@@ -467,7 +467,8 @@ def _render_interface(
     (``ports_with_sub_interfaces``), which are written with no address
     (:func:`_carrier_review`).
 
-    Switchport handling is kind-aware: only physical / LAG ports take the
+    Switchport handling is kind-aware: only physical / LAG ports, and a
+    name the classifier cannot read that holds no address, take the
     L2 ``no routing`` + ``vlan access`` / ``vlan trunk`` surface.  A
     routed port (no switchport mode) emits its IP with no ``routing``
     keyword (routing is the AOS-CX default for an addressed port).  SVIs /
@@ -490,9 +491,21 @@ def _render_interface(
         block.append(f"    mtu {iface.mtu}")
 
     kind = _port_names.classify_port_name(iface.name).kind
-    is_l2 = (
+    # A name the classifier cannot read (``unknown``) is a port all the
+    # same when the tree says it switches: a name left under its source
+    # spelling, or one the operator chose in the port map.  Left out
+    # here, its VLANs were in no line of the output, with nothing said
+    # -- and the parser reads ``vlan access`` under such a name, so the
+    # codec lost them on a round trip to itself.  A VLAN interface, a
+    # loopback, the management port and the VTEP stay L3.  So does such
+    # a name that holds an address: the tree says two things of it, and
+    # its address is what the output has always carried -- two committed
+    # inputs have such an interface, and as a switch port it lost the
+    # address with nothing said.
+    holds_an_address = bool(iface.ipv4_addresses or iface.ipv6_addresses)
+    is_l2 = iface.switchport_mode in ("access", "trunk") and (
         kind in ("physical", "lag")
-        and iface.switchport_mode in ("access", "trunk")
+        or (kind == "unknown" and not holds_an_address)
     )
 
     if is_l2:

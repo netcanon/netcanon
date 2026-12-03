@@ -17,14 +17,16 @@
 #     `description`, `enabled`, `mtu`, `ipv4_addresses` and `ipv6_addresses`
 #     are therefore `good` ON THEIR OWN MERITS, not `good` by luck.
 #
-#  2. Five keys that DO drift drift for ONE shared reason: the audited render
+#  2. Three keys that DO drift drift for ONE shared reason: the audited render
 #     path does not translate port names, so `aruba_aoscx`'s port-name
 #     classifier sees `Ethernet1/3` / `port-channel1` / `Vlan10` as
-#     `kind='unknown'` and skips the whole `no routing` / `vlan access` /
-#     `vlan trunk` / `lacp mode` block.  Those five keys are
-#     `interfaces[].interface_type`, `interfaces[].lag_member_of`,
-#     `vlans[].untagged_ports`, `vlans[].tagged_ports` and `lags`.  Correlated
-#     drift is NOT independent evidence: none of the five corroborates any
+#     `kind='unknown'`, and what the render writes only for its own names
+#     (the type it infers, `lacp mode`) is not written.  Those three keys are
+#     `interfaces[].interface_type`, `interfaces[].lag_member_of` and `lags`.
+#     VLAN membership drifted for the same reason until the render wrote `no
+#     routing` / `vlan access` / `vlan trunk` under a name it cannot read; it
+#     is preserved now.  Correlated
+#     drift is NOT independent evidence: none of the three corroborates any
 #     other, and no entry below cites another as proof.  Each was proven
 #     separately by round-trip.
 #
@@ -55,7 +57,7 @@ meta:
     IPv6 addressing, VLAN IDs and names, VRF names, VNI-to-VLAN bindings,
     SNMP v1/v2c scalars and local-user identity all survive.  What does not:
     the syslog servers, which AOS-CX renders not at all (the domain and
-    the time servers arrive since 2026-11-20); VLAN port membership, LACP mode and IANA ifType,
+    the time servers arrive since 2026-11-20); LACP mode and IANA ifType,
     which are lost only because the audited path does not translate port
     names; HSRP groups; SNMPv3 credential material; local-user passwords; and
     every VRF-bound static route.
@@ -294,37 +296,25 @@ per_field_expectation:
     references: [nxos-aoscx-surface]
 
   "vlans[].untagged_ports":
-    disposition: unsupported
-    reason: >
-      Drifts on all 8 cells that populate it and the loss is total —
-      `['Ethernet1/5', 'Ethernet1/6', 'port-channel2002']` -> `[]`.  Verified
-      by reading the render, not inferred: `interface Ethernet1/3` is emitted
-      with its description and admin state and NO `no routing` / `vlan access`
-      lines at all.  The cause is in `aruba_aoscx/render.py`, which gates the
-      entire L2 block on `classify_port_name(iface.name).kind in ("physical",
-      "lag")`; an NX-OS name classifies as `kind='unknown'`, so access-port
-      assignment is never emitted.  Unsupported rather than lossy because the
-      membership vanishes rather than degrading (#436) — deploy the audited
-      render as-is and every VLAN comes up with no member ports.
-      IMPORTANT and proven: this is recoverable.  Running the migration with
-      the port-rename layer engaged (`translate_port_names` / the
-      `_with_rename` path) renders `no routing` + `vlan access 10` and
-      re-parses as `vlan 10 untagged=['1/1/3']`.  Do not plan this cutover on
-      the bare-render path.
+    disposition: good
+    note: >
+      Preserved on all 8 cells that populate it.  The NX-OS names are not
+      translated on this path, and the AOS-CX render writes `no routing` and
+      `vlan access` under a port whose name it cannot read when the tree
+      says the port switches, which its parser reads back.  Until it did,
+      the render gated the whole L2 block on a name it reads as a port or a
+      LAG, and every such membership vanished.  Measured over 13 cells:
+      drifted on 0, preserved on 8, both sides empty on 5.
     references: [nxos-aoscx-surface]
 
   "vlans[].tagged_ports":
-    disposition: unsupported
-    reason: >
-      Drifts on all 5 cells that populate it, same total loss and same single
-      cause as `vlans[].untagged_ports` — stated as one cause, not as two
-      pieces of evidence.  `['Ethernet1/1', 'Ethernet1/2', 'port-channel1']`
-      -> `[]`, because the trunk half of the same gated block (`vlan trunk
-      native` / `vlan trunk allowed`) is skipped for an unrecognised port
-      name.  With port translation engaged the same fixture renders `vlan
-      trunk native 1` + `vlan trunk allowed 10,20,30` and re-parses with the
-      membership intact.  Re-apply trunk membership on the target, or re-run
-      the plan with renaming on.
+    disposition: good
+    note: >
+      Preserved on all 5 cells that populate it, by the same render as
+      `vlans[].untagged_ports`: the `vlan trunk native` / `vlan trunk
+      allowed` lines are written under a name the AOS-CX render cannot
+      read.  Measured over 13 cells: drifted on 0, preserved on 5, both
+      sides empty on 8.
     references: [nxos-aoscx-surface]
 
   "vlans[].description":

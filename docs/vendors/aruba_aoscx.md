@@ -572,13 +572,16 @@ translate it again from `show running-config` as the switch prints it.
   `X.<digits>`), by the rule the validation uses, so the job and the
   output agree on any vendor's names.  Up to 0.7.7 the address was
   written on the port as it stood.
-- **A port under a name AOS-CX cannot read gets no VLAN line.**  As
-  a target, AOS-CX writes a port's `vlan access` / `vlan trunk`
-  lines only where the port's name reads as a port or a LAG
-  (`1/1/3`, `lag 1`).  A port left under its source name, or given a
-  name of your own in the port map (`{"3": "uplink-x"}`), has its
-  `interface` stanza and no VLAN in it.  A name that was left is
-  listed by the job; a name you chose is not.  See
+- **A port under a name AOS-CX cannot read keeps its VLANs.**  As a
+  target, AOS-CX writes `no routing` and the port's `vlan access` /
+  `vlan trunk` lines for a port the tree says switches, whether its
+  name reads as a port or a LAG (`1/1/3`, `lag 1`) or not: a port
+  left under its source name, or given a name of your own in the
+  port map (`{"3": "uplink-x"}`).  Up to 0.8.1 such a port had its
+  `interface` stanza and no VLAN in it, with nothing said.  The name
+  itself is still yours to check: AOS-CX takes only its own port
+  names, and a name that was left is listed by the job
+  (`untranslated_ports`).  See
   [`../CAPABILITIES.md`](../CAPABILITIES.md) § D1.
 - **`active-gateway` is the anycast, not VRRP.**  The supported
   distributed-gateway surface is `active-gateway ip` / `active-gateway

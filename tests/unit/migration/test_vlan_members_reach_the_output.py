@@ -232,12 +232,13 @@ BY_THE_TARGETS_DEFAULT: dict[tuple[str, str], int] = {
 
 #: Targets on which a port under a name the OPERATOR chose (an entry of
 #: the port map that is no port name of the target) is written with no
-#: VLAN line and nothing said.  AOS-CX writes a port's VLANs only where
-#: its classifier reads the name as a port or a LAG.  Not this module's
-#: defect -- the port has a record and a stanza -- but the same loss, and
-#: found by the same reading.  Compared for equality: the change that
-#: mends it empties this.
-NO_VLAN_FOR_A_NAME_IT_CANNOT_READ = frozenset({"aruba_aoscx"})
+#: VLAN line and nothing said.  Empty: AOS-CX was here, writing a port's
+#: VLANs only where its classifier read the name as a port or a LAG,
+#: and now writes them for a name it cannot read as well.  Not this
+#: module's defect -- the port has a record and a stanza -- but the same
+#: loss, and found by the same reading.  Compared for equality, so a
+#: target that starts to lose them fails until it is named here.
+NO_VLAN_FOR_A_NAME_IT_CANNOT_READ: frozenset[str] = frozenset()
 
 #: Targets whose output names no member for any LAG, whatever the
 #: source: the IOS-XE NETCONF codec renders interfaces and no bundle
