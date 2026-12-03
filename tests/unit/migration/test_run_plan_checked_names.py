@@ -49,6 +49,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from netcanon.definitions import LIBRARY_DIR
 from netcanon.migration.canonical.intent import (
     CanonicalInterface,
     CanonicalIPv4Address,
@@ -56,12 +57,15 @@ from netcanon.migration.canonical.intent import (
 from netcanon.migration.canonical.port_names import names_a_target
 from netcanon.migration.codecs.base import CodecBase, RenderError
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
+from netcanon.migration.device_models import inventory_from_profile
 from netcanon.migration.fixture_dirs import DIR_TO_CODEC_NAME
 from netcanon.migration.port_mapping import what_went_lines
+from netcanon.migration.target_profiles import load_profiles_dir
 from netcanon.models.migration import MigrationJob, MigrationJobStatus
 from netcanon.services import migration_pipeline
 from netcanon.services.migration_pipeline import (
     run_plan_with_checked_names,
+    run_plan_with_models,
     run_plan_with_overrides,
 )
 
@@ -674,6 +678,197 @@ class TestTwoNamesOnOneName:
         assert job.port_renames["gigabitethernet1/0/1"] == "Ethernet1"
         assert job.port_renames["GigabitEthernet1/0/1"] == "Ethernet1"
         assert (job.status, job.fused_ports) == (COMPLETED, {})
+
+
+#: Two routed ports of a Catalyst, and nothing else that names either.
+_IOS_TWO_ROUTED = "\n".join([
+    "!", "version 17.9", "hostname r1", "!",
+    "interface GigabitEthernet1/0/1", " no switchport", " ip address 10.1.0.1 255.255.255.0", "!",
+    "interface GigabitEthernet1/0/2", " no switchport", " ip address 10.2.0.1 255.255.255.0", "!",
+    "end", "",
+])
+
+_PROFILES = load_profiles_dir(LIBRARY_DIR / "target_profiles")
+
+#: Names that are two strings and one interface to the target's own
+#: reader: unit 0 of a Junos port is where Junos writes the port's
+#: address, and EOS reads ``Ethernet 1`` as ``Ethernet1``.  Each row:
+#: source, target, config, then for each path (no devices, both
+#: devices) the entry that sends the second port onto the first and
+#: the group the job lists; last, the two devices.  The paths differ
+#: where the first port goes: the translator sends ``GigabitEthernet1/0/1``
+#: to ``ge-1/0/1``, and the pairing to the EX4300's first port.
+_ONE_TO_THE_TARGET = {
+    "unit 0 of a Junos port": (
+        "cisco_iosxe_cli", "juniper_junos", _IOS_TWO_ROUTED,
+        (
+            {"GigabitEthernet1/0/2": "ge-1/0/1.0"},
+            {"ge-1/0/1": ["GigabitEthernet1/0/1", "GigabitEthernet1/0/2"]},
+        ),
+        (
+            {"GigabitEthernet1/0/2": "ge-0/0/0.0"},
+            {"ge-0/0/0": ["GigabitEthernet1/0/1", "GigabitEthernet1/0/2"]},
+        ),
+        ("cisco_iosxe/C9300-24P", "juniper_junos/EX4300-48T"),
+    ),
+    "a space in an EOS name": (
+        "cisco_iosxe_cli", "arista_eos", _IOS_TWO_ROUTED,
+        (
+            {"GigabitEthernet1/0/2": "Ethernet 1"},
+            {"Ethernet1": ["GigabitEthernet1/0/1", "GigabitEthernet1/0/2"]},
+        ),
+        (
+            {"GigabitEthernet1/0/2": "Ethernet 1"},
+            {"Ethernet1": ["GigabitEthernet1/0/1", "GigabitEthernet1/0/2"]},
+        ),
+        ("cisco_iosxe/C9300-24P", "arista_eos/DCS-7050SX-64"),
+    ),
+    "a space, EOS onto EOS": (
+        "arista_eos", "arista_eos", _EOS_TWO_PORTS,
+        ({"Ethernet2": "Ethernet 1"}, {"Ethernet1": ["Ethernet1", "Ethernet2"]}),
+        ({"Ethernet2": "Ethernet 1"}, {"Ethernet1": ["Ethernet1", "Ethernet2"]}),
+        ("arista_eos/DCS-7050SX-64", "arista_eos/DCS-7050SX-64"),
+    ),
+}
+
+
+def _with_devices(case: str) -> MigrationJob:
+    source, target, text, _, (entry, _), (theirs, ours) = _ONE_TO_THE_TARGET[case]
+    return run_plan_with_models(
+        get_codec(source), get_codec(target), text,
+        inventory_from_profile(_PROFILES[theirs]),
+        inventory_from_profile(_PROFILES[ours]),
+        port_rename_map=entry,
+    )
+
+
+class TestTwoNamesTheTargetReadsAsOne:
+    """Two names of the output that differ as strings, and that the
+    target reads as one interface.  The names were compared as each
+    platform compares them -- letter case and the space around a name
+    -- and an entry that sent a second port to ``ge-0/0/0.0`` or to
+    ``Ethernet 1`` wrote two interfaces as one in a job that said
+    ``completed``, ``fused_ports`` empty.  What finds it is the output
+    read back with the target's parser: an interface that holds the
+    addresses of two names of the tree that was rendered."""
+
+    @pytest.mark.parametrize("case", sorted(_ONE_TO_THE_TARGET))
+    def test_no_devices_declared(self, case: str) -> None:
+        source, target, text, (entry, group), _, _ = _ONE_TO_THE_TARGET[case]
+        job = _checked(source, target, text, entry)
+        assert job.status == PARTIAL
+        assert job.fused_ports == group
+        assert job.error.startswith(NOT_SETTLED)
+        assert read_back(get_codec(source), get_codec(target), text, job, entry) != []
+
+    @pytest.mark.parametrize("case", sorted(_ONE_TO_THE_TARGET))
+    def test_both_devices_declared(self, case: str) -> None:
+        _, (_, group), _ = _ONE_TO_THE_TARGET[case][3:]
+        job = _with_devices(case)
+        assert job.status == PARTIAL
+        assert job.fused_ports == group
+
+    @pytest.mark.parametrize("case", sorted(_ONE_TO_THE_TARGET))
+    def test_the_read_back_is_what_holds_it(self, case: str, monkeypatch) -> None:
+        """Handed a read-back that finds nothing, each of these jobs
+        says ``completed``: no other check sees them."""
+        monkeypatch.setattr(migration_pipeline, "_fused_in_the_output", lambda *a, **k: {})
+        source, target, text, (entry, _), _, _ = _ONE_TO_THE_TARGET[case]
+        assert _checked(source, target, text, entry).status == COMPLETED
+        assert _with_devices(case).status == COMPLETED
+
+    def test_a_name_of_its_own_settles_it(self) -> None:
+        job = _checked(
+            "cisco_iosxe_cli", "arista_eos", _IOS_TWO_ROUTED,
+            {"GigabitEthernet1/0/2": "Ethernet 7"},
+        )
+        assert (job.status, job.fused_ports, job.error) == (COMPLETED, {}, None)
+
+    def test_one_group_is_said_once(self) -> None:
+        """Where the names compare as one as well (``ETHERNET1`` and
+        ``Ethernet1`` on EOS), the group is the one the names give, not
+        a second from the read-back."""
+        job = _checked(
+            "cisco_iosxe_cli", "arista_eos", _IOS_TWO_ROUTED,
+            {"GigabitEthernet1/0/2": "ETHERNET1"},
+        )
+        assert job.fused_ports == {
+            "Ethernet1": ["GigabitEthernet1/0/1", "GigabitEthernet1/0/2"],
+        }
+
+    def test_an_abbreviation_is_not_seen(self) -> None:
+        """Open, and in the known limitations: IOS-XE takes ``Gi0/1``
+        for ``GigabitEthernet0/1`` and its parser keeps the two apart,
+        so the read-back finds two interfaces, one address each.  The
+        change that mends it moves this pin."""
+        job = _checked(
+            "arista_eos", "cisco_iosxe_cli", _EOS_TWO_PORTS, {"Ethernet2": "Gi0/1"},
+        )
+        assert job.port_renames == {"Ethernet1": "GigabitEthernet0/1", "Ethernet2": "Gi0/1"}
+        assert (job.status, job.fused_ports) == (COMPLETED, {})
+
+    def test_two_cases_of_one_aoss_port_are_one_port(self) -> None:
+        """The other way round: AOS-S writes ``1/A1`` and ``1/a1`` for
+        one port, and an entry for one is the other's, so both end on
+        one name and that is one interface, not two."""
+        text = _AOSS_TWO_PORTS + 'interface 1/a1\n   name "uplink"\n   exit\n'
+        job = _checked("aruba_aoss", "arista_eos", text, {"1/A1": "Ethernet49"})
+        assert {k: v for k, v in job.port_renames.items() if k.casefold() == "1/a1"} == {
+            "1/A1": "Ethernet49", "1/a1": "Ethernet49",
+        }
+        assert (job.status, job.fused_ports) == (COMPLETED, {})
+
+
+class TestTheReadBackHelpers:
+    """The pieces of the read-back, each on a job built by hand."""
+
+    def test_an_address_two_names_hold_is_nobodys(self) -> None:
+        owned = migration_pipeline._owned_addresses(
+            {"Ethernet1": {"10.1.0.1"}, "ETHERNET1": {"10.9.0.1"}, "Ethernet2": {"10.1.0.1", "10.2.0.1"}},
+            fold_target=True,
+        )
+        assert owned == {"10.9.0.1": "ethernet1", "10.2.0.1": "ethernet2"}
+
+    def test_addresses_are_written_one_way(self) -> None:
+        iface = SimpleNamespace(
+            ipv4_addresses=[SimpleNamespace(ip="10.1.0.1")],
+            ipv6_addresses=[SimpleNamespace(ip="2001:DB8:0::1"), SimpleNamespace(ip=" ")],
+        )
+        assert migration_pipeline._addresses_of(iface) == {"10.1.0.1", "2001:db8::1"}
+
+    def test_a_group_already_held_is_not_added(self) -> None:
+        fused = {"Ethernet1": ["a", "b"]}
+        found = {"Ethernet1": ["a", "b"], "Ethernet3": ["c", "d"], "Ethernet5": ["e", "f"]}
+        covered = {"x": ["e", "f", "g"]}
+        assert migration_pipeline._with_groups(fused, found, covered) == {
+            "Ethernet1": ["a", "b"], "Ethernet3": ["c", "d"],
+        }
+
+    def test_a_group_under_a_name_already_listed_joins_it(self) -> None:
+        fused = {"Ethernet1": ["a", "b"]}
+        assert migration_pipeline._with_groups(fused, {"Ethernet1": ["b", "c"]}) == {
+            "Ethernet1": ["a", "b", "c"],
+        }
+
+    def test_an_output_that_cannot_be_read_is_said(self) -> None:
+        job = MigrationJob(source_codec="arista_eos", target_codec="arista_eos")
+        found = migration_pipeline._fused_in_the_output(
+            job, get_codec("arista_eos"), {"Ethernet1": {"10.1.0.1"}, "Ethernet2": {"10.2.0.1"}},
+            fold_source=True, fold_target=True, read=None,
+        )
+        assert found == {}
+        assert [w for w in job.warnings if "could not be read back" in w]
+
+    def test_nothing_is_read_where_one_name_holds_the_addresses(self) -> None:
+        """One owner cannot be two interfaces: the output is not
+        parsed (``read`` would be used, and is a value no parser
+        gives)."""
+        job = MigrationJob(source_codec="arista_eos", target_codec="arista_eos")
+        found = migration_pipeline._fused_in_the_output(
+            job, get_codec("arista_eos"), {"Ethernet1": {"10.1.0.1", "10.2.0.1"}},
+            fold_source=True, fold_target=True, read=object(),
+        )
+        assert (found, job.warnings) == ({}, [])
 
 
 class TestAUnitIsOnItsPort:

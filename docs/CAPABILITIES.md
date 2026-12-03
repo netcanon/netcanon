@@ -1813,7 +1813,10 @@ if the validation report made it `partial` as well — and the names
 are on the job as data:
 
 * **`fused_ports`** — each shared name of the output, with the
-  source names that ended on it;
+  source names that ended on it: two names the run wrote that the
+  target compares as one, or two names it reads as one interface
+  (a Junos `unit 0` beside its port), found by reading the output
+  back with the target's parser where the two hold an address;
 * **`unresolved_ports`** — the names that were dropped and that no
   entry of your `port_rename_map` names (`source_ports` says which
   of them are hardware ports);
@@ -1993,16 +1996,15 @@ What still says `completed`, and is yours to check:
   `Ethernet1` (so too onto AOS-CX, IOS-XE CLI, IOS-XR, NX-OS, OS10,
   RouterOS and VyOS).  With devices declared the plan lists the
   route (`stale_next_hops`); without, nothing does.
-* **Two spellings the target reads as one name.**  IOS-XE onto Junos
-  with `{"GigabitEthernet1/0/2": "ge-1/0/1.0"}` puts both addresses
-  under `ge-1/0/1 unit 0`, which Junos reads as one interface; an
-  EOS entry `"Ethernet 1"` beside `Ethernet1` likewise.  Names are
-  compared by letter case and surrounding space, not as the device
-  would expand them.
-* **One AOS-S port written in two letter cases, sent apart.**
-  `interface 1/A1` and `untagged 1/a1` with an entry for `1/A1`
-  only: one port's config on two targets.  The warning says the two
-  "do not end together"; give every spelling the same entry.
+* **An abbreviation the target expands.**  An entry `"Gi0/1"` onto
+  IOS-XE beside the `GigabitEthernet0/1` the translator wrote is one
+  interface on the device, and the IOS-XE parser keeps the two
+  apart, so the job is not held for it.  Two names the target's
+  parser reads as one (a Junos `unit 0` beside its port, an EOS
+  `Ethernet 1` beside `Ethernet1`) are found by reading the output
+  back, and the job lists them in `fused_ports` -- where their
+  interfaces hold an address: two with none are not found.  Use the
+  names `POST /inventory` prints.
 * **RouterOS as the target.**  With no devices declared, an entry
   that names a port `bridge1`, `vlan5` or a word of your own
   (`WAN`) can leave the port found by no line, or by the new name

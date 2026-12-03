@@ -1057,7 +1057,21 @@ tests use these exclusively — never CSS classes or element structure.  See
   the tree that was RENDERED (how many interfaces it holds under the
   name), not the shape of the names: a tree can hold unit 0 as a
   stanza of its own (a VyOS `vif 0` did, until 0 was read as no
-  VLAN id).  **"Hardware port" was a narrowing too**: the
+  VLAN id).  **And two strings are not two interfaces either**:
+  names were compared by letter case and the space around them,
+  and Junos writes a port's own address under its `unit 0`, EOS
+  reads `Ethernet 1` as `Ethernet1` -- an entry for either wrote
+  two ports' config as one, in a job that said `completed`, on
+  both paths.  The output is read back with the target's parser,
+  and an interface that holds the addresses of two names of the
+  rendered tree is listed (`_fused_in_the_output`).  It sees what an
+  address shows: an abbreviation the device expands and the parser
+  keeps apart (`Gi0/1` on IOS-XE) is a known limitation.  And on a
+  platform whose names have no letter case, an entry for one
+  spelling is every spelling's (`key_by_the_configs_spelling`): an
+  AOS-S port written `1/A1` and `1/a1` took the entry under one
+  and its shape under the other, one port on two.
+  **"Hardware port" was a narrowing too**: the
   first version listed a dropped name only where it was a hardware
   port, and a FortiGate hardware switch that holds the LAN address —
   an aggregate, to its classifier — was dropped in a job that said

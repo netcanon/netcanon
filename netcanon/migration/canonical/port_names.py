@@ -1012,19 +1012,33 @@ def single_spellings(names: Iterable[str]) -> dict[str, str]:
     return {fold: next(iter(found)) for fold, found in spelt.items() if len(found) == 1}
 
 
-def key_by_the_configs_spelling(entries: dict[str, _T], names: Iterable[str]) -> None:
+def key_by_the_configs_spelling(
+    entries: dict[str, _T], names: Iterable[str],
+) -> list[tuple[str, str]]:
     """Re-key, in place, an entry whose key is another letter case of
     a name the config uses.
 
     For a source platform whose port names have no letter case
     (``port_names_case_sensitive`` is false): an operator who writes
     ``Trk1`` means the port the config calls ``trk1``, and the entry
-    goes to that name.  Only where it cannot be read two ways -- the
-    config writes the name exactly one way, and that spelling has no
-    entry of its own.  An entry is never guessed between two names,
-    nor laid over one written exactly.  Of two keys that are spellings
-    of one name the first is taken; the other stays as typed, and
-    whoever applies the map reports it.
+    goes to that name.  Where the config writes the name exactly one
+    way, only where that spelling has no entry of its own: an entry
+    is not laid over one written exactly.  Of two keys that are
+    spellings of one name the first is taken; the other stays as
+    typed, and whoever applies the map reports it.
+
+    Where the config writes ONE name in more than one letter case
+    (AOS-S ``interface 1/A1`` beside ``untagged 1/a1``), every
+    spelling is that one port, and an entry for one of them is the
+    entry for all: the entry is given to each.  Keyed by the spelling
+    alone, an entry for ``1/A1`` sent the stanza where it said and
+    left ``1/a1`` to the translator, one port's config on two ports
+    in a job that could say ``completed``.  Of the entries for such a
+    name the first whose key the config writes stands, else the first;
+    an entry for another spelling that says something else is set
+    aside, and returned, for whoever applies the map to report.  A key
+    that is none of the config's spellings is taken out once its
+    entry is given to them (or set aside).
 
     The rule exists once, here.  The translator applies it to the map
     it is given.  ``run_plan_with_models`` applies it to the
@@ -1035,12 +1049,38 @@ def key_by_the_configs_spelling(entries: dict[str, _T], names: Iterable[str]) ->
     Args:
         entries: Keyed by port name; re-keyed in place.
         names: Every name the config uses.
+
+    Returns:
+        For each entry set aside because another spelling of its name
+        has the entry that stands: its key, and that spelling's key.
     """
+    names = list(names)
     one_way = single_spellings(names)
     for key in list(entries):
         name = one_way.get(key.casefold()) if isinstance(key, str) else None
         if name is not None and name not in entries:
             entries[name] = entries.pop(key)
+
+    spelt: dict[str, list[str]] = {}
+    for name in dict.fromkeys(names):
+        spelt.setdefault(name.casefold(), []).append(name)
+    keys_of: dict[str, list[str]] = {}
+    for key in entries:
+        if isinstance(key, str) and len(spelt.get(key.casefold(), ())) > 1:
+            keys_of.setdefault(key.casefold(), []).append(key)
+    set_aside: list[tuple[str, str]] = []
+    for fold, keys in keys_of.items():
+        spellings = spelt[fold]
+        stands = next((key for key in keys if key in spellings), keys[0])
+        value = entries[stands]
+        for key in keys:
+            if key != stands and entries[key] != value:
+                set_aside.append((key, stands))
+            if key not in spellings:
+                del entries[key]
+        for name in spellings:
+            entries[name] = value
+    return set_aside
 
 
 def translate_port_names(  # noqa: C901
@@ -1296,9 +1336,15 @@ def translate_port_names(  # noqa: C901
     # calls ``trk1`` (the device itself prints it both ways): the entry
     # goes to the name the config uses.  The flag is read, not
     # defaulted: there is no safe default for it.
+    # A name the config writes in more than one case is one port, and
+    # an entry for one spelling is given to every spelling of it.
     one_case = not source_codec.port_names_case_sensitive
     if one_case:
-        key_by_the_configs_spelling(user_map, collect_port_names(intent))
+        for key, stands in key_by_the_configs_spelling(user_map, collect_port_names(intent)):
+            warnings.append(
+                f"port_rename: source port {key!r} is another spelling of "
+                f"{stands!r}, which has an entry of its own; entry ignored"
+            )
 
     # Split user map into drops (value is None) and renames (value is str).
     # Drops never go through the target codec.

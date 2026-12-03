@@ -202,8 +202,9 @@ by concern and listed alphabetically within each section.
   port has a port of the target, or a name that can carry a line.
 - **Port names not settled** — why a job is `partial` with a clean
   validation report when no devices were declared: two source names
-  ended on one name of the output (`fused_ports` on the job: the
-  config of two interfaces written as one); a name was dropped
+  ended on one name of the output, or on two names the target reads
+  as one interface (`fused_ports` on the job: the config of two
+  interfaces written as one); a name was dropped
   because the target has none for it — a hardware port, or a
   logical name such as a loopback or a tunnel (`unresolved_ports`);
   or a name the translator could not read was left as the source

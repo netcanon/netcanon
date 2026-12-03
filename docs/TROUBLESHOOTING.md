@@ -864,7 +864,14 @@ such name with the source names on it, for example
 happens where the target's names cannot tell the two apart: an
 AOS-S uplink-module port beside the access port of the same number,
 ports numbered from 0 onto a platform that numbers from 1, or two
-aggregates numbered from 0.
+aggregates numbered from 0.  It happens too where an entry names a
+spelling the target reads as another name: `ge-1/0/1.0` beside the
+port `ge-1/0/1` on Junos (a port's own address is under its
+`unit 0`), or `Ethernet 1` beside `Ethernet1` on EOS.  Those are
+found by reading the output back with the target's parser, where
+the two interfaces hold an address, and have no warning line of
+their own.  An abbreviation the target expands (`Gi0/1` onto
+IOS-XE) is not found: use the full name.
 
 *To settle it:* give all but one of the names a target of its own,
 or drop it.  In the rename modal the rows carry the collision mark

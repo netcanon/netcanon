@@ -6201,11 +6201,16 @@ class TestAPortTheOutputDoesNotLookUp:
             "Ethernet1": "sfp-sfpplus1", "Ethernet2": "sfp-sfpplus2",
         }
         assert job.status == MigrationJobStatus.partial
-        (line,) = [w for w in job.warnings if "could not be read back" in w]
-        assert line.startswith("port mapping: ")
+        said = [w for w in job.warnings if "could not be read back" in w]
+        (line,) = [w for w in said if w.startswith("port mapping: ")]
         assert line.endswith("every port is listed for that reason, whatever its name")
         # On the plan too, for a client that reads only the plan.
         assert line in job.port_mapping_plan.warnings
+        # The look for two interfaces on one name read nothing either,
+        # and says so on a line of its own: what it did not look at.
+        (names,) = [w for w in said if w != line]
+        assert names.startswith("port names: ")
+        assert names.endswith("for the addresses of two interfaces")
 
     def test_with_no_port_to_confirm_nothing_is_read(self) -> None:
         assert migration_pipeline._unbound_hardware(None, None, {}, {}, []) == ([], True)

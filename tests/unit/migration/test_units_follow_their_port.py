@@ -1069,12 +1069,14 @@ class TestAUnitSpeltInAnotherCase:
         ) in job.warnings
         assert not [w for w in job.warnings if "does not exist in the parsed config" in w]
 
-    def test_a_spelling_in_use_is_not_laid_over(self) -> None:
+    def test_two_spellings_in_use_are_one_port(self) -> None:
         """Two spellings of the port in the config itself, and the
-        unit under one of them.  The entry is for the other: nothing
-        says the unit's own port is not the one it names, so it
-        stands with it -- and the job says the two spellings do not
-        end together."""
+        unit under one of them.  On a platform whose names have no
+        case they are one port: the entry for one spelling is the
+        entry for both, and the unit goes with them.  (Kept to the
+        spelling it was typed in, the entry left the other spelling
+        and the unit where they were: one port's config on two
+        ports.)"""
         ios = get_codec("cisco_iosxe_cli")
         tree = CanonicalIntent.model_validate({"interfaces": [
             {"name": "GigabitEthernet0/0/1"}, {"name": "gigabitethernet0/0/1"},
@@ -1083,8 +1085,12 @@ class TestAUnitSpeltInAnotherCase:
         result = translate_port_names(
             tree, ios, ios, rename_map={"GigabitEthernet0/0/1": "GigabitEthernet0/0/7"},
         )
-        assert result.applied == {"GigabitEthernet0/0/1": "GigabitEthernet0/0/7"}
-        assert [w for w in result.warnings if "do not end together" in w]
+        assert result.applied == {
+            "GigabitEthernet0/0/1": "GigabitEthernet0/0/7",
+            "gigabitethernet0/0/1": "GigabitEthernet0/0/7",
+            "gigabitethernet0/0/1.54": "GigabitEthernet0/0/7.54",
+        }
+        assert not [w for w in result.warnings if "do not end together" in w]
 
     def test_it_goes_where_the_configs_port_goes(self) -> None:
         """An entry under each spelling of the port.  The port is the

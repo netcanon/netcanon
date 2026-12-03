@@ -138,6 +138,7 @@ begins ``refused:`` and whose ``refusal`` carries the same as data.
 
 from __future__ import annotations
 
+import ipaddress
 import logging
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
@@ -1393,6 +1394,7 @@ def _interface_counter(
     rendered: Counter[str],
     kinds: dict[str, set[str]],
     fold_target: bool,
+    addresses: dict[str, set[str]] | None = None,
 ) -> TransformCallable:
     """A transform that fills *rendered* and *kinds* from the tree it
     is handed, and hands the tree on as it was.
@@ -1402,22 +1404,220 @@ def _interface_counter(
     target compares names, how many interfaces the tree holds under
     it (*rendered*, for :func:`_shared_final_names`), and what the
     source parser read the interfaces of each name as written to be
-    (*kinds*, for :func:`_left_under_a_source_name`).  Both are
-    emptied first, so that a run made again leaves what IT rendered.
+    (*kinds*, for :func:`_left_under_a_source_name`).  Given
+    *addresses*, the addresses each name's interfaces hold as well
+    (:func:`_fused_in_the_output`).  All are emptied first, so that a
+    run made again leaves what IT rendered.
     """
     from ..migration.port_mapping import name_key
 
     def count_interfaces(tree: Any) -> Any:
         rendered.clear()
         kinds.clear()
+        if addresses is not None:
+            addresses.clear()
         for iface in getattr(tree, "interfaces", None) or []:
             name = getattr(iface, "name", None)
             if isinstance(name, str):
                 rendered[name_key(name, fold_target)] += 1
                 kinds.setdefault(name, set()).add(_kind_read(iface))
+                if addresses is not None:
+                    held = _addresses_of(iface)
+                    if held:
+                        addresses.setdefault(name, set()).update(held)
         return tree
 
     return count_interfaces
+
+
+def _addresses_of(iface: Any) -> set[str]:
+    """The addresses *iface* holds, IPv4 and IPv6, each written one
+    way (``2001:DB8::1`` and ``2001:db8:0::1`` are one address), so
+    that the tree's and the parsed output's can be compared."""
+    held: set[str] = set()
+    for field in ("ipv4_addresses", "ipv6_addresses"):
+        for record in getattr(iface, field, None) or []:
+            ip = getattr(record, "ip", None)
+            if not isinstance(ip, str) or not ip.strip():
+                continue
+            try:
+                held.add(str(ipaddress.ip_address(ip.strip())))
+            except ValueError:
+                held.add(ip.strip().casefold())
+    return held
+
+
+#: No read-back was made yet (:func:`_read_the_output`); ``None`` is
+#: one that was tried and failed.
+_NOT_READ: Any = object()
+
+
+def _read_the_output(target: CodecBase, job: MigrationJob, said: str) -> Any:
+    """The rendered output of *job* read back with *target*'s own
+    parser, or ``None`` where it could not be.  A refusal by the
+    limits is said in the job's warnings, prefixed *said*, with its
+    reason: the translation is done and stands, and what was refused
+    is reading it back."""
+    try:
+        return target.parse(job.rendered or "")
+    except LimitExceeded as exc:
+        job.warnings.append(
+            f"{said}: the output was not read back with the target codec: {exc}"
+        )
+        return None
+    except Exception:
+        return None
+
+
+def _read_once_if_asked(
+    target: CodecBase,
+    job: MigrationJob,
+    hardware: Mapping[str, str],
+    expected: Mapping[str, str],
+    addresses: Mapping[str, Iterable[str]],
+    fold_target: bool,
+) -> Any:
+    """The output of *job* read back once, for the two questions of
+    :func:`run_plan_with_models` that need it -- which port no line
+    looks up by its hardware (:func:`_unbound_hardware`, asked where
+    *hardware* or *expected* names a port), and which interface carries
+    the addresses of two (:func:`_fused_in_the_output`, asked where two
+    names hold an address of their own) -- or ``_NOT_READ`` where
+    neither is asked.  ``None``: it could not be read
+    (:func:`_read_the_output`)."""
+    if hardware or expected or len(set(_owned_addresses(addresses, fold_target).values())) > 1:
+        return _read_the_output(target, job, "port mapping")
+    return _NOT_READ
+
+
+def _owned_addresses(
+    addresses: Mapping[str, Iterable[str]], fold_target: bool,
+) -> dict[str, str]:
+    """Each address that ONE name of the tree holds, to that name as
+    the target compares names.  An address held under two names says
+    which interface it came from no more than the same address in two
+    routing instances does."""
+    from ..migration.port_mapping import name_key
+
+    holders: dict[str, set[str]] = {}
+    for name, held in addresses.items():
+        for ip in held:
+            holders.setdefault(ip, set()).add(name_key(name, fold_target))
+    return {ip: next(iter(keys)) for ip, keys in holders.items() if len(keys) == 1}
+
+
+def _fused_in_the_output(
+    job: MigrationJob,
+    target: CodecBase,
+    addresses: Mapping[str, Iterable[str]],
+    fold_source: bool,
+    fold_target: bool,
+    read: Any = _NOT_READ,
+) -> dict[str, list[str]]:
+    """Interfaces of the OUTPUT that carry the addresses of two names
+    of the tree that was rendered, each with the source names that
+    ended on those names, read from the output itself.
+
+    :func:`_shared_final_names` compares the NAMES the run wrote, as
+    each platform compares them: letter case and the space around a
+    name.  A target reads more names as one than that.  Junos takes
+    ``ge-1/0/1.0`` for unit 0 of ``ge-1/0/1``, which is where it
+    writes the address of the port itself, and EOS reads ``Ethernet
+    1`` as ``Ethernet1``: an entry that sent a second port to either
+    wrote two interfaces as one, in a job that said ``completed``
+    with ``fused_ports`` empty.  No rule here says which names a
+    target reads as one; the output is parsed again with the target's
+    own parser, and an interface it gives back holding the addresses
+    of two names of the tree is two interfaces written as one.
+
+    An address counts only where ONE name of the tree holds it
+    (:func:`_owned_addresses`).  The check sees what an address shows
+    and no more: two interfaces with no address on one name are not
+    seen here, and a target that reads two names as one where its
+    parser does not (IOS-XE reads ``Gi1/0/1`` as ``GigabitEthernet1/0/1``,
+    and its parser keeps the two apart) is not seen at all.  Where a
+    parser loses part of a name a device keeps, two names it reads as
+    one are listed, which holds a job that need not be held: the safe
+    side.
+
+    Args:
+        job: The finished run.
+        target: The target codec, whose parser reads the output.
+        addresses: Each interface name of the tree that was rendered,
+            to the addresses its interfaces hold
+            (:func:`_interface_counter`).
+        fold_source: Source names compare without regard to case.
+        fold_target: Target names do.
+        read: The output as the target's parser read it, where the
+            caller has read it already (``None``: it could not be);
+            read here otherwise.
+
+    Returns:
+        The name of each such interface as the target's parser gives
+        it back, to the source names that ended on it, in the order
+        the job lists source names; ``{}`` where no two names of the
+        tree hold an address.  A read-back that failed is said in the
+        job's warnings, and finds nothing.
+    """
+    from ..migration.port_mapping import name_key
+
+    owner = _owned_addresses(addresses, fold_target)
+    if len(set(owner.values())) < 2:
+        return {}
+    if read is _NOT_READ:
+        read = _read_the_output(target, job, "port names")
+    if read is None:
+        job.warnings.append(
+            "port names: the output could not be read back with the target "
+            "codec, so no interface of it was looked at for the addresses of "
+            "two interfaces"
+        )
+        return {}
+    gone = set(job.port_drops)
+    renames = job.port_renames
+    # Each source name that reached the output, with the name it
+    # ended on, as the target compares names.
+    ended = [
+        (name, name_key(renames.get(name, name), fold_target))
+        for name in dict.fromkeys([*job.source_ports, *job.source_other_names])
+        if name not in gone
+    ]
+    reached = {key for _, key in ended}
+    shown = {name_key(name, fold_target): name for name in addresses}
+    # Each name of the output to its source names, kept in order with
+    # no name twice (a dict's keys, not a list looked through).
+    found: dict[str, dict[str, None]] = {}
+    for iface in getattr(read, "interfaces", None) or []:
+        keys = {owner[ip] for ip in _addresses_of(iface) if ip in owner}
+        if len(keys) < 2:
+            continue
+        names = [name for name, key in ended if key in keys]
+        # A name of the tree no source name ended on (a transform made
+        # it) is named as the tree has it.
+        names += [shown[key] for key in sorted(keys) if key not in reached]
+        found.setdefault(iface.name, {}).update(dict.fromkeys(names))
+    return {name: list(sources) for name, sources in found.items()}
+
+
+def _with_groups(
+    fused: dict[str, list[str]],
+    found: Mapping[str, list[str]],
+    *covered: Mapping[str, list[str]],
+) -> dict[str, list[str]]:
+    """*fused*, with each group of *found* that no group of *fused* or
+    of *covered* already holds every name of -- one account, and no
+    name said twice for one fusion.  A group under a name *fused*
+    already has adds its names to that group."""
+    held = [set(names) for names in fused.values()]
+    for groups in covered:
+        held += [set(names) for names in groups.values()]
+    for name, names in found.items():
+        if any(set(names) <= group for group in held):
+            continue
+        # The group's names after those it had, none twice, made once.
+        fused[name] = list(dict.fromkeys([*fused.get(name, []), *names]))
+        held.append(set(fused[name]))
+    return fused
 
 
 def _one_platform(source: CodecBase, target: CodecBase) -> bool:
@@ -1822,7 +2022,9 @@ def run_plan_with_checked_names(
     # ... and what the source parser read each to be, by the name as
     # written: a name left as it was is under that name here.
     kinds: dict[str, set[str]] = {}
-    count_interfaces = _interface_counter(rendered, kinds, fold_target)
+    # ... and the addresses each name holds, to find in the output.
+    addresses: dict[str, set[str]] = {}
+    count_interfaces = _interface_counter(rendered, kinds, fold_target, addresses)
 
     job = run_plan_with_overrides(
         source=source,
@@ -1849,6 +2051,11 @@ def run_plan_with_checked_names(
         ))
 
     fused = _shared_final_names(job, rendered, fold_source, fold_target, source)
+    # And two names the TARGET reads as one, which no comparison of
+    # names here can say: read from the output.
+    fused = _with_groups(fused, _fused_in_the_output(
+        job, target, addresses, fold_source, fold_target,
+    ))
     dropped = _undecided_drops(job, port_rename_map, fold_source)
     # The translator lists a name only where no entry decided it.
     # Of those, the ones that are a foreign name on this target.
@@ -1894,12 +2101,20 @@ def _names_the_pairing_leaves(
     target: CodecBase,
     fold_source: bool,
     fold_target: bool,
+    in_output: Mapping[str, list[str]] | None = None,
 ) -> tuple[dict[str, list[str]], list[str], list[str], dict[str, str]]:
     """With both devices declared, what the port translator left
     unsettled among the names the pairing does not decide: names of
     the output that two of them ended on, names it dropped, names it
     left under the source's name, and units it sent after their port
     with no 802.1Q tag.
+
+    And interfaces of the output that carry the addresses of two
+    (*in_output*, :func:`_fused_in_the_output`), hardware ports
+    among them: the pairing compares names, and a target that reads
+    two names as one (``ge-1/0/1.0`` and ``ge-1/0/1`` on Junos) puts
+    two ports on one where no two names are alike.  A group the plan
+    already lists (``plan.fused``) is left to the plan.
 
     The pairing decides hardware ports -- it gives each a port of the
     target or drops it, and the plan says so (``fused``,
@@ -1939,6 +2154,7 @@ def _names_the_pairing_leaves(
         target: Target codec.
         fold_source: Source names compare without regard to case.
         fold_target: Target names do.
+        in_output: As :func:`_fused_in_the_output`; none if not given.
 
     Returns:
         ``(fused, dropped, untranslated, untagged)``, as the job's
@@ -1953,13 +2169,15 @@ def _names_the_pairing_leaves(
     def left_to_the_translator(name: str) -> bool:
         return name_key(name, fold_source) not in the_plans
 
+    shared = _shared_final_names(job, rendered, fold_source, fold_target, source)
     fused = {
         final: names
-        for final, names in _shared_final_names(
-            job, rendered, fold_source, fold_target, source,
-        ).items()
+        for final, names in shared.items()
         if not any(name_key(name, fold_source) in ports for name in names)
     }
+    # A name-level group with a port in it is the plan's, listed or
+    # not; one only the output shows is listed here.
+    fused = _with_groups(fused, in_output or {}, plan.fused, shared)
     dropped = [
         name for name in _undecided_drops(job, merged, fold_source)
         if left_to_the_translator(name)
@@ -2517,7 +2735,7 @@ def _key_by_the_configs_name(
     every: list[str],
     ignored: list[str],
     fold_source: bool,
-) -> None:
+) -> list[str]:
     """Re-key, in place, an operator's entry that names a port some
     other way than the config does: in another letter case, where the
     source platform's names have none, or by its FACTORY name where
@@ -2560,6 +2778,12 @@ def _key_by_the_configs_name(
         ignored: Keys of the entries that were set aside; re-keyed in
             place.
         fold_source: The source platform's names have no letter case.
+
+    Returns:
+        A line for each entry set aside because another spelling of
+        a name the config writes in more than one letter case has the
+        entry that stands -- the translator, handed the merged map,
+        never sees it -- for the job's warnings.
     """
     from ..migration.canonical.port_names import (
         key_by_the_configs_spelling,
@@ -2567,8 +2791,13 @@ def _key_by_the_configs_name(
     )
 
     present = set(every)
+    said: list[str] = []
     if fold_source:
-        key_by_the_configs_spelling(operator_map, every)
+        said = [
+            f"port_rename: source port {key!r} is another spelling of "
+            f"{stands!r}, which has an entry of its own; entry ignored"
+            for key, stands in key_by_the_configs_spelling(operator_map, every)
+        ]
         one_way = single_spellings(every)
         for index, key in enumerate(ignored):
             name = one_way.get(key.casefold())
@@ -2584,6 +2813,7 @@ def _key_by_the_configs_name(
         if key not in present and name is not None and name not in operator_map:
             ignored[index] = name
     ignored[:] = list(dict.fromkeys(key for key in ignored if key not in operator_map))
+    return said
 
 
 def _management_forms(
@@ -2720,6 +2950,7 @@ def _unbound_hardware(
     hardware: dict[str, str],
     expected: dict[str, str],
     every: list[str],
+    read_back: Any = _NOT_READ,
 ) -> tuple[list[str], bool]:
     """Ports the output does not look up by the hardware the mapping
     put them on.
@@ -2777,6 +3008,9 @@ def _unbound_hardware(
             name in the output is not a port of the target: source
             name to the target port each was paired with.
         every: Every name the config references.
+        read_back: The output as the target's parser read it, where
+            the caller has read it already (``None``: it could not
+            be, :func:`_read_the_output`); read here otherwise.
 
     Returns:
         The keys of *hardware* that no line of their own looks up by
@@ -2795,11 +3029,14 @@ def _unbound_hardware(
     def final(name: str) -> str:
         return renames.get(name, name)
 
+    if read_back is _NOT_READ:
+        read_back = _read_the_output(target, job, "port mapping")
+    if read_back is None:
+        return [*hardware, *expected], False
     # The name an interface has in the output -> the factory names it
     # is looked up by; and every name the output refers to.
     looked_up: dict[str, set[str]] = {}
     try:
-        read_back = target.parse(job.rendered or "")
         for iface in getattr(read_back, "interfaces", None) or []:
             if iface.default_name:
                 looked_up.setdefault(iface.name, set()).add(iface.default_name)
@@ -3150,6 +3387,8 @@ def run_plan_with_models(
     used: list[str] = []
     every: list[str] = []
     followers: dict[str, str | None] = {}
+    # Entries set aside for another spelling of one name, as lines.
+    spellings_aside: list[str] = []
     # The name the config uses for a port -> its factory name, for
     # every port that has one.
     factory_of: dict[str, str] = {}
@@ -3200,7 +3439,9 @@ def run_plan_with_models(
         # name, or by the factory name of a port the config calls
         # something else.  The entry is taken for the port it means,
         # before it is merged with the pairing's own.
-        _key_by_the_configs_name(operator_map, plan, every, ignored, fold_source)
+        spellings_aside = _key_by_the_configs_name(
+            operator_map, plan, every, ignored, fold_source,
+        )
 
     paired = plan is not None and plan.applied
     keeps_names = paired and same_codec
@@ -3247,7 +3488,9 @@ def run_plan_with_models(
     # does not decide are asked against (_names_the_pairing_leaves).
     rendered: Counter[str] = Counter()
     kinds: dict[str, set[str]] = {}
-    count_interfaces = _interface_counter(rendered, kinds, fold_target)
+    # ... and the addresses each name holds (_fused_in_the_output).
+    addresses: dict[str, set[str]] = {}
+    count_interfaces = _interface_counter(rendered, kinds, fold_target, addresses)
 
     def translate(port_map: dict[str, str | None]) -> MigrationJob:
         return run_plan_with_overrides(
@@ -3342,7 +3585,10 @@ def run_plan_with_models(
                 and name_key(landed, fold_target) not in listed
             ):
                 expected[pairing.source] = pairing.target
-    unbound, read_back = _unbound_hardware(target, job, hardware, expected, every)
+    output = _read_once_if_asked(target, job, hardware, expected, addresses, fold_target)
+    unbound, read_back = _unbound_hardware(
+        target, job, hardware, expected, every, read_back=output,
+    )
 
     settle_plan(
         plan,
@@ -3385,6 +3631,7 @@ def run_plan_with_models(
             "every port is listed for that reason, whatever its name"
         )
     job.warnings.extend(plan.warnings)
+    job.warnings.extend(spellings_aside)
 
     # And what the translator made of the names the pairing does not
     # decide: a logical name is as lost, or as foreign, as a port.
@@ -3392,6 +3639,9 @@ def run_plan_with_models(
         _names_the_pairing_leaves(
             job, plan, used, merged, rendered, kinds, source, target,
             fold_source, fold_target,
+            in_output=_fused_in_the_output(
+                job, target, addresses, fold_source, fold_target, read=output,
+            ),
         )
     )
     names = _names_message(

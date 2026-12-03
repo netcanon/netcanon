@@ -25,8 +25,11 @@ Four things hold that shut, and each is tested here by itself:
    without devices declared, by one rule;
 3. where one name does reach the translator in two cases (a hardware
    port an operator typed ``a1`` beside the device's ``A1``), the two
-   count as one source -- and if a rename map sends them apart, the
-   job says so;
+   count as one source, and an entry for either spelling is the entry
+   for both -- of two that say different things the config's spelling
+   stands and the other is said to be set aside; left with no entry,
+   on a target whose names have case, the job says the two do not end
+   together;
 4. two FINAL names that differ only in letter case are one place on a
    target without case, and two source ports sent there are reported.
 
@@ -663,17 +666,34 @@ class TestAKeyInAnotherLetterCase:
         result = translate_port_names(tree, AOSS, AOSS, rename_map={"A1": "1/9"})
         assert tree.vlans[0].tagged_ports == ["1/9"] and result.applied == {"a1": "1/9"}
 
-    def test_a_key_is_not_guessed_between_two_names(self) -> None:
-        """``A1`` and ``a1`` are both in the tree: a key ``A1`` is the
-        name ``A1``, and a third spelling is neither."""
+    def test_a_key_is_every_spelling_of_its_name(self) -> None:
+        """``A1`` and ``a1`` are both in the tree, and are one port: a
+        key ``A1`` is the entry for both, and so is a third spelling.
+        (Kept to the spelling it was typed in, the entry sent ``A1``
+        and left ``a1``: one port's config on two ports.)"""
         tree = CanonicalIntent.model_validate({"vlans": [{"id": 10, "tagged_ports": ["A1", "a1"]}]})
         result = translate_port_names(tree, AOSS, AOSS, rename_map={"A1": "1/9"})
-        assert tree.vlans[0].tagged_ports == ["1/9", "a1"]
-        assert result.applied == {"A1": "1/9"}
+        assert set(tree.vlans[0].tagged_ports) == {"1/9"}
+        assert result.applied == {"A1": "1/9", "a1": "1/9"}
         tree = CanonicalIntent.model_validate({"vlans": [{"id": 10, "tagged_ports": ["Dmz", "dMZ"]}]})
         result = translate_port_names(tree, AOSS, AOSS, rename_map={"DMZ": "1/9"})
-        assert "1/9" not in tree.vlans[0].tagged_ports and result.applied == {}
-        assert [w for w in result.warnings if "source port 'DMZ' does not exist" in w]
+        assert set(tree.vlans[0].tagged_ports) == {"1/9"}
+        assert result.applied == {"Dmz": "1/9", "dMZ": "1/9"}
+        assert not [w for w in result.warnings if "does not exist" in w]
+
+    def test_of_two_entries_for_one_name_the_configs_spelling_stands(self) -> None:
+        """Two entries that say different things, for two spellings of
+        one name: the first whose key the config writes stands for
+        every spelling, and the other is said to be set aside."""
+        tree = CanonicalIntent.model_validate({"vlans": [{"id": 10, "tagged_ports": ["A1", "a1"]}]})
+        result = translate_port_names(tree, AOSS, AOSS, rename_map={"X1": "1/8", "a1": "1/9", "A1": "1/7"})
+        assert set(tree.vlans[0].tagged_ports) == {"1/9"}
+        assert result.applied == {"A1": "1/9", "a1": "1/9"}
+        assert {w for w in result.warnings if w.startswith("port_rename: source port")} == {
+            "port_rename: source port 'X1' does not exist in the parsed config; entry ignored",
+            "port_rename: source port 'A1' is another spelling of 'a1', which has an entry "
+            "of its own; entry ignored",
+        }
 
     @pytest.mark.parametrize("source", ["fortigate_cli", "mikrotik_routeros"])
     def test_where_names_have_case_a_key_is_the_name_exactly(self, source: str) -> None:
@@ -725,18 +745,21 @@ class TestOneNameInTwoCasesAtTheTranslator:
         lines = _two_cases("aruba_aoss", target, {"DMZ": "x1", "dmz": "x1"})
         assert not [line for line in lines if "multiple source ports map to" in line]
 
-    def test_sent_apart_it_is_said(self) -> None:
-        """An entry for one spelling leaves the other where it was: one
-        port's config in two places, which the count above would hide."""
-        (line,) = _apart(_two_cases("aruba_aoss", "aruba_aoss", {"DMZ": "1/9"}))
-        assert line == (
-            "port_rename: DMZ and dmz are one name on aruba_aoss, written in more than one letter "
-            "case, and do not end together (DMZ -> 1/9, dmz -> dmz) — give every spelling the same entry"
-        )
+    @pytest.mark.parametrize("target", ["aruba_aoss", "fortigate_cli"])
+    def test_an_entry_for_one_spelling_is_every_spellings(self, target: str) -> None:
+        """An entry for one spelling is the entry for the other: it
+        used to leave the other where it was, one port's config in two
+        places, which the count above would hide."""
+        tree = CanonicalIntent.model_validate({"vlans": [{"id": 10, "tagged_ports": ["DMZ", "dmz"]}]})
+        result = translate_port_names(tree, AOSS, get_codec(target), rename_map={"DMZ": "1/9"})
+        assert result.applied == {"DMZ": "1/9", "dmz": "1/9"}
+        assert _apart(result.warnings) == []
 
-    def test_one_dropped_and_one_kept_is_said(self) -> None:
-        (line,) = _apart(_two_cases("aruba_aoss", "aruba_aoss", {"DMZ": None}))
-        assert "(DMZ -> dropped, dmz -> dmz)" in line
+    def test_one_dropped_is_both_dropped(self) -> None:
+        tree = CanonicalIntent.model_validate({"vlans": [{"id": 10, "tagged_ports": ["DMZ", "dmz"]}]})
+        result = translate_port_names(tree, AOSS, AOSS, rename_map={"DMZ": None})
+        assert tree.vlans[0].tagged_ports == [] and sorted(result.dropped) == ["DMZ", "dmz"]
+        assert _apart(result.warnings) == []
 
     @pytest.mark.parametrize("rename_map", [{}, {"DMZ": "1/9", "dmz": "1/9"}, {"DMZ": None, "dmz": None}])
     def test_ending_together_is_not(self, rename_map: dict) -> None:

@@ -135,6 +135,35 @@ timestamp if your timezone matters for an audit.
   translated a config with sub-interfaces with no devices declared,
   look for each sub-interface's VLAN in the output.
 
+- **Two names the target reads as one interface hold the job.**  The
+  check for two interfaces written as one compared the names the run
+  wrote by letter case and the space around them.  A target reads
+  more names as one than that: Junos writes a port's own address
+  under its `unit 0`, so IOS-XE onto Junos with
+  `{"GigabitEthernet1/0/2": "ge-1/0/1.0"}` put both ports' addresses
+  under `ge-1/0/1 unit 0`, and EOS reads `Ethernet 1` as
+  `Ethernet1`.  Each was one interface with two ports' config, in a
+  job that said `completed` with `fused_ports` empty, with devices
+  declared or not.  The output is now read back with the target's own
+  parser, and an interface there that holds the addresses of two
+  interfaces of the rendered tree is listed in `fused_ports`, the job
+  `partial` until an entry settles it.  It sees what an address shows:
+  two such interfaces with no address are not found, and an
+  abbreviation the target expands (`Gi0/1` onto IOS-XE, whose parser
+  keeps it apart from `GigabitEthernet0/1`) is still not seen; that
+  stays among the known limitations.
+  And one AOS-S port written in two letter cases (`interface 1/A1`
+  and `untagged 1/a1`) took an entry for one spelling under that
+  spelling only, so its stanza went where the entry said and its
+  VLAN membership where the name's shape said, one port's config on
+  two ports.  On a platform whose names have no letter case an entry
+  is now given to every spelling of its name; where two entries name
+  one port differently, the one whose key the config writes first
+  stands, and the other is set aside with a warning.  Both were among
+  0.8.0's known limitations.  Tests send each shape through both plan
+  paths and read the output back; with the read-back taken out, each
+  job says `completed` and the test fails.
+
 ## [0.8.1] - 2026-11-24
 
 ### Security
@@ -8929,13 +8958,16 @@ timestamp if your timezone matters for an audit.
   Junos parser reads back as one interface with two addresses, in a
   job that is `completed` with `fused_ports` empty.  An EOS entry
   `"Ethernet 1"` beside `Ethernet1` likewise.  Names are compared by
-  letter case and surrounding space only, on both paths.
+  letter case and surrounding space only, on both paths.  (Mended
+  after 0.8.1 for two names whose interfaces hold an address: see
+  `[Unreleased]`, Fixed.  An abbreviation the target expands is not.)
 - **One AOS-S port written in two letter cases can be sent apart.**
   `interface 1/A1` with `untagged 1/a1`, and an entry for `1/A1`
   only: the stanza goes where the entry says and the membership
   where the name's shape says, one port's config on two, in a job
   that can be `completed`.  The warning says the two spellings "do
-  not end together"; give each the same entry.
+  not end together"; give each the same entry.  (Mended after
+  0.8.1: see `[Unreleased]`, Fixed.)
 - **A name left as the source has it is listed whether or not the
   output has a line for it.**  A Junos `irb` that has only a
   description is listed onto RouterOS, where no line is written for
