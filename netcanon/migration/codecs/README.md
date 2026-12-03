@@ -181,9 +181,12 @@ holds the codecs that state one to a table typed by hand).  A parser that knows 
 role from
 context sets `CanonicalInterface.kind` (the IOS-XE `Mgmt-vrf` port
 is `mgmt`), and the orchestrator reads that ahead of the name.  A
-parser that reads no 802.1Q tag for a sub-interface (OS10)
+parser that reads no 802.1Q tag for a sub-interface (none now: OS10
+and AOS-CX each read `encapsulation dot1q` where a text states it)
 leaves each such unit to be written without one on every target.
-The orchestrator reports that across vendors; in a job from such a
+The orchestrator reports that across vendors, and the job is
+`partial` for it with or without devices declared
+(`PortRenameResult.untagged`); in a job from such a
 codec to itself the tag is lost the same way and nothing reports
 it.  A VLAN interface a platform
 NAMES after its parent (`ether1.55` on RouterOS) is classified

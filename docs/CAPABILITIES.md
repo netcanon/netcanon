@@ -1761,11 +1761,11 @@ writes what the source holds -- asking for a check on the device, or
 saying what its own form refuses when the record is edited there --
 does not hold the job: the output has the value the source had.
 
-### D1. Port names that are not settled (`fused_ports` / `unresolved_ports` / `untranslated_ports`)
+### D1. Port names that are not settled (`fused_ports` / `unresolved_ports` / `untranslated_ports` / `untagged_units`)
 
 A warning is not a status.  Unless you declare both devices (section
 G), every port name is translated by the shape of the name, and
-three things that translation can do to a name are a loss the
+four things that translation can do to a name are a loss the
 capability matrix has no path for:
 
 * **Two source names end on one name of the output**, so the config
@@ -1800,6 +1800,12 @@ capability matrix has no path for:
   chose that name for the target.  A name the translator left that
   is no foreign name on the target is not listed — see "What is
   not counted" below.
+* **A sub-interface goes with its port with no 802.1Q tag** (`...
+  went with its port to 'Ethernet1.54' with no 802.1Q tag ...`):
+  none was read for it from the source config, so the output has an
+  interface of that name with no VLAN, and there is no tag for the
+  validation details to list.  Only across vendors: between two
+  configs of one codec the unit is as the source has it.
 
 Such a job is `partial`, not `completed`.  `job.error` says "Port
 names are not settled: ..." — after the sentence it already had,
@@ -1812,7 +1818,9 @@ are on the job as data:
   entry of your `port_rename_map` names (`source_ports` says which
   of them are hardware ports);
 * **`untranslated_ports`** — the names left as the source has them
-  that are a foreign name on the target and that no entry names.
+  that are a foreign name on the target and that no entry names;
+* **`untagged_units`** — each sub-interface sent with its port with
+  no tag that no entry names, with the name it has in the output.
 
 Nothing else about the job moves: the output is the one it always
 rendered, and the warning lines (`port_rename: multiple source ports
@@ -1831,7 +1839,12 @@ classify port name ...`) are the ones it always carried.
   `null` to drop it.  Where the name is right on the target as it
   stands (a RouterOS interface you named `WAN`, onto FortiOS, where
   a name is yours to choose), give it ITSELF: `{"WAN": "WAN"}` is
-  you saying so.
+  you saying so;
+* a sub-interface sent with no tag — set its VLAN on the target by
+  hand, then give it the name it went to
+  (`{"ethernet1/1/1.54": "Ethernet1.54"}`), another name, or `null`.
+  An entry for its PORT does not settle it: the unit moves with the
+  port, still with no tag, and is listed under its new name.
 
 A value is a name or `null`.  A blank one — `""`, only white
 space, or only characters that draw nothing (control and format
@@ -1846,11 +1859,13 @@ other two.
 names, and no others.**  Ports are then paired by position, each
 with a port of its own, and the job reports the hardware ports
 through `port_mapping_plan` (section G) and every other name in its
-three fields, as here — a name is in one account, never both.  A
+three fields, as here — a name is in one account, never both; a
+sub-interface sent with no tag is in the plan's `untagged_units`
+there.  A
 pair of devices decides nothing about two loopbacks on one loopback,
-a tunnel that was dropped or a VLAN interface left under its source
-name: with both devices declared the output has them the same, and
-the job is held for them as it is with none.  So the job's sentence
+a tunnel that was dropped, a VLAN interface left under its source
+name or a unit with no tag: with both devices declared the output
+has them the same, and the job is held for them as it is with none.  So the job's sentence
 offers the devices only
 where a hardware port is among what it lists, and says so where
 they would decide only some of it -- and only where a device is
@@ -1884,6 +1899,11 @@ their section.
   chosen its list has *Keep this name*.  No one button does this
   for several rows: whether a name is right on the target is said
   of one name at a time.
+* A sub-interface sent with no tag says where it went and that no
+  tag went with it, and has the name field, **keep where it went**
+  — the entry that names it with that name, once you have set its
+  VLAN on the target — and **drop**.  It is decided on its row, as
+  a name left as it was is.
 
 The strip sends you to the device pickers only for what they
 settle.  With nothing chosen it offers both devices where a
@@ -2598,9 +2618,10 @@ What you get back, on the job's `port_mapping_plan`:
   details to list.  Such a unit is not in `sub_interfaces`: it stays
   in `off_inventory` and in `unresolved_ports`, so the job is
   `partial` until your `port_rename_map` names it.  A unit gets
-  here from a source platform whose parser reads no tag for a
-  sub-interface (OS10), and from a config that states none
-  (a config pasted without its indentation is refused, not read).
+  here from a config that states no tag for it (a config pasted
+  without its indentation is refused, not read).  With no devices
+  declared the job lists the same units in its own `untagged_units`
+  (section D1).
 * **`unvouched_units`** — sub-interface names that went where their
   port went, tag and all, and that the plan does not count as having
   followed, each with the name it has in the output.  The plan takes
@@ -2964,18 +2985,18 @@ nothing, as before.
   interface is a VLAN), in a job that is `partial` because the
   validation details list the tag.  Map such a unit by hand.  Two
   cases to look for.  A unit with **no tag read from the source** (a
-  platform whose parser reads none — OS10 — a line the
-  parser did not read, or a config
-  that states none) leaves the validation nothing to list, on any
-  target: the unit is written under `<port>.<unit>` with no VLAN.
-  It is recorded in `untagged_units`, the job is `partial` until
-  you name it, and a line of the plan says which units; without
-  devices declared a warning says the same of each, and the job's
-  status does not move for it (section D1 says what it moves for
-  there).  Between two configs of ONE
-  vendor none of that is said — and a tag the parser does not read
-  (OS10) is lost there as well, as it is on every path,
-  with nothing in the job to report it.
+  line the parser did not read, or a config that states none)
+  leaves the validation nothing to list, on any target: the unit is
+  written under `<port>.<unit>` with no VLAN.  It is recorded in
+  `untagged_units` — the plan's with devices declared, the job's own
+  without (section D1) — the job is `partial` until you name it,
+  and a line of the plan, or a warning, says which units.  Between
+  two configs of ONE vendor none of that is said: the unit and its
+  tag, or its lack of one, are as the source has them.  OS10 reads
+  `encapsulation dot1q <id>` where a text states it (Dell's guides
+  document no OS10 sub-interface); its renderer writes no tag, so
+  OS10 onto OS10 is `partial` for a tag the text states, and the
+  validation details list it.
   **VyOS, FortiOS and OPNsense write the source's own tag**, where
   the number in the name was once taken for it (or, onto OPNsense,
   no tag was written): IOS `GigabitEthernet0/0/1.54` with

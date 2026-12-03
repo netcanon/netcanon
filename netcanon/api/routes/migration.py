@@ -133,9 +133,10 @@ path of a request that does not declare its devices, reached through
 the finished run for port names left unsettled (two source names on
 one name of the output; a name dropped with no entry saying so; a
 name the translator could not read, left as the source config has
-it), which make the job ``partial`` and are listed on
-``MigrationJob.fused_ports``, ``.unresolved_ports`` and
-``.untranslated_ports``.  A request that declares its devices goes to
+it; a sub-interface sent with its port to another vendor with no
+802.1Q tag), which make the job ``partial`` and are listed on
+``MigrationJob.fused_ports``, ``.unresolved_ports``,
+``.untranslated_ports`` and ``.untagged_units``.  A request that declares its devices goes to
 ``run_plan_with_models`` with the same category map.  Either way the
 body's own ``port_rename_map`` is applied — on every endpoint, the
 per-pane ones included: it is what settles such a job, so no URL sets
@@ -408,19 +409,26 @@ def plan_migration(
     interfaces is written as one); a name that was dropped because
     the target has no name for it -- a hardware port, or a logical
     name such as a loopback, a tunnel or a hardware switch
-    (``unresolved_ports``); and a name the translator could not read
+    (``unresolved_ports``); a name the translator could not read
     as any kind of port, which is left as the source config has it
-    (``untranslated_ports``).  The job is ``partial`` while any of
-    the three is not empty.  An entry in ``port_rename_map`` settles
+    (``untranslated_ports``); and a sub-interface that went with its
+    port to another vendor with no 802.1Q tag, none being read for
+    it (``untagged_units``, each with the name it has in the
+    output).  The job is ``partial`` while any of the four is not
+    empty.  An entry in ``port_rename_map`` settles
     a name: a name of its own for all but one of the names that
     share one; for a dropped name a target name, or ``null`` to say
     it is to be dropped; for a name left as it was the name it is to
     have -- its own, where that is right on the target -- or
-    ``null``.  Two entries that point at one name are reported like
-    any other two, and a blank target is a 422.  Declaring both
-    devices decides the hardware ports among these names and no
-    others: with both declared the same three are read for the names
-    the pairing does not decide, and listed on the job the same way.
+    ``null``; for a unit with no tag the name it is to have (the
+    one it went to, once its VLAN is set by hand), or ``null``.  Two
+    entries that point at one name are reported like any other two,
+    and a blank target is a 422.  Declaring both devices decides the
+    hardware ports among these names and no others: with both
+    declared the same four are read for the names the pairing does
+    not decide, and listed on the job the same way; a unit with no
+    tag that the pairing accounts for is listed by the plan instead
+    (``port_mapping_plan.untagged_units``).
 
     **Declared devices.**  When the body says which device the config
     came from and which it is going to (``source_deployment`` or

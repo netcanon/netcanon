@@ -1701,15 +1701,25 @@
    *  (``untranslated_ports``).  With no devices declared that is every
    *  name.  With both declared, the plan says it of the hardware ports
    *  it pairs, and these three say it of every other name -- a
-   *  loopback, a tunnel, a VLAN interface -- in the same words. */
+   *  loopback, a tunnel, a VLAN interface -- in the same words.
+   *
+   *  And the sub-interfaces that went with their port to another
+   *  vendor with no 802.1Q tag (``untagged_units``: each with the name
+   *  it has in the output, in ``untaggedTo``).  With devices declared
+   *  the plan lists such a unit instead, among its own names. */
   function jobNamesNotSettled() {
     var job = _lastJob || {};
     var fused = (job.fused_ports && typeof job.fused_ports === 'object')
       ? job.fused_ports : {};
+    var untaggedTo = (job.untagged_units && typeof job.untagged_units === 'object'
+        && !Array.isArray(job.untagged_units))
+      ? job.untagged_units : {};
     return {
       fused: fused,
       dropped: Array.isArray(job.unresolved_ports) ? job.unresolved_ports : [],
       left: Array.isArray(job.untranslated_ports) ? job.untranslated_ports : [],
+      untagged: Object.keys(untaggedTo),
+      untaggedTo: untaggedTo,
     };
   }
 
@@ -1729,12 +1739,15 @@
     });
   }
 
-  /** Names the job left under their source name that have no entry
-   *  in this modal yet.  Kept apart from the dropped ones: accepting
-   *  a drop says "it is to go", and no one button should also say
-   *  "this name is right on the target" of names nobody read. */
+  /** Names the job left under their source name, and units it sent
+   *  with their port with no tag, that have no entry in this modal
+   *  yet.  Kept apart from the dropped ones: accepting a drop says "it
+   *  is to go", and no one button should also say "this name is right
+   *  on the target" of names nobody read -- nor "its VLAN is set" of a
+   *  unit whose VLAN nobody read. */
   function pendingNamesLeft() {
-    return jobNamesNotSettled().left.filter(function(name) {
+    var open = jobNamesNotSettled();
+    return open.left.concat(open.untagged).filter(function(name) {
       return _renameUserMap[name] === undefined;
     });
   }
@@ -1743,9 +1756,9 @@
    *  lists, and whether it would leave any of it as it is.  The
    *  pairing by position is of hardware ports (``source_ports``): it
    *  does nothing for two loopbacks on one loopback, a tunnel that
-   *  was dropped, or a VLAN interface left under its source name --
-   *  a job with both devices declared holds for those as one with
-   *  none does.
+   *  was dropped, a VLAN interface left under its source name, or a
+   *  unit sent with no tag -- a job with both devices declared holds
+   *  for those as one with none does.
    *
    *  ``choose`` is whether there is a pair to choose at all: a
    *  vendor nobody has described a device of (NX-OS, as shipped)
@@ -1761,6 +1774,8 @@
       look(open.fused[shared] || []);
     });
     open.dropped.concat(open.left).forEach(function(name) { look([name]); });
+    // A unit is no hardware port, and the pairing gives it no tag.
+    if (open.untagged.length) rest = true;
     return {
       some: some, rest: rest,
       choose: _modelsKnown('source') && _modelsKnown('target'),
@@ -1894,10 +1909,11 @@
     var fused = Object.keys(open.fused).length;
     var dropped = open.dropped.length;
     var left = open.left.length;
-    if (!fused && !dropped && !left) return null;
+    var untagged = open.untagged.length;
+    if (!fused && !dropped && !left && !untagged) return null;
     var ports = new Set((_lastJob && _lastJob.source_ports) || []);
     return {
-      fused: fused, dropped: dropped, left: left,
+      fused: fused, dropped: dropped, left: left, untagged: untagged,
       // Whether every dropped name is a hardware port: only then are
       // they called ports.  A loopback or a tunnel is not one.
       droppedArePorts: open.dropped.every(function(name) { return ports.has(name); }),
@@ -1921,11 +1937,11 @@
       _planChip(el, 'migrate-rename-names-pending',
         pending + ' need' + (pending === 1 ? 's' : '')
         + ' your decision', 'chip-warn');
-    } else if (open.dropped || open.left) {
+    } else if (open.dropped || open.left || open.untagged) {
       // Recorded in the modal, not yet sent: the job on screen is
       // still the one that needs them.
       _planChip(el, 'migrate-rename-names-pending',
-        _plural(open.dropped + open.left, 'decision', 'decisions')
+        _plural(open.dropped + open.left + open.untagged, 'decision', 'decisions')
         + ' recorded — Apply to confirm', 'chip-warn');
     }
     if (drops.length) {
@@ -1979,6 +1995,13 @@
         + ' left under ' + (open.left === 1 ? 'its' : 'their')
         + ' source name: not read as any kind of port', 'chip-warn');
     }
+    if (open.untagged) {
+      _planChip(el, 'migrate-rename-names-untagged',
+        _plural(open.untagged, 'sub-interface', 'sub-interfaces')
+        + ' sent with ' + (open.untagged === 1 ? 'its' : 'their')
+        + ' port with no 802.1Q tag: none was read from the source config',
+        'chip-warn');
+    }
   }
 
   /** What settles the names in *open*, in words, ending with *then*. */
@@ -1992,6 +2015,10 @@
       + (open.left
         ? 'Give each name left as it is a target, keep it if it is right '
           + 'on the target, or drop it. ' : '')
+      + (open.untagged
+        ? 'Set the VLAN of each sub-interface sent with no tag on the '
+          + 'target by hand, then keep where it went, give it a target, '
+          + 'or drop it. ' : '')
       + then;
     el.appendChild(how);
   }
@@ -2237,7 +2264,7 @@
     // VLAN interface -- are the job's to say, as they are with no
     // devices declared, and they hold it the same way.
     var names = _namesNotSettled();
-    var namesOpen = names ? names.dropped + names.left : 0;
+    var namesOpen = names ? names.dropped + names.left + names.untagged : 0;
 
     // No port the config uses is a port of the declared source device:
     // no pair was made, and every name was translated by its shape.

@@ -571,6 +571,14 @@ class MigrationJob(BaseModel):
             it is not empty.  With both devices declared, a name the
             pairing accounts for is said by the plan instead; the
             rest are here.
+        untagged_units: Sub-interfaces of the source config that went
+            with their port to another vendor with no 802.1Q tag --
+            the tree held none for them -- and that no entry of
+            ``port_rename_map`` names, each with the name it has in
+            the output.  The job is ``partial`` while it is not
+            empty.  With both devices declared, a unit the pairing
+            accounts for is in ``port_mapping_plan.untagged_units``
+            instead; the rest are here.
         dropped_tier3_sections: Tier-3 stanza headers detected in
             the source bytes that the codec parser deliberately
             drops (firewall rules, NAT, QoS, route-maps, IPsec,
@@ -929,12 +937,56 @@ class MigrationJob(BaseModel):
         ),
     )
 
+    #: Sub-interfaces of the source config that the port translator
+    #: sent after their port to another vendor although the tree holds
+    #: no 802.1Q tag for them (``PortRenameResult.untagged``), and that
+    #: no entry of ``port_rename_map`` names: source name to the name
+    #: each has in the output, in the order the translator met them
+    #: (:func:`run_plan_with_checked_names`, and with both devices
+    #: declared :func:`run_plan_with_models`, for the units its pairing
+    #: leaves to the translator).  A unit's tag is a field and not part
+    #: of its name, so the output has an interface of that name and
+    #: nothing that says which VLAN it carried: the source config
+    #: states none, or its parser read none from the line that states
+    #: one.  There is no tag for the validation report to list, so
+    #: without this the job said ``completed`` over a warning line.
+    #: Named as :attr:`MappingPlan.untagged_units` is, which says the
+    #: same of a unit of a paired port; a name there is not here as
+    #: well, for the reason given at :attr:`fused_ports`.  An entry for
+    #: the unit settles it: the name it is to have (the one it has, once
+    #: its VLAN is set on the target) or ``None``.  Never filled between
+    #: two configs of one codec, where a unit is written as the tree
+    #: holds it.
+    untagged_units: dict[str, str] = Field(
+        default_factory=dict,
+        description=(
+            "Sub-interfaces of the source config that went with their port "
+            "to another vendor with no 802.1Q tag -- none was read for them "
+            "from the source config, so the output says nothing of the VLAN "
+            "each carried -- and that no entry of port_rename_map names, "
+            "each with the name it has in the output; the job is partial "
+            "while it is not empty.  To settle one, look its VLAN id up in "
+            "the source, set it on the target, and give the unit an entry in "
+            "port_rename_map: the name it is to have (the one it has, if "
+            "that is right) or null to drop it.  Declaring both devices "
+            "does not settle one.  With both devices declared, a unit the "
+            "pairing accounts for is in port_mapping_plan.untagged_units "
+            "instead; the rest are here.  Filled when the two codecs "
+            "differ.  Escape a name before showing it."
+        ),
+    )
+
     #: What the port translator reported leaving under its source
     #: name (``PortRenameResult.untranslated``), handed from
     #: :func:`run_plan_with_overrides` to whichever entry reads the
     #: finished run.  Not a field: it is not serialised and not in
     #: the schema.  :attr:`untranslated_ports` is what a client reads.
     _untranslated: list[str] = PrivateAttr(default_factory=list)
+
+    #: What the port translator reported sending after its port with
+    #: no 802.1Q tag (``PortRenameResult.untagged``), handed over the
+    #: same way.  :attr:`untagged_units` is what a client reads.
+    _untagged: dict[str, str] = PrivateAttr(default_factory=dict)
 
     #: What went with the names the port translator dropped
     #: (``PortRenameResult.taken``), handed over the same way and said

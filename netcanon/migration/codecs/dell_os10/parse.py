@@ -113,6 +113,23 @@ they carry real password hashes), not inferred from another vendor:
   address dhcp`` are negations and stateless-autoconfig markers, not
   addresses.  The address regexes require a literal ``/<prefix>`` so
   none of them match.
+
+* **A sub-interface's tag is read where the text states one.**  Dell's
+  OS10 user guides document no sub-interface (the interface types they
+  list are Ethernet, Fibre Channel, management, VLAN, loopback,
+  port-channel, GRE tunnel and null), and no capture has one: whether
+  the switch takes one is NOT established.  A pasted text can hold one
+  all the same (``interface ethernet1/1/1.54`` with ``encapsulation
+  dot1q 300``), and read with no tag it went after its port onto
+  another vendor as an interface of no VLAN, and between two OS10
+  configs the tag was lost with nothing said.  So the tag is read whole
+  (one VLAN id, 1 to 4094, and nothing after it), as the AOS-CX parser
+  reads one, under a name ``<port>.<n>`` whose port is a port, a
+  breakout lane or a LAG (:func:`_is_a_sub_interface`); a statement not
+  read whole takes its stanza out with a row
+  (:func:`.._helpers.without_unread_tags`).  The renderer writes no tag
+  -- the capability matrix declares ``dot1q-vlan`` unsupported -- so a
+  job onto OS10 lists the tag in its validation report.
 """
 
 from __future__ import annotations
@@ -146,6 +163,7 @@ from .._helpers import (
     Uniques,
     _is_link_local_v6,
     _mask_to_prefix,
+    a_tag,
     address_key,
     keyword_stanza_rows,
     mtu_read,
@@ -153,6 +171,7 @@ from .._helpers import (
     spaced_port_name,
     trunk_list_read,
     without_stanzas_of_no_one_interface,
+    without_unread_tags,
 )
 from .._input_shape import detect_input_shape
 from .._scanner import Body, first_flat_stanza, scan_stanzas, without_text_bodies
@@ -982,6 +1001,13 @@ def parse_intent(raw: str) -> CanonicalIntent:
     # stanza taken out of the text every reader below is given, and
     # is a section row.
     raw, intent.dropped_tier3_sections = _without_headers_of_no_one_interface(raw)
+    # A sub-interface whose tag statement is not one VLAN id
+    # (``encapsulation dot1q 0``, a number above 4094, a second word)
+    # is taken out before any reader sees it, and a row says the
+    # statement: read for its first number it was a tag no VLAN has,
+    # or another tag than the one stated.
+    raw, untagged_rows = without_unread_tags(raw, _is_tag_statement, _tag_read)
+    intent.dropped_tier3_sections += untagged_rows
 
     intent.hostname = _extract_hostname(raw)
     intent.source_version = _extract_version(raw)
@@ -1073,6 +1099,64 @@ def _parse_routing_instances(raw: str) -> list[CanonicalRoutingInstance]:
     return instances
 
 
+def _is_tag_statement(statement: str) -> bool:
+    """Whether *statement* is a sub-interface's tag statement,
+    ``encapsulation dot1q ...`` (in any letter case)."""
+    words = statement.split(None, 2)
+    return (
+        len(words) >= 2
+        and words[0].lower() == "encapsulation"
+        and words[1].lower() == "dot1q"
+    )
+
+
+def _tag_read(statement: str) -> tuple[int, None] | None:
+    """The tag of ``encapsulation dot1q <VLAN-ID>``, read whole: one
+    VLAN id, 1 to 4094, and nothing after it, else ``None``.
+
+    Dell's OS10 guides document no such statement (see the module
+    docstring); the form is the one IOS-XE, NX-OS and AOS-CX give a
+    sub-interface of one tag, and nothing else is read as a tag the
+    tree holds.
+    """
+    words = statement.split()
+    if len(words) != 3:
+        return None
+    vid = a_tag(words[2])
+    return None if vid is None else (vid, None)
+
+
+def _is_a_sub_interface(name: str) -> bool:
+    """Whether *name* is ``<port>.<n>``, the part before the dot a name
+    the classifier reads as a port, a breakout lane or a LAG
+    (``ethernet1/1/1.54``, ``port-channel10.20``).  A tag statement is
+    read onto such a name only."""
+    port, dot, unit = name.rpartition(".")
+    return (
+        bool(dot) and unit.isascii() and unit.isdigit()
+        and _port_names.classify_port_name(port).kind
+        in ("physical", "breakout", "lag")
+    )
+
+
+def _on_tag_line(current: dict, line: str) -> bool:
+    """Read *line* of the stanza *current* if it is a tag statement,
+    and say whether it was one.
+
+    The tag of a sub-interface is its ``dot1q_vlan``.  A statement that
+    is not read whole has taken its stanza out already
+    (``without_unread_tags``), and one in a stanza that is no
+    sub-interface of a port is not read onto it.
+    """
+    statement = line.strip()
+    if not _is_tag_statement(statement):
+        return False
+    tags = _tag_read(statement)
+    if tags is not None and _is_a_sub_interface(current["name"]):
+        current["dot1q_vlan"] = tags[0]
+    return True
+
+
 def _new_iface_scratch(name: str) -> dict:
     """Fresh per-interface parse-time scratch dict.
 
@@ -1094,6 +1178,8 @@ def _new_iface_scratch(name: str) -> dict:
         # _build_canonical_interface.
         "access_vlan_raw": None,
         "lag_member_of": None,
+        # The 802.1Q tag of a sub-interface (``encapsulation dot1q``).
+        "dot1q_vlan": None,
         # VRRP (Phase 3b): {gid: {virtual_ips, priority, preempt}}.
         "vrrp_groups": {},
         "_vrrp_gid": None,   # active group while inside a vrrp-group block
@@ -1149,6 +1235,9 @@ def _parse_interfaces(raw: str) -> list[CanonicalInterface]:
             # Anything else closes the group and falls through to the
             # interface-level cascade below.
             current["_vrrp_gid"] = None
+
+        if _on_tag_line(current, line):
+            return
 
         dm = _DESC_RE.match(line)
         if dm:
@@ -1343,6 +1432,7 @@ def _build_canonical_interface(raw: dict) -> CanonicalInterface:
         trunk_native_vlan=trunk_native,
         lag_member_of=raw.get("lag_member_of"),
         vrrp_groups=vrrp_groups,
+        dot1q_vlan=raw.get("dot1q_vlan"),
     )
 
 

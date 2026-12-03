@@ -467,18 +467,21 @@ and tracked in
 [`../vendor-research/dell_os10/30-codec-plan.md`](../vendor-research/dell_os10/30-codec-plan.md)
 §9.
 
-⚠️ **A routed sub-interface loses its tag.**  A stanza named
-`interface ethernet1/1/1.54` is read as an interface of that name; its
-`encapsulation dot1q` line is not read (OS10 routed sub-interfaces are
-not modelled).  Onto another vendor it goes where its port goes
-(`Ethernet1.54`) with no VLAN — or, on VyOS and FortiOS, with 54 as
-its VLAN id, whatever the line said.  The job warns for each such
-unit, and with both devices declared lists it in `untagged_units` and
-stays `partial` until you name it.  Set the tag on the target by hand.
-**Onto OS10 itself the tag is lost the same way and nothing says so**:
-the output has `interface ethernet1/1/1.54` with its address and no
-`encapsulation dot1q`, in a job that is `completed` with no warning.
-Compare the sub-interfaces of an OS10 to OS10 output with the source.
+⚠️ **A routed sub-interface is read, and not written back.**  Dell's
+OS10 guides document no routed sub-interface, and it is not
+established that the switch takes one.  Where a text has a stanza
+named `interface ethernet1/1/1.54`, it is read as an interface of
+that name, and its `encapsulation dot1q <id>` line -- the line whole,
+`dot1q` and one id from 1 to 4094 -- as its tag; any other form of
+the line is not read and is listed among the sections not
+translated.  Onto another vendor the unit goes where its port goes
+(`Ethernet1.54`) with its tag.  A unit that states no tag goes there
+with none: the job warns for it and is `partial` until you name it,
+and lists it in `untagged_units` (the job's own with no devices
+declared, the port plan's with both).  **Onto OS10 itself the tag is
+not written** (the renderer writes no tag for a sub-interface, and
+the capability matrix says so): the job is `partial` and the
+validation details list the tag.  Set the tag on the target by hand.
 
 ⚠️ **Renaming or dropping `vlan<N>` in the rename modal is not shown
 by the output.**  A translation from OS10 to OS10 lists each VLAN

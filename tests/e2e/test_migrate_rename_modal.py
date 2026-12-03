@@ -1709,6 +1709,149 @@ class TestRenameModalNamesLeftAsTheyWere:
         assert "status: completed" in _status_line(page)
 
 
+#: An OS10 sub-interface that states no 802.1Q tag: the tree holds
+#: none for it, and it goes with its port to another vendor without one.
+_OS10_UNIT_NO_TAG = """! Version 10.5.4.0
+!
+hostname r1
+!
+interface ethernet1/1/1
+ description PARENT
+ no shutdown
+ no switchport
+!
+interface ethernet1/1/1.54
+ no shutdown
+ ip address 10.54.0.1/24
+!
+interface ethernet1/1/2
+ no shutdown
+ no switchport
+ ip address 10.2.0.1/24
+!
+"""
+
+_UNIT = "ethernet1/1/1.54"
+
+
+class TestRenameModalUnitSentWithNoTag:
+    """A sub-interface that went with its port to another vendor with
+    no 802.1Q tag holds the job with no devices declared, as it does
+    with both.  The row says where it went and that no tag went with
+    it, and is decided there: kept where it went once its VLAN is set
+    by hand, given a target, or dropped.  No one button decides it."""
+
+    def _open(self, page: Page, base: str) -> None:
+        _open_modal_on(page, base, "dell_os10", "arista_eos", _OS10_UNIT_NO_TAG)
+
+    def test_the_row_says_so_and_keeping_it_settles(
+        self, page: Page, live_server_url: str,
+    ):
+        self._open(page, live_server_url)
+        assert "status: partial" in _status_line(page)
+        assert (
+            "Port names are not settled: 1 sub-interface(s) went with their "
+            "port with no 802.1Q tag"
+        ) in _banner(page)
+
+        strip = _strip(page)
+        expect(strip).to_have_attribute("data-state", "unsettled")
+        assert alike(painted_background(strip), painted_token(page, _TOP, "--badge-partial-bg"))
+        chip = page.locator(_tid("migrate-rename-names-untagged"))
+        assert chip.inner_text() == (
+            "1 sub-interface sent with its port with no 802.1Q tag: none was "
+            "read from the source config"
+        )
+        assert ink(chip) == token_ink(page, "--badge-partial-fg")
+        assert page.locator(_tid("migrate-rename-names-pending")).inner_text() == (
+            "1 needs your decision"
+        )
+        expect(page.locator(_tid("migrate-rename-names-accept"))).to_have_count(0)
+        assert page.locator(_tid("migrate-rename-names-how")).inner_text().strip() == (
+            "Set the VLAN of each sub-interface sent with no tag on the target "
+            "by hand, then keep where it went, give it a target, or drop it. "
+            "Then Apply."
+        )
+
+        assert page.locator(_tid(f"migrate-rename-auto-{_UNIT}")).inner_text() == (
+            "Ethernet1.54 (with its port, no 802.1Q tag: set its VLAN on the target)"
+        )
+        question = page.locator(_tid(f"migrate-rename-decision-{_UNIT}"))
+        assert question.inner_text() == "?"
+        assert question.get_attribute("title") == (
+            "Sent with its port with no 802.1Q tag: set its VLAN on the "
+            "target, then keep where it went, give it a target, or drop it"
+        )
+        cell = page.locator(_tid(f"migrate-rename-source-{_UNIT}"))
+        assert alike(_edge(cell), token_ink(page, "--badge-partial-fg"), within=6)
+        # Its port was read and renamed: nothing to decide there.
+        expect(page.locator(_tid("migrate-rename-decision-ethernet1/1/1"))).to_have_count(0)
+        expect(page.locator(_tid("migrate-rename-keep-ethernet1/1/1"))).to_have_count(0)
+
+        keep = page.locator(_tid(f"migrate-rename-keep-{_UNIT}"))
+        assert keep.inner_text() == "keep where it went"
+        keep.click()
+        expect(question).to_have_count(0)
+        expect(keep).to_have_count(0)
+        expect(page.locator(_tid(f"migrate-rename-override-{_UNIT}"))).to_have_value(
+            "Ethernet1.54"
+        )
+        assert page.locator(_tid("migrate-rename-names-pending")).inner_text() == (
+            "1 decision recorded — Apply to confirm"
+        )
+        assert _apply(page)["port_rename_map"] == {_UNIT: "Ethernet1.54"}
+        expect(strip).to_be_hidden()
+        assert "status: completed" in _status_line(page)
+        assert "Port names are not settled" not in _banner(page)
+        assert "interface Ethernet1.54\n" in page.locator(_tid("migrate-output")).inner_text()
+
+    def test_dropped(self, page: Page, live_server_url: str):
+        self._open(page, live_server_url)
+        page.locator(_tid(f"migrate-rename-drop-{_UNIT}")).click()
+        expect(page.locator(_tid(f"migrate-rename-decision-{_UNIT}"))).to_have_count(0)
+        assert _apply(page)["port_rename_map"] == {_UNIT: None}
+        assert "status: completed" in _status_line(page)
+        assert "10.54.0.1" not in page.locator(_tid("migrate-output")).inner_text()
+
+    def test_with_a_target_device_it_is_decided_on_its_field(
+        self, page: Page, live_server_url: str,
+    ):
+        """A unit is no port of a device.  With a target device chosen
+        its port's row has a list of that device's ports, and the
+        unit's row keeps its field and its link."""
+        self._open(page, live_server_url)
+        page.locator(_tid("migrate-rename-target-vendor-select")).select_option(
+            value="arista_eos"
+        )
+        page.locator(_tid("migrate-rename-target-model-select")).select_option(
+            value="DCS-7050SX-64"
+        )
+        assert override_options(page, "ethernet1/1/2")
+        field = page.locator(_tid(f"migrate-rename-override-{_UNIT}"))
+        assert field.evaluate("(el) => el.tagName") == "INPUT"
+        page.locator(_tid(f"migrate-rename-keep-{_UNIT}")).click()
+        expect(page.locator(_tid(f"migrate-rename-decision-{_UNIT}"))).to_have_count(0)
+        expect(field).to_have_value("Ethernet1.54")
+        assert _apply(page)["port_rename_map"] == {_UNIT: "Ethernet1.54"}
+        assert "status: completed" in _status_line(page)
+
+    def test_its_port_given_a_name_does_not_settle_it(
+        self, page: Page, live_server_url: str,
+    ):
+        """An entry for the port moves the unit with it, still with no
+        tag: the job is held again, under the unit's new name."""
+        self._open(page, live_server_url)
+        override = page.locator(_tid("migrate-rename-override-ethernet1/1/1"))
+        override.click()
+        override.press_sequentially("Ethernet7")
+        override.press("Tab")
+        assert _apply(page)["port_rename_map"] == {"ethernet1/1/1": "Ethernet7"}
+        assert "status: partial" in _status_line(page)
+        assert page.locator(_tid(f"migrate-rename-auto-{_UNIT}")).inner_text() == (
+            "Ethernet7.54 (with its port, no 802.1Q tag: set its VLAN on the target)"
+        )
+
+
 class TestRenameModalWhereDevicesSettleNothing:
     """The pairing by position is of hardware ports.  With both
     devices declared a job does not hold for two VLAN interfaces on

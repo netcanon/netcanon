@@ -1646,7 +1646,12 @@ members, and beside a management port under `deployment_ports`.
   VLAN, and nothing else in the job would say so (there is no tag
   for the validation report to list).  It is recorded in
   `untagged_units` instead, stays off-inventory and unresolved,
-  and has a line of its own.  A second exception, on either path: a
+  and has a line of its own.  With no devices declared there is no
+  plan to record it, and the job lists it itself
+  (`MigrationJob.untagged_units`, read by
+  `run_plan_with_checked_names` from the translator's
+  `PortRenameResult.untagged`): it is `partial` for the unit until
+  an entry names it.  A second exception, on either path: a
   unit the plan does not take for a unit of its port — typed in
   another letter case than the port, or a unit of a unit.  The
   finished run shows it went where its port went; the plan records

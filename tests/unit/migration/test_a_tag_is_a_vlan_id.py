@@ -14,8 +14,8 @@ sub-interface out with a row.  Four did not:
 * FortiOS made no VLAN of ``set vlanid 0`` and kept the interface, its
   address on an interface of no tag.
 
-The AOS-CX parser, which reads a tag now, reads it whole from the
-first.
+The AOS-CX and OS10 parsers, which read a tag now, read it whole from
+the first.
 
 Each source here holds a sub-interface of tag 10 beside the one whose
 tag is no VLAN id, and the row each parser writes is typed by hand.
@@ -30,6 +30,7 @@ import pytest
 from netcanon.migration.codecs.aruba_aoscx import parse as aoscx_parse
 from netcanon.migration.codecs.base import ParseError
 from netcanon.migration.codecs.cisco_nxos import parse as nxos_parse
+from netcanon.migration.codecs.dell_os10 import parse as os10_parse
 from netcanon.migration.codecs.fortigate_cli import parse as fgt_parse
 from netcanon.migration.codecs.mikrotik_routeros import parse as ros_parse
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
@@ -83,6 +84,20 @@ SOURCES = {
         "    encapsulation dot1q {tag}\n"
         "    ip address 203.0.113.1/24\n",
         "interface 1/1/1.20: encapsulation dot1q {tag}" + _ROW,
+    ),
+    "dell_os10": (
+        "interface ethernet1/1/1\n"
+        " no switchport\n"
+        "!\n"
+        "interface ethernet1/1/1.10\n"
+        " encapsulation dot1q 10\n"
+        " ip address 192.0.2.129/25\n"
+        "!\n"
+        "interface ethernet1/1/1.20\n"
+        " encapsulation dot1q {tag}\n"
+        " ip address 203.0.113.1/24\n"
+        "!\n",
+        "interface ethernet1/1/1.20: encapsulation dot1q {tag}" + _ROW,
     ),
     "mikrotik_routeros": (
         "/interface vlan\n"
@@ -227,9 +242,13 @@ def test_the_source_reads_a_vlan_id(codec: str) -> None:
 
 
 #: Where the neighbour of tag 10 is not in the output either, for a
-#: reason of its own: AOS-S has no name for the NX-OS or AOS-CX port the
-#: units are on, and the job is ``partial`` with the unit listed.
-NEIGHBOUR_NOT_WRITTEN = {("cisco_nxos", "aruba_aoss"), ("aruba_aoscx", "aruba_aoss")}
+#: reason of its own: AOS-S has no name for the NX-OS, AOS-CX or OS10
+#: port the units are on, and the job is ``partial`` with the unit listed.
+NEIGHBOUR_NOT_WRITTEN = {
+    ("cisco_nxos", "aruba_aoss"),
+    ("aruba_aoscx", "aruba_aoss"),
+    ("dell_os10", "aruba_aoss"),
+}
 
 
 @pytest.mark.parametrize("codec", list(SOURCES))
@@ -304,6 +323,13 @@ def test_the_check_sees_aoscx_read_tag_0(monkeypatch) -> None:
         aoscx_parse, "without_unread_tags", lambda raw, _a, _b: (raw, []),
     )
     assert problems("aruba_aoscx", "0") != []
+
+
+def test_the_check_sees_os10_read_tag_0(monkeypatch) -> None:
+    monkeypatch.setattr(
+        os10_parse, "without_unread_tags", lambda raw, _a, _b: (raw, []),
+    )
+    assert problems("dell_os10", "0") != []
 
 
 def test_the_check_sees_routeros_refuse_the_config(monkeypatch) -> None:

@@ -901,6 +901,8 @@ def run_plan_with_overrides(  # noqa: C901
         # Not a field of the job: whichever entry reads the finished
         # run decides what a name left as it was means for the status.
         job._untranslated = list(rename_result.untranslated)
+        # Nor are the units it sent after their port with no tag.
+        job._untagged = dict(rename_result.untagged)
         # Nor is what went with the names dropped: the plan says it
         # where devices are declared, the job's warnings where not.
         job._taken_with_drops = rename_result.taken
@@ -1526,13 +1528,15 @@ def _names_message(
     hardware: Iterable[str] = (),
     *,
     devices_known: bool = True,
+    untagged: Mapping[str, str] | None = None,
 ) -> str:
     """The sentence a job's ``error`` carries when the port translator
     left names unsettled, or ``""``.
 
     Each kind in words of its own, counted, and then what settles
     it; which names is on the job as data (``fused_ports``,
-    ``unresolved_ports``, ``untranslated_ports``).  With no devices
+    ``unresolved_ports``, ``untranslated_ports``,
+    ``untagged_units``).  With no devices
     declared that is every name the translator placed; with both
     declared, the names the pairing does not decide
     (:func:`_names_the_pairing_leaves`), and the devices are not
@@ -1561,9 +1565,13 @@ def _names_message(
         devices_known: A device can be declared of the source's
             vendor and of the target's -- and is not yet: false where
             both are declared already.
+        untagged: ``MigrationJob.untagged_units``.  The pairing does
+            not settle one: a unit goes where its port goes either way,
+            and no device says which VLAN it carried.
     """
     from ..migration.canonical.port_names import split_unit
 
+    untagged = untagged or {}
     ports = set(hardware)
 
     def paired_apart(names: list[str]) -> bool:
@@ -1616,6 +1624,17 @@ def _names_message(
             "for a name left as it was, the name it is to have on the "
             "target (its own, if that is right there) or null"
         )
+    if untagged:
+        said.append(
+            f"{len(untagged)} sub-interface(s) went with their port with no "
+            f"802.1Q tag: none was read for them from the source config, so "
+            f"the output says nothing of the VLAN each carried."
+        )
+        settled_by.append(
+            "for a sub-interface sent with no tag, once its VLAN is set on "
+            "the target, the name it is to have (the one it has, if that is "
+            "right) or null"
+        )
     if not said:
         return ""
     said.append(
@@ -1631,6 +1650,7 @@ def _names_message(
         any(not paired_apart(names) for names in fused.values())
         or bool(dropped_others)
         or any(name not in ports for name in untranslated)
+        or bool(untagged)
     )
     if for_devices and beyond_devices:
         said.append(
@@ -1692,17 +1712,27 @@ def run_plan_with_checked_names(
       target itself writes for the same kind of thing -- the
       ``Vlan20`` an AOS-S VLAN's address is carried on, on a target
       whose VLAN interfaces are called that -- is under no foreign
-      name.  The translator's warning line is there all the same.
+      name.  The translator's warning line is there all the same; or
+    * **a sub-interface sent after its port with no 802.1Q tag**
+      (``PortRenameResult.untagged``): the tree holds none for it --
+      the source config states none, or its parser read none -- so
+      the output has an interface of that name and nothing that says
+      which VLAN it carried.  There is no tag for the validation
+      report to list, and with devices declared the plan holds such a
+      unit (``MappingPlan.untagged_units``); with none, it was a
+      warning line in a job that said ``completed``.
 
     Such a job is ``partial``, ``job.error`` says so, and the names
-    are on the job as data: ``fused_ports``, ``unresolved_ports``
-    and ``untranslated_ports``.  A job already ``partial`` for
+    are on the job as data: ``fused_ports``, ``unresolved_ports``,
+    ``untranslated_ports`` and ``untagged_units``.  A job already ``partial`` for
     another reason has the sentence appended.  It is settled by
     entries of *port_rename_map*: a name of its own for one of two
     names that share one; for a dropped name a target name or
     ``None``, which is the operator saying it is to go; and for a
     name left as it was the name it is to have -- the name ITSELF,
-    where it is right on the target as it stands -- or ``None``.  A
+    where it is right on the target as it stands -- or ``None``; and
+    for a unit sent with no tag, once its VLAN is set on the target,
+    the name it is to have or ``None``.  A
     blank target is not an entry
     (:func:`~netcanon.migration.canonical.port_names.names_a_target`).
 
@@ -1760,9 +1790,10 @@ def run_plan_with_checked_names(
 
     Returns:
         The :class:`MigrationJob` of :func:`run_plan_with_overrides`,
-        with ``fused_ports``, ``unresolved_ports`` and
-        ``untranslated_ports`` filled, and its status and ``error``
-        changed as above, where the run left port names unsettled.
+        with ``fused_ports``, ``unresolved_ports``,
+        ``untranslated_ports`` and ``untagged_units`` filled, and its
+        status and ``error`` changed as above, where the run left port
+        names unsettled.
     """
     from ..migration.port_mapping import what_went_lines
 
@@ -1824,15 +1855,18 @@ def run_plan_with_checked_names(
     untranslated = _left_under_a_source_name(
         job._untranslated, kinds, source, target,
     )
+    # The translator lists a unit only where no entry named it.
+    untagged = dict(job._untagged)
     message = _names_message(
         fused, dropped, untranslated, job.source_ports,
-        devices_known=devices_known,
+        devices_known=devices_known, untagged=untagged,
     )
     if not message:
         return job
     job.fused_ports = fused
     job.unresolved_ports = dropped
     job.untranslated_ports = untranslated
+    job.untagged_units = untagged
     if job.status == MigrationJobStatus.completed:
         job.status = MigrationJobStatus.partial
         job.error = message
@@ -1842,9 +1876,9 @@ def run_plan_with_checked_names(
         job.error = f"{job.error} {message}" if job.error else message
     logger.debug(
         "run_plan_with_checked_names %s: %s → %s fused=%d unresolved=%d "
-        "untranslated=%d",
+        "untranslated=%d untagged=%d",
         job.id[:8], source.name, target.name, len(fused), len(dropped),
-        len(untranslated),
+        len(untranslated), len(untagged),
     )
     return job
 
@@ -1860,11 +1894,12 @@ def _names_the_pairing_leaves(
     target: CodecBase,
     fold_source: bool,
     fold_target: bool,
-) -> tuple[dict[str, list[str]], list[str], list[str]]:
+) -> tuple[dict[str, list[str]], list[str], list[str], dict[str, str]]:
     """With both devices declared, what the port translator left
     unsettled among the names the pairing does not decide: names of
-    the output that two of them ended on, names it dropped, and names
-    it left under the source's name.
+    the output that two of them ended on, names it dropped, names it
+    left under the source's name, and units it sent after their port
+    with no 802.1Q tag.
 
     The pairing decides hardware ports -- it gives each a port of the
     target or drops it, and the plan says so (``fused``,
@@ -1887,6 +1922,12 @@ def _names_the_pairing_leaves(
     no pairing was made at all, every name went by its shape, and
     hardware ports are asked about as well.
 
+    A unit sent with no tag is in the plan's account where the plan
+    made one -- it is a name of no declared port, and stays in
+    ``unresolved_ports`` until an entry names it -- and here only
+    where no pairing was made: there it was a warning line in a job
+    that said ``completed``.
+
     Args:
         job: The finished run.
         plan: The settled pairing.
@@ -1900,9 +1941,9 @@ def _names_the_pairing_leaves(
         fold_target: Target names do.
 
     Returns:
-        ``(fused, dropped, untranslated)``, as the job's
-        ``fused_ports``, ``unresolved_ports`` and
-        ``untranslated_ports``.
+        ``(fused, dropped, untranslated, untagged)``, as the job's
+        ``fused_ports``, ``unresolved_ports``, ``untranslated_ports``
+        and ``untagged_units``.
     """
     from ..migration.port_mapping import name_key
 
@@ -1929,7 +1970,11 @@ def _names_the_pairing_leaves(
         )
         if left_to_the_translator(name)
     ]
-    return fused, dropped, untranslated
+    untagged = {
+        name: where for name, where in job._untagged.items()
+        if left_to_the_translator(name)
+    }
+    return fused, dropped, untranslated, untagged
 
 
 def _sub_interface_followers(
@@ -3343,18 +3388,21 @@ def run_plan_with_models(
 
     # And what the translator made of the names the pairing does not
     # decide: a logical name is as lost, or as foreign, as a port.
-    fused_names, dropped_names, left_names = _names_the_pairing_leaves(
-        job, plan, used, merged, rendered, kinds, source, target,
-        fold_source, fold_target,
+    fused_names, dropped_names, left_names, untagged_names = (
+        _names_the_pairing_leaves(
+            job, plan, used, merged, rendered, kinds, source, target,
+            fold_source, fold_target,
+        )
     )
     names = _names_message(
         fused_names, dropped_names, left_names, job.source_ports,
-        devices_known=False,
+        devices_known=False, untagged=untagged_names,
     )
     if names:
         job.fused_ports = fused_names
         job.unresolved_ports = dropped_names
         job.untranslated_ports = left_names
+        job.untagged_units = untagged_names
 
     message = " ".join(
         part for part in (_mapping_message(plan, dropped), names) if part

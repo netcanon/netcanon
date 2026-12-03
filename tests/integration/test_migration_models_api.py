@@ -1246,14 +1246,43 @@ class TestAUnitThatMovedWithNoTag:
         assert plan["sub_interfaces"] == {} and plan["unresolved_ports"] == ["1/1/1.54"], path
         assert resp.headers["X-Netcanon-Job-Status"] == "partial", path
         assert [w for w in job["warnings"] if "moved with their port" in w], path
+        # One account of one fact: the plan says it, the job's own
+        # field does not.
+        assert job["untagged_units"] == {}, path
 
-    def test_without_devices_one_warning_says_it(self, client: TestClient) -> None:
-        job = client.post("/api/v1/migration/plan", json={
-            "source": "aruba_aoscx", "target": "arista_eos", "raw_text": _AOSCX_UNIT,
-        }).json()
-        assert job["port_mapping_plan"] is None
+    @pytest.mark.parametrize("path", _PLAN_PATHS)
+    def test_without_devices_the_job_is_held_on_every_endpoint(
+        self, client: TestClient, path: str,
+    ) -> None:
+        """A warning is not a status.  With no devices declared the
+        unit was one warning line, in a job that said ``completed``."""
+        body = {"source": "aruba_aoscx", "target": "arista_eos", "raw_text": _AOSCX_UNIT}
+        resp = client.post(f"/api/v1/migration{path}", json=body)
+        job = resp.json()
+        assert job["port_mapping_plan"] is None, path
         (line,) = [w for w in job["warnings"] if "802.1Q" in w]
         assert line.startswith("port_rename: '1/1/1.54' went with its port to 'Ethernet1.54'")
+        assert resp.headers["X-Netcanon-Job-Status"] == "partial", path
+        assert job["untagged_units"] == {"1/1/1.54": "Ethernet1.54"}, path
+        assert job["error"].startswith(
+            "Port names are not settled: 1 sub-interface(s) went with their "
+            "port with no 802.1Q tag"
+        ), path
+        assert "declar" not in job["error"], path
+
+    @pytest.mark.parametrize("path", _PLAN_PATHS)
+    @pytest.mark.parametrize("entry", ["Ethernet1.54", None], ids=["named", "dropped"])
+    def test_an_entry_settles_it_on_every_endpoint(
+        self, client: TestClient, path: str, entry: str | None,
+    ) -> None:
+        resp = client.post(f"/api/v1/migration{path}", json={
+            "source": "aruba_aoscx", "target": "arista_eos", "raw_text": _AOSCX_UNIT,
+            "port_rename_map": {"1/1/1.54": entry},
+        })
+        job = resp.json()
+        assert resp.headers["X-Netcanon-Job-Status"] == "completed", (path, entry)
+        assert (job["untagged_units"], job["error"]) == ({}, None), (path, entry)
+        assert ("10.54.0.1" in job["rendered"]) is (entry is not None), (path, entry)
 
 
 #: An IOS-XE unit typed in another letter case than its port.
@@ -1624,8 +1653,12 @@ class TestPortNamesWithNoDevices:
         schemas = client.get("/api/v1/openapi.json").json()["components"]["schemas"]
         fields = schemas["MigrationJob"]["properties"]
         # The model's own description lists them too.
-        for name in ("fused_ports", "unresolved_ports", "untranslated_ports"):
+        for name in ("fused_ports", "unresolved_ports", "untranslated_ports", "untagged_units"):
             assert f"{name}:" in schemas["MigrationJob"]["description"]
+        untagged = " ".join(fields["untagged_units"]["description"].split())
+        assert "the job is partial while it is not empty" in untagged
+        assert "port_mapping_plan.untagged_units" in untagged
+        assert fields["untagged_units"]["type"] == "object"
         for name, how in (
             ("fused_ports", "a name of their own in port_rename_map"),
             ("unresolved_ports", "a target name, or null to say it is to be dropped"),

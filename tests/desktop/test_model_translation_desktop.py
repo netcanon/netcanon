@@ -414,6 +414,18 @@ class TestModelTranslationServedByEmbeddedServer:
             ]),
         }
         kept = {**unread, "port_rename_map": {"GigabitEthernet1": "24", "Tunnel7": None}}
+        # A sub-interface that states no tag goes with its port and
+        # none: held for it, and settled by an entry for the unit.
+        untagged = {
+            "source": "dell_os10", "target": "arista_eos",
+            "raw_text": "\n".join([
+                "! Version 10.5.4.0", "!", "hostname r1", "!",
+                "interface ethernet1/1/1", " no shutdown", " no switchport", "!",
+                "interface ethernet1/1/1.54", " no shutdown",
+                " ip address 10.54.0.1/24", "!", "",
+            ]),
+        }
+        unit_kept = {**untagged, "port_rename_map": {"ethernet1/1/1.54": "Ethernet1.54"}}
         with patch(
             "netcanon.api.routes.backups.get_collector",
             return_value=FakeCollector(output="! noop\n"),
@@ -431,6 +443,12 @@ class TestModelTranslationServedByEmbeddedServer:
                 )
                 unread_said, unread_job = _post_job(port, "/api/v1/migration/plan", unread)
                 kept_said, kept_job = _post_job(port, "/api/v1/migration/plan/ports", kept)
+                untagged_said, untagged_job = _post_job(
+                    port, "/api/v1/migration/plan", untagged,
+                )
+                unit_kept_said, unit_kept_job = _post_job(
+                    port, "/api/v1/migration/plan/vlans", unit_kept,
+                )
                 blank_status, blank = _post_raw(
                     port, "/api/v1/migration/plan",
                     b'{"source":"aruba_aoss","target":"aruba_aoss","raw_text":"x",'
@@ -451,6 +469,15 @@ class TestModelTranslationServedByEmbeddedServer:
         assert unread_job["fused_ports"] == {}
         assert kept_said == "completed" and kept_job["error"] is None
         assert (kept_job["untranslated_ports"], kept_job["unresolved_ports"]) == ([], [])
+        assert untagged_said == "partial"
+        assert untagged_job["untagged_units"] == {"ethernet1/1/1.54": "Ethernet1.54"}
+        assert untagged_job["error"].startswith(
+            "Port names are not settled: 1 sub-interface(s) went with their "
+            "port with no 802.1Q tag"
+        )
+        assert unit_kept_said == "completed" and unit_kept_job["error"] is None
+        assert unit_kept_job["untagged_units"] == {}
+        assert "interface Ethernet1.54" in unit_kept_job["rendered"]
         assert blank_status == 422
         assert blank["detail"][0]["loc"] == ["body", "port_rename_map"]
         assert "must not be blank ('1')" in blank["detail"][0]["msg"]
@@ -482,6 +509,9 @@ class TestModelTranslationServedByEmbeddedServer:
             "'migrate-rename-names-left'", "'migrate-rename-keep-'",
             "'(left under its source name)'", "function jobFusedRows",
             "function portRowAsSent", "job.untranslated_ports",
+            # A unit sent with no tag: its chip, its row's link.
+            "job.untagged_units", "'migrate-rename-names-untagged'",
+            "'keep where it went'",
         ):
             assert needed in migrate_page, needed
 

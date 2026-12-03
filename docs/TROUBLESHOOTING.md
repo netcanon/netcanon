@@ -1064,27 +1064,29 @@ for it from the source config, so the output has an interface of
 that name with no `encapsulation dot1q` / `vlan-id` — or, on VyOS
 and FortiOS, with the unit's NUMBER as its VLAN id.  The causes:
 
-* the source platform's parser reads no tag for a sub-interface.
-  That is every sub-interface of a Dell OS10 config, whatever its
-  `encapsulation dot1q` line says (and of an AOS-CX config up to
-  0.7.7);
-* the stanza states none.
+* the stanza states none;
+* the source platform's parser read none.  Up to 0.8.1 that was
+  every sub-interface of a Dell OS10 config, whatever its
+  `encapsulation dot1q` line said (and of an AOS-CX config up to
+  0.7.7); both parsers now read the line where a text states it.
 
 Look the tag up in the source and set it on the target by hand.
-With both devices declared the same units are listed in
+The job is `partial` until `port_rename_map` has an entry for each
+such unit — its own name on the target to keep it, another name,
+or `null` to drop it — and lists them: with no devices declared in
+`untagged_units` on the job, and "Port names are not settled: N
+sub-interface(s) went with their port with no 802.1Q tag ..." in
+its error; with both devices declared in
 `port_mapping_plan.untagged_units` ("N sub-interface name(s) moved
-with their port, but no 802.1Q tag was read ...") and the job is
-`partial` until `port_rename_map` has an entry for each — its own
-name on the target to keep it, `null` to drop it.  A unit of a
-port the target lists is not then reported as a name the device does
-not list.
+with their port, but no 802.1Q tag was read ..."), where a unit of
+a port the target lists is not then reported as a name the device
+does not list.  An entry for the unit's PORT does not settle it:
+the unit moves with the port, still with no tag.
 
-Between two configs of one vendor nothing is said — which is not a
-promise about the tag.  A tag the source platform's parser does not
-read (OS10) is lost on every path, a job from that vendor to
-itself included, and there no warning, no validation line and no
-status reports it.  Compare the sub-interfaces of such an output with
-the source by hand.
+Between two configs of one vendor nothing is said: the unit and its
+tag, or its lack of one, are as the source has them.  The OS10
+renderer writes no tag, so OS10 onto OS10 is `partial` for a tag
+the source states, and the validation details list it.
 
 ### "... moved with their port (...), but the plan does not vouch for where they went"
 

@@ -965,15 +965,20 @@ tests use these exclusively — never CSS classes or element structure.  See
   `tests/unit/migration/test_units_follow_their_port.py`.
   **And a name that moves does not carry what is not in the name.**
   A sub-interface's 802.1Q tag is a field of the tree, and some
-  parsers read none (OS10; AOS-CX until it read `encapsulation
-  dot1q`): sent after its port, such a
+  parsers read none (AOS-CX and OS10 until each read `encapsulation
+  dot1q`), and a config can state none: sent after its port, such a
   unit was an interface with no VLAN on a target that would have
   carried the tag, in a job that said `completed` — where the
   stranded name it replaced had at least been said.  There is no
   tag for the validation report to list, so the translator says it
-  (one warning a unit) and, with devices declared, the unit is not
-  counted as having followed (`untagged_units`) and the job is
-  `partial`.  When a rule starts to move a name, ask what the name
+  (one warning a unit, and `PortRenameResult.untagged` as data), and
+  the job is `partial` with the unit listed: with devices declared
+  it is not counted as having followed (`port_mapping_plan.
+  untagged_units`), and with none `run_plan_with_checked_names`
+  holds the job for it as it does for a name it left
+  (`MigrationJob.untagged_units`).  A warning alone held nothing:
+  the path with no devices said `completed` over the same unit
+  until it read the list.  When a rule starts to move a name, ask what the name
   stood for that the rule does not move, and what said so before.
   **And ask what reads the name where it lands.**  A unit sent after
   its port arrives as `<port>.<unit>`, which the FortiOS and VyOS

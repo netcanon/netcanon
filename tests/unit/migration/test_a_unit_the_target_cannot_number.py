@@ -482,15 +482,17 @@ def test_the_output_with_the_units_number_is_seen(
 
 def test_the_untagged_unit_is_seen_without_the_check(monkeypatch: pytest.MonkeyPatch) -> None:
     """With only the tag rule (no check for a unit with no tag) the
-    untagged unit is sent with its number, in a job that says
-    ``completed``."""
+    untagged unit is sent with its number.  The job is still held,
+    but only because the unit went with no tag (``untagged_units``):
+    nothing says its number is one Junos does not have."""
     monkeypatch.setattr(
         "netcanon.migration.canonical.port_names.above_the_largest_unit",
         lambda unit, largest: False,
     )
     job = _ios_job(_iosxe(("20000", None, "198.51.100.1")))
-    assert job.status == MigrationJobStatus.completed
     assert ("ge-0/0/1", "20000") in _units(job.rendered)
+    assert job.untagged_units == {"GigabitEthernet0/0/1.20000": "ge-0/0/1.20000"}
+    assert not job.unresolved_ports and not job.untranslated_ports and not job.fused_ports
 
 
 def test_the_outer_tag_is_seen(monkeypatch: pytest.MonkeyPatch) -> None:

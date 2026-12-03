@@ -60,6 +60,7 @@ from netcanon.migration.codecs.base import RenderError
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.migration.fixture_dirs import DIR_TO_CODEC_NAME
 from netcanon.models.migration import MigrationJobStatus
+from netcanon.services import migration_pipeline
 from netcanon.services.migration_pipeline import (
     run_plan,
     run_plan_with_checked_names,
@@ -1425,8 +1426,8 @@ _AOSCX_UNIT = "\n".join([
     "interface 1/1/2", "    no shutdown", "    routing", "    ip address 10.2.0.1/24", "",
 ])
 
-#: The same in OS10's grammar: stated, and not read -- the OS10 parser
-#: reads no sub-interface's tag.
+#: The same in OS10's grammar.  Dell's guides document no OS10
+#: sub-interface; where a text states a tag the parser reads it whole.
 _OS10_UNIT = "\n".join([
     "! Version 10.5.4.0", "!", "hostname r1", "!",
     "interface ethernet1/1/1", " description PARENT", " no shutdown", " no switchport", "!",
@@ -1434,6 +1435,9 @@ _OS10_UNIT = "\n".join([
     " ip address 10.54.0.1/24", "!",
     "interface ethernet1/1/2", " no shutdown", " no switchport", " ip address 10.2.0.1/24", "!", "",
 ])
+
+#: The same unit stating no tag: the tree holds none for it.
+_OS10_UNIT_NO_TAG = _OS10_UNIT.replace(" encapsulation dot1q 300\n", "")
 
 #: Junos ports 0 and 1, each with a unit 54.
 _JUNOS_TWO_PORTS_ONE_UNIT_EACH = "\n".join([
@@ -1462,12 +1466,13 @@ class TestAUnitWithNoTag:
     )
     def test_one_warning_says_it_went_untagged(self, target_name: str) -> None:
         os10, target = get_codec("dell_os10"), get_codec(target_name)
-        tags = {iface.name: iface.dot1q_vlan for iface in os10.parse(_OS10_UNIT).interfaces}
-        assert "encapsulation dot1q 300" in _OS10_UNIT and tags["ethernet1/1/1.54"] is None, (
-            "the OS10 parser reads a sub-interface's tag now: this is no "
-            "longer a config with a unit that has none"
-        )
-        job = run_plan_with_overrides(os10, target, _OS10_UNIT, port_rename_map={})
+        tags = {
+            iface.name: iface.dot1q_vlan
+            for iface in os10.parse(_OS10_UNIT_NO_TAG).interfaces
+        }
+        assert "encapsulation" not in _OS10_UNIT_NO_TAG
+        assert tags["ethernet1/1/1.54"] is None
+        job = run_plan_with_overrides(os10, target, _OS10_UNIT_NO_TAG, port_rename_map={})
         where = job.port_renames["ethernet1/1/1.54"]
         assert where == job.port_renames["ethernet1/1/1"] + ".54"
         (line,) = [w for w in job.warnings if _NO_TAG in w]
@@ -1503,10 +1508,12 @@ class TestAUnitWithNoTag:
             assert line.endswith("look its VLAN id up in the source and set it on the target")
 
     def test_which_parsers_read_no_unit_tag(self) -> None:
-        """The documents name the source platforms whose every
-        sub-interface goes without a tag.  This keeps that list
-        true: each grammar that names a unit ``<port>.<unit>``,
-        with the tag stated, and what its parser makes of it."""
+        """Each grammar that names a unit ``<port>.<unit>``, with the
+        tag stated, and what its parser makes of it: every parser
+        reads it.  OS10's did not, and every such unit of an OS10
+        config went without its tag; the documents said so, and say
+        now that it is read.  A parser that loses one again fails
+        here."""
         samples = {
             **_UNITS,
             "aruba_aoscx": ("1/1/1", _AOSCX_UNIT),
@@ -1517,14 +1524,16 @@ class TestAUnitWithNoTag:
             tags = {i.name: i.dot1q_vlan for i in get_codec(name).parse(text).interfaces}
             if tags[f"{port}.54"] is None:
                 unread.add(name)
-        assert unread == {"dell_os10"}
+        assert unread == set()
+        tags = {i.name: i.dot1q_vlan for i in get_codec("dell_os10").parse(_OS10_UNIT).interfaces}
+        assert tags["ethernet1/1/1.54"] == 300
 
     def test_the_line_quotes_the_unit_first(self) -> None:
         """The migrate page reads the first single-quoted token of a
         warning as the source name the warning is about, and draws it
         on that name's row."""
         os10, eos = get_codec("dell_os10"), get_codec("arista_eos")
-        job = run_plan_with_overrides(os10, eos, _OS10_UNIT, port_rename_map={})
+        job = run_plan_with_overrides(os10, eos, _OS10_UNIT_NO_TAG, port_rename_map={})
         (line,) = [w for w in job.warnings if _NO_TAG in w]
         assert line.split("'")[1::2] == ["ethernet1/1/1.54", "Ethernet1.54"]
 
@@ -1562,37 +1571,24 @@ class TestAUnitWithNoTag:
         assert job.port_renames["1/1/1.54"] == "1/1/7.54"
         assert not [w for w in job.warnings if _NO_TAG in w]
 
-    @pytest.mark.parametrize(
-        ("codec_name", "text", "unit"),
-        [("dell_os10", _OS10_UNIT, "ethernet1/1/1.54")],
-        ids=["dell_os10"],
-    )
-    def test_one_codec_loses_an_unread_tag_too(
-        self, codec_name: str, text: str, unit: str,
-    ) -> None:
-        """That nothing is said there is no promise about the tag.
-        One the source platform's parser does not read is lost on
-        every path -- a job from that platform to itself included,
-        as it is by parse and render alone -- and there nothing
-        reports it: no warning, no validation line, no status.
-        Known, and pinned as it is so that the documents which say
-        so stay true; a parser that learns to read the tag has to
-        come and take this away.  (The AOS-CX parser has, and its
-        renderer writes the tag --
+    def test_one_codec_with_no_form_for_the_tag_says_so(self) -> None:
+        """Between two OS10 configs the tag was lost with nothing said:
+        the parser read none, so the tree held none to list.  It reads
+        the tag now, and the renderer writes none -- Dell documents no
+        sub-interface, and the matrix declares ``dot1q-vlan``
+        unsupported -- so the validation report lists it and the job
+        is not ``completed``.  (The AOS-CX parser reads the tag and its
+        renderer writes it --
         ``test_an_aoscx_sub_interface_states_its_tag.py``.)"""
-        codec = get_codec(codec_name)
-        assert "encapsulation dot1q 300" in text
-        job = run_plan_with_overrides(codec, codec, text, port_rename_map={})
-        assert job.rendered == run_plan(codec, codec, text).rendered
-        (written,) = [i for i in codec.parse(job.rendered).interfaces if i.name == unit]
-        assert written.dot1q_vlan is None and "encapsulation" not in job.rendered, (
-            f"the {codec_name} codec carries a sub-interface's tag now: the "
-            f"documents that say it is lost need to change with this test"
-        )
-        assert job.status == MigrationJobStatus.completed
-        assert job.warnings == [] and job.dropped_tier3_sections == []
+        os10 = get_codec("dell_os10")
+        job = run_plan_with_checked_names(os10, os10, _OS10_UNIT, port_rename_map={})
+        assert job.rendered is not None and "encapsulation" not in job.rendered
         listed = [*job.validation.unsupported_paths, *job.validation.lossy_paths]
-        assert not [entry.path for entry in listed if "dot1q" in entry.path]
+        assert "/interfaces/interface/dot1q-vlan" in [entry.path for entry in listed]
+        assert job.status == MigrationJobStatus.partial
+        # Said by the report, and not as a name to decide: between two
+        # configs of one codec no unit is carried across.
+        assert job.untagged_units == {}
 
     def test_one_dropped_with_its_port_says_that(self) -> None:
         aoscx, eos = get_codec("aruba_aoscx"), get_codec("arista_eos")
@@ -1604,10 +1600,150 @@ class TestAUnitWithNoTag:
     def test_one_the_operator_named_is_theirs(self) -> None:
         os10, eos = get_codec("dell_os10"), get_codec("arista_eos")
         job = run_plan_with_overrides(
-            os10, eos, _OS10_UNIT, port_rename_map={"ethernet1/1/1.54": "Ethernet9.54"},
+            os10, eos, _OS10_UNIT_NO_TAG,
+            port_rename_map={"ethernet1/1/1.54": "Ethernet9.54"},
         )
         assert job.port_renames["ethernet1/1/1.54"] == "Ethernet9.54"
         assert not [w for w in job.warnings if _NO_TAG in w]
+
+
+#: Each source with a unit whose config states no tag, the unit, and
+#: the address it holds.  The IOS-XE text states no ``encapsulation``
+#: on either unit; the OS10 one none on its one.
+_SOURCES_OF_AN_UNTAGGED_UNIT = {
+    "dell_os10": (_OS10_UNIT_NO_TAG, "ethernet1/1/1.54", "10.54.0.1"),
+    "cisco_iosxe_cli": (
+        "hostname r1\n!\ninterface GigabitEthernet0/1\n no ip address\n!\n"
+        "interface GigabitEthernet0/1.100\n ip address 192.0.2.1 255.255.255.0\n!\nend\n",
+        "GigabitEthernet0/1.100",
+        "192.0.2.1",
+    ),
+}
+
+
+def untagged_problems(job, target, address: str) -> list[str]:
+    """What is wrong with *job* for a unit sent with no tag, read from
+    the job's OUTPUT and not from the account the job keeps: an
+    interface of the output, parsed back with the target's own parser,
+    that holds the unit's *address* and carries no 802.1Q tag is an
+    interface of no VLAN, and a job that says ``completed`` over it
+    says nothing of it."""
+    if job.rendered is None:
+        return []
+    holders = [
+        iface for iface in target.parse(job.rendered).interfaces
+        if any(str(a.ip) == address for a in iface.ipv4_addresses)
+    ]
+    return [
+        f"{iface.name}: holds {address} with no tag in a job that says completed"
+        for iface in holders
+        if iface.dot1q_vlan is None and job.status == MigrationJobStatus.completed
+    ]
+
+
+class TestAJobWithNoDevicesIsHeld:
+    """With devices declared a unit sent after its port with no tag
+    stays among the names the plan needs a decision for
+    (``MappingPlan.untagged_units``).  With none declared it was a
+    warning line, and the job said ``completed``.  It is held now,
+    and the unit is on the job as data (``untagged_units``)."""
+
+    @pytest.mark.parametrize("source_name", sorted(_SOURCES_OF_AN_UNTAGGED_UNIT))
+    @pytest.mark.parametrize("target_name", list_public_codecs())
+    def test_no_target_says_completed_over_it(
+        self, source_name: str, target_name: str,
+    ) -> None:
+        text, unit, address = _SOURCES_OF_AN_UNTAGGED_UNIT[source_name]
+        source, target = get_codec(source_name), get_codec(target_name)
+        assert {i.name: i.dot1q_vlan for i in source.parse(text).interfaces}[unit] is None
+        job = run_plan_with_checked_names(source, target, text, port_rename_map={})
+        if target_name == source_name:
+            # One grammar on both sides: the output states no tag where
+            # the input stated none, which is the input as it was.
+            assert job.untagged_units == {}
+            return
+        assert untagged_problems(job, target, address) == []
+        # The check above sees what an address shows: the EOS and
+        # IOS XR parsers read no address of a sub-interface back, and
+        # the VyOS parser reads a ``vif`` number as its tag.  So the
+        # status is asked as well, for every target.
+        assert job.status != MigrationJobStatus.completed
+
+    def test_the_check_sees_a_job_that_says_completed(self, monkeypatch) -> None:
+        """Handed the job as it was before -- the field not read, so
+        the job says ``completed`` -- the check has to fail."""
+        os10, junos = get_codec("dell_os10"), get_codec("juniper_junos")
+        monkeypatch.setattr(
+            migration_pipeline, "_names_message",
+            lambda *args, **kwargs: "",
+        )
+        job = run_plan_with_checked_names(os10, junos, _OS10_UNIT_NO_TAG, port_rename_map={})
+        assert job.status == MigrationJobStatus.completed
+        assert untagged_problems(job, junos, "10.54.0.1") == [
+            "ge-1/1/1.54: holds 10.54.0.1 with no tag in a job that says completed",
+        ]
+
+    def test_the_job_lists_it_and_says_it(self) -> None:
+        os10, eos = get_codec("dell_os10"), get_codec("arista_eos")
+        job = run_plan_with_checked_names(os10, eos, _OS10_UNIT_NO_TAG, port_rename_map={})
+        assert job.status == MigrationJobStatus.partial
+        assert job.untagged_units == {"ethernet1/1/1.54": "Ethernet1.54"}
+        assert job.error.startswith(
+            "Port names are not settled: 1 sub-interface(s) went with their "
+            "port with no 802.1Q tag: none was read for them from the source "
+            "config, so the output says nothing of the VLAN each carried. "
+        )
+        assert (
+            "for a sub-interface sent with no tag, once its VLAN is set on the "
+            "target, the name it is to have (the one it has, if that is right) "
+            "or null" in job.error
+        )
+        # The pairing settles nothing of it, so no device is offered.
+        assert "declare" not in job.error
+
+    @pytest.mark.parametrize(
+        "entry", ["Ethernet1.54", "Ethernet9.300", None], ids=["as-is", "renamed", "dropped"],
+    )
+    def test_an_entry_for_the_unit_settles_it(self, entry: str | None) -> None:
+        os10, eos = get_codec("dell_os10"), get_codec("arista_eos")
+        job = run_plan_with_checked_names(
+            os10, eos, _OS10_UNIT_NO_TAG, port_rename_map={"ethernet1/1/1.54": entry},
+        )
+        assert job.untagged_units == {}
+        assert job.status == MigrationJobStatus.completed
+
+    def test_an_entry_for_its_port_does_not(self) -> None:
+        """The unit goes where the entry sends its port, with no tag
+        still: an entry for the port decides the port."""
+        os10, eos = get_codec("dell_os10"), get_codec("arista_eos")
+        job = run_plan_with_checked_names(
+            os10, eos, _OS10_UNIT_NO_TAG, port_rename_map={"ethernet1/1/1": "Ethernet7"},
+        )
+        assert job.untagged_units == {"ethernet1/1/1.54": "Ethernet7.54"}
+        assert job.status == MigrationJobStatus.partial
+
+    def test_a_tagged_unit_is_not_listed(self) -> None:
+        os10, eos = get_codec("dell_os10"), get_codec("arista_eos")
+        job = run_plan_with_checked_names(os10, eos, _OS10_UNIT, port_rename_map={})
+        assert job.untagged_units == {}
+        assert job.status == MigrationJobStatus.completed
+        (written,) = [
+            i for i in eos.parse(job.rendered).interfaces if i.name == "Ethernet1.54"
+        ]
+        assert written.dot1q_vlan == 300
+
+    def test_not_between_two_configs_of_one_codec(self) -> None:
+        os10 = get_codec("dell_os10")
+        job = run_plan_with_checked_names(os10, os10, _OS10_UNIT_NO_TAG, port_rename_map={})
+        assert job.untagged_units == {}
+        assert job.status == MigrationJobStatus.completed
+
+    def test_not_with_no_port_map(self) -> None:
+        """With no map the translator does not run, nothing moves, and
+        nothing is asked: the job is the bare pipeline's."""
+        os10, eos = get_codec("dell_os10"), get_codec("arista_eos")
+        job = run_plan_with_checked_names(os10, eos, _OS10_UNIT_NO_TAG, port_rename_map=None)
+        assert job.untagged_units == {}
 
 
 class TestWhatTheJobListsOfAUnit:

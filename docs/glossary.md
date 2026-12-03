@@ -207,11 +207,13 @@ by concern and listed alphabetically within each section.
   because the target has none for it — a hardware port, or a
   logical name such as a loopback or a tunnel (`unresolved_ports`);
   or a name the translator could not read was left as the source
-  config has it (`untranslated_ports`).  Settled by entries of
-  `port_rename_map`: a name, `null`, or — for a name left as it
-  was — the name itself.  With both devices declared the port plan
-  carries what that path found, for hardware ports
-  (`port_mapping_plan.fused`, `.unresolved_ports`).
+  config has it (`untranslated_ports`); or a sub-interface went with
+  its port to another vendor with no 802.1Q tag (`untagged_units`).
+  Settled by entries of `port_rename_map`: a name, `null`, or — for
+  a name left as it was — the name itself.  With both devices
+  declared the port plan carries what that path found, for hardware
+  ports and their units (`port_mapping_plan.fused`,
+  `.unresolved_ports`, `.untagged_units`).
 - **Left under its source name** — a name the port translator could
   not read as any kind of port, which it leaves as the source config
   has it (`could not classify port name ...; left verbatim`).  A

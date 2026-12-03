@@ -408,6 +408,26 @@ class PortRenameResult(BaseModel):
     another vendor's name without holding one for every route to
     ``Null0``."""
 
+    untagged: dict[str, str] = Field(default_factory=dict)
+    """Sub-interfaces sent after their port across vendors although
+    the tree holds no 802.1Q tag for them: source name to the name
+    each has in the output, in the order they were met.  A unit's tag
+    is a field, not part of its name, so the output has an interface
+    of that name and nothing that says which VLAN it carried --
+    because the source config states none, or because its parser
+    read none from the line that states one.  The translator's
+    "with no 802.1Q tag" warning line says each; this says it as
+    data, so that the entry that reads the finished run can hold the
+    job for it
+    (:func:`~netcanon.services.migration_pipeline.run_plan_with_checked_names`).
+
+    Not here: a unit an entry of the map names (the operator decided
+    it), one dropped with its port, one between two configs of one
+    codec (written as the tree holds it, and nothing was carried
+    across), one the tree holds only as a reference (a route's
+    interface), and one whose port was left under its source name,
+    which :attr:`untranslated` lists."""
+
     taken: TakenWithDrops = Field(default_factory=TakenWithDrops)
     """What went with the names dropped -- an operator's drops and the
     translator's alike: the routes, pools, track entries, VTEP sources
@@ -1306,6 +1326,9 @@ def translate_port_names(  # noqa: C901
     # of a dict and not a list: a unit asks whether its port is among
     # them, and a pasted config can hold as many of either as it likes.
     untranslated: dict[str, None] = {}
+    # Units sent after their port across vendors with no 802.1Q tag,
+    # each with the name it was given, in the order they were met.
+    untagged: dict[str, str] = {}
 
     # Per-interface kind overrides — populated by source codecs that
     # detect logical role (mgmt, etc.) from CONTEXT rather than from
@@ -1572,6 +1595,7 @@ def translate_port_names(  # noqa: C901
                 # the parser does not read (OS10) is lost on
                 # every path, that one included -- the bare pipeline
                 # loses it too -- and nothing reports it there.
+                untagged[name] = out
                 warnings.append(
                     f"port_rename: {name!r} went with its port to {out!r} "
                     f"with no 802.1Q tag: none was read for it from the "
@@ -2026,6 +2050,14 @@ def translate_port_names(  # noqa: C901
         untranslated_references=[
             name for name in untranslated if name in referred_only
         ],
+        # A unit the config configures something under, and that is
+        # not also left under its source name with its port: that is
+        # said of it in ``untranslated``.
+        untagged={
+            name: out for name, out in untagged.items()
+            if name in present_names and name not in referred_only
+            and name not in untranslated
+        },
         taken=taken,
     )
 
@@ -2283,6 +2315,8 @@ def build_port_rename_transform(
                 if name not in seen:
                     kept.append(name)
                     seen.add(name)
+        for name, where in outcome.untagged.items():
+            result.untagged.setdefault(name, where)
         result.taken.add(outcome.taken)
         return intent
 

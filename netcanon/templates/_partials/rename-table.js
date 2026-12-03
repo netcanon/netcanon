@@ -479,9 +479,11 @@
     // name.  The job's account of a name stands for as long as the
     // row's entry is the one the job was made with (portRowAsSent).
     var jobOpen = (typeof jobNamesNotSettled === 'function')
-      ? jobNamesNotSettled() : { fused: {}, dropped: [], left: [] };
+      ? jobNamesNotSettled()
+      : { fused: {}, dropped: [], left: [], untagged: [], untaggedTo: {} };
     var jobFused = jobFusedRows();
     var jobLeft = new Set(jobOpen.left);
+    var jobUntagged = new Set(jobOpen.untagged);
 
     /** The other rows that end on the target *effective* with the
      *  row for *source*, when that is a collision; else null.
@@ -605,11 +607,11 @@
       }).length;
 
       // Names the port plan left for the operator to decide, and the
-      // names the job says were dropped undecided or left under their
-      // source name -- every name with no plan, the names the pairing
-      // does not decide under one.
+      // names the job says were dropped undecided, left under their
+      // source name, or sent with their port with no tag -- every name
+      // with no plan, the names the pairing does not decide under one.
       var undecided = (planActive ? (plan.unresolved_ports || []) : [])
-        .concat(jobOpen.dropped, jobOpen.left);
+        .concat(jobOpen.dropped, jobOpen.left, jobOpen.untagged);
       var decisionCount = rows.filter(function(r) {
         return undecided.indexOf(r.source) !== -1
           && _renameUserMap[r.source] === undefined;
@@ -703,6 +705,13 @@
         // The job left this name as the source config has it: the
         // translator could not read it as any kind of port.
         var isLeft = jobLeft.has(row.source);
+        // The job sent this unit with its port and no 802.1Q tag: the
+        // name it has may be right, and the VLAN is in no line.  A
+        // unit is no port of a device, so its row has a field, not a
+        // list of the target's ports, and is decided there.
+        var untaggedTo = jobUntagged.has(row.source)
+          ? (jobOpen.untaggedTo[row.source] || null) : null;
+        var isUntagged = jobUntagged.has(row.source) && userVal === undefined;
         if (row.warning) tr.classList.add('has-warning');
         if (hasCollision) tr.classList.add('has-collision');
         if (hasOverride) tr.classList.add('has-override');
@@ -749,6 +758,11 @@
         } else if (isLeft) {
           // Not "(unchanged)": nobody decided it should stand.
           autoCell = cell('(left under its source name)', 'mig-rename-no-auto', autoId);
+        } else if (isUntagged) {
+          // Where it went, and that no tag went with it.
+          autoCell = cell((untaggedTo || row.auto)
+            + ' (with its port, no 802.1Q tag: set its VLAN on the target)',
+            'mig-rename-no-auto', autoId);
         } else if (row.plain && row.auto === row.source && !isAutoDropped) {
           autoCell = cell('(unchanged)', 'mig-rename-no-auto', autoId);
         } else if (isAutoDropped) {
@@ -998,6 +1012,28 @@
             });
             overrideCell.appendChild(keepLink);
           }
+          if (isUntagged && untaggedTo) {
+            // The name it went to may be right, once its VLAN is set
+            // on the target by hand: keeping it is an entry that names
+            // the unit with that name.
+            var whereTo = untaggedTo;
+            var whereLink = document.createElement('button');
+            whereLink.type = 'button';
+            whereLink.className = 'mig-rename-drop-link';
+            whereLink.textContent = 'keep where it went';
+            whereLink.title = 'Say that its VLAN is set on the target, and that '
+              + whereTo + ' is its name there';
+            whereLink.setAttribute('data-testid',
+              'migrate-rename-keep-' + row.source);
+            whereLink.addEventListener('click', function() {
+              _renameUserMap[row.source] = whereTo;
+              renderRenameTable();
+              renderRenamePreview();
+              renderRenameSummary();
+              renameFocusRowLink(row.source);
+            });
+            overrideCell.appendChild(whereLink);
+          }
           if (isAutoDropped) {
             // The server dropped it; "drop" makes that the operator's
             // own decision, which is what a job that is partial for a
@@ -1053,7 +1089,11 @@
             isLeft
               ? 'Left under its source name: give it a target, keep it if '
                 + 'it is right on the target, or drop it'
-              : 'Needs your decision: give it a target port, or drop it',
+              : isUntagged
+                ? 'Sent with its port with no 802.1Q tag: set its VLAN on '
+                  + 'the target, then keep where it went, give it a target, '
+                  + 'or drop it'
+                : 'Needs your decision: give it a target port, or drop it',
             'migrate-rename-decision-' + row.source));
         } else if (hasCollision) {
           warnCell.appendChild(mark('mig-rename-collision-icon', '⛔',

@@ -99,6 +99,42 @@ timestamp if your timezone matters for an audit.
   interface is written under its own name with `disable`, and the job
   is held for the name (`untranslated_ports`).
 
+- **A sub-interface sent with no 802.1Q tag holds the job with no
+  devices declared, as it did with both.**  Across vendors the port
+  translator sends a unit after its port (`ethernet1/1/1.54` is
+  `Ethernet1.54` on EOS) whether or not a tag was read for it.
+  Where none was, the output has an interface of that name with no
+  VLAN, and there is no tag for the validation details to list.
+  With both devices declared the plan listed such a unit and the job
+  was `partial`; with none a warning said it and the job could say
+  `completed`.  The translator now returns the units it sent with no
+  tag as data, and the job lists those no entry names in
+  `untagged_units`, each with the name it has in the output, and is
+  `partial` for them ("Port names are not settled: N
+  sub-interface(s) went with their port with no 802.1Q tag ...").
+  An entry for the unit settles it -- the name it went to, once its
+  VLAN is set by hand, another name, or `null`; an entry for its
+  port does not, since the unit moves with the port still untagged.
+  Between two configs of one codec nothing is listed.  In the rename
+  modal such a unit has a chip above the table and a row that says
+  where it went, with **keep where it went** and **drop** beside its
+  name field; no one button decides it.  It was listed among 0.8.0's
+  known limitations.
+  The OS10 parser now reads a sub-interface's `encapsulation dot1q
+  <id>` line, the line whole and one id from 1 to 4094; any other
+  form is listed among the sections not translated.  Dell's guides
+  document no OS10 sub-interface, so this reads what a text states
+  and claims nothing about the switch.  An OS10 unit that states a
+  tag now goes onto another vendor with it, where every OS10 unit
+  used to go with none; OS10's renderer still writes no tag, so OS10
+  onto OS10 is `partial` for one, and the validation details list it.
+  A test sends a unit with no tag from OS10 and from IOS-XE onto
+  every public codec, with no devices declared, and reads each
+  output back for the unit's address; with the check taken out it
+  is handed a job that says `completed` and fails.  If you
+  translated a config with sub-interfaces with no devices declared,
+  look for each sub-interface's VLAN in the output.
+
 ## [0.8.1] - 2026-11-24
 
 ### Security
@@ -8852,7 +8888,10 @@ timestamp if your timezone matters for an audit.
   decision (`untagged_units`); with no devices declared the job is
   not `partial` for it.  Between two OS10 configs the same tag is
   lost — as it is on every path, and as it was — and there nothing
-  in the job says so.  A target with no routed
+  in the job says so.  (Mended after 0.8.1: with no devices declared
+  the job is `partial` for such a unit, the OS10 parser reads a
+  sub-interface's tag, and OS10 onto OS10 is `partial` for one.  See
+  `[Unreleased]`, Fixed.)  A target with no routed
   sub-interface gets an interface named `<port>.<unit>`, but for
   AOS-S, which leaves such a unit out under a `; review:` line where
   it holds something, in a warning that holds the job `partial`.  Some
