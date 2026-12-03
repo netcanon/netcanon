@@ -817,7 +817,12 @@ the policy locally:
   path holds anything -- by `unread_element_rows`, against its tables
   `_READ`, `_READ_ANYWHERE` and `_READ_UNDER`, so a new reader of an
   element goes there in the same change; it puts the detector's rows
-  in itself, keeping one only for a tag its walk did not meet.)  A
+  in itself, keeping one only for a tag its walk did not meet.  Each
+  of its readers also names the children it takes (a `_*_TAKES`
+  table) and registers each element it reads, and every other child
+  of such an element is a row by its path (`_what_readers_skip`),
+  bounded with the rows above: a reader that starts to take a child
+  adds it to its table in the same change.)  A
   row shows a path
   and never a value: a detector's
   whole-line label is cut after a word that names a secret

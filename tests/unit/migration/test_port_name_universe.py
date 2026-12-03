@@ -133,15 +133,35 @@ def _move_text(value: str, moves: dict[str, str]) -> str:
     return value
 
 
+_A_ROWS_STEP = re.compile(r"<([^<>/]+)(/?)>")
+
+
+def _move_rows(rows: list[str], moves: dict[str, str]) -> list[str]:
+    """Each row of what a parser leaves out with every step of its path
+    (``<tag>`` or ``<tag/>``) that is a moved name sent where *moves*
+    sends it.  A row is made by the parser from the text it reads, which
+    is no place the translator writes; but a step is an element of that
+    text, and the OPNsense renderer makes a zone's tag of its interface's
+    name -- so a moved port moves its zone, and the row of a child of
+    that zone with it.  The rest of a row is left alone."""
+    return [
+        _A_ROWS_STEP.sub(lambda step: f"<{_move_text(step[1], moves)}{step[2]}>", row)
+        for row in rows
+    ]
+
+
 def _move_tree(node: Any, moves: dict[str, str], keep: tuple[str, ...] = ()) -> Any:
     """*node* with every text value sent where *moves* sends it,
-    except under a key in *keep*."""
+    except under a key in *keep*; the rows of what the parser left out
+    as :func:`_move_rows` sends them."""
     if isinstance(node, str):
         return _move_text(node, moves)
     if isinstance(node, dict):
         return {
             (_move_text(key, moves) if isinstance(key, str) else key): (
-                value if key in keep else _move_tree(value, moves, keep)
+                value if key in keep
+                else _move_rows(value, moves) if key == "dropped_tier3_sections"
+                else _move_tree(value, moves, keep)
             )
             for key, value in node.items()
         }

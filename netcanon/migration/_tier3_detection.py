@@ -1022,8 +1022,11 @@ def unread_element_rows(labels: Iterable[str]) -> list[str]:
     One row a label however often it comes; past
     :data:`LEFT_OUT_ROWS_SHOWN` one counts the rest.  There is no row
     that counts lines in none: a text whose root is not ``<opnsense>``
-    is refused before any row is made.  Not reached: an element under
-    one a reader takes that the reader does not take.
+    is refused before any row is made.  The parser hands in, with these
+    labels, a row for each child of an element a reader takes that the
+    reader does not take (``_what_readers_skip``), so the two are
+    bounded together.  Not reached: an element below such a child, which
+    its child's row stands for.
     """
     # in_none is 0: the counting row is never made (see above).
     return _unread_rows(labels, (), "elements", no_command_row, in_none=0, first_in_none=0)

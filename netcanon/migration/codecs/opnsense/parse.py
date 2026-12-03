@@ -13,23 +13,38 @@ Public surface (consumed by codec.py's ``parse()`` method):
   populated :class:`CanonicalIntent` out.  Performs the bounded
   envelope-trim before delegating to ``xml.etree.ElementTree``.
 
-Wave B adds **CARP groups** (``mode="carp"`` discriminator on
-:class:`CanonicalVRRPGroup`) parsed from the ``<virtualip><vip>``
-collection.  Only ``<mode>carp</mode>`` entries are promoted —
-``<mode>ipalias</mode>``, ``<mode>proxyarp</mode>``, and
-``<mode>vrrp</mode>`` entries are silently skipped (only CARP is
-HA-group-shaped on OPNsense; the others are aliasing primitives).
-Field mapping: ``<vhid>N</vhid>`` → ``group_id``,
-``<subnet>X</subnet>`` + ``<subnet_bits>N</subnet_bits>`` →
-``virtual_ips`` (or ``virtual_ipv6s`` if the subnet contains a
-``:``), ``<advskew>N</advskew>`` → ``priority`` via the
-inverted-CARP normalisation ``254 - advskew``,
-``<advbase>N</advbase>`` → ``advertisement_interval``,
-``<password>X</password>`` → ``authentication = "carp-key:X"``.
-Groups attach to the canonical interface matching the
-``<interface>`` zone tag via an alias map; orphan VIPs whose
-``<interface>`` does not resolve are silently dropped (no
-phantom-interface creation).
+The virtual IP reader takes each ``<virtualip><vip>`` by its
+``<mode>`` (docs.opnsense.org, Firewall -> Virtual IPs):
+
+* ``carp`` -- and ``vrrp``, which no OPNsense page describes but this
+  reader has always taken -- is a :class:`CanonicalVRRPGroup` (its
+  ``mode`` the same word) on the interface of its ``<interface>`` zone:
+  ``<vhid>`` 1-255 its ``group_id``; ``<subnet>`` an address of
+  ``virtual_ips`` (``virtual_ipv6s`` for a ``:``); ``<advskew>`` its
+  ``priority`` as ``254 - advskew`` (CARP elects the LOWER skew);
+  ``<advbase>`` its ``advertisement_interval``; ``<password>`` its
+  ``authentication`` as ``carp-key:`` (``plain:`` for ``vrrp``), and
+  ``<descr>`` its description.  ``<subnet_bits>`` and ``<type>`` are
+  read as of no effect: a target writes a virtual address with no
+  prefix of its own, and ``<type>`` only tells a NAT rule a host from
+  a network.
+* ``ipalias`` -- "a standard extra address" of its interface -- is an
+  address of that interface, ``is_secondary`` and of the
+  ``<subnet_bits>`` prefix, on an interface that has a static address
+  of its family; with a ``<vhid>`` it is an address of that interface's
+  CARP or VRRP group of that VHID instead (``_carry_alias``).
+* ``proxyarp`` and ``other`` -- an address the firewall answers ARP
+  for, or one it only routes, neither on any interface -- are a row of
+  ``dropped_tier3_sections``, as is a ``<vip>`` of no mode this reader
+  knows, one on a zone ``<interfaces>`` does not have, and a CARP or
+  VRRP address with no VHID from 1 to 255.  A row says what was not
+  read and shows no address.
+
+Each element a reader takes is held to a table of the children that
+reader takes (``_ZONE_TAKES`` and the tables beside it), and every
+other child is a row by its path (:func:`_what_readers_skip`), as is
+an ``<authserver>`` of a type the parser does not read (it names the
+type, never the server or its secret).
 
 Envelope-trim helpers (still importable from
 ``netcanon.migration.codecs.opnsense.codec`` for tests that pin
@@ -58,6 +73,10 @@ Internal element-level helpers:
   takes, each a row of ``dropped_tier3_sections`` that shows its path
   and never a value; the Tier-3 detector's row stands only for a tag
   the walk did not meet.
+* :func:`_what_readers_skip` -- the children of each element a reader
+  takes that the reader does not take, each a row by its path.
+* :func:`_carry_alias` -- an IP alias onto its interface, or its CARP
+  group, or the row that says why not.
 
 The constant ``_OPNSENSE_PROTO_TO_CANONICAL`` (LAG proto strings to
 canonical mode) lives here; the inverse ``_CANONICAL_MODE_TO_OPNSENSE_PROTO``
@@ -74,6 +93,7 @@ from __future__ import annotations
 import ipaddress
 import logging
 import re
+from collections.abc import Iterator
 from typing import Any
 from xml.etree import ElementTree as ET
 
@@ -112,6 +132,7 @@ from ...canonical.intent import (
     CanonicalVRRPGroup,
 )
 from ...limits import ticked
+from .._helpers import Uniques
 from ..base import ParseError
 from .port_names import classify_port_name
 from .time_servers import read_time_servers
@@ -232,6 +253,11 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # any downstream "version as a translation vector" analysis, so we
     # honestly record nothing rather than a misleading value.
 
+    # Each element a reader takes: the path of tags it is at, the
+    # element, and the children that reader takes.  Every other child
+    # is a row by its path (_what_readers_skip).
+    read: list[tuple[tuple[str, ...], ET.Element, frozenset[str]]] = []
+
     # ----- <system> block -----
     sys_el = root.find("system")
     if sys_el is not None:
@@ -277,15 +303,24 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         # groupname.  Group "admins" (and descendants) = admin
         # privilege; anything else defaults to operator.
         # RADIUS servers live under <system>/<authserver> with
-        # <type>radius</type>.  Other <authserver> types (ldap,
-        # local) are ignored here.
+        # <type>radius</type>.  A server of another type (LDAP, TOTP,
+        # a voucher server) is a row that names its type and nothing
+        # of the server, and so is a RADIUS server with no host.
         for auth_el in ticked(sys_el.findall("authserver")):
-            type_el = auth_el.find("type")
-            if type_el is None or (type_el.text or "").strip().lower() != "radius":
+            if not _holds_something(auth_el):
+                continue  # an empty element (a template's) states nothing
+            kind = (auth_el.findtext("type") or "").strip().lower()
+            if kind != "radius":
+                intent.dropped_tier3_sections.append(_authserver_row(kind))
                 continue
             host_el = auth_el.find("host")
             if host_el is None or not (host_el.text or "").strip():
+                intent.dropped_tier3_sections.append(
+                    "<system><authserver>: a RADIUS server with no <host>, "
+                    "not translated"
+                )
                 continue
+            read.append((("system", "authserver"), auth_el, _RADIUS_TAKES))
             secret_el = auth_el.find("radius_secret")
             ap_el = auth_el.find("radius_auth_port")
             acctp_el = auth_el.find("radius_acct_port")
@@ -308,9 +343,15 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                 acct_port=acct_port,
             ))
         for user_el in ticked(sys_el.findall("user")):
+            if not _holds_something(user_el):
+                continue  # an empty element (a template's) states nothing
             name_el = user_el.find("name")
             if name_el is None or not (name_el.text or "").strip():
+                intent.dropped_tier3_sections.append(
+                    "<system><user>: an account with no <name>, not translated"
+                )
                 continue
+            read.append((("system", "user"), user_el, _USER_TAKES))
             name = name_el.text.strip()
             password_el = user_el.find("password")
             password = (
@@ -410,9 +451,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # is the subnet the zone's DHCP server hands addresses out of.
     zone_networks: dict[str, str] = {}
     if iface_parent is not None:
-        for zone_el in iface_parent:
+        for zone_el in ticked(iface_parent):
             iface = _parse_interface_zone_canonical(zone_el)
             if iface is not None:
+                read.append((("interfaces", _shown_tag(zone_el)), zone_el, _ZONE_TAKES))
                 intent.interfaces.append(iface)
                 # The zone tag is the logical alias ("lan", "opt1",
                 # "wan", or operator-named zones like "vlan10").  Map
@@ -424,23 +466,25 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                 if network:
                     zone_networks[zone_el.tag] = network
 
-    # ----- <virtualip> block — CARP / VRRP redundancy groups -----
-    # OPNsense stores CARP VIPs (and pure-VRRP VIPs on supported
-    # interfaces) under <virtualip>.  Other <mode> values are NOT
-    # FHRP: <mode>ipalias</mode> (additional IP on an interface)
-    # and <mode>proxyarp</mode> (ARP responder for off-link hosts)
-    # are L2/L3 helpers without a router-group election and don't
-    # belong on CanonicalVRRPGroup.  We only promote <mode>carp</mode>
-    # (and the rare <mode>vrrp</mode> variant) into the canonical
-    # surface; everything else is silently skipped.  See
+    # ----- <virtualip> block — CARP / VRRP groups and IP aliases -----
+    # Each <vip> by its <mode> (see the module docstring): a CARP or
+    # VRRP address is a CanonicalVRRPGroup on its interface, an IP
+    # alias an extra address of the interface or of its CARP group,
+    # and anything else a row.  See also
     # docs/v0.2.0-planning/01-vrrp-canonical/02-per-vendor-grammar.md
-    # § 8 "OPNsense" for the full grammar.
+    # § 8 "OPNsense".
     vip_parent = root.find("virtualip")
     if vip_parent is not None:
         iface_by_name = {i.name: i for i in intent.interfaces}
+        # Each group by its interface and VHID, for an alias to join.
+        groups: dict[tuple[int, int], CanonicalVRRPGroup] = {}
+        aliases: list[tuple[ET.Element, CanonicalInterface]] = []
         for vip_el in ticked(vip_parent.findall("vip")):
-            group = _parse_opnsense_vip(vip_el, iface_alias_to_canonical)
-            if group is None:
+            if not _holds_something(vip_el):
+                continue  # an empty element (a template's) states nothing
+            mode = (vip_el.findtext("mode") or "").strip().lower()
+            if mode not in ("carp", "vrrp", "ipalias"):
+                intent.dropped_tier3_sections.append(_vip_mode_row(mode))
                 continue
             iface_logical = (vip_el.findtext("interface") or "").strip()
             # Resolve the back-pointer through the alias map.  Missing
@@ -451,13 +495,36 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             )
             target_iface = iface_by_name.get(canonical_iface_name)
             if target_iface is None:
-                # Unattached VIP — the parent interface didn't parse
-                # (orphaned zone, sparse fixture).  Skip rather than
-                # invent a synthetic interface; the operator's intent
-                # is lost either way but at least we don't pollute
-                # intent.interfaces with phantom records.
+                # The zone is not in <interfaces>: no interface is made
+                # up for it, and the address is said.
+                intent.dropped_tier3_sections.append(
+                    "<virtualip><vip>: on a zone that <interfaces> does not "
+                    "have, not translated"
+                )
+                continue
+            if mode == "ipalias":
+                # After every group is made: an alias may join one
+                # that comes after it.
+                aliases.append((vip_el, target_iface))
+                continue
+            group = _parse_opnsense_vip(vip_el, iface_alias_to_canonical)
+            if group is None:
+                intent.dropped_tier3_sections.append(
+                    "<virtualip><vip>: a CARP or VRRP address with no VHID "
+                    "from 1 to 255, not translated"
+                )
                 continue
             target_iface.vrrp_groups.append(group)
+            groups.setdefault((id(target_iface), group.group_id), group)
+            read.append((("virtualip", "vip"), vip_el, _VIP_TAKES))
+        once = Uniques()
+        own: dict[int, set[str]] = {}
+        for vip_el, target_iface in ticked(aliases):
+            carried, row = _carry_alias(vip_el, target_iface, groups, once, own)
+            if row:
+                intent.dropped_tier3_sections.append(row)
+            if carried:
+                read.append((("virtualip", "vip"), vip_el, _VIP_TAKES))
 
     # ----- the time servers: <system><timeservers> and <ntpd> -----
     # The servers ntpd polls and takes time from, in order; what the
@@ -477,16 +544,21 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             vlans_el, intent,
             laggs=_names_of(root, "laggs/lagg/laggif"),
             bridges=_names_of(root, "bridges/bridged/bridgeif"),
+            read=read,
         )
 
     # ----- <dhcpd> block (Tier 2 DHCP) -----
     dhcpd_el = root.find("dhcpd")
     if dhcpd_el is not None:
-        for zone_el in dhcpd_el:
+        for zone_el in ticked(dhcpd_el):
             pool = _parse_opnsense_dhcp_zone(
                 zone_el, iface_alias_to_canonical, zone_networks,
             )
             if pool is None:
+                # No range, gateway, server or domain: no pool is made,
+                # and what else the zone holds (a static lease) is said
+                # by its path.
+                read.append((("dhcpd", _shown_tag(zone_el)), zone_el, _DHCP_ZONE_TAKES))
                 continue
             if pool.interface in left_out_devices:
                 # The zone is on a VLAN device that is not translated
@@ -512,6 +584,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                 )
                 continue
             intent.dhcp_servers.append(pool)
+            read.append((("dhcpd", _shown_tag(zone_el)), zone_el, _DHCP_ZONE_TAKES))
 
     # ----- <laggs> block (Tier 2 LAGs) -----
     laggs_el = root.find("laggs")
@@ -522,9 +595,17 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         for iface in intent.interfaces:
             named.setdefault(iface.name, []).append(iface)
         for lagg_el in ticked(laggs_el.findall("lagg")):
+            if not _holds_something(lagg_el):
+                continue  # an empty element (a template's) states nothing
             laggif_el = lagg_el.find("laggif")
             if laggif_el is None or not (laggif_el.text or "").strip():
-                continue  # no name = useless record
+                # No device name: nothing can be made of it, and no
+                # zone can assign it.
+                intent.dropped_tier3_sections.append(
+                    "<laggs><lagg>: a LAGG with no <laggif>, not translated"
+                )
+                continue
+            read.append((("laggs", "lagg"), lagg_el, _LAGG_TAKES))
             name = laggif_el.text.strip()
             members_el = lagg_el.find("members")
             members: list[str] = []
@@ -559,6 +640,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # ----- <snmpd> block (Tier 2) -----
     snmpd_el = root.find("snmpd")
     if snmpd_el is not None:
+        read.append((("snmpd",), snmpd_el, _SNMPD_TAKES))
         snmp = CanonicalSNMP()
         # The snmpd element holds one community, a read community.
         ro_el = snmpd_el.find("rocommunity")
@@ -580,21 +662,29 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             intent.snmp = snmp
 
     # ----- static routes (<gateways> default route + <staticroutes>) -----
-    _parse_static_routes(root, intent)
+    _parse_static_routes(root, intent, read)
 
     # ----- what no reader takes -----
     # The detector's rows first, as the codec put them, but for a tag
     # met where the walk looks, whose row the walk gives (or none, where
     # a reader takes it); then the rows of the readers; then each
-    # element no reader takes.
+    # element no reader takes, and each child of an element a reader
+    # takes that the reader does not.
     labels, met = _what_no_reader_takes(root)
+    for path, container, takes in (
+        (("virtualip",), vip_parent, _VIRTUALIP_TAKES),
+        (("vlans",), vlans_el, _VLANS_TAKES),
+        (("laggs",), laggs_el, _LAGGS_TAKES),
+    ):
+        if container is not None:
+            read.append((path, container, takes))
     intent.dropped_tier3_sections = list(dict.fromkeys([
         *(
             row for row in detect_tier3_sections_opnsense(raw)
             if opnsense_detector_tag(row) not in met
         ),
         *intent.dropped_tier3_sections,
-        *unread_element_rows(labels),
+        *unread_element_rows([*labels, *_what_readers_skip(read)]),
     ]))
 
     logger.debug(
@@ -679,14 +769,13 @@ def _what_no_reader_takes(root: ET.Element) -> tuple[list[str], set[str]]:
     path holds anything (:func:`_holds_something`).  A detector's row for
     a tag met is not kept: the walk has said what such an element is.
 
-    Not reached, and so given no row: what a reader leaves out of an
-    element it takes (a setting of ``<snmpd>`` other than the four it
-    reads, a ``<vip>`` that is not CARP or VRRP, an ``<authserver>``
-    that is not RADIUS); an element deeper than these places, but for
-    the detector's tags; text directly under the root.  An element of
-    these places that holds ``<gateway_item>`` or ``<staticroutes>``
-    deeper down, which :func:`_parse_static_routes` reads wherever it
-    is, is given a row all the same.
+    What a reader leaves out of an element it takes is not this walk's:
+    :func:`_what_readers_skip` gives it a row.  Not reached, and so
+    given no row: an element deeper than these places, but for the
+    detector's tags, under none a reader takes; text directly under the
+    root.  An element of these places that holds ``<gateway_item>`` or
+    ``<staticroutes>`` deeper down, which :func:`_parse_static_routes`
+    reads wherever it is, is given a row all the same.
     """
     holds: dict[tuple[str, ...], bool] = {}
     met: set[str] = set()
@@ -711,6 +800,229 @@ def _what_no_reader_takes(root: ET.Element) -> tuple[list[str], set[str]]:
 
 
 # ---------------------------------------------------------------------------
+# What a reader skips inside an element it takes
+# ---------------------------------------------------------------------------
+#
+# Each table is the children one reader takes, word for word: a child it
+# looks at and that can change the tree, or that it reads as of no
+# effect (said beside it).  Any other child of an element that reader
+# takes is a row by its path (_what_readers_skip).  A test removes every
+# child the rows name and finds the tree unchanged, and removes each
+# child of a table and finds it changed, but for those read as of no
+# effect (tests/unit/migration/codecs/opnsense/test_what_a_reader_skips.py).
+
+#: An ``<interfaces>`` zone (:func:`_parse_interface_zone_canonical`).
+_ZONE_TAKES: frozenset[str] = frozenset({
+    "if", "descr", "enable", "mtu", "ipaddr", "subnet", "ipaddrv6", "subnetv6",
+})
+
+#: A ``<vip>`` (:func:`_parse_opnsense_vip`, :func:`_carry_alias`).
+#: Read as of no effect: ``<subnet_bits>`` of a CARP or VRRP address,
+#: which a target writes with no prefix of its own; ``<type>``, which
+#: tells a NAT rule a host from a network; and an IP alias's
+#: ``<advskew>``, ``<advbase>`` and ``<password>``, which are a CARP
+#: address's (an alias joins a group by its ``<vhid>``, and has none of
+#: its own).  An IP alias's ``<descr>`` has a row of its own.
+_VIP_TAKES: frozenset[str] = frozenset({
+    "mode", "vhid", "subnet", "subnet_bits", "type", "advskew", "advbase",
+    "password", "descr", "interface",
+})
+
+#: A ``<vlans><vlan>`` (:func:`_parse_vlan_devices`).
+_VLAN_TAKES: frozenset[str] = frozenset({"if", "tag", "vlanif", "descr", "proto", "pcp"})
+
+#: A ``<dhcpd>`` zone (:func:`_parse_opnsense_dhcp_zone`).
+_DHCP_ZONE_TAKES: frozenset[str] = frozenset({
+    "range", "gateway", "dnsserver", "domain", "defaultleasetime",
+})
+
+#: A ``<laggs><lagg>``.
+_LAGG_TAKES: frozenset[str] = frozenset({"laggif", "members", "proto"})
+
+#: ``<snmpd>``.
+_SNMPD_TAKES: frozenset[str] = frozenset({"rocommunity", "syslocation", "syscontact", "traphost"})
+
+#: A ``<system><user>``.
+_USER_TAKES: frozenset[str] = frozenset({"name", "password", "groupname", "scope", "priv"})
+
+#: A ``<system><authserver>`` of type ``radius``.
+_RADIUS_TAKES: frozenset[str] = frozenset({
+    "type", "host", "radius_secret", "radius_auth_port", "radius_acct_port",
+})
+
+#: A ``<gateway_item>`` (:func:`_parse_static_routes`).
+_GATEWAY_TAKES: frozenset[str] = frozenset({"name", "gateway", "disabled", "defaultgw"})
+
+#: A ``<staticroutes><route>`` (:func:`_parse_static_routes`).
+_ROUTE_TAKES: frozenset[str] = frozenset({"network", "gateway", "disabled", "descr"})
+
+#: The elements that hold the ones above: each of them takes only the
+#: kind it holds, and its other children are rows.
+_VIRTUALIP_TAKES: frozenset[str] = frozenset({"vip"})
+_VLANS_TAKES: frozenset[str] = frozenset({"vlan"})
+_LAGGS_TAKES: frozenset[str] = frozenset({"lagg"})
+_GATEWAYS_TAKES: frozenset[str] = frozenset({"gateway_item"})
+_STATICROUTES_TAKES: frozenset[str] = frozenset({"route"})
+
+
+def _what_readers_skip(read: list[tuple[Path, ET.Element, frozenset[str]]]) -> list[str]:
+    """The rows for the children of each element a reader took that the
+    reader does not take: for each of *read* -- the path of the element,
+    the element, and the children its reader takes -- every other child,
+    by its path (:func:`.._tier3_detection.opnsense_element_row`), in the
+    order of the first of each.  ``<tag/>`` where no child of that path
+    holds anything (:func:`_holds_something`).  Never a value: a row is
+    painted on a page and returned to every client.  Bounded with the
+    rows of :func:`_what_no_reader_takes`
+    (:func:`.._tier3_detection.unread_element_rows`)."""
+    holds: dict[Path, bool] = {}
+    for path, element, takes in ticked(read):
+        for child in ticked(element):
+            if isinstance(child.tag, str) and child.tag in takes:
+                continue
+            key = (*path, _shown_tag(child))
+            holds[key] = holds.get(key, False) or _holds_something(child)
+    return [opnsense_element_row(path, holds=held) for path, held in holds.items()]
+
+
+#: The types of ``<authserver>`` OPNsense offers beside RADIUS, which a
+#: row may name (System -> Access -> Servers); any other is said
+#: without its word.
+_AUTHSERVER_TYPES: frozenset[str] = frozenset({"ldap", "ldap-totp", "totp", "voucher", "local"})
+
+
+def _authserver_row(kind: str) -> str:
+    """The row for an ``<authserver>`` of type *kind*, which is not
+    RADIUS: its type, where it is one :data:`_AUTHSERVER_TYPES` names,
+    and never the server or what it holds."""
+    if kind in _AUTHSERVER_TYPES:
+        return f"<system><authserver>: a server of type {kind}, not translated"
+    if not kind:
+        return "<system><authserver>: a server with no <type>, not translated"
+    return "<system><authserver>: a server of a type this parser does not read, not translated"
+
+
+#: The row for a ``<vip>`` of each mode that is not translated.
+_VIP_MODE_ROWS: dict[str, str] = {
+    "proxyarp": (
+        "<virtualip><vip>: a Proxy ARP address, which the firewall answers "
+        "ARP for and no interface holds, not translated"
+    ),
+    "other": (
+        "<virtualip><vip>: an address of type Other, which the firewall "
+        "routes and no interface holds, not translated"
+    ),
+    "": "<virtualip><vip>: a virtual IP with no <mode>, not translated",
+}
+
+
+def _vip_mode_row(mode: str) -> str:
+    """The row for a ``<vip>`` of *mode*, which this parser does not
+    translate; a mode it does not know is said without its word."""
+    return _VIP_MODE_ROWS.get(
+        mode, "<virtualip><vip>: a virtual IP of a mode this parser does not read, not translated",
+    )
+
+
+_ALIAS_WITH_A_DESCRIPTION = (
+    "<virtualip><vip>: the <descr> of an IP alias, which no address "
+    "holds, not translated"
+)
+
+
+def _carry_alias(
+    vip_el: ET.Element, iface: CanonicalInterface,
+    groups: dict[tuple[int, int], CanonicalVRRPGroup],
+    once: Uniques, own: dict[int, set[str]],
+) -> tuple[bool, str]:
+    """Carry the IP alias *vip_el* onto *iface*, the interface of its
+    zone, and say what is not carried.
+
+    OPNsense's own words for an IP alias: it "can be used as a standard
+    extra address" of its interface, and with a VHID it is an address
+    of that interface's CARP group of the VHID (docs.opnsense.org,
+    Firewall -> Virtual IPs).  So with a ``<vhid>`` its ``<subnet>``
+    goes into the group of that VHID on *iface* (*groups*, by the
+    interface's ``id`` and the VHID), once (*once*); with none it is an
+    address of *iface* of the ``<subnet_bits>`` prefix, ``is_secondary``,
+    on an interface that has a static address of its family -- an
+    interface with none would be given a "secondary" address and no
+    first one, which IOS-XE refuses -- and once, by the address it
+    stands for (*own*, the addresses of each list by its ``id``).
+
+    Returns:
+        Whether the alias is carried, and a row: why it is not, or, for
+        one that is, that its ``<descr>`` is not (an address holds no
+        description), or ``""``.
+    """
+    subnet = (vip_el.findtext("subnet") or "").strip()
+    try:
+        address = ipaddress.ip_address(subnet)
+    except ValueError:
+        return False, (
+            "<virtualip><vip>: an IP alias whose <subnet> is not an address, not translated"
+        )
+    vhid = (vip_el.findtext("vhid") or "").strip()
+    if vhid:
+        group = (
+            groups.get((id(iface), int(vhid)))
+            if _a_small_number(vhid) else None
+        )
+        if group is None:
+            return False, (
+                "<virtualip><vip>: an IP alias of a VHID that its interface has "
+                "no CARP or VRRP group of, not translated"
+            )
+        addresses = group.virtual_ipv6s if address.version == 6 else group.virtual_ips
+        once.add(addresses, subnet)
+    else:
+        bits = (vip_el.findtext("subnet_bits") or "").strip()
+        most = 128 if address.version == 6 else 32
+        if not (_a_small_number(bits) and int(bits) <= most):
+            return False, (
+                "<virtualip><vip>: an IP alias with no prefix length from 0 to "
+                f"{most} in <subnet_bits>, not translated"
+            )
+        if address.version == 4:
+            records: list[Any] = iface.ipv4_addresses
+        else:
+            records = iface.ipv6_addresses
+        if not records:
+            return False, (
+                f"<virtualip><vip>: an IP alias on an interface with no static "
+                f"IPv{address.version} address, not translated"
+            )
+        held = own.get(id(records))
+        if held is None:
+            held = own[id(records)] = set()
+            for record in records:
+                try:
+                    held.add(str(ipaddress.ip_address(record.ip)))
+                except ValueError:
+                    held.add(record.ip)
+        if str(address) not in held:
+            held.add(str(address))
+            if address.version == 4:
+                records.append(CanonicalIPv4Address(
+                    ip=subnet, prefix_length=int(bits), is_secondary=True,
+                ))
+            else:
+                records.append(CanonicalIPv6Address(
+                    ip=subnet, prefix_length=int(bits), is_secondary=True,
+                    scope="link-local" if address.is_link_local else "global",
+                ))
+    if (vip_el.findtext("descr") or "").strip():
+        return True, _ALIAS_WITH_A_DESCRIPTION
+    return True, ""
+
+
+def _a_small_number(text: str) -> bool:
+    """Whether *text* is one to three ASCII digits: a VHID or a prefix
+    length, and never a run of digits too long to read as a number."""
+    return 0 < len(text) <= 3 and text.isascii() and text.isdigit()
+
+
+# ---------------------------------------------------------------------------
 # Static-route harvest (default route + <staticroutes>)
 # ---------------------------------------------------------------------------
 
@@ -724,8 +1036,22 @@ def _is_ip(value: str) -> bool:
     return True
 
 
-def _iter_by_tag(root: ET.Element, name: str):
-    """Yield every element whose tag matches *name* case-insensitively.
+Path = tuple[str, ...]
+
+
+def _walk(root: ET.Element) -> Iterator[tuple[Path, ET.Element]]:
+    """Each element under *root*, in document order, with the path of
+    tags it is at, its own the last (:func:`_shown_tag`)."""
+    stack: list[tuple[Path, ET.Element]] = [((), root)]
+    while stack:
+        path, element = stack.pop()
+        if path:
+            yield path, element
+        stack.extend(((*path, _shown_tag(child)), child) for child in reversed(element))
+
+
+def _tag_is(element: ET.Element, name: str) -> bool:
+    """Whether the tag of *element* is *name* in any letter case.
 
     OPNsense 25+ relocates several config sections from the historical
     lowercase root elements (``<gateways>``) into a capitalised
@@ -734,32 +1060,24 @@ def _iter_by_tag(root: ET.Element, name: str):
     both shapes; without it a lowercase-only lookup misses a
     ``<Gateways>``-model config's default gateway entirely.
     """
-    target = name.lower()
-    for el in root.iter():
-        if el.tag.lower() == target:
-            yield el
+    return isinstance(element.tag, str) and element.tag.lower() == name
 
 
-def _gateway_name_to_ip(root: ET.Element) -> dict[str, str]:
-    """Map each named ``<gateway_item>`` to its literal next-hop IP.
-
-    Only items whose ``<gateway>`` is an IP literal are recorded — a
-    dynamic/DHCP gateway (empty ``<gateway/>``) is omitted so a named
-    static route pointing at it resolves to nothing rather than a bogus
-    literal next-hop.
-    """
-    name_to_ip: dict[str, str] = {}
-    for item in _iter_by_tag(root, "gateway_item"):
-        if (item.findtext("disabled") or "").strip() == "1":
-            continue
-        name = (item.findtext("name") or "").strip()
-        gw = (item.findtext("gateway") or "").strip()
-        if name and _is_ip(gw):
-            name_to_ip[name] = gw
-    return name_to_ip
+def _path_text(path: Path) -> str:
+    """*path* as a row writes it: ``<gateways><gateway_item>``."""
+    return "".join(f"<{tag}>" for tag in path)
 
 
-def _parse_static_routes(root: ET.Element, intent: CanonicalIntent) -> None:
+#: A route's ``<gateway>`` or a gateway's own that names no address:
+#: the gateway an interface learns (DHCP, PPP), which OPNsense writes
+#: ``dynamic`` or leaves empty.
+_DYNAMIC = frozenset({"", "dynamic"})
+
+
+def _parse_static_routes(
+    root: ET.Element, intent: CanonicalIntent,
+    read: list[tuple[Path, ET.Element, frozenset[str]]] | None = None,
+) -> None:
     """Harvest the box default route + explicit static routes.
 
     Two sources feed :class:`CanonicalStaticRoute`.  OPNsense render still
@@ -773,13 +1091,45 @@ def _parse_static_routes(root: ET.Element, intent: CanonicalIntent) -> None:
       * ``<staticroutes><route>`` carries a ``<network>`` destination and a
         ``<gateway>`` that is EITHER a literal IP OR a gateway_item name.
 
-    Guards: skip disabled items and routes missing network/gateway; and —
-    the load-bearing one — apply the IP check to the RESOLVED next-hop, so
-    an unresolvable gateway name or a dynamic/DHCP gateway is dropped
-    rather than emitted as an invalid literal next-hop that would
-    round-trip as a stable-but-invalid string past every fidelity guard.
+    Guards: skip disabled items and routes; and — the load-bearing one —
+    apply the IP check to the RESOLVED next-hop, so an unresolvable
+    gateway name or a dynamic/DHCP gateway is not emitted as an invalid
+    literal next-hop that would round-trip as a stable-but-invalid
+    string past every fidelity guard.  Such a route is a row of
+    ``dropped_tier3_sections`` instead, as is one with no
+    ``<network>`` or no ``<gateway>``, and a gateway with an address
+    that is not the default and that no route here goes through.  A
+    dynamic gateway is read: the interface that learns it is a DHCP
+    client on every target (``dhcp_client``).  The gateways and routes
+    that are read go into *read* with the children their readers take
+    (:func:`_what_readers_skip`), and so do the elements that hold
+    them, so that what else those hold is said.  Not reached: a
+    disabled gateway or route, left out with nothing said.
     """
-    name_to_ip = _gateway_name_to_ip(root)
+    if read is None:
+        read = []
+    gateways: list[tuple[Path, ET.Element]] = []
+    routes: list[tuple[Path, ET.Element]] = []
+    for path, element in ticked(_walk(root)):
+        if _tag_is(element, "gateway_item"):
+            gateways.append((path, element))
+        elif _tag_is(element, "route") and path[-2:-1] and path[-2].lower() == "staticroutes":
+            routes.append((path, element))
+        elif _tag_is(element, "gateways"):
+            read.append((path, element, _GATEWAYS_TAKES))
+        elif _tag_is(element, "staticroutes"):
+            read.append((path, element, _STATICROUTES_TAKES))
+
+    def off(element: ET.Element) -> bool:
+        return (element.findtext("disabled") or "").strip() == "1"
+
+    name_to_ip: dict[str, str] = {}
+    for _, item in gateways:
+        name = (item.findtext("name") or "").strip()
+        gw = (item.findtext("gateway") or "").strip()
+        if not off(item) and name and _is_ip(gw):
+            name_to_ip[name] = gw
+
     seen: set[tuple[str, str]] = set()
 
     def _add(destination: str, gateway: str, description: str = "") -> None:
@@ -792,10 +1142,8 @@ def _parse_static_routes(root: ET.Element, intent: CanonicalIntent) -> None:
         ))
 
     # Default route(s): one per enabled defaultgw gateway_item with a real IP.
-    for item in _iter_by_tag(root, "gateway_item"):
-        if (item.findtext("disabled") or "").strip() == "1":
-            continue
-        if (item.findtext("defaultgw") or "").strip() != "1":
+    for _, item in gateways:
+        if off(item) or (item.findtext("defaultgw") or "").strip() != "1":
             continue
         gw = (item.findtext("gateway") or "").strip()
         if not _is_ip(gw):
@@ -806,20 +1154,55 @@ def _parse_static_routes(root: ET.Element, intent: CanonicalIntent) -> None:
         _add(destination, gw)
 
     # Explicit <staticroutes><route> entries (a named gateway is resolved).
-    for container in _iter_by_tag(root, "staticroutes"):
-        for route_el in container:
-            if route_el.tag.lower() != "route":
-                continue
-            if (route_el.findtext("disabled") or "").strip() == "1":
-                continue
-            network = (route_el.findtext("network") or "").strip()
-            gw_raw = (route_el.findtext("gateway") or "").strip()
-            if not network or not gw_raw:
-                continue
-            next_hop = gw_raw if _is_ip(gw_raw) else name_to_ip.get(gw_raw, "")
-            if not _is_ip(next_hop):
-                continue  # unresolvable name / dynamic gateway — skip
-            _add(network, next_hop, (route_el.findtext("descr") or "").strip())
+    through: set[str] = set()
+    for path, route_el in ticked(routes):
+        if off(route_el) or not _holds_something(route_el):
+            continue
+        network = (route_el.findtext("network") or "").strip()
+        gw_raw = (route_el.findtext("gateway") or "").strip()
+        if not network or not gw_raw:
+            intent.dropped_tier3_sections.append(
+                f"{_path_text(path)}: a static route with no <network> or no "
+                f"<gateway>, not translated"
+            )
+            continue
+        next_hop = gw_raw if _is_ip(gw_raw) else name_to_ip.get(gw_raw, "")
+        if not _is_ip(next_hop):
+            # An unresolvable name, or a dynamic gateway: the tree has
+            # no route but through an address.
+            intent.dropped_tier3_sections.append(
+                f"{_path_text(path)}: a static route through a gateway with no "
+                f"address (a dynamic one, a disabled one, or one this config "
+                f"does not have), not translated"
+            )
+            continue
+        through.add(gw_raw)
+        _add(network, next_hop, (route_el.findtext("descr") or "").strip())
+        read.append((path, route_el, _ROUTE_TAKES))
+
+    for path, item in ticked(gateways):
+        if off(item) or not _holds_something(item):
+            continue
+        gw = (item.findtext("gateway") or "").strip()
+        name = (item.findtext("name") or "").strip()
+        if gw.lower() in _DYNAMIC or (
+            _is_ip(gw)
+            and (
+                (item.findtext("defaultgw") or "").strip() == "1"
+                or name in through or gw in through
+            )
+        ):
+            read.append((path, item, _GATEWAY_TAKES))
+        elif _is_ip(gw):
+            intent.dropped_tier3_sections.append(
+                f"{_path_text(path)}: a gateway that is not the default and that "
+                f"no static route here goes through, not translated"
+            )
+        else:
+            intent.dropped_tier3_sections.append(
+                f"{_path_text(path)}: a gateway whose <gateway> is not an "
+                f"address, not translated"
+            )
 
 
 # ---------------------------------------------------------------------------
@@ -1061,6 +1444,7 @@ def _port_type_of(
 def _parse_vlan_devices(
     vlans_el: ET.Element, intent: CanonicalIntent,
     laggs: set[str] = frozenset(), bridges: set[str] = frozenset(),
+    read: list[tuple[Path, ET.Element, frozenset[str]]] | None = None,
 ) -> set[str]:
     """Read every ``<vlan>`` of *vlans_el* into *intent*.
 
@@ -1114,6 +1498,9 @@ def _parse_vlan_devices(
         intent: The tree, whose ``<interfaces>`` have been read.
         laggs: The names ``<laggs>`` gives its LAGGs.
         bridges: The names ``<bridges>`` gives its bridges.
+        read: Where each ``<vlan>`` that is translated goes, with the
+            children read of it (:func:`_what_readers_skip`).  A
+            ``<vlan>`` with no ``<tag>`` is a row.
 
     Returns:
         The names of the devices left out, so that what else is on
@@ -1122,10 +1509,17 @@ def _parse_vlan_devices(
     Raises:
         ParseError: A ``<tag>`` that is not an integer.
     """
+    if read is None:
+        read = []
     entries: list[dict[str, Any]] = []
     for vlan_el in ticked(vlans_el.findall("vlan")):
+        if not _holds_something(vlan_el):
+            continue  # an empty element (a template's) states nothing
         tag_el = vlan_el.find("tag")
-        if tag_el is None or not tag_el.text:
+        if tag_el is None or not (tag_el.text or "").strip():
+            intent.dropped_tier3_sections.append(
+                "<vlans><vlan>: a VLAN device with no <tag>, not translated"
+            )
             continue
         try:
             vid = int(tag_el.text.strip())
@@ -1142,6 +1536,7 @@ def _parse_vlan_devices(
             "descr": _text_of(vlan_el, "descr"),
             "proto": _text_of(vlan_el, "proto").lower(),
             "pcp": _text_of(vlan_el, "pcp"),
+            "element": vlan_el,
         })
 
     # What rides on what.  A device another VLAN rides on is sent as
@@ -1212,6 +1607,7 @@ def _parse_vlan_devices(
             intent.vlans.append(CanonicalVlan(
                 id=entry["tag"], description=entry["descr"],
             ))
+            read.append((("vlans", "vlan"), entry["element"], _VLAN_TAKES))
             continue
         if device in made:
             intent.dropped_tier3_sections.append(
@@ -1220,6 +1616,7 @@ def _parse_vlan_devices(
             )
             continue
         made.add(device)
+        read.append((("vlans", "vlan"), entry["element"], _VLAN_TAKES))
         record = named.get(device)
         if record is None:
             record = CanonicalInterface(name=device)
@@ -1333,14 +1730,16 @@ def _parse_opnsense_dhcp_zone(
         end_ip = (to_el.text or "").strip() if to_el is not None else ""
 
     gateway_el = zone_el.find("gateway")
-    dns_el = zone_el.find("dnsserver")
     domain_el = zone_el.find("domain")
     lease_el = zone_el.find("defaultleasetime")
 
     gateway = (gateway_el.text or "").strip() if gateway_el is not None else ""
+    # One server an element, as OPNsense writes them, or several to one
+    # element separated by commas: every <dnsserver> is read.
     dns_servers: list[str] = []
-    if dns_el is not None and dns_el.text:
-        dns_servers.extend(s.strip() for s in dns_el.text.split(",") if s.strip())
+    for dns_el in ticked(zone_el.findall("dnsserver")):
+        if dns_el.text:
+            dns_servers.extend(s.strip() for s in dns_el.text.split(",") if s.strip())
     domain = (domain_el.text or "").strip() if domain_el is not None else ""
     lease = 86400
     if lease_el is not None and lease_el.text:
@@ -1381,7 +1780,9 @@ def _parse_opnsense_vip(
     for malformed records (missing ``<vhid>`` or non-integer values).
     The caller is responsible for attaching the returned group to the
     correct :class:`CanonicalInterface` via the ``<interface>`` back-
-    pointer + the alias map.
+    pointer + the alias map, and for every other mode: an IP alias is
+    carried by :func:`_carry_alias`, and a mode no reader carries is
+    a row (``_vip_mode_row``).
 
     advskew → priority normalisation (OPNsense CARP election bias):
         OPNsense's ``<advskew>`` is the *advertisement skew* used by
@@ -1406,9 +1807,9 @@ def _parse_opnsense_vip(
     mode = (mode_el.text or "").strip().lower()
     # OPNsense <virtualip> supports several <mode> values; only CARP
     # (and the rare pure-VRRP variant) maps to CanonicalVRRPGroup.
-    # ipalias = additional IP on interface (no election).
+    # ipalias = additional IP on interface (no election): the caller's.
     # proxyarp = ARP responder for off-link hosts (no election).
-    # other = future modes; defensively skipped.
+    # other = an address the firewall routes; neither is carried.
     if mode not in ("carp", "vrrp"):
         return None
     vhid_el = vip_el.find("vhid")

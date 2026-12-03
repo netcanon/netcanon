@@ -87,6 +87,21 @@ XML element mapping:
 
 - `<mode>carp</mode>` → `mode="carp"` (other modes — `ipalias`,
   `proxyarp`, `other` — are NOT promoted to redundancy groups).
+  An `ipalias` is an extra address of its interface: with no `<vhid>`
+  it is a secondary address of the zone's interface, of the prefix in
+  `<subnet_bits>` (an IPv6 one link-local where the address is), and
+  with a `<vhid>` it is one more virtual IP of the interface's CARP or
+  VRRP group of that VHID.  An address the interface or the group
+  already has is not added twice.  An alias that cannot be carried --
+  a VHID the interface has no group of, a prefix length out of range,
+  an interface with no static address of that family, a `<subnet>`
+  that is not an address -- is a row that says which, and so is an
+  alias's `<descr>`, which no address holds.  `proxyarp` and `other`
+  are rows (see "What we don't do").  Until 2026-12-03 an IP alias was
+  dropped with nothing said.
+- Read as of no effect: a CARP address's `<subnet_bits>` and `<type>`
+  (which tells a NAT rule a single address from a network), and an IP
+  alias's `<advskew>`, `<advbase>` and `<password>`.
 - `<vhid>N` → `group_id=N` (CARP VHID; same numeric range as VRRP
   VRID).
 - `<subnet>` / `<subnet_bits>` → split by literal family — `:` and
@@ -288,12 +303,32 @@ XML element mapping:
   Tier-3 detector names (`<filter>`, `<nat>`, `<ipsec>`, ...) is the
   walk's row where the walk meets it, and the detector's row where it
   is deeper.  The document's `<version>` and `<revision>` have no row.
-  What an element the parser reads holds that its reader does not take
-  (a setting of `<snmpd>` other than the four it reads, a `<vip>` that
-  is not CARP or VRRP, an `<authserver>` that is not RADIUS) has no
-  row.  Until 2026-12-03 only the detector's elements had a row,
-  wherever their tag appeared in the text and whether or not they held
-  anything (`<ipsec></ipsec>` was a row for IPsec).
+  Until 2026-12-03 only the detector's elements had a row, wherever
+  their tag appeared in the text and whether or not they held anything
+  (`<ipsec></ipsec>` was a row for IPsec).
+- **What a reader skips** — each reader takes some children of the
+  element it reads (a zone's `<if>`, `<descr>`, `<enable>`, `<mtu>`
+  and addresses; a user's name, password hash, group, scope and
+  privileges), and every other child is a row by its path, after the
+  rows above and bounded with them:
+  `<interfaces><lan><blockpriv>`, `<interfaces><wan><spoofmac/>`,
+  `<dhcpd><lan><staticmap>`, `<system><user><descr>`,
+  `<system><user><authorizedkeys>`,
+  `<gateways><gateway_item><interface>`, `<gateways><gateway_item><weight>`,
+  a setting of `<snmpd>` other than the four it reads.  A child several
+  elements hold is one row.  Until the same day nothing a reader
+  skipped had a row: a zone's blocking of RFC 1918 networks, a DHCP
+  zone's static leases and a user's SSH keys were in no output and no
+  row.
+- **Authentication servers that are not RADIUS** — LDAP, LDAP + TOTP,
+  TOTP, a voucher server, the local database: one row each,
+  `<system><authserver>: a server of type ldap, not translated`, which
+  names the type and never the host, a bind password or a secret.  A
+  type the parser does not know is "a server of a type this parser does
+  not read".
+- **Proxy ARP and Other virtual IPs** — an address the firewall answers
+  ARP for, or routes, and that no interface holds: a row that names the
+  mode.  An IP alias is carried (below).
 
 ## Real-world fixtures we've validated against
 

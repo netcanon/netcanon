@@ -1291,13 +1291,33 @@ and true of the same sentence — they are not in the output:
   path, and past the bound one row counts the
   elements not listed.  The document's `<version>` and `<revision>`
   are not the device's and have no row.  There is no row for a line in
-  no element: a text whose root is not `<opnsense>` is refused.  What
-  an element the parser reads holds that its reader does not take (a
-  setting of `<snmpd>` other than the four it reads, a `<vip>` that is
-  not CARP or VRRP, an `<authserver>` that is not RADIUS) has no row
-  of this kind.  Until 2026-12-03 only the detector's elements had a
+  no element: a text whose root is not `<opnsense>` is refused.  Each
+  child of an element a reader takes that the reader does not take is
+  a row of this kind too, after these and bounded with them: a zone's
+  `<interfaces><lan><blockpriv>`, a DHCP zone's
+  `<dhcpd><lan><staticmap>`, a user's `<system><user><descr>`, a
+  gateway's `<gateways><gateway_item><interface>`, a setting of
+  `<snmpd>` other than the four it reads.  A virtual IP that is not
+  CARP or VRRP, and an `<authserver>` that is not RADIUS, is a row of
+  its own (below).  Until 2026-12-03 only the detector's elements had a
   row, wherever their tag appeared in the text and whether or not they
-  held anything: every other element was in no output and no row.
+  held anything: every other element was in no output and no row; and
+  before a later change that day nothing a reader skipped had a row.
+* **`<virtualip><vip>: a Proxy ARP address ...`**, **`... an address
+  of type Other ...`**, **`... a virtual IP of a mode this parser does
+  not read ...`** (OPNsense) — a virtual IP that no interface holds.
+  An IP alias is carried: with no `<vhid>` it is a secondary address of
+  its zone's interface, of the prefix in `<subnet_bits>`, and with one
+  it is a virtual IP of that interface's CARP or VRRP group.  An alias
+  that cannot be (a VHID its interface has no group of, a prefix length
+  out of range, an interface with no static address of that family) is
+  a row that says why, and so is the `<descr>` of an alias, which no
+  address holds.  The row names the mode and nothing the element holds.
+* **`<system><authserver>: a server of type ldap, not translated`**
+  (OPNsense) — an authentication server that is not RADIUS: LDAP,
+  LDAP + TOTP, TOTP, a voucher server or the local database.  The row
+  names the type and never the host, a bind password or a secret; a
+  type OPNsense may add later is "a type this parser does not read".
 * **`<dhcpd><zone>: no <zone> in <interfaces>, so its DHCP pool has
   no interface`** (OPNsense) — a DHCP pool keyed by a zone no
   device is assigned to.  It has no interface to be on, and is

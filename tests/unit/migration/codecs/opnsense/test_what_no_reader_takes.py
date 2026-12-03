@@ -126,9 +126,11 @@ CONFIG = "\n".join((
 ))
 
 #: CONFIG's rows: the detector's for ``<shaper>``, deeper than the walk
-#: looks; the DHCP reader's for a zone with no device; and each element
-#: nothing reads, in the order met.  ``<nat></nat>`` holds nothing, and
-#: the detector's ``<nat>`` gives way to the walk's ``<nat/>``.
+#: looks; the DHCP reader's for a zone with no device; each element
+#: nothing reads, in the order met; and last the gateway's
+#: ``<interface>``, which the route reader does not take.  ``<nat></nat>``
+#: holds nothing, and the detector's ``<nat>`` gives way to the walk's
+#: ``<nat/>``.
 CONFIG_ROWS = [
     "<shaper>",
     "<dhcpd><opt9>: no <opt9> in <interfaces>, so its DHCP pool has no interface",
@@ -146,6 +148,7 @@ CONFIG_ROWS = [
     "<OPNsense><DHCRelay/>",
     "<OPNsense><TrafficShaper>",
     "<rrd>",
+    "<OPNsense><Gateways><gateway_item><interface>",
 ]
 
 #: The distinct rows of this kind over the committed inputs, counted.
@@ -220,21 +223,44 @@ def _by_hand(text: str) -> tuple[list[str], list[str]]:
     return standing, rows
 
 
+def _under_a_reader(row: str) -> bool:
+    """Whether *row* is the path of a child of an element a reader takes
+    -- an element of READ, of READ_ANYWHERE wherever it is, or of
+    READ_UNDER -- which ``test_what_a_reader_skips.py`` checks, and not
+    an element of the walk this module checks.  The element a reader
+    takes is not its own child: a row for it is the walk's."""
+    path = re.findall(r"<([^<>/]+)/?>", row)
+    for end in range(1, len(path)):
+        head = path[:end]
+        if head[-1].lower() in READ_ANYWHERE:
+            return True
+        if len(head) == 1 and head[0] in READ:
+            return True
+        if len(head) == 2 and head[1] in READ_UNDER.get(head[0], ()):
+            return True
+    return False
+
+
 def _check_every_unread_element_is_said(text: str) -> list[str]:
     """The detector's rows that stand come first, each element nothing
-    reads is said by a row of its kind after every other row, in the
-    order met, and each such row says one; past ``LEFT_OUT_ROWS_SHOWN``
-    the rest are counted in one row.  Returns the rows of this kind."""
+    reads is said by a row of its kind after every other row of the
+    walk, in the order met, and each such row says one; past
+    ``LEFT_OUT_ROWS_SHOWN`` the rest are counted in one row.  The rows
+    for what a reader skips inside an element it takes follow the walk's
+    and are not this check's (:func:`_under_a_reader`): where there are
+    any, the walk's rows here are fewer than ``LEFT_OUT_ROWS_SHOWN``.
+    Returns the rows of this kind."""
     rows = get_codec("opnsense").parse(text).dropped_tier3_sections
     standing, unread = _by_hand(text)
     expected = list(unread)
     if len(expected) > LEFT_OUT_ROWS_SHOWN:
         unlisted = len(expected) - LEFT_OUT_ROWS_SHOWN
         expected[LEFT_OUT_ROWS_SHOWN:] = [f"({unlisted} more elements not read; not listed)"]
-    assert rows[: len(standing)] == standing
-    assert rows[len(rows) - len(expected):] == expected
+    walks = [row for row in rows if not _under_a_reader(row)]
+    assert walks[: len(standing)] == standing
+    assert walks[len(walks) - len(expected):] == expected
     assert [
-        row for row in rows if _AN_ELEMENT_ROW.match(row) or _A_MORE_ROW.match(row)
+        row for row in walks if _AN_ELEMENT_ROW.match(row) or _A_MORE_ROW.match(row)
     ] == [*standing, *expected]
     return unread
 
@@ -508,8 +534,8 @@ def test_moves_has_a_case_for_each_element_read() -> None:
 
 @pytest.mark.parametrize("path", list(MOVES), ids=["/".join(path) for path in MOVES])
 def test_each_element_read_moves_the_tree(path: tuple[str, ...]) -> None:
-    """Taken out, an element the lists call read is missed: no row says
-    an element that a reader takes."""
+    """Taken out, an element the lists call read is missed: no row of
+    the walk says an element that a reader takes."""
     text = f"<opnsense>{BASE}{MOVES[path]}</opnsense>"
 
     def gone(element: ET.Element, place: str) -> bool:
@@ -519,7 +545,24 @@ def test_each_element_read_moves_the_tree(path: tuple[str, ...]) -> None:
     assert cut != whole
     assert _tree(cut) != _tree(whole)
     rows = get_codec("opnsense").parse(text).dropped_tier3_sections
-    assert not [row for row in rows if _AN_ELEMENT_ROW.match(row)], rows
+    assert not [
+        row for row in rows if _AN_ELEMENT_ROW.match(row) and not _under_a_reader(row)
+    ], rows
+
+
+def test_a_row_under_a_reader_is_told_from_the_walks() -> None:
+    """:func:`_under_a_reader` takes a child of an element a reader takes,
+    and never that element or an element of the walk."""
+    assert _under_a_reader("<interfaces><wan><media/>")
+    assert _under_a_reader("<snmpd><fakeSetting>")
+    assert _under_a_reader("<system><user><descr>")
+    assert _under_a_reader("<OPNsense><Gateways><gateway_item><interface>")
+    assert _under_a_reader("<fake><gateways><gateway_item><weight>")
+    assert not _under_a_reader("<interfaces>")
+    assert not _under_a_reader("<OPNsense><Gateways>")
+    assert not _under_a_reader("<system><ssh>")
+    assert not _under_a_reader("<OPNsense><Kea>")
+    assert not _under_a_reader("<unbound>")
 
 
 # ---------------------------------------------------------------------------

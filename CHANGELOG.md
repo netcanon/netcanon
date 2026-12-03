@@ -222,11 +222,9 @@ timestamp if your timezone matters for an audit.
   where the walk meets it and the detector's where it is deeper.  The
   committed OPNsense inputs give rows for elements that had none.  And
   the OPNsense page and walkthrough said `<cert>` and `<ca>` were kept
-  byte for byte: nothing ever kept them, and they are rows now.  Not
-  reached: what an element the parser reads holds that its reader does
-  not take (a setting of `<snmpd>` other than the four it reads, a
-  `<vip>` that is not CARP or VRRP, an `<authserver>` that is not
-  RADIUS) has no row.
+  byte for byte: nothing ever kept them, and they are rows now.  What
+  an element the parser reads holds that its reader does not take is
+  the next entry's.
 
 - **A FortiOS text that stops inside a block is refused in words, and
   a stray `next` loses nothing.**  The parser read a block's entries
@@ -249,6 +247,28 @@ timestamp if your timezone matters for an audit.
   the text lost a line, and which entry the lines after it belong to
   cannot be told.  No committed FortiOS input changes: each prints
   every block ended.
+
+- **What an OPNsense reader skips is said, and an IP alias is an
+  address.**  Each reader of the OPNsense parser took some children of
+  the element it read and looked at no other: a zone's blocking of
+  RFC 1918 networks and its spoofed MAC, a DHCP zone's static leases, a
+  user's description and SSH keys, a gateway's interface and its
+  monitoring were in no output and no row, in jobs that said
+  `completed`.  Of the virtual IPs only a CARP or VRRP address was
+  read: an IP alias -- an extra address of its interface -- was dropped
+  with nothing said, and so was a Proxy ARP address and every
+  authentication server that is not RADIUS.  Each reader now says which
+  children it takes, and every other child of an element it reads is a
+  row of the Tier-3 banner by its path (`<interfaces><lan><blockpriv>`,
+  `<dhcpd><lan><staticmap>`), after the rows of what no reader takes
+  and bounded with them.  An IP alias with no VHID is a secondary
+  address of its zone's interface, and one with a VHID a virtual IP of
+  that interface's CARP or VRRP group; an alias that cannot be carried
+  is a row that says why.  A Proxy ARP or Other address, and a server
+  of another type, is a row that names its mode or its type and never
+  a host, a bind password or a secret.  An element written empty, as a
+  template writes `<vip/>`, states nothing and has no row.  No tree of
+  the committed OPNsense inputs changes; each has rows it did not.
 
 - **AOS-CX keeps the VLANs of a port under a name it cannot read.**
   As a target, AOS-CX wrote a port's `vlan access` / `vlan trunk`
