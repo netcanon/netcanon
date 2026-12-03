@@ -35,6 +35,19 @@ _IOSXE_MIN = """<?xml version="1.0"?>
 </interfaces>
 """
 
+#: The sentence the page gives every row that begins ``disabled:`` or
+#: ``incomplete:``: a DHCP row, a route's, a time server's, an
+#: account's and a gateway's all begin with the one word.
+_DISABLED_NOTE = (
+    "A line that begins disabled: is a statement the source held and did "
+    "not run, and its brackets say which: a DHCP server, pool or setting it "
+    "did not serve, a route it did not install, a time server it did not "
+    "poll, or an account or a gateway it held disabled. One that begins "
+    "incomplete: is a DHCP pool the server discards. None of them did "
+    "anything there, and each is left out here for that reason. Write it on "
+    "the target by hand only if it is to be in force there."
+)
+
 
 # ---------------------------------------------------------------------------
 # Navigation + structure
@@ -850,20 +863,15 @@ class TestADeactivatedStatement:
         )
         expect(page.locator('[data-testid="migrate-tier3-section-1"]')).to_have_count(0)
         expect(page.locator('[data-testid="migrate-tier3-inactive-note"]')).to_have_text(
-            "A line that begins disabled: is a DHCP server, pool or setting the "
-            "source did not serve: its server is not enabled, or EOS disables the "
-            "subnet. One that begins incomplete: is a DHCP pool the server "
-            "discards. Neither served anything there, and each is left out here "
-            "for that reason. Write it on the target by hand only if the target "
-            "is to serve it."
+            _DISABLED_NOTE
         )
 
     def test_a_route_the_source_does_not_install(self, page: Page, base_url: str):
         """An IOS-XE route of administrative distance 255 is one the
         router does not install: no route in the output, and a row under
-        the heading of statements the source held and did not run, with
-        the sentence for a route -- not the one for a DHCP pool, which
-        begins with the same word."""
+        the heading of statements the source held and did not run.  Its
+        word begins a DHCP row too, so the sentence names each kind and
+        points to the reason in the row's brackets."""
         page.goto("/migrate")
         mig = MigratePage(page)
         page.wait_for_function(
@@ -891,11 +899,40 @@ class TestADeactivatedStatement:
         )
         expect(page.locator('[data-testid="migrate-tier3-section-1"]')).to_have_count(0)
         expect(page.locator('[data-testid="migrate-tier3-inactive-note"]')).to_have_text(
-            "A line that begins disabled: ip route or disabled: ipv6 route is a "
-            "route the source does not install: RouterOS holds it disabled=yes, "
-            "or IOS-XE gives it administrative distance 255. It carried no "
-            "traffic there, and is left out here for that reason. Write it on "
-            "the target by hand only if it is to be in force there."
+            _DISABLED_NOTE
+        )
+
+    def test_an_account_the_source_holds_disabled(self, page: Page, base_url: str):
+        """An OPNsense account whose ``<disabled>`` is set is locked on
+        the firewall: no account in the output, and a row that names no
+        account, under the sentence every ``disabled:`` row has."""
+        page.goto("/migrate")
+        mig = MigratePage(page)
+        page.wait_for_function(
+            """() => document.querySelector(
+                '[data-testid="migrate-source-select"]'
+            ).options.length > 0"""
+        )
+        mig.pick_source("opnsense")
+        mig.pick_target("cisco_iosxe_cli")
+        mig.fill_raw(
+            "<opnsense><system><hostname>fw1</hostname>"
+            "<user><name>fakeLocked</name><disabled>1</disabled>"
+            "<password>$2y$10$fakeHashValue</password></user></system>"
+            "<interfaces><lan><if>igb1</if><enable/><ipaddr>192.0.2.1</ipaddr>"
+            "<subnet>24</subnet></lan></interfaces></opnsense>"
+        )
+        mig.submit_and_wait()
+        expect(mig.output).to_contain_text("192.0.2.1")
+        expect(mig.output).not_to_contain_text("fakeLocked")
+        expect(page.locator('[data-testid="migrate-tier3-count"]')).to_have_count(0)
+        expect(page.locator('[data-testid="migrate-tier3-section-0"]')).to_have_text(
+            "disabled: system user (an account the source holds disabled, so no "
+            "one logs in with it; not translated)"
+        )
+        expect(page.locator('[data-testid="migrate-tier3-section-1"]')).to_have_count(0)
+        expect(page.locator('[data-testid="migrate-tier3-inactive-note"]')).to_have_text(
+            _DISABLED_NOTE
         )
 
     def test_a_vxlan_interface_that_is_down(self, page: Page, base_url: str):
@@ -939,8 +976,9 @@ class TestADeactivatedStatement:
     def test_more_routes_than_are_listed(self, page: Page, base_url: str):
         """Past the rows a job lists, one row counts the rest, and it
         begins with the word of its kind.  For a route that word begins
-        a DHCP row too: the page gives the counting row neither
-        sentence, and the routes listed before it bring theirs."""
+        a DHCP row too, and the counting row has no reason in its
+        brackets: the one sentence every ``disabled:`` row has covers
+        it, and is given once."""
         page.goto("/migrate")
         mig = MigratePage(page)
         page.wait_for_function(
@@ -965,6 +1003,6 @@ class TestADeactivatedStatement:
             "disabled: ... (3 more statements left out; not listed)"
         )
         expect(page.locator('[data-testid="migrate-tier3-section-201"]')).to_have_count(0)
-        note = page.locator('[data-testid="migrate-tier3-inactive-note"]')
-        expect(note).to_contain_text("is a route the source does not install")
-        expect(note).not_to_contain_text("DHCP")
+        expect(page.locator('[data-testid="migrate-tier3-inactive-note"]')).to_have_text(
+            _DISABLED_NOTE
+        )

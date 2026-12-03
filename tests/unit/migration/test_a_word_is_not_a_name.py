@@ -1127,11 +1127,6 @@ _OPN_ORPHAN_BESIDE_LAN = _OPN_ORPHAN.replace("<lan><if>em2</if>", "<lan>")
 
 _ORPHAN_ROW = "<dhcpd><opt9>: no <opt9> in <interfaces>, so its DHCP pool has no interface"
 
-#: The DHCP reader does not read a zone's ``<enable>``, and says so: the
-#: rows of what it skips in the zones it reads (an orphan's pool is not
-#: read).
-_ENABLE_NOT_READ = ["<dhcpd><lan><enable/>", "<dhcpd><opt1><enable/>"]
-
 #: The targets whose output, read back, says which interface a pool is on.
 #: The IOS-XE CLI parser puts a pool on the interface whose subnet is its
 #: network, which an OPNsense pool has: the subnet of its zone's address.
@@ -1164,14 +1159,14 @@ class TestAPoolIsOnTheDeviceOfItsZone:
     def test_the_field_holds_the_device(self) -> None:
         tree = get_codec("opnsense").parse(_OPN)
         assert _pools(tree) == [("em2", "192.168.50.100"), ("em3", "192.168.60.100")]
-        assert tree.dropped_tier3_sections == _ENABLE_NOT_READ
+        assert tree.dropped_tier3_sections == []
 
     def test_a_pool_with_no_device_is_left_out(self) -> None:
         """It has no interface to be on.  The row says which zone, and
         it is then true of the row that the pool is in no output."""
         tree = get_codec("opnsense").parse(_OPN_ORPHAN)
         assert _pools(tree) == [("em2", "192.168.50.100"), ("em3", "192.168.60.100")]
-        assert tree.dropped_tier3_sections == [_ORPHAN_ROW, *_ENABLE_NOT_READ]
+        assert tree.dropped_tier3_sections == [_ORPHAN_ROW]
         for target in PUBLIC:
             job = _job("opnsense", _OPN_ORPHAN, target)
             assert _ORPHAN_ROW in job.dropped_tier3_sections, target
@@ -1201,7 +1196,7 @@ class TestAPoolIsOnTheDeviceOfItsZone:
         tree = get_codec("opnsense").parse(text)
         assert _holder(tree, "192.168.50.1") == ["lan"]
         assert _pools(tree) == [("lan", "192.168.50.100"), ("em3", "192.168.60.100")]
-        assert tree.dropped_tier3_sections == _ENABLE_NOT_READ
+        assert tree.dropped_tier3_sections == []
 
     def test_the_pool_follows_its_port(self) -> None:
         """Read back: where an output says which interface the LAN

@@ -397,6 +397,26 @@ Provenance in
   wrote what followed as XML (an account the source never had).  The
   name in the comment is the source's name with a space after each
   hyphen that another follows.
+- **What OPNsense holds and does not run is left out, and said.**
+  Read in OPNsense's own code (core, tag 25.1): an account is locked
+  where `<disabled>` holds anything but `0` or nothing (`auth.inc`,
+  `!empty`); a DHCP zone is served only where it has an `<enable>`,
+  whatever that holds (`dhcpd.inc`, `isset` -- so `<enable>0</enable>`
+  is served); a static route is not installed where `<disabled>` holds
+  anything but `0` or nothing (`system.inc`); and a gateway's
+  `<disabled>` is a boolean field, `1` when it is disabled. Each is
+  left out of the translation, and the migrate banner lists it under
+  "Statements the source held and did not run": `disabled: system
+  user` (naming no account), `disabled: dhcpd <zone>`, `disabled:
+  staticroutes route`, `disabled: gateways gateway_item`, one row with
+  a count for those that read alike.  A route through a disabled
+  gateway is listed as a route through a gateway with no address.  An
+  account whose `<expires>` holds a date is carried with no expiry,
+  since no target is given the date, and a row says so: OPNsense locks
+  it a day after that date, which may already be past.  ⚠️ Up to 0.8.1
+  a locked account was written onto every target as one anybody with
+  its password could log in with, and a DHCP zone with no `<enable>`
+  was written as a server: translate such a config again.
 - **A user whose password cannot be carried is left out** as a target,
   with an XML comment in its place.  Up to 0.7.7 the `<user>` element
   stayed, with no `<password>`.  A password the source holds as typed

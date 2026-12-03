@@ -1950,10 +1950,13 @@
     // load file marks for deletion; the IOS XR parser: a stanza held
     // for an interface the router does not have; the IOS XR and EOS
     // parsers: a sub-interface that states no tag, which the device
-    // does not bring up; the AOS-S, FortiOS, RouterOS and EOS
-    // parsers: a DHCP server or pool the source does not serve; the
-    // RouterOS and IOS-XE parsers: a route the router does not
-    // install; the AOS-CX parser: a VXLAN interface that is down;
+    // does not bring up; the AOS-S, FortiOS, RouterOS, EOS and
+    // OPNsense parsers: a DHCP server or pool the source does not
+    // serve; the RouterOS, IOS-XE, FortiOS, VyOS and OPNsense
+    // parsers: a route the source does not install; the AOS-S and
+    // AOS-CX parsers: a time server the source does not poll; the
+    // OPNsense parser: an account or a gateway it holds disabled; the
+    // AOS-CX parser: a VXLAN interface that is down;
     // _tier3_detection.left_out_row makes the row).
     // It is not a section to apply by hand, so it is not counted as
     // one, and the banner says what it is.  Each kind has a sentence
@@ -1972,40 +1975,23 @@
       label = String(label);
       return label.indexOf('untagged: ') === 0;
     }).length;
-    // A route the source does not install: RouterOS holds it
-    // disabled=yes, or IOS-XE gives it administrative distance 255.
-    function isRoute(label) {
-      return label.indexOf('disabled: ip route ') === 0
-        || label.indexOf('disabled: ipv6 route ') === 0;
-    }
-    var uninstalled = sections.filter(function(label) {
-      return isRoute(String(label));
-    }).length;
-    // The row that counts the rows of one kind past those listed
-    // ("disabled: ... (N more statements left out; not listed)").
-    // "disabled: " begins a DHCP row and a route row alike, so this
-    // row says neither: the rows listed before it bring their own
-    // sentence.
-    function isMore(label) {
-      return label.indexOf('disabled: ... (') === 0;
-    }
-    var unlisted = sections.filter(function(label) {
-      return isMore(String(label));
-    }).length;
-    // A DHCP statement of a source whose server is not enabled, a
-    // subnet an EOS server disables, and a pool the AOS-S server
-    // discards.
-    var unserved = sections.filter(function(label) {
+    // "disabled: " begins the row of a DHCP server or pool, a route,
+    // a time server, an account and a gateway alike, and the row that
+    // counts those past the ones listed ("disabled: ... (N more
+    // statements left out; not listed)").  No word of the row tells
+    // them apart but its reason, in its brackets, so the sentence
+    // names every kind and points there.  ("incomplete: " is a pool
+    // the AOS-S server discards.)
+    var unrun = sections.filter(function(label) {
       label = String(label);
-      return (label.indexOf('disabled: ') === 0 || label.indexOf('incomplete: ') === 0)
-        && !isRoute(label) && !isMore(label);
+      return label.indexOf('disabled: ') === 0 || label.indexOf('incomplete: ') === 0;
     }).length;
     // A VXLAN interface the source holds shut, with every VNI under it.
     var shut = sections.filter(function(label) {
       label = String(label);
       return label.indexOf('shutdown: ') === 0;
     }).length;
-    var leftOut = deactivated + held + untagged + unserved + uninstalled + unlisted + shut;
+    var leftOut = deactivated + held + untagged + unrun + shut;
     var leftOutNotes = [];
     if (deactivated) {
       leftOutNotes.push('A line that '
@@ -2031,23 +2017,16 @@
         + 'hand, with the tag it is to carry, only if it is to carry '
         + 'traffic there.');
     }
-    if (unserved) {
+    if (unrun) {
       leftOutNotes.push('A line that begins <code>disabled:</code> is a '
-        + 'DHCP server, pool or setting the source did not serve: its '
-        + 'server is not enabled, or EOS disables the subnet.  One that '
-        + 'begins <code>incomplete:</code> is a DHCP pool the server '
-        + 'discards.  Neither served anything there, and each is left '
-        + 'out here for that reason.  Write it on the target by hand '
-        + 'only if the target is to serve it.');
-    }
-    if (uninstalled) {
-      leftOutNotes.push('A line that begins <code>disabled: ip route</code> '
-        + 'or <code>disabled: ipv6 route</code> is a route the source '
-        + 'does not install: RouterOS holds it <code>disabled=yes</code>, '
-        + 'or IOS-XE gives it administrative distance 255.  It carried '
-        + 'no traffic there, and is left out here for that reason.  '
-        + 'Write it on the target by hand only if it is to be in force '
-        + 'there.');
+        + 'statement the source held and did not run, and its brackets '
+        + 'say which: a DHCP server, pool or setting it did not serve, a '
+        + 'route it did not install, a time server it did not poll, or an '
+        + 'account or a gateway it held disabled.  One that begins '
+        + '<code>incomplete:</code> is a DHCP pool the server discards.  '
+        + 'None of them did anything there, and each is left out here for '
+        + 'that reason.  Write it on the target by hand only if it is to '
+        + 'be in force there.');
     }
     if (shut) {
       leftOutNotes.push('A line that begins <code>shutdown:</code> is a '

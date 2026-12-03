@@ -1086,6 +1086,16 @@ _LEFT_OUT: dict[str, tuple[str, str]] = {
         "disabled: ",
         "a route the source holds disabled, so it installs nothing; not translated",
     ),
+    "disabled-user": (
+        "disabled: ",
+        "an account the source holds disabled, so no one logs in with it; "
+        "not translated",
+    ),
+    "disabled-gateway": (
+        "disabled: ",
+        "a gateway the source holds disabled, so no route goes through it; "
+        "not translated",
+    ),
     "distance-255": (
         "disabled: ",
         "a route of administrative distance 255, which the source does not "
@@ -1151,11 +1161,17 @@ def left_out_row(kind: str, path: Sequence[str]) -> str:
             states no tag, which passes no traffic there), or
             ``"disabled"`` (an AOS-S ``dhcp-server`` statement of a
             server that is not enabled, a FortiOS DHCP server of
-            ``status disable``, or a RouterOS ``/ip dhcp-server`` of
-            ``disabled=yes``) or ``"disabled-route"`` (a RouterOS
+            ``status disable``, a RouterOS ``/ip dhcp-server`` of
+            ``disabled=yes``, or an OPNsense ``<dhcpd>`` zone with no
+            ``<enable>``) or ``"disabled-route"`` (a RouterOS
             ``/ip route`` of ``disabled=yes``, a VyOS ``next-hop``
-            held ``disable``, or a FortiOS ``config router static``
-            or ``static6`` route of ``status disable``) or
+            held ``disable``, a FortiOS ``config router static``
+            or ``static6`` route of ``status disable``, or an OPNsense
+            ``<staticroutes><route>`` whose ``<disabled>`` is set) or
+            ``"disabled-user"`` (an OPNsense ``<system><user>`` whose
+            ``<disabled>`` is set; the path names no account) or
+            ``"disabled-gateway"`` (an OPNsense ``<gateway_item>``
+            whose ``<disabled>`` is ``1``) or
             ``"distance-255"``
             (an IOS-XE ``ip route`` of administrative distance 255,
             which IOS does not install) or ``"incomplete"`` (an AOS-S

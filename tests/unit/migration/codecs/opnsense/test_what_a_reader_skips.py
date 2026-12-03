@@ -57,10 +57,14 @@ TAKES: dict[str, frozenset[str]] = {
         "password", "descr", "interface",
     }),
     "_VLAN_TAKES": frozenset({"if", "tag", "vlanif", "descr", "proto", "pcp"}),
-    "_DHCP_ZONE_TAKES": frozenset({"range", "gateway", "dnsserver", "domain", "defaultleasetime"}),
+    "_DHCP_ZONE_TAKES": frozenset({
+        "enable", "range", "gateway", "dnsserver", "domain", "defaultleasetime",
+    }),
     "_LAGG_TAKES": frozenset({"laggif", "members", "proto"}),
     "_SNMPD_TAKES": frozenset({"rocommunity", "syslocation", "syscontact", "traphost"}),
-    "_USER_TAKES": frozenset({"name", "password", "groupname", "scope", "priv"}),
+    "_USER_TAKES": frozenset({
+        "name", "password", "groupname", "scope", "priv", "disabled", "expires",
+    }),
     "_RADIUS_TAKES": frozenset({
         "type", "host", "radius_secret", "radius_auth_port", "radius_acct_port",
     }),
@@ -109,7 +113,9 @@ HAND = "\n".join((
     "    <hostname>fw1</hostname>",
     "    <user><name>fakeAdmin</name><password>$2y$10$fakeHashValue</password>"
     "<groupname>admins</groupname><scope>user</scope><descr>fakeUserDescr</descr>"
-    "<uid>2000</uid></user>",
+    "<uid>2000</uid><expires>01/01/2000</expires><disabled>0</disabled></user>",
+    "    <user><name>fakeLocked</name><disabled>1</disabled>"
+    "<descr>fakeLockedDescr</descr></user>",
     "    <user><name>fakeRoot</name><scope>system</scope></user>",
     "    <user><name>fakeApi</name><scope>user</scope><priv>page-all</priv></user>",
     "    <user/>",
@@ -145,11 +151,13 @@ HAND = "\n".join((
     "    <vlan><if>igb2</if><tag>20</tag><vlanif>vlan0.20</vlanif><proto>802.1ad</proto></vlan>",
     "  </vlans>",
     "  <dhcpd>",
-    "    <lan><range><from>192.0.2.100</from><to>192.0.2.200</to></range>"
+    "    <lan><enable/><range><from>192.0.2.100</from><to>192.0.2.200</to></range>"
     "<gateway>192.0.2.1</gateway><dnsserver>192.0.2.53</dnsserver>"
     "<dnsserver>198.51.100.53</dnsserver><domain>example.test</domain>"
     "<defaultleasetime>3600</defaultleasetime>"
     "<staticmap><mac>00:00:5e:00:53:01</mac><ipaddr>192.0.2.150</ipaddr></staticmap></lan>",
+    "    <opt1><range><from>198.51.100.100</from><to>198.51.100.200</to></range>"
+    "<staticmap><ipaddr>198.51.100.150</ipaddr></staticmap></opt1>",
     "  </dhcpd>",
     "  <laggs><lagg><members>igb3,igb4</members><laggif>lagg0</laggif>"
     "<proto>failover</proto><descr>fakeLagg</descr></lagg></laggs>",
@@ -175,11 +183,15 @@ HAND = "\n".join((
 ))
 
 #: HAND's rows, worked out by hand: the readers' own, in the order they
-#: read; then each child a reader skips, in the order the readers read
-#: their elements.  The ``<vip/>`` and ``<user/>`` of a template state
-#: nothing, and have none.
+#: read; then what is turned off, in the same order; then each child a
+#: reader skips, in the order the readers read their elements.  The
+#: ``<vip/>`` and ``<user/>`` of a template state nothing, and have
+#: none; nor has a child of an element that is turned off, which its
+#: own row stands for.
 HAND_ROWS = [
     "<system><authserver>: a server of type ldap, not translated",
+    "<system><user>: an account with a date in <expires>, carried with no expiry "
+    "-- OPNsense locks it a day after that date, which may already be past",
     "<virtualip><vip>: a Proxy ARP address, which the firewall answers ARP for "
     "and no interface holds, not translated",
     "<virtualip><vip>: the <descr> of an IP alias, which no address holds, not translated",
@@ -189,6 +201,14 @@ HAND_ROWS = [
     "VLAN device is not translated",
     "<staticroutes><route>: a static route through a gateway with no address (a "
     "dynamic one, a disabled one, or one this config does not have), not translated",
+    "disabled: system user (an account the source holds disabled, so no one logs "
+    "in with it; not translated)",
+    "disabled: dhcpd opt1 (the source's DHCP server is not enabled, so it serves "
+    "nothing; not translated)",
+    "disabled: staticroutes route (a route the source holds disabled, so it "
+    "installs nothing; not translated)",
+    "disabled: gateways gateway_item (a gateway the source holds disabled, so no "
+    "route goes through it; not translated)",
     "<system><authserver><refid>",
     "<system><authserver><radius_timeout>",
     "<system><user><descr>",
@@ -354,7 +374,7 @@ def test_a_row_shows_no_value() -> None:
     """A row names a mode, a type or a path, and nothing an element holds."""
     for row in _rows(HAND):
         for value in ("fake", "192.0.2.", "198.51.100.", "203.0.113.", "2001:db8", "00:00:5e",
-                      "$2y$", "1645", "GW2", "GW3", "example.test"):
+                      "$2y$", "1645", "GW2", "GW3", "example.test", "01/01/2000", "2000"):
             assert value not in row, (value, row)
 
 
@@ -634,7 +654,7 @@ def test_every_dns_server_of_a_dhcp_zone_is_read() -> None:
     OPNsense writes them, and from one that lists several."""
     text = (
         "<opnsense><interfaces><lan><if>igb1</if><ipaddr>192.0.2.1</ipaddr>"
-        "<subnet>24</subnet></lan></interfaces><dhcpd><lan>"
+        "<subnet>24</subnet></lan></interfaces><dhcpd><lan><enable/>"
         "<range><from>192.0.2.100</from><to>192.0.2.200</to></range>"
         "<dnsserver>192.0.2.53</dnsserver><dnsserver>198.51.100.53, 198.51.100.54</dnsserver>"
         "</lan></dhcpd></opnsense>"

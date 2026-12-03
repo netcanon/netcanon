@@ -46,6 +46,26 @@ other child is a row by its path (:func:`_what_readers_skip`), as is
 an ``<authserver>`` of a type the parser does not read (it names the
 type, never the server or its secret).
 
+What OPNsense holds and does not run is left out, and said in a row
+of :func:`.._tier3_detection.left_out_row` that names a path and
+nothing of the element (OPNsense core, tag 25.1):
+
+* a ``<system><user>`` whose ``<disabled>`` is set -- ``auth.inc``
+  locks an account where ``!empty($user['disabled'])``, so ``0`` and
+  an empty element are not set and any other text is (:func:`_set`);
+* a ``<dhcpd>`` zone with no ``<enable>`` -- ``dhcpd.inc`` serves no
+  zone where ``!isset($dhcpifconf['enable'])``: presence, so
+  ``<enable>0</enable>`` is enabled;
+* a ``<staticroutes><route>`` whose ``<disabled>`` is set, by the same
+  ``!empty`` rule (``system.inc`` deletes such a route and installs
+  nothing);
+* a ``<gateway_item>`` whose ``<disabled>`` is ``1`` (a boolean field
+  of the gateways model, whose default is ``0``).
+
+An account whose ``<expires>`` is set is carried, and a row says that
+it is carried with no expiry: OPNsense locks it a day after that date,
+which may already be past, and no target is told the date.
+
 Envelope-trim helpers (still importable from
 ``netcanon.migration.codecs.opnsense.codec`` for tests that pin
 the parser's structural contract):
@@ -111,6 +131,7 @@ from defusedxml.ElementTree import fromstring as _safe_fromstring
 
 from ..._tier3_detection import (
     detect_tier3_sections_opnsense,
+    left_out_rows,
     opnsense_detector_tag,
     opnsense_element_row,
     unread_element_rows,
@@ -257,6 +278,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # element, and the children that reader takes.  Every other child
     # is a row by its path (_what_readers_skip).
     read: list[tuple[tuple[str, ...], ET.Element, frozenset[str]]] = []
+    # What OPNsense holds and does not run, as (kind, path) for
+    # left_out_rows: each is left out, and counted in one list.
+    left_out: list[tuple[str, tuple[str, ...]]] = []
 
     # ----- <system> block -----
     sys_el = root.find("system")
@@ -345,6 +369,11 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         for user_el in ticked(sys_el.findall("user")):
             if not _holds_something(user_el):
                 continue  # an empty element (a template's) states nothing
+            if _set(user_el.find("disabled")):
+                # Locked on the source: no one logs in with it.  The
+                # row names no account.
+                left_out.append(("disabled-user", ("system", "user")))
+                continue
             name_el = user_el.find("name")
             if name_el is None or not (name_el.text or "").strip():
                 intent.dropped_tier3_sections.append(
@@ -352,6 +381,15 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                 )
                 continue
             read.append((("system", "user"), user_el, _USER_TAKES))
+            if _set(user_el.find("expires")):
+                # The tree has no expiry: on the target the account
+                # does not expire.  Neither the account nor the date is
+                # shown.
+                intent.dropped_tier3_sections.append(
+                    "<system><user>: an account with a date in <expires>, "
+                    "carried with no expiry -- OPNsense locks it a day after "
+                    "that date, which may already be past"
+                )
             name = name_el.text.strip()
             password_el = user_el.find("password")
             password = (
@@ -551,6 +589,12 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     dhcpd_el = root.find("dhcpd")
     if dhcpd_el is not None:
         for zone_el in ticked(dhcpd_el):
+            if zone_el.find("enable") is None and _holds_something(zone_el):
+                # OPNsense serves no zone that has no <enable>, whatever
+                # else it holds: the pool is left out, and its zone is
+                # said.
+                left_out.append(("disabled", ("dhcpd", _shown_tag(zone_el))))
+                continue
             pool = _parse_opnsense_dhcp_zone(
                 zone_el, iface_alias_to_canonical, zone_networks,
             )
@@ -662,14 +706,15 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             intent.snmp = snmp
 
     # ----- static routes (<gateways> default route + <staticroutes>) -----
-    _parse_static_routes(root, intent, read)
+    _parse_static_routes(root, intent, read, left_out)
 
     # ----- what no reader takes -----
     # The detector's rows first, as the codec put them, but for a tag
     # met where the walk looks, whose row the walk gives (or none, where
-    # a reader takes it); then the rows of the readers; then each
-    # element no reader takes, and each child of an element a reader
-    # takes that the reader does not.
+    # a reader takes it); then the rows of the readers; then what the
+    # source holds and does not run, counted; then each element no
+    # reader takes, and each child of an element a reader takes that
+    # the reader does not.
     labels, met = _what_no_reader_takes(root)
     for path, container, takes in (
         (("virtualip",), vip_parent, _VIRTUALIP_TAKES),
@@ -684,6 +729,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             if opnsense_detector_tag(row) not in met
         ),
         *intent.dropped_tier3_sections,
+        *left_out_rows(left_out, rest="disabled"),
         *unread_element_rows([*labels, *_what_readers_skip(read)]),
     ]))
 
@@ -756,6 +802,16 @@ def _holds_something(element: ET.Element) -> bool:
     element.  An attribute alone is not counted: what an OPNsense model
     with no settings holds is the ``version`` of its schema."""
     return len(element) > 0 or bool((element.text or "").strip())
+
+
+def _set(element: ET.Element | None) -> bool:
+    """Whether OPNsense's ``!empty(...)`` holds for *element*: it is
+    there, and it holds an element or text other than ``""`` and
+    ``"0"``.  White space is text, as PHP counts it: where a reading is
+    in doubt, an account or a route is left out rather than carried."""
+    if element is None:
+        return False
+    return len(element) > 0 or (element.text or "") not in ("", "0")
 
 
 def _what_no_reader_takes(root: ET.Element) -> tuple[list[str], set[str]]:
@@ -831,9 +887,10 @@ _VIP_TAKES: frozenset[str] = frozenset({
 #: A ``<vlans><vlan>`` (:func:`_parse_vlan_devices`).
 _VLAN_TAKES: frozenset[str] = frozenset({"if", "tag", "vlanif", "descr", "proto", "pcp"})
 
-#: A ``<dhcpd>`` zone (:func:`_parse_opnsense_dhcp_zone`).
+#: A ``<dhcpd>`` zone (:func:`_parse_opnsense_dhcp_zone`); its
+#: ``<enable>`` is read where the zones are walked.
 _DHCP_ZONE_TAKES: frozenset[str] = frozenset({
-    "range", "gateway", "dnsserver", "domain", "defaultleasetime",
+    "enable", "range", "gateway", "dnsserver", "domain", "defaultleasetime",
 })
 
 #: A ``<laggs><lagg>``.
@@ -843,7 +900,9 @@ _LAGG_TAKES: frozenset[str] = frozenset({"laggif", "members", "proto"})
 _SNMPD_TAKES: frozenset[str] = frozenset({"rocommunity", "syslocation", "syscontact", "traphost"})
 
 #: A ``<system><user>``.
-_USER_TAKES: frozenset[str] = frozenset({"name", "password", "groupname", "scope", "priv"})
+_USER_TAKES: frozenset[str] = frozenset({
+    "name", "password", "groupname", "scope", "priv", "disabled", "expires",
+})
 
 #: A ``<system><authserver>`` of type ``radius``.
 _RADIUS_TAKES: frozenset[str] = frozenset({
@@ -1076,7 +1135,8 @@ _DYNAMIC = frozenset({"", "dynamic"})
 
 def _parse_static_routes(
     root: ET.Element, intent: CanonicalIntent,
-    read: list[tuple[Path, ET.Element, frozenset[str]]] | None = None,
+    read: list[tuple[Path, ET.Element, frozenset[str]]],
+    left_out: list[tuple[str, Path]],
 ) -> None:
     """Harvest the box default route + explicit static routes.
 
@@ -1091,9 +1151,9 @@ def _parse_static_routes(
       * ``<staticroutes><route>`` carries a ``<network>`` destination and a
         ``<gateway>`` that is EITHER a literal IP OR a gateway_item name.
 
-    Guards: skip disabled items and routes; and — the load-bearing one —
-    apply the IP check to the RESOLVED next-hop, so an unresolvable
-    gateway name or a dynamic/DHCP gateway is not emitted as an invalid
+    Guards: leave out a disabled gateway or route; and — the
+    load-bearing one — apply the IP check to the RESOLVED next-hop, so
+    an unresolvable gateway name or a dynamic/DHCP gateway is not emitted as an invalid
     literal next-hop that would round-trip as a stable-but-invalid
     string past every fidelity guard.  Such a route is a row of
     ``dropped_tier3_sections`` instead, as is one with no
@@ -1103,11 +1163,17 @@ def _parse_static_routes(
     client on every target (``dhcp_client``).  The gateways and routes
     that are read go into *read* with the children their readers take
     (:func:`_what_readers_skip`), and so do the elements that hold
-    them, so that what else those hold is said.  Not reached: a
-    disabled gateway or route, left out with nothing said.
+    them, so that what else those hold is said.
+
+    A gateway whose ``<disabled>`` is ``1`` (a boolean field of the
+    gateways model) and a route whose ``<disabled>`` is set
+    (:func:`_set`: ``system.inc`` installs no route where
+    ``!empty($rtent['disabled'])``) go into *left_out*, by the path of
+    each: what the source holds and does not run, said in a row of
+    :func:`.._tier3_detection.left_out_row`.  A route through a
+    disabled gateway has the row of a route through a gateway with no
+    address.
     """
-    if read is None:
-        read = []
     gateways: list[tuple[Path, ET.Element]] = []
     routes: list[tuple[Path, ET.Element]] = []
     for path, element in ticked(_walk(root)):
@@ -1121,6 +1187,7 @@ def _parse_static_routes(
             read.append((path, element, _STATICROUTES_TAKES))
 
     def off(element: ET.Element) -> bool:
+        """Whether the gateway *element* is disabled: a boolean field."""
         return (element.findtext("disabled") or "").strip() == "1"
 
     name_to_ip: dict[str, str] = {}
@@ -1156,7 +1223,10 @@ def _parse_static_routes(
     # Explicit <staticroutes><route> entries (a named gateway is resolved).
     through: set[str] = set()
     for path, route_el in ticked(routes):
-        if off(route_el) or not _holds_something(route_el):
+        if not _holds_something(route_el):
+            continue
+        if _set(route_el.find("disabled")):
+            left_out.append(("disabled-route", path))
             continue
         network = (route_el.findtext("network") or "").strip()
         gw_raw = (route_el.findtext("gateway") or "").strip()
@@ -1181,7 +1251,10 @@ def _parse_static_routes(
         read.append((path, route_el, _ROUTE_TAKES))
 
     for path, item in ticked(gateways):
-        if off(item) or not _holds_something(item):
+        if not _holds_something(item):
+            continue
+        if off(item):
+            left_out.append(("disabled-gateway", path))
             continue
         gw = (item.findtext("gateway") or "").strip()
         name = (item.findtext("name") or "").strip()
@@ -1699,9 +1772,9 @@ def _parse_opnsense_dhcp_zone(
     ``<interfaces>`` that had no ``<lan>``.  A zone that
     ``<interfaces>`` does not have gives the pool no interface, and
     the caller leaves such a pool out of the tree and lists its zone.
-    Enabled-flag is implicit via the presence of an ``<enable/>``
-    element; we treat a zone block as present-but-disabled as a valid
-    pool, since the intent (serve this network) is preserved.
+    The caller hands in only a zone that has an ``<enable>``: OPNsense
+    serves no other, and the caller leaves such a zone out and says
+    so.
 
     The pool's ``network`` is the subnet of the zone's own address:
     a zone states no network of its own, and its DHCP server hands

@@ -80,10 +80,23 @@ server` or `disabled: ntp server` row is an AOS-S time server the
 switch does not poll: SNTP with no `sntp unicast`, or NTP with no
 `ntp enable`, or a `timesync` line that selects the other protocol;
 on AOS-CX a `disabled: ntp server` row is a time server of a config
-with no `ntp enable`, the client being disabled by default.
+with no `ntp enable`, the client being disabled by default.  From
+OPNsense, `disabled: system user` is an account whose `<disabled>`
+is set, which OPNsense locks (the row names no account: look for
+the account in the source); `disabled: dhcpd <zone>` a DHCP zone with
+no `<enable>`, which OPNsense does not serve; `disabled: staticroutes
+route` a static route whose `<disabled>` is set; and `disabled:
+gateways gateway_item` a gateway whose `<disabled>` is `1`.  The words
+in brackets at the end of each row say which of these it is.
 **Action:** none, unless
-the route is to be in force on the target — then write it there by
-hand.
+the route, the server or the account is to be in force on the target
+— then write it there by hand.
+
+A row `<system><user>: an account with a date in <expires>, carried
+with no expiry ...` is an OPNsense account that is in the output with
+no expiry: OPNsense locks it a day after that date, which may already
+be past.  **Action:** look up the date in the source, and lock or
+remove the account on the target if it has passed.
 
 A row that begins `shutdown:` is an AOS-CX VXLAN interface
 (`interface vxlan <N>`) that is down: it says `shutdown`, or no `no

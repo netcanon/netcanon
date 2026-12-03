@@ -270,6 +270,32 @@ timestamp if your timezone matters for an audit.
   template writes `<vip/>`, states nothing and has no row.  No tree of
   the committed OPNsense inputs changes; each has rows it did not.
 
+- **What an OPNsense config holds and does not run is left out, and
+  said.**  The parser read an account whose `<disabled>` is set as an
+  account like any other, and a DHCP zone with no `<enable>` as a
+  server: a locked account came out on every target as one anybody
+  with its password could log in with, and a zone OPNsense does not
+  serve came out serving, in jobs that said `completed`.  A disabled
+  static route or gateway was left out with a row that gave the wrong
+  reason, or none.  Each is now read as OPNsense's own code reads it
+  (core, tag 25.1): an account or a route is off where `<disabled>`
+  holds anything but `0` or nothing, a gateway where it is `1`, and a
+  DHCP zone where it has no `<enable>` -- the element being there is
+  what counts, so `<enable>0</enable>` is served.  Each is left out,
+  with a `disabled:` row under "Statements the source held and did not
+  run" (`disabled: system user`, `disabled: dhcpd <zone>`, `disabled:
+  staticroutes route`, `disabled: gateways gateway_item`), counted and
+  bounded with the other statements not in force; the account's row
+  names no account.  A config of nothing but such statements is not
+  `completed`.  An account whose `<expires>` holds a date is carried
+  with no expiry -- no target is given the date -- and a row says so:
+  OPNsense locks it a day after that date, which may already be past.
+  The migrate page gives every `disabled:` row one sentence, which
+  names each kind and points to the reason in the row's brackets,
+  where it called every row that was not a route's a DHCP row.  No
+  committed OPNsense input has any of these turned off, and no tree of
+  one changes.
+
 - **AOS-CX keeps the VLANs of a port under a name it cannot read.**
   As a target, AOS-CX wrote a port's `vlan access` / `vlan trunk`
   lines only where the port's name read as an AOS-CX port or LAG.  A

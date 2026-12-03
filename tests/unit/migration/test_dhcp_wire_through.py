@@ -195,6 +195,7 @@ class TestOPNsenseDHCPParseRender:
 <interfaces><lan><if>em0</if></lan></interfaces>
 <dhcpd>
 <lan>
+<enable/>
 <range><from>10.0.0.100</from><to>10.0.0.199</to></range>
 <gateway>10.0.0.1</gateway>
 <defaultleasetime>3600</defaultleasetime>
