@@ -1514,6 +1514,24 @@ def _routeros_pools(count: int) -> str:
     )
 
 
+def _os10_ranges_beside_a_ports_stanzas(count: int) -> str:
+    """A port's own stanza, then an ``interface range`` that names it,
+    *count* times: each range's lines go into the port's last own
+    stanza before it, and the reading found that stanza with a pass
+    over every own stanza of the port, for each range."""
+    return _config(
+        "hostname T",
+        *(
+            line
+            for _number in range(count)
+            for line in (
+                "interface ethernet1/1/1", " description own", "!",
+                "interface range ethernet1/1/1", " description from-a-range", "!",
+            )
+        ),
+    )
+
+
 #: What was slow, by the handler that was fixed: codec, the smaller
 #: count, the text.  Each was read in time that grew with the square of
 #: the count -- measured before the fix at four times the count here:
@@ -1553,6 +1571,9 @@ STANZAS: dict[str, tuple[str, int, Callable[[int], str]]] = {
     "cisco_iosxe_cli: Tier-3 sections, each of its own": ("cisco_iosxe_cli", 10000, _iosxe_class_maps),
     "opnsense: laggs over many interfaces": ("opnsense", 3000, _opnsense_laggs),
     "mikrotik_routeros: pools over many networks": ("mikrotik_routeros", 1500, _routeros_pools),
+    # Found by reading, before it shipped: 0.25 s at this count and
+    # 2.3 s at four times it, against 0.14 s and 0.53 s once mended.
+    "dell_os10: ranges beside a port's own stanzas": ("dell_os10", 3000, _os10_ranges_beside_a_ports_stanzas),
 }
 
 
@@ -1635,6 +1656,9 @@ class TestParseFitsTheNumberOfItsStanzas:
             "cisco_iosxe_cli: Tier-3 sections, each of its own": lambda t: len(t.dropped_tier3_sections),
             "opnsense: laggs over many interfaces": lambda t: len(t.lags),
             "mikrotik_routeros: pools over many networks": lambda t: len(t.dhcp_servers),
+            "dell_os10: ranges beside a port's own stanzas": (
+                lambda t: [i.description for i in t.interfaces].count("from-a-range")
+            ),
         }
         assert set(made) == set(STANZAS)
         for title, (name, _small, make) in STANZAS.items():

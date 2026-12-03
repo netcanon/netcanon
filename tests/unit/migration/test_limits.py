@@ -668,6 +668,24 @@ class TestEveryExpanderCountsFirst:
             tree = get_codec("juniper_junos").parse(junos_range(20, 20))
         assert sum(len(port.ipv4_addresses) for port in tree.interfaces) == 400
 
+    def test_an_os10_interface_range_is_counted_first(self) -> None:
+        """An OS10 ``interface range`` of Ethernet ports is written out
+        as a stanza for each port: one header line of 43 bytes names a
+        billion ports.  The lines it would write are counted first, and
+        then the ports; each is refused before the first stanza is
+        made, the second on a range whose lines are few."""
+        header = "interface range ethernet1/1/1-1/1/999999999"
+        exc = _refused("dell_os10", f"hostname T\n{header}\n description d\n!\n", TINY)
+        assert (exc.kind, exc.asked, exc.exact) == ("copies", 2 * 999_999_999, False)
+        assert f"(at: {header})" in str(exc)
+        exc = _refused("dell_os10", "hostname T\ninterface range ethernet 1/1/1-1/1/101\n!\n", TINY)
+        assert (exc.kind, exc.asked) == ("ports", 101)
+        with L.limits_scope(TINY):
+            tree = get_codec("dell_os10").parse(
+                "hostname T\ninterface range ethernet1/1/1-1/1/48\n description d\n no shutdown\n!\n",
+            )
+        assert [port.description for port in tree.interfaces] == ["d"] * 48
+
     def test_block_form_junos_is_counted_in_words(self) -> None:
         """The handler round the conversion turned any error into
         advice to run ``display set``: a refusal has to pass it."""
@@ -2114,6 +2132,7 @@ RUNS_OF_ENTRIES: dict[tuple[str, str, str], str] = {
     ("arista_eos/dhcp_pools.py", "<module>", "range(33)"): "the 33 IPv4 masks, made once",
     ("aruba_aoscx/parse.py", "_on_line", "vlan_id_run(1, 4094)"): "charged",
     ("aruba_aoss/parse.py", "_expand_port_range", "range(num_lo, num_hi + 1)"): "charged",
+    ("dell_os10/parse.py", "_range_ports", "range(first, last + 1)"): "charged",
     ("juniper_junos/parse.py", "_resolve_vlan_member_to_vids", "vlan_id_run(lo, hi)"): "charged",
     ("juniper_junos/parse.py", "read_intent", "vlan_id_run(1, 4094)"): "charged",
     ("juniper_junos/render.py", "<module>", "range(1, 4095)"): "a set of every VLAN id, made once",

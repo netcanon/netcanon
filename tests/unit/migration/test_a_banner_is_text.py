@@ -1165,7 +1165,10 @@ def _digest(codec: str, path: str) -> str:
 #: and every IOS-XE input with an ``ip address dhcp`` interface, when the
 #: parser read the line back (``test_what_is_written_is_read_back.py``);
 #: and every OS10 input with an ``interface range`` stanza, when each
-#: became a row (``test_a_header_names_one_interface.py``); and every
+#: became a row (``test_a_header_names_one_interface.py``), and again
+#: when each range of Ethernet ports became a record for each port and
+#: no row, the rest of its tree as it was
+#: (``codecs/dell_os10/test_interface_range.py``); and every
 #: OS10 input with a line in column 0 that no reader takes, when each
 #: kind became a row, the rest of its tree as it was
 #: (``codecs/dell_os10/test_what_no_reader_takes.py``); and every
@@ -1312,31 +1315,45 @@ BEFORE: dict[str, str] = {
     "synthetic/cisco_nxos/kitchen_sink.cfg": "994d3fb5a92f",
     # Moved on purpose, by its `interface range` rows and nothing else: each
     # such stanza is listed among the sections not translated
-    # (test_a_header_names_one_interface.py): was "254896e1a85a".
-    "real/dell_os10/azlocal_tor1.txt": "311f99b61d3e",
+    # (test_a_header_names_one_interface.py): was "254896e1a85a".  And
+    # again, by the range's ports and nothing else: each has a record
+    # with the range's lines, and the row is gone
+    # (codecs/dell_os10/test_interface_range.py): was "311f99b61d3e".
+    "real/dell_os10/azlocal_tor1.txt": "cb639b645ffe",
     # Moved on purpose, by its `interface range` rows and nothing else: each
     # such stanza is listed among the sections not translated
-    # (test_a_header_names_one_interface.py): was "88bb0da08716".
-    "real/dell_os10/azlocal_tor2.txt": "eb3424ade9ae",
+    # (test_a_header_names_one_interface.py): was "88bb0da08716".  And
+    # again, by the range's ports and nothing else (the same): was
+    # "eb3424ade9ae".
+    "real/dell_os10/azlocal_tor2.txt": "5486d64e0e69",
     "real/dell_os10/azsupport_TOR1_Sample.cfg": "4751d5837437",
     "real/dell_os10/azsupport_TOR2_Sample.cfg": "c67c68101040",
     "real/dell_os10/canu_sw-leaf-bmc-001.cfg": "f56a5b1e7f3a",
     # Moved on purpose, by its `interface range` rows and nothing else: each
     # such stanza is listed among the sections not translated
-    # (test_a_header_names_one_interface.py): was "34857fa6db7b".
-    "real/dell_os10/dellgeos_S5212F-TOR1-Advanced.cfg": "35449cd3a9a2",
+    # (test_a_header_names_one_interface.py): was "34857fa6db7b".  And
+    # again, by the ranges' ports and nothing else: each has a record with
+    # its range's lines, in its LAG and its VLANs, and the rows are gone
+    # (codecs/dell_os10/test_interface_range.py): was "35449cd3a9a2".
+    "real/dell_os10/dellgeos_S5212F-TOR1-Advanced.cfg": "c94b20e9e87f",
     # Moved on purpose, by its `interface range` rows and nothing else: each
     # such stanza is listed among the sections not translated
-    # (test_a_header_names_one_interface.py): was "621b35863c2d".
-    "real/dell_os10/dellgeos_S5212F-TOR1-Universal.cfg": "b27ce66b0b75",
+    # (test_a_header_names_one_interface.py): was "621b35863c2d".  And
+    # again, by the ranges' ports and nothing else (the same): was
+    # "b27ce66b0b75".
+    "real/dell_os10/dellgeos_S5212F-TOR1-Universal.cfg": "4715570ab1e7",
     # Moved on purpose, by its `interface range` rows and nothing else: each
     # such stanza is listed among the sections not translated
-    # (test_a_header_names_one_interface.py): was "a115f3940371".
-    "real/dell_os10/dellgeos_S5212F-TOR2-Advanced.cfg": "6c9745752293",
+    # (test_a_header_names_one_interface.py): was "a115f3940371".  And
+    # again, by the ranges' ports and nothing else (the same): was
+    # "6c9745752293".
+    "real/dell_os10/dellgeos_S5212F-TOR2-Advanced.cfg": "476261bfdd89",
     # Moved on purpose, by its `interface range` rows and nothing else: each
     # such stanza is listed among the sections not translated
-    # (test_a_header_names_one_interface.py): was "c6abd209a7bc".
-    "real/dell_os10/dellgeos_S5212F-TOR2-Universal.cfg": "36d87c78fda1",
+    # (test_a_header_names_one_interface.py): was "c6abd209a7bc".  And
+    # again, by the ranges' ports and nothing else (the same): was
+    # "36d87c78fda1".
+    "real/dell_os10/dellgeos_S5212F-TOR2-Universal.cfg": "635f162610d4",
     "synthetic/dell_os10/kitchen_sink.cfg": "39800efd97c6",
     "real/arista_eos/batfish_duplicateprivate_eos4211.txt": "9212a11c378b",
     "real/arista_eos/batfish_eos_evpn_vlan_based_leaf.txt": "eae1bfcebc23",

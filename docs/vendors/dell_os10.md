@@ -151,18 +151,45 @@ row, `interface breakout`.
 
 A type and its number written apart, as Dell types the command
 (`interface ethernet 1/1/14`), are one name, read in lower case as
-the switch prints it (`ethernet1/1/14`).  An `interface range` stanza
-(`interface range ethernet 1/1/3, 1/1/14-1/1/15`), or a range or a
-list where a name goes (`interface ethernet1/1/9-1/1/12`), names no
-one interface: nothing in it is read, and the job lists its header
-among the sections it did not translate.  Configure the ports it
-covers on the target by hand.  A range header printed with a space
-in front of it is read as one in column 0.  ⚠️ Up to 0.7.7 a spaced
-header other than `vlan`, `port-channel` and the like opened no
-stanza, and a range stanza was listed nowhere: such a port, its
-address and its VLANs were missing from the output, in jobs that
-said `completed`.  A range where a name goes was an interface of
-that name, with the range's address.
+the switch prints it (`ethernet1/1/14`).
+
+An `interface range` of Ethernet ports configures each port it names
+with its lines (Dell: "bulk configuration"), and it is read that way:
+each port it names is read with every line of the stanza, its VLANs
+and its LAG included.  The list is read as Dell's KB types it
+(`interface range ethernet 1/1/3, 1/1/14-1/1/15`) and as the switch
+prints it (`interface range ethernet1/1/13-1/1/14`), lanes included
+(`1/1/1:1-1/1/1:4`); a port the list names twice is one port, as
+Dell merges overlapping ranges.  A port that a range names and a
+stanza of its own configures as well is one interface, with the
+lines of both in the order the text has them.  A range header
+printed with a space in front of it is read as one in column 0.
+
+Not read, and listed among the sections the job did not translate
+(configure the ports they cover on the target by hand):
+
+* a range of port channels or VLANs (`interface range port-channel
+  5-8`, `interface range vlan 30, 40-41`): OS10 makes no interface
+  by a range, so such a stanza configures interfaces another stanza
+  declares, which this reading does not join;
+* a range of Ethernet ports whose list is not read whole -- a run
+  that changes more than the last number (`1/1/1-1/2/4`), one that
+  counts down, an item this reading does not know;
+* a range whose lines set what one interface holds (`ip address`,
+  `ipv6 address`, `vrrp-group`, `encapsulation`);
+* a range or a list where a name goes (`interface
+  ethernet1/1/9-1/1/12`), which names no one interface.
+
+⚠️ Up to 0.8.1 every `interface range` stanza was listed and not
+read: a port named only by one was in no output, nor were its VLANs
+or its LAG, and the job listed the range's header and no port of
+it.  Check trunks
+and access ports configured by a range in jobs run then.  Up to 0.7.7
+a spaced header other than `vlan`, `port-channel` and the like
+opened no stanza, and a range stanza was listed nowhere: such a
+port, its address and its VLANs were missing from the output, in
+jobs that said `completed`.  A range where a name goes was an
+interface of that name, with the range's address.
 
 OS10 does not stack: as a target, the node is always 1, and a port and
 a port channel count from 1 (a port channel is 1 to 128).  Translated
@@ -597,9 +624,10 @@ target, a Cisco, Arista or AOS-CX trunk that states no native VLAN and
 has VLAN 1 on its list -- its platform's default native VLAN -- is
 written `switchport access vlan 1` with VLAN 1 off the allowed line;
 release 0.7.7 and earlier wrote VLAN 1 ON the allowed line, tagged,
-and no access line: check such trunks migrated then.  `interface range` is
-not read, so a trunk stated that way has no VLANs in any output; the
-job lists its header (see [Port naming](#port-naming)).  The
+and no access line: check such trunks migrated then.  A trunk
+stated by an `interface range` of Ethernet ports is each of its
+ports' trunk; up to 0.8.1 the range was not read, and such a trunk
+had no VLANs in any output (see [Port naming](#port-naming)).  The
 vendors' own sentences are in the
 [vendor reference](../vendor-references/cisco_iosxe_cli_to_juniper_junos/vlans.md#a-trunks-untagged-vlan-and-its-allowed-list-platform-by-platform).
 

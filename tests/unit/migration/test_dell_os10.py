@@ -247,7 +247,9 @@ class TestInterfaceStanzaTraps:
         assert "breakout" not in names
         assert not any(n.lower().startswith("breakout") for n in names)
 
-    def test_interface_range_creates_no_interface(self, codec):
+    def test_interface_range_is_a_stanza_for_each_port(self, codec):
+        """No interface is named ``range``: the range's lines are each
+        port's (``codecs/dell_os10/test_interface_range.py``)."""
         raw = (
             "hostname tor1\n"
             "!\n"
@@ -262,13 +264,16 @@ class TestInterfaceStanzaTraps:
         intent = codec.parse(raw)
         names = [i.name for i in intent.interfaces]
         assert "range" not in names
-        assert names == ["vlan700"]
+        assert names == [f"ethernet1/1/{n}" for n in range(1, 13)] + ["vlan700"]
+        assert {(i.description, i.switchport_mode) for i in intent.interfaces[:12]} == {
+            ("HCI-NODE", "trunk"),
+        }
 
     def test_indented_range_block_does_not_pollute_previous_stanza(self, codec):
         """Two of the twelve `interface range` lines carry a LEADING SPACE.
 
-        Anchoring the header at column 0 makes the whole block skip
-        cleanly; without that, its `description` / `switchport` lines get
+        Read as a header at column 0, the block is the ports' own;
+        without that, its `description` / `switchport` lines get
         absorbed into the preceding stanza.
         """
         raw = (
@@ -284,7 +289,12 @@ class TestInterfaceStanzaTraps:
             "!\n"
         )
         intent = codec.parse(raw)
-        assert [i.name for i in intent.interfaces] == ["vlan717"]
+        assert [i.name for i in intent.interfaces] == ["vlan717"] + [
+            f"ethernet1/1/{n}" for n in range(1, 13)
+        ]
+        assert {
+            (i.description, i.switchport_mode, i.trunk_native_vlan) for i in intent.interfaces[1:]
+        } == {("HCI-NODE", "trunk", 700)}
         svi = intent.interfaces[0]
         assert svi.description == "STORAGE-7"
         # The range block's switchport config must NOT have leaked onto

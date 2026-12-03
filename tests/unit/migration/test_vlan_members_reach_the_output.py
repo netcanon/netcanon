@@ -93,8 +93,9 @@ port one of its lists names has a record (:func:`test_every_listed_port_has_a_re
 What this cannot see
 --------------------
 A membership the source parser never put in the tree is missing from
-both sides (Dell OS10 ``interface range`` is one such; it needs the
-source TEXT read against the source tree, which is another test).  The
+both sides (Dell OS10 ``interface range`` was one such, up to 0.8.1;
+it needs the source TEXT read against the source tree, which is another
+test: ``codecs/dell_os10/test_interface_range.py``).  The
 port a FortiOS, OPNsense or RouterOS VLAN interface is put on is read by
 no parser and by no reader here.  And whether a target ACCEPTS a line is
 nobody's to say from here.

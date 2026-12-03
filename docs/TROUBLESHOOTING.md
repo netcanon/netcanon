@@ -130,7 +130,10 @@ hand, by its name in the tz database.
 
 Some rows are sections the parser itself took out, and are in no
 output: an `interface range ...` header in a text read as IOS-XE or
-IOS XR (configure the ports it covers by hand), a header that names
+IOS XR (configure the ports it covers by hand), an OS10 `interface
+range` of port channels or VLANs, or of Ethernet ports whose list or
+lines are not read port by port (the same; the vendor page says
+which are), a header that names
 a range or a list of interfaces in a text read as NX-OS or EOS
 (`interface ethernet 2/29-30`, `interface ethernet 1 - 4`; the same),
 an `interface breakout <port> map <profile>` line in the same, or
@@ -1962,6 +1965,7 @@ means, and what to do:
 | interfaces | Interface records | A router with that many sub-interfaces is real: allow more |
 | static routes | Static routes: a line each on most platforms; on RouterOS a route with a list of gateways is one for each gateway, and the sentence names the destination of the line it stopped at | A list of thousands of gateways is rarely meant: check the line the sentence names.  A router with that many routes is real: allow more |
 | entries copied from an interface-range onto its members | A Junos `interface-range` with addresses on it: every address goes onto every member | Rarely meant; check the range the sentence names |
+| lines of an interface range written out for each of its ports | An OS10 `interface range` of Ethernet ports, read as each port it names with every line of the stanza: the ports it names times its lines | Almost always a range that names ports the switch does not have: check the range the sentence quotes.  A real config of many long ranges: allow more |
 | words of set commands written out from block-form text / words of set commands written out from a bracket list | Block-form Junos is converted to set commands, and the whole path is written again for each statement; or a Junos set line's bracket list (`vlan members [ A B ]`), which is one statement a value, each with the line's path | Paste `show configuration \| display set` instead: it is not converted, prints a list one value a line, and is not counted in words |
 | characters of rendered config / characters of nested blocks written out from set lines | The output would be longer than the limit; or VyOS set lines, each written out as nested blocks | A wide VLAN list written to IOS-XE or EOS is a line of every id: allow more, or translate to a target that writes ranges |
 | the request passed the N seconds it may take | The time limit | Allow more.  If the config is small, that is a slow path: please [report it](../BUG_REPORTING.md).  When the sentence goes on "while its body was still arriving" (HTTP 408) it was the REQUEST that was slow to arrive, which only a server set to `small` times: send it again |

@@ -126,7 +126,7 @@ CONFIG = (
     " no switchport\n"
     " ip address 10.1.0.1/24\n"
     "!\n"  # 10
-    "interface range ethernet1/1/2-1/1/4\n"
+    "interface range vlan 2-4\n"
     " shutdown\n"
     "!\n"
     "ip route 0.0.0.0/0 10.1.0.254\n"
@@ -262,7 +262,7 @@ def test_each_kind_of_line_nothing_reads_is_a_row() -> None:
     assert rows == CONFIG_ROWS
     tree = get_codec("dell_os10").parse(CONFIG)
     assert tree.dropped_tier3_sections == [
-        "router bgp 65001", "interface range ethernet1/1/2-1/1/4", *CONFIG_ROWS,
+        "router bgp 65001", "interface range vlan 2-4", *CONFIG_ROWS,
     ]
     _check_every_unread_line_is_said(CONFIG)
 

@@ -49,9 +49,10 @@
 # running-config names no model, so a switch is declared by hand.
 #
 # Captures.  The committed DellGEOS lab configs of an S5212F-ON name
-# the model only in their file names and their host names, and keep
-# their ports in `interface range` lines, which the parser does not
-# read: they grant no capture.
+# the model only in their file names and their host names, which a
+# capture claim cannot rest on: they grant no capture.  (They name
+# ports in `interface range` lines, which the parser reads port by
+# port; up to 0.8.1 it did not.)
 #
 # Not modelled yet, and said here so that nobody adds it by guessing:
 #

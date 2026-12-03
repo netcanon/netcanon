@@ -2398,7 +2398,13 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int]] = {
     # From (0, 0, 14, 0, 0, 0): a job whose target writes a name as one
     # word, since it does not read it as one, is `partial` for that
     # before a name is checked (-2).
-    "dell_os10": (0, 0, 12, 0, 0, 0),
+    # And from (0, 0, 12, 0, 0, 0): an `interface range` of Ethernet
+    # ports is read as each port it names.  Onto AOS-S, which has no
+    # name for an OS10 port, the jobs of the two S5212F Universal inputs
+    # had no port to drop; they drop the ports their ranges name now,
+    # and list them (+2 a hardware port dropped).  The Advanced inputs'
+    # jobs there listed a port already, and list the range's ports too.
+    "dell_os10": (0, 0, 14, 0, 0, 0),
     # From (0, 0, 0, 0, 0, 11): AOS-S writes a DHCP pool, and
     # `/dhcp-servers/pool` is supported there.  Onto AOS-S the job of
     # a capture with one pool had been `partial` for that path alone;
@@ -2653,8 +2659,8 @@ class TestEveryCommittedCapture:
     def test_the_totals(self) -> None:
         """What the documents say moved, kept true by the table."""
         by_reason = [sum(row[i] for row in _MOVES.values()) for i in range(6)]
-        assert by_reason == [44, 0, 34, 1, 23, 12]
-        assert sum(by_reason) == 114
+        assert by_reason == [44, 0, 36, 1, 23, 12]
+        assert sum(by_reason) == 116
         assert sum(sum(row.values()) for row in _STANDS.values()) == 94
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))

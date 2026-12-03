@@ -385,10 +385,9 @@ _NOT_EXERCISED: dict[str, str] = {
     "cisco_iosxe/racc_cat8000v_iosxe179_netconf.txt": _NO_TWO,
     "cisco_iosxe/racc_csr1000v_iosxe169_bgp_ospf.txt": _NO_TWO,
     "cisco_iosxe/racc_csr1_iosxe173_umbrella_sig.txt": _NO_TWO,
-    "dell_os10/dellgeos_S5212F-TOR1-Advanced.cfg": _NO_TWO,
-    "dell_os10/dellgeos_S5212F-TOR1-Universal.cfg": _NO_TWO,
-    "dell_os10/dellgeos_S5212F-TOR2-Advanced.cfg": _NO_TWO,
-    "dell_os10/dellgeos_S5212F-TOR2-Universal.cfg": _NO_TWO,
+    # (The four S5212F inputs were here while an `interface range` was
+    # read as no port; read port by port, the ports it names are
+    # exchanged.)
     "junos/buraglio_netlab_junos184.set": _NO_TWO,
     "junos/jnprautomate_mnha_vsrx_a_junos.set": _APPLY_GROUPS,
     "junos/ksator_labmgmt_ex4550_junos151.set": _APPLY_GROUPS,

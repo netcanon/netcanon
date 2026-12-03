@@ -733,7 +733,7 @@ VLANs" against a device.
 | `ports` | different ports that port ranges name; ports that only a VLAN's or a LAG's list names | 2,048 | 8,192 | 32,768 |
 | `interfaces` | interface records, wherever one is made | 2,500 | 50,000 | 200,000 |
 | `routes` | static routes, wherever one is made; a RouterOS route with a list of gateways is one for each gateway | 50,000 | 500,000 | 2,000,000 |
-| `copies` | entries a Junos `interface-range` copies onto its members | 10,000 | 100,000 | 400,000 |
+| `copies` | entries a Junos `interface-range` copies onto its members; lines an OS10 `interface range` of Ethernet ports is written out as, for each of its ports | 10,000 | 100,000 | 400,000 |
 | `words` | words of set commands written out from block-form Junos, or from a Junos set line's bracket list | 250,000 | 4,000,000 | 16,000,000 |
 | `text` | characters of an output; of the nested blocks VyOS set lines are written out as | 8,000,000 | 64,000,000 | 256,000,000 |
 | `seconds` | the time one request may take | 20 | 120 | 600 |
@@ -799,6 +799,15 @@ What the texts measured above do now:
   VLAN.
 * A Junos `interface-range` is counted before its addresses are copied onto
   its members.
+* An OS10 `interface range` of Ethernet ports is read as each port it names
+  with every line of the stanza, so a few bytes name many ports: `interface
+  range ethernet1/1/1-1/1/999999999` is a billion.  Its lines are counted
+  (`copies`) and then its different ports (`ports`) before one is written
+  out: that stanza, 85 bytes of config, is refused at once under every
+  limit set, using next to no memory.  200 ranges of 48 ports of ten lines
+  each (55 KB) are refused under `small` at the 19th range (10,032 lines),
+  using under half a megabyte, and under `standard` at the 171st (8,208
+  ports), using under two, in a few hundredths of a second.
 
 Counting found more of the same, each bounded now.  **The cap on the text
 does not bound memory**: 50,000 interface stanzas of one line each are 0.9

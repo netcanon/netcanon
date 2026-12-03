@@ -404,7 +404,11 @@ _RECORDS = {
     "cisco_iosxe_cli": 9,
     "cisco_iosxr": 0,
     "cisco_nxos": 4,
-    "dell_os10": 3,
+    # 7, from 3: an `interface range` of Ethernet ports is read as each
+    # port it names.  The four S5212F inputs make a port channel of
+    # ports named only so; onto AOS-S, which has no name for an OS10
+    # port, the ports are dropped and the port channel is emptied.
+    "dell_os10": 7,
     "fortigate_cli": 4,
     "juniper_junos": 0,
     "mikrotik_routeros": 0,

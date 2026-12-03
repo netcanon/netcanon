@@ -24,7 +24,9 @@ header a word at a time, and each got both wrong in its own way:
   the like; ``interface ethernet 1/1/14`` opened no stanza, and an
   ``interface range`` stanza -- in six committed inputs -- was in no
   record and no row.  A range where a name goes was an interface of
-  that name.
+  that name.  (An ``interface range ethernet`` stanza is now written
+  out as a stanza for each port before the headers are read:
+  ``codecs/dell_os10/test_interface_range.py``.)
 
 Now a header is read for the one interface it names
 (``_helpers.one_interface_named``): one word, or a type and its number,
@@ -38,9 +40,10 @@ The oracle for a spaced header is the parser's own reading of the
 header written together: every committed NX-OS, EOS and OS10 input
 with its headers spaced parses to the tree of the input, and a spaced
 text and its joined twin make the same job onto every public codec.
-The oracle for a range is the text: every ``interface range`` line of
-every committed OS10 input is a row.  Each check is handed the defect
-it is for, and has to fail.
+The oracle for an OS10 range is the text: every port that every
+``interface range`` line of every committed OS10 input names, read by
+the test, has a record with what the range's lines say, and no row says
+the line.  Each check is handed the defect it is for, and has to fail.
 """
 
 from __future__ import annotations
@@ -368,12 +371,15 @@ _WITH_RANGES = {
         "interface Ethernet9,11\n   description held-as-a-list\n   no switchport\n   ip address 10.9.0.1/24\n!\n"
         "interface Ethernet1\n   no switchport\n   ip address 10.1.0.1/24\n!\nend\n"
     ),
-    # Dell's own range and list (KB 000196765), a range where a name
-    # goes, and two breakout lines.
+    # A range of port-channels and a list of VLANs (which no range
+    # creates, and which are not written out), a range where a name
+    # goes, and two breakout lines.  A range of Ethernet ports is
+    # written out as a stanza for each port
+    # (``codecs/dell_os10/test_interface_range.py``).
     "dell_os10": (
         "hostname tor1\n!\n"
-        "interface range ethernet1/1/5-1/1/8\n description held-as-a-range\n channel-group 5 mode active\n!\n"
-        "interface range ethernet 1/1/3, 1/1/14-1/1/15\n description held-as-a-list\n switchport access vlan 30\n!\n"
+        "interface range port-channel 5-8\n description held-as-a-range\n mtu 9216\n!\n"
+        "interface range vlan 30, 40-41\n description held-as-a-list\n no shutdown\n!\n"
         "interface ethernet1/1/9-1/1/12\n description held-as-a-name\n no switchport\n ip address 10.9.0.1/24\n!\n"
         "interface breakout 1/1/49 map 10g-4x\ninterface breakout 1/1/50 map 10g-4x\n!\n"
         "interface ethernet1/1/1\n no shutdown\n no switchport\n ip address 10.1.0.1/24\n!\n"
@@ -389,8 +395,8 @@ _WITH_RANGES_ROWS = {
     # The Tier-3 detector's one row for every breakout line first.
     "dell_os10": [
         "interface breakout",
-        "interface range ethernet1/1/5-1/1/8",
-        "interface range ethernet 1/1/3, 1/1/14-1/1/15",
+        "interface range port-channel 5-8",
+        "interface range vlan 30, 40-41",
         "interface ethernet1/1/9-1/1/12",
     ],
 }
@@ -527,8 +533,8 @@ def test_an_input_with_its_headers_spaced_is_the_input(source: str, path) -> Non
 _OS10_INDENTED_RANGE = (
     "hostname tor1\n!\n"
     "interface vlan717\n description STORAGE\n no shutdown\n"
-    " interface range ethernet1/1/1-1/1/12\n description held-as-a-range\n switchport access vlan 700\n!\n"
-    " interface range ethernet1/1/13-1/1/14\n description held-as-a-range\n switchport mode trunk\n!\n"
+    " interface range ethernet1/1/1-1/1/12\n description from-a-range\n switchport access vlan 700\n!\n"
+    " interface range ethernet1/1/13-1/1/14\n description from-a-range\n switchport mode trunk\n!\n"
     "interface ethernet1/1/20\n no switchport\n ip address 10.1.0.1/24\n!\n"
 )
 
@@ -541,18 +547,21 @@ _OS10_TRACK = (
 )
 
 
-def _check_an_indented_range_is_a_row() -> None:
-    """Each indented range header is a section row; its body is in no
-    record, and the stanza it was printed inside keeps its own lines."""
+def _check_an_indented_range_is_read() -> None:
+    """Each indented range header is read as one at column 0: it ends
+    the stanza it was printed inside, which keeps its own lines, and
+    its lines are each port's.  No row says it."""
     tree = get_codec("dell_os10").parse(_OS10_INDENTED_RANGE)
-    assert [iface.name for iface in tree.interfaces] == ["vlan717", "ethernet1/1/20"]
+    assert [iface.name for iface in tree.interfaces] == [
+        "vlan717", *(f"ethernet1/1/{n}" for n in range(1, 15)), "ethernet1/1/20",
+    ]
     svi = tree.interfaces[0]
     assert (svi.description, svi.access_vlan, svi.switchport_mode) == ("STORAGE", None, None)
-    assert "held-as-a" not in tree.model_dump_json()
-    assert tree.dropped_tier3_sections == [
-        "interface range ethernet1/1/1-1/1/12", "interface range ethernet1/1/13-1/1/14",
-    ]
-    assert not [row for row in tree.dropped_tier3_sections if is_left_out_row(row)]
+    ports = tree.interfaces[1:15]
+    assert {port.description for port in ports} == {"from-a-range"}
+    assert [port.access_vlan for port in ports[:12]] == [700] * 12
+    assert [port.switchport_mode for port in ports[12:]] == ["trunk"] * 2
+    assert tree.dropped_tier3_sections == []
 
 
 def _check_a_track_line_stays() -> None:
@@ -568,25 +577,59 @@ def _check_a_track_line_stays() -> None:
     assert tree.dropped_tier3_sections == ["track"]
 
 
-#: An ``interface range`` line of a text, read by the test.
-_RANGE_LINE = re.compile(r"^[ \t]*interface[ \t]+range\b[^\r\n]*", re.MULTILINE | re.IGNORECASE)
+#: An ``interface range`` line of a text and the lines under it, read by
+#: the test: a line that begins with white space is of the stanza.
+_RANGE_STANZA = re.compile(
+    r"^[ \t]*(interface[ \t]+range\b[^\r\n]*)((?:\r?\n[ \t][^\r\n]*)*)", re.MULTILINE | re.IGNORECASE,
+)
 
 
-def _check_every_range_of_every_input_is_a_row() -> None:
-    """The oracle is the text: every ``interface range`` line of every
-    committed OS10 input, its white space made single, is a row of the
-    parse, and no record is named for one."""
+def _ports_by_hand(header: str) -> list[str]:
+    """The ports a committed ``interface range ethernet`` line names:
+    each item of its list is ``a/b/c-a/b/d``."""
+    items = "".join(header.split()[2:])
+    assert items.lower().startswith("ethernet"), header
+    ports = []
+    for item in items[len("ethernet"):].split(","):
+        first, _, last = item.partition("-")
+        head, _, low = first.rpartition("/")
+        high = last.rpartition("/")[2] if last else low
+        ports += [f"ethernet{head}/{n}" for n in range(int(low), int(high) + 1)]
+    return ports
+
+
+def _check_every_range_of_every_input_is_read() -> None:
+    """The oracle is the text: every port that every ``interface range``
+    line of every committed OS10 input names has a record, and the
+    range's ``description``, ``channel-group`` and ``switchport access
+    vlan`` lines are each port's (an access line on a trunk is its
+    native VLAN); no row says the line, and no record is named for
+    one."""
     seen = 0
     for codec, path in _INPUTS:
         if codec != "dell_os10":
             continue
         text = Path(path).read_text(encoding="utf-8")
         tree = get_codec("dell_os10").parse(text)
-        for line in _RANGE_LINE.findall(text):
-            seen += 1
-            assert " ".join(line.split()) in tree.dropped_tier3_sections, path
-        assert not [iface.name for iface in tree.interfaces if "range" in iface.name.lower()], path
-    assert seen > 0
+        records = {iface.name: iface for iface in tree.interfaces}
+        lags = {lag.name: lag.members for lag in tree.lags}
+        for header, body in _RANGE_STANZA.findall(text):
+            ports = _ports_by_hand(header)
+            seen += len(ports)
+            assert set(ports) <= set(records), (path, header)
+            assert " ".join(header.split()) not in tree.dropped_tier3_sections, path
+            for line in body.splitlines():
+                words = line.split()
+                if words[:1] == ["description"]:
+                    said = line.split(None, 1)[1].strip()
+                    assert {records[port].description for port in ports} == {said}, (path, header)
+                elif words[:1] == ["channel-group"]:
+                    assert set(ports) <= set(lags[f"port-channel{words[1]}"]), (path, header)
+                elif words[:3] == ["switchport", "access", "vlan"]:
+                    held = {records[port].access_vlan or records[port].trunk_native_vlan for port in ports}
+                    assert held == {int(words[3])}, (path, header)
+        assert not [name for name in records if "range" in name.lower()], path
+    assert seen == 62
 
 
 def _check_a_spaced_header_is_read_in_lower_case() -> None:
@@ -602,14 +645,14 @@ def _check_a_spaced_header_is_read_in_lower_case() -> None:
 
 
 class TestOS10:
-    def test_an_indented_range_header_is_a_row(self) -> None:
-        _check_an_indented_range_is_a_row()
+    def test_an_indented_range_header_is_read(self) -> None:
+        _check_an_indented_range_is_read()
 
     def test_a_track_line_stays(self) -> None:
         _check_a_track_line_stays()
 
-    def test_every_range_of_every_input_is_a_row(self) -> None:
-        _check_every_range_of_every_input_is_a_row()
+    def test_every_range_of_every_input_is_read(self) -> None:
+        _check_every_range_of_every_input_is_read()
 
     def test_a_spaced_header_is_read_in_lower_case(self) -> None:
         """OS10 prints every name in lower case, and a type typed apart
@@ -678,7 +721,7 @@ class TestTheOS10ChecksCanFail:
     def test_an_indented_range_left_where_it_is(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(os10_parse, "_range_header_at_column_0", lambda raw: raw)
         with pytest.raises(AssertionError):
-            _check_an_indented_range_is_a_row()
+            _check_an_indented_range_is_read()
 
     def test_every_indented_interface_line_moved(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(
@@ -687,12 +730,34 @@ class TestTheOS10ChecksCanFail:
         with pytest.raises(AssertionError):
             _check_a_track_line_stays()
 
-    def test_no_range_taken_out(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setattr(
-            os10_parse, "without_stanzas_of_no_one_interface", lambda raw: (raw, []),
-        )
+    def test_no_range_written_out(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(os10_parse, "_ranges_written_out", lambda raw: raw)
         with pytest.raises(AssertionError):
-            _check_every_range_of_every_input_is_a_row()
+            _check_every_range_of_every_input_is_read()
+
+    def test_a_range_written_out_for_its_first_port_only(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        real = os10_parse._range_ports
+
+        def first_only(header: str, runs, body: list[str]) -> list[str] | None:
+            ports = real(header, runs, body)
+            return None if ports is None else ports[:1]
+
+        monkeypatch.setattr(os10_parse, "_range_ports", first_only)
+        with pytest.raises(AssertionError):
+            _check_every_range_of_every_input_is_read()
+
+    def test_a_range_written_out_without_its_lines(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        real = os10_parse._blocks
+
+        def no_description(raw: str):
+            return [
+                (header, [line for line in body if "description" not in line])
+                for header, body in real(raw)
+            ]
+
+        monkeypatch.setattr(os10_parse, "_blocks", no_description)
+        with pytest.raises(AssertionError):
+            _check_every_range_of_every_input_is_read()
 
     def test_a_spaced_header_read_as_written(self, monkeypatch: pytest.MonkeyPatch) -> None:
         real = os10_parse._iface_name

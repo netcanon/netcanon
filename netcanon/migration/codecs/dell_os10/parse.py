@@ -40,7 +40,11 @@ they carry real password hashes), not inferred from another vendor:
   ``dropped_tier3_sections`` (:func:`_without_headers_of_no_one_interface`);
   up to 0.7.7 such a stanza was in no record and no row.  Every
   ``interface breakout`` line is one row between them, the label the
-  Tier-3 detector gives them.  Two of the ``interface range`` lines are
+  Tier-3 detector gives them.  An ``interface range`` of Ethernet ports
+  configures each port it names, and is written out first as a stanza
+  for each port (:func:`_ranges_written_out`); up to 0.8.1 it was taken
+  out with a row, and the ports it named, their VLANs and their LAG
+  were in no output.  Two of the ``interface range`` lines are
   written with a space in front, after a ``!``; such a header is read
   as one at column 0 (:func:`_range_header_at_column_0`).
 
@@ -137,6 +141,7 @@ from __future__ import annotations
 import ipaddress
 import logging
 import re
+from bisect import bisect_left
 from collections.abc import Callable
 
 from ..._tier3_detection import (
@@ -157,7 +162,7 @@ from ...canonical.intent import (
     CanonicalVlan,
     CanonicalVRRPGroup,
 )
-from ...limits import ticked
+from ...limits import charge, distinct, ticked
 from .._helpers import (
     Communities,
     TrunksByName,
@@ -653,10 +658,12 @@ def _range_header_at_column_0(raw: str) -> str:
     all: its stanza was in no record and no row.  Whether the switch
     reads the line as the header is not established (no Dell page
     says how a pasted line's indentation is taken); moved to column 0
-    it is a header that names no one interface, and its stanza is
-    taken out and said (:func:`_without_headers_of_no_one_interface`)
-    -- inside an open stanza too, which it then ends, where a range's
-    lines would otherwise have been read as that stanza's.  Only
+    it is a header -- inside an open stanza too, which it then ends,
+    where a range's lines would otherwise have been read as that
+    stanza's.  A range of Ethernet ports is then written out as a
+    stanza for each port (:func:`_ranges_written_out`), and any other
+    is taken out and said (:func:`_without_headers_of_no_one_interface`).
+    Only
     ``range`` is moved: an indented ``interface`` line is also a line
     of other contexts (``track <n>`` / ``interface <port>
     line-protocol``), which this parser does not read.
@@ -676,6 +683,214 @@ def _range_header_at_column_0(raw: str) -> str:
     return "".join(lines) if moved else raw
 
 
+#: One item of the list an ``interface range ethernet`` line names, its
+#: white space taken out: a port (``1/1/3``, a lane ``1/1/1:2``), or a
+#: run of ports from one to another (``1/1/1-1/1/12``,
+#: ``1/1/1:1-1/1/1:4``).  Each number is at most nine digits.
+_RANGE_ITEM_RE = re.compile(
+    r"^(\d{1,9})/(\d{1,9})/(\d{1,9})(?::(\d{1,9}))?"
+    r"(?:-(\d{1,9})/(\d{1,9})/(\d{1,9})(?::(\d{1,9}))?)?$"
+)
+
+#: The first words of a line that sets what ONE interface holds: an
+#: address, a VRRP group, a sub-interface's tag.  A range whose lines
+#: hold one is not written out port by port (:func:`_range_ports`).
+_ONE_INTERFACE_ONLY: tuple[tuple[str, ...], ...] = (
+    ("ip", "address"), ("ipv6", "address"), ("vrrp-group",), ("encapsulation",),
+)
+
+
+def _ethernet_runs(line: str) -> list[tuple[str, int, int]] | None:
+    """The runs of ports an ``interface range ethernet`` *line* names,
+    or ``None`` where the line is not one or an item of its list is not
+    read whole.
+
+    Each run is ``(prefix, first, last)``: the names ``<prefix><n>``
+    for each ``n`` from ``first`` to ``last``.  An item is one port or
+    lane, or a run in which only the last number changes and does not
+    go down (:data:`_RANGE_ITEM_RE`): ``1/1/1-1/1/12`` is the twelve
+    ports of slot 1/1, ``1/1/1:1-1/1/1:4`` the four lanes of port
+    1/1/1.  A run that changes another number (``1/1/1-1/2/4``) names
+    ports this reading does not know the order of, and the line is not
+    read.  The list is read with its white space taken out: Dell KB
+    000196765 types ``interface range ethernet 1/1/3, 1/1/14-1/1/15``,
+    and the committed inputs write ``ethernet1/1/13-1/1/14``.
+    """
+    words = line.split(None, 2)
+    if len(words) < 3 or words[0].lower() != "interface" or words[1].lower() != "range":
+        return None
+    items = "".join(words[2].split())
+    if items[:8].lower() != "ethernet":
+        return None
+    runs: list[tuple[str, int, int]] = []
+    for item in items[8:].split(","):
+        match = _RANGE_ITEM_RE.match(item)
+        if match is None:
+            return None
+        node, slot, port, lane, node_2, slot_2, port_2, lane_2 = (
+            None if n is None else int(n) for n in match.groups()
+        )
+        if node_2 is None:
+            if lane is None:
+                runs.append((f"ethernet{node}/{slot}/", port, port))
+            else:
+                runs.append((f"ethernet{node}/{slot}/{port}:", lane, lane))
+        elif (node, slot) != (node_2, slot_2) or (lane is None) != (lane_2 is None):
+            return None
+        elif lane is None and port <= port_2:
+            runs.append((f"ethernet{node}/{slot}/", port, port_2))
+        elif lane is not None and port == port_2 and lane <= lane_2:
+            runs.append((f"ethernet{node}/{slot}/{port}:", lane, lane_2))
+        else:
+            return None
+    return runs
+
+
+def _for_one_interface_only(line: str) -> bool:
+    """Whether *line* sets what one interface holds
+    (:data:`_ONE_INTERFACE_ONLY`)."""
+    words = tuple(line.lower().split())
+    return any(words[:len(first)] == first for first in _ONE_INTERFACE_ONLY)
+
+
+def _range_ports(header: str, runs: list[tuple[str, int, int]], body: list[str]) -> list[str] | None:
+    """The ports an ``interface range ethernet`` stanza whose list
+    reads as *runs* is written out for, each once (Dell: overlapping
+    ranges are merged); or ``None`` where a line of its *body* sets
+    what one interface holds (:func:`_for_one_interface_only`).
+
+    What is written is counted before it is made: the lines
+    (``copies``), then the different ports
+    (:func:`...limits.distinct`) -- ``ethernet1/1/1-1/1/999999999`` is
+    a billion ports in a few bytes, refused before one is written.
+
+    Raises:
+        LimitExceeded: The lines or the ports pass the limit in force.
+    """
+    if any(_for_one_interface_only(line) for line in body):
+        return None
+    said = " ".join(header.split())
+    charge(
+        "copies", sum(last - first + 1 for _, first, last in runs) * (len(body) + 1), said,
+        "lines of an interface range written out for each of its ports",
+    )
+    names = list(dict.fromkeys(
+        f"{prefix}{n}" for prefix, first, last in runs for n in range(first, last + 1)
+    ))
+    distinct("ports", names, said)
+    return names
+
+
+def _blocks(raw: str) -> list[tuple[str | None, list[str]]]:
+    """*raw* as ``(header, lines)`` blocks: a line in column 0 and the
+    lines after it up to the next one, each ending in a line break --
+    a stanza ends where the interface readers end one.  Lines before
+    the first line in column 0 are a block with no header."""
+    end = "\r\n" if "\r\n" in raw else "\n"
+    blocks: list[tuple[str | None, list[str]]] = [(None, [])]
+    for line in ticked(raw.splitlines(keepends=True)):
+        if not line.endswith(("\n", "\r")):
+            line += end
+        if line[:1].isspace():
+            blocks[-1][1].append(line)
+        else:
+            blocks.append((line, []))
+    return blocks
+
+
+def _own_port(header: str | None) -> str | None:
+    """The port a stanza's *header* names, as the interface readers name
+    it, in lower case; or ``None`` for a header that names no one
+    interface."""
+    if header is None or not one_interface_named(header):
+        return None
+    match = _IFACE_RE.match(header.rstrip("\r\n"))
+    return _iface_name(match).lower() if match else None
+
+
+def _ranges_written_out(raw: str) -> str:
+    """*raw* with each ``interface range ethernet`` stanza in column 0
+    written out port by port, so that each port it names reads every
+    line of it (:func:`_range_ports`).
+
+    Such a stanza configures every port it names with its lines (Dell:
+    "bulk configuration"), and a port named in no other stanza was in
+    no record: taken out with a row (up to 0.8.1), its VLANs and its
+    LAG were in no output.  A port's lines are kept in the order the
+    text applies them, in ONE stanza of the port: a range's lines go
+    at the end of the port's own stanza before the range, or at the
+    top of its first own stanza after it, or -- for a port with no
+    stanza of its own -- into one stanza written where the first range
+    that names it is.  So a port that a range names and a stanza of
+    its own configures is one record, as on the switch, where the two
+    applied in turn; written out beside it, it was two, and a target
+    wrote the port twice (OPNsense assigned it twice, FortiOS dropped
+    the second).  Not written out, and so still taken out with a row
+    (:func:`_without_headers_of_no_one_interface`): a range of
+    port-channels or VLANs (OS10 creates no interface by a range, so
+    such a stanza configures interfaces another stanza declares, which
+    this reading does not join), a list not read whole
+    (:func:`_ethernet_runs`), and a range whose lines set what one
+    interface holds.
+
+    Returns:
+        *raw* itself when it has no such stanza.
+    """
+    blocks = _blocks(raw)
+    ranges: dict[int, list[str]] = {}
+    for at, (header, body) in enumerate(ticked(blocks)):
+        runs = None if header is None else _ethernet_runs(header)
+        ports = None if runs is None else _range_ports(header or "", runs, body)
+        if ports is not None:
+            ranges[at] = ports
+    if not ranges:
+        return raw
+    own: dict[str, list[int]] = {}
+    for at, (header, _body) in enumerate(ticked(blocks)):
+        port = _own_port(header)
+        if port is not None and at not in ranges:
+            own.setdefault(port, []).append(at)
+    # Lines a range gives a port's own stanza: at its top, at its end.
+    top: dict[int, list[str]] = {}
+    tail: dict[int, list[str]] = {}
+    # A port no stanza of its own names: its lines, and the range whose
+    # place its stanza is written in.
+    made: dict[str, list[str]] = {}
+    made_at: dict[int, list[str]] = {}
+    for at, ports in ranges.items():
+        body = blocks[at][1]
+        for port in ticked(ports):
+            homes = own.get(port)
+            if homes:
+                # ``homes`` is in text order: the last own stanza
+                # before the range, found without a pass over them all
+                # (a port can have thousands, and so can its ranges).
+                before = bisect_left(homes, at)
+                if before:
+                    tail.setdefault(homes[before - 1], []).extend(body)
+                else:
+                    top.setdefault(homes[0], []).extend(body)
+            elif port in made:
+                made[port].extend(body)
+            else:
+                made[port] = list(body)
+                made_at.setdefault(at, []).append(port)
+    end = "\r\n" if "\r\n" in raw else "\n"
+    written: list[str] = []
+    for at, (header, body) in enumerate(ticked(blocks)):
+        if at in ranges:
+            for port in made_at.get(at, ()):
+                written.append(f"interface {port}{end}")
+                written.extend(made[port])
+            continue
+        if header is not None:
+            written.append(header)
+        written.extend(top.get(at, ()))
+        written.extend(body)
+        written.extend(tail.get(at, ()))
+    return "".join(written)
+
+
 def _without_headers_of_no_one_interface(raw: str) -> tuple[str, list[str]]:
     """*raw* without each ``interface`` stanza whose header names no
     ONE interface, and the rows of ``dropped_tier3_sections`` that say
@@ -684,8 +899,10 @@ def _without_headers_of_no_one_interface(raw: str) -> tuple[str, list[str]]:
     ``interface range ethernet1/1/1-1/1/12`` configures every port it
     names (Dell KB 000196765 types ``interface range ethernet
     1/1/14-1/1/15`` and ``interface range ethernet 1/1/3,
-    1/1/14-1/1/15``), and ``interface breakout 1/1/49 map 10g-4x``
-    splits a port; neither names an interface a record can be made
+    1/1/14-1/1/15``), and is written out first as a stanza for each
+    port (:func:`_ranges_written_out`); one that is not written out
+    is said here.  ``interface breakout 1/1/49 map 10g-4x`` splits a
+    port.  Neither header names an interface a record can be made
     for, and nor does a range or a list where a name goes, or words
     that are no one name (:func:`.._helpers.one_interface_named`).
     Each such stanza is taken out before any reader sees it, its
@@ -700,7 +917,9 @@ def _without_headers_of_no_one_interface(raw: str) -> tuple[str, list[str]]:
         ``(text, rows)``: *raw* itself and no row when it has no such
         stanza.
     """
-    raw, headers = without_stanzas_of_no_one_interface(_range_header_at_column_0(raw))
+    raw, headers = without_stanzas_of_no_one_interface(
+        _ranges_written_out(_range_header_at_column_0(raw))
+    )
     breakout = [header for header in headers if header.split()[1].lower() == "breakout"]
     rows = keyword_stanza_rows(header for header in headers if header not in breakout)
     if breakout:

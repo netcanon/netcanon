@@ -48,6 +48,30 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An OS10 `interface range` of Ethernet ports is read as each port
+  it names.**  OS10 configures every port of an `interface range`
+  stanza with its lines (Dell: "bulk configuration"), and the parser
+  took every such stanza out with a row: a port named only by a range
+  was in no output, nor were its VLANs or its LAG, and the job listed
+  the range's header and no port of it -- on the committed DellGEOS
+  and Azure Local inputs, 62 ports.  Each port a range of Ethernet
+  ports names is now read with every line of the stanza, from the
+  list as Dell's KB types it (`interface range ethernet 1/1/3,
+  1/1/14-1/1/15`) and as the switch prints it, lanes included; a port
+  the list names twice is one port, as Dell merges overlapping
+  ranges; and a port that a range names and a stanza of its own
+  configures is one interface with the lines of both, in the order
+  the text has them.  What a range is written out as is counted
+  before it is made, its lines (`copies`) and its ports (`ports`): a
+  range of a billion ports, 85 bytes, is refused at once.  Still
+  listed and not read, as before: a range of port channels or VLANs
+  (OS10 makes no interface by a range, and this reading does not join
+  such a stanza to the stanza that declares the interface), a range
+  whose list is not read whole (a run that changes more than the last
+  number, or counts down), and a range whose lines set what one
+  interface holds (an address, a VRRP group, an `encapsulation`).
+  See `docs/vendors/dell_os10.md` "Port naming".
+
 - **A device's SNMP communities reach the output, each with its
   access, and a community the source restricts is left out and said.**
   The canonical tree held one community string, and each parser kept
