@@ -403,8 +403,11 @@ where its stanza would be and a warning of the job:
   on the switch -- as it was up to 0.7.7, from every grammar, since
   the parsers put the address on the VLAN.  Its VLAN's stanza is still
   written, with its ports and without that address; a pool it served
-  and a route out of it each have a review line of their own.  The job
-  stays `completed`: nothing of it was in force.  One that holds
+  and a route out of it each have a review line of their own.  The
+  review line holds the job `partial`, from every source codec (a test
+  sends one from each).  An IOS XR `BVI` is not read as a VLAN
+  interface: it is written under its own name with `disable`, and the
+  job is held for the name.  One that holds
   nothing is written as its VLAN, and nothing more is said.  A Junos
   `irb.<id>` that is disabled is left out the same way: its parser
   keeps a disabled unit as an interface, and read by its name, its

@@ -83,6 +83,22 @@ timestamp if your timezone matters for an audit.
   whose script changes directory in any entry but its last, outside a
   subshell begun on that line.
 
+- **A shut VLAN interface does not arrive up on AOS-S, and the 0.8.0
+  notes were wrong to say it did.**  Their known limitation was written
+  before the AOS-S renderer began, in the same release, to leave such
+  an interface out under a `; review:` line where its stanza would be,
+  and nobody took the limitation out.  The review line holds the job
+  `partial`; the AOS-S vendor page said the job stayed `completed`, and
+  now says what it does.  A test now sends a shut VLAN interface that
+  holds an address from every public source codec onto AOS-S, through
+  the plan path, and reads the output as text and with the AOS-S
+  parser: the address is on no line but the review line, no interface
+  or VLAN of the parsed output holds it, and the job is not
+  `completed`.  A new source codec fails it until it has a text there.
+  An IOS XR `BVI` is apart: its classifier reads no `BVI` name, so the
+  interface is written under its own name with `disable`, and the job
+  is held for the name (`untranslated_ports`).
+
 ## [0.8.1] - 2026-11-24
 
 ### Security
@@ -4669,7 +4685,8 @@ timestamp if your timezone matters for an audit.
   output parsed again, and the two were wrong together.  The
   AOS-CX -> AOS-S expectation's "a shut SVI comes back up" was the
   same misreading: none of the sixteen is shut.  A VLAN interface
-  that IS shut still arrives up on AOS-S (Known limitations).
+  that IS shut still arrives up on AOS-S (Known limitations).  (It
+  did not by the time 0.8.0 shipped: see `[Unreleased]`, Fixed.)
 
 - **FortiOS wrote no address for an interface that has a virtual
   gateway.**  Junos `address X/M virtual-gateway-address Y`, AOS-CX
@@ -8318,7 +8335,9 @@ timestamp if your timezone matters for an audit.
   AOS-CX `interface vlan N` that says `shutdown` (or another
   vendor's shut SVI) is written as the VLAN's address, live, in a
   job that says `completed`.  Read the source for shut VLAN
-  interfaces before you load the output.
+  interfaces before you load the output.  (Not so by the time 0.8.0
+  shipped: such an interface is left out under a review line, which
+  holds the job.  See `[Unreleased]`, Fixed.)
 - **An MTU is converted only where the codec reads the interface's
   name.**  A name its classifier does not read -- a Junos `reth0` or
   channelised `xe-0/0/6:2`, a wildcard `interface-range` member, an
