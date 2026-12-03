@@ -55,6 +55,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -74,7 +75,7 @@ from netcanon.migration.codecs._helpers import (
 )
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.migration.fixture_dirs import DIR_TO_CODEC_NAME
-from netcanon.services.migration_pipeline import run_plan_with_overrides
+from netcanon.services.migration_pipeline import run_plan_with_checked_names, run_plan_with_overrides
 from tests.unit.migration.test_a_vlan_left_out_stays_out import WRITES_A_TRUNKS_VLANS
 
 pytestmark = pytest.mark.unit
@@ -262,8 +263,10 @@ def _native_meant(source: str, says: str) -> int | None:
 #: not yet write the nearest thing they have.  OS10 has no word for
 #: it, its ids end at 4093, and a VLAN must exist before a port is put
 #: in it; the renderer writes `1-4094` under a review line that says
-#: so (`test_os10_says_so_beside_every_vlan`).  The change that makes
-#: OS10 write the VLANs it declares takes it out of here.
+#: so (`test_os10_says_so_beside_every_vlan`), and the job restates the
+#: line and is `partial` (`test_the_job_says_what_a_target_cannot`).
+#: The change that makes OS10 write the VLANs it declares takes it out
+#: of here.
 CANNOT_BE_TOLD_ALL = frozenset({"dell_os10"})
 
 #: What the text reader below gives for the form that gap takes.
@@ -271,11 +274,13 @@ _IDS_OS10_HAS_NOT = "ids OS10 does not have"
 
 #: KNOWN GAP, pinned, and not this module's subject.  AOS-S has no
 #: name for a port of these sources (`Ethernet1/1`, `1/1/1`,
-#: `ethernet1/1/1`): the name is left as it was, and the AOS-S renderer
-#: then writes NO membership for the port, tagged or untagged, in a job
-#: that warns about the name and says `completed`.  Measured below, so
-#: that these cells are not skipped in silence; the change that mends
-#: it takes the sources out of here.
+#: `ethernet1/1/1`) with no device declared: the AOS-S renderer writes
+#: NO membership for the port, tagged or untagged.  The job lists the
+#: name (`unresolved_ports`) and is `partial` on the path every plan
+#: endpoint takes (`test_the_job_says_what_a_target_cannot`); the bare
+#: pipeline stage this module's `_job` calls says `completed`.
+#: Measured below, so that these cells are not skipped in silence; the
+#: change that mends it takes the sources out of here.
 AOSS_WRITES_NO_PORT_OF = frozenset({"aruba_aoscx", "cisco_nxos", "dell_os10"})
 
 # ---------------------------------------------------------------------------
@@ -637,6 +642,104 @@ def test_the_aoss_port_name_gap_is_as_pinned() -> None:
         if "tagged " not in _job(source, "nothing", "aruba_aoss").rendered:    # matches `untagged ` as well
             measured.add(source)
     assert measured == AOSS_WRITES_NO_PORT_OF
+
+
+# ---------------------------------------------------------------------------
+# Where a target cannot say it, the JOB says so too
+# ---------------------------------------------------------------------------
+#
+# A line in the output is read by whoever reads the output.  A job that
+# says `completed` is read by everyone else, and is clicked through.
+# Each gap above is therefore held to the job as well, on the path every
+# plan endpoint takes (`run_translation` -> `run_plan_with_checked_names`):
+# the job is `partial`, and says each trunk as data -- the review line
+# restated as a warning of the job, or the port's name among
+# `unresolved_ports`.  The checks read the output's text and the job's
+# fields, and are each handed the job with its defect.
+
+#: The words that open the review line a target writes where it cannot
+#: say what the source's trunk said, by target.
+_CANNOT_SAY = {
+    "dell_os10": "! review: the source trunk allows every VLAN;",
+    "aruba_aoscx": "! review: the source trunk allows no VLAN",
+}
+
+
+def _cells_a_target_cannot_say() -> list[tuple[str, str, str]]:
+    """(source, says, target) of every cell above that a target cannot
+    write as the source said it."""
+    cells = [(source, says, "dell_os10") for source, says in SOURCES if _means(source, says) == ALL]
+    cells += [(source, says, "aruba_aoscx") for source, says in SOURCES if _means(source, says) == NONE]
+    cells += [(source, says, "aruba_aoss") for source, says in SOURCES if source in AOSS_WRITES_NO_PORT_OF]
+    return sorted(cells)
+
+
+def _checked_job(source: str, says: str, target: str):
+    return run_plan_with_checked_names(
+        get_codec(source), get_codec(target), SOURCES[(source, says)], port_rename_map={},
+    )
+
+
+def _unsaid(job, source: str, says: str, target: str) -> list[str]:
+    """What *job* leaves unsaid of a trunk its target cannot write, as
+    complaints; ``[]`` when it says all of it."""
+    problems: list[str] = []
+    if job.status.value == "completed":
+        problems.append("the job says completed")
+    if target in _CANNOT_SAY:
+        stanzas = [
+            stanza for stanza in _stanzas(job.rendered)
+            if any(line.startswith(_CANNOT_SAY[target]) for line in stanza)
+        ]
+        if len(stanzas) != 1:
+            return [*problems, f"{len(stanzas)} stanzas hold the review line"]
+        (stanza,) = stanzas
+        words = next(line for line in stanza if line.startswith(_CANNOT_SAY[target])).removeprefix("! review: ")
+        if f"Review: {stanza[0]} -- {words}." not in job.warnings:
+            problems.append(f"no warning of the job restates the review line of {stanza[0]}")
+        return problems
+    # AOS-S: each port of the source that no line of the output names
+    # is a name the job lists.
+    ports = [i.name for i in get_codec(source).parse(SOURCES[(source, says)]).interfaces if i.switchport_mode]
+    written = re.findall(r"\S+", job.rendered)
+    for port in ports:
+        if port not in written and port not in (job.unresolved_ports or []):
+            problems.append(f"{port} is on no line of the output and the job does not list it")
+    return problems
+
+
+@pytest.mark.parametrize("source,says,target", _cells_a_target_cannot_say())
+def test_the_job_says_what_a_target_cannot(source: str, says: str, target: str) -> None:
+    assert _unsaid(_checked_job(source, says, target), source, says, target) == []
+
+
+@pytest.mark.parametrize(
+    "source,says,target",
+    [("cisco_iosxe_cli", "nothing", "dell_os10"), ("cisco_nxos", "none", "aruba_aoscx"),
+     ("cisco_nxos", "all", "aruba_aoss"), ("dell_os10", "nothing", "aruba_aoss")],
+)
+def test_each_check_fails_on_the_defect(source: str, says: str, target: str) -> None:
+    """The job as it would be with nothing said: no warning of the line,
+    no name listed, and `completed`."""
+    job = _checked_job(source, says, target)
+    defect = SimpleNamespace(
+        rendered=job.rendered,
+        warnings=[w for w in job.warnings if not w.startswith("Review: ")],
+        unresolved_ports=[],
+        status=SimpleNamespace(value="completed"),
+    )
+    problems = _unsaid(defect, source, says, target)
+    assert "the job says completed" in problems
+    if target in _CANNOT_SAY:
+        assert any(p.startswith("no warning of the job restates") for p in problems), problems
+    else:
+        assert any("the job does not list it" in p for p in problems), problems
+
+
+def test_the_cells_are_the_gaps() -> None:
+    """Each kind of cell is there, so a change to the tables above that
+    emptied one kind is seen here."""
+    assert {target for _, _, target in _cells_a_target_cannot_say()} == {"dell_os10", "aruba_aoscx", "aruba_aoss"}
 
 
 # ---------------------------------------------------------------------------

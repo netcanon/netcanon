@@ -510,6 +510,7 @@ Cisco or Arista trunk that states no list, an AOS-CX `vlan trunk
 allowed all`, a Junos `vlan members all` — is written `switchport
 trunk allowed vlan 1-4094`, as it always was, under a `! review:`
 line that says so: replace the range with the VLANs the switch has.
+A warning of the job restates the line, and the job is `partial`.
 A list that is NOT every VLAN is written as it stands, with no such
 line, though it can have the same faults: `2-4094` names an id OS10
 does not have, and any list can name a VLAN the output does not

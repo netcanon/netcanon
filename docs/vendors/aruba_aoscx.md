@@ -410,8 +410,10 @@ translate it again from `show running-config` as the switch prints it.
   members, an OS10 trunk with no tagged VLAN and no access VLAN)
   neither `vlan trunk`
   line is written, and a `! review:` line in the stanza says what the
-  source said and names its native VLAN.  The job does not report it:
-  list the VLANs the port is to carry, or shut it down.  What IS
+  source said and names its native VLAN.  A warning of the job
+  restates the line, and the job is `partial` (up to 0.7.7 it could
+  say `completed`): list the VLANs the port is to carry, or shut it
+  down.  What IS
   written is a switched port (`no routing`) with no `vlan` line,
   which is taken here to be an access port in VLAN 1 by the switch's
   default — one untagged VLAN, on a port that is up, where the source

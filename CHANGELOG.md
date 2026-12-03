@@ -225,6 +225,18 @@ timestamp if your timezone matters for an audit.
   default.  Guarded by
   `tests/unit/migration/codecs/mikrotik_routeros/test_dhcp_server.py`.
 
+- **A trunk a target cannot be told holds the job, and the notes were
+  wrong to say it did not.**  Two known limitations, OS10's "every
+  VLAN" and AOS-CX's "no VLAN", said the job does not report such a
+  trunk, and so did the AOS-CX vendor page.  Since 0.8.0 the review
+  line each writes is restated as a warning of the job, and the job
+  is `partial`.  They now say so.  A test sends every such trunk
+  through the path the plan endpoints take, and also each port that
+  AOS-S, with no device declared, has no name for and writes on no
+  line.  The job must be `partial` and must say each one: the review
+  line as a warning, or the port's name in `unresolved_ports`.  Each
+  check is also handed the job with nothing said, and fails.
+
 ## [0.8.1] - 2026-11-24
 
 ### Security
@@ -8649,7 +8661,8 @@ timestamp if your timezone matters for an audit.
   says so — and for more trunks than before, since a Cisco, Arista or
   AOS-CX trunk that states no list is every VLAN (28 trunks of the
   committed captures, where it was 5).  The line has to be replaced
-  with the VLANs the switch has.  The job does not report it.  Pinned
+  with the VLANs the switch has.  Since 0.8.0 a warning of the job
+  restates the line, and the job is `partial`.  Pinned
   by a test, and not mended yet.  A list that is NOT every VLAN is
   written as it stands with no such line, and can have the same two
   faults: `2-4094` names an id OS10 does not have, and a list can
@@ -8662,7 +8675,8 @@ timestamp if your timezone matters for an audit.
   has no AOS-CX form.  Neither `vlan trunk` line is written, and a
   `! review:` line in the stanza says what the source said and names
   its native VLAN: list the VLANs the port is to carry, or shut it
-  down.  The job does not report it.  What IS written is a switched
+  down.  Since 0.8.0 a warning of the job restates the line, and the
+  job is `partial`.  What IS written is a switched
   port (`no routing`) with no `vlan` line.  That is taken here to be
   an access port in VLAN 1, by the platform's default — one untagged
   VLAN more than the source's none, on a port that is up — but that
