@@ -1179,13 +1179,17 @@ class CanonicalIntent(BaseModel):
             AOS-S or IOS-XE line in column 0 that no reader takes,
             each RouterOS menu that no handler reads, each FortiOS
             ``config`` block at the top that no reader takes, each
-            VyOS node in the top two levels that no reader takes);
+            VyOS node in the top two levels that no reader takes,
+            each Junos statement, at the top or in an applied group,
+            that no reader takes, by its path);
             the codec's
             ``parse()`` (the VyOS parser itself) puts a
-            parser's rows after the detector's.  The row that counts
+            parser's rows after the detector's -- the Junos codec,
+            each once.  The row that counts
             lines of no command the parser knows, FortiOS
-            statements in no config block or VyOS lines in no
-            configuration node, is no sign that the text was a
+            statements in no config block, VyOS lines in no
+            configuration node or Junos lines in no hierarchy level,
+            is no sign that the text was a
             config, and is told apart with ``is_no_command_row``.
         source_vendor: ``vendor_id`` of the codec that produced this
             tree (metadata, populated by parse).

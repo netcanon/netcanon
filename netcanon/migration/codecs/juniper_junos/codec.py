@@ -542,11 +542,14 @@ class JunosCodec(CodecBase):
         # a hierarchical config it found nothing, and the list of what
         # was not translated was empty for a firewall's whole policy.
         # That text is also without the lines of a deactivated
-        # statement, which has its row already.
-        intent.dropped_tier3_sections = [
+        # statement, which has its row already.  The parser's rows
+        # name every other level no reader takes; one of them is the
+        # detector's row where an applied group gives such a section
+        # and the top of the text does as well: one row each.
+        intent.dropped_tier3_sections = list(dict.fromkeys([
             *intent.dropped_tier3_sections,
             *detect_tier3_sections_junos(as_read),
-        ]
+        ]))
         return intent
 
     def render(self, tree: Any) -> str:

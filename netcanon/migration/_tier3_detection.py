@@ -19,7 +19,8 @@ itself -- the IOS-XE CLI and IOS XR parsers for a stanza a keyword
 opens, the OPNsense parser for a DHCP pool with no interface -- and
 its codec's ``parse()`` puts those rows after the detector's.  The
 VyOS parser calls its detector itself, on the curly-brace text a
-``set`` form is converted to, and puts its own rows after.)
+``set`` form is converted to, and puts its own rows after.  The Junos
+codec puts its parser's rows ahead of the detector's.)
 
 Public functions:
     * :func:`detect_tier3_sections_iosxe_cli` — IOS-XE / Arista CLI shape
@@ -73,6 +74,13 @@ Public functions:
       :func:`is_no_command_row` knows as well);
       :func:`is_a_vyos_section_line` asks one line what
       :func:`detect_tier3_sections_vyos` asks a text.
+    * :func:`unread_level_rows` — the rows for the Junos statements
+      that no reader of its parser takes, each ``set`` and the path of
+      its hierarchy level, and the row that counts the lines in no
+      hierarchy level the parser knows (:func:`no_level_row`, which
+      :func:`is_no_command_row` knows as well);
+      :func:`junos_section_row` asks one ``set`` line what
+      :func:`detect_tier3_sections_junos` asks a text.
 
 Each returns a list of section labels like::
 
@@ -226,9 +234,12 @@ _FORTIOS_TIER3_HEADERS: tuple[re.Pattern[str], ...] = (
 )
 
 # Junos set-form shape — `set firewall ...`, `set security policies ...`,
-# `set policy-options ...`, `set class-of-service ...`.  Excludes
-# `set interfaces`, `set vlans`, `set system`, `set routing-instances`,
-# `set protocols`, etc. which the Junos parser DOES consume.
+# `set policy-options ...`, `set class-of-service ...`.  These name a
+# FAMILY of statements; the parser gives a row of its own to every other
+# hierarchy level that no reader takes (`unread_level_rows`: `set
+# protocols bgp`, `set system services ssh`), and none to a statement one
+# of these takes (`junos_section_row`) at the top of the text, where this
+# detector finds it.
 _JUNOS_TIER3_HEADERS: tuple[re.Pattern[str], ...] = (
     re.compile(
         r"^set firewall(?:[^\S\n]+family[^\S\n]+\S+)?[^\S\n]+filter[^\S\n]+\S+",
@@ -476,6 +487,48 @@ def detect_tier3_sections_junos(raw: str) -> list[str]:
     return _detect_regex(raw, _JUNOS_TIER3_HEADERS)
 
 
+def junos_section_row(line: str) -> str:
+    """The row :func:`detect_tier3_sections_junos` gives the one line
+    *line* (``set security policies``, ``set firewall filter <name>``),
+    or an empty string when none of its patterns takes the line: what
+    the Junos parser asks of a statement no reader of it takes, which
+    then has that row and no other."""
+    for pattern in _JUNOS_TIER3_HEADERS:
+        match = pattern.match(line)
+        if match is not None:
+            return _shown_label(match.group().strip())
+    return ""
+
+
+def unread_level_rows(
+    labels: Iterable[str], *, in_no_level: int, first_in_no_level: int,
+) -> list[str]:
+    """The rows of ``dropped_tier3_sections`` for the Junos statements
+    that no reader of the parser takes (``juniper_junos.parse.read_intent``),
+    each given as its *labels* row: ``set`` and the path of its
+    hierarchy level down to the first word no reader takes (``set
+    protocols bgp``, ``set system services ssh``), never the name or
+    the value after it; or, for a statement one of the detector's
+    patterns takes, that pattern's row (:func:`junos_section_row`) --
+    what a group the config applies gives such a level, which the
+    detector, reading the text, does not see under ``set groups``.
+    And the row for the *in_no_level* lines the parser reads as in no
+    hierarchy level it knows, the first of them line
+    *first_in_no_level* of the text as it was given.
+
+    One row a label however often it comes, each cut after a word that
+    names a secret as every row is; past :data:`LEFT_OUT_ROWS_SHOWN`
+    one counts the rest.  The lines in no level are counted in one row
+    with nothing of their text (:func:`no_level_row`), which is no sign
+    that the text was a config.  Not reached: a statement under a level
+    a reader takes that the reader does not take.
+    """
+    return _unread_rows(
+        labels, _JUNOS_TIER3_HEADERS, "hierarchy levels", no_level_row,
+        in_none=in_no_level, first_in_none=first_in_no_level,
+    )
+
+
 def detect_tier3_sections_nxos(raw: str) -> list[str]:
     """Detect Tier-3 stanza headers in Cisco NX-OS CLI text."""
     return _detect_regex(raw, _NXOS_TIER3_HEADERS)
@@ -546,17 +599,35 @@ def no_node_row(count: int, first: int) -> str:
     )
 
 
+def no_level_row(count: int, first: int) -> str:
+    """The row that counts the *count* lines of a Junos text that are in
+    no hierarchy level its parser knows -- a line that is no statement
+    (no ``set``, ``deactivate`` or ``activate``), or a statement whose
+    first word the parser does not know as a top-level statement -- the
+    first of them line *first* of the text as it was given.
+    :func:`no_command_row` for a text made of statements: it shows none
+    of their text either, and is no sign that the text was a config
+    (:func:`is_no_command_row`)."""
+    if count == 1:
+        return f"a line in no hierarchy level this parser knows (line {first})"
+    return (
+        f"{count} lines in no hierarchy level this parser knows "
+        f"(the first is line {first})"
+    )
+
+
 _NO_COMMAND_ROW = re.compile(
     r"(?:(?:a line|[1-9][0-9]* lines) in column 0 that begins? with no command"
     r"|(?:a statement|[1-9][0-9]* statements) in no config block"
-    r"|(?:a line|[1-9][0-9]* lines) in no configuration node)"
+    r"|(?:a line|[1-9][0-9]* lines) in no configuration node"
+    r"|(?:a line|[1-9][0-9]* lines) in no hierarchy level)"
     r" this parser knows \((?:the first is )?line [1-9][0-9]*\)\Z"
 )
 
 
 def is_no_command_row(label: str) -> bool:
     """Whether *label* is a row made by :func:`no_command_row`,
-    :func:`no_block_row` or :func:`no_node_row`.
+    :func:`no_block_row`, :func:`no_node_row` or :func:`no_level_row`.
 
     A reader of ``dropped_tier3_sections`` that takes a row for a sign
     that the parser recognised something has to ask this, as it asks
@@ -852,20 +923,22 @@ def _unread_rows(
     """The rows for the parts of a text that no reader takes, each one
     of *labels* (:func:`unread_menu_rows`, :func:`unread_block_rows`):
     a label one of the detector's *patterns* takes is that pattern's
-    row, any other the label cut after a word that names a secret; one
-    row a label, and past :data:`LEFT_OUT_ROWS_SHOWN` one row that
-    counts the rest (*noun* says what they are); then the row
-    *counted* makes of the *in_none* lines or statements read as none
-    of them, the first of them line *first_in_none*."""
+    row, any other the label; each cut after a word that names a
+    secret, as the detector cuts its own (:func:`_detect_regex`), so
+    that a row the detector also gives is the same row; one row a
+    label, and past :data:`LEFT_OUT_ROWS_SHOWN` one row that counts the
+    rest (*noun* says what they are); then the row *counted* makes of
+    the *in_none* lines or statements read as none of them, the first
+    of them line *first_in_none*."""
     rows: dict[str, None] = {}
     for label in ticked(labels):
         named = ""
         for pattern in patterns:
             match = pattern.match(label)
             if match is not None:
-                named = match.group()
+                named = match.group().strip()
                 break
-        rows[named or _shown_label(label)] = None
+        rows[_shown_label(named or label)] = None
     shown = list(rows)
     if len(shown) > LEFT_OUT_ROWS_SHOWN:
         unlisted = len(shown) - LEFT_OUT_ROWS_SHOWN

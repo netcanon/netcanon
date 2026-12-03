@@ -248,6 +248,27 @@ Canonical mapping:
 - **Routing protocols** — BGP / OSPF / IS-IS / MPLS / LDP stanzas
   (informational only)
 - **PKI / crypto material**
+- **Everything else no reader takes** — each statement, at the top
+  or in a group applied there, that the parser does not read is a
+  row of the banner: `set` and its path down to the first word no
+  reader takes, never a name or a value under it — `set system
+  services ssh`, `set system root-authentication`, `set system
+  syslog file`, `set system login class`, `set chassis
+  aggregated-devices`, `set protocols lldp`, `set routing-options
+  autonomous-system`, `set snmp view`, `set poe interface`.  A group
+  that is not applied gives none.  A line in no hierarchy level
+  this parser knows (a line that is no statement, or a statement
+  whose first word is no top-level statement) is counted in one row
+  that shows none of its text, numbered as the text that was given
+  numbers it.  What a level the parser reads holds that its reader
+  does not take (`storm-control` under a port's unit) has no row,
+  nor has a `delete` line or a group applied below the top.  ⚠️ A
+  Junos to Junos job that moves no name writes an applied group's
+  body as it was, the statements no reader takes included, and they
+  still have their rows: on that path the banner over-reports.
+  Until 2026-12-03 only the detector's kinds (firewall filters,
+  security, three kinds of policy option, class of service) had a
+  row, and only at the top of the text.
 
 ## Real-world fixtures we've validated against
 

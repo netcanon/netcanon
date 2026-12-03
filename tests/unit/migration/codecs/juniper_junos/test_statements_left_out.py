@@ -25,6 +25,7 @@ import pytest
 from netcanon.migration._tier3_detection import (
     LEFT_OUT_ROWS_SHOWN,
     is_left_out_row,
+    is_no_command_row,
     left_out_row,
     left_out_rows,
 )
@@ -507,12 +508,15 @@ def test_a_left_out_row_is_told_apart() -> None:
 def test_no_config_is_not_completed(text: str) -> None:
     """The parser names a deactivated path whether or not any handler
     would have read a line under it, and one such row said the text
-    had been recognised: ``completed``, with nothing in it."""
+    had been recognised: ``completed``, with nothing in it.  (``hello
+    world`` is counted in a row of its own, which is no sign either.)"""
     job = _plan(text)
     assert job.status.value == "partial"
     assert job.error is not None and job.error.startswith("No source constructs were recognized")
     assert "statements the source held and did not run" in job.error
-    assert len(job.dropped_tier3_sections) == 1 and is_left_out_row(job.dropped_tier3_sections[0])
+    named = [row for row in job.dropped_tier3_sections if not is_no_command_row(row)]
+    assert len(named) == 1 and is_left_out_row(named[0])
+    assert len(job.dropped_tier3_sections) == 1 + text.startswith("hello")
 
 
 def test_nor_is_all_of_it_deactivated() -> None:

@@ -171,6 +171,38 @@ timestamp if your timezone matters for an audit.
   `interfaces ethernet` node) has no row, and the detector still
   names `qos policy` by its word, `policy`.
 
+- **A Junos statement that nothing reads is said, and so is a line in
+  no hierarchy level.**  The parser reads a handful of hierarchy
+  levels (the interfaces, VLANs and routing instances, the host name,
+  time zone, domain and name servers, users, NTP, syslog hosts, the
+  DHCP pools, static routes, SNMP and the VXLAN switch options), and
+  the detector gave a row to firewall filters, a few security levels,
+  three kinds of policy option and class of service.  Every other
+  statement was in no output and no row -- the routing protocols,
+  SSH, the root password, syslog files, login classes, the chassis,
+  SNMP views and the rest of SNMPv3, PoE -- in jobs that said
+  `completed`; a statement of an applied group was in no row even
+  where the detector names its kind; and a line in no hierarchy level
+  was dropped with nothing said.  Each such statement is now a row of
+  the Tier-3 banner, `set` and its path down to the first word no
+  reader takes (`set system services ssh`, `set protocols bgp`),
+  never a name or a value.  A statement of an applied group is a row
+  as the same statement at the top would be; a group that is not
+  applied is not in force, and gives none.  A line that is no
+  statement, or a statement whose first word is no top-level
+  statement of Juniper's table or of the committed Junos inputs, is
+  counted in one row that shows none of its text, numbered as the
+  text that was given numbers it (a hierarchical text by the line a
+  statement's own words begin on), and is no sign that the text was a
+  config.  The committed Junos inputs give rows for levels that had
+  none.  Not reached: what a level the parser reads holds that its
+  reader does not take (`storm-control` under a port's unit) has no
+  row; a `delete` line is not read at all, nor is a group applied
+  below the top.  Known limitation: a job onto Junos that moves no
+  name writes an applied group's body as it was, the statements no
+  reader takes included, and still has their rows -- they say what
+  the source held that no reader took, and over-report there.
+
 - **AOS-CX keeps the VLANs of a port under a name it cannot read.**
   As a target, AOS-CX wrote a port's `vlan access` / `vlan trunk`
   lines only where the port's name read as an AOS-CX port or LAG.  A

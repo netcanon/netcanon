@@ -1,0 +1,931 @@
+"""A Junos statement that no reader takes is a row, and so is a line in
+no hierarchy level.
+
+The Junos parser reads a set form (a hierarchical text is converted to
+one first) a statement at a time, and its readers take a handful of
+hierarchy levels: the interfaces, the VLANs, the routing instances, the
+host name, the time zone, the domain and name servers, the users, NTP,
+syslog hosts, the DHCP pools, the static routes, SNMP and the VXLAN
+switch options.  The Tier-3 detector gave a row to firewall filters, a
+few security levels, three kinds of policy option and class of
+service.  Every other statement was in no output and no row -- the
+routing protocols, SSH, the root password, syslog files, login classes,
+the chassis, SNMP views, the rest of SNMPv3, PoE, storm control -- in
+jobs that said ``completed``; a statement of an applied group was in no
+row even where the detector names its kind; and a line in no hierarchy
+level was dropped with nothing said.
+
+Now each such statement is a row (``_tier3_detection.unread_level_rows``):
+``set`` and its path down to the first word no reader takes (``set
+system services ssh``), with the next word for a level no reader takes
+at all (``set protocols bgp``), never a name or a value.  A statement of
+an applied group is a row as the same statement at the top would be.
+The lines in no hierarchy level -- a line that is no statement, or a
+statement whose first word is no top-level statement the parser knows --
+are counted in one row that shows none of their text, numbered as the
+text that was given numbers its lines.
+
+The check reads the text with a list of the paths the readers take,
+the top-level words and what the detector's patterns take, all typed
+here, and holds the rows to it: each statement that list does not read
+is said by a row, each row says such a statement, and the lines in no
+level are counted.  Then it takes every line a row names out of the
+text and asks the parser again: the tree is the same tree, so no row
+names a statement that is read.  And each path the list says is read
+has a statement here that moves the tree.  The check is handed the
+parser with the rows taken out, with a row for a path that is read, with
+a read path taken off the parser's list, with every word at the top
+taken for a top-level statement and with the lines in no level left
+uncounted, and has to fail.
+
+Not reached: a statement under a level a reader takes that the reader
+then does not take (``set interfaces ge-0/0/0 unit 0 family
+ethernet-switching storm-control ...``); a ``delete`` line, which the
+parser does not read at all (pinned below); a group applied below the
+top (``set interfaces apply-groups ...``); and a job onto Junos with no
+name moved, which writes an applied group's body as it was and still
+has its rows (pinned below).
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+import pytest
+
+from netcanon.migration._tier3_detection import (
+    LEFT_OUT_ROWS_SHOWN,
+    detect_tier3_sections_junos,
+    is_left_out_row,
+    is_no_command_row,
+)
+from netcanon.migration.codecs.juniper_junos import parse as jp
+from netcanon.migration.codecs.registry import get_codec
+from netcanon.models.migration import MigrationJobStatus
+from netcanon.services.migration_pipeline import run_plan_with_checked_names
+from tests.unit.migration.test_vlan_members_reach_the_output import CAPTURES
+
+pytestmark = pytest.mark.unit
+
+#: The paths of the statements a reader of the parser takes, with all
+#: that is under them, typed from ``_dispatch_set`` and the handlers it
+#: calls (``version`` from ``_extract_version``; ``groups`` and
+#: ``apply-groups`` from ``read_intent``).
+READ = frozenset({
+    ("version",),
+    ("groups",),
+    ("apply-groups",),
+    ("interfaces",),
+    ("vlans",),
+    ("routing-instances",),
+    ("system", "host-name"),
+    ("system", "time-zone"),
+    ("system", "domain-name"),
+    ("system", "name-server"),
+    ("system", "services", "dhcp-local-server"),
+    ("system", "services", "dhcp"),
+    ("system", "ntp", "server"),
+    ("system", "syslog", "host"),
+    ("system", "syslog", "routing-instance"),
+    ("system", "login", "user"),
+    ("access", "address-assignment", "pool"),
+    ("routing-options", "static", "route"),
+    ("routing-options", "static", "defaults"),
+    ("routing-options", "rib"),
+    ("snmp", "community"),
+    ("snmp", "location"),
+    ("snmp", "contact"),
+    ("snmp", "trap-group"),
+    ("snmp", "v3", "usm", "local-engine"),
+    ("snmp", "v3", "vacm", "security-to-group"),
+    ("switch-options", "vtep-source-interface"),
+    ("switch-options", "vxlan-port"),
+})
+
+#: The levels a reader takes some of: each path above READ's paths.
+IN_PART = frozenset(path[:n] for path in READ for n in range(1, len(path)))
+
+#: The top-level statements of the table in Juniper's "CLI Configuration
+#: Mode Overview", and ``apply-groups``.
+TABLE_TOPS = frozenset({
+    "access", "accounting-options", "apply-groups", "chassis", "class-of-service", "firewall",
+    "forwarding-options", "groups", "interfaces", "policy-options", "protocols",
+    "routing-instances", "routing-options", "security", "snmp", "system",
+})
+#: The first words the committed Junos inputs begin a statement with
+#: beside those (``test_the_top_levels_are_the_table_and_the_committed_inputs``).
+SEEN_TOPS = frozenset({
+    "multi-chassis", "poe", "switch-options", "version", "virtual-chassis", "vlans",
+})
+TOPS = TABLE_TOPS | SEEN_TOPS
+
+#: A word a row may show, as this test reads one.
+_KEYWORD = re.compile(r"[a-z][a-z0-9-]{0,63}\Z")
+#: What the detector's ``set security`` pattern takes after its second
+#: word's beginning (the pattern has no word boundary there).
+_SECURITY = (
+    "application-tracking", "forwarding-options", "address-book", "policies", "screen",
+    "zones", "ipsec", "flow", "nat", "ike", "alg", "utm",
+)
+
+#: A row of this kind, and the row that counts those past the ones shown.
+_A_LEVEL_ROW = re.compile(r"\Aset \S")
+_A_MORE_ROW = re.compile(r"\A\([1-9][0-9]* more hierarchy levels not read; not listed\)\Z")
+#: The row that counts the lines in no level, in its two forms.
+ONE_UNKNOWN = "a line in no hierarchy level this parser knows (line {first})"
+MANY_UNKNOWN = "{count} lines in no hierarchy level this parser knows (the first is line {first})"
+_FIRST_RE = re.compile(r"line [1-9][0-9]*\)\Z")
+
+JUNOS_CAPTURES = [path for codec, _, path in CAPTURES if codec == "juniper_junos"]
+
+CONFIG = "\n".join((
+    "set version 21.4R3.15",  # 1
+    "set groups fakeApplied protocols ospf area 0.0.0.0 interface ge-0/0/1.0",
+    "set groups fakeApplied system domain-name example.test",
+    "set groups fakeApplied firewall filter GROUP-FILTER term t then accept",
+    "set groups fakeUnapplied protocols isis interface all",  # 5
+    "set apply-groups fakeApplied",
+    "set system host-name fakeEdge",
+    "set system services ssh root-login deny",
+    'set system root-authentication encrypted-password "$6$fake$hash"',
+    "set system syslog file messages any notice",  # 10
+    "set system login class fakeClass permissions all",
+    "set system login user ops class super-user",
+    "set chassis aggregated-devices ethernet device-count 2",
+    "set interfaces ge-0/0/1 unit 0 family inet address 192.0.2.1/24",
+    'set interfaces ge-0/0/2 description "two words"',  # 15
+    "set protocols bgp group fakePeers neighbor 192.0.2.9",
+    "set protocols lldp interface all",
+    "set protocols rstp interface all",
+    "deactivate protocols rstp",
+    "set routing-options autonomous-system 65000",  # 20
+    "set routing-options static route 0.0.0.0/0 next-hop 192.0.2.254",
+    "set snmp community fakeCommunity authorization read-only",
+    "set snmp view fakeView oid 1",
+    "set snmp v3 usm remote-engine 800005 user fakeRemote authentication-sha authentication-key fakeKey",
+    "set firewall filter PROTECT-RE term t then accept",  # 25
+    "set security zones security-zone trust interfaces ge-0/0/1.0",
+    "set policy-options prefix-list LOCAL-NETS 192.0.2.0/24",
+    "set forwarding-options storm-control-profiles fakeStorm all",
+    "set poe interface all",
+    "set lorem ipsum fakeIpsum",  # 30
+    "fakeStray words here",
+    "",
+))
+
+#: CONFIG's rows, typed by hand.  First the parser's: the deactivated
+#: ``rstp``; then a row for each path no reader takes, in the order of
+#: the first line it is on -- the applied group's ``ospf`` and filter
+#: first, its filter under the detector's own row, and nothing for the
+#: group that is not applied, nor for any line a reader takes; then the
+#: two lines in no level, ``lorem`` (no top-level word) and the stray
+#: line (no statement).  Last the detector's, from the text, in the
+#: order of its patterns.
+CONFIG_ROWS = [
+    "inactive: protocols rstp (deactivated in the source; not translated)",
+    "set protocols ospf",
+    "set firewall filter GROUP-FILTER",
+    "set system services ssh",
+    "set system root-authentication",
+    "set system syslog file",
+    "set system login class",
+    "set chassis aggregated-devices",
+    "set protocols bgp",
+    "set protocols lldp",
+    "set routing-options autonomous-system",
+    "set snmp view",
+    "set snmp v3 usm remote-engine",
+    "set forwarding-options storm-control-profiles",
+    "set poe interface",
+    MANY_UNKNOWN.format(count=2, first=30),
+    "set firewall filter PROTECT-RE",
+    "set security zones",
+    "set policy-options prefix-list LOCAL-NETS",
+]
+
+#: CONFIG as ``show configuration`` prints it, typed by hand.
+BLOCK_CONFIG = """\
+version 21.4R3.15;
+groups {
+    fakeApplied {
+        protocols {
+            ospf {
+                area 0.0.0.0 {
+                    interface ge-0/0/1.0;
+                }
+            }
+        }
+        system {
+            domain-name example.test;
+        }
+        firewall {
+            filter GROUP-FILTER {
+                term t {
+                    then accept;
+                }
+            }
+        }
+    }
+    fakeUnapplied {
+        protocols {
+            isis {
+                interface all;
+            }
+        }
+    }
+}
+apply-groups fakeApplied;
+system {
+    host-name fakeEdge;
+    services {
+        ssh {
+            root-login deny;
+        }
+    }
+    root-authentication {
+        encrypted-password "$6$fake$hash";
+    }
+    syslog {
+        file messages {
+            any notice;
+        }
+    }
+    login {
+        class fakeClass {
+            permissions all;
+        }
+        user ops {
+            class super-user;
+        }
+    }
+}
+chassis {
+    aggregated-devices {
+        ethernet {
+            device-count 2;
+        }
+    }
+}
+interfaces {
+    ge-0/0/1 {
+        unit 0 {
+            family inet {
+                address 192.0.2.1/24;
+            }
+        }
+    }
+    ge-0/0/2 {
+        description "two words";
+    }
+}
+protocols {
+    bgp {
+        group fakePeers {
+            neighbor 192.0.2.9;
+        }
+    }
+    lldp {
+        interface all;
+    }
+    inactive: rstp {
+        interface all;
+    }
+}
+routing-options {
+    autonomous-system 65000;
+    static {
+        route 0.0.0.0/0 next-hop 192.0.2.254;
+    }
+}
+snmp {
+    community fakeCommunity {
+        authorization read-only;
+    }
+    view fakeView {
+        oid 1;
+    }
+    v3 {
+        usm {
+            remote-engine 800005 {
+                user fakeRemote {
+                    authentication-sha {
+                        authentication-key fakeKey;
+                    }
+                }
+            }
+        }
+    }
+}
+firewall {
+    filter PROTECT-RE {
+        term t {
+            then accept;
+        }
+    }
+}
+security {
+    zones {
+        security-zone trust {
+            interfaces {
+                ge-0/0/1.0;
+            }
+        }
+    }
+}
+policy-options {
+    prefix-list LOCAL-NETS {
+        192.0.2.0/24;
+    }
+}
+forwarding-options {
+    storm-control-profiles fakeStorm {
+        all;
+    }
+}
+poe {
+    interface all;
+}
+lorem {
+    ipsum fakeIpsum;
+}
+fakeStray words here;
+"""
+#: The line of BLOCK_CONFIG that the statement under ``lorem`` begins on:
+#: a statement is numbered by the line its own words begin on, not by
+#: the line of a block it is in.
+BLOCK_FIRST_UNKNOWN = 142
+
+#: For each path of READ, a statement under it that moves the tree,
+#: typed here, said over BASE.
+BASE = (
+    "set system host-name fakeBase",
+    "set interfaces ge-0/0/0 unit 0 family inet address 192.0.2.2/24",
+    "set routing-options static route 198.51.100.0/24 next-hop 192.0.2.1",
+    "set system syslog host 192.0.2.5 any any",
+    "set snmp v3 usm local-engine user fakeUser authentication-sha authentication-password fakePassphrase1",
+    "set access address-assignment pool fakePool family inet network 192.0.2.0/24",
+    "set access address-assignment pool fakePool family inet range R low 192.0.2.10",
+    "set access address-assignment pool fakePool family inet range R high 192.0.2.20",
+    "set groups fakeGroup system domain-name example.test",
+    "set apply-groups fakeGroup",
+)
+A_LINE_EACH_READER_TAKES: dict[tuple[str, ...], tuple[str, str]] = {
+    ("version",): ("set version 21.4R3.15", "source_version"),
+    ("groups",): ("set groups fakeGroup system domain-name example.test", "domain"),
+    ("apply-groups",): ("set apply-groups fakeGroup", "apply_groups"),
+    ("interfaces",): ("set interfaces ge-0/0/1 description fakeUplink", "interfaces"),
+    ("vlans",): ("set vlans fakeVlan vlan-id 10", "vlans"),
+    ("routing-instances",): ("set routing-instances fakeVrf instance-type vrf", "routing_instances"),
+    ("system", "host-name"): ("set system host-name fakeBase", "hostname"),
+    ("system", "time-zone"): ("set system time-zone Europe/Berlin", "timezone"),
+    ("system", "domain-name"): ("set system domain-name example.org", "domain"),
+    ("system", "name-server"): ("set system name-server 192.0.2.53", "dns_servers"),
+    ("system", "services", "dhcp-local-server"): (
+        "set system services dhcp-local-server group fakeDhcp interface ge-0/0/0.0", "dhcp_servers",
+    ),
+    ("system", "services", "dhcp"): (
+        "set system services dhcp pool 203.0.113.0/24 address-range low 203.0.113.10 high 203.0.113.20",
+        "dhcp_servers",
+    ),
+    ("system", "ntp", "server"): ("set system ntp server 192.0.2.123", "ntp_servers"),
+    ("system", "syslog", "host"): ("set system syslog host 192.0.2.5 any any", "syslog_servers"),
+    ("system", "syslog", "routing-instance"): (
+        "set system syslog routing-instance mgmt_junos", "syslog_servers",
+    ),
+    ("system", "login", "user"): ("set system login user ops class super-user", "local_users"),
+    ("access", "address-assignment", "pool"): (
+        "set access address-assignment pool fakePool family inet network 192.0.2.0/24", "dhcp_servers",
+    ),
+    ("routing-options", "static", "route"): (
+        "set routing-options static route 198.51.100.0/24 next-hop 192.0.2.1", "static_routes",
+    ),
+    ("routing-options", "static", "defaults"): (
+        "set routing-options static defaults preference 7", "static_routes",
+    ),
+    ("routing-options", "rib"): (
+        "set routing-options rib inet6.0 static route ::/0 next-hop 2001:db8::1", "static_routes",
+    ),
+    ("snmp", "community"): ("set snmp community fakeCommunity authorization read-only", "snmp"),
+    ("snmp", "location"): ("set snmp location fakeLab", "snmp"),
+    ("snmp", "contact"): ("set snmp contact fakeOps", "snmp"),
+    ("snmp", "trap-group"): ("set snmp trap-group fakeTraps targets 192.0.2.9", "snmp"),
+    ("snmp", "v3", "usm", "local-engine"): (
+        "set snmp v3 usm local-engine user fakeUser authentication-sha "
+        "authentication-password fakePassphrase1",
+        "snmp",
+    ),
+    ("snmp", "v3", "vacm", "security-to-group"): (
+        "set snmp v3 vacm security-to-group security-model usm security-name fakeUser group fakeGroupName",
+        "snmp",
+    ),
+    ("switch-options", "vtep-source-interface"): (
+        "set switch-options vtep-source-interface lo0.0", "vxlan_vnis",
+    ),
+    ("switch-options", "vxlan-port"): ("set switch-options vxlan-port 4790", "vxlan_vnis"),
+}
+#: What the VXLAN switch options are read into needs a VNI to be read
+#: onto: said with BASE for those two.
+_A_VNI = (
+    "set vlans fakeVxlan vlan-id 100",
+    "set vlans fakeVxlan vxlan vni 10100",
+)
+
+#: How many distinct rows of this kind the committed Junos inputs give
+#: together.  It moves when a path is read, or an input is added.
+COMMITTED_LEVEL_ROWS = 68
+
+
+def _words(line: str) -> list[str]:
+    """The words of a ``set`` line after ``set``, a quoted string one word
+    without its quotes."""
+    return [
+        word[1:-1] if len(word) > 1 and word[0] == word[-1] == '"' else word
+        for word in re.findall(r'"[^"]*"|\S+', line)
+    ]
+
+
+def _the_detectors(words: list[str]) -> str:
+    """The detector's row for a statement of *words*, typed from its
+    patterns, or ``""`` where none of them takes it."""
+    if words[:2] == ["firewall", "filter"] and len(words) > 2:
+        return "set firewall filter " + words[2]
+    if words[:2] == ["firewall", "family"] and len(words) > 4 and words[3] == "filter":
+        return f"set firewall family {words[2]} filter {words[4]}"
+    if words[:1] == ["security"] and len(words) > 1:
+        for word in _SECURITY:
+            if words[1].startswith(word):
+                return "set security " + word
+    if words[:1] == ["policy-options"] and len(words) > 2 and words[1] in (
+        "policy-statement", "prefix-list", "community",
+    ):
+        return f"set policy-options {words[1]} {words[2]}"
+    if words[:1] == ["class-of-service"]:
+        return "set class-of-service"
+    return ""
+
+
+def _path(words: list[str]) -> tuple[str, ...] | None:
+    """What a row names of a statement of *words*: None where a path of
+    READ is a beginning of it (or it ends in a level read in part); an
+    empty path where its first word is no top-level word; or the path
+    down to the first word that is not a level read in part, with the
+    next word for a top-level word no reader reads -- a word that is no
+    keyword's shape left off."""
+    if words[0] not in TOPS:
+        return ()
+    for depth in range(1, len(words) + 1):
+        if tuple(words[:depth]) in READ:
+            return None
+        if tuple(words[:depth]) not in IN_PART:
+            break
+    else:
+        return None
+    if depth == 1:
+        depth = 2 if len(words) > 1 else 1
+    while depth > 1 and not _KEYWORD.match(words[depth - 1]):
+        depth -= 1
+    return tuple(words[:depth])
+
+
+def _by_hand(set_text: str) -> tuple[list[str], list[int], set[int]]:
+    """The rows of *set_text* that the parser gives for what no reader
+    takes, in the order of the first line each is on; the numbers of the
+    lines in no level; and the numbers of every line either names."""
+    lines = set_text.splitlines()
+    inactive: set[tuple[str, ...]] = set()
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("deactivate "):
+            inactive.add(tuple(_words(stripped[len("deactivate "):])))
+        elif stripped.startswith("activate "):
+            inactive.discard(tuple(_words(stripped[len("activate "):])))
+
+    def under_inactive(words: list[str]) -> bool:
+        return any(tuple(words[:n]) in inactive for n in range(1, len(words) + 1))
+
+    rows: dict[str, int] = {}
+    nowhere: list[int] = []
+    named: set[int] = set()
+    applied: list[str] = []
+    in_groups: list[tuple[str, int, list[str]]] = []
+
+    def note(words: list[str], number: int, at_the_top: str | None) -> None:
+        path = _path(words)
+        if path is None:
+            return
+        named.add(number)
+        if not path:
+            nowhere.append(number)
+            return
+        if at_the_top is not None and at_the_top.startswith("set ") and _the_detectors(words):
+            return
+        label = _the_detectors(words) or "set " + " ".join(path)
+        rows[label] = min(rows.get(label, number), number)
+
+    for number, line in enumerate(lines, start=1):
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if not stripped.startswith(
+            ("set ", "delete ", "protect ", "unprotect ", "#", "deactivate ", "activate "),
+        ):
+            nowhere.append(number)
+            named.add(number)
+            continue
+        if not stripped.startswith("set "):
+            continue
+        words = _words(stripped[len("set "):])
+        if not words or under_inactive(words):
+            continue
+        if words[0] == "groups" and len(words) > 2:
+            if not under_inactive(words[2:]):
+                in_groups.append((words[1], number, words[2:]))
+            continue
+        if words[0] == "apply-groups" and len(words) > 1:
+            applied += [word for word in words[1:] if word not in ("[", "]")]
+            continue
+        note(words, number, line)
+    for group, number, words in in_groups:
+        if group in applied:
+            note(words, number, None)
+    return sorted(rows, key=rows.__getitem__), sorted(nowhere), named
+
+
+def _counted_row(numbers: list[int], first: int | None = None) -> list[str]:
+    if not numbers:
+        return []
+    first = numbers[0] if first is None else first
+    if len(numbers) == 1:
+        return [ONE_UNKNOWN.format(first=first)]
+    return [MANY_UNKNOWN.format(count=len(numbers), first=first)]
+
+
+def _set_form(text: str) -> str:
+    return jp._blockform_to_setform(text) if jp._looks_like_blockform(text) else text
+
+
+def _check_every_unread_statement_is_said(text: str, first: int | None = None) -> list[str]:
+    """Each path nothing reads is said by a row of its kind, in the order
+    of its first line, each row says one, and the lines in no level are
+    counted -- the first named by *first* where it is given (a
+    hierarchical text's numbering).  Past ``LEFT_OUT_ROWS_SHOWN`` rows
+    the rest are counted in one row.  Returns the rows of this kind."""
+    tree, _as_read = jp.read_intent(text)
+    expected, nowhere, _named = _by_hand(_set_form(text))
+    if len(expected) > LEFT_OUT_ROWS_SHOWN:
+        unlisted = len(expected) - LEFT_OUT_ROWS_SHOWN
+        expected[LEFT_OUT_ROWS_SHOWN:] = [f"({unlisted} more hierarchy levels not read; not listed)"]
+    rows = [row for row in tree.dropped_tier3_sections if _A_LEVEL_ROW.match(row) or _A_MORE_ROW.match(row)]
+    assert rows == expected
+    counted = [row for row in tree.dropped_tier3_sections if is_no_command_row(row)]
+    assert counted == _counted_row(nowhere, first)
+    return [row for row in rows if _A_LEVEL_ROW.match(row)]
+
+
+def _without_what_rows_name(text: str, also: tuple[int, ...] = ()) -> None:
+    """The set form of *text* with every line a row of this kind names
+    taken out -- and the lines *also* -- parses to the tree *text*
+    parses to, its rows apart.  ``group_content`` is apart too: it is
+    the body of each applied group as it was written, which a job onto
+    Junos writes back (see ``test_onto_junos_a_groups_body_is_written_as_it_was``)."""
+    set_text = _set_form(text)
+    _rows, _nowhere, named = _by_hand(set_text)
+    left = "\n".join(
+        line for number, line in enumerate(set_text.splitlines(), start=1)
+        if number not in named and number not in also
+    )
+
+    def tree_of(source: str) -> dict[str, Any]:
+        tree = get_codec("juniper_junos").parse(source + "\n").model_dump()
+        tree.pop("dropped_tier3_sections")
+        tree.pop("group_content")
+        return tree
+
+    assert tree_of(left) == tree_of(set_text)
+
+
+# ---------------------------------------------------------------------------
+# What the rows are
+# ---------------------------------------------------------------------------
+
+
+def test_each_statement_nothing_reads_is_a_row() -> None:
+    """CONFIG's rows are the parser's -- the deactivated path, the paths
+    nothing reads, the lines in no level -- and then the detector's; and
+    what its levels that are read state is in the tree."""
+    tree = get_codec("juniper_junos").parse(CONFIG)
+    assert tree.dropped_tier3_sections == CONFIG_ROWS
+    _check_every_unread_statement_is_said(CONFIG)
+    assert tree.hostname == "fakeEdge"
+    assert tree.domain == "example.test"
+    by_name = {iface.name: iface for iface in tree.interfaces}
+    assert [(a.ip, a.prefix_length) for a in by_name["ge-0/0/1"].ipv4_addresses] == [("192.0.2.1", 24)]
+    assert [route.destination for route in tree.static_routes] == ["0.0.0.0/0"]
+
+
+def test_a_row_shows_no_value() -> None:
+    """A row of the parser's is a path: a name, a key or a value under it
+    is not in it, nor any word of a line in no level.  (The detector's
+    rows name a filter and a list, as they did before.)"""
+    rows = jp.read_intent(CONFIG)[0].dropped_tier3_sections
+    shown = [row for row in rows if not row.startswith("set firewall filter")]
+    assert not [
+        row for row in shown
+        if "fake" in row.lower() or "lorem" in row or "800005" in row or "192.0.2" in row
+    ], rows
+
+
+def test_the_hierarchical_form_gives_the_same_rows() -> None:
+    """BLOCK_CONFIG gives CONFIG's rows, the lines in no level counted by
+    the lines of the text that was given: the statement under ``lorem``
+    begins on line 142."""
+    assert BLOCK_CONFIG.splitlines()[BLOCK_FIRST_UNKNOWN - 2 : BLOCK_FIRST_UNKNOWN] == [
+        "lorem {", "    ipsum fakeIpsum;",
+    ]
+    tree = get_codec("juniper_junos").parse(BLOCK_CONFIG)
+    assert tree.dropped_tier3_sections == [
+        MANY_UNKNOWN.format(count=2, first=BLOCK_FIRST_UNKNOWN) if is_no_command_row(row) else row
+        for row in CONFIG_ROWS
+    ]
+    _check_every_unread_statement_is_said(BLOCK_CONFIG, first=BLOCK_FIRST_UNKNOWN)
+
+
+def test_a_line_is_numbered_as_the_text_numbers_it() -> None:
+    """A statement over two lines is one statement, and a block with
+    nothing in it is one: the line in no level after them is named by
+    the text's own number for it.  (An empty ``services`` is a level a
+    reader takes some of, with nothing under it: no row.)"""
+    text = "\n".join((
+        "system {",  # 1
+        "    host-name",
+        "        fakeEdge;",
+        "    services { }",
+        "}",  # 5
+        "unknown-word;",
+        "",
+    ))
+    tree = get_codec("juniper_junos").parse(text)
+    assert tree.hostname == "fakeEdge"
+    assert tree.dropped_tier3_sections == [ONE_UNKNOWN.format(first=6)]
+
+
+def test_a_word_that_is_no_keyword_is_not_shown() -> None:
+    """Where the word a row would end with is a name, an address or a
+    quoted string, the row stops above it."""
+    text = "\n".join((
+        'set system "fake quoted" thing',
+        "set chassis 10 thing",
+        "set system login Fake thing",
+        "set poe",
+        "",
+    ))
+    rows = jp.read_intent(text)[0].dropped_tier3_sections
+    assert rows == ["set system", "set chassis", "set system login", "set poe"]
+    _check_every_unread_statement_is_said(text)
+
+
+def test_a_group_gives_rows_only_where_it_is_applied() -> None:
+    """A group's statement is in force where the group is applied, and is
+    a row there as the same statement at the top is, once; a group that
+    is not applied gives nothing, and no row."""
+    applied = "\n".join((
+        "set groups fakeA protocols ospf area 0",
+        "set groups fakeB protocols isis interface all",
+        "set protocols ospf export fakeExport",
+        "set apply-groups fakeA",
+        "",
+    ))
+    assert jp.read_intent(applied)[0].dropped_tier3_sections == ["set protocols ospf"]
+    _check_every_unread_statement_is_said(applied)
+    neither = applied.replace("set apply-groups fakeA\n", "")
+    assert jp.read_intent(neither)[0].dropped_tier3_sections == ["set protocols ospf"]
+    only_in_a_group = "set groups fakeB protocols isis interface all\n"
+    assert jp.read_intent(only_in_a_group)[0].dropped_tier3_sections == []
+
+
+def test_a_deactivated_statement_has_its_own_row_only() -> None:
+    """What is deactivated has its ``inactive:`` row, and no row of this
+    kind as well."""
+    text = "set protocols bgp group G neighbor 192.0.2.9\ndeactivate protocols bgp\n"
+    assert jp.read_intent(text)[0].dropped_tier3_sections == [
+        "inactive: protocols bgp (deactivated in the source; not translated)",
+    ]
+
+
+def test_a_delete_line_is_not_reached() -> None:
+    """Pinned: a ``delete`` line is a statement the parser does not read
+    at all, and has no row.  The change that reads one moves this."""
+    assert jp.read_intent("delete system services telnet\nset system host-name r1\n")[
+        0
+    ].dropped_tier3_sections == []
+
+
+def test_the_rows_are_bounded() -> None:
+    """Past ``LEFT_OUT_ROWS_SHOWN`` paths one row counts the rest, and any
+    number of lines in no level is one row."""
+    def letters(n: int) -> str:
+        return "".join(chr(ord("a") + int(d)) for d in str(n))
+
+    kinds = LEFT_OUT_ROWS_SHOWN + 100
+    text = "".join(f"set protocols kind{letters(n)} x\n" for n in range(kinds))
+    text += "fakeStray x\n" * 1000
+    rows = get_codec("juniper_junos").parse(text).dropped_tier3_sections
+    assert len(rows) == LEFT_OUT_ROWS_SHOWN + 2
+    assert rows[LEFT_OUT_ROWS_SHOWN] == "(100 more hierarchy levels not read; not listed)"
+    assert rows[-1] == MANY_UNKNOWN.format(count=1000, first=kinds + 1)
+    _check_every_unread_statement_is_said(text)
+
+
+# ---------------------------------------------------------------------------
+# What is read and what is not
+# ---------------------------------------------------------------------------
+
+
+def test_no_row_names_a_statement_that_is_read() -> None:
+    """Taken out of CONFIG and BLOCK_CONFIG, the lines the rows name leave
+    the tree as it was."""
+    _without_what_rows_name(CONFIG)
+    _without_what_rows_name(BLOCK_CONFIG)
+
+
+@pytest.mark.parametrize("path", sorted(READ), ids=" ".join)
+def test_each_path_that_is_read_moves_the_tree(path: tuple[str, ...]) -> None:
+    """A statement under each path of READ moves the field of the tree it
+    is read into, and is no row of this kind."""
+    line, field = A_LINE_EACH_READER_TAKES[path]
+    assert tuple(_words(line[len("set "):])[: len(path)]) == path
+    base = [*BASE, *(_A_VNI if path[0] == "switch-options" else ())]
+    with_it = list(dict.fromkeys([*base, line]))
+    without = [other for other in with_it if other != line]
+    tree = get_codec("juniper_junos").parse("\n".join(with_it) + "\n")
+    before = get_codec("juniper_junos").parse("\n".join(without) + "\n")
+    assert getattr(tree, field) != getattr(before, field)
+    assert not [row for row in tree.dropped_tier3_sections if _A_LEVEL_ROW.match(row)]
+
+
+def test_each_path_that_is_read_has_a_line() -> None:
+    assert set(A_LINE_EACH_READER_TAKES) == READ
+
+
+def test_the_parsers_tables_are_the_ones_typed_here() -> None:
+    assert jp._READ == READ
+    assert jp._READ_IN_PART == IN_PART
+    assert jp._TOP_LEVELS == TOPS
+
+
+def test_the_top_levels_are_the_table_and_the_committed_inputs() -> None:
+    """The first words of the statements of the committed Junos inputs,
+    at the top and in a group, are top-level words, and each word of
+    SEEN_TOPS is one of them."""
+    words: set[str] = set()
+    for path in JUNOS_CAPTURES:
+        for line in _set_form(path.read_text(encoding="utf-8")).splitlines():
+            stripped = line.strip()
+            if not stripped.startswith("set "):
+                continue
+            said = _words(stripped[len("set "):])
+            if said[:1] == ["groups"] and len(said) > 2:
+                said = said[2:]
+            if said:
+                words.add(said[0])
+    assert words <= TOPS, sorted(words - TOPS)
+    assert words >= SEEN_TOPS, sorted(SEEN_TOPS - words)
+
+
+def test_the_committed_inputs_give_their_rows() -> None:
+    """Over the committed Junos inputs each path nothing reads is a row
+    and each row a path nothing reads; the lines the rows name leave the
+    tree as it was; and the rows of this kind number what is counted
+    here."""
+    assert JUNOS_CAPTURES
+    found: set[str] = set()
+    for path in JUNOS_CAPTURES:
+        text = path.read_text(encoding="utf-8")
+        tree = jp.read_intent(text)[0]
+        counted = [row for row in tree.dropped_tier3_sections if is_no_command_row(row)]
+        first = int(_FIRST_RE.search(counted[0]).group()[5:-1]) if counted else None
+        found.update(_check_every_unread_statement_is_said(text, first=first))
+        _without_what_rows_name(text)
+    assert len(found) == COMMITTED_LEVEL_ROWS
+
+
+# ---------------------------------------------------------------------------
+# A job
+# ---------------------------------------------------------------------------
+
+
+def test_a_job_says_the_rows() -> None:
+    """A job from Junos says them, and what those statements hold is in
+    no output."""
+    job = run_plan_with_checked_names(
+        get_codec("juniper_junos"), get_codec("arista_eos"), CONFIG, port_rename_map={},
+    )
+    assert job.rendered, job.error
+    for row in CONFIG_ROWS:
+        assert row in job.dropped_tier3_sections, row
+    for value in (
+        "fakePeers", "fakeClass", "fakeView", "fakeRemote", "fakeKey", "fakeStorm", "fakeIpsum",
+        "fakeStray", "fakeUnapplied", "65000",
+    ):
+        assert value not in job.rendered, value
+
+
+def test_onto_junos_a_groups_body_is_written_as_it_was() -> None:
+    """Pinned: a job onto Junos that moves no name writes an applied
+    group's body as it was, the statements no reader takes included, and
+    still has their rows -- the rows say what the source held that no
+    reader took.  A name that moves clears the body (the translator
+    says so), and the row is then the whole truth."""
+    job = run_plan_with_checked_names(
+        get_codec("juniper_junos"), get_codec("juniper_junos"), CONFIG, port_rename_map={},
+    )
+    assert job.rendered, job.error
+    assert "set groups fakeApplied protocols ospf" in job.rendered
+    assert "set protocols ospf" in job.dropped_tier3_sections
+
+
+def test_a_text_that_is_no_config_is_still_said_to_be_none() -> None:
+    """Text that is no config, given as Junos, has the row that counts its
+    lines and nothing else, and its job is ``partial``: the row is no
+    sign that the text was a config.  A level's row is."""
+    garbage = "lorem ipsum dolor\nsit amet\n"
+    job = run_plan_with_checked_names(
+        get_codec("juniper_junos"), get_codec("arista_eos"), garbage, port_rename_map={},
+    )
+    assert job.dropped_tier3_sections == [MANY_UNKNOWN.format(count=2, first=1)]
+    assert job.status is MigrationJobStatus.partial
+    known = run_plan_with_checked_names(
+        get_codec("juniper_junos"), get_codec("arista_eos"),
+        "set protocols lldp interface all\n", port_rename_map={},
+    )
+    assert known.dropped_tier3_sections == ["set protocols lldp"]
+    assert known.status is MigrationJobStatus.completed
+
+
+def test_the_codec_reads_with_the_parser() -> None:
+    """The codec's rows are the parser's, then the detector's of the text
+    the parser read, each once."""
+    tree, as_read = jp.read_intent(CONFIG)
+    assert get_codec("juniper_junos").parse(CONFIG).dropped_tier3_sections == list(
+        dict.fromkeys([*tree.dropped_tier3_sections, *detect_tier3_sections_junos(as_read)])
+    )
+    assert not [row for row in tree.dropped_tier3_sections if is_left_out_row(row) and "set " in row]
+
+
+# ---------------------------------------------------------------------------
+# The check can fail
+# ---------------------------------------------------------------------------
+
+
+def test_the_check_fails_without_the_rows(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With the rows taken out, the check fails."""
+    monkeypatch.setattr(jp, "unread_level_rows", lambda labels, **counts: [])
+    with pytest.raises(AssertionError):
+        _check_every_unread_statement_is_said(CONFIG)
+
+
+def test_the_check_fails_for_a_row_of_a_path_that_is_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A row for a statement a reader takes says no statement nothing
+    reads: the check fails."""
+    real = jp.unread_level_rows
+    monkeypatch.setattr(
+        jp, "unread_level_rows",
+        lambda labels, **counts: real(["set system host-name", *labels], **counts),
+    )
+    with pytest.raises(AssertionError):
+        _check_every_unread_statement_is_said(CONFIG)
+
+
+def test_the_check_fails_for_a_read_path_taken_off_the_list(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With a path that is read taken off the parser's list, the parser
+    names it: the check fails."""
+    monkeypatch.setattr(jp, "_READ", jp._READ - {("snmp", "community")})
+    with pytest.raises(AssertionError):
+        _check_every_unread_statement_is_said(CONFIG)
+
+
+def test_the_check_fails_for_every_word_a_top_level(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Were every word at the top taken for a top-level statement,
+    ``lorem`` would be a row and not counted: the check fails."""
+    monkeypatch.setattr(jp, "_TOP_LEVELS", frozenset({*jp._TOP_LEVELS, "lorem"}))
+    with pytest.raises(AssertionError):
+        _check_every_unread_statement_is_said(CONFIG)
+
+
+def test_the_check_fails_for_lines_left_uncounted(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With the lines in no level left uncounted, the check fails."""
+    real = jp.unread_level_rows
+    monkeypatch.setattr(
+        jp, "unread_level_rows",
+        lambda labels, **counts: real(labels, in_no_level=0, first_in_no_level=0),
+    )
+    with pytest.raises(AssertionError):
+        _check_every_unread_statement_is_said(CONFIG)
+
+
+def test_the_tree_check_fails_for_a_line_that_is_read() -> None:
+    """Handed a line a reader takes to take out as well (the host name,
+    line 7), the check that the tree is as it was fails."""
+    with pytest.raises(AssertionError):
+        _without_what_rows_name(CONFIG, also=(7,))

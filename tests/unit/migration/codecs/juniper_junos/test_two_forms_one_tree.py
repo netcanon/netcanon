@@ -13,7 +13,9 @@ it shares the set-form reader and nothing before it.  Three things
 are asked of every pair:
 
 * the two forms give one tree, the rows of what was not translated
-  included;
+  included (the row that counts the lines in no hierarchy level names
+  its first line as each text numbers it: ``set_first`` is the set
+  form's);
 * the lines the hierarchical form is written as are the lines typed
   by hand -- none lost, none invented;
 * the tree holds what the text says, typed a third time, so that two
@@ -27,11 +29,13 @@ captures have, each written with made-up values.
 
 from __future__ import annotations
 
+import re
 import shlex
 from typing import Any
 
 import pytest
 
+from netcanon.migration._tier3_detection import is_no_command_row
 from netcanon.migration.codecs.juniper_junos.parse import (
     _blockform_to_setform,
     _looks_like_blockform,
@@ -108,7 +112,8 @@ set interfaces ge-0/0/1 unit 0 family inet address 10.0.0.1/24
 set snmp community fakeCommunity authorization read-only
 """,
     hostname="r1", version="21.4R3.15", interfaces={"ge-0/0/1": ["10.0.0.1/24"]},
-    users={"admin": "junos:$6$fake$adminhash"}, dns=["192.0.2.53"], community="fakeCommunity", rows=[],
+    users={"admin": "junos:$6$fake$adminhash"}, dns=["192.0.2.53"], community="fakeCommunity",
+    rows=["set system root-authentication"],
 )
 
 _pair(
@@ -190,7 +195,8 @@ set system name-server 192.0.2.53
 protect system
 protect system login deny-sources address
 """,
-    hostname="r3", dns=["192.0.2.53"], rows=["inactive: system domain-search" + _INACTIVE],
+    hostname="r3", dns=["192.0.2.53"],
+    rows=["inactive: system domain-search" + _INACTIVE, "set system login deny-sources"],
 )
 
 _pair(
@@ -226,6 +232,7 @@ set chassis fpc 2 pic 0 tunnel-services bandwidth 1g
     hostname="r4", rows=[
         "inactive: system internet-options tcp-mss" + _INACTIVE,
         "inactive: chassis redundancy graceful-switchover" + _INACTIVE,
+        "set chassis fpc",
     ],
 )
 
@@ -295,7 +302,8 @@ set routing-options autonomous-system 64500
 set routing-options static route 10.9.0.0/16 next-hop 10.0.0.9
 set system host-name r6
 """,
-    hostname="r6", routes=[("10.9.0.0/16", "10.0.0.9")], rows=[],
+    hostname="r6", routes=[("10.9.0.0/16", "10.0.0.9")],
+    rows=["set routing-options traceoptions", "set routing-options autonomous-system"],
 )
 
 _pair(
@@ -344,7 +352,7 @@ set system login
 set system host-name r8
 set interfaces ge-0/0/1 unit 0 family inet address 10.11.1.1/24
 """,
-    hostname="r8", interfaces={"ge-0/0/1": ["10.11.1.1/24"]}, users={}, rows=[],
+    hostname="r8", interfaces={"ge-0/0/1": ["10.11.1.1/24"]}, users={}, rows=["set system root-authentication"],
 )
 
 _pair(
@@ -404,7 +412,7 @@ set system login class readonly permissions network
 set system login class readonly permissions view
 set system login user ops class readonly
 """,
-    hostname="r10", users={"ops": ""}, rows=[],
+    hostname="r10", users={"ops": ""}, rows=["set system login class"],
 )
 
 _pair(
@@ -427,7 +435,7 @@ set interfaces ge-0/0/0 unit 0 family inet
 set system host-name r14
 set protocols
 """,
-    hostname="r14", interfaces={"ge-0/0/0": []}, absent=["..."], rows=[],
+    hostname="r14", interfaces={"ge-0/0/0": []}, absent=["..."], rows=["set protocols"],
 )
 
 _pair(
@@ -456,7 +464,7 @@ set system tacplus-server 192.0.2.4 secret /* SECRET-DATA */
 set system login user bob class super-user
 set system login user bob authentication encrypted-password /* SECRET-DATA */
 """,
-    hostname="r15", users={"bob": "junos:/*"}, rows=[],
+    hostname="r15", users={"bob": "junos:/*"}, rows=["set system tacplus-server"],
 )
 
 _pair(
@@ -490,7 +498,7 @@ set protocols pim interface so-0/0/0 priority 4
 set protocols pim interface so-0/0/0 version 2
 set interfaces so-0/0/0 unit 0 family inet address 10.21.1.1/30
 """,
-    hostname="r16", version="", interfaces={"so-0/0/0": ["10.21.1.1/30"]}, rows=[],
+    hostname="r16", version="", interfaces={"so-0/0/0": ["10.21.1.1/30"]}, rows=["set protocols pim"],
 )
 
 _pair(
@@ -533,7 +541,8 @@ set system login user second class read-only
 set system login user second authentication
 set snmp community fakeCommunity authorization read-only
 """,
-    hostname="r26", users={"admin": "", "second": ""}, community="fakeCommunity", rows=[],
+    hostname="r26", users={"admin": "", "second": ""}, community="fakeCommunity",
+    rows=["set system root-authentication"],
 )
 
 _pair(
@@ -591,7 +600,10 @@ set policy-options policy-statement "direct routes" from protocol direct
 set policy-options policy-statement "direct routes" then accept
 """,
     hostname="r41", version="8.2I0 [builder]", dns=["192.0.2.254", "192.0.2.249"], absent=["..."],
-    rows=['set policy-options policy-statement "direct'],
+    rows=[
+        "set system services telnet", "set system tacplus-server", "set protocols isis",
+        'set policy-options policy-statement "direct',
+    ],
 )
 
 _pair(
@@ -630,7 +642,7 @@ set application junos-tftp protocol udp
 set application junos-tftp destination-port 69
 set system host-name r42
 """,
-    hostname="r42", rows=[],
+    hostname="r42", rows=["6 lines in no hierarchy level this parser knows (the first is line 7)"], set_first=1,
 )
 
 # ---------------------------------------------------------------------------
@@ -682,7 +694,8 @@ set interfaces ge-0/0/2 description "after"
 set interfaces ge-0/0/2 unit 0 family inet address 10.2.2.1/24
 """,
     hostname="r17", interfaces={"ge-0/0/1": ["10.1.1.1/24"], "ge-0/0/2": ["10.2.2.1/24"]},
-    descriptions={"ge-0/0/1": 'uplink #1; to {core} "A"', "ge-0/0/2": "after"}, users={"ops": ""}, rows=[],
+    descriptions={"ge-0/0/1": 'uplink #1; to {core} "A"', "ge-0/0/2": "after"}, users={"ops": ""},
+    rows=["set system login message"],
 )
 
 _pair(
@@ -732,7 +745,7 @@ set interfaces ge-0/0/1 unit 0 family inet address 10.1.1.1/24
 set interfaces ge-0/0/2 unit 0 family inet address 10.2.2.1/24
 set interfaces ge-0/0/3 unit 0 family inet address 10.3.3.1/24
 """,
-    hostname="r18", rows=[],
+    hostname="r18", rows=["set system syslog file"],
     interfaces={"ge-0/0/1": ["10.1.1.1/24"], "ge-0/0/2": ["10.2.2.1/24"], "ge-0/0/3": ["10.3.3.1/24"]},
 )
 
@@ -915,7 +928,8 @@ set event-options
 set interfaces ge-0/0/1 unit 0 family inet address 10.1.1.1/24
 """,
     hostname="r37", interfaces={"ge-0/0/1": ["10.1.1.1/24"]}, absent=["<*"], dns=["192.0.2.53"],
-    ntp=["192.0.2.123"], groups=["ifstats", "other"], rows=[],
+    ntp=["192.0.2.123"], groups=["ifstats", "other"],
+    rows=["a line in no hierarchy level this parser knows (line 26)"], set_first=7,
 )
 
 _pair(
@@ -1038,7 +1052,7 @@ set chassis redundancy graceful-switchover
 set interfaces ge-0/0/0 unit 0 family inet address 10.8.2.1/24
 """,
     hostname="r25-re0", version="18.4R2.7", interfaces={"ge-0/0/0": ["10.8.2.1/24"]}, groups=["re0", "re1"],
-    rows=[],
+    rows=["set chassis redundancy"],
 )
 
 _pair(
@@ -1553,7 +1567,7 @@ set system host-name r11
 set system login class admin permissions configure
 set system login class admin permissions admin-control
 """,
-    hostname="r11", rows=[],
+    hostname="r11", rows=["set system login class"],
 )
 
 _pair(
@@ -1661,6 +1675,15 @@ def _parse(text: str):
     return get_codec("juniper_junos").parse(text)
 
 
+_FIRST_LINE_RE = re.compile(r"line [1-9][0-9]*\)\Z")
+
+
+def _first_line(rows: list[str], first: int | str) -> list[str]:
+    """*rows*, the row that counts the lines in no hierarchy level
+    naming *first* as the first of them."""
+    return [_FIRST_LINE_RE.sub(f"line {first})", row) if is_no_command_row(row) else row for row in rows]
+
+
 def _lines(text: str, verb: str) -> list[list[str]]:
     """The lines of *text* that begin with *verb*, each as its words,
     in order of the words: how a line is quoted and where it stands
@@ -1688,6 +1711,9 @@ def test_both_forms_give_one_tree(name: str) -> None:
     if "only_printed_rows" in holds:
         assert from_printed.pop("dropped_tier3_sections") == holds["only_printed_rows"]
         assert from_set.pop("dropped_tier3_sections") == []
+    for tree in (from_printed, from_set):
+        if "dropped_tier3_sections" in tree:
+            tree["dropped_tier3_sections"] = _first_line(tree["dropped_tier3_sections"], "?")
     assert from_printed == from_set
 
 
@@ -1754,7 +1780,13 @@ def test_the_tree_holds_what_the_text_says(name: str, form: str) -> None:
         elif key == "lags":
             assert {lag.name: lag.members for lag in tree.lags} == value
         elif key == "rows":
+            if form == "set" and "set_first" in holds:
+                value = _first_line(value, holds["set_first"])
             assert tree.dropped_tier3_sections == value
+        elif key == "set_first":
+            # Read with "rows": the first line in no hierarchy level, as
+            # the set form numbers it.
+            assert any(is_no_command_row(row) for row in holds["rows"])
         elif key == "only_printed_rows":
             assert tree.dropped_tier3_sections == (value if form == "printed" else [])
         else:  # a fact nothing reads is a fact nothing checks

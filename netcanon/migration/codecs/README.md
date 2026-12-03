@@ -801,7 +801,14 @@ the policy locally:
   a row made by `no_node_row` that counts the lines in no node, by
   `unread_node_rows`; it puts the detector's rows in itself, from the
   curly-brace text, so that a `set` form's lines are counted as they
-  were written.)  A
+  were written.  The Junos parser adds a row for each statement, at
+  the top or in a group that is applied there, that no reader of it
+  takes -- `set` and the path down to the first word no reader takes
+  -- and a row made by `no_level_row` that counts the lines in no
+  hierarchy level, by `unread_level_rows`; it classifies a statement
+  when it reads it, against its tables `_TOP_LEVELS` and `_READ`, so
+  a new handler of a path goes in `_READ` in the same change.  A
+  hierarchical text's lines are numbered as it was given.)  A
   row shows a path
   and never a value: a detector's
   whole-line label is cut after a word that names a secret

@@ -1224,6 +1224,41 @@ and true of the same sentence — they are not in the output:
   Until 2026-12-03 only the detector's nodes had a row: every other
   node was in no output and no row, and a line in no node was dropped
   with nothing said.
+* **A statement's path** (Junos) — each statement, at the top or in a
+  group applied there, that no reader of the parser takes: `set
+  system services ssh`, `set system root-authentication`, `set system
+  syslog file`, `set system login class`, `set chassis
+  aggregated-devices`, `set protocols bgp`, `set protocols lldp`, `set
+  routing-options autonomous-system`, `set snmp view`, `set poe
+  interface` and the like.  The row is `set` and the statement's path
+  down to the first word no reader takes, with the word after it
+  where no reader takes anything of a level at the top (`set
+  protocols bgp`, not `set protocols`); a word of another shape -- a
+  name, a number, a quoted string -- is not shown, and the row is the
+  path above it; never a value.  A statement one of the detector's
+  patterns below takes is that pattern's row (`set firewall filter
+  <name>`), in an applied group as well; one row a path, and past the
+  bound one row counts the paths not listed.  A group that is not
+  applied is not in force, and gives no row.  A line in no hierarchy
+  level -- a line that is no statement (not a `set`, `delete`,
+  `protect`, `unprotect`, `activate` or `deactivate` line, nor a
+  comment), or a statement whose first word is no top-level statement
+  of the table in Juniper's "CLI Configuration Mode Overview" and none
+  a committed Junos configuration begins with -- is counted in one
+  row, `<n> lines in no hierarchy level this parser knows (the first
+  is line <k>)`, which shows none of its text and is no sign that the
+  text was a config.  Its lines are numbered as the text that was
+  given numbers them: a hierarchical text's by the line a statement's
+  own words begin on.  What a level the parser reads holds that its
+  reader does not take (`storm-control` under a port's unit) has no
+  row of this kind, nor has a `delete` line, which the parser does
+  not read, nor a group applied below the top.  A job onto Junos that
+  moves no name writes an applied group's body as it was, its unread
+  statements included, and still has their rows: there they
+  over-report.  Until 2026-12-03 only the detector's statements had a
+  row, and only at the top: every other statement was in no output
+  and no row, and a line in no hierarchy level was dropped with
+  nothing said.
 * **`<dhcpd><zone>: no <zone> in <interfaces>, so its DHCP pool has
   no interface`** (OPNsense) — a DHCP pool keyed by a zone no
   device is assigned to.  It has no interface to be on, and is
@@ -1368,7 +1403,7 @@ Per-vendor detection patterns
 | Source codec | Patterns matched (excerpt) |
 |---|---|
 | `cisco_iosxe_cli` / `arista_eos` / `aruba_aoss` (IOS-style CLI heuristic) | `ip access-list extended/standard <name>`, `ipv6 access-list <name>`, numbered `access-list N permit/deny`, `ip nat inside/outside/pool`, `class-map`, `policy-map`, `route-map <name>`, `crypto isakmp/ipsec/map/pki` (the whole line, cut after a word that names a secret), `zone-pair security` |
-| `juniper_junos` (set form, and the hierarchical form as it is read: converted to set form first) | `set firewall [family X] filter <name>`, `set security {policies\|nat\|ike\|ipsec\|zones\|address-book\|flow\|screen\|alg\|utm\|application-tracking\|forwarding-options}`, `set policy-options {policy-statement\|prefix-list\|community} <name>`, `set class-of-service` |
+| `juniper_junos` (set form, and the hierarchical form as it is read: converted to set form first) | `set firewall [family X] filter <name>`, `set security {policies\|nat\|ike\|ipsec\|zones\|address-book\|flow\|screen\|alg\|utm\|application-tracking\|forwarding-options}`, `set policy-options {policy-statement\|prefix-list\|community} <name>`, `set class-of-service`; and the parser's row for every other statement no reader takes, at the top and in an applied group (§ B, "A statement's path") |
 | `fortigate_cli` | `config firewall {policy\|policy6\|vip\|vip6\|central-snat-map\|address\|addrgrp\|service\|shaper}`, `config vpn {ipsec\|ssl}`, `config {webfilter\|antivirus\|ips\|dlp\|application}`, `config router {policy\|route-map}`; and the parser's row for every other block at the top that no reader takes (§ B, "A block's path") |
 | `mikrotik_routeros` | `/ip firewall {filter\|nat\|mangle\|raw\|address-list}`, `/ipv6 firewall …`, `/queue`, `/ip ipsec`, `/routing {filter\|bgp\|ospf}`; and the parser's row for every other menu no handler reads (§ B, "A menu's path") |
 | `vyos` (the curly-brace form, and the `set` form as it is read: converted to curly braces first) | A node, at the top or further in, whose word is `nat`, `nat66`, `firewall`, `policy` or `vpn`; further in, `bgp`, `ospf`, `ospfv3`, `rip` or `isis`; and the parser's row for every other node in the top two levels that no reader takes (§ B, "A node's path") |

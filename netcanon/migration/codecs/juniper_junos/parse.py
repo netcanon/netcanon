@@ -21,6 +21,21 @@ left out with everything under it, and named in
 ``dropped_tier3_sections`` by a row that shows its path and never a
 secret (``_tier3_detection.left_out_rows``).
 
+A statement no reader takes is named too: one row a hierarchy level,
+``set`` and its path down to the first word no reader takes (``set
+protocols bgp``, ``set system services ssh``), never a name or a value
+(:func:`_what_no_reader_takes`, ``_tier3_detection.unread_level_rows``).
+A statement the Tier-3 detector's patterns take keeps the detector's
+row; one under a group the config applies, which the detector does not
+see, is given that row by the parser.  (A job onto Junos with no name
+moved writes an applied group's body as it was, statements no reader
+takes included, and still has their rows: the rows say what the source
+held that no reader took, and over-report there.)  The lines in no hierarchy level
+the parser knows -- a line that is no statement, a statement whose
+first word is no top-level statement (:data:`_TOP_LEVELS`) -- are
+counted in one row that shows none of their text, its line numbered as
+the text that was given numbers it, in either form.
+
 An interface record is made for a name a line configures: ``set
 interfaces irb unit 100 ...`` configures ``irb.100`` and makes no
 ``irb``; a line on the device itself or on its unit 0, read by a
@@ -87,12 +102,15 @@ Internal helpers (``_split_words``, ``_tokenise_set``, ``_dispatch_set``,
 ``_static_routes_not_held_rows``, ``_routes_of_other_tables_row``,
 ``_apply_snmp``, ``_apply_snmp_v3``, ``_get_or_create_v3_user``,
 ``drop_session_lines``, ``_looks_like_blockform``,
-``_blockform_tokens``, ``_tokenise_blockform``,
+``_blockform_tokens``, ``_blockform_spans``, ``_tokenise_blockform``,
+``_tokenise_blockform_numbered``, ``_blockform_tokens_and_lines``,
+``_number_the_lines``,
 ``_blockform_convert``, ``_blockform_to_setform``, ``_leaf_lines``,
-``_Paths``,
+``_Paths``, ``_what_no_reader_takes``, ``_numbers_of_lines``,
 ``_infer_iface_type``) and the module-level
 constants (``_SESSION_LINE_RE``, ``_JUNOS_AUTH_MAP``,
-``_JUNOS_PRIV_MAP``) live here because they are parse-only.
+``_JUNOS_PRIV_MAP``, ``_TOP_LEVELS``, ``_READ``, ``_READ_IN_PART``)
+live here because they are parse-only.
 """
 
 from __future__ import annotations
@@ -102,7 +120,12 @@ import re
 from collections.abc import Iterable, Iterator, Sequence
 from typing import Any
 
-from ..._tier3_detection import left_out_rows, shown_words
+from ..._tier3_detection import (
+    junos_section_row,
+    left_out_rows,
+    shown_words,
+    unread_level_rows,
+)
 from ..._time_zones import junos_zone, unread_zone_row
 from ...canonical.intent import (
     CanonicalDHCPPool,
@@ -267,6 +290,10 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     # the set-form lines below spell it, to the kind of row it gets
     # and the words that row shows.
     left_out: dict[tuple[str, ...], tuple[str, tuple[str, ...]]] = {}
+    # For hierarchical input, the number of the line of *raw* each line
+    # of the set form comes from; None for set-form input, whose lines
+    # are its own.
+    line_numbers: list[int] | None = None
     # Detect block-form input: first non-comment meaningful
     # content contains a curly-brace at a sensible location.
     # We convert block-form → set-form here and feed the
@@ -275,8 +302,9 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     # ``<ge-0/0/*> {``, and an angle bracket in the first lines of a
     # hierarchical config was taken for a document's root element.
     if _looks_like_blockform(raw):
+        converted: list[int] = []
         try:
-            set_lines, left_out = _blockform_convert(raw)
+            set_lines, left_out = _blockform_convert(raw, numbers=converted)
         except (ParseError, LimitExceeded):
             # A refusal is not a conversion that failed: the handler
             # below would tell the operator to run `display set` on a
@@ -291,6 +319,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
                 snippet=stripped[:120],
             ) from e
         raw = "\n".join(set_lines) + ("\n" if set_lines else "")
+        line_numbers = _numbers_of_lines(set_lines, converted)
     elif detect_input_shape(raw) == "xml":
         # Shape sanity — Round-4.2 shared helper tolerates leading
         # shell-echo / banner framing.
@@ -403,13 +432,53 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     # in force.  They are left out, and named among the sections of
     # the source that were not translated.
     lines = raw.splitlines()
+
+    def at(number: int) -> int:
+        """The number in the text that was given of the line *number*
+        (from 0) of the set form."""
+        return number + 1 if line_numbers is None else line_numbers[number]
+
+    # What no reader takes: the row of each statement, to the number
+    # of the first line it is on; and the lines in no hierarchy level,
+    # as their count and the number of the first.  A group's are kept
+    # by its name, and count only if the group is applied, which is
+    # not known until the last line.
+    unread_at: dict[str, int] = {}
+    no_level = [0, 0]
+    unread_in_groups: dict[str, tuple[dict[str, int], list[int]]] = {}
+
+    def no_reader_takes(
+        tokens: list[str], line: str | None, number: int,
+        rows: dict[str, int], counted: list[int],
+    ) -> None:
+        """Note the statement *tokens*, on the line *number* of the set
+        form, in *rows* or *counted* when no reader takes it.  *line*
+        is that line as the detector reads it, None for a group's
+        statement, which the detector does not see: a statement the
+        detector takes has the detector's row."""
+        path = _what_no_reader_takes(tokens)
+        if path is None:
+            return
+        shown = at(number)
+        if not path:
+            _count_line(counted, shown)
+            return
+        if line is not None and junos_section_row(line):
+            return
+        label = junos_section_row("set " + " ".join(tokens)) or "set " + " ".join(path)
+        if shown < rows.get(label, shown + 1):
+            rows[label] = shown
+
     inactive_paths: set[tuple[str, ...]] = set()
-    for raw_line in ticked(lines):
+    for number, raw_line in enumerate(ticked(lines)):
         line = raw_line.strip()
         if line.startswith("deactivate "):
             inactive_paths.add(tuple(_tokenise_set(line[11:])))
         elif line.startswith("activate "):
             inactive_paths.discard(tuple(_tokenise_set(line[9:])))
+        elif line and not line.startswith(_A_STATEMENT_OR_A_COMMENT):
+            # A line that is no statement: in no hierarchy level.
+            _count_line(no_level, at(number))
     # Each line is walked along the paths once (``_Paths``).  Asked
     # once for each LENGTH of path instead, a line of many words
     # under paths of many lengths cost the square of its words.
@@ -463,6 +532,8 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
             # tokens (after the group name) for later replay.
             gname = tokens[1]
             group_lines.setdefault(gname, []).append(tokens[2:])
+            rows, counted = unread_in_groups.setdefault(gname, ({}, [0, 0]))
+            no_reader_takes(tokens[2:], None, number, rows, counted)
             continue
         if head == "apply-groups" and len(tokens) >= 2:
             # ``set apply-groups <gname>`` (a bracketed list is one
@@ -474,6 +545,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
                     applied.add(gname)
                     applied_groups.append(gname)
             continue
+        no_reader_takes(tokens, lines[number], number, unread_at, no_level)
         top_level_lines.append(tokens)
 
     # A group whose every line was left out has nothing to give.
@@ -483,6 +555,16 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         gname for gname in ticked(applied_groups)
         if gname in group_lines or gname not in cut_groups
     ]
+    # What an applied group gives that no reader takes is in force as
+    # if it were written at the top; a group that is not applied gives
+    # nothing.
+    for gname in ticked(applied_groups):
+        rows, counted = unread_in_groups.get(gname, ({}, [0, 0]))
+        for label, shown in ticked(rows.items()):
+            if shown < unread_at.get(label, shown + 1):
+                unread_at[label] = shown
+        if counted[0]:
+            _count_line(no_level, counted[1], counted[0])
 
     # Pass 2a: apply group content in REVERSE apply-groups order
     # so that the first-declared group's scalars win (matches
@@ -1358,6 +1440,10 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
             "system time-zone",
             "not a name of the tz database, nor GMT and an offset Junos takes",
         )] if found.zone_unread else []),
+        *unread_level_rows(
+            sorted(unread_at, key=unread_at.__getitem__),
+            in_no_level=no_level[0], first_in_no_level=no_level[1],
+        ),
     ]
     if not cut_lines:
         return intent, raw
@@ -1729,6 +1815,19 @@ def _blockform_tokens(raw: str, *, line_ends: bool = False) -> Iterator[str]:
         ParseError: a quoted string, or a ``/*`` comment, that is
             never closed.
     """
+    for _start, token in _blockform_spans(raw, line_ends=line_ends):
+        yield token
+
+
+def _blockform_spans(raw: str, *, line_ends: bool = False) -> Iterator[tuple[int, str]]:
+    """The tokens of :func:`_blockform_tokens`, each with the index in
+    *raw* of the character it begins at (the comment kept as three
+    words, each at the ``/*``): the one walk both are made by, so that
+    where a token stands and what it is are never read two ways.
+
+    Raises:
+        ParseError: as :func:`_blockform_tokens`.
+    """
     i = 0
     n = len(raw)
     held = False  # the statement being read has a word already
@@ -1736,11 +1835,11 @@ def _blockform_tokens(raw: str, *, line_ends: bool = False) -> Iterator[str]:
         ch = raw[i]
         if ch.isspace():
             if line_ends and ch == "\n":
-                yield _LINE_END
+                yield i, _LINE_END
             i += 1
             continue
         if ch in "{};":
-            yield ch
+            yield i, ch
             held = False
             i += 1
             continue
@@ -1755,9 +1854,9 @@ def _blockform_tokens(raw: str, *, line_ends: bool = False) -> Iterator[str]:
                     snippet=raw[i:i + 80],
                 )
             if held and raw[i + 2:end].strip() == "SECRET-DATA":
-                yield "/*"
-                yield "SECRET-DATA"
-                yield "*/"
+                yield i, "/*"
+                yield i, "SECRET-DATA"
+                yield i, "*/"
             i = end + 2
             continue
         if ch == "#" and not held:
@@ -1778,7 +1877,7 @@ def _blockform_tokens(raw: str, *, line_ends: bool = False) -> Iterator[str]:
                     "block-form input",
                     snippet=raw[i:i + 80],
                 )
-            yield raw[i:end + 1]
+            yield i, raw[i:end + 1]
             held = True
             i = end + 1
             continue
@@ -1786,7 +1885,7 @@ def _blockform_tokens(raw: str, *, line_ends: bool = False) -> Iterator[str]:
         end = i
         while end < n and not raw[end].isspace() and raw[end] not in "{};\"":
             end += 1
-        yield raw[i:end]
+        yield i, raw[i:end]
         held = True
         i = end
 
@@ -1840,6 +1939,45 @@ def _tokenise_blockform(raw: str) -> list[str]:
     looks at the request's deadline as it goes.
     """
     return list(ticked(_blockform_tokens(raw)))
+
+
+def _tokenise_blockform_numbered(raw: str) -> tuple[list[str], list[int]]:
+    """The tokens of :func:`_tokenise_blockform`, and beside them the
+    number of the line of *raw* each begins on (from 1).
+
+    Counted from where each token begins, not from the ends of lines
+    between tokens: a newline inside a ``/*`` comment or a quoted
+    string ends no line between two tokens, and is a line all the same.
+    """
+    tokens: list[str] = []
+    numbers: list[int] = []
+    line = 1
+    counted_to = 0
+    for start, token in ticked(_blockform_spans(raw)):
+        line += raw.count("\n", counted_to, start)
+        counted_to = start
+        tokens.append(token)
+        numbers.append(line)
+    return tokens, numbers
+
+
+def _blockform_tokens_and_lines(raw: str, *, numbered: bool) -> tuple[list[str], list[int]]:
+    """The tokens of *raw*, and -- when *numbered* -- the number of the
+    line each begins on (:func:`_tokenise_blockform_numbered`); with
+    no numbers, an empty list."""
+    if numbered:
+        return _tokenise_blockform_numbered(raw)
+    return _tokenise_blockform(raw), []
+
+
+def _number_the_lines(
+    numbers: list[int] | None, out_lines: list[str], token_lines: list[int], start: int,
+) -> None:
+    """Number the lines of *out_lines* written since the last call by the
+    line of the token at *start* (*token_lines*), the first of their
+    statement; nothing when no numbers are asked for (*numbers* None)."""
+    if numbers is not None and len(out_lines) > len(numbers):
+        numbers.extend([token_lines[start]] * (len(out_lines) - len(numbers)))
 
 
 #: Maximum curly-brace nesting depth accepted by the block-form
@@ -1918,7 +2056,7 @@ def _blockform_to_setform(raw: str) -> str:
 
 
 def _blockform_convert(
-    raw: str,
+    raw: str, *, numbers: list[int] | None = None,
 ) -> tuple[list[str], dict[tuple[str, ...], tuple[str, tuple[str, ...]]]]:
     """Convert Junos block-form config text to set-form lines.
 
@@ -1933,6 +2071,15 @@ def _blockform_convert(
     statement: its ``set`` lines, and ``deactivate <path>``, which
     the set-form parser reads and leaves out what is under.
 
+    Args:
+        raw: The hierarchical text.
+        numbers: An empty list to fill, when given, with the number of
+            the line of *raw* (from 1) each line returned comes from:
+            the line its statement's first word is on.  A row that
+            counts lines names the first by it
+            (``_tier3_detection.no_level_row``), so that a line is
+            named as the text that was given numbers it.
+
     Returns:
         The lines, and for each ``deactivate`` line written: its
         path, as the set-form parser will tokenise it, to the kind
@@ -1946,7 +2093,7 @@ def _blockform_convert(
     that — the set-form output feeds the normal parser, which
     handles Tier-3 tolerance of unknown paths.
     """
-    tokens = _tokenise_blockform(raw)
+    tokens, token_lines = _blockform_tokens_and_lines(raw, numbered=numbers is not None)
     out_lines: list[str] = []
     left_out: dict[tuple[str, ...], tuple[str, tuple[str, ...]]] = {}
     path_stack: list[str] = []
@@ -2010,6 +2157,7 @@ def _blockform_convert(
                 pos += 1
                 return
             # Read a statement: sequence of word tokens up to ; or {.
+            start = pos
             words: list[str] = []
             while pos < len(tokens) and tokens[pos] not in ("{", "}", ";"):
                 words.append(tokens[pos])
@@ -2046,6 +2194,7 @@ def _blockform_convert(
                         "that has no name in block-form input",
                         snippet=raw[:120],
                     )
+                _number_the_lines(numbers, out_lines, token_lines, start)
                 # Block: push all words onto the path and recurse.
                 pos += 1
                 written = len(out_lines)
@@ -2061,6 +2210,7 @@ def _blockform_convert(
                     # (Counted in words like every line written.)
                     charge("words", len(path_stack), _quoted(path_stack))
                     out_lines.append("set " + " ".join(path_stack))
+                    _number_the_lines(numbers, out_lines, token_lines, start)
                 if words:
                     del path_stack[-len(words):]
                 continue
@@ -2069,6 +2219,7 @@ def _blockform_convert(
             # block and no other; or by the end of the text.
             if not kind or hold_back(kind, words, leaf=True):
                 out_lines.extend(_leaf_lines(path_stack, words))
+            _number_the_lines(numbers, out_lines, token_lines, start)
             if closer == ";":
                 pos += 1
             elif not closer:
@@ -2171,6 +2322,137 @@ class _Found:
         self.zone_unread = False
 
 
+#: The first words of a statement that this parser knows as a top-level
+#: statement of a Junos configuration: those of the table of top-level
+#: statements in Juniper's "CLI Configuration Mode Overview", with
+#: ``apply-groups``, and those the committed Junos inputs hold besides
+#: (``multi-chassis``, ``poe``, ``switch-options``, ``version``,
+#: ``virtual-chassis``, ``vlans``).  A statement that begins with any
+#: other word is counted, in one row that shows nothing of its text
+#: (``_tier3_detection.no_level_row``), and never named: named after a
+#: word of the text, any text whose lines begin ``set`` would have rows
+#: that say it was a config.
+_TOP_LEVELS: frozenset[str] = frozenset({
+    "access", "accounting-options", "apply-groups", "chassis", "class-of-service",
+    "firewall", "forwarding-options", "groups", "interfaces", "policy-options",
+    "protocols", "routing-instances", "routing-options", "security", "snmp", "system",
+    "multi-chassis", "poe", "switch-options", "version", "virtual-chassis", "vlans",
+})
+
+#: The paths of the statements a reader of this parser takes, with
+#: everything under them: :func:`_dispatch_set` and the handlers it
+#: calls, word for word (``version`` is read from the text,
+#: :func:`_extract_version`; ``groups`` and ``apply-groups`` by
+#: :func:`read_intent` itself).  What such a reader then leaves out of
+#: a statement under the path has no row of this kind.
+_READ: frozenset[tuple[str, ...]] = frozenset({
+    ("version",), ("groups",), ("apply-groups",),
+    ("interfaces",), ("vlans",), ("routing-instances",),
+    ("system", "host-name"), ("system", "time-zone"),
+    ("system", "domain-name"), ("system", "name-server"),
+    ("system", "services", "dhcp-local-server"), ("system", "services", "dhcp"),
+    ("system", "ntp", "server"),
+    ("system", "syslog", "host"), ("system", "syslog", "routing-instance"),
+    ("system", "login", "user"),
+    ("access", "address-assignment", "pool"),
+    ("routing-options", "static", "route"), ("routing-options", "static", "defaults"),
+    ("routing-options", "rib"),
+    ("snmp", "community"), ("snmp", "location"), ("snmp", "contact"), ("snmp", "trap-group"),
+    ("snmp", "v3", "usm", "local-engine"), ("snmp", "v3", "vacm", "security-to-group"),
+    ("switch-options", "vtep-source-interface"), ("switch-options", "vxlan-port"),
+})
+
+#: The paths of the levels a reader takes some of the statements of:
+#: those under :data:`_READ` and no others.
+_READ_IN_PART: frozenset[tuple[str, ...]] = frozenset({
+    ("system",), ("system", "services"), ("system", "ntp"), ("system", "syslog"),
+    ("system", "login"),
+    ("access",), ("access", "address-assignment"),
+    ("routing-options",), ("routing-options", "static"),
+    ("snmp",), ("snmp", "v3"), ("snmp", "v3", "usm"), ("snmp", "v3", "vacm"),
+    ("switch-options",),
+})
+
+#: A word a row may show: a word of Junos's own, lower case with
+#: digits and hyphens, beginning with a letter.  An address, a quoted
+#: string or a name in capitals is not shown.
+_A_KEYWORD_RE = re.compile(r"[a-z][a-z0-9-]{0,63}")
+
+
+def _what_no_reader_takes(tokens: list[str]) -> tuple[str, ...] | None:
+    """What a row of ``dropped_tier3_sections`` names of the statement
+    *tokens* -- its words, at the top of the config or under a group's
+    name -- when no reader of this parser takes it.
+
+    The path is walked down the levels a reader takes in part
+    (:data:`_READ_IN_PART`) to the first word that is not one of them:
+    a statement under :data:`_READ` is read.  Otherwise the row is the
+    path to that word (``system services ssh``), and a top-level
+    statement no reader takes at all is named by its next word as well
+    (``protocols bgp``, ``chassis aggregated-devices``), a keyword in
+    the grammar -- never a name or a value after it.  A word that is
+    not a keyword's shape (:data:`_A_KEYWORD_RE`) is not shown, and
+    the path stops above it.
+
+    Returns:
+        None when a reader takes the statement; an empty tuple when its
+        first word is no top-level statement this parser knows
+        (:data:`_TOP_LEVELS`), which is counted and not named; or the
+        path a row names.
+    """
+    if tokens[0] not in _TOP_LEVELS:
+        return ()
+    # Walked as deep as the tables go, which is a few words.
+    depth = 1
+    while depth <= len(tokens):
+        path = tuple(tokens[:depth])
+        if path in _READ:
+            return None
+        if path not in _READ_IN_PART:
+            break
+        depth += 1
+    else:
+        # A level read in part, with nothing under it (``set system``).
+        return None
+    if depth > 1:
+        shown = depth if _A_KEYWORD_RE.fullmatch(tokens[depth - 1]) else depth - 1
+        return tuple(tokens[:shown])
+    if len(tokens) > 1 and _A_KEYWORD_RE.fullmatch(tokens[1]):
+        return tuple(tokens[:2])
+    return tuple(tokens[:1])
+
+
+#: How the stripped line of a set-form text that is a statement, or a
+#: comment, begins.  Any other line that is not empty is in no
+#: hierarchy level (``activate`` and ``deactivate`` are read apart).
+#: A ``delete`` line is a statement, and is not read; nor is a
+#: ``protect`` or ``unprotect`` line, which ``display set`` prints for a
+#: statement that is protected from editing, and which says nothing of
+#: what the device does.
+_A_STATEMENT_OR_A_COMMENT = ("set ", "delete ", "protect ", "unprotect ", "#")
+
+
+def _count_line(counted: list[int], shown: int, lines: int = 1) -> None:
+    """Add *lines* lines to *counted* -- their count, and the number of
+    the first -- the first of them line *shown*."""
+    if lines <= 0:
+        return
+    counted[1] = shown if not counted[0] else min(counted[1], shown)
+    counted[0] += lines
+
+
+def _numbers_of_lines(set_lines: list[str], numbers: list[int]) -> list[int]:
+    """The number of the line of the hierarchical text that each line of
+    the set form made of *set_lines* comes from (*numbers*, one a set
+    line), as the parser cuts that set form into lines
+    (``str.splitlines``): a quoted value with a line break in it makes
+    a set line two lines of the set form, both from its statement."""
+    out: list[int] = []
+    for line, number in zip(ticked(set_lines), numbers, strict=True):
+        out.extend([number] * len((line + "\n").splitlines()))
+    return out
+
+
 def _dispatch_set(
     tokens: list[str],
     intent: CanonicalIntent,
@@ -2187,7 +2469,9 @@ def _dispatch_set(
     """Apply one set-line's token list to *intent*.
 
     Dispatches on the first 1-3 tokens to find the applier.  Unknown
-    paths silently no-op (Tier-3 tolerance).
+    paths no-op here; :func:`read_intent` gives each a row
+    (:func:`_what_no_reader_takes`, whose tables are this function's
+    and its handlers', word for word).
 
     ``set groups`` and ``set apply-groups`` are NOT handled here —
     the parse() two-pass structure (GAP 8) intercepts those at the
@@ -2239,8 +2523,8 @@ def _dispatch_set(
         # or after these lines).
         _apply_switch_options(tokens[1:], intent)
     # All other top-level paths (protocols / firewall / policy-options /
-    # security / forwarding-options / chassis / services) — parse-
-    # and-ignore.
+    # security / forwarding-options / chassis / services) are not
+    # read; each has a row (:data:`_READ`, :data:`_READ_IN_PART`).
 
 
 def _apply_system(
