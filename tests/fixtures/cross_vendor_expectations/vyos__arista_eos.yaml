@@ -449,9 +449,10 @@ per_field_expectation:
       trivially empty on the other 9 — no committed VyOS fixture configures a
       trap destination, so this is preserved without being exercised, and it
       is stated that way rather than implied.
-      The declarations are asymmetric and favour the target: vyos declares no
-      path under `/snmp/trap-host` while arista_eos declares it SUPPORTED.
-      Trap destinations must be re-entered on the EOS side.
+      Both codecs declare `/snmp/trap-host` supported: vyos reads a
+      `trap-target <address>` by its address (its own community and `port`
+      are not read), and arista_eos writes each host.  Unexercised on this
+      corpus, so check the EOS side's trap destinations after cutover.
     references: [vyos-arista-surface]
 
   "snmp.v3_users":

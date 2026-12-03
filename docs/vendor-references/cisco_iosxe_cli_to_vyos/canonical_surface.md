@@ -353,24 +353,20 @@ something. All are `unsupported` — a vanished record is not lossy (#436):
 | `syslog_servers` | 10 servers on 3 cells → 0 | `/system/syslog-server` unsupported |
 | `dhcp_servers` | 2 pools on 1 cell → 0 | `/dhcp-servers/pool` unsupported |
 | `radius_servers` | 2 servers on 1 cell → 0 | `/radius-servers/server/{host,key}` unsupported |
-| `snmp.trap_hosts` | 7 entries on 2 cells → 0 | **undeclared** |
 | `interfaces[].vrrp_groups` | 1 group on 1 cell → 0 | `/interfaces/interface/vrrp-groups/group` unsupported |
 
-Two of those deserve a sentence each.
+One of those deserves a sentence, and so does `snmp.trap_hosts`, which is no
+longer among them.
 
-**`snmp.trap_hosts`** is the one nobody declared. `cisco_iosxe_cli` declares
-`/snmp/trap-host` **supported**; `vyos` declares nothing for it either way, and
-drops it. The rendered SNMP block carries the community and stops:
-
-```
-        snmp {
-            community dummycommunity {
-                authorization ro
-            }
-```
-
-Same class of matrix under-declaration as `/lags/lag`, and same disposition:
-recorded here, fixed in a codec change.
+**`snmp.trap_hosts`** is `lossy`. Of 7 entries on 2 cells, the 2 on
+`kitchen_sink.txt` arrive: each is a `trap-target <address> { community <c> }`
+node under `service snmp`, sent the tree's first community, and read back by
+its address. The 5 on `batfish_cisco_snmp.txt` do not: every community that
+input states is restricted to an ACL and so left out on the source side, the
+tree has no community to send, and VyOS refuses a trap target with none at
+commit — so each host is a `/* review */` comment naming it, and no community
+is invented. Both matrices declare `/snmp/trap-host` supported. Up to 0.8.1
+all 7 entries vanished, and `vyos` declared nothing for the path.
 
 **`interfaces[].vrrp_groups`** — the source group on
 `batfish_iosxe_basic_vrrp.txt` (group 12 on `GigabitEthernet0/2`, IETF `vrrp`

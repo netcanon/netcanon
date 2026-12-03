@@ -453,12 +453,11 @@ per_field_expectation:
     disposition: good
     note: >
       Stated plainly rather than implied: there is NO populated round-trip
-      behind this `good`.  vyos declares no `/snmp/trap-host` path at all and
-      emits no trap destination on any of the 13 cells, so the field is empty
-      on both sides everywhere it was measured.  cisco_nxos declares
-      `/snmp/trap-host` SUPPORTED, so trap destinations entered on the Nexus
-      will stick — they simply have to be entered, because nothing carries
-      them across.
+      behind this `good`.  No committed VyOS input configures a trap
+      target, so the field is empty on both sides of all 13 cells.  Both
+      codecs declare `/snmp/trap-host` supported: vyos reads a
+      `trap-target <address>` by its address (its own community and
+      `port` are not read), and cisco_nxos writes each host.
     references: [vyos-nxos-surface]
 
   "snmp.v3_users":

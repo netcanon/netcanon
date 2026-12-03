@@ -26,7 +26,7 @@
 # The real losses on this pair are the LAG surface (a total concept drop),
 # the VLAN database, the VARP anycast triad, the IANA interface type hint,
 # the VXLAN VLAN binding (which returns WRONG rather than empty), the
-# static-route VRF scope, SNMPv3 algorithm strength, trap hosts, syslog,
+# static-route VRF scope, SNMPv3 algorithm strength, syslog,
 # DHCP pools — and local-user roles, which fail OPEN.
 #
 # Dispositions are grounded in the codecs' `CapabilityMatrix` declarations
@@ -55,7 +55,7 @@ meta:
     with its hash, all survive (an account with no password is a review
     comment in its place). What does not is the entire L2 fabric — the VLAN database, the
     LAG/bonding surface, and the VARP anycast gateway — plus syslog
-    destinations, DHCP pools, SNMP trap hosts, the static-route VRF scope,
+    destinations, DHCP pools, the static-route VRF scope,
     SNMPv3 algorithm strength, the VXLAN VLAN binding, and every local-user
     role, which is flattened to `admin`.
   certainty: medium
@@ -419,12 +419,12 @@ per_field_expectation:
       an address pool that silently stops serving is a next-morning outage.
     references: [arista-vyos-surface]
 
-  # -- SNMP -- three keys clean, two lost in different ways ------------------
+  # -- SNMP -- four keys clean, the v3 users lossy ---------------------------
   #
   # 2 of the 6 cells carry an SNMP block: `ksator_dcs_7150s64_eos4224.txt`
   # (community only) and `kitchen_sink.txt` (the full surface).  The
-  # rendered VyOS `service snmp` node emits community, contact, location and
-  # both v3 users — and no trap target at all.
+  # rendered VyOS `service snmp` node emits community, contact, location,
+  # both v3 users and a trap target.
 
   "snmp.communities":
     disposition: good
@@ -451,21 +451,17 @@ per_field_expectation:
     references: [arista-vyos-surface]
 
   "snmp.trap_hosts":
-    disposition: unsupported
-    reason: >
-      The single trap destination on the one cell that sets one goes to
-      zero.  Verified by reading the render rather than the drift counts:
-      the emitted `service snmp` block contains community, contact, location
-      and both v3 users, and NO trap-target node of any kind.
-      arista_eos declares `/snmp/trap-host` SUPPORTED.  vyos declares NO
-      path for trap hosts at any level — not supported, not lossy, not
-      unsupported — while dropping them entirely.  That is a target matrix
-      under-declaration, the same shape as the `/lags/lag` gap noted below,
-      and it belongs to a codec change rather than being fixed here.
-      Recorded `unsupported` rather than `lossy` because the record vanishes
-      and there is no grammar it lands in (#436).  Re-point trap
-      destinations on the target, and verify the NMS is actually receiving
-      them — this failure is invisible from the device.
+    disposition: good
+    note: >
+      Preserved on the one cell that sets a trap destination, zero drift:
+      the render writes a `trap-target <address> { community <c> }` node
+      under `service snmp`, sent the tree's first community, and the vyos
+      parser reads it back by its address.  Both matrices declare
+      `/snmp/trap-host` supported.  A host's own community is not carried
+      (the tree holds one community for every host), and a host VyOS
+      cannot take (a name, or no community to send) is a `/* review */`
+      comment, not a target.  Up to 0.8.1 no trap target was written onto
+      VyOS at all.
     references: [arista-vyos-surface]
 
   "snmp.v3_users":

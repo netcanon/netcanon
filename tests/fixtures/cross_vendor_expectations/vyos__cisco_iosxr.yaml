@@ -407,9 +407,8 @@ per_field_expectation:
   # re-parsed `intent.snmp` is None.  The block does not degrade — it vanishes,
   # which is why the four populated keys below are `unsupported` and not
   # `lossy` (#436).  vyos is the well-declared side here: it declares
-  # `/snmp/community`, `/snmp/location`, `/snmp/contact` and `/snmp/v3-user`
-  # supported, and only the v3 USM secret material lossy.  Neither codec
-  # declares a `/snmp/trap-host` path at all.
+  # `/snmp/community`, `/snmp/location`, `/snmp/contact`, `/snmp/trap-host`
+  # and `/snmp/v3-user` supported, and only the v3 USM secret material lossy.
 
   "snmp.communities":
     disposition: unsupported
@@ -468,11 +467,10 @@ per_field_expectation:
       the block, and that concept-level drop is claimed exactly once, under
       `snmp.communities`.  Recording a second loss here would double-count one
       event on evidence that does not exist.
-      Neither matrix declares a `/snmp/trap-host` path: vyos declares
-      `/snmp/community`, `/snmp/location`, `/snmp/contact` and `/snmp/v3-user`
-      supported and stops there, and cisco_iosxr declares nothing under
-      `/snmp/` except the unsupported anchors.  So this key has neither a
-      round-trip nor a declaration behind it — only the absence of data.
+      vyos declares `/snmp/trap-host` supported (it reads a `trap-target
+      <address>` by its address); cisco_iosxr declares it unsupported with
+      the rest of its SNMP surface.  So this key has no round-trip behind
+      it — only the absence of data.
     references: [vyos-iosxr-surface]
 
   "snmp.v3_users":

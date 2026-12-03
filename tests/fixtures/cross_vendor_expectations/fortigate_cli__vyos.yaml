@@ -26,7 +26,7 @@
 # structural loss is not counted six times.
 #
 # The real losses on this pair are the LAG surface, the VLAN database,
-# DHCP pools, RADIUS, SNMP trap hosts, the IANA
+# DHCP pools, RADIUS, the IANA
 # interface type hint, SNMPv3 algorithm strength — and local-user roles,
 # which fail OPEN while the passwords survive intact.
 #
@@ -53,12 +53,13 @@ meta:
     software router carrying the same interfaces, addressing and routed
     edge.  Hostname, domain, DNS and NTP, the full interface inventory with
     its descriptions, MTU, admin state and IPv4/IPv6 addressing, SNMP
-    community/location/contact, local account names and their stored
+    community/location/contact and trap destinations, local account
+    names and their stored
     credentials all survive, as do static routes with their egress
     interface (a FortiOS blackhole route is left out on the source
     side, with a row).  What does not is the LAG surface, the VLAN
     database and its 802.1Q tags, DHCP scopes,
-    RADIUS, SNMP trap hosts, SNMPv3 algorithm strength, the IANA interface
+    RADIUS, SNMPv3 algorithm strength, the IANA interface
     type hint — and every local-user role, which is flattened to `admin`.
   certainty: medium
   references:
@@ -448,12 +449,12 @@ per_field_expectation:
       and on a branch firewall it is usually the whole user VLAN.
     references: [fgt-vyos-surface]
 
-  # -- SNMP -- identity crosses, destinations and v3 strength do not ---------
+  # -- SNMP -- identity and destinations cross, v3 strength does not ---------
   #
   # 2 of the 4 cells carry an SNMP block (`user_contrib_fg100e_fos7213.conf`
   # and `kitchen_sink.conf`); the other 2 have `intent.snmp` None on both
   # sides.  The rendered VyOS `service snmp` node emits community, contact,
-  # location and the v3 users — and no trap target at all.
+  # location, the v3 users and a trap target for each trap host.
 
   "snmp.communities":
     disposition: good
@@ -483,24 +484,19 @@ per_field_expectation:
     references: [fgt-vyos-surface]
 
   "snmp.trap_hosts":
-    disposition: unsupported
-    reason: >
-      Every trap destination goes to zero on both cells that set any — 1
-      host on `user_contrib_fg100e_fos7213.conf` and 2 on
-      `kitchen_sink.conf`.  Verified by reading the render rather than the
-      drift counts: the emitted `service snmp` node contains community,
-      contact, location and the v3 users, and NO trap-target node of any
-      kind — the string `trap` does not appear anywhere in any of the four
-      rendered configs.
-      fortigate_cli declares `/snmp/trap-host` SUPPORTED.  vyos declares NO
-      path for trap hosts at any level — not supported, not lossy, not
-      unsupported — while dropping them entirely.  That is a target matrix
-      under-declaration, the same shape as the static-route `interface` gap
-      above, and it belongs to a codec change rather than being fixed here.
-      Recorded `unsupported` rather than `lossy` because the records vanish
-      and there is no grammar they land in (#436).  Re-point trap
-      destinations on the target, then verify at the NMS that traps are
-      actually arriving — this failure is invisible from the device.
+    disposition: good
+    note: >
+      Zero drift on both cells that set a trap destination — 1 host on
+      `user_contrib_fg100e_fos7213.conf` and 2 on `kitchen_sink.conf`:
+      each is a `trap-target <address> { community <c> }` node under
+      `service snmp`, sent the tree's first community, and the vyos
+      parser reads it back by its address.  Both matrices declare
+      `/snmp/trap-host` supported.  A FortiOS host belongs to the
+      community it is listed under, and that is not carried: the tree
+      holds one community for every host, so with two communities a
+      host of the second is sent the first.  A host VyOS cannot take (a
+      name, or no community to send) is a `/* review */` comment, not a
+      target.  Up to 0.8.1 no trap target was written onto VyOS at all.
     references: [fgt-vyos-surface]
 
   "snmp.v3_users":

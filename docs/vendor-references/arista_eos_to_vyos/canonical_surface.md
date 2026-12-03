@@ -319,10 +319,11 @@ and the value degrades — but this is the worst-shaped loss on the pair, becaus
 a silently *wrong* VNI-to-VLAN binding is harder to catch than an absent one.
 Re-derive every binding on the target.
 
-### 6. SNMPv3 is a cryptographic downgrade; trap hosts have nowhere to land
+### 6. SNMPv3 is a cryptographic downgrade
 
-2 of 6 cells carry an SNMP block. `community`, `location` and `contact` all
-round-trip cleanly. The two sub-fields that do not:
+2 of 6 cells carry an SNMP block. `community`, `location`, `contact` and the
+trap hosts all round-trip cleanly. The sub-field that does not, and the one
+that did not up to 0.8.1:
 
 - **`snmp.v3_users`** — both users survive with their names, groups and opaque
   key blobs, but the algorithms are collapsed: `auth_protocol` sha256 → sha,
@@ -331,13 +332,14 @@ round-trip cleanly. The two sub-fields that do not:
   cryptographic downgrade. Recorded `lossy`: the record survives, the strength
   degrades. Re-key on the target regardless — the carried key material is
   meaningless off-box.
-- **`snmp.trap_hosts`** — the single trap destination on the one cell that sets
-  one goes to zero. The rendered `service snmp` block emits community, contact,
-  location and both v3 users, and contains **no trap-target node at all**.
-  `arista_eos` declares `/snmp/trap-host` supported; `vyos` declares **no path
-  for it at any level** while dropping it entirely — a third matrix
-  under-declaration on this pair, same shape as the `/lags/lag` gap. Recorded
-  `unsupported`: the record vanishes and there is no grammar it lands in.
+- **`snmp.trap_hosts`** — now `good`. The single trap destination on the one
+  cell that sets one is a `trap-target <address> { community <c> }` node under
+  `service snmp`, sent the tree's first community, and the vyos parser reads it
+  back by its address. Both matrices declare `/snmp/trap-host` supported. A
+  host's own community is not carried (the tree holds one for every host), and
+  a host VyOS cannot take — a name, or no community to send — is a
+  `/* review */` comment. Up to 0.8.1 the render wrote no trap target at all,
+  the destination vanished, and `vyos` declared no path for it.
 
 ### 7. A management-VRF default route leaks into the global table
 

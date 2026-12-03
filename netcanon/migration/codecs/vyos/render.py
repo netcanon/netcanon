@@ -48,7 +48,7 @@ import re
 from ..._comments import comment
 from ..._one_value import breaks_its_quotes, left_out, one_value_tree, splits
 from ..._roles import below_admin, format_below_admin_comment
-from ..._said import review
+from ..._said import review, review_line
 from ..._user_secrets import (
     classify_hash,
     format_empty_hash_comment,
@@ -57,7 +57,7 @@ from ..._user_secrets import (
     is_migratable,
 )
 from ...canonical.intent import CanonicalIntent
-from .._helpers import one_mtu_written, same_vendor_version
+from .._helpers import no_trap_community_said, one_mtu_written, same_vendor_version
 
 logger = logging.getLogger(__name__)
 
@@ -685,10 +685,58 @@ def _render_service(snmp, source_vendor: str = "") -> list[str]:
         body.append(f"        contact {_q(snmp.contact)}")
     if snmp.location:
         body.append(f"        location {_q(snmp.location)}")
+    body.extend(_render_trap_targets(snmp))
     body.extend(_render_snmp_v3(snmp.v3_users, source_vendor))
     if not body:
         return []
     return ["service {", "    snmp {", *body, "    }", "}"]
+
+
+def _render_trap_targets(snmp) -> list[str]:
+    """Each trap host as a ``trap-target <address> { community <c> }``
+    block, sent with the tree's first community, as every other target
+    sends it (:attr:`CanonicalSNMP.trap_community`).
+
+    VyOS takes an IP address for a trap target, and refuses one that
+    has no community at commit (vyos-1x ``service_snmp.py``:
+    ``requires a community to be set``); it writes the community as it
+    stands into ``snmpd.conf``'s ``trap2sink`` line.  So a host that is
+    not an address, or a community with white space in it, is a comment
+    saying it is left out; and where the tree holds no community the
+    host is a review comment (:func:`no_trap_community_said`): none is
+    invented.
+    """
+    community = snmp.trap_community
+    out: list[str] = []
+    for host in snmp.trap_hosts:
+        try:
+            ipaddress.ip_address(host)
+        except ValueError:
+            out.append("        " + _review(review_line(
+                "service snmp trap-target",
+                "a trap host that is not an IP address is left out: VyOS "
+                "takes an address for a trap target; re-create it on the "
+                "device",
+            )))
+            continue
+        if not community:
+            out.append(
+                "        "
+                + _review(no_trap_community_said(f"service snmp trap-target {host}"))
+            )
+            continue
+        if splits(community):
+            out.append(
+                "        "
+                + _review(left_out(f"service snmp trap-target {host}", "VyOS"))
+            )
+            continue
+        out.extend((
+            f"        trap-target {host} {{",
+            f"            community {community}",
+            "        }",
+        ))
+    return out
 
 
 def _render_vrf(instances: list, routes: list = ()) -> list[str]:

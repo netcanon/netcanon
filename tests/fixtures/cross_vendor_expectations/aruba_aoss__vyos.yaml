@@ -27,7 +27,7 @@
 #
 # The real losses on this pair are the VLAN database (a total record drop),
 # the interface type hint (312 of 312 records), the local-user role (which
-# fails OPEN), SNMP trap destinations, RADIUS, and — path-dependently — the
+# fails OPEN), RADIUS, and — path-dependently — the
 # LAG surface.
 #
 # The mesh path is a bare parse -> render -> parse: no port-rename step, no
@@ -58,9 +58,10 @@ meta:
     re-cabled behind) a VyOS software router carrying the same routed edge.
     Hostname, DNS, NTP, the full interface inventory with its addressing,
     descriptions and admin state, static routes, SNMP v1/v2c community
-    /contact/location and local-user identity all survive.  What does not is
+    /contact/location/trap destinations and local-user identity all
+    survive.  What does not is
     the entire VLAN database with its port membership, the IANA interface
-    type hint on every port, SNMP trap destinations, RADIUS, and the
+    type hint on every port, RADIUS, and the
     administrative role of every local user — which does not merely degrade,
     it fails OPEN, arriving as `admin` on the target.
   certainty: medium
@@ -472,24 +473,17 @@ per_field_expectation:
     references: [aoss-vyos-surface]
 
   "snmp.trap_hosts":
-    disposition: unsupported
-    reason: >
-      A total drop, verified by reading the rendered `service snmp` block
-      rather than inferred: 3 trap-host records across the 2 cells that carry
-      them become 0, and the render contains no trap target of any kind — the
-      block emits `community`, `contact`, `location` and the `v3` users and
-      stops there.
-      aruba_aoss declares `/snmp/trap-host` SUPPORTED, so the source side is
-      not the problem.  Recorded `unsupported` rather than `lossy` because
-      the records vanish and the target has no grammar they land in (#436).
-      Standing observation, recorded because it is a matrix fact rather than
-      a pair-specific one: the vyos matrix declares NOTHING for
-      `/snmp/trap-host` — neither supported, lossy nor unsupported — while
-      dropping trap hosts entirely.  That is a target-side under-declaration
-      of the same shape as the arista_eos `/lags/lag` case, and it belongs to
-      a codec change rather than to this file.
-      Re-enter every trap destination on the target; nothing will warn you
-      that monitoring went silent.
+    disposition: good
+    note: >
+      Zero drift on the 2 cells that carry trap destinations: each of the 3
+      records is a `trap-target <address> { community <c> }` node under
+      `service snmp`, sent the tree's first community, and the vyos parser
+      reads it back by its address.  Both matrices declare
+      `/snmp/trap-host` supported.  An AOS-S host's own community is not
+      carried (the tree holds one community for every host), and a host
+      VyOS cannot take (a name, or no community to send) is a
+      `/* review */` comment, not a target.  Up to 0.8.1 the 3 records
+      vanished: no trap target was written onto VyOS at all.
     references: [aoss-vyos-surface]
 
   "snmp.v3_users":

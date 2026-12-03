@@ -281,21 +281,23 @@ description was affected.** 39 populated descriptions across the corpus, zero
 drift. The quote rewrite fires only where the source text actually contains a
 double-quote, which on this corpus is one SNMP contact string.
 
-### 5. SNMP trap destinations have no emit path at all
+### 5. SNMP trap destinations arrive (up to 0.8.1 they had no emit path)
 
 <!-- snmpv3-key-gate-463 -->
 > **Update 2026-09-16 (#463) — the SNMPv3 USM behaviour described in this document has changed.**  VyOS stores a v3 key as an `encrypted-password` blob localised against its own agent engine ID, so a key from this source cannot authenticate there.  The vyos render now refuses it: the whole `user` entry is skipped (VyOS USM has no form for a user without auth) and a `review:` comment names it.  Measured after the change: **0 of 2** USM users arrive across the 1 cells that carry one, 2 refused.  The SNMP surface around them (community, contact, location) is unaffected.  Any statement below that the key is carried verbatim, round-trips, or merely needs re-keying describes the render before this change — the user no longer arrives at all.
 
-3 trap-host records across 2 cells become **0**. The rendered `service snmp`
-block carries `community`, `contact`, `location` and the `v3` users — and no
-trap target of any kind.
+The 3 trap-host records across 2 cells arrive with zero drift: each is a
+`trap-target <address> { community <c> }` node under `service snmp`, sent the
+tree's first community, and the vyos parser reads it back by its address. Both
+matrices declare `/snmp/trap-host` supported, and `snmp.trap_hosts` is `good`.
+An AOS-S host's own community is not carried (the tree holds one community for
+every host), and a host VyOS cannot take — a name, or no community to send — is
+a `/* review */` comment.
 
-`aruba_aoss` declares `/snmp/trap-host` **supported**. `vyos` declares
-**nothing** for it: not supported, not lossy, not unsupported. That is a matrix
-under-declaration on the target side — the same shape as the standing
-`arista_eos` `/lags/lag` observation — and it belongs to a codec change rather
-than to this file. Recorded `unsupported` here because the records vanish and
-the target has no grammar they land in (#436).
+Up to 0.8.1 the 3 records became **0**: the rendered `service snmp` block
+carried `community`, `contact`, `location` and the `v3` users and no trap target
+of any kind, `vyos` declared nothing for `/snmp/trap-host`, and the key was
+recorded `unsupported` (#436).
 
 `snmp.v3_users` is a different and much narrower story: both users on
 `kitchen_sink.cfg` survive with names, group and auth protocol intact, and the

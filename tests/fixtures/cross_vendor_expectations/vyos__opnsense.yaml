@@ -406,12 +406,12 @@ per_field_expectation:
     note: >
       Zero drift on all 4 cells carrying an SNMP block — but this one needs
       its coverage stated honestly rather than left to imply more than it
-      does.  The trap-host list is EMPTY on every one of those cells, and
-      vyos declares no `/snmp/trap-host` path at all, so it cannot populate
-      one.  What is measured is a preserved-and-empty list, not an exercised
-      round-trip.
-      opnsense declares `/snmp/trap-host` SUPPORTED, so trap destinations
-      authored on the target will stick.  Re-enter them there.
+      does.  The trap-host list is EMPTY on every one of those cells: no
+      committed VyOS input configures a trap target.  What is measured is a
+      preserved-and-empty list, not an exercised round-trip.
+      Both codecs declare `/snmp/trap-host` supported, and vyos reads a
+      `trap-target <address>` by its address (its own community and `port`
+      are not read).  Check the trap destinations on the target.
     references: [vyos-opnsense-surface]
 
   "snmp.v3_users":

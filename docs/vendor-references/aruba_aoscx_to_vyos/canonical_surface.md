@@ -146,10 +146,11 @@ will stick — the migration simply never carried them off the AOS-CX box.
 `not_applicable` for the same reason.
 
 `/snmp/trap-host` is the odd one out and the YAML says so on the key: AOS-CX
-declares it unsupported so no cell populates it, *and* vyos declares no path for
-it either way, so `snmp.trap_hosts` is an unexercised cell rather than a
-demonstrated success. It is recorded `good` — zero drift on 4 populated cells —
-with that caveat stated in the note rather than implied.
+declares it unsupported so no cell populates it (vyos declares it supported, a
+`trap-target` per host; up to 0.8.1 it declared no path for it), so
+`snmp.trap_hosts` is an unexercised cell rather than a demonstrated success. It
+is recorded `good` — zero drift on 4 populated cells — with that caveat stated
+in the note rather than implied.
 
 These are **symmetric** gaps — both matrices declare them unsupported — and are
 recorded `unsupported` rather than `not_applicable`:

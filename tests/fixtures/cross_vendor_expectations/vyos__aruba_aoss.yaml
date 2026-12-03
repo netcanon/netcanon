@@ -450,10 +450,11 @@ per_field_expectation:
     note: >
       Recorded `good` on a VACUOUS measurement, and stated that way rather
       than implied: the trap-host list is empty on both sides of all four
-      SNMP-bearing cells, so there is no round-trip to point at.  vyos
-      declares no `/snmp/trap-host` path at all and emits none; aruba_aoss
-      declares `/snmp/trap-host` supported, so trap destinations authored on
-      the target will stick.  Re-enter them by hand.
+      SNMP-bearing cells, so there is no round-trip to point at.  Both
+      codecs declare `/snmp/trap-host` supported: vyos reads a
+      `trap-target <address>` by its address (its own community and `port`
+      are not read), but no committed VyOS input configures one.  Check the
+      trap destinations on the target after cutover.
     references: [vyos-aoss-surface]
 
   "snmp.v3_users":

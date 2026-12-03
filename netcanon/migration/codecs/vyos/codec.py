@@ -158,10 +158,6 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
             "/routing-instances/instance/rt-exports",
         ),
     ),
-    (
-        "The codec writes no SNMP trap target: the trap hosts are dropped.",
-        ("/snmp/trap-host",),
-    ),
 )
 
 
@@ -280,6 +276,9 @@ class VyOSCodec(CodecBase):
             "/snmp/community/more-than-one",
             "/snmp/location",
             "/snmp/contact",
+            # ``trap-target <address> { community <c> }``, sent the first
+            # community; one VyOS cannot take is a comment (render.py).
+            "/snmp/trap-host",
             "/snmp/v3-user",
             # ── Phase 3: VRF routing-instances (`vrf name <X>`) + the
             # per-interface binding (`interfaces ethernet ethN { vrf X }`).

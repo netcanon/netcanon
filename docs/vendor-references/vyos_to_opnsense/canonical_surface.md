@@ -235,8 +235,10 @@ the target regardless; the *user list* needing re-creation is the part worth
 writing down.
 
 `snmp.trap_hosts` is recorded `good` with a caveat stated plainly in the YAML:
-zero drift measured, but trap-hosts are **empty on all four cells**, and vyos
-declares no `/snmp/trap-host` path at all. opnsense declares it supported. So
+zero drift measured, but trap-hosts are **empty on all four cells** (no
+committed VyOS input has a trap target). Both codecs declare `/snmp/trap-host`
+supported; vyos reads a `trap-target <address>` by its address, and up to
+0.8.1 declared no path for it. So
 that `good` reflects a preserved-and-empty SNMP block, not an exercised
 round-trip.
 

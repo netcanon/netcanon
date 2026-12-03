@@ -470,11 +470,11 @@ per_field_expectation:
       No committed cell populates trap hosts — the list is empty on both sides
       of all 4 cells that carry an SNMP block, so the zero drift here is the
       trivial kind and this file says so rather than implying coverage.
-      NEITHER codec declares a `/snmp/trap-host` path at all: the vyos SNMP
-      surface is community / location / contact / v3-user, and juniper_junos
-      declares the same four.  Trap destinations must be re-entered on the
-      target, and this `good` should not be read as evidence they would
-      migrate.
+      vyos declares `/snmp/trap-host` supported (it reads a `trap-target
+      <address>` by its address; its own community and `port` are not
+      read); juniper_junos declares no path for it.  This `good` should not
+      be read as evidence that trap destinations would migrate: check them
+      on the target.
     references: [vyos-junos-surface]
 
   "snmp.v3_users":

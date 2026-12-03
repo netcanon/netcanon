@@ -66,8 +66,8 @@ survives is recorded `good` rather than being dragged down by a vanishing
 parent. Nothing in the interface block is correlated drift.
 
 Where this pair *does* lose records is elsewhere — VLAN table entries, DHCP
-pools, RADIUS servers and SNMP trap hosts — and each of those is booked exactly
-once, on the key the audit measures it on.
+pools and RADIUS servers (and, up to 0.8.1, SNMP trap hosts) — and each of
+those is booked exactly once, on the key the audit measures it on.
 
 ## Per-field measurement (5 cells)
 
@@ -229,7 +229,7 @@ turn one loss into six. `vlans[].name` and `vlans[].description` were populated
 on the source side and are gone with the record — that is the *same* loss,
 already counted, not an additional one.
 
-### 3. Three whole concepts the render never reaches
+### 3. Two whole concepts the render never reaches (three up to 0.8.1)
 
 Each of these is a record-level disappearance, measured, and each is a distinct
 mechanism — none is cited as evidence for another.
@@ -238,7 +238,7 @@ mechanism — none is cited as evidence for another.
 |---|---|---|---|---|
 | `dhcp_servers` | 5 | **0** | 3 | `/dhcp-servers/pool` **unsupported** |
 | `radius_servers` | 2 | **0** | 1 | `/radius-servers/server/{host,key}` **unsupported** |
-| `snmp.trap_hosts` | 1 | **0** | 1 | **nothing declared** |
+| `snmp.trap_hosts` (up to 0.8.1) | 1 | 1 (was **0**) | 1 | supported (was **nothing declared**) |
 
 The DHCP one is the operationally sharpest: `mikrotik_routeros` genuinely
 parses pools (since 2026-11-09, one for each enabled `/ip dhcp-server`; the
@@ -249,15 +249,14 @@ RADIUS carries the usual second loss: the vyos declaration is explicit that
 "the RADIUS shared secret is dropped on migration", so even a target that grew
 a server list would not carry the key.
 
-The trap-host row is the one that needs a caveat. `mikrotik_routeros` declares
-`/snmp/trap-host` **supported**; vyos declares **no path for it at all** —
-neither supported, lossy nor unsupported — while dropping trap destinations
-entirely: the rendered `snmp { … }` stanza contains no `trap` token anywhere.
-The behaviour is measured and the disposition follows the behaviour, but the
-missing declaration is a **matrix under-declaration on the vyos codec**, not a
-pair-specific fact, and belongs to a codec change rather than to this file.
+The trap-host row is closed. Up to 0.8.1 vyos declared **no path for it at
+all** while dropping trap destinations entirely: the rendered `snmp { … }`
+stanza contained no `trap` token anywhere. Now the host is a `trap-target
+<address> { community <c> }` node, sent the tree's first community, and read
+back by its address; both matrices declare `/snmp/trap-host` supported, and
+`snmp.trap_hosts` is `good`.
 
-All three are recorded `unsupported` rather than `lossy`, because a vanished
+The other two are recorded `unsupported` rather than `lossy`, because a vanished
 record is not lossy (#436) — `lossy` warns and stays compatible, which would
 badly understate a branch router arriving with no DHCP service.
 

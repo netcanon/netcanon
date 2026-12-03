@@ -52,8 +52,9 @@ meta:
     community/location/contact, VRF names, VXLAN VNIs and local-user
     identity and credentials all survive.  What does not is the entire
     campus L2 surface (the VLAN database and every port-channel), the
-    IANA interface type hint on every port, syslog / DHCP / RADIUS /
-    SNMP trap destinations, VRRP, the VRF description, and — the one to
+    IANA interface type hint on every port, syslog / DHCP / RADIUS, an
+    SNMP trap destination with no community to send (it is a comment),
+    VRRP, the VRF description, and — the one to
     act on before cutover — the operator/admin distinction on local
     accounts, which collapses upward to admin.
   certainty: medium
@@ -435,16 +436,17 @@ per_field_expectation:
       stick once written.
     references: [iosxecli-vyos-surface]
 
-  # -- SNMP -- the agent survives, its destinations and crypto do not --------
+  # -- SNMP -- the agent survives, a destination with no community does not --
 
   "snmp.communities":
     disposition: good
     note: >
-      Preserved on both cells that carry an SNMP block —
-      `dummycommunity` on `batfish_cisco_snmp.txt` and `publicRO` on
-      `kitchen_sink.txt` — and both matrices declare `/snmp/community`
-      supported.  The rendered VyOS block carries
-      `community <name> { authorization ro }`.
+      Preserved on the one cell whose tree holds a community —
+      `publicRO` on `kitchen_sink.txt` — and both matrices declare
+      `/snmp/community` supported.  The rendered VyOS block carries
+      `community <name> { authorization ro }`.  On
+      `batfish_cisco_snmp.txt` every community is restricted to an ACL
+      and is left out on the source side, so the tree holds none there.
     references: [iosxecli-vyos-surface]
 
   "snmp.location":
@@ -465,23 +467,21 @@ per_field_expectation:
     references: [iosxecli-vyos-surface]
 
   "snmp.trap_hosts":
-    disposition: unsupported
+    disposition: lossy
     reason: >
-      A total drop on both cells that carry trap destinations: 5 entries
-      on `batfish_cisco_snmp.txt` and 2 on `kitchen_sink.txt` become 0.
-      The rendered SNMP block carries the community and stops — no
-      trap-target line is emitted at all.
-      `cisco_iosxe_cli` declares `/snmp/trap-host` SUPPORTED, so the
-      source side is not the problem.  Worth recording as a standing
-      observation rather than a pair fact: `vyos` declares NOTHING for
-      `/snmp/trap-host` — neither supported, lossy nor unsupported —
-      while dropping every trap host.  That is a matrix
-      under-declaration of the same class as `/lags/lag`, and belongs to
-      a codec change rather than being fixed here.
-      Recorded `unsupported` because the records vanish (#436).
-      Monitoring goes silent after cutover unless trap destinations are
-      re-entered on the target — check this before the change window
-      closes, not after.
+      Measured on the 2 cells that carry trap destinations.  On
+      `kitchen_sink.txt` both arrive: each is a `trap-target <address> {
+      community <c> }` node under `service snmp`, sent the tree's first
+      community, and the vyos parser reads it back by its address.  On
+      `batfish_cisco_snmp.txt` none does: every community it states is
+      restricted to an ACL and so left out, the tree has no community to
+      send, and VyOS refuses a trap target with none at commit — so each
+      of the 5 hosts is a `/* review */` comment naming it, and no
+      community is invented.  Both matrices declare `/snmp/trap-host`
+      supported.  A host's own community is not carried (the tree holds
+      one community for every host).  Up to 0.8.1 no trap target was
+      written onto VyOS at all.  Re-enter each commented host on the
+      target with the community it should be sent.
     references: [iosxecli-vyos-surface]
 
   "snmp.v3_users":

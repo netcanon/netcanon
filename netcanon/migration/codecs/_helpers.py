@@ -2508,7 +2508,20 @@ def no_trap_community(comment: str, line: str) -> str:
     Returns:
         ``<comment> <line> -- review: ...``, a comment on the target.
     """
-    return f"{comment} " + review_line(
+    return f"{comment} " + no_trap_community_said(line)
+
+
+def no_trap_community_said(line: str) -> str:
+    """What :func:`no_trap_community` says, with no comment marker: for
+    a target whose comment closes as well as opens (VyOS's ``/* */``).
+
+    Args:
+        line: The target's words for the host, without a community.
+
+    Returns:
+        ``<line> -- review: ...``.
+    """
+    return review_line(
         line,
         "no SNMP community of this trap host is known, and none is "
         "invented; give it the community its traps are sent with, or a "

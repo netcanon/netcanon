@@ -469,8 +469,9 @@ per_field_expectation:
       this one is an unexercised cell rather than a demonstrated success.
       aruba_aoscx declares `/snmp/trap-host` UNSUPPORTED, so the source never
       emits a trap destination and the field is empty on both sides of every
-      cell; vyos declares no path for it either way.  There is no round-trip
-      here to point at.  Trap destinations must be re-entered on the target.
+      cell; vyos declares it supported (a `trap-target` per host).  There is
+      no round-trip here to point at.  Trap destinations must be re-entered
+      on the target.
     references: [aoscx-vyos-surface]
 
   "snmp.v3_users":

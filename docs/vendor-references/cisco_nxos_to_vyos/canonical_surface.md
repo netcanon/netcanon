@@ -41,11 +41,12 @@ cleanly, and the split is the whole finding.
 - The **routed edge and management plane migrate intact** — interface identity,
   IPv4/IPv6 addressing, MTU, admin state, descriptions, per-interface VRF
   binding, static-route destinations and next-hops, hostname, domain, NTP,
-  SNMP scalars, user identity and the stored password hash.
+  SNMP scalars and trap destinations, user identity and the stored password
+  hash.
 - The **fabric and switching planes do not migrate at all** — the VLAN
   database, every LAG and its membership pointers, HSRP, the anycast gateway
   surface, the VNI-to-VLAN binding, the VRF's RD / route-target / L3VNI
-  plumbing, SNMP trap destinations and the syslog target.
+  plumbing, and the syslog target.
 
 ## The structural finding — the interface list survives, the VLAN list does not
 
@@ -95,7 +96,7 @@ survived the round-trip", not "the rendered config boots".
 | vlans[].* | 0 | 13 | 0 |
 | static_routes | 4 | 4 | 5 |
 | snmp.community / location / contact | 11 | 0 | 2 |
-| snmp.trap_hosts | 9 | 2 | 2 |
+| snmp.trap_hosts | 11 | 0 | 2 |
 | snmp.v3_users | 7 | 4 | 2 |
 | lags | 0 | 5 | 8 |
 | local_users[].name / hashed_password | 9 | 0 | 4 |
@@ -165,10 +166,10 @@ because the source emitted nothing on any of the 13 cells and the target
 declares no path either way: `evpn_type5_routes`, `raw_sections`,
 `apply_groups`, `group_content`.
 
-### Two matrix declarations this pair contradicts
+### Two matrix declarations this pair contradicted
 
 Both are standing observations about the codecs, not pair-specific facts, and
-both belong to a codec change rather than to this file.
+both belong to a codec change rather than to this file. The second is closed.
 
 1. **`/lags/lag/name`, `/lags/lag/members` and
    `/interfaces/interface/lag-member-of` are declared SUPPORTED by vyos**,
@@ -177,10 +178,12 @@ both belong to a codec change rather than to this file.
    LAGs are already named `bondN`; it is silently wrong for any source whose
    LAG names have another shape. (The same observation is recorded on
    `aruba_aoscx__vyos.yaml`, independently measured.)
-2. **`/snmp/trap-host` is declared by neither side of the target matrix** —
-   not supported, not lossy, not unsupported — while every trap destination is
-   dropped on render. `cisco_nxos` declares the path SUPPORTED and does emit
-   one. This is a target under-declaration.
+2. **`/snmp/trap-host` was declared by neither side of the target matrix**
+   up to 0.8.1 — not supported, not lossy, not unsupported — while every
+   trap destination was dropped on render. Closed: vyos declares the path
+   supported and writes each host as a `trap-target <address> { community
+   <c> }` node, sent the tree's first community; both trap destinations of
+   the corpus round-trip, and `snmp.trap_hosts` is `good`.
 
 ## Findings worth carrying forward
 

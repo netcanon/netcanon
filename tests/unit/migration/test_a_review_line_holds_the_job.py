@@ -59,6 +59,7 @@ from netcanon.migration.canonical.intent import (
     CanonicalInterface,
     CanonicalIPv4Address,
     CanonicalSNMP,
+    CanonicalSNMPCommunity,
     CanonicalStaticRoute,
     CanonicalVlan,
     CanonicalVRRPGroup,
@@ -366,6 +367,18 @@ def _a_trap_host_alone() -> CanonicalIntent:
     )
 
 
+def _a_trap_host_by_its_name() -> CanonicalIntent:
+    """A trap host named by a DNS name, with a community: VyOS takes an
+    address for a trap target, and no committed input names a host so."""
+    return CanonicalIntent(
+        hostname="s5",
+        snmp=CanonicalSNMP(
+            communities=[CanonicalSNMPCommunity(community="fakeCommA")],
+            trap_hosts=["traps.example.net"],
+        ),
+    )
+
+
 def _a_switched_port_with_an_address() -> CanonicalIntent:
     """A port that switches and holds an address, under a name AOS-CX
     reads as a port: two committed inputs have such an interface, and
@@ -386,6 +399,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "each kind": _each_kind,
     "a VLAN alone": _a_vlan_alone,
     "a trap host alone": _a_trap_host_alone,
+    "a trap host by its name": _a_trap_host_by_its_name,
     "a switched port with an address": _a_switched_port_with_an_address,
 }
 

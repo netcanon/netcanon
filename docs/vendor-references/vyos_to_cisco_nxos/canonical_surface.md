@@ -376,9 +376,11 @@ right, and the mesh blanks those two sub-fields before comparing precisely
 because a localized key never ports byte-for-byte across vendors. Re-key every
 SNMPv3 user on the Nexus regardless of what the diff says.
 
-`snmp.trap_hosts` is `good` with no populated round-trip behind it: `vyos`
-declares no `/snmp/trap-host` path and emits none on any cell, while
-`cisco_nxos` declares it supported. Stated plainly rather than implied.
+`snmp.trap_hosts` is `good` with no populated round-trip behind it: no
+committed VyOS input has a trap target, so none is emitted on any cell. Both
+codecs declare `/snmp/trap-host` supported (`vyos` reads a `trap-target
+<address>` by its address; up to 0.8.1 it declared no path). Stated plainly
+rather than implied.
 
 ## Credential material
 

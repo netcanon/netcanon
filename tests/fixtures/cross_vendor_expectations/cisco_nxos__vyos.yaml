@@ -19,7 +19,7 @@
 # identity and the stored password hash.  The FABRIC and SWITCHING planes do
 # not migrate at all — the VLAN database, every LAG and its membership
 # pointers, HSRP, the anycast gateway surface, the VNI-to-VLAN binding, the
-# VRF's RD / route-target / L3VNI plumbing, SNMP trap destinations and syslog.
+# VRF's RD / route-target / L3VNI plumbing, and syslog.
 #
 # READ THIS BEFORE COMPARING WITH `cisco_iosxr__arista_eos.yaml`: same
 # "interface inventory survives" shape, opposite structural loss.  Here the
@@ -58,13 +58,14 @@ meta:
     by a VyOS appliance carrying the same routed edge.  Hostname, domain, NTP,
     the full 1102-record interface inventory with its addressing, MTU,
     descriptions, admin state and VRF binding, static-route destinations and
-    next-hops, SNMP community/location/contact, VRF names, VNI numbers and
+    next-hops, SNMP community/location/contact and trap destinations, VRF
+    names, VNI numbers and
     multicast groups, and local-user identity with its stored crypt hash all
     survive.  What does not is the entire switching and fabric plane — the
     84-record VLAN database, every port-channel and its membership pointers,
     HSRP, the anycast gateway MAC and per-SVI virtual-gateway address, the
     VNI-to-VLAN binding (rewritten, not dropped), the VRF's RD / route-target
-    / L3VNI plumbing and description, the SNMP trap destination, the syslog
+    / L3VNI plumbing and description, the syslog
     target, the static route's VRF scope, and the local-user role, which
     collapses to `admin` on every account.
   certainty: medium
@@ -445,11 +446,11 @@ per_field_expectation:
       re-authoring task on the target, not a platform limitation.
     references: [nxos-vyos-surface]
 
-  # -- SNMP -- scalars survive, the trap destination does not -----------------
+  # -- SNMP -- scalars and the trap destination survive, v3 does not ----------
   #
   # 11 of the 13 cells produce an SNMP block; 2 of those actually set the
-  # scalars.  The three scalar keys below are clean; the two record-carrying
-  # keys are not, and they fail in different ways — one vanishes, one degrades.
+  # scalars.  The three scalar keys and the trap destinations below are
+  # clean; the v3 users are not.
 
   "snmp.communities":
     disposition: good
@@ -478,23 +479,18 @@ per_field_expectation:
     references: [nxos-vyos-surface]
 
   "snmp.trap_hosts":
-    disposition: unsupported
-    reason: >
-      A total drop of the record, measured on both cells that carry a trap
-      destination (`nautobot_gc_nxos_snmp_spine01_nxos933.txt` and
-      `kitchen_sink.cfg`): 1 trap host in, 0 out on each, and neither rendered
-      config contains a trap-target line of any kind.
-      This is a one-sided target drop.  cisco_nxos declares `/snmp/trap-host`
-      SUPPORTED and does emit the destination.
-      Standing observation, left for a codec change rather than fixed here:
-      the vyos matrix declares NOTHING for `/snmp/trap-host` — not supported,
-      not lossy, not unsupported — while dropping every one.  That is a matrix
-      under-declaration, not a pair-specific fact, and it is why this loss is
-      invisible to a declaration-only reading of the pair.
-      Recorded `unsupported` rather than `lossy` because the record vanishes
-      rather than degrading (#436).  Re-enter trap destinations on the target;
-      an SNMP agent that answers polls but sends no traps looks healthy from
-      the NMS until something breaks.
+    disposition: good
+    note: >
+      Zero drift on both cells that carry a trap destination
+      (`nautobot_gc_nxos_snmp_spine01_nxos933.txt` and `kitchen_sink.cfg`,
+      1 host each): the host is a `trap-target <address> { community <c> }`
+      node under `service snmp`, sent the tree's first community, and the
+      vyos parser reads it back by its address.  Both matrices declare
+      `/snmp/trap-host` supported.  A host's own community is not carried
+      (the tree holds one community for every host), and a host VyOS
+      cannot take (a name, or no community to send) is a `/* review */`
+      comment, not a target.  Up to 0.8.1 no trap target was written onto
+      VyOS at all.
     references: [nxos-vyos-surface]
 
   "snmp.v3_users":

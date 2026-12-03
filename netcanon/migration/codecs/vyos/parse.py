@@ -387,6 +387,9 @@ _SETFORM_TAG_NODES = frozenset({
     "interface-route", "interface-route6", "next-hop-interface",
     "name",            # `vrf name <X>` (and Tier-3 `firewall name <X>`)
     "community", "user", "server", "interface",
+    # ``service snmp trap-target <address>``: read as a container, the
+    # address was a block of its own, and no trap target was read.
+    "trap-target",
 })
 
 #: Terminal keywords — the remainder of the ``set`` line is the leaf value
@@ -615,6 +618,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     communities = Communities(default=False)
     snmp_location = ""
     snmp_contact = ""
+    # Each v1/v2c ``trap-target`` address, once, in the order met.
+    trap_hosts: dict[str, None] = {}
     snmp_engine_id = ""               # config-wide v3 engineID (mapped per-user)
     v3_users: dict[str, dict] = {}    # name -> {auth/priv proto+pass, group}
     v3_user_order: list[str] = []
@@ -944,6 +949,19 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                 and stack[3] == ("authorization", "")
             ):
                 communities.state(stack[2][1], *_community_access(node[0]))
+            # ``snmp { trap-target <address> { community <c> } }``: a
+            # host sent v1/v2c traps.  Its address is read; its own
+            # community is not -- the tree sends every host the first
+            # community (``CanonicalSNMP.trap_community``), as from every
+            # other parser -- nor its ``port``.  ``v3 { trap-target }``
+            # is a level deeper, and is not this.
+            elif (
+                node[0] == "trap-target" and node[1]
+                and len(stack) == 3
+                and stack[0][0] == "service" and stack[1][0] == "snmp"
+            ):
+                snmp_seen = True
+                trap_hosts[node[1]] = None
             # ── Phase 3: an SNMP v3 ``user <name>`` block (distinct from
             # the ``system login user`` block above — guarded by path).
             elif (
@@ -1206,6 +1224,17 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                 snmp_contact = value
             continue
 
+        # A ``trap-target <address>`` with nothing under it (VyOS's own
+        # guide shows ``set service snmp trap-target 203.0.113.10``).
+        if (
+            key == "trap-target" and value
+            and len(stack) == 2
+            and stack[0][0] == "service" and stack[1][0] == "snmp"
+        ):
+            snmp_seen = True
+            trap_hosts[value] = None
+            continue
+
         # ── Phase 3: SNMP v3 config-wide engineID
         # (service / snmp / v3 / engineid <hex>) ──
         if (
@@ -1365,6 +1394,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             communities=communities.read(),
             location=snmp_location,
             contact=snmp_contact,
+            trap_hosts=list(trap_hosts),
             v3_users=[
                 CanonicalSNMPv3User(
                     name=name,

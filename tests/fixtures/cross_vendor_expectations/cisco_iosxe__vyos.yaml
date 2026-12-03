@@ -476,12 +476,9 @@ per_field_expectation:
       Source-side gap: cisco_iosxe declares `/snmp/trap-host` unsupported and
       produces no SNMP block, so trap destinations never enter the canonical
       tree.
-      Stated honestly on the target side too: vyos declares NO `/snmp/trap-host`
-      path at all — neither supported, lossy nor unsupported — so there is no
-      declaration to lean on for what the target would do with one.  That is a
-      matrix under-declaration on vyos rather than a pair-specific fact, and
-      it belongs to a codec change rather than to this file.  Re-enter trap
-      destinations on the target and verify they render.
+      On the target side vyos declares `/snmp/trap-host` supported (a
+      `trap-target` per host), but nothing reaches it from this source.
+      Re-enter trap destinations on the target.
     references: [iosxe-vyos-surface]
 
   "snmp.v3_users":

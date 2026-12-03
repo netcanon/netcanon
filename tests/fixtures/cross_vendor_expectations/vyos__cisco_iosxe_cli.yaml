@@ -448,10 +448,11 @@ per_field_expectation:
       No committed cell populates trap hosts — the list is empty on both
       sides of all 4 cells that carry an SNMP block, so the zero drift here
       is the trivial kind and this file says so rather than implying
-      coverage.  The reason is a source-side gap: vyos declares NO
-      `/snmp/trap-host` path at all (its SNMP surface is community, location,
-      contact and v3-user).  cisco_iosxe_cli declares `/snmp/trap-host`
-      SUPPORTED, so `snmp-server host` re-authored on the target will stick.
+      coverage: no committed VyOS input configures a trap target.  Both
+      codecs declare `/snmp/trap-host` supported: vyos reads a
+      `trap-target <address>` by its address (its own community and `port`
+      are not read), and cisco_iosxe_cli writes each host as an
+      `snmp-server host` line.
     references: [vyos-iosxe-cli-surface]
 
   "snmp.v3_users":

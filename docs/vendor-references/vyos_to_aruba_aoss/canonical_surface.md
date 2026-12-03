@@ -420,8 +420,10 @@ pair the following are measured clean, not assumed:
 - `dns_servers` — the one populated cell round-trips all three servers.
 
 `snmp.trap_hosts` is recorded `good` on a vacuous measurement and the YAML says
-so: the list is empty on both sides of all four SNMP-bearing cells, `vyos`
-declares no `/snmp/trap-host` path, and `aruba_aoss` declares it supported.
+so: the list is empty on both sides of all four SNMP-bearing cells (no
+committed VyOS input has a trap target). Both codecs declare `/snmp/trap-host`
+supported; `vyos` reads a `trap-target <address>` by its address, and up to
+0.8.1 declared no path for it.
 
 The SNMPv3 exception is narrow and declared. `snmp.v3_users` drifts on 2 of the
 4 SNMP cells, and the drift is confined to two attributes on the two USM records

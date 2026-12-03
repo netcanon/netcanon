@@ -195,10 +195,12 @@ just declaration: **zero** of the 13 cells produce a canonical VLAN record. A
 VyOS box expresses tagging as an `ethN.<vid>` netdev, which lands in
 `interfaces[]`. That fact has a consequence one section below.
 
-`snmp.trap_hosts` is a gap on both sides for a different reason: **neither**
-codec declares a `/snmp/trap-host` path at all, and the list is empty on both
-sides of all 4 cells that carry an SNMP block. The zero drift there is the
-trivial kind and the YAML says so rather than implying coverage.
+`snmp.trap_hosts` is unexercised for a different reason: the list is empty on
+both sides of all 4 cells that carry an SNMP block, since no committed VyOS
+input has a trap target. `vyos` declares `/snmp/trap-host` supported (it reads
+a `trap-target <address>` by its address; up to 0.8.1 it declared no path);
+`juniper_junos` declares no path for it. The zero drift there is the trivial
+kind and the YAML says so rather than implying coverage.
 
 ## Findings worth carrying forward
 

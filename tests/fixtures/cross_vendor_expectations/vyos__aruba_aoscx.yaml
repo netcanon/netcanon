@@ -421,11 +421,11 @@ per_field_expectation:
     disposition: good
     note: >
       Measured preserved on all 4 cells that carry an SNMP block — but say
-      plainly what that measurement is: empty-to-empty.  NEITHER codec has a
-      trap-host code path.  vyos parses no `trap-target` grammar, so the
-      canonical list is never populated from this source; aruba_aoscx
-      declares `/snmp/trap-host` UNSUPPORTED, stating that the
-      `snmp-server host … trap version …` receiver grammar is deferred.
+      plainly what that measurement is: empty-to-empty.  vyos reads a
+      `trap-target <address>` by its address, but no committed VyOS input
+      configures one; aruba_aoscx declares `/snmp/trap-host` UNSUPPORTED,
+      stating that the `snmp-server host … trap version …` receiver
+      grammar is deferred.
       So this `good` records that nothing was lost on this corpus, and is NOT
       a claim that trap receivers would migrate — a source that carried them
       would lose them.  Re-enter trap destinations on the target by hand.

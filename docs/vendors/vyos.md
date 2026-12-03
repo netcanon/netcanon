@@ -78,7 +78,16 @@ translatable with caveats:
 - SNMP — `service snmp` v1/v2c communities (`authorization ro`
   or `rw`; one with a `client` or a `network` is left out, with a
   row) + v3 USM (community,
-  location, contact, v3 users)
+  location, contact, v3 users) + v1/v2c trap targets
+  (`trap-target <address> { community <c> }`).  A trap target is
+  read by its address; its own community and its `port` are not, and
+  on the target it is sent the first community, as from every other
+  source.  As a target, VyOS takes an address for a trap target and
+  refuses one with no community at commit (vyos-1x), so a host that
+  is not an address, a community with white space in it, and a tree
+  with no community are each a `/* review */` comment
+  (`service snmp trap-target <address> -- review: ...`); no community
+  is made up.  Up to 0.8.1 no trap target was written or read.
 - VRFs — `vrf name <X>` instances + the per-interface binding
   (`interfaces ethernet ethN { vrf X }`)
 - VXLAN — `interfaces vxlan vxlanN` netdevs (one VNI per netdev:
@@ -167,10 +176,8 @@ translatable with caveats:
   — VyOS writes a VRF as its name and its table only: its
   description, route distinguisher and route targets are not
   written.
-- **`/snmp/trap-host`** — the codec writes no SNMP trap target: the
-  trap hosts are dropped.
 
-The last two are severity `warn`: the job says so and stays
+The last is severity `warn`: the job says so and stays
 `completed`.
 
 ## What we don't do

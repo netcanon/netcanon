@@ -94,7 +94,7 @@ exactly once, at `vlans[].id` and at `lags` respectively.
 | static_routes | 5 | 4 | 2 |
 | dhcp_servers | 0 | 2 | 9 |
 | snmp.community / location / contact | 6 | 0 | 5 |
-| snmp.trap_hosts | 5 | 1 | 5 |
+| snmp.trap_hosts | 6 | 0 | 5 |
 | snmp.v3_users | 4 | 2 | 5 |
 | lags | 0 | 5 | 6 |
 | local_users[].name / hashed_password | 8 | 0 | 3 |
@@ -417,13 +417,15 @@ VyOS declares both `/snmp/v3-user/auth-protocol` and
 `sha` is SHA-256 to SHA-1. Re-create SNMPv3 users on the target and pick the
 algorithms explicitly.
 
-`snmp.trap_hosts` is a separate, smaller gap: 2 trap destinations on
-`kitchen_sink` become 0, and **neither** matrix declares `/snmp/trap-host` at
-any level. That undeclared path is a second matrix gap on the VyOS side,
-recorded here for the same reason as the LAG over-declaration — as a standing
-observation belonging to a codec change, not to this file. The three declared
-SNMP scalars (`community`, `location`, `contact`) round-trip cleanly on all 6
-cells that populate them.
+`snmp.trap_hosts` is no longer a gap: the 2 trap destinations on
+`kitchen_sink` are each a `trap-target <address> { community <c> }` node,
+sent the tree's first community, and read back by their address, so the key is
+`good`. vyos declares `/snmp/trap-host` supported; juniper_junos declares no
+path for it, though its parser reads trap-group targets. A trap group's name,
+which Junos sends as the community, is not carried. Up to 0.8.1 the 2
+destinations became 0 and neither matrix declared the path. The three SNMP
+scalars (`community`, `location`, `contact`) round-trip cleanly on all 6 cells
+that populate them.
 
 ## Where the L3VPN control plane goes
 

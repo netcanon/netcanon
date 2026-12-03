@@ -14,7 +14,7 @@
 # only the MECHANISM prose for a loss the corpus exhibits.
 #
 # Measured: 1 fixture cell, 0 render errors, 0 re-parse errors.
-# Dispositions: {'unsupported': 7, 'good': 20, 'not_applicable': 5, 'lossy': 14}
+# Dispositions: {'unsupported': 7, 'good': 21, 'not_applicable': 5, 'lossy': 13}
 #
 # Schema spec: tests/fixtures/cross_vendor_expectations/README.md
 # Vendor reference cache: docs/vendor-references/dell_os10_to_vyos/
@@ -322,11 +322,12 @@ per_field_expectation:
     references: [os10-vyos-surface]
 
   snmp.trap_hosts:
-    disposition: lossy
-    reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
-      sides empty on 0.
+    disposition: good
+    note: >
+      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      this surface: each host is a VyOS `trap-target`, sent the
+      tree's first community. Up to 0.8.1 no trap target was
+      written onto VyOS, and this cell drifted.
     references: [os10-vyos-surface]
 
   snmp.v3_users:

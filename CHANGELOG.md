@@ -186,6 +186,23 @@ timestamp if your timezone matters for an audit.
   changes: its `qos` node's `policy` is the row `qos policy` now, not
   `policy`.  The other committed inputs give the rows they gave.
 
+- **VyOS writes and reads SNMP trap targets.**  The VyOS renderer
+  wrote no trap target, so every trap host of another vendor was
+  dropped onto VyOS (declared lossy, with a warning), and the parser
+  read none, so a VyOS source's trap targets were in no output and no
+  row.  Each host is now a `trap-target <address> { community <c> }`
+  block under `service snmp`, sent with the tree's first community as
+  every target sends it, and the parser reads a trap target back by
+  its address, in either input form.  VyOS takes an IP address for a
+  trap target and refuses one with no community at commit, and it
+  writes the community unquoted into its SNMP daemon's trap line.  So
+  a host that is not an address, a community with white space in it,
+  and a tree that holds no community are each a `/* review */`
+  comment; no community is made up.  `/snmp/trap-host` is supported
+  on VyOS now.  Not reached: a VyOS trap target's own community and
+  its `port` are not read (the tree holds no community per host);
+  `v3 trap-target` is not read either.
+
 - **A Junos statement that nothing reads is said, and so is a line in
   no hierarchy level.**  The parser reads a handful of hierarchy
   levels (the interfaces, VLANs and routing instances, the host name,

@@ -469,11 +469,10 @@ per_field_expectation:
       Stated precisely because the measurement here is vacuous: the field
       is empty on BOTH sides of all 4 SNMP cells — no committed VyOS
       fixture configures a trap destination — so nothing was observed
-      carrying data.  This rests on declarations: `mikrotik_routeros`
-      declares `/snmp/trap-host` SUPPORTED, while `vyos` declares no path
-      for it at any level and emits none.  Trap destinations will
-      therefore need entering on the target regardless, and the migration
-      neither carries nor loses them here.
+      carrying data.  This rests on declarations: both codecs declare
+      `/snmp/trap-host` supported, and `vyos` reads a `trap-target
+      <address>` by its address (its own community and `port` are not
+      read).  Check the trap destinations on the target after cutover.
     references: [vyos-mikrotik-surface]
 
   "snmp.v3_users":

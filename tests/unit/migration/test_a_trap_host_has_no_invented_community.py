@@ -48,6 +48,7 @@ COMMENT = {
     "aruba_aoss": ";",
     "fortigate_cli": "#",
     "juniper_junos": "#",
+    "vyos": "/*",
 }
 
 #: Where each target writes a trap host when the tree holds no community,
@@ -70,7 +71,7 @@ WITH_NO_COMMUNITY = {
     "juniper_junos": "review",
     "mikrotik_routeros": "bare",
     "opnsense": "bare",
-    "vyos": "none",
+    "vyos": "review",
 }
 
 #: Words a renderer would have had to make up: the community every
@@ -98,6 +99,20 @@ def _how_written(codec: str, out: str, host: str) -> str:
     if all(" -- review: " in ln for ln in lines):
         return "review"
     return "comment"
+
+
+def _vyos_block(out: str, host: str) -> list[str]:
+    """The statements of the VyOS ``trap-target <host> { ... }`` block in
+    *out*, read from its text: the lines up to the brace that closes it."""
+    lines = [ln.strip() for ln in out.splitlines()]
+    opens = [i for i, ln in enumerate(lines) if ln == f"trap-target {host} {{"]
+    assert len(opens) == 1, (host, opens)
+    body = []
+    for line in lines[opens[0] + 1:]:
+        if line == "}":
+            return body
+        body.append(line)
+    raise AssertionError(f"trap-target {host}: no closing brace")
 
 
 def _tree(community: str = "") -> CanonicalIntent:
@@ -138,13 +153,17 @@ def test_no_community_is_made_up(name: str) -> None:
 @pytest.mark.parametrize("name", sorted(COMMENT))
 def test_with_a_community_each_host_is_sent_it(name: str) -> None:
     """Every line in force that names a host holds the tree's community
-    -- on FortiOS, the host is in the record that has its name."""
+    -- on FortiOS, the host is in the record that has its name; on VyOS,
+    the host's block holds it on the line after the one that names it."""
     out = get_codec(name).render(_tree("fakeCommA"))
     assert not [ln for ln in out.splitlines() if _INVENTED.search(ln)], name
     for host in HOSTS:
         assert _how_written(name, out, host) == "in force", (name, host)
         if name == "fortigate_cli":
             assert 'set name "fakeCommA"' in out
+            continue
+        if name == "vyos":
+            assert _vyos_block(out, host) == ["community fakeCommA"], (name, host)
             continue
         for line in _naming(out, host):
             assert "fakeCommA" in line, (name, line)
@@ -232,3 +251,16 @@ def test_the_readers_tell_the_ways_apart() -> None:
     # An address is not found inside a longer one.
     assert _how_written("arista_eos", "ip route 192.0.2.200/32\n",
                         "192.0.2.20") == "none"
+
+
+def test_the_vyos_readers_see_a_block_without_its_community() -> None:
+    bare = (
+        "service {\n    snmp {\n        trap-target 192.0.2.20 {\n"
+        "            port 162\n        }\n    }\n}\n"
+    )
+    assert _how_written("vyos", bare, "192.0.2.20") == "in force"
+    assert _vyos_block(bare, "192.0.2.20") == ["port 162"]
+    said = "        /* service snmp trap-target 192.0.2.20 -- review: give it one */\n"
+    assert _how_written("vyos", said, "192.0.2.20") == "review"
+    with pytest.raises(AssertionError):
+        _vyos_block(said, "192.0.2.20")

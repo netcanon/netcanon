@@ -312,15 +312,17 @@ not carry them, the record vanishes:
 | `vlans[].id` | 10 VLAN records on 2 cells → 0 | `/vlans/vlan/id` UNSUPPORTED |
 | `dhcp_servers` | 4 pools on 4 cells → 0 | `/dhcp-servers/pool` UNSUPPORTED |
 | `radius_servers` | 2 servers on 1 cell → 0 | `/radius-servers/server/{host,key}` UNSUPPORTED |
-| `snmp.trap_hosts` | 2 hosts on 1 cell → 0 | **nothing declared** |
 | `lags` | 1 bundle on 1 cell → 0 | `/lags/lag/{name,members}` SUPPORTED |
 
-The last two rows are declaration bugs of opposite sign and are noted as
-standing observations rather than fixed here. `snmp.trap_hosts`: opnsense
-declares `/snmp/trap-host` SUPPORTED, the VyOS codec contains no trap handling
-at all (no render path, no parse path) and declares nothing for the path in any
-of its three lists — so the drop is real and invisible to the matrix.
-`lags`: see finding 1 above.
+The last row is a declaration bug and is noted as a standing observation rather
+than fixed here: see finding 1 above.
+
+Up to 0.8.1 a sixth row stood above it: `snmp.trap_hosts`, 2 hosts on 1 cell →
+0, with nothing declared — the VyOS codec had no trap handling at all (no
+render path, no parse path). That is closed: each host is now a `trap-target
+<address> { community <c> }` node, sent the tree's one read community, and read
+back by its address; both matrices declare `/snmp/trap-host` supported, and the
+key is `good`.
 
 ## What the VLAN database loses, and what quietly survives
 

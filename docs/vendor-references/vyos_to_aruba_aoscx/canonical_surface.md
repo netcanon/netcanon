@@ -360,8 +360,9 @@ the target. Re-authoring it on AOS-CX will **not** stick in this codec
 generation.
 
 `snmp.trap_hosts` deserves its own line. It measures preserved on the 4 cells
-that carry an SNMP block — but only empty-to-empty: **neither codec contains a
-single line of trap-host code**. `vyos` parses no `trap-target` grammar, and
+that carry an SNMP block — but only empty-to-empty: no committed VyOS input
+has a trap target. `vyos` reads a `trap-target <address>` by its address (its
+own community and `port` are not read; up to 0.8.1 it read none at all), and
 `aruba_aoscx` declares `/snmp/trap-host` unsupported and emits none. So the
 `good` disposition is honest about what it observed and is not a claim that
 trap receivers would migrate. A source that did carry them would lose them.

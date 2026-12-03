@@ -48,7 +48,8 @@ meta:
   primary_use_case: >
     Junos routed edge re-homed onto a VyOS software router: the full
     interface inventory with its addressing, MTU, description and admin
-    state, hostname, domain, DNS and NTP servers, SNMP v1/v2c scalars,
+    state, hostname, domain, DNS and NTP servers, SNMP v1/v2c scalars
+    and trap destinations,
     VRF names, static-route destinations, local account names and their
     password material, and the VXLAN VNIs all survive.  What does not is
     the campus L2 estate (126 VLAN records dropped outright), the whole
@@ -513,22 +514,20 @@ per_field_expectation:
     references: [junos-vyos-surface]
 
   "snmp.trap_hosts":
-    disposition: unsupported
-    reason: >
-      A total drop on the one cell that populates it: 2 trap
-      destinations on `kitchen_sink.set` become 0, and the render emits
-      no trap-target line.  Every other SNMP-bearing cell carries an
-      empty trap-host list on both sides.
-      NEITHER matrix declares `/snmp/trap-host` at any level — not
-      supported, not lossy, not unsupported — so unlike every other
-      target-side drop on this pair there is no declaration behind it,
-      only the round-trip.  That silence is a matrix under-declaration on
-      the vyos side; it is a codec-level fact rather than a pair-specific
-      one and is left for a codec change rather than fixed here.
-      Recorded `unsupported` rather than `lossy` because the records
-      vanish rather than degrade (#436).  Re-enter trap destinations on
-      the target; nothing in the migration carries them, and the
-      capability report will not warn you either.
+    disposition: good
+    note: >
+      Zero drift on the one cell that populates it: the 2 trap
+      destinations on `kitchen_sink.set` are each a `trap-target
+      <address> { community <c> }` node under `service snmp`, sent the
+      tree's first community, and the vyos parser reads them back by
+      their address.  Every other SNMP-bearing cell carries an empty
+      trap-host list on both sides.  vyos declares `/snmp/trap-host`
+      supported; juniper_junos declares no path for it, though its
+      parser reads trap-group targets.  A Junos trap group's name, which
+      Junos sends as the community, is not carried: the tree holds one
+      community for every host.  A host VyOS cannot take (a name, or no
+      community to send) is a `/* review */` comment, not a target.  Up
+      to 0.8.1 no trap target was written onto VyOS at all.
     references: [junos-vyos-surface]
 
   "snmp.v3_users":

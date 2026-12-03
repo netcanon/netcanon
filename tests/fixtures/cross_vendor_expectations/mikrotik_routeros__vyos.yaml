@@ -25,7 +25,7 @@
 # across.
 #
 # The real losses on this pair are the VLAN table (a total record drop), the
-# DHCP-server pools, the RADIUS servers, the SNMP trap host, the IANA
+# DHCP-server pools, the RADIUS servers, the IANA
 # interface type hint, the static-route description, the SNMPv3 algorithm
 # strength, every local account (a record drop), and a hostname that arrives as the literal
 # `vyos` when the source never set one.
@@ -53,9 +53,9 @@ meta:
     its descriptions, admin state, MTU, IPv4/IPv6 addressing and bond
     membership; so do DNS and NTP servers, static-route destinations and
     next-hops, the bonds themselves with their mode, SNMP community /
-    location / contact. What does not is
+    location / contact / trap host. What does not is
     the VLAN table (every record vanishes), the on-box DHCP pools, the
-    RADIUS servers, the SNMP trap host, the IANA interface type hint on
+    RADIUS servers, the IANA interface type hint on
     every port, the static-route descriptions, SNMPv3 algorithm strength,
     and every local account of an export — an export holds no password, so
     each is a review comment in its place (an account whose `add` line
@@ -448,11 +448,10 @@ per_field_expectation:
       not an edge case.  Rebuild the pools on the VyOS side before cutover.
     references: [mikrotik-vyos-surface]
 
-  # -- SNMP -- three scalars clean, the trap host gone, v3 downgraded --------
+  # -- SNMP -- three scalars and the trap host clean, v3 downgraded ----------
   #
-  # 3 of 5 cells carry an SNMP block.  The read-only surface round-trips
-  # cleanly; the two losses below are separate mechanisms measured on
-  # separate keys, and neither is offered as evidence for the other.
+  # 3 of 5 cells carry an SNMP block.  The read-only surface and the trap
+  # host round-trip cleanly; the v3 loss below is measured on its own key.
 
   "snmp.communities":
     disposition: good
@@ -481,24 +480,15 @@ per_field_expectation:
     references: [mikrotik-vyos-surface]
 
   "snmp.trap_hosts":
-    disposition: unsupported
-    reason: >
-      The trap destination vanishes.  Measured on the single cell that sets
-      one: 1 trap host in (`10.0.0.250`), 0 out, and the rendered
-      `snmp { ... }` stanza contains no `trap` token anywhere — the string
-      does not appear in the render at all.
-      `mikrotik_routeros` declares `/snmp/trap-host` SUPPORTED, so the
-      source side is not the problem.  Recorded `unsupported` rather than
-      `lossy` because the record vanishes rather than degrading (#436), and
-      because a monitoring system that silently stops receiving traps is a
-      failure that announces itself only during the next outage.
-      Standing observation, and NOT a pair-specific fact: the vyos matrix
-      declares NOTHING for `/snmp/trap-host` — neither supported, lossy nor
-      unsupported — while dropping trap destinations entirely.  That is a
-      matrix under-declaration on the target codec; the disposition here
-      follows the measured behaviour, and the missing declaration is left
-      for a codec change rather than fixed here.
-      Re-enter trap destinations on the VyOS box by hand.
+    disposition: good
+    note: >
+      Zero drift on the single cell that sets one: the trap host is a
+      `trap-target <address> { community <c> }` node under `service
+      snmp`, sent the tree's first community, and the vyos parser reads
+      it back by its address.  Both matrices declare `/snmp/trap-host`
+      supported.  A host VyOS cannot take (a name, or no community to
+      send) is a `/* review */` comment, not a target.  Up to 0.8.1 the
+      host vanished: no trap target was written onto VyOS at all.
     references: [mikrotik-vyos-surface]
 
   "snmp.v3_users":

@@ -73,7 +73,7 @@ Across the 1 cell, 14 source interface records produce 14 re-parsed records — 
 | `snmp.community` | good | 1 | 0 | 0 |
 | `snmp.contact` | good | 1 | 0 | 0 |
 | `snmp.location` | good | 1 | 0 | 0 |
-| `snmp.trap_hosts` | lossy | 0 | 1 | 0 |
+| `snmp.trap_hosts` | good | 1 | 0 | 0 |
 | `snmp.v3_users` | lossy | 0 | 1 | 0 |
 | `static_routes` | lossy | 0 | 1 | 0 |
 | `syslog_servers` | unsupported | 0 | 0 | 1 |
@@ -139,9 +139,9 @@ Drifted on 0 of 1 cells (preserved on 0, both sides empty on 1).
 
 > Render emits no RADIUS config; RADIUS host is dropped on migration.
 
-### `snmp.trap_hosts` — lossy
+### `snmp.trap_hosts` — closed (was lossy)
 
-Drifted on 1 of 1 cells (preserved on 0, both sides empty on 0).
+Preserved on 1 of 1 cells: each host is a VyOS `trap-target <address> { community <c> }`, sent the tree's first community. Up to 0.8.1 no trap target was written onto VyOS, and the cell drifted.
 
 ### `snmp.v3_users` — lossy
 

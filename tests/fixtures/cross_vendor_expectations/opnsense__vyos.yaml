@@ -26,7 +26,7 @@
 # `good` on its own separate measurement, not by inheritance.
 #
 # The real losses are: the CARP high-availability surface, the VLAN
-# database, the DHCP server, RADIUS, SNMP trap destinations, the LAG (for
+# database, the DHCP server, RADIUS, the LAG (for
 # a name-shape reason that one rename fixes), the static-route
 # description, and local-user authority — which fails OPEN.
 #
@@ -51,10 +51,10 @@ meta:
     software router carrying the same routed edge.  Hostname, domain,
     name-servers, the full interface inventory with its addressing, MTU,
     admin state and descriptions, static-route destinations and next-hops,
-    the SNMP community/location/contact, and local account names and
-    password hashes all survive.  What does not: the CARP
-    high-availability VIPs, the VLAN database, the DHCP server, RADIUS,
-    SNMP trap destinations, the LAG bundle, and the static-route
+    the SNMP community/location/contact and trap destinations, and local
+    account names and password hashes all survive.  What does not: the
+    CARP high-availability VIPs, the VLAN database, the DHCP server,
+    RADIUS, the LAG bundle, and the static-route
     description.  Local-user authority survives in the wrong direction —
     restricted accounts arrive as administrators.  And the firewall
     ruleset is not in the canonical model at all, so it is not migrated,
@@ -463,11 +463,12 @@ per_field_expectation:
       Re-author the pool on the target before the old box is turned off.
     references: [opnsense-vyos-surface]
 
-  # -- SNMP -- three fields clean, one silent drop ---------------------------
+  # -- SNMP -- four fields clean ---------------------------------------------
   #
   # 3 of 8 cells produce an SNMP block.  Both codecs declare
-  # `/snmp/community`, `/snmp/location` and `/snmp/contact` supported and
-  # all three round-trip on every cell that sets them.
+  # `/snmp/community`, `/snmp/location`, `/snmp/contact` and
+  # `/snmp/trap-host` supported and all four round-trip on every cell that
+  # sets them.
 
   "snmp.communities":
     disposition: good
@@ -504,26 +505,17 @@ per_field_expectation:
     references: [opnsense-vyos-surface]
 
   "snmp.trap_hosts":
-    disposition: unsupported
-    reason: >
-      A silent total drop.  On the single cell that sets trap destinations
-      (`kitchen_sink.xml`) both entries — `10.0.0.250` and `10.0.0.251` —
-      become an empty list after the round-trip, while the community,
-      location and contact on the same SNMP block survive.  The rendered
-      `service snmp { … }` stanza contains no `trap-target` line; the VyOS
-      codec contains no trap handling at all, on either the render or the
-      parse side.
-      Recorded `unsupported` rather than `lossy` because the entries vanish
-      rather than degrading (#436).
-      Worth flagging separately as a standing observation, not a
-      pair-specific fact: opnsense declares `/snmp/trap-host` SUPPORTED and
-      vyos declares NOTHING for it — not supported, not lossy, not
-      unsupported — while dropping it entirely.  That is a target-side
-      matrix under-declaration, so nothing in the capability comparison
-      warns an operator here; only the round-trip does.  It belongs to a
-      codec change rather than to this file.
-      Re-point trap destinations on the target, and do it deliberately:
-      losing traps is losing the alarm path, and it fails quietly.
+    disposition: good
+    note: >
+      Zero drift on the single cell that sets trap destinations
+      (`kitchen_sink.xml`): both entries are each a `trap-target
+      <address> { community <c> }` node under `service snmp`, sent the
+      tree's one read community, and the vyos parser reads them back by
+      their address.  Both matrices declare `/snmp/trap-host` supported.
+      A host VyOS cannot take (a name, or no community to send) is a
+      `/* review */` comment, not a target.  Up to 0.8.1 both entries
+      vanished: the VyOS codec had no trap handling on either the render
+      or the parse side.
     references: [opnsense-vyos-surface]
 
   "snmp.v3_users":

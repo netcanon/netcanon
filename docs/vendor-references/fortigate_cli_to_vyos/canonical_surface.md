@@ -40,10 +40,11 @@ and RADIUS-backed administrator accounts. `vyos` is a **Linux software router**.
 
 The realistic migration is a FortiGate being replaced at the edge by a VyOS
 appliance, so the shared surface is the **routed plane** — interface inventory,
-addressing, descriptions, admin state, gateway'd static routes, SNMP identity,
-local account names and their stored credentials. What does not cross is
+addressing, descriptions, admin state, gateway'd static routes, SNMP identity
+and trap destinations, local account names and their stored credentials. What
+does not cross is
 everything the firewall was doing *as a firewall*: the VLAN database, the LAG
-surface, DHCP scopes, RADIUS, trap destinations, blackhole routing, and every
+surface, DHCP scopes, RADIUS, blackhole routing, and every
 notion of *authority* on a local account.
 
 ## The structural finding — two halves, in opposite directions
@@ -94,7 +95,7 @@ The migrated box has an interface named after a VLAN that is not on a VLAN.
 | static_routes | 0 | 3 | 1 |
 | dhcp_servers | 0 | 4 | 0 |
 | snmp.community / location / contact | 2 | 0 | 2 |
-| snmp.trap_hosts | 0 | 2 | 2 |
+| snmp.trap_hosts | 2 | 0 | 2 |
 | snmp.v3_users | 1 | 1 | 2 |
 | lags | 0 | 4 | 0 |
 | local_users[].name / hashed_password | 4 | 0 | 0 |
@@ -286,7 +287,8 @@ parse.
 Declaration coverage is thin on both ends: `fortigate_cli` declares
 `/routing/static-route/interface` SUPPORTED, and `vyos` declares no path for the
 route interface at any level while dropping it. That is a target
-under-declaration of the same shape as the trap-host gap below.
+under-declaration of the same shape as the trap-host gap the codec had up to
+0.8.1 (below).
 
 Recorded `unsupported`: half the records vanish outright with no target grammar
 to land in (#436). Re-author discard routes as VyOS `blackhole` next-hops by
@@ -299,7 +301,7 @@ the others use named address-group destinations (`set dstaddr`) or carry no
 `set dst`. That reduction is a source-side property, not a loss this pair
 causes, and it is not counted as one.
 
-### 4. SNMP identity crosses; trap destinations do not, and v3 downgrades
+### 4. SNMP identity and trap destinations cross, and v3 downgrades
 
 <!-- snmpv3-key-gate-463 -->
 > **Update 2026-09-16 (#463) — the SNMPv3 USM behaviour described in this document has changed.**  VyOS stores a v3 key as an `encrypted-password` blob localised against its own agent engine ID, so a key from this source cannot authenticate there.  The vyos render now refuses it: the whole `user` entry is skipped (VyOS USM has no form for a user without auth) and a `review:` comment names it.  Measured after the change: **0 of 2** USM users arrive across the 1 cells that carry one, 2 refused.  The SNMP surface around them (community, contact, location) is unaffected.  Any statement below that the key is carried verbatim, round-trips, or merely needs re-keying describes the render before this change — the user no longer arrives at all.
@@ -307,16 +309,16 @@ causes, and it is not counted as one.
 2 of the 4 cells carry an SNMP block. Community, location and contact all
 round-trip cleanly on both.
 
-**Trap hosts vanish.** 1 host on `user_contrib_fg100e_fos7213.conf` and 2 on
-`kitchen_sink.conf` become zero. Verified by reading the render rather than the
-drift counts: the emitted `service snmp` node contains community, contact,
-location and the v3 users, and **no trap-target node of any kind** — the string
-`trap` does not appear in any of the four rendered configs.
-`fortigate_cli` declares `/snmp/trap-host` SUPPORTED; `vyos` declares **no path
-for trap hosts at any level** — not supported, not lossy, not unsupported —
-while dropping them entirely. That is a target matrix under-declaration and
-belongs to a codec change rather than to this file. Recorded `unsupported`, and
-verify at the NMS after cutover: this failure is invisible from the device.
+**Trap hosts arrive.** 1 host on `user_contrib_fg100e_fos7213.conf` and 2 on
+`kitchen_sink.conf` round-trip with zero drift: each is a `trap-target
+<address> { community <c> }` node under `service snmp`, sent the tree's first
+community, and the vyos parser reads it back by its address. Both matrices
+declare `/snmp/trap-host` supported, and `snmp.trap_hosts` is `good`. A FortiOS
+host belongs to the community it is listed under, and that is not carried: the
+tree holds one community for every host, so with two communities a host of the
+second is sent the first. A host VyOS cannot take — a name, or no community to
+send — is a `/* review */` comment. Up to 0.8.1 the 3 hosts became zero, the
+render wrote no trap target at all, and `vyos` declared no path for it.
 
 **v3 users survive, their algorithms degrade.** Both users on
 `kitchen_sink.conf` come back with their names, their groups and their opaque
