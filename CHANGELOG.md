@@ -116,6 +116,36 @@ timestamp if your timezone matters for an audit.
   the row of lines in no menu rather than named (MikroTik's manual
   does not list them).
 
+- **A FortiOS block that nothing reads is said, and a FortiGate with
+  VDOMs is refused in words.**  The parser reads a handful of `config`
+  blocks (the hostname and time zone, DNS and NTP, the interfaces,
+  SNMP, administrators, RADIUS servers, static routes and the DHCP
+  server), and the detector gave a row to firewall policies,
+  addresses and services, VIPs, VPNs, the UTM profiles and the
+  router's policies and route maps.  Every other block was in no
+  output and no row -- zones, IPv6 addresses, SD-WAN, settings,
+  logging, replacement messages -- in jobs that said `completed`.
+  Each such block at the top of the text is now a row of the Tier-3
+  banner, `config` and its path, never a value; a statement in no
+  block (a `set` or an `edit` before the first `config` or after an
+  `end`, or a statement of a block whose path begins with a word no
+  FortiOS configuration is seen to begin one with) is counted in one
+  row that shows none of its text, and is no sign that the text was a
+  config.  An `edit` in no block opened nothing that could be closed:
+  every block after it was taken into it, out of every reader's
+  reach.  It now opens nothing, and the blocks after it are read.
+  And a FortiGate with virtual domains prints its configuration
+  inside `config global` and `config vdom` (Fortinet's Administration
+  Guide shows it so), which this parser was not written for: such a
+  configuration was read as an empty one, in a `partial` job that
+  said nothing of why.  It is now refused in a sentence that names
+  the line of the first such block and quotes nothing of the text.
+  The committed FortiOS inputs give rows for blocks that had none.
+  Not reached: a table or a setting inside a block the parser reads
+  that its reader does not take has no row, and a block whose path
+  begins with a word no committed input begins one with is counted
+  rather than named.
+
 - **AOS-CX keeps the VLANs of a port under a name it cannot read.**
   As a target, AOS-CX wrote a port's `vlan access` / `vlan trunk`
   lines only where the port's name read as an AOS-CX port or LAG.  A

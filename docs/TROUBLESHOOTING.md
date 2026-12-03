@@ -1782,6 +1782,15 @@ missing](#detection-proposes-a-device-and-says-ports-are-missing)).
   value ends in a form feed, a vertical tab, a carriage return on its
   own or the like, where the device ends a line at a line feed.  See
   the last item of the section above.
+- **``fortigate_cli: line <n> opens `config vdom` at the top of the
+  text, a block that only the configuration of a FortiGate with
+  virtual domains (VDOMs) has ...``** (or `` `config global` ``) -- the
+  configuration is of a FortiGate with VDOMs, which prints its global
+  settings under `config global` and each VDOM's tables under `config
+  vdom`.  The parser reads the configuration of a FortiGate without
+  VDOMs, and read as it is, this one would be empty.  Until 2026-12-03
+  it was read so, in a `partial` job that said nothing of why.
+  Netcanon does not translate such a configuration yet.
 
 See [`vendors/fortigate.md`](vendors/fortigate.md#a-quoted-value-of-several-lines).
 

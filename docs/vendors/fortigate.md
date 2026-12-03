@@ -401,7 +401,7 @@ Provenance in
   config for FortiGate 70G ZTP deployment (12,317 lines covering
   system global, fortilink, LAG_INTERNAL aggregates, BGP loopback,
   SD-WAN, IPsec, firewall policies, web-filter, antivirus, IPS —
-  the Tier-3 surface here is silently carried past)
+  each block of the Tier-3 surface here is a row of the banner)
 - **`kevinguenay_fgt_vm_hub.conf`** — FortiOS 7.6.6 VM-based hub
   config (13,827 lines; hub-side counterpart to the branch)
 - **`user_contrib_fg100e_fos7213.conf`** — operator-contributed
@@ -551,13 +551,30 @@ loses the layout too.
   FortiOS interface names are an operator's free text and are kept
   apart by case: `DMZ` beside a port `dmz` is its own interface.  See
   [`../CAPABILITIES.md`](../CAPABILITIES.md) § G.
-- **`set vdom`** scoping — Netcanon parses single-VDOM configs
-  cleanly; multi-VDOM scoping is a known gap (deferred follow-up).
+- **A FortiGate with virtual domains (VDOMs) is refused.**  Its
+  configuration is printed inside two blocks of its own, `config
+  global` (the interfaces among the global settings) and `config
+  vdom` (each VDOM's tables, under an `edit` of its name), as
+  Fortinet's Administration Guide shows in its multi-VDOM examples.
+  The parser reads the configuration of a FortiGate without VDOMs,
+  whose tables are each a block at the top of the text; read as it
+  is, a configuration with VDOMs was an empty one, in a `partial` job
+  that said nothing of why.  It is now refused in a sentence that
+  names the line of the first such block and quotes nothing of the
+  text.  A configuration without VDOMs, whose interfaces say `set vdom
+  "root"`, is read as before.
 - **Most of a FortiGate config is Tier-3** (firewall, NAT, VPN,
   UTM); Netcanon translates the cross-vendor-translatable subset
-  (interfaces, VLANs, DHCP, RADIUS, SNMP) and silently carries the
-  rest past on parse.  The migrate page's Tier-3 banner surfaces
-  what was detected-but-not-translated.
+  (interfaces, VLANs, DHCP, RADIUS, SNMP).  Each `config` block at the
+  top of the text that no reader takes is a row of the migrate page's
+  Tier-3 banner -- `config` and the block's path, never a value -- and
+  a statement in no block is counted in one row that shows none of
+  its text.  A table or a setting inside a block the parser reads that
+  its reader does not take has no row of this kind.  Up to 2026-12-03
+  only the blocks the detector knows (firewall, VPN, UTM, router
+  policy) had a row, and the rest -- zones, IPv6 addresses, SD-WAN,
+  settings, logging -- were carried past with nothing said.  See
+  [`../CAPABILITIES.md`](../CAPABILITIES.md) § B, "A block's path".
 - **Backup-side**: requires netmiko or paramiko-shell collector
   with `cisco_more_paging: false`.
 

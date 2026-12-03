@@ -27,9 +27,14 @@ Out of scope (future):
     * ``config firewall address`` / ``addrgrp`` — needs address-object
       model in canonical intent
     * SD-WAN, IPSec, SSL-VPN, UTM profiles — specialised subsystems
-    * Multi-VDOM (``config vdom``) — no fixture coverage yet;
-      single-VDOM exports assumed
+    * Multi-VDOM (``config global`` / ``config vdom`` at the top) —
+      refused in words (``parse.VDOMS_MESSAGE``); a configuration
+      without VDOMs is read
     * Replacement messages / default profiles — the 80% boilerplate
+
+Each ``config`` block at the top that no reader takes is a row of
+``dropped_tier3_sections`` (``_tier3_detection.unread_block_rows``),
+and the statements in no block are counted in one row.
 
 Module layout:
     * ``codec.py``            — ``FortiGateCLICodec`` class (metadata,

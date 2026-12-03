@@ -752,7 +752,9 @@ class FortiGateCLICodec(CodecBase):
         # Notification-only.  Read from the text the parser read: a line
         # of a quoted value (a replacement message, a certificate) is
         # text, not a stanza.  After them, the rows the parser itself
-        # made: a VLAN interface whose tag the tree has no form for.
+        # made: a VLAN interface whose tag the tree has no form for, and
+        # each block at the top no reader takes -- one the patterns name
+        # is given their row, kept once here.
         intent.dropped_tier3_sections = list(dict.fromkeys([
             *detect_tier3_sections_fortios(without_quoted_values(raw)),
             *intent.dropped_tier3_sections,

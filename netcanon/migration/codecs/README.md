@@ -792,7 +792,11 @@ the policy locally:
   wants the same asks it the same way.  The RouterOS parser, whose
   lines are in menus rather than stanzas, adds a row for each menu
   that has lines and that no handler of it reads, and the same
-  counting row for the lines in no menu, by `unread_menu_rows`.)  A
+  counting row for the lines in no menu, by `unread_menu_rows`.  The
+  FortiOS parser adds a row for each `config` block at the top that
+  no reader of it takes, and a row made by `no_block_row` that counts
+  the statements in no block, by `unread_block_rows`;
+  `is_no_command_row` knows that one too.)  A
   row shows a path
   and never a value: a detector's
   whole-line label is cut after a word that names a secret

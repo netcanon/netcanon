@@ -112,7 +112,11 @@ class TestAMessageThatHoldsConfig:
         assert [a.ip for a in port1.ipv4_addresses] == ["192.0.2.1"]
 
     def test_no_row_is_read_from_it(self) -> None:
-        assert _parse(_A_MESSAGE_THAT_HOLDS_CONFIG).dropped_tier3_sections == []
+        # The block the message is in has its row, as every block no
+        # reader takes does; nothing inside the value has one.
+        assert _parse(_A_MESSAGE_THAT_HOLDS_CONFIG).dropped_tier3_sections == [
+            "config system replacemsg admin",
+        ]
 
     def test_no_release_is_read_from_it(self) -> None:
         assert _parse(_A_MESSAGE_THAT_HOLDS_CONFIG).source_version != "9.9.9"
@@ -362,7 +366,10 @@ class TestTheChecksCanFail:
     ) -> None:
         """With the parser reading a line at a time, and the readers of
         the text reading it as it is, every assertion above fails."""
-        monkeypatch.setattr(fg_parse, "_statements", lambda raw: iter(raw.splitlines()))
+        monkeypatch.setattr(
+            fg_parse, "_numbered_statements",
+            lambda raw: enumerate(raw.splitlines(), start=1),
+        )
         monkeypatch.setattr(fg_parse, "without_quoted_values", lambda raw: raw)
         tree = get_codec("fortigate_cli").parse(_A_MESSAGE_THAT_HOLDS_CONFIG)
         # The ``edit`` name is read back through FortiOS's escape.

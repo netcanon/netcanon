@@ -59,6 +59,11 @@ Public functions:
       have lines and that no handler of its parser reads, each a
       menu's path, and the row that counts the lines in no menu
       (:func:`no_command_row` again).
+    * :func:`unread_block_rows` — the rows for the FortiOS ``config``
+      blocks at the top of a text that no reader of its parser takes,
+      each ``config`` and the block's path, and the row that counts the
+      statements in no block the parser knows (:func:`no_block_row`,
+      which :func:`is_no_command_row` tells from the others too).
 
 Each returns a list of section labels like::
 
@@ -187,8 +192,11 @@ _AOSS_TIER3_HEADERS: tuple[re.Pattern[str], ...] = (
 
 # FortiOS shape — `config <path>` headers for sections the FortiGate
 # CLI codec does NOT consume.  Excludes `config system interface`,
-# `config system zone`, `config system dns`, etc. (parsed) and
-# `config system global` (parsed for hostname / timezone).
+# `config system dns`, etc. (parsed) and `config system global`
+# (parsed for hostname / timezone).  These name a FAMILY of blocks
+# (`config vpn ipsec` is every phase of it); the parser gives a row
+# of its own to every other block at the top that no reader takes
+# (`unread_block_rows`), and one these take is given these rows.
 _FORTIOS_TIER3_HEADERS: tuple[re.Pattern[str], ...] = (
     re.compile(r"^config firewall policy\b", re.MULTILINE),
     re.compile(r"^config firewall policy6\b", re.MULTILINE),
@@ -495,14 +503,32 @@ def no_command_row(count: int, first: int) -> str:
     )
 
 
+def no_block_row(count: int, first: int) -> str:
+    """The row that counts the *count* statements of a FortiOS text
+    that are in no ``config`` block its parser knows -- in no block at
+    all, or in a block whose path begins with a word the parser does
+    not know as the top of one -- the first of them beginning on line
+    *first*.  :func:`no_command_row` for a text that is made of blocks,
+    whose lines are indented: it shows none of their text either, and
+    is no sign that the text was a config (:func:`is_no_command_row`)."""
+    if count == 1:
+        return f"a statement in no config block this parser knows (line {first})"
+    return (
+        f"{count} statements in no config block this parser knows "
+        f"(the first is line {first})"
+    )
+
+
 _NO_COMMAND_ROW = re.compile(
-    r"(?:a line|[1-9][0-9]* lines) in column 0 that begins? with no command "
-    r"this parser knows \((?:the first is )?line [1-9][0-9]*\)\Z"
+    r"(?:(?:a line|[1-9][0-9]* lines) in column 0 that begins? with no command"
+    r"|(?:a statement|[1-9][0-9]* statements) in no config block)"
+    r" this parser knows \((?:the first is )?line [1-9][0-9]*\)\Z"
 )
 
 
 def is_no_command_row(label: str) -> bool:
-    """Whether *label* is a row made by :func:`no_command_row`.
+    """Whether *label* is a row made by :func:`no_command_row` or
+    :func:`no_block_row`.
 
     A reader of ``dropped_tier3_sections`` that takes a row for a sign
     that the parser recognised something has to ask this, as it asks
@@ -714,21 +740,75 @@ def unread_menu_rows(
     config.  Not reached: a line of a menu a handler reads that the
     handler does not take.
     """
+    return _unread_rows(
+        menus, _ROUTEROS_TIER3_HEADERS, "menus", no_command_row,
+        in_none=in_no_menu, first_in_none=first_in_no_menu,
+    )
+
+
+def unread_block_rows(
+    paths: Iterable[Sequence[str]], *, in_no_block: int, first_in_no_block: int,
+) -> list[str]:
+    """The rows of ``dropped_tier3_sections`` for the FortiOS ``config``
+    blocks at the top of a text whose paths are *paths* -- each a block
+    that no reader of the parser takes
+    (``fortigate_cli.parse.parse_intent``), given as the words of its
+    path up to the first that is no keyword (a quoted name) -- and for
+    the *in_no_block* statements at the top that the parser reads as no
+    block, the first of them line *first_in_no_block*.
+
+    A block is ``config`` and its path (``config system zone``,
+    ``config firewall address6``), one row however often it comes, cut
+    after a word that names a secret as every row is; one a pattern of
+    :func:`detect_tier3_sections_fortios` takes is that pattern's row
+    (``config vpn ipsec``), which the detector gives too, from the
+    text, and the codec keeps once.  Past :data:`LEFT_OUT_ROWS_SHOWN`
+    rows one counts the rest.  The other statements (in no block, or in
+    a block whose path begins with a word the parser does not know as
+    the top of a path) are counted in one row with nothing of their
+    text (:func:`no_block_row`), which is no sign that the text was a
+    config.  Not reached: a block or a setting inside a block a reader
+    takes that the reader does not take.
+    """
+    return _unread_rows(
+        ("config " + " ".join(path) for path in paths),
+        _FORTIOS_TIER3_HEADERS, "config blocks", no_block_row,
+        in_none=in_no_block, first_in_none=first_in_no_block,
+    )
+
+
+def _unread_rows(
+    labels: Iterable[str],
+    patterns: tuple[re.Pattern[str], ...],
+    noun: str,
+    counted: Callable[[int, int], str],
+    *,
+    in_none: int,
+    first_in_none: int,
+) -> list[str]:
+    """The rows for the parts of a text that no reader takes, each one
+    of *labels* (:func:`unread_menu_rows`, :func:`unread_block_rows`):
+    a label one of the detector's *patterns* takes is that pattern's
+    row, any other the label cut after a word that names a secret; one
+    row a label, and past :data:`LEFT_OUT_ROWS_SHOWN` one row that
+    counts the rest (*noun* says what they are); then the row
+    *counted* makes of the *in_none* lines or statements read as none
+    of them, the first of them line *first_in_none*."""
     rows: dict[str, None] = {}
-    for menu in ticked(menus):
+    for label in ticked(labels):
         named = ""
-        for pattern in _ROUTEROS_TIER3_HEADERS:
-            match = pattern.match(menu)
+        for pattern in patterns:
+            match = pattern.match(label)
             if match is not None:
                 named = match.group()
                 break
-        rows[named or _shown_label(menu)] = None
+        rows[named or _shown_label(label)] = None
     shown = list(rows)
     if len(shown) > LEFT_OUT_ROWS_SHOWN:
         unlisted = len(shown) - LEFT_OUT_ROWS_SHOWN
-        shown[LEFT_OUT_ROWS_SHOWN:] = [f"({unlisted} more menus not read; not listed)"]
-    if in_no_menu:
-        shown.append(no_command_row(in_no_menu, first_in_no_menu))
+        shown[LEFT_OUT_ROWS_SHOWN:] = [f"({unlisted} more {noun} not read; not listed)"]
+    if in_none:
+        shown.append(counted(in_none, first_in_none))
     return shown
 
 

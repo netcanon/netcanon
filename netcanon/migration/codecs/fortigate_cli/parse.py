@@ -16,11 +16,20 @@ Public surface (consumed by codec.py's ``parse()`` method):
   what the Tier-3 detection and the release are read from.
 * ``UNENDED_VALUE_MESSAGE`` — the refusal for a quoted value no later
   line ends.
+* ``VDOMS_MESSAGE`` — the refusal for the configuration of a FortiGate
+  with virtual domains, which this parser does not read.
 
 A statement is read whole, up to the line whose quote no backslash
 escapes (:func:`_statements`), so no line of a quoted value -- a
 certificate, a key, a replacement message's HTML -- is a statement of
 its own.
+
+Each block at the top of the text that no reader takes has a row of
+``dropped_tier3_sections`` -- ``config`` and its path, up to the first
+word that is no keyword -- and the statements in no block, or in a
+block whose path begins with a word no committed input begins one
+with, are counted in one row that shows none of their text
+(:func:`_unread_block_rows`).
 
 A static route printed with no ``set dst`` is a default route (the
 default FortiOS's ``show`` leaves out), and a route the tree cannot
@@ -72,11 +81,11 @@ import logging
 import re
 import shlex
 from collections.abc import Collection, Iterator
-from typing import ClassVar
+from typing import ClassVar, NamedTuple
 
 from ..._bonds import ACTIVE_BACKUP
 from ..._radius_secrets import FORTIOS_ENVELOPE
-from ..._tier3_detection import left_out_rows
+from ..._tier3_detection import left_out_rows, unread_block_rows
 from ..._time_zones import unread_zone_row, zone_name
 from ...canonical.intent import (
     CanonicalIntent,
@@ -183,8 +192,15 @@ class _ConfigBlock:
     config level.
     """
 
-    def __init__(self, config_path: str) -> None:
+    def __init__(self, config_path: str, line: int = 0) -> None:
         self.config_path: str = config_path
+        #: The number of the line its ``config`` statement begins on;
+        #: 0 for a block made otherwise than from a text.
+        self.line: int = line
+        #: How many statements a block at the top holds, its own
+        #: ``config`` among them and ``end`` and ``next`` not
+        #: (:func:`_read_blocks`); 0 for a block inside another.
+        self.statements: int = 0
         self.settings: dict[str, list[str]] = {}
         self.edits: list[_EditBlock] = []
         # Nested config-subtables at the config level.
@@ -288,18 +304,25 @@ def _statements(raw: str) -> Iterator[str]:
     :func:`without_quoted_values`, which refuses a value no line ends --
     and is read first.
     """
+    for _, statement in _numbered_statements(raw):
+        yield statement
+
+
+def _numbered_statements(raw: str) -> Iterator[tuple[int, str]]:
+    """Each statement of *raw* (:func:`_statements`), with the number of
+    the line it begins on, counted from 1."""
     # One iterator, which both loops take lines from.
-    lines = iter(raw.splitlines())
-    for line in ticked(lines):
+    lines = enumerate(raw.splitlines(), start=1)
+    for number, line in ticked(lines):
         if not _leaves_a_value_open(line):
-            yield line
+            yield number, line
             continue
         pieces = [line]
-        for more in ticked(lines):
+        for _, more in ticked(lines):
             pieces.append(more)
             if _quotes(more) % 2 == 1:
                 break
-        yield "\n".join(pieces)
+        yield number, "\n".join(pieces)
 
 
 #: FortiOS release from the ``#config-version`` header, e.g.
@@ -363,19 +386,54 @@ def _edit_id(text: str) -> str:
 
 
 def _parse_blocks(raw: str) -> list[_ConfigBlock]:
-    """Parse a FortiOS CLI text into a list of top-level ``config`` blocks.
+    """Parse a FortiOS CLI text into a list of top-level ``config`` blocks
+    (:func:`_read_blocks`, without its count of the statements in none).
+    """
+    return _read_blocks(raw).blocks
+
+
+class _Blocks(NamedTuple):
+    """The ``config`` blocks at the top of a FortiOS text, and the
+    statements in none of them (:func:`_read_blocks`)."""
+
+    #: Each block at the top, in the order its ``end`` comes.
+    blocks: list[_ConfigBlock]
+    #: How many statements are in no block at the top, and the number of
+    #: the line the first of them begins on (0 where there is none).
+    in_no_block: int
+    first_in_no_block: int
+
+
+def _read_blocks(raw: str) -> _Blocks:
+    """The ``config`` blocks at the top of a FortiOS text, and the
+    statements read into none of them.
 
     Nested ``config`` blocks inside an ``edit`` attach to the
     enclosing :class:`_EditBlock.sub_blocks`; otherwise they become
     new top-level entries.
+
+    A statement at the top that opens no block -- an ``edit``, a
+    ``set``, any other line; a comment, an empty line and a stray
+    ``end`` or ``next`` apart -- is in no block and is counted, and so
+    is every statement of a block at the top that a ``next`` ends with
+    no ``edit`` open, which no reader is given.  An ``edit`` at the top
+    opens nothing: had it been kept open, each block after it would have
+    been taken into it, out of every reader's reach.  So an ``edit`` is
+    only ever open inside a block, and the stack is empty exactly when
+    no block is open.
     """
     blocks: list[_ConfigBlock] = []
 
     # Stack of "open containers" — either ``_ConfigBlock`` or
     # ``_EditBlock``.  Top of stack is the one receiving new tokens.
+    # Never an ``_EditBlock`` at its bottom, so ``outermost`` is
+    # ``stack[0]`` whenever the stack is not empty.
     stack: list[_ConfigBlock | _EditBlock] = []
+    outermost = _ConfigBlock("")
+    in_no_block = 0
+    first_in_no_block = 0
 
-    for raw_line in _statements(raw):
+    for number, raw_line in _numbered_statements(raw):
         line = raw_line.strip()
         if not line or _COMMENT_RE.match(line):
             continue
@@ -408,12 +466,27 @@ def _parse_blocks(raw: str) -> list[_ConfigBlock]:
                     if stack and isinstance(stack[-1], _ConfigBlock):
                         stack[-1].edits.append(top)
                     break
+                if not stack:
+                    # The block at the top, ended with no ``edit`` open:
+                    # no reader is given it.
+                    in_no_block += top.statements
+                    first_in_no_block = min(first_in_no_block or top.line, top.line)
             continue
 
         cm = _CONFIG_HEADER_RE.match(line)
+        if not stack:
+            if cm is None:
+                in_no_block += 1
+                first_in_no_block = first_in_no_block or number
+                continue
+            outermost = _ConfigBlock(config_path=_header_path(cm), line=number)
+            outermost.statements = 1
+            stack.append(outermost)
+            continue
+        outermost.statements += 1
+
         if cm:
-            path = cm.group(1).strip().strip('"').strip("'")
-            stack.append(_ConfigBlock(config_path=path))
+            stack.append(_ConfigBlock(config_path=_header_path(cm), line=number))
             continue
 
         em = _EDIT_HEADER_RE.match(line)
@@ -423,7 +496,7 @@ def _parse_blocks(raw: str) -> list[_ConfigBlock]:
             continue
 
         sm = _SET_RE.match(line)
-        if sm and stack:
+        if sm:
             key = sm.group(1).strip()
             tokens = _tokenize_set(sm.group(2))
             stack[-1].settings[key] = tokens
@@ -434,7 +507,13 @@ def _parse_blocks(raw: str) -> list[_ConfigBlock]:
         if isinstance(top, _ConfigBlock) and not stack:
             blocks.append(top)
 
-    return blocks
+    return _Blocks(blocks, in_no_block, first_in_no_block)
+
+
+def _header_path(header: re.Match[str]) -> str:
+    """The path of a ``config`` statement *header* matched, its outer
+    quotes taken off."""
+    return header.group(1).strip().strip('"').strip("'")
 
 
 # ---------------------------------------------------------------------------
@@ -1568,10 +1647,11 @@ def _apply_user_radius(
 
 
 #: Dispatch table from ``config <path>`` (as captured after the
-#: ``config`` keyword) to the per-stanza applier.  Paths absent from
-#: this table are silently ignored — FortiOS exports carry many
-#: Tier-3 sections (firewall policies, SD-WAN rules, UTM profiles)
-#: that we deliberately don't model.
+#: ``config`` keyword) to the per-stanza applier.  A block at the top
+#: whose path is neither here nor in :data:`_READ_ELSEWHERE` is read by
+#: nothing, and has a row (:func:`_unread_block_rows`) — FortiOS exports
+#: carry many Tier-3 sections (firewall policies, SD-WAN rules, UTM
+#: profiles) that we deliberately don't model.
 _DISPATCH: ClassVar[dict[str, object]] = {
     "system global": _apply_system_global,
     "system dns": _apply_system_dns,
@@ -1584,19 +1664,133 @@ _DISPATCH: ClassVar[dict[str, object]] = {
     "user radius": _apply_user_radius,
 }
 
+#: The paths of the blocks at the top that a reader outside
+#: :data:`_DISPATCH` takes: the routes (:func:`_read_routes`) and the
+#: DHCP pools (``dhcp_pools.pools_of``).
+_READ_ELSEWHERE = frozenset({"router static", "router static6", "system dhcp server"})
+
+#: The words the paths of the blocks at the top of a FortiOS
+#: configuration are seen to begin with, from the committed FortiOS
+#: inputs.  A block whose path begins with another word is counted in a
+#: row that shows none of its text (:func:`_unread_block_rows`): any
+#: text that is not a config can hold ``config`` and a word, and a row
+#: shows a path, never what was pasted.  A word missing here costs a
+#: row its name, never the row.
+_TOP_WORDS = frozenset({
+    "alertemail", "antivirus", "application", "authentication", "automation",
+    "casb", "dlp", "dnsfilter", "dpdk", "emailfilter", "endpoint-control",
+    "extension-controller", "file-filter", "firewall", "ftp-proxy", "icap",
+    "ips", "log", "report", "router", "sctp-filter", "ssh-filter",
+    "switch-controller", "system", "telemetry-controller", "user",
+    "videofilter", "virtual-patch", "voip", "vpn", "waf", "wanopt",
+    "web-proxy", "webfilter", "wireless-controller",
+})
+
+#: A word of a block's path (``system``, ``replacemsg-image``,
+#: ``hotspot20``): a letter or a digit, then letters, digits, ``_``,
+#: ``+`` and hyphens, 64 characters at most.  A word of another shape
+#: -- a quoted name, an address -- is no keyword, and the path a row
+#: shows ends before it.  Anchored at both ends.
+_PATH_WORD_RE = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9_+-]{0,63}\Z")
+
+#: The paths, in lower case, of the blocks that only the configuration
+#: of a FortiGate with virtual domains has at its top (Fortinet's
+#: Administration Guide, "Multi-VDOM configuration examples"): the
+#: global settings under ``config global``, each VDOM's tables under
+#: ``config vdom`` and an ``edit`` of its name.
+_VDOM_BLOCKS = frozenset({"vdom", "global"})
+
+#: Said of the configuration of a FortiGate with VDOMs.  It quotes
+#: nothing of the text: ``{block}`` is the parser's own word for the
+#: block, in lower case.
+VDOMS_MESSAGE = (
+    "fortigate_cli: line {line} opens `{block}` at the top of the text, "
+    "a block that only the configuration of a FortiGate with virtual "
+    "domains (VDOMs) has: its global settings under `config global` and "
+    "each VDOM's tables under `config vdom`.  This parser reads the "
+    "configuration of a FortiGate without VDOMs, whose tables are each a "
+    "block at the top of the text.  Read as it is, a configuration with "
+    "VDOMs would be an empty one, each interface, route and account of "
+    "it left out, so it is not read."
+)
+
+
+def _refuse_vdoms(blocks: list[_ConfigBlock]) -> None:
+    """Raise :class:`ParseError` where a block at the top of *blocks* is
+    one that only a configuration with VDOMs has (:data:`_VDOM_BLOCKS`).
+
+    Read as blocks the parser does not know, such a configuration was
+    an empty one: its tables are inside those two blocks.
+    """
+    first: _ConfigBlock | None = None
+    for block in ticked(blocks):
+        if block.config_path.lower() in _VDOM_BLOCKS and (
+            first is None or block.line < first.line
+        ):
+            first = block
+    if first is not None:
+        raise ParseError(
+            VDOMS_MESSAGE.format(
+                line=first.line, block="config " + first.config_path.lower(),
+            ),
+            path=f"line {first.line}", snippet="",
+        )
+
+
+def _path_words(path: str) -> list[str]:
+    """The words of *path* up to the first that is no keyword
+    (:data:`_PATH_WORD_RE`)."""
+    words: list[str] = []
+    for word in path.split():
+        if not _PATH_WORD_RE.match(word):
+            break
+        words.append(word)
+    return words
+
+
+def _unread_block_rows(read: _Blocks) -> list[str]:
+    """The rows of ``dropped_tier3_sections`` for what no reader of the
+    parser takes at the top of a text (``unread_block_rows``): each
+    block at the top whose path is read by nothing, by its path, and
+    one row that counts the statements in no block and in a block
+    whose path begins with a word that is not one of
+    :data:`_TOP_WORDS`.
+
+    Every block at the top is asked, not a list of kinds: a list says
+    nothing of a kind nobody put on it.  Not reached: a block or a
+    setting inside a block a reader takes that the reader does not
+    take.
+    """
+    paths: list[list[str]] = []
+    count = read.in_no_block
+    first = read.first_in_no_block
+    for block in ticked(read.blocks):
+        if block.config_path in _DISPATCH or block.config_path in _READ_ELSEWHERE:
+            continue
+        words = _path_words(block.config_path)
+        if not words or words[0] not in _TOP_WORDS:
+            count += block.statements
+            first = min(first or block.line, block.line)
+            continue
+        paths.append(words)
+    return unread_block_rows(paths, in_no_block=count, first_in_no_block=first)
+
 
 def parse_intent(raw: str) -> CanonicalIntent:
     """Parse a FortiOS CLI export into :class:`CanonicalIntent`.
 
-    Unrecognised ``config`` paths fall through as silent drops; if you
-    need tolerant-mode guarantees for a new path, add it to the
+    A block at the top that no reader takes has a row of
+    ``dropped_tier3_sections`` (:func:`_unread_block_rows`), and so do
+    the statements in no block; to read a new path, add it to the
     ``_DISPATCH`` table with an ``_apply_<path>`` function.  The
     ``config router static`` and ``static6`` blocks are read by
     :func:`_read_routes`, which is given the interfaces in a VRF.
 
     Raises:
-        ParseError: On empty input or input that looks like a different
-            format (XML / JSON).
+        ParseError: On empty input, input that looks like a different
+            format (XML / JSON), a quoted value no line ends, or the
+            configuration of a FortiGate with VDOMs
+            (:data:`VDOMS_MESSAGE`).
     """
     if not raw.strip():
         raise ParseError(
@@ -1619,12 +1813,12 @@ def parse_intent(raw: str) -> CanonicalIntent:
     # Refuses a quoted value no line ends, before any statement is read.
     intent.source_version = _extract_version(without_quoted_values(raw))
 
-    blocks = _parse_blocks(raw)
-    # Track which top-level paths we saw vs which we dispatched — the
-    # gap is the set of silently-ignored stanzas (Tier 3 / out of
-    # scope).  DEBUG surface lets ops see what was dropped without
-    # requiring a separate grep pass.
-    ignored_paths: list[str] = []
+    read = _read_blocks(raw)
+    blocks = read.blocks
+    _refuse_vdoms(blocks)
+    # How many blocks at the top no reader takes: logged as a count, never
+    # as the paths, which are the config's text (their rows are below).
+    ignored = 0
     in_a_vrf = _in_a_vrf(blocks)
     for block in ticked(blocks):
         if block.config_path in ("router static", "router static6"):
@@ -1633,8 +1827,8 @@ def parse_intent(raw: str) -> CanonicalIntent:
         applier = _DISPATCH.get(block.config_path)
         if applier is not None:
             applier(block, intent)
-        else:
-            ignored_paths.append(block.config_path)
+        elif block.config_path not in _READ_ELSEWHERE:
+            ignored += 1
     _link_lag_members(intent)
     _a_vlan_on_a_port_is_a_sub_interface(blocks, intent)
     # Read after every block: a pool of ``dns-service local`` or
@@ -1647,6 +1841,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
     ])
     intent.dropped_tier3_sections.extend(_tags_with_no_form(blocks, intent))
     intent.dropped_tier3_sections.extend(_out_of_their_vrf(intent, in_a_vrf))
+    intent.dropped_tier3_sections.extend(_unread_block_rows(read))
 
     logger.debug(
         "fortigate_cli parsed: hostname=%r ifaces=%d vlans=%d "
@@ -1662,16 +1857,8 @@ def parse_intent(raw: str) -> CanonicalIntent:
         len(intent.dhcp_servers),
         len(intent.radius_servers),
         len(blocks),
-        len(ignored_paths),
+        ignored,
         len(raw),
     )
-    # Only emit the ignored-paths detail when there's actual gap to
-    # report — avoids noise on clean round-trip cases.
-    if ignored_paths:
-        logger.debug(
-            "fortigate_cli: %d unhandled config path(s) dropped: %s",
-            len(ignored_paths),
-            ", ".join(sorted(set(ignored_paths))[:15]),
-        )
 
     return intent
