@@ -201,13 +201,12 @@ def _sent_with(codec: str, out: str, host: str) -> str | None:
             default = [m.group(1) for ln in lines
                        for m in [re.match(r"set \[ find default=yes \] name=(\S+)", ln)] if m]
             found.append(named[-1] if named else default[-1] if default else "public")
-    elif codec == "opnsense":
-        if f"<traphost>{host}</traphost>" in lines:
-            found.append(next(
-                (m.group(1) for ln in lines
-                 for m in [re.fullmatch(r"<rocommunity>([^<]*)</rocommunity>", ln)] if m),
-                "",
-            ))
+    elif codec == "opnsense" and f"<traphost>{host}</traphost>" in lines:
+        found.append(next(
+            (m.group(1) for ln in lines
+             for m in [re.fullmatch(r"<rocommunity>([^<]*)</rocommunity>", ln)] if m),
+            "",
+        ))
     assert len(found) <= 1, (codec, host, found)
     return found[0] if found else None
 

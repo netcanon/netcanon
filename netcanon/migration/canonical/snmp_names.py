@@ -68,7 +68,7 @@ from typing import TYPE_CHECKING
 from pydantic import BaseModel, Field
 
 if TYPE_CHECKING:
-    from .intent import CanonicalIntent
+    from .intent import CanonicalIntent, CanonicalSNMP
 
 logger = logging.getLogger(__name__)
 
@@ -255,27 +255,7 @@ def translate_snmp_community(
         result.applied[c.community] = tgt
         renamed.append(c.model_copy(update={"community": tgt}))
     intent.snmp.communities = renamed
-    # A trap host that names a community of its own names it by its
-    # string: a rename moves it with the community, and a host whose
-    # community was left out names none, and is sent the first that is
-    # left, as a host that names none is.  A community the device does
-    # not have (one a host is only sent) is no entry's to rename.
-    moved = False
-    for host in intent.snmp.trap_hosts:
-        if host.community in active:
-            target = active[host.community]
-            if target is None:
-                host.community = ""
-                moved = True
-            else:
-                host.community = target
-    first_dropped = first is not None and active.get(first, first) is None
-    if renamed and (
-        moved or (
-            first_dropped
-            and any(not host.community for host in intent.snmp.trap_hosts)
-        )
-    ):
+    if _move_the_trap_hosts(intent.snmp, active, first) and renamed:
         result.warnings.append(
             "snmp_community_rename: a community dropped was one the "
             "trap hosts are sent their traps with; they are now sent them "
@@ -290,6 +270,42 @@ def translate_snmp_community(
         len(result.warnings),
     )
     return result
+
+
+def _move_the_trap_hosts(
+    snmp: CanonicalSNMP, active: dict[str, str | None], first: str | None,
+) -> bool:
+    """Move each trap host with the community it names, in place.
+
+    A trap host that names a community of its own names it by its
+    string: a rename moves it with the community, and a host whose
+    community was left out names none, and is sent the first that is
+    left, as a host that names none is.  A community the device does
+    not have (one a host is only sent) is no entry's to rename.
+
+    Args:
+        snmp: The tree's SNMP block, its communities already renamed.
+        active: The entries applied, ``{source: target | None}``.
+        first: The string of the first community before the rename, or
+            ``None`` where there was none.
+
+    Returns:
+        Whether a host is now sent another community than it was: its
+        own was left out, or the first was and a host names none.
+    """
+    moved = False
+    for host in snmp.trap_hosts:
+        if host.community in active:
+            target = active[host.community]
+            if target is None:
+                host.community = ""
+                moved = True
+            else:
+                host.community = target
+    first_dropped = first is not None and active.get(first, first) is None
+    return moved or (
+        first_dropped and any(not host.community for host in snmp.trap_hosts)
+    )
 
 
 def build_snmp_community_rename_transform(
