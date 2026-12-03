@@ -961,7 +961,8 @@ set interfaces vlan unit 100 family inet address 192.0.2.2/32
 #: ... and the loopback, with a line that refers to it as Junos does,
 #: by its unit (a VRRP track): ``lo0`` and ``lo0.0`` both end on
 #: ``Loopback0``, and they are one interface.
-_JUNOS_ONE_TWICE_AND_TWO_ON_ONE = _JUNOS_TWO_ON_VLAN100 + """set interfaces ge-0/0/1 unit 0 family inet address 10.1.0.1/24 vrrp-group 1 virtual-address 10.1.0.254
+_JUNOS_ONE_TWICE_AND_TWO_ON_ONE = _JUNOS_TWO_ON_VLAN100 + """\
+set interfaces ge-0/0/1 unit 0 family inet address 10.1.0.1/24 vrrp-group 1 virtual-address 10.1.0.254
 set interfaces ge-0/0/1 unit 0 family inet address 10.1.0.1/24 vrrp-group 1 track interface lo0.0 priority-cost 10
 set interfaces lo0 unit 0 family inet address 192.0.2.1/32
 """
