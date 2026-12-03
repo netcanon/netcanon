@@ -164,6 +164,24 @@ timestamp if your timezone matters for an audit.
   paths and read the output back; with the read-back taken out, each
   job says `completed` and the test fails.
 
+- **AOS-CX says the address of a switch port it writes as one.**  A
+  port the tree says switches and also holds an address (two
+  committed inputs have one: an IOS-XE trunk and an AOS-S access
+  port) was written onto AOS-CX, under a name AOS-CX reads as a port
+  or a LAG -- which an entry of the port map gives it -- as `no
+  routing` with its VLAN lines, and its address was left out with
+  nothing said, in a job that could say `completed`.  HPE sets an
+  address on a layer 3 interface and gives `no routing` as making a
+  layer 2 one; no HPE page found says what the switch does with an
+  address on a layer 2 interface, so none is written.  A `! review:`
+  line in the port's stanza now gives the address, a warning of the
+  job restates it, and the job is `partial`.  A test sends each
+  committed input's such port to an AOS-CX port name and reads the
+  output as text and with the parser; with the line taken out, the
+  test fails.  If you translated onto AOS-CX with a port map entry
+  that gives such a port an AOS-CX name, put its address on a VLAN
+  interface, or route the port, by hand.
+
 ## [0.8.1] - 2026-11-24
 
 ### Security

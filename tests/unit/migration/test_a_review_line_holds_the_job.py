@@ -366,10 +366,27 @@ def _a_trap_host_alone() -> CanonicalIntent:
     )
 
 
+def _a_switched_port_with_an_address() -> CanonicalIntent:
+    """A port that switches and holds an address, under a name AOS-CX
+    reads as a port: two committed inputs have such an interface, and
+    only an entry of the port map gives it such a name."""
+    return CanonicalIntent(
+        hostname="s4",
+        interfaces=[
+            CanonicalInterface(
+                name="1/1/6", switchport_mode="access", access_vlan=10,
+                ipv4_addresses=[_address("192.0.2.150", 30)],
+            ),
+        ],
+        vlans=[CanonicalVlan(id=10, name="ten", untagged_ports=["1/1/6"])],
+    )
+
+
 _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "each kind": _each_kind,
     "a VLAN alone": _a_vlan_alone,
     "a trap host alone": _a_trap_host_alone,
+    "a switched port with an address": _a_switched_port_with_an_address,
 }
 
 

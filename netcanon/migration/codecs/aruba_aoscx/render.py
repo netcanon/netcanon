@@ -234,6 +234,32 @@ def _address_lines(iface, anycast_mac: str) -> list[str]:
     return lines
 
 
+def _addresses_written(iface) -> list[str]:
+    """Each address *iface* holds, as ``<ip>/<length>``."""
+    held = [f"{a.ip}/{a.prefix_length}" for a in iface.ipv4_addresses]
+    return held + [f"{a.ip}/{a.prefix_length}" for a in iface.ipv6_addresses]
+
+
+def _switched_port_review(iface) -> str:
+    """The review line of a port the output writes as a switched port
+    (``no routing``) that holds an address in the tree.
+
+    HPE's ``ip address`` page for AOS-CX: "Sets an IPv4 address for the
+    current layer 3 interface"; its ``routing`` page: the ``no`` form
+    makes the interface a layer 2 one.  No HPE page found says what the
+    switch does with an address typed on a layer 2 interface, so none
+    is written: the port is written as the tree says it switches, with
+    its VLANs, and this line gives the address.
+    """
+    return (
+        f"the source gives {iface.name} the address "
+        f"{', '.join(_addresses_written(iface))} on a port that switches; "
+        "AOS-CX sets an address on a layer 3 interface only, and this port "
+        "is written with no routing and its VLANs, so none is written -- "
+        "put it on a VLAN interface, or route the port"
+    )
+
+
 def _carrier_review(iface) -> str:
     """The review line of a port or LAG that has sub-interfaces and an
     address of its own.
@@ -244,11 +270,9 @@ def _carrier_review(iface) -> str:
     so too: the validation lists
     ``/interfaces/interface/address-beside-sub-interfaces``.
     """
-    addresses = [f"{a.ip}/{a.prefix_length}" for a in iface.ipv4_addresses]
-    addresses += [f"{a.ip}/{a.prefix_length}" for a in iface.ipv6_addresses]
     return (
         f"review: the source gives {iface.name} the address "
-        f"{', '.join(addresses)} beside its sub-interfaces; AOS-CX takes no "
+        f"{', '.join(_addresses_written(iface))} beside its sub-interfaces; AOS-CX takes no "
         "address on a port or LAG that has sub-interfaces, so none is "
         "written here -- put it on a sub-interface or on another port"
     )
@@ -500,8 +524,9 @@ def _render_interface(
     # loopback, the management port and the VTEP stay L3.  So does such
     # a name that holds an address: the tree says two things of it, and
     # its address is what the output has always carried -- two committed
-    # inputs have such an interface, and as a switch port it lost the
-    # address with nothing said.
+    # inputs have such an interface.  A name read as a port or a LAG that
+    # switches and holds an address is written as a switched port, and a
+    # review line gives the address (:func:`_switched_port_review`).
     holds_an_address = bool(iface.ipv4_addresses or iface.ipv6_addresses)
     is_l2 = iface.switchport_mode in ("access", "trunk") and (
         kind in ("physical", "lag")
@@ -561,6 +586,14 @@ def _render_interface(
                     block.append(
                         f"    vlan trunk allowed {_coalesce_vlan_ids(allowed)}"
                     )
+        if holds_an_address:
+            # A port that switches and holds an address (two committed
+            # inputs have one, under a name an entry can give an AOS-CX
+            # port's): its address was left out here with nothing said,
+            # in a job that could say ``completed``.
+            block.append("    ! review: " + review(
+                _switched_port_review(iface), f"interface {iface.name}",
+            ))
     else:
         # ── L3 (routed) — vrf bind precedes the address ──
         # A sub-interface's tag first, as in HPE's example

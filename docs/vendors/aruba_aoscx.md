@@ -583,6 +583,23 @@ translate it again from `show running-config` as the switch prints it.
   names, and a name that was left is listed by the job
   (`untranslated_ports`).  See
   [`../CAPABILITIES.md`](../CAPABILITIES.md) § D1.
+- **A switch port that holds an address is said, not written.**  The
+  tree can say both of one port: it switches, and it holds an
+  address (an IOS-XE trunk with an address, an AOS-S access port with
+  one).  Under a name AOS-CX reads as a port or a LAG (`1/1/49`,
+  which an entry of the port map gives it), the port is written `no
+  routing` with its VLAN lines, as the tree says it switches, and no
+  address.  HPE's `ip address` page: "Sets an IPv4 address for the
+  current layer 3 interface"; its `routing` page gives `no routing`
+  as making a layer 2 interface.  No HPE page found says what the
+  switch does with an address typed on a layer 2 interface (not
+  established), so none is written.  A `! review:` line in the
+  stanza gives the address, a warning of the job restates it, and
+  the job is `partial`: put the address on a VLAN interface, or
+  route the port, by hand.  Up to 0.8.1 the address was left out with
+  nothing said, in a job that could say `completed`.  Under a name
+  AOS-CX cannot read, such a port stays routed with its address, and
+  its VLANs are not written (the job lists the name).
 - **`active-gateway` is the anycast, not VRRP.**  The supported
   distributed-gateway surface is `active-gateway ip` / `active-gateway
   ip mac`; classic VRRP (`vrrp <vrid>`) is a later phase and drops.

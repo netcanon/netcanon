@@ -819,6 +819,14 @@ v2c/v3 + IPv4 active-gateway anycast + VXLAN L2VNI VLAN↔VNI binding).
 Distinct from the campus `aruba_aoss` (AOS-S) codec.  An address held
 on a VLAN record (the address of a Junos `irb` unit a VLAN binds) is
 written as `interface vlan <N>`; its anycast virtual gateway is not.
+A port or LAG that switches and holds an address as well (an IOS-XE
+trunk or an AOS-S access port with one; an entry of the port map
+gives it an AOS-CX port's name) is written `no routing` with its VLAN
+lines and no address: HPE sets an address on a layer 3 interface,
+and no HPE page found says what the switch does with one typed on a
+layer 2 interface.  A `! review:` line in its stanza gives the
+address, and the job is `partial`.  Up to 0.8.1 the address was left
+out with nothing said.
 A banner, ended
 at the first later line that ENDS with its one delimiter (one with
 text after it is the banner's text), is text and is not read as
