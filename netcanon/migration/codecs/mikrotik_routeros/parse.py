@@ -36,7 +36,7 @@ import ipaddress
 import logging
 import re
 from collections.abc import Iterable
-from itertools import groupby
+from itertools import groupby, islice
 from typing import Any
 
 from ..._tier3_detection import left_out_rows
@@ -210,6 +210,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             dhcp.networks.extend(lines)
         elif section == "/ip pool":
             dhcp.pools.extend(lines)
+        elif section.startswith("/ip dhcp-server "):
+            # Static leases, options, option sets and the like: none
+            # is translated, and each is said (:class:`_DHCPServers`).
+            dhcp.other.setdefault(section, []).extend(lines)
         elif section == "/radius":
             _parse_radius(lines, intent)
         # Other sections silently ignored — not in scope yet.
@@ -1595,13 +1599,20 @@ def seconds_of(text: str) -> int | None:
     return (((weeks * 7 + days) * 24 + hours) * 60 + minutes) * 60 + seconds
 
 
-def _dhcp_networks(lines: list[str]) -> list[CanonicalDHCPPool]:
+def _dhcp_networks(lines: list[str]) -> tuple[list[CanonicalDHCPPool], list[dict[str, str]]]:
     """Each ``/ip dhcp-server network`` entry, in the order of the
     config, as a pool of its options: its network, gateway, DNS servers
     and domain.  The ``address`` of an entry is "the network DHCP
     server(s) will lease addresses from" (the RouterOS manual), and a
-    server gives an address the options of the entry that holds it."""
+    server gives an address the options of the entry that holds it.
+
+    Returns:
+        The pools, and beside each (at the same position) every key of
+        its line, for :class:`_SettingsNotPlaced` to say what the tree
+        has no place for.
+    """
     networks: list[CanonicalDHCPPool] = []
+    settings: list[dict[str, str]] = []
     for line in ticked(lines):
         if not line.startswith("add"):
             continue
@@ -1620,7 +1631,8 @@ def _dhcp_networks(lines: list[str]) -> list[CanonicalDHCPPool]:
                 s.strip() for s in dns_raw.split(",") if s.strip()
             )
         networks.append(pool)
-    return networks
+        settings.append(kv)
+    return networks, settings
 
 
 def _runs_of(ranges: str) -> tuple[list[tuple[int, int]], bool]:
@@ -1721,6 +1733,144 @@ def _shown(name: str) -> str:
     return name if len(name) <= _SHOWN else name[: _SHOWN - 1] + "…"
 
 
+#: The keys of an ``/ip dhcp-server`` line that the parser reads, or
+#: that set nothing the server does (its name, its comment).
+_SERVER_READ = frozenset({
+    "name", "comment", "interface", "address-pool", "lease-time", "disabled", "relay",
+})
+
+#: The default of each other key of an ``/ip dhcp-server`` line, as
+#: MikroTik's manual gives it (RouterOS manual, "DHCP", the properties
+#: of ``/ip dhcp-server``).  An export with ``verbose`` prints every
+#: key, its default included: a key at its default states nothing.
+_SERVER_DEFAULTS = {
+    "add-arp": "no",
+    "allow-dual-stack-queue": "yes",
+    "always-broadcast": "no",
+    "authoritative": "yes",
+    "bootp-lease-time": "forever",
+    "bootp-support": "static",
+    "client-mac-limit": "unlimited",
+    "conflict-detection": "yes",
+    "delay-threshold": "none",
+    "dhcp-option-set": "none",
+    "dynamic-lease-identifiers": "client-id,client-mac",
+    "insert-queue-before": "first",
+    "lease-script": "",
+    "parent-queue": "none",
+    "server-address": "0.0.0.0",
+    "support-broadband-tr101": "no",
+    "use-framed-as-classless": "yes",
+    "use-radius": "no",
+    "use-reconfigure": "no",
+}
+
+#: The keys of an ``/ip dhcp-server network`` line that the parser
+#: reads, or that set nothing a client is given (its comment).
+_NETWORK_READ = frozenset({"address", "comment", "gateway", "dns-server", "domain"})
+
+#: The default of each other key of an ``/ip dhcp-server network``
+#: line, from the same page.  A ``netmask`` of the length of the
+#: entry's own prefix states nothing either: "If set to '0' - netmask
+#: from network address will be used".
+_NETWORK_DEFAULTS = {
+    "boot-file-name": "",
+    "caps-manager": "",
+    "dhcp-option": "",
+    "dhcp-option-set": "",
+    "dns-none": "no",
+    "netmask": "0",
+    "next-server": "",
+    "ntp-none": "no",
+    "ntp-server": "",
+    "wins-server": "",
+}
+
+#: The most keys of one kind of line, and the most sections under
+#: ``/ip dhcp-server``, that are each given a row; the rest are counted
+#: in one.
+_SETTINGS_LISTED = 30
+
+#: The sections under ``/ip dhcp-server`` that are not said.
+#: ``config`` is how the router keeps its leases (on disk, and how
+#: often) and its RADIUS accounting: MikroTik's manual gives no
+#: default for any of its settings, and an export with ``verbose``
+#: prints the section in every config, so a row for it would be in
+#: every such job and say nothing.  It is among the known limitations.
+_SECTIONS_NOT_SAID = frozenset({"/ip dhcp-server config"})
+
+
+class _SettingsNotPlaced:
+    """The keys of one kind of DHCP line (a server, a network entry)
+    that the tree has no place for, by key, each with the lines that
+    state it; said in rows that show the key and never its value.
+
+    A key the parser reads is not said, nor one whose value is blank
+    (nothing set) or the manual's default (see :data:`_SERVER_DEFAULTS`).
+    The defaults are RouterOS 7's: in an export of another release a
+    key at RouterOS 7's default is read as stating nothing, and one row
+    says which keys were, since that release's own default is not
+    established.
+    """
+
+    def __init__(self, path: str, read: frozenset[str], defaults: dict[str, str], *, seven: bool) -> None:
+        self._path = path
+        self._read = read
+        self._defaults = defaults
+        self._seven = seven
+        self._keys: dict[str, dict[str, None]] = {}
+        self._at_seven: dict[str, None] = {}
+        self._at_seven_lines: dict[str, None] = {}
+
+    def note(self, kv: dict[str, str], label: str) -> None:
+        """Note each key of the line *kv*, shown as *label*, that the
+        tree has no place for."""
+        for key, value in kv.items():
+            if key in self._read or not value:
+                continue
+            if self._defaults.get(key) == value:
+                if not self._seven:
+                    self._at_seven[key] = None
+                    self._at_seven_lines[label] = None
+                continue
+            self._keys.setdefault(key, {})[label] = None
+
+    def rows(self) -> list[str]:
+        """A row for each key noted, up to :data:`_SETTINGS_LISTED` of
+        them and one that counts the rest; and the row of the keys at
+        RouterOS 7's default in an export of another release."""
+        rows = [
+            f"{self._path} {a_few_named(list(labels))}: {_shown(key)}= a setting "
+            "the tree has no place for; not translated"
+            for key, labels in islice(self._keys.items(), _SETTINGS_LISTED)
+        ]
+        if len(self._keys) > _SETTINGS_LISTED:
+            rows.append(
+                f"({len(self._keys) - _SETTINGS_LISTED} more settings of {self._path} "
+                "the tree has no place for; not translated, not listed)",
+            )
+        if self._at_seven:
+            keys = [f"{_shown(key)}=" for key in self._at_seven]
+            rows.append(
+                f"{self._path} {a_few_named(list(self._at_seven_lines))}: {a_few_named(keys)} "
+                "at RouterOS 7's default, read as stating nothing; the default of "
+                "the source's release is not established, and none is translated",
+            )
+        return rows
+
+
+def _a_netmask_of_its_own_prefix(kv: dict[str, str]) -> dict[str, str]:
+    """*kv* without its ``netmask``, where the netmask is the length of
+    the entry's own prefix (which ``netmask=0`` gives as well)."""
+    try:
+        prefix = ipaddress.IPv4Network(kv.get("address", ""), strict=False).prefixlen
+    except (ValueError, ipaddress.AddressValueError):
+        return kv
+    if kv.get("netmask") != str(prefix):
+        return kv
+    return {key: value for key, value in kv.items() if key != "netmask"}
+
+
 def _not_translated(kv: dict[str, str], pools: dict[str, _IPPool]) -> str:
     """Why the server of *kv* is not translated (a key of
     :data:`_SERVER_NOT_TRANSLATED`), or ``""``.  The manual's defaults:
@@ -1753,17 +1903,37 @@ class _DHCPServers:
     as ONE run of addresses, so of a ``ranges=`` of several the largest
     is kept, the lower of two as large (as the FortiOS parser keeps a
     server's), and the others are said.
+
+    What a translated server or the network entry it uses states that
+    the tree has no place for (an NTP or WINS server, ``next-server``,
+    ``boot-file-name``, ``dhcp-option``, ``use-radius``,
+    ``lease-script``, ``add-arp`` and the like) is said, a row a key
+    (:class:`_SettingsNotPlaced`), and so is each section under
+    ``/ip dhcp-server`` that holds an entry -- static leases (``lease``),
+    ``option``, ``option sets`` and any other -- but ``config``
+    (:data:`_SECTIONS_NOT_SAID`).  A row shows a key or a section, never
+    a value.
     """
 
     def __init__(self, version: str) -> None:
         self.servers: list[str] = []
         self.networks: list[str] = []
         self.pools: list[str] = []
+        #: Each section under ``/ip dhcp-server`` but ``network``, by
+        #: its header, with its lines.
+        self.other: dict[str, list[str]] = {}
         self._version = version
         self._why: dict[str, list[str]] = {reason: [] for reason in _SERVER_NOT_TRANSLATED}
         self._no_lease: list[str] = []
         self._unread_lease: list[str] = []
         self._no_network: list[str] = []
+        seven = version.startswith("7.")
+        self._server_settings = _SettingsNotPlaced(
+            "/ip dhcp-server", _SERVER_READ, _SERVER_DEFAULTS, seven=seven,
+        )
+        self._network_settings = _SettingsNotPlaced(
+            "/ip dhcp-server network", _NETWORK_READ, _NETWORK_DEFAULTS, seven=seven,
+        )
 
     def _lease_of(self, kv: dict[str, str], label: str) -> int:
         """The lease time of the server of *kv*: RouterOS's default
@@ -1786,7 +1956,7 @@ class _DHCPServers:
         reason, naming a few), and the servers left out because they
         are not in force, for
         :func:`netcanon.migration._tier3_detection.left_out_rows`."""
-        options = _dhcp_networks(self.networks)
+        options, settings = _dhcp_networks(self.networks)
         index = _NetworkIndex(options)
         pools = _ip_pools(self.pools)
         found: list[CanonicalDHCPPool] = []
@@ -1822,14 +1992,54 @@ class _DHCPServers:
             pool.start_ip, pool.end_ip = as_text(low), as_text(high)
             pool.lease_time = self._lease_of(kv, label)
             found.append(pool)
+            self._server_settings.note(kv, label)
         rows = self._rows(pools, taken)
-        idle = [_shown(pool.network) for position, pool in enumerate(options) if position not in used]
+        idle: list[str] = []
+        for position, pool in enumerate(ticked(options)):
+            if position in used:
+                self._network_settings.note(
+                    _a_netmask_of_its_own_prefix(settings[position]), _shown(pool.network),
+                )
+            else:
+                idle.append(_shown(pool.network))
         if idle:
             rows.append(
                 f"/ip dhcp-server network {a_few_named(idle)}: no DHCP server "
                 "translated here hands out an address of it; not translated",
             )
+        rows += self._server_settings.rows()
+        rows += self._network_settings.rows()
+        rows += self._other_rows()
         return found, rows, left_out
+
+    def _other_rows(self) -> list[str]:
+        """A row for each section under ``/ip dhcp-server`` that holds
+        a line and is said, up to :data:`_SETTINGS_LISTED` of them and
+        one that counts the rest: what it holds is not translated."""
+        sections = [
+            section for section, lines in ticked(self.other.items())
+            if lines and section not in _SECTIONS_NOT_SAID
+        ]
+        rows: list[str] = []
+        for section in sections[:_SETTINGS_LISTED]:
+            count = len(self.other[section])
+            if section == "/ip dhcp-server lease":
+                rows.append(
+                    f"/ip dhcp-server lease: {count} static lease{'' if count == 1 else 's'} "
+                    "(an address kept for one client), which the tree does not hold; "
+                    "not translated",
+                )
+            else:
+                rows.append(
+                    f"{_shown(section)}: {count} entr{'y' if count == 1 else 'ies'} "
+                    "the tree has no place for; not translated",
+                )
+        if len(sections) > _SETTINGS_LISTED:
+            rows.append(
+                f"({len(sections) - _SETTINGS_LISTED} more sections under /ip dhcp-server "
+                "not translated; not listed)",
+            )
+        return rows
 
     def _rows(self, pools: dict[str, _IPPool], taken: dict[str, None]) -> list[str]:
         """The rows of the servers and the pools."""

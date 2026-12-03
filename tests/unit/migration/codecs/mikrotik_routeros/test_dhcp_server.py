@@ -22,6 +22,8 @@ from netcanon.migration.canonical.intent import CanonicalDHCPPool, CanonicalInte
 from netcanon.migration.codecs.mikrotik_routeros import MikroTikRouterOSCodec
 from netcanon.migration.codecs.mikrotik_routeros.dhcp_pools import as_time
 from netcanon.migration.codecs.mikrotik_routeros.parse import seconds_of
+from netcanon.migration.codecs.registry import get_codec
+from netcanon.services.migration_pipeline import run_plan_with_checked_names
 
 pytestmark = pytest.mark.unit
 
@@ -195,6 +197,242 @@ class TestTheLeaseTime:
     @pytest.mark.parametrize("seconds", [1, 59, 60, 61, 3599, 3600, 7200, 86399, 86400, 90000, 10**7, 0xFFFFFFFE])
     def test_what_the_writer_writes_the_parser_reads(self, seconds: int) -> None:
         assert seconds_of(as_time(seconds)) == seconds
+
+
+# ---------------------------------------------------------------------------
+# What the tree has no place for
+# ---------------------------------------------------------------------------
+
+#: A server the parser translates, and the network that holds its pool.
+_SERVER = "add address-pool=lan interface=ether2 name=dhcp1"
+
+#: Keys MikroTik's manual gives with their defaults ("DHCP", the
+#: properties of ``/ip dhcp-server`` and of ``/ip dhcp-server
+#: network``), typed here from the page and not from the parser's
+#: table: each, at its default, states nothing.
+_AT_THE_DEFAULT_ON_A_SERVER = [
+    "authoritative=yes", "use-radius=no", "add-arp=no", "always-broadcast=no",
+    "conflict-detection=yes", "bootp-support=static", 'lease-script=""',
+    "delay-threshold=none", "dhcp-option-set=none", "insert-queue-before=first",
+]
+_AT_THE_DEFAULT_ON_A_NETWORK = [
+    'ntp-server=""', 'wins-server=""', 'caps-manager=""', 'dhcp-option=""', "dns-none=no",
+    "ntp-none=no", "netmask=0", 'next-server=""', 'boot-file-name=""',
+]
+
+
+def _with_network(network: str, *servers: str, header: str = _HEADER, more: str = "") -> CanonicalIntent:
+    """A config of *servers*, the pool ``lan`` and the network line
+    *network*, then *more*."""
+    lines = [header, _POOL, "/ip dhcp-server", *servers, "/ip dhcp-server network", network, more]
+    return MikroTikRouterOSCodec().parse("\n".join(line for line in lines if line) + "\n")
+
+
+def _not_placed(tree: CanonicalIntent) -> list[str]:
+    return [row for row in _rows(tree) if "no place for" in row or "RouterOS 7's default" in row]
+
+
+class TestWhatTheTreeHasNoPlaceForIsSaid:
+    """A server or a network entry can state more than the tree holds
+    (an NTP server, a boot file, a lease script, RADIUS), and a config
+    can hold static leases and DHCP options.  None of it was translated
+    and nothing said so.  Each is now a row that shows a key or a
+    section, never a value."""
+
+    @pytest.mark.parametrize(
+        ("setting", "key"),
+        [
+            ('lease-script="/system script run on-lease"', "lease-script"),
+            ("use-radius=yes", "use-radius"),
+            ("add-arp=yes", "add-arp"),
+            ("authoritative=after-2sec-delay", "authoritative"),
+            ("dhcp-option-set=voice", "dhcp-option-set"),
+        ],
+    )
+    def test_a_setting_of_a_server_is_said_by_its_key(self, setting: str, key: str) -> None:
+        tree = _parsed(f"{_SERVER} {setting}")
+        assert [p.interface for p in tree.dhcp_servers] == ["ether2"]
+        assert _not_placed(tree) == [
+            f"/ip dhcp-server dhcp1: {key}= a setting the tree has no place for; not translated",
+        ]
+        value = setting.split("=", 1)[1].strip('"')
+        assert not [row for row in tree.dropped_tier3_sections if value in row]
+
+    @pytest.mark.parametrize(
+        ("setting", "key"),
+        [
+            ("ntp-server=192.0.2.123", "ntp-server"),
+            ("wins-server=192.0.2.124", "wins-server"),
+            ("next-server=192.0.2.125", "next-server"),
+            ('boot-file-name="pxelinux.0"', "boot-file-name"),
+            ("dhcp-option=tftp", "dhcp-option"),
+            ("netmask=25", "netmask"),
+            ("dns-none=yes", "dns-none"),
+        ],
+    )
+    def test_a_setting_of_a_network_is_said_by_its_key(self, setting: str, key: str) -> None:
+        tree = _with_network(f"add address=192.0.2.0/24 gateway=192.0.2.1 {setting}", _SERVER)
+        assert [p.network for p in tree.dhcp_servers] == ["192.0.2.0/24"]
+        assert _not_placed(tree) == [
+            f"/ip dhcp-server network 192.0.2.0/24: {key}= a setting the tree has no "
+            "place for; not translated",
+        ]
+        value = setting.split("=", 1)[1].strip('"')
+        assert not [row for row in tree.dropped_tier3_sections if value in row]
+
+    def test_a_key_at_its_default_says_nothing(self) -> None:
+        """As an export with ``verbose`` prints every key."""
+        tree = _with_network(
+            "add address=192.0.2.0/24 gateway=192.0.2.1 " + " ".join(_AT_THE_DEFAULT_ON_A_NETWORK),
+            f"{_SERVER} " + " ".join(_AT_THE_DEFAULT_ON_A_SERVER),
+        )
+        assert [p.interface for p in tree.dhcp_servers] == ["ether2"]
+        assert _rows(tree) == []
+
+    def test_a_netmask_of_the_entrys_own_prefix_says_nothing(self) -> None:
+        tree = _with_network("add address=192.0.2.0/24 gateway=192.0.2.1 netmask=24", _SERVER)
+        assert _rows(tree) == []
+
+    def test_a_comment_says_nothing(self) -> None:
+        tree = _with_network(
+            'add address=192.0.2.0/24 comment="office LAN" gateway=192.0.2.1',
+            f'{_SERVER} comment="main server"',
+        )
+        assert _rows(tree) == []
+
+    @pytest.mark.parametrize("header", ["# by RouterOS 6.48.1", "# an export with no release"])
+    def test_at_7s_default_in_another_release_is_one_row(self, header: str) -> None:
+        tree = _with_network(
+            "add address=192.0.2.0/24 gateway=192.0.2.1 dns-none=no",
+            f"{_SERVER} authoritative=yes use-radius=no lease-time=10m",
+            header=header,
+        )
+        assert _not_placed(tree) == [
+            "/ip dhcp-server dhcp1: authoritative=, use-radius= at RouterOS 7's default, "
+            "read as stating nothing; the default of the source's release is not "
+            "established, and none is translated",
+            "/ip dhcp-server network 192.0.2.0/24: dns-none= at RouterOS 7's default, "
+            "read as stating nothing; the default of the source's release is not "
+            "established, and none is translated",
+        ]
+
+    def test_a_server_that_is_not_translated_has_only_its_own_row(self) -> None:
+        tree = _parsed("add interface=ether2 name=s1 use-radius=yes")
+        assert tree.dhcp_servers == []
+        assert _not_placed(tree) == []
+        assert _rows(tree)[0].startswith("/ip dhcp-server s1: address-pool=static-only")
+
+    def test_a_network_no_server_uses_has_only_its_own_row(self) -> None:
+        tree = _with_network(
+            "add address=198.51.100.0/24 gateway=198.51.100.1 ntp-server=198.51.100.2", _SERVER,
+            more="add address=192.0.2.0/24 gateway=192.0.2.1",
+        )
+        assert _not_placed(tree) == []
+        assert _rows(tree) == [
+            "/ip dhcp-server network 198.51.100.0/24: no DHCP server translated here "
+            "hands out an address of it; not translated",
+        ]
+
+    def test_one_row_a_key_naming_each_line(self) -> None:
+        tree = _with_network(
+            "add address=192.0.2.0/24 gateway=192.0.2.1",
+            f"{_SERVER} use-radius=yes",
+            "add address-pool=lan interface=ether3 name=dhcp2 use-radius=accounting add-arp=yes",
+        )
+        assert _not_placed(tree) == [
+            "/ip dhcp-server dhcp1, dhcp2: use-radius= a setting the tree has no place for; "
+            "not translated",
+            "/ip dhcp-server dhcp2: add-arp= a setting the tree has no place for; not translated",
+        ]
+
+    def test_keys_past_the_listed_are_counted(self) -> None:
+        settings = " ".join(f"made-up-{n}=yes" for n in range(35))
+        tree = _parsed(f"{_SERVER} {settings}")
+        rows = _not_placed(tree)
+        assert len(rows) == 31
+        assert rows[-1] == (
+            "(5 more settings of /ip dhcp-server the tree has no place for; not "
+            "translated, not listed)"
+        )
+
+    def test_a_long_key_is_cut_in_its_row(self) -> None:
+        tree = _parsed(f"{_SERVER} {'k' * 300}=yes")
+        (row,) = _not_placed(tree)
+        assert len(row) < 200
+
+    @pytest.mark.parametrize(
+        ("section", "lines", "row"),
+        [
+            (
+                "/ip dhcp-server lease",
+                ["add address=192.0.2.50 mac-address=02:00:00:00:00:01 server=dhcp1",
+                 "add address=192.0.2.51 mac-address=02:00:00:00:00:02 server=dhcp1"],
+                "/ip dhcp-server lease: 2 static leases (an address kept for one "
+                "client), which the tree does not hold; not translated",
+            ),
+            (
+                "/ip dhcp-server lease",
+                ["add address=192.0.2.50 mac-address=02:00:00:00:00:01 server=dhcp1"],
+                "/ip dhcp-server lease: 1 static lease (an address kept for one "
+                "client), which the tree does not hold; not translated",
+            ),
+            (
+                "/ip dhcp-server option",
+                ['add code=66 name=tftp value="\'192.0.2.9\'"'],
+                "/ip dhcp-server option: 1 entry the tree has no place for; not translated",
+            ),
+            (
+                "/ip dhcp-server option sets",
+                ["add name=voice options=tftp"],
+                "/ip dhcp-server option sets: 1 entry the tree has no place for; "
+                "not translated",
+            ),
+        ],
+    )
+    def test_a_section_under_the_server_is_said(self, section: str, lines: list[str], row: str) -> None:
+        tree = _with_network("add address=192.0.2.0/24 gateway=192.0.2.1", _SERVER, more="\n".join([section, *lines]))
+        assert _rows(tree) == [row]
+        assert not [r for r in tree.dropped_tier3_sections if "02:00:00" in r or "192.0.2.5" in r]
+
+    def test_a_section_with_no_line_is_not_said(self) -> None:
+        tree = _with_network("add address=192.0.2.0/24 gateway=192.0.2.1", _SERVER, more="/ip dhcp-server lease")
+        assert _rows(tree) == []
+
+    def test_config_is_not_said(self) -> None:
+        """No default of it is given by MikroTik's manual, and an
+        export with ``verbose`` prints it in every config."""
+        tree = _with_network(
+            "add address=192.0.2.0/24 gateway=192.0.2.1", _SERVER,
+            more="/ip dhcp-server config\nset accounting=yes interim-update=0s store-leases-disk=5m",
+        )
+        assert _rows(tree) == []
+
+    def test_sections_past_the_listed_are_counted(self) -> None:
+        more = "\n".join(f"/ip dhcp-server made up {n}\nadd x=1" for n in range(33))
+        tree = _with_network("add address=192.0.2.0/24 gateway=192.0.2.1", _SERVER, more=more)
+        rows = _rows(tree)
+        assert len(rows) == 31
+        assert rows[-1] == "(3 more sections under /ip dhcp-server not translated; not listed)"
+
+    def test_the_rows_reach_the_job_onto_another_vendor(self) -> None:
+        job = run_plan_with_checked_names(
+            get_codec("mikrotik_routeros"), get_codec("cisco_iosxe_cli"),
+            "\n".join([
+                _HEADER, _POOL, "/ip dhcp-server", f"{_SERVER} lease-script=on-lease",
+                "/ip dhcp-server network", "add address=192.0.2.0/24 gateway=192.0.2.1 ntp-server=192.0.2.123",
+                "/ip dhcp-server lease", "add address=192.0.2.50 mac-address=02:00:00:00:00:01 server=dhcp1",
+            ]) + "\n",
+            port_rename_map={},
+        )
+        said = [row for row in job.dropped_tier3_sections if "dhcp-server" in row]
+        assert said == [
+            "/ip dhcp-server dhcp1: lease-script= a setting the tree has no place for; not translated",
+            "/ip dhcp-server network 192.0.2.0/24: ntp-server= a setting the tree has no place "
+            "for; not translated",
+            "/ip dhcp-server lease: 1 static lease (an address kept for one client), which "
+            "the tree does not hold; not translated",
+        ]
+        assert "ip dhcp pool" in (job.rendered or "")
 
 
 # ---------------------------------------------------------------------------

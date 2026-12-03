@@ -204,6 +204,27 @@ timestamp if your timezone matters for an audit.
   taken out, it fails.  If you translated an IOS XR excerpt in the
   formal form, translate it again from `show running-config`.
 
+- **What a RouterOS DHCP server states beyond its pool is said.**
+  Static leases (`/ip dhcp-server lease`), `/ip dhcp-server option`,
+  option sets, and the keys of a server or of the network entry it
+  uses that the tree has no place for (an NTP or WINS server,
+  `next-server`, `boot-file-name`, `dhcp-option`, `use-radius`,
+  `lease-script`, `add-arp` and the like) were left out of every
+  output and no row said so.  Each section under `/ip dhcp-server`
+  that holds a line is now a row that counts its lines, and each such
+  key a row that names the servers or networks stating it; no row
+  shows a value.  A key whose value is blank or MikroTik's default
+  states nothing, since an export with `verbose` prints every key:
+  the defaults are typed from the manual's page on DHCP, which gives
+  them for RouterOS 7, so from an export of another release the keys
+  at that default are named in one row.  `/ip dhcp-server config` is
+  not said (no default of it is given, and a verbose export prints it
+  in every config); it stays among the known limitations.  On the
+  committed inputs, one RouterOS 6 export gains three rows: its static
+  leases, an NTP server of a network, and two keys at RouterOS 7's
+  default.  Guarded by
+  `tests/unit/migration/codecs/mikrotik_routeros/test_dhcp_server.py`.
+
 ## [0.8.1] - 2026-11-24
 
 ### Security
@@ -8378,12 +8399,15 @@ timestamp if your timezone matters for an audit.
   target's default applied.  RouterOS writes its server with no
   `lease-time=`, under a `review:` line.
 - **What a RouterOS DHCP server has beyond its pool is not
-  translated, and nothing says so.**  Static leases (`/ip dhcp-server
-  lease`), `/ip dhcp-server option` and option sets, and the keys of a
-  server or a network entry the tree has no place for (an NTP or WINS
-  server, `next-server`, `boot-file-name`, `dhcp-option`, `netmask`,
-  `use-radius`, `lease-script`, `add-arp` and the like) are left out
-  of every output with no row.  Where a RouterOS 6 server states no
+  translated.**  Static leases, `/ip dhcp-server option` and option
+  sets, and the keys of a server or a network entry the tree has no
+  place for are rows of what was not translated (up to 0.8.1 nothing
+  said so; see `[Unreleased]`, Fixed), and `/ip dhcp-server config`
+  is not said at all.  A key at its default is read as stating
+  nothing, by RouterOS 7's defaults: from an export of another
+  release such keys are named in one row, and one that was set on
+  purpose to what is RouterOS 7's default is not said otherwise.
+  Where a RouterOS 6 server states no
   lease time it is read as 30 minutes, RouterOS 7's default, and a row
   says the release's own is not established.  An
   OPNsense zone whose DHCP is present but not enabled is read as a

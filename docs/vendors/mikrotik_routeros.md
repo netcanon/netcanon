@@ -132,9 +132,24 @@ provisioning-script, and CRS310 + Proxmox-cluster fixtures.
   can be PPP's, a hotspot's or IPsec's), and a network no server
   uses.  A server of `disabled=yes` is not in force: it is left out
   and said.  Static leases (`/ip dhcp-server lease`), `/ip dhcp-server
-  option` and the keys the tree has no place for (`ntp-server=`,
-  `next-server=`, `dhcp-option=` and the like) are not translated,
-  and nothing says so yet.  ⚠️ Up to 0.7.7 a pool was made of each
+  option`, option sets and any other section under `/ip dhcp-server`
+  that holds a line are not translated, and each is a row that counts
+  its lines.  So is each key of a translated server or of the network
+  it uses that the tree has no place for (`ntp-server=`,
+  `next-server=`, `boot-file-name=`, `dhcp-option=`, `use-radius=`,
+  `lease-script=`, `add-arp=` and the like): a row a key, naming the
+  servers or networks that state it and never the value.  A key whose
+  value is blank, or MikroTik's default for it (the RouterOS manual,
+  "DHCP", gives one for each), states nothing: an export with
+  `verbose` prints every key.  Those defaults are RouterOS 7's, so
+  from an export that does not say it is of RouterOS 7 the keys at
+  that default are named in one row, since the default of the
+  source's release is not established.  A `netmask=` of the entry's
+  own prefix length states nothing either.  `/ip dhcp-server config`
+  (how the router stores its leases, and its RADIUS accounting) is not
+  said: the manual gives no default for it, and a verbose export
+  prints it in every config.  ⚠️ Up to 0.8.1 none of these was said.
+  ⚠️ Up to 0.7.7 a pool was made of each
   network and each pool whether or not a server served it, with no
   interface and a lease of one day.  Onto RouterOS each pool is an
   `/ip pool` (`dhcp_pool<N>`), an `/ip dhcp-server` (`dhcp<N>`,
