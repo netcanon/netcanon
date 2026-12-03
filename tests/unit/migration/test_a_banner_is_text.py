@@ -42,9 +42,13 @@ the characters ``str.splitlines`` ends a line at (a form feed, a
 vertical tab ...), on all seven parsers; on IOS-XE, AOS-S and OS10,
 a line outside every body that holds what the device printed to end a
 banner whose own text held it too; and on IOS XR, a line that names a
-banner XR does not print, and a ``^`` alone in a banner printed with
+banner XR does not print, a ``^`` alone in a banner printed with
 ``^C`` (one delimiter or two: the readings end it on different
-lines).  Tested here:
+lines), and the end of a banner that may have been printed with no
+end of its own -- its first character the comment mark, or a letter
+or a digit with more of the line after it -- where text lies before
+that end (read as typed, the text is the banner's; read as a text set
+through NETCONF with no end, it is configuration).  Tested here:
 
 (a) for each parser, a banner whose body holds an account, a VLAN, an
     interface with an address, a route and an ACL: the parse holds none
@@ -751,6 +755,23 @@ FORMS: dict[str, dict[str, tuple[str, tuple]]] = {
         "a banner whose text begins as JSON does": (
             "banner motd ;\n{ authorised access only }\n;\n" + VLAN_3999["cisco_iosxr"], WITH_3999,
         ),
+        # A banner that may have been printed with no end of its own,
+        # where nothing but blank lines lies before the end the parser
+        # finds: read as typed or as a text with no end, the same lines
+        # are configuration.
+        "the comment mark, the end on the line that opens it": (
+            "banner motd !Welcome!\n" + VLAN_3999["cisco_iosxr"], WITH_3999,
+        ),
+        # As xrdocs.io shows it printed, the comment line under it.
+        "a text with no end, the comment mark, a comment line under it": (
+            "banner login ! Authorised access only\n!\n" + VLAN_3999["cisco_iosxr"], WITH_3999,
+        ),
+        "a text with no end, the comment mark, blank lines, then a comment line": (
+            "banner login ! Authorised access only\n\n\n!\n" + VLAN_3999["cisco_iosxr"], WITH_3999,
+        ),
+        "a letter and its text, the end alone on the next line": (
+            "banner motd Hello\nH\n" + VLAN_3999["cisco_iosxr"], WITH_3999,
+        ),
     },
 }
 #: The forms whose lines are configuration either way: read as lines,
@@ -763,6 +784,10 @@ _HIDES_NOTHING = {
     "a banner on one line, spaces after its end", "a banner on one line, text after its end",
     "^C on one line, a caret alone before its end", "an Easy VPN group's banner on one line, as typed",
     "an Easy VPN group's banner whose text begins with the word text", "macro auto lines with no body",
+    "the comment mark, the end on the line that opens it",
+    "a text with no end, the comment mark, a comment line under it",
+    "a text with no end, the comment mark, blank lines, then a comment line",
+    "a letter and its text, the end alone on the next line",
 }
 FORM_IDS = [(codec, name) for codec in CODECS for name in FORMS[codec]]
 
@@ -804,16 +829,16 @@ def test_ios_xr_says_each_kind_of_banner_and_its_lines() -> None:
     _check_xr_rows()
 
 
-def test_ios_xr_a_banner_printed_with_no_end_of_its_own() -> None:
-    """Cisco's xrdocs.io shows a banner set through NETCONF printed as
-    ``banner login ! <text>``, with no second ``!``.  Its text runs on
-    to the next ``!``, and the lines before it are taken for its text:
-    the safe side (the account under it is not read, and no line of a
-    banner is), and the row says how many lines it took.  A known
-    limitation, written here as it stands."""
+def test_ios_xr_known_limit_a_text_with_no_end_whose_first_character_is_another() -> None:
+    """A text set through NETCONF with no end of its own, whose first
+    character is neither the comment mark nor a letter or a digit, runs
+    on to that character's next occurrence, and the lines before it are
+    taken for its text: the safe side (the account under it is not read,
+    and no line of a banner is), and the row says how many lines it
+    took.  A known limitation, pinned so that closing it fails here."""
     text = (
-        HEAD["cisco_iosxr"] + "banner login ! Unauthorised access to this device is restricted.\n"
-        + "username admin\n group root-lr\n!\n" + AFTER["cisco_iosxr"]
+        HEAD["cisco_iosxr"] + "banner login [Authorised access only\n"
+        + "username admin\n group root-lr\n[\n" + AFTER["cisco_iosxr"]
     )
     tree = _parse("cisco_iosxr", text)
     assert _holds("cisco_iosxr", text) == AFTER_HOLDS
@@ -1030,6 +1055,41 @@ REFUSED: dict[str, tuple[str, str, str, dict[str, int], str]] = {
         + AFTER["cisco_iosxr"],
         xr_parse.CARET_MESSAGE, {"line": 3}, "^",
     ),
+    # As Cisco's xrdocs.io shows `show running-config` print a banner set
+    # through NETCONF: no second `!`, and the next one the comment line
+    # under the user's stanza.  Read as typed, the account is the
+    # banner's text; read as a text with no end, it is configuration.
+    "cisco_iosxr: a banner printed with no end, its first character the comment mark": (
+        "cisco_iosxr", HEAD["cisco_iosxr"] + "banner login ! Unauthorised access to this device is restricted.\n"
+        + ACCOUNT["cisco_iosxr"] + "\n!\n" + AFTER["cisco_iosxr"],
+        xr_parse.NO_END_OF_ITS_OWN_MESSAGE, {"line": 7, "opened": 3}, "!",
+    ),
+    # The comment mark alone on the line that opens it: typed, a banner
+    # whose end is a line the router prints between stanzas too.
+    "cisco_iosxr: a banner opened with the comment mark alone, text under it": (
+        "cisco_iosxr", HEAD["cisco_iosxr"] + "banner motd !\nWelcome\n" + ACCOUNT["cisco_iosxr"] + "\n!\n"
+        + AFTER["cisco_iosxr"],
+        xr_parse.NO_END_OF_ITS_OWN_MESSAGE, {"line": 8, "opened": 3}, "!",
+    ),
+    # The end the parser finds after text on its own line.
+    "cisco_iosxr: a banner opened with the comment mark, its end after text": (
+        "cisco_iosxr", HEAD["cisco_iosxr"] + "banner motd !\nWARNING!\n" + ACCOUNT["cisco_iosxr"] + "\n!\n"
+        + AFTER["cisco_iosxr"],
+        xr_parse.NO_END_OF_ITS_OWN_MESSAGE, {"line": 4, "opened": 3}, "!",
+    ),
+    # As xrdocs.io shows `show configuration commit changes` print it:
+    # the text's first letter taken for a delimiter, which comes again
+    # only in a word further on.
+    "cisco_iosxr: a banner printed with no end, its first character a letter": (
+        "cisco_iosxr", HEAD["cisco_iosxr"] + "banner login Unauthorised access to this device is restricted.\n"
+        + ACCOUNT["cisco_iosxr"] + "\ninterface Bundle-Ether1\n description Uplink\n!\n" + AFTER["cisco_iosxr"],
+        xr_parse.NO_END_OF_ITS_OWN_MESSAGE, {"line": 8, "opened": 3}, "U",
+    ),
+    "cisco_iosxr: a banner printed with no end, its first character a digit": (
+        "cisco_iosxr", HEAD["cisco_iosxr"] + "banner motd 24 hours a day\n" + ACCOUNT["cisco_iosxr"]
+        + "\nvrf X\n rd 65000:2\n!\n" + AFTER["cisco_iosxr"],
+        xr_parse.NO_END_OF_ITS_OWN_MESSAGE, {"line": 8, "opened": 3}, "2",
+    ),
 }
 #: The refusals of a body with no end, and of a text that holds its end.
 UNENDED = [name for name, (codec, _, sentence, _, _) in REFUSED.items()
@@ -1039,7 +1099,8 @@ ORPHANS = {codec: [name for name, (c, _, sentence, _, _) in REFUSED.items()
            for codec in ("cisco_iosxe_cli", "dell_os10", "aruba_aoss")}
 #: Each word of the texts above that is the config's, not a sentence's.
 _TEXT_WORDS = ("3998", "3999", "morning", "Welcome", "WARNING", "fake", "tacacs", "EGRESS", "backup",
-               "intruder", "Press", "Hello", "bye", "PHONE", "LINKUP", "YES")
+               "intruder", "Press", "Hello", "bye", "PHONE", "LINKUP", "YES", "Unauthorised", "Uplink",
+               "hours", "65000")
 _WORD = re.compile(r"[^\s`'\"()]+")
 
 
@@ -1086,6 +1147,7 @@ def test_the_sentences_name_no_delimiter_and_say_what_to_paste() -> None:
         os10_parse.UNENDED_BODY_MESSAGE, os10_parse.MORE_ON_THE_OPENER_MESSAGE, os10_parse.ORPHAN_MESSAGE,
         aoss_parse.UNENDED_BODY_MESSAGE, aoss_parse.TEXT_AFTER_THE_END_MESSAGE, aoss_parse.ORPHAN_MESSAGE,
         xr_parse.UNENDED_BODY_MESSAGE, xr_parse.UNKNOWN_BANNER_MESSAGE, xr_parse.CARET_MESSAGE,
+        xr_parse.NO_END_OF_ITS_OWN_MESSAGE,
         *(_line_end_sentence(codec) for codec in (*CODECS, "arista_eos")),
     ]
     for sentence in sentences:
@@ -1095,11 +1157,22 @@ def test_the_sentences_name_no_delimiter_and_say_what_to_paste() -> None:
             assert mark not in sentence, (mark, sentence)
     # IOS XR prints the delimiter that was typed: `;` and `/` among the
     # commonest.
-    for sentence in (xr_parse.UNENDED_BODY_MESSAGE, xr_parse.UNKNOWN_BANNER_MESSAGE, xr_parse.CARET_MESSAGE):
+    for sentence in (
+        xr_parse.UNENDED_BODY_MESSAGE, xr_parse.UNKNOWN_BANNER_MESSAGE, xr_parse.CARET_MESSAGE,
+        xr_parse.NO_END_OF_ITS_OWN_MESSAGE,
+    ):
         assert ";" not in sentence and "/" not in sentence, sentence
-    # Each sentence for a text that holds its end names the banner's line.
-    for sentence in (ios_parse.ORPHAN_MESSAGE, os10_parse.ORPHAN_MESSAGE, aoss_parse.ORPHAN_MESSAGE):
+    # Each sentence for a text that holds its end names the banner's line,
+    # and so does the one for a banner that may have no end.
+    for sentence in (
+        ios_parse.ORPHAN_MESSAGE, os10_parse.ORPHAN_MESSAGE, aoss_parse.ORPHAN_MESSAGE,
+        xr_parse.NO_END_OF_ITS_OWN_MESSAGE,
+    ):
         assert "{opened}" in sentence, sentence
+    # Its delimiter can be a capital letter or a digit: the sentence
+    # holds neither.
+    assert not re.search(r"[A-Z0-9]", re.sub(r"\{\w+\}|IOS XR|NETCONF|CLI|Cisco's|A banner|Read|This", "",
+                                             xr_parse.NO_END_OF_ITS_OWN_MESSAGE))
 
 
 # ---------------------------------------------------------------------------
@@ -1770,6 +1843,86 @@ def test_aoscx_known_limit_a_text_line_of_the_delimiter_alone_ends_the_banner() 
     known limitation, pinned so that closing it fails here."""
     text = HEAD["aruba_aoscx"] + "banner motd !\nhello\n!\n" + ACCOUNT["aruba_aoscx"] + "\n!\n" + AFTER["aruba_aoscx"]
     assert "intruder" in [user.name for user in _parse("aruba_aoscx", text).local_users]
+
+
+#: The IOS XR refusals of a banner that may have no end of its own.
+_NO_END = [name for name, (_, _, sentence, _, _) in REFUSED.items()
+           if sentence is xr_parse.NO_END_OF_ITS_OWN_MESSAGE]
+
+
+def _check_no_end_on_every_target() -> None:
+    assert len(_NO_END) == 5
+    for name in _NO_END:
+        codec, text, sentence, numbers, _ = REFUSED[name]
+        for target in list_public_codecs():
+            job = run_plan_with_checked_names(get_codec(codec), get_codec(target), text, port_rename_map={})
+            assert job.status.value == "failed", (name, target)
+            assert job.error == "parse failed: " + sentence.format(**numbers), (name, target)
+            assert "intruder" not in (job.rendered or ""), (name, target)
+
+
+def test_ios_xr_a_banner_that_may_have_no_end_reaches_no_target() -> None:
+    """Read as a typed banner, the account and the lines after it up to
+    the next ``!`` (or the next capital letter, or digit) were the
+    banner's text: not one of them was translated, in a job that said
+    nothing else of it, while the router holds them as configuration.
+    Read as a text with no end, a banner typed so would have its account
+    in the output.  Onto every public codec the job is refused in words,
+    and writes nothing."""
+    _check_no_end_on_every_target()
+
+
+@pytest.mark.parametrize(("function", "old", "new", "forms", "refused"), [
+    # Never asked: the text runs on to the next occurrence, as it did.
+    ("_openers", "no_end = _may_have_no_end(delimiter, after)", "no_end = False", (), _NO_END),
+    # Only the end line asked: a line of the delimiter alone after the
+    # text ends the banner.
+    ("_openers", "(text_between[0] or line[:line.index(delimiter)].strip())",
+     "line[:line.index(delimiter)].strip()", (),
+     ("cisco_iosxr: a banner printed with no end, its first character the comment mark",
+      "cisco_iosxr: a banner opened with the comment mark alone, text under it")),
+    # Every such end refused, blank lines or none before it.
+    ("_openers", "(text_between[0] or line[:line.index(delimiter)].strip())", "True",
+     ("a text with no end, the comment mark, a comment line under it",
+      "a text with no end, the comment mark, blank lines, then a comment line",
+      "a letter and its text, the end alone on the next line"), ()),
+    # The text on the line that opens the banner counted as text between.
+    ("_openers", "if no_end and at != number and line.strip():", "if no_end and line.strip():",
+     ("a text with no end, the comment mark, a comment line under it",
+      "a letter and its text, the end alone on the next line"), ()),
+    # A banner that ends on the line that opens it refused too.
+    ("_openers", "if no_end and at != number and (text_between", "if no_end and (text_between",
+     ("the comment mark, the end on the line that opens it",), ()),
+    # The comment mark not among the first characters that say so.
+    ("_may_have_no_end", 'return delimiter == "!" or ', "return ", (),
+     ("cisco_iosxr: a banner printed with no end, its first character the comment mark",
+      "cisco_iosxr: a banner opened with the comment mark alone, text under it",
+      "cisco_iosxr: a banner opened with the comment mark, its end after text")),
+    # A letter alone on the line that opens the banner taken for one.
+    ("_may_have_no_end", "(delimiter.isalnum() and bool(after.strip()))", "delimiter.isalnum()",
+     ("a delimiter compared by its case",), ()),
+    # Digits not among them.
+    ("_may_have_no_end", "delimiter.isalnum()", "delimiter.isalpha()", (),
+     ("cisco_iosxr: a banner printed with no end, its first character a digit",)),
+], ids=[
+    "never asked", "only the end line asked", "every such end refused", "the opening line counted",
+    "an end on the opening line refused", "the comment mark left out", "a letter alone taken", "digits left out",
+])
+def test_the_no_end_checks_fail_when_the_rule_is_otherwise(
+    function: str, old: str, new: str, forms: tuple[str, ...], refused: tuple[str, ...],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(xr_parse, function, _with_a_defect(xr_parse, function, old, new))
+    assert forms or refused
+    for name in forms:
+        with pytest.raises((AssertionError, ParseError)):
+            _check_form("cisco_iosxr", name)
+    for name in refused:
+        with pytest.raises((AssertionError, pytest.fail.Exception)):
+            _check_refused(name)
+    if function == "_openers" and new == "no_end = False":
+        with pytest.raises(AssertionError):
+            _check_no_end_on_every_target()
 
 
 def test_the_macro_check_fails_when_an_at_sign_anywhere_ends_a_macro(monkeypatch: pytest.MonkeyPatch) -> None:

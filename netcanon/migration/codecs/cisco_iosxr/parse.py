@@ -92,9 +92,12 @@ column 0, ``banner <type>`` or ``aaa banner login``, ends at the next
 occurrence of the one character after its type (anywhere, on the line
 that opens it too), and is a row of ``dropped_tier3_sections`` with its
 count of lines (:func:`banner_rows`).  A banner with no end, a line
-that names a banner IOS XR does not print, and a ``^`` alone in a
-banner printed with ``^C`` (where it ends cannot be told) are refused
-in words.
+that names a banner IOS XR does not print, a ``^`` alone in a banner
+printed with ``^C`` (where it ends cannot be told), and the end of a
+banner that may have been printed with no end of its own where text
+lies before it (:func:`_may_have_no_end`: read as typed that text is
+the banner's, read with no end it is configuration) are refused in
+words.
 
 Two forms of text are refused with a :class:`ParseError` that says why
 and names a line number (and quotes nothing of the text), before any
@@ -628,6 +631,27 @@ CARET_MESSAGE = (
     "on the router so that its text holds no caret, or remove the "
     "banner's lines from the text you paste."
 )
+#: Said of the line that ends a banner which may have been printed with
+#: no end of its own (:func:`_may_have_no_end`), where lines of text lie
+#: between it and the line that opens the banner.  It quotes nothing of
+#: the text and names no delimiter (and holds no capital letter that a
+#: test's delimiter is).
+NO_END_OF_ITS_OWN_MESSAGE = (
+    "cisco_iosxr: line {line} ends a banner that line {opened} opens, and "
+    "that banner may have been printed with no end of its own.  IOS XR "
+    "prints a banner as `banner`, its type and its text as stored, and a "
+    "text set through NETCONF or another programmatic interface need not "
+    "end with the character it begins with (Cisco's xrdocs.io shows one).  "
+    "This one begins with the comment mark, which IOS XR also prints alone "
+    "on a line between stanzas, or with a letter or a digit and more of "
+    "the line after it, as such a text does.  Read as a banner typed at "
+    "the CLI, the lines up to line {line} are its text, and read as a text "
+    "with no end, the banner is the line that opens it and those lines are "
+    "configuration: which they are cannot be told.  A banner is not "
+    "translated: give it "
+    "an end on the router, or remove the banner's lines from the text you "
+    "paste."
+)
 #: Said of a line in column 0 that names a banner IOS XR does not print.
 UNKNOWN_BANNER_MESSAGE = (
     "cisco_iosxr: line {line} names a banner that IOS XR does not print.  "
@@ -732,6 +756,32 @@ def _repeated_with_more(lines: list[str], number: int) -> bool:
     return False
 
 
+def _may_have_no_end(delimiter: str, after: str) -> bool:
+    """Whether a banner whose text begins with *delimiter*, and has
+    *after* after it on the line that opens it, may be a text printed
+    with no end of its own.
+
+    IOS XR prints ``banner <type> `` and the text as it is stored.  A
+    text typed at the CLI begins and ends with its delimiter; one set
+    through NETCONF need not (Cisco's NETCONF model takes the text as it
+    is, and the Ansible module sends it so), and then its first
+    character is taken for a delimiter that never comes.  Cisco's
+    xrdocs.io (IOS XR 6.3.2) shows two such prints: ``banner login !
+    <text>`` in ``show running-config`` and ``banner login <text>`` in
+    ``show configuration commit changes``.  Two first characters say so:
+
+    * ``!``, the comment mark, which IOS XR prints alone on a line
+      between stanzas -- so the banner's "end" can be one of those;
+    * a letter or a digit with more of the line after it, as a text of
+      words begins (a delimiter typed at the CLI is a character on its
+      own: every letter-delimited banner of the public printouts found
+      on 2026-10-19 ends on the line that opens it).
+
+    No public printout found then opens a banner with ``!``.
+    """
+    return delimiter == "!" or (delimiter.isalnum() and bool(after.strip()))
+
+
 def _openers(spans: list[list] | None = None) -> Callable[[str, int], Body | None]:
     """The ``opens`` of one pass (:func:`without_banner_bodies`).
 
@@ -746,7 +796,14 @@ def _openers(spans: list[list] | None = None) -> Callable[[str, int], Body | Non
     (:data:`_NAMES_A_BANNER_RE`) is refused.  So is a line of a banner
     opened with ``^C`` (or ``^c``) that holds a ``^`` and not the two
     (:data:`CARET_MESSAGE`): read as one character, the delimiter ends
-    the banner there, and read as two it does not.
+    the banner there, and read as two it does not.  And so is the line
+    that ends a banner which may have been printed with no end of its
+    own (:func:`_may_have_no_end`), where text lies between that line's
+    delimiter and the line that opens the banner
+    (:data:`NO_END_OF_ITS_OWN_MESSAGE`): read as typed, that text is
+    the banner's, and read as a text with no end, it is configuration.
+    Where nothing but blank lines lies between, the two readings put the
+    same lines in the configuration, and the banner is read.
 
     Args:
         spans: Given, each banner is appended to it as ``[what, the
@@ -774,13 +831,24 @@ def _openers(spans: list[list] | None = None) -> Callable[[str, int], Body | Non
         span = [" ".join(match.group(0).lower().split()), number, number]
         if spans is not None:
             spans.append(span)
+        no_end = _may_have_no_end(delimiter, after)
+        # Whether a line after the one that opens the banner has held
+        # text of its own (only asked where ``no_end``).
+        text_between = [False]
 
         def _end_in(line: str, at: int) -> bool:
             if delimiter not in line:
+                if no_end and at != number and line.strip():
+                    text_between[0] = True
                 return False
             if caret and caret not in line:
                 raise ParseError(
                     CARET_MESSAGE.format(line=at), path=f"line {at}", snippet="",
+                )
+            if no_end and at != number and (text_between[0] or line[:line.index(delimiter)].strip()):
+                raise ParseError(
+                    NO_END_OF_ITS_OWN_MESSAGE.format(line=at, opened=number),
+                    path=f"line {at}", snippet="",
                 )
             return True
 
@@ -808,9 +876,11 @@ def without_banner_bodies(raw: str) -> str:
             (:data:`UNENDED_BODY_MESSAGE`); a line in column 0 names a
             banner IOS XR does not print (:data:`UNKNOWN_BANNER_MESSAGE`);
             a line of a banner printed with ``^C`` holds a ``^`` and not
-            the two (:data:`CARET_MESSAGE`); or a line of a banner ends
-            in another character than a line feed.  Each message names
-            the line and quotes nothing of the text.
+            the two (:data:`CARET_MESSAGE`); a banner that may have been
+            printed with no end of its own ends after lines of text
+            (:data:`NO_END_OF_ITS_OWN_MESSAGE`); or a line of a banner
+            ends in another character than a line feed.  Each message
+            names the line and quotes nothing of the text.
     """
     return without_text_bodies(raw, _openers(), UNENDED_BODY_MESSAGE, codec="cisco_iosxr")
 
@@ -823,8 +893,10 @@ def banner_rows(raw: str) -> list[str]:
 
     A banner is in force on the router and is not translated.  The count
     is there for a banner set through a programmatic interface, which XR
-    can print with no end of its own (Cisco's xrdocs.io shows one): its
-    text then runs on to the next occurrence of its first character, and
+    can print with no end of its own (Cisco's xrdocs.io shows one).
+    Where its first character says it may be one, a banner that runs on
+    past text is refused (:func:`_may_have_no_end`); a text that begins
+    with another character runs on to the next occurrence of it, and
     lines of the configuration are taken for its text -- the safe side,
     since none of them is read, but a banner of many lines says so.
     """

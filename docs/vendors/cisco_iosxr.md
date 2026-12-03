@@ -273,7 +273,10 @@ a VRF, in jobs that said `completed`.  Detection still reads the text as it came
   delimiter with no type, or `banner config-save`, as IOS has them; a
   type with no text after it; another `aaa banner`); a line of a
   banner printed with `^C` that holds a `^` and not the two (`holds a
-  caret with no C after it`); and a line of a
+  caret with no C after it`); the line that ends a banner which may
+  have been printed with no end of its own, where text lies before it
+  (`ends a banner that line <n> opens, and that banner may have been
+  printed with no end of its own`; see the next item); and a line of a
   banner that ends in another character than a line feed -- a form
   feed, a vertical tab, a carriage return on its own (`is a line of a
   banner, or of another block of text, and ends in a character ...`).
@@ -281,17 +284,40 @@ a VRF, in jobs that said `completed`.  Detection still reads the text as it came
   which Cisco's model calls "Generated keys in pem format" and whose
   printed form no source shows.  No other body of free text was found
   in Cisco's IOS XR configuration models or in printed configs.
-- **A limitation: a banner set through NETCONF can be printed with no
-  end.**  Cisco's xrdocs.io shows a banner set through the YANG model
-  printed as `banner login ! <text>`, with no second `!`.  Its text then
-  runs on to the next `!` in the config, and the lines between are
-  taken for the banner's text: none of them is read (the safe side --
-  no line of a banner becomes an account), but configuration among
-  them is not translated, in a job that says nothing else of it.  The
-  banner's row counts its lines: a banner that took many more lines
-  than you wrote ended later than you meant.  Give the banner an end on
-  the router (set it again from the CLI), or remove its line from the
-  text you paste.
+- **A banner set through NETCONF can be printed with no end.**  Typed
+  at the CLI, a banner's text begins and ends with its delimiter; set
+  through the YANG model it is stored as it is sent, which need not
+  (Cisco's own YDK sample sends its delimiters inside the text; the
+  Ansible `iosxr_banner` module, over NETCONF, sends none), and IOS XR
+  then prints it with its first character where a delimiter would be.
+  Cisco's xrdocs.io shows two such prints: `banner login ! <text>` in
+  `show running-config`, with no second `!`, and `banner login <text>`
+  in `show configuration commit changes`.  Read as typed, such a text
+  runs on to the next occurrence of its first character, and the lines
+  between are taken for its text.  Two first characters say a banner
+  may be one of these, and there the line that ends it is refused if
+  text lies before that end (where only blank lines do, the two
+  readings agree and the banner is read):
+  - `!`, the comment mark, which IOS XR also prints alone on a line
+    between stanzas, so the "end" can be one of those;
+  - a letter or a digit with more of the line after it, as a text of
+    words begins.  A delimiter typed at the CLI stands on its own:
+    every letter-delimited banner of the public printouts found ends
+    on the line that opens it (`banner motd cc`), and none of them
+    opens a banner with `!`.
+
+  The refusal costs a banner typed that way from the CLI as well: the
+  text does not say which it is.  Give the banner an end on the router
+  (set it again from the CLI with a delimiter such as `;`), or remove
+  its lines from the text you paste.
+- **A limitation: a text with no end that begins with another
+  character.**  Its text runs on to the next occurrence of that
+  character, and the lines between are taken for the banner's text:
+  none of them is read (the safe side -- no line of a banner becomes
+  an account), but configuration among them is not translated, in a
+  job that says nothing else of it.  The banner's row counts its
+  lines: a banner that took many more lines than you wrote ended later
+  than you meant.
 
 ## Common gotchas
 

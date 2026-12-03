@@ -677,6 +677,33 @@ timestamp if your timezone matters for an audit.
   handed the defect it is for, fails.  If you translated an IOS-XE
   config with either, look in the output for the lines of its text.
 
+- **An IOS XR banner that may have been printed with no end of its
+  own is refused where that decides what is configuration.**  IOS XR
+  prints `banner <type> ` and the text as it is stored.  Typed at the
+  CLI, the text begins and ends with its delimiter; set through
+  NETCONF it need not, and Cisco's xrdocs.io shows two such prints:
+  `banner login ! <text>` in `show running-config` and `banner login
+  <text>` in `show configuration commit changes`.  The parser takes
+  the first character for the delimiter and runs to its next
+  occurrence, so up to 0.8.1 the lines of the configuration before the
+  next `!` (or the next capital letter) were taken for the banner's
+  text and not translated, in a job that said nothing else of it
+  (0.8.0's known limitations).  Where the first character is `!`,
+  which XR also prints alone between stanzas, or a letter or a digit
+  with more of the line after it, as a text of words begins, and the
+  end the parser finds comes after text, the line is now refused in
+  words, naming the line and quoting nothing: read as typed, the text
+  is the banner's, and read as a text with no end, it is
+  configuration.  Where only blank lines lie before that end, the two
+  readings agree and the banner is read.  No public printout found
+  opens a banner with `!`, and every letter-delimited one found ends
+  on the line that opens it.  A text with no end of its own that
+  begins with another character still runs on, as before.
+  The banner tests send each shape onto every public codec, and each
+  new check, handed the defect it is for, fails.  If you translated an
+  IOS XR config with such a banner, look for the lines after it in the
+  output.
+
 - **An IOS-XE route whose next hop is learned from DHCP is left out
   and said.**  `ip route <prefix> <mask> [<interface>] dhcp` takes
   its next hop from a DHCP server (Cisco's command reference: the
@@ -9137,7 +9164,10 @@ timestamp if your timezone matters for an audit.
   lines.  Nor is the value of `crypto key generate rsa ... pubkey`
   passed over: no source shows how it is printed.  (FortiOS reads a
   quoted value of several lines whole; Junos, VyOS and RouterOS are
-  the next bullet.)
+  the next bullet.)  (Mended after 0.8.1 where the text begins with
+  `!` or with a letter or a digit and more of its line: such a banner
+  whose end comes after text is refused in words; see `[Unreleased]`,
+  Fixed.  A text that begins with another character still runs on.)
 - **The Junos and VyOS parsers read a set-form text a line at a
   time**: a line after a quote that no later quote on its line ends is
   read as a statement of its own.  Whether either device prints a

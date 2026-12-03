@@ -1398,7 +1398,11 @@ tests use these exclusively — never CSS classes or element structure.  See
   of it put different lines in the configuration); and
   an IOS XR banner set through NETCONF can be printed with no end, and
   runs on over the configuration after it -- read by nothing, and
-  counted in the banner's row, but not translated.  Where two readings
+  counted in the banner's row, but not translated -- except where its
+  first character says it may be such a text (the comment mark, or a
+  letter or a digit with more of its line): there the line that ends
+  it after text is refused, since read as typed that text is the
+  banner's and read with no end it is configuration.  Where two readings
   of the vendor's grammar end a banner on different lines (IOS XR's
   `^C`, one delimiter or two), the line is refused, never one reading
   picked (`_scanner.without_text_bodies`;

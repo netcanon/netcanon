@@ -1107,7 +1107,15 @@ replacement message) is read as text, ended where the vendor ends it,
 and never as lines of configuration; a body that does not end, or
 whose lines end where the device would not end them, is refused, and
 so is an AOS-CX banner line that may or may not be the banner's end
-where the two readings put different lines in the configuration.  A
+where the two readings put different lines in the configuration.  The
+same holds for an IOS XR banner that may have been set through
+NETCONF with no end of its own (its first character the comment mark,
+or a letter or a digit with more of its line): the line that ends it
+is refused where text lies before that end, which read as typed is the
+banner's and read as a text with no end is configuration.  Such a text
+that begins with another character still runs on to that character's
+next occurrence, and the lines between are not read, a known
+limitation.  A
 body whose end cannot be told is refused where it opens: an IOS-XE
 Auto Smartports macro with a body (`macro auto execute` with a brace
 on its line), a shell function whose braces may hold braces of their
