@@ -1108,6 +1108,11 @@ def detect_tier3_sections_iosxe_xml(raw: str) -> list[str]:
 _LEFT_OUT: dict[str, tuple[str, str]] = {
     "inactive": ("inactive: ", "deactivated in the source; not translated"),
     "delete": ("delete: ", "marked for deletion in a load file; not translated"),
+    "unapplied": (
+        "unapplied: ",
+        "a configuration group no apply-groups statement names, which the "
+        "source applies nowhere; not translated",
+    ),
     "preconfigure": (
         "preconfigure: ",
         "held for an interface the source does not have; not translated",
@@ -1197,7 +1202,10 @@ def left_out_row(kind: str, path: Sequence[str]) -> str:
 
     Args:
         kind: ``"inactive"`` (deactivated in the source),
-            ``"delete"`` (under a load file's ``delete:``) or
+            ``"delete"`` (under a load file's ``delete:``),
+            ``"unapplied"`` (a Junos configuration group that no
+            ``apply-groups`` statement names; the path is ``groups
+            <name>``) or
             ``"preconfigure"`` (an IOS XR ``interface preconfigure``
             stanza: configuration for an interface that is not there)
             or ``"untagged"`` (an IOS XR or EOS sub-interface that

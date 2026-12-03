@@ -174,15 +174,18 @@ CONFIG = "\n".join((
     "",
 ))
 
-#: CONFIG's rows, typed by hand.  First the parser's: the deactivated
-#: ``rstp``; then a row for each path no reader takes, in the order of
-#: the first line it is on -- the applied group's ``ospf`` and filter
-#: first, its filter under the detector's own row, and nothing for the
-#: group that is not applied, nor for any line a reader takes; then the
-#: two lines in no level, ``lorem`` (no top-level word) and the stray
-#: line (no statement).  Last the detector's, from the text, in the
-#: order of its patterns.
+#: CONFIG's rows, typed by hand.  First the parser's: what the source
+#: holds and does not run, in the order of the text -- the group that
+#: is not applied (one row, and none for what is in it), then the
+#: deactivated ``rstp``; then a row for each path no reader takes, in
+#: the order of the first line it is on -- the applied group's ``ospf``
+#: and filter first, its filter under the detector's own row, and
+#: nothing for any line a reader takes; then the two lines in no level,
+#: ``lorem`` (no top-level word) and the stray line (no statement).
+#: Last the detector's, from the text, in the order of its patterns.
 CONFIG_ROWS = [
+    "unapplied: groups fakeUnapplied (a configuration group no apply-groups "
+    "statement names, which the source applies nowhere; not translated)",
     "inactive: protocols rstp (deactivated in the source; not translated)",
     "set protocols ospf",
     "set firewall filter GROUP-FILTER",
@@ -627,9 +630,14 @@ def test_each_statement_nothing_reads_is_a_row() -> None:
 def test_a_row_shows_no_value() -> None:
     """A row of the parser's is a path: a name, a key or a value under it
     is not in it, nor any word of a line in no level.  (The detector's
-    rows name a filter and a list, as they did before.)"""
+    rows name a filter and a list, as they did before; and the row of a
+    group that is applied nowhere names the group, as the row of a
+    deactivated group does.)"""
     rows = jp.read_intent(CONFIG)[0].dropped_tier3_sections
-    shown = [row for row in rows if not row.startswith("set firewall filter")]
+    shown = [
+        row for row in rows
+        if not row.startswith(("set firewall filter", "unapplied: groups fakeUnapplied "))
+    ]
     assert not [
         row for row in shown
         if "fake" in row.lower() or "lorem" in row or "800005" in row or "192.0.2" in row
@@ -688,7 +696,8 @@ def test_a_word_that_is_no_keyword_is_not_shown() -> None:
 def test_a_group_gives_rows_only_where_it_is_applied() -> None:
     """A group's statement is in force where the group is applied, and is
     a row there as the same statement at the top is, once; a group that
-    is not applied gives nothing, and no row."""
+    is not applied gives nothing, and one row that says so -- none for
+    what is in it."""
     applied = "\n".join((
         "set groups fakeA protocols ospf area 0",
         "set groups fakeB protocols isis interface all",
@@ -696,12 +705,21 @@ def test_a_group_gives_rows_only_where_it_is_applied() -> None:
         "set apply-groups fakeA",
         "",
     ))
-    assert jp.read_intent(applied)[0].dropped_tier3_sections == ["set protocols ospf"]
+
+    def unapplied(name: str) -> str:
+        return (
+            f"unapplied: groups {name} (a configuration group no apply-groups "
+            "statement names, which the source applies nowhere; not translated)"
+        )
+
+    assert jp.read_intent(applied)[0].dropped_tier3_sections == [unapplied("fakeB"), "set protocols ospf"]
     _check_every_unread_statement_is_said(applied)
     neither = applied.replace("set apply-groups fakeA\n", "")
-    assert jp.read_intent(neither)[0].dropped_tier3_sections == ["set protocols ospf"]
+    assert jp.read_intent(neither)[0].dropped_tier3_sections == [
+        unapplied("fakeA"), unapplied("fakeB"), "set protocols ospf",
+    ]
     only_in_a_group = "set groups fakeB protocols isis interface all\n"
-    assert jp.read_intent(only_in_a_group)[0].dropped_tier3_sections == []
+    assert jp.read_intent(only_in_a_group)[0].dropped_tier3_sections == [unapplied("fakeB")]
 
 
 def test_a_deactivated_statement_has_its_own_row_only() -> None:

@@ -160,9 +160,15 @@ def test_a_job_agrees_with_its_own_row() -> None:
     assert "10.9.3.1/24" in job.rendered
 
 
-def test_an_unapplied_group_makes_no_row() -> None:
+def test_an_unapplied_group_is_one_row_and_no_more() -> None:
+    """What a group that is applied nowhere holds under a deactivated
+    path has no row of its own: the group's row says the whole of it
+    was left out (``test_groups_and_deletes.py``)."""
     tree = _parse(_config(*_GROUP, "deactivate interfaces ge-0/0/1"))
-    assert tree.dropped_tier3_sections == []
+    assert tree.dropped_tier3_sections == [
+        "unapplied: groups G (a configuration group no apply-groups statement "
+        "names, which the source applies nowhere; not translated)",
+    ]
     assert tree.interfaces == []
 
 

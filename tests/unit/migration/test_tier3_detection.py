@@ -1120,7 +1120,7 @@ class TestRowsForStatementsLeftOut:
         assert self._KINDS == [
             "delete", "disabled", "disabled-gateway", "disabled-route", "disabled-subnet",
             "disabled-user", "distance-255", "inactive", "incomplete", "preconfigure",
-            "shutdown", "unpolled", "untagged",
+            "shutdown", "unapplied", "unpolled", "untagged",
         ]
 
     def test_each_kind_gives_its_own_reason(self) -> None:

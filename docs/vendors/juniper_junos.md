@@ -256,13 +256,16 @@ Canonical mapping:
   syslog file`, `set system login class`, `set chassis
   aggregated-devices`, `set protocols lldp`, `set routing-options
   autonomous-system`, `set snmp view`, `set poe interface`.  A group
-  that is not applied gives none.  A line in no hierarchy level
+  that is not applied gives none of these, and is one row of its
+  own, `unapplied: groups <name>`.  An `apply-groups` below the top
+  level is a row, `set <path> apply-groups` (see "Common gotchas").
+  A line in no hierarchy level
   this parser knows (a line that is no statement, or a statement
   whose first word is no top-level statement) is counted in one row
   that shows none of its text, numbered as the text that was given
   numbers it.  What a level the parser reads holds that its reader
   does not take (`storm-control` under a port's unit) has no row,
-  nor has a `delete` line or a group applied below the top.  ⚠️ A
+  nor has a `delete` line, which is applied.  ⚠️ A
   Junos to Junos job that moves no name writes an applied group's
   body as it was, the statements no reader takes included, and they
   still have their rows: on that path the banner over-reports.
@@ -821,8 +824,9 @@ EVPN-Type-5 and MPLS L3VPN snapshots).
   group holds is not given to the ports it means; a `member-range`
   is not read at all, so nothing is made of it;
   `apply-groups "${node}"` (an SRX cluster) is not resolved, so
-  what is under `node0` / `node1` is not read.  Both are the same
-  in set-form.
+  what is under `node0` / `node1` is not read: each is a row, `set
+  groups node0` and `set groups node1`, and neither is called a
+  group applied nowhere.  Both are the same in set-form.
 
   Every committed capture is set-form, so the hierarchical reader
   is held by built configs — each beside its set form typed by
@@ -846,8 +850,8 @@ EVPN-Type-5 and MPLS L3VPN snapshots).
     a device does there; batfish, an independent reader, prunes
     deactivated paths again after inheritance, and this follows it.
   - `activate <path>` further down takes a `deactivate` back (a
-    typed script; no device prints one).  `delete <path>` is not
-    read.
+    typed script; no device prints one).  A `delete` of the path
+    takes the mark with the statement (below).
   - A `deactivate` that no `set` line is under is not listed.
   - **Not handled:** a reference to a deactivated statement from
     one that is in force.  An OSPF `interface` line for a
@@ -858,6 +862,43 @@ EVPN-Type-5 and MPLS L3VPN snapshots).
     and the LAG is made from them without the LACP mode or the
     `disable` it had: a target is given a static bundle that is
     up.
+- **`delete` lines are applied; `wildcard` is refused.**  A typed
+  set-form script can take a statement out again: `delete <path>`
+  removes the statement and everything under it ("the statement and
+  all its subordinate statements and identifiers", in Juniper's CLI
+  guide) from what the lines BEFORE it stated, and a `set` after it
+  states it again.  Paths are compared by whole words
+  (`ge-0/0/1` is not the start of `ge-0/0/10`); a bare `delete` takes
+  everything before it; a bracketed list deletes each of its values.
+  A deleted statement is in no output and no row, and a deleted group
+  or `apply-groups` is not applied.  (Before, every `delete` line was
+  passed over and what it deleted was translated.)  A `wildcard`
+  command (`wildcard delete`, `wildcard range`) acts on every
+  statement its pattern matches, which this parser does not match as
+  Junos does: the text is refused in words, naming the line and
+  quoting nothing of it.  Paste `show configuration | display set`
+  from the device once the command is committed.  **Not read:**
+  `rename`, `copy`, `replace pattern` and `insert`, which no device
+  prints either; each is counted in the row of lines in no hierarchy
+  level.
+- **Groups applied nowhere, and `apply-groups` below the top.**  A
+  group no `apply-groups` names is in force nowhere: nothing of it is
+  translated, and it is one row, `unapplied: groups <name>`, which
+  names the group and nothing in it (a group with no statement in it
+  has none).  A group that a deactivated `apply-groups` names has
+  that statement's `inactive:` row instead.  An `apply-groups` at a
+  level below the top (`set interfaces ge-0/0/1 apply-groups G`)
+  applies its groups to that level only.  What that gives is not
+  stated by a Juniper page for every level, so it is not applied
+  here: the statement is a row, `set interfaces ge-0/0/1
+  apply-groups`, and `G` is not called a group applied nowhere.  (Up
+  to 0.8.1 `set interfaces apply-groups G` was read as an interface
+  called `apply-groups`, written onto every target.)  An
+  `apply-groups-except G` keeps its level from a group applied at the
+  top: `G`'s statements under that level are not given to it, and
+  the statement is a row as well.  **Not handled:** an
+  `apply-groups-except` inside a group's body keeps nothing (it is a
+  row where that group is applied).
 
 ## See also
 

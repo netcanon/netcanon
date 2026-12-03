@@ -973,6 +973,44 @@ class TestADeactivatedStatement:
             "only if the overlay is to carry traffic there."
         )
 
+    def test_a_junos_group_applied_nowhere(self, page: Page, base_url: str):
+        """A Junos configuration group no ``apply-groups`` statement names
+        is in force nowhere: nothing of it in the output, and one row
+        under the heading of statements the source held and did not run,
+        with a sentence of its own."""
+        page.goto("/migrate")
+        mig = MigratePage(page)
+        page.wait_for_function(
+            """() => document.querySelector(
+                '[data-testid="migrate-source-select"]'
+            ).options.length > 0"""
+        )
+        mig.pick_source("juniper_junos")
+        mig.pick_target("arista_eos")
+        mig.fill_raw(
+            "set system host-name r1\n"
+            "set groups SPARE interfaces ge-0/0/3 unit 0 family inet address 198.51.100.9/24\n"
+            "set interfaces ge-0/0/1 unit 0 family inet address 192.0.2.1/24\n"
+        )
+        mig.submit_and_wait()
+        expect(mig.output).to_contain_text("192.0.2.1")
+        expect(mig.output).not_to_contain_text("198.51.100.9")
+        banner = page.locator('[data-testid="migrate-tier3-banner"]')
+        expect(banner).to_contain_text("Statements the source held and did not run")
+        expect(page.locator('[data-testid="migrate-tier3-count"]')).to_have_count(0)
+        expect(page.locator('[data-testid="migrate-tier3-section-0"]')).to_have_text(
+            "unapplied: groups SPARE (a configuration group no apply-groups "
+            "statement names, which the source applies nowhere; not translated)"
+        )
+        expect(page.locator('[data-testid="migrate-tier3-section-1"]')).to_have_count(0)
+        expect(page.locator('[data-testid="migrate-tier3-inactive-note"]')).to_have_text(
+            "A line that begins unapplied: is a Junos configuration group "
+            "that no apply-groups statement names: the source applied it "
+            "nowhere, so nothing in it was in force there, and it is left "
+            "out here for that reason. Write what it holds on the target by "
+            "hand only if it is to be in force there."
+        )
+
     def test_more_routes_than_are_listed(self, page: Page, base_url: str):
         """Past the rows a job lists, one row counts the rest, and it
         begins with the word of its kind.  For a route that word begins

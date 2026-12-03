@@ -19,7 +19,18 @@ A statement the config holds and does not run -- ``deactivate
 <path>`` in set-form, ``inactive:`` in the hierarchical form -- is
 left out with everything under it, and named in
 ``dropped_tier3_sections`` by a row that shows its path and never a
-secret (``_tier3_detection.left_out_rows``).
+secret (``_tier3_detection.left_out_rows``).  So is a configuration
+group that no ``apply-groups`` statement names: the device applies it
+nowhere.
+
+A ``delete <path>`` line takes out what the lines before it stated at
+that path and under it, as the device does; a ``set`` after it states
+it again (:class:`_Deletes`).  A ``wildcard`` command, which acts on
+the statements a regular expression matches, is refused in words.  An
+``apply-groups`` below the top level is not applied there: it is named
+by its path in a row, and makes no record (read as a statement,
+``set interfaces apply-groups G`` was an interface called
+``apply-groups``).
 
 A statement no reader takes is named too: one row a hierarchy level,
 ``set`` and its path down to the first word no reader takes (``set
@@ -457,9 +468,15 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         statement, which the detector does not see: a statement the
         detector takes has the detector's row."""
         path = _what_no_reader_takes(tokens)
-        if path is None:
-            return
         shown = at(number)
+        if path is None:
+            if _applied_below(tokens) is not None:
+                # An ``apply-groups`` (or ``-except``) under a level a
+                # reader takes: named by its path, the group left out.
+                label = "set " + " ".join(tokens[:-1])
+                if shown < rows.get(label, shown + 1):
+                    rows[label] = shown
+            return
         if not path:
             _count_line(counted, shown)
             return
@@ -469,16 +486,34 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         if shown < rows.get(label, shown + 1):
             rows[label] = shown
 
-    inactive_paths: set[tuple[str, ...]] = set()
+    # Each deactivated path, to the number of the line that last
+    # deactivated it; and what the ``delete`` lines delete.
+    inactive_paths: dict[tuple[str, ...], int] = {}
+    deletes = _Deletes()
     for number, raw_line in enumerate(ticked(lines)):
         line = raw_line.strip()
         if line.startswith("deactivate "):
-            inactive_paths.add(tuple(_tokenise_set(line[11:])))
+            inactive_paths[tuple(_tokenise_set(line[11:]))] = number
         elif line.startswith("activate "):
-            inactive_paths.discard(tuple(_tokenise_set(line[9:])))
+            inactive_paths.pop(tuple(_tokenise_set(line[9:])), None)
+        elif line == "delete" or line.startswith("delete "):
+            for path in _deleted_paths(line[7:]):
+                deletes.add(path, number)
+        elif line == "wildcard" or line.startswith("wildcard "):
+            raise ParseError(
+                WILDCARD_MESSAGE.format(line=at(number)),
+                path=f"line {at(number)}", snippet="",
+            )
         elif line and not line.startswith(_A_STATEMENT_OR_A_COMMENT):
             # A line that is no statement: in no hierarchy level.
             _count_line(no_level, at(number))
+    if deletes:
+        # A statement deleted after it was deactivated is gone, and its
+        # mark with it: stated again by a later line, it is in force.
+        inactive_paths = {
+            path: number for path, number in ticked(inactive_paths.items())
+            if deletes.after(path) < number
+        }
     # Each line is walked along the paths once (``_Paths``).  Asked
     # once for each LENGTH of path instead, a line of many words
     # under paths of many lengths cost the square of its words.
@@ -504,9 +539,26 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         inactive_met.setdefault(under, len(lines))
         return True
 
+    # The groups an ``apply-groups`` below the top names, which the
+    # device applies there (and this parser does not: the statement
+    # has a row); the paths an ``apply-groups-except`` keeps each group
+    # from; and the line each group's first statement is on.
+    named_below: set[str] = set()
+    # The groups an ``apply-groups`` that is deactivated names: such a
+    # group is out of force by that statement, whose row says so, and is
+    # not a group no statement names.
+    named_inactive: set[str] = set()
+    excepted: dict[str, list[tuple[str, ...]]] = {}
+    group_at: dict[str, int] = {}
     for number, tokens in _set_statements(lines):
         head = tokens[0]
         in_group = head == "groups" and len(tokens) >= 3
+        if deletes and deletes.after(tokens) > number:
+            # Deleted by a later line: the device does not have it.
+            cut_lines.add(number)
+            if in_group:
+                cut_groups.add(tokens[1])
+            continue
         if inactive:
             under = inactive.over(tokens)
             if under is not None:
@@ -514,6 +566,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
                 cut_lines.add(number)
                 if in_group:
                     cut_groups.add(tokens[1])
+                named_inactive.update(_groups_named(tokens[2:] if in_group else tokens))
                 continue
             # What a group gives to a path that is deactivated at the
             # top level is not in force either: read, it put an
@@ -526,11 +579,23 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
                 met_in_groups.append((number, tokens[1], under))
                 cut_lines.add(number)
                 cut_groups.add(tokens[1])
+                named_inactive.update(_groups_named(tokens[2:]))
                 continue
+        below = _applied_below(tokens[2:] if in_group else tokens)
+        if below is not None:
+            # ``apply-groups`` or ``apply-groups-except`` below the top
+            # (``display set`` writes a list out a group a line, as
+            # :func:`_set_statements` does).
+            word, gname = below
+            if word == "apply-groups":
+                named_below.add(gname)
+            elif not in_group:
+                excepted.setdefault(gname, []).append(tuple(tokens[:-2]))
         if in_group:
             # ``set groups <gname> <path...>`` — bucket the path
             # tokens (after the group name) for later replay.
             gname = tokens[1]
+            group_at.setdefault(gname, number)
             group_lines.setdefault(gname, []).append(tokens[2:])
             rows, counted = unread_in_groups.setdefault(gname, ({}, [0, 0]))
             no_reader_takes(tokens[2:], None, number, rows, counted)
@@ -565,6 +630,21 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
                 unread_at[label] = shown
         if counted[0]:
             _count_line(no_level, counted[1], counted[0])
+    # A group no ``apply-groups`` names is applied nowhere: left out,
+    # and said.  One that a deactivated ``apply-groups`` names is out of
+    # force by that statement, which has its row.  The groups of a
+    # chassis cluster's nodes, applied through ``${node}`` on one node
+    # each, are in force and are not read: they are named as a level no
+    # reader takes.
+    unapplied: list[str] = []
+    for gname in ticked(group_lines):
+        if gname in applied or gname in named_below or gname in named_inactive:
+            continue
+        if gname in _NODE_GROUPS and _BY_NODE in applied:
+            label = f"set groups {gname}"
+            unread_at[label] = min(at(group_at[gname]), unread_at.get(label, at(group_at[gname])))
+            continue
+        unapplied.append(gname)
 
     # Pass 2a: apply group content in REVERSE apply-groups order
     # so that the first-declared group's scalars win (matches
@@ -576,7 +656,12 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     # all groups regardless of order.  Any group that wasn't
     # apply-grouped silently drops.
     for gname in ticked(reversed(applied_groups)):
+        # ``apply-groups-except <gname>`` at a path keeps that level,
+        # and every level under it, from inheriting the group.
+        kept_from = _Paths(excepted.get(gname, ()))
         for tokens in ticked(group_lines.get(gname, [])):
+            if kept_from and kept_from.over(tokens) is not None:
+                continue
             _dispatch_set(
                 tokens, intent, iface_state, range_state,
                 lag_state, irb_state, dhcp_pool_state, dhcp_group_iface,
@@ -1418,11 +1503,17 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     for number, gname, path in ticked(met_in_groups):
         if gname in applied:
             inactive_met[path] = min(number, inactive_met.get(path, number))
+    # What the source holds and does not run, in the order of the text.
+    out_of_force: list[tuple[int, tuple[str, Sequence[str]]]] = [
+        (number, left_out.get(path, ("inactive", path)))
+        for path, number in ticked(inactive_met.items())
+    ]
+    out_of_force.extend(
+        (group_at[gname], ("unapplied", ("groups", gname))) for gname in ticked(unapplied)
+    )
+    out_of_force.sort(key=lambda entry: entry[0])
     intent.dropped_tier3_sections = [
-        *left_out_rows(
-            left_out.get(path, ("inactive", path))
-            for path in sorted(inactive_met, key=inactive_met.__getitem__)
-        ),
+        *left_out_rows(statement for _number, statement in out_of_force),
         *unread_tags,
         *_switching_units_0_row(tagged_units_0),
         *_units_not_held_row(units_not_held),
@@ -1624,8 +1715,8 @@ def _set_statements(lines: list[str]) -> Iterator[tuple[int, list[str]]]:
     """
     for number, raw_line in enumerate(ticked(lines)):
         line = raw_line.strip()
-        # Junos set-form begins with `set ` (`delete ` is skipped;
-        # `deactivate ` was read above).
+        # Junos set-form begins with `set ` (`delete ` and
+        # `deactivate ` were read before, by `read_intent`).
         if not line.startswith("set "):
             continue
         tokens = _tokenise_set(line[4:])
@@ -1777,6 +1868,156 @@ class _Paths:
                 if len(path) == count and tuple(words[:count]) == path:
                     return path
         return None
+
+
+class _Deletes:
+    """What the ``delete`` lines of a set-form text take out: each path,
+    to the number of the last line that deleted it.
+
+    ``delete <path>`` removes "the statement and all its subordinate
+    statements and identifiers" (Juniper's CLI guide) from what the
+    lines BEFORE it stated; a ``set`` after it states it again.  A
+    ``delete`` with no path removes everything.  A statement is
+    therefore gone when a path it begins with was deleted by a later
+    line, and only the latest such line matters.
+
+    The paths are kept as :class:`_Paths` keeps its own, a path and
+    nothing for each of its words, and a statement is walked once, a
+    word at a time.  Only the LONGEST deleted path a statement begins
+    with is compared word for word: every shorter one is a beginning
+    of that path too, and its number was folded into that path's when
+    the paths were indexed (the shorter first).  Compared with each of
+    them, a statement under many nested deleted paths cost the square
+    of its words.
+    """
+
+    def __init__(self) -> None:
+        self._numbers: dict[tuple[str, ...], int] = {}
+        self._everything = -1
+        self._ends: dict[int, list[tuple[tuple[str, ...], int]]] = {}
+        self._heads: set[str] = set()
+        self._longest = 0
+        self._indexed = False
+
+    def __bool__(self) -> bool:
+        return bool(self._numbers) or self._everything >= 0
+
+    def add(self, path: tuple[str, ...], number: int) -> None:
+        """Note that the line *number* deletes *path*, or everything
+        when *path* is empty.  Every path is added before the first is
+        asked after (:meth:`after`)."""
+        if self._indexed:
+            raise RuntimeError("a deleted path is added after the paths were asked after")
+        if path:
+            self._numbers[path] = number
+        else:
+            self._everything = number
+
+    def _deepest(self, words: Sequence[str]) -> int:
+        """The folded number of the longest indexed path *words*
+        begin with, by whole words, or -1."""
+        if not words or words[0] not in self._heads:
+            return -1
+        link = 0
+        ends: list[tuple[int, int]] = []
+        for count, word in enumerate(words, 1):
+            if count > self._longest:
+                break
+            link = hash((link, word))
+            if link in self._ends:
+                ends.append((count, link))
+        for count, link in reversed(ends):
+            for path, number in self._ends[link]:
+                if len(path) == count and tuple(words[:count]) == path:
+                    return number
+        return -1
+
+    def _index(self) -> None:
+        for path in ticked(sorted(self._numbers, key=len)):
+            folded = max(self._numbers[path], self._deepest(path[:-1]))
+            link = 0
+            for word in path:
+                link = hash((link, word))
+            self._ends.setdefault(link, []).append((path, folded))
+            self._heads.add(path[0])
+            self._longest = max(self._longest, len(path))
+        self._indexed = True
+
+    def after(self, words: Sequence[str]) -> int:
+        """The number of the last line that deletes the statement
+        *words* (or a path it is under), or -1 when no line does."""
+        if not self._indexed:
+            self._index()
+        return max(self._everything, self._deepest(words))
+
+
+def _deleted_paths(payload: str) -> list[tuple[str, ...]]:
+    """The paths a ``delete`` line deletes, *payload* being the line
+    after its first word: one, or one a value of a bracket list, as a
+    ``set`` line's list is written out (:func:`_set_statements`)."""
+    tokens = _tokenise_set(payload)
+    listed = _bracket_list(tokens)
+    if listed is None:
+        return [tuple(tokens)]
+    prefix, values, trailing = listed
+    charge(
+        "words",
+        len(values) * (len(prefix) + 1 + len(trailing)),
+        _quoted(prefix),
+        what=_FROM_A_LIST,
+    )
+    return [(*prefix, value, *trailing) for value in ticked(values)]
+
+
+#: The words that apply configuration groups at a level, or keep a
+#: level from inheriting them.
+_APPLYING = frozenset({"apply-groups", "apply-groups-except"})
+
+#: The groups of a chassis cluster's nodes, and the name that applies
+#: each on its own node ("Each node (node0 or node1) in a chassis
+#: cluster", Juniper's guide to ``${node}``).
+_NODE_GROUPS = frozenset({"node0", "node1"})
+_BY_NODE = "${node}"
+
+
+def _applied_below(tokens: Sequence[str]) -> tuple[str, str] | None:
+    """``(word, group)`` where the statement *tokens* -- a path from
+    the top, or from below a group's name -- is ``apply-groups`` or
+    ``apply-groups-except`` at a level below the top, or ``None``.
+
+    The word comes last but one: a group name follows it, and a list
+    of names is written out a statement a name (:func:`_set_statements`).
+    A value that is the word comes last (``description
+    apply-groups``), and is not taken for it."""
+    if len(tokens) >= 3 and tokens[-2] in _APPLYING:
+        return tokens[-2], tokens[-1]
+    return None
+
+
+def _groups_named(tokens: Sequence[str]) -> tuple[str, ...]:
+    """The groups the statement *tokens* (a path from the top, or from
+    below a group's name) applies: the names of ``apply-groups`` at the
+    top, or the one name of an ``apply-groups`` below it; none for any
+    other statement, ``apply-groups-except`` among them."""
+    if tokens and tokens[0] == "apply-groups":
+        return tuple(name for name in tokens[1:] if name not in ("[", "]"))
+    below = _applied_below(tokens)
+    if below is not None and below[0] == "apply-groups":
+        return (below[1],)
+    return ()
+
+
+#: The sentence a set-form text with a ``wildcard`` command is refused
+#: in.  It names the line and quotes nothing of the text: a parse
+#: failure is logged.
+WILDCARD_MESSAGE = (
+    "juniper_junos: line {line} is a `wildcard` command, which acts on "
+    "every statement its pattern or range matches.  This parser does "
+    "not match them as Junos does, so it cannot tell what the command "
+    "changes, and it does not read the text.  Paste the configuration "
+    "as the device prints it once the command is committed (`show "
+    "configuration | display set`)."
+)
 
 
 def _blockform_tokens(raw: str, *, line_ends: bool = False) -> Iterator[str]:
@@ -2424,9 +2665,9 @@ def _what_no_reader_takes(tokens: list[str]) -> tuple[str, ...] | None:
 
 #: How the stripped line of a set-form text that is a statement, or a
 #: comment, begins.  Any other line that is not empty is in no
-#: hierarchy level (``activate`` and ``deactivate`` are read apart).
-#: A ``delete`` line is a statement, and is not read; nor is a
-#: ``protect`` or ``unprotect`` line, which ``display set`` prints for a
+#: hierarchy level (``activate``, ``deactivate`` and ``delete`` are
+#: read apart, the last by :class:`_Deletes`).  A ``protect`` or
+#: ``unprotect`` line, which ``display set`` prints for a
 #: statement that is protected from editing, and which says nothing of
 #: what the device does.
 _A_STATEMENT_OR_A_COMMENT = ("set ", "delete ", "protect ", "unprotect ", "#")
@@ -2489,8 +2730,13 @@ def _dispatch_set(
 
     ``found`` is the per-parse lookup of records by key
     (:class:`_Found`); optional for the same callers.
+
+    An ``apply-groups`` or ``apply-groups-except`` below the top is no
+    statement of the level it is at (:func:`_applied_below`), and makes
+    nothing: read as one, ``interfaces apply-groups G`` was an
+    interface called ``apply-groups``.
     """
-    if not tokens:
+    if not tokens or _applied_below(tokens) is not None:
         return
     head = tokens[0]
     if head == "system":

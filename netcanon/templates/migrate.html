@@ -1946,8 +1946,9 @@
       return;
     }
     // A statement the parser read and left out is in this list too
-    // (the Junos parser: one the source had deactivated, or one a
-    // load file marks for deletion; the IOS XR parser: a stanza held
+    // (the Junos parser: one the source had deactivated, one a load
+    // file marks for deletion, or a configuration group no
+    // apply-groups statement names; the IOS XR parser: a stanza held
     // for an interface the router does not have; the IOS XR and EOS
     // parsers: a sub-interface that states no tag, which the device
     // does not bring up; the AOS-S, FortiOS, RouterOS, EOS and
@@ -1991,7 +1992,12 @@
       label = String(label);
       return label.indexOf('shutdown: ') === 0;
     }).length;
-    var leftOut = deactivated + held + untagged + unrun + shut;
+    // A Junos configuration group no apply-groups statement names.
+    var unapplied = sections.filter(function(label) {
+      label = String(label);
+      return label.indexOf('unapplied: ') === 0;
+    }).length;
+    var leftOut = deactivated + held + untagged + unrun + shut + unapplied;
     var leftOutNotes = [];
     if (deactivated) {
       leftOutNotes.push('A line that '
@@ -2034,6 +2040,14 @@
         + 'VNIs there, and is left out here with them for that reason.  '
         + 'Write it on the target by hand only if the overlay is to '
         + 'carry traffic there.');
+    }
+    if (unapplied) {
+      leftOutNotes.push('A line that begins <code>unapplied:</code> is a '
+        + 'Junos configuration group that no <code>apply-groups</code> '
+        + 'statement names: the source applied it nowhere, so nothing in '
+        + 'it was in force there, and it is left out here for that '
+        + 'reason.  Write what it holds on the target by hand only if it '
+        + 'is to be in force there.');
     }
     var tier3 = sections.length - leftOut;
     var rows = sections.map(function(label, idx) {

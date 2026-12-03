@@ -51,6 +51,18 @@ whether the output has what you expected of the group or the
 interface-range that would have filled it: under a deactivated path
 that is left out too.
 
+A row that begins `unapplied:` is a Junos configuration group that
+no `apply-groups` statement names (`unapplied: groups SPARE`).  The
+device applies it nowhere, so nothing in it was in force, and it is
+not translated.  **Action:** none, unless the group was meant to be
+applied — then write what it holds on the target by hand.  A group
+named only by an `apply-groups` below the top level is not called
+unapplied: that statement is a row of its own (`set interfaces
+ge-0/0/1 apply-groups`), and what it gives that level is not
+translated either.  A `delete` line in a typed set-form script is
+applied, and makes no row: what it deleted is simply not in the
+output.
+
 A row that begins `preconfigure:` is an IOS XR `interface
 preconfigure <name>` stanza: configuration the router holds for an
 interface it does not have yet.  It was not in force there either,
@@ -152,7 +164,7 @@ them on the target by hand).  See
 
 A job that is `partial` with "No source constructs were recognized"
 and rows that all begin `inactive:`, `delete:`, `preconfigure:`,
-`untagged:`, `disabled:` or `incomplete:`
+`untagged:`, `disabled:`, `incomplete:`, `shutdown:` or `unapplied:`
 read nothing else: every statement it understood was one the
 source held and did not run, or the text is not a config of the
 vendor chosen.
@@ -1609,6 +1621,21 @@ number and quote nothing of the text.
   and it is read as the `ntp` block's own `server` line.
 
 See [`vendors/cisco_iosxr.md`](vendors/cisco_iosxr.md) § "Common
+gotchas".
+
+### The job says `parse failed:` for a Junos `wildcard` line
+
+**`juniper_junos: line <n> is a `wildcard` command ...`** -- the text
+is a typed set-form script with a `wildcard delete` or `wildcard
+range` line in it.  Such a command acts on every statement its
+pattern or range matches, and the parser does not match them as
+Junos does, so it cannot tell what the command changed.  Nothing of
+the text is read, and the sentence names the line and quotes nothing
+of it.  **Action:** commit the script on a device (or a lab
+instance) and paste what it prints: `show configuration | display
+set`.  A plain `delete <path>` line is read, and takes out what the
+lines before it stated.  See
+[`vendors/juniper_junos.md`](vendors/juniper_junos.md) § "Common
 gotchas".
 
 ### The job says `parse failed:` for an EOS config

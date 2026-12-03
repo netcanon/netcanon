@@ -338,7 +338,10 @@ set apply-groups global
 set interfaces so-1/1/0 apply-groups-except global
 set interfaces so-1/1/0 unit 0 family inet address 10.10.1.1/30
 """,
-    interfaces={"so-1/1/0": ["10.10.1.1/30"]}, dns=["192.0.2.53"], groups=["global"], rows=[],
+    interfaces={"so-1/1/0": ["10.10.1.1/30"]}, dns=["192.0.2.53"], groups=["global"],
+    # The group gives the port nothing either way; the statement that
+    # keeps it from the group is named, being no statement of a target.
+    rows=["set interfaces so-1/1/0 apply-groups-except"],
 )
 
 _pair(

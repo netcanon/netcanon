@@ -212,11 +212,38 @@ timestamp if your timezone matters for an audit.
   config.  The committed Junos inputs give rows for levels that had
   none.  Not reached: what a level the parser reads holds that its
   reader does not take (`storm-control` under a port's unit) has no
-  row; a `delete` line is not read at all, nor is a group applied
-  below the top.  Known limitation: a job onto Junos that moves no
+  row.  Known limitation: a job onto Junos that moves no
   name writes an applied group's body as it was, the statements no
   reader takes included, and still has their rows -- they say what
   the source held that no reader took, and over-report there.
+
+- **A Junos `delete` line is applied, a group applied nowhere is said,
+  and `apply-groups` below the top is no interface.**  The parser
+  passed over every `delete` line of a typed set-form script, so what
+  it deleted was translated, in jobs that said `completed`.  A
+  `delete <path>` now takes out the statement and everything under it
+  from what the lines before it stated (by whole words; a bare
+  `delete` takes everything, a bracketed list each of its values), and
+  a `set` after it states it again; a deleted group or `apply-groups`
+  is not applied, and a deleted deactivation goes with its statement.
+  A `wildcard` command, which acts on what a pattern matches, is
+  refused in words that name the line and quote nothing.  A group no
+  `apply-groups` names was dropped with nothing said; it is now one
+  left-out row, `unapplied: groups <name>`, counted with the
+  statements the source held and did not run, and the migrate page
+  says what such a row is.  An `apply-groups` below the top level was
+  read as a statement of that level, so `set interfaces apply-groups
+  G` was an interface called `apply-groups` on every target, and
+  `set system apply-groups G` set nothing; it is now a row naming its
+  path, and the group it names is not called unapplied.  An
+  `apply-groups-except` keeps its level from a group applied at the
+  top.  Two committed Junos inputs each gain one `unapplied:` row; the
+  others give the rows they gave.  Not reached: a group's wildcard
+  (`<*>`) is still an interface of that name; what an `apply-groups`
+  below the top gives its level is not applied; `${node}` writes no
+  `node0` / `node1` body onto a Junos target; and `rename`, `copy`,
+  `replace pattern` and `insert` are counted as lines in no hierarchy
+  level.
 
 - **An OPNsense element that nothing reads is said, by its path.**
   The parser reads the interfaces, VLANs, LAGGs, virtual IPs, DHCP

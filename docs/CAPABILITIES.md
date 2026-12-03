@@ -1011,7 +1011,11 @@ statement the source had **deactivated** (`deactivate <path>` in
 set-form, `inactive:` in the hierarchical form) is not in force on
 the device, so it is left out of the translation and listed here as
 `inactive: <path>`; a statement under a load file's `delete:` is
-listed as `delete: <path>`; and an IOS XR `interface preconfigure
+listed as `delete: <path>`; a Junos configuration group that no
+`apply-groups` statement names, which the device applies nowhere, is
+listed as `unapplied: groups <name>`, one row a group and none for
+what is in it (a group that a deactivated `apply-groups` names has
+that statement's `inactive:` row instead); and an IOS XR `interface preconfigure
 <name>` stanza, which is configuration the router holds for an
 interface it does not have until the line card is put in, is listed
 as `preconfigure: interface <name>`.  No interface is made of such
@@ -1267,7 +1271,15 @@ and true of the same sentence — they are not in the output:
   patterns below takes is that pattern's row (`set firewall filter
   <name>`), in an applied group as well; one row a path, and past the
   bound one row counts the paths not listed.  A group that is not
-  applied is not in force, and gives no row.  A line in no hierarchy
+  applied is not in force, and gives none of these rows: it is one
+  `unapplied: groups <name>` row (above).  An `apply-groups` or
+  `apply-groups-except` below the top level is a row of this kind,
+  its path with the word (`set interfaces ge-0/0/1 apply-groups`):
+  the groups it names are not applied there, and nothing is made of
+  the word -- up to 0.8.1 `set interfaces apply-groups G` was an
+  interface called `apply-groups` on every target.  An
+  `apply-groups-except` keeps its level from a group applied at the
+  top: the group's statements under it are not given to it.  A line in no hierarchy
   level -- a line that is no statement (not a `set`, `delete`,
   `protect`, `unprotect`, `activate` or `deactivate` line, nor a
   comment), or a statement whose first word is no top-level statement
@@ -1279,8 +1291,13 @@ and true of the same sentence — they are not in the output:
   given numbers them: a hierarchical text's by the line a statement's
   own words begin on.  What a level the parser reads holds that its
   reader does not take (`storm-control` under a port's unit) has no
-  row of this kind, nor has a `delete` line, which the parser does
-  not read, nor a group applied below the top.  A job onto Junos that
+  row of this kind.  A `delete` line has none either: it is applied,
+  and takes out what the lines before it stated (the statement and
+  everything under it, by whole words), so a deleted statement is in
+  no output and no row, and a `set` after it states it again.  A
+  `wildcard` command is refused in words
+  ([`TROUBLESHOOTING.md`](TROUBLESHOOTING.md#the-job-says-parse-failed-for-a-junos-wildcard-line)).
+  A job onto Junos that
   moves no name writes an applied group's body as it was, its unread
   statements included, and still has their rows: there they
   over-report.  Until 2026-12-03 only the detector's statements had a
