@@ -808,7 +808,14 @@ the policy locally:
   hierarchy level, by `unread_level_rows`; it classifies a statement
   when it reads it, against its tables `_TOP_LEVELS` and `_READ`, so
   a new handler of a path goes in `_READ` in the same change.  A
-  hierarchical text's lines are numbered as it was given.)  A
+  hierarchical text's lines are numbered as it was given.  The
+  OPNsense parser adds a row for each element at the top of the
+  document, under `<system>` and under `<OPNsense>`, that no reader of
+  it takes -- its path, `<tag/>` for the last tag where nothing of the
+  path holds anything -- by `unread_element_rows`, against its tables
+  `_READ`, `_READ_ANYWHERE` and `_READ_UNDER`, so a new reader of an
+  element goes there in the same change; it puts the detector's rows
+  in itself, keeping one only for a tag its walk did not meet.)  A
   row shows a path
   and never a value: a detector's
   whole-line label is cut after a word that names a secret

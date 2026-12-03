@@ -43,9 +43,9 @@ silently dropping it.
 - **`<proxy>` web proxy / IDS / IPS** — Suricata config
 - **`<captiveportal>`** — captive portal
 - **Routing-protocol plugins** — FRR / OSPF / BGP plugins
-- **`<cert>` / `<ca>`** — PKI / certificate chains preserved
-  byte-for-byte but not actively translated to Junos's PKI
-  configuration
+- **`<cert>` / `<ca>`** — PKI / certificate chains: not read and
+  not written to Junos's PKI configuration; each is a row of the
+  Tier-3 banner
 
 ## Run the demo
 

@@ -272,8 +272,28 @@ XML element mapping:
 - **Web proxy / IDS / IPS** — `<proxy>`, Suricata config
 - **Captive portal** — `<captiveportal>`
 - **Routing protocols** — FRR / OSPF / BGP plugins (parse-tolerant)
-- **PKI / certificates** — `<cert>` / `<ca>` chains preserved
-  byte-for-byte but not actively translated
+- **PKI / certificates** — `<cert>` / `<ca>`: not read, not kept and
+  not written (each is a row of the banner, below).  Until 2026-12-03
+  this page said they were kept byte for byte; no code ever kept them.
+- **Everything else no reader takes** — each element at the top of
+  the document, under `<system>` or under `<OPNsense>`, that the
+  parser does not read is a row of the banner: its path, its tags as
+  XML writes them, never an attribute, a text or a child —
+  `<unbound>`, `<dnsmasq>`, `<cert>`, `<hasync>`, `<system><ssh>`,
+  `<system><webgui>`, `<system><group>`, `<OPNsense><Kea>`,
+  `<OPNsense><IPsec>`.  Where no element of the path holds a text or
+  an element, the last tag is written `<tag/>`: OPNsense reads some
+  settings by whether the element is there (`<system><ipv6allow/>`),
+  and an empty section (`<ipsec/>`) holds no settings.  An element the
+  Tier-3 detector names (`<filter>`, `<nat>`, `<ipsec>`, ...) is the
+  walk's row where the walk meets it, and the detector's row where it
+  is deeper.  The document's `<version>` and `<revision>` have no row.
+  What an element the parser reads holds that its reader does not take
+  (a setting of `<snmpd>` other than the four it reads, a `<vip>` that
+  is not CARP or VRRP, an `<authserver>` that is not RADIUS) has no
+  row.  Until 2026-12-03 only the detector's elements had a row,
+  wherever their tag appeared in the text and whether or not they held
+  anything (`<ipsec></ipsec>` was a row for IPsec).
 
 ## Real-world fixtures we've validated against
 
@@ -448,10 +468,13 @@ Provenance in
   through round-trip; cross-vendor migration form-preserves to
   `$2y$11$fakeBcryptHashValueXXXX` placeholders when targeting
   vendors without bcrypt support, with review-comment surface.
-- **Self-signed cert chains** — preserved byte-for-byte; private
-  keys are stripped on sanitisation (see
-  [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md) sanitiser
-  rules).
+- **Self-signed cert chains** — not read and not kept: `<cert>` and
+  `<ca>` are rows of the Tier-3 banner, and a translation or a
+  sanitised config, which is written from the parsed tree (see
+  [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)), holds no
+  certificate and no private key.  Until 2026-12-03 this page said a
+  chain was kept byte for byte and its private key stripped; neither
+  was done.
 - **VLANs render-side** — early codec version silently dropped
   `CanonicalVlan` entries because there was no `<vlans>` render
   block; fix + regression test landed in the same commit

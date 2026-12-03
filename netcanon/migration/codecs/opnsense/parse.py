@@ -53,6 +53,11 @@ Internal element-level helpers:
   to :class:`CanonicalDHCPPool`, on the device the zone is assigned
   to, serving the subnet of the zone's own address
   (:func:`_zone_network`).
+* :func:`_what_no_reader_takes` — the elements at the top of the
+  document, under ``<system>`` and under ``<OPNsense>`` that no reader
+  takes, each a row of ``dropped_tier3_sections`` that shows its path
+  and never a value; the Tier-3 detector's row stands only for a tag
+  the walk did not meet.
 
 The constant ``_OPNSENSE_PROTO_TO_CANONICAL`` (LAG proto strings to
 canonical mode) lives here; the inverse ``_CANONICAL_MODE_TO_OPNSENSE_PROTO``
@@ -68,6 +73,7 @@ from __future__ import annotations
 
 import ipaddress
 import logging
+import re
 from typing import Any
 from xml.etree import ElementTree as ET
 
@@ -83,6 +89,12 @@ from defusedxml.common import DefusedXmlException
 # docs/security-triage/2026-05-21/01-investigation-A.md alerts #14/#15.
 from defusedxml.ElementTree import fromstring as _safe_fromstring
 
+from ..._tier3_detection import (
+    detect_tier3_sections_opnsense,
+    opnsense_detector_tag,
+    opnsense_element_row,
+    unread_element_rows,
+)
 from ..._time_zones import unread_zone_row, zone_name
 from ...canonical.intent import (
     CanonicalDHCPPool,
@@ -487,9 +499,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                 continue
             if not pool.interface:
                 # The zone is assigned to no device, so the pool has
-                # no interface to be on.  It is left out, and the
-                # codec's parse() hands this row on with the sections
-                # it lists.  Kept with an empty interface it was a
+                # no interface to be on.  It is left out, and this row
+                # goes after the detector's (see the end of
+                # parse_intent).  Kept with an empty interface it was a
                 # pool bound to nothing on other platforms, and this
                 # codec's own renderer writes such a pool under
                 # ``<lan>``: a second ``<dhcpd><lan>`` where the
@@ -570,6 +582,21 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # ----- static routes (<gateways> default route + <staticroutes>) -----
     _parse_static_routes(root, intent)
 
+    # ----- what no reader takes -----
+    # The detector's rows first, as the codec put them, but for a tag
+    # met where the walk looks, whose row the walk gives (or none, where
+    # a reader takes it); then the rows of the readers; then each
+    # element no reader takes.
+    labels, met = _what_no_reader_takes(root)
+    intent.dropped_tier3_sections = list(dict.fromkeys([
+        *(
+            row for row in detect_tier3_sections_opnsense(raw)
+            if opnsense_detector_tag(row) not in met
+        ),
+        *intent.dropped_tier3_sections,
+        *unread_element_rows(labels),
+    ]))
+
     logger.debug(
         "opnsense parsed: hostname=%r ifaces=%d vlans=%d "
         "routes=%d lags=%d users=%d snmp=%s (input=%d chars)",
@@ -583,6 +610,104 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         len(raw),
     )
     return intent
+
+
+# ---------------------------------------------------------------------------
+# What no reader takes
+# ---------------------------------------------------------------------------
+
+#: The elements under the root that a reader of this parser takes, with
+#: everything under them: :func:`parse_intent`, word for word
+#: (``<ntpd>`` by :mod:`.time_servers`, which gives the service's own
+#: settings a row of their own).  What such a reader then leaves out of
+#: an element under it has no row of this kind.  ``<bridges>`` is not
+#: among them: the VLAN reader asks it only for the names of the bridges,
+#: to tell a VLAN on a bridge from one on a port, and no bridge is
+#: translated.
+_READ: frozenset[str] = frozenset({
+    "interfaces", "virtualip", "ntpd", "vlans", "dhcpd", "laggs", "snmpd",
+})
+
+#: The elements :func:`_parse_static_routes` takes wherever they are, in
+#: any letter case (:func:`_iter_by_tag`): the gateways, which hold the
+#: ``<gateway_item>`` elements it reads, and the static routes.  OPNsense
+#: 25 and later keep the gateways as ``<OPNsense><Gateways>``.
+_READ_ANYWHERE: frozenset[str] = frozenset({"gateways", "staticroutes"})
+
+#: The elements under the root whose children are each looked at, and
+#: of those the ones a reader takes: ``<system>``'s settings, and the
+#: models of ``<OPNsense>``, of which only the gateways
+#: (:data:`_READ_ANYWHERE`) are read.
+_READ_UNDER: dict[str, frozenset[str]] = {
+    "system": frozenset({
+        "hostname", "domain", "timezone", "dnsserver", "authserver", "user", "timeservers",
+    }),
+    "OPNsense": frozenset(),
+}
+
+#: What the document says of itself and not of the device: the
+#: ``<version>`` of its schema (see the note in :func:`parse_intent`)
+#: and the ``<revision>`` that records the last change made to it.
+_THE_DOCUMENTS_OWN: frozenset[str] = frozenset({"version", "revision"})
+
+#: A tag a row may show.  Another tag -- a namespace, a letter outside
+#: ASCII, a name past 64 characters -- is shown as ``?``.
+_A_TAG_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_.-]{0,63}")
+
+
+def _shown_tag(element: ET.Element) -> str:
+    """The tag of *element* as a row shows it (:data:`_A_TAG_RE`)."""
+    tag = element.tag
+    return tag if isinstance(tag, str) and _A_TAG_RE.fullmatch(tag) else "?"
+
+
+def _holds_something(element: ET.Element) -> bool:
+    """Whether *element* holds text that is not white space, or an
+    element.  An attribute alone is not counted: what an OPNsense model
+    with no settings holds is the ``version`` of its schema."""
+    return len(element) > 0 or bool((element.text or "").strip())
+
+
+def _what_no_reader_takes(root: ET.Element) -> tuple[list[str], set[str]]:
+    """The rows for the elements of the document *root* that no reader
+    of this parser takes -- at the top, under ``<system>`` and under
+    ``<OPNsense>`` -- in the order of the first of each
+    (:func:`.._tier3_detection.opnsense_element_row`), and the tags of
+    every element met at those places.
+
+    An element of a path is ``<tag/>`` where none of the elements of that
+    path holds anything (:func:`_holds_something`).  A detector's row for
+    a tag met is not kept: the walk has said what such an element is.
+
+    Not reached, and so given no row: what a reader leaves out of an
+    element it takes (a setting of ``<snmpd>`` other than the four it
+    reads, a ``<vip>`` that is not CARP or VRRP, an ``<authserver>``
+    that is not RADIUS); an element deeper than these places, but for
+    the detector's tags; text directly under the root.  An element of
+    these places that holds ``<gateway_item>`` or ``<staticroutes>``
+    deeper down, which :func:`_parse_static_routes` reads wherever it
+    is, is given a row all the same.
+    """
+    holds: dict[tuple[str, ...], bool] = {}
+    met: set[str] = set()
+
+    def note(path: tuple[str, ...], element: ET.Element) -> None:
+        holds[path] = holds.get(path, False) or _holds_something(element)
+
+    for child in ticked(root):
+        tag = _shown_tag(child)
+        met.add(tag)
+        if tag in _READ or tag.lower() in _READ_ANYWHERE or tag in _THE_DOCUMENTS_OWN:
+            continue
+        if tag not in _READ_UNDER:
+            note((tag,), child)
+            continue
+        for grandchild in ticked(child):
+            inner = _shown_tag(grandchild)
+            met.add(inner)
+            if inner not in _READ_UNDER[tag] and inner.lower() not in _READ_ANYWHERE:
+                note((tag, inner), grandchild)
+    return [opnsense_element_row(path, holds=held) for path, held in holds.items()], met
 
 
 # ---------------------------------------------------------------------------

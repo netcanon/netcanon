@@ -1259,6 +1259,30 @@ and true of the same sentence — they are not in the output:
   row, and only at the top: every other statement was in no output
   and no row, and a line in no hierarchy level was dropped with
   nothing said.
+* **An element's path** (OPNsense) — each element at the top of the
+  document, under `<system>` or under `<OPNsense>`, that no reader of
+  the parser takes: `<unbound>`, `<dnsmasq>`, `<cert>`, `<hasync>`,
+  `<system><ssh>`, `<system><webgui>`, `<system><group>`,
+  `<OPNsense><Kea>`, `<OPNsense><IPsec>`, `<OPNsense><wireguard>`
+  and the like.  The row is the element's path, its tags as XML
+  writes them, never an attribute, a text or a child; where no element
+  of the path holds a text or an element, the last tag is written
+  `<tag/>` (`<system><ipv6allow/>`, `<ipsec/>`): OPNsense reads some
+  settings by whether the element is there, and an empty section is
+  not one that holds settings.  A tag of another shape -- a namespace,
+  a letter outside ASCII -- is shown as `?`.  An element the detector
+  below names is the walk's row where the walk meets it, and the
+  detector's row where it is deeper than those places; one row a
+  path, and past the bound one row counts the
+  elements not listed.  The document's `<version>` and `<revision>`
+  are not the device's and have no row.  There is no row for a line in
+  no element: a text whose root is not `<opnsense>` is refused.  What
+  an element the parser reads holds that its reader does not take (a
+  setting of `<snmpd>` other than the four it reads, a `<vip>` that is
+  not CARP or VRRP, an `<authserver>` that is not RADIUS) has no row
+  of this kind.  Until 2026-12-03 only the detector's elements had a
+  row, wherever their tag appeared in the text and whether or not they
+  held anything: every other element was in no output and no row.
 * **`<dhcpd><zone>: no <zone> in <interfaces>, so its DHCP pool has
   no interface`** (OPNsense) — a DHCP pool keyed by a zone no
   device is assigned to.  It has no interface to be on, and is
@@ -1407,7 +1431,7 @@ Per-vendor detection patterns
 | `fortigate_cli` | `config firewall {policy\|policy6\|vip\|vip6\|central-snat-map\|address\|addrgrp\|service\|shaper}`, `config vpn {ipsec\|ssl}`, `config {webfilter\|antivirus\|ips\|dlp\|application}`, `config router {policy\|route-map}`; and the parser's row for every other block at the top that no reader takes (§ B, "A block's path") |
 | `mikrotik_routeros` | `/ip firewall {filter\|nat\|mangle\|raw\|address-list}`, `/ipv6 firewall …`, `/queue`, `/ip ipsec`, `/routing {filter\|bgp\|ospf}`; and the parser's row for every other menu no handler reads (§ B, "A menu's path") |
 | `vyos` (the curly-brace form, and the `set` form as it is read: converted to curly braces first) | A node, at the top or further in, whose word is `nat`, `nat66`, `firewall`, `policy` or `vpn`; further in, `bgp`, `ospf`, `ospfv3`, `rip` or `isis`; and the parser's row for every other node in the top two levels that no reader takes (§ B, "A node's path") |
-| `opnsense` | XML elements: `<filter>`, `<nat>`, `<ipsec>`, `<openvpn>`, `<wireguard>`, `<shaper>`, `<load_balancer>`, `<captiveportal>` |
+| `opnsense` | XML elements: `<filter>`, `<nat>`, `<ipsec>`, `<openvpn>`, `<wireguard>`, `<shaper>`, `<load_balancer>`, `<captiveportal>`, where the parser's walk does not meet them; and the parser's row for every other element at the top, under `<system>` and under `<OPNsense>` that no reader takes (§ B, "An element's path") |
 | `cisco_iosxe` (NETCONF) | No-op (NETCONF input rarely carries Tier-3 stanzas — retained for codec-hook symmetry) |
 
 Detection is intentionally heuristic on stanza headers — not a

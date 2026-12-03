@@ -804,19 +804,11 @@ class OPNsenseCodec(CodecBase):
     # -----------------------------------------------------------------
 
     def parse(self, raw: str) -> CanonicalIntent:
-        from ..._tier3_detection import detect_tier3_sections_opnsense
-
-        intent = parse_intent(raw)
-        # Surface Tier-3 XML elements the parser drops (`<filter>`,
-        # `<nat>`, `<ipsec>`, `<openvpn>`, `<wireguard>`, captive
-        # portal, traffic shaper, load balancer).  Notification-only.
-        # After them, what the parser itself left out: a DHCP pool
-        # whose zone is assigned to no device.
-        intent.dropped_tier3_sections = list(dict.fromkeys([
-            *detect_tier3_sections_opnsense(raw),
-            *intent.dropped_tier3_sections,
-        ]))
-        return intent
+        # The parser gives every row: the Tier-3 detector's (`<filter>`,
+        # `<nat>`, `<ipsec>`, ...) for a tag it did not meet itself,
+        # what its readers left out (a DHCP pool whose zone is assigned
+        # to no device), and each element no reader takes.
+        return parse_intent(raw)
 
     def render(self, tree: Any) -> str:
         return render_intent(tree)

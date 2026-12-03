@@ -203,6 +203,31 @@ timestamp if your timezone matters for an audit.
   reader takes included, and still has their rows -- they say what
   the source held that no reader took, and over-report there.
 
+- **An OPNsense element that nothing reads is said, by its path.**
+  The parser reads the interfaces, VLANs, LAGGs, virtual IPs, DHCP
+  pools, gateways and static routes, SNMP, NTP and a few settings of
+  `<system>`, and the detector gave a row to eight tags wherever the
+  text held them: `<ipsec></ipsec>`, an empty section, was a row for
+  IPsec, and `<ipsec/>`, the same element, was none.  Every other
+  element was in no output and no row -- the DNS resolver
+  (`<unbound>`, `<dnsmasq>`), certificates, HA sync, Kea DHCP, the SSH
+  and web GUI settings, groups -- in jobs that said `completed`.  Each
+  element at the top of the document, under `<system>` and under
+  `<OPNsense>` that no reader takes is now a row of the Tier-3 banner,
+  its path as XML writes it (`<system><ssh>`, `<OPNsense><Kea>`),
+  never an attribute, a text or a child; where nothing of the path
+  holds anything, the last tag is written `<tag/>`, so that a flag
+  OPNsense reads by its presence (`<system><ipv6allow/>`) is told from
+  a section of settings.  A tag the detector names is the walk's row
+  where the walk meets it and the detector's where it is deeper.  The
+  committed OPNsense inputs give rows for elements that had none.  And
+  the OPNsense page and walkthrough said `<cert>` and `<ca>` were kept
+  byte for byte: nothing ever kept them, and they are rows now.  Not
+  reached: what an element the parser reads holds that its reader does
+  not take (a setting of `<snmpd>` other than the four it reads, a
+  `<vip>` that is not CARP or VRRP, an `<authserver>` that is not
+  RADIUS) has no row.
+
 - **AOS-CX keeps the VLANs of a port under a name it cannot read.**
   As a target, AOS-CX wrote a port's `vlan access` / `vlan trunk`
   lines only where the port's name read as an AOS-CX port or LAG.  A

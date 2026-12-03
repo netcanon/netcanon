@@ -16,11 +16,13 @@ human-readable section labels.  The migrate page renders these as a
 was dropped.  (The detectors here are not the list's only writers:
 a parser that reads something and does not translate it adds a row
 itself -- the IOS-XE CLI and IOS XR parsers for a stanza a keyword
-opens, the OPNsense parser for a DHCP pool with no interface -- and
-its codec's ``parse()`` puts those rows after the detector's.  The
-VyOS parser calls its detector itself, on the curly-brace text a
-``set`` form is converted to, and puts its own rows after.  The Junos
-codec puts its parser's rows ahead of the detector's.)
+opens -- and its codec's ``parse()`` puts those rows after the
+detector's.  The VyOS parser calls its detector itself, on the
+curly-brace text a ``set`` form is converted to, and puts its own rows
+after.  The Junos codec puts its parser's rows ahead of the
+detector's.  The OPNsense parser calls its detector itself too, keeps
+a detector's row only for a tag it did not meet where it looks, and
+puts its own rows after.)
 
 Public functions:
     * :func:`detect_tier3_sections_iosxe_cli` — IOS-XE / Arista CLI shape
@@ -81,6 +83,12 @@ Public functions:
       :func:`is_no_command_row` knows as well);
       :func:`junos_section_row` asks one ``set`` line what
       :func:`detect_tier3_sections_junos` asks a text.
+    * :func:`unread_element_rows` — the rows for the OPNsense elements
+      at the top of the document, under ``<system>`` and under
+      ``<OPNsense>``, that no reader of its parser takes, each
+      :func:`opnsense_element_row`; :func:`opnsense_detector_tag`
+      names the tag of a row :func:`detect_tier3_sections_opnsense`
+      gives.
 
 Each returns a list of section labels like::
 
@@ -373,6 +381,10 @@ _VYOS_TIER3_HEADERS: tuple[re.Pattern[str], ...] = (
 # top-level elements that the parser doesn't currently extract).  The
 # OPNsense codec consumes ``<vlans>``, ``<interfaces>``, ``<dhcpd>``,
 # ``<system>``, ``<staticroutes>``, etc.; everything below is dropped.
+# The parser gives every other element it meets that no reader takes a
+# row of its own (``unread_element_rows``), and where it meets one of
+# these tags its own row stands for it (``opnsense_detector_tag``): a
+# substring is no element, and ``<ipsec></ipsec>`` holds no IPsec.
 _OPNSENSE_TIER3_HEADERS: tuple[str, ...] = (
     "<filter>",
     "<nat>",
@@ -951,6 +963,41 @@ def _unread_rows(
 def detect_tier3_sections_opnsense(raw: str) -> list[str]:
     """Detect Tier-3 elements in OPNsense XML — heuristic substring match."""
     return [hdr for hdr in _OPNSENSE_TIER3_HEADERS if hdr in raw]
+
+
+def opnsense_element_row(path: Sequence[str], *, holds: bool) -> str:
+    """The row for the OPNsense element at *path* -- the tags from below
+    the root, each written ``<tag>`` -- that no reader of the parser
+    takes: the last tag ``<tag/>`` where the element holds no text and
+    no element (*holds* false), as XML writes an element with nothing in
+    it, so that a flag OPNsense reads by whether the element is there
+    (``<system><ipv6allow/>``) is told from a section that holds
+    settings (``<unbound>``).  Never a value."""
+    *above, last = path
+    return "".join(f"<{tag}>" for tag in above) + (f"<{last}>" if holds else f"<{last}/>")
+
+
+def opnsense_detector_tag(row: str) -> str:
+    """The tag of the detector's row *row* (``<filter>`` is ``filter``),
+    or an empty string where *row* is none of
+    :func:`detect_tier3_sections_opnsense`'s."""
+    return row[1:-1] if row in _OPNSENSE_TIER3_HEADERS else ""
+
+
+def unread_element_rows(labels: Iterable[str]) -> list[str]:
+    """The rows of ``dropped_tier3_sections`` for the OPNsense elements
+    that no reader of the parser takes (``opnsense.parse.parse_intent``),
+    each given as its :func:`opnsense_element_row` -- an element at the
+    top of the document, under ``<system>`` or under ``<OPNsense>``.
+
+    One row a label however often it comes; past
+    :data:`LEFT_OUT_ROWS_SHOWN` one counts the rest.  There is no row
+    that counts lines in none: a text whose root is not ``<opnsense>``
+    is refused before any row is made.  Not reached: an element under
+    one a reader takes that the reader does not take.
+    """
+    # in_none is 0: the counting row is never made (see above).
+    return _unread_rows(labels, (), "elements", no_command_row, in_none=0, first_in_none=0)
 
 
 def detect_tier3_sections_iosxe_xml(raw: str) -> list[str]:

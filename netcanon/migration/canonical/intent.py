@@ -1181,11 +1181,13 @@ class CanonicalIntent(BaseModel):
             ``config`` block at the top that no reader takes, each
             VyOS node in the top two levels that no reader takes,
             each Junos statement, at the top or in an applied group,
+            that no reader takes, by its path, each OPNsense element
+            at the top, under ``<system>`` or under ``<OPNsense>``
             that no reader takes, by its path);
             the codec's
-            ``parse()`` (the VyOS parser itself) puts a
-            parser's rows after the detector's -- the Junos codec,
-            each once.  The row that counts
+            ``parse()`` (the VyOS and OPNsense parsers themselves)
+            puts a parser's rows after the detector's, each once --
+            the Junos codec puts them before it.  The row that counts
             lines of no command the parser knows, FortiOS
             statements in no config block, VyOS lines in no
             configuration node or Junos lines in no hierarchy level,
