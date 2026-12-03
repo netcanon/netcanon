@@ -1308,9 +1308,11 @@ tests use these exclusively — never CSS classes or element structure.  See
   one address, in jobs that said `completed` -- and the router would
   have misplaced the same lines.  A form of the platform's own that
   the parser was not written for is refused the same way (the `show
-  running-config formal` form of a whole config: a setting on its
-  `interface` lines).  The sentence names a line and quotes nothing of
-  the text, for a parse failure is logged.  And a submode's `!` does
+  running-config formal` form: a setting on the line of a stanza the
+  parser reads, or a stanza's line written again with a setting after
+  it -- an excerpt has no `interface` line, and recognised by those
+  alone it was read as almost nothing).  The sentence names a line and
+  quotes nothing of the text, for a parse failure is logged.  And a submode's `!` does
   not end the stanza it is in: the IOS XR interface parser ended an
   interface at the `!` of its `ptp` block and lost every address after
   it, on a committed capture of a certified codec.  **The blind

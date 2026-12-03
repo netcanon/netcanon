@@ -182,6 +182,28 @@ timestamp if your timezone matters for an audit.
   that gives such a port an AOS-CX name, put its address on a VLAN
   interface, or route the port, by hand.
 
+- **An IOS XR `show running-config formal` excerpt is refused in
+  words.**  A whole formal config was refused by its `interface`
+  lines, but an excerpt holds none (`show running-config formal
+  router static`, or formal output filtered by `| include`), and was
+  read as almost nothing: no VRF, no static route, no route
+  distinguisher, a user with no group, in a job that could say
+  `completed`.  A line in column 0 that states a setting on the line
+  of a stanza the parser reads -- `vrf <name> address-family ...`,
+  `router static address-family ...`, `router bgp <number> vrf ...`,
+  `username <name> group ...` -- is now refused with its line number,
+  as an `interface` line was; so is a line that opens a stanza and is
+  then written again with a setting after it, as the formal form
+  prints each stanza.  Both sentences name the formal form and quote
+  nothing of the text.  `ntp server <address>` on one line in column
+  0 is read as the `ntp` block's own `server` line is, VRF and all:
+  IOS-XE, NX-OS, EOS, AOS-CX, AOS-S and OS10 print that line, and no
+  committed config of any vendor is refused by the change.  A test
+  cuts each committed IOS XR input's formal form into excerpts by
+  stanza and sends each through the plan path; with either new check
+  taken out, it fails.  If you translated an IOS XR excerpt in the
+  formal form, translate it again from `show running-config`.
+
 ## [0.8.1] - 2026-11-24
 
 ### Security
@@ -8562,14 +8584,17 @@ timestamp if your timezone matters for an audit.
   with no `authentication`).  And a sanitised config is rendered by
   its own codec, so its output has the same review line in place of
   such an account.
-- **A whole IOS XR `show running-config formal` config is refused,
-  not read.**  No capture of it is committed, and Cisco states its
+- **An IOS XR `show running-config formal` config is refused, not
+  read.**  No capture of it is committed, and Cisco states its
   printed shape for class and policy maps only.  Paste `show
-  running-config` without `formal`.  The form is recognised by its
-  `interface` lines: a formal excerpt that holds no `interface` line
-  with a setting (`show running-config formal router static`, or
-  formal output filtered by `| include`) is not recognised, and is
-  read as almost nothing, in a job that can say `completed`.
+  running-config` without `formal`.  The form is recognised by a
+  setting on the line of a stanza the parser reads, or by a stanza's
+  line written again with a setting after it.  (Up to 0.8.1 only by
+  its `interface` lines, so a formal excerpt was read as almost
+  nothing: mended after 0.8.1, see `[Unreleased]`, Fixed.)  A formal
+  line of a stanza the parser does not translate (`router ospf 1 area
+  0 ...`) is a row of what was not read, as the stanza printed would
+  be.
 - **The AOS-S probe needs the indentation, or the banner.**  An AOS-S
   config with its `;` banner cut off and its indentation lost is
   detected as no codec; with its banner it is detected whatever its

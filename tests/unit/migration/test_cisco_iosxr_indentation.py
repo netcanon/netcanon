@@ -32,7 +32,12 @@ Three things follow, each tested here.
     prints, by the shape Cisco shows for class and policy maps, or a
     one-line command typed into a printed text -- is refused the same
     way.  Read, it was a second record of the interface with the
-    setting lost.
+    setting lost.  So is a setting on the line of another stanza the
+    parser reads (``vrf``, ``router static``, ``router bgp`` and its
+    ``vrf``, ``username`` and its ``group``): a formal EXCERPT holds no
+    ``interface`` line, and was read as almost nothing, in a job that
+    said ``completed``.  ``ntp server`` on one line is read, as its
+    block's line is: other vendors print that line.
 
 Each check is also handed the defect it is for, and has to fail (the
 last section).  The readings of the text here (where a stanza's body
@@ -43,6 +48,7 @@ the parser.
 from __future__ import annotations
 
 import inspect
+import itertools
 import re
 import textwrap
 from collections.abc import Callable
@@ -714,14 +720,35 @@ def test_a_word_that_begins_with_a_settings_word_is_no_setting() -> None:
 _SETTINGS_BY_HAND = {"description", "ipv4", "ipv6", "shutdown", "mtu", "vrf", "bundle", "encapsulation"}
 
 
-def _formal(printed: str) -> tuple[str, int]:
+def _stanza_setting(stack: list[tuple[int, str]], text: str) -> str | None:
+    """Typed by hand: the name the parser gives a stanza whose line in
+    column 0, with *text* written after it (and every line between),
+    states a setting the parser reads -- ``"interface"`` for an
+    interface's -- or ``None``."""
+    if not stack or stack[0][0] != 0:
+        return None
+    words, first = stack[0][1].split(), text.split()[0].lower()
+    if len(stack) == 1 and words[0] == "interface" and first in _SETTINGS_BY_HAND:
+        return "interface"
+    if len(stack) == 1 and words[0] == "vrf" and len(words) == 2 and first in ("description", "address-family"):
+        return "vrf <name>"
+    if len(stack) == 1 and words == ["router", "static"] and first in ("address-family", "vrf"):
+        return "router static"
+    if len(stack) == 1 and words[:2] == ["router", "bgp"] and len(words) == 3 and first == "vrf":
+        return "router bgp <number>"
+    if len(stack) == 1 and words[0] == "username" and len(words) == 2 and first == "group":
+        return "username <name>"
+    return None
+
+
+def _formal_lines(printed: str) -> list[tuple[str, str, str | None]]:
     """The ``show running-config formal`` shape of a printed text,
     written here by hand: every line but a ``!`` or a comment, after the
-    text of every line it is indented under; and the number of the
-    first line that is a top-level interface's own setting."""
-    out: list[str] = []
+    text of every line it is indented under.  Each is ``(line, the line
+    in column 0 it is under, the stanza whose setting it states on the
+    stanza's line)`` (:func:`_stanza_setting`)."""
+    out: list[tuple[str, str, str | None]] = []
     stack: list[tuple[int, str]] = []
-    first = 0
     for line in printed.splitlines():
         text = line.strip()
         if not text:
@@ -730,27 +757,189 @@ def _formal(printed: str) -> tuple[str, int]:
             stack.pop()
         if text.startswith("!"):
             continue
-        out.append(" ".join([t for _, t in stack] + [text]))
-        if (
-            not first and len(stack) == 1 and stack[0][0] == 0
-            and stack[0][1].startswith("interface ") and text.split()[0] in _SETTINGS_BY_HAND
-        ):
-            first = len(out)
+        top = stack[0][1] if stack else text
+        out.append((" ".join([t for _, t in stack] + [text]), top, _stanza_setting(stack, text)))
         stack.append((_indent(line), text))
-    return "\n".join(out) + "\n", first
+    return out
+
+
+def _joined(lines: list[tuple[str, str, str | None]]) -> str:
+    return "\n".join(line for line, _, _ in lines) + "\n"
+
+
+def _first_formal(lines: list[tuple[str, str, str | None]]) -> tuple[int, str] | None:
+    """The number of the first line of *lines* that states a setting on
+    a stanza's line, and that stanza; ``None`` where none does."""
+    return next(((n, stanza) for n, (_, _, stanza) in enumerate(lines, 1) if stanza), None)
+
+
+def _formal(printed: str) -> tuple[str, int]:
+    """The formal shape of a printed text, and the number of its first
+    line that states a setting on the line of a stanza the parser reads
+    (0: none)."""
+    lines = _formal_lines(printed)
+    first = _first_formal(lines)
+    return _joined(lines), first[0] if first else 0
+
+
+def _said(number: int, stanza: str) -> str:
+    """What the parser is to say of a formal line *number* of *stanza*."""
+    if stanza == "interface":
+        return xr_parse.FORMAL_LINE_MESSAGE.format(line=number)
+    return xr_parse.FORMAL_STANZA_MESSAGE.format(line=number, stanza=stanza)
 
 
 def _check_formal(path: Path) -> None:
-    text, first = _formal(_read(path))
+    lines = _formal_lines(_read(path))
+    first = _first_formal(lines)
     assert first, path.name
-    error = _refusal(text)
-    assert str(error) == xr_parse.FORMAL_LINE_MESSAGE.format(line=first), path.name
+    error = _refusal(_joined(lines))
+    assert str(error) == _said(*first), path.name
     assert error.snippet == ""
 
 
 @pytest.mark.parametrize("path", CAPTURES, ids=IDS)
 def test_a_formal_text_is_refused(path: Path) -> None:
     _check_formal(path)
+
+
+#: The excerpts ``show running-config formal <stanza>`` prints: the
+#: formal lines under a line in column 0 whose words begin so, typed by
+#: hand.
+_EXCERPTS: dict[str, Callable[[list[str]], bool]] = {
+    "vrf": lambda words: words[0] == "vrf",
+    "router static": lambda words: words[:2] == ["router", "static"],
+    "router bgp": lambda words: words[:2] == ["router", "bgp"],
+    "username": lambda words: words[0] == "username",
+    "ntp": lambda words: words == ["ntp"],
+}
+#: The line an excerpt is given first, so that the tree is not empty: a
+#: job whose tree is empty is `partial` for that alone.
+_HOSTNAME = "hostname xr-excerpt"
+
+
+def _excerpt(path: Path, kind: str) -> list[tuple[str, str, str | None]]:
+    lines = _formal_lines(_read(path))
+    return [entry for entry in lines if _EXCERPTS[kind](entry[1].lower().split())]
+
+
+def _opens(line: str) -> bool:
+    """Typed by hand: *line*, in column 0, opens a stanza of the parser
+    (a VRF, ``router static``, ``router bgp <number>``, a user's block,
+    the ``ntp`` block)."""
+    words = line.lower().split()
+    return (
+        words in (["ntp"], ["router", "static"])
+        or (len(words) == 2 and words[0] in ("vrf", "username"))
+        or (words[:2] == ["router", "bgp"] and len(words) > 2 and words[2][:1].isdigit())
+    )
+
+
+def _expected_of(lines: list[tuple[str, str, str | None]]) -> tuple[str, str] | None:
+    """What the parser is to say of ``_HOSTNAME`` and then *lines*, all
+    in column 0, and which kind of sentence it is; ``None``: it is read.
+    The first line that states a setting on its stanza's line is named
+    (:func:`_said`).  Else the first line that opens a stanza and is
+    then written again with more after it: the formal form.  Else the
+    first that opens a stanza and is followed by a line that opens none:
+    the text has no indentation."""
+    first = _first_formal(lines)
+    if first is not None:
+        return _said(first[0] + 1, first[1]), first[1]
+    numbered = list(enumerate((line for line, _, _ in lines), 2))
+    pairs = list(itertools.pairwise(numbered))
+    for (n, line), (_, after) in pairs:
+        if _opens(line) and after.startswith(line + " "):
+            return xr_parse.FORMAL_REPEAT_MESSAGE.format(line=n), "repeated"
+    for (n, line), (_, after) in pairs:
+        if _opens(line) and not _opens(after):
+            return xr_parse.FLAT_TEXT_MESSAGE.format(line=n), "flat"
+    return None
+
+
+def _check_excerpts_refused() -> None:
+    """Every formal excerpt of every capture is refused, naming its first
+    line that states a setting on a stanza's line, or else the formal
+    form of its first stanza; one that holds neither is read.  The jobs
+    say ``parse failed`` with the sentence."""
+    seen: set[str] = set()
+    for path in CAPTURES:
+        for kind in _EXCERPTS:
+            lines = _excerpt(path, kind)
+            if not lines:
+                continue
+            text = f"{_HOSTNAME}\n{_joined(lines)}"
+            expected = _expected_of(lines)
+            if expected is None:
+                _parse(text)
+                continue
+            said, which = expected
+            seen.add(which)
+            assert str(_refusal(text)) == said, (path.name, kind)
+            job = run_plan_with_checked_names(
+                get_codec("cisco_iosxr"), get_codec("juniper_junos"), text, port_rename_map={},
+            )
+            assert (job.status.value, job.error) == ("failed", f"parse failed: {said}"), (path.name, kind)
+    # Each stanza the parser reads is reached by some excerpt, and so is
+    # an excerpt that only the repeated opener tells: a walk that finds
+    # none passes the lines above.
+    assert seen == {"vrf <name>", "router static", "router bgp <number>", "username <name>", "repeated"}
+
+
+def test_a_formal_excerpt_is_refused() -> None:
+    """``show running-config formal router static`` (or ``vrf``, ``router
+    bgp``, ``username``) holds no ``interface`` line.  Read, it was
+    almost nothing -- no VRF, no route, no route distinguisher, a user
+    with no group -- in a job that said ``completed``."""
+    _check_excerpts_refused()
+
+
+def _check_ntp_servers_read() -> None:
+    """The ``ntp server`` lines of a capture's formal form, alone (as
+    one-line commands, with no ``ntp`` line), are read as the block they
+    stand for: the same servers, and the same rows for servers of
+    another VRF."""
+    found = 0
+    for path in CAPTURES:
+        servers = [line for line, _, _ in _excerpt(path, "ntp") if line.lower().startswith("ntp server ")]
+        if not servers:
+            continue
+        found += 1
+        printed = _parse(_read(path))
+        tree = _parse(_HOSTNAME + "\n" + "\n".join(servers) + "\n")
+        assert tree.ntp_servers == printed.ntp_servers != [], path.name
+        assert _server_rows(tree) == _server_rows(printed), path.name
+    assert found
+
+
+def _server_rows(tree: CanonicalIntent) -> list[str]:
+    return [row for row in tree.dropped_tier3_sections if row.lower().startswith("ntp") and "server" in row]
+
+
+def test_ntp_server_lines_on_one_line_are_read() -> None:
+    """``ntp server <address>`` in column 0 is a line other vendors print,
+    so it is read rather than refused: it states what the block states."""
+    _check_ntp_servers_read()
+
+
+#: Servers on one line, typed by hand, in the order they are read, with
+#: a block between them: one of another VRF, one of the default VRF.
+NTP_ONE_LINE = (
+    "hostname xr1\n"
+    "ntp server 192.0.2.1 prefer\n"
+    "ntp\n server 192.0.2.2\n!\n"
+    "ntp server vrf MGMT 192.0.2.3\n"
+    "ntp server vrf default 192.0.2.4\n"
+)
+
+
+def test_ntp_server_on_one_line_is_read_in_the_order_of_the_text() -> None:
+    tree = _parse(NTP_ONE_LINE)
+    assert tree.ntp_servers == ["192.0.2.1", "192.0.2.2", "192.0.2.4"]
+    rows = [row for row in tree.dropped_tier3_sections if row.startswith("ntp")]
+    assert len(rows) == 1 and "1" in rows[0], rows
+    # A line that is read is no row of what no reader takes.
+    assert not any("ntp server" in row and "192.0.2" in row for row in tree.dropped_tier3_sections)
 
 
 def _with_a_line_typed_in(line: str) -> tuple[str, int]:
@@ -802,6 +991,37 @@ def test_a_one_line_command_in_a_printed_text_is_refused(line: str) -> None:
 ])
 def test_a_header_the_router_prints_is_no_setting(header: str) -> None:
     _parse(f"{header}\n encapsulation dot1q 100\n!\n")
+
+
+@pytest.mark.parametrize(("line", "stanza"), [
+    ("vrf CUST description typed by hand", "vrf <name>"),
+    ("vrf CUST address-family ipv4 unicast import route-target 65000:1", "vrf <name>"),
+    ("router static address-family ipv4 unicast 0.0.0.0/0 192.0.2.1", "router static"),
+    ("router static vrf CUST address-family ipv4 unicast 10.0.0.0/8 192.0.2.1", "router static"),
+    ("router bgp 65000 vrf CUST rd 65000:1", "router bgp <number>"),
+    ("router bgp 65000 instance one vrf CUST rd 65000:1", "router bgp <number>"),
+    ("username ops group root-lr", "username <name>"),
+])
+def test_a_setting_on_another_stanzas_line_is_refused(line: str, stanza: str) -> None:
+    text, number = _with_a_line_typed_in(line)
+    error = _refusal(text)
+    assert str(error) == xr_parse.FORMAL_STANZA_MESSAGE.format(line=number, stanza=stanza)
+    fixed = set(_WORD.findall(xr_parse.FORMAL_STANZA_MESSAGE.format(line="", stanza=stanza)))
+    assert set(_WORD.findall(str(error))) - fixed == {str(number)}
+    assert error.snippet == ""
+
+
+@pytest.mark.parametrize("text", [
+    "vrf CUST\n description c\n address-family ipv4 unicast\n  import route-target\n   65000:1\n  !\n !\n!\n",
+    "router static\n address-family ipv4 unicast\n  0.0.0.0/0 192.0.2.1\n !\n vrf CUST\n"
+    "  address-family ipv4 unicast\n   10.0.0.0/8 192.0.2.1\n  !\n !\n!\n",
+    "router bgp 65000\n vrf CUST\n  rd 65000:1\n !\n!\n",
+    "router bgp 65000 instance one\n vrf CUST\n  rd 65000:1\n !\n!\n",
+    "username ops\n group root-lr\n secret 10 $6$fake$hash\n!\n",
+    "username ops secret 10 $6$fake$hash\n",
+])
+def test_a_stanza_line_the_router_prints_is_no_setting(text: str) -> None:
+    _parse(text)
 
 
 # ---------------------------------------------------------------------------
@@ -875,8 +1095,30 @@ def test_the_flat_check_fails_with_no_headers(monkeypatch: pytest.MonkeyPatch) -
 
 def test_the_formal_check_fails_with_no_formal_pattern(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(xr_parse, "_SETTING_ON_THE_HEADER_RE", _NEVER)
+    monkeypatch.setattr(xr_parse, "_SETTING_ON_A_STANZA_LINE", ())
     with pytest.raises((AssertionError, pytest.fail.Exception)):
         _check_formal(KITCHEN_SINK)
+
+
+def test_the_excerpt_check_fails_with_no_stanza_pattern(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The interface pattern alone does not reach an excerpt."""
+    monkeypatch.setattr(xr_parse, "_SETTING_ON_A_STANZA_LINE", ())
+    with pytest.raises((AssertionError, pytest.fail.Exception)):
+        _check_excerpts_refused()
+
+
+def test_the_excerpt_check_fails_when_a_repeated_opener_is_not_told(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Told as a text with no indentation, a formal excerpt sends the
+    operator after an indentation ``formal`` never prints."""
+    monkeypatch.setattr(xr_parse, "_repeated_with_more", lambda _lines, _number: False)
+    with pytest.raises((AssertionError, pytest.fail.Exception)):
+        _check_excerpts_refused()
+
+
+def test_the_ntp_check_fails_when_the_one_line_form_is_not_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(xr_parse, "_NTP_ONE_LINE_RE", _NEVER)
+    with pytest.raises(AssertionError):
+        _check_ntp_servers_read()
 
 
 def test_the_partial_and_corpus_checks_fail_when_indentation_is_not_asked(

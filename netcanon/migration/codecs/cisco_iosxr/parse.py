@@ -114,9 +114,16 @@ reader runs (:func:`_refuse_a_form_the_router_misplaces`):
   the form ``show running-config formal`` prints, by the shape Cisco
   shows it printing for class and policy maps, or a one-line command
   typed into a printed text.  Read as a header, it was a second record
-  of the interface with the setting lost.  The formal form is not read,
-  and a formal excerpt with no such ``interface`` line (``show
-  running-config formal router static``) is not recognised.
+  of the interface with the setting lost.  The formal form is not read.
+  So is a line in column 0 that states a setting on the line of another
+  stanza this parser reads (``vrf <name> address-family ...``,
+  ``router static address-family ...``, ``router bgp <number> vrf
+  ...``, ``username <name> group ...``): a formal EXCERPT (``show
+  running-config formal router static``) holds no ``interface`` line,
+  and was read as almost nothing, in a job that could say
+  ``completed``.  ``ntp server <address>`` in column 0 is read, as its
+  block's line is: other vendors print that line, and it states what
+  the block states.
 
 Deliberately NOT parsed (declared ``unsupported`` in the capability
 matrix — Tier-3): the SP-routing protocol blocks (``router bgp`` beyond
@@ -151,7 +158,7 @@ from ...canonical.intent import (
     CanonicalStaticRoute,
     CanonicalVlan,
 )
-from ...limits import ticked
+from ...limits import tick, ticked
 from .._helpers import (
     Tags,
     Uniques,
@@ -222,6 +229,16 @@ _NTP_BLOCK_RE = re.compile(
 #: The VRF is group 1 and the server group 2.
 _NTP_SERVER_LINE_RE = re.compile(
     r"^[ \t]+server[^\S\n]+(?:vrf[^\S\n]+(\S+)[^\S\n]+)?(\S+)",
+    re.IGNORECASE | re.MULTILINE,
+)
+#: The same server on one line in column 0, ``ntp server [vrf <name>]
+#: <address>``: the block's ``ntp`` and its ``server`` line, as ``show
+#: running-config formal`` prints them (or as a one-line command typed
+#: into the text).  It states what the block states, and is read as the
+#: block's line is (:func:`_parse_globals`).  Read as nothing, an excerpt
+#: in that form lost its servers in a job that could say ``completed``.
+_NTP_ONE_LINE_RE = re.compile(
+    r"^ntp[^\S\n]+server[^\S\n]+(?:vrf[^\S\n]+(\S+)[^\S\n]+)?(\S+)",
     re.IGNORECASE | re.MULTILINE,
 )
 #: The word IOS XR writes before the VRF a server is reached in, and
@@ -423,6 +440,37 @@ _SETTING_ON_THE_HEADER_RE = re.compile(
     r"(?![^ \t])",
     re.IGNORECASE,
 )
+#: The other stanzas this parser reads, each with a setting on its own
+#: line in column 0 -- the same form, as ``show running-config formal``
+#: prints an excerpt of them (``show running-config formal router
+#: static``), or a one-line command typed into the text.  Read as it
+#: stands, none of these lines is read: a VRF with its route targets, a
+#: static route, a VRF's route distinguisher and a user's group were left
+#: out of a tree whose job could say ``completed``.  The settings are the
+#: words a body line this parser reads begins with.  Each is the stanza's
+#: line as the message names it (words of the parser, never of the
+#: text) and the pattern of a line that carries a setting.  No committed
+#: config of any vendor holds such a line
+#: (``tests/unit/migration/test_cisco_iosxr_indentation.py``).
+#: ``ntp server`` is not here: IOS-XE, NX-OS, EOS, AOS-CX, AOS-S and OS10
+#: print that line in column 0, and it is read
+#: (:data:`_NTP_ONE_LINE_RE`).  ``username <name> secret|password`` is
+#: read as well (:data:`_USERNAME_INLINE_RE`).
+_SETTING_ON_A_STANZA_LINE: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("vrf <name>", re.compile(
+        r"^vrf[ \t]+\S+[ \t]+(?:description|address-family)(?![^ \t])", re.IGNORECASE,
+    )),
+    ("router static", re.compile(
+        r"^router[ \t]+static[ \t]+(?:address-family|vrf)(?![^ \t])", re.IGNORECASE,
+    )),
+    ("router bgp <number>", re.compile(
+        r"^router[ \t]+bgp[ \t]+\d\S*(?:[ \t]+instance[ \t]+\S+)?[ \t]+vrf(?![^ \t])",
+        re.IGNORECASE,
+    )),
+    ("username <name>", re.compile(
+        r"^username[ \t]+\S+[ \t]+group(?![^ \t])", re.IGNORECASE,
+    )),
+)
 
 # ── A banner is text ──
 #: A line in column 0 that opens a banner: ``banner`` and one of the six
@@ -521,6 +569,40 @@ FORMAL_LINE_MESSAGE = (
     "without `formal`; if the line was typed into the text, write the "
     "setting on a line of its own under the interface."
 )
+#: Said of a line that opens a stanza of this parser and is then
+#: written again on the next line with a setting after it: the formal
+#: form, which prints a stanza's opening line alone and then once more
+#: before each setting.  Read by indentation, every such line is a line
+#: of the top level, or a stanza with no body (a ``router bgp <number>
+#: ...`` line opens one, whatever follows the number), and every
+#: setting is lost; :data:`FLAT_TEXT_MESSAGE` would send the operator
+#: after an indentation that ``formal`` never prints.  It quotes nothing
+#: of the text.
+FORMAL_REPEAT_MESSAGE = (
+    "cisco_iosxr: line {line} opens a stanza, and the line after it is "
+    "that line again with a setting after it.  That is the form `show "
+    "running-config formal` prints, a whole configuration or an excerpt "
+    "of one, and this parser reads the form `show running-config` "
+    "prints, where the line that opens a stanza stands alone and each "
+    "setting is a line of its own, indented under it: read as it is, "
+    "every setting would be lost.  Paste the output of `show "
+    "running-config` without `formal`."
+)
+#: Said of a setting written on the line of another stanza this parser
+#: reads (:data:`_SETTING_ON_A_STANZA_LINE`).  ``{stanza}`` is the
+#: parser's own name for the stanza's line; nothing of the text is
+#: quoted.
+FORMAL_STANZA_MESSAGE = (
+    "cisco_iosxr: line {line} states a setting on the line that opens a "
+    "`{stanza}` stanza.  That is the form `show running-config formal` "
+    "prints, a whole configuration or an excerpt of one (or a one-line "
+    "command typed into the text), and this parser reads the form `show "
+    "running-config` prints, where `{stanza}` stands alone on its line and "
+    "each setting is a line of its own, indented under it: read as it is, "
+    "the setting would be lost.  Paste the output of `show running-config` "
+    "without `formal`; if the line was typed into the text, write the "
+    "setting on a line of its own under the stanza's line."
+)
 #: Said of a banner that is still open at the end of the text.  It
 #: quotes nothing of the text, and names no delimiter: the delimiter is
 #: the operator's.
@@ -565,9 +647,11 @@ def _refuse_a_form_the_router_misplaces(raw: str) -> None:
     Two shapes:
 
     * a line in column 0 that states an interface's setting on the
-      ``interface`` line (:data:`_SETTING_ON_THE_HEADER_RE`), anywhere in
-      the text: the ``show running-config formal`` form, or a one-line
-      command typed into a printed text;
+      ``interface`` line (:data:`_SETTING_ON_THE_HEADER_RE`), or a
+      setting on the line of another stanza this parser reads
+      (:data:`_SETTING_ON_A_STANZA_LINE`), anywhere in the text: the
+      ``show running-config formal`` form, whole or an excerpt, or a
+      one-line command typed into a printed text;
     * a text in which no line but a comment is indented, and a stanza
       this parser reads (:data:`_STANZA_HEADERS`) is followed by a line
       that is no header of one, no ``!``, no ``exit`` and no ``end``:
@@ -581,9 +665,14 @@ def _refuse_a_form_the_router_misplaces(raw: str) -> None:
       text with SOME lines dedented is not this shape: the router reads
       it by its indentation, and so does this parser.
 
-    The first formal line is named before a flat stanza.  Each message
-    gives a line number (counted as ``str.splitlines`` counts) and
-    quotes nothing of the text.
+    The first formal line is named first.  Then a line that opens a
+    stanza (:data:`_STANZA_HEADERS`) and is written again on the next
+    line with a setting after it, which is the formal form too
+    (:data:`FORMAL_REPEAT_MESSAGE`): an excerpt of it that holds no line
+    one of the patterns above knows (``show running-config formal router
+    bgp``, with no VRF) is refused with the advice that fits it.  Then a
+    flat stanza.  Each message gives a line number (counted as
+    ``str.splitlines`` counts) and quotes nothing of the text.
 
     Raises:
         ParseError: For either shape.
@@ -594,14 +683,53 @@ def _refuse_a_form_the_router_misplaces(raw: str) -> None:
                 FORMAL_LINE_MESSAGE.format(line=number),
                 path=f"line {number}", snippet="",
             )
+        for stanza, pattern in _SETTING_ON_A_STANZA_LINE:
+            if pattern.match(line):
+                raise ParseError(
+                    FORMAL_STANZA_MESSAGE.format(line=number, stanza=stanza),
+                    path=f"line {number}", snippet="",
+                )
     # The module's tuple, read at the call: a test that changes it
     # changes what is asked.
+    lines = raw.splitlines()
+    for number, line in enumerate(ticked(lines), 1):
+        if any(header.match(line) for header in _STANZA_HEADERS) and _repeated_with_more(lines, number):
+            raise ParseError(
+                FORMAL_REPEAT_MESSAGE.format(line=number),
+                path=f"line {number}", snippet="",
+            )
     flat_at = first_flat_stanza(raw, _STANZA_HEADERS)
     if flat_at is not None:
         raise ParseError(
             FLAT_TEXT_MESSAGE.format(line=flat_at),
             path=f"line {flat_at}", snippet="",
         )
+
+
+def _repeated_with_more(lines: list[str], number: int) -> bool:
+    """Whether the line after line *number* of *lines* (blank lines and
+    ``!`` comments passed over) is line *number* again with more written
+    after it -- the formal form, which prints the line that opens a
+    stanza alone and then once more before each of its settings.  The
+    lines read run from one line to the next that is not blank, so a
+    pass over every line reads each line at most twice.
+
+    Args:
+        lines: The text's lines, as ``str.splitlines`` cuts them.
+        number: The number of a line that opens a stanza (from 1).
+    """
+    opener = lines[number - 1].rstrip()
+    # By index: a slice of the rest would copy it for every opener.
+    index = number
+    while index < len(lines):
+        tick()
+        line = lines[index]
+        text = line.strip()
+        if text and not text.startswith("!"):
+            rest = line[len(opener):]
+            return line.startswith(opener) and rest[:1] in (" ", "\t") and bool(rest.strip())
+        index += 1
+    return False
 
 
 def _openers(spans: list[list] | None = None) -> Callable[[str, int], Body | None]:
@@ -741,6 +869,7 @@ _TOP_LEVEL_READERS: tuple[Callable[[str], object], ...] = (
     _VRF_TOP_RE.match,
     _ROUTER_STATIC_RE.match,
     _NTP_HDR_RE.match,
+    _NTP_ONE_LINE_RE.match,
     _NAMESERVER_RE.match,
     _a_syslog_line,
 )
@@ -922,8 +1051,9 @@ def parse_intent(raw: str) -> CanonicalIntent:
         ParseError: If the input is empty or looks like XML / JSON
             rather than IOS-XR CLI text; if it has no indentation and a
             stanza's body stands at the left margin; or if a line in
-            column 0 states an interface's setting on the ``interface``
-            line (the ``show running-config formal`` form).  See
+            column 0 states a setting on the line of a stanza this
+            parser reads, ``interface`` or another (the ``show
+            running-config formal`` form).  See
             :func:`_refuse_a_form_the_router_misplaces`.  Or if a banner
             cannot be told from the configuration
             (:func:`without_banner_bodies`).
@@ -1065,15 +1195,27 @@ def _parse_globals(raw: str, intent: CanonicalIntent) -> None:
     elsewhere: dict[str, dict[tuple[str, str], None]] = {"ntp": {}, "syslog": {}}
     for m in _NAMESERVER_RE.finditer(raw):
         intent.dns_servers.append(m.group(1))
+    # Each server line, in the order of the text: ``server <ip>`` leaves
+    # inside the ``ntp`` block (the ``maxpoll`` / ``prefer`` tails and
+    # the ``source`` / ``update-calendar`` sibling lines, which carry no
+    # ``server`` keyword, are dropped), and ``ntp server <ip>`` on one
+    # line in column 0, which states the same.
+    servers: list[tuple[int, str | None, str]] = []
     for block in ticked(_NTP_BLOCK_RE.finditer(raw)):
-        # ``server <ip>`` leaves inside the ``ntp`` block; drop the
-        # ``maxpoll`` / ``prefer`` tails and the ``source`` / ``update-
-        # calendar`` sibling lines (no ``server`` keyword).
-        for server in ticked(_NTP_SERVER_LINE_RE.finditer(block.group(1))):
-            if server.group(1) not in (None, _DEFAULT_VRF):
-                elsewhere["ntp"][(server.group(1), server.group(2))] = None
-                continue
-            intent.ntp_servers.append(server.group(2))
+        start = block.start(1)
+        servers.extend(
+            (start + server.start(), server.group(1), server.group(2))
+            for server in ticked(_NTP_SERVER_LINE_RE.finditer(block.group(1)))
+        )
+    servers.extend(
+        (server.start(), server.group(1), server.group(2))
+        for server in ticked(_NTP_ONE_LINE_RE.finditer(raw))
+    )
+    for _, vrf, address in sorted(servers):
+        if vrf not in (None, _DEFAULT_VRF):
+            elsewhere["ntp"][(vrf, address)] = None
+            continue
+        intent.ntp_servers.append(address)
     seen_syslog = set(intent.syslog_servers)
     for m in _SYSLOG_LINE_RE.finditer(raw):
         # First IP-literal token on a ``logging`` line is the syslog host;

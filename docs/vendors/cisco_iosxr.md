@@ -392,13 +392,22 @@ a VRF, in jobs that said `completed`.  Detection still reads the text as it came
   states an interface's setting`): paste `show running-config`
   without `formal`.  A one-line command typed
   into a printed config is refused the same way; write the setting on
-  a line of its own under the interface.  A formal excerpt that holds
-  no such `interface` line (`show running-config formal router
-  static`, or formal output filtered by `| include`) is not
-  recognised: it is read as almost nothing, in a job that can say
-  `completed`.  ⚠️ Up to 0.7.7 each such line was a second record of
-  the interface, with its setting lost; translate a config made of
-  such lines again from `show running-config`.
+  a line of its own under the interface.  A formal excerpt holds no
+  such `interface` line (`show running-config formal router static`,
+  or formal output filtered by `| include`), and is refused by the
+  lines of the other stanzas the parser reads: a setting on the line
+  of a `vrf <name>`, `router static`, `router bgp <number>` (its
+  `vrf`) or `username <name>` (its `group`), the error naming the
+  stanza; or a line that opens a stanza and is then written again
+  with a setting after it, as the formal form prints each stanza.
+  `ntp server <address>` on one line is read, as the `ntp` block's
+  `server` line is: IOS-XE, NX-OS, EOS, AOS-CX, AOS-S and OS10 print
+  that line in column 0, and refusing it would refuse their configs.
+  ⚠️ Up to 0.7.7 each such `interface` line was a second record of
+  the interface, with its setting lost; and up to 0.8.1 a formal
+  excerpt was read as almost nothing, in a job that could say
+  `completed`.  Translate a config made of such lines again from
+  `show running-config`.
 - **A submode inside an interface does not end it.**  `ptp`, `lldp`
   and the like are closed by a `!` one level in; the interface's own
   lines after it are read, and a line indented under the submode is
@@ -459,7 +468,8 @@ a VRF, in jobs that said `completed`.  Detection still reads the text as it came
   migrate banner as a section (up to 0.7.7 it was an interface
   called `range` or `breakout`).
 - **An NTP or syslog server of a VRF other than `default` is left
-  out.**  `server vrf <name> <address>` in the `ntp` block and
+  out.**  `server vrf <name> <address>` in the `ntp` block (or `ntp
+  server vrf <name> <address>` on one line) and
   `logging <address> vrf <name>` reach the server in that VRF; `vrf
   default` is the global table, and such a server is read as
   before.  The tree has no form for a server's VRF: such a server is

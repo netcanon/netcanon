@@ -767,15 +767,15 @@ text").  The lossy / unsupported exceptions:
 
 Broad supported surface (Tier-1 + VRF + RT + per-interface VRF + LAG +
 local users + per-VRF static + dot1q sub-interfaces).  A text with no
-indentation, and the `show running-config formal` form of a whole
-config (a setting on its `interface` lines), are REFUSED in words
-rather than mis-parsed: a text with no indentation because IOS XR
-places a line by its indentation when it loads a file, the formal
+indentation, and the `show running-config formal` form, whole or an
+excerpt (a setting on the line of a stanza the parser reads, or a
+stanza's line written again with a setting after it), are REFUSED in
+words rather than mis-parsed: a text with no indentation because IOS
+XR places a line by its indentation when it loads a file, the formal
 form because the parser reads only the form `show running-config`
-prints.  A formal excerpt with no `interface` line is not recognised,
-and is read as almost nothing (see
-[`vendors/cisco_iosxr.md`](vendors/cisco_iosxr.md) § "Common
-gotchas").  A banner (`banner <type>`, `aaa banner login`) is text and
+prints.  `ntp server <address>` on one line is read, as other vendors
+print it (see [`vendors/cisco_iosxr.md`](vendors/cisco_iosxr.md) §
+"Common gotchas").  A banner (`banner <type>`, `aaa banner login`) is text and
 is not read as configuration: it ends at the next occurrence of the one
 character after its type, anywhere, and each kind is a row of the
 sections not translated with its count of lines.  One with no end, a

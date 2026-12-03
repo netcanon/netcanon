@@ -1574,6 +1574,22 @@ number and quote nothing of the text.
   `show running-config` without `formal`; if the line was typed in,
   write the setting on a line of its own, indented under its
   `interface` line.
+- **`cisco_iosxr: line <n> states a setting on the line that opens a
+  ...`** -- the same, for another stanza the parser reads: `vrf
+  <name> address-family ...`, `router static address-family ...`,
+  `router bgp <number> vrf ...` or `username <name> group ...` in
+  column 0.  The sentence names the stanza.  A formal excerpt (`show
+  running-config formal router static`, or formal output filtered by
+  `| include`) is refused here, as a whole formal config is.  Paste
+  `show running-config` (with the same stanza after it, if you want
+  the excerpt) without `formal`.
+- **`cisco_iosxr: line <n> opens a stanza, and the line after it is
+  that line again ...`** -- the formal form, which prints the line
+  that opens a stanza alone and then once more before each setting
+  (`router bgp 65000`, then `router bgp 65000 neighbor ...`).  Paste
+  `show running-config` without `formal`.  `ntp server <address>` on
+  a line of its own is not refused: other vendors print that line,
+  and it is read as the `ntp` block's own `server` line.
 
 See [`vendors/cisco_iosxr.md`](vendors/cisco_iosxr.md) § "Common
 gotchas".
