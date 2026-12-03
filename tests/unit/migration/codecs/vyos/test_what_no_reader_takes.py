@@ -307,9 +307,11 @@ def _by_hand(text: str) -> tuple[list[str], list[int]]:
                 kind = "known"
             else:
                 kind = "unknown"
-        elif depth == 1 and kind == "known":
-            if (root, word) not in READ and _cut(word) not in DETECTORS_FURTHER_IN:
-                unread[f"{root} {word}" if _A_WORD.fullmatch(word) else root] = None
+        elif (
+            depth == 1 and kind == "known"
+            and (root, word) not in READ and _cut(word) not in DETECTORS_FURTHER_IN
+        ):
+            unread[f"{root} {word}" if _A_WORD.fullmatch(word) else root] = None
         if kind == "unknown":
             nowhere.append(number)
         if opens and not once:
