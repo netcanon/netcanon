@@ -231,7 +231,7 @@ def test_populates_every_expected_canonical_field(raw_xml: str) -> None:
     assert intent.snmp.trap_community == "kitchensink-ro"
     assert intent.snmp.location == "Synthetic Lab Rack 7"
     assert intent.snmp.contact == "noc@example.net"
-    assert intent.snmp.trap_hosts == ["10.0.0.250", "10.0.0.251"]
+    assert [h.address for h in intent.snmp.trap_hosts] == ["10.0.0.250", "10.0.0.251"]
     # SNMPv3 is intentionally absent — config.xml doesn't store it.
     assert intent.snmp.v3_users == []
 

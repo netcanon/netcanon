@@ -57,7 +57,12 @@ from ..._user_secrets import (
     is_migratable,
 )
 from ...canonical.intent import CanonicalIntent, CanonicalInterface
-from .._helpers import one_mtu_written, vlan_carriers
+from .._helpers import (
+    ONE_TRAP_COMMUNITY_OPNSENSE,
+    another_trap_community_why,
+    one_mtu_written,
+    vlan_carriers,
+)
 from ..base import RenderError
 from .dhcp_pools import render_pools
 from .port_names import classify_port_name
@@ -490,8 +495,21 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
             ET.SubElement(snmpd, "syslocation").text = intent.snmp.location
         if intent.snmp.contact:
             ET.SubElement(snmpd, "syscontact").text = intent.snmp.contact
+        # A trap host is written beside the one community the element
+        # holds; a host the source sends another is a review comment.
+        first = intent.snmp.trap_community
         for host in intent.snmp.trap_hosts:
-            ET.SubElement(snmpd, "traphost").text = host
+            community = intent.snmp.community_of(host)
+            if community and community != first:
+                place = f"snmpd traphost {host.address}"
+                snmpd.append(ET.Comment(" review: " + review(
+                    f"{place}: " + another_trap_community_why(
+                        ONE_TRAP_COMMUNITY_OPNSENSE,
+                    ),
+                    place,
+                ) + " "))
+                continue
+            ET.SubElement(snmpd, "traphost").text = host.address
 
     # <virtualip> block — emit CARP VIPs from CanonicalVRRPGroup.
     # OPNsense's <virtualip> hosts CARP (and historical pure-VRRP)

@@ -51,6 +51,7 @@ from ...canonical.intent import (
     CanonicalLocalUser,
     CanonicalRADIUSServer,
     CanonicalSNMP,
+    CanonicalSNMPTrapHost,
     CanonicalStaticRoute,
     CanonicalVlan,
     CanonicalVRRPGroup,
@@ -1657,7 +1658,15 @@ def _parse_snmp_root(lines: list[str], intent: CanonicalIntent) -> None:
     Sets global SNMP agent properties (contact + location).  The
     community strings live under ``/snmp community`` and are handled
     by :func:`_parse_snmp_community`.
+
+    ``trap-target`` lists the trap hosts, and ``trap-community`` names
+    the community record every one of them is sent its traps with
+    (MikroTik, SNMP): each host is given it.  Under ``trap-version=3``
+    that record is an SNMPv3 user, not a community, and the hosts are
+    given none (each is then sent the first community, as before).
     """
+    trap_community = ""
+    version_3 = False
     for line in ticked(lines):
         if not line.startswith("set"):
             continue
@@ -1672,7 +1681,16 @@ def _parse_snmp_root(lines: list[str], intent: CanonicalIntent) -> None:
             for host in kv["trap-target"].split(","):
                 h = host.strip()
                 if h:
-                    intent.snmp.trap_hosts.append(h)
+                    intent.snmp.trap_hosts.append(
+                        CanonicalSNMPTrapHost(address=h),
+                    )
+        if "trap-community" in kv:
+            trap_community = kv["trap-community"]
+        if "trap-version" in kv:
+            version_3 = kv["trap-version"].strip() == "3"
+    if trap_community and not version_3 and intent.snmp is not None:
+        for host in ticked(intent.snmp.trap_hosts):
+            host.community = trap_community
 
 
 def _parse_radius(

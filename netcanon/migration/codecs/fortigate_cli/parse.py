@@ -96,6 +96,7 @@ from ...canonical.intent import (
     CanonicalLocalUser,
     CanonicalRADIUSServer,
     CanonicalSNMP,
+    CanonicalSNMPTrapHost,
     CanonicalStaticRoute,
     CanonicalVlan,
     CanonicalVRRPGroup,
@@ -1241,7 +1242,10 @@ def _apply_snmp_community(
                 # as a single quoted string — shlex keeps it together.
                 # Split on whitespace to pull out just the IP.
                 first_token = ip_tokens[0].split()[0]
-                intent.snmp.trap_hosts.append(first_token)
+                # The host is sent its traps with the record's name.
+                intent.snmp.trap_hosts.append(CanonicalSNMPTrapHost(
+                    address=first_token, community=name[0],
+                ))
     if intent.snmp is not None:
         seen = {c.community for c in intent.snmp.communities}
         intent.snmp.communities.extend(

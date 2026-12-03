@@ -70,8 +70,11 @@ translatable with caveats:
 - SNMP v2c (communities / location / contact / trap host) and v3 USM
   users.  A community is `ro` or `rw`, as OS10 requires; a line
   that states neither, or names an ACL, is left out, with a row.
-  A trap host is written with the first community the tree holds; with
-  none, it is a `review:` line.  Up to 0.7.7 such a host was
+  A trap host is read with the community its host line names, and
+  written with the community its source sends it (the tree's first,
+  where the source names none for it), one the device does not
+  state included; with none, it is a `review:` line.  Up to 0.8.1
+  every host was written with the tree's first community.  Up to 0.7.7 such a host was
   written `public` under a review line, and a `traps version 3 ...
   <user>` host was read as a v2c host -- from OS10 to OS10 it came
   back as `traps version 2c public`; it is now a row, and no trap

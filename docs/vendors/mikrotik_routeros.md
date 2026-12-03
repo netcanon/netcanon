@@ -118,7 +118,16 @@ export's hostname and users were in no output.
   Every v1/v2c community is read, `write-access=yes` as
   read-write; one with `addresses` narrower than every host,
   `read-access=no` or a `security` level is left out, with a row,
-  and so is one with `disabled=yes`, which is not in force.
+  and so is one with `disabled=yes`, which is not in force.  The
+  `trap-target` hosts are read with the community `trap-community`
+  names (under `trap-version=3` it names a v3 user, and the hosts
+  are sent the tree's first community).  As a target, RouterOS
+  sends every trap host one community: the first host's, named by
+  `trap-community` where it is not the default record; a host sent
+  another is
+  a `review:` line, and so is a host sent a community the tree does
+  not hold, since a record made for it would answer queries.  Up to
+  0.8.1 `trap-community` was not read or written.
 - RADIUS — `/radius`
 - Local users — `/user`.  An export prints no passwords, so as a
   source every user of an export is a `review:` line on every target,

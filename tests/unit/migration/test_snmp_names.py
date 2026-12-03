@@ -128,7 +128,7 @@ class TestSimpleRename:
         assert _strings(intent) == ["monitoring-ro"]
         assert intent.snmp.location == "Building 2"
         assert intent.snmp.contact == "netops@example.com"
-        assert intent.snmp.trap_hosts == ["10.0.0.5", "10.0.0.6"]
+        assert [h.address for h in intent.snmp.trap_hosts] == ["10.0.0.5", "10.0.0.6"]
 
     def test_rename_to_same_value_is_noop(self):
         intent = _tree_with_snmp("public")
@@ -258,7 +258,7 @@ class TestClear:
         assert intent.snmp.communities == []
         assert intent.snmp.location == "HQ"
         assert intent.snmp.contact == "ops@example.com"
-        assert intent.snmp.trap_hosts == ["10.1.1.1"]
+        assert [h.address for h in intent.snmp.trap_hosts] == ["10.1.1.1"]
 
     def test_dropping_the_trap_community_says_the_hosts_move(self):
         """A trap host is sent its traps with the first community: drop

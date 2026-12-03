@@ -575,10 +575,12 @@ per_field_expectation:
   snmp.trap_hosts:
     disposition: good
     note: >
-      FortiOS's nested ``config hosts / edit N / set ip "X MASK"``
-      under ``config system snmp community`` flattens (mask dropped)
-      to canonical ``trap_hosts: list[str]``; Junos render emits
-      one ``set snmp trap-group <name> targets X`` per address.
+      FortiOS's nested ``config hosts / edit N / set ip "X MASK"`` under
+      ``config system snmp community`` flattens (mask dropped) to canonical
+      ``trap_hosts``, each host with the community whose record lists it;
+      Junos render emits one ``set snmp trap-group <community> targets X``
+      per address, the group named by that community — a Junos trap group's
+      name is the community its targets' traps are sent with.
     references: [fortios-snmp-cli, junos-snmp-overview]
 
   snmp.v3_users:

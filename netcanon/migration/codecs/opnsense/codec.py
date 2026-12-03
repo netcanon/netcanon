@@ -495,6 +495,22 @@ class OPNsenseCodec(CodecBase):
         ],
         unsupported=[
             UnsupportedPath(
+                path="/snmp/trap-host/community",
+                reason=(
+                    "The snmpd element holds one community, its read community: a "
+                    "trap host the source sends another community is a `review:` "
+                    "comment, not written."
+                ),
+            ),
+            UnsupportedPath(
+                path="/snmp/trap-host/trap-only-community",
+                reason=(
+                    "The snmpd element holds one community, its read community: a "
+                    "trap host the source sends another community is a `review:` "
+                    "comment, not written."
+                ),
+            ),
+            UnsupportedPath(
                 path="/interfaces/interface/dot1q-native",
                 reason=(
                     "Which routed sub-interface takes the untagged frames of "

@@ -287,6 +287,16 @@ class MikroTikRouterOSCodec(CodecBase):
         ],
         lossy=[
             LossyPath(
+                path="/snmp/trap-host/community",
+                reason=(
+                    "RouterOS sends every trap host the one community its "
+                    "`trap-community` names: hosts the source sends other "
+                    "communities are written only where they share one (the first "
+                    "host's), and each other host is a `review:` comment line."
+                ),
+                severity="warn",
+            ),
+            LossyPath(
                 path="/local-users/user/role",
                 reason=(
                     "A local user's role is a name of the platform that defines"
@@ -517,6 +527,15 @@ class MikroTikRouterOSCodec(CodecBase):
             ),
         ],
         unsupported=[
+            UnsupportedPath(
+                path="/snmp/trap-host/trap-only-community",
+                reason=(
+                    "A trap host whose community is none of the device's: RouterOS "
+                    "sends its traps with a community record (`trap-community`), "
+                    "which answers queries, so the host is a `review:` comment line "
+                    "and is not written."
+                ),
+            ),
             UnsupportedPath(
                 path="/interfaces/interface/dot1q-native",
                 reason=(

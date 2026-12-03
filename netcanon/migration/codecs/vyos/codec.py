@@ -279,6 +279,8 @@ class VyOSCodec(CodecBase):
             # ``trap-target <address> { community <c> }``, sent the first
             # community; one VyOS cannot take is a comment (render.py).
             "/snmp/trap-host",
+            "/snmp/trap-host/community",
+            "/snmp/trap-host/trap-only-community",
             "/snmp/v3-user",
             # ── Phase 3: VRF routing-instances (`vrf name <X>`) + the
             # per-interface binding (`interfaces ethernet ethN { vrf X }`).

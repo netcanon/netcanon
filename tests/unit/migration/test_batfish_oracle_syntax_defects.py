@@ -140,7 +140,7 @@ class TestTrapHostNeedsACommunity:
         tree = _tree("secure")
         back = codec.parse(codec.render(tree))
         assert back.snmp is not None
-        assert sorted(back.snmp.trap_hosts) == ["10.1.1.1", "10.1.1.2"], (
+        assert sorted(h.address for h in back.snmp.trap_hosts) == ["10.1.1.1", "10.1.1.2"], (
             f"{target}: trap hosts lost on re-parse: {back.snmp.trap_hosts}"
         )
 

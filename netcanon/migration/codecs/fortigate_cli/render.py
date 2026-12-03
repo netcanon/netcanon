@@ -87,7 +87,13 @@ from ...canonical.intent import (
     CanonicalVlan,
 )
 from ...canonical.transforms import is_every_vlan
-from .._helpers import no_trap_community, one_mtu_written, vlan_carriers
+from .._helpers import (
+    TRAP_ONLY_RECORD,
+    no_trap_community,
+    one_mtu_written,
+    trap_only_community,
+    vlan_carriers,
+)
 from ..base import RenderError
 from .dhcp_pools import render_pools
 from .parse import (
@@ -1315,13 +1321,33 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # default), so a ``public`` record made up for them is a read
         # credential the source never had (`no_trap_community`).
         #
-        # Each community is a record of its own, the trap hosts under
-        # the first.  FortiOS SNMP is read-only, so a community the source
-        # let write is written read-only, with a comment line.
-        if not tree.snmp.communities:
-            for host in tree.snmp.trap_hosts:
-                out.append(no_trap_community("#", f"snmp trap host {host}"))
-        else:
+        # Each community is a record of its own, and each trap host is
+        # under the record of its own community (the first, where the
+        # source names none for it).  A host whose community is no
+        # record's is a review line too: a record made for it would
+        # answer queries with a string the source only sent
+        # (`trap_only_community`).  FortiOS SNMP is read-only, so a
+        # community the source let write is written read-only, with a
+        # comment line.
+        record_of: dict[str, int] = {}
+        for number, c in enumerate(tree.snmp.communities, start=1):
+            record_of.setdefault(c.community, number)
+        hosts_of: dict[int, list[str]] = {}
+        for host in tree.snmp.trap_hosts:
+            community = tree.snmp.community_of(host)
+            if not community:
+                out.append(no_trap_community(
+                    "#", f"snmp trap host {host.address}",
+                ))
+            elif community not in record_of:
+                out.append(trap_only_community(
+                    "#", f"snmp trap host {host.address}", TRAP_ONLY_RECORD,
+                ))
+            else:
+                hosts_of.setdefault(record_of[community], []).append(
+                    host.address,
+                )
+        if tree.snmp.communities:
             out.append("config system snmp community")
             for number, c in enumerate(tree.snmp.communities, start=1):
                 out.append(f"    edit {number}")
@@ -1333,9 +1359,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                         "read-only",
                         f"snmp community {number}",
                     ))
-                if number == 1 and tree.snmp.trap_hosts:
+                if hosts_of.get(number):
                     out.append("        config hosts")
-                    for idx, host in enumerate(tree.snmp.trap_hosts, start=1):
+                    for idx, host in enumerate(hosts_of[number], start=1):
                         out.append(f"            edit {idx}")
                         out.append(f'                set ip "{host} 255.255.255.255"')
                         out.append("            next")

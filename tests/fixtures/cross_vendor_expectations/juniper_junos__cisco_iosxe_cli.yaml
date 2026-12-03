@@ -570,12 +570,18 @@ per_field_expectation:
     references: [junos-snmp-overview, cisco-snmp-cg]
 
   snmp.trap_hosts:
-    disposition: good
-    note: >
-      Junos's ``set snmp trap-group <name> targets X`` (multiple
-      targets per named group) flattens to canonical
-      ``trap_hosts: list[str]``; Cisco renders one
-      ``snmp-server host X`` per target.
+    disposition: lossy
+    reason: >
+      Measured on the one cell that sets trap targets.  A Junos trap group's
+      name is the community its targets' traps are sent with, and the 2
+      targets of `kitchen_sink.set` are in a group whose name is none of the
+      device's `set snmp community` entries.  IOS inserts a host line's
+      community that is no `snmp-server community` as a community of its
+      own, which any host could query with (cisco_iosxe_cli declares
+      `/snmp/trap-host/trap-only-community` lossy): each target is a
+      `review:` comment line, not a host.  A target in a group named by one
+      of the device's communities is an `snmp-server host X version 2c
+      <community>` line; the group's categories drop.
     references: [junos-snmp-overview, cisco-snmp-cg]
 
   snmp.v3_users:

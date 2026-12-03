@@ -685,7 +685,7 @@ class TestPhase2bSNMPUsers:
         assert tree.snmp.trap_community == "public-ro"
         assert tree.snmp.location == "DC1-RackB"
         assert tree.snmp.contact == "netops@example.net"
-        assert tree.snmp.trap_hosts == ["192.0.2.50"]
+        assert [h.address for h in tree.snmp.trap_hosts] == ["192.0.2.50"]
 
     def test_snmp_v3_authpriv_user(self, tree):
         admin = next(u for u in tree.snmp.v3_users if u.name == "admin")

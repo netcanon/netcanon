@@ -562,6 +562,20 @@ class ArubaAOSCXCodec(CodecBase):
         ],
         unsupported=[
             UnsupportedPath(
+                path="/snmp/trap-host/community",
+                reason=(
+                    "No trap host is written (see /snmp/trap-host), so neither is "
+                    "the community it is sent."
+                ),
+            ),
+            UnsupportedPath(
+                path="/snmp/trap-host/trap-only-community",
+                reason=(
+                    "No trap host is written (see /snmp/trap-host), so neither is "
+                    "the community it is sent."
+                ),
+            ),
+            UnsupportedPath(
                 path="/interfaces/interface/address-beside-sub-interfaces",
                 reason=(
                     "HPE's sub-interface guide for AOS-CX says an L3 "

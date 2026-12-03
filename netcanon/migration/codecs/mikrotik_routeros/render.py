@@ -71,7 +71,14 @@ from ..._usm_keys import user_usm_is_migratable, user_usm_kind
 from ..._vlan_labels import vlan_labels
 from ...canonical.intent import CanonicalIntent, CanonicalVlan
 from ...canonical.transforms import is_every_vlan
-from .._helpers import one_mtu_written, same_vendor_version
+from .._helpers import (
+    ONE_TRAP_COMMUNITY_ROUTEROS,
+    TRAP_ONLY_ROUTEROS,
+    another_trap_community_said,
+    one_mtu_written,
+    same_vendor_version,
+    trap_only_community,
+)
 from ..base import RenderError
 from .dhcp_pools import render_pools
 from .parse import (
@@ -932,15 +939,46 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         or tree.snmp.contact or tree.snmp.trap_hosts
         or tree.snmp.v3_users
     ):
+        # RouterOS sends every trap host ONE community, the record
+        # ``trap-community`` names (MikroTik, SNMP).  It is the
+        # community of the first host, where that is one of the tree's
+        # communities, else the tree's first; a host sent another is a
+        # review line.  And a record answers queries, so a host whose
+        # community is none of the tree's is a review line as well
+        # (`trap_only_community`).  The tree's first community is the
+        # default record, renamed, which is what RouterOS sends by
+        # default; any other is named after the record is made.
+        sent = ""
+        if tree.snmp.trap_hosts:
+            sent = tree.snmp.community_of(tree.snmp.trap_hosts[0])
+            if sent and not tree.snmp.is_a_read_community(sent):
+                sent = tree.snmp.trap_community
+        targets: list[str] = []
+        held: list[str] = []
+        for host in tree.snmp.trap_hosts:
+            community = tree.snmp.community_of(host)
+            if community == sent or not community:
+                targets.append(host.address)
+            elif not tree.snmp.is_a_read_community(community):
+                held.append(trap_only_community(
+                    "#", f"/snmp trap-target {host.address}",
+                    TRAP_ONLY_ROUTEROS,
+                ))
+            else:
+                held.append("# " + another_trap_community_said(
+                    f"/snmp trap-target {host.address}",
+                    ONE_TRAP_COMMUNITY_ROUTEROS,
+                ))
+        lines.extend(held)
         lines.append("/snmp")
         parts = ["set", "enabled=yes"]
         if tree.snmp.contact:
             parts.append(f'contact="{_escape(tree.snmp.contact)}"')
         if tree.snmp.location:
             parts.append(f'location="{_escape(tree.snmp.location)}"')
-        if tree.snmp.trap_hosts:
+        if targets:
             parts.append(
-                f'trap-target={_quote_if_needed(",".join(tree.snmp.trap_hosts))}'
+                f'trap-target={_quote_if_needed(",".join(targets))}'
             )
         lines.append(" ".join(parts))
         lines.append("")
@@ -1017,6 +1055,12 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                             f'"{_escape(u.priv_passphrase)}"'
                         )
                 lines.append(" ".join(add_parts))
+            lines.append("")
+        # The record the trap hosts are sent, named once it is made
+        # (it is one of the communities added above).
+        if sent and sent != tree.snmp.trap_community:
+            lines.append("/snmp")
+            lines.append(f"set trap-community={_quote_if_needed(sent)}")
             lines.append("")
 
     # ----- /radius (Tier 2 RADIUS) -----

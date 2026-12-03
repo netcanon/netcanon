@@ -22,7 +22,8 @@ Why community-only:
   * **Trap-host rename is a list-surface problem** (N trap hosts).
     Deferred to a follow-up commit — the orchestrator API + pane UI
     can grow a parallel ``trap_host_rename_map`` field in the same
-    shape as the local-user rename map.
+    shape as the local-user rename map.  A host's own community is
+    the community's string, and moves with a community rename.
 
 Rename-map shape (``dict[str, str | None]``):
 
@@ -119,9 +120,11 @@ def translate_snmp_community(
       applied to a field the source didn't define".
     * An entry whose source names no community of the tree — the
       rename is a no-op for it, and a warning says so.
-    * The first community dropped while trap hosts remain — the hosts
-      are sent their traps with the first community, so they now go
-      with the next one, and a warning says so.
+    * A trap host that names a community of its own goes with it: a
+      rename moves the host's string too.  A community dropped while
+      trap hosts are sent it (the first is sent to every host that
+      names none) — those hosts now go with the first community left,
+      and a warning says so.
 
     Args:
         intent: Canonical tree to mutate in-place.
@@ -252,14 +255,31 @@ def translate_snmp_community(
         result.applied[c.community] = tgt
         renamed.append(c.model_copy(update={"community": tgt}))
     intent.snmp.communities = renamed
-    if (
-        first is not None and active.get(first, first) is None
-        and intent.snmp.trap_hosts and renamed
+    # A trap host that names a community of its own names it by its
+    # string: a rename moves it with the community, and a host whose
+    # community was left out names none, and is sent the first that is
+    # left, as a host that names none is.  A community the device does
+    # not have (one a host is only sent) is no entry's to rename.
+    moved = False
+    for host in intent.snmp.trap_hosts:
+        if host.community in active:
+            target = active[host.community]
+            if target is None:
+                host.community = ""
+                moved = True
+            else:
+                host.community = target
+    first_dropped = first is not None and active.get(first, first) is None
+    if renamed and (
+        moved or (
+            first_dropped
+            and any(not host.community for host in intent.snmp.trap_hosts)
+        )
     ):
         result.warnings.append(
-            "snmp_community_rename: the community dropped was the one the "
+            "snmp_community_rename: a community dropped was one the "
             "trap hosts are sent their traps with; they are now sent them "
-            "with the next community"
+            "with the first community left"
         )
 
     logger.debug(

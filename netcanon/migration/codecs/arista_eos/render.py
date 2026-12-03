@@ -310,8 +310,6 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             else:
                 access = "rw" if c.read_write else "ro"
                 out.append(f"snmp-server community {c.community} {access}")
-        trap_community = tree.snmp.trap_community
-        community_splits = splits(trap_community)
         if tree.snmp.location:
             out.append(f"snmp-server location {tree.snmp.location}")
         if tree.snmp.contact:
@@ -321,17 +319,21 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # the community the source populated.  Where the tree holds no
         # community the host is a comment line: a community is a
         # credential, and none is invented (`no_trap_community`).
+        # Each host is sent its own community.
         for host in tree.snmp.trap_hosts:
-            if community_splits:
-                out.append(
-                    "! " + left_out(f"snmp-server host {host}", "Arista EOS")
-                )
+            community = tree.snmp.community_of(host)
+            if splits(community):
+                out.append("! " + left_out(
+                    f"snmp-server host {host.address}", "Arista EOS",
+                ))
                 continue
-            if not trap_community:
-                out.append(no_trap_community("!", f"snmp-server host {host}"))
+            if not community:
+                out.append(no_trap_community(
+                    "!", f"snmp-server host {host.address}",
+                ))
                 continue
             out.append(
-                f"snmp-server host {host} version 2c {trap_community}"
+                f"snmp-server host {host.address} version 2c {community}"
             )
         # SNMPv3 users.  ``aes128`` canonical → ``aes`` on EOS wire
         # (Arista accepts both but the bare form is the

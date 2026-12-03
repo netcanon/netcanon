@@ -505,6 +505,20 @@ tests use these exclusively — never CSS classes or element structure.  See
   to finish (`no_trap_community`), never a default, and least of
   all the word every scanner tries first.  Guarded by
   `tests/unit/migration/test_a_trap_host_has_no_invented_community.py`.
+  (6) A credential the source states for ONE thing is not given to
+  another, and a secret that is only SENT is not made one the device
+  ANSWERS with.  The tree held a trap host as an address, so every
+  target sent every host the device's first community -- a host the
+  source sent its own, or a Junos group's hosts whose name is their
+  community, were sent a string the source never sent them, in jobs
+  that said `completed`.  A host now holds its community; a target
+  that has one community for every host, or one for an address,
+  says the host it cannot send its own; and on a target whose host
+  line or record makes the community one it answers queries with
+  (IOS's `snmp-server host`, a FortiOS record, RouterOS's
+  `trap-community`), a community the device does not state is a
+  `review:` line, not a new way in.  Guarded by
+  `tests/unit/migration/test_a_trap_host_keeps_its_community.py`.
 - **Never** write a local user's role from another platform's config.
   A role is a NAME the target looks up among the roles it has, and
   another platform's name is one the target does not ship, or ships

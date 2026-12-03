@@ -471,17 +471,21 @@ per_field_expectation:
     reason: >
       Measured on the 2 cells that carry trap destinations.  On
       `kitchen_sink.txt` both arrive: each is a `trap-target <address> {
-      community <c> }` node under `service snmp`, sent the tree's first
-      community, and the vyos parser reads it back by its address.  On
-      `batfish_cisco_snmp.txt` none does: every community it states is
-      restricted to an ACL and so left out, the tree has no community to
-      send, and VyOS refuses a trap target with none at commit — so each
-      of the 5 hosts is a `/* review */` comment naming it, and no
+      community <c> }` node under `service snmp`, sent the community its
+      `snmp-server host` line names, and the vyos parser reads it back by
+      its address.  On `batfish_cisco_snmp.txt` one of 5 does.  Its 5 host
+      lines name one address: 3 name a community (two different ones) and 2
+      name none (a VRF or a port stands where the community goes), and every
+      community it states is restricted to an ACL and so left out, so the
+      tree has none to send those 2.  VyOS refuses a trap target with no
+      community at commit, and a trap target holds one community: the
+      address is written once, with the first host's community, and the
+      hosts it cannot hold are `/* review */` comments naming the address,
+      one for each community left out and one for the hosts with none; no
       community is invented.  Both matrices declare `/snmp/trap-host`
-      supported.  A host's own community is not carried (the tree holds
-      one community for every host).  Up to 0.8.1 no trap target was
-      written onto VyOS at all.  Re-enter each commented host on the
-      target with the community it should be sent.
+      supported.  Up to 0.8.1 no trap target was written onto VyOS at all.
+      Re-enter each commented host on the target with the community it
+      should be sent.
     references: [iosxecli-vyos-surface]
 
   "snmp.v3_users":

@@ -210,9 +210,14 @@ firewall translation is your primary need, see
   record's hosts are read as trap hosts; that FortiOS answers a
   community's queries only from its hosts is not carried, so on
   another platform the community answers any host (a known
-  limitation).  A trap host is a host of the community record the
-  tree's first community makes; with no community,
-  each host is a `review:` line.  Up to 0.7.7 a `public`
+  limitation).  A record's hosts are read with its name as their
+  community, and a trap host is a host of the record of the
+  community its source sends it (the tree's first, where the source
+  names none for it); with no community, each host is a `review:`
+  line.  A host sent a community the tree does not hold is a
+  `review:` line too: a record made for it would answer queries
+  with a string the source only sent traps with.  Up to 0.8.1 every
+  host went under the record of the tree's first community.  Up to 0.7.7 a `public`
   community record was made for such hosts -- one whose hosts may
   query the device with that name, `query-v1-status` and
   `query-v2c-status` being `enable` by default.

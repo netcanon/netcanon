@@ -186,7 +186,7 @@ def test_populates_every_expected_canonical_field(codec, raw_text):
     assert intent.snmp.trap_community == "publicro"
     assert intent.snmp.location == "DataCenter-1-RackB"
     assert intent.snmp.contact == "netops@example.net"
-    assert "192.0.2.50" in intent.snmp.trap_hosts
+    assert "192.0.2.50" in [h.address for h in intent.snmp.trap_hosts]
 
     # /snmp/v3-user — both key provenances present (see the guard below).
     v3 = {u.name: u for u in intent.snmp.v3_users}

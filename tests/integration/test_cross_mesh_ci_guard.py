@@ -640,6 +640,16 @@ def test_expectation_yaml_coverage_not_reduced(mesh_and_recon, baseline):
 # trap hosts is a comment line, not a host; and fortigate_cli__juniper_junos
 # (4 to 3), whose ``snmp.communities`` is no longer declared lost, the
 # FortiGate parser reading every community.
+#
+# Lowered for ``snmp.trap_hosts`` when a trap host began to hold the
+# community its source sends it, where every host had been sent the
+# tree's first: juniper_junos__mikrotik_routeros (3 to 2), whose loss is
+# now observed -- the Junos kitchen sink's trap group is named by a
+# community the device does not state, and RouterOS sends its traps with
+# a community record that answers queries, so each target is a comment
+# line; and juniper_junos__arista_eos (2 to 1), whose YAML no longer
+# declares the field lost, the group's name being carried as the
+# community each target is sent.
 # ---------------------------------------------------------------------------
 
 _UNEVIDENCED_BASELINE: dict[str, int] = {
@@ -678,12 +688,12 @@ _UNEVIDENCED_BASELINE: dict[str, int] = {
     "fortigate_cli__juniper_junos": 3,
     "fortigate_cli__mikrotik_routeros": 3,
     "fortigate_cli__opnsense": 4,
-    "juniper_junos__arista_eos": 2,
+    "juniper_junos__arista_eos": 1,
     "juniper_junos__aruba_aoss": 1,
     "juniper_junos__cisco_iosxe": 2,
     "juniper_junos__cisco_iosxe_cli": 7,
     "juniper_junos__fortigate_cli": 3,
-    "juniper_junos__mikrotik_routeros": 3,
+    "juniper_junos__mikrotik_routeros": 2,
     "juniper_junos__opnsense": 4,
     "mikrotik_routeros__arista_eos": 1,
     "mikrotik_routeros__aruba_aoss": 1,

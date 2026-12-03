@@ -395,8 +395,16 @@ per_field_expectation:
     references: [junos-snmp-overview, arista-snmp]
 
   snmp.trap_hosts:
-    disposition: lossy
-    reason: "Junos's named trap-groups ('set snmp trap-group <name> targets X') flatten to Arista's flat 'snmp-server host X version 2c <community>' lines. The trap-group name and per-group categories drop on canonical layer — CanonicalSnmpTrapHost carries host + community + version, not the group / category structure."
+    disposition: good
+    note: >
+      Preserved on the one cell that sets trap targets.  Junos's named
+      trap-groups ('set snmp trap-group <name> targets X') flatten to
+      Arista's flat 'snmp-server host X version 2c <community>' lines, each
+      sent its group's name, which is the community Junos sends the group's
+      traps with.  The per-group categories drop below the canonical layer
+      -- CanonicalSNMPTrapHost carries an address and a community, not the
+      group's category structure.  Up to 0.8.1 the group's name was not
+      carried, and each target was sent the tree's first community.
     references: [junos-snmp-overview, arista-snmp]
 
   snmp.v3_users:

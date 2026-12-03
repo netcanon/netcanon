@@ -483,12 +483,13 @@ per_field_expectation:
     disposition: good
     note: >
       Zero drift on the single cell that sets one: the trap host is a
-      `trap-target <address> { community <c> }` node under `service
-      snmp`, sent the tree's first community, and the vyos parser reads
-      it back by its address.  Both matrices declare `/snmp/trap-host`
-      supported.  A host VyOS cannot take (a name, or no community to
-      send) is a `/* review */` comment, not a target.  Up to 0.8.1 the
-      host vanished: no trap target was written onto VyOS at all.
+      `trap-target <address> { community <c> }` node under `service snmp`,
+      sent the community RouterOS sends its traps with (`trap-community`),
+      and the vyos parser reads it back by its address.  Both matrices
+      declare `/snmp/trap-host` supported.  A host VyOS cannot take (a name,
+      or no community to send) is a `/* review */` comment, not a target.
+      Up to 0.8.1 the host vanished: no trap target was written onto VyOS at
+      all.
     references: [mikrotik-vyos-surface]
 
   "snmp.v3_users":

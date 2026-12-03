@@ -261,6 +261,7 @@ class FortiGateCLICodec(CodecBase):
             "/snmp/location",
             "/snmp/contact",
             "/snmp/trap-host",
+            "/snmp/trap-host/community",
             "/snmp/v3-user",
             # Tier 2 — local admin users.  FortiGate admin accounts
             # map to CanonicalLocalUser: super_admin accprofile →
@@ -520,6 +521,15 @@ class FortiGateCLICodec(CodecBase):
             ),
         ],
         unsupported=[
+            UnsupportedPath(
+                path="/snmp/trap-host/trap-only-community",
+                reason=(
+                    "A trap host whose community is none of the device's: a FortiOS "
+                    "community record answers queries from its hosts, so a record "
+                    "made for it would let the host query with a string the source "
+                    "only sent; the host is a `review:` comment line, not written."
+                ),
+            ),
             UnsupportedPath(
                 path="/interfaces/interface/dot1q-native",
                 reason=(

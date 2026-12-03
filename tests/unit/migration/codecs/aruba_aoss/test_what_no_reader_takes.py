@@ -575,7 +575,7 @@ def test_what_the_parser_reads_is_still_read() -> None:
         ("fakeCommunityA", False), ("fakeCommunityB", True),
     ]
     assert tree.snmp.location == "lab"
-    assert tree.snmp.trap_hosts == ["192.0.2.162"]
+    assert [h.address for h in tree.snmp.trap_hosts] == ["192.0.2.162"]
     assert [u.name for u in tree.snmp.v3_users] == ["v3u"]
     assert [(r.destination, r.gateway) for r in tree.static_routes] == [
         ("0.0.0.0/0", "192.0.2.1"), ("10.9.0.0/16", "192.0.2.254"),

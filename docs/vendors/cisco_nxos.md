@@ -52,9 +52,11 @@ translatable with caveats:
   `rw` or `group network-admin` writes, `ro` or `group
   network-operator` reads (read-only where the line says nothing);
   one with another group or an ACL is left out, with a row.  A trap
-  host is written with the first community the tree holds; with
-  none, it is a `review:`
-  line.
+  host is read with the community its host line names, and written
+  with the community its source sends it (the tree's first, where
+  the source names none for it), one the device does not state
+  included; with none, it is a `review:` line.  Up to 0.8.1 every
+  host was written with the tree's first community.
   Up to 0.7.7 such a host was written `public` under a review
   line, and a host line that sends SNMPv3 notifications
   (`... version 3 ...`) was read as a v2c host; it is now a row,

@@ -84,6 +84,7 @@ from ...canonical.intent import (
 )
 from ...limits import ticked
 from .._helpers import (
+    TRAP_ONLY_IOS,
     TRUNK_ALL,
     _prefix_to_mask,
     charge_id_lines,
@@ -94,6 +95,7 @@ from .._helpers import (
     no_vtep_source,
     switchport_trunk_allowed_value,
     switchport_trunk_native_value,
+    trap_only_community,
     trunk_list_says,
     vtep_source_address_of,
     wants_no_untagged_vlan,
@@ -963,8 +965,6 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             else:
                 access = "RW" if c.read_write else "RO"
                 out.append(f"snmp-server community {c.community} {access}")
-        trap_community = s.trap_community
-        community_splits = splits(trap_community)
         if s.location:
             out.append(f"snmp-server location {s.location}")
         if s.contact:
@@ -972,19 +972,35 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # IOS-XE requires the community (or v3 user) as the trailing
         # argument; a bare `snmp-server host <ip>` is rejected AND
         # silently discarded the community.  Authentic corpus form:
-        # `snmp-server host 10.1.2.3 version 2c dummycommunity`.  Where
-        # the tree holds no community the host is a review line: none
-        # is invented (`no_trap_community`).
+        # `snmp-server host 10.1.2.3 version 2c dummycommunity`.  Each
+        # host is sent its own community.  Where the tree holds none for
+        # it the host is a review line: none is invented
+        # (`no_trap_community`).  And IOS inserts a host line's community
+        # that is no `snmp-server community` as a read community of its
+        # own (Cisco, `snmp-server host`), open to every host: a host
+        # whose community is none of the tree's is a review line too.
         for host in s.trap_hosts:
-            if community_splits:
+            community = s.community_of(host)
+            if splits(community):
                 out.append(
-                    "! " + left_out(f"snmp-server host {host}", "Cisco IOS-XE")
+                    "! " + left_out(
+                        f"snmp-server host {host.address}", "Cisco IOS-XE",
+                    )
                 )
                 continue
-            if not trap_community:
-                out.append(no_trap_community("!", f"snmp-server host {host}"))
+            if not community:
+                out.append(no_trap_community(
+                    "!", f"snmp-server host {host.address}",
+                ))
                 continue
-            out.append(f"snmp-server host {host} version 2c {trap_community}")
+            if not s.is_a_read_community(community):
+                out.append(trap_only_community(
+                    "!", f"snmp-server host {host.address}", TRAP_ONLY_IOS,
+                ))
+                continue
+            out.append(
+                f"snmp-server host {host.address} version 2c {community}"
+            )
         # SNMPv3 USM users.  Cisco syntax pairs auth/priv with
         # the v3 keyword; ``aes128`` canonical → ``aes 128`` two
         # tokens; ``aes192``/``aes256`` similarly split.

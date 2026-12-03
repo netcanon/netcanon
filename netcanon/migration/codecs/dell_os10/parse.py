@@ -157,6 +157,7 @@ from ...canonical.intent import (
     CanonicalLocalUser,
     CanonicalRoutingInstance,
     CanonicalSNMP,
+    CanonicalSNMPTrapHost,
     CanonicalSNMPv3User,
     CanonicalStaticRoute,
     CanonicalVlan,
@@ -172,6 +173,7 @@ from .._helpers import (
     a_tag,
     address_key,
     community_access,
+    host_line_community,
     keyword_stanza_rows,
     mtu_read,
     one_interface_named,
@@ -400,7 +402,7 @@ _SNMP_CONTACT_RE = re.compile(
 # with `public` where the tree has none.  It is not read, and is a row.
 _SNMP_HOST_RE = re.compile(
     r"^snmp-server[^\S\n]+host[^\S\n]+(\d+\.\d+\.\d+\.\d+)(?![\d.])"
-    r"(?![^\n]*[^\S\n]version[^\S\n]+3\b)",
+    r"(?![^\n]*[^\S\n]version[^\S\n]+3\b)([^\n]*)",
     re.IGNORECASE | re.MULTILINE,
 )
 #: ``snmp-server user <name> <group> <security-model>
@@ -1904,7 +1906,13 @@ def _parse_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:
         snmp.location = location_m.group(1).strip().strip('"')
     if contact_m:
         snmp.contact = contact_m.group(1).strip().strip('"')
-    snmp.trap_hosts = list(hosts)
+    # Each host with the community its line sends it.
+    snmp.trap_hosts = [
+        CanonicalSNMPTrapHost(
+            address=address, community=host_line_community(rest),
+        )
+        for address, rest in ticked(hosts)
+    ]
 
     from ..._usm_keys import LOCALISED, PLAINTEXT  # lazy: policy module
 

@@ -275,6 +275,12 @@ def _hostile_tree(kind: str) -> CanonicalIntent:
     # A source whose SNMPv3 grammar is RouterOS's own, so that a v3
     # user is written rather than refused for its key.
     tree.source_vendor = "mikrotik_routeros"
+    # A trap host sent a community the device does not have is left out
+    # under a review line; one sent the first community is written, so
+    # that its address reaches ``trap-target``.
+    if tree.snmp is not None:
+        for host in tree.snmp.trap_hosts:
+            host.community = ""
     # A route of a VRF is left out under a review line, a comment; the
     # same route in the global table is written, so that its values
     # reach their keys.

@@ -522,10 +522,11 @@ per_field_expectation:
   snmp.trap_hosts:
     disposition: good
     note: >
-      OPNsense ``<traphost>`` list ↔ Junos ``set snmp trap-group
-      <name> targets <ip>``.  Junos requires a trap-group name;
-      codec render synthesises a default name (typically
-      ``monitoring`` or ``default``).
+      OPNsense ``<traphost>`` list ↔ Junos ``set snmp trap-group <community>
+      targets <ip>``.  A Junos trap group's name is the community its
+      targets' traps are sent with, so the render names the group by the
+      community OPNsense sends every trap host, the snmpd element's one
+      community.
     references: [opnsense-snmp, junos-snmp-overview]
 
   snmp.v3_users:

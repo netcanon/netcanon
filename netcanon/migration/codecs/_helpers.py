@@ -2529,6 +2529,135 @@ def no_trap_community_said(line: str) -> str:
     )
 
 
+#: The words of a Cisco-style host line, after its address, that come
+#: before its community: ``[vrf <vrf>] [informs | traps] [version {1 |
+#: 2c}]`` (IOS-XE, ``snmp-server host``; EOS, NX-OS and OS10 print the
+#: same order).  Each with how many words it takes.
+_BEFORE_THE_COMMUNITY = {"vrf": 2, "informs": 1, "traps": 1, "version": 2}
+
+#: Words that, where the community goes, say the line names none: what
+#: follows a community (``udp-port``), or an NX-OS line that states a
+#: host's VRF or source interface, which the parsers leave to a row.
+_NOT_A_COMMUNITY = frozenset({
+    "udp-port", "use-vrf", "filter-vrf", "source-interface",
+})
+
+
+def host_line_community(rest: str) -> str:
+    """The community a Cisco-style ``snmp-server host <address> <rest>``
+    line sends its traps with: the first word after the words that may
+    come before it (:data:`_BEFORE_THE_COMMUNITY`).
+
+    Args:
+        rest: The line after the host's address.
+
+    Returns:
+        The community, or ``""`` where the line names none (it ends
+        first, or a keyword stands where the community goes).
+    """
+    words = rest.split()
+    at = 0
+    while at < len(words):
+        word = words[at].lower()
+        if word in _BEFORE_THE_COMMUNITY:
+            at += _BEFORE_THE_COMMUNITY[word]
+            continue
+        return "" if word in _NOT_A_COMMUNITY else words[at]
+    return ""
+
+
+#: Why a target cannot be given a trap host whose community is none of
+#: the device's communities (``CanonicalSNMP.is_a_read_community``):
+#: the form it has for the host makes the community one the device
+#: answers queries with.
+TRAP_ONLY_IOS = (
+    "Cisco documents IOS releases that insert a host line's community "
+    "that is not defined as an snmp-server community of its own"
+)
+TRAP_ONLY_RECORD = (
+    "a FortiOS community record answers queries from its hosts"
+)
+TRAP_ONLY_ROUTEROS = (
+    "RouterOS sends its traps with a community record "
+    "(trap-community), which answers queries"
+)
+
+#: Why a target that has ONE community for its trap hosts cannot be
+#: given a host the source sends another.
+ONE_TRAP_COMMUNITY_ROUTEROS = (
+    "RouterOS sends every trap host the one community its "
+    "trap-community names"
+)
+ONE_TRAP_COMMUNITY_OPNSENSE = (
+    "the snmpd element of an OPNsense config holds one community, its "
+    "read community"
+)
+
+
+def trap_only_community(comment: str, line: str, why: str) -> str:
+    """The line a renderer writes for an SNMP trap host whose community
+    is none of the device's communities, on a target whose form for the
+    host would make it one.
+
+    A host line's community is a string the device SENDS, and is often
+    not one it answers queries with (a Junos trap group's name, a VyOS
+    ``trap-target``'s ``community``, an IOS-XE host whose community is
+    restricted by an ACL).  Up to 0.8.1 every host was sent the first
+    community; with its own, a target that keeps a community per record
+    (FortiOS, RouterOS), or that inserts a host line's unknown community
+    as a community of its own (IOS), would let any host query the device
+    with a string the source only sent.  The host is this line, for the
+    operator to finish; the line names no community.
+
+    Args:
+        comment: The target's comment marker (``!``, ``#``).
+        line: The target's words for the host, without a community.
+        why: Why the target's form would answer queries (one of the
+            ``TRAP_ONLY_*`` sentences).
+
+    Returns:
+        ``<comment> <line> -- review: ...``, a comment on the target.
+    """
+    return f"{comment} " + trap_only_community_said(line, why)
+
+
+def trap_only_community_said(line: str, why: str) -> str:
+    """What :func:`trap_only_community` says, with no comment marker:
+    for a target whose comment is not a line (OPNsense's XML)."""
+    return review_line(
+        line,
+        f"this trap host's SNMP community is none of the device's "
+        f"communities, and {why}, so written it would answer queries the "
+        f"source did not; not written: send its traps with one of the "
+        f"device's communities, or as SNMPv3",
+    )
+
+
+def another_trap_community_said(line: str, why: str) -> str:
+    """What a target that has ONE community for its trap hosts writes
+    for a host the source sends another (RouterOS ``trap-community``,
+    OPNsense's one community), with no comment marker; the line names
+    no community.
+
+    Args:
+        line: The target's words for the host, without a community.
+        why: Why the target has one (one of the
+            ``ONE_TRAP_COMMUNITY_*`` sentences).
+    """
+    return review_line(line, another_trap_community_why(why))
+
+
+def another_trap_community_why(why: str) -> str:
+    """The words :func:`another_trap_community_said` says after
+    ``review:``, for a target whose comment cannot hold ``--`` (an XML
+    comment)."""
+    return (
+        f"this trap host is sent its traps with another SNMP community "
+        f"than the one written, and {why}; not written: send it that "
+        f"community, or re-create the host on the device"
+    )
+
+
 #: Why a community a config states is not read: what restricts it.
 RESTRICTED = "restricted"
 

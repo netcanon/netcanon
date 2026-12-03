@@ -46,7 +46,9 @@ Netcanon translates the shared-network-function subset.
 - SNMP v1/v2c via `<snmpd>` (community, contact, location).  The
   element holds one read community: as a target, the first
   community of the tree is written, read-only, and a `review:`
-  comment counts the rest, never quoting them;
+  comment counts the rest, never quoting them.  Every `<traphost>`
+  is sent that community, so a trap host its source sends another
+  is a `review:` comment, not written;
   **SNMPv3 is Tier-3** for OPNsense (raw `snmpd.conf` snippet
   carry-through; no canonical model)
 

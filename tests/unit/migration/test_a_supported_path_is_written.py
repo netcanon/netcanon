@@ -75,6 +75,7 @@ from netcanon.migration.canonical.intent import (
     CanonicalRoutingInstance,
     CanonicalSNMP,
     CanonicalSNMPCommunity,
+    CanonicalSNMPTrapHost,
     CanonicalSNMPv3User,
     CanonicalStaticRoute,
     CanonicalVlan,
@@ -454,6 +455,22 @@ def snmp_communities(at):
         CanonicalSNMPCommunity(community="zzcomm"),
         CanonicalSNMPCommunity(community="zzrw", read_write=True),
     ]))
+
+
+@_probe("/snmp/trap-host/community", "/snmp/trap-host/trap-only-community")
+def snmp_trap_host_communities(at):
+    # One host sent the second community, one sent a community the
+    # device does not have: each comes back with its own.
+    return _tree(at, snmp=CanonicalSNMP(
+        communities=[
+            CanonicalSNMPCommunity(community="zzcomm"),
+            CanonicalSNMPCommunity(community="zzother"),
+        ],
+        trap_hosts=[
+            CanonicalSNMPTrapHost(address="10.9.9.8", community="zzother"),
+            CanonicalSNMPTrapHost(address="10.9.9.7", community="zztrap"),
+        ],
+    ))
 
 
 @_probe("/snmp/v3-user", "/snmp/v3-user/auth-protocol", "/snmp/v3-user/auth-passphrase",

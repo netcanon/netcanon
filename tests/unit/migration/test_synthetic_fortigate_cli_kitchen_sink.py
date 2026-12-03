@@ -155,7 +155,7 @@ def test_populates_every_expected_canonical_field():
     assert tree.snmp.location == "data-center-rack-7"
     assert tree.snmp.contact == "noc@example.org"
     # Trap-host targets sourced from the nested `config hosts` block.
-    assert tree.snmp.trap_hosts == ["10.50.0.10", "10.50.0.11"]
+    assert [h.address for h in tree.snmp.trap_hosts] == ["10.50.0.10", "10.50.0.11"]
 
     # --- Tier 2: SNMPv3 USM users (>=2) ---
     assert len(tree.snmp.v3_users) >= 2

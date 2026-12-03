@@ -653,12 +653,17 @@ per_field_expectation:
     references: [junos-snmp-overview, opnsense-snmp]
 
   snmp.trap_hosts:
-    disposition: good
-    note: >
-      Junos ``set snmp trap-group <name> targets <ip>`` flattens to
-      canonical ``trap_hosts: list[str]`` and renders to multiple
-      OPNsense ``<traphost>`` elements.  Trap-group names drop
-      (OPNsense has no group concept).
+    disposition: lossy
+    reason: >
+      Measured on the one cell that sets trap targets.  A Junos trap group's
+      name is the community its targets' traps are sent with, and the 2
+      targets of `kitchen_sink.set` are in a group whose name is none of the
+      device's `set snmp community` entries.  The snmpd element of an
+      OPNsense config holds one community, its read community (opnsense
+      declares `/snmp/trap-host/trap-only-community` lossy): each target is
+      a `review:` comment, not a `<traphost>`.  A target in the group named
+      by the read community is a `<traphost>`; trap-group names and
+      categories drop (OPNsense has no group concept).
     references: [junos-snmp-overview, opnsense-snmp]
 
   snmp.v3_users:

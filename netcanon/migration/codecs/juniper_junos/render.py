@@ -1211,7 +1211,6 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 f"{_quote_if_needed(c.community)} "
                 f"authorization {access}"
             )
-        trap_community = tree.snmp.trap_community
         if tree.snmp.location:
             out.append(
                 f"set snmp location {_quote_always(tree.snmp.location)}"
@@ -1223,18 +1222,22 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # A trap group's NAME is the community its v1 / v2c traps are
         # sent with (Juniper, "SNMP Traps").  Up to 0.7.7 every host
         # went into a group called `targets`, a community nobody
-        # wrote.  The group is named by the tree's first community,
-        # which every other target sends its traps with; where the tree
-        # holds none, the host is a comment line (`no_trap_community`).
+        # wrote.  A host goes into the group named by its own community
+        # (or the tree's first, where the source names none for it), so
+        # that hosts sent different communities are in groups of their
+        # own; where the tree holds none, the host is a comment line
+        # (`no_trap_community`).
         for host in tree.snmp.trap_hosts:
-            if not trap_community:
+            community = tree.snmp.community_of(host)
+            if not community:
                 out.append(no_trap_community(
-                    "#", f"set snmp trap-group <community> targets {host}",
+                    "#",
+                    f"set snmp trap-group <community> targets {host.address}",
                 ))
                 continue
             out.append(
                 f"set snmp trap-group "
-                f"{_quote_if_needed(trap_community)} targets {host}"
+                f"{_quote_if_needed(community)} targets {host.address}"
             )
         # SNMPv3 users — emit USM (auth / priv keys) lines then
         # VACM (group binding).  Inverse mappings of

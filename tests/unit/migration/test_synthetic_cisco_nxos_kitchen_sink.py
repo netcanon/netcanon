@@ -307,7 +307,7 @@ def test_snmp_v2c_and_v3_are_both_exercised(tree) -> None:
     assert snmp.trap_community == "public-ro"
     assert snmp.location == "DataCenter-1-RackB"
     assert snmp.contact == "netops@example.net"
-    assert snmp.trap_hosts == ["192.0.2.50"]
+    assert [h.address for h in snmp.trap_hosts] == ["192.0.2.50"]
 
     assert len(snmp.v3_users) == 1
     user = snmp.v3_users[0]

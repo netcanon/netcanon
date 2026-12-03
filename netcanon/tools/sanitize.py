@@ -38,7 +38,8 @@ Field-typed rules (counter-per-session):
 * ``CanonicalSNMP.location`` → ``<location redacted>`` (operator PII —
   site / address)
 * ``CanonicalSNMP.trap_hosts`` (public IP → docs range; FQDN →
-  ``host-N.example.test``)
+  ``host-N.example.test``; a host's own community → the placeholder
+  the community of that value is given)
 * ``CanonicalSNMPv3User.name`` → ``snmpv3userN`` (Phase-3 R6.1 — same
   rationale as local-user-name above)
 * ``CanonicalSNMPv3User.auth_passphrase`` → ``REDACTED-AUTH-N``
@@ -698,19 +699,30 @@ def sanitize_intent(  # noqa: C901
         # R-16 / CF-04: SNMP trap-target hosts.  Public IPv4/IPv6 → docs
         # range; private / loopback preserved.  A trap target written as an
         # FQDN re-leaks the org domain, so route through ``redact_host``
-        # (65f9c01 #20) — bare single labels still pass through.
-        new_traps: list[str] = []
-        for j, host in enumerate(sanitized.snmp.trap_hosts):
-            new_host = table.redact_host(host)
-            if new_host != host:
+        # (65f9c01 #20) — bare single labels still pass through.  A
+        # host's own community is a community like any other, and is
+        # given the same placeholder as the community of that value
+        # (``redact_community``), so a host still names the community it
+        # names in the source.
+        for j, trap_host in enumerate(sanitized.snmp.trap_hosts):
+            new_host = table.redact_host(trap_host.address)
+            if new_host != trap_host.address:
                 subs.append(Substitution(
                     category="ipv4-public",
-                    field=f"snmp.trap_hosts[{j}]",
-                    original=host,
+                    field=f"snmp.trap_hosts[{j}].address",
+                    original=trap_host.address,
                     redacted=new_host,
                 ))
-            new_traps.append(new_host)
-        sanitized.snmp.trap_hosts = new_traps
+                trap_host.address = new_host
+            if trap_host.community:
+                new_value = table.redact_community(trap_host.community)
+                subs.append(Substitution(
+                    category="snmp-community",
+                    field=f"snmp.trap_hosts[{j}].community",
+                    original=trap_host.community,
+                    redacted=new_value,
+                ))
+                trap_host.community = new_value
 
         for j, v3user in enumerate(sanitized.snmp.v3_users):
             # Phase-3 R6.1: redact the SNMPv3 username too (same

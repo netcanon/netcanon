@@ -445,8 +445,6 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
             )
         else:
             lines.append(f"snmp-server community {c.community}")
-    trap_community = snmp.trap_community
-    community_splits = splits(trap_community)
     if snmp.location:
         lines.append(f"snmp-server location {snmp.location}")
     if snmp.contact:
@@ -457,17 +455,21 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
     # `snmp-server host 10.1.1.1 traps version 2c networktocode`.
     # Where the tree holds no community the host is a comment line:
     # none is invented (`no_trap_community`).
+    # Each host is sent its own community.
     for host in snmp.trap_hosts:
-        if community_splits:
-            lines.append(
-                "! " + left_out(f"snmp-server host {host}", "Cisco NX-OS")
-            )
+        community = snmp.community_of(host)
+        if splits(community):
+            lines.append("! " + left_out(
+                f"snmp-server host {host.address}", "Cisco NX-OS",
+            ))
             continue
-        if not trap_community:
-            lines.append(no_trap_community("!", f"snmp-server host {host}"))
+        if not community:
+            lines.append(no_trap_community(
+                "!", f"snmp-server host {host.address}",
+            ))
             continue
         lines.append(
-            f"snmp-server host {host} traps version 2c {trap_community}"
+            f"snmp-server host {host.address} traps version 2c {community}"
         )
     for user in snmp.v3_users:
         # ⚠️ An SNMPv3 USM key is localised against the agent's OWN engine ID.

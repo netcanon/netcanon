@@ -66,6 +66,7 @@ from ...canonical.intent import (
     CanonicalRADIUSServer,
     CanonicalRoutingInstance,
     CanonicalSNMP,
+    CanonicalSNMPTrapHost,
     CanonicalSNMPCommunity,
     CanonicalSNMPv3User,
     CanonicalStaticRoute,
@@ -83,6 +84,7 @@ from .._helpers import (
     Uniques,
     a_tag,
     community_access,
+    host_line_community,
     keyword_stanza_rows,
     merge_trunk_allowed,
     next_hop_elsewhere_rows,
@@ -228,7 +230,7 @@ _SNMP_CONTACT_RE = re.compile(
 # with `public` where the tree has none.  It is not read, and is a row.
 _SNMP_HOST_RE = re.compile(
     r"^snmp-server host[^\S\n]+(\d+\.\d+\.\d+\.\d+)(?![\d.])"
-    r"(?![^\n]*[^\S\n]version[^\S\n]+3\b)",
+    r"(?![^\n]*[^\S\n]version[^\S\n]+3\b)([^\n]*)",
     re.MULTILINE,
 )
 # SNMPv3 user on Arista EOS.  Canonical grammar accepts both native
@@ -1090,8 +1092,12 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     if m:
         snmp.contact = m.group(1).strip().strip('"')
         snmp_hit = True
-    for host_m in _SNMP_HOST_RE.finditer(raw):
-        snmp.trap_hosts.append(host_m.group(1))
+    # Each host with the community its line sends it.
+    for host_m in ticked(_SNMP_HOST_RE.finditer(raw)):
+        snmp.trap_hosts.append(CanonicalSNMPTrapHost(
+            address=host_m.group(1),
+            community=host_line_community(host_m.group(2)),
+        ))
         snmp_hit = True
     # SNMPv3 users — seven-group regex.  priv token normalises
     # via the (priv_proto, priv_bits) pair: ``aes`` + ``None`` →

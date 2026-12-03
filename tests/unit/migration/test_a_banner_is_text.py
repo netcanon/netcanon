@@ -1219,7 +1219,12 @@ def _digest(codec: str, path: str) -> str:
 #: and counted in a row, the rest of its tree as it was (the same); and
 #: every input with an SNMP community, when the tree held each community
 #: with its access and a restricted one was left out and counted in a
-#: row, the rest of its tree as it was (``test_snmp_communities.py``).
+#: row, the rest of its tree as it was (``test_snmp_communities.py``);
+#: and every input with an SNMP trap host, when a host became a record
+#: that holds the community its traps are sent with, the rest of each
+#: tree as it was -- the IOS-XE kitchen sink with the community line
+#: IOS inserts for a host line's community as well
+#: (``test_a_trap_host_keeps_its_community.py``).
 BEFORE: dict[str, str] = {
     "real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg": "9042d453dc8e",
     "real/aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg": "e5064adfc3c3",
@@ -1237,7 +1242,7 @@ BEFORE: dict[str, str] = {
     # `password manager` and `password operator` are each an account
     # that holds no secret (codecs/aruba_aoss/test_every_account_form.py):
     # was "fffcddd76bc4".
-    "real/aruba_aoss/hpe_community_2920_wb1608_dhcp_snooping.cfg": "2bac4c837012",
+    "real/aruba_aoss/hpe_community_2920_wb1608_dhcp_snooping.cfg": "9e671249acbb",
     # Moved on purpose, by its local users and nothing else: its bare
     # `password manager` is an account that holds no secret
     # (test_every_account_form.py): was "06c7aeab8a24".
@@ -1251,7 +1256,7 @@ BEFORE: dict[str, str] = {
     # (TestArubaAOSSStack): were "a4e275c2c670" and "fa27e0f87457".
     "real/aruba_aoss/hpe_community_5406rzl2_kb1515.cfg": "d7586dbd6f65",
     "real/aruba_aoss/user_contrib_2930m_wc1611.cfg": "53d8fd9bf5f1",
-    "synthetic/aruba_aoss/kitchen_sink.cfg": "f2189d80490f",
+    "synthetic/aruba_aoss/kitchen_sink.cfg": "afcfd81a64e7",
     "aruba_aoss/show_run_simple.txt": "3f86d912a75c",
     "real/cisco_iosxe/batfish_cisco_aaa.txt": "efa50219e6d1",
     # Moved on purpose, by its tunnels' ends and a row and nothing
@@ -1266,7 +1271,7 @@ BEFORE: dict[str, str] = {
     # was "ab1f0cce8811".
     "real/cisco_iosxe/batfish_cisco_ip_route.txt": "8c473f531317",
     "real/cisco_iosxe/batfish_cisco_logging.txt": "98513693bd56",
-    "real/cisco_iosxe/batfish_cisco_snmp.txt": "cbbfdba8fa66",
+    "real/cisco_iosxe/batfish_cisco_snmp.txt": "4caf93f9b890",
     "real/cisco_iosxe/batfish_iosxe_basic_vrrp.txt": "a815181890bd",
     "real/cisco_iosxe/ciscolive_brkops1104_evpn_leaf_iosxe1715.txt": "2ec5c1582fdb",
     # The IOSv capture whose every line is at column 0 was here: the
@@ -1291,7 +1296,7 @@ BEFORE: dict[str, str] = {
     # the server hands it out, with a range and the interface whose
     # subnet is its network (test_a_pool_as_the_server_hands_it_out.py):
     # was "70caca86d542".
-    "synthetic/cisco_iosxe_cli/kitchen_sink.txt": "24684df93e00",
+    "synthetic/cisco_iosxe_cli/kitchen_sink.txt": "019999069776",
     "iosxe/show_run_simple.txt": "b7afff98990f",
     "real/cisco_nxos/akarneliuk_evpn_vxlan_mcast_leaf_c1l1_nxos939.txt": "46008b538eab",
     "real/cisco_nxos/batfish_nxos_bgp_redist_d1.txt": "b738b9483d97",
@@ -1306,13 +1311,13 @@ BEFORE: dict[str, str] = {
     # as the key), and the statements of the group that are not
     # translated are rows (test_hsrp_is_read.py): was "d0775abcee6e".
     "real/cisco_nxos/busterswt_spine_leaf_xk32_1_nxos9312.txt": "502e6b32e870",
-    "real/cisco_nxos/nautobot_gc_nxos_snmp_spine01_nxos933.txt": "0e088a47cad4",
+    "real/cisco_nxos/nautobot_gc_nxos_snmp_spine01_nxos933.txt": "17e75de8303d",
     "real/cisco_nxos/networklessons_clab_dag_symmetric_irb_leaf1_nxos1027.cfg": "fcfd6d8304a2",
     "real/cisco_nxos/networklessons_clab_vxlan_mcast_leaf2_nxos.cfg": "37f3d591b64b",
     # Moved on purpose, by a row and nothing else: its `hsrp version 2`
     # is not kept, and a row says so (test_hsrp_is_read.py): was
     # "f3cb7a5a89f3".
-    "synthetic/cisco_nxos/kitchen_sink.cfg": "994d3fb5a92f",
+    "synthetic/cisco_nxos/kitchen_sink.cfg": "d510261acf5f",
     # Moved on purpose, by its `interface range` rows and nothing else: each
     # such stanza is listed among the sections not translated
     # (test_a_header_names_one_interface.py): was "254896e1a85a".  And
@@ -1354,7 +1359,7 @@ BEFORE: dict[str, str] = {
     # again, by the ranges' ports and nothing else (the same): was
     # "36d87c78fda1".
     "real/dell_os10/dellgeos_S5212F-TOR2-Universal.cfg": "635f162610d4",
-    "synthetic/dell_os10/kitchen_sink.cfg": "39800efd97c6",
+    "synthetic/dell_os10/kitchen_sink.cfg": "83e3fd3f9e68",
     "real/arista_eos/batfish_duplicateprivate_eos4211.txt": "9212a11c378b",
     "real/arista_eos/batfish_eos_evpn_vlan_based_leaf.txt": "eae1bfcebc23",
     "real/arista_eos/batfish_labval_dc1_leaf2a_eos4230.txt": "2d6a763da423",
@@ -1363,7 +1368,7 @@ BEFORE: dict[str, str] = {
     # Moved on purpose: its pools are written in EOS's `dhcp server`
     # grammar, and one is served on `Vlan100` (dhcp_pools.py): was
     # "5f8ca989330b".
-    "synthetic/arista_eos/kitchen_sink.txt": "0d56364a5c17",
+    "synthetic/arista_eos/kitchen_sink.txt": "9c012da4757c",
     "real/cisco_iosxr/batfish_ebgp_border01.txt": "cc14bfa1bb77",
     "real/cisco_iosxr/batfish_ebgp_border02.txt": "18026db9c1da",
     "real/cisco_iosxr/batfish_ibgp_border01.txt": "9cdd850814e4",

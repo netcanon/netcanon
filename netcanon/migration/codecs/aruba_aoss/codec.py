@@ -292,6 +292,8 @@ class ArubaAOSSCodec(CodecBase):
             "/snmp/location",
             "/snmp/contact",
             "/snmp/trap-host",
+            "/snmp/trap-host/community",
+            "/snmp/trap-host/trap-only-community",
             "/snmp/v3-user",
             # Wave B (v0.2.0) — classic VRRP wire-up.  AOS-S nests
             # ``ip vrrp vrid N`` inside ``vlan N`` stanzas; canonical

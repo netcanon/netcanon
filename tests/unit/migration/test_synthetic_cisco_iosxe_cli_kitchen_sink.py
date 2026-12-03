@@ -376,7 +376,7 @@ class TestCanonicalCoverage:
         assert parsed_intent.snmp.contact == "noc@kitchensink.example.com"
 
     def test_snmp_trap_hosts(self, parsed_intent) -> None:
-        hosts = parsed_intent.snmp.trap_hosts
+        hosts = [h.address for h in parsed_intent.snmp.trap_hosts]
         assert "198.51.100.250" in hosts
         assert "198.51.100.251" in hosts
 
@@ -508,7 +508,7 @@ def test_round_trip_stable(kitchen_sink_text: str) -> None:
             intent.snmp.trap_community,
             intent.snmp.location,
             intent.snmp.contact,
-            tuple(sorted(intent.snmp.trap_hosts)),
+            tuple(sorted(h.address for h in intent.snmp.trap_hosts)),
             tuple(sorted(
                 (u.name, u.group, u.auth_protocol, u.priv_protocol)
                 for u in intent.snmp.v3_users

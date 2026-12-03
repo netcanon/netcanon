@@ -467,6 +467,12 @@ class CodecBase(ABC):
                                 path=f"line {line}", snippet="",
                             )
                     tree = raw_parse(self, raw)
+                    # A trap host whose community is the first names
+                    # none: one form for one statement, whichever
+                    # grammar the host was read from.
+                    snmp = getattr(tree, "snmp", None)
+                    if snmp is not None and hasattr(snmp, "settle_trap_hosts"):
+                        snmp.settle_trap_hosts()
                     # What the tree holds, counted whoever made it: an
                     # expander that counts nothing is still held to
                     # the limits here, after the fact.

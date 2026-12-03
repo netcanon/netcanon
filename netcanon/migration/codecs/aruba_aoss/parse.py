@@ -107,6 +107,7 @@ from ...canonical.intent import (
     CanonicalLocalUser,
     CanonicalRADIUSServer,
     CanonicalSNMP,
+    CanonicalSNMPTrapHost,
     CanonicalSNMPv3User,
     CanonicalStaticRoute,
     CanonicalVlan,
@@ -203,9 +204,25 @@ _SNMPV3_GROUP_BIND_RE = re.compile(
     r'\s+sec-model\s+ver3\s*$',
     re.IGNORECASE,
 )
+# ``snmp-server host <address> [community] <community> [trap-level
+# <level>] [inform ...]``: the community the host's traps are sent
+# with is on its line, quoted or not, after the word ``community``
+# where the switch prints one: a quoted one up to the quote no
+# backslash escapes, as the renderer writes it (``_unescape``), or one
+# word.
 _SNMP_HOST_RE = re.compile(
-    r'^snmp-server\s+host\s+(\d+\.\d+\.\d+\.\d+)', re.IGNORECASE,
+    r'^snmp-server\s+host\s+(\d+\.\d+\.\d+\.\d+)'
+    r'(?:\s+community(?=\s))?'
+    r'(?:\s+(?:"((?:[^"\\\n]|\\.)*+)"|([^"\s]+)))?',
+    re.IGNORECASE,
 )
+#: The words that can stand after a host's address where no community
+#: is named: they are the line's other settings (and the word
+#: ``community`` itself, where nothing follows it).
+_HOST_SETTINGS = frozenset({
+    "trap-level", "inform", "none", "all", "not-info",
+    "critical", "debug", "community",
+})
 _DEFAULT_GW_RE = re.compile(
     r"^ip\s+default-gateway\s+(\d+\.\d+\.\d+\.\d+)", re.IGNORECASE,
 )
@@ -2570,7 +2587,16 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         if snmp_host:
             if intent.snmp is None:
                 intent.snmp = CanonicalSNMP()
-            intent.snmp.trap_hosts.append(snmp_host.group(1))
+            quoted, bare = snmp_host.group(2), snmp_host.group(3)
+            if quoted is not None:
+                community = _unescape(quoted)
+            elif bare is not None and bare.lower() not in _HOST_SETTINGS:
+                community = bare
+            else:
+                community = ""
+            intent.snmp.trap_hosts.append(CanonicalSNMPTrapHost(
+                address=snmp_host.group(1), community=community,
+            ))
             i += 1
             continue
 

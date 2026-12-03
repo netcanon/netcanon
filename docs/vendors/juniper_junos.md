@@ -60,11 +60,15 @@ welcome.
   statement as read-only; one with any other statement (`clients`,
   a `view`, a `routing-instance`) is left out, with a row.  A trap
   group's name is the community its
-  v1 / v2c traps are sent with: a trap host goes in a group named by
-  the tree's first community, and with none it is a `review:` line.  Up to
-  0.7.7 every host went into a group called `targets`, a
-  community nobody wrote.  A source trap group's own name is not
-  read: its hosts are sent the tree's first community.
+  v1 / v2c traps are sent with: a source group's hosts are read with
+  its name as their community, and a trap host goes in a group named
+  by the community its source sends it (the tree's first, where the
+  source names none for it), one the device does not state
+  included; with none it is a `review:` line.  Up to 0.7.7 every
+  host went into a group called `targets`, a community nobody
+  wrote, and up to 0.8.1 a source group's name was not read: its
+  hosts were sent the tree's first community.  A group's
+  `categories` are not carried.
 - RADIUS — `set system radius-server`
 - DHCP server pools — `access address-assignment pool` and a
   `dhcp-local-server` group that binds the pool's interface; the

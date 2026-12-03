@@ -64,7 +64,7 @@ class TestCiscoIOSXECLISNMP:
         )
         tree = CiscoIOSXECLICodec().parse(raw)
         assert tree.snmp is not None
-        assert tree.snmp.trap_hosts == ["10.0.0.1", "10.0.0.2"]
+        assert [h.address for h in tree.snmp.trap_hosts] == ["10.0.0.1", "10.0.0.2"]
 
     def test_parse_no_snmp_leaves_none(self):
         tree = CiscoIOSXECLICodec().parse("hostname r1\n!\nend\n")
@@ -90,7 +90,7 @@ class TestOPNsenseSNMP:
         assert tree.snmp.trap_community == "public"
         assert tree.snmp.location == "DC A"
         assert tree.snmp.contact == "admin"
-        assert tree.snmp.trap_hosts == ["10.0.0.1"]
+        assert [h.address for h in tree.snmp.trap_hosts] == ["10.0.0.1"]
 
     def test_render_produces_snmpd_element(self):
         intent = CanonicalIntent(
@@ -124,7 +124,7 @@ class TestOPNsenseSNMP:
         assert back.snmp.trap_community == "pub"
         assert back.snmp.location == "DC A"
         assert back.snmp.contact == "admin"
-        assert back.snmp.trap_hosts == ["10.0.0.1"]
+        assert [h.address for h in back.snmp.trap_hosts] == ["10.0.0.1"]
 
 
 class TestMikroTikSNMP:
@@ -137,7 +137,7 @@ class TestMikroTikSNMP:
         assert tree.snmp is not None
         assert tree.snmp.contact == "admin"
         assert tree.snmp.location == "DC A"
-        assert tree.snmp.trap_hosts == ["10.0.0.1", "10.0.0.2"]
+        assert [h.address for h in tree.snmp.trap_hosts] == ["10.0.0.1", "10.0.0.2"]
 
     def test_parse_community(self):
         raw = (
@@ -160,7 +160,7 @@ class TestMikroTikSNMP:
         assert back.snmp.trap_community == "pub"
         assert back.snmp.location == "DC A"
         assert back.snmp.contact == "admin"
-        assert back.snmp.trap_hosts == ["10.0.0.1"]
+        assert [h.address for h in back.snmp.trap_hosts] == ["10.0.0.1"]
 
 
 class TestArubaAOSSSNMP:
@@ -176,7 +176,7 @@ class TestArubaAOSSSNMP:
         assert tree.snmp.trap_community == "public"
         assert tree.snmp.location == "DC A"
         assert tree.snmp.contact == "admin"
-        assert "10.0.0.1" in tree.snmp.trap_hosts
+        assert "10.0.0.1" in [h.address for h in tree.snmp.trap_hosts]
 
     def test_render_emits_aos_s_syntax(self):
         intent = CanonicalIntent(
@@ -230,7 +230,7 @@ class TestFortiGateSNMP:
         assert tree.snmp.trap_community == "public"
         assert tree.snmp.location == "DC A"
         assert tree.snmp.contact == "admin"
-        assert "10.0.0.1" in tree.snmp.trap_hosts
+        assert "10.0.0.1" in [h.address for h in tree.snmp.trap_hosts]
 
     def test_render_emits_fortios_blocks(self):
         intent = CanonicalIntent(
@@ -260,7 +260,7 @@ class TestFortiGateSNMP:
         assert back.snmp.trap_community == "pub"
         assert back.snmp.location == "DC A"
         assert back.snmp.contact == "admin"
-        assert back.snmp.trap_hosts == ["10.0.0.1"]
+        assert [h.address for h in back.snmp.trap_hosts] == ["10.0.0.1"]
 
 
 # ---------------------------------------------------------------------------

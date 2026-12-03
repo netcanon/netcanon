@@ -99,7 +99,7 @@ def _blocks(out: str) -> dict[str, list[str]]:
 def test_each_form_reads_each_trap_target_once(text: str) -> None:
     tree = VYOS.parse(text)
     assert tree.snmp is not None
-    assert tree.snmp.trap_hosts == HOSTS
+    assert [h.address for h in tree.snmp.trap_hosts] == HOSTS
     assert [c.community for c in tree.snmp.communities] == ["fakeCommA"]
 
 
@@ -109,7 +109,7 @@ def test_a_bare_trap_target_is_read() -> None:
         "set system host-name v1\nset service snmp trap-target 203.0.113.10\n"
     )
     assert tree.snmp is not None
-    assert tree.snmp.trap_hosts == ["203.0.113.10"]
+    assert [h.address for h in tree.snmp.trap_hosts] == ["203.0.113.10"]
 
 
 def _check_written(out: str) -> None:
@@ -132,7 +132,7 @@ def test_a_vyos_config_comes_back_as_it_went() -> None:
     tree = VYOS.parse(CURLY)
     again = VYOS.parse(VYOS.render(tree))
     assert again.snmp is not None
-    assert again.snmp.trap_hosts == HOSTS
+    assert [h.address for h in again.snmp.trap_hosts] == HOSTS
 
 
 def test_a_host_of_another_vendor_reaches_vyos_and_comes_back() -> None:
@@ -145,7 +145,7 @@ def test_a_host_of_another_vendor_reaches_vyos_and_comes_back() -> None:
     assert _blocks(out) == {"192.0.2.20": ["community fakeCommA"]}
     back = VYOS.parse(out)
     assert back.snmp is not None
-    assert back.snmp.trap_hosts == ["192.0.2.20"]
+    assert [h.address for h in back.snmp.trap_hosts] == ["192.0.2.20"]
 
 
 def test_a_vyos_host_reaches_another_vendor() -> None:

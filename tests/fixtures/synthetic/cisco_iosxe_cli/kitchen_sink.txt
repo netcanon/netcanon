@@ -201,6 +201,7 @@ radius server SECONDARY-AUTH
 snmp-server community publicRO RO
 snmp-server community privateRW RW
 snmp-server community restrictedV view OPS-MIBVIEW RO
+snmp-server community fakeTrapCommunity RO
 snmp-server location "Lab-A Rack 12 Unit 4"
 snmp-server contact "noc@kitchensink.example.com"
 snmp-server host 198.51.100.250 fakeTrapCommunity

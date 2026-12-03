@@ -588,11 +588,13 @@ per_field_expectation:
   snmp.trap_hosts:
     disposition: good
     note: >
-      RouterOS supports a single ``/snmp set trap-target=X`` value;
-      Junos render emits ``set snmp trap-group <synthesised> targets
-      X``.  Junos supports multiple targets per group; RouterOS
-      source provides at most one — Junos render emits a single-
-      target trap-group.  Round-trip clean for the typical case.
+      RouterOS supports a single ``/snmp set trap-target=X`` value; Junos
+      render emits ``set snmp trap-group <community> targets X``, the group
+      named by the community RouterOS sends its traps with
+      (``trap-community``), since a Junos trap group's name is the community
+      its targets' traps are sent with.  Junos supports multiple targets per
+      group; RouterOS source provides at most one — Junos render emits a
+      single-target trap-group.  Round-trip clean for the typical case.
     references: [mikrotik-snmp, junos-snmp-overview]
 
   snmp.v3_users:

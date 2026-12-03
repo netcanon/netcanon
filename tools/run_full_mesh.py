@@ -432,15 +432,33 @@ def _strip_cosmetic_subfields(field: str, records: list[Any]) -> list[Any]:
 def _strip_cosmetic_snmp(field: str, snmp: Any) -> Any:
     """Return a copy of the ``snmp`` dict with each ``v3_users`` record's
     opaque auth/priv passphrase hashes blanked (see
-    :data:`_COSMETIC_SNMP_V3_SUBFIELDS`).  No-op for any other field or a
-    non-dict value, so the caller can apply it unconditionally in the
-    dict-comparison branch."""
+    :data:`_COSMETIC_SNMP_V3_SUBFIELDS`), and each ``trap_hosts`` record's
+    community set to the one the host is sent (its own, or else the first
+    community).  No-op for any other field or a non-dict value, so the
+    caller can apply it unconditionally in the dict-comparison branch."""
     if field != "snmp" or not isinstance(snmp, dict):
         return snmp
+    out = dict(snmp)
+    # A trap host that names no community of its own is sent the first
+    # (``CanonicalSNMP.community_of``): a host that names the first and
+    # one that names none are one statement, and a parser that keeps the
+    # community a host line names beside one that keeps none must not
+    # read as drift.  Each host is compared by the community it is SENT.
+    hosts = snmp.get("trap_hosts")
+    if isinstance(hosts, list):
+        communities = snmp.get("communities") or []
+        first = (
+            communities[0].get("community", "")
+            if communities and isinstance(communities[0], dict) else ""
+        )
+        out["trap_hosts"] = [
+            {**h, "community": h.get("community") or first}
+            if isinstance(h, dict) else h
+            for h in hosts
+        ]
     users = snmp.get("v3_users")
     if not isinstance(users, list):
-        return snmp
-    out = dict(snmp)
+        return out
     out["v3_users"] = [
         {k: ("" if k in _COSMETIC_SNMP_V3_SUBFIELDS else v)
          for k, v in u.items()}

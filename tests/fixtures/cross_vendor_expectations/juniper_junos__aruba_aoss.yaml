@@ -578,10 +578,11 @@ per_field_expectation:
   snmp.trap_hosts:
     disposition: good
     note: >
-      Junos's ``set snmp trap-group <name> targets <addr>`` lines
-      collect into the canonical list; Aruba render emits flat
-      ``snmp-server host <addr>`` lines (the trap-group name and
-      per-group categories drop).
+      Junos's ``set snmp trap-group <name> targets <addr>`` lines collect
+      into the canonical list, each target sent its group's name, which is
+      the community Junos sends their traps with; Aruba render emits
+      ``snmp-server host <addr> community "<name>"`` lines (the per-group
+      categories drop).
     references: [junos-snmp-overview, aruba-snmp]
 
   snmp.v3_users:

@@ -80,14 +80,18 @@ translatable with caveats:
   row) + v3 USM (community,
   location, contact, v3 users) + v1/v2c trap targets
   (`trap-target <address> { community <c> }`).  A trap target is
-  read by its address; its own community and its `port` are not, and
-  on the target it is sent the first community, as from every other
-  source.  As a target, VyOS takes an address for a trap target and
-  refuses one with no community at commit (vyos-1x), so a host that
-  is not an address, a community with white space in it, and a tree
-  with no community are each a `/* review */` comment
+  read by its address, with its community; its `port` is not.  As a
+  target, a trap target is sent the community its source sends it
+  (the tree's first, where the source names none for it).  VyOS
+  takes an address for a trap target and refuses one with no
+  community at commit (vyos-1x), so a host that is not an address, a
+  community with white space in it, and a host with no community to
+  send are each a `/* review */` comment
   (`service snmp trap-target <address> -- review: ...`); no community
-  is made up.  Up to 0.8.1 no trap target was written or read.
+  is made up.  A trap target holds one community: a source that
+  sends one address its traps with two writes the first, and the
+  other is a `/* review */` comment.  Up to 0.8.1 no trap target was
+  written or read.
 - VRFs — `vrf name <X>` instances + the per-interface binding
   (`interfaces ethernet ethN { vrf X }`)
 - VXLAN — `interfaces vxlan vxlanN` netdevs (one VNI per netdev:

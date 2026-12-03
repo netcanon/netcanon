@@ -176,16 +176,28 @@ lossy where vendors disagree on representation.
   is lossy); OPNsense's snmpd takes one read community, so it
   writes the first, read-only, and a `review:` comment for the
   rest (`/snmp/community/more-than-one` is unsupported).  A trap
-  host is written with the FIRST community: a host the source
-  sends its traps with another community (named on its host line,
-  or a Junos trap group's name) is sent the first one.  A host with
+  host is sent the community its source sends it: the one named on
+  its host line, a Junos trap group's name, the `community` of a
+  VyOS `trap-target`, the FortiOS community record that lists it,
+  or RouterOS's `trap-community` -- and the first where the source
+  names none for it.  EOS, NX-OS, OS10, AOS-S, Junos and VyOS write
+  each host its own, a community the device does not state
+  included (a trap community only).  A target that cannot is a
+  `review:` line for the host, and the job is `partial`: RouterOS
+  and OPNsense have one community for every trap host
+  (`/snmp/trap-host/community` is lossy), a VyOS trap target holds
+  one community for its address, and on IOS-XE CLI, FortiOS and
+  RouterOS a community the device does not state would be made one
+  it answers queries with (`/snmp/trap-host/trap-only-community` is
+  lossy).  A host with
   no community -- every host of a source whose every community is
   left out -- is a `review:` line on every target whose host line
   takes one (none is invented; the job is `partial` and says each
   host), and a host line that sends
   SNMPv3 notifications is not read on EOS, IOS-XE CLI, NX-OS and
   OS10 (a row).  Up to 0.8.1 the tree held one community: a second
-  was in no output and a read-write one came out read-only.
+  was in no output and a read-write one came out read-only; and
+  every trap host was sent the first.
 * `lags` — name, mode (LACP / a static aggregate / a bond whose peer
   needs no aggregate, § C), members; vendor-native names
   reconciled via the LAG name-equivalence helper (`Po1` /
@@ -358,6 +370,7 @@ place for is a row of the sections not translated (see
 | `/access-list/{extended,standard,ipv6}` | Unsupported | Tier 3 — auto-translating ACL semantics across vendors risks shipping subtly-permissive rules. |
 | `/snmp/v3-user/auth-passphrase` | Lossy | `snmp-server user <n> <grp> v3 auth <proto> <value>` takes the operator's passphrase and IOS-XE derives the localised USM key from it, so a value that is already another agent's key cannot be re-derived: the render refuses it (review comment, no `snmp-server user` line) rather than deriving a key from a key.  A source passphrase is portable and is emitted unchanged.  The optional `encrypted` keyword (`v3 encrypted auth …`, per the Cisco command reference) IS parsed: it marks the value as the stored, already-derived key, and it is re-emitted behind the same keyword so the device does not re-derive it. |
 | `/snmp/v3-user/priv-passphrase` | Lossy | Same as the auth key — refused with the user unless it is a portable passphrase or came from IOS-XE itself. |
+| `/snmp/trap-host/trap-only-community` | Lossy | A trap host whose community is none of the device's: IOS inserts a host line's community that is no `snmp-server community` as a community of its own (Cisco, `snmp-server host`), which any host could query with, so the host is a `!` comment line with `review:`, not written, and the job is `partial`.  A host sent one of the device's communities is an `snmp-server host <address> version 2c <community>` line. |
 | `/firewall` | Unsupported | Zone-based firewall (zone-pair / policy-map type inspect) is Tier 3. |
 | `/interfaces/interface/dot1q-native` | Supported | `encapsulation dot1Q N native` -- the sub-interface that takes the untagged frames of its port -- is read and written, and reaches Junos as `native-vlan-id N` with `flexible-vlan-tagging`.  What such a sub-interface sends untagged is not established.  A second one on a port (a device prints none: "only one subinterface can have the encapsulation as native") is written without `native`, with a row.  Every other target reports `/interfaces/interface/dot1q-native` unsupported, and the job is `partial`. |
 | `/nat` | Unsupported | NAT is Tier 3 — semantics are tightly coupled to interface zone designations. |
@@ -630,6 +643,7 @@ warning of the job (see [`vendors/fortigate.md`](vendors/fortigate.md)
 | `/filter/rule` | Unsupported | `config firewall policy` is Tier 3 — session-based, zone-aware, UTM-enabled semantics don't translate cleanly. |
 | `/snmp/v3-user/auth-passphrase` | Lossy | `set auth-pwd "ENC <v>"` claims the value is encrypted under this FortiGate's key, true only of a value this device produced, so a key belonging to another agent is refused (review comment, no `edit` block).  A source passphrase is portable and is emitted WITHOUT the `ENC` prefix, which is how an operator types one and FortiOS encrypts it on save. |
 | `/snmp/v3-user/priv-passphrase` | Lossy | Same as the auth key — a foreign privacy key is refused with the user; a portable passphrase is emitted without the prefix. |
+| `/snmp/trap-host/trap-only-community` | Lossy | A trap host whose community is none of the device's: a FortiOS community record answers queries from its hosts, so a record made for it would let the host query with a string the source only sent; the host is a `#` comment line with `review:`, not written, and the job is `partial`.  A host sent one of the device's communities is a host of that community's record. |
 | `/nat/rule` | Unsupported | FortiGate NAT lives inside firewall policy and address / VIP objects — not auto-translatable. |
 | `/vxlan-vnis/{vni,source-interface,source-address,udp-port}` | Unsupported | VXLAN not modelled — FortiGate is a firewall codec. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  An admin profile is written as it stands only from a config of a FortiGate.  From another platform an account at privilege 15 is given `super_admin`, and one below it is a review comment, since FortiOS documents no built-in profile below super_admin (prof_admin can change the configuration); the source's role is not carried. |
@@ -700,6 +714,8 @@ made (`routes`, § H).
 | `/filter/rule` | Unsupported | Firewall filter rules are Tier 3 (informational) and not auto-rendered. |
 | `/snmp/v3-user/auth-passphrase` | Lossy | `authentication-password=` takes the operator's passphrase and RouterOS derives the localised USM key from it, so a value that is already another agent's key cannot be re-derived: the render refuses it (review comment, no `add name=` line).  A source passphrase is portable and is emitted unchanged. |
 | `/snmp/v3-user/priv-passphrase` | Lossy | Same as the auth key — refused with the user unless it is a portable passphrase or came from RouterOS itself. |
+| `/snmp/trap-host/community` | Lossy | RouterOS sends every trap host the one community its `trap-community` names, which is written as the first host's: each host the source sends another community is a `#` comment line with `review:`, not written, and the job is `partial`. |
+| `/snmp/trap-host/trap-only-community` | Lossy | A trap host whose community is none of the device's: RouterOS sends its traps with a community record (`trap-community`), which answers queries, so the host is a `#` comment line with `review:`, not written, and the job is `partial`. |
 | `/nat/rule` | Unsupported | NAT rules are Tier 3 — informational only. |
 | `/vxlan-vnis/{vni,source-interface,source-address,udp-port}` | Unsupported | RouterOS VXLAN exists but is rare in canonical scope and not modelled in v1. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  RouterOS writes `group=full` at privilege 15, `group=write` from 10 to 14 and `group=read` below 10, chosen from the privilege level from any source, a RouterOS one included: a custom group is read as privilege 1 and written `read`. |
@@ -740,6 +756,7 @@ comment and a warning of the job (see
 | `/filter/rule` | Unsupported | `<filter>` is Tier 3. |
 | `/nat/outbound` | Unsupported | `<nat>` is Tier 3. |
 | `/snmp/v3-user` (and every field of one) | Unsupported | OPNsense's SNMPv3 lives in raw `snmpd.conf` — Tier 3.  No user is written, so neither is its passphrase or its engine ID. |
+| `/snmp/trap-host/{community,trap-only-community}` | Lossy | The snmpd element holds one community, its read community, and every `<traphost>` is sent it: a trap host the source sends another community -- another of the device's, or one the device does not state -- is a `review:` comment, not written, and the job is `partial`. |
 | `/vxlan-vnis/{vni,source-interface,source-address,udp-port}` | Unsupported | VXLAN not modelled — OPNsense is a firewall codec. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  OPNsense writes `<groupname>admins</groupname>` at privilege 15 and `users` below it, chosen from the privilege level from any source, an OPNsense one included: a custom group is not carried.  As a **source**, an account whose `<disabled>` is set is locked on the firewall, and is left out and listed (`disabled: system user`, naming no account); one whose `<expires>` holds a date is carried with no expiry, and a row says so. |
 
@@ -872,6 +889,7 @@ undetected (see [`vendors/aruba_aoscx.md`](vendors/aruba_aoscx.md) §
 | `/snmp/v3-user/auth-passphrase` | Lossy | Two distinct losses.  (1) AOS-CX renders SHA-1 auth / AES-128 priv only, so a stronger source algorithm is DOWNGRADED — a crypto change, not a re-key.  (2) `auth-pass ciphertext <blob>` claims the value is encrypted under this device's key, true only of a key this switch produced, so a key belonging to another agent is refused (review comment, no `snmpv3 user` line).  A source passphrase is portable and renders through `auth-pass plaintext`, which the switch encrypts itself; the parser already accepts both keywords, so the recovered form round-trips. |
 | `/vxlan-vnis/source-interface` | Lossy | AOS-CX states the VTEP source as an IPv4 *address* (`interface vxlan 1 / source ip <X>`), not an interface name (NX-OS / Arista `source-interface loopbackN`), so the interface is not written: the address is (`/vxlan-vnis/source-address`, supported).  Read back, the source interface is the one interface whose first address that is, and none where no interface, or more than one, has it first.  An address that is not IPv4, or a VTEP the source gives no address, is a `! source ip -- review:` line that says why, and the job is `partial`.  ⚠️ Up to 0.8.1 the address was kept in the source-interface field: EOS, NX-OS and IOS-XE wrote it where an interface name goes (`source-interface 10.255.0.1`), and the sanitiser left a public one as it was. |
 | `/snmp/trap-host` | Unsupported | The `snmp-server host … trap …` trap-receiver grammar is deferred; v2c community + system-location / system-contact + v3 USM users are supported. |
+| `/snmp/trap-host/{community,trap-only-community}` | Unsupported | No trap host is written (see `/snmp/trap-host`), so neither is the community it is sent. |
 | `/routing-instances/instance/{description,route-distinguisher,rt-imports,rt-exports}` | Unsupported | The `vrf <name>` stanza is a bare name in v1; descriptions / RD / route-targets live under the deferred `evpn` / `router bgp` blocks. |
 | `/system/{domain,dns-server,ntp-server}` | Supported | `ip dns domain-name <name>`, `ip dns server-address <address>` and `ntp server <host>` of the `default` VRF are read and written (HPE, AOS-CX command reference).  A time server is read only where `ntp enable` is stated (the NTP client "is disabled by default"), and is otherwise listed as `disabled: ntp server`; a server of another VRF (`vrf <name>` on a resolver, every server under `ntp vrf <name>`) is left out and counted in a row; a domain that a `default`-VRF domain list overrides is not read; a time server's `key` and `prefer` are said in a row.  As a target AOS-CX takes six resolvers, each by its address, and eight time servers: what it is not given is a `! review:` line and the job is `partial`.  ⚠️ Up to 0.7.7 none of the three was read or written. |
 | `/routing/static-route/vrf` | Supported | A route of a VRF is `ip route <destination> <next hop> vrf <name>` (`ipv6 route` alike), and the VRF is the route's own: "If no VRF name is specified, the route is applied to the default VRF" (HPE, AOS-CX IP Routing Guide); `vrf default` is the global table.  A distance is read from `distance <n>`, as HPE's guides write it, and from the bare number this codec's renderer wrote, and is written `distance <n>`; with a VRF it is written first (no HPE page shows the two together).  The VRF's name is written as it stands, the switch's own `mgmt` included.  ⚠️ Up to 0.7.7 the parser read past `vrf <name>`: a route of a VRF, the management default route among them, was a route of the global table onto every target, AOS-CX itself included, in a job that said `completed`; a distance written `distance <n>` was lost; and the renderer left out every route of a VRF.  A route that discards (`nullroute` or `reject` where the next hop goes, HPE) has no form in the tree, and is left out, as is a route that states no next hop (a keyword where the next hop goes) and a route line the parser does not read; one `ip route:` row a kind counts them.  ⚠️ Up to 0.7.7 such a word was read as the route's interface, and the route was written onto IOS-XE and EOS as a route out an interface called `nullroute`; a route line that was not read was dropped with nothing said. |
@@ -915,7 +933,7 @@ curly-brace form.  The lossy / unsupported exceptions:
 | `/routing-instances/instance/{description,route-distinguisher,rt-imports,rt-exports}` | Lossy (warn) | VyOS writes a VRF as its name and its table only: its description, route distinguisher and route targets are not written. |
 | `/system/timezone` | Supported | `system time-zone <name>`, in both input forms, a name of the tz database (VyOS, "Time Zone").  A value of another shape is a row and no zone. |
 | `/routing/static-route/interface` | Supported | A route out an interface is written `interface <name>` ("Next-hop IPv4 router interface", vyos-1x), a gateway's own interface `next-hop <address> { interface <name> }`, and a route to `Null0` `blackhole` ("Silently discard pkts when matched").  Each is read back, as is VyOS 1.3's `interface-route <prefix> { next-hop-interface <name> }`, and a `blackhole` is read as a route to `Null0`.  A route the tree has no form for is left out with a `protocols static:` row (see § B).  Up to 0.7.7 a route out an interface was written `next-hop <interface>`, which is not a next hop VyOS takes, and a gateway's interface was not written. |
-| `/snmp/trap-host` | Supported | Each host is a `trap-target <address> { community <c> }` block under `service snmp`, sent with the tree's first community as every target sends it, and read back (vyos-1x, `service_snmp.xml.in`).  VyOS takes an IP address for a trap target and refuses one with no community at commit (`service_snmp.py`), so a host that is not an address, a community with white space in it, and a tree that holds no community are each a `/* review */` comment: no community is made up.  A VyOS source's trap target is read by its address; its own community and its `port` are not (see SECURITY.md, "A trap host's own SNMP community").  ⚠️ Up to 0.8.1 no trap target was written onto VyOS, nor read from a VyOS source, which said nothing of it. |
+| `/snmp/trap-host` | Supported | Each host is a `trap-target <address> { community <c> }` block under `service snmp`, sent the community the source sends it (or the tree's first, where the source names none for it), and read back with it (vyos-1x, `service_snmp.xml.in`).  VyOS takes an IP address for a trap target and refuses one with no community at commit (`service_snmp.py`), so a host that is not an address, a community with white space in it, and a host with no community to send are each a `/* review */` comment: no community is made up.  A trap target holds one community, so a host the source sends an address it has already written with another community is a `/* review */` comment too, once for each such community.  A VyOS source's trap target is read by its address, with its community; its `port` is not (see SECURITY.md, "A trap host's own SNMP community").  ⚠️ Up to 0.8.1 no trap target was written onto VyOS, nor read from a VyOS source, which said nothing of it. |
 | Fields of records the codec does not write: `/dhcp-servers/pool/*`, `/interfaces/interface/vrrp-groups/group/{virtual-ips,track-interfaces,virtual-mac}`, `…/{ipv4,ipv6}/address/virtual-gateway-mac`, `/evpn-type5-routes/route` | Unsupported | No DHCP pool, VRRP group, virtual gateway or EVPN route is written, so no field of one is.  Each field is declared on its own (`_NOT_RENDERED`). |
 | `/routing/static-route/vrf` | Supported | A route of a VRF is written under the VRF, as VyOS writes one (`set vrf name <name> protocols static ...`, VyOS, "VRF"), and read from there.  A VRF a route names and no instance declares (OS10 `management`, AOS-CX `mgmt`) is written after the declared ones, with a table id of its own (synthesised, as every VRF's is).  A next hop looked up in another VRF (`next-hop <address> vrf <name>`, as the same page's route-leaking and NAT examples write it; `vrf default` is the global table) has no form in the tree: such a route is left out, and one `protocols static:` row counts them.  A next hop VyOS holds disabled (`next-hop <address> disable`) installs nothing, and is left out with a `disabled:` row.  ⚠️ Up to 0.7.7 a route under `vrf name <X>` was read as a route of the global table, onto every target VyOS included, and VyOS as a target wrote every route into its global table, a route of another vendor's VRF included. |
 | `/vxlan-vnis/l2vni-route-target` | Unsupported | EVPN per-VNI RD/RT lives under `protocols bgp … address-family l2vpn-evpn` (Tier-3, dropped); the L2 VLAN↔VNI binding is supported but the control-plane RD/RT is not auto-translated. |
@@ -1801,8 +1819,8 @@ in rendered output find every such site.
       re-create it on the device
 
   A local user and an SNMPv3 user go whole; a community goes alone,
-  and the first with every trap host that would carry it; a VRRP/HSRP key goes alone and the
-  group stays.  The line never holds the secret.  RADIUS keys are not
+  and so does every trap host it would be sent to; a VRRP/HSRP key
+  goes alone and the group stays.  The line never holds the secret.  RADIUS keys are not
   yet under this rule.
 
 * **A name, an address or a line of text that would not be one
@@ -1930,8 +1948,10 @@ SNMP community, an SNMPv3 passphrase, a local user's password, a
 RADIUS key or an FHRP authentication that holds a line break or a
 control character is left out with what it composes:
 
-* a community -- the first with every trap host that would carry
-  it, since the hosts are sent their traps with the first;
+* a community -- with every trap host that would carry it: a host
+  that names it, or names none while it is the first;
+* the community a trap host is sent that is none of the device's --
+  with the host;
 * a local user or an SNMPv3 user whole;
 * a RADIUS key or an FHRP authentication alone -- the server and the
   group are kept.

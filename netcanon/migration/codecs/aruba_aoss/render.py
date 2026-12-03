@@ -854,29 +854,28 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             lines.append(
                 f'snmp-server community "{c.community}" Operator{access}'
             )
-        trap_community = tree.snmp.trap_community
-        community_breaks = breaks_its_quotes(trap_community)
         if tree.snmp.location:
             lines.append(f'snmp-server location "{tree.snmp.location}"')
         if tree.snmp.contact:
             lines.append(f'snmp-server contact "{tree.snmp.contact}"')
         for host in tree.snmp.trap_hosts:
-            if community_breaks:
-                lines.append(
-                    "; " + left_out(f"snmp-server host {host}", "AOS-S")
-                )
+            community = tree.snmp.community_of(host)
+            if breaks_its_quotes(community):
+                lines.append("; " + left_out(
+                    f"snmp-server host {host.address}", "AOS-S",
+                ))
                 continue
             # A host line names the community its traps are sent
-            # with; where the tree holds none, none is invented
-            # (`no_trap_community`).
-            if not trap_community:
-                lines.append(
-                    no_trap_community(";", f"snmp-server host {host}")
-                )
+            # with, the host's own; where the tree holds none, none
+            # is invented (`no_trap_community`).
+            if not community:
+                lines.append(no_trap_community(
+                    ";", f"snmp-server host {host.address}",
+                ))
                 continue
             lines.append(
-                f'snmp-server host {host} community '
-                f'"{trap_community}"'
+                f'snmp-server host {host.address} community '
+                f'"{community}"'
             )
         # SNMPv3 users — emit the user line + (if group bound)
         # the group-binding line.  ``aes128`` canonical → ``aes``

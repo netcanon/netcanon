@@ -404,13 +404,15 @@ per_field_expectation:
     disposition: lossy
     reason: >
       NX-OS sends a trap with a community (`snmp-server host <ip> traps
-      version 2c <community>`), and the tree holds none where every
-      community the source states is restricted (an ACL or a view) and
-      so left out: each host is then a comment line, not a host, and no
-      community is invented.  One committed input shows it: every
-      community it states is restricted to an ACL.  Up to 0.8.1 its hosts
-      were written with a restricted community, which the output left
-      open to every host.
+      version 2c <community>`), each host the community its own host line
+      names.  A host line that names none (one that ends, or sets a VRF or a
+      port where the community goes) leaves the host with none where every
+      community the source states is restricted (an ACL or a view) and so
+      left out: such a host is a comment line, not a host, and no community
+      is invented.  One committed input shows it: every community it states
+      is restricted to an ACL, and 2 of its 5 host lines name no community.
+      Up to 0.8.1 its hosts were written with a restricted community, which
+      the output left open to every host.
     references: [iosxecli-nxos-surface]
 
   "snmp.v3_users":

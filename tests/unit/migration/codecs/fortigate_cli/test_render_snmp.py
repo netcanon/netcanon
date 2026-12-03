@@ -218,8 +218,8 @@ def test_junos_to_fortigate_snmp_round_trips() -> None:
         'set snmp community public authorization read-only\n'
         'set snmp location "Synthetic Lab Rack 7"\n'
         'set snmp contact "noc@example.net"\n'
-        'set snmp trap-group monitoring targets 10.0.0.250\n'
-        'set snmp trap-group monitoring targets 10.0.0.251\n'
+        'set snmp trap-group public targets 10.0.0.250\n'
+        'set snmp trap-group public targets 10.0.0.251\n'
     )
     intent = junos_parse(junos_src)
     rendered = FortiGateCLICodec().render(intent)
@@ -229,4 +229,25 @@ def test_junos_to_fortigate_snmp_round_trips() -> None:
     assert back.snmp.trap_community == "public"
     assert back.snmp.location == "Synthetic Lab Rack 7"
     assert back.snmp.contact == "noc@example.net"
-    assert back.snmp.trap_hosts == ["10.0.0.250", "10.0.0.251"]
+    assert [h.address for h in back.snmp.trap_hosts] == [
+        "10.0.0.250", "10.0.0.251",
+    ]
+
+
+def test_a_junos_trap_group_that_is_no_community_is_held_on_fortios() -> None:
+    """Junos sends a trap group's targets the group's NAME as their
+    community.  A group named after no community of the device is a
+    string it sends and does not answer, and a FortiOS community
+    record made for it would answer queries from the host,
+    so the host is a comment line and is not written."""
+    intent = junos_parse(
+        'set snmp community public authorization read-only\n'
+        'set snmp trap-group monitoring targets 10.0.0.250\n'
+    )
+    rendered = FortiGateCLICodec().render(intent)
+    back = parse_intent(rendered)
+
+    assert back.snmp is not None
+    assert back.snmp.trap_hosts == []
+    assert "review:" in rendered and "10.0.0.250" in rendered
+    assert "monitoring" not in rendered

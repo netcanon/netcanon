@@ -284,7 +284,7 @@ class TestParseSnmp:
             "snmp-server host 10.0.0.51\n"
         )
         intent = AristaEOSCodec().parse(raw)
-        assert intent.snmp.trap_hosts == ["10.0.0.50", "10.0.0.51"]
+        assert [h.address for h in intent.snmp.trap_hosts] == ["10.0.0.50", "10.0.0.51"]
 
 
 # ---------------------------------------------------------------------------

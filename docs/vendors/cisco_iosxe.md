@@ -98,9 +98,16 @@ translatable with caveats:
   v3 with auth + priv per user).  The CLI codec reads every
   community, `RO` or `RW` (read-only where the line says neither);
   one with a `view` or an ACL is left out, with a row.  A trap host
-  is written with the first community the tree holds; with none --
-  a config whose every community has a `view` or an ACL holds none
-  -- it is a `review:` line, and the job is `partial`.
+  is read with the community its host line names, and written with
+  the community its source sends it (the tree's first, where the
+  source names none for it); with none -- a config whose every
+  community has a `view` or an ACL holds none -- it is a `review:`
+  line, and the job is `partial`.  A host sent a community that is
+  no `snmp-server community` of the tree is a `review:` line too:
+  IOS makes a host line's community that is no community of the
+  device one of its own (Cisco, `snmp-server host`), and any host
+  could query with it.  Up to 0.8.1 every host was written with the
+  tree's first community.
   Up to 0.7.7 such a host was written `public` under a review
   line, and a host line that sends SNMPv3 notifications
   (`... version 3 ...`) was read as a v2c host; it is now a row,

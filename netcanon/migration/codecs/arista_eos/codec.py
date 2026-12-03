@@ -166,6 +166,8 @@ class AristaEOSCodec(CodecBase):
             "/snmp/location",
             "/snmp/contact",
             "/snmp/trap-host",
+            "/snmp/trap-host/community",
+            "/snmp/trap-host/trap-only-community",
             "/snmp/v3-user",
             "/local-users/user/name",
             "/local-users/user/hashed-password",

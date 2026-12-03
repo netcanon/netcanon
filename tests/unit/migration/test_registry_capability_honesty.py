@@ -81,6 +81,7 @@ from netcanon.migration.canonical.intent import (
     CanonicalRoutingInstance,
     CanonicalSNMP,
     CanonicalSNMPCommunity,
+    CanonicalSNMPTrapHost,
     CanonicalSNMPv3User,
     CanonicalStaticRoute,
     CanonicalVlan,
@@ -237,7 +238,15 @@ def _maximal_intent() -> CanonicalIntent:
                 CanonicalSNMPCommunity(community="c"),
                 CanonicalSNMPCommunity(community="c2", read_write=True),
             ],
-            location="l", contact="ct", trap_hosts=["10.0.0.9"],
+            # A host sent the first community, one sent a community of
+            # its own (/snmp/trap-host/community), and one sent a
+            # community the device does not have
+            # (/snmp/trap-host/trap-only-community).
+            location="l", contact="ct", trap_hosts=[
+                CanonicalSNMPTrapHost(address="10.0.0.9"),
+                CanonicalSNMPTrapHost(address="10.0.0.10", community="c2"),
+                CanonicalSNMPTrapHost(address="10.0.0.11", community="t"),
+            ],
             v3_users=[CanonicalSNMPv3User(
                 name="u", group="g", auth_protocol="sha",
                 auth_passphrase="$9$a", priv_protocol="aes",

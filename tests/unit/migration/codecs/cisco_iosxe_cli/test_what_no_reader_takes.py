@@ -613,7 +613,7 @@ def test_what_the_parser_reads_is_still_read() -> None:
         ("fakeCommunityA", False), ("fakeCommunityB", True),
     ]
     assert tree.snmp.location == "lab"
-    assert tree.snmp.trap_hosts == ["192.0.2.20"]
+    assert [h.address for h in tree.snmp.trap_hosts] == ["192.0.2.20"]
     assert [s.host for s in tree.radius_servers] == ["192.0.2.30", "192.0.2.31"]
     assert tree.anycast_gateway_mac == "00:00:22:22:33:33"
 

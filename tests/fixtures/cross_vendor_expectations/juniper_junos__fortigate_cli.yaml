@@ -644,15 +644,20 @@ per_field_expectation:
     references: [junos-snmp-overview, fortios-snmp-cli]
 
   snmp.trap_hosts:
-    disposition: good
-    note: >
-      Junos's ``set snmp trap-group <name> targets X`` (multiple
-      targets per named group) flattens to canonical
-      ``trap_hosts: list[str]``; FortiGate render emits one
-      ``edit N / set ip "X 255.255.255.255"`` per address under
-      ``config system snmp community / config hosts``.  Junos
-      trap-group versioning (``version v2``) drops; FortiGate
-      defaults to v2c.
+    disposition: lossy
+    reason: >
+      Measured on the one cell that sets trap targets.  A Junos trap group's
+      name is the community its targets' traps are sent with, and the 2
+      targets of `kitchen_sink.set` are in a group whose name is none of the
+      device's `set snmp community` entries.  A FortiOS community record
+      answers queries from its hosts, so a record made for that name would
+      let the targets query with a string the source only sent
+      (fortigate_cli declares `/snmp/trap-host/trap-only-community` lossy):
+      each target is a `review:` comment line, not a host.  A target in a
+      group named by one of the device's communities is a host of that
+      community's record (`config hosts / edit N / set ip "X
+      255.255.255.255"`). Junos trap-group versioning (`version v2`) drops;
+      FortiGate defaults to v2c.
     references: [junos-snmp-overview, fortios-snmp-cli]
 
   snmp.v3_users:

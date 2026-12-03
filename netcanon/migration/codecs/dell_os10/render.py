@@ -431,8 +431,6 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
         else:
             access = "rw" if c.read_write else "ro"
             lines.append(f"snmp-server community {c.community} {access}")
-    trap_community = snmp.trap_community
-    community_splits = splits(trap_community)
     if snmp.location:
         lines.append(f'snmp-server location "{snmp.location}"')
     if snmp.contact:
@@ -447,17 +445,21 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
     # tree holds no community the host is a review line: none is
     # invented (`no_trap_community`), and an OS10 host that sends its
     # traps as v3 is not made a v2c one.
+    # Each host is sent its own community.
     for host in snmp.trap_hosts:
-        if community_splits:
-            lines.append(
-                "! " + left_out(f"snmp-server host {host}", "Dell OS10")
-            )
+        community = snmp.community_of(host)
+        if splits(community):
+            lines.append("! " + left_out(
+                f"snmp-server host {host.address}", "Dell OS10",
+            ))
             continue
-        if not trap_community:
-            lines.append(no_trap_community("!", f"snmp-server host {host}"))
+        if not community:
+            lines.append(no_trap_community(
+                "!", f"snmp-server host {host.address}",
+            ))
             continue
         lines.append(
-            f"snmp-server host {host} traps version 2c {trap_community}"
+            f"snmp-server host {host.address} traps version 2c {community}"
         )
 
     for user in snmp.v3_users:

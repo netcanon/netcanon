@@ -330,8 +330,19 @@ def _walk_canonical(intent: CanonicalIntent) -> Iterable[str]:  # noqa: C901
             yield "/snmp/location"
         if intent.snmp.contact:
             yield "/snmp/contact"
-        for _ in intent.snmp.trap_hosts:
+        # Each trap host; one the source sends a community of its own
+        # (not the first, which every host was sent up to 0.8.1), and
+        # one whose community is none of the device's communities (a
+        # target whose form would make it one that answers queries
+        # cannot carry it), walked so that a codec that cannot carry
+        # them says so.
+        for host in intent.snmp.trap_hosts:
             yield "/snmp/trap-host"
+            if host.community and host.community != intent.snmp.trap_community:
+                yield "/snmp/trap-host/community"
+            community = intent.snmp.community_of(host)
+            if community and not intent.snmp.is_a_read_community(community):
+                yield "/snmp/trap-host/trap-only-community"
         for v3 in intent.snmp.v3_users:
             yield "/snmp/v3-user"
             # Sub-field losses (audit e5b77d7, PR-2a walk-expansion): codecs

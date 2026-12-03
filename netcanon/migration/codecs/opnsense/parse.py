@@ -147,6 +147,7 @@ from ...canonical.intent import (
     CanonicalLocalUser,
     CanonicalRADIUSServer,
     CanonicalSNMP,
+    CanonicalSNMPTrapHost,
     CanonicalSNMPCommunity,
     CanonicalStaticRoute,
     CanonicalVlan,
@@ -700,7 +701,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             snmp.contact = contact_el.text.strip()
         for host_el in ticked(snmpd_el.findall("traphost")):
             if host_el.text and host_el.text.strip():
-                snmp.trap_hosts.append(host_el.text.strip())
+                # A traphost names no community of its own.
+                snmp.trap_hosts.append(
+                    CanonicalSNMPTrapHost(address=host_el.text.strip()),
+                )
         if (snmp.communities or snmp.location or snmp.contact
                 or snmp.trap_hosts):
             intent.snmp = snmp

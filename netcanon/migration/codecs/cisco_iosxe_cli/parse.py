@@ -77,6 +77,7 @@ from ...canonical.intent import (
     CanonicalRADIUSServer,
     CanonicalRoutingInstance,
     CanonicalSNMP,
+    CanonicalSNMPTrapHost,
     CanonicalStaticRoute,
     CanonicalVlan,
     CanonicalVRRPGroup,
@@ -95,6 +96,7 @@ from .._helpers import (
     a_tag,
     address_key,
     community_access,
+    host_line_community,
     ip_mtu_read,
     keyword_stanza_rows,
     next_hop_elsewhere_rows,
@@ -2619,9 +2621,11 @@ _SNMP_CONTACT_RE = re.compile(
 # community goes, and the tree has no such host: read as one, it was
 # written for every target as a v2c host with the tree's community, or
 # with `public` where the tree has none.  It is not read, and is a row.
+# The rest of the line holds the community the host is sent
+# (`host_line_community`).
 _SNMP_HOST_RE = re.compile(
     r'^snmp-server[^\S\n]+host[^\S\n]+(\d+\.\d+\.\d+\.\d+)(?![\d.])'
-    r'(?![^\n]*[^\S\n]version[^\S\n]+3\b)',
+    r'(?![^\n]*[^\S\n]version[^\S\n]+3\b)([^\n]*)',
     re.IGNORECASE | re.MULTILINE,
 )
 # SNMPv3 user line.  Canonical shape on Cisco IOS-XE CLI:
@@ -2920,7 +2924,13 @@ def _parse_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:
         snmp.location = location_m.group(1).strip().strip('"')
     if contact_m:
         snmp.contact = contact_m.group(1).strip().strip('"')
-    snmp.trap_hosts = list(hosts)
+    # Each host with the community its line sends it.
+    snmp.trap_hosts = [
+        CanonicalSNMPTrapHost(
+            address=address, community=host_line_community(rest),
+        )
+        for address, rest in ticked(hosts)
+    ]
     from ..._usm_keys import LOCALISED  # lazy: policy module
     for m in v3_matches:
         name, group, enc, auth_p, auth_pw, priv_p, priv_bits, priv_pw = m.groups()

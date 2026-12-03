@@ -37,6 +37,7 @@ from netcanon.migration.canonical.intent import (
     CanonicalRoutingInstance,
     CanonicalSNMP,
     CanonicalSNMPCommunity,
+    CanonicalSNMPTrapHost,
     CanonicalSNMPv3User,
     CanonicalStaticRoute,
     CanonicalVlan,
@@ -848,6 +849,7 @@ class TestResultContract:
 _REGISTERED_SECRET_FIELDS = {
     ("CanonicalLocalUser", "hashed_password"),
     ("CanonicalSNMPCommunity", "community"),
+    ("CanonicalSNMPTrapHost", "community"),
     ("CanonicalSNMPv3User", "auth_passphrase"),
     ("CanonicalSNMPv3User", "priv_passphrase"),
     ("CanonicalRADIUSServer", "key"),
@@ -1003,11 +1005,11 @@ class TestSNMPTrapHostRedaction:
             )
         )
         sanitized, subs = sanitize_intent(intent)
-        assert sanitized.snmp.trap_hosts[0] != "8.8.8.8"
-        assert sanitized.snmp.trap_hosts[0].startswith(
+        assert sanitized.snmp.trap_hosts[0].address != "8.8.8.8"
+        assert sanitized.snmp.trap_hosts[0].address.startswith(
             ("192.0.2.", "198.51.100.", "203.0.113.")
         )
-        assert sanitized.snmp.trap_hosts[1] == "192.168.50.5"  # private kept
+        assert sanitized.snmp.trap_hosts[1].address == "192.168.50.5"  # private kept
         assert len([s for s in subs if s.category == "ipv4-public"]) == 1
 
     def test_fqdn_trap_target_redacted(self):
@@ -1018,9 +1020,37 @@ class TestSNMPTrapHostRedaction:
         # An FQDN trap target re-leaks the org domain — now redacted to a
         # stable host placeholder (audit 65f9c01 #20, was a documented
         # residual passthrough before).
-        assert sanitized.snmp.trap_hosts[0] != "nms.corp.example"
+        assert sanitized.snmp.trap_hosts[0].address != "nms.corp.example"
         assert "corp.example" not in sanitized.snmp.trap_hosts[0]
-        assert sanitized.snmp.trap_hosts[0].endswith(".example.test")
+        assert sanitized.snmp.trap_hosts[0].address.endswith(".example.test")
+
+    def test_a_hosts_own_community_is_redacted_as_that_community(self):
+        """A host's own community is a community: it is redacted, and to
+        the placeholder the community of that value is given, so the
+        host still names the community it named."""
+        intent = CanonicalIntent(
+            snmp=CanonicalSNMP(
+                communities=[
+                    CanonicalSNMPCommunity(community="fakeFirst"),
+                    CanonicalSNMPCommunity(community="fakeSecond"),
+                ],
+                trap_hosts=[
+                    CanonicalSNMPTrapHost(address="192.0.2.1"),
+                    CanonicalSNMPTrapHost(address="192.0.2.2", community="fakeSecond"),
+                    CanonicalSNMPTrapHost(address="192.0.2.3", community="fakeTrapOnly"),
+                ],
+            )
+        )
+        sanitized, subs = sanitize_intent(intent)
+        snmp = sanitized.snmp
+        assert snmp.trap_hosts[0].community == ""
+        assert snmp.trap_hosts[1].community == snmp.communities[1].community
+        assert snmp.trap_hosts[1].community != "fakeSecond"
+        assert snmp.trap_hosts[2].community not in ("", "fakeTrapOnly")
+        assert not snmp.is_a_read_community(snmp.trap_hosts[2].community)
+        assert "fake" not in sanitized.model_dump_json()
+        fields = {s.field for s in subs if s.category == "snmp-community"}
+        assert {"snmp.trap_hosts[1].community", "snmp.trap_hosts[2].community"} <= fields
 
 
 class TestRADIUSHostRedaction:

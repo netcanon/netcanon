@@ -36,8 +36,11 @@ corpus yet — operator captures from EOS 4.27+ are welcome (see
   the line says neither), contact, location, traps; v3 USM with
   auth + priv per user.  A community with a `view` or an ACL is
   left out, with a row: the tree has no form for what restricts
-  it.  A trap host is written with the first community the tree
-  holds; with none, it is a `review:` line.
+  it.  A trap host is read with the community its host line names,
+  and written with the community its source sends it (the tree's
+  first, where the source names none for it), one the device does
+  not state included; with none, it is a `review:` line.  Up to
+  0.8.1 every host was written with the tree's first community.
   Up to 0.7.7 such a host was written `public` under a review
   line, and a host line that sends SNMPv3 notifications
   (`... version 3 ...`) was read as a v2c host; it is now a row,

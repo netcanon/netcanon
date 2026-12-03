@@ -197,7 +197,7 @@ def test_a_v3_host_is_no_v2c_host(source: str) -> None:
     host: it is not read, and is a row."""
     tree = get_codec(source).parse("hostname r1\n" + V3_HOST[source])
     assert tree.snmp is not None
-    assert tree.snmp.trap_hosts == ["192.0.2.21"]
+    assert [h.address for h in tree.snmp.trap_hosts] == ["192.0.2.21"]
     assert "snmp-server host" in tree.dropped_tier3_sections
 
 
@@ -222,7 +222,7 @@ def test_a_line_of_an_nxos_host_of_its_own_is_no_host() -> None:
         "snmp-server host 192.0.2.21 use-vrf management\n"
     )
     assert tree.snmp is not None
-    assert tree.snmp.trap_hosts == ["192.0.2.20"]
+    assert [h.address for h in tree.snmp.trap_hosts] == ["192.0.2.20"]
     assert "snmp-server host" in tree.dropped_tier3_sections
 
 

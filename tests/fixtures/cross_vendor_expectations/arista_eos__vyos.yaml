@@ -455,13 +455,13 @@ per_field_expectation:
     note: >
       Preserved on the one cell that sets a trap destination, zero drift:
       the render writes a `trap-target <address> { community <c> }` node
-      under `service snmp`, sent the tree's first community, and the vyos
-      parser reads it back by its address.  Both matrices declare
-      `/snmp/trap-host` supported.  A host's own community is not carried
-      (the tree holds one community for every host), and a host VyOS
-      cannot take (a name, or no community to send) is a `/* review */`
-      comment, not a target.  Up to 0.8.1 no trap target was written onto
-      VyOS at all.
+      under `service snmp`, sent the community the source's `snmp-server
+      host` line names, and the vyos parser reads it back by its address.
+      Both matrices declare `/snmp/trap-host` supported.  A VyOS trap target
+      holds one community, so a second host line for the same address that
+      names another is a `/* review */` comment, as is a host VyOS cannot
+      take (a name, or no community to send).  Up to 0.8.1 no trap target
+      was written onto VyOS at all.
     references: [arista-vyos-surface]
 
   "snmp.v3_users":

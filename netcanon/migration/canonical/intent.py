@@ -77,7 +77,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from ..limits import charge
 
@@ -640,6 +640,37 @@ class CanonicalSNMPCommunity(BaseModel):
     read_write: bool = False
 
 
+class CanonicalSNMPTrapHost(BaseModel):
+    """A host the device sends SNMPv1/v2c notifications to, and the
+    community it sends them with.
+
+    A host line names its own community (``snmp-server host <addr> ...
+    <community>`` on IOS-XE, EOS, NX-OS and OS10, ``community`` on an
+    AOS-S host line or a VyOS ``trap-target``, the name of the Junos
+    trap group, the record a FortiOS host is under, RouterOS
+    ``trap-community``), and it is often not one of the device's read
+    communities.  Up to 0.8.1 the tree held a host as an address only,
+    and every host was sent the first community: a string its receiver
+    was not given, and a read credential sent to a host that had only
+    been sent traps.
+
+    Attributes:
+        address: The host's address, as the source writes it.
+        community: The community its traps are sent with, a shared
+            secret; named for what it is, as on
+            :class:`CanonicalSNMPCommunity`, so that a reader that
+            finds secrets by name finds it.  ``""``: the source names
+            none for this host (an OPNsense ``traphost``, a VyOS
+            ``trap-target`` with no ``community``, a RouterOS ``/snmp``
+            that states no ``trap-community``), and it is sent the
+            tree's first community, as every host was before
+            (:meth:`CanonicalSNMP.community_of`).
+    """
+
+    address: str
+    community: str = ""
+
+
 class CanonicalSNMP(BaseModel):
     """SNMP configuration (Tier 2 — translate-with-review; v3 USM key grammar diverges).
 
@@ -648,8 +679,9 @@ class CanonicalSNMP(BaseModel):
     can carry v2c community-string configuration alongside one or more
     v3 users — and codecs parse / render them independently.
 
-    A trap host is sent its traps with the FIRST community
-    (:attr:`trap_community`): the tree holds no community per host.
+    A trap host is sent its traps with its own community, or with the
+    FIRST community where the source names none for it
+    (:meth:`community_of`).
     """
 
     #: The v1/v2c communities, in the order the source states them,
@@ -657,7 +689,10 @@ class CanonicalSNMP(BaseModel):
     communities: list[CanonicalSNMPCommunity] = Field(default_factory=list)
     location: str = ""
     contact: str = ""
-    trap_hosts: list[str] = Field(default_factory=list)
+    #: The hosts sent v1/v2c notifications, in the order the source
+    #: states them.  A bare address is read as a host the source names
+    #: no community for (:meth:`_a_bare_address_is_a_host`).
+    trap_hosts: list[CanonicalSNMPTrapHost] = Field(default_factory=list)
     #: SNMPv3 User-based Security Model users.  Empty list means the
     #: source config had no v3 users (pure v1/v2c).  See
     #: :class:`CanonicalSNMPv3User` for the per-user schema.  Rename
@@ -685,14 +720,59 @@ class CanonicalSNMP(BaseModel):
             )
         return data
 
+    @field_validator("trap_hosts", mode="before")
+    @classmethod
+    def _a_bare_address_is_a_host(cls, value: object) -> object:
+        """Read a bare address as a host the source names no community
+        for: what the list held up to 0.8.1, and what such a host still
+        means (it is sent the first community)."""
+        if isinstance(value, list):
+            return [
+                {"address": item} if isinstance(item, str) else item
+                for item in value
+            ]
+        return value
+
     @property
     def trap_community(self) -> str:
-        """The community a renderer sends the trap hosts' traps with:
-        the first, as before the tree held more than one (a parser
-        reads no community per host), or ``""`` where there is none,
-        and then no community is invented for a host
-        (``codecs._helpers.no_trap_community``)."""
+        """The first community, which a host the source names no
+        community for is sent its traps with (:meth:`community_of`), or
+        ``""`` where there is none, and then no community is invented
+        for such a host (``codecs._helpers.no_trap_community``)."""
         return self.communities[0].community if self.communities else ""
+
+    def community_of(self, host: CanonicalSNMPTrapHost) -> str:
+        """The community *host* is sent its traps with: its own, or the
+        first where the source names none for it, or ``""`` where
+        neither is known."""
+        return host.community or self.trap_community
+
+    def is_a_read_community(self, community: str) -> bool:
+        """Whether *community* is one of :attr:`communities`.  A trap
+        host's community that is not is a string the device sends and
+        does not answer: written as a community where the target keeps
+        one per community (a FortiOS record, a RouterOS
+        ``trap-community``), or on a platform that inserts a host
+        line's unknown community as a community of its own (IOS), it
+        would answer queries the source did not."""
+        return any(c.community == community for c in self.communities)
+
+    def settle_trap_hosts(self) -> None:
+        """Give, in place, no community of its own to each trap host
+        whose community is the first: such a host is sent the first
+        either way (:meth:`community_of`), and a host line that names
+        the first is the same statement as one that names none.  One
+        form for one statement, so that a parser that reads a host
+        line's community and one whose grammar has none for a host make
+        one tree of the same config, and a config comes back from its
+        own codec as it went.  Called on every parsed tree, at the
+        boundary every ``parse`` crosses."""
+        first = self.trap_community
+        if not first:
+            return
+        for host in self.trap_hosts:
+            if host.community == first:
+                host.community = ""
 
 
 class CanonicalLAG(BaseModel):

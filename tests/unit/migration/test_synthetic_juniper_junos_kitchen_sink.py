@@ -254,8 +254,8 @@ def test_populates_every_expected_canonical_field():
     assert intent.snmp.trap_community == "public"
     assert intent.snmp.location == "Synthetic Lab Rack 7"
     assert intent.snmp.contact == "noc@example.net"
-    assert "10.0.0.250" in intent.snmp.trap_hosts
-    assert "10.0.0.251" in intent.snmp.trap_hosts
+    assert "10.0.0.250" in [h.address for h in intent.snmp.trap_hosts]
+    assert "10.0.0.251" in [h.address for h in intent.snmp.trap_hosts]
     v3_by_name = {u.name: u for u in intent.snmp.v3_users}
     assert {"monitor", "readonly_v3"} <= set(v3_by_name)
     monitor = v3_by_name["monitor"]

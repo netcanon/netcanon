@@ -214,7 +214,7 @@ def test_populates_every_expected_canonical_field(
     assert intent.snmp.trap_community == "public"
     assert intent.snmp.contact == "noc@example.net"
     assert intent.snmp.location == "Synthetic Lab Rack 7"
-    assert "10.0.0.250" in intent.snmp.trap_hosts
+    assert "10.0.0.250" in [h.address for h in intent.snmp.trap_hosts]
 
     # ≥2 v3 users with different auth + priv protocols
     assert len(intent.snmp.v3_users) >= 2

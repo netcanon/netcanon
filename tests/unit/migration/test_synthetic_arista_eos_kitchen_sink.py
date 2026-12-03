@@ -179,7 +179,7 @@ def test_populates_every_expected_canonical_field(codec, raw_text):
     assert intent.snmp.trap_community == "public"
     assert intent.snmp.location == "Synthetic Lab Rack 7"
     assert intent.snmp.contact == "noc@example.net"
-    assert "10.0.0.250" in intent.snmp.trap_hosts
+    assert "10.0.0.250" in [h.address for h in intent.snmp.trap_hosts]
 
     # /snmp/v3-user — at least 2 USM users with auth + priv.
     assert len(intent.snmp.v3_users) >= 2
@@ -332,7 +332,7 @@ def test_round_trip_stable(codec, raw_text):
     assert intent1.snmp.trap_community == intent2.snmp.trap_community
     assert intent1.snmp.location == intent2.snmp.location
     assert intent1.snmp.contact == intent2.snmp.contact
-    assert set(intent1.snmp.trap_hosts) == set(intent2.snmp.trap_hosts)
+    assert {(h.address, h.community) for h in intent1.snmp.trap_hosts} == {(h.address, h.community) for h in intent2.snmp.trap_hosts}
 
     def v3_key(u):
         return (

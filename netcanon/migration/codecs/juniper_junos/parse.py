@@ -148,6 +148,7 @@ from ...canonical.intent import (
     CanonicalLocalUser,
     CanonicalRoutingInstance,
     CanonicalSNMP,
+    CanonicalSNMPTrapHost,
     CanonicalStaticRoute,
     CanonicalVlan,
     CanonicalVRRPGroup,
@@ -4902,8 +4903,12 @@ def _apply_snmp(
         and len(tokens) >= 4
         and tokens[2] == "targets"
     ):
-        # ``set snmp trap-group <name> targets <ip>``
-        intent.snmp.trap_hosts.append(tokens[3])
+        # ``set snmp trap-group <name> targets <ip>``: the group's name
+        # is the community its v1 / v2c traps are sent with (Juniper,
+        # "SNMP Traps").
+        intent.snmp.trap_hosts.append(CanonicalSNMPTrapHost(
+            address=tokens[3], community=tokens[1],
+        ))
     elif head == "v3":
         _apply_snmp_v3(tokens[1:], intent, found)
 

@@ -145,6 +145,7 @@ from ...canonical.intent import (
     CanonicalLocalUser,
     CanonicalRoutingInstance,
     CanonicalSNMP,
+    CanonicalSNMPTrapHost,
     CanonicalSNMPv3User,
     CanonicalStaticRoute,
     CanonicalVxlan,
@@ -618,8 +619,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     communities = Communities(default=False)
     snmp_location = ""
     snmp_contact = ""
-    # Each v1/v2c ``trap-target`` address, once, in the order met.
-    trap_hosts: dict[str, None] = {}
+    # Each v1/v2c ``trap-target`` address, once, in the order met, with
+    # the community its block names (``""`` where it names none).
+    trap_hosts: dict[str, str] = {}
     snmp_engine_id = ""               # config-wide v3 engineID (mapped per-user)
     v3_users: dict[str, dict] = {}    # name -> {auth/priv proto+pass, group}
     v3_user_order: list[str] = []
@@ -950,18 +952,27 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             ):
                 communities.state(stack[2][1], *_community_access(node[0]))
             # ``snmp { trap-target <address> { community <c> } }``: a
-            # host sent v1/v2c traps.  Its address is read; its own
-            # community is not -- the tree sends every host the first
-            # community (``CanonicalSNMP.trap_community``), as from every
-            # other parser -- nor its ``port``.  ``v3 { trap-target }``
-            # is a level deeper, and is not this.
+            # host sent v1/v2c traps, with its own community (read below:
+            # a leaf in the brace form, a node in the set form), not its
+            # ``port``.  ``v3 { trap-target }`` is a level deeper, and is
+            # not this.
             elif (
                 node[0] == "trap-target" and node[1]
                 and len(stack) == 3
                 and stack[0][0] == "service" and stack[1][0] == "snmp"
             ):
                 snmp_seen = True
-                trap_hosts[node[1]] = None
+                trap_hosts.setdefault(node[1], "")
+            # ``set service snmp trap-target <address> community <c>``:
+            # ``community`` is a tag node of the set form, so the host's
+            # community arrives as a node under its trap target.
+            elif (
+                node[0] == "community" and node[1]
+                and len(stack) == 4
+                and stack[0][0] == "service" and stack[1][0] == "snmp"
+                and stack[2][0] == "trap-target" and stack[2][1]
+            ):
+                trap_hosts[stack[2][1]] = node[1]
             # ── Phase 3: an SNMP v3 ``user <name>`` block (distinct from
             # the ``system login user`` block above — guarded by path).
             elif (
@@ -1232,7 +1243,18 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             and stack[0][0] == "service" and stack[1][0] == "snmp"
         ):
             snmp_seen = True
-            trap_hosts[value] = None
+            trap_hosts.setdefault(value, "")
+            continue
+
+        # ``trap-target <address> { community <c> }``: the community
+        # the host's traps are sent with.
+        if (
+            key == "community" and value
+            and len(stack) == 3
+            and stack[0][0] == "service" and stack[1][0] == "snmp"
+            and stack[2][0] == "trap-target" and stack[2][1]
+        ):
+            trap_hosts[stack[2][1]] = value
             continue
 
         # ── Phase 3: SNMP v3 config-wide engineID
@@ -1394,7 +1416,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             communities=communities.read(),
             location=snmp_location,
             contact=snmp_contact,
-            trap_hosts=list(trap_hosts),
+            trap_hosts=[
+                CanonicalSNMPTrapHost(address=address, community=community)
+                for address, community in ticked(trap_hosts.items())
+            ],
             v3_users=[
                 CanonicalSNMPv3User(
                     name=name,

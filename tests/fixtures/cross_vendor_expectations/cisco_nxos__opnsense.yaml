@@ -531,8 +531,16 @@ per_field_expectation:
     references: [nxos-opnsense-surface]
 
   "snmp.trap_hosts":
-    disposition: good
-    note: "Preserved into `<snmpd>/<traphost>` on both cells that set one."
+    disposition: lossy
+    reason: >
+      Measured on the 2 cells that set a trap host.  On the synthetic input
+      the host is sent the device's read community, and is written into
+      `<snmpd>/<traphost>`.  On the real one the host's `snmp-server host`
+      line sends it another of the device's communities, and the snmpd
+      element of an OPNsense config holds one community, its read community
+      (opnsense declares `/snmp/trap-host/community` lossy): the host is a
+      `review:` comment, not a `<traphost>`.  Re-create it on the target, or
+      give it the read community.
     references: [nxos-opnsense-surface]
 
   "snmp.v3_users":

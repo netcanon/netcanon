@@ -79,6 +79,7 @@ _CLASS_CONTAINERS: dict[str, tuple[str, ...]] = {
     "CanonicalStaticRoute": ("/routing/static-route/",),
     "CanonicalSNMP": ("/snmp/",),
     "CanonicalSNMPCommunity": ("/snmp/community/",),
+    "CanonicalSNMPTrapHost": ("/snmp/trap-host/",),
     "CanonicalSNMPv3User": ("/snmp/v3-user/",),
     "CanonicalLAG": ("/lags/lag/",),
     "CanonicalLocalUser": ("/local-users/user/",),
@@ -116,7 +117,6 @@ _SEGMENT_OVERRIDE: dict[tuple[str, str], str] = {
     ("CanonicalIntent", "dns_servers"): "dns-server",
     ("CanonicalIntent", "ntp_servers"): "ntp-server",
     ("CanonicalIntent", "syslog_servers"): "syslog-server",
-    ("CanonicalSNMP", "trap_hosts"): "trap-host",
     ("CanonicalInterface", "interface_type"): "type",
     ("CanonicalIPv4Address", "is_secondary"): "secondary-ip",
     ("CanonicalIPv6Address", "is_secondary"): "secondary-ip",
@@ -168,6 +168,7 @@ _WALK_EXEMPT: dict[tuple[str, str], tuple[str, str]] = {
     ("CanonicalVRRPGroup", "group_id"): ("DISCRIMINATOR_TRAVELS", "/vrrp-groups/group anchor keyed by it"),
     ("CanonicalSNMPv3User", "name"): ("DISCRIMINATOR_TRAVELS", "/snmp/v3-user anchor keyed by it"),
     ("CanonicalSNMPCommunity", "community"): ("DISCRIMINATOR_TRAVELS", "/snmp/community anchor, one a community"),
+    ("CanonicalSNMPTrapHost", "address"): ("DISCRIMINATOR_TRAVELS", "/snmp/trap-host anchor, one a host"),
     ("CanonicalStaticRoute", "destination"): ("DISCRIMINATOR_TRAVELS", "/routing/static-route anchor is the dest"),
     # ── Envelope-covered sub-leaves: anchor walked; loss caught by the offline
     #    cross-mesh model_dump audit (live migrate-report blind, audit is not) ──

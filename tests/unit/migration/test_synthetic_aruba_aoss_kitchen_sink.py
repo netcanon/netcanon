@@ -223,7 +223,7 @@ class TestPopulatesEveryExpectedCanonicalField:
         assert tree.snmp.contact == "netops@example.invalid"
 
     def test_snmp_trap_hosts(self, tree) -> None:
-        assert tree.snmp.trap_hosts == ["10.0.10.200", "10.0.10.201"]
+        assert [h.address for h in tree.snmp.trap_hosts] == ["10.0.10.200", "10.0.10.201"]
 
     def test_snmpv3_users_count(self, tree) -> None:
         # ≥2 distinct USM identities.

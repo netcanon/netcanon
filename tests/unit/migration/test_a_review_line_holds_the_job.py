@@ -60,6 +60,7 @@ from netcanon.migration.canonical.intent import (
     CanonicalIPv4Address,
     CanonicalSNMP,
     CanonicalSNMPCommunity,
+    CanonicalSNMPTrapHost,
     CanonicalStaticRoute,
     CanonicalVlan,
     CanonicalVRRPGroup,
@@ -379,6 +380,29 @@ def _a_trap_host_by_its_name() -> CanonicalIntent:
     )
 
 
+def _trap_hosts_of_their_own() -> CanonicalIntent:
+    """Trap hosts sent the first community, another of the device's, and
+    one the device does not have, and an address sent two: a target
+    with one community for every trap host (RouterOS, OPNsense) cannot
+    send the second its own, nor a VyOS trap target one address two,
+    and no committed input sends two hosts two communities onto those."""
+    return CanonicalIntent(
+        hostname="s6",
+        snmp=CanonicalSNMP(
+            communities=[
+                CanonicalSNMPCommunity(community="fakeCommA"),
+                CanonicalSNMPCommunity(community="fakeCommB"),
+            ],
+            trap_hosts=[
+                CanonicalSNMPTrapHost(address="192.0.2.21"),
+                CanonicalSNMPTrapHost(address="192.0.2.22", community="fakeCommB"),
+                CanonicalSNMPTrapHost(address="192.0.2.23", community="fakeTrapOnly"),
+                CanonicalSNMPTrapHost(address="192.0.2.21", community="fakeCommB"),
+            ],
+        ),
+    )
+
+
 def _a_switched_port_with_an_address() -> CanonicalIntent:
     """A port that switches and holds an address, under a name AOS-CX
     reads as a port: two committed inputs have such an interface, and
@@ -400,6 +424,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "a VLAN alone": _a_vlan_alone,
     "a trap host alone": _a_trap_host_alone,
     "a trap host by its name": _a_trap_host_by_its_name,
+    "trap hosts of their own": _trap_hosts_of_their_own,
     "a switched port with an address": _a_switched_port_with_an_address,
 }
 

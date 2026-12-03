@@ -694,8 +694,8 @@ def _render_service(snmp, source_vendor: str = "") -> list[str]:
 
 def _render_trap_targets(snmp) -> list[str]:
     """Each trap host as a ``trap-target <address> { community <c> }``
-    block, sent with the tree's first community, as every other target
-    sends it (:attr:`CanonicalSNMP.trap_community`).
+    block, sent with its own community, or the tree's first where the
+    source names none for it (:meth:`CanonicalSNMP.community_of`).
 
     VyOS takes an IP address for a trap target, and refuses one that
     has no community at commit (vyos-1x ``service_snmp.py``:
@@ -705,10 +705,21 @@ def _render_trap_targets(snmp) -> list[str]:
     saying it is left out; and where the tree holds no community the
     host is a review comment (:func:`no_trap_community_said`): none is
     invented.
+
+    A trap target is keyed by its address and holds ONE community (a
+    leaf), where a Cisco-style source can send one address its traps
+    with two: the address is written once, with the community of its
+    first host, and a later host of the same address sent another
+    community is a review comment, said once for each community (one
+    sent the same community is the same statement, and is not written
+    twice).
     """
-    community = snmp.trap_community
     out: list[str] = []
-    for host in snmp.trap_hosts:
+    written: dict[str, str] = {}
+    said: set[tuple[str, str]] = set()
+    for trap_host in snmp.trap_hosts:
+        host = trap_host.address
+        community = snmp.community_of(trap_host)
         try:
             ipaddress.ip_address(host)
         except ValueError:
@@ -720,10 +731,12 @@ def _render_trap_targets(snmp) -> list[str]:
             )))
             continue
         if not community:
-            out.append(
-                "        "
-                + _review(no_trap_community_said(f"service snmp trap-target {host}"))
-            )
+            if (host, "") not in said:
+                said.add((host, ""))
+                out.append(
+                    "        "
+                    + _review(no_trap_community_said(f"service snmp trap-target {host}"))
+                )
             continue
         if splits(community):
             out.append(
@@ -731,6 +744,18 @@ def _render_trap_targets(snmp) -> list[str]:
                 + _review(left_out(f"service snmp trap-target {host}", "VyOS"))
             )
             continue
+        if host in written:
+            if written[host] != community and (host, community) not in said:
+                said.add((host, community))
+                out.append("        " + _review(review_line(
+                    f"service snmp trap-target {host}",
+                    "the source sends this address its traps with two "
+                    "SNMP communities, and a VyOS trap target holds "
+                    "one: the target is written with the first; not "
+                    "written: this host, sent the other",
+                )))
+            continue
+        written[host] = community
         out.extend((
             f"        trap-target {host} {{",
             f"            community {community}",

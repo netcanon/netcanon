@@ -735,9 +735,13 @@ def plan_migration_snmp(
 
     SNMP-community rename is a string → string rewrite applied to
     the string of each of :attr:`CanonicalSNMP.communities`; what a
-    community allows stays as it was.  ``None`` as a map value leaves
-    that community out, and an entry that would give two communities
-    one string is not applied (a warning says so).
+    community allows stays as it was.  A trap host sent a community
+    is sent its new string; one sent a community the device does not
+    state (a trap community only) keeps it, as no entry names it.
+    ``None`` as a map value leaves that community out (a trap host
+    sent it is then sent the first community left), and an entry that
+    would give two communities one string is not applied (a warning
+    says so).
 
     Explicitly NOT in scope:
         * SNMPv3 users.  :class:`CanonicalSNMP` models v1/v2c only

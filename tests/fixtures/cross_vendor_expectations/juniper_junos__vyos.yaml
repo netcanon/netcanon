@@ -516,18 +516,16 @@ per_field_expectation:
   "snmp.trap_hosts":
     disposition: good
     note: >
-      Zero drift on the one cell that populates it: the 2 trap
-      destinations on `kitchen_sink.set` are each a `trap-target
-      <address> { community <c> }` node under `service snmp`, sent the
-      tree's first community, and the vyos parser reads them back by
-      their address.  Every other SNMP-bearing cell carries an empty
-      trap-host list on both sides.  vyos declares `/snmp/trap-host`
-      supported; juniper_junos declares no path for it, though its
-      parser reads trap-group targets.  A Junos trap group's name, which
-      Junos sends as the community, is not carried: the tree holds one
-      community for every host.  A host VyOS cannot take (a name, or no
-      community to send) is a `/* review */` comment, not a target.  Up
-      to 0.8.1 no trap target was written onto VyOS at all.
+      Zero drift on the one cell that populates it: the 2 trap destinations
+      on `kitchen_sink.set` are each a `trap-target <address> { community
+      <c> }` node under `service snmp`, sent the name of their trap group,
+      which is the community Junos sends their traps with, and the vyos
+      parser reads them back by their address.  Every other SNMP-bearing
+      cell carries an empty trap-host list on both sides. Both matrices
+      declare `/snmp/trap-host` supported.  A host VyOS cannot take (a name,
+      no community to send, or a second community for an address it already
+      holds) is a `/* review */` comment, not a target.  Up to 0.8.1 no trap
+      target was written onto VyOS at all.
     references: [junos-vyos-surface]
 
   "snmp.v3_users":

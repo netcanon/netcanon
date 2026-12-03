@@ -48,6 +48,27 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A trap host is sent the community its source sends it.**  The
+  canonical tree held each trap host as an address, and every target
+  sent every host the tree's first community: a host whose line named
+  another community (IOS-XE, NX-OS, EOS, OS10, AOS-S), a Junos trap
+  group's hosts (the group's name is the community), a FortiOS
+  record's hosts, a VyOS `trap-target`'s community and RouterOS's
+  `trap-community` were each sent a community the source did not
+  send them, in jobs that said `completed`.  A trap host now holds
+  its own community, read from each of those forms, and EOS, NX-OS,
+  OS10, AOS-S, Junos and VyOS write it, a community the device does
+  not state included.  Where a target cannot, the host is a
+  `review:` line and the job is `partial`: RouterOS and OPNsense
+  send every trap host one community, a VyOS trap target holds one
+  community for its address, and on IOS-XE CLI, FortiOS and RouterOS
+  a community the device does not state would become one it answers
+  queries with.  The sanitiser redacts a host's own community as the
+  community it is, and one that holds a line break is left out with
+  its host.  A host's SNMPv3 user is not in the tree yet.  See
+  `docs/CAPABILITIES.md` (Tier 2, `snmp`) and `SECURITY.md` ("A trap
+  host's own SNMP community").
+
 - **An OS10 `interface range` of Ethernet ports is read as each port
   it names.**  OS10 configures every port of an `interface range`
   stanza with its lines (Dell: "bulk configuration"), and the parser

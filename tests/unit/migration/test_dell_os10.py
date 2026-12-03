@@ -1690,7 +1690,7 @@ class TestSnmp:
 
     def test_a_v2c_trap_host_is_harvested(self, codec):
         raw = "snmp-server host 10.0.0.21 traps version 2c fakeCommB\n"
-        assert codec.parse(raw).snmp.trap_hosts == ["10.0.0.21"]
+        assert [h.address for h in codec.parse(raw).snmp.trap_hosts] == ["10.0.0.21"]
 
     def test_v3_user_without_marker_is_stamped_plaintext(self, codec):
         """The one real `snmp-server user` line in the whole capture

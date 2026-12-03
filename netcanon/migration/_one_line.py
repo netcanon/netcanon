@@ -290,6 +290,7 @@ def said_of_a_control_character(where: str) -> str:
 #: them to the schema, and :func:`secrets_left_out` to each.
 SECRETS = (
     "snmp.communities.community",
+    "snmp.trap_hosts.community",
     "snmp.v3_users.auth_passphrase",
     "snmp.v3_users.priv_passphrase",
     "local_users.hashed_password",
@@ -327,23 +328,43 @@ def secrets_left_out(tree: Any) -> list[str]:
     said: list[str] = []
     snmp = getattr(tree, "snmp", None)
     if snmp is not None:
-        # A community is named by its place, never by its string.  The
-        # first is the one every trap host is sent its traps with, so
-        # the hosts go with it: the next would be a secret nobody chose
-        # for them.
+        # A community is named by its place, never by its string.  A
+        # trap host whose own community holds one is left out: the
+        # community is the host's.
+        kept_hosts = []
+        for index, host in enumerate(snmp.trap_hosts):
+            if not _not_text(host.community):
+                kept_hosts.append(host)
+                continue
+            said.append(_secret_said(
+                f"snmp.trap_hosts[{index}].community",
+                "the trap host is left out; re-create it on the device"))
+        if len(kept_hosts) != len(snmp.trap_hosts):
+            snmp.trap_hosts = kept_hosts
+        # The hosts a community is sent to go with it (the first is
+        # sent to every host that names none of its own): with the
+        # community gone, the next would be a secret nobody chose for
+        # them.  Which hosts those are is read before any community is
+        # taken out, since the first decides it.
         kept_communities = []
         for index, community in enumerate(snmp.communities):
             if not _not_text(community.community):
                 kept_communities.append(community)
                 continue
-            first = index == 0
+            carried = [
+                host for host in snmp.trap_hosts
+                if snmp.community_of(host) == community.community
+            ]
             said.append(_secret_said(
                 f"snmp.communities[{index}]",
                 "it is left out, with every trap host that would carry "
-                "it; re-create them on the device" if first and snmp.trap_hosts
+                "it; re-create them on the device" if carried
                 else "it is left out; re-create it on the device"))
-            if first:
-                snmp.trap_hosts = []
+            if carried:
+                gone = {id(host) for host in carried}
+                snmp.trap_hosts = [
+                    host for host in snmp.trap_hosts if id(host) not in gone
+                ]
         if len(kept_communities) != len(snmp.communities):
             snmp.communities = kept_communities
         kept = []

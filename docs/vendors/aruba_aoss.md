@@ -66,10 +66,13 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
   `snmp-server community` is read: `unrestricted` writes, and
   `restricted` (the default) reads; `operator` and `manager` name
   the MIB view a community reads, which is not carried.  A trap
-  host is written with the first community the tree holds; with
-  none, it is a `review:`
-  line.  Up to 0.7.7 such a host was written `community
-  "public"`, with nothing to say so.
+  host is read with the `community` its host line names, and
+  written with the community its source sends it (the tree's first,
+  where the source names none for it), one the device does not
+  state included; with none, it is a `review:` line.  Up to 0.7.7
+  such a host was written `community "public"`, with nothing to say
+  so, and up to 0.8.1 every host was written with the tree's first
+  community.
 - RADIUS — `radius-server host <ip> key <secret>`
 - DHCP server pools: **read and written.**  The parser reads a
   `dhcp-server pool` where the server is enabled (`dhcp-server
@@ -838,7 +841,7 @@ no row; a banner's lines are text, and have no row.
   characters): a `"` would end the value and the rest of it would be
   read as CLI words.  Such a record is left out with a `review:` line
   that names it and not the value — a local user and an SNMPv3 user
-  whole, a community alone (the first with its trap hosts), a VRRP
+  whole, a community alone (with the trap hosts sent it), a VRRP
   password alone.
   See [`../CAPABILITIES.md`](../CAPABILITIES.md) § C.
 - **A `"` in a host name, VLAN name, description or the SNMP location

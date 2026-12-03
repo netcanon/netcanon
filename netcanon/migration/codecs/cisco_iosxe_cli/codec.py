@@ -205,6 +205,7 @@ class CiscoIOSXECLICodec(CodecBase):
             "/snmp/location",
             "/snmp/contact",
             "/snmp/trap-host",
+            "/snmp/trap-host/community",
             "/snmp/v3-user",
             # Wave B (v0.2.0) — classic VRRP groups.  Parses the
             # ``vrrp <vrid> ip|ipv6|priority|preempt|description|
@@ -482,6 +483,16 @@ class CiscoIOSXECLICodec(CodecBase):
             ),
         ],
         unsupported=[
+            UnsupportedPath(
+                path="/snmp/trap-host/trap-only-community",
+                reason=(
+                    "A trap host whose community is none of the device's: IOS "
+                    "inserts a host line's community that is no `snmp-server "
+                    "community` as a community of its own (Cisco, `snmp-server "
+                    "host`), which any host could query with, so the host is a "
+                    "`review:` comment line and is not written."
+                ),
+            ),
             # ── Tier-1 surfaces this codec drops on render — declared so the
             #    live validation report flags the loss instead of reporting
             #    `severity: ok` (2026-06 adversarial review #9). ──
