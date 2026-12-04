@@ -577,10 +577,13 @@ class VyOSCodec(CodecBase):
                 reason=(
                     "The inner 802.1Q tag of a Q-in-Q sub-interface (Cisco "
                     "`encapsulation dot1Q N second-dot1q M`, Junos `vlan-tags "
-                    "outer N inner M`) has no form in this codec.  VyOS QinQ "
-                    "(`vif-s <id> vif-c <id>`) is not this field: its service "
-                    "tag is 802.1ad, Ethertype 0x88a8 by default, and the "
-                    "parser leaves a `vif-s` block out with a row."
+                    "outer N inner M`) has no form in this codec, and the "
+                    "renderer leaves such a sub-interface out with a comment "
+                    "line: as a `vif` of its outer tag it would take that "
+                    "VLAN's single-tagged frames.  VyOS QinQ (`vif-s <id> "
+                    "vif-c <id>`) is not this field: its service tag is "
+                    "802.1ad, Ethertype 0x88a8 by default, and the parser "
+                    "leaves a `vif-s` block out with a row."
                 ),
             ),
             UnsupportedPath(

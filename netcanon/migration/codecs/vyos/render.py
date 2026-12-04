@@ -34,7 +34,8 @@ Grammar notes that shape the output (see
   ``bondN.<vid>``) is nested inside its parent ``ethernet ethN`` or
   ``bonding bondN`` block; an orphan vif (parent not separately
   declared) synthesises an empty parent block so the output is valid
-  VyOS.
+  VyOS.  A sub-interface of two 802.1Q tags has no form and is left
+  out with a comment line (:func:`_left_out_for_two_tags`).
 * A bond's members are ``member { interface ethN }``, one line each:
   ``member interface`` is a leaf of many values, not a node.
 * A ``/* */`` comment stands at the start of a node or a leaf, never
@@ -358,6 +359,40 @@ def _iface_body(iface, indent: str) -> list[str]:
     return out
 
 
+def _left_out_for_two_tags(viface, where: str) -> str:
+    """The comment line for a sub-interface that matches two 802.1Q
+    tags, which is not written, or ``""`` for one that matches one.
+
+    A unit of two tags (Cisco ``encapsulation dot1Q <outer> second-dot1q
+    <inner>``, EOS ``inner``, Junos ``vlan-tags outer <outer> inner
+    <inner>``) has no form in this codec: a ``vif`` matches one tag, and
+    VyOS's own ``vif-s`` is not written (the codec declares
+    ``/interfaces/interface/dot1q-inner-vlan`` unsupported).  Up to 0.8.1
+    such a unit was written as ``vif <outer>``, which gave its address
+    to the outer VLAN's single-tagged frames, and the units of one outer
+    tag were one ``vif`` written once for each of them, which VyOS's
+    loader refuses.
+
+    Args:
+        viface: A sub-interface of the tree, by its tag a ``vif``.
+        where: Where the vif would have been written.
+
+    Returns:
+        The comment line, said in the job's warnings (``review``), or
+        ``""``.
+    """
+    inner = viface.dot1q_inner_vlan
+    if inner is None:
+        return ""
+    outer = viface.dot1q_vlan
+    return _review("review: " + review(
+        f"the source config matches two 802.1Q tags here ({outer}, then "
+        f"{inner}) and this codec writes no form for two; as a vif it would "
+        f"take the frames of VLAN {outer} alone, so it is not written",
+        f"{where} (inner tag {inner})",
+    ))
+
+
 def _render_interfaces(interfaces: list, lags: list | None = None) -> list[str]:
     """Render the body of the ``interfaces { }`` block.
 
@@ -416,6 +451,10 @@ def _render_interfaces(interfaces: list, lags: list | None = None) -> list[str]:
             lines.extend(_bond_extra(lag_by_name.get(name), "        "))
         for vid, viface in sorted(vifs.get(name, []), key=lambda t: t[0]):
             tag = viface.dot1q_vlan
+            two_tags = _left_out_for_two_tags(viface, f"interfaces {btype} {bname} vif {vid}")
+            if two_tags:
+                lines.append("        " + two_tags)
+                continue
             if tag is not None and tag != vid:
                 # A vif's number is its tag, and the tree holds
                 # another: an operator's entry named the

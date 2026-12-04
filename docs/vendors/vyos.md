@@ -410,8 +410,13 @@ real set-form) capture are welcomed via
   ethernet eth0 vif-s 1000: an 802.1ad service VLAN; it and its vif-c
   sub-interfaces are not translated`).  ⚠️ Up to 0.7.7 it went with
   nothing said.  A source's sub-interface of two 802.1Q tags (IOS-XE
-  `second-dot1q`, EOS `inner`, Junos `vlan-tags`) has no form here
-  either: the job is `partial`.  A `vif 0` is left out with its
+  and IOS XR `second-dot1q`, EOS `inner`, Junos `vlan-tags`) has no
+  form here either: it is left out, with a `/* review */` comment line
+  before a node, and the job is `partial`.  ⚠️ Up to 0.8.1 it was
+  written as a `vif` of its outer tag, which takes that VLAN's
+  single-tagged frames, and the units of one outer tag were one `vif`
+  written once for each, which VyOS does not load; translate such a
+  config again.  A `vif 0` is left out with its
   addresses, and a row names it (`interfaces ethernet eth0: vif 0 --
   not one 802.1Q tag and at most one inner tag, so the sub-interface
   is not translated`): VID 0 is a priority tag and no VLAN (IEEE
@@ -432,11 +437,11 @@ real set-form) capture are welcomed via
   100 vlan-id 200` is `eth1.200`.  An entry in `port_rename_map`
   that names such a unit `eth1.100` gives it VLAN 100: the job warns
   and the output has a `/* review */` line before the `vif`.  A
-  Q-in-Q unit is a `vif` of its outer tag, its inner tag listed as a
+  Q-in-Q unit is named by its outer tag, its inner tag listed as a
   loss, so the units of one service VLAN on a port are one name, which
-  the job lists.  ⚠️ Up to 0.7.7 every such unit was written with its
-  unit number, a VLAN it is not tagged with; translate such a config
-  again.
+  the job lists; no such unit is written (above).  ⚠️ Up to 0.7.7
+  every such unit was written with its unit number, a VLAN it is not
+  tagged with; translate such a config again.
 - **`protocols bgp` / `protocols ospf` are SHARED with Junos.**  Both
   VyOS and Junos use `set protocols …`, `set system host-name` and
   `set firewall`, so a set-form text is told apart by its interface

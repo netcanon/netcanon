@@ -325,13 +325,6 @@ _ONE_DESTINATION_HOPS = {
     "2001:db8:9::/48": ["next-hop 2001:db8::1 {", "}", "next-hop 2001:db8::2 {", "}"],
 }
 
-#: The committed inputs, onto VyOS, that still write a node twice: one
-#: job, two of whose sub-interfaces the translator put on one name --
-#: a job that is ``partial`` and lists them (``fused_ports``), so its
-#: output is not offered as one to load.  Pinned for equality with
-#: what is measured, by the source's codec and the node's name.
-_STILL_REPEATED = {("cisco_iosxe_cli", "vif"): 5}
-
 
 class TestTheParser:
     @pytest.mark.parametrize("text", [_CURLY, _SET], ids=["curly", "set"])
@@ -457,18 +450,19 @@ class TestOneBlockADestination:
 
 
 class TestEveryCommittedInputOntoVyos:
-    def test_no_route_is_written_twice(self) -> None:
+    def test_no_node_is_written_twice(self) -> None:
+        """Up to 0.8.1 one committed IOS-XE input also wrote a ``vif``
+        six times under one interface: six Q-in-Q units of one outer
+        tag, each written as a vif of that tag
+        (``test_a_unit_of_two_tags.py``)."""
         repeated: dict[tuple[str, str], int] = {}
-        for codec, name, path in CAPTURES:
+        for codec, _name, path in CAPTURES:
             text = path.read_text(encoding="utf-8", errors="replace")
-            job = _job(codec, "vyos", text)
-            found = _repeated_nodes(job.rendered or "")
-            # An output VyOS does not load is never a completed job's.
-            assert not found or job.status.value != "completed", name
+            found = _repeated_nodes(_job(codec, "vyos", text).rendered or "")
             for header in found:
                 key = (codec, header.split()[0])
                 repeated[key] = repeated.get(key, 0) + 1
-        assert repeated == _STILL_REPEATED
+        assert repeated == {}
 
 
 class TestFromAnotherVendor:

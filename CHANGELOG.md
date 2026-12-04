@@ -63,6 +63,31 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A VyOS sub-interface of two 802.1Q tags is left out and said.**
+  A sub-interface that matches two tags (IOS-XE and IOS XR
+  `encapsulation dot1Q <outer> second-dot1q <inner>`, EOS `inner`,
+  Junos `vlan-tags outer <outer> inner <inner>`) was written onto VyOS
+  as `vif <outer>`: a vif matches one tag, so the unit's address went
+  to the outer VLAN's single-tagged frames, which the source never
+  carried.  And the units of one outer
+  tag were one `vif` written once for each of them -- six times under
+  one interface, on a committed IOS-XE input -- which VyOS's loader
+  refuses.  The jobs were `partial`, the validation report listing the
+  inner tag as dropped, which did not say that the unit was written
+  for another VLAN's frames.  Such a unit is now left out with a
+  comment line before a node, said in the job's warnings, as the AOS-S
+  renderer already does; its neighbours of one tag are written as
+  before.  VyOS's own `vif-s` / `vif-c` is not written: its service
+  tag is 802.1ad by default, and the codec declares the inner tag
+  unsupported.  Guarded by `tests/unit/migration/test_a_unit_of_two_tags.py`,
+  which sends one such unit from each grammar that states one onto
+  every public codec, reads it back by its address with the target's
+  own parser, and holds what each target does to a table typed by
+  hand; and which puts the old renderer back and fails.  Still open,
+  and pinned in that table: AOS-CX, NX-OS, FortiOS and OPNsense still
+  write such a unit under its outer tag alone, in a job that is
+  `partial` for the inner tag.
+
 - **A VyOS review comment stands before a node.**  The VyOS renderer
   wrote what it left out as a `/* */` comment where the thing would
   have been, so the last local user of `login` left out, or an SNMPv3
@@ -182,10 +207,9 @@ timestamp if your timezone matters for an audit.
   brace).  Guarded by `tests/unit/migration/codecs/vyos/test_route_forms.py`,
   which reads every output's text by the loader's rule for a node
   written twice, over each committed input onto VyOS, and puts the
-  old renderer back and fails.  Still open: one committed IOS-XE
-  input writes a `vif` twice under one interface onto VyOS, where two
-  sub-interfaces of one port share a tag; that job is `partial` and
-  lists the two (`fused_ports`), and the test pins it.  The
+  old renderer back and fails; the one other node that a committed
+  input wrote twice, a `vif`, is the entry "A VyOS sub-interface of
+  two 802.1Q tags is left out and said".  The
   cross-vendor matrix counts two identical route records as one
   route (`_STATED_ONCE` in `tools/run_full_mesh.py`): a route a
   source states twice, which VyOS now writes once, is no drift, and a
