@@ -459,10 +459,26 @@ def snmp_communities(at):
 
 @_probe("/snmp/community/clients")
 def snmp_community_clients(at):
-    # A community only the hosts of a network and one host may query
-    # (FortiOS): a target with no form for the list leaves it out.
+    # A community only the hosts of one network may query (FortiOS,
+    # RouterOS): a target with no form for the list leaves it out.
+    return _tree(at, snmp=CanonicalSNMP(communities=[
+        CanonicalSNMPCommunity(community="zzcomm", clients=["10.9.9.0/24"]),
+    ]))
+
+
+@_probe("/snmp/community/clients/more-than-one")
+def snmp_community_clients_several(at):
+    # Only the hosts of a network and one host (FortiOS).
     return _tree(at, snmp=CanonicalSNMP(communities=[
         CanonicalSNMPCommunity(community="zzcomm", clients=["10.9.9.0/24", "10.9.10.9/32"]),
+    ]))
+
+
+@_probe("/snmp/community/clients/none")
+def snmp_community_clients_none(at):
+    # No host (FortiOS: a record with no host entry).
+    return _tree(at, snmp=CanonicalSNMP(communities=[
+        CanonicalSNMPCommunity(community="zzcomm", clients=[]),
     ]))
 
 
@@ -745,6 +761,7 @@ OWNER: dict[str, str | None] = {
     "/routing/static-route": "/static_routes",
     "/evpn-type5-routes/route": "/evpn_type5_routes",
     "/snmp/v3-user/": "/snmp/v3-user",
+    "/snmp/community/clients/": "/snmp/community/clients",
     "/snmp/community/": "/snmp/community",
     "/snmp/": "/snmp",
     "/vxlan-vnis/": "/vxlan-vnis/vni",

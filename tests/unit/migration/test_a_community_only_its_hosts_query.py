@@ -12,20 +12,27 @@ no list: open to every host, in a job that said ``completed``.
 
 The parser now reads who may query into
 ``CanonicalSNMPCommunity.clients`` (``None`` where an entry is the whole
-address space), the FortiOS renderer writes the table back, and every
-other target -- none has a form for the list yet -- is handed the tree
-without such a community, at the boundary every ``render`` crosses, and
-the job says each one it left out.
+address space), the FortiOS renderer writes the table back, RouterOS
+writes a list of ONE network as the community's ``addresses`` and reads
+it back, and every other target, and RouterOS for any other list, is
+handed the tree without such a community, at the boundary every
+``render`` crosses, and the job says each one it left out.
 
 What each piece of text means is written out here by hand:
 
-* the FortiOS parser, over each shape of host entry;
+* the FortiOS parser, over each shape of host entry, and the RouterOS
+  parser over each shape of ``addresses``;
 * a FortiOS source of a community open to every host, one that lists
-  its hosts and one that lists none, onto every public codec: the
-  communities each output STATES, read as text by a reader of this
-  module for each grammar and with the target's own parser, compared
-  for equality with a table typed by hand; the FortiOS output's host
-  entries, read as text; the job's warnings and status;
+  its hosts, one that lists none and one that lists one network, onto
+  every public codec: the communities each output STATES, read as text
+  by a reader of this module for each grammar and with the target's own
+  parser, compared for equality with a table typed by hand; the FortiOS
+  output's host entries and the RouterOS output's ``addresses``, read
+  as text; the lists the target's parser reads back; the job's warnings
+  and status;
+* a RouterOS source of a community restricted to one network, onto
+  every public codec;
+* which lists each codec says it writes, against its matrix;
 * each check, handed the defect it is for, and the gate taken out.
 """
 from __future__ import annotations
@@ -35,18 +42,34 @@ from typing import Any
 
 import pytest
 
-from netcanon.migration._snmp_clients import PATH
+from netcanon.migration._snmp_clients import NONE as PATH_NONE
+from netcanon.migration._snmp_clients import PATH, SEVERAL, restricted_communities_said
+from netcanon.migration.canonical.intent import (
+    CanonicalIntent,
+    CanonicalSNMP,
+    CanonicalSNMPCommunity,
+)
+from netcanon.migration.canonical.xpath_walker import _walk_canonical
 from netcanon.migration.codecs import base as codec_base
+from netcanon.migration.codecs._helpers import Communities
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.models.migration import MigrationJobStatus
 from netcanon.services.migration_pipeline import run_plan_with_checked_names
 
 pytestmark = pytest.mark.unit
 
-OPEN, LISTED, NONE = "fakeOpen", "fakeListed", "fakeNone"
+OPEN, LISTED, NONE, ONE = "fakeOpen", "fakeListed", "fakeNone", "fakeOne"
 
 #: The networks LISTED may be queried from, in address order.
 LISTED_CLIENTS = ["192.0.2.20/32", "192.0.2.30/32", "198.51.100.0/24"]
+
+#: The one network ONE may be queried from.
+ONE_CLIENTS = ["192.0.2.40/32"]
+
+#: Each community's list, as the source states it.
+CLIENTS: dict[str, list[str] | None] = {
+    OPEN: None, LISTED: LISTED_CLIENTS, NONE: [], ONE: ONE_CLIENTS,
+}
 
 SOURCE = (
     "config system global\n"
@@ -84,12 +107,22 @@ SOURCE = (
     "    edit 3\n"
     f'        set name "{NONE}"\n'
     "    next\n"
+    "    edit 4\n"
+    f'        set name "{ONE}"\n'
+    "        config hosts\n"
+    "            edit 1\n"
+    '                set ip "192.0.2.40 255.255.255.255"\n'
+    "                set host-type query\n"
+    "            next\n"
+    "        end\n"
+    "    next\n"
     "end\n"
 )
 
 #: The communities each public codec's output states, typed by hand: a
 #: target with no form for the list states the open community alone (or
-#: none, where it writes no community).
+#: none, where it writes no community); RouterOS states the one whose
+#: list is one network as well.
 STATES: dict[str, list[str]] = {
     "arista_eos": [OPEN],
     "aruba_aoscx": [OPEN],
@@ -99,11 +132,18 @@ STATES: dict[str, list[str]] = {
     "cisco_iosxr": [],
     "cisco_nxos": [OPEN],
     "dell_os10": [OPEN],
-    "fortigate_cli": [OPEN, LISTED, NONE],
+    "fortigate_cli": [OPEN, LISTED, NONE, ONE],
     "juniper_junos": [OPEN],
-    "mikrotik_routeros": [OPEN],
+    "mikrotik_routeros": [OPEN, ONE],
     "opnsense": [OPEN],
     "vyos": [OPEN],
+}
+
+#: The communities each job says it left out, by number, typed by hand.
+LEFT_OUT: dict[str, list[int]] = {
+    **{target: [2, 3, 4] for target in STATES},
+    "fortigate_cli": [],
+    "mikrotik_routeros": [2, 3],
 }
 
 #: The FortiOS output's host entries: (record, address, mask,
@@ -115,7 +155,13 @@ FORTIOS_ENTRIES = [
     (LISTED, "192.0.2.20", "255.255.255.255", "any"),
     (LISTED, "192.0.2.30", "255.255.255.255", "query"),
     (LISTED, "198.51.100.0", "255.255.255.0", "query"),
+    (ONE, "192.0.2.40", "255.255.255.255", "query"),
 ]
+
+#: Each community the RouterOS output states, in order, with its
+#: ``addresses``, typed by hand (``None``: none written, which is every
+#: address).
+ROUTEROS_ADDRESSES: list[tuple[str, str | None]] = [(OPEN, None), (ONE, "192.0.2.40/32")]
 
 _COMMENT = ("!", "#", "//", "<!--", "/*")
 _CISCO_STYLE = {
@@ -147,17 +193,27 @@ def _stated(target: str, text: str) -> list[str]:
     elif target == "opnsense":
         found = [m.group(1) for ln in lines if (m := re.fullmatch(r"<rocommunity>([^<]*)</rocommunity>", ln))]
     elif target == "mikrotik_routeros":
-        section = ""
-        for ln in lines:
-            if ln.startswith("/"):
-                section = ln
-            elif section == "/snmp community" and (
-                m := re.match(r"(?:set \[ find default=yes \]|add)\s.*?(?<!\S)name=(\S+)", ln)
-            ):
-                found.append(m.group(1))
+        found = [name for name, _ in _routeros_addresses(text)]
     elif target == "fortigate_cli":
         found = [record for record, *_ in _fortios_records(text)]
     return found
+
+
+def _routeros_addresses(text: str) -> list[tuple[str, str | None]]:
+    """Each community a RouterOS *text* states, in order, with its
+    ``addresses`` (``None`` where the line has none); a community stated
+    twice is listed twice."""
+    out: list[tuple[str, str | None]] = []
+    section = ""
+    for ln in _lines(text):
+        if ln.startswith("/"):
+            section = ln
+        elif section == "/snmp community" and (
+            m := re.match(r"(?:set \[ find default=yes \]|add)\s.*?(?<!\S)name=(\S+)", ln)
+        ):
+            addresses = re.search(r"(?<!\S)addresses=(\S+)", ln)
+            out.append((m.group(1), addresses.group(1) if addresses else None))
+    return out
 
 
 def _fortios_records(text: str) -> list[tuple[str, list[tuple[str, str, str]]]]:
@@ -201,8 +257,11 @@ def _problems(target: str, job: Any) -> list[str]:
     read = [c.community for c in back.communities] if back else []
     if read != want:
         problems.append(f"the parser reads back {read}")
+    clients = [c.clients for c in back.communities] if back else []
+    if clients != [CLIENTS[name] for name in want]:
+        problems.append(f"the lists read back are {clients}")
     said = [w for w in job.warnings if w.startswith("SNMP community ")]
-    if any(name in w for w in job.warnings for name in (OPEN, LISTED, NONE)):
+    if any(name in w for w in job.warnings for name in CLIENTS):
         problems.append("a warning quotes a community")
     if target == "fortigate_cli":
         entries = [
@@ -210,19 +269,14 @@ def _problems(target: str, job: Any) -> list[str]:
         ]
         if entries != FORTIOS_ENTRIES:
             problems.append(f"the host entries are {entries}")
-        clients = [c.clients for c in back.communities] if back else []
-        if clients != [None, LISTED_CLIENTS, []]:
-            problems.append(f"the lists read back are {clients}")
-        if said:
-            problems.append("a community said to be left out on the target that writes it")
-        if job.status is not MigrationJobStatus.completed:
-            problems.append(f"the list written whole, in a job {job.status.value}")
-    else:
-        heads = [w.split(":", 1)[0] for w in said]
-        if heads != ["SNMP community 2", "SNMP community 3"]:
-            problems.append(f"the job says {heads}")
-        if job.status is not MigrationJobStatus.partial:
-            problems.append(f"two communities left out, in a job {job.status.value}")
+    if target == "mikrotik_routeros" and _routeros_addresses(text) != ROUTEROS_ADDRESSES:
+        problems.append(f"the addresses written are {_routeros_addresses(text)}")
+    heads = [w.split(":", 1)[0] for w in said]
+    if heads != [f"SNMP community {n}" for n in LEFT_OUT[target]]:
+        problems.append(f"the job says {heads}")
+    status = MigrationJobStatus.partial if LEFT_OUT[target] else MigrationJobStatus.completed
+    if job.status is not status:
+        problems.append(f"{len(LEFT_OUT[target])} communities left out, in a job {job.status.value}")
     return problems
 
 
@@ -238,9 +292,7 @@ def test_every_public_codec_is_in_the_table() -> None:
 
 def test_the_source_holds_what_is_typed() -> None:
     snmp = get_codec("fortigate_cli").parse(SOURCE).snmp
-    assert [(c.community, c.clients) for c in snmp.communities] == [
-        (OPEN, None), (LISTED, LISTED_CLIENTS), (NONE, []),
-    ]
+    assert [(c.community, c.clients) for c in snmp.communities] == list(CLIENTS.items())
     assert [(h.address, snmp.community_of(h)) for h in snmp.trap_hosts] == [
         ("192.0.2.10", OPEN), ("192.0.2.20", LISTED),
     ]
@@ -251,12 +303,58 @@ def test_onto_each_target(target: str) -> None:
     assert _problems(target, _job(target)) == []
 
 
+#: The lists each codec writes, by shape, typed by hand: a list of one
+#: network, of several, and an empty one (no host may query).
+WRITES: dict[str, set[str]] = {
+    **{target: set() for target in STATES},
+    "fortigate_cli": {"one", "several", "none"},
+    "mikrotik_routeros": {"one"},
+}
+
+_SHAPES = {
+    "one": (["192.0.2.0/24"], PATH),
+    "several": (["192.0.2.0/24", "198.51.100.0/24"], SEVERAL),
+    "none": ([], PATH_NONE),
+}
+
+
 @pytest.mark.parametrize("target", sorted(STATES))
-def test_each_matrix_says_whether_it_writes_the_list(target: str) -> None:
+def test_each_codec_says_which_lists_it_writes(target: str) -> None:
+    """The codec's answer and its matrix's, for each shape of list: the
+    walk names :data:`PATH` for every list, and a path of its own for
+    a list of several and for an empty one."""
     codec = get_codec(target)
-    writes = target == "fortigate_cli"
-    assert codec.writes_snmp_clients is writes
-    assert codec.capabilities.classify(PATH) == ("supported" if writes else "unsupported")
+    for shape, (clients, path) in _SHAPES.items():
+        writes = shape in WRITES[target]
+        assert codec.writes_snmp_clients_of(list(clients)) is writes, shape
+        assert codec.capabilities.classify(path) == ("supported" if writes else "unsupported"), shape
+
+
+def test_the_walk_names_each_shape_of_list() -> None:
+    def walked(clients: list[str] | None) -> list[str]:
+        tree = CanonicalIntent(snmp=CanonicalSNMP(communities=[
+            CanonicalSNMPCommunity(community="fakeC", clients=clients),
+        ]))
+        return sorted(p for p in _walk_canonical(tree) if p.startswith(PATH))
+
+    assert walked(None) == []
+    assert walked(_SHAPES["one"][0]) == [PATH]
+    assert walked(_SHAPES["several"][0]) == [PATH, SEVERAL]
+    assert walked([]) == [PATH, PATH_NONE]
+
+
+def test_fortios_leaves_out_a_list_it_cannot_write() -> None:
+    """FortiOS writes IPv4 entries only: a list that holds an IPv6
+    network is left out, and said, rather than written as a record no
+    host may query."""
+    codec = get_codec("fortigate_cli")
+    tree = CanonicalIntent(hostname="r1", snmp=CanonicalSNMP(communities=[
+        CanonicalSNMPCommunity(community="fakeSix", clients=["2001:db8::/32"]),
+    ]))
+    assert codec.writes_snmp_clients_of(["2001:db8::/32"]) is False
+    assert "fakeSix" not in codec.render(tree)
+    said = restricted_communities_said(tree, codec.writes_snmp_clients_of)
+    assert [w.split(":", 1)[0] for w in said] == ["SNMP community 1"]
 
 
 def _fortios(entries: list[tuple[str, str | None]] | None, v6: int = 0) -> str:
@@ -351,6 +449,94 @@ def test_a_disabled_community_is_still_not_read() -> None:
     assert any("disabled" in r for r in tree.dropped_tier3_sections)
 
 
+#: A RouterOS ``addresses`` value -> the community's list, or "left out"
+#: (with a row that says it is restricted).  ``None`` is every host.
+ROUTEROS_PARSES: dict[str, list[str] | str | None] = {
+    "192.0.2.0/24": ["192.0.2.0/24"],
+    "192.0.2.7/24": ["192.0.2.0/24"],
+    "192.0.2.5": ["192.0.2.5/32"],
+    "192.0.2.5/32": ["192.0.2.5/32"],
+    '"192.0.2.0/24"': ["192.0.2.0/24"],
+    "0.0.0.0/0": None,
+    "::/0": None,
+    "0.0.0.0/0,::/0": None,
+    "192.0.2.0/24,198.51.100.0/24": "left out",
+    "192.0.2.0/24,0.0.0.0/0": "left out",
+    "2001:db8::/32": "left out",
+    "nms": "left out",
+}
+
+
+def _routeros(addresses: str | None) -> str:
+    where = f" addresses={addresses}" if addresses is not None else ""
+    return (
+        "/system identity\nset name=r1\n"
+        "/snmp community\n"
+        "set [ find default=yes ] name=fakeRO\n"
+        f"add name=fakeC{where}\n"
+    )
+
+
+@pytest.mark.parametrize("addresses", sorted(ROUTEROS_PARSES))
+def test_the_routeros_parser_reads_each_addresses(addresses: str) -> None:
+    want = ROUTEROS_PARSES[addresses]
+    tree = get_codec("mikrotik_routeros").parse(_routeros(addresses))
+    records = [(c.community, c.clients) for c in tree.snmp.communities]
+    rows = [r for r in tree.dropped_tier3_sections if "communit" in r]
+    if want == "left out":
+        assert records == [("fakeRO", None)]
+        assert len(rows) == 1 and "restricted" in rows[0], rows
+        assert "fakeC" not in rows[0]
+    else:
+        assert records == [("fakeRO", None), ("fakeC", want)]
+        assert rows == []
+
+
+def test_a_routeros_community_with_no_addresses_is_open() -> None:
+    tree = get_codec("mikrotik_routeros").parse(_routeros(None))
+    assert [(c.community, c.clients) for c in tree.snmp.communities] == [
+        ("fakeRO", None), ("fakeC", None),
+    ]
+
+
+@pytest.mark.parametrize("target", sorted(STATES))
+def test_a_routeros_list_of_one_onto_each_target(target: str) -> None:
+    """A RouterOS community restricted to one network reaches each
+    target that writes such a list, with its list, and is left out and
+    said on every other."""
+    job = run_plan_with_checked_names(
+        get_codec("mikrotik_routeros"), get_codec(target),
+        _routeros("192.0.2.0/24"), port_rename_map={},
+    )
+    writes = "one" in WRITES[target]
+    want = (["fakeRO", "fakeC"] if writes else ["fakeRO"]) if STATES[target] else []
+    text = job.rendered or ""
+    assert _stated(target, text) == want
+    back = get_codec(target).parse(text).snmp
+    lists = [(c.community, c.clients) for c in back.communities] if back else []
+    assert lists == [(name, ["192.0.2.0/24"] if name == "fakeC" else None) for name in want]
+    said = [w.split(":", 1)[0] for w in job.warnings if w.startswith("SNMP community ")]
+    assert said == ([] if writes else ["SNMP community 2"])
+    assert job.status is (MigrationJobStatus.completed if writes else MigrationJobStatus.partial)
+    assert not any("fakeC" in w for w in job.warnings)
+
+
+def test_the_last_statement_of_a_list_decides() -> None:
+    """A later statement that states a list, every host included,
+    decides; one that states none leaves the list as it is."""
+    communities = Communities(default=False)
+    communities.state("fakeC", clients=["192.0.2.0/24"])
+    communities.state("fakeC", access=True)
+    assert [(c.community, c.read_write, c.clients) for c in communities.read()] == [
+        ("fakeC", True, ["192.0.2.0/24"]),
+    ]
+    communities.state("fakeC", clients=None)
+    assert [c.clients for c in communities.read()] == [None]
+    communities.state("fakeC", clients=["198.51.100.0/24"])
+    communities.state("fakeC", why="restricted", clients=None)
+    assert communities.read() == []
+
+
 class TestEachCheckFails:
     """Each check, handed a job with the defect it is for."""
 
@@ -388,10 +574,39 @@ class TestEachCheckFails:
         text = "\n".join(lines[: at + 1] + lines[at + 2:])
         assert _problems("fortigate_cli", job.model_copy(update={"rendered": text}))
 
-    def test_the_gate_taken_out(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setattr(codec_base, "without_restricted_communities", lambda tree: tree)
-        assert _problems("arista_eos", _job("arista_eos"))
+    def test_a_routeros_community_written_open(self) -> None:
+        job = _job("mikrotik_routeros")
+        text = job.rendered.replace(" addresses=192.0.2.40/32", "")
+        assert text != job.rendered
+        assert _problems("mikrotik_routeros", job.model_copy(update={"rendered": text}))
 
-    def test_the_list_not_written_where_it_can_be(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setattr(type(get_codec("fortigate_cli")), "writes_snmp_clients", False)
-        assert _problems("fortigate_cli", _job("fortigate_cli"))
+    def test_a_routeros_community_written_twice(self) -> None:
+        job = _job("mikrotik_routeros")
+        line = next(ln for ln in job.rendered.splitlines() if f"name={ONE}" in ln)
+        text = job.rendered.replace(line, f"{line}\n{line}")
+        assert _problems("mikrotik_routeros", job.model_copy(update={"rendered": text}))
+
+    def test_a_routeros_list_of_several_written_as_one(self) -> None:
+        job = _job("mikrotik_routeros")
+        text = job.rendered.replace(
+            "\n/snmp community\n",
+            f"\n/snmp community\nadd name={LISTED} addresses=192.0.2.20/32\n",
+        )
+        assert text != job.rendered
+        assert _problems("mikrotik_routeros", job.model_copy(update={"rendered": text}))
+
+    @pytest.mark.parametrize("target", ["arista_eos", "mikrotik_routeros"])
+    def test_the_gate_taken_out(self, target: str, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(
+            codec_base, "without_restricted_communities", lambda tree, *_args: tree,
+        )
+        assert _problems(target, _job(target))
+
+    @pytest.mark.parametrize("target", ["fortigate_cli", "mikrotik_routeros"])
+    def test_the_list_not_written_where_it_can_be(
+        self, target: str, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setattr(
+            type(get_codec(target)), "writes_snmp_clients_of", lambda _self, _clients: False,
+        )
+        assert _problems(target, _job(target))

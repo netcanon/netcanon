@@ -59,6 +59,7 @@ from ...canonical.intent import (
 from ...limits import charge, ticked
 from .._dhcp_pools import as_int, as_text
 from .._helpers import (
+    CLIENTS_NOT_STATED,
     RESTRICTED,
     Communities,
     Uniques,
@@ -2359,9 +2360,12 @@ def _parse_snmp_community(
 
     A community reads (``read-access``, ``yes`` by default) and does
     not write (``write-access``, ``no`` by default) (MikroTik, SNMP).
-    One whose ``addresses`` are not every address or that does not
-    read is restricted, and one that is ``disabled`` is not in force:
-    neither is read, and a row counts them.
+    It answers only the addresses its ``addresses`` allows: one IPv4
+    network there is read as the community's ``clients``
+    (:mod:`netcanon.migration._snmp_clients`).  One whose ``addresses``
+    are anything else that is not every address, or that does not read,
+    is restricted, and one that is ``disabled`` is not in force: neither
+    is read, and a row counts them.
     """
     for line in ticked(lines):
         kv = _parse_kv(line)
@@ -2415,31 +2419,63 @@ def _v3_user(name: str, kv: dict[str, str], *, privacy: bool):
 _EVERY_ADDRESS = frozenset({"::/0", "0.0.0.0/0"})
 
 
-def _community_says(kv: dict[str, str]) -> tuple[bool | None, str]:
+def _community_says(
+    kv: dict[str, str],
+) -> tuple[bool | None, str, list[str] | object | None]:
     """What one ``/snmp community`` line says of its community, for
     :meth:`.._helpers.Communities.state`: its access where the line
-    states ``write-access``, and why it is not read where the line
-    disables or restricts it."""
+    states ``write-access``, the networks it is answered from where the
+    line states ``addresses`` (:func:`_clients_of`), and why it is not
+    read where the line disables or restricts it otherwise."""
     def said(key: str) -> str:
         return kv.get(key, "").strip().lower()
 
     if said("disabled") in ("yes", "true"):
-        return None, "disabled on the source, so not in force"
-    addresses = {a.strip() for a in said("addresses").split(",") if a.strip()}
+        return None, "disabled on the source, so not in force", CLIENTS_NOT_STATED
+    clients = _clients_of(said("addresses")) if "addresses" in kv else CLIENTS_NOT_STATED
     if (
-        addresses - _EVERY_ADDRESS
+        clients is _NOT_A_LIST
         or said("read-access") in ("no", "false")
         # A level this parser does not know (the two it knows are v3
         # users, :data:`_V3_LEVELS`): not taken for a community.
         or said("security") not in ("", "none")
     ):
-        return None, RESTRICTED
+        return None, RESTRICTED, CLIENTS_NOT_STATED
     write = said("write-access")
     if write in ("yes", "true"):
-        return True, ""
+        return True, "", clients
     if write in ("no", "false"):
-        return False, ""
-    return None, ""
+        return False, "", clients
+    return None, "", clients
+
+
+#: What :func:`_clients_of` answers for an ``addresses`` the tree has no
+#: form for.
+_NOT_A_LIST = object()
+
+
+def _clients_of(addresses: str) -> list[str] | object | None:
+    """The networks an ``addresses`` value answers a community from.
+
+    ``None`` where it is every address (or empty), and a list of one for
+    ONE IPv4 address or network (MikroTik, SNMP community: the addresses
+    allowed to use the community; a request from any other gets no
+    reply), host bits cleared as the FortiOS parser clears them.  Any
+    other value is :data:`_NOT_A_LIST`: several networks (no page shows
+    what a community of several answers, or that an export prints one),
+    or an IPv6 one (no other target's list holds IPv6 yet), and the
+    community is left out.
+    """
+    parts = {a.strip() for a in addresses.split(",") if a.strip()}
+    if parts <= _EVERY_ADDRESS:
+        return None
+    if len(parts) != 1:
+        return _NOT_A_LIST
+    try:
+        network = ipaddress.IPv4Network(parts.pop(), strict=False)
+    except ValueError:
+        return _NOT_A_LIST
+    return [str(network)]
 
 
 #: The routing table every route is in, and every gateway resolved

@@ -1013,10 +1013,14 @@ on an SNMP community is left out at the parse, with a row, except
 FortiOS's: a FortiOS community answers queries only from the hosts its
 record lists, nearly every record lists some, and FortiOS to FortiOS
 would have lost them all.  So the tree holds that list
-(`CanonicalSNMPCommunity.clients`), and a target that has no form for it
-(`writes_snmp_clients` is `False`, every codec but FortiOS today) is
-handed the tree without such a community at the boundary every `render`
-crosses (`CodecBase`), whoever calls it -- each trap host first given
+(`CanonicalSNMPCommunity.clients`), and RouterOS, which states one
+network a community answers (`addresses`), reads and writes a list of
+one.  Each codec says, a community at a time, whether it writes the list
+(`writes_snmp_clients_of`: FortiOS a list of IPv4 networks, RouterOS a
+list of one, no other codec any), and a target is handed the tree
+without each community whose list it does not write, at the boundary
+every `render` crosses (`CodecBase`), whoever calls it -- each trap host
+first given
 its community by name, so that no host is sent the next community in
 place of one left out.  The pipeline says each community left out, by
 its number, and the job is `partial`.  It is the same shape as the

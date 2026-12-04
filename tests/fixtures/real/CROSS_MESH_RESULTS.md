@@ -85,7 +85,7 @@ Real configs from carriers, Batfish parser tests, and vendor-published examples.
 | dell_os10/dellgeos_S5212F-TOR2-Universal.cfg | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | OK 21/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 |
 | fortigate/kevinguenay_fgt_70g_branch.conf | WARN 17/21 | WARN 16/21 | WARN 15/21 | WARN 20/21 | WARN 17/21 | WARN 15/21 | WARN 16/21 | WARN 16/21 | OK 21/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 17/21 |
 | fortigate/kevinguenay_fgt_vm_hub.conf | WARN 17/21 | WARN 16/21 | WARN 15/21 | OK 21/21 | WARN 17/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | OK 21/21 | WARN 17/21 | WARN 19/21 | WARN 18/21 | WARN 17/21 |
-| fortigate/user_contrib_fg100e_fos7213.conf | WARN 16/21 | WARN 15/21 | WARN 15/21 | WARN 20/21 | WARN 16/21 | WARN 15/21 | WARN 15/21 | WARN 15/21 | WARN 20/21 | WARN 16/21 | WARN 16/21 | WARN 17/21 | WARN 15/21 |
+| fortigate/user_contrib_fg100e_fos7213.conf | WARN 16/21 | WARN 15/21 | WARN 15/21 | WARN 20/21 | WARN 16/21 | WARN 15/21 | WARN 15/21 | WARN 15/21 | WARN 20/21 | WARN 16/21 | WARN 17/21 | WARN 17/21 | WARN 15/21 |
 | junos/batfish_evpntype5_router1_junos2541.set | WARN 19/21 | WARN 18/21 | WARN 18/21 | WARN 20/21 | WARN 19/21 | WARN 17/21 | WARN 19/21 | WARN 18/21 | WARN 17/21 | OK 21/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 |
 | junos/batfish_l3vpn_pe1_junos2541.set | WARN 19/21 | WARN 18/21 | WARN 18/21 | WARN 20/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 | WARN 18/21 | OK 21/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 |
 | junos/buraglio_netlab_junos184.set | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 |
@@ -6822,13 +6822,12 @@ One section per non-OK real-capture cell (1155 total).  Sections are ordered by 
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "fortios:ENC fakeEncodedSecretExampleValueNotRealXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX... | [] | all 3 local_users dropped |
 | radius_servers | DRIFT | [{"host": "192.168.20.20", "key": "fortios:ENC fakeEncodedSecretExampleValueNotRealXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX... | [] | all 1 radius_servers dropped |
 
-### fortigate/user_contrib_fg100e_fos7213.conf → mikrotik_routeros  (WARN 16/21)
+### fortigate/user_contrib_fg100e_fos7213.conf → mikrotik_routeros  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | domain | DRIFT | example.test |  | domain: 'example.test' → '' |
 | interfaces | DRIFT | [{"name": "cluster-vlan", "default_name": "", "description": "cluster-vlan", "enabled": true, "interface_type": "ianaift:ieee8023adLag", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "10.1... | [{"name": "cluster-vlan", "default_name": "", "description": "cluster-vlan", "enabled": true, "interface_type": "ianaift:ieee8023adLag", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "10.1... | {"interfaces[1] {'name': 'dmz'}": {"interface_type": {"source": "ianaift:ethernetCsmacd", "target": ""}}, "interfaces[2] {'name': 'fortihome-ssl'}": {"interface_type": {"source": "ianaift:ethernetC... |
-| snmp | DRIFT | {"communities": [{"community": "public", "read_write": false, "clients": ["192.168.20.2/32"]}], "location": "public", "contact": "public", "trap_hosts": [{"address": "192.168.20.2", "community": "p... | {"communities": [], "location": "public", "contact": "public", "trap_hosts": [], "v3_users": []} | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["communities", "trap_hosts"]} |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "fortios:ENC fakeEncodedSecretExampleValueNotRealXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX... | [] | all 3 local_users dropped |
 | radius_servers | DRIFT | [{"host": "192.168.20.20", "key": "fortios:ENC fakeEncodedSecretExampleValueNotRealXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX... | [{"host": "192.168.20.20", "key": "", "auth_port": 1812, "acct_port": 1813}] | {"radius_servers[0] {'host': '192.168.20.20'}": {"key": {"source": "fortios:ENC fakeEncodedSecretExampleValueNotRealXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX... |
 

@@ -129,10 +129,23 @@ export's hostname and users were in no output.
   with no level (so `security=none`, the default) under a `review:`
   line that says so.
   Every v1/v2c community is read, `write-access=yes` as
-  read-write; one with `addresses` narrower than every host,
-  `read-access=no` or a `security` level the parser does not know is
-  left out, with a row, and so is one with `disabled=yes`, which is
-  not in force.  The
+  read-write.  A community answers only the addresses its
+  `addresses` allows (a request from any other gets no reply), and
+  one IPv4 address or network there is read as the network the
+  community is answered from (`clients`), and written back as
+  `addresses=<network>`.  So a FortiOS community that lists one
+  network arrives restricted to it, and a RouterOS one restricted
+  to one network reaches FortiOS as a `query` entry; every other
+  target has no form for the list, and leaves such a community out
+  and says so (the job is `partial`).  RouterOS states one network a
+  community answers, and no form for several, or for none, is
+  established: as a target it leaves out a community the source
+  answers from several networks or from no host, and says so.  Up
+  to 0.8.1 a community with any `addresses` narrower than every host
+  was left out.  One with several networks or an IPv6 one in
+  `addresses`, `read-access=no` or a `security` level the parser
+  does not know is still left out, with a row, and so is one with
+  `disabled=yes`, which is not in force.  The
   `trap-target` hosts are read with the community `trap-community`
   names.  Under `trap-version=3` the hosts are sent SNMPv3
   notifications as the v3 user that record is, which the tree has

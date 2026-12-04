@@ -234,12 +234,18 @@ def _maximal_intent() -> CanonicalIntent:
         snmp=CanonicalSNMP(
             # Two communities, the second read-write: walked as
             # /snmp/community/more-than-one and /snmp/community/read-write;
-            # and a third only the hosts of one network may query, walked
-            # as /snmp/community/clients.
+            # a third only the hosts of one network may query, walked
+            # as /snmp/community/clients; a fourth the hosts of two
+            # networks (/snmp/community/clients/more-than-one) and a
+            # fifth no host (/snmp/community/clients/none).
             communities=[
                 CanonicalSNMPCommunity(community="c"),
                 CanonicalSNMPCommunity(community="c2", read_write=True),
                 CanonicalSNMPCommunity(community="c3", clients=["10.0.0.0/24"]),
+                CanonicalSNMPCommunity(
+                    community="c4", clients=["10.0.1.0/24", "10.0.2.0/24"],
+                ),
+                CanonicalSNMPCommunity(community="c5", clients=[]),
             ],
             # A host sent the first community, one sent a community of
             # its own (/snmp/trap-host/community), and one sent a

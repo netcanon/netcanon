@@ -445,7 +445,7 @@ class CiscoIOSXECodec(CodecBase):
             ),
         ],
         unsupported=[
-            CLIENTS_NOT_WRITTEN,
+            *CLIENTS_NOT_WRITTEN,
             UnsupportedPath(
                 path="/snmp/trap-host/community",
                 reason=(

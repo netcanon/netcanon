@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
+from .._snmp_clients import paths_of as client_list_paths
 from .intent import CanonicalDHCPPool, CanonicalIntent
 from .transforms import ports_with_sub_interfaces
 
@@ -326,11 +327,11 @@ def _walk_canonical(intent: CanonicalIntent) -> Iterable[str]:  # noqa: C901
                 yield "/snmp/community/read-write"
             if number:
                 yield "/snmp/community/more-than-one"
-            # One the source lets only the hosts it lists query: a
+            # One the source lets only the hosts it lists query, and
+            # whether the list is of several networks or of none: a
             # target with no form for the list leaves it out
             # (`netcanon.migration._snmp_clients`).
-            if community.clients is not None:
-                yield "/snmp/community/clients"
+            yield from client_list_paths(community.clients)
         if intent.snmp.location:
             yield "/snmp/location"
         if intent.snmp.contact:

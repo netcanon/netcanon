@@ -433,7 +433,7 @@ class AristaEOSCodec(CodecBase):
             ),
         ],
         unsupported=[
-            CLIENTS_NOT_WRITTEN,
+            *CLIENTS_NOT_WRITTEN,
             UnsupportedPath(
                 path="/interfaces/interface/tunnel-source-address",
                 reason=(

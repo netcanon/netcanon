@@ -63,6 +63,29 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A RouterOS SNMP community restricted to one network keeps it, both
+  ways.**  A RouterOS community answers only the addresses its
+  `addresses` allows, and the parser left out every community with an
+  `addresses` narrower than every host, so a community restricted to
+  one network reached no target, RouterOS itself included; and a
+  FortiOS community that lists one network was left out on RouterOS.
+  One IPv4 address or network there is now read as the community's
+  list (`clients`, host bits cleared, a bare address as `/32`) and
+  written back as `addresses=<network>`, so such a community crosses
+  between RouterOS and FortiOS with its list and stays left out, and
+  said, on every target with no form for it.  No RouterOS form for
+  several networks, or for none, is established: a community with
+  several networks or an IPv6 one in `addresses` is still left out at
+  the parse, with a row, and as a target RouterOS leaves out a
+  community the source answers from several networks or from none,
+  and the job says so and is `partial`
+  (`/snmp/community/clients/more-than-one`,
+  `/snmp/community/clients/none`).  Each codec now says, a community
+  at a time, which lists it writes (`writes_snmp_clients_of`), and a
+  FortiOS list that holds an IPv6 network is left out rather than
+  written.  See `docs/vendors/mikrotik_routeros.md` and
+  `docs/CAPABILITIES.md` (Tier 2, `snmp`).
+
 - **A RouterOS SNMP record is a community or a v3 user by its
   `security`, both ways.**  RouterOS keeps v1/v2c communities and
   SNMPv3 users in one menu, `/snmp community`, and a record's

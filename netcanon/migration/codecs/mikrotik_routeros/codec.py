@@ -72,7 +72,8 @@ from ....models.migration import (
     LossyPath,
     UnsupportedPath,
 )
-from ..._snmp_clients import CLIENTS_NOT_WRITTEN
+from ..._snmp_clients import NONE as CLIENTS_NONE
+from ..._snmp_clients import SEVERAL as CLIENTS_SEVERAL
 from ...canonical.intent import CanonicalIntent
 from .._input_shape import detect_input_shape
 from ..base import CodecBase
@@ -193,6 +194,15 @@ class MikroTikRouterOSCodec(CodecBase):
     local_user_target_label: ClassVar[str | None] = "RouterOS"
     #: See ``CodecBase.writes_radius_servers``.
     writes_radius_servers: ClassVar[bool] = True
+
+    def writes_snmp_clients_of(self, clients: list[str]) -> bool:
+        """See ``CodecBase.writes_snmp_clients_of``: a list of ONE
+        network, as the community's ``addresses`` (MikroTik, SNMP
+        community: the addresses allowed to use it, and a request from
+        any other gets no reply).  No form for several networks, or for
+        none, is established."""
+        return len(clients) == 1
+
     version_hint: ClassVar[str | None] = "7.x"
     input_format: ClassVar[str] = "cli-mikrotik"
     direction: ClassVar[str] = "bidirectional"
@@ -528,7 +538,26 @@ class MikroTikRouterOSCodec(CodecBase):
             ),
         ],
         unsupported=[
-            CLIENTS_NOT_WRITTEN,
+            UnsupportedPath(
+                path=CLIENTS_SEVERAL,
+                reason=(
+                    "A community the source answers from several networks: "
+                    "RouterOS states one network a community answers "
+                    "(`addresses`), and no form for several is established -- "
+                    "community names are unique, so a second record is not "
+                    "one.  The community is left out rather than written open "
+                    "to every host."
+                ),
+            ),
+            UnsupportedPath(
+                path=CLIENTS_NONE,
+                reason=(
+                    "A community the source answers from no host: no RouterOS "
+                    "form for it is established (what `read-access=no` "
+                    "answers is not documented), so the community is left "
+                    "out rather than written open to every host."
+                ),
+            ),
             UnsupportedPath(
                 path="/snmp/trap-host/trap-only-community",
                 reason=(

@@ -26,6 +26,7 @@ re-exports are purely for backwards compatibility.
 
 from __future__ import annotations
 
+import ipaddress
 import re
 from typing import Any, ClassVar
 
@@ -150,6 +151,14 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 
 
+def _is_ipv4_network(text: str) -> bool:
+    try:
+        ipaddress.IPv4Network(text, strict=False)
+    except ValueError:
+        return False
+    return True
+
+
 @register
 class FortiGateCLICodec(CodecBase):
     """Codec for FortiGate CLI (``config/edit/set/next/end``)."""
@@ -160,9 +169,15 @@ class FortiGateCLICodec(CodecBase):
     #: See ``CodecBase.writes_radius_servers``.
     writes_radius_servers: ClassVar[bool] = True
 
-    #: See ``CodecBase.writes_snmp_clients``: a community record's
-    #: ``config hosts`` entries of ``host-type`` ``any`` or ``query``.
-    writes_snmp_clients: ClassVar[bool] = True
+    def writes_snmp_clients_of(self, clients: list[str]) -> bool:
+        """See ``CodecBase.writes_snmp_clients_of``: a community record's
+        ``config hosts`` entries of ``host-type`` ``any`` or ``query``,
+        each an IPv4 address and mask.  A list that holds a network of
+        another family is not written: its entry would be left out, and
+        the community answered from fewer hosts than the source states.
+        """
+        return all(_is_ipv4_network(c) for c in clients)
+
     version_hint: ClassVar[str | None] = "7.x"
     input_format: ClassVar[str] = "cli-fortigate"
     direction: ClassVar[str] = "bidirectional"

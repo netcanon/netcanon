@@ -245,13 +245,27 @@ class CodecBase(ABC):
     #: asks the same question.
     writes_radius_servers: ClassVar[bool] = False
 
-    #: Whether :meth:`render` writes the networks a community's queries
-    #: are answered from (``CanonicalSNMPCommunity.clients``): FortiOS
-    #: only.  Where ``False``, such a community is left out of the tree
-    #: :meth:`render` is handed, never written open to every host, and
-    #: the codec declares ``/snmp/community/clients`` unsupported
-    #: (:mod:`netcanon.migration._snmp_clients`).
-    writes_snmp_clients: ClassVar[bool] = False
+    def writes_snmp_clients_of(self, clients: list[str]) -> bool:
+        """Whether :meth:`render` writes *clients*, the networks a
+        community's queries are answered from
+        (``CanonicalSNMPCommunity.clients``).
+
+        No list, unless a codec says otherwise: FortiOS writes a list of
+        IPv4 networks, RouterOS a list of one.  A community whose list is
+        not written is left out of the tree :meth:`render` is handed,
+        never written open to every host, and the codec declares
+        unsupported each path of a list it does not write
+        (:mod:`netcanon.migration._snmp_clients`).
+
+        Args:
+            clients: A community's list; never ``None`` (a community any
+                host may query has no list to write).
+
+        Returns:
+            ``True`` where the output states the list.
+        """
+        del clients
+        return False
 
     #: What :meth:`render` writes for a LAG the tree holds as an
     #: ``active-backup`` bond (:mod:`netcanon.migration._bonds`):
@@ -437,7 +451,7 @@ class CodecBase(ABC):
         every output is held to the limit.  A caller that opened no
         scope is counted against the standard limits.  A target that
         does not write the hosts a community's queries are answered
-        from (``writes_snmp_clients``) is handed the tree without such
+        from (``writes_snmp_clients_of``) is handed the tree without such
         a community (:mod:`netcanon.migration._snmp_clients`).  A text that
         holds a run of more digits than a number is read from is
         refused before any parser reads it, and a tree that holds one
@@ -533,8 +547,9 @@ class CodecBase(ABC):
                 # A community only the hosts it lists may query is left
                 # out where the target has no form for the list: written
                 # without it, it would answer every host (`_snmp_clients`).
-                if not self.writes_snmp_clients:
-                    tree = without_restricted_communities(tree)
+                tree = without_restricted_communities(
+                    tree, self.writes_snmp_clients_of,
+                )
                 if self.vlans_have_only_a_name:
                     from .._vlan_labels import vlan_labels_as_names
 

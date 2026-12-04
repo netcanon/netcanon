@@ -629,7 +629,7 @@ class CiscoNXOSCodec(CodecBase):
             ),
         ],
         unsupported=[
-            CLIENTS_NOT_WRITTEN,
+            *CLIENTS_NOT_WRITTEN,
             UnsupportedPath(
                 path="/interfaces/interface/dot1q-native",
                 reason=(

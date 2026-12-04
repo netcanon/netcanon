@@ -636,12 +636,15 @@ class CanonicalSNMPCommunity(BaseModel):
             states one list a community (the hosts of its record, a
             manager having to be within one of them), and its parser
             fills this; an empty list is a community no host may
-            query.  A target with no form for the list leaves the
-            community out rather than write it open to every host
+            query.  RouterOS states one network (``addresses``), and
+            its parser fills a list of one IPv4 network.  A target
+            that does not write the list leaves the community out
+            rather than write it open to every host
             (:mod:`netcanon.migration._snmp_clients`).
 
     What else restricts a community (an ACL, a MIB view, another
-    platform's list of clients) has no place here: a community whose
+    platform's list of clients, a RouterOS list of several networks
+    or an IPv6 one) has no place here: a community whose
     source states one is not read, and a row says so, since written
     without it the community would be open to every host, or to every
     object.

@@ -563,7 +563,7 @@ class ArubaAOSSCodec(CodecBase):
             ),
         ],
         unsupported=[
-            CLIENTS_NOT_WRITTEN,
+            *CLIENTS_NOT_WRITTEN,
             UnsupportedPath(
                 path="/interfaces/interface/config/ip-mtu",
                 reason=(

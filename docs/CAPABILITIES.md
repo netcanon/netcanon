@@ -171,12 +171,19 @@ lossy where vendors disagree on representation.
   restriction, and written without it the community would answer
   more hosts or more objects.  So is a community the source holds
   disabled (FortiOS `status disable`, RouterOS `disabled=yes`).
-  FortiOS is the one restriction the tree holds: a FortiOS community
-  answers queries only from the hosts its record lists, and that list
-  is read (`clients`) and written back on FortiOS; every other target
-  has no form for it yet, so such a community is left out there and
-  the job says so and is `partial` (`/snmp/community/clients` is
-  unsupported).  A FortiOS record with no host entry is a community
+  The one restriction the tree holds is a list of networks a
+  community is answered from (`clients`): a FortiOS community answers
+  queries only from the hosts its record lists, and a RouterOS one
+  only from the network its `addresses` states.  FortiOS reads and
+  writes a list of IPv4 networks, RouterOS a list of one; every other
+  target has no form for a list yet, so such a community is left out
+  there and the job says so and is `partial` (`/snmp/community/clients`
+  is unsupported), and RouterOS leaves out a community the source
+  answers from several networks or from none, for which no RouterOS
+  form is established (`/snmp/community/clients/more-than-one`,
+  `/snmp/community/clients/none`).  A RouterOS community with several
+  networks or an IPv6 one in `addresses` is still left out at the
+  parse, with a row.  A FortiOS record with no host entry is a community
   no host may query.  Onto FortiOS, a community the source lets any
   host query is written with the whole address space as a `query`
   entry.  FortiOS has no write access for a community, so a read-write

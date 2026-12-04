@@ -2756,6 +2756,17 @@ def community_access(
     return None, RESTRICTED
 
 
+class _ClientsNotStated:
+    """The type of :data:`CLIENTS_NOT_STATED`."""
+
+    __slots__ = ()
+
+
+#: What a statement of a community says of its list of clients where it
+#: states none (``None`` is a statement: every host).
+CLIENTS_NOT_STATED = _ClientsNotStated()
+
+
 class Communities:
     """The SNMP v1/v2c communities a config states, gathered from the
     lines that state them, one record a community string.
@@ -2779,6 +2790,12 @@ class Communities:
       so the WHOLE community is left out, whichever statement said it,
       and counted in a row (:meth:`rows`), never shown.
 
+    The one restriction the tree does hold is the list of networks a
+    community is answered from (``CanonicalSNMPCommunity.clients``,
+    :mod:`netcanon.migration._snmp_clients`): a parser that reads its
+    platform's form of it whole states it as *clients*, and the last
+    statement that states one decides, ``None`` (every host) included.
+
     Each statement is one dictionary lookup: a config of many
     communities costs a line each.
     """
@@ -2794,18 +2811,32 @@ class Communities:
         self._default = default
         self._access: dict[str, bool | None] = {}
         self._why: dict[str, str] = {}
+        self._clients: dict[str, list[str] | None] = {}
 
     def state(
         self, community: str, access: bool | None = None, why: str = "",
+        clients: list[str] | _ClientsNotStated | None = CLIENTS_NOT_STATED,
     ) -> None:
-        """One statement of *community*: its *access*, or *why* it is
-        not read (``""``: nothing restricts it)."""
+        """One statement of *community*: its *access* and *clients*, or
+        *why* it is not read (``""``: nothing restricts it).
+
+        Args:
+            community: The community string.
+            access: Read-write, read-only, or ``None`` (not stated).
+            why: Why the community is not read, or ``""``.
+            clients: The networks it is answered from, ``None`` for
+                every host, or :data:`CLIENTS_NOT_STATED`.  A statement
+                that does not pass it says nothing of the list.
+        """
         if community not in self._access:
             self._access[community] = None
         if why:
             self._why.setdefault(community, why)
-        elif access is not None:
+            return
+        if access is not None:
             self._access[community] = access
+        if not isinstance(clients, _ClientsNotStated):
+            self._clients[community] = clients
 
     def read(self) -> list[CanonicalSNMPCommunity]:
         """The communities that are read, in the order the config first
@@ -2821,6 +2852,7 @@ class Communities:
                 continue
             out.append(CanonicalSNMPCommunity(
                 community=community, read_write=access,
+                clients=self._clients.get(community),
             ))
         return out
 

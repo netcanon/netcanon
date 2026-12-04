@@ -430,7 +430,7 @@ def run_plan(
         # warnings ask.
         target_said = [
             *target.render_warnings(tree),
-            *restricted_communities_said(tree, target.writes_snmp_clients),
+            *restricted_communities_said(tree, target.writes_snmp_clients_of),
         ]
         job.warnings.extend(target_said)
         # And what the renderer decides line by line -- a value the

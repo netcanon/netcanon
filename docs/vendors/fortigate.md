@@ -215,10 +215,15 @@ firewall translation is your primary need, see
   will be sent when IP type is subnet", Fortinet's CLI reference).
   The first list is the community's `clients`, in address order --
   none where an entry is the whole address space, `0.0.0.0 0.0.0.0`
-  -- and is written back with each entry's `host-type`.  No other
-  target has a form for the list yet, so a community that lists its
-  hosts is left out there, never written open to every host, and the
-  job says so and is `partial`.  A record with no host entry is read
+  -- and is written back with each entry's `host-type`.  RouterOS
+  writes a list of one network (its community's `addresses`), so a
+  community that lists one network crosses there with it; no other
+  target has a form for the list yet, and RouterOS none for several
+  networks or for none, so such a community is left out there, never
+  written open to every host, and the job says so and is `partial`.
+  A RouterOS community restricted to one network arrives as a
+  community with that network as a `query` entry.  A record with no
+  host entry is read
   as a community no host may query: no Fortinet page found says what
   it answers, and the reading that answers fewer is taken.  A
   community from another platform, which any host may query, is

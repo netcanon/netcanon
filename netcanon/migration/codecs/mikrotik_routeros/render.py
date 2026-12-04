@@ -986,12 +986,20 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             lines.append("/snmp community")
             # The first community is the router's default one, renamed;
             # each other is added.  A community does not write unless
-            # ``write-access=yes`` (MikroTik, SNMP).
+            # ``write-access=yes``, and answers only the network its
+            # ``addresses`` names (MikroTik, SNMP).  A community whose
+            # list is not one network never reaches here: the boundary
+            # every render crosses leaves it out
+            # (`writes_snmp_clients_of`, `netcanon.migration._snmp_clients`).
             for number, c in enumerate(tree.snmp.communities):
                 command = "set [ find default=yes ]" if number == 0 else "add"
                 write = " write-access=yes" if c.read_write else ""
+                only = (
+                    f" addresses={_quote_if_needed(c.clients[0])}"
+                    if c.clients is not None and len(c.clients) == 1 else ""
+                )
                 lines.append(
-                    f"{command} name={_quote_if_needed(c.community)}{write}"
+                    f"{command} name={_quote_if_needed(c.community)}{write}{only}"
                 )
             # Canonical auth/priv → RouterOS names.  RouterOS
             # only accepts ``MD5`` / ``SHA1`` / ``SHA256`` /

@@ -8,10 +8,10 @@ a MIB view came out open to every host.  The tree now holds a list of
 records (:class:`CanonicalSNMPCommunity`), each a string and whether it
 may write, and a community whose source restricts it (an ACL, a view, a
 list of clients, a custom group) is left out with a row saying so, as
-is one the source holds disabled.  FortiOS is the exception: a
-community there answers only the hosts it lists, and that list is in
-the tree (``clients``), so such a community is read, and left out by a
-target with no form for the list
+is one the source holds disabled.  FortiOS is the exception, and so is
+RouterOS where its list is one network: a community there answers only
+the hosts it lists, and that list is in the tree (``clients``), so such
+a community is read, and left out by a target with no form for the list
 (``test_a_community_only_its_hosts_query.py``).
 
 What each source means is written out by hand here, from the vendors'
@@ -123,14 +123,15 @@ SOURCES: dict[str, tuple[str, list[tuple[str, bool]], list[str]]] = {
         [("fakeRO", False), ("fakeRW", True)],
         ["restricted"],
     ),
-    # RouterOS: write-access=yes writes; addresses restrict; a disabled
-    # community is not in force.
+    # RouterOS: write-access=yes writes; addresses restrict, and one
+    # network there is read (`test_a_community_only_its_hosts_query.py`),
+    # two are not; a disabled community is not in force.
     "mikrotik_routeros": (
         "/system identity\nset name=r1\n"
         "/snmp community\n"
         "set [ find default=yes ] name=fakeRO\n"
         "add name=fakeRW write-access=yes\n"
-        "add name=fakeAddr addresses=10.0.0.0/8\n"
+        "add name=fakeAddr addresses=10.0.0.0/8,192.168.0.0/16\n"
         "add name=fakeOff disabled=yes\n",
         [("fakeRO", False), ("fakeRW", True)],
         ["restricted", "disabled"],
