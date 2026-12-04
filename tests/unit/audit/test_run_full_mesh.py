@@ -235,6 +235,56 @@ def test_dropped_secondary_address_is_still_drift() -> None:
     assert out["interfaces"]["preserved"] is False
 
 
+def _routes(*routes: CanonicalStaticRoute) -> CanonicalIntent:
+    return CanonicalIntent(static_routes=list(routes))
+
+
+def test_a_route_stated_twice_is_one_route() -> None:
+    """Two identical route records on the source and one on the target
+    compare PRESERVED: a routing table holds a destination by one next
+    hop once, and VyOS writes such a route once because its loader
+    refuses a node written twice."""
+    route = CanonicalStaticRoute(destination="0.0.0.0/0", gateway="192.0.2.1")
+    out = compute_field_disposition(_routes(route, route.model_copy()), _routes(route))
+    assert out["static_routes"]["preserved"] is True
+    assert (out["static_routes"]["source_count"], out["static_routes"]["target_count"]) == (2, 1)
+
+
+@pytest.mark.parametrize("second", [
+    CanonicalStaticRoute(destination="0.0.0.0/0", gateway="192.0.2.1", metric=250),
+    CanonicalStaticRoute(destination="0.0.0.0/0", gateway="192.0.2.2"),
+    CanonicalStaticRoute(destination="0.0.0.0/0", gateway="192.0.2.1", vrf="blue"),
+    CanonicalStaticRoute(destination="0.0.0.0/0", interface="Null0"),
+], ids=["another-distance", "another-hop", "another-vrf", "discards"])
+def test_a_route_that_differs_in_anything_still_counts(second: CanonicalStaticRoute) -> None:
+    """Only IDENTICAL records are folded: a second route to the same
+    destination that differs in any sub-field, lost by the target, is
+    drift."""
+    first = CanonicalStaticRoute(destination="0.0.0.0/0", gateway="192.0.2.1")
+    out = compute_field_disposition(_routes(first, second), _routes(first))
+    assert out["static_routes"]["preserved"] is False
+
+
+def test_only_routes_are_folded() -> None:
+    """The fold is for a route, which a device holds once; another list
+    field that holds a record twice and comes back with it once is
+    still drift."""
+    vlan = CanonicalVlan(id=10, name="USERS")
+    out = compute_field_disposition(
+        CanonicalIntent(vlans=[vlan, vlan.model_copy()]), CanonicalIntent(vlans=[vlan]),
+    )
+    assert out["vlans"]["preserved"] is False
+
+
+def test_the_check_fails_without_the_fold(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With the fold taken out, the route stated twice is drift again
+    -- the test above is not passing for another reason."""
+    monkeypatch.setattr(run_full_mesh, "_STATED_ONCE", frozenset())
+    route = CanonicalStaticRoute(destination="0.0.0.0/0", gateway="192.0.2.1")
+    out = compute_field_disposition(_routes(route, route.model_copy()), _routes(route))
+    assert out["static_routes"]["preserved"] is False
+
+
 def _in_vrf(vrf: str, *, declared: tuple[CanonicalRoutingInstance, ...] = ()) -> CanonicalIntent:
     return CanonicalIntent(
         interfaces=[CanonicalInterface(

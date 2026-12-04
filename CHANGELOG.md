@@ -167,7 +167,11 @@ timestamp if your timezone matters for an audit.
   old renderer back and fails.  Still open: one committed IOS-XE
   input writes a `vif` twice under one interface onto VyOS, where two
   sub-interfaces of one port share a tag; that job is `partial` and
-  lists the two (`fused_ports`), and the test pins it.
+  lists the two (`fused_ports`), and the test pins it.  The
+  cross-vendor matrix counts two identical route records as one
+  route (`_STATED_ONCE` in `tools/run_full_mesh.py`): a route a
+  source states twice, which VyOS now writes once, is no drift, and a
+  second route that differs in anything at all still counts.
 
 - **A trap host sent SNMPv3 notifications names its user, and goes
   where the user goes.**  EOS, IOS-XE CLI, NX-OS and OS10 write such

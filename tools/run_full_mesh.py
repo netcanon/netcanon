@@ -372,6 +372,42 @@ _COSMETIC_LIST_SUBFIELDS: dict[str, dict[str, tuple[str, ...]]] = {
     },
 }
 
+#: List fields where a record IDENTICAL to an earlier one, in every
+#: sub-field, says nothing the first did not.  A routing table holds a
+#: destination by one next hop at one distance once, however many times
+#: the config states it: IOS XR takes the same ``router static`` line
+#: twice, and the AOS-S parser reads ``ip default-gateway`` and an ``ip
+#: route 0.0.0.0 0.0.0.0`` by the same next hop as the same record.  A
+#: target that writes such a route once -- VyOS, whose loader refuses a
+#: node written twice under one node -- has lost nothing, and two such
+#: records on one side and one on the other is no drift.  Only identical
+#: records are folded: a route that differs in anything at all (its
+#: distance, its interface, its VRF) still counts on its own.
+_STATED_ONCE: frozenset[str] = frozenset({"static_routes"})
+
+
+def _distinct_records(field: str, records: list[Any]) -> list[Any]:
+    """Return *records* without a record identical to an earlier one,
+    for a field in :data:`_STATED_ONCE`; any other field as it is.
+
+    Args:
+        field: The canonical list field the records are of.
+        records: The field's records, as ``model_dump`` gives them.
+
+    Returns:
+        The records in their order, each identical record once.
+    """
+    if field not in _STATED_ONCE:
+        return records
+    seen: set[str] = set()
+    out: list[Any] = []
+    for rec in records:
+        key = json.dumps(rec, sort_keys=True, default=str)
+        if key not in seen:
+            seen.add(key)
+            out.append(rec)
+    return out
+
 #: The ``snmp`` dict carries a ``v3_users`` USM list whose ``auth_passphrase``
 #: / ``priv_passphrase`` are OPAQUE pre-hashed secrets — each vendor localises
 #: the credential into its own on-box digest / encryption envelope (Cisco
@@ -598,6 +634,9 @@ def compute_field_disposition(
             # drift just because the target had to mark secondaries.
             cmp_src = _strip_cosmetic_subfields(field, src_val)
             cmp_tgt = _strip_cosmetic_subfields(field, tgt_val)
+            # A route stated twice is one route (see _STATED_ONCE).
+            cmp_src = _distinct_records(field, cmp_src)
+            cmp_tgt = _distinct_records(field, cmp_tgt)
             if id_keys:
                 norm_src = _normalise_records(cmp_src, id_keys)
                 norm_tgt = _normalise_records(cmp_tgt, id_keys)
