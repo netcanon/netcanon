@@ -303,9 +303,14 @@ distributed-anycast-gateway concept at all:
 
 - **`auth-passphrase`** / **`priv-passphrase`** — a key localised to
   the source agent's engine ID is refused with its user.
-- **`auth-protocol`** — OS10 offers only `md5` / `sha`, so every SHA-2
-  variant collapses to `sha`.  A real cryptographic downgrade.
-- **`priv-protocol`** — AES-192/256 collapse to `aes`, 3DES to `des`.
+- **`auth-protocol`** — OS10's `auth` is `md5` or `sha` (SHA-1), and
+  each is written as the switch names it.  A user of any SHA-2 is a
+  `! snmpv3 user <name> -- review:` comment line in place of the user,
+  and the job is `partial`: a key derived with another hash matches no
+  manager.  Up to 0.8.1 every SHA-2 was written `sha`.
+- **`priv-protocol`** — `des` or `aes` (AES-128).  A user of AES-192,
+  AES-256 or 3DES is a comment line the same way; up to 0.8.1
+  AES-192/256 were written `aes` and 3DES `des`.
 - **`engine-id`** — OS10 states it on its own `snmp-server engineID
   local` line, so a per-user engine ID has nowhere to go.
 

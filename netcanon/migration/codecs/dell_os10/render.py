@@ -127,22 +127,34 @@ from .._helpers import (
 from . import parse as _parse
 from . import port_names as _port_names
 
-#: Canonical SNMPv3 auth protocol → OS10 keyword.  OS10 offers ONLY
-#: ``md5`` and ``sha`` (10.5.2 User Guide L9085), so every SHA-2 variant
-#: collapses to ``sha`` — a real downgrade, declared lossy on
-#: ``/snmp/v3-user/auth-protocol``.
-_CANON_TO_OS10_AUTH = {
-    "md5": "md5", "sha": "sha", "sha1": "sha",
-    "sha224": "sha", "sha256": "sha", "sha384": "sha", "sha512": "sha",
-}
+#: Each canonical SNMPv3 authentication protocol OS10 has, as the switch
+#: names it after ``auth``: ``md5`` and ``sha`` (SHA-1), and no other
+#: (``snmp-server user``, OS10 User Guide 10.5).  A later release that
+#: takes more is not established.
+_SNMPV3_AUTH = {"md5": "md5", "sha": "sha"}
 
-#: Canonical SNMPv3 privacy cipher → OS10 keyword.  OS10 offers ONLY
-#: ``des`` and ``aes``, so AES-192/256 collapse to ``aes`` — declared lossy
-#: on ``/snmp/v3-user/priv-protocol``.
-_CANON_TO_OS10_PRIV = {
-    "aes": "aes", "aes128": "aes", "aes192": "aes", "aes256": "aes",
-    "des": "des", "3des": "des",
-}
+#: Each canonical SNMPv3 privacy protocol OS10 has, as the switch names it
+#: after ``priv``: ``des`` and ``aes`` (AES-128), and no other (the same
+#: page).
+_SNMPV3_PRIV = {"des": "des", "aes": "aes", "aes128": "aes"}
+
+
+def snmpv3_protocols_lacked(user) -> list[str]:
+    """Each protocol of an SNMPv3 *user* OS10 has no value for, as a
+    review line names it (``sha256 authentication``).
+
+    The renderer writes such a user as a review line and not as a
+    record with another protocol in its place: a key derived with
+    another hash matches no manager, and a user encrypted with another
+    cipher -- AES-128 for AES-256, DES for 3DES -- is not the user the
+    source holds.
+    """
+    lacked = []
+    if user.auth_protocol and user.auth_protocol.lower() not in _SNMPV3_AUTH:
+        lacked.append(f"{user.auth_protocol} authentication")
+    if user.priv_protocol and user.priv_protocol.lower() not in _SNMPV3_PRIV:
+        lacked.append(f"{user.priv_protocol} encryption")
+    return lacked
 
 #: Synthesised OS10 release stamped into the banner when the source
 #: device's own release is unknown.  When the tree was parsed by THIS
@@ -420,6 +432,10 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
     re-localised here at all, so it is refused with a review comment
     rather than installed.  A passphrase is the one portable shape: it is
     emitted WITHOUT the keyword and OS10 localises it on commit.
+
+    Each protocol is written as the switch names it (:data:`_SNMPV3_AUTH`,
+    :data:`_SNMPV3_PRIV`), and a user of one it has not (any SHA-2,
+    AES-192 or AES-256, 3DES) is a review line in place of the user.
     """
     lines: list[str] = []
     # A community is one word; one that holds white space is left out,
@@ -494,17 +510,24 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
                 "! " + left_out(f"snmpv3 user {user.name}", "Dell OS10")
             )
             continue
+        lacked = snmpv3_protocols_lacked(user)
+        if lacked:
+            lines.append("! " + review_line(
+                f"snmpv3 user {user.name}",
+                f"Dell OS10 has no {' and no '.join(lacked)}, and a user "
+                f"written with another would not match its manager; "
+                f"re-create this user on the target",
+            ))
+            continue
         # One keyword governs the whole line, so it must describe the
         # LEAST portable key the user carries.
         localised = user_usm_kind(user, source_vendor) != PLAINTEXT
         line = f"snmp-server user {user.name} {user.group or 'netadmin'} 3"
         if user.auth_protocol:
-            auth = _CANON_TO_OS10_AUTH.get(user.auth_protocol.lower(), "sha")
+            auth = _SNMPV3_AUTH[user.auth_protocol.lower()]
             line += f" auth {auth} {user.auth_passphrase}"
             if user.priv_passphrase:
-                priv = _CANON_TO_OS10_PRIV.get(
-                    (user.priv_protocol or "").lower(), "aes",
-                )
+                priv = _SNMPV3_PRIV.get((user.priv_protocol or "").lower(), "aes")
                 line += f" priv {priv} {user.priv_passphrase}"
             if localised:
                 line += " localized"

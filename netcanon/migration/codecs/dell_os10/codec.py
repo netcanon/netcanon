@@ -473,18 +473,24 @@ class DellOS10Codec(CodecBase):
             LossyPath(
                 path="/snmp/v3-user/auth-protocol",
                 reason=(
-                    "OS10 offers only `auth md5` and `auth sha`, so every "
-                    "SHA-2 variant (sha224 / sha256 / sha384 / sha512) "
-                    "collapses to `sha` on render — a real crypto downgrade, "
-                    "not a faithful round-trip."
+                    "OS10's `auth` is `md5` or `sha` (SHA-1), each written "
+                    "as the switch names it.  It has no SHA-2: a user of "
+                    "sha224, sha256, sha384 or sha512 is a `!` comment line "
+                    "with `review:` in place of the user, never written with "
+                    "another hash (every SHA-2 was once written `sha`), and "
+                    "the job is `partial`."
                 ),
                 severity="warn",
             ),
             LossyPath(
                 path="/snmp/v3-user/priv-protocol",
                 reason=(
-                    "OS10 offers only `priv des` and `priv aes`, so AES-192 "
-                    "and AES-256 collapse to `aes` and 3DES to `des`."
+                    "OS10's `priv` is `des` or `aes` (AES-128), each written "
+                    "as the switch names it.  It has no AES-192, AES-256 or "
+                    "3DES: a user of one is a `!` comment line with `review:` "
+                    "in place of the user, never written with another cipher "
+                    "(AES-192/256 were once written `aes` and 3DES `des`), "
+                    "and the job is `partial`."
                 ),
                 severity="warn",
             ),

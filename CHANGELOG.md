@@ -63,6 +63,15 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A Dell OS10 SNMPv3 user is written with its own protocols, or not
+  at all.**  OS10's `snmp-server user` takes `auth` md5 or sha (SHA-1)
+  and `priv` des or aes (AES-128), and no other (Dell, OS10 User
+  Guide).  The renderer wrote every SHA-2 as `sha`, AES-192 and AES-256
+  as `aes`, and `3des` as `des`, in jobs that said `completed`.  Each
+  protocol OS10 has is now written as it names it; a user of one it has
+  not is a `!` comment line with `review:` in place of the user, and the
+  job is `partial`.
+
 - **An AOS-CX SNMPv3 user is written with its own protocols, or not at
   all.**  AOS-CX's `snmpv3 user` takes `auth` md5, sha, and since 10.13
   sha224, sha256, sha384 or sha512, and `priv` des, aes (AES-128), and

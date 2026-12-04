@@ -32,8 +32,8 @@ _SUBPATHS = [
 # explicit lossy/unsupported declaration or the silent loss returns.
 _EXPECTED: dict[str, dict[str, str]] = {
     "/snmp/v3-user/auth-protocol": {
-        # dell_os10 offers only `auth md5` / `auth sha`, so every SHA-2
-        # variant collapses to `sha` on render — a crypto downgrade.
+        # dell_os10 offers only `auth md5` / `auth sha`: a user of any
+        # SHA-2 is a review line in place of the user.
         # aruba_aoscx has every canonical one (sha224 to sha512 since
         # 10.13), each written as the switch names it.
         "aruba_aoss": "lossy", "dell_os10": "lossy",
@@ -42,8 +42,8 @@ _EXPECTED: dict[str, dict[str, str]] = {
         "opnsense": "unsupported",
     },
     "/snmp/v3-user/priv-protocol": {
-        # dell_os10 offers only `priv des` / `priv aes`: AES-192/256 collapse
-        # to `aes`, 3DES to `des`.
+        # dell_os10 offers only `priv des` / `priv aes`: a user of AES-192,
+        # AES-256 or 3DES is a review line in place of the user.
         "aruba_aoscx": "lossy", "aruba_aoss": "lossy", "dell_os10": "lossy",
         "fortigate_cli": "lossy",
         "mikrotik_routeros": "lossy", "vyos": "lossy",
