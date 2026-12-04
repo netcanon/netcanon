@@ -532,23 +532,28 @@ per_field_expectation:
     disposition: lossy
     reason: >
       No SNMPv3 USM user survives: 4 in, 0 out across the 2 cells that carry
-      one. The source key is a Junos USM key from `snmp v3 usm local-engine`.
-      VyOS stores a v3 key as an `encrypted-password` blob localised against its
-      OWN agent engine ID, and the vyos matrix says so at
-      `/snmp/v3-user/auth-passphrase`: it round-trips verbatim same-vendor, and
-      plaintext keys are never accepted. A foreign key is therefore REFUSED on
-      render (#463): the whole `user` entry is skipped — VyOS USM has no form
-      for a user without auth — and a review comment names it. Until #463 the
-      key was written into that leaf verbatim, which produced a syntactically
-      valid v3 user that could authenticate nobody; the record looked preserved
-      while the credential was already dead. 4 users are refused here. Recorded
-      `lossy` rather than `unsupported`: the cells that carry no USM user are
-      unaffected, and the SNMP surface around it (community, contact, location)
-      still migrates — it is the USM credential that cannot cross. The engine-ID
-      salt is why no re-tagging could rescue this: a key localised to one agent
-      is meaningless on another. Re-create each v3 user on the target and re-key
-      it, then search the render for `review:` comments to get the list. No key
-      material is quoted here or in the reference doc; only counts and shapes.
+      one. The source key is a Junos USM key from `snmp v3 usm local-engine`,
+      which Junos localised, and each user is refused. VyOS takes a passphrase
+      as `plaintext-password` and derives its own key from it and its engine
+      ID on commit (VyOS documentation, `service snmp`), so since 2026-12 a
+      passphrase from any source is written there. A key another device
+      localised or encrypted has no such form: its user is REFUSED on render
+      (#463), the whole `user` entry skipped and a review comment naming it,
+      rather than written into a leaf where it would authenticate nobody
+      (until #463 it was: a v3 user that looked preserved while the credential
+      was already dead). VyOS also refuses on commit a user without a group,
+      an authentication key and a privacy key, and names only md5 / sha and
+      des / aes (AES-128): such a user is a review comment in place of the
+      user, and the job is `partial`. Until 2026-12 every foreign user was
+      refused, a passphrase included, on a vyos matrix reason that said
+      plaintext keys were never accepted. The engine-ID salt is why no
+      re-tagging could rescue a localised key: a key localised to one agent is
+      meaningless on another. Recorded `lossy` rather than `unsupported`: the
+      SNMP surface around it (community, contact, location) still migrates,
+      and a passphrase user VyOS can take is carried. Re-create each user the
+      render names on the target, then search the render for `review:`
+      comments to get the list. No key material is quoted here or in the
+      reference doc; only counts and shapes.
     references: [junos-vyos-surface]
 
   # -- LAGs -- dropped by a name shape the target does not recognise ---------

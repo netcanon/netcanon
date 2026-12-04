@@ -22,9 +22,14 @@ cisco_iosxe_cli           2  plaintext passphrase
 fortigate_cli             2  ``ENC`` ciphertext blob
 ==================  =======  =========================================
 
-None of them authenticates on VyOS.  Unlike a local-user password there is no
-recovery path — the target has no plaintext USM form — so the user is refused
-and named in a review comment.
+None of them authenticated on VyOS.  The localised digests, the Junos key,
+the AOS-CX ciphertext and the FortiGate blob have no portable form, and such a
+user is refused and named in a review comment.  A PASSPHRASE has one: VyOS
+takes it as ``plaintext-password`` and derives its own key from it on commit
+(VyOS documentation, ``service snmp``), so since 2026-12 a passphrase -- from
+EOS, AOS-S, IOS-XE or RouterOS -- is written there, never as
+``encrypted-password`` (``codecs/vyos/test_snmpv3_users_onto_vyos.py`` holds
+each shape of user).
 
 ⚠️ No key material appears in this file; every value is a synthetic shape.
 """
@@ -62,11 +67,13 @@ def _intent(source_vendor: str, **user_kw) -> CanonicalIntent:
     )
 
 
-@pytest.mark.parametrize(
-    "source_vendor",
-    ["cisco_nxos", "juniper_junos", "arista_eos", "aruba_aoss", "fortigate_cli",
-     "cisco_iosxe_cli", "aruba_aoscx", "mikrotik_routeros", ""],
-)
+#: Sources whose key, unmarked, is bound to the source device.
+_BOUND = ["cisco_nxos", "juniper_junos", "fortigate_cli", "aruba_aoscx", ""]
+#: Sources whose key, unmarked, is a passphrase.
+_PASSPHRASE = ["arista_eos", "aruba_aoss", "cisco_iosxe_cli", "mikrotik_routeros"]
+
+
+@pytest.mark.parametrize("source_vendor", _BOUND)
 def test_a_foreign_usm_key_is_never_emitted(source_vendor) -> None:
     """The key body must not appear anywhere — not in a leaf, not in a comment."""
     out = render_intent(_intent(source_vendor))
@@ -74,7 +81,17 @@ def test_a_foreign_usm_key_is_never_emitted(source_vendor) -> None:
     assert _PRIV not in out, f"{source_vendor} USM privacy key re-emitted by the vyos render"
 
 
-@pytest.mark.parametrize("source_vendor", ["cisco_nxos", "arista_eos"])
+@pytest.mark.parametrize("source_vendor", _PASSPHRASE)
+def test_a_foreign_passphrase_is_a_plaintext_password(source_vendor) -> None:
+    """Never ``encrypted-password``, which would claim VyOS made the key."""
+    out = render_intent(_intent(source_vendor))
+    assert f"plaintext-password {_KEY}" in out
+    assert f"plaintext-password {_PRIV}" in out
+    assert "encrypted-password" not in out
+    assert "review:" not in out
+
+
+@pytest.mark.parametrize("source_vendor", ["cisco_nxos", "juniper_junos"])
 def test_a_refused_user_is_dropped_with_a_review_comment(source_vendor) -> None:
     """VyOS USM has no form for a user without auth, so the whole entry goes."""
     out = render_intent(_intent(source_vendor))
@@ -113,12 +130,14 @@ def test_a_same_vendor_user_with_no_auth_key_is_refused() -> None:
     assert "review:" in out
 
 
-def test_an_empty_privacy_key_omits_the_block_instead_of_emitting_it_empty() -> None:
-    """Auth is intact, so the user survives; only the privacy block goes."""
+def test_an_empty_privacy_key_is_a_review_comment_in_place_of_the_user() -> None:
+    """VyOS refuses on commit a user with no privacy password (vyos-1x
+    ``service_snmp.py``), so the user is not written; it once was, with
+    no privacy block.  No key of it is emitted, nor an empty one."""
     out = render_intent(_intent("vyos", priv_passphrase=""))
-    assert f"encrypted-password {_KEY}" in out
-    assert "privacy {" not in out
-    assert "user monitor {" in out
+    assert "user monitor {" not in out
+    assert "encrypted-password" not in out
+    assert "review:" in out and "no privacy key" in out
 
 
 def test_no_v3_block_is_emitted_when_every_user_is_refused() -> None:

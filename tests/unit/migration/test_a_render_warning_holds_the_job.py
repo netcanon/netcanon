@@ -332,7 +332,11 @@ _REVIEWED = {
     "juniper_junos": 13,
     "mikrotik_routeros": 22,
     "opnsense": 12,
-    "vyos": 12,
+    # 13 since VyOS takes a passphrase (the EOS user is written, -1) and
+    # a user VyOS refuses on commit is a review line (the NX-OS user of
+    # privacy alone, left out unsaid, and the VyOS user of no privacy,
+    # written without it: +2).
+    "vyos": 13,
 }
 
 

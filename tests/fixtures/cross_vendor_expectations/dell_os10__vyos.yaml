@@ -333,9 +333,32 @@ per_field_expectation:
   snmp.v3_users:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
-      sides empty on 0.
+      Preserved on the 2 committed inputs that carry a v3 user, and drifted on
+      the synthetic kitchen sink: 4 users in, 3 out across 3 cells. The OS10
+      parser records the keys of the committed inputs, and of one kitchen-sink
+      user, as passphrases, which VyOS takes (before 2026-12 both committed
+      cells drifted too). The kitchen sink's other user holds keys OS10
+      localised, and is refused. VyOS takes a passphrase as
+      `plaintext-password` and derives its own key from it and its engine ID
+      on commit (VyOS documentation, `service snmp`), so since 2026-12 a
+      passphrase from any source is written there. A key another device
+      localised or encrypted has no such form: its user is REFUSED on render
+      (#463), the whole `user` entry skipped and a review comment naming it,
+      rather than written into a leaf where it would authenticate nobody
+      (until #463 it was: a v3 user that looked preserved while the credential
+      was already dead). VyOS also refuses on commit a user without a group,
+      an authentication key and a privacy key, and names only md5 / sha and
+      des / aes (AES-128): such a user is a review comment in place of the
+      user, and the job is `partial`. Until 2026-12 every foreign user was
+      refused, a passphrase included, on a vyos matrix reason that said
+      plaintext keys were never accepted. The engine-ID salt is why no
+      re-tagging could rescue a localised key: a key localised to one agent is
+      meaningless on another. Recorded `lossy` rather than `unsupported`: the
+      SNMP surface around it (community, contact, location) still migrates,
+      and a passphrase user VyOS can take is carried. Re-create each user the
+      render names on the target, then search the render for `review:`
+      comments to get the list. No key material is quoted here or in the
+      reference doc; only counts and shapes.
     references: [os10-vyos-surface]
 
   static_routes:

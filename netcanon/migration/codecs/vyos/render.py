@@ -531,16 +531,100 @@ def _render_static(routes: list, depth: int = 1) -> list[str]:
     return lines
 
 
-def _snmp_auth_type(proto: str) -> str:
-    """Denormalise a canonical SNMPv3 auth protocol to the VyOS keyword
-    (``md5`` or ``sha``; the SHA-2 variants collapse to ``sha``)."""
-    return "md5" if proto == "md5" else "sha"
+#: Each canonical SNMPv3 authentication protocol VyOS has, as it names
+#: it after ``auth type``: ``md5`` and ``sha`` (HMAC-SHA-96), and no other
+#: (VyOS documentation, ``service snmp v3 user``).
+_SNMPV3_AUTH = {"md5": "md5", "sha": "sha"}
+
+#: Each canonical SNMPv3 privacy protocol VyOS has, as it names it after
+#: ``privacy type``: ``des`` and ``aes`` (CFB128-AES-128), and no other
+#: (the same page).
+_SNMPV3_PRIV = {"des": "des", "aes": "aes", "aes128": "aes"}
 
 
-def _snmp_priv_type(proto: str) -> str:
-    """Denormalise a canonical SNMPv3 privacy cipher to the VyOS keyword
-    (``des`` or ``aes``; the AES key-length variants collapse to ``aes``)."""
-    return "des" if proto in ("des", "3des") else "aes"
+def snmpv3_protocols_lacked(user) -> list[str]:
+    """Each protocol of an SNMPv3 *user* VyOS has no value for, as a
+    review line names it (``sha256 authentication``).
+
+    The renderer writes such a user as a review line and not as a
+    record with another protocol in its place: a key derived with
+    another hash matches no manager, and a user encrypted with another
+    cipher -- AES-128 for AES-256, DES for 3DES -- is not the user the
+    source holds.
+    """
+    lacked = []
+    if user.auth_protocol and user.auth_protocol.lower() not in _SNMPV3_AUTH:
+        lacked.append(f"{user.auth_protocol} authentication")
+    if user.priv_protocol and user.priv_protocol.lower() not in _SNMPV3_PRIV:
+        lacked.append(f"{user.priv_protocol} encryption")
+    return lacked
+
+
+#: The shortest passphrase VyOS takes as a ``plaintext-password``: "A
+#: plaintext password must be at least 8 characters long" (VyOS
+#: documentation, ``service snmp``).
+_SNMPV3_SHORTEST = 8
+
+
+def snmpv3_not_written(user, source_vendor: str) -> str:
+    """Why VyOS would refuse an SNMPv3 *user* on commit, as a review
+    line says it, or ``""`` where it would not.
+
+    VyOS's validator refuses a user with no group, no authentication
+    password or no privacy password (vyos-1x ``service_snmp.py``, the
+    1.4 branch and the current one: "Each user requires a privacy key.
+    Otherwise, the commit fails", VyOS documentation, ``service snmp``),
+    and the documentation asks for a plaintext password of at least 8
+    characters.  Such a user is a review line in place of the user:
+    written, it would fail the whole commit.  A user of no
+    authentication was once left out with no line, and one of no
+    privacy written without it, in jobs that said ``completed``.
+
+    Args:
+        user: A ``CanonicalSNMPv3User``.
+        source_vendor: The codec the tree was parsed by; it says which
+            key is a passphrase (:func:`classify_usm_key`).
+
+    Returns:
+        The sentence for the review line, or ``""``.
+    """
+    from ..._usm_keys import PLAINTEXT, classify_usm_key  # lazy: policy module
+
+    missing = []
+    if not user.auth_protocol:
+        missing.append("no authentication")
+    elif not user.auth_passphrase:
+        missing.append("no authentication key")
+    if not user.priv_protocol and not user.priv_passphrase:
+        missing.append("no privacy")
+    elif not user.priv_passphrase:
+        missing.append("no privacy key")
+    elif not user.priv_protocol:
+        missing.append("a privacy key with no privacy protocol")
+    if not user.group:
+        missing.append("no group")
+    if missing:
+        return (
+            f"the source gives this user {', '.join(missing)}, and VyOS "
+            f"refuses on commit a user without a group, an authentication "
+            f"key and a privacy key, each of a protocol it names; "
+            f"re-create this user on the target"
+        )
+    short = [
+        leaf for leaf, value, kind in (
+            ("authentication", user.auth_passphrase, user.auth_kind),
+            ("privacy", user.priv_passphrase, user.priv_kind),
+        )
+        if classify_usm_key(value, source_vendor, kind) == PLAINTEXT
+        and len(value) < _SNMPV3_SHORTEST
+    ]
+    if short:
+        return (
+            f"the {' and '.join(short)} passphrase of this user is shorter "
+            f"than {_SNMPV3_SHORTEST} characters, which VyOS does not take; "
+            f"re-create this user with a longer one on the target"
+        )
+    return ""
 
 
 def _snmp_v3_review(name: str, source_vendor: str) -> str:
@@ -554,8 +638,9 @@ def _snmp_v3_review(name: str, source_vendor: str) -> str:
     origin = f"{source_vendor} " if source_vendor else ""
     return "        " + _review(
         f'snmpv3 user "{name}" -- review: {origin}USM keys are '
-        f"localised to the source agent's engine ID, so VyOS cannot re-use "
-        f"them; re-create this user and re-key it on the target"
+        f"localised to the source agent's engine ID or encrypted under its "
+        f"key, so VyOS cannot re-use them; re-create this user and re-key "
+        f"it on the target"
     )
 
 
@@ -565,24 +650,24 @@ def _render_snmp_v3(users: list, source_vendor: str = "") -> list[str]:
     Users are sorted by name for stable output.  A single config-wide
     ``engineid`` is emitted when every surviving USM user shares one (the
     canonical model carries the engineID per-user; VyOS declares it once for
-    the whole agent).  A user with no auth protocol is skipped — VyOS USM
-    requires authentication.
+    the whole agent).  A user VyOS would refuse on commit -- no group, no
+    authentication or privacy key, a passphrase under 8 characters
+    (:func:`snmpv3_not_written`) -- or of a protocol VyOS has not
+    (:func:`snmpv3_protocols_lacked`) is a review line in place of the
+    user.
 
     ⚠️ The USM key is GATED on provenance.  ``encrypted-password`` holds a key
-    VyOS localised against its own agent engine ID, and the vyos matrix says
-    so at ``/snmp/v3-user/auth-passphrase``: it "round-trips verbatim
-    same-vendor but cross-vendor migration requires re-keying" and "plaintext
-    keys are never accepted".  This codec used to write ANY source's key into
-    that leaf, so a Cisco ``localizedkey`` digest, an AOS-S key, a FortiGate
-    ``ENC`` blob or a plaintext passphrase became a VyOS USM key that
-    authenticates nobody — 30 records across 8 source vendors on the committed
-    corpus.  A key this codec did not produce is now refused: the whole ``user``
-    entry is skipped (VyOS USM has no form for a user without auth) and a
-    review comment names it.  Unlike a local-user password there is no
-    recovery path, because the target cannot accept a plaintext passphrase.
-
-    A same-vendor privacy sub-block with no stored key is omitted rather than
-    emitted with an empty value, which was malformed VyOS.
+    VyOS localised against its own agent engine ID.  This codec used to write
+    ANY source's key into that leaf, so a Cisco ``localizedkey`` digest, an
+    AOS-S key, a FortiGate ``ENC`` blob or a plaintext passphrase became a
+    VyOS USM key that authenticates nobody — 30 records across 8 source
+    vendors on the committed corpus.  A key another device localised or
+    encrypted is refused: the whole ``user`` entry is skipped and a review
+    comment names it.  A PASSPHRASE from any source is written as
+    ``plaintext-password``, from which VyOS derives the key with its own
+    engine ID on commit (VyOS documentation, ``service snmp``); until
+    2026-12 that too was refused, on the matrix's word that plaintext keys
+    were never accepted.
 
     ⚠️ The LEAF is a claim, like every other marker in this series.
     ``encrypted-password`` says VyOS localised the value against its own engine
@@ -593,17 +678,43 @@ def _render_snmp_v3(users: list, source_vendor: str = "") -> list[str]:
     """
     from ..._usm_keys import PLAINTEXT, classify_usm_key  # lazy: policy module
 
-    usable = [u for u in users if u.auth_protocol]
-    if not usable:
+    if not users:
         return []
-    # One pass sorts them into the two.  (``u not in carried`` compared
-    # every user with every carried one, field by field: the square of
-    # the users, for a list that a same-vendor render carries whole.)
+    # One pass sorts them.  (``u not in carried`` compared every user
+    # with every carried one, field by field: the square of the users,
+    # for a list that a same-vendor render carries whole.)
     carried: list = []
     refused: list = []
-    for u in sorted(usable, key=lambda x: x.name):
-        (refused if refuses_snmpv3_user(u, source_vendor) else carried).append(u)
+    lacking: list = []
+    unfit: list = []
+    for u in sorted(users, key=lambda x: x.name):
+        if refuses_snmpv3_user(u, source_vendor):
+            refused.append(u)
+        elif snmpv3_protocols_lacked(u):
+            lacking.append(u)
+        elif why := snmpv3_not_written(u, source_vendor):
+            unfit.append((u, why))
+        else:
+            carried.append(u)
     out = [_snmp_v3_review(u.name, source_vendor) for u in refused]
+    # A protocol VyOS has no value for is not written as another: a user
+    # keyed with another hash authenticates no manager, and one encrypted
+    # with another cipher is not the user the source holds.
+    out.extend(
+        "        " + _review(review_line(
+            f"snmpv3 user {u.name}",
+            f"VyOS has no {' and no '.join(snmpv3_protocols_lacked(u))}, "
+            f"and a user written with another would not match its "
+            f"manager; re-create this user on the target",
+        ))
+        for u in lacking
+    )
+    # A user VyOS refuses on commit is not written: the whole commit
+    # would fail on it.
+    out.extend(
+        "        " + _review(review_line(f"snmpv3 user {u.name}", why))
+        for u, why in unfit
+    )
     if not carried:
         return out
     out.append("        v3 {")
@@ -641,7 +752,7 @@ def _render_snmp_v3(users: list, source_vendor: str = "") -> list[str]:
             f"                    {auth_leaf} {_one_leaf_value(u.auth_passphrase)}"
         )
         out.append(
-            f"                    type {_snmp_auth_type(u.auth_protocol)}"
+            f"                    type {_SNMPV3_AUTH[u.auth_protocol.lower()]}"
         )
         out.append("                }")
         if u.priv_protocol and u.priv_passphrase:
@@ -651,7 +762,7 @@ def _render_snmp_v3(users: list, source_vendor: str = "") -> list[str]:
                 f"{_one_leaf_value(u.priv_passphrase)}"
             )
             out.append(
-                f"                    type {_snmp_priv_type(u.priv_protocol)}"
+                f"                    type {_SNMPV3_PRIV[u.priv_protocol.lower()]}"
             )
             out.append("                }")
         out.append("            }")
@@ -866,14 +977,18 @@ def _render_vxlan(vxlans: list, interfaces: list = ()) -> list[str]:
 
 def refuses_snmpv3_user(user, source_vendor: str) -> bool:
     """Whether an SNMPv3 user is written as a review line in place of
-    the user: one with an auth protocol whose key VyOS did not make --
-    a key from another vendor, or none at all
-    (:func:`_render_snmp_v3`).
+    the user, because a key of it cannot be used on VyOS: a key another
+    device localised or encrypted (:mod:`netcanon.migration._usm_keys`).
+    A passphrase from any source can (``plaintext-password``).
 
     The renderer asks it, and the codec's
     :meth:`~netcanon.migration.codecs.base.CodecBase.refuses_snmpv3_user`
-    asks it of the same tree for the job's warning.
+    asks it of the same tree for the job's warning.  A user VyOS cannot
+    take for another reason (:func:`snmpv3_not_written`) says so in its
+    own review line.
     """
-    return bool(user.auth_protocol) and not (
-        source_vendor == "vyos" and bool(user.auth_passphrase)
+    from ..._usm_keys import user_usm_is_migratable  # lazy: policy module
+
+    return bool(user.auth_protocol) and not user_usm_is_migratable(
+        user, source_vendor, "vyos",
     )

@@ -180,10 +180,33 @@ translatable with caveats:
   VyOS 1.3 to 1.5 has full configuration access and sudo.  An account
   at privilege 15 is written without its role, and one below it is a
   review comment rather than an administrator.
-- **SNMPv3 `auth-passphrase` / `engine-id`** — v3 USM keys are opaque
-  `encrypted-password` blobs (re-key cross-vendor); VyOS declares a
-  single config-wide `engineid`, which the codec maps onto every v3
-  user.
+- **SNMPv3 `auth-passphrase` / `engine-id`** — a VyOS v3 key is an
+  `encrypted-password` blob VyOS derived with its own engine ID, which
+  round-trips same-vendor.  A passphrase from any source is written as
+  `plaintext-password`: VyOS derives its own key from it and the
+  engine ID on commit, and stores that key in its place
+  ([VyOS, SNMP](https://docs.vyos.io/en/latest/configuration/service/snmp.html)).
+  A key another device localised or encrypted (an NX-OS
+  `localizedkey`, a Junos key, an AOS-CX `ciphertext`, a FortiGate
+  `ENC` blob) has no such form, and its user is a `review:` comment.
+  VyOS's validator refuses a user with no group, no authentication
+  password or no privacy password (vyos-1x `service_snmp.py`, the 1.4
+  branch and the current one), and the documentation asks for a
+  plaintext password of at least 8 characters; such a user is a
+  `review:` comment in place of the user, since written it would fail
+  the whole commit.  The group is named and not declared: the output
+  writes no `v3 group` (the tree holds none), so declare it, with its
+  view, on the target.  VyOS declares a single config-wide `engineid`,
+  which the codec maps onto every v3 user; the current VyOS branch
+  refuses a v3 user when no `engineid` is set, which the output writes
+  only where the source states one.  ⚠️ Up to 0.8.1 every user from
+  another vendor was refused, a passphrase included.
+- **SNMPv3 protocols** — `auth type` is `md5` or `sha` (HMAC-SHA-96),
+  `privacy type` `des` or `aes` (CFB128-AES-128), each written as
+  VyOS names it (the same page).  A user of a SHA-2, AES-192, AES-256
+  or 3DES is a `review:` comment in place of the user, and the job is
+  `partial`.  ⚠️ Up to 0.8.1 every SHA-2 was written `sha`, AES-192
+  and AES-256 `aes` and 3DES `des`, in jobs that said `completed`.
 - **`/interfaces/interface/dot1q-vlan`** — a routed sub-interface of
   another vendor (`encapsulation dot1Q 200` under
   `GigabitEthernet0/0/1.100`, Junos `unit 100 vlan-id 200`) is a

@@ -417,32 +417,44 @@ class VyOSCodec(CodecBase):
                 reason=(
                     "VyOS stores the v3 USM auth / privacy keys as an opaque "
                     "`encrypted-password` blob localised against its own agent "
-                    "engine ID; it round-trips verbatim same-vendor, and "
-                    "plaintext keys are never accepted.  A key from any other "
-                    "source is therefore REFUSED on render (the whole `user` "
-                    "entry is skipped with a review comment) rather than "
-                    "written into a leaf where it would authenticate nobody: "
-                    "re-create the v3 user and re-key it on the target."
+                    "engine ID; it round-trips verbatim same-vendor.  A "
+                    "passphrase from any source is written as "
+                    "`plaintext-password`, which VyOS turns into its own key "
+                    "on commit (VyOS documentation, `service snmp`).  A key "
+                    "another device localised or encrypted is REFUSED on "
+                    "render (the whole `user` entry is skipped with a review "
+                    "comment) rather than written into a leaf where it would "
+                    "authenticate nobody: re-create the v3 user and re-key it "
+                    "on the target.  VyOS refuses on commit a user without a "
+                    "group, an authentication key and a privacy key (vyos-1x "
+                    "`service_snmp.py`), and its documentation asks for a "
+                    "passphrase of at least 8 characters: such a user is a "
+                    "review comment in place of the user, and the job is "
+                    "`partial`."
                 ),
                 severity="warn",
             ),
             LossyPath(
                 path="/snmp/v3-user/auth-protocol",
                 reason=(
-                    "VyOS `snmp v3 user ... auth type` renders only md5 / sha; "
-                    "a stronger source auth algorithm (SHA-224/256/384/512) is "
-                    "collapsed to `sha` (SHA-1) on render -- a cryptographic "
-                    "downgrade requiring a re-key on the target."
+                    "VyOS `snmp v3 user ... auth type` is md5 or sha "
+                    "(HMAC-SHA-96), each written as VyOS names it.  It has no "
+                    "SHA-2: a user of sha224, sha256, sha384 or sha512 is a "
+                    "comment with `review:` in place of the user, never "
+                    "written with another hash (every SHA-2 was once written "
+                    "`sha`), and the job is `partial`."
                 ),
                 severity="warn",
             ),
             LossyPath(
                 path="/snmp/v3-user/priv-protocol",
                 reason=(
-                    "VyOS `snmp v3 user ... privacy type` renders only bare "
-                    "`des` / `aes`; AES key-length variants (AES-192/256) and "
-                    "3DES lose their exact strength on render -- a "
-                    "cryptographic downgrade requiring a re-key."
+                    "VyOS `snmp v3 user ... privacy type` is des or aes "
+                    "(CFB128-AES-128), each written as VyOS names it.  It has "
+                    "no AES-192, AES-256 or 3DES: a user of one is a comment "
+                    "with `review:` in place of the user, never written with "
+                    "another cipher (AES-192/256 were once written `aes` and "
+                    "3DES `des`), and the job is `partial`."
                 ),
                 severity="warn",
             ),
@@ -451,9 +463,13 @@ class VyOSCodec(CodecBase):
                 reason=(
                     "Same as the auth key: the VyOS privacy key is an opaque "
                     "`encrypted-password` blob; it round-trips verbatim same-"
-                    "vendor, and a foreign key is refused with the user rather "
-                    "than re-emitted.  A same-vendor privacy block with no "
-                    "stored key is omitted instead of emitted empty."
+                    "vendor, a foreign passphrase is written as "
+                    "`plaintext-password`, and a foreign localised or "
+                    "encrypted key is refused with the user rather than "
+                    "re-emitted.  A user with no privacy key, or a privacy "
+                    "key with no privacy protocol, is a review comment in "
+                    "place of the user: VyOS refuses it on commit (once a "
+                    "user of no privacy was written without it)."
                 ),
                 severity="warn",
             ),

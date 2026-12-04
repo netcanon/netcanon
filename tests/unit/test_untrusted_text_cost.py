@@ -2378,11 +2378,16 @@ def _iosxe_vlans_and_lags(count: int) -> str:
 
 def _vyos_v3_users(count: int) -> str:
     """A same-vendor render carries every user, and compared each,
-    field by field, with all that it carried."""
+    field by field, with all that it carried.  Each user has a group
+    and privacy: VyOS refuses on commit a user without them, and the
+    render writes such a user as a comment line in its place."""
     return _config("set system host-name r1", *(
         line for n in range(count) for line in (
             f"set service snmp v3 user u{n} auth type sha",
             f"set service snmp v3 user u{n} auth plaintext-password fakepass{n}",
+            f"set service snmp v3 user u{n} privacy type aes",
+            f"set service snmp v3 user u{n} privacy plaintext-password fakepriv{n}",
+            f"set service snmp v3 user u{n} group fakeGroup",
         )
     ))
 

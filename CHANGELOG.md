@@ -93,6 +93,23 @@ timestamp if your timezone matters for an audit.
   `security=none`) is said in the job's warnings now as well, and the
   job is `partial`.
 
+- **An SNMPv3 passphrase from another vendor reaches VyOS, and a user
+  VyOS would refuse is said.**  VyOS takes a passphrase as
+  `plaintext-password` and derives its own key from it on commit
+  (VyOS documentation, `service snmp`), but every user from another
+  vendor was refused, a passphrase included, on the word of a matrix
+  reason that said plaintext keys were never accepted.  A passphrase
+  is written there now; a key another device localised or encrypted
+  is still refused.  VyOS's validator refuses a user with no group, no
+  authentication password or no privacy password (vyos-1x
+  `service_snmp.py`), and the documentation asks for a plaintext
+  password of at least 8 characters.  A user with no authentication
+  was left out with no line, one with no privacy was written without
+  it, every SHA-2 was written `sha`, AES-192 and AES-256 `aes`, and
+  3DES `des`, in jobs that said `completed`.  Each of these is now a
+  `/* */` comment with `review:` in place of the user, said in the
+  job's warnings, and the job is `partial`.
+
 - **An AOS-S SNMPv3 user is written with the protocols its syntax
   names, or not at all.**  AOS-S's `snmpv3 user` names `auth md5` or
   `auth sha` and `priv des` or `priv aes` (AES-128); it names no SHA-2

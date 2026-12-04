@@ -88,11 +88,14 @@ _SOURCE_DEFAULT_KIND: dict[str, str] = {
 #: Kinds each target can consume from a FOREIGN source.  A same-vendor
 #: re-render always re-emits its own value verbatim and does not consult this.
 #:
-#: Every entry is ``{PLAINTEXT}`` or empty, and that is the point: no target
-#: can use another agent's localised key.  ``vyos`` is empty because its
-#: saved-config grammar has no passphrase form — its matrix says "plaintext
-#: keys are never accepted" (#463).  ``opnsense`` and ``cisco_iosxr`` render no
-#: USM users at all and are absent.
+#: Every entry is ``{PLAINTEXT}``, and that is the point: no target can use
+#: another agent's localised key.  ``vyos`` was once empty, on its matrix's
+#: word that "plaintext keys are never accepted" (#463); but VyOS takes a
+#: passphrase as ``plaintext-password`` and derives the key from it and its
+#: own engine ID on commit (VyOS documentation, ``service snmp``; vyos-1x
+#: ``service_snmp.py``), so a passphrase from any source has a portable
+#: form there.  ``opnsense`` and ``cisco_iosxr`` render no USM users at all
+#: and are absent.
 _TARGET_USM_ACCEPTS: dict[str, frozenset[str]] = {
     "arista_eos": frozenset({PLAINTEXT}),
     "aruba_aoss": frozenset({PLAINTEXT}),
@@ -106,7 +109,7 @@ _TARGET_USM_ACCEPTS: dict[str, frozenset[str]] = {
     "fortigate_cli": frozenset({PLAINTEXT}),
     "juniper_junos": frozenset({PLAINTEXT}),
     "mikrotik_routeros": frozenset({PLAINTEXT}),
-    "vyos": frozenset(),
+    "vyos": frozenset({PLAINTEXT}),
 }
 
 

@@ -1174,11 +1174,23 @@ class TestAnIndexBuiltOnce:
             assert (taken["emptied_lags"], taken["shrunk_lags"]) == (emptied, shrunk)
 
     def test_vyos_carries_or_names_each_user(self) -> None:
+        # Each user VyOS takes has a group and privacy: it refuses on
+        # commit a user without them, and the render says such a user.
+        whole = {"priv_protocol": "aes", "group": "fakeGroup"}
         users = [
-            CanonicalSNMPv3User(name="u3", auth_protocol="sha", auth_passphrase="fakepass3"),
-            CanonicalSNMPv3User(name="u1", auth_protocol="sha"),
-            CanonicalSNMPv3User(name="u2", auth_protocol="md5", auth_passphrase="fakepass2"),
-            CanonicalSNMPv3User(name="u3", auth_protocol="sha", auth_passphrase="fakepass3"),
+            CanonicalSNMPv3User(
+                name="u3", auth_protocol="sha", auth_passphrase="fakepass3",
+                priv_passphrase="fakepriv3", **whole,
+            ),
+            CanonicalSNMPv3User(name="u1", auth_protocol="sha", **whole),
+            CanonicalSNMPv3User(
+                name="u2", auth_protocol="md5", auth_passphrase="fakepass2",
+                priv_passphrase="fakepriv2", **whole,
+            ),
+            CanonicalSNMPv3User(
+                name="u3", auth_protocol="sha", auth_passphrase="fakepass3",
+                priv_passphrase="fakepriv3", **whole,
+            ),
             CanonicalSNMPv3User(name="u0"),
         ]
 
@@ -1193,9 +1205,13 @@ class TestAnIndexBuiltOnce:
                     out.append("user " + words[1])
             return out
 
-        assert said(vyos_render._render_snmp_v3(users, "vyos")) == ["review u1", "user u2", "user u3", "user u3"]
+        assert said(vyos_render._render_snmp_v3(users, "vyos")) == [
+            "review u0", "review u1", "user u2", "user u3", "user u3",
+        ]
+        # An IOS-XE key is a passphrase, which VyOS takes (since 2026-12;
+        # every foreign user was refused before).
         assert said(vyos_render._render_snmp_v3(users, "cisco_iosxe")) == [
-            "review u1", "review u2", "review u3", "review u3",
+            "review u1", "review u0", "user u2", "user u3", "user u3",
         ]
 
     def test_nxos_route_targets_of_both_lists(self) -> None:
