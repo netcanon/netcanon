@@ -143,9 +143,13 @@ target by hand, if it is to be split there), and
 interface` for an OPNsense DHCP pool whose zone is assigned to no
 device (bind the pool to a zone that has one, or write it on the
 target by hand), and `/ip route: <n> route(s) in a routing table
-other than main ...` or `/ip route: <n> blackhole, unreachable or
-prohibit route(s) ...` for RouterOS routes of a VRF or that discard
+other than main ...` or `/ip route: <n> unreachable or prohibit
+route(s), or blackhole route(s) that name a gateway ...` for RouterOS
+routes of a VRF or that discard in a form the tree does not hold
 (write them on the target by hand, a VRF's routes in that VRF), and
+`/ip route: <n> route(s) with a word that is no key=value and not
+blackhole ...` for a RouterOS route with a flag the parser does not
+read (the same), and
 `router static: <n> route(s) whose next hop is in another VRF ...`
 (IOS XR) or `ip route: <n> route(s) whose next hop is in another VRF
 ...` (IOS-XE, NX-OS, EOS) for routes whose next hop is resolved in

@@ -126,6 +126,20 @@ timestamp if your timezone matters for an audit.
   such routes onto every public codec and reads each output with the
   target's own parser.
 
+- **A RouterOS route with a flag the parser does not read is left out
+  and said.**  An `add` line of a route section is `key=value` pairs
+  and, on RouterOS 7, the bare `blackhole`; RouterOS 7 has no `type=`,
+  and a bare `unreachable` or `prohibit` is not a form MikroTik's
+  manual gives.  Up to 0.8.1 any other bare word was not looked at:
+  `add dst-address=<prefix> unreachable` was a route with no next hop,
+  and a route with a gateway and an unknown flag one that forwards,
+  in jobs that could say `completed` with no row.  Such a word may
+  change what the route does, as `blackhole` does, so the route is
+  now left out whole and counted in a row of its own, which names no
+  word.  Guarded by
+  `tests/unit/migration/codecs/mikrotik_routeros/test_a_route_the_tree_cannot_hold.py`,
+  which also puts the old reading back and fails.
+
 - **A trap host sent SNMPv3 notifications names its user, and goes
   where the user goes.**  EOS, IOS-XE CLI, NX-OS and OS10 write such
   a host `snmp-server host <address> [traps] version 3 {noauth | auth

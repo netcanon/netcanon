@@ -2500,6 +2500,15 @@ _MAIN_TABLE = "main"
 _DISCARDING_TYPES = frozenset({"blackhole", "unreachable", "prohibit"})
 _SILENT = "blackhole"
 
+#: The words an ``add`` line of a route section may hold that are no
+#: ``key=value``: the verb, and RouterOS 7's ``blackhole`` flag.  Any
+#: other such word is a flag the parser does not read, and the route is
+#: left out and said (:class:`_RoutesLeftOut`).  RouterOS 7 has no
+#: ``type=``; a bare ``unreachable`` or ``prohibit`` is not a form
+#: MikroTik's manual gives for it, and up to 0.8.1 such a line was a
+#: route with no next hop and no row.
+_ROUTE_WORDS = frozenset({"add", _SILENT})
+
 #: The sections of static routes: "To add or remove routes /ip(ipv6)
 #: route menus should be used", ``/ip route`` listing the IPv4 routes
 #: and ``/ipv6 route`` the IPv6 ones (MikroTik, IP Routing:
@@ -2529,6 +2538,10 @@ class _RoutesLeftOut:
       route is a route to nowhere, or, with a gateway, a route that
       forwards.  One row counts them.  A ``blackhole`` route with no
       gateway is the tree's route that discards, and is translated.
+    * A route whose line holds a word that is no ``key=value`` and not
+      ``blackhole`` (:data:`_ROUTE_WORDS`) -- a flag the parser does
+      not read, which may change what the route does as ``blackhole``
+      does.  One row counts them, and names no word.
     """
 
     def __init__(self, section: str) -> None:
@@ -2539,6 +2552,7 @@ class _RoutesLeftOut:
         self.disabled: list[tuple[str, list[str]]] = []
         self.elsewhere = 0
         self.discarding = 0
+        self.unread = 0
 
     def rows(self) -> list[str]:
         """The rows, in a bounded number: the disabled routes through
@@ -2557,6 +2571,12 @@ class _RoutesLeftOut:
                 "route(s), or blackhole route(s) that name a gateway: the "
                 "tree's route that discards answers nothing and names no "
                 "gateway; not translated"
+            )
+        if self.unread:
+            rows.append(
+                f"{self.section}: {self.unread} route(s) with a word that is "
+                "no key=value and not blackhole: a flag the parser does not "
+                "read; not translated"
             )
         return rows
 
@@ -2597,6 +2617,9 @@ def _parse_ip_route(
         if table != _MAIN_TABLE:
             left_out.elsewhere += 1
             continue
+        if _has_unread_flag(line):
+            left_out.unread += 1
+            continue
         # RouterOS admin distance (``distance=<n>``, default 1).  Landed on
         # CanonicalStaticRoute.metric so a floating static (e.g.
         # ``distance=250``) round-trips instead of silently reparsing to 0.
@@ -2621,6 +2644,12 @@ def _parse_ip_route(
         charge("routes", len(gateways), dest)
         for gateway in gateways:
             intent.static_routes.append(_the_route(dest, gateway, metric, comment))
+
+
+def _has_unread_flag(line: str) -> bool:
+    """Whether the ``add`` line holds a word that is no ``key=value``
+    and not one of :data:`_ROUTE_WORDS`."""
+    return any(word not in _ROUTE_WORDS for word in _KV_RE.sub(" ", line).split())
 
 
 def _discards(line: str, kv: dict[str, str]) -> str:

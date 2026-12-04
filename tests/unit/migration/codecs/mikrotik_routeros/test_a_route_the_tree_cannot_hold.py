@@ -18,7 +18,12 @@ Up to 0.7.7 the ``/ip route`` parser read ``dst-address``,
   (``tests/unit/migration/test_a_route_that_discards.py``), and the
   others are still left out;
 * ``192.0.2.9@main`` -- a gateway resolved in the main table, where one
-  that names no table is resolved -- was a next hop of that spelling.
+  that names no table is resolved -- was a next hop of that spelling;
+* up to 0.8.1 a word of the line that is no ``key=value`` and not
+  ``blackhole`` -- a bare ``unreachable`` or ``prohibit``, which
+  RouterOS 7 has no ``type=`` to state, or any other flag -- was not
+  looked at: with no gateway the route was one with no next hop, and
+  with one a route that forwards, in a job that said nothing.
 
 What a route of each form means is from MikroTik's manual: IP Routing
 (https://help.mikrotik.com/docs/spaces/ROS/pages/328084/IP+Routing) and
@@ -85,6 +90,9 @@ _LEFT_OUT = {
     "blackhole with a gateway": "add dst-address=10.217.0.0/16 gateway=192.0.2.9 blackhole",
     "type=unreachable": "add dst-address=10.215.0.0/16 type=unreachable",
     "type=prohibit": "add dst-address=10.216.0.0/16 type=prohibit",
+    "unreachable": "add dst-address=10.218.0.0/16 unreachable",
+    "prohibit": "add dst-address=10.219.0.0/16 prohibit",
+    "a flag not read": "add dst-address=10.223.0.0/16 gateway=192.0.2.9 some-flag",
 }
 
 
@@ -119,6 +127,20 @@ class TestTheOutput:
         assert _rendered(_WITH_THE_FORMS, "cisco_iosxe_cli") != _rendered(
             _WITHOUT_THEM, "cisco_iosxe_cli",
         )
+
+    def test_the_reading_fails_with_flags_not_looked_at(
+        self, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Put back as it was up to 0.8.1, a flag the parser does not
+        read is not looked at, and the route it is on is in the
+        output."""
+        monkeypatch.setattr(ros_parse, "_has_unread_flag", lambda line: False)
+        assert _rendered(_WITH_THE_FORMS, "cisco_iosxe_cli") != _rendered(
+            _WITHOUT_THEM, "cisco_iosxe_cli",
+        )
+        assert [r.destination for r in _routes(_text([_LEFT_OUT["unreachable"]]))] == [
+            "10.218.0.0/16",
+        ]
 
     def test_the_reading_reads_a_route(self) -> None:
         """The compared outputs hold the routes: a comparison of two
@@ -188,9 +210,16 @@ class TestTheRows:
             "disabled: ip route 10.205.0.0/16 (a route the source holds disabled, "
             "so it installs nothing; not translated)",
         ]
-        assert [row.split(":", 2)[1].split()[0] for row in others] == ["4", "3"]
+        assert [row.split(":", 2)[1].split()[0] for row in others] == ["4", "3", "3"]
         assert "routing table other than main" in others[0]
         assert "unreachable or prohibit route(s), or blackhole route(s) that name a gateway" in others[1]
+        assert "a word that is no key=value and not blackhole" in others[2]
+
+    def test_the_row_names_no_word(self) -> None:
+        """What a flag says is not known, and a row shows no value."""
+        (row,) = self._rows(["add dst-address=10.223.0.0/16 gateway=192.0.2.9 word-of-mine"])
+        assert "word-of-mine" not in row
+        assert "192.0.2.9" not in row
 
     def test_a_route_that_is_in_force_has_no_row(self) -> None:
         assert self._rows(_KEPT) == []
@@ -208,7 +237,7 @@ class TestTheRows:
         job = run_plan_with_checked_names(
             get_codec("mikrotik_routeros"), get_codec("juniper_junos"), _WITH_THE_FORMS, {},
         )
-        assert len(job.dropped_tier3_sections) == 3
+        assert len(job.dropped_tier3_sections) == 4
 
     def test_a_config_of_disabled_routes_alone_is_not_completed(self) -> None:
         text = "\n".join([

@@ -1467,6 +1467,13 @@ and true of the same sentence — they are not in the output:
   are left out.  Write them on the target by hand, a VRF's routes in
   that VRF.  A `blackhole` route that names no gateway is the tree's
   route that discards, and is translated.
+* **`/ip route: <n> route(s) with a word that is no key=value and not
+  blackhole ...`** (RouterOS) — a route whose `add` line holds a flag
+  the parser does not read (a bare `unreachable` or `prohibit`, which
+  RouterOS 7 does not give as a form; any other bare word).  Such a
+  flag may change what the route does, as `blackhole` does, so the
+  route is left out whole; the row names no word.  Read the source
+  line and write the route on the target by hand.
 * **`ip route: <n> route line(s) whose next hop is not read; not
   translated`** (OS10) — a route whose next hop is in none of the
   forms Dell gives (an address, `interface` and the interface's type
