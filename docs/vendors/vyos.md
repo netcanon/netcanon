@@ -55,7 +55,15 @@ path, and the lines in no node are counted in one row.
   0.7.7 only the `next-hop <address>` form was read, and onto VyOS
   a route out an interface was written `next-hop <interface>`,
   which is not a next hop VyOS takes: translate a config with such
-  routes again
+  routes again.  The routes to one destination (an ECMP pair, a
+  route that discards beside one that forwards) are written as one
+  `route <prefix> { }` block holding each next hop once; a second
+  route by the same next hop, at another distance or out another
+  interface, has no form beside the first and is a `/* review */`
+  comment line before the route.  ⚠️ Up to 0.8.1 each route was a
+  block of its own, and VyOS's loader refuses a config that writes
+  one destination twice (the parser of `vyos1x-config`, the library
+  VyOS reads a config with): an output with such routes did not load
 - NTP servers (`system ntp` / `service ntp`, bare + block form) of
   the global table: the servers of a service bound to another VRF are
   left out and said (see the gotchas)

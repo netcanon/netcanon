@@ -507,10 +507,25 @@ def _route_hop(route, pad: str) -> list[str]:
 def _render_static(routes: list, depth: int = 1) -> list[str]:
     """Render the ``static { }`` block body (nested under ``protocols``).
 
-    Each route emits ``route <CIDR> { <next hop> { distance <N> } }``
-    (``route6`` for IPv6 destinations), the next hop as
-    :func:`_route_hop` writes it.  Sorted by destination so the
-    output is stable (the round-trip compares by destination anyway).
+    Each destination emits one ``route <CIDR> { <next hop> { distance
+    <N> } ... }`` (``route6`` for IPv6 destinations), holding the next
+    hop of every route to it as :func:`_route_hop` writes it: an ECMP
+    pair, or a route that discards beside one that forwards.  Sorted by
+    destination so the output is stable (the round-trip compares by
+    destination anyway).
+
+    One block a destination, and one block a next hop in it, because
+    VyOS's loader refuses a config that writes a tag node twice under
+    one node (vyos-1x, ``vyos1x-config``'s ``vyos1x_parser.mly``: after
+    merging, a node with two children of one name fails the load).  Up
+    to 0.8.1 each route was a block of its own, and a config with two
+    routes to one destination was a config VyOS does not load.  A
+    second route by the same next hop, at another distance or out
+    another interface, has no form beside the first: the first is
+    written and the second is a comment line, put before the route's
+    node -- the grammar takes a comment only before a node it belongs
+    to, never as the last line of a block.  The same route twice is
+    written once.
 
     Args:
         routes: The routes of one table.
@@ -521,11 +536,30 @@ def _render_static(routes: list, depth: int = 1) -> list[str]:
     if not usable:
         return []
     pad = "    " * depth
-    lines = [f"{pad}static {{"]
+    by_destination: dict[str, list] = {}
     for r in sorted(usable, key=lambda x: x.destination):
-        kw = "route6" if ":" in r.destination else "route"
-        lines.append(f"{pad}    {kw} {r.destination} {{")
-        lines.extend(_route_hop(r, f"{pad}        "))
+        by_destination.setdefault(r.destination, []).append(r)
+    lines = [f"{pad}static {{"]
+    for destination, group in by_destination.items():
+        kw = "route6" if ":" in destination else "route"
+        written: dict[str, list[str]] = {}
+        said: list[str] = []
+        for r in group:
+            block = _route_hop(r, f"{pad}        ")
+            head = block[0].strip().removesuffix("{").strip()
+            if head not in written:
+                written[head] = block
+            elif block != written[head]:
+                said.append(f"{pad}    " + _review("review: " + review(
+                    f"a second route by {head}, at another distance or out "
+                    "another interface, is not written: VyOS holds one such "
+                    "next hop a route",
+                    f"protocols static {kw} {destination}",
+                )))
+        lines.extend(said)
+        lines.append(f"{pad}    {kw} {destination} {{")
+        for block in written.values():
+            lines.extend(block)
         lines.append(f"{pad}    }}")
     lines.append(f"{pad}}}")
     return lines

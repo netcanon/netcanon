@@ -140,6 +140,26 @@ timestamp if your timezone matters for an audit.
   `tests/unit/migration/codecs/mikrotik_routeros/test_a_route_the_tree_cannot_hold.py`,
   which also puts the old reading back and fails.
 
+- **The routes to one destination are one VyOS block.**  The VyOS
+  renderer wrote each route as a `route <prefix> { }` block of its
+  own, so an ECMP pair, or a route that discards beside one that
+  forwards, wrote one destination twice under `protocols static` --
+  which VyOS's loader refuses (the parser of `vyos1x-config`, the
+  library VyOS reads a config with): such an output did not load, in
+  a job that could say `completed`.  The routes to one destination
+  are now one block holding each next hop once, the same route twice
+  is written once, and a second route by the same next hop, at
+  another distance or out another interface, has no form beside the
+  first and is a `/* review */` comment line before the route (the
+  grammar takes a comment before a node, not before a closing
+  brace).  Guarded by `tests/unit/migration/codecs/vyos/test_route_forms.py`,
+  which reads every output's text by the loader's rule for a node
+  written twice, over each committed input onto VyOS, and puts the
+  old renderer back and fails.  Still open: one committed IOS-XE
+  input writes a `vif` twice under one interface onto VyOS, where two
+  sub-interfaces of one port share a tag; that job is `partial` and
+  lists the two (`fused_ports`), and the test pins it.
+
 - **A trap host sent SNMPv3 notifications names its user, and goes
   where the user goes.**  EOS, IOS-XE CLI, NX-OS and OS10 write such
   a host `snmp-server host <address> [traps] version 3 {noauth | auth

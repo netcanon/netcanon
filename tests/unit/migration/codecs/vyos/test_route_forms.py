@@ -24,12 +24,26 @@ takes.  Read here: what each form becomes in the tree, in both of
 VyOS's grammars; the rows that say what is left out; the output VyOS
 is given, read as TEXT by a reader of this module's own; and every
 public codec's output, read as text, for the destinations left out.
+
+Up to 0.8.1 the renderer wrote each route as a block of its own, so an
+ECMP pair, or a route that discards beside one that forwards, was two
+``route <subnet>`` blocks of one destination -- and VyOS's loader
+refuses a config that writes a tag node twice under one node (vyos-1x,
+``vyos1x-config``'s ``vyos1x_parser.mly``: nodes of one name are
+merged, and a node left with two children of one name fails the load).
+The parser here read the two blocks as two routes, so a round trip
+did not see it.  Read here: every route to a destination in one block,
+each next hop once, by a reader of the loader's rule; a second route
+by one next hop said in a comment line before the route's node (the
+grammar takes a comment only before a node); and every committed input
+onto VyOS.
 """
 
 from __future__ import annotations
 
 import functools
 import re
+from itertools import pairwise
 
 import pytest
 
@@ -41,8 +55,10 @@ from netcanon.migration.canonical.intent import (
     CanonicalStaticRoute,
 )
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
+from netcanon.migration.codecs.vyos import render as vyos_render
 from netcanon.models.migration import MigrationJob
 from netcanon.services.migration_pipeline import run_plan_with_checked_names
+from tests.unit.migration.test_vlan_members_reach_the_output import CAPTURES
 
 pytestmark = pytest.mark.unit
 
@@ -242,6 +258,81 @@ def _left_out_in(output: str) -> list[str]:
     return [d for d in _LEFT_OUT if d in output]
 
 
+_QUOTED = re.compile(r'"(?:\\.|[^"\\])*"')
+
+
+def _repeated_nodes(output: str) -> list[str]:
+    """Each tag node an output writes twice under one node, found as
+    VyOS's loader finds it: blocks of one name under one node are one
+    node (two ``static { }`` are one ``static``), and a tag node -- a
+    name and a value -- written twice under it fails the load.  Read
+    from the text, not by the parser."""
+    stack: list[dict] = [{}]
+    found: list[str] = []
+    for raw in output.splitlines():
+        line = _QUOTED.sub('""', raw).strip()
+        if not line or line.startswith(("/*", "//")):
+            continue
+        if line == "}":
+            stack.pop()
+        elif line.endswith("{"):
+            header = " ".join(line[:-1].split())
+            if len(header.split()) > 1 and header in stack[-1]:
+                found.append(header)
+            stack.append(stack[-1].setdefault(header, {}))
+    return found
+
+
+def _comments_before_a_close(output: str) -> list[str]:
+    """Each comment line of an output whose next line closes a block: a
+    comment with no node after it, which the grammar does not take."""
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+    return [this for this, after in pairwise(lines) if this.startswith("/*") and after == "}"]
+
+
+def _render_static_as_in_0_8_1(routes: list, depth: int = 1) -> list[str]:
+    """The renderer's static block up to 0.8.1: a block a route."""
+    usable = [r for r in routes if r.destination and (r.gateway or r.interface)]
+    if not usable:
+        return []
+    pad = "    " * depth
+    lines = [f"{pad}static {{"]
+    for r in sorted(usable, key=lambda x: x.destination):
+        kw = "route6" if ":" in r.destination else "route"
+        lines.append(f"{pad}    {kw} {r.destination} {{")
+        lines.extend(vyos_render._route_hop(r, f"{pad}        "))
+        lines.append(f"{pad}    }}")
+    lines.append(f"{pad}}}")
+    return lines
+
+
+#: Routes to one destination: an ECMP pair and a route that discards.
+_ONE_DESTINATION = [
+    CanonicalStaticRoute(destination="10.9.0.0/16", gateway="192.0.2.1", metric=5),
+    CanonicalStaticRoute(destination="10.9.0.0/16", gateway="192.0.2.2"),
+    CanonicalStaticRoute(destination="10.9.0.0/16", interface="Null0", metric=250),
+    CanonicalStaticRoute(destination="2001:db8:9::/48", gateway="2001:db8::1"),
+    CanonicalStaticRoute(destination="2001:db8:9::/48", gateway="2001:db8::2"),
+]
+
+#: What VyOS writes under each of those destinations.
+_ONE_DESTINATION_HOPS = {
+    "10.9.0.0/16": [
+        "next-hop 192.0.2.1 {", "distance 5", "}",
+        "next-hop 192.0.2.2 {", "}",
+        "blackhole {", "distance 250", "}",
+    ],
+    "2001:db8:9::/48": ["next-hop 2001:db8::1 {", "}", "next-hop 2001:db8::2 {", "}"],
+}
+
+#: The committed inputs, onto VyOS, that still write a node twice: one
+#: job, two of whose sub-interfaces the translator put on one name --
+#: a job that is ``partial`` and lists them (``fused_ports``), so its
+#: output is not offered as one to load.  Pinned for equality with
+#: what is measured, by the source's codec and the node's name.
+_STILL_REPEATED = {("cisco_iosxe_cli", "vif"): 5}
+
+
 class TestTheParser:
     @pytest.mark.parametrize("text", [_CURLY, _SET], ids=["curly", "set"])
     def test_each_form_is_read(self, text: str) -> None:
@@ -316,6 +407,70 @@ class TestTheRenderer:
         assert sorted(_routes(job.rendered or "")) == sorted(_HELD)
 
 
+class TestOneBlockADestination:
+    def _out(self, routes: list[CanonicalStaticRoute]) -> str:
+        return TestTheRenderer._out(TestTheRenderer(), routes)
+
+    def test_routes_to_one_destination_are_one_block(self) -> None:
+        out = self._out(_ONE_DESTINATION)
+        assert _repeated_nodes(out) == []
+        assert _hops(out) == _ONE_DESTINATION_HOPS
+        assert sorted(_routes(out)) == sorted(
+            (r.destination, r.gateway, r.interface, r.metric, "") for r in _ONE_DESTINATION
+        )
+
+    def test_a_second_route_by_one_next_hop_is_said_before_the_node(self) -> None:
+        out = self._out([
+            CanonicalStaticRoute(destination="10.7.0.0/16", gateway="192.0.2.1", metric=5),
+            CanonicalStaticRoute(destination="10.7.0.0/16", gateway="192.0.2.1", metric=10),
+        ])
+        assert _repeated_nodes(out) == []
+        assert _hops(out) == {"10.7.0.0/16": ["next-hop 192.0.2.1 {", "distance 5", "}"]}
+        lines = [line.strip() for line in out.splitlines()]
+        before = lines[lines.index("route 10.7.0.0/16 {") - 1]
+        assert before.startswith("/* review: a second route by next-hop 192.0.2.1"), before
+        assert _comments_before_a_close(out) == []
+
+    def test_the_same_route_twice_is_written_once(self) -> None:
+        route = CanonicalStaticRoute(destination="10.6.0.0/16", gateway="192.0.2.1", interface="eth1")
+        out = self._out([route, route.model_copy()])
+        assert _hops(out) == {"10.6.0.0/16": ["next-hop 192.0.2.1 {", "interface eth1", "}"]}
+        assert "review" not in out
+
+    def test_from_another_vendor(self) -> None:
+        """An IOS-XE ECMP pair and a floating route that discards."""
+        text = (
+            "hostname r1\n"
+            "interface GigabitEthernet1\n"
+            " ip address 192.0.2.2 255.255.255.0\n"
+            "ip route 10.9.0.0 255.255.0.0 192.0.2.1 5\n"
+            "ip route 10.9.0.0 255.255.0.0 192.0.2.3\n"
+            "ip route 10.9.0.0 255.255.0.0 Null0 250\n"
+        )
+        out = _job("cisco_iosxe_cli", "vyos", text).rendered or ""
+        assert _repeated_nodes(out) == []
+        assert _hops(out)["10.9.0.0/16"] == [
+            "next-hop 192.0.2.1 {", "distance 5", "}",
+            "next-hop 192.0.2.3 {", "}",
+            "blackhole {", "distance 250", "}",
+        ]
+
+
+class TestEveryCommittedInputOntoVyos:
+    def test_no_route_is_written_twice(self) -> None:
+        repeated: dict[tuple[str, str], int] = {}
+        for codec, name, path in CAPTURES:
+            text = path.read_text(encoding="utf-8", errors="replace")
+            job = _job(codec, "vyos", text)
+            found = _repeated_nodes(job.rendered or "")
+            # An output VyOS does not load is never a completed job's.
+            assert not found or job.status.value != "completed", name
+            for header in found:
+                key = (codec, header.split()[0])
+                repeated[key] = repeated.get(key, 0) + 1
+        assert repeated == _STILL_REPEATED
+
+
 class TestFromAnotherVendor:
     _IOS = (
         "hostname r1\n"
@@ -363,3 +518,24 @@ class TestTheChecksCanFail:
     def test_the_old_reading_is_not_the_table(self) -> None:
         old = [("10.1.0.0/16", "192.0.2.1", "", 5, ""), ("10.6.0.0/16", "192.0.2.1", "", 0, "")]
         assert old != _HELD
+
+    def test_the_reader_sees_a_route_written_twice(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Put back as it was up to 0.8.1, the renderer writes a block a
+        route, and the loader's rule finds each destination twice."""
+        monkeypatch.setattr(vyos_render, "_render_static", _render_static_as_in_0_8_1)
+        out = TestTheRenderer._out(TestTheRenderer(), _ONE_DESTINATION)
+        assert _repeated_nodes(out) == [
+            "route 10.9.0.0/16", "route 10.9.0.0/16", "route6 2001:db8:9::/48",
+        ]
+
+    def test_the_reader_merges_blocks_of_one_name(self) -> None:
+        """Two ``static`` blocks are one node, and two blocks of one
+        destination under them are one destination twice."""
+        block = "static {{\n    route {} {{\n    }}\n}}\n"
+        assert _repeated_nodes(block.format("10.1.0.0/16") * 2) == ["route 10.1.0.0/16"]
+        assert _repeated_nodes(block.format("10.1.0.0/16") + block.format("10.2.0.0/16")) == []
+
+    def test_the_reader_sees_a_comment_before_a_close(self) -> None:
+        assert _comments_before_a_close("route 10.1.0.0/16 {\n    /* review: x */\n}\n") == [
+            "/* review: x */",
+        ]
