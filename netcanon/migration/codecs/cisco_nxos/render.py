@@ -34,7 +34,7 @@ import re
 from ..._bonds import ACTIVE_BACKUP, active_backup_review
 from ..._one_value import left_out, one_value_tree, splits
 from ..._roles import own_role
-from ..._said import review
+from ..._said import review, review_line
 from ..._user_secrets import (
     classify_hash,
     format_empty_hash_comment,
@@ -42,7 +42,12 @@ from ..._user_secrets import (
     holds_no_secret,
     is_migratable,
 )
-from ..._usm_keys import PLAINTEXT, user_usm_is_migratable, user_usm_kind
+from ..._usm_keys import (
+    PLAINTEXT,
+    protocols_lacked,
+    user_usm_is_migratable,
+    user_usm_kind,
+)
 from ...canonical.intent import CanonicalIntent, CanonicalRoutingInstance
 from ...canonical.transforms import synthesize_svis_from_vlan_l3
 from .._helpers import (
@@ -116,15 +121,26 @@ _CANON_TO_NXOS_LAG_MODE = {
     ACTIVE_BACKUP: "on",
 }
 
-#: Canonical SNMPv3 privacy cipher -> NX-OS ``priv`` keyword (inverse of
-#: parse._normalise_priv_proto; canonical ``aes128`` -> NX-OS ``aes-128``).
-_CANON_TO_NXOS_PRIV = {
-    "aes": "aes-128",
-    "aes128": "aes-128",
-    "aes192": "aes-192",
-    "aes256": "aes-256",
+#: Each canonical SNMPv3 authentication protocol and the NX-OS ``auth``
+#: keyword for it.  NX-OS writes SHA-2 with a hyphen: ``sha-256`` from
+#: 9.3(7), and ``sha-224``, ``sha-384`` and ``sha-512`` in the 10.3(x)
+#: guide on (Cisco, NX-OS System Management Configuration Guide, SNMP).
+#: Up to 0.8.1 each was written as one token (``auth sha256``), which is
+#: not a keyword NX-OS takes.
+_SNMPV3_AUTH = {
+    "md5": "md5", "sha": "sha",
+    "sha224": "sha-224", "sha256": "sha-256",
+    "sha384": "sha-384", "sha512": "sha-512",
+}
+#: Each canonical SNMPv3 privacy protocol NX-OS has, and its ``priv``
+#: keyword (the inverse of ``parse._normalise_priv_proto``).  The guide
+#: offers "a choice of DES or 128-bit AES", and ``aes-256`` from 10.5(2);
+#: it names no AES-192 and no 3DES.  A user of one of those is a review
+#: line in place of the user, never a user with a keyword NX-OS refuses.
+_SNMPV3_PRIV = {
     "des": "des",
-    "3des": "3des",
+    "aes": "aes-128", "aes128": "aes-128",
+    "aes256": "aes-256",
 }
 
 
@@ -511,6 +527,18 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
                 "! " + left_out(f"snmpv3 user {user.name}", "Cisco NX-OS")
             )
             continue
+        # A protocol NX-OS has no keyword for is said in place of the user:
+        # written with another, the user matches no manager (3DES and
+        # AES-192 used to be written as keywords NX-OS refuses).
+        lacked = protocols_lacked(user, _SNMPV3_AUTH, _SNMPV3_PRIV)
+        if lacked:
+            lines.append("! " + review_line(
+                f"snmpv3 user {user.name}",
+                f"Cisco NX-OS has no {' and no '.join(lacked)}, and a user "
+                f"written with another would not match its manager; "
+                f"re-create this user on the target",
+            ))
+            continue
         # One keyword covers the whole line, so it must describe the least
         # portable key the user carries.
         localised = user_usm_kind(user, source_vendor) != PLAINTEXT
@@ -518,7 +546,8 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
         if user.group:
             line += f" {user.group}"
         if user.auth_protocol:
-            line += f" auth {user.auth_protocol} {user.auth_passphrase}"
+            auth = _SNMPV3_AUTH[user.auth_protocol.lower()]
+            line += f" auth {auth} {user.auth_passphrase}"
             # Emit ``priv`` whenever a privacy passphrase is set — gating on
             # ``priv_protocol`` instead would DROP the key for the bare
             # ``priv <key>`` (default-DES, no explicit cipher) form, whose
@@ -527,9 +556,7 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
             # round-trips the default-DES form (``priv <key>``).
             if user.priv_passphrase:
                 if user.priv_protocol:
-                    priv = _CANON_TO_NXOS_PRIV.get(
-                        user.priv_protocol, user.priv_protocol,
-                    )
+                    priv = _SNMPV3_PRIV[user.priv_protocol.lower()]
                     line += f" priv {priv} {user.priv_passphrase}"
                 else:
                     line += f" priv {user.priv_passphrase}"

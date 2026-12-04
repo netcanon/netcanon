@@ -169,7 +169,10 @@ def _read_by_hand(words: list[str]) -> bool:
     if words[:2] == ["snmp-server", "user"]:
         return "auth" in words[3:5] and words.index("auth") + 2 < len(words) and words[
             words.index("auth") + 1
-        ] in ("md5", "sha", "sha224", "sha256", "sha384", "sha512")
+        ] in (
+            "md5", "sha", "sha-224", "sha-256", "sha-384", "sha-512",
+            "sha224", "sha256", "sha384", "sha512",
+        )
     if words[:2] == ["snmp-server", "community"]:
         return len(words) > 2
     return False
@@ -703,6 +706,23 @@ def test_the_check_fails_for_a_reader_of_hostname_alone(
     monkeypatch.setattr(nx_parse, "_READ_ONCE", (across.search, *nx_parse._READ_ONCE[1:]))
     with pytest.raises(AssertionError):
         _check_every_unread_line_is_said("hostname\nspanning-tree mode mst\n")
+
+
+def test_a_v3_user_of_a_hyphenated_sha_2_is_read() -> None:
+    """A user line of each hyphenated SHA-2 is read, by the parser and
+    by the model typed here, and so is no row.  Up to 0.8.1 the parser
+    matched no such line, and the user was lost."""
+    text = "".join(
+        f"snmp-server user fakeUser{size} fakeGroup auth sha-{size} "
+        f"fakeAuthPass priv aes-128 fakePrivPass\n"
+        for size in (224, 256, 384, 512)
+    )
+    tree = get_codec("cisco_nxos").parse(text)
+    assert [u.auth_protocol for u in tree.snmp.v3_users] == [
+        "sha224", "sha256", "sha384", "sha512",
+    ]
+    assert _unread_lines(text) == []
+    _check_every_unread_line_is_said(text)
 
 
 def test_the_committed_inputs_give_the_rows_typed_here() -> None:

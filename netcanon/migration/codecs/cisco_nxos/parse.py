@@ -326,9 +326,15 @@ _SNMP_HOST_RE = re.compile(
 # priv-key disclosure through the sanitizer (dogfood mesh, napalm NX-OS
 # captures).  ``localizedV2key`` (NX-OS 10.x digest) is detected but not
 # modelled — render always emits the older ``localizedkey`` form (lossy).
+# NX-OS writes SHA-2 with a hyphen (``auth sha-256``), which this pattern
+# once had no place for: such a line matched nothing and its user was lost
+# with nothing said.  The one-token forms are still read, since releases up
+# to 0.8.1 wrote them; so are ``aes-192`` and ``3des``, which NX-OS does
+# not take and those releases wrote.
 _SNMP_V3_USER_RE = re.compile(
     r"^snmp-server[^\S\n]+user[^\S\n]+(\S+)(?:[^\S\n]+(\S+))?"
-    r"[^\S\n]+auth[^\S\n]+(md5|sha|sha224|sha256|sha384|sha512)[^\S\n]+(\S+)"
+    r"[^\S\n]+auth[^\S\n]+"
+    r"(md5|sha-?224|sha-?256|sha-?384|sha-?512|sha)[^\S\n]+(\S+)"
     r"(?:[^\S\n]+priv[^\S\n]+(?:(aes-128|aes-192|aes-256|3des|des)[^\S\n]+)?(\S+))?"
     r"(?:[^\S\n]+(localized(?:V2)?key))?"
     r"(?:[^\S\n]+engineID[^\S\n]+(\S+))?[^\S\n]*$",
@@ -2122,7 +2128,8 @@ def _parse_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:
         snmp.v3_users.append(CanonicalSNMPv3User(
             name=name,
             group=group or "",
-            auth_protocol=(auth_p or "").lower(),
+            # ``sha-256`` is SHA-256, as ``aes-128`` is AES-128.
+            auth_protocol=(auth_p or "").lower().replace("-", ""),
             auth_passphrase=auth_pw or "",
             auth_kind=kind,
             priv_protocol=_normalise_priv_proto(priv_p),

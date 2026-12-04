@@ -210,6 +210,17 @@ identical IPv6-anycast deferral).
   `localizedV2key` digest normalises to the older `localizedkey`
   form, and engineIDs are colon-decimal; cross-vendor / cross-version
   migration requires re-keying the v3 user on the target.
+- **SNMPv3 protocols** — a v3 user's `auth` is written `md5`, `sha`,
+  or with a hyphen `sha-224`, `sha-256`, `sha-384` or `sha-512`, and
+  its `priv` `des`, `aes-128` or `aes-256`, as Cisco's NX-OS System
+  Management Configuration Guide names them.  `sha-256` arrived in
+  9.3(7), the other SHA-2 sizes are first listed in the 10.3(x) guide,
+  and `aes-256` in 10.5(2): an older Nexus refuses such a line.  NX-OS
+  has no AES-192 and no 3DES, so a user of either is a `review:` line
+  in place of the user and the job is `partial`.  Up to 0.8.1 a SHA-2
+  was written as one token (`auth sha256`) and AES-192 and 3DES as
+  keywords NX-OS does not take, and a hyphenated SHA-2 line was not
+  read, so its user was lost.
 - **`/system/raw-sections/vdc`** and **`…/features`** — N7K VDC
   virtualisation grammar is discarded (a default single-VDC wrapper
   is synthesised on render); `feature <name>` lines are derived on

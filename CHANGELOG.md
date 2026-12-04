@@ -63,6 +63,20 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A Cisco NX-OS SNMPv3 user is written with its own protocols, or
+  not at all, and a `sha-256` line is read.**  NX-OS's `snmp-server
+  user` takes `auth` md5, sha, and with a hyphen `sha-256` (from
+  9.3(7)) and `sha-224`, `sha-384` or `sha-512` (in the 10.3(x) guide
+  on), and `priv` des or `aes-128`, and `aes-256` from 10.5(2) (Cisco,
+  NX-OS System Management Configuration Guide).  The renderer wrote a
+  SHA-2 as one token (`auth sha256`) and AES-192 and 3DES as `priv
+  aes-192` and `priv 3des`, none of them keywords NX-OS takes, and the
+  parser matched no hyphenated SHA-2 line, so such a user was lost
+  with nothing said, in jobs that said `completed`.  Each protocol
+  NX-OS has is now written as it names it and read back; a user of
+  AES-192 or 3DES is a `!` comment line with `review:` in place of the
+  user, and the job is `partial`.
+
 - **A Cisco IOS-XE SNMPv3 user is written with its own protocols, or
   not at all, and a `sha-2` line is read.**  IOS-XE's `snmp-server
   user ... v3` takes `auth` md5, sha or, from 17.10.1a, `sha-2` 256,

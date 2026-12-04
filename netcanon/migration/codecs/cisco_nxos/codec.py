@@ -532,6 +532,19 @@ class CiscoNXOSCodec(CodecBase):
                 severity="warn",
             ),
             LossyPath(
+                path="/snmp/v3-user/priv-protocol",
+                reason=(
+                    "NX-OS's `priv` is `des` or `aes-128`, and `aes-256` "
+                    "from 10.5(2); it has no AES-192 and no 3DES.  A user "
+                    "of either is a review line in place of the user, the "
+                    "job's warnings say so and the job is partial: written "
+                    "with another cipher, the user would match no manager.  "
+                    "Up to 0.8.1 such a user was written `priv aes-192` or "
+                    "`priv 3des`, keywords NX-OS does not take."
+                ),
+                severity="warn",
+            ),
+            LossyPath(
                 path="/snmp/v3-user/engine-id",
                 reason=(
                     "NX-OS emits engineID in colon-decimal "
