@@ -37,6 +37,10 @@ Grammar notes that shape the output (see
   VyOS.
 * A bond's members are ``member { interface ethN }``, one line each:
   ``member interface`` is a leaf of many values, not a node.
+* A ``/* */`` comment stands at the start of a node or a leaf, never
+  before a ``}`` or at the end of the text, where VyOS's loader fails
+  on it: :func:`_comments_before_a_node` moves one that no node
+  follows in its block before the line that opens the block.
 """
 
 from __future__ import annotations
@@ -57,6 +61,7 @@ from ..._user_secrets import (
     is_migratable,
 )
 from ...canonical.intent import CanonicalIntent, is_discard_hop
+from ...limits import ticked
 from .._helpers import (
     no_trap_community_said,
     one_mtu_written,
@@ -166,7 +171,7 @@ def render_intent(tree: CanonicalIntent) -> str:
     lines.append(f'// vyos-config-version: "{_CONFIG_VERSION}"')
     lines.append(f"// Release version: {_release_token(tree)}")
 
-    return "\n".join(lines) + "\n"
+    return "\n".join(_comments_before_a_node(lines)) + "\n"
 
 
 def _q(value: str) -> str:
@@ -225,6 +230,84 @@ def _review(text: str) -> str:
     end the comment there: the rest of the line would be configuration
     (:mod:`netcanon.migration._comments` breaks it)."""
     return comment(text, "slash")
+
+
+#: A line that is one ``/* */`` comment and nothing else, as :func:`_review`
+#: and the shared comment builders write it.
+_A_COMMENT_LINE = re.compile(r"^/\*.*\*/$")
+
+
+def _comments_before_a_node(lines: list[str]) -> list[str]:
+    """*lines* with each comment line standing before a node.
+
+    vyos1x-config, the library VyOS reads a config with, makes a token
+    of a ``/* */`` comment (``vyos1x_lexer.mll``), and its grammar
+    (``vyos1x_parser.mly``) takes one only before a node, a tag node or
+    a leaf: a comment before a closing brace, or with nothing after it
+    but the ``//`` trailer (which VyOS takes off before it parses, its
+    lexer having no rule for it), fails the load, and with it the whole
+    config.  A renderer writes what it leaves out where it would have
+    been, so the last user of ``login`` left out was the last line of
+    the block, in nearly half the outputs of the committed inputs.  A
+    comment that no node follows in its block is moved
+    before the line that opens the block, at that line's indentation
+    (the block may be left empty: the grammar takes ``login { }``), and
+    one at the end of the text before the last node at the top.  A
+    comment that a node follows stays where it is.
+
+    Args:
+        lines: The rendered lines: each a block's opening line (ending
+            ``{``), a closing ``}``, a leaf, a comment, a ``//`` line
+            of the trailer or blank.
+
+    Returns:
+        The same lines, each comment where the grammar takes it.
+    """
+    out: list[str] = []
+    openers: list[int] = []  # where each open block's line is in ``out``
+    last_top: int | None = None  # the last node at the top, in ``out``
+    waiting: list[str] = []  # comments no node has followed yet
+
+    def move_before(at: int) -> int:
+        pad = out[at][: len(out[at]) - len(out[at].lstrip())]
+        moved = [pad + c.strip() for c in ticked(waiting) if c.strip()]
+        out[at:at] = moved
+        waiting.clear()
+        return len(moved)
+
+    for line in ticked(lines):
+        text = line.strip()
+        if _A_COMMENT_LINE.match(text) or (waiting and not text):
+            waiting.append(line)
+            continue
+        if text.startswith("//") or not text:
+            out.append(line)
+            continue
+        if text == "}":
+            if waiting and openers:
+                at = openers[-1]
+                shift = move_before(at)
+                if last_top is not None and last_top >= at:
+                    last_top += shift
+            if openers:
+                openers.pop()
+            out.append(line)
+            continue
+        # A node (a block's opening line or a leaf): what waits stands
+        # before it, where it was written.
+        out.extend(waiting)
+        waiting.clear()
+        if not openers:
+            last_top = len(out)
+        if text.endswith("{"):
+            openers.append(len(out))
+        out.append(line)
+    if waiting and last_top is not None:
+        move_before(last_top)
+    # No node at all: nothing for a comment to stand before.  The
+    # renderer always writes ``system``, so this is never reached.
+    out.extend(waiting)
+    return out
 
 
 def _vyos_type_and_name(name: str) -> tuple[str, str]:

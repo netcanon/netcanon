@@ -63,6 +63,24 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A VyOS review comment stands before a node.**  The VyOS renderer
+  wrote what it left out as a `/* */` comment where the thing would
+  have been, so the last local user of `login` left out, or an SNMPv3
+  user left out, was a comment just before a closing brace.  VyOS's
+  loader (`vyos1x-config`) takes a comment only at the start of a node
+  or a leaf, so such an output did not load at all: nearly half the
+  outputs of the committed inputs onto VyOS, from twelve of the
+  thirteen source codecs, each in a job that was `partial` for the
+  thing the comment said.  A comment that no node follows in its
+  block is now written before the
+  line that opens the block, and one at the end of the text before the
+  last node at the top.  Guarded by
+  `tests/unit/migration/codecs/vyos/test_a_comment_stands_before_a_node.py`,
+  which reads every output's text by the grammar's rule for where a
+  comment stands, over each committed input onto VyOS and a tree that
+  leaves out each kind of user, and puts the old renderer back and
+  fails.
+
 - **A route that discards is written in each target's own form.**
   The tree holds a route that drops what it matches and answers
   nothing as a route to `Null0` with no gateway: what IOS-XE, NX-OS,

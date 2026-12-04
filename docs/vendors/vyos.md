@@ -391,6 +391,17 @@ real set-form) capture are welcomed via
   account left out for its password) would have ended the comment, and
   what followed was configuration.  The name in the comment is the
   source's name with that one change.
+- **A review comment stands before a node.**  The parser VyOS reads a
+  config with (`vyos1x-config`) makes a token of a `/* */` comment and
+  takes one only at the start of a node or a leaf, so a comment before
+  a `}` or at the end of the file fails the load, and with it the
+  whole config.  A comment that no node follows in its block (the last
+  local user of `login` left out, an SNMPv3 user left out) is written
+  before the line that opens the block, which may then be empty (`login
+  { }` loads).  ⚠️ Up to 0.8.1 it was written where the thing left out
+  would have been, and nearly half the outputs of the committed inputs
+  onto VyOS did not load, each in a job that was `partial`: translate
+  such a config again.
 - **QinQ (`vif-s`) is not translated.**  A `vif-s <id>` block is a
   service VLAN whose tag is 802.1ad, Ethertype 0x88a8 by default
   (VyOS, "QinQ (802.1ad)"), and its `vif-c <id>` blocks the
