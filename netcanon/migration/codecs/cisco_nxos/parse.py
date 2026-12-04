@@ -95,7 +95,7 @@ from .._helpers import (
     a_tag,
     address_key,
     community_access,
-    host_line_community,
+    host_line_trap_host,
     keyword_stanza_rows,
     next_hop_elsewhere_rows,
     server_elsewhere_rows,
@@ -294,11 +294,11 @@ _SNMP_CONTACT_RE = re.compile(
     r"^snmp-server[^\S\n]+contact[^\S\n]+(.+)$", re.IGNORECASE | re.MULTILINE,
 )
 # A host the tree's trap hosts hold: one sent v1 or v2c notifications,
-# with a community.  A host line that sends SNMPv3 notifications
-# (`... version 3 {auth|noauth|priv} <user>`) names a USER where the
-# community goes, and the tree has no such host: read as one, it was
-# written for every target as a v2c host with the tree's community, or
-# with `public` where the tree has none.  It is not read, and is a row.
+# with a community, or SNMPv3 ones as the user its line names where
+# the community goes (`... version 3 {noauth|auth|priv} <user>`).  A
+# `version 3` line that states no level and user is not read: read as
+# a v2c host, as it once was, it was sent the tree's first community.
+# It is a row (`host_line_trap_host`, `_snmp_host_of`).
 # And NX-OS prints a host's VRF and source interface on lines of
 # their own (`snmp-server host <ip> use-vrf <vrf>`, `... source-interface
 # <if>`, beside its `traps` line): such a line is no second host -- nor
@@ -307,9 +307,19 @@ _SNMP_CONTACT_RE = re.compile(
 _SNMP_HOST_RE = re.compile(
     r"^snmp-server[^\S\n]+host[^\S\n]+(\d+\.\d+\.\d+\.\d+)(?![\d.])"
     r"(?![^\S\n]+(?:use-vrf|filter-vrf|source-interface)\b)"
-    r"(?![^\n]*[^\S\n]version[^\S\n]+3\b)([^\n]*)",
+    r"([^\n]*)",
     re.IGNORECASE | re.MULTILINE,
 )
+
+
+def _snmp_host_of(line: str) -> CanonicalSNMPTrapHost | None:
+    """The trap host an ``snmp-server host`` *line* states, or ``None``
+    where it is not read (:func:`host_line_trap_host`): a ``version 3``
+    line that names no level and user is a row."""
+    m = _SNMP_HOST_RE.match(line)
+    return host_line_trap_host(m.group(1), m.group(2)) if m else None
+
+
 # NX-OS SNMPv3 USM user:
 #   snmp-server user <name> [<group>] auth <proto> <key>
 #       [priv [<cipher>] <key>] [localized[V2]key] [engineID <id>]
@@ -783,7 +793,7 @@ _TOP_LEVEL_READERS: tuple[Callable[[str], object], ...] = (
     _STATIC_ROUTE_RE.match,
     _STATIC_ROUTE_V6_RE.match,
     _SNMP_COMMUNITY_RE.match,
-    _SNMP_HOST_RE.match,
+    _snmp_host_of,
     _SNMP_V3_USER_RE.match,
     _a_feature_read,
 )
@@ -2106,7 +2116,13 @@ def _parse_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:
     read = communities.read()
     location_m = _SNMP_LOCATION_RE.search(raw)
     contact_m = _SNMP_CONTACT_RE.search(raw)
-    hosts = _SNMP_HOST_RE.findall(raw)
+    hosts = [
+        host for host in (
+            host_line_trap_host(address, rest)
+            for address, rest in ticked(_SNMP_HOST_RE.findall(raw))
+        )
+        if host is not None
+    ]
     v3_matches = list(_SNMP_V3_USER_RE.finditer(raw))
     if not (read or location_m or contact_m or hosts or v3_matches):
         return None, rows
@@ -2115,13 +2131,9 @@ def _parse_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:
         snmp.location = location_m.group(1).strip().strip('"')
     if contact_m:
         snmp.contact = contact_m.group(1).strip().strip('"')
-    # Each host with the community its line sends it.
-    snmp.trap_hosts = [
-        CanonicalSNMPTrapHost(
-            address=address, community=host_line_community(rest),
-        )
-        for address, rest in ticked(hosts)
-    ]
+    # Each host with the community its line sends it, or the v3 user
+    # it is sent notifications as.
+    snmp.trap_hosts = hosts
     from ..._usm_keys import LOCALISED, PLAINTEXT  # lazy: policy module
     for m in v3_matches:
         name, group, auth_p, auth_pw, priv_p, priv_pw, marker, eng = m.groups()

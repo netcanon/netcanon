@@ -61,6 +61,7 @@ from .._helpers import (
     ONE_TRAP_COMMUNITY_OPNSENSE,
     another_trap_community_why,
     one_mtu_written,
+    v3_trap_host_why,
     vlan_carriers,
 )
 from ..base import RenderError
@@ -497,8 +498,19 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
             ET.SubElement(snmpd, "syscontact").text = intent.snmp.contact
         # A trap host is written beside the one community the element
         # holds; a host the source sends another is a review comment.
+        # A host sent SNMPv3 notifications is not written as a v2c
+        # host (`v3_trap_host_why`).
         first = intent.snmp.trap_community
         for host in intent.snmp.trap_hosts:
+            if host.v3_user:
+                place = f"snmpd traphost {host.address}"
+                snmpd.append(ET.Comment(" review: " + review(
+                    f"{place}: " + v3_trap_host_why(
+                        host.v3_user, host.security_level, "OPNsense",
+                    ),
+                    place,
+                ) + " "))
+                continue
             community = intent.snmp.community_of(host)
             if community and community != first:
                 place = f"snmpd traphost {host.address}"

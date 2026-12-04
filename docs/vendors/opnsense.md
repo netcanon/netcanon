@@ -48,7 +48,8 @@ Netcanon translates the shared-network-function subset.
   community of the tree is written, read-only, and a `review:`
   comment counts the rest, never quoting them.  Every `<traphost>`
   is sent that community, so a trap host its source sends another
-  is a `review:` comment, not written;
+  is a `review:` comment, not written, and so is a host another
+  platform sends SNMPv3 notifications as a user;
   **SNMPv3 is Tier-3** for OPNsense (raw `snmpd.conf` snippet
   carry-through; no canonical model)
 

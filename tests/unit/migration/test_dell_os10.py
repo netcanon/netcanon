@@ -1680,13 +1680,18 @@ class TestSnmp:
         assert snmp.contact == "Contact Support"
         assert snmp.location == "Rack 1"
 
-    def test_a_v3_trap_host_is_a_row_not_a_v2c_host(self, codec):
-        """The host sends SNMPv3 notifications as a user; the tree's trap
-        hosts are v1 / v2c hosts with a community.  Read as one, it came
-        back from OS10 itself as ``traps version 2c public``."""
+    def test_a_v3_trap_host_names_its_user_and_no_community(self, codec):
+        """The host sends SNMPv3 notifications as a user: it is read with
+        that user and its level, and no community.  Read as a v1 / v2c
+        host, it once came back from OS10 itself as ``traps version 2c
+        public``; and then it was a row, and no host
+        (``test_a_v3_trap_host_names_its_user.py``)."""
         tree = codec.parse(self._SNMP)
-        assert tree.snmp.trap_hosts == []
-        assert "snmp-server host" in tree.dropped_tier3_sections
+        assert [
+            (h.address, h.community, h.v3_user, h.security_level)
+            for h in tree.snmp.trap_hosts
+        ] == [("10.0.0.9", "", "netmon", "priv")]
+        assert "snmp-server host" not in tree.dropped_tier3_sections
 
     def test_a_v2c_trap_host_is_harvested(self, codec):
         raw = "snmp-server host 10.0.0.21 traps version 2c fakeCommB\n"

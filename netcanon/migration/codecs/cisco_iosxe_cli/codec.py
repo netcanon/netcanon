@@ -207,6 +207,7 @@ class CiscoIOSXECLICodec(CodecBase):
             "/snmp/contact",
             "/snmp/trap-host",
             "/snmp/trap-host/community",
+            "/snmp/trap-host/v3-user",
             "/snmp/v3-user",
             # Wave B (v0.2.0) — classic VRRP groups.  Parses the
             # ``vrrp <vrid> ip|ipv6|priority|preempt|description|

@@ -95,6 +95,7 @@ from .._helpers import (
     no_trap_community,
     one_mtu_written,
     trap_only_community,
+    v3_trap_host_said,
     vlan_carriers,
 )
 from ..base import RenderError
@@ -1405,6 +1406,14 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             record_of.setdefault(c.community, number)
         hosts_of: dict[int, list[str]] = {}
         for host in tree.snmp.trap_hosts:
+            # A host sent SNMPv3 notifications is not written as a v2c
+            # host (`v3_trap_host_said`).
+            if host.v3_user:
+                out.append("# " + v3_trap_host_said(
+                    f"snmp trap host {host.address}", host.v3_user,
+                    host.security_level, "FortiOS",
+                ))
+                continue
             community = tree.snmp.community_of(host)
             if not community:
                 out.append(no_trap_community(

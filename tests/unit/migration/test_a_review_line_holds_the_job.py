@@ -469,6 +469,31 @@ def _v3_users_not_whole() -> CanonicalIntent:
     )
 
 
+def _v3_trap_hosts() -> CanonicalIntent:
+    """Trap hosts sent SNMPv3 notifications: one as a user the tree
+    holds, and one as a user it does not, which no target writes; no
+    committed input names a user a host is sent as that it states
+    nowhere."""
+    return CanonicalIntent(
+        hostname="s9",
+        snmp=CanonicalSNMP(
+            v3_users=[CanonicalSNMPv3User(
+                name="fakeV3User",
+                auth_protocol="sha", auth_passphrase="fakeAuthPass", auth_kind="plaintext",
+                priv_protocol="aes", priv_passphrase="fakePrivPass", priv_kind="plaintext",
+            )],
+            trap_hosts=[
+                CanonicalSNMPTrapHost(
+                    address="192.0.2.24", v3_user="fakeV3User", security_level="priv",
+                ),
+                CanonicalSNMPTrapHost(
+                    address="192.0.2.25", v3_user="fakeAbsent", security_level="auth",
+                ),
+            ],
+        ),
+    )
+
+
 _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "each kind": _each_kind,
     "a VLAN alone": _a_vlan_alone,
@@ -478,6 +503,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "a switched port with an address": _a_switched_port_with_an_address,
     "a v3 user of protocols a target lacks": _a_v3_user_of_protocols_a_target_lacks,
     "v3 users not whole": _v3_users_not_whole,
+    "v3 trap hosts": _v3_trap_hosts,
 }
 
 

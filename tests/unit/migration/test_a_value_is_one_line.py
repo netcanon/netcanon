@@ -35,7 +35,7 @@ import re
 import sys
 import types
 from pathlib import Path
-from typing import Any, Union, get_args, get_origin, get_type_hints
+from typing import Any, Literal, Union, get_args, get_origin, get_type_hints
 from unittest import mock
 
 import pytest
@@ -158,6 +158,11 @@ def _built(annotation: Any, path: str, slots: _Slots) -> Any:
         return {_built(key, path, slots): _built(item, path, slots)}
     if kind in (int, bool, float):
         return _NOTHING
+    if origin is Literal:
+        # One of the words the schema names, never text from a config:
+        # the first that is not empty, so that the branch writing it runs.
+        words = [word for word in get_args(kind) if word]
+        return words[0] if words else _NOTHING
     raise AssertionError(f"{path}: a shape this builder does not fill ({kind!r})")
 
 

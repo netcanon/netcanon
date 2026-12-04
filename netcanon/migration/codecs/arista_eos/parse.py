@@ -84,7 +84,7 @@ from .._helpers import (
     Uniques,
     a_tag,
     community_access,
-    host_line_community,
+    host_line_trap_host,
     keyword_stanza_rows,
     merge_trunk_allowed,
     next_hop_elsewhere_rows,
@@ -223,16 +223,26 @@ _SNMP_CONTACT_RE = re.compile(
     re.MULTILINE,
 )
 # A host the tree's trap hosts hold: one sent v1 or v2c notifications,
-# with a community.  A host line that sends SNMPv3 notifications
-# (`... version 3 {auth|noauth|priv} <user>`) names a USER where the
-# community goes, and the tree has no such host: read as one, it was
-# written for every target as a v2c host with the tree's community, or
-# with `public` where the tree has none.  It is not read, and is a row.
+# with a community, or SNMPv3 ones as the user its line names where
+# the community goes (`... version 3 {noauth|auth|priv} <user>`).  A
+# `version 3` line that states no level and user is not read: read as
+# a v2c host, as it once was, it was sent the tree's first community.
+# It is a row (`host_line_trap_host`, `_snmp_host_of`).
 _SNMP_HOST_RE = re.compile(
     r"^snmp-server host[^\S\n]+(\d+\.\d+\.\d+\.\d+)(?![\d.])"
-    r"(?![^\n]*[^\S\n]version[^\S\n]+3\b)([^\n]*)",
+    r"([^\n]*)",
     re.MULTILINE,
 )
+
+
+def _snmp_host_of(line: str) -> CanonicalSNMPTrapHost | None:
+    """The trap host an ``snmp-server host`` *line* states, or ``None``
+    where it is not read (:func:`host_line_trap_host`): a ``version 3``
+    line that names no level and user is a row."""
+    m = _SNMP_HOST_RE.match(line)
+    return host_line_trap_host(m.group(1), m.group(2)) if m else None
+
+
 # SNMPv3 user on Arista EOS.  Canonical grammar accepts both native
 # EOS forms and Cisco-ish pasted forms:
 #
@@ -736,7 +746,7 @@ _TOP_LEVEL_READERS: tuple[Callable[[str], object], ...] = (
     _SNMP_COMMUNITY_RE.match,
     _SNMP_LOCATION_RE.match,
     _SNMP_CONTACT_RE.match,
-    _SNMP_HOST_RE.match,
+    _snmp_host_of,
     _SNMP_V3_USER_RE.match,
     _USERNAME_RE.match,
     _RADIUS_SERVER_RE.match,
@@ -1092,12 +1102,13 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     if m:
         snmp.contact = m.group(1).strip().strip('"')
         snmp_hit = True
-    # Each host with the community its line sends it.
+    # Each host with the community its line sends it, or the v3 user
+    # it is sent notifications as.
     for host_m in ticked(_SNMP_HOST_RE.finditer(raw)):
-        snmp.trap_hosts.append(CanonicalSNMPTrapHost(
-            address=host_m.group(1),
-            community=host_line_community(host_m.group(2)),
-        ))
+        host = host_line_trap_host(host_m.group(1), host_m.group(2))
+        if host is None:
+            continue
+        snmp.trap_hosts.append(host)
         snmp_hit = True
     # SNMPv3 users — seven-group regex.  priv token normalises
     # via the (priv_proto, priv_bits) pair: ``aes`` + ``None`` →

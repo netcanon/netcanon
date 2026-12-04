@@ -36,6 +36,7 @@ if TYPE_CHECKING:
         CanonicalIntent,
         CanonicalInterface,
         CanonicalSNMPCommunity,
+        CanonicalSNMPTrapHost,
     )
 
 _K = TypeVar("_K", bound=Hashable)
@@ -2543,27 +2544,130 @@ _NOT_A_COMMUNITY = frozenset({
 })
 
 
-def host_line_community(rest: str) -> str:
-    """The community a Cisco-style ``snmp-server host <address> <rest>``
-    line sends its traps with: the first word after the words that may
-    come before it (:data:`_BEFORE_THE_COMMUNITY`).
+#: The security levels of an SNMPv3 host line, as the line and the tree
+#: write them: ``noauth`` (noAuthNoPriv), ``auth`` (authNoPriv) and
+#: ``priv`` (authPriv).
+V3_HOST_LEVELS = ("noauth", "auth", "priv")
+
+
+def host_line_trap_host(address: str, rest: str) -> CanonicalSNMPTrapHost | None:
+    """The trap host a Cisco-style ``snmp-server host <address> <rest>``
+    line states, or ``None`` where the line is one this reader does not
+    read, which is then a row of the parse.
+
+    The words that may come before what the host is sent with
+    (:data:`_BEFORE_THE_COMMUNITY`) are passed over.  A line of
+    ``version 1`` or ``version 2c``, or of no version, sends its traps
+    with the first word after them, a community.  A line of ``version
+    3`` names a security level and then a USER where the community goes
+    (``... version 3 {noauth | auth | priv} <user>``: IOS-XE, NX-OS,
+    EOS and OS10 print this order), and the host is sent SNMPv3
+    notifications as that user.  A ``version 3`` line that does not
+    state a level of :data:`V3_HOST_LEVELS` and then a user is not
+    read: read as a v2c host, as it once was, it was sent the tree's
+    first community.
 
     Args:
+        address: The host's address.
         rest: The line after the host's address.
 
     Returns:
-        The community, or ``""`` where the line names none (it ends
-        first, or a keyword stands where the community goes).
+        The host: with its community, or ``""`` where the line names
+        none (it ends first, or a keyword stands where the community
+        goes); or with its v3 user and level.  ``None`` for a ``version
+        3`` line not read.
     """
+    from ..canonical.intent import CanonicalSNMPTrapHost  # lazy local import
     words = rest.split()
     at = 0
     while at < len(words):
         word = words[at].lower()
+        if word == "version" and words[at + 1:at + 2] == ["3"]:
+            level = " ".join(words[at + 2:at + 3]).lower()
+            user = " ".join(words[at + 3:at + 4])
+            if level not in V3_HOST_LEVELS or not user or (
+                user.lower() in _NOT_A_COMMUNITY
+            ):
+                return None
+            return CanonicalSNMPTrapHost(
+                address=address, v3_user=user, security_level=level,
+            )
         if word in _BEFORE_THE_COMMUNITY:
             at += _BEFORE_THE_COMMUNITY[word]
             continue
-        return "" if word in _NOT_A_COMMUNITY else words[at]
-    return ""
+        community = "" if word in _NOT_A_COMMUNITY else words[at]
+        return CanonicalSNMPTrapHost(address=address, community=community)
+    return CanonicalSNMPTrapHost(address=address)
+
+
+def v3_trap_host_words(host: CanonicalSNMPTrapHost) -> str:
+    """The words a Cisco-style host line writes for a host sent SNMPv3
+    notifications, after ``snmp-server host <address>`` and any
+    ``traps``: ``version 3 <level> <user>``, the order IOS-XE, NX-OS,
+    EOS and OS10 print (:func:`host_line_trap_host` reads it back).
+
+    Args:
+        host: The host; its ``v3_user`` is set.
+    """
+    return f"version 3 {host.security_level} {host.v3_user}"
+
+
+def v3_trap_user_not_written(comment: str, line: str, user: str) -> str:
+    """The line a renderer writes in place of a trap host sent SNMPv3
+    notifications as a user the output does not hold.
+
+    A v3 host line names its user, and is sent notifications with that
+    user's keys: written beside no such user, it names a user the device
+    does not have, and sends nothing a receiver can read.  The user is
+    left out above (a key bound to the source device, a protocol the
+    target has not), or is not in the tree (the source states it in a
+    form the parser does not read, or not at all).  The host is this
+    line, said in the job's warnings, for the operator to finish.
+
+    Args:
+        comment: The target's comment marker (``!``).
+        line: The target's words for the host, without the user.
+        user: The user, by name (a name, not a secret).
+
+    Returns:
+        ``<comment> <line> -- review: ...``, a comment on the target.
+    """
+    return f"{comment} " + review_line(
+        line,
+        f"this trap host is sent SNMPv3 notifications as the user {user}, "
+        f"which is not written here (left out above, or not stated in a "
+        f"form the source's parser reads); not written: create the user, "
+        f"then the host, on the device",
+    )
+
+
+def v3_trap_host_said(line: str, user: str, level: str, vendor: str) -> str:
+    """What a target that is not written an SNMPv3 trap host says for
+    one, with no comment marker: the host is sent SNMPv3 notifications
+    as *user* at *level*, and the renderer has no form for it.
+
+    Up to 0.8.1 such a host was a row of the parse and no host; read as
+    a v2c host before that, it was sent the first community.  On a
+    target this codec writes no v3 host for, it is this line, said in
+    the job's warnings.
+
+    Args:
+        line: The target's words for the host.
+        user: The user, by name.
+        level: Its security level (``noauth``, ``auth`` or ``priv``).
+        vendor: The target's name, as its pages give it.
+    """
+    return review_line(line, v3_trap_host_why(user, level, vendor))
+
+
+def v3_trap_host_why(user: str, level: str, vendor: str) -> str:
+    """The words :func:`v3_trap_host_said` says after ``review:``, for a
+    target whose comment cannot hold ``--`` (an XML comment)."""
+    return (
+        f"this trap host is sent SNMPv3 notifications as the user {user} "
+        f"({level}), and no {vendor} form for an SNMPv3 trap host is "
+        f"written by this codec; not written: re-create it on the device"
+    )
 
 
 #: Why a target cannot be given a trap host whose community is none of
@@ -2690,8 +2794,9 @@ def second_host_line_said(line: str, why: str) -> str:
     return review_line(
         line,
         f"the source sends this address its traps with another SNMP "
-        f"community as well, and {why}: the address is written with the "
-        f"first; not written: this host, sent the other",
+        f"community, or as another SNMPv3 user, as well, and {why}: the "
+        f"address is written as its first host; not written: this host, "
+        f"sent the other",
     )
 
 
@@ -2714,7 +2819,8 @@ def second_host_line_doubted(comment: str, line: str, vendor: str) -> str:
     """
     return (
         f"{comment} {line} -- review: the source sends this address its "
-        f"traps with another SNMP community as well, and no {vendor} page "
+        f"traps with another SNMP community, or as another SNMPv3 user, "
+        f"as well, and no {vendor} page "
         f"found says whether a second host line for one address adds a "
         f"receiver or replaces the first; each is written as the source "
         f"holds it, check it on the device"

@@ -83,8 +83,13 @@ translatable with caveats:
   every host was written with the tree's first community.  Up to 0.7.7 such a host was
   written `public` under a review line, and a `traps version 3 ...
   <user>` host was read as a v2c host -- from OS10 to OS10 it came
-  back as `traps version 2c public`; it is now a row, and no trap
-  host.
+  back as `traps version 2c public`; in 0.8.0 and 0.8.1 it was a
+  row.  It is now read as a host sent SNMPv3 notifications as its
+  user, at its level, and written `traps version 3 <level> <user>`
+  only beside a user of that name in the output: a host whose user
+  is absent, or refused with its keys (a localised key from another
+  device always is), is a `review:` line, and the job is
+  `partial`.
 - Local users — name, role, `priv-lvl`, hashed password
 - **VRRP** — group ID, priority, preempt, virtual addresses
 

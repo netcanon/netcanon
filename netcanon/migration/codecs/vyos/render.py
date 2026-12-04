@@ -57,7 +57,12 @@ from ..._user_secrets import (
     is_migratable,
 )
 from ...canonical.intent import CanonicalIntent
-from .._helpers import no_trap_community_said, one_mtu_written, same_vendor_version
+from .._helpers import (
+    no_trap_community_said,
+    one_mtu_written,
+    same_vendor_version,
+    v3_trap_host_said,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -838,6 +843,14 @@ def _render_trap_targets(snmp) -> list[str]:
     said: set[tuple[str, str]] = set()
     for trap_host in snmp.trap_hosts:
         host = trap_host.address
+        # A host sent SNMPv3 notifications is not a trap target, which
+        # is sent v2c traps with a community (`v3_trap_host_said`).
+        if trap_host.v3_user:
+            out.append("        " + _review(v3_trap_host_said(
+                f"service snmp v3 trap-target {host}", trap_host.v3_user,
+                trap_host.security_level, "VyOS",
+            )))
+            continue
         community = snmp.community_of(trap_host)
         try:
             ipaddress.ip_address(host)

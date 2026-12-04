@@ -63,6 +63,38 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A trap host sent SNMPv3 notifications names its user, and goes
+  where the user goes.**  EOS, IOS-XE CLI, NX-OS and OS10 write such
+  a host `snmp-server host <address> [traps] version 3 {noauth | auth
+  | priv} <user>`: the user stands where a v2c host's community goes.
+  In 0.8.0 and 0.8.1 the four parsers read no such line (a row of
+  `dropped_tier3_sections`), so the host was in no output; before
+  0.8.0 they read it as a v2c host sent the tree's first community.
+  The canonical trap host now holds the user and the level
+  (`CanonicalSNMPTrapHost.v3_user` and `security_level`; a v3 host
+  holds no community, and the tree refuses one that states both), and
+  the four write it, only beside a user of that name in the output: a
+  host whose user the source does not have, or whose user is refused
+  with its keys (a key localised to another device), is a `!` comment
+  line with `review:`, and the job is `partial`.  Every other target
+  writes such a host as a comment line with `review:` that names the
+  host and the user (`/snmp/trap-host/v3-user` is unsupported there);
+  RouterOS and OPNsense would otherwise have sent it their one v1 /
+  v2c community.  A rename of the user takes its hosts with it; a user
+  dropped, by the operator or for a name already taken, drops them,
+  with a warning; and the sanitiser gives the host its user's
+  placeholder.  When the first community is dropped, the job no
+  longer says that a v3 host was moved to the next.  A `version 3`
+  host line with no level, or whose user word is another keyword
+  (`udp-port`, `use-vrf`), is still a row.  Guarded by
+  `tests/unit/migration/test_a_v3_trap_host_names_its_user.py`, which
+  reads every public target's output as text, by a reader of its own
+  for each grammar, against a table typed by hand, and hands each
+  reader the defect it is for.  Still open: RouterOS's hosts under
+  `trap-version=3` (a row), and a v3 host onto Junos, VyOS, AOS-S,
+  FortiOS, AOS-CX, IOS-XE NETCONF and IOS XR, whose codecs write
+  none yet.
+
 - **An NX-OS SNMPv3 user whose `priv` names no cipher keeps its
   privacy, or is said.**  NX-OS prints `priv <key>` with no cipher as
   often as `priv aes-128 <key>`, and which cipher the bare form is the

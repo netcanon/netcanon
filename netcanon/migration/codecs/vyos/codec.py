@@ -141,6 +141,11 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
             "/vlans/vlan/ipv4/address/ip",
         ),
     ),
+    (
+        "A trap host sent SNMPv3 notifications as a user is a comment "
+        "line, not a host: the codec writes no form for one.",
+        ("/snmp/trap-host/v3-user",),
+    ),
 )
 
 

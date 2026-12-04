@@ -88,7 +88,10 @@ welcome.
   included; with none it is a `review:` line.  Up to 0.7.7 every
   host went into a group called `targets`, a community nobody
   wrote, and up to 0.8.1 a source group's name was not read: its
-  hosts were sent the tree's first community.  A group's
+  hosts were sent the tree's first community.  A host another
+  platform sends SNMPv3 notifications as a user is a `review:`
+  line naming the host and the user, never a trap group, whose
+  name is a v1 / v2c community; the job is `partial`.  A group's
   `categories` are not carried.
   A v3 user's protocols are written as the statements Juniper's
   `junos-conf-snmp` YANG module names them (21.4R1 and 24.2R1):

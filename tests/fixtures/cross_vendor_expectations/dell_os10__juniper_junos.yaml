@@ -330,10 +330,16 @@ per_field_expectation:
     references: [os10-junos-surface]
 
   snmp.trap_hosts:
-    disposition: good
-    note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
-      this surface.
+    disposition: lossy
+    reason: >
+      The trap hosts of the OS10 inputs are sent SNMPv3 notifications as
+      a user (`traps version 3 priv <user>`), which the tree holds as
+      the host's `v3_user` and level.  Junos has no form this codec
+      writes for such a host: each is a `# review:` comment line (a trap
+      group's name is a v1 / v2c community) naming the host and the
+      user, and the job is `partial` (juniper_junos declares
+      `/snmp/trap-host/v3-user` unsupported).  A v1 / v2c host is
+      written as before.
     references: [os10-junos-surface]
 
   snmp.v3_users:

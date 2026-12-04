@@ -200,6 +200,7 @@ class DellOS10Codec(CodecBase):
             "/snmp/trap-host",
             "/snmp/trap-host/community",
             "/snmp/trap-host/trap-only-community",
+            "/snmp/trap-host/v3-user",
             "/snmp/v3-user",
             "/snmp/v3-user/group",
             # Local users (Phase 3a).  Unlike NX-OS, OS10 carries a REAL

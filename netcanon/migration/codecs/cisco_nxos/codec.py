@@ -251,6 +251,7 @@ class CiscoNXOSCodec(CodecBase):
             "/snmp/trap-host",
             "/snmp/trap-host/community",
             "/snmp/trap-host/trap-only-community",
+            "/snmp/trap-host/v3-user",
             "/snmp/v3-user",
             # Local users (Phase 2b)
             "/local-users/user/name",

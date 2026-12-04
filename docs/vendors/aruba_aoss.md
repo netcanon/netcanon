@@ -77,7 +77,9 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
   ten receivers).  Up to 0.7.7
   such a host was written `community "public"`, with nothing to say
   so, and up to 0.8.1 every host was written with the tree's first
-  community.
+  community.  A host another platform sends SNMPv3 notifications
+  as a user is a `review:` line naming the host and the user, not
+  a host line, and the job is `partial`.
   A v3 user's protocols are written as the `snmpv3 user` syntax names
   them: `auth md5` or `auth sha` (SHA-1), and `priv des` or `priv
   aes` (AES-128) (AOS-S Management and Configuration Guide; the

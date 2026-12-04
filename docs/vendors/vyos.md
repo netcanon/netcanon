@@ -89,7 +89,10 @@ translatable with caveats:
   (`service snmp trap-target <address> -- review: ...`); no community
   is made up.  A trap target holds one community: a source that
   sends one address its traps with two writes the first, and the
-  other is a `/* review */` comment.  Up to 0.8.1 no trap target was
+  other is a `/* review */` comment.  A host another platform sends
+  SNMPv3 notifications as a user is a `/* review */` comment naming
+  the host and the user: the codec writes no `v3 trap-target`.
+  Up to 0.8.1 no trap target was
   written or read.
   A community answers a manager within any of its `network` entries
   ("Subnet of SNMP client(s) allowed to contact system", VyOS, SNMP)

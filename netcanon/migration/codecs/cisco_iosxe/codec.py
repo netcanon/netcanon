@@ -287,6 +287,11 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
             "/interfaces/interface/lag-member-of",
         ),
     ),
+    (
+        "No trap host is written (see /snmp/trap-host), so neither is "
+        "one sent SNMPv3 notifications as a user.",
+        ("/snmp/trap-host/v3-user",),
+    ),
 )
 
 

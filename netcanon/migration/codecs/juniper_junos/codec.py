@@ -451,6 +451,14 @@ class JunosCodec(CodecBase):
         ],
         unsupported=[
             UnsupportedPath(
+                path="/snmp/trap-host/v3-user",
+                reason=(
+                    "A trap host sent SNMPv3 notifications as a user is a "
+                    "comment line, not a host: the codec writes no form "
+                    "for one (a trap group's name is a v1 / v2c community)."
+                ),
+            ),
+            UnsupportedPath(
                 path="/interfaces/interface/tunnel-source-address",
                 reason=(
                     "The codec writes no `tunnel source` or `tunnel "

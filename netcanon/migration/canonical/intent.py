@@ -75,7 +75,7 @@ Schema extensions (wire-through in same commit as schema):
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -666,8 +666,8 @@ class CanonicalSNMPCommunity(BaseModel):
 
 
 class CanonicalSNMPTrapHost(BaseModel):
-    """A host the device sends SNMPv1/v2c notifications to, and the
-    community it sends them with.
+    """A host the device sends SNMP notifications to: v1/v2c ones with a
+    community, or SNMPv3 ones as a user.
 
     A host line names its own community (``snmp-server host <addr> ...
     <community>`` on IOS-XE, EOS, NX-OS and OS10, ``community`` on an
@@ -679,6 +679,14 @@ class CanonicalSNMPTrapHost(BaseModel):
     was not given, and a read credential sent to a host that had only
     been sent traps.
 
+    A host sent SNMPv3 notifications names a USER where the community
+    goes, and a security level (``snmp-server host <addr> ... version 3
+    {noauth | auth | priv} <user>`` on IOS-XE, EOS, NX-OS and OS10; the
+    record RouterOS ``trap-community`` names under ``trap-version=3``).
+    Up to 0.8.1 such a host was a row and no trap host; read as a v2c
+    host, as it once was, it was sent the first community.  Such a host
+    has no community, and is sent none (:meth:`CanonicalSNMP.community_of`).
+
     Attributes:
         address: The host's address, as the source writes it.
         community: The community its traps are sent with, a shared
@@ -689,11 +697,45 @@ class CanonicalSNMPTrapHost(BaseModel):
             ``trap-target`` with no ``community``, a RouterOS ``/snmp``
             that states no ``trap-community``), and it is sent the
             tree's first community, as every host was before
-            (:meth:`CanonicalSNMP.community_of`).
+            (:meth:`CanonicalSNMP.community_of`); or the host is sent
+            SNMPv3 notifications (``v3_user``), and is sent none.
+        v3_user: The SNMPv3 user its notifications are sent as, by name
+            (the user's keys are on its :class:`CanonicalSNMPv3User`,
+            where the config states one).  ``""``: a v1/v2c host.
+        security_level: With ``v3_user``, the level its notifications
+            are sent at: ``"noauth"`` (noAuthNoPriv), ``"auth"``
+            (authNoPriv) or ``"priv"`` (authPriv).  ``""`` without.
     """
 
     address: str
     community: str = ""
+    v3_user: str = ""
+    security_level: Literal["", "noauth", "auth", "priv"] = ""
+
+    @model_validator(mode="after")
+    def _a_v3_host_is_sent_no_community(self) -> CanonicalSNMPTrapHost:
+        """A host is sent v1/v2c notifications with a community or v3
+        ones as a user, never both, and a v3 host states its level.
+
+        ``TypeError`` rather than ``ValueError``: pydantic quotes the
+        input of a validation error, and the community is a secret.
+        """
+        if self.v3_user:
+            if self.community:
+                raise TypeError(
+                    "a trap host sent SNMPv3 notifications as a user is "
+                    "sent no community"
+                )
+            if not self.security_level:
+                raise TypeError(
+                    "a trap host sent SNMPv3 notifications states its "
+                    "security level"
+                )
+        elif self.security_level:
+            raise TypeError(
+                "a security level is a trap host's only with an SNMPv3 user"
+            )
+        return self
 
 
 class CanonicalSNMP(BaseModel):
@@ -706,7 +748,7 @@ class CanonicalSNMP(BaseModel):
 
     A trap host is sent its traps with its own community, or with the
     FIRST community where the source names none for it
-    (:meth:`community_of`).
+    (:meth:`community_of`), or as an SNMPv3 user and with no community.
     """
 
     #: The v1/v2c communities, in the order the source states them,
@@ -714,9 +756,11 @@ class CanonicalSNMP(BaseModel):
     communities: list[CanonicalSNMPCommunity] = Field(default_factory=list)
     location: str = ""
     contact: str = ""
-    #: The hosts sent v1/v2c notifications, in the order the source
-    #: states them.  A bare address is read as a host the source names
-    #: no community for (:meth:`_a_bare_address_is_a_host`).
+    #: The hosts sent notifications, in the order the source states
+    #: them: v1/v2c ones with a community, SNMPv3 ones as a user
+    #: (:class:`CanonicalSNMPTrapHost`).  A bare address is read as a
+    #: host the source names no community for
+    #: (:meth:`_a_bare_address_is_a_host`).
     trap_hosts: list[CanonicalSNMPTrapHost] = Field(default_factory=list)
     #: SNMPv3 User-based Security Model users.  Empty list means the
     #: source config had no v3 users (pure v1/v2c).  See
@@ -769,7 +813,13 @@ class CanonicalSNMP(BaseModel):
     def community_of(self, host: CanonicalSNMPTrapHost) -> str:
         """The community *host* is sent its traps with: its own, or the
         first where the source names none for it, or ``""`` where
-        neither is known."""
+        neither is known -- or where the host is sent SNMPv3
+        notifications as a user (:attr:`CanonicalSNMPTrapHost.v3_user`),
+        which are sent with no community.  A renderer asks for the user
+        first; one that does not writes such a host as a host it has no
+        community for, never with the first community."""
+        if host.v3_user:
+            return ""
         return host.community or self.trap_community
 
     def is_a_read_community(self, community: str) -> bool:

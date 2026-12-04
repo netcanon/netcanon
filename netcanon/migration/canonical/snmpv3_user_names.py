@@ -117,6 +117,10 @@ def translate_snmpv3_users(
     * Drop of a name that was previously renamed — later entries
       in the map window out earlier ones (processed in insertion
       order).
+    * A trap host sent SNMPv3 notifications as a user
+      (``CanonicalSNMPTrapHost.v3_user``) follows the user to its new
+      name, and is dropped with a user that is dropped (with a
+      warning).
 
     Args:
         intent: Canonical tree to mutate in-place.
@@ -199,11 +203,16 @@ def translate_snmpv3_users(
     # skip drops; detect target collisions.
     new_users: list = []
     seen_targets: dict[str, str] = {}   # target_name -> source_name who won
+    # Each source name's fate, for the trap hosts that name the user:
+    # the name it is written under, or gone.
+    written_as: dict[str, str] = {}
+    gone: set[str] = set()
     for u in intent.snmp.v3_users:
         decision = decisions.get(u.name, "__pass__")
         if decision is None:
             # Drop.
             result.dropped.append(u.name)
+            gone.add(u.name)
             continue
         if decision == "__pass__":
             new_name = u.name
@@ -222,16 +231,37 @@ def translate_snmpv3_users(
             # (#48) A collision-dropped record must be reported in ``dropped``,
             # and NOT in ``applied`` — record the rename only once it survives.
             result.dropped.append(u.name)
+            gone.add(u.name)
             continue
         if decision != "__pass__":
             result.applied[u.name] = decision
         seen_targets[new_name] = u.name
+        written_as[u.name] = new_name
         # Mutate in-place to preserve all other attributes (group,
         # auth, priv, engine_id).
         u.name = new_name
         new_users.append(u)
 
     intent.snmp.v3_users = new_users
+
+    # A trap host sent SNMPv3 notifications names its user: it follows
+    # the user to its new name, and goes with a user that is dropped
+    # (a host left naming no user would hold the job on a line no
+    # entry can settle).  Keyed by the SOURCE name, so that two users
+    # that swap names each take their own hosts.
+    hosts = []
+    for host in intent.snmp.trap_hosts:
+        if host.v3_user in written_as:
+            host.v3_user = written_as[host.v3_user]
+        elif host.v3_user in gone:
+            result.warnings.append(
+                f"snmpv3_user_rename: trap host {host.address!r} was "
+                f"sent SNMPv3 notifications as the dropped user "
+                f"{host.v3_user!r}; the host is dropped with it"
+            )
+            continue
+        hosts.append(host)
+    intent.snmp.trap_hosts = hosts
 
     logger.debug(
         "translate_snmpv3_users: exit applied=%d dropped=%d "

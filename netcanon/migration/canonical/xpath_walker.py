@@ -342,8 +342,13 @@ def _walk_canonical(intent: CanonicalIntent) -> Iterable[str]:  # noqa: C901
         # target whose form would make it one that answers queries
         # cannot carry it), walked so that a codec that cannot carry
         # them says so.
+        # And one sent SNMPv3 notifications as a user, which a target
+        # with no form for a v3 host line cannot carry.
         for host in intent.snmp.trap_hosts:
             yield "/snmp/trap-host"
+            if host.v3_user:
+                yield "/snmp/trap-host/v3-user"
+                continue
             if host.community and host.community != intent.snmp.trap_community:
                 yield "/snmp/trap-host/community"
             community = intent.snmp.community_of(host)

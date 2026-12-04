@@ -81,9 +81,24 @@ def _an_address(word: str) -> bool:
 
 def _sends_v3(words: list[str]) -> bool:
     """Whether a host line of *words* sends SNMPv3 notifications
-    (``... version 3 ...``): it names a user where the tree's trap
-    hosts have a community, and the parser does not read it."""
-    return "version" in words and words[words.index("version") + 1:][:1] == ["3"]
+    (``... version 3 ...``) in a form the parser does not read.  It
+    reads ``version 3 {noauth | auth | priv} <user>``, a host sent
+    notifications as that user, and no other ``version 3`` line: one
+    that states no level, or no user where the user goes."""
+    if "version" not in words:
+        return False
+    after = words[words.index("version") + 1:]
+    if after[:1] != ["3"]:
+        return False
+    return not (
+        after[1:2] in (["noauth"], ["auth"], ["priv"])
+        and len(after) > 2
+        and after[2] not in NOT_A_USER
+    )
+
+
+#: Words that, where a host line's user goes, are no user.
+NOT_A_USER = ("udp-port", "use-vrf", "filter-vrf", "source-interface")
 
 
 def _read_by_hand(words: list[str]) -> bool:
@@ -197,7 +212,8 @@ CONFIG = (
     "frobnicate 1\n"
     "frobnicate 2\n"
     "42 is no command\n"
-    "snmp-server host 192.0.2.30 version 3 priv fakeUser\n"
+    "snmp-server host 192.0.2.30 version 3 fakeUser\n"
+    "snmp-server host 192.0.2.32 version 3 priv fakeUser\n"
     "end\n"
 )
 

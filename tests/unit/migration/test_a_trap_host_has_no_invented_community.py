@@ -193,22 +193,48 @@ V3_HOST = {
 }
 
 
+#: Every comment marker a target writes a line about a host behind:
+#: RouterOS and OPNsense too, whose host lines in force hold no
+#: community, so that :data:`COMMENT` leaves them out.
+ANY_COMMENT = {**COMMENT, "mikrotik_routeros": "#", "opnsense": "<!--"}
+
+
+def _in_force(codec: str, out: str, host: str) -> list[str]:
+    """The lines of *out* that name *host* and are not comments."""
+    marker = ANY_COMMENT.get(codec)
+    return [
+        ln for ln in _naming(out, host) if not (marker and ln.startswith(marker))
+    ]
+
+
 @pytest.mark.parametrize("source", sorted(V3_HOST))
 def test_a_v3_host_is_no_v2c_host(source: str) -> None:
-    """It names a user where the community goes, and the tree has no such
-    host: it is not read, and is a row."""
+    """It names a user where the community goes: it is read as a host
+    sent SNMPv3 notifications as that user, with no community, and is
+    no row (up to 0.8.1 it was a row, and before that a v2c host)."""
     tree = get_codec(source).parse("hostname r1\n" + V3_HOST[source])
     assert tree.snmp is not None
-    assert [h.address for h in tree.snmp.trap_hosts] == ["192.0.2.21"]
-    assert "snmp-server host" in tree.dropped_tier3_sections
+    assert [
+        (h.address, h.community, h.v3_user, h.security_level)
+        for h in tree.snmp.trap_hosts
+    ] == [
+        ("192.0.2.20", "", "fakeUser", "priv"),
+        ("192.0.2.21", "fakeCommB", "", ""),
+    ]
+    assert "snmp-server host" not in tree.dropped_tier3_sections
 
 
 @pytest.mark.parametrize("source", sorted(V3_HOST))
-def test_a_v3_host_is_in_force_on_no_target(source: str) -> None:
+def test_a_v3_host_whose_user_is_not_stated_is_in_force_on_no_target(
+    source: str,
+) -> None:
+    """The source states no user ``fakeUser``: no target writes a host
+    sent notifications as a user it does not write, nor sends the host
+    a community."""
     tree = get_codec(source).parse("hostname r1\n" + V3_HOST[source])
     for name in list_public_codecs():
         out = get_codec(name).render(tree)
-        assert _how_written(name, out, "192.0.2.20") == "none", (source, name)
+        assert not _in_force(name, out, "192.0.2.20"), (source, name)
 
 
 def test_a_line_of_an_nxos_host_of_its_own_is_no_host() -> None:
@@ -224,7 +250,9 @@ def test_a_line_of_an_nxos_host_of_its_own_is_no_host() -> None:
         "snmp-server host 192.0.2.21 use-vrf management\n"
     )
     assert tree.snmp is not None
-    assert [h.address for h in tree.snmp.trap_hosts] == ["192.0.2.20"]
+    assert [(h.address, h.v3_user) for h in tree.snmp.trap_hosts] == [
+        ("192.0.2.20", ""), ("192.0.2.21", "fakeUser"),
+    ]
     assert "snmp-server host" in tree.dropped_tier3_sections
 
 

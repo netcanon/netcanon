@@ -1396,14 +1396,18 @@ BEFORE: dict[str, str] = {
     # (test_a_header_names_one_interface.py): was "254896e1a85a".  And
     # again, by the range's ports and nothing else: each has a record
     # with the range's lines, and the row is gone
-    # (codecs/dell_os10/test_interface_range.py): was "311f99b61d3e".
-    "real/dell_os10/azlocal_tor1.txt": "cb639b645ffe",
+    # (codecs/dell_os10/test_interface_range.py): was "311f99b61d3e".  And
+    # again, by its one SNMPv3 trap host and nothing else: the host line
+    # is read as a host with its user and level, and its row is gone
+    # (test_a_v3_trap_host_names_its_user.py): was "cb639b645ffe".
+    "real/dell_os10/azlocal_tor1.txt": "de70f2c5198c",
     # Moved on purpose, by its `interface range` rows and nothing else: each
     # such stanza is listed among the sections not translated
     # (test_a_header_names_one_interface.py): was "88bb0da08716".  And
     # again, by the range's ports and nothing else (the same): was
-    # "eb3424ade9ae".
-    "real/dell_os10/azlocal_tor2.txt": "5486d64e0e69",
+    # "eb3424ade9ae".  And again, by its one SNMPv3 trap host and nothing
+    # else (test_a_v3_trap_host_names_its_user.py): was "5486d64e0e69".
+    "real/dell_os10/azlocal_tor2.txt": "8bf245be6356",
     "real/dell_os10/azsupport_TOR1_Sample.cfg": "4751d5837437",
     "real/dell_os10/azsupport_TOR2_Sample.cfg": "c67c68101040",
     "real/dell_os10/canu_sw-leaf-bmc-001.cfg": "f56a5b1e7f3a",

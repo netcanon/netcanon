@@ -109,6 +109,7 @@ from .._helpers import (
     mtu_written,
     no_trap_community,
     no_vtep_source,
+    v3_trap_host_said,
     vtep_source_address_of,
 )
 from ..base import RenderError
@@ -1237,6 +1238,15 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # own; where the tree holds none, the host is a comment line
         # (`no_trap_community`).
         for host in tree.snmp.trap_hosts:
+            # A host sent SNMPv3 notifications is not put in a trap
+            # group, whose name is a v1 / v2c community
+            # (`v3_trap_host_said`).
+            if host.v3_user:
+                out.append("# " + v3_trap_host_said(
+                    f"set snmp v3 target-address <name> address {host.address}",
+                    host.v3_user, host.security_level, "Junos",
+                ))
+                continue
             community = tree.snmp.community_of(host)
             if not community:
                 out.append(no_trap_community(

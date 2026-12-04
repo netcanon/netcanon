@@ -175,7 +175,10 @@ export's hostname and users were in no output.
   `trap-community` where it is not the default record; a host sent
   another is
   a `review:` line, and so is a host sent a community the tree does
-  not hold, since a record made for it would answer queries.  Up to
+  not hold, since a record made for it would answer queries.  A
+  host another platform sends SNMPv3 notifications as a user is a
+  `review:` line naming the host and the user, never a
+  `trap-target`, which would be sent the v1 / v2c community.  Up to
   0.8.1 `trap-community` was not read or written.
 - RADIUS — `/radius`
 - Local users — `/user`.  An export prints no passwords, so as a

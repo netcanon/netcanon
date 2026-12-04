@@ -260,7 +260,10 @@ firewall translation is your primary need, see
   names none for it); with no community, each host is a `review:`
   line.  A host sent a community the tree does not hold is a
   `review:` line too: a record made for it would answer queries
-  with a string the source only sent traps with.  Up to 0.8.1 every
+  with a string the source only sent traps with.  A host another
+  platform sends SNMPv3 notifications as a user is a `review:`
+  line naming the host and the user (the codec writes no
+  `notify-hosts` for it), and the job is `partial`.  Up to 0.8.1 every
   host went under the record of the tree's first community.  Up to 0.7.7 a `public`
   community record was made for such hosts -- one whose hosts may
   query the device with that name, `query-v1-status` and

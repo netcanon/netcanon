@@ -41,7 +41,8 @@ Field-typed rules (counter-per-session):
   ``host-N.example.test``; a host's own community → the placeholder
   the community of that value is given)
 * ``CanonicalSNMPv3User.name`` → ``snmpv3userN`` (Phase-3 R6.1 — same
-  rationale as local-user-name above)
+  rationale as local-user-name above), and a trap host's ``v3_user`` →
+  the placeholder the user of that name is given
 * ``CanonicalSNMPv3User.auth_passphrase`` → ``REDACTED-AUTH-N``
 * ``CanonicalSNMPv3User.priv_passphrase`` → ``REDACTED-PRIV-N``
 * ``CanonicalRADIUSServer.key`` → ``REDACTED-RADIUS-N``
@@ -774,6 +775,21 @@ def sanitize_intent(  # noqa: C901
                     redacted=new_value,
                 ))
                 v3user.engine_id = new_value
+
+        # A trap host sent SNMPv3 notifications names its user, and is
+        # given the placeholder that user is given, so that it still
+        # names the user it names in the source.  After the users, so
+        # that they are numbered in their own order.
+        for j, trap_host in enumerate(sanitized.snmp.trap_hosts):
+            if trap_host.v3_user:
+                new_name = table.redact_snmpv3_user_name(trap_host.v3_user)
+                subs.append(Substitution(
+                    category="snmpv3-user-name",
+                    field=f"snmp.trap_hosts[{j}].v3_user",
+                    original=trap_host.v3_user,
+                    redacted=new_name,
+                ))
+                trap_host.v3_user = new_name
 
     # ---- RADIUS server host + shared secret (field name: ``key``) ----
     for i, server in enumerate(sanitized.radius_servers):

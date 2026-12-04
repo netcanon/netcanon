@@ -103,6 +103,8 @@ from .._helpers import (
     switchport_trunk_native_value,
     trap_only_community,
     trunk_list_says,
+    v3_trap_host_words,
+    v3_trap_user_not_written,
     vtep_source_address_of,
     wants_no_untagged_vlan,
 )
@@ -1032,37 +1034,14 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # whose community is none of the tree's is a review line too.
         # A later host line for one address overwrites the earlier
         # (Cisco, `snmp-server host`, Usage Guidelines), so an address
-        # is written with its first host's community, and a host of it
-        # sent another is a review line (`second_host_line_said`).
-        written: dict[str, str] = {}
-        for host in s.trap_hosts:
-            community = s.community_of(host)
-            if splits(community):
-                out.append(
-                    "! " + left_out(
-                        f"snmp-server host {host.address}", "Cisco IOS-XE",
-                    )
-                )
-                continue
-            if not community:
-                out.append(no_trap_community(
-                    "!", f"snmp-server host {host.address}",
-                ))
-                continue
-            if not s.is_a_read_community(community):
-                out.append(trap_only_community(
-                    "!", f"snmp-server host {host.address}", TRAP_ONLY_IOS,
-                ))
-                continue
-            first = written.setdefault(host.address, community)
-            if first != community:
-                out.append("! " + second_host_line_said(
-                    f"snmp-server host {host.address}", ONE_HOST_LINE_IOS,
-                ))
-                continue
-            out.append(
-                f"snmp-server host {host.address} version 2c {community}"
-            )
+        # is written as its first host, and a host of it sent another
+        # community, or as another v3 user, is a review line
+        # (`second_host_line_said`).  A host sent SNMPv3 notifications
+        # names its user (`version 3 {noauth | auth | priv} <user>`),
+        # and is written only beside that user: the hosts go here, and
+        # are made after the users (`_trap_host_lines`).
+        hosts_at = len(out)
+        users_written: set[str] = set()
         # SNMPv3 USM users.  Cisco syntax pairs auth/priv with the v3
         # keyword; each protocol is written as the syntax line names it
         # (``sha-2 256``, ``aes 128``), from :data:`_SNMPV3_AUTH` and
@@ -1139,6 +1118,8 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 priv = _SNMPV3_PRIV[fit.protocol]
                 line.append(f"priv {priv} {u.priv_passphrase}")
             out.append(" ".join(line))
+            users_written.add(u.name)
+        out[hosts_at:hosts_at] = _trap_host_lines(s, users_written)
         if (s.communities or s.location or s.contact
                 or s.trap_hosts or s.v3_users):
             out.append("!")
@@ -1214,6 +1195,44 @@ _IS_CISCO_PHYSICAL_PORT_RE = re.compile(
     rf"^(?:{_CISCO_PORT_PREFIX_ALTS})[\s\d/.:]*$",
     re.IGNORECASE,
 )
+
+
+def _trap_host_lines(snmp: Any, users_written: set[str]) -> list[str]:
+    """The ``snmp-server host`` lines of *snmp*'s trap hosts, one for
+    each address (:data:`ONE_HOST_LINE_IOS`).
+
+    Args:
+        snmp: The tree's SNMP block.
+        users_written: The v3 users the output writes, by name: a host
+            sent SNMPv3 notifications as another is a comment line
+            (:func:`v3_trap_user_not_written`).
+    """
+    lines: list[str] = []
+    written: dict[str, str] = {}
+    for host in snmp.trap_hosts:
+        where = f"snmp-server host {host.address}"
+        if host.v3_user:
+            if host.v3_user not in users_written:
+                lines.append(v3_trap_user_not_written("!", where, host.v3_user))
+                continue
+            sent = v3_trap_host_words(host)
+        else:
+            community = snmp.community_of(host)
+            if splits(community):
+                lines.append("! " + left_out(where, "Cisco IOS-XE"))
+                continue
+            if not community:
+                lines.append(no_trap_community("!", where))
+                continue
+            if not snmp.is_a_read_community(community):
+                lines.append(trap_only_community("!", where, TRAP_ONLY_IOS))
+                continue
+            sent = f"version 2c {community}"
+        if written.setdefault(host.address, sent) != sent:
+            lines.append("! " + second_host_line_said(where, ONE_HOST_LINE_IOS))
+            continue
+        lines.append(f"{where} {sent}")
+    return lines
 
 
 def _needs_hsrp_version_2(group: Any) -> bool:

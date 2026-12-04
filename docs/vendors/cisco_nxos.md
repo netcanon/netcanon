@@ -65,8 +65,13 @@ translatable with caveats:
   host was written with the tree's first community.
   Up to 0.7.7 such a host was written `public` under a review
   line, and a host line that sends SNMPv3 notifications
-  (`... version 3 ...`) was read as a v2c host; it is now a row,
-  and no trap host.
+  (`... version 3 ...`) was read as a v2c host, and in 0.8.0 and
+  0.8.1 it was a row.  It is now read as a host sent SNMPv3
+  notifications as its user, at its level (`traps version 3 priv <user>`), and
+  written as one only beside a user of that name in the output:
+  a host whose user is absent, or refused with its keys, is a
+  `review:` line, and the job is `partial`.  A `version 3` line
+  with no level is not read (a row).
   The `use-vrf`, `filter-vrf` or `source-interface` line NX-OS
   prints beside a host's `traps` line is a row as well (its VRF and
   source interface are not translated); up to 0.7.7 it was read as

@@ -1,0 +1,440 @@
+"""A trap host sent SNMPv3 notifications names its user, and goes where the user goes.
+
+IOS-XE, NX-OS, EOS and OS10 write such a host ``snmp-server host
+<address> [traps] version 3 {noauth | auth | priv} <user>``: the user
+stands where a v2c host's community goes.  Up to 0.8.1 the four parsers
+read no such line (it was a row), and before that read it as a v2c host
+sent the tree's first community.  The tree now holds the user and the
+level (``CanonicalSNMPTrapHost.v3_user``, ``security_level``), and the
+four renderers write the host -- beside a user the output writes, and
+only there: a host sent notifications as a user the target does not
+have is a comment line that says so.  The other targets have no form
+this codec writes for such a host, and write a comment line; RouterOS
+and OPNsense would otherwise have written it as a host sent their one
+v1 / v2c community.
+
+Every public codec is a target here, and its output is read as text by
+a reader typed below for each grammar: where the host is written (a
+line in force, a comment line, nowhere), compared for EQUALITY with a
+table typed by hand; on the four, the line in force typed by hand, with
+no community in it.  And what goes with the user: a rename of the user
+moves the host, a drop of the user drops it, and the sanitiser gives
+the host the user's placeholder.  Each reader is handed the defect it
+is for.
+"""
+
+from __future__ import annotations
+
+import re
+
+import pytest
+
+from netcanon.migration.canonical.intent import (
+    CanonicalIntent,
+    CanonicalSNMP,
+    CanonicalSNMPCommunity,
+    CanonicalSNMPTrapHost,
+    CanonicalSNMPv3User,
+)
+from netcanon.migration.canonical.snmp_names import translate_snmp_community
+from netcanon.migration.canonical.snmpv3_user_names import translate_snmpv3_users
+from netcanon.migration.codecs.registry import get_codec, list_public_codecs
+from netcanon.tools.sanitize import sanitize_intent
+
+pytestmark = pytest.mark.unit
+
+HOST = "192.0.2.40"
+
+#: The comment marker of each target that writes a comment line about a
+#: trap host, typed by hand.
+MARKER = {
+    "arista_eos": "!",
+    "cisco_iosxe_cli": "!",
+    "cisco_nxos": "!",
+    "dell_os10": "!",
+    "aruba_aoss": ";",
+    "fortigate_cli": "#",
+    "juniper_junos": "#",
+    "mikrotik_routeros": "#",
+    "opnsense": "<!--",
+    "vyos": "/*",
+}
+
+#: Where each target writes a host sent SNMPv3 notifications as a user
+#: the output writes, typed by hand.  ``none``: no line names it (the
+#: codec writes no trap host at all, and its matrix says so).
+WRITTEN = {
+    "arista_eos": "in force",
+    "aruba_aoscx": "none",
+    "aruba_aoss": "comment",
+    "cisco_iosxe": "none",
+    "cisco_iosxe_cli": "in force",
+    "cisco_iosxr": "none",
+    "cisco_nxos": "in force",
+    "dell_os10": "in force",
+    "fortigate_cli": "comment",
+    "juniper_junos": "comment",
+    "mikrotik_routeros": "comment",
+    "opnsense": "comment",
+    "vyos": "comment",
+}
+
+#: The line in force on each target that writes one, typed by hand
+#: from each vendor's command reference.
+LINE = {
+    "arista_eos": f"snmp-server host {HOST} version 3 priv fakeV3User",
+    "cisco_iosxe_cli": f"snmp-server host {HOST} version 3 priv fakeV3User",
+    "cisco_nxos": f"snmp-server host {HOST} traps version 3 priv fakeV3User",
+    "dell_os10": f"snmp-server host {HOST} traps version 3 priv fakeV3User",
+}
+
+#: Each grammar's SNMPv3 user line, whose keys are passphrases, typed by
+#: hand: the user a host line of the same text names.
+USER_LINE = {
+    "arista_eos": (
+        "snmp-server user fakeV3User fakeGroup v3 auth sha fakeAuthPass "
+        "priv aes fakePrivPass"
+    ),
+    "cisco_iosxe_cli": (
+        "snmp-server user fakeV3User fakeGroup v3 auth sha fakeAuthPass "
+        "priv aes 128 fakePrivPass"
+    ),
+    "cisco_nxos": (
+        "snmp-server user fakeV3User fakeGroup auth sha fakeAuthPass "
+        "priv aes-128 fakePrivPass"
+    ),
+    "dell_os10": (
+        "snmp-server user fakeV3User fakeGroup 3 auth sha fakeAuthPass "
+        "priv aes fakePrivPass"
+    ),
+}
+
+
+def _naming(out: str, host: str) -> list[str]:
+    """The lines of *out* that name *host*, an address that is not part
+    of a longer one."""
+    pattern = re.compile(rf"(?<![\d.]){re.escape(host)}(?![\d.])")
+    return [ln.strip() for ln in out.splitlines() if pattern.search(ln)]
+
+
+def _in_force(codec: str, out: str, host: str) -> list[str]:
+    """The lines of *out* that name *host* and are no comment."""
+    marker = MARKER.get(codec)
+    return [
+        ln for ln in _naming(out, host) if not (marker and ln.startswith(marker))
+    ]
+
+
+def _how(codec: str, out: str, host: str) -> str:
+    """``none``, ``in force`` or ``comment``: how *out* writes *host*."""
+    if not _naming(out, host):
+        return "none"
+    return "in force" if _in_force(codec, out, host) else "comment"
+
+
+def _user(name: str = "fakeV3User", **kinds: str) -> CanonicalSNMPv3User:
+    return CanonicalSNMPv3User(
+        name=name, group="fakeGroup",
+        auth_protocol="sha", auth_passphrase="fakeAuthPass",
+        auth_kind=kinds.get("auth_kind", "plaintext"),
+        priv_protocol="aes", priv_passphrase="fakePrivPass",
+        priv_kind=kinds.get("priv_kind", "plaintext"),
+    )
+
+
+def _tree(
+    users: list[CanonicalSNMPv3User] | None = None,
+    hosts: list[CanonicalSNMPTrapHost] | None = None,
+    source: str = "cisco_iosxe_cli",
+) -> CanonicalIntent:
+    """A tree with a community, so that a target that sent the host one
+    would show it, a user, and a host sent notifications as the user."""
+    return CanonicalIntent(
+        source_vendor=source,
+        hostname="r1",
+        snmp=CanonicalSNMP(
+            communities=[CanonicalSNMPCommunity(community="fakeCommA")],
+            v3_users=[_user()] if users is None else users,
+            trap_hosts=hosts if hosts is not None else [
+                CanonicalSNMPTrapHost(
+                    address=HOST, v3_user="fakeV3User", security_level="priv",
+                ),
+            ],
+        ),
+    )
+
+
+def test_the_tables_name_every_public_codec() -> None:
+    assert set(WRITTEN) == set(list_public_codecs())
+    assert {name for name, way in WRITTEN.items() if way == "in force"} == set(LINE)
+    assert set(LINE) == set(USER_LINE)
+
+
+def test_each_target_writes_the_host_as_the_table_says() -> None:
+    measured = {
+        name: _how(name, get_codec(name).render(_tree()), HOST)
+        for name in list_public_codecs()
+    }
+    assert measured == WRITTEN
+
+
+@pytest.mark.parametrize("name", sorted(LINE))
+def test_the_line_in_force_names_the_user_and_no_community(name: str) -> None:
+    out = get_codec(name).render(_tree())
+    assert _in_force(name, out, HOST) == [LINE[name]]
+    assert "fakeCommA" not in LINE[name] and "2c" not in LINE[name]
+
+
+@pytest.mark.parametrize("name", sorted(n for n, w in WRITTEN.items() if w == "comment"))
+def test_the_comment_line_names_the_user(name: str) -> None:
+    lines = _naming(get_codec(name).render(_tree()), HOST)
+    assert lines and all(" review: " in ln and "fakeV3User" in ln for ln in lines), lines
+
+
+@pytest.mark.parametrize("name", sorted(list_public_codecs()))
+def test_a_host_whose_user_is_not_in_the_tree_is_in_force_nowhere(name: str) -> None:
+    out = get_codec(name).render(_tree(users=[]))
+    assert not _in_force(name, out, HOST), (name, _in_force(name, out, HOST))
+
+
+@pytest.mark.parametrize("name", sorted(list_public_codecs()))
+def test_a_host_whose_user_is_refused_is_in_force_nowhere(name: str) -> None:
+    """The user's keys are localised to another vendor's device, so no
+    other vendor writes the user (the shared USM policy): its host is a
+    comment line where the user is not written."""
+    tree = _tree(
+        users=[_user(auth_kind="localised", priv_kind="localised")],
+        source="juniper_junos",
+    )
+    out = get_codec(name).render(tree)
+    assert "snmp-server user fakeV3User" not in out
+    assert not _in_force(name, out, HOST), (name, _in_force(name, out, HOST))
+    if name in LINE:
+        assert any("fakeV3User" in ln and " review: " in ln for ln in _naming(out, HOST))
+
+
+#: An address sent v2c traps and also SNMPv3 notifications as a user:
+#: how many lines in force name it on each target that writes a v3 host,
+#: typed by hand.  IOS-XE keeps one host line an address, and says the
+#: second; the others write both, the second behind a line that asks
+#: for a check on the device.
+TWO_WAYS = {
+    "arista_eos": 2,
+    "cisco_iosxe_cli": 1,
+    "cisco_nxos": 2,
+    "dell_os10": 2,
+}
+
+
+@pytest.mark.parametrize("name", sorted(TWO_WAYS))
+def test_an_address_sent_two_ways(name: str) -> None:
+    tree = _tree(hosts=[
+        CanonicalSNMPTrapHost(address=HOST),
+        CanonicalSNMPTrapHost(address=HOST, v3_user="fakeV3User", security_level="priv"),
+    ])
+    out = get_codec(name).render(tree)
+    lines = _in_force(name, out, HOST)
+    assert len(lines) == TWO_WAYS[name], lines
+    assert "fakeCommA" in lines[0]
+    assert any(" review: " in ln for ln in _naming(out, HOST))
+
+
+# --- the four grammars, read ----------------------------------------------
+
+#: Host lines of each grammar and what each states, typed by hand:
+#: ``(user, level)``, or ``None`` for a line the parser does not read
+#: (a row).  A ``version 3`` line with no level is not read.
+FORMS = {
+    "arista_eos": [
+        (f"snmp-server host {HOST} version 3 priv fakeV3User", ("fakeV3User", "priv")),
+        (f"snmp-server host {HOST} vrf MGMT version 3 auth fakeV3User", ("fakeV3User", "auth")),
+        (f"snmp-server host {HOST} informs version 3 noauth fakeV3User udp-port 1162",
+         ("fakeV3User", "noauth")),
+        (f"snmp-server host {HOST} version 3 fakeV3User", None),
+    ],
+    "cisco_iosxe_cli": [
+        (f"snmp-server host {HOST} version 3 priv fakeV3User", ("fakeV3User", "priv")),
+        (f"snmp-server host {HOST} informs version 3 auth fakeV3User", ("fakeV3User", "auth")),
+        (f"snmp-server host {HOST} version 3 noauth fakeV3User udp-port 1162",
+         ("fakeV3User", "noauth")),
+        (f"snmp-server host {HOST} version 3 fakeV3User", None),
+    ],
+    "cisco_nxos": [
+        (f"snmp-server host {HOST} traps version 3 priv fakeV3User", ("fakeV3User", "priv")),
+        (f"snmp-server host {HOST} informs version 3 auth fakeV3User", ("fakeV3User", "auth")),
+        (f"snmp-server host {HOST} traps version 3 noauth fakeV3User udp-port 1162",
+         ("fakeV3User", "noauth")),
+        (f"snmp-server host {HOST} traps version 3 fakeV3User", None),
+    ],
+    "dell_os10": [
+        (f"snmp-server host {HOST} traps version 3 priv fakeV3User", ("fakeV3User", "priv")),
+        (f"snmp-server host {HOST} informs version 3 auth fakeV3User udp-port 1162",
+         ("fakeV3User", "auth")),
+        (f"snmp-server host {HOST} traps version 3 noauth fakeV3User envmon",
+         ("fakeV3User", "noauth")),
+        (f"snmp-server host {HOST} traps version 3 fakeV3User", None),
+    ],
+}
+
+_CASES = [(name, line, want) for name, forms in FORMS.items() for line, want in forms]
+
+
+@pytest.mark.parametrize(("name", "line", "want"), _CASES)
+def test_each_grammar_reads_its_host_line(name: str, line: str, want: tuple | None) -> None:
+    tree = get_codec(name).parse("hostname r1\n" + line + "\n")
+    hosts = tree.snmp.trap_hosts if tree.snmp else []
+    if want is None:
+        assert hosts == []
+        assert "snmp-server host" in tree.dropped_tier3_sections
+        return
+    assert [(h.address, h.community, h.v3_user, h.security_level) for h in hosts] == [
+        (HOST, "", *want),
+    ]
+    assert "snmp-server host" not in tree.dropped_tier3_sections
+
+
+_PAIRS = [(source, target) for source in sorted(LINE) for target in sorted(LINE)]
+
+
+@pytest.mark.parametrize(("source", "target"), _PAIRS)
+def test_the_host_goes_with_its_user_between_the_four(source: str, target: str) -> None:
+    """From each grammar onto each: the host is in force exactly where
+    the output writes the user, and the target's parser reads it back
+    with its user and level.  Onto itself, both are written."""
+    text = "hostname r1\n" + USER_LINE[source] + "\n" + LINE[source] + "\n"
+    out = get_codec(target).render(get_codec(source).parse(text))
+    user_written = any(
+        ln.startswith("snmp-server user fakeV3User") for ln in out.splitlines()
+    )
+    if source == target:
+        assert user_written
+    assert bool(_in_force(target, out, HOST)) == user_written
+    back = get_codec(target).parse(out)
+    hosts = [
+        (h.address, h.v3_user, h.security_level)
+        for h in (back.snmp.trap_hosts if back.snmp else [])
+    ]
+    assert hosts == ([(HOST, "fakeV3User", "priv")] if user_written else [])
+
+
+# --- the tree ---------------------------------------------------------------
+
+
+def test_a_v3_host_is_sent_no_community() -> None:
+    with pytest.raises(TypeError):
+        CanonicalSNMPTrapHost(
+            address=HOST, v3_user="fakeV3User", security_level="priv", community="x",
+        )
+    with pytest.raises(TypeError):
+        CanonicalSNMPTrapHost(address=HOST, v3_user="fakeV3User")
+    with pytest.raises(TypeError):
+        CanonicalSNMPTrapHost(address=HOST, security_level="priv")
+
+
+def test_the_first_community_is_not_the_v3_hosts() -> None:
+    snmp = _tree().snmp
+    assert snmp is not None
+    assert snmp.community_of(snmp.trap_hosts[0]) == ""
+
+
+# --- what goes with the user ------------------------------------------------
+
+
+def _hosts(tree: CanonicalIntent) -> list[tuple[str, str]]:
+    assert tree.snmp is not None
+    return [(h.address, h.v3_user) for h in tree.snmp.trap_hosts]
+
+
+def _two() -> CanonicalIntent:
+    return _tree(
+        users=[_user("fakeA"), _user("fakeB")],
+        hosts=[
+            CanonicalSNMPTrapHost(address="192.0.2.41", v3_user="fakeA", security_level="priv"),
+            CanonicalSNMPTrapHost(address="192.0.2.42", v3_user="fakeB", security_level="auth"),
+            CanonicalSNMPTrapHost(address="192.0.2.43"),
+        ],
+    )
+
+
+def test_a_renamed_user_takes_its_host() -> None:
+    tree = _two()
+    result = translate_snmpv3_users(tree, {"fakeA": "fakeRenamed"})
+    assert _hosts(tree) == [
+        ("192.0.2.41", "fakeRenamed"), ("192.0.2.42", "fakeB"), ("192.0.2.43", ""),
+    ]
+    assert result.applied == {"fakeA": "fakeRenamed"}
+
+
+def test_two_users_that_swap_names_each_take_their_own_host() -> None:
+    tree = _two()
+    translate_snmpv3_users(tree, {"fakeA": "fakeB", "fakeB": "fakeA"})
+    assert _hosts(tree) == [
+        ("192.0.2.41", "fakeB"), ("192.0.2.42", "fakeA"), ("192.0.2.43", ""),
+    ]
+
+
+def test_a_dropped_user_takes_its_host_and_says_so() -> None:
+    tree = _two()
+    result = translate_snmpv3_users(tree, {"fakeB": None})
+    assert _hosts(tree) == [("192.0.2.41", "fakeA"), ("192.0.2.43", "")]
+    assert [w for w in result.warnings if "192.0.2.42" in w and "fakeB" in w]
+
+
+def test_a_user_dropped_for_a_name_taken_takes_its_host() -> None:
+    """``fakeB`` renamed onto ``fakeA``, which is kept: the first wins,
+    and ``fakeB``'s host is not sent notifications as ``fakeA``."""
+    tree = _two()
+    result = translate_snmpv3_users(tree, {"fakeB": "fakeA"})
+    assert result.dropped == ["fakeB"]
+    assert _hosts(tree) == [("192.0.2.41", "fakeA"), ("192.0.2.43", "")]
+
+
+def test_the_sanitiser_gives_the_host_its_users_placeholder() -> None:
+    sanitized, subs = sanitize_intent(_two())
+    assert sanitized.snmp is not None
+    names = [u.name for u in sanitized.snmp.v3_users]
+    assert "fakeA" not in names and "fakeB" not in names
+    assert [h.v3_user for h in sanitized.snmp.trap_hosts] == [names[0], names[1], ""]
+    assert {s.field for s in subs} >= {
+        "snmp.trap_hosts[0].v3_user", "snmp.trap_hosts[1].v3_user",
+    }
+
+
+@pytest.mark.parametrize(("host", "moved"), [
+    (CanonicalSNMPTrapHost(address=HOST, v3_user="fakeV3User", security_level="priv"), False),
+    (CanonicalSNMPTrapHost(address=HOST), True),
+])
+def test_the_first_community_going_moves_no_v3_host(
+    host: CanonicalSNMPTrapHost, moved: bool,
+) -> None:
+    """A host that names no community is sent the first, and the first
+    going moves it; a v3 host is sent none, and does not move."""
+    tree = _tree(hosts=[host])
+    assert tree.snmp is not None
+    tree.snmp.communities.append(CanonicalSNMPCommunity(community="fakeCommB"))
+    result = translate_snmp_community(tree, {"fakeCommA": None})
+    assert bool([w for w in result.warnings if "trap hosts" in w]) is moved
+
+
+# --- each reader, handed the defect it is for -------------------------------
+
+
+def test_the_readers_see_a_host_in_force() -> None:
+    assert _how("mikrotik_routeros", f"set enabled=yes trap-target={HOST}\n", HOST) == "in force"
+    assert _how("opnsense", f"<traphost>{HOST}</traphost>\n", HOST) == "in force"
+    assert _how("vyos", f"        trap-target {HOST} {{\n", HOST) == "in force"
+    assert _how("arista_eos", f"snmp-server host {HOST} version 2c fakeCommA\n", HOST) == (
+        "in force"
+    )
+    # A target with no marker of its own reads every line as in force.
+    assert _how("aruba_aoscx", f"! {HOST}\n", HOST) == "in force"
+
+
+def test_the_readers_tell_a_comment_and_nothing_apart() -> None:
+    assert _how("opnsense", f"<!-- review: snmpd traphost {HOST}: x -->\n", HOST) == "comment"
+    assert _how("mikrotik_routeros", f"# /snmp trap-target {HOST} -- review: x\n", HOST) == (
+        "comment"
+    )
+    assert _how("arista_eos", "hostname r1\n", HOST) == "none"
+    # An address is not found inside a longer one.
+    assert _how("arista_eos", f"ip route {HOST}0/32\n", HOST) == "none"

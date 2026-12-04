@@ -303,8 +303,13 @@ def _move_the_trap_hosts(
             else:
                 host.community = target
     first_dropped = first is not None and active.get(first, first) is None
+    # A host sent SNMPv3 notifications as a user names no community and
+    # is sent none, so the first going does not move it.
     return moved or (
-        first_dropped and any(not host.community for host in snmp.trap_hosts)
+        first_dropped and any(
+            not host.community and not host.v3_user
+            for host in snmp.trap_hosts
+        )
     )
 
 

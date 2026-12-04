@@ -129,6 +129,8 @@ from .._helpers import (
     trunk_list_says,
     trunk_list_written,
     trunk_untagged_vlan,
+    v3_trap_host_words,
+    v3_trap_user_not_written,
 )
 from . import parse as _parse
 from . import port_names as _port_names
@@ -454,36 +456,17 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
     # surfaced this class on the three Cisco/Arista targets could not see
     # this site -- it was found by reading the render paths.  Where the
     # tree holds no community the host is a review line: none is
-    # invented (`no_trap_community`), and an OS10 host that sends its
-    # traps as v3 is not made a v2c one.
+    # invented (`no_trap_community`).
     # Each host is sent its own community.  A second host of one
     # address, sent another community, is written under a doubt line:
     # no OS10 page found says whether that line adds a receiver or
     # replaces the first (`second_host_line_doubted`; Dell's OS9 guides
-    # say a later line replaces, which is another OS).
-    written: dict[str, set[str]] = {}
-    for host in snmp.trap_hosts:
-        community = snmp.community_of(host)
-        if splits(community):
-            lines.append("! " + left_out(
-                f"snmp-server host {host.address}", "Dell OS10",
-            ))
-            continue
-        if not community:
-            lines.append(no_trap_community(
-                "!", f"snmp-server host {host.address}",
-            ))
-            continue
-        before = written.setdefault(host.address, set())
-        if before and community not in before:
-            lines.append(second_host_line_doubted(
-                "!", f"snmp-server host {host.address}", "Dell OS10",
-            ))
-        before.add(community)
-        lines.append(
-            f"snmp-server host {host.address} traps version 2c {community}"
-        )
-
+    # say a later line replaces, which is another OS).  A host sent
+    # SNMPv3 notifications names its user, and is written only beside
+    # that user: the hosts go here, and are made after the users
+    # (`_trap_host_lines`).
+    hosts_at = len(lines)
+    users_written: set[str] = set()
     for user in snmp.v3_users:
         if refuses_snmpv3_user(user, source_vendor):
             kind = user_usm_kind(user, source_vendor)
@@ -533,6 +516,43 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
             if localised:
                 line += " localized"
         lines.append(line)
+        users_written.add(user.name)
+    lines[hosts_at:hosts_at] = _trap_host_lines(snmp, users_written)
+    return lines
+
+
+def _trap_host_lines(snmp, users_written: set[str]) -> list[str]:
+    """The ``snmp-server host`` lines of *snmp*'s trap hosts.
+
+    Args:
+        snmp: The tree's SNMP block.
+        users_written: The v3 users the output writes, by name: a host
+            sent SNMPv3 notifications as another is a comment line
+            (:func:`v3_trap_user_not_written`).
+    """
+    lines: list[str] = []
+    written: dict[str, set[str]] = {}
+    for host in snmp.trap_hosts:
+        where = f"snmp-server host {host.address}"
+        if host.v3_user:
+            if host.v3_user not in users_written:
+                lines.append(v3_trap_user_not_written("!", where, host.v3_user))
+                continue
+            sent = v3_trap_host_words(host)
+        else:
+            community = snmp.community_of(host)
+            if splits(community):
+                lines.append("! " + left_out(where, "Dell OS10"))
+                continue
+            if not community:
+                lines.append(no_trap_community("!", where))
+                continue
+            sent = f"version 2c {community}"
+        before = written.setdefault(host.address, set())
+        if before and sent not in before:
+            lines.append(second_host_line_doubted("!", where, "Dell OS10"))
+        before.add(sent)
+        lines.append(f"{where} traps {sent}")
     return lines
 
 

@@ -116,8 +116,13 @@ translatable with caveats:
   tree's first community.
   Up to 0.7.7 such a host was written `public` under a review
   line, and a host line that sends SNMPv3 notifications
-  (`... version 3 ...`) was read as a v2c host; it is now a row,
-  and no trap host.
+  (`... version 3 ...`) was read as a v2c host, and in 0.8.0 and
+  0.8.1 it was a row.  It is now read as a host sent SNMPv3
+  notifications as its user, at its level (`version 3 priv <user>`), and
+  written as one only beside a user of that name in the output:
+  a host whose user is absent, or refused with its keys, is a
+  `review:` line, and the job is `partial`.  A `version 3` line
+  with no level is not read (a row).
   A v3 user's protocols are written as the `snmp-server user`
   syntax line names them: `auth` md5, sha (SHA-1) or, from
   17.10.1a, `sha-2 256|384|512`; `priv` des, 3des or `aes

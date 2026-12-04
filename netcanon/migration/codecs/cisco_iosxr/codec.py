@@ -147,6 +147,7 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
             "/snmp/trap-host",
             "/snmp/trap-host/community",
             "/snmp/trap-host/trap-only-community",
+            "/snmp/trap-host/v3-user",
             "/snmp/v3-user",
             "/snmp/v3-user/auth-passphrase",
             "/snmp/v3-user/engine-id",

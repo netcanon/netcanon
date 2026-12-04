@@ -252,11 +252,14 @@ def _maximal_intent() -> CanonicalIntent:
             # A host sent the first community, one sent a community of
             # its own (/snmp/trap-host/community), and one sent a
             # community the device does not have
-            # (/snmp/trap-host/trap-only-community).
+            # (/snmp/trap-host/trap-only-community), and one is sent
+            # SNMPv3 notifications as a user (/snmp/trap-host/v3-user).
             location="l", contact="ct", trap_hosts=[
                 CanonicalSNMPTrapHost(address="10.0.0.9"),
                 CanonicalSNMPTrapHost(address="10.0.0.10", community="c2"),
                 CanonicalSNMPTrapHost(address="10.0.0.11", community="t"),
+                CanonicalSNMPTrapHost(
+                    address="10.0.0.12", v3_user="u", security_level="priv"),
             ],
             v3_users=[CanonicalSNMPv3User(
                 name="u", group="g", auth_protocol="sha",

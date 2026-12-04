@@ -78,8 +78,13 @@ _SENSITIVE_REDACTED = frozenset({
     ("CanonicalSNMP", "location"),
     ("CanonicalSNMPTrapHost", "address"),
     ("CanonicalSNMPTrapHost", "community"),
+    # The user a v3 host names gets that user's placeholder.
+    ("CanonicalSNMPTrapHost", "v3_user"),
     ("CanonicalSNMPv3User", "auth_passphrase"),
     ("CanonicalSNMPv3User", "engine_id"),
+    # snmpv3userN; once filed as passed through, which the sanitiser
+    # has not done since it numbered SNMPv3 user names.
+    ("CanonicalSNMPv3User", "name"),
     ("CanonicalSNMPv3User", "priv_passphrase"),
     ("CanonicalStaticRoute", "destination"),
     ("CanonicalStaticRoute", "gateway"),
@@ -87,6 +92,8 @@ _SENSITIVE_REDACTED = frozenset({
     ("CanonicalVxlan", "mcast_group"),
     ("CanonicalVxlan", "source_address"),
     ("CanonicalLocalUser", "hashed_password"),
+    # localuserN; once filed as passed through, as the SNMPv3 user's.
+    ("CanonicalLocalUser", "name"),
     ("CanonicalIntent", "anycast_gateway_mac"),
     ("CanonicalVRRPGroup", "authentication"),
     ("CanonicalVRRPGroup", "virtual_ips"),
@@ -138,14 +145,12 @@ _NON_SENSITIVE: dict[tuple[str, str], tuple[str, str]] = {
     ("CanonicalLAG", "members"): ("IFACE_REF", "member interface names"),
     ("CanonicalLAG", "mode"): ("ENUM", "active | passive | on"),
     ("CanonicalLAG", "name"): ("IDENTIFIER", "LAG name"),
-    ("CanonicalLocalUser", "name"): ("IDENTIFIER", "account name; passed through (not a secret)"),
     ("CanonicalLocalUser", "role"): ("ENUM", "role / privilege keyword"),
     ("CanonicalRoutingInstance", "description"): ("FREE_TEXT", "VRF description"),
     ("CanonicalRoutingInstance", "instance_type"): ("ENUM", "vrf | mac-vrf"),
     ("CanonicalSNMPv3User", "auth_kind"): ("METADATA", "USM key provenance marker read from the source line"),
     ("CanonicalSNMPv3User", "auth_protocol"): ("ENUM", "md5 | sha | ..."),
     ("CanonicalSNMPv3User", "group"): ("IDENTIFIER", "VACM group name"),
-    ("CanonicalSNMPv3User", "name"): ("IDENTIFIER", "SNMPv3 user name; passed through"),
     ("CanonicalSNMPv3User", "priv_kind"): ("METADATA", "USM key provenance marker read from the source line"),
     ("CanonicalSNMPv3User", "priv_protocol"): ("ENUM", "des | aes | ..."),
     ("CanonicalStaticRoute", "description"): ("FREE_TEXT", "route description"),

@@ -64,6 +64,8 @@ from .._helpers import (
     second_host_line_doubted,
     switchport_trunk_allowed_value,
     switchport_trunk_native_value,
+    v3_trap_host_words,
+    v3_trap_user_not_written,
     vtep_source_address_of,
     wants_no_untagged_vlan,
 )
@@ -476,29 +478,12 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
     # Each host is sent its own community.  A second host of one
     # address, sent another community, is written under a doubt line:
     # no NX-OS page found says whether that line adds a receiver or
-    # replaces the first (`second_host_line_doubted`).
-    written: dict[str, set[str]] = {}
-    for host in snmp.trap_hosts:
-        community = snmp.community_of(host)
-        if splits(community):
-            lines.append("! " + left_out(
-                f"snmp-server host {host.address}", "Cisco NX-OS",
-            ))
-            continue
-        if not community:
-            lines.append(no_trap_community(
-                "!", f"snmp-server host {host.address}",
-            ))
-            continue
-        before = written.setdefault(host.address, set())
-        if before and community not in before:
-            lines.append(second_host_line_doubted(
-                "!", f"snmp-server host {host.address}", "Cisco NX-OS",
-            ))
-        before.add(community)
-        lines.append(
-            f"snmp-server host {host.address} traps version 2c {community}"
-        )
+    # replaces the first (`second_host_line_doubted`).  A host sent
+    # SNMPv3 notifications names its user (`traps version 3 {noauth |
+    # auth | priv} <user>`), and is written only beside that user: the
+    # hosts go here, and are made after the users (`_trap_host_lines`).
+    hosts_at = len(lines)
+    users_written: set[str] = set()
     for user in snmp.v3_users:
         # ⚠️ An SNMPv3 USM key is localised against the agent's OWN engine ID.
         # This render emitted whatever key it was handed and then appended
@@ -582,6 +567,43 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
         if user.engine_id:
             line += f" engineID {user.engine_id}"
         lines.append(line)
+        users_written.add(user.name)
+    lines[hosts_at:hosts_at] = _trap_host_lines(snmp, users_written)
+    return lines
+
+
+def _trap_host_lines(snmp, users_written: set[str]) -> list[str]:
+    """The ``snmp-server host`` lines of *snmp*'s trap hosts.
+
+    Args:
+        snmp: The tree's SNMP block.
+        users_written: The v3 users the output writes, by name: a host
+            sent SNMPv3 notifications as another is a comment line
+            (:func:`v3_trap_user_not_written`).
+    """
+    lines: list[str] = []
+    written: dict[str, set[str]] = {}
+    for host in snmp.trap_hosts:
+        where = f"snmp-server host {host.address}"
+        if host.v3_user:
+            if host.v3_user not in users_written:
+                lines.append(v3_trap_user_not_written("!", where, host.v3_user))
+                continue
+            sent = v3_trap_host_words(host)
+        else:
+            community = snmp.community_of(host)
+            if splits(community):
+                lines.append("! " + left_out(where, "Cisco NX-OS"))
+                continue
+            if not community:
+                lines.append(no_trap_community("!", where))
+                continue
+            sent = f"version 2c {community}"
+        before = written.setdefault(host.address, set())
+        if before and sent not in before:
+            lines.append(second_host_line_doubted("!", where, "Cisco NX-OS"))
+        before.add(sent)
+        lines.append(f"{where} traps {sent}")
     return lines
 
 

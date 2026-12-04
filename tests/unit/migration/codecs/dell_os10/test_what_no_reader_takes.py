@@ -49,9 +49,8 @@ pytestmark = pytest.mark.unit
 #: own (an ``interface`` header names a record, or is a row of
 #: ``test_a_header_names_one_interface.py``), by how each begins:
 #: typed from the OS10 grammar, not taken from the parser.  An
-#: ``snmp-server host`` line that sends SNMPv3 notifications is not
-#: read (:func:`_a_v3_host`): it names a user where the tree's trap
-#: hosts have a community.
+#: ``snmp-server host`` line that sends SNMPv3 notifications is read
+#: only where it states a level and then a user (:func:`_a_v3_host`).
 READ_BY_HAND = (
     "hostname ",
     "ip vrf ",
@@ -96,11 +95,21 @@ def _a_bare_management_line(words: list[str]) -> bool:
     return False
 
 def _a_v3_host(words: list[str]) -> bool:
-    """Whether *words* are a host line that sends SNMPv3
-    notifications: ``snmp-server host <ip> ... version 3 ...``."""
+    """Whether *words* are a host line that sends SNMPv3 notifications
+    in a form the parser does not read: ``snmp-server host <ip> ...
+    version 3 ...`` that states no level of ``noauth``, ``auth`` or
+    ``priv`` and then a user.  ``version 3 <level> <user>`` is read, a
+    host sent notifications as that user."""
     if words[:2] != ["snmp-server", "host"] or "version" not in words:
         return False
-    return words[words.index("version") + 1:][:1] == ["3"]
+    after = words[words.index("version") + 1:]
+    if after[:1] != ["3"]:
+        return False
+    return not (
+        after[1:2] in (["noauth"], ["auth"], ["priv"])
+        and len(after) > 2
+        and after[2] != "udp-port"
+    )
 
 
 #: Words of a session, not of the configuration.
@@ -150,8 +159,9 @@ CONFIG = (
     "frobnicate 2\n"
     "42 is no command\n"
     "# a comment\n"
-    "snmp-server host 192.0.2.30 traps version 3 priv fakeUser\n"  # 35
+    "snmp-server host 192.0.2.30 traps version 3 fakeUser\n"  # 35
     "snmp-server host 192.0.2.31 traps version 2c fakeCommB\n"
+    "snmp-server host 192.0.2.32 traps version 3 priv fakeUser\n"
     "end\n"
 )
 
@@ -188,7 +198,6 @@ COMMITTED_ROWS = {
     "rest api",
     "snmp-server enable",
     "snmp-server group",
-    "snmp-server host",
     "snmp-server view",
     "spanning-tree mode",
     "spanning-tree mst",

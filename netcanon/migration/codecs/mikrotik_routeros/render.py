@@ -84,6 +84,7 @@ from .._helpers import (
     one_mtu_written,
     same_vendor_version,
     trap_only_community,
+    v3_trap_host_said,
 )
 from ..base import RenderError
 from .dhcp_pools import render_pools
@@ -954,14 +955,24 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # (`trap_only_community`).  The tree's first community is the
         # default record, renamed, which is what RouterOS sends by
         # default; any other is named after the record is made.
+        # A host sent SNMPv3 notifications is no trap target: they are
+        # all sent v1 / v2c traps, or all v3 (``trap-version``), and
+        # this codec writes v2c (`v3_trap_host_said`).
         sent = ""
-        if tree.snmp.trap_hosts:
-            sent = tree.snmp.community_of(tree.snmp.trap_hosts[0])
+        v2c_hosts = [host for host in tree.snmp.trap_hosts if not host.v3_user]
+        if v2c_hosts:
+            sent = tree.snmp.community_of(v2c_hosts[0])
             if sent and not tree.snmp.is_a_read_community(sent):
                 sent = tree.snmp.trap_community
         targets: list[str] = []
         held: list[str] = []
         for host in tree.snmp.trap_hosts:
+            if host.v3_user:
+                held.append("# " + v3_trap_host_said(
+                    f"/snmp trap-target {host.address}", host.v3_user,
+                    host.security_level, "RouterOS",
+                ))
+                continue
             community = tree.snmp.community_of(host)
             if community == sent or not community:
                 targets.append(host.address)

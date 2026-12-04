@@ -125,9 +125,24 @@ def _read_once_value(kind: tuple[str, ...], words: list[str]) -> bool:
 
 def _sends_v3(words: list[str]) -> bool:
     """Whether a host line of *words* sends SNMPv3 notifications
-    (``... version 3 ...``): it names a user where the tree's trap
-    hosts have a community, and the parser does not read it."""
-    return "version" in words and words[words.index("version") + 1:][:1] == ["3"]
+    (``... version 3 ...``) in a form the parser does not read.  It
+    reads ``version 3 {noauth | auth | priv} <user>``, a host sent
+    notifications as that user, and no other ``version 3`` line: one
+    that states no level, or no user where the user goes."""
+    if "version" not in words:
+        return False
+    after = words[words.index("version") + 1:]
+    if after[:1] != ["3"]:
+        return False
+    return not (
+        after[1:2] in (["noauth"], ["auth"], ["priv"])
+        and len(after) > 2
+        and after[2] not in NOT_A_USER
+    )
+
+
+#: Words that, where a host line's user goes, are no user.
+NOT_A_USER = ("udp-port", "use-vrf", "filter-vrf", "source-interface")
 
 
 def _a_v3_user(words: list[str]) -> bool:
@@ -339,7 +354,8 @@ CONFIG = (
     "frobnicate 1\n"
     "frobnicate 2\n"
     "42 is no command\n"  # 85
-    "snmp-server host 192.0.2.21 informs version 3 priv fakeUser\n"
+    "snmp-server host 192.0.2.21 informs version 3 fakeUser\n"
+    "snmp-server host 192.0.2.22 informs version 3 priv fakeUser\n"
     "end\n"
 )
 
@@ -620,7 +636,13 @@ def test_what_the_parser_reads_is_still_read() -> None:
         ("fakeCommunityA", False), ("fakeCommunityB", True),
     ]
     assert tree.snmp.location == "lab"
-    assert [h.address for h in tree.snmp.trap_hosts] == ["192.0.2.20"]
+    assert [
+        (h.address, h.community, h.v3_user, h.security_level)
+        for h in tree.snmp.trap_hosts
+    ] == [
+        ("192.0.2.20", "", "", ""),
+        ("192.0.2.22", "", "fakeUser", "priv"),
+    ]
     assert [s.host for s in tree.radius_servers] == ["192.0.2.30", "192.0.2.31"]
     assert tree.anycast_gateway_mac == "00:00:22:22:33:33"
 

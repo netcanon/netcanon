@@ -41,7 +41,7 @@ from __future__ import annotations
 import re
 import types
 from pathlib import Path
-from typing import Any, Union, get_args, get_origin, get_type_hints
+from typing import Any, Literal, Union, get_args, get_origin, get_type_hints
 from unittest import mock
 
 import pytest
@@ -235,6 +235,11 @@ def _built(annotation: Any, path: str, texts: list[str]) -> Any:
         return {_built(key, path, texts): _built(item, path, texts)}
     if kind in (int, bool, float):
         return _NOTHING
+    if origin is Literal:
+        # One of the words the schema names, never text from a config:
+        # the first that is not empty, so that the branch writing it runs.
+        words = [word for word in get_args(kind) if word]
+        return words[0] if words else _NOTHING
     raise AssertionError(f"{path}: a shape this builder does not fill ({kind!r})")
 
 
@@ -278,12 +283,19 @@ def _hostile_tree(kind: str) -> CanonicalIntent:
     # A trap host sent a community the device does not have is left out
     # under a review line; one sent the first community is written, so
     # that its address reaches ``trap-target``.
+    # A host sent SNMPv3 notifications is a review line naming its user
+    # (RouterOS writes no such host); the same host as a v1 / v2c host
+    # is written, so that its address reaches ``trap-target`` as well.
     # And a v3 user of a protocol RouterOS has no value for is left out
     # under a review line; one of protocols it has is written, so that
     # its passwords reach their keys.
     if tree.snmp is not None:
         for host in tree.snmp.trap_hosts:
             host.community = ""
+        tree.snmp.trap_hosts = tree.snmp.trap_hosts + [
+            host.model_copy(update={"v3_user": "", "security_level": ""})
+            for host in tree.snmp.trap_hosts
+        ]
         for user in tree.snmp.v3_users:
             user.auth_protocol, user.priv_protocol = "sha256", "aes256"
     # A route of a VRF is left out under a review line, a comment; the

@@ -83,7 +83,7 @@ from ...canonical.transforms import (
 )
 from ...limits import ticked
 from .._dhcp_pools import OwnAddresses
-from .._helpers import no_trap_community
+from .._helpers import no_trap_community, v3_trap_host_said
 from ..base import RenderError
 from .accounts import account_lines
 from .dhcp_pools import Rendered, Stanza, render_pools
@@ -859,6 +859,14 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         if tree.snmp.contact:
             lines.append(f'snmp-server contact "{tree.snmp.contact}"')
         for host in tree.snmp.trap_hosts:
+            # A host sent SNMPv3 notifications is not written as a v2c
+            # host (`v3_trap_host_said`).
+            if host.v3_user:
+                lines.append("; " + v3_trap_host_said(
+                    f"snmp-server host {host.address}", host.v3_user,
+                    host.security_level, "AOS-S",
+                ))
+                continue
             community = tree.snmp.community_of(host)
             if breaks_its_quotes(community):
                 lines.append("; " + left_out(

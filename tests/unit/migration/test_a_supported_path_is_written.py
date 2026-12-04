@@ -506,6 +506,17 @@ def snmp_trap_host_communities(at):
     ))
 
 
+@_probe("/snmp/trap-host/v3-user")
+def snmp_trap_host_v3(at):
+    # A host sent SNMPv3 notifications as a user the output writes.
+    return _tree(at, snmp=CanonicalSNMP(
+        v3_users=[CanonicalSNMPv3User(
+            name="zzv3", group="zzgroup", auth_protocol="sha", auth_passphrase="zzauthpass1",
+            priv_protocol="aes", priv_passphrase="zzprivpass1")],
+        trap_hosts=[CanonicalSNMPTrapHost(address="10.9.9.6", v3_user="zzv3", security_level="priv")],
+    ))
+
+
 @_probe("/snmp/v3-user", "/snmp/v3-user/auth-protocol", "/snmp/v3-user/auth-passphrase",
         "/snmp/v3-user/priv-protocol", "/snmp/v3-user/priv-passphrase", "/snmp/v3-user/group",
         "/snmp/v3-user/engine-id")
