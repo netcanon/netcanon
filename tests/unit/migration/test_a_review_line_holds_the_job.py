@@ -507,6 +507,19 @@ def _a_route_that_discards_beside_a_next_hop() -> CanonicalIntent:
     )
 
 
+def _a_second_route_by_one_next_hop() -> CanonicalIntent:
+    """Two routes to one destination by one next hop at two distances,
+    the second of which VyOS leaves out under a review line (it holds
+    one such next hop a route); no committed input holds one."""
+    return CanonicalIntent(
+        hostname="s11",
+        static_routes=[
+            CanonicalStaticRoute(destination="10.91.0.0/16", gateway="10.7.7.9"),
+            CanonicalStaticRoute(destination="10.91.0.0/16", gateway="10.7.7.9", metric=200),
+        ],
+    )
+
+
 _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "each kind": _each_kind,
     "a VLAN alone": _a_vlan_alone,
@@ -518,6 +531,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "v3 users not whole": _v3_users_not_whole,
     "v3 trap hosts": _v3_trap_hosts,
     "a route that discards beside a next hop": _a_route_that_discards_beside_a_next_hop,
+    "a second route by one next hop": _a_second_route_by_one_next_hop,
 }
 
 
