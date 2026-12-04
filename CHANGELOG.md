@@ -63,6 +63,18 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A fresh install answers its requests again: FastAPI's own
+  OpenTelemetry instrumentation is off.**  Recent FastAPI releases
+  instrument every request with OpenTelemetry unless the app says
+  otherwise, and `opentelemetry-api` 1.46.0 changed a function that
+  FastAPI 0.165.1 calls: on an install that took both (a fresh `pip
+  install netcanon`, which takes the newest FastAPI), every request
+  answered 500.  Netcanon configures no OpenTelemetry and sends nothing
+  anywhere, and the app is now built with that instrumentation turned
+  off wherever FastAPI has the setting (`native_telemetry_off` in
+  `netcanon/main.py`).  The container and the Windows installer, which
+  pin an older FastAPI with no such instrumentation, were not affected.
+
 - **An AOS-CX SNMPv3 user is written whole, or a comment line says
   why not.**  AOS-CX's `snmpv3 user` names each protocol with its key,
   and at its default `snmpv3 security-level auth-privacy` the switch

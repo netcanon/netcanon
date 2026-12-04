@@ -71,6 +71,41 @@ logger = logging.getLogger(__name__)
 
 
 # --------------------------------------------------------------------------
+# FastAPI's own OpenTelemetry instrumentation: off
+# --------------------------------------------------------------------------
+#: The setting that turns off FastAPI's native OpenTelemetry instrumentation
+#: (traces, metrics and logs of every request), on a FastAPI that has it.
+NO_NATIVE_TELEMETRY: dict[str, bool] = {
+    "tracing": False, "metrics": False, "logs": False,
+}
+
+
+def native_telemetry_off() -> dict[str, dict[str, bool]]:
+    """The keyword that turns off FastAPI's native OpenTelemetry, or none.
+
+    Recent FastAPI releases (0.165.1 among them) instrument every request
+    with OpenTelemetry unless told otherwise, and depend on
+    ``opentelemetry-api``.  ``opentelemetry-api`` 1.46.0 changed
+    ``opentelemetry._logs.get_logger``, which FastAPI 0.165.1 calls with
+    arguments the new one refuses, so every request of a fresh ``pip
+    install`` failed with a 500.  Netcanon configures no OpenTelemetry and
+    sends nothing anywhere, so the instrumentation is turned off where
+    FastAPI has the setting; an older FastAPI (the one the lock file and
+    the container pin) has neither the setting nor the instrumentation,
+    and is given nothing.
+
+    Returns:
+        ``{"telemetry": NO_NATIVE_TELEMETRY}`` where ``FastAPI`` takes a
+        ``telemetry`` keyword, ``{}`` otherwise.
+    """
+    import inspect  # local: read once, at app construction
+
+    if "telemetry" in inspect.signature(FastAPI.__init__).parameters:
+        return {"telemetry": dict(NO_NATIVE_TELEMETRY)}
+    return {}
+
+
+# --------------------------------------------------------------------------
 # Content-Security-Policy (SEC-9)
 # --------------------------------------------------------------------------
 # Defense-in-depth on top of Jinja2 autoescape.  The hand-written UI is
@@ -327,6 +362,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         docs_url=None,                      # we serve a nav-wrapped version at /docs
         redoc_url=None,                     # not surfaced in the UI
         openapi_url="/api/v1/openapi.json", # non-default path
+        **native_telemetry_off(),           # see native_telemetry_off()
     )
 
     # ------------------------------------------------------------------

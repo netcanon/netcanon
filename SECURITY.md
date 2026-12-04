@@ -1363,7 +1363,7 @@ Key dependencies and their security relevance:
 | `paramiko` | SSH transport | Keep updated; historical key-handling CVEs |
 | `netmiko` | SSH device abstraction | Wraps Paramiko |
 | `pyyaml` | Definition file parsing | Uses `safe_load()` exclusively |
-| `fastapi` | Web framework | Actively maintained |
+| `fastapi` | Web framework | Actively maintained.  Recent releases instrument every request with OpenTelemetry (and depend on `opentelemetry-api`); Netcanon configures no OpenTelemetry and turns that instrumentation off when it builds the app (`native_telemetry_off` in `netcanon/main.py`) |
 | `pydantic` | Input validation | v2; strict validation model |
 | `defusedxml` | Safe XML parsing for operator-uploaded input | Added v0.1.2. Drop-in replacement for `xml.etree.ElementTree.fromstring` at the OPNsense + Cisco IOS-XE NETCONF parse sites; rejects entity-bomb / billion-laughs / quadratic-blowup payloads.  Stdlib ET expands internal entities by default on Python 3.x (verified empirically on 3.14.4) — `defusedxml` closes that DoS class without altering legitimate-config behaviour |
 
