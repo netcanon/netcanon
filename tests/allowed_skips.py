@@ -28,7 +28,7 @@ ALLOWED: dict[str, dict[tuple[str, str], int]] = {
         ): 2,
         (
             "tests/unit/migration/test_a_typed_password_is_not_a_hash.py",
-            "read as `fortios:ENC ...` until #533",
+            "the FortiOS parser tags every password `fortios:`, a typed one included",
         ): 1,
         (
             "tests/unit/migration/test_a_typed_password_is_not_a_hash.py",
@@ -106,11 +106,7 @@ ALLOWED: dict[str, dict[tuple[str, str], int]] = {
         ): 2,
         (
             "tests/unit/migration/test_real_captures.py",
-            "known round-trip gap: an NTP server read with its empty `{ }` node (#532)",
-        ): 1,
-        (
-            "tests/unit/migration/test_real_captures.py",
-            "known round-trip gap: trap hosts whose every community is restricted are review lines",
+            "known round-trip gap: trap hosts whose every community is restricted are comment lines",
         ): 1,
         (
             "tests/unit/test_changelog.py",
