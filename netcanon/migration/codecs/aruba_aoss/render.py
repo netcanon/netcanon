@@ -74,7 +74,7 @@ from ..._radius_secrets import (
     format_review_comment as format_radius_review_comment,
 )
 from ..._said import review, review_line
-from ..._usm_keys import user_usm_is_migratable, user_usm_kind
+from ..._usm_keys import protocols_lacked, user_usm_is_migratable, user_usm_kind
 from ...canonical.intent import CanonicalIntent
 from ...canonical.transforms import (
     _natural_port_sort_key,
@@ -878,8 +878,10 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 f'"{community}"'
             )
         # SNMPv3 users — emit the user line + (if group bound)
-        # the group-binding line.  ``aes128`` canonical → ``aes``
-        # on AOS-S wire (platform-natural default when unsuffixed).
+        # the group-binding line, each protocol from
+        # :data:`_SNMPV3_AUTH` and :data:`_SNMPV3_PRIV`; a user of a
+        # protocol the AOS-S syntax names no keyword for is a review
+        # line in place of the user and of its group binding.
         for u in tree.snmp.v3_users:
             # ⚠️ This slot takes the operator's PASSPHRASE -- AOS-S derives
             # the localised USM key from it when the user is created.  A value
@@ -909,17 +911,23 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     "; " + left_out(f"snmpv3 user {u.name}", "AOS-S")
                 )
                 continue
+            lacked = protocols_lacked(u, _SNMPV3_AUTH, _SNMPV3_PRIV)
+            if lacked:
+                lines.append("; " + review_line(
+                    f"snmpv3 user {u.name}",
+                    f"the AOS-S snmpv3 user syntax names no "
+                    f"{' and no '.join(lacked)}, and a user written with "
+                    f"another would not match its manager; re-create this "
+                    f"user on the target",
+                ))
+                continue
             parts = [f'snmpv3 user "{u.name}"']
             if u.auth_protocol:
-                parts.append(
-                    f'auth {u.auth_protocol} "{u.auth_passphrase}"'
-                )
+                auth = _SNMPV3_AUTH[u.auth_protocol.lower()]
+                parts.append(f'auth {auth} "{u.auth_passphrase}"')
             if u.priv_protocol:
-                wire_priv = (
-                    "aes" if u.priv_protocol == "aes128"
-                    else u.priv_protocol
-                )
-                parts.append(f'priv {wire_priv} "{u.priv_passphrase}"')
+                priv = _SNMPV3_PRIV[u.priv_protocol.lower()]
+                parts.append(f'priv {priv} "{u.priv_passphrase}"')
             lines.append(" ".join(parts))
             if u.group:
                 lines.append(
@@ -1527,6 +1535,21 @@ def _route_review(route: Any, why: str) -> str:
     return "; review: " + review(
         f"static route {route.destination} {why}; not written"
     )
+
+
+#: Each canonical SNMPv3 authentication protocol AOS-S has a keyword for,
+#: as ``snmpv3 user`` names it after ``auth``: ``md5`` and ``sha`` (SHA-1)
+#: (Aruba, AOS-S Management and Configuration Guide, ``snmpv3 user``; the
+#: grammar the parser was written from, observed on 2930F and 3810M).
+#: The syntax names no SHA-2.
+_SNMPV3_AUTH = {"md5": "md5", "sha": "sha"}
+
+#: Each canonical SNMPv3 privacy protocol AOS-S has a keyword for, after
+#: ``priv``: ``des`` and ``aes`` (AES-128).  The guide says that
+#: non-standard algorithms such as 3-DES are not supported, and names no
+#: AES-192.  AES-256 is listed for SNMPv3 from 16.10.0011, but the syntax
+#: line names no keyword for it, so no user of it is written either.
+_SNMPV3_PRIV = {"des": "des", "aes": "aes", "aes128": "aes"}
 
 
 def refuses_snmpv3_user(user, source_vendor: str) -> bool:

@@ -63,6 +63,16 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An AOS-S SNMPv3 user is written with the protocols its syntax
+  names, or not at all.**  AOS-S's `snmpv3 user` names `auth md5` or
+  `auth sha` and `priv des` or `priv aes` (AES-128); it names no SHA-2
+  and no AES-192, the guide says 3-DES is not supported, and AES-256,
+  listed from 16.10.0011, is given no keyword.  Each protocol was
+  written as the source named it (`auth sha256`, `priv aes256`), in
+  jobs that said `completed`.  Such a user is now a `;` comment line
+  with `review:` in place of the user and of its group binding, and
+  the job is `partial`.
+
 - **A Junos SNMPv3 user of AES-192 is not written as a statement Junos
   does not have.**  Junos's privacy statements are `privacy-des`,
   `privacy-3des`, `privacy-aes128` and, from 24.2R1 on the platforms

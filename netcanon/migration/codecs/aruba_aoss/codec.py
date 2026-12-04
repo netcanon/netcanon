@@ -446,21 +446,27 @@ class ArubaAOSSCodec(CodecBase):
             LossyPath(
                 path="/snmp/v3-user/auth-protocol",
                 reason=(
-                    "AOS-S emits the auth protocol verbatim but its parser "
-                    "accepts only md5 / sha / sha256; sha224 / sha384 / sha512 "
-                    "render an unreadable clause that drops the auth config on "
-                    "re-parse.  Declared lossy so the loss is not reported as "
-                    "severity:ok (#23)."
+                    "AOS-S's `snmpv3 user` names `auth md5` and `auth sha` "
+                    "(SHA-1) and no SHA-2: a user of a SHA-2 is a `;` "
+                    "comment line with `review:` in place of the user and "
+                    "of its group binding, never written with another hash, "
+                    "and the job is `partial`.  Up to 0.8.1 the protocol "
+                    "was written as the source named it (`auth sha256` and "
+                    "the like), a keyword the syntax does not name."
                 ),
                 severity="warn",
             ),
             LossyPath(
                 path="/snmp/v3-user/priv-protocol",
                 reason=(
-                    "AOS-S privacy emits aes128 as bare `aes`, losing the "
-                    "key-length designation, and has no representation for "
-                    "aes192 / aes256; the privacy config round-trips lossily. "
-                    "Declared lossy so validate_against surfaces it (#23)."
+                    "AOS-S's `snmpv3 user` names `priv des` and `priv aes` "
+                    "(AES-128).  3DES is not supported, the syntax names no "
+                    "AES-192, and AES-256, listed from 16.10.0011, is given "
+                    "no keyword: a user of any of the three is a `;` comment "
+                    "line with `review:` in place of the user and of its "
+                    "group binding, and the job is `partial`.  Up to 0.8.1 "
+                    "the protocol was written as the source named it "
+                    "(`priv 3des`, `priv aes192`, `priv aes256`)."
                 ),
                 severity="warn",
             ),

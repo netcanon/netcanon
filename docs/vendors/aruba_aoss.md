@@ -78,6 +78,16 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
   such a host was written `community "public"`, with nothing to say
   so, and up to 0.8.1 every host was written with the tree's first
   community.
+  A v3 user's protocols are written as the `snmpv3 user` syntax names
+  them: `auth md5` or `auth sha` (SHA-1), and `priv des` or `priv
+  aes` (AES-128) (AOS-S Management and Configuration Guide; the
+  grammar the parser was written from, observed on 2930F and 3810M).
+  The syntax names no SHA-2 and no AES-192, the guide says that 3-DES
+  is not supported, and AES-256, listed for SNMPv3 from 16.10.0011,
+  is given no keyword: a user of any of these is a `review:` line in
+  place of the user and of its `snmpv3 group` line, and the job is
+  `partial`.  Up to 0.8.1 each was written as the source named it
+  (`auth sha256`, `priv aes256` and the like).
 - RADIUS — `radius-server host <ip> key <secret>`
 - DHCP server pools: **read and written.**  The parser reads a
   `dhcp-server pool` where the server is enabled (`dhcp-server

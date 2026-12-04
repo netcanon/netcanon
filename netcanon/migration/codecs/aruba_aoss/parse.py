@@ -191,7 +191,10 @@ _SNMP_SYSTEM_FIELD_RE = re.compile(
 # The grammar uses an `snmpv3` keyword (not `snmp-server`) and
 # quotes the user + passphrase tokens.  Auth/priv clauses both
 # optional — noAuthNoPriv expressible.  The group binding is on a
-# separate line; parser collects both lines and merges.
+# separate line; parser collects both lines and merges.  The pattern
+# takes ``sha256``, ``aes128``, ``aes192`` and ``aes256`` as well, which
+# the syntax does not name (a user line this codec wrote up to 0.8.1
+# could hold ``sha256``, ``aes192`` or ``aes256``).
 _SNMPV3_USER_RE = re.compile(
     r'^snmpv3\s+user\s+"?([^"\s]+)"?'
     r'(?:\s+auth\s+(md5|sha|sha256)\s+"?([^"\s]+)"?)?'
