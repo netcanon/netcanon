@@ -90,6 +90,17 @@ welcome.
   wrote, and up to 0.8.1 a source group's name was not read: its
   hosts were sent the tree's first community.  A group's
   `categories` are not carried.
+  A v3 user's protocols are written as the statements Juniper's
+  `junos-conf-snmp` YANG module names them (21.4R1 and 24.2R1):
+  `authentication-md5`, `authentication-sha`, and from 21.1R1
+  `authentication-sha224` to `authentication-sha512`; and
+  `privacy-des` (deprecated in 24.2), `privacy-3des`,
+  `privacy-aes128`, and from 24.2R1, on the platforms Juniper lists
+  for it, `privacy-aes256`.  An older release, or another platform,
+  refuses such a statement.  Junos has no AES-192, so a user of it is
+  a `review:` line in place of the user, and the job is `partial`;
+  up to 0.8.1 it was written `privacy-aes192`, which Junos does not
+  have.
 - RADIUS — `set system radius-server`
 - DHCP server pools — `access address-assignment pool` and a
   `dhcp-local-server` group that binds the pool's interface; the

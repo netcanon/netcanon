@@ -63,6 +63,16 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A Junos SNMPv3 user of AES-192 is not written as a statement Junos
+  does not have.**  Junos's privacy statements are `privacy-des`,
+  `privacy-3des`, `privacy-aes128` and, from 24.2R1 on the platforms
+  Juniper lists, `privacy-aes256`; there is no AES-192 (Juniper, the
+  `junos-conf-snmp` YANG module of 21.4R1 and of 24.2R1).  Such a user
+  was written `privacy-aes192`, a line Junos does not take, in jobs
+  that said `completed`.  It is now a `#` comment line with `review:`
+  in place of the user, and the job is `partial`; every protocol
+  Junos has is written as before.
+
 - **A Cisco NX-OS SNMPv3 user is written with its own protocols, or
   not at all, and a `sha-256` line is read.**  NX-OS's `snmp-server
   user` takes `auth` md5, sha, and with a hyphen `sha-256` (from

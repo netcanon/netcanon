@@ -47,9 +47,10 @@ _EXPECTED: dict[str, dict[str, str]] = {
         # AES-256 or 3DES is a review line in place of the user.
         # fortigate_cli has no AES-192 and no 3DES (the same), and reads
         # `aes256cisco` as AES-256.  cisco_nxos has no AES-192 and no
-        # 3DES either.
+        # 3DES either, and juniper_junos no AES-192.
         "aruba_aoscx": "lossy", "aruba_aoss": "lossy", "cisco_nxos": "lossy",
         "dell_os10": "lossy", "fortigate_cli": "lossy",
+        "juniper_junos": "lossy",
         "mikrotik_routeros": "lossy", "vyos": "lossy",
         "cisco_iosxe": "unsupported", "cisco_iosxr": "unsupported",
         "opnsense": "unsupported",

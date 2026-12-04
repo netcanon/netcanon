@@ -5011,7 +5011,10 @@ _JUNOS_AUTH_MAP = {
     "authentication-sha512": "sha512",
     "authentication-none": "",
 }
-# Junos privacy-* → canonical priv_protocol short form.
+# Junos privacy-* → canonical priv_protocol short form.  Junos has no
+# ``privacy-aes192`` (the ``junos-conf-snmp`` YANG module of 21.4R1 and
+# of 24.2R1); it is read because releases of this codec up to 0.8.1
+# wrote it.
 _JUNOS_PRIV_MAP = {
     "privacy-des": "des",
     "privacy-3des": "3des",

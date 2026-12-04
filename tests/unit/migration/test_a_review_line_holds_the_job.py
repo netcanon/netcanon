@@ -427,14 +427,22 @@ def _a_v3_user_of_protocols_a_target_lacks() -> CanonicalIntent:
     """An SNMPv3 user of SHA-224 and 3DES whose keys are passphrases:
     RouterOS and OS10 have neither protocol, AOS-CX, FortiOS and NX-OS
     have no 3DES, IOS-XE has no SHA-224, and no committed input sends such a
-    user onto any of them."""
+    user onto any of them.  And a user of SHA-1 and AES-192, which Junos
+    has not."""
     return CanonicalIntent(
         hostname="s7",
-        snmp=CanonicalSNMP(v3_users=[CanonicalSNMPv3User(
-            name="fakeV3User",
-            auth_protocol="sha224", auth_passphrase="fakeAuthPass", auth_kind="plaintext",
-            priv_protocol="3des", priv_passphrase="fakePrivPass", priv_kind="plaintext",
-        )]),
+        snmp=CanonicalSNMP(v3_users=[
+            CanonicalSNMPv3User(
+                name="fakeV3User",
+                auth_protocol="sha224", auth_passphrase="fakeAuthPass", auth_kind="plaintext",
+                priv_protocol="3des", priv_passphrase="fakePrivPass", priv_kind="plaintext",
+            ),
+            CanonicalSNMPv3User(
+                name="fakeV3Aes192",
+                auth_protocol="sha", auth_passphrase="fakeAuthPass", auth_kind="plaintext",
+                priv_protocol="aes192", priv_passphrase="fakePrivPass", priv_kind="plaintext",
+            ),
+        ]),
     )
 
 

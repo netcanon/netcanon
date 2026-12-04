@@ -320,6 +320,20 @@ class JunosCodec(CodecBase):
                 severity="warn",
             ),
             LossyPath(
+                path="/snmp/v3-user/priv-protocol",
+                reason=(
+                    "Junos's privacy statements are `privacy-des`, "
+                    "`privacy-3des`, `privacy-aes128` and, from 24.2R1 on "
+                    "the platforms Juniper lists, `privacy-aes256`; it has "
+                    "no AES-192.  A user of AES-192 is a `#` comment line "
+                    "with `review:` in place of the user, never written "
+                    "with another cipher, and the job is `partial`.  Up to "
+                    "0.8.1 such a user was written `privacy-aes192`, which "
+                    "Junos does not have."
+                ),
+                severity="warn",
+            ),
+            LossyPath(
                 path="/snmp/v3-user/engine-id",
                 reason=(
                     "The SNMPv3 USM user round-trips but a per-user "

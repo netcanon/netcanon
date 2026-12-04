@@ -80,7 +80,7 @@ from ..._derived_values import (
 )
 from ..._one_value import ADDRESSES, one_value_tree
 from ..._roles import own_role
-from ..._said import review
+from ..._said import review, review_line
 from ..._time_zones import junos_written
 from ..._user_secrets import (
     classify_hash,
@@ -92,6 +92,7 @@ from ..._user_secrets import (
 from ..._usm_keys import (
     PLAINTEXT,
     classify_usm_key,
+    protocols_lacked,
     user_usm_is_migratable,
     user_usm_kind,
 )
@@ -1246,26 +1247,14 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 f"{_quote_if_needed(community)} targets {host.address}"
             )
         # SNMPv3 users — emit USM (auth / priv keys) lines then
-        # VACM (group binding).  Inverse mappings of
-        # _JUNOS_AUTH_MAP / _JUNOS_PRIV_MAP.  Empty auth / priv
-        # emit nothing for that half — noAuthNoPriv leaves just
-        # the VACM binding (expressible on Junos too).
-        _auth_to_junos = {
-            "md5": "authentication-md5",
-            "sha": "authentication-sha",
-            "sha224": "authentication-sha224",
-            "sha256": "authentication-sha256",
-            "sha384": "authentication-sha384",
-            "sha512": "authentication-sha512",
-        }
-        _priv_to_junos = {
-            "des": "privacy-des",
-            "3des": "privacy-3des",
-            "aes": "privacy-aes128",        # canonical "aes" → aes128
-            "aes128": "privacy-aes128",
-            "aes192": "privacy-aes192",
-            "aes256": "privacy-aes256",
-        }
+        # VACM (group binding), each protocol from :data:`_SNMPV3_AUTH`
+        # and :data:`_SNMPV3_PRIV`.  Empty auth / priv emit nothing for
+        # that half — noAuthNoPriv leaves just the VACM binding
+        # (expressible on Junos too).  A protocol Junos has not is a
+        # review line in place of the user: AES-192 was once written as
+        # a statement Junos does not have (``privacy-aes192``), and a
+        # protocol no table held would have left that half out, writing
+        # the user with no authentication or no privacy at all.
         for u in tree.snmp.v3_users:
             # ⚠️ ``authentication-key`` is the PROCESSED form -- the value
             # Junos stores for a key of its own.  Another agent's key written
@@ -1286,6 +1275,15 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     f"it; re-create this user and re-key it on the target"
                 )
                 continue
+            lacked = protocols_lacked(u, _SNMPV3_AUTH, _SNMPV3_PRIV)
+            if lacked:
+                out.append("# " + review_line(
+                    f"snmpv3 user {u.name}",
+                    f"Junos has no {' and no '.join(lacked)}, and a user "
+                    f"written with another would not match its manager; "
+                    f"re-create this user on the target",
+                ))
+                continue
             # The two keys land on two independent ``set`` lines, so each
             # picks its own leaf.
             auth_leaf = (
@@ -1302,16 +1300,16 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 ) == PLAINTEXT
                 else "privacy-key"
             )
-            if u.auth_protocol and u.auth_protocol in _auth_to_junos:
-                auth_cmd = _auth_to_junos[u.auth_protocol]
+            if u.auth_protocol:
+                auth_cmd = _SNMPV3_AUTH[u.auth_protocol.lower()]
                 out.append(
                     f"set snmp v3 usm local-engine user "
                     f"{_quote_if_needed(u.name)} {auth_cmd} "
                     f"{auth_leaf} "
                     f"{_quote_always(u.auth_passphrase)}"
                 )
-            if u.priv_protocol and u.priv_protocol in _priv_to_junos:
-                priv_cmd = _priv_to_junos[u.priv_protocol]
+            if u.priv_protocol:
+                priv_cmd = _SNMPV3_PRIV[u.priv_protocol.lower()]
                 out.append(
                     f"set snmp v3 usm local-engine user "
                     f"{_quote_if_needed(u.name)} {priv_cmd} "
@@ -2200,6 +2198,35 @@ def _quote_always(s: str) -> str:
     """
     escaped = s.replace("\\", "\\\\").replace('"', '\\"')
     return f'"{escaped}"'
+
+
+#: Each canonical SNMPv3 authentication protocol Junos has, as the
+#: statement under ``snmp v3 usm local-engine user <name>`` names it:
+#: ``authentication-md5``, ``authentication-sha`` (SHA-1) and, from
+#: 21.1R1, ``authentication-sha224`` to ``authentication-sha512``
+#: (Juniper, the ``junos-conf-snmp`` YANG module of 21.4R1 and of
+#: 24.2R1).  The inverse of the parser's ``_JUNOS_AUTH_MAP``.
+_SNMPV3_AUTH = {
+    "md5": "authentication-md5",
+    "sha": "authentication-sha",
+    "sha224": "authentication-sha224",
+    "sha256": "authentication-sha256",
+    "sha384": "authentication-sha384",
+    "sha512": "authentication-sha512",
+}
+
+#: Each canonical SNMPv3 privacy protocol Junos has: ``privacy-des``
+#: (deprecated in 24.2), ``privacy-3des``, ``privacy-aes128`` and, from
+#: 24.2R1 and on the platforms Juniper lists for it, ``privacy-aes256``
+#: (the same modules).  Neither module has an AES-192.  The parser still
+#: reads ``privacy-aes192``, which releases up to 0.8.1 wrote.
+_SNMPV3_PRIV = {
+    "des": "privacy-des",
+    "3des": "privacy-3des",
+    "aes": "privacy-aes128",        # canonical "aes" → aes128
+    "aes128": "privacy-aes128",
+    "aes256": "privacy-aes256",
+}
 
 
 def refuses_snmpv3_user(user, source_vendor: str) -> bool:
