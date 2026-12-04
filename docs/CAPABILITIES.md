@@ -1467,6 +1467,13 @@ and true of the same sentence — they are not in the output:
   are left out.  Write them on the target by hand, a VRF's routes in
   that VRF.  A `blackhole` route that names no gateway is the tree's
   route that discards, and is translated.
+* **`ip route: <n> route line(s) whose next hop is not read; not
+  translated`** (OS10) — a route whose next hop is in none of the
+  forms Dell gives (an address, `interface` and the interface's type
+  and number, or both, then a distance): `interface` with no number,
+  a bare word after an address, a null interface beside an address, a
+  word after the distance.  The route is left out whole rather than
+  read in part.  Write it on the target by hand.
 * **`router static: <n> route(s) whose next hop is in another VRF
   ...`** (IOS XR), **`ip route: <n> route(s) whose next hop is in
   another VRF ...`** (IOS-XE, NX-OS, EOS) and **`protocols static:

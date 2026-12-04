@@ -151,7 +151,9 @@ prohibit route(s) ...` for RouterOS routes of a VRF or that discard
 ...` (IOS-XE, NX-OS, EOS) for routes whose next hop is resolved in
 another VRF's table (the same), and `ip route: <n> route(s) whose
 next hop is learned from DHCP ...` (IOS-XE) for `ip route ... dhcp`
-(write the target's own form by hand), and `ip name-server: <n> server(s)
+(write the target's own form by hand), and `ip route: <n> route
+line(s) whose next hop is not read ...` (OS10) for a route whose next
+hop is in none of the forms Dell gives (the same), and `ip name-server: <n> server(s)
 reached in a VRF other than the global table ...` (and its `ntp
 server:`, `logging host:` and like rows on IOS-XE, EOS, NX-OS, IOS XR
 and Junos, `/ip dns:` and `/system ntp client:` on RouterOS, and

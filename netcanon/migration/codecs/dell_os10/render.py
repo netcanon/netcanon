@@ -98,6 +98,8 @@ exists in the ``cisco_nxos`` render for the same reason.
 
 from __future__ import annotations
 
+import re
+
 from ..._bonds import ACTIVE_BACKUP, active_backup_review
 from ..._one_value import left_out, one_value_tree, splits
 from ..._roles import own_role
@@ -927,6 +929,22 @@ def _render_interface(
     return block
 
 
+#: An OS10 interface name a route's next hop writes as its type and
+#: number apart: Dell's examples type ``interface vlan 12`` and
+#: ``interface ethernet 1/1/5``.  The types are OS10's own, in the lower
+#: case the switch prints; a name of another shape (another vendor's,
+#: left as it was) is written whole, and the parser reads it back whole.
+_ROUTE_INTERFACE_RE = re.compile(r"(ethernet|vlan|port-channel|loopback|mgmt)([0-9][0-9/:.]{0,30})")
+
+
+def _route_interface_words(name: str) -> str:
+    """The words of an ``ip route`` next hop that name interface *name*
+    after the keyword ``interface``: its type and number apart where
+    it is an OS10 name (:data:`_ROUTE_INTERFACE_RE`), else *name*."""
+    match = _ROUTE_INTERFACE_RE.fullmatch(name)
+    return f"{match.group(1)} {match.group(2)}" if match else name
+
+
 def _render_static_route(route) -> str:
     """Render one static route.
 
@@ -936,6 +954,13 @@ def _render_static_route(route) -> str:
     so an IPv6 management route falls back to ``ipv6 route vrf
     management``, which re-parses to the same canonical record.
 
+    The next hop is Dell's (SmartFabric OS10 User Guide, "Configure
+    static routing"): the address, then ``interface`` and the
+    interface's type and number apart, as Dell types them
+    (``10.1.1.2 interface vlan 12``; :func:`_route_interface_words`).
+    Up to 0.8.1 the interface was written with no keyword and before
+    the address (``vlan12 10.1.1.2``), a form Dell does not give.
+
     The route that discards (:attr:`CanonicalStaticRoute.discards`) is
     out of ``interface null 0``, Dell's null interface (SmartFabric
     OS10 User Guide, ``ip route``); up to 0.8.1 it was out of
@@ -943,22 +968,25 @@ def _render_static_route(route) -> str:
     one is documented, so one of the management VRF is written ``ip
     route vrf management``.
     """
-    if route.discards:
-        nexthop = "interface null 0"
-    else:
-        nexthop = route.gateway or route.interface
-    if route.interface and route.gateway:
-        # Two-token next-hop: OS10 spells it `<interface> <gateway>`.
-        nexthop = f"{route.interface} {route.gateway}"
-
     is_v6 = ":" in (route.destination or "")
     if route.vrf == "management" and not is_v6 and not route.discards:
         # The `management route` grammar carries no administrative
         # distance.  A same-vendor tree can never have one here (OS10
         # emits none, so the parser reads none), and inventing syntax to
         # carry a cross-vendor metric would emit config the device
-        # rejects.
+        # rejects.  Its next hop is written as it was up to 0.8.1.
+        nexthop = route.gateway or route.interface
+        if route.interface and route.gateway:
+            nexthop = f"{route.interface} {route.gateway}"
         return f"management route {route.destination} {nexthop}"
+
+    if route.discards:
+        nexthop = "interface null 0"
+    else:
+        words = [route.gateway] if route.gateway else []
+        if route.interface:
+            words.append(f"interface {_route_interface_words(route.interface)}")
+        nexthop = " ".join(words)
 
     keyword = "ipv6 route" if is_v6 else "ip route"
     vrf = f" vrf {route.vrf}" if route.vrf else ""

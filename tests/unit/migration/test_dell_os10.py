@@ -521,11 +521,13 @@ class TestStaticRoutes:
     def test_space_separated_interface_next_hop(self, codec):
         """`ip route 10.1.1.0/24 ethernet 1/1/1` — a fixed `(\\S+)`
         next-hop capture fails to match this outright and drops the route
-        silently."""
+        silently.  The type and its number are one name, the one the
+        header `interface ethernet 1/1/1` makes; up to 0.8.1 the name
+        kept the space."""
         intent = codec.parse("ip route 10.1.1.0/24 ethernet 1/1/1\n")
         route = intent.static_routes[0]
         assert route.gateway == ""
-        assert route.interface == "ethernet 1/1/1"
+        assert route.interface == "ethernet1/1/1"
 
     def test_administrative_distance_becomes_metric(self, codec):
         intent = codec.parse("ip route 10.2.0.0/16 10.0.0.2 200\n")
@@ -1434,15 +1436,24 @@ class TestUndeclaredPathsGenuinelyRoundTrip:
         assert second.interfaces[0].ipv6_addresses[0].scope == "link-local"
 
     def test_static_route_gateway_interface_and_metric_survive(self, codec):
-        first = codec.parse("ip route 10.0.0.0/8 ethernet 1/1/1 10.9.9.9 200\n")
-        route = first.static_routes[0]
-        assert (route.gateway, route.interface, route.metric) == (
-            "10.9.9.9", "ethernet 1/1/1", 200,
-        )
-        back = codec.parse(codec.render(first)).static_routes[0]
-        assert (back.gateway, back.interface, back.metric) == (
-            "10.9.9.9", "ethernet 1/1/1", 200,
-        )
+        """Read from Dell's form, the address first, and from the form
+        this codec wrote up to 0.8.1, the interface first; written in
+        Dell's form, and read back the same."""
+        for line in (
+            "ip route 10.0.0.0/8 10.9.9.9 interface ethernet 1/1/1 200\n",
+            "ip route 10.0.0.0/8 ethernet 1/1/1 10.9.9.9 200\n",
+        ):
+            first = codec.parse(line)
+            route = first.static_routes[0]
+            assert (route.gateway, route.interface, route.metric) == (
+                "10.9.9.9", "ethernet1/1/1", 200,
+            )
+            out = codec.render(first)
+            assert "ip route 10.0.0.0/8 10.9.9.9 interface ethernet 1/1/1 200" in out.splitlines()
+            back = codec.parse(out).static_routes[0]
+            assert (back.gateway, back.interface, back.metric) == (
+                "10.9.9.9", "ethernet1/1/1", 200,
+            )
 
     def test_a_route_that_discards_survives_beside_a_next_hop(self, codec):
         """``interface null 0`` is the route that discards, at its own

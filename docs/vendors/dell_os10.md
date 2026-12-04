@@ -54,7 +54,19 @@ mis-parse it into a plausible-looking wrong answer.
   RouterOS, `nullroute` on AOS-CX, `set blackhole enable` on
   FortiOS, `discard` on Junos).  ⚠️ Up to 0.8.1 a route to `Null0`
   from another vendor was written `ip route <destination> Null0`, a
-  form no OS10 guide gives, in a job that said `completed`.
+  form no OS10 guide gives, in a job that said `completed`.  A route
+  out of an interface is written as Dell types it (OS10 User Guide,
+  "Configure static routing"): the address if there is one, then
+  `interface` and the interface's type and number apart
+  (`<address> interface vlan 12`), then the distance.  It is read in
+  that form, joined (`interface vlan12`) and in the form this codec
+  wrote up to 0.8.1 (`vlan12 <address>`, no keyword); a next hop the
+  parser does not read is left out and counted in a row.  ⚠️ Up to
+  0.8.1 the parser kept the keyword in the interface's name and took
+  the type's number for the distance (`interface vlan 12` was a route
+  out of `interface vlan` at distance 12).  Dell's examples route out
+  of VLAN and Ethernet interfaces; a route out of a loopback is
+  written the same way, and whether OS10 takes it is not established.
 - VRFs — name (`ip vrf <name>`)
 - The management plane, in its bare forms: `ip domain-name <name>`,
   `ip name-server <ip> [<ip> …]`, `ntp server <host>` and `logging

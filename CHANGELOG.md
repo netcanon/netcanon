@@ -99,6 +99,33 @@ timestamp if your timezone matters for an audit.
   open: the translator still warns that it left `Null0` as it was,
   though only the four targets that print `Null0` write it.
 
+- **An OS10 route out of an interface is read as Dell writes it, and
+  written so.**  Dell gives the next hop of `ip route` as an address,
+  `interface` and the interface's type and number, or both, the
+  address first, then the route's preference (OS10 User Guide,
+  "Configure static routing").  Up to 0.8.1 the parser kept the
+  keyword in the route's interface and took the type's number for the
+  distance: `ip route <prefix> interface vlan 12` was a route out of
+  an interface called `interface vlan` at distance 12, and with an
+  address before the keyword the address was in the name as well and
+  the route had no gateway.  No target has such a name, and a name a
+  route only refers to holds no job, so onto every target the job
+  could say `completed` with the route out of a name the device does
+  not have.  The parser now reads the type and its number as the one
+  name the header `interface vlan 12` makes (`vlan12`), then the
+  distance; a next hop it does not read (the keyword with no number,
+  a bare word after an address, a word after the distance) is left
+  out whole and counted in a row.  The renderer wrote the interface
+  with no keyword and before the address (`vlan12 <address>`), a form
+  Dell does not give; it now writes Dell's (`<address> interface vlan
+  12`), and the parser still reads the old one.  Dell's examples
+  route out of VLAN and Ethernet interfaces; a route out of a
+  loopback is written the same way, and whether OS10 takes it is not
+  established.  Guarded by
+  `tests/unit/migration/test_a_word_is_not_a_name.py`, which sends
+  such routes onto every public codec and reads each output with the
+  target's own parser.
+
 - **A trap host sent SNMPv3 notifications names its user, and goes
   where the user goes.**  EOS, IOS-XE CLI, NX-OS and OS10 write such
   a host `snmp-server host <address> [traps] version 3 {noauth | auth

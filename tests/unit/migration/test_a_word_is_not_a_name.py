@@ -35,6 +35,10 @@ would take as meant:
 * AOS-CX ``ip route 198.51.100.0/24 loopback 77`` -- the form its own
   renderer writes for a route out a loopback -- was a route out an
   interface called ``loopback`` at distance 77 (section 3).
+* OS10 ``ip route 198.51.100.0/24 interface vlan 12`` -- Dell's form
+  -- was a route out an interface called ``interface vlan`` at
+  distance 12, and with an address before the keyword the address was
+  in the name too (section 3).
 
 Each is read here from the OUTPUT, not from the tree alone: a small
 config goes through the plan path the API uses
@@ -642,7 +646,7 @@ class TestAKeywordWhereATypeWouldBe:
 
 # ---------------------------------------------------------------------------
 # 3. IOS-XE static routes: a spaced interface, and the keyword dhcp;
-#    and AOS-CX static routes out a spaced interface
+#    and AOS-CX and OS10 static routes out a spaced interface
 # ---------------------------------------------------------------------------
 
 _ROUTES = "real/cisco_iosxe/batfish_cisco_ip_route.txt"
@@ -945,6 +949,248 @@ class TestAnAosCxRouteOutASpacedInterface:
             ("192.0.2.0/24", "10.1.0.2", "GigabitEthernet1/0/1", 45),
             ("198.51.100.0/24", "", "loopback77", 123),
         ]
+
+
+#: OS10 writes a route's next hop as an address, ``interface`` and the
+#: interface's type and number apart, or both, the address first, then
+#: the route's preference (Dell, SmartFabric OS10 User Guide, "Configure
+#: static routing").  Written out here, not taken from the codec.
+_OS10_ROUTES = """hostname os1
+interface vlan 12
+ no shutdown
+ ip address 10.1.0.1/24
+!
+interface ethernet1/1/5
+ no shutdown
+ no switchport
+ ip address 10.2.0.1/24
+!
+ip route 198.51.100.0/24 interface vlan 12 123
+ip route 192.0.2.0/24 10.2.0.2 interface ethernet 1/1/5 45
+ip route 203.0.113.0/24 10.1.0.2
+ipv6 route 2001:db8:9::/48 interface vlan 12 7
+"""
+
+#: What the source holds: each route out the interface its line names.
+_OS10_ROUTES_HELD = [
+    ("198.51.100.0/24", "vlan12", "", 123),
+    ("192.0.2.0/24", "ethernet1/1/5", "10.2.0.2", 45),
+    ("203.0.113.0/24", "", "10.1.0.2", 0),
+    ("2001:db8:9::/48", "vlan12", "", 7),
+]
+
+#: Targets whose output, read back, has no route out of the VLAN
+#: interface: it has no name for ``vlan12``, or its codec writes or
+#: reads no such route.  Each job is ``partial``, and the check says so.
+_NO_ROUTE_OUT_THE_VLAN = {
+    "cisco_iosxe",      # the NETCONF codec renders no static route
+    "cisco_iosxr",      # no name for the VLAN interface: dropped, and listed
+    "juniper_junos",    # writes no route whose next hop is an interface alone
+    "opnsense",         # renders no static route
+    "vyos",             # no name for the VLAN interface: dropped, and listed
+}
+
+#: The row for a route line whose next hop the OS10 parser does not
+#: read, written out here.
+_OS10_ROUTE_NOT_READ = "ip route: {count} route line(s) whose next hop is not read; not translated"
+
+
+def _os10_route_words(line: str) -> list[tuple]:
+    """(interface, gateway, distance, VRF) of the route of one OS10
+    route line."""
+    tree = get_codec("dell_os10").parse(line + "\n")
+    assert tree.dropped_tier3_sections == []
+    return [(route.interface, route.gateway, route.metric, route.vrf) for route in tree.static_routes]
+
+
+def _check_the_os10_routes() -> None:
+    """The source's routes are held as their lines name them, and onto
+    every public codec each route that is written goes out the name the
+    job says its interface became, at its distance, with its gateway; a
+    job whose output has a route the source holds missing is not
+    ``completed``; and read back, no target has a route out of a name
+    that holds a space, the word ``interface`` or an address."""
+    tree = get_codec("dell_os10").parse(_OS10_ROUTES)
+    held = [(r.destination, r.interface, r.gateway, r.metric) for r in tree.static_routes]
+    assert held == _OS10_ROUTES_HELD
+    assert {name for _, name, _, _ in held if name} <= {iface.name for iface in tree.interfaces}
+    no_route = set()
+    for target in PUBLIC:
+        job = _job("dell_os10", _OS10_ROUTES, target)
+        back = get_codec(target).parse(job.rendered)
+        routes = {route.destination: route for route in back.static_routes}
+        if "198.51.100.0/24" not in routes:
+            no_route.add(target)
+        for destination, interface, gateway, metric in _OS10_ROUTES_HELD:
+            route = routes.get(destination)
+            if route is None:
+                assert job.status != MigrationJobStatus.completed, (target, destination)
+                continue
+            assert "interface" not in route.interface.lower().split(), (target, destination)
+            assert not re.search(r"\d+\.\d+\.\d+\.\d+", route.interface), (target, destination)
+            if route.interface:
+                expected = job.port_renames.get(interface, interface)
+                if not get_codec(target).port_names_case_sensitive:
+                    # One name on a platform that does not count case:
+                    # AOS-S writes ``vlan 12`` and reads ``Vlan12``.
+                    expected, got = expected.lower(), route.interface.lower()
+                else:
+                    got = route.interface
+                assert got == expected, (target, destination)
+            assert (route.gateway, route.metric) == (gateway, metric), (target, destination)
+    assert no_route == _NO_ROUTE_OUT_THE_VLAN
+
+
+def _split_nexthop_as_in_0_8_1(rest: str) -> tuple[str, str, int]:
+    """The OS10 next-hop reader of 0.8.1, written out: a trailing
+    number is the distance, an address last is the gateway, and every
+    other word is the interface's name."""
+    tokens = rest.split()
+    metric = 0
+    if len(tokens) > 1 and tokens[-1].isdigit():
+        metric = int(tokens[-1])
+        tokens = tokens[:-1]
+
+    def is_address(token: str) -> bool:
+        try:
+            ipaddress.ip_address(token)
+        except ValueError:
+            return False
+        return True
+
+    if len(tokens) == 1:
+        return (tokens[0], "", metric) if is_address(tokens[0]) else ("", tokens[0], metric)
+    if is_address(tokens[-1]):
+        return tokens[-1], " ".join(tokens[:-1]), metric
+    return "", " ".join(tokens), metric
+
+
+class TestAnOs10RouteOutAnInterface:
+    """Up to 0.8.1 the OS10 parser kept the keyword ``interface`` in a
+    route's interface and took the type's number for the distance:
+    ``interface vlan 10`` was a route out of ``interface vlan`` at
+    distance 10, and ``10.1.1.2 interface vlan 12`` -- Dell's own form
+    -- one out of ``10.1.1.2 interface vlan`` with no gateway.  The
+    renderer wrote the interface with no keyword and before the
+    address, a form Dell does not give."""
+
+    @pytest.mark.parametrize(
+        ("line", "read"),
+        [
+            ("ip route 198.51.100.0/24 interface vlan 12", ("vlan12", "", 0, "")),
+            ("ip route 198.51.100.0/24 interface vlan 12 123", ("vlan12", "", 123, "")),
+            ("ip route 198.51.100.0/24 interface Vlan 12 123", ("vlan12", "", 123, "")),
+            ("ip route 198.51.100.0/24 interface vlan12 5", ("vlan12", "", 5, "")),
+            ("ip route 198.51.100.0/24 interface ethernet 1/1/5", ("ethernet1/1/5", "", 0, "")),
+            ("ip route 198.51.100.0/24 interface port-channel 10 20", ("port-channel10", "", 20, "")),
+            ("ip route 198.51.100.0/24 10.1.1.2 interface vlan 12", ("vlan12", "10.1.1.2", 0, "")),
+            ("ip route vrf red 198.51.100.0/24 10.1.1.2 interface vlan 12 45", ("vlan12", "10.1.1.2", 45, "red")),
+            ("ip route 198.51.100.0 255.255.255.0 10.1.1.2 interface vlan 12", ("vlan12", "10.1.1.2", 0, "")),
+            ("ipv6 route 2001:db8::/32 2001:db8::1 interface vlan 12 30", ("vlan12", "2001:db8::1", 30, "")),
+            ("ip route 198.51.100.0/24 10.1.1.2 200", ("", "10.1.1.2", 200, "")),
+            # The forms this codec wrote up to 0.8.1: no keyword, the
+            # interface before the address.
+            ("ip route 198.51.100.0/24 ethernet 1/1/5", ("ethernet1/1/5", "", 0, "")),
+            ("ip route 198.51.100.0/24 ethernet1/1/5 10.1.1.2 45", ("ethernet1/1/5", "10.1.1.2", 45, "")),
+            ("ip route 198.51.100.0/24 vlan12 7", ("vlan12", "", 7, "")),
+        ],
+    )
+    def test_the_type_and_its_number_are_one_name(self, line: str, read: tuple) -> None:
+        assert _os10_route_words(line) == [read]
+
+    @pytest.mark.parametrize(
+        "line",
+        [
+            "ip route 198.51.100.0/24 interface vlan",
+            "ip route 198.51.100.0/24 interface",
+            "ip route 198.51.100.0/24 interface vlan 12 123 tag 5",
+            "ip route 198.51.100.0/24 10.1.1.2 interface null 0",
+            "ip route 198.51.100.0/24 200",
+            "ip route 198.51.100.0/24 10.1.1.2 99999999999",
+            "ip route 198.51.100.0/24 10.1.1.2 vlan12",
+        ],
+    )
+    def test_a_next_hop_not_read_is_left_out_and_said(self, line: str) -> None:
+        """No address and no interface, the keyword with no number, a
+        null interface beside an address, a distance of more digits than
+        a distance has, a bare word after an address, or a word after
+        the distance: the route is left out whole and a row counts it
+        (the same line twice is one route), where up to 0.8.1 its words
+        were an interface's name.  The row reaches a job onto another
+        codec, and no route to the destination is in its output."""
+        tree = get_codec("dell_os10").parse(f"{line}\n{line}\nip route 203.0.113.0/24 10.1.0.2\n")
+        assert [r.destination for r in tree.static_routes] == ["203.0.113.0/24"]
+        assert tree.dropped_tier3_sections == [_OS10_ROUTE_NOT_READ.format(count=1)]
+        job = _job("dell_os10", f"hostname os1\n{line}\nip route 203.0.113.0/24 10.1.0.2\n", "cisco_nxos")
+        assert _OS10_ROUTE_NOT_READ.format(count=1) in job.dropped_tier3_sections
+        assert _lines_with(job.rendered, "198.51.100.0/24") == []
+
+    @pytest.mark.parametrize(
+        ("header", "next_hop"),
+        [
+            ("vlan 12", "interface vlan 12"),
+            ("vlan12", "10.1.0.2 interface vlan 12"),
+            ("Vlan 12", "interface vlan12"),
+            ("ethernet1/1/5", "interface ethernet 1/1/5"),
+            ("ethernet 1/1/5", "10.1.0.2 interface ethernet1/1/5"),
+            ("port-channel10", "interface port-channel 10"),
+        ],
+    )
+    def test_the_route_is_out_an_interface_of_the_tree(self, header: str, next_hop: str) -> None:
+        """A route is out the name its interface's own header makes,
+        written apart or joined: in the tree a parse makes, the route
+        and the interface are one name."""
+        tree = get_codec("dell_os10").parse(
+            f"interface {header}\n no shutdown\n ip address 10.1.0.1/24\n!\n"
+            f"ip route 198.51.100.0/24 {next_hop} 5\n",
+        )
+        (route,) = tree.static_routes
+        assert route.interface in [iface.name for iface in tree.interfaces]
+
+    def test_every_target_writes_the_route_out_the_interface(self) -> None:
+        _check_the_os10_routes()
+
+    def test_its_own_output_is_dells_form(self) -> None:
+        """Parsed and rendered here, not through the cached plan, so
+        that the check below can run it with the old reading."""
+        codec = get_codec("dell_os10")
+        own = codec.render(codec.parse(_OS10_ROUTES)).splitlines()
+        assert "ip route 198.51.100.0/24 interface vlan 12 123" in own
+        assert "ip route 192.0.2.0/24 10.2.0.2 interface ethernet 1/1/5 45" in own
+        assert "ipv6 route 2001:db8:9::/48 interface vlan 12 7" in own
+        back = get_codec("dell_os10").parse("\n".join(own))
+        assert [(r.destination, r.interface, r.gateway, r.metric) for r in back.static_routes] == _OS10_ROUTES_HELD
+
+    def test_a_route_out_another_vendors_interface(self) -> None:
+        """Onto OS10 a route out of the name the job gives an IOS-XE
+        port is written in Dell's form and read back out of that name;
+        a name of another shape, left as it was, is written whole after
+        the keyword and read back whole."""
+        out = _job("cisco_iosxe_cli", _XE_ROUTES, "dell_os10")
+        lines = out.rendered.splitlines()
+        port = out.port_renames["GigabitEthernet1/0/1"]
+        assert re.fullmatch(r"ethernet\d+/\d+/\d+", port)
+        type_word, number = re.fullmatch(r"(ethernet)(\S+)", port).groups()
+        assert f"ip route 192.0.2.0/24 10.1.0.2 interface {type_word} {number} 45" in lines
+        tree = CanonicalIntent(source_vendor="cisco_iosxe_cli")
+        tree.static_routes = get_codec("cisco_iosxe_cli").parse(
+            "hostname r1\n!\nip route 10.9.0.0 255.255.0.0 Tunnel5 10.0.0.2 20\n!\nend\n",
+        ).static_routes
+        written = get_codec("dell_os10").render(tree)
+        assert "ip route 10.9.0.0/16 10.0.0.2 interface Tunnel5 20" in written.splitlines()
+        (back,) = get_codec("dell_os10").parse(written).static_routes
+        assert (back.interface, back.gateway, back.metric) == ("Tunnel5", "10.0.0.2", 20)
+
+    def test_the_checks_fail_with_the_reading_of_0_8_1(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """With the 0.8.1 reading put back, the OS10 source loses its
+        routes' names, its gateway and its distances."""
+        from netcanon.migration.codecs.dell_os10 import parse as os10_parse
+
+        monkeypatch.setattr(os10_parse, "_split_nexthop", _split_nexthop_as_in_0_8_1)
+        with pytest.raises(AssertionError):
+            _check_the_os10_routes()
+        with pytest.raises(AssertionError):
+            self.test_its_own_output_is_dells_form()
 
 
 def _dhcp_row(family: str, count: int) -> str:

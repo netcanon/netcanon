@@ -163,6 +163,7 @@ from ...canonical.intent import (
     CanonicalStaticRoute,
     CanonicalVlan,
     CanonicalVRRPGroup,
+    is_discard_hop,
 )
 from ...limits import charge, distinct, ticked
 from .._helpers import (
@@ -322,8 +323,8 @@ _OS10_LAG_MODE_MAP = {"active": "active", "passive": "passive", "on": "static"}
 
 #: ``ip route [vrf <name>] <dest>{/<len>|<mask>} <next-hop...> [<distance>]``.
 #: The next-hop tail is captured whole and tokenised by
-#: :func:`_split_nexthop` because OS10 accepts a SPACE-separated interface
-#: next-hop (``ip route 10.1.1.0/24 ethernet 1/1/1``) that a fixed
+#: :func:`_split_nexthop` because OS10's next hop is several words
+#: (``ip route 10.1.1.0/24 10.1.1.2 interface vlan 12``) that a fixed
 #: ``(\S+)`` group would silently fail to match, dropping the route.
 #:
 #: The tail is ``\S(?:.*\S)?`` -- from its first character that is not
@@ -364,6 +365,16 @@ _MGMT_ROUTE_RE = re.compile(
 #: The VRF a ``management route`` installs into.  OS10's own name for the
 #: out-of-band table; see the module docstring.
 _MANAGEMENT_VRF = "management"
+
+#: A route's distance, in the digits ``int`` is sure to take: Dell's
+#: range is 1 to 255, and a longer run (or a digit of another script)
+#: is no distance of the switch's.
+_ROUTE_DISTANCE_RE = re.compile(r"[0-9]{1,10}")
+
+#: The row for the route lines :func:`_parse_static_routes` leaves out,
+#: counted, never a destination, a VRF or a line.  Each is in force on
+#: the switch, so the row is a section, not a statement left out.
+_ROUTES_NOT_READ_ROW = "ip route: {count} route line(s) whose next hop is not read; not translated"
 
 # ---------------------------------------------------------------------------
 # Local users + SNMP (Phase 3a)
@@ -502,8 +513,18 @@ def _iface_name(m: re.Match[str]) -> str:
     ``interface Port-Channel 10`` is the LAG that ``channel-group 10``
     makes, ``port-channel10``.
     """
-    name = spaced_port_name(m.group(1), m.group(2))
-    if m.group(2) is not None:
+    return _interface_name(m.group(1), m.group(2))
+
+
+def _interface_name(first: str, second: str | None) -> str:
+    """The interface that *first* (and *second*, a number written
+    apart from its type) names, as :func:`_iface_name` reads a header:
+    the one rule for a header and for a route's next hop, so that a
+    route and the interface it goes out of are one name in the tree.
+    A name with a *second* word is in lower case, as the switch prints
+    it."""
+    name = spaced_port_name(first, second)
+    if second is not None:
         name = name.lower()
     svi = _SVI_SPLIT_RE.match(name)
     if svi:
@@ -1264,7 +1285,8 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.source_version = _extract_version(raw)
     intent.routing_instances = _parse_routing_instances(raw)
     intent.interfaces = _parse_interfaces(raw)
-    intent.static_routes = _parse_static_routes(raw)
+    intent.static_routes, route_rows = _parse_static_routes(raw)
+    intent.dropped_tier3_sections.extend(route_rows)
     intent.lags = _parse_lags(raw)
     intent.local_users = _parse_local_users(raw)
     intent.snmp, community_rows = _parse_snmp(raw)
@@ -1747,60 +1769,93 @@ def _parse_lags(raw: str) -> list[CanonicalLAG]:
     return lags
 
 
-def _split_nexthop(rest: str) -> tuple[str, str, int]:
+def _is_address(word: str) -> bool:
+    """Whether *word* is an IPv4 or an IPv6 address."""
+    try:
+        ipaddress.ip_address(word)
+    except ValueError:
+        return False
+    return True
+
+
+def _split_nexthop(rest: str) -> tuple[str, str, int] | None:
     """Split a static route's next-hop tail into ``(gateway, interface, metric)``.
 
-    OS10 accepts several shapes after the destination::
+    Dell gives the next hop of ``ip route`` (SmartFabric OS10 User
+    Guide, "Configure static routing") as an address, ``interface``
+    and an interface's type and number, or both, the address first,
+    then the route's preference (1 to 255)::
 
-        10.1.1.1                  → gateway
-        ethernet1/1/1             → egress interface
-        ethernet 1/1/1            → egress interface, SPACE-separated
-        ethernet 1/1/1 10.1.1.1   → interface + gateway
-        10.1.1.1 200              → gateway + administrative distance
-        interface null 0          → the route that discards
+        10.1.1.2                          → gateway
+        10.1.1.2 200                      → gateway + distance
+        interface vlan 12                 → interface vlan12
+        interface ethernet 1/1/5 200      → interface ethernet1/1/5 + distance
+        10.1.1.2 interface vlan 12        → gateway + interface vlan12
+        interface null 0                  → the route that discards
 
-    The last is Dell's form for a route that drops what it matches
-    (:data:`_DISCARD_NEXT_HOP_RE`), read as the tree's route out of
-    :data:`~netcanon.migration.canonical.intent.DISCARD_HOP`; up to
-    0.8.1 its ``0`` was taken for a distance and the route was out of
-    an interface called ``interface null``.
+    The type and its number written apart are one name, the one the
+    header ``interface vlan 12`` makes (:func:`_interface_name`), so
+    that the route goes out an interface of the tree; joined
+    (``interface vlan12``) they are the same name.  Up to 0.8.1 the
+    keyword was kept in the name and the type's number taken for the
+    distance: ``interface vlan 10`` was a route out of ``interface
+    vlan`` at distance 10, and with an address before it the address
+    was in the name too.
 
-    A fixed ``(\\S+)`` capture would fail to match the space-separated
-    interface form outright, silently dropping the route — hence the
-    tail is captured whole and tokenised here.  A trailing all-digits
-    token is the administrative distance, but only when something else
-    precedes it (so a bare numeric next-hop can never be eaten as a
-    metric).
+    The forms this module's renderer wrote up to 0.8.1 are read as
+    well: an interface with no keyword (``ethernet1/1/1``, ``ethernet
+    1/1/1``) and an interface before its address (``ethernet1/1/1
+    10.1.1.1``).  So is ``management route``'s own next hop, a word
+    (``managementethernet``) with no keyword.
+
+    ``interface null 0`` is Dell's form for a route that drops what it
+    matches (:data:`_DISCARD_NEXT_HOP_RE`), read as the tree's route
+    out of :data:`~netcanon.migration.canonical.intent.DISCARD_HOP`.
+
+    Returns:
+        The next hop, or ``None`` for a tail that is no next hop the
+        parser reads: no address and no interface, an ``interface``
+        keyword with no number after it, a null interface beside an
+        address, a distance that is no number of the switch's, or a
+        word after the distance.  Such a route is left out and counted
+        in a row (:func:`_parse_static_routes`), never read in part.
     """
     null = _DISCARD_NEXT_HOP_RE.fullmatch(rest)
     if null:
         distance = null.group("distance")
         return "", DISCARD_HOP, int(distance) if distance else 0
-    tokens = rest.split()
+    words = rest.split()
+    gateway = ""
+    if words and _is_address(words[0]):
+        gateway = words.pop(0)
+    keyword = bool(words) and words[0].lower() == "interface"
+    if keyword:
+        words.pop(0)
+    interface = ""
+    # After an address, an interface is named only by the keyword:
+    # neither Dell's form nor this codec's old one writes a bare name
+    # there.
+    if words and (keyword or not gateway) and not _ROUTE_DISTANCE_RE.fullmatch(words[0]):
+        first = words.pop(0)
+        second = words[0] if words else None
+        if second is not None and spaced_port_name(first, second) != first:
+            words.pop(0)
+        else:
+            second = None
+        interface = _interface_name(first, second)
+    if keyword and not any(c.isdigit() for c in interface):
+        return None
+    if interface and not gateway and words and _is_address(words[0]):
+        gateway = words.pop(0)
     metric = 0
-    if len(tokens) > 1 and tokens[-1].isdigit():
-        metric = int(tokens[-1])
-        tokens = tokens[:-1]
-
-    def _is_ip(token: str) -> bool:
-        try:
-            ipaddress.ip_address(token)
-        except ValueError:
-            return False
-        return True
-
-    if not tokens:
-        return "", "", metric
-    if len(tokens) == 1:
-        return (tokens[0], "", metric) if _is_ip(tokens[0]) else ("", tokens[0], metric)
-    if _is_ip(tokens[-1]):
-        # ``<interface...> <gateway>`` — the interface name may itself be
-        # space-separated, so rejoin everything before the gateway.
-        return tokens[-1], " ".join(tokens[:-1]), metric
-    return "", " ".join(tokens), metric
+    if words and _ROUTE_DISTANCE_RE.fullmatch(words[0]):
+        metric = int(words.pop(0))
+    if words or not (gateway or interface) or (gateway and is_discard_hop(interface)):
+        return None
+    return gateway, interface, metric
 
 
-def _parse_static_routes(raw: str) -> list[CanonicalStaticRoute]:
+def _parse_static_routes(raw: str) -> tuple[list[CanonicalStaticRoute], list[str]]:
     """Extract ``ip route`` / ``ipv6 route`` / ``management route`` lines.
 
     ``management route`` is harvested with ``vrf="management"`` rather
@@ -1809,50 +1864,48 @@ def _parse_static_routes(raw: str) -> list[CanonicalStaticRoute]:
     the OS10 manual documents (10.5.2 User Guide L15622); no capture in
     the corpus exercises the dotted-mask form, so it is covered by a
     synthetic unit test instead.
+
+    Returns:
+        The routes, and the row for the route lines whose next hop
+        :func:`_split_nexthop` does not read (:data:`_ROUTES_NOT_READ_ROW`;
+        none where every line is read).  Such a line is left out whole:
+        read in part, its words were an interface's name.
     """
     routes: list[CanonicalStaticRoute] = []
+    not_read: set[str] = set()
     for line in ticked(raw.splitlines()):
         m6 = _IPV6_ROUTE_RE.match(line)
+        mm = None if m6 else _MGMT_ROUTE_RE.match(line)
+        m4 = None if m6 or mm else _IP_ROUTE_RE.match(line)
         if m6:
-            gateway, iface, metric = _split_nexthop(m6.group("rest"))
-            routes.append(CanonicalStaticRoute(
-                destination=m6.group("dest"),
-                gateway=gateway,
-                interface=iface,
-                metric=metric,
-                vrf=m6.group("vrf") or "",
-            ))
+            destination, vrf, rest = m6.group("dest"), m6.group("vrf") or "", m6.group("rest")
+        elif mm:
+            destination = f"{mm.group('dest')}/{mm.group('plen')}"
+            vrf, rest = _MANAGEMENT_VRF, mm.group("rest")
+        elif m4:
+            plen = m4.group("plen")
+            if plen is None:
+                # Legacy dotted-mask form.  A malformed / non-contiguous mask
+                # raises ParseError naming this codec (shared helper).
+                plen = _mask_to_prefix(m4.group("mask"), vendor=_VENDOR)
+            destination = f"{m4.group('dest')}/{int(plen)}"
+            vrf, rest = m4.group("vrf") or "", m4.group("rest")
+        else:
             continue
-
-        mm = _MGMT_ROUTE_RE.match(line)
-        if mm:
-            gateway, iface, metric = _split_nexthop(mm.group("rest"))
-            routes.append(CanonicalStaticRoute(
-                destination=f"{mm.group('dest')}/{mm.group('plen')}",
-                gateway=gateway,
-                interface=iface,
-                metric=metric,
-                vrf=_MANAGEMENT_VRF,
-            ))
+        next_hop = _split_nexthop(rest)
+        if next_hop is None:
+            not_read.add(line.strip())
             continue
-
-        m4 = _IP_ROUTE_RE.match(line)
-        if not m4:
-            continue
-        plen = m4.group("plen")
-        if plen is None:
-            # Legacy dotted-mask form.  A malformed / non-contiguous mask
-            # raises ParseError naming this codec (shared helper).
-            plen = _mask_to_prefix(m4.group("mask"), vendor=_VENDOR)
-        gateway, iface, metric = _split_nexthop(m4.group("rest"))
+        gateway, iface, metric = next_hop
         routes.append(CanonicalStaticRoute(
-            destination=f"{m4.group('dest')}/{int(plen)}",
+            destination=destination,
             gateway=gateway,
             interface=iface,
             metric=metric,
-            vrf=m4.group("vrf") or "",
+            vrf=vrf,
         ))
-    return routes
+    rows = [_ROUTES_NOT_READ_ROW.format(count=len(not_read))] if not_read else []
+    return routes, rows
 
 
 def _parse_local_users(raw: str) -> list[CanonicalLocalUser]:
