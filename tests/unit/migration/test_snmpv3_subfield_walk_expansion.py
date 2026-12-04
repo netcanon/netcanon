@@ -34,7 +34,9 @@ _EXPECTED: dict[str, dict[str, str]] = {
     "/snmp/v3-user/auth-protocol": {
         # dell_os10 offers only `auth md5` / `auth sha`, so every SHA-2
         # variant collapses to `sha` on render — a crypto downgrade.
-        "aruba_aoscx": "lossy", "aruba_aoss": "lossy", "dell_os10": "lossy",
+        # aruba_aoscx has every canonical one (sha224 to sha512 since
+        # 10.13), each written as the switch names it.
+        "aruba_aoss": "lossy", "dell_os10": "lossy",
         "mikrotik_routeros": "lossy", "vyos": "lossy",
         "cisco_iosxe": "unsupported", "cisco_iosxr": "unsupported",
         "opnsense": "unsupported",

@@ -422,18 +422,17 @@ per_field_expectation:
     disposition: lossy
     reason: >
       Drifts on all 11 cells that populate SNMP — the Phase-1 dict diff names
-      `v3_users` as the only value-drift key on every one of them.  The USM
-      user RECORD survives with its name and auth protocol, which is why this
-      is lossy and not unsupported; what degrades is the credential material.
-      Measured, per cell: the VACM `group` binding is blanked wherever the
-      source had one, the per-user `engine_id` is blanked on all 4 cells that
-      carry one, the privacy passphrase is dropped on 7 cells, and `aes128`
-      normalises to `aes`.  aruba_aoscx declares six `/snmp/v3-user/*` child
-      paths lossy for exactly these reasons, including two it calls
-      cryptographic DOWNGRADES: auth stronger than SHA-1 and privacy stronger
-      than AES-128 are silently reduced on render.  Treat every migrated v3
-      user as unusable: re-create the users on the target and re-localize
-      credentials on the NMS.  No passphrase, engine ID or ciphertext value is
+      `v3_users` as the only value-drift key on every one of them.  For all
+      but one user the drift is the whole record: 11 of the 12 users carry a
+      key NX-OS localised to its own engine ID, which is bound to that
+      device, so aruba_aoscx writes each as a `review:` comment line in place
+      of the user (the shared USM key gate).  The one user written keeps its
+      name and its auth protocol (`md5`, no privacy) and loses its VACM
+      `group` binding.  Recorded `lossy` and not `unsupported` because AOS-CX
+      models v3 users and writes the one whose key it can use.  aruba_aoscx
+      declares five `/snmp/v3-user/*` child paths lossy, among them
+      `/priv-protocol` because it has no 3DES.  Re-create the users on the
+      target and re-localize credentials on the NMS.  No passphrase, engine ID or ciphertext value is
       reproduced in this file — only counts and shapes.
     references: [nxos-aoscx-surface]
 

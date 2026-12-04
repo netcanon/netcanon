@@ -418,17 +418,16 @@ per_field_expectation:
   "snmp.v3_users":
     disposition: lossy
     reason: >
-      Drifts on 1 of the 2 populated cells, and the drift is a CRYPTOGRAPHIC
-      DOWNGRADE rather than a dropped record — verified by round-trip on
-      `kitchen_sink.txt`: the user survives by name but `auth_protocol`
-      sha256 -> sha, `priv_protocol` aes256 -> aes (AES-128), and the VACM
-      `group` binding drops to `''`.  aruba_aoscx declares six
-      `/snmp/v3-user/*` paths lossy covering exactly this: it renders SHA-1
-      auth and AES-128 privacy only.  The passphrases carry across unchanged
-      in length, so the migrated user LOOKS configured while negotiating
-      weaker crypto than the source did — the worst kind of silent
-      regression.  Re-create SNMPv3 users on the target with the intended
-      algorithms and treat the migrated ones as untrusted.
+      Drifts on 1 of the 2 populated cells, and the users survive — verified
+      by round-trip on `kitchen_sink.txt`: both keep their names and their
+      own protocols (`sha256` stays `sha256` and `aes256` `aes256`; `aes128`
+      reads back as `aes`, AOS-CX's name for AES-128), and the VACM `group`
+      binding drops to `''`, the AOS-CX `snmpv3 user` syntax carrying none.
+      aruba_aoscx declares `/snmp/v3-user/group` lossy for that, and
+      `/snmp/v3-user/priv-protocol` because it has no 3DES: a user of it is
+      a `review:` comment line in place of the user, and the job is
+      `partial` (no committed input has one).  Bind each user to its group
+      on the target.
     references: [iosxecli-aoscx-surface]
 
   radius_servers:

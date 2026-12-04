@@ -395,21 +395,21 @@ per_field_expectation:
   "snmp.v3_users":
     disposition: lossy
     reason: >
-      Drifts on all 3 cells that populate SNMP, and the users SURVIVE as
-      records on every one — this is degradation, not a drop, which is why it
-      is `lossy` where `snmp.trap_hosts` is `unsupported`.  Two distinct
-      mechanisms were observed.  (1) Cryptographic downgrade: AOS-CX renders
-      SHA-1 auth and AES-128 privacy only, so a user configured with SHA-256
-      and AES-256 re-parses as sha / aes.  The target declares this on four
-      `/snmp/v3-user/*` paths and it reproduced exactly.  (2) Empty-passphrase
-      mis-tokenisation: where the source USM user carries no passphrase, the
-      rendered line leaves an empty slot after `auth-pass ciphertext`, the
-      parser's `(\S+)` capture swallows the FOLLOWING KEYWORD as the
-      passphrase, and the privacy clause then fails to match so the privacy
-      protocol is lost.  That second case produces a record that looks
-      populated but is not usable.  SNMPv3 users must be re-created on the
-      target with fresh credentials — they cannot be migrated.  No secret
-      value is reproduced here or in the reference doc.
+      The users SURVIVE as records — this is degradation, not a drop, which
+      is why it is `lossy` where `snmp.trap_hosts` is `unsupported`.  On the
+      one cell that carries v3 users, both come back with their own
+      protocols: `sha` and `sha256` as they are, `aes256` as `aes256`, and
+      `aes128` as `aes`, AOS-CX's name for AES-128.  AOS-CX has no 3DES: a
+      user of it is a `review:` comment line in place of the user, and the
+      job is `partial` (no committed input has one).  One mechanism is not
+      on this corpus and is still in the render: a user that carries one of
+      its two keys and not the other is written with an empty slot after
+      `auth-pass plaintext` or `priv-pass plaintext`, the parser's `(\S+)`
+      capture swallows the FOLLOWING KEYWORD as the key or finds none, and
+      the privacy protocol is lost — a record that looks populated but is
+      not usable.  (A user with neither key is refused.)
+      Re-key the users on the target.  No secret value is reproduced here or
+      in the reference doc.
     references: [mikrotik-aoscx-surface]
 
   radius_servers:

@@ -390,10 +390,9 @@ per_field_expectation:
       no v3 users, so nothing reaches the target on any of the 12 cells.
       aruba_aoscx declares `/snmp/v3-user` supported and is where v3 users
       should be re-created — but read its declared caveats first, because they
-      are security-relevant rather than cosmetic: AOS-CX renders SHA-1 auth and
-      AES-128 privacy only, and declares that a stronger source algorithm is
-      silently DOWNGRADED on render, alongside dropping the per-user engine-ID
-      and the VACM group binding.  Those caveats do not apply to this pair
+      are security-relevant rather than cosmetic: AOS-CX has no 3DES, and a
+      user of it is a `review:` comment line in place of the user; and it
+      drops the per-user engine-ID and the VACM group binding.  Those caveats do not apply to this pair
       today (nothing arrives), and are recorded so a future IOS-XR SNMP wire-up
       does not read this `not_applicable` as "v3 users are fine here".
     references: [iosxr-aoscx-surface]

@@ -428,11 +428,8 @@ per_field_expectation:
       carries no group), and the privacy-protocol label, which normalises
       `aes128` -> `aes`.  Recorded `lossy` because the record persists and
       only nuance is lost.
-      Two cautions the measurement does not show but the target matrix does.
-      aruba_aoscx renders SNMPv3 with SHA-1 auth and AES-128 privacy ONLY, so
-      a source using SHA-224/256/384/512 or AES-192/256 is silently
-      DOWNGRADED — a cryptographic downgrade, not a re-encoding.  And the
-      passphrases re-emit as device-key ciphertext tokens (crypt-style, with
+      One caution the measurement does not show but the target matrix does:
+      the passphrases re-emit as device-key ciphertext tokens (crypt-style, with
       a `$1$` marker) that are portable to the same device only; the values
       are deliberately not reproduced here.  Treat SNMPv3 accounts as
       re-created, not migrated, and re-set the keys on the target.

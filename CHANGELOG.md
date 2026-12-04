@@ -63,6 +63,19 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An AOS-CX SNMPv3 user is written with its own protocols, or not at
+  all.**  AOS-CX's `snmpv3 user` takes `auth` md5, sha, and since 10.13
+  sha224, sha256, sha384 or sha512, and `priv` des, aes (AES-128), and
+  since 10.13 aes192 or aes256 (HPE, AOS-CX SNMP/MIB Guide), and an
+  output from another platform is stamped 10.13.  The renderer wrote
+  every authentication protocol but MD5 as `sha`, every AES as `aes`
+  and `3des` as `des` -- a user keyed with another hash, which
+  authenticates no manager, or encrypted with another cipher -- in jobs
+  that said `completed`.  Each protocol AOS-CX has is now written as it
+  names it, and `/snmp/v3-user/auth-protocol` is supported; a user of
+  `3des`, which it has not, is a `!` comment line with `review:` in
+  place of the user, and the job is `partial`.
+
 - **A RouterOS SNMPv3 user is written with its own protocols, or not at
   all.**  RouterOS's `authentication-protocol` is MD5, SHA1, SHA256,
   SHA384 or SHA512 and its `encryption-protocol` DES, AES (AES-128) or

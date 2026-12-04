@@ -399,16 +399,16 @@ per_field_expectation:
   "snmp.v3_users":
     disposition: lossy
     reason: >
-      Drifts on 1 of the 2 cells that configure SNMP, and it degrades rather
-      than vanishes — which is exactly why this is `lossy` where
-      `snmp.trap_hosts` is `unsupported`.  Both v3 users survive by name; the
-      auth algorithm comes back as `sha` from source `sha256` and `sha512`,
-      and the privacy protocol (`aes256`) is not recovered at all.
-      aruba_aoscx declares `/snmp/v3-user/auth-protocol` and `/priv-protocol`
-      lossy for precisely this — a silent downgrade to SHA-1 / AES-128 — plus
-      `/engine-id`, `/group` and both passphrases.  Treat every migrated v3
-      user as cryptographically weaker than the source intended and re-create
-      them on the target with the algorithms you meant.
+      Drifts on 1 of the 2 cells that configure SNMP.  Both v3 users carry a
+      key FortiOS encrypted under its own device key, which is bound to that
+      device, so aruba_aoscx writes each as a `review:` comment line in place
+      of the user (the shared USM key gate), and neither reaches the output.
+      Their protocols (`sha256`, `sha512`, `aes256`) are all AOS-CX's own,
+      so a user re-keyed on the target keeps them.  Recorded `lossy` and not
+      `unsupported` because AOS-CX models v3 users and writes one whose key
+      it can use; aruba_aoscx declares `/priv-protocol` (no 3DES),
+      `/engine-id`, `/group` and both passphrases lossy.  Re-create every v3
+      user on the target and key it there.
     references: [fgt-aoscx-surface]
 
   radius_servers:

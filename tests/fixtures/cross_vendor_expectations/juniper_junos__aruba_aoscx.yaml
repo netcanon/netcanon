@@ -430,20 +430,17 @@ per_field_expectation:
   "snmp.v3_users":
     disposition: lossy
     reason: >
-      Drifts on 2 of the 6 cells that populate SNMP.  The users themselves
-      survive — all 4 v3 users across those two cells re-parse by name — but
-      every one loses its VACM `group` binding, and 3 of the 4 are
-      algorithm-downgraded: `sha256 -> sha`, `aes256 -> aes`, `aes128 ->
-      aes`.  aruba_aoscx declares `/snmp/v3-user/group`,
-      `/snmp/v3-user/auth-protocol`, `/snmp/v3-user/priv-protocol`,
+      Drifts on 2 of the 6 cells that populate SNMP, and the drift is the
+      whole record: each of the 4 v3 users across those two cells carries a
+      key Junos localised to its own engine ID, which is bound to that
+      device, so aruba_aoscx writes it as a `review:` comment line in place
+      of the user (the shared USM key gate).  Their protocols are all
+      AOS-CX's own, so a user re-keyed on the target keeps them; its VACM
+      `group` binding would still be lost.  aruba_aoscx declares
+      `/snmp/v3-user/group`, `/snmp/v3-user/priv-protocol` (no 3DES),
       `/snmp/v3-user/auth-passphrase`, `/snmp/v3-user/priv-passphrase` and
-      `/snmp/v3-user/engine-id` lossy, and is explicit that the protocol
-      change is "a cryptographic downgrade, not just a re-key".  Note the
-      measurement is conservative in the source's favour: the mesh blanks
-      auth/priv passphrases before comparing
-      (`_COSMETIC_SNMP_V3_SUBFIELDS`), so the key material never counts as
-      drift even though it does not port.  RE-KEY every SNMPv3 user on the
-      target and re-check the resulting security level before you accept it.
+      `/snmp/v3-user/engine-id` lossy.  RE-KEY every SNMPv3 user on the
+      target.
     references: [junos-aoscx-surface]
 
   radius_servers:

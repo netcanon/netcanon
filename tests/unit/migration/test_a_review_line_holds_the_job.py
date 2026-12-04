@@ -424,15 +424,15 @@ def _a_switched_port_with_an_address() -> CanonicalIntent:
 
 
 def _a_v3_user_of_protocols_a_target_lacks() -> CanonicalIntent:
-    """An SNMPv3 user of SHA-224 and AES-192 whose keys are passphrases:
-    RouterOS has neither protocol, and no committed input sends such a
-    user onto it."""
+    """An SNMPv3 user of SHA-224 and 3DES whose keys are passphrases:
+    RouterOS has neither protocol, AOS-CX has no 3DES, and no committed
+    input sends such a user onto either."""
     return CanonicalIntent(
         hostname="s7",
         snmp=CanonicalSNMP(v3_users=[CanonicalSNMPv3User(
             name="fakeV3User",
             auth_protocol="sha224", auth_passphrase="fakeAuthPass", auth_kind="plaintext",
-            priv_protocol="aes192", priv_passphrase="fakePrivPass", priv_kind="plaintext",
+            priv_protocol="3des", priv_passphrase="fakePrivPass", priv_kind="plaintext",
         )]),
     )
 

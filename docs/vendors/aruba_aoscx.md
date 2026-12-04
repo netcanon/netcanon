@@ -150,9 +150,23 @@ in v1 (parity with the NX-OS / IOS-XE IPv6-anycast deferral).
   config of AOS-CX.  From another platform the account is given `group
   administrators` at privilege 15 and `group operators` below it,
   chosen from the privilege level; the source's role is not carried.
-- **`/snmp/v3-user/auth-passphrase`** — SNMPv3 auth/priv keys are
-  device-key `ciphertext` blobs; emitted verbatim cross-vendor but the
-  operator must re-key on the target.
+- **`/snmp/v3-user/auth-passphrase`** — `auth-pass ciphertext <blob>`
+  claims the value is encrypted under this switch's key, so a key
+  another device encrypted or localised is refused with its user (a
+  `!` comment line in place of the user); a source passphrase is
+  written through `auth-pass plaintext`, which the switch encrypts
+  itself.  Re-key users refused this way on the target.
+- **`/snmp/v3-user/priv-protocol`** — HPE's `snmpv3 user` takes `priv`
+  `des`, `aes` (AES-128), or since AOS-CX 10.13 `aes192` or `aes256`,
+  and `auth` `md5`, `sha`, or since 10.13 `sha224`, `sha256`, `sha384`
+  or `sha512`.  Each protocol is written and read as the switch names
+  it (an output from another platform is stamped 10.13).  AOS-CX has
+  no 3DES: a user of it is a `!` comment line with `review:` in place
+  of the user, and the job is `partial`.  ⚠️ Up to 0.8.1 every
+  authentication protocol but MD5 was written `sha`, every AES `aes`
+  and 3DES `des`: a user keyed with another hash, which authenticates
+  no manager, or encrypted with a weaker cipher, in a job that said
+  `completed`.
 - **`/vxlan-vnis/source-interface`** — AOS-CX states the VTEP source
   as an IPv4 *address* (`interface vxlan 1 / source ip <X>`), not an
   interface name like NX-OS / Arista, so the interface is not written:

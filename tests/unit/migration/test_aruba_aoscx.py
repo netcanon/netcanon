@@ -662,6 +662,7 @@ def test_render_l2_and_lag_grammar(codec: ArubaAOSCXCodec) -> None:
     "/snmp/location",
     "/snmp/contact",
     "/snmp/v3-user",
+    "/snmp/v3-user/auth-protocol",
     "/interfaces/interface/ipv4/address/virtual-gateway-address",
     "/anycast-gateway-mac",
     "/vxlan-vnis/vni",
@@ -683,9 +684,11 @@ def test_matrix_supported(codec: ArubaAOSCXCodec, path: str) -> None:
     "/local-users/user/privilege-level",
     "/snmp/v3-user/auth-passphrase",
     # PR-2a (audit e5b77d7): the SNMPv3 sub-field leaves are now WALKED, so
-    # AOS-CX's auth/priv downgrade + key re-key + dropped VACM group are
-    # declared lossy (were silent KNOWN_GAP before).
-    "/snmp/v3-user/auth-protocol",
+    # a user of a cipher AOS-CX has not (3DES), the key re-key and the
+    # dropped VACM group are declared lossy (were silent KNOWN_GAP before).
+    # Every canonical auth protocol is written as the switch names it, so
+    # `/snmp/v3-user/auth-protocol` is supported (codecs/aruba_aoscx/
+    # test_snmpv3_protocols.py).
     "/snmp/v3-user/priv-protocol",
     "/snmp/v3-user/priv-passphrase",
     "/snmp/v3-user/group",
@@ -699,22 +702,19 @@ def test_matrix_lossy(codec: ArubaAOSCXCodec, path: str) -> None:
     assert codec.capabilities.classify(path) == "lossy"
 
 
-def test_snmpv3_crypto_downgrade_reasons_name_the_downgrade(
+def test_snmpv3_protocol_reasons_say_what_is_written(
     codec: ArubaAOSCXCodec,
 ) -> None:
-    # Audit 81d9740 T0-3 (interim) + e5b77d7 PR-2a: AOS-CX collapses SNMPv3
-    # auth -> SHA-1 and priv -> AES-128. Now that the auth-protocol /
-    # priv-protocol leaves are WALKED (PR-2a), the operator-facing lossy reason
-    # on each must NAME the cryptographic downgrade, not merely a re-key, so a
-    # security downgrade is never mislabelled as routine.
+    # AOS-CX once collapsed SNMPv3 auth to SHA-1 and priv to AES-128 (audit
+    # 81d9740 T0-3, e5b77d7 PR-2a), and its reasons named the downgrade.  It
+    # writes each protocol it has now, and leaves out a user of 3DES, which
+    # it has not: the priv reason names that, and no reason claims a
+    # downgrade that is no longer made.
     reasons = {lp.path: lp.reason.lower() for lp in codec.capabilities.lossy}
-    auth = reasons["/snmp/v3-user/auth-protocol"]
-    assert "downgrad" in auth and "sha-1" in auth
+    assert "/snmp/v3-user/auth-protocol" not in reasons
     priv = reasons["/snmp/v3-user/priv-protocol"]
-    assert "downgrad" in priv and "aes-128" in priv
-    # The walked auth-passphrase reason (the original 81d9740 interim) still
-    # names the downgrade too — kept for continuity.
-    assert "downgrad" in reasons["/snmp/v3-user/auth-passphrase"]
+    assert "3des" in priv and "partial" in priv
+    assert not any("downgrad" in r for p, r in reasons.items() if p.startswith("/snmp/"))
 
 
 @pytest.mark.parametrize("path", [

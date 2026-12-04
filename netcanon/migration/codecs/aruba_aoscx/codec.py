@@ -439,13 +439,8 @@ class ArubaAOSCXCodec(CodecBase):
             LossyPath(
                 path="/snmp/v3-user/auth-passphrase",
                 reason=(
-                    "AOS-CX renders SNMPv3 with SHA-1 auth and AES-128 priv "
-                    "ONLY: a stronger source algorithm (SHA-224/256/384/512 "
-                    "auth, or AES-192/256 / 3DES priv) is silently DOWNGRADED "
-                    "to fit the target's grammar -- verify the resulting "
-                    "security level is acceptable, this is a cryptographic "
-                    "downgrade, not just a re-key.  Separately, `auth-pass "
-                    "ciphertext <blob>` CLAIMS the value is encrypted under "
+                    "`auth-pass ciphertext <blob>` CLAIMS the value is "
+                    "encrypted under "
                     "this device's key, which holds only for a key this "
                     "switch produced: a key belonging to another agent is "
                     "therefore REFUSED on render (review comment, no `snmpv3 "
@@ -457,24 +452,19 @@ class ArubaAOSCXCodec(CodecBase):
                 ),
                 severity="warn",
             ),
-            LossyPath(
-                path="/snmp/v3-user/auth-protocol",
-                reason=(
-                    "AOS-CX renders SNMPv3 auth with SHA-1 only: a stronger "
-                    "source auth algorithm (SHA-224/256/384/512) is silently "
-                    "DOWNGRADED to SHA-1 on render -- a cryptographic "
-                    "downgrade, not a re-key; verify the resulting security "
-                    "level is acceptable."
-                ),
-                severity="warn",
-            ),
+            # ``/snmp/v3-user/auth-protocol`` is not here: AOS-CX has
+            # every canonical authentication protocol (md5, sha, and
+            # since 10.13 sha224 to sha512), each written as the switch
+            # names it.
             LossyPath(
                 path="/snmp/v3-user/priv-protocol",
                 reason=(
-                    "AOS-CX renders SNMPv3 privacy with AES-128 / DES only: a "
-                    "stronger source cipher (AES-192/256) is DOWNGRADED to "
-                    "AES-128 and 3DES to DES on render -- a cryptographic "
-                    "downgrade, verify the resulting security level."
+                    "AOS-CX's `priv` is des, aes (AES-128), or since 10.13 "
+                    "aes192 or aes256, each written as the switch names it. "
+                    " It has no 3DES: a user of it is a `!` comment line "
+                    "with `review:` in place of the user, never written with "
+                    "another cipher (`3des` was once written `des`, a weaker "
+                    "one), and the job is `partial`."
                 ),
                 severity="warn",
             ),

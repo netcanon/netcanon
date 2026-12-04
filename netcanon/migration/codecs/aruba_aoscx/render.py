@@ -107,13 +107,41 @@ def _version_token(tree: CanonicalIntent) -> str:
         tree, vendor_id="aruba_aoscx", default=_DEFAULT_VERSION
     )
 
-#: Canonical SNMPv3 privacy cipher -> AOS-CX `priv` keyword.  AOS-CX
-#: supports `des` and `aes`; NX-OS-style aes128/192/256 collapse to
-#: `aes`, 3des -> des.
-_CANON_TO_AOSCX_PRIV = {
-    "aes": "aes", "aes128": "aes", "aes192": "aes", "aes256": "aes",
-    "des": "des", "3des": "des",
+#: Each canonical SNMPv3 authentication protocol AOS-CX has, as the
+#: switch names it after ``auth``: md5, sha (SHA-1), and since 10.13
+#: sha224, sha256, sha384 and sha512 (HPE, AOS-CX SNMP/MIB Guide,
+#: ``snmpv3 user``).  The output is stamped 10.13 where the source is
+#: not an AOS-CX switch.
+_SNMPV3_AUTH = {
+    "md5": "md5", "sha": "sha", "sha224": "sha224", "sha256": "sha256",
+    "sha384": "sha384", "sha512": "sha512",
 }
+
+#: Each canonical SNMPv3 privacy protocol AOS-CX has, as the switch names
+#: it after ``priv``: des, aes (AES-128), and since 10.13 aes192 and
+#: aes256 (the same page).  AOS-CX has no 3DES.
+_SNMPV3_PRIV = {
+    "des": "des", "aes": "aes", "aes128": "aes", "aes192": "aes192",
+    "aes256": "aes256",
+}
+
+
+def snmpv3_protocols_lacked(user) -> list[str]:
+    """Each protocol of an SNMPv3 *user* AOS-CX has no value for, as a
+    review line names it (``3des encryption``).
+
+    The renderer writes such a user as a review line and not as a
+    record with another protocol in its place: a key derived with
+    another hash matches no manager, and a user encrypted with another
+    cipher -- weaker, where ``3des`` was written ``des`` -- is not the
+    user the source holds.
+    """
+    lacked = []
+    if user.auth_protocol and user.auth_protocol.lower() not in _SNMPV3_AUTH:
+        lacked.append(f"{user.auth_protocol} authentication")
+    if user.priv_protocol and user.priv_protocol.lower() not in _SNMPV3_PRIV:
+        lacked.append(f"{user.priv_protocol} encryption")
+    return lacked
 
 
 def render_intent(tree: CanonicalIntent) -> str:
@@ -388,10 +416,10 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
     """Render AOS-CX ``snmp-server`` + ``snmpv3 user`` lines.
 
     AOS-CX uses ``system-location`` / ``system-contact`` (not ``location``
-    / ``contact``); the auth protocol collapses to ``md5`` / ``sha`` and the
-    privacy cipher denormalises canonical -> AOS-CX (aes-family -> ``aes``,
-    des/3des -> ``des``).  Trap hosts and the ``snmp-server vrf`` binding
-    are not emitted (deferred).
+    / ``contact``); each protocol is written as the switch names it
+    (:data:`_SNMPV3_AUTH`, :data:`_SNMPV3_PRIV`), and a user of one it
+    has not (``3des``) is a review line in place of the user.  Trap hosts
+    and the ``snmp-server vrf`` binding are not emitted (deferred).
 
     ⚠️ The v3 key keyword is a CLAIM about the value.  ``auth-pass
     ciphertext <blob>`` says the value is encrypted under THIS device's key,
@@ -441,6 +469,19 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
                 "! " + left_out(f"snmpv3 user {user.name}", "ArubaOS-CX")
             )
             continue
+        # A protocol AOS-CX has no value for is not written as another:
+        # a user keyed with another hash authenticates no manager, and
+        # one encrypted with another cipher is not the user the source
+        # holds.
+        lacked = snmpv3_protocols_lacked(user)
+        if lacked:
+            lines.append("! " + review_line(
+                f"snmpv3 user {user.name}",
+                f"AOS-CX has no {' and no '.join(lacked)}, and a user "
+                f"written with another would not match its manager; "
+                f"re-create this user on the target",
+            ))
+            continue
         # Claim the value is this device's ciphertext only when it is.  A
         # passphrase goes through ``plaintext`` so AOS-CX encrypts it itself.
         # Each token carries its OWN keyword, so they are resolved
@@ -460,13 +501,13 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
             ) == PLAINTEXT
             else "ciphertext"
         )
-        auth = "md5" if user.auth_protocol.lower() == "md5" else "sha"
+        auth = _SNMPV3_AUTH[user.auth_protocol.lower()]
         line = (
             f"snmpv3 user {user.name} auth {auth} "
             f"auth-pass {auth_kw} {user.auth_passphrase}"
         )
         if user.priv_protocol:
-            priv = _CANON_TO_AOSCX_PRIV.get(user.priv_protocol.lower(), "aes")
+            priv = _SNMPV3_PRIV[user.priv_protocol.lower()]
             line += (
                 f" priv {priv} priv-pass {priv_kw} {user.priv_passphrase}"
             )

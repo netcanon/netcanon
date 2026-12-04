@@ -1,5 +1,8 @@
 # MikroTik RouterOS → ArubaOS-CX: measured canonical surface
 
+<!-- aoscx-snmpv3-protocols-as-named -->
+> **Update 2026-12-04 — AOS-CX writes each SNMPv3 protocol as the switch names it.**  This page was measured when the aruba_aoscx renderer wrote every authentication protocol but MD5 as `sha` (SHA-1), every AES as `aes` (AES-128) and 3DES as `des`.  It now writes `auth` md5, sha, sha224, sha256, sha384 or sha512 and `priv` des, aes, aes192 or aes256 as themselves (HPE added the SHA-2 and the longer AES protocols in AOS-CX 10.13), and a user of 3DES, which AOS-CX has not, is a `! review:` line in place of the user, in a job that is `partial`.  On this pair both users come back with their own protocols (`sha256` stays `sha256` and `aes256` `aes256`; `aes128` reads back as `aes`, AOS-CX's name for AES-128), so mechanism 1 below describes the codec before that change.
+
 <!-- a-record-by-its-security-level -->
 > **Update 2026-12-04 — two of the v3 users counted here were each export's community.**  RouterOS keeps communities and v3 users in one menu, and a record is a v3 user only at the two `security` levels that authenticate.  The parser had taken each committed export's default community, which prints its protocols under `security=none`, for a v3 user with no key: those are the "no key" users of the #466 update below, and the `snmp.v3_users` row counts them.  The committed RouterOS inputs now hold two v3 users, the synthetic kitchen sink's, each with a passphrase, and both arrive on AOS-CX.  A user whose export left its key out is still refused; no committed input has one.
 

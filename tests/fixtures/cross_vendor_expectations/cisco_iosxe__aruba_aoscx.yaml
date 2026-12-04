@@ -486,11 +486,10 @@ per_field_expectation:
       reaches the target on the one cell.  Two things a reader should carry
       forward anyway, from the target's own declarations rather than from any
       observation here.  First, aruba_aoscx declares
-      `/snmp/v3-user/auth-protocol` and `/priv-protocol` LOSSY as
-      CRYPTOGRAPHIC DOWNGRADES — it renders SHA-1 auth and AES-128/DES privacy
-      only, silently weakening a stronger source algorithm — so a future
-      wire-up of the source parser would not make v3 users safe to migrate
-      unattended.  Second, the privacy key is a device-key-encrypted blob that
+      `/snmp/v3-user/priv-protocol` lossy: it has no 3DES, and a user of it
+      is a `review:` comment line in place of the user, so a future wire-up
+      of the source parser would not make every v3 user migrate unattended.
+      Second, the privacy key is a device-key-encrypted blob that
       is portable only on the same device.  Re-create SNMPv3 users on the
       target and re-key them; do not attempt to transcribe secret material.
     references: [iosxe-aoscx-surface]

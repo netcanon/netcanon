@@ -434,34 +434,18 @@ per_field_expectation:
   "snmp.v3_users":
     disposition: lossy
     reason: >
-      Drifts on both cells that carry a v3 USM user
-      (`vyos_forum_snmpv3_user_eq13.conf`, `kitchen_sink.conf`, one user
-      each).  The user RECORDS survive — nothing vanishes, the diff shows an
-      empty only-in-source and only-in-target set — and two fields drop to
-      the empty string.
-      The VACM group binding goes (`default` and `operators` respectively):
-      aruba_aoscx declares `/snmp/v3-user/group` lossy because its
-      `snmpv3 user` syntax carries no group slot.  The per-user engineID goes
-      too (a hex identifier on each cell): aruba_aoscx declares
-      `/snmp/v3-user/engine-id` lossy because engineIDs are device-assigned
-      and none is emitted on render.  The rendered line confirms both —
-      `snmpv3 user <name> auth sha auth-pass ciphertext <blob> priv aes
-      priv-pass ciphertext <blob>`, with no group and no engineid token.
-      The part that needs stating precisely: the auth and privacy key blobs
-      round-trip BYTE-IDENTICAL, so a mechanical canonical diff sees no drift
-      on them.  That is not portability.  Both matrices declare those paths
-      lossy for the same reason — the VyOS `encrypted-password` blob is
-      salted with device-specific constants and the AOS-CX `ciphertext` blob
-      is encrypted with the device key.  The value survives the MODEL; the
-      credential does not survive the MOVE.  Re-key every v3 user on the
-      target.
-      The declared cryptographic downgrade (SHA-224/256/384/512 -> SHA-1,
-      AES-192/256 or 3DES -> AES-128/DES) did NOT fire on this corpus — both
-      source users already use `sha` / `aes` and the measured protocol values
-      round-trip unchanged.  It is declared by both codecs and a stronger
-      source would hit it, but this pair did not measure it.
-      Recorded `lossy` and not `unsupported`: AOS-CX models v3 USM and emits
-      the users.  No hash, blob or passphrase is quoted here or in the
+      Drifts on both cells that carry a v3 USM user (one user each), and the
+      drift is the whole record: each user's key is the VyOS
+      `encrypted-password`, localised to its own engine ID and bound to that
+      device, so aruba_aoscx writes it as a `review:` comment line in place
+      of the user (the shared USM key gate), and neither reaches the output.
+      Re-keyed on the target, a user would still lose its VACM group binding
+      (`default` and `operators` respectively) and its engineID: aruba_aoscx
+      declares `/snmp/v3-user/group` and `/snmp/v3-user/engine-id` lossy,
+      its `snmpv3 user` syntax carrying neither.  The protocols (`sha` /
+      `aes`) are AOS-CX's own.  Recorded `lossy` and not `unsupported`:
+      AOS-CX models v3 USM and writes a user whose key it can use.  Re-key
+      every v3 user on the target.  No hash, blob or passphrase is quoted here or in the
       reference doc — only the scheme and the shape.
     references: [vyos-aoscx-surface]
 
