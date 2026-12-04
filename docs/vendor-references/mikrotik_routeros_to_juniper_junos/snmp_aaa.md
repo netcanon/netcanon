@@ -35,8 +35,10 @@ add address=10.0.0.10 secret=fake-radius-shared-secret-1 service=login \
 RouterOS overloads `/snmp community` for both v1/v2c and v3 (the
 `authentication-protocol=` / `encryption-protocol=` parameters
 discriminate v3 from v1/v2c).  Algorithm tokens: `MD5` / `SHA1` /
-`SHA256` for auth (SHA256 added in 7.13+); `DES` / `AES` (= AES-128)
-on early lines; v7.13+ also accepts `aes-256-cfb`.  A SINGLE
+`SHA256` / `SHA384` / `SHA512` for auth; `DES` / `AES` (= AES-128) /
+`AES256` for priv ([MikroTik CLI reference, `/snmp community`](https://manual.mikrotik.com/docs/cli-reference/snmp/community/),
+7.26); the codec also reads the `aes-…-cfb` names an earlier
+release may print.  A SINGLE
 `trap-target=` parameter — RouterOS does NOT support multi-target
 trap lists in the canonical surface.  RADIUS secrets stored opaque
 (`secret=<string>`); /export shows the value clear unless
@@ -85,7 +87,7 @@ RADIUS shared secrets are also `$9$...`-encrypted on disk.
   * Algorithm overlap good: RouterOS `MD5` / `SHA1` -> Junos
     `authentication-md5` / `authentication-sha`; `DES` / `AES`
     (= AES-128) -> `privacy-des` / `privacy-aes128`.  RouterOS
-    7.13+ `SHA256` / `aes-256-cfb` -> Junos
+    `SHA256` / `AES256` (or `aes-256-cfb`) -> Junos
     `authentication-sha256` / `privacy-aes256`.
   * Passphrases are engineID-salted per RFC 3414; RouterOS opaque
     passphrase form is not portable to Junos's `$9$...` format —

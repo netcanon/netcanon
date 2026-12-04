@@ -426,12 +426,13 @@ per_field_expectation:
       survives (name and auth protocol intact); its VACM group binding does
       not (`network-admin` -> `''`), because "RouterOS overloads
       `/snmp community` for v3 users and carries no VACM group binding there".
-      The target matrix additionally declares algorithm substitution lossy —
-      sha224 -> SHA256, sha384 -> SHA512, 3des -> DES (a strength DOWNGRADE) —
-      which this corpus does not exercise (every fixture user is md5, no
-      privacy), but which applies to any real config that uses those
-      algorithms.  Re-authorise v3 users into groups on the target and check
-      the negotiated algorithms against what the NMS expects.
+      The target matrix additionally declares the protocols lossy: RouterOS
+      has no SHA-224, AES-192 or 3DES, and a user of one is a review line in
+      place of the user and the job is `partial` — which this corpus does not
+      exercise (every fixture user is md5, no privacy), but which applies to
+      any real config that uses those algorithms.  Re-authorise v3 users into
+      groups on the target and check the negotiated algorithms against what
+      the NMS expects.
     references: [nxos-routeros-surface]
 
   lags:

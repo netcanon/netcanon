@@ -95,14 +95,16 @@ operator review.
 
 Documented divergences:
 
-- **Auth protocol downgrade**: SHA-2 family auth on Cisco
-  (`auth sha256`, etc.) cannot render on RouterOS — only
-  `MD5` and `SHA1` are available.  Cross-vendor migration of an
-  SHA-256 v3 user emits a `SHA1` line with a banner; operator
-  must rotate the user's password.
-- **Priv cipher downgrade**: Cisco's `aes 192` / `aes 256` /
-  `3des` have no RouterOS equivalent.  Render drops to AES-128
-  with a banner.
+- **Auth protocol**: RouterOS has `MD5` / `SHA1` / `SHA256` /
+  `SHA384` / `SHA512` ([MikroTik CLI reference, `/snmp community`](https://manual.mikrotik.com/docs/cli-reference/snmp/community/),
+  7.26), each written as it names it.  It has no SHA-224: a user
+  of it is a `review:` line in place of the user, never written
+  with another hash, and the job is `partial`.
+- **Priv cipher**: RouterOS has `DES` / `AES` (= AES-128) /
+  `AES256`.  Cisco's `aes 192` and `3des` have no RouterOS
+  equivalent: a user of one is a `review:` line in place of the
+  user, never written with another cipher, and the job is
+  `partial`.
 - **Passphrase opacity**: USM keys are salted with the device's
   engineID per RFC 3414.  Cisco-derived passphrases will fail
   authentication on RouterOS after migration even when both ends
@@ -123,7 +125,7 @@ Documented divergences:
 | `snmp.trap_hosts` | lossy (RouterOS single-target) |
 | `snmp.v3_users[].name` | good |
 | `snmp.v3_users[].group` | lossy (no RouterOS group concept) |
-| `snmp.v3_users[].auth_protocol` | lossy (SHA-2 -> SHA1 downgrade) |
+| `snmp.v3_users[].auth_protocol` | lossy (no SHA-224: the user is a review line) |
 | `snmp.v3_users[].auth_passphrase` | lossy (engineID-salted; re-key required) |
-| `snmp.v3_users[].priv_protocol` | lossy (AES-192/256/3DES -> AES-128) |
+| `snmp.v3_users[].priv_protocol` | lossy (no AES-192 or 3DES: the user is a review line) |
 | `snmp.v3_users[].priv_passphrase` | lossy (engineID-salted; re-key required) |

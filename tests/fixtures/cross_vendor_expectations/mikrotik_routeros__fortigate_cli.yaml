@@ -281,10 +281,9 @@ per_field_expectation:
       ``write-access=yes`` is written read-only.  Single
       ``trap-target=`` populates the
       canonical list as a one-element list; FortiOS render emits one
-      trap host record.  v3 USM has multiple cliffs: (1) RouterOS
-      auth set is narrower (MD5 / SHA1, with some recent versions
-      accepting SHA256 / SHA512) — FortiOS supports SHA-2 family
-      natively, so RouterOS-source SHA-2 round-trips cleanly but
+      trap host record.  v3 USM has multiple cliffs: (1) RouterOS's
+      auth set is MD5 / SHA1 / SHA256 / SHA384 / SHA512 — FortiOS
+      supports SHA-2 family natively, so RouterOS-source SHA-2 round-trips cleanly but
       RouterOS-source MD5 / SHA1 are weak by FortiOS standards;
       (2) RouterOS plaintext-or-engineID-salted passphrases versus
       FortiOS ``ENC <opaque-base64>`` (FortiOS-internal-key

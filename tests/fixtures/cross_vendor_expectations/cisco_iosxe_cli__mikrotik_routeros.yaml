@@ -273,9 +273,11 @@ per_field_expectation:
       cleanly.  Trap hosts: Cisco supports multiple ``snmp-server
       host`` declarations; RouterOS supports only a single
       ``trap-target=`` — multi-target Cisco source drops to the
-      first.  v3 USM has multiple cliffs: (1) RouterOS supports
-      only MD5 / SHA1 auth and DES / AES (= AES-128) priv; Cisco's
-      SHA-2 family and AES-192/256/3DES downgrade with banner; (2)
+      first.  v3 USM has multiple cliffs: (1) RouterOS writes each
+      protocol it has as it names it (MD5 / SHA1 / SHA256 / SHA384 /
+      SHA512 auth, DES / AES (= AES-128) / AES256 priv); a user of
+      SHA-224, AES-192 or 3DES, which it has not, is a review line in
+      place of the user and the job is ``partial``; (2)
       passphrases are engineID-salted per RFC 3414 and never
       cross-portable — operator MUST re-key on the target; (3)
       Cisco's group / view-based access control has no first-class
@@ -429,8 +431,8 @@ per_field_expectation:
 #     and the MikroTik codec's bridge-VLAN parsing is partial in v1.
 #
 #   * The SNMPv3 USM surface is medium-confidence: documented
-#     algorithm-set divergence (Cisco SHA-2 / AES-192/256 / 3DES vs
-#     RouterOS SHA1 / AES-128 / DES) plus engineID-salted passphrases
+#     algorithm-set divergence (SHA-224 / AES-192 / 3DES, which
+#     RouterOS has not) plus engineID-salted passphrases
 #     mean cross-vendor v3 migrations always require operator re-key.
 #
 #   * VRF / EVPN-VXLAN are confidently unsupported on both codecs;

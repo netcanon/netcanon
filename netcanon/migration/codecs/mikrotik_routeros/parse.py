@@ -2318,17 +2318,22 @@ _ROUTEROS_GROUP_TO_PRIVILEGE = {
 }
 
 
-#: RouterOS auth-protocol → canonical auth_protocol short form.
+#: RouterOS auth-protocol → canonical auth_protocol short form: every
+#: value the CLI reference lists (MD5, SHA1, SHA256, SHA384, SHA512).
 _MT_AUTH_MAP = {
     "md5": "md5",
     "sha1": "sha",
     "sha256": "sha256",
+    "sha384": "sha384",
     "sha512": "sha512",
 }
-#: RouterOS encryption-protocol → canonical priv_protocol short form.
+#: RouterOS encryption-protocol → canonical priv_protocol short form:
+#: every value the CLI reference lists (DES, AES -- AES-128 -- and
+#: AES256), and the ``-cfb`` names an earlier release may print.
 _MT_PRIV_MAP = {
     "des": "des",
     "aes": "aes128",
+    "aes256": "aes256",
     "aes-128-ccm": "aes128",
     "aes-128-cfb": "aes128",
     "aes-192-cfb": "aes192",

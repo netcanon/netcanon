@@ -25,9 +25,10 @@ RouterOS keeps BOTH v1/v2c communities and v3 USM users in the
 default) is a community, ``authorized`` / ``private`` a v3 user.  The
 crypto knobs do not decide it -- an export that prints every property
 prints ``authentication-protocol=`` on the default community too.
-Auth protocols are MD5 / SHA1 only (no SHA-2 family).  Encryption
-options are DES and AES (= AES-128); RouterOS does not implement
-AES-192 / AES-256 / 3DES.  Trap targets are SINGLE-target
+Auth protocols are MD5 / SHA1 / SHA256 / SHA384 / SHA512.
+Encryption options are DES, AES (= AES-128) and AES256 (MikroTik
+CLI reference, ``/snmp community``, 7.26); RouterOS does not
+implement AES-192 or 3DES.  Trap targets are SINGLE-target
 (``trap-target=``).
 
 ## OPNsense

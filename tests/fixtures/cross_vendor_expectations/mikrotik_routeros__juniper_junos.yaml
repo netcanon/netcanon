@@ -603,10 +603,11 @@ per_field_expectation:
       USM username / group / auth-protocol / priv-protocol round-
       trip via the canonical ``CanonicalSNMPv3User`` schema.
       Algorithm overlap: RouterOS ``MD5`` / ``SHA1`` / ``SHA256``
-      (SHA256 added 7.13+) -> Junos ``authentication-md5`` /
-      ``authentication-sha`` / ``authentication-sha256``; ``DES`` /
-      ``AES`` (= AES-128) -> ``privacy-des`` / ``privacy-aes128``;
-      RouterOS 7.13+ ``aes-256-cfb`` -> Junos ``privacy-aes256``.
+      -> Junos ``authentication-md5`` / ``authentication-sha`` /
+      ``authentication-sha256``; ``DES`` / ``AES`` (= AES-128) ->
+      ``privacy-des`` / ``privacy-aes128``; RouterOS ``AES256`` (or
+      the ``aes-256-cfb`` an earlier release may print) -> Junos
+      ``privacy-aes256``.
       Auth/priv passphrases do NOT cross-decrypt: RouterOS opaque
       passphrase form is engineID-salted internally and not
       portable to Junos's ``$9$...`` reversible-encrypted form.

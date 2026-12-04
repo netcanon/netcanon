@@ -59,7 +59,7 @@ from ..._radius_secrets import (
     radius_secret_is_migratable,
     unwrap_native_secret,
 )
-from ..._said import review
+from ..._said import review, review_line
 from ..._user_secrets import (
     classify_hash,
     format_empty_hash_comment,
@@ -1001,25 +1001,6 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 lines.append(
                     f"{command} name={_quote_if_needed(c.community)}{write}{only}"
                 )
-            # Canonical auth/priv → RouterOS names.  RouterOS
-            # only accepts ``MD5`` / ``SHA1`` / ``SHA256`` /
-            # ``SHA512`` for auth and ``DES`` / ``AES`` (+
-            # CCM/CFB variants) for priv; ``sha`` canonical maps
-            # to ``SHA1`` on wire.  aes128 / aes192 / aes256
-            # canonical → aes-128-cfb / aes-192-cfb /
-            # aes-256-cfb (the default CFB variant).
-            _CAN_TO_MT_AUTH = {
-                "md5": "MD5", "sha": "SHA1", "sha224": "SHA256",
-                "sha256": "SHA256", "sha384": "SHA512",
-                "sha512": "SHA512",
-            }
-            _CAN_TO_MT_PRIV = {
-                "des": "DES", "aes": "AES",
-                "aes128": "aes-128-cfb",
-                "aes192": "aes-192-cfb",
-                "aes256": "aes-256-cfb",
-                "3des": "DES",      # RouterOS doesn't speak 3DES — fallback
-            }
             for u in tree.snmp.v3_users:
                 # ⚠️ `authentication-password=` takes the operator's
                 # PASSPHRASE -- RouterOS derives the localised USM key from it.
@@ -1036,6 +1017,19 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                         f"re-derive it; re-create this user and re-key it on "
                         f"the target"
                     )
+                    continue
+                # A protocol RouterOS has no value for is not written as
+                # another: a user keyed with another hash authenticates
+                # no manager, and one encrypted with another cipher is
+                # not the user the source holds.
+                lacked = snmpv3_protocols_lacked(u)
+                if lacked:
+                    lines.append("# " + review_line(
+                        f"snmpv3 user {u.name}",
+                        f"RouterOS has no {' and no '.join(lacked)}, and a "
+                        f"user written with another would not match its "
+                        f"manager; re-create this user on the target",
+                    ))
                     continue
                 add_parts = ["add", f"name={_quote_if_needed(u.name)}"]
                 # The level is what makes the record a v3 user: with
@@ -1057,11 +1051,8 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                         f"RouterOS answers v1 and v2c requests by its name too"
                     )
                 if u.auth_protocol:
-                    mt_auth = _CAN_TO_MT_AUTH.get(
-                        u.auth_protocol, "SHA1",
-                    )
                     add_parts.append(
-                        f"authentication-protocol={mt_auth}"
+                        f"authentication-protocol={_SNMPV3_AUTH[u.auth_protocol]}"
                     )
                     if u.auth_passphrase:
                         add_parts.append(
@@ -1069,11 +1060,8 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                             f'"{_escape(u.auth_passphrase)}"'
                         )
                 if u.priv_protocol:
-                    mt_priv = _CAN_TO_MT_PRIV.get(
-                        u.priv_protocol, "AES",
-                    )
                     add_parts.append(
-                        f"encryption-protocol={mt_priv}"
+                        f"encryption-protocol={_SNMPV3_PRIV[u.priv_protocol]}"
                     )
                     if u.priv_passphrase:
                         add_parts.append(
@@ -1651,6 +1639,42 @@ def _vlan_id_for(name: str, vlans: list[CanonicalVlan]) -> int | None:
     if m:
         return int(m.group(1))
     return None
+
+
+#: Each canonical SNMPv3 authentication protocol RouterOS has, as the
+#: router names it: ``authentication-protocol`` is MD5, SHA1, SHA256,
+#: SHA384 or SHA512 (MikroTik, CLI reference, ``/snmp community``,
+#: 7.26).  RouterOS has no SHA-224.
+_SNMPV3_AUTH = {
+    "md5": "MD5", "sha": "SHA1", "sha256": "SHA256",
+    "sha384": "SHA384", "sha512": "SHA512",
+}
+
+#: Each canonical SNMPv3 privacy protocol RouterOS has, as the router
+#: names it: ``encryption-protocol`` is DES, AES (AES-128, RFC 3826) or
+#: AES256 (the same page).  RouterOS has no AES-192 and no 3DES.
+_SNMPV3_PRIV = {
+    "des": "DES", "aes": "AES", "aes128": "AES", "aes256": "AES256",
+}
+
+
+def snmpv3_protocols_lacked(user) -> list[str]:
+    """Each protocol of an SNMPv3 *user* RouterOS has no value for, as
+    a review line names it (``sha224 authentication``,
+    ``3des encryption``).
+
+    The renderer writes such a user as a review line and not as a
+    record with another protocol in its place: a key derived with
+    another hash matches no manager, and a user encrypted with another
+    cipher -- weaker, where ``3des`` was written ``DES`` -- is not the
+    user the source holds.
+    """
+    lacked = []
+    if user.auth_protocol and user.auth_protocol not in _SNMPV3_AUTH:
+        lacked.append(f"{user.auth_protocol} authentication")
+    if user.priv_protocol and user.priv_protocol not in _SNMPV3_PRIV:
+        lacked.append(f"{user.priv_protocol} encryption")
+    return lacked
 
 
 def refuses_snmpv3_user(user, source_vendor: str) -> bool:

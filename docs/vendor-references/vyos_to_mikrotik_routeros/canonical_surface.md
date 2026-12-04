@@ -354,10 +354,11 @@ three declared sub-attributes rather than a vanishing user:
 | `priv_protocol` | `aes` | `aes128` | `/snmp/v3-user/priv-protocol` lossy on the target |
 
 The user record itself survives with its name, so `snmp.v3_users` is `lossy`.
-Note what was **not** observed: the target matrix warns that RouterOS
-substitutes `3des` → `DES`, a strength downgrade. No committed cell uses
-`3des`, so that downgrade is declared here, not measured — the only privacy
-substitution this corpus exercises is the `aes` → `aes128` normalisation.
+Note what was **not** observed: RouterOS has no `3des`, `aes192` or `sha224`,
+and a user of one is a `review:` line in place of the user and the job is
+`partial`, never written with another algorithm. No committed cell uses one,
+so that is declared here, not measured — the only privacy change this corpus
+exercises is the `aes` → `aes128` normalisation.
 
 ## Related drift the audited key set does not cover
 

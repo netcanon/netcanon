@@ -105,9 +105,8 @@ def test_mikrotik_renders_snmp_v3_user() -> None:
     # Canonical sha256 -> RouterOS-native SHA256 keyword.
     assert "authentication-protocol=SHA256" in out
     assert 'authentication-password="opaque-auth-blob"' in out
-    # Canonical aes256 -> RouterOS aes-256-cfb (the default CFB variant
-    # RouterOS exposes; see canonical->wire mapping in render.py).
-    assert "encryption-protocol=aes-256-cfb" in out
+    # Canonical aes256 -> RouterOS's own AES256 (CLI reference, 7.26).
+    assert "encryption-protocol=AES256" in out
     assert 'encryption-password="opaque-priv-blob"' in out
 
 

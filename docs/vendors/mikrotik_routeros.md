@@ -128,6 +128,15 @@ export's hostname and users were in no output.
   one with no authentication has no v3-only form, and is written
   with no level (so `security=none`, the default) under a `review:`
   line that says so.
+  A v3 user's protocols are written as the router names them —
+  `MD5`, `SHA1`, `SHA256`, `SHA384`, `SHA512`; `DES`, `AES`
+  (AES-128), `AES256` — and the `aes-…-cfb` names an earlier release
+  may print are read as well.  RouterOS has no SHA-224, AES-192 or
+  3DES, and a user of one is a `review:` line in place of the user,
+  and the job is `partial`.  Up to 0.8.1 `sha224` was written
+  `SHA256`, `sha384` `SHA512` and `3des` `DES`: a user keyed with
+  another hash, which authenticates no manager, or encrypted with a
+  weaker cipher.
   Every v1/v2c community is read, `write-access=yes` as
   read-write.  A community answers only the addresses its
   `addresses` allows (a request from any other gets no reply), and

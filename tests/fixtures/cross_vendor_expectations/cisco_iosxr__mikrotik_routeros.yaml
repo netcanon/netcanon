@@ -432,11 +432,11 @@ per_field_expectation:
       Source-side gap: cisco_iosxr parses no SNMP and declares
       `/snmp/v3-user/auth-protocol`, `/priv-protocol`, `/priv-passphrase` and
       `/group` unsupported.  Re-authoring on the target is possible but
-      degrades — RouterOS declares four v3-user paths lossy, including a
-      CRYPTO DOWNGRADE (3des -> DES, unknown -> AES; sha224 -> SHA256,
-      sha384 -> SHA512, unknown -> SHA1) and a dropped VACM group binding.
-      Choose target-supported algorithms explicitly rather than porting the
-      source's.
+      degrades — RouterOS declares four v3-user paths lossy: it has no
+      SHA-224, AES-192 or 3DES (a user of one is a review line in place of
+      the user, never written with another algorithm) and no VACM group
+      binding.  Choose target-supported algorithms explicitly rather than
+      porting the source's.
     references: [iosxr-routeros-surface]
 
   # -- LAGs -----------------------------------------------------------------

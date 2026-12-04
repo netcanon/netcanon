@@ -427,16 +427,15 @@ per_field_expectation:
     reason: >
       Drifts on 1 of the 4 cells that populate SNMP, and the round-trip shows
       exactly what changed: the USM user survives with its name and both
-      passphrases, but the privacy algorithm is rewritten (`aes` comes back as
-      `aes128`).  That matches the target's own `/snmp/v3-user/priv-protocol`
-      lossy declaration, which warns that RouterOS supports only DES/AES and
-      substitutes — including `3des` -> `DES`, a strength DOWNGRADE — and its
-      matching `/snmp/v3-user/auth-protocol` declaration, which substitutes
-      sha224/sha384 and maps anything unknown to SHA1.  RouterOS also carries
+      passphrases, but the privacy algorithm's name moves (`aes` comes back as
+      `aes128`: the same AES-128, under RouterOS's one name for it, `AES`).
+      The target declares `/snmp/v3-user/priv-protocol` and
+      `/snmp/v3-user/auth-protocol` lossy: RouterOS writes each protocol it
+      has as it names it, and a user of `sha224`, `aes192` or `3des`, which it
+      has not, is a review line in place of the user and the job is
+      `partial`, never written with another algorithm.  RouterOS also carries
       no VACM group binding and emits no per-user engineID, both declared
-      lossy.  Re-key SNMPv3 on the target and re-point the manager: an
-      algorithm substitution that silently downgrades crypto is worse than a
-      user that simply fails to appear.
+      lossy.  Re-key SNMPv3 on the target and re-point the manager.
     references: [aoscx-routeros-surface]
 
   radius_servers:

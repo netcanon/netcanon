@@ -64,11 +64,14 @@ v3 users that answer no v1 or v2c request.  The crypto knobs do not
 decide it: an export that prints every property prints them on the
 default community too.
 
-Authentication options on RouterOS 7.x are `MD5` / `SHA1` only.
-Encryption options are `DES` / `AES` (= AES-128).  Newer RouterOS
-builds expose `aes-192-cfb` / `aes-256-cfb` cipher names via the
-`encryption-protocol=` attribute, but the canonical mapping
-treats them as AES-256 / AES-192 for SNMPv3 USM purposes.
+Authentication options are `MD5` / `SHA1` / `SHA256` / `SHA384` /
+`SHA512`, and encryption options `DES` / `AES` (= AES-128) /
+`AES256` ([MikroTik CLI reference, `/snmp community`](https://manual.mikrotik.com/docs/cli-reference/snmp/community/),
+7.26).  The codec also reads the `aes-128-cfb` / `aes-192-cfb` /
+`aes-256-cfb` names an earlier release may print, as AES-128 /
+AES-192 / AES-256.  Aruba's `md5` / `sha` and `aes` / `des` are all
+among them, so no user from this source is left out for its
+protocols.
 
 Trap targets configure on the global `/snmp / set trap-target=<addr>`,
 **single-target only** — RouterOS 7.x does not support a list of

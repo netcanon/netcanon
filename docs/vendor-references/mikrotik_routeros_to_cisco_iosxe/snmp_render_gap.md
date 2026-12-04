@@ -38,8 +38,9 @@ The MikroTik parser populates:
 * `intent.snmp.trap_hosts[]` — from `/snmp set trap-target=`
   (single-element list since RouterOS supports only one)
 * `intent.snmp.v3_users[]` — for each `/snmp community` with auth
-  fields.  RouterOS supports only MD5/SHA1 auth and DES/AES
-  (= AES-128) priv; the canonical record carries those.
+  fields.  RouterOS supports MD5/SHA1/SHA256/SHA384/SHA512 auth
+  and DES/AES (= AES-128)/AES256 priv; the canonical record carries
+  those.
 
 ## What the cisco_iosxe target render emits
 

@@ -269,9 +269,9 @@ per_field_expectation:
       RouterOS source ``MD5`` / ``SHA1`` and ``AES`` (= AES-128)
       / ``DES`` overlap directly with Aruba's ``md5`` / ``sha`` /
       ``aes`` / ``des`` — no algorithm downgrade required on
-      this direction.  RouterOS-specific ``aes-256-cfb`` cipher
-      does NOT have an Aruba equivalent (Aruba supports only
-      AES-128) — render emits ``aes`` with a banner.  Passphrases
+      this direction.  RouterOS ``AES256`` (``aes-256-cfb`` on an
+      earlier release) does NOT have an Aruba equivalent (Aruba
+      supports only AES-128) — render emits ``aes`` with a banner.  Passphrases
       are engineID-salted per RFC 3414 — operator MUST re-key on
       the Aruba target.  Group field is empty on RouterOS source
       (no group concept); Aruba render injects a default group

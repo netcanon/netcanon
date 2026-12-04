@@ -19,11 +19,12 @@ add name=monitor-v3 authentication-protocol=SHA1 \
 ```
 
 RouterOS overloads `/snmp community` for both v1/v2c and v3 USM.
-Auth = `MD5` / `SHA1` only on the canonical-stable surface.  Priv
-= `DES` / `AES` (= AES-128).  Trap target is **single** —
-`trap-target=` accepts only one address.  The newer
-`encryption-protocol=aes-256-cfb` variant is treated as AES-256
-canonically.
+Auth = `MD5` / `SHA1` / `SHA256` / `SHA384` / `SHA512`.  Priv =
+`DES` / `AES` (= AES-128) / `AES256` (MikroTik CLI reference,
+`/snmp community`, 7.26).  Trap target is **single** —
+`trap-target=` accepts only one address.  The
+`encryption-protocol=aes-256-cfb` an earlier release may print is
+read as AES-256 too.
 
 ## Aruba AOS-S
 
@@ -78,7 +79,7 @@ render.  No fan-out loss in this direction.
 - **Auth protocol overlap**: RouterOS source `MD5` / `SHA1` matches
   Aruba `md5` / `sha`.  No downgrade required.
 - **Priv cipher**: RouterOS `AES` (= AES-128) / `DES` matches
-  Aruba `aes` / `des`.  RouterOS-specific `aes-256-cfb` (when
+  Aruba `aes` / `des`.  RouterOS `AES256` (or `aes-256-cfb`, when
   present) does NOT have an Aruba equivalent — render emits Aruba
   `aes` (= AES-128) with a banner.
 - **Passphrase opacity**: USM keys are salted with the device's

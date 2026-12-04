@@ -79,7 +79,7 @@ add address=10.50.0.20 secret=fake-radius-shared-secret \
 Notable RouterOS specifics:
 
 - v1/v2c communities live on `/snmp community` records.  v3 USM uses the same `/snmp community` table with `authentication-protocol=` / `authentication-password=` / `encryption-protocol=` / `encryption-password=` attributes added.
-- RouterOS supports only **MD5 / SHA1** for auth and **DES / AES (= AES-128) / AES-256** for priv — the algorithm set is narrower than FortiOS's.
+- RouterOS supports **MD5 / SHA1 / SHA256 / SHA384 / SHA512** for auth and **DES / AES (= AES-128) / AES256** for priv (MikroTik CLI reference, `/snmp community`, 7.26) — no SHA-224, AES-192 or 3DES.
 - Single `trap-target=` on `/snmp` (singleton, not a list).  FortiOS-source multi-host communities collapse to the first on render.
 - v3 auth/priv passphrases are stored as opaque strings; passphrases are engineID-salted per RFC 3414 and never cross-portable.
 - RADIUS records support `service=login,ppp,wireless,...` (a comma-list selecting which RouterOS daemons consult the server) and separate `authentication-port=` / `accounting-port=`.
@@ -103,7 +103,7 @@ CanonicalRADIUSServer.host / .key / .auth_port / .acct_port
 - **location / contact** — `good`.  FortiOS `sysinfo` strings round-trip to RouterOS `/snmp set location= / set contact=`.
 - **trap_hosts** — `lossy`.  FortiOS allows multiple trap host edit-records under `config hosts` per community; canonical normalises to a list, but RouterOS supports only a single `trap-target=` value — multi-host FortiOS sources collapse to the first on render.
 - **v3_users** — `lossy`.  Multi-cliff loss:
-  - FortiOS supports SHA-2 family (sha224/256/384/512) and AES-192/256 but RouterOS supports only MD5 / SHA1 / AES-128 / AES-256.  Stronger algorithms downgrade with banner.
+  - FortiOS supports the SHA-2 family (sha224/256/384/512); RouterOS has each of them except SHA-224.  A user of SHA-224, or of a cipher RouterOS has not (AES-192, 3DES), is a `review:` line in place of the user, never written with another algorithm, and the job is `partial`.
   - FortiOS `ENC <opaque-base64>` hashes are encrypted with FortiOS internal-key; RouterOS expects plain passphrase strings (then engineID-salts internally).  Cross-vendor migration requires re-keying.
   - Both vendors engineID-salt USM keys per RFC 3414, so even matching algorithm choices would not survive a hash transplant.
 

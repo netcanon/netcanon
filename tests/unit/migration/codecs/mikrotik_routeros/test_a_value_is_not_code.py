@@ -278,9 +278,14 @@ def _hostile_tree(kind: str) -> CanonicalIntent:
     # A trap host sent a community the device does not have is left out
     # under a review line; one sent the first community is written, so
     # that its address reaches ``trap-target``.
+    # And a v3 user of a protocol RouterOS has no value for is left out
+    # under a review line; one of protocols it has is written, so that
+    # its passwords reach their keys.
     if tree.snmp is not None:
         for host in tree.snmp.trap_hosts:
             host.community = ""
+        for user in tree.snmp.v3_users:
+            user.auth_protocol, user.priv_protocol = "sha256", "aes256"
     # A route of a VRF is left out under a review line, a comment; the
     # same route in the global table is written, so that its values
     # reach their keys.

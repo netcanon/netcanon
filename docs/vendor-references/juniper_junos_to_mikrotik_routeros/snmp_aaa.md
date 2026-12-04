@@ -61,9 +61,10 @@ add address=10.0.0.10 secret=fake-radius-shared-secret-1 service=login \
 
 RouterOS overloads `/snmp community` for both v1/v2c (`name=public`,
 no auth/priv) AND v3 (`authentication-protocol=` + `encryption-
-protocol=`).  Algorithm tokens are case-sensitive and limited:
-`MD5` / `SHA1` for auth, `DES` / `AES` (= AES-128) for priv on
-v6 / early v7; v7.13+ accepts `SHA256` / `aes-256-cfb` extensions.
+protocol=`).  Algorithm tokens are limited: `MD5` / `SHA1` /
+`SHA256` / `SHA384` / `SHA512` for auth, `DES` / `AES` (= AES-128) /
+`AES256` for priv ([MikroTik CLI reference, `/snmp community`](https://manual.mikrotik.com/docs/cli-reference/snmp/community/),
+7.26).
 A single `trap-target=` parameter — RouterOS does NOT support
 multi-target trap lists in the canonical surface.  RADIUS secrets
 are stored opaque (`secret=<string>`); RouterOS does not expose a
@@ -86,10 +87,11 @@ clear unless `hide-sensitive` is set.
   * Algorithm overlap: MD5 / SHA1 / SHA256 supported on both for
     auth (Junos `authentication-md5` / `authentication-sha` /
     `authentication-sha256` -> RouterOS `MD5` / `SHA1` / `SHA256`);
-    DES / AES (=AES-128) supported on both for priv.  Junos's
-    AES-192 / AES-256 (`privacy-aes192` / `privacy-aes256`) downgrade
-    to RouterOS `AES` (AES-128) on early RouterOS, or map to v7.13+
-    `aes-256-cfb` if the target version supports it.
+    DES / AES (=AES-128) / AES-256 supported on both for priv
+    (`privacy-aes256` -> `AES256`).  RouterOS has no AES-192 or
+    3DES: a user of Junos `privacy-aes192` or `privacy-3des` is a
+    `review:` line in place of the user, never written with another
+    cipher, and the job is `partial`.
   * Passphrases are engineID-salted per RFC 3414; Junos's `$9$...`
     blobs are not portable to RouterOS — operator MUST re-key on
     the target.
@@ -106,6 +108,6 @@ clear unless `hide-sensitive` is set.
 
 Disposition: **good** for community / location / contact and trap-host
 list (with truncation to first entry on render); **lossy** for v3
-USM (engineID-salted passphrases, downgraded crypto on early
-RouterOS, group binding drops); **lossy** for RADIUS (secret
+USM (engineID-salted passphrases, a user of AES-192 or 3DES left
+out under a review line, group binding drops); **lossy** for RADIUS (secret
 cross-decrypt impossible).

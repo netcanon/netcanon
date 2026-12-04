@@ -103,7 +103,7 @@ CanonicalRADIUSServer.host / .key / .auth_port / .acct_port
 - **location / contact** — `good`.  RouterOS `set location=` / `set contact=` -> FortiOS sysinfo strings.
 - **trap_hosts** — `lossy`.  RouterOS supports only a single `trap-target=` value; canonical holds it as a one-element list.  FortiOS render emits the trap host under `config hosts` with edit id 1.  RouterOS-source single-host case round-trips with no information loss; if the trap-target field is empty the canonical list is empty.
 - **v3_users** — `lossy`.  Multi-cliff loss:
-  - RouterOS auth set is narrower (MD5 / SHA1, with some recent versions accepting SHA256 / SHA512).  FortiOS supports SHA-2 family natively, so RouterOS-source SHA-2 algorithms (`SHA256`, `aes-256-cfb`) round-trip cleanly to FortiOS but RouterOS-source MD5 / SHA1 are weak by FortiOS standards.
+  - RouterOS's auth set is MD5 / SHA1 / SHA256 / SHA384 / SHA512 and its priv set DES / AES / AES256 (MikroTik CLI reference, `/snmp community`, 7.26).  FortiOS supports SHA-2 family natively, so RouterOS-source SHA-2 and AES-256 (`SHA256`, `AES256` or `aes-256-cfb`) round-trip cleanly to FortiOS but RouterOS-source MD5 / SHA1 are weak by FortiOS standards.
   - RouterOS plaintext-or-engineID-salted-stored passphrases versus FortiOS `ENC <opaque-base64>` (FortiOS-internal-key encrypted).  Cross-vendor migration requires re-keying.
   - Both vendors engineID-salt USM keys per RFC 3414, so even matching algorithm choices would not survive a hash transplant.
 - **engine_id** — `lossy`.  Field exists in canonical but neither codec wires it through.

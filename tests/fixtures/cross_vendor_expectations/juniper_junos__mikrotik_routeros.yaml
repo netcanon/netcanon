@@ -625,11 +625,12 @@ per_field_expectation:
       via the canonical ``CanonicalSNMPv3User`` schema.  Algorithm
       overlap: Junos ``authentication-md5`` / ``authentication-sha``
       / ``authentication-sha256`` -> RouterOS ``MD5`` / ``SHA1`` /
-      ``SHA256`` (SHA256 added in 7.13+); ``privacy-des`` /
-      ``privacy-aes128`` -> ``DES`` / ``AES``.  Junos ``privacy-aes192``
-      / ``privacy-aes256`` downgrade to RouterOS ``AES`` (AES-128) on
-      early lines, or map to v7.13+ ``aes-256-cfb`` if the target
-      supports it.  Auth/priv passphrases do NOT cross-decrypt:
+      ``SHA256``; ``privacy-des`` / ``privacy-aes128`` -> ``DES`` /
+      ``AES``; ``privacy-aes256`` -> ``AES256``.  RouterOS has no
+      AES-192 or 3DES: a user of Junos ``privacy-aes192`` or
+      ``privacy-3des`` is a review line in place of the user and the
+      job is ``partial``, never written with another cipher.
+      Auth/priv passphrases do NOT cross-decrypt:
       passphrases are engineID-salted per RFC 3414 and never
       cross-portable.  Operator MUST re-key v3 users on the target
       after migration.  VACM groups (Junos ``security-to-group``) have

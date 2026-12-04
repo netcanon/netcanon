@@ -491,12 +491,12 @@ per_field_expectation:
       device-assigned, so none is emitted on render;
       `priv_protocol` (`aes` -> `aes128`) — a normalisation, not a
       downgrade.
-      What was NOT observed matters too: `mikrotik_routeros` warns that it
-      substitutes `3des` -> `DES`, a genuine strength downgrade, and that
-      unknown auth algorithms collapse to SHA1.  No committed cell uses
-      `3des` or an exotic algorithm, so those are DECLARED here, not
-      measured — the only privacy substitution this corpus exercises is
-      the `aes` -> `aes128` normalisation.  `vyos` separately declares the
+      What was NOT observed matters too: `mikrotik_routeros` has no `3des`,
+      `aes192` or `sha224`, and a user of one is a review line in place of
+      the user and the job is `partial`, never written with another
+      algorithm.  No committed cell uses one, so that is DECLARED here, not
+      measured — the only privacy change this corpus exercises is the
+      `aes` -> `aes128` normalisation.  `vyos` separately declares the
       auth and privacy passphrases lossy on its own side.
       Re-create SNMPv3 users and re-key them on the target; USM key
       material does not migrate on any pair, and the VACM group binding

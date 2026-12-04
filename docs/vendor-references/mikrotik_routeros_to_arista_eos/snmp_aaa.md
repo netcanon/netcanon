@@ -41,11 +41,11 @@ v1/v2c entries have just `name=`; v3 entries add
 `trap-target=` is a single attribute — RouterOS supports only
 ONE trap target.
 
-(Note: some RouterOS 7 builds expose `aes-256-cfb` as an
-`encryption-protocol=` value, but it is not the conventional
-canonical AES-256 USM mode.  The kitchen-sink fixture uses it as
-realistic context; the codec maps it to canonical
-`priv_protocol="aes256"` for downstream interpretation.)
+(Note: the current CLI reference names AES-256 `AES256`
+([MikroTik, `/snmp community`](https://manual.mikrotik.com/docs/cli-reference/snmp/community/),
+7.26); the kitchen-sink fixture uses `aes-256-cfb`, a name an
+earlier release may print, and the codec reads both as canonical
+`priv_protocol="aes256"`.)
 
 RADIUS uses `/radius add address=X secret=K service=login,...`
 with `authentication-port=` and `accounting-port=` for non-

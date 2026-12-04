@@ -338,11 +338,12 @@ per_field_expectation:
       host`` declarations; RouterOS supports only a single
       ``trap-target=`` — multi-target Arista source drops to the
       first host with a banner, the rest land in raw_sections.  v3
-      USM has multiple cliffs: (1) Arista's ``auth sha256 / sha384
-      / sha512`` and ``priv aes192 / aes256`` collapse to RouterOS's
-      narrower ``MD5/SHA1`` + ``DES/AES`` (= AES-128) — the codec
-      maps SHA-2 family to SHA1 and AES-192/256 to AES-128 with a
-      banner; (2) passphrases are engineID-salted per RFC 3414 and
+      USM has multiple cliffs: (1) RouterOS writes each protocol it
+      has as it names it (``MD5`` / ``SHA1`` / ``SHA256`` /
+      ``SHA384`` / ``SHA512``, ``DES`` / ``AES`` / ``AES256``); a
+      user of ``sha224``, ``aes192`` or ``3des``, which it has
+      not, is a review line in place of the user and the job is
+      ``partial``; (2) passphrases are engineID-salted per RFC 3414 and
       never cross-portable — operator MUST re-key on the RouterOS
       target; (3) Arista's group / view-based access control has no
       first-class RouterOS equivalent (RouterOS gates v3 access via
@@ -528,8 +529,8 @@ per_field_expectation:
 #     populated bridge-VLAN table.
 #
 #   * The SNMPv3 USM surface is medium-confidence: documented
-#     algorithm-set divergence (Arista SHA-2 family / AES-192/256
-#     versus RouterOS SHA1 / AES-128 / DES) plus engineID-salted
+#     algorithm-set divergence (SHA-224 / AES-192 / 3DES, which
+#     RouterOS has not) plus engineID-salted
 #     passphrases mean cross-vendor v3 migrations always require
 #     operator re-key.
 #

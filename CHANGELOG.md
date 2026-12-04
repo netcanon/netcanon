@@ -63,6 +63,20 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A RouterOS SNMPv3 user is written with its own protocols, or not at
+  all.**  RouterOS's `authentication-protocol` is MD5, SHA1, SHA256,
+  SHA384 or SHA512 and its `encryption-protocol` DES, AES (AES-128) or
+  AES256 (MikroTik CLI reference, `/snmp community`, 7.26), and the
+  renderer wrote `sha224` as `SHA256`, `sha384` as `SHA512` and `3des`
+  as `DES` -- a user keyed with another hash, which authenticates no
+  manager, or encrypted with a weaker cipher -- and AES as
+  `aes-128-cfb` / `aes-256-cfb`, names that page does not list, in jobs
+  that said `completed`.  Each protocol RouterOS has is now written as
+  it names it; a user of `sha224`, `aes192` or `3des`, which it has
+  not, is a `#` comment line with `review:` in place of the user, and
+  the job is `partial`.  The parser reads `SHA384` and `AES256` as
+  well, beside the `-cfb` names an earlier release may print.
+
 - **A Junos SNMP community restricted to its clients keeps them, both
   ways.**  A Junos community with a `clients` list answers only the
   clients it grants where an entry restricts every other host

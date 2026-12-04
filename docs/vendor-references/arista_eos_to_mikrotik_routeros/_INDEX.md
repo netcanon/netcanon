@@ -30,8 +30,8 @@ The "richer-source-than-target" asymmetry concentrates loss on:
 * `local_users.md` — RouterOS does not surface password material
   in /export; even if Arista's SHA-512 hash were storable, the
   round-trip would break.  Operator MUST re-key.
-* `snmp_aaa.md` — Arista SHA-2 / AES-192/256 / 3DES collapse to
-  RouterOS's narrower SHA1 + AES-128 + DES surface.  Plus
+* `snmp_aaa.md` — a user of SHA-224 / AES-192 / 3DES, which
+  RouterOS has not, is left out under a review line.  Plus
   engineID-salted USM keys require operator re-key regardless.
 * `system_services.md` — Arista `clock timezone US/Pacific`
   (older Olson alias) versus RouterOS `time-zone-name=
@@ -49,7 +49,7 @@ structurally distinct and requires per-section translation.
 | `interfaces.md` | Arista `Ethernet1` (no speed prefix) versus RouterOS flat `etherN` / `sfp-sfpplus<N>`.  Loopback (Arista first-class) versus RouterOS empty-bridge.  Management1 (Arista OOB) drops.  SVI (Arista `interface Vlan<N>` first-class) versus RouterOS `/interface vlan` + `/ip address` two-section form. |
 | `vlans.md` | Arista interface-centric `switchport access vlan N` + `interface Vlan<N>` versus RouterOS two-plane model (`/interface vlan` for L3 + bridge VLAN filtering for L2).  Plane-2 wire-up partial in v1. |
 | `static_routes.md` | Arista `ip route X/N <gw>` versus RouterOS `/ip route add dst-address=X/N gateway=Y`.  CIDR preserved both ways.  Per-VRF deferred (neither codec wires the per-VRF form, though `CanonicalStaticRoute.vrf` exists); blackhole semantics deferred (canonical schema gap). |
-| `snmp_aaa.md` | Arista `snmp-server community/host/user` versus RouterOS `/snmp` + `/snmp community add v3=yes`.  Algorithm downgrade (SHA-2/AES-256 -> SHA1/AES-128).  USM passphrases re-key required.  RADIUS: `radius-server host` versus `/radius add address=`. |
+| `snmp_aaa.md` | Arista `snmp-server community/host/user` versus RouterOS `/snmp` + `/snmp community add v3=yes`.  A user of SHA-224 / AES-192 / 3DES is left out under a review line, never written with another algorithm.  USM passphrases re-key required.  RADIUS: `radius-server host` versus `/radius add address=`. |
 | `local_users.md` | Arista `privilege + role + secret sha512` versus RouterOS `/user add group=full`.  RouterOS does not surface password material in /export; render emits no secret; operator MUST re-key. |
 | `lags.md` | Arista `Port-Channel<N>` (capital 'C') + `channel-group N mode active` versus RouterOS `/interface bonding name=bond1 mode=802.3ad`.  Mode mapping (active/passive/on -> 802.3ad/balance-xor).  MLAG drops. |
 | `vxlan_evpn_unsupported.md` | Arista has rich `interface Vxlan1` + `router bgp / address-family evpn` + per-VLAN/VRF EVPN bindings.  RouterOS has no VXLAN/EVPN render path.  Major asymmetric loss. |

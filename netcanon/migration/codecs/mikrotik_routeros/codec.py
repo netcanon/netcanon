@@ -455,21 +455,24 @@ class MikroTikRouterOSCodec(CodecBase):
             LossyPath(
                 path="/snmp/v3-user/auth-protocol",
                 reason=(
-                    "RouterOS SNMPv3 auth supports only MD5 / SHA1; the "
-                    "renderer substitutes sha224->SHA256, sha384->SHA512, and "
-                    "any unknown algorithm->SHA1, so an SNMP manager keyed for "
-                    "the source algorithm stops authenticating.  Declared lossy "
-                    "so validate_against surfaces the downgrade (#23)."
+                    "RouterOS's `authentication-protocol` is MD5, SHA1, "
+                    "SHA256, SHA384 or SHA512, each written as the router "
+                    "names it.  It has no SHA-224: a user of it is a `#` "
+                    "comment line with `review:` in place of the user, never "
+                    "written with another hash (which would authenticate no "
+                    "manager), and the job is `partial`."
                 ),
                 severity="warn",
             ),
             LossyPath(
                 path="/snmp/v3-user/priv-protocol",
                 reason=(
-                    "RouterOS SNMPv3 privacy supports only DES / AES; the "
-                    "renderer substitutes 3des->DES (a strength DOWNGRADE) and "
-                    "any unknown algorithm->AES.  Declared lossy so the crypto "
-                    "substitution is not reported as severity:ok (#23)."
+                    "RouterOS's `encryption-protocol` is DES, AES (AES-128) "
+                    "or AES256, each written as the router names it.  It has "
+                    "no AES-192 and no 3DES: a user of either is a `#` "
+                    "comment line with `review:` in place of the user, never "
+                    "written with another cipher (`3des` was once written "
+                    "`DES`, a weaker one), and the job is `partial`."
                 ),
                 severity="warn",
             ),

@@ -61,6 +61,7 @@ from netcanon.migration.canonical.intent import (
     CanonicalSNMP,
     CanonicalSNMPCommunity,
     CanonicalSNMPTrapHost,
+    CanonicalSNMPv3User,
     CanonicalStaticRoute,
     CanonicalVlan,
     CanonicalVRRPGroup,
@@ -422,6 +423,20 @@ def _a_switched_port_with_an_address() -> CanonicalIntent:
     )
 
 
+def _a_v3_user_of_protocols_a_target_lacks() -> CanonicalIntent:
+    """An SNMPv3 user of SHA-224 and AES-192 whose keys are passphrases:
+    RouterOS has neither protocol, and no committed input sends such a
+    user onto it."""
+    return CanonicalIntent(
+        hostname="s7",
+        snmp=CanonicalSNMP(v3_users=[CanonicalSNMPv3User(
+            name="fakeV3User",
+            auth_protocol="sha224", auth_passphrase="fakeAuthPass", auth_kind="plaintext",
+            priv_protocol="aes192", priv_passphrase="fakePrivPass", priv_kind="plaintext",
+        )]),
+    )
+
+
 _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "each kind": _each_kind,
     "a VLAN alone": _a_vlan_alone,
@@ -429,6 +444,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "a trap host by its name": _a_trap_host_by_its_name,
     "trap hosts of their own": _trap_hosts_of_their_own,
     "a switched port with an address": _a_switched_port_with_an_address,
+    "a v3 user of protocols a target lacks": _a_v3_user_of_protocols_a_target_lacks,
 }
 
 

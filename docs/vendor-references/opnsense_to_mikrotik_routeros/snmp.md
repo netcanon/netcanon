@@ -45,7 +45,9 @@ set [ find default=yes ] name=kitchensink-ro
 RouterOS overloads ``/snmp community`` for v1/v2c + v3.  Trap
 targets are SINGLE-target (``trap-target=``); RouterOS does NOT
 support multiple trap destinations.  Auth protocols (when v3 USM is
-populated) are MD5 / SHA1 only; encryption is DES / AES (= AES-128).
+populated) are MD5 / SHA1 / SHA256 / SHA384 / SHA512; encryption is
+DES / AES (= AES-128) / AES256 (MikroTik CLI reference, `/snmp
+community`, 7.26).
 
 ## Cross-vendor mapping
 

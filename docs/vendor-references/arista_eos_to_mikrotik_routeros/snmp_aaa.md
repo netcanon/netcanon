@@ -83,10 +83,12 @@ RouterOS overloads `/snmp community` for both v1/v2c (bare
 `name=`) and v3 (with `authentication-protocol=` /
 `authentication-password=` / `encryption-protocol=` /
 `encryption-password=`).  Algorithms are narrower than Arista's:
-`MD5` / `SHA1` for auth, `DES` / `AES` (= AES-128) for priv.
-SHA-2 family and AES-192/256 are NOT supported on the standard
-RouterOS build (some 7.x builds expose `aes-256-cfb` but it is
-not the conventional canonical AES-256 USM mode).
+`MD5` / `SHA1` / `SHA256` / `SHA384` / `SHA512` for auth, `DES` /
+`AES` (= AES-128) / `AES256` for priv ([MikroTik CLI reference,
+`/snmp community`](https://manual.mikrotik.com/docs/cli-reference/snmp/community/),
+7.26).  There is no SHA-224, AES-192 or 3DES: the codec writes a
+user of one as a `review:` line in place of the user, never with
+another algorithm, and the job is `partial`.
 
 RADIUS uses `/radius add address=X secret=K service=login,...`
 form.  `service=` binds the RADIUS server to specific service
@@ -120,11 +122,12 @@ banner; the rest land in raw_sections.
 
 **v3 USM surface** — multiple cliffs:
 
-* Algorithm downgrade: Arista's `auth sha256 / sha384 / sha512`
-  collapses to RouterOS's `SHA1` (the codec maps SHA-2 family to
-  SHA1 with a banner because RouterOS does not implement SHA-2
-  USM).  Arista's `priv aes192 / aes256 / 3des` collapses to
-  RouterOS's `AES` (AES-128) with a banner.
+* Algorithms: a canonical `md5` / `sha` / `sha256` / `sha384` /
+  `sha512` and `des` / `aes` / `aes256` are written as RouterOS's
+  own `MD5` / `SHA1` / `SHA256` / `SHA384` / `SHA512` and `DES` /
+  `AES` / `AES256`.  A user of `sha224`, `aes192` or `3des`, which
+  RouterOS has not, is a `review:` line in place of the user,
+  never written with another algorithm, and the job is `partial`.
 * Passphrases: USM keys are engineID-salted per RFC 3414 and
   never cross-portable.  Operator MUST re-key on the RouterOS
   target.

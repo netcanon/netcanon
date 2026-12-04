@@ -33,10 +33,9 @@
 #     on real-capture / synthetic kitchen-sink fixtures and the
 #     vendor docs are unambiguous.
 #   * v3 USM cross-vendor migration is medium-confidence lossy:
-#     algorithm-set divergence (FortiOS SHA-2 + AES-256 vs RouterOS
-#     MD5/SHA1 + AES-128) and engineID-salted passphrases are
-#     well-documented but the exact narrowing depends on RouterOS
-#     version (some recent ROS 7.x accept SHA256/AES-256-CFB).
+#     algorithm-set divergence (FortiOS SHA-224, which RouterOS
+#     has not) and engineID-salted passphrases are
+#     well-documented.
 #   * Local users are unsupported on this direction:
 #     FortiOS source HAS hashed passwords (in ENC form), which RouterOS
 #     cannot take, and an account with no password is a review comment
@@ -290,10 +289,11 @@ per_field_expectation:
       (``/snmp/community/clients/more-than-one`` and ``/none``
       unsupported), and the job names it and is ``partial``.  Multi-host trap targets collapse to RouterOS's single
       ``trap-target=`` (first wins).  v3 USM has multiple cliffs:
-      (1) FortiOS supports SHA-2 family (sha224/256/384/512) and
-      AES-192/256 but RouterOS supports only MD5 / SHA1 / AES-128
-      / AES-256 (some recent RouterOS 7.x accept SHA256 / AES-256-
-      CFB but portability varies); (2) FortiOS ``ENC <opaque-base64>``
+      (1) RouterOS writes each protocol it has as it names it
+      (MD5 / SHA1 / SHA256 / SHA384 / SHA512, DES / AES / AES256);
+      a user of sha224, aes192 or 3des, which it has not,
+      is a review line in place of the user and the job is
+      ``partial``; (2) FortiOS ``ENC <opaque-base64>``
       hashes are FortiOS-internal-key encrypted, RouterOS expects
       plain passphrase strings; (3) both vendors engineID-salt USM
       keys per RFC 3414, so passphrases are never cross-portable.
