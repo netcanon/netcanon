@@ -36,6 +36,7 @@ from ....models.migration import (
     LossyPath,
     UnsupportedPath,
 )
+from ..._snmp_clients import IPV6 as CLIENTS_IPV6
 from ...canonical.intent import CanonicalIntent
 from .._input_shape import detect_input_shape
 from ..base import CodecBase
@@ -540,6 +541,16 @@ class FortiGateCLICodec(CodecBase):
             ),
         ],
         unsupported=[
+            UnsupportedPath(
+                path=CLIENTS_IPV6,
+                reason=(
+                    "A community the source answers from an IPv6 network: a "
+                    "record's `config hosts` entries are IPv4 addresses and "
+                    "masks, and `config hosts6` is not read or written, so the "
+                    "community is left out rather than answered from fewer "
+                    "hosts than the source states."
+                ),
+            ),
             UnsupportedPath(
                 path="/snmp/trap-host/trap-only-community",
                 reason=(

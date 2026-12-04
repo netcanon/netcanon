@@ -482,6 +482,14 @@ def snmp_community_clients_none(at):
     ]))
 
 
+@_probe("/snmp/community/clients/ipv6")
+def snmp_community_clients_ipv6(at):
+    # Only the hosts of an IPv6 network (VyOS).
+    return _tree(at, snmp=CanonicalSNMP(communities=[
+        CanonicalSNMPCommunity(community="zzcomm", clients=["2001:db8:9::/48"]),
+    ]))
+
+
 @_probe("/snmp/trap-host/community", "/snmp/trap-host/trap-only-community")
 def snmp_trap_host_communities(at):
     # One host sent the second community, one sent a community the

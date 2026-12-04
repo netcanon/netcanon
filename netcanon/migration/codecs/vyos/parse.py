@@ -320,6 +320,55 @@ def _community_access(word: str) -> tuple[bool | None, str]:
     return access, "" if access is not None else RESTRICTED
 
 
+_Network = ipaddress.IPv4Network | ipaddress.IPv6Network
+
+#: The blocks a community holds that the parser reads, as the set form
+#: makes them: ``authorization ro`` is a block holding ``ro``, and
+#: ``network <prefix>`` and ``client <address>`` blocks holding the
+#: value.
+_COMMUNITY_BLOCKS = frozenset({("authorization", ""), ("network", ""), ("client", "")})
+
+#: The networks that are every host: a list that holds both answers
+#: any manager, and is no list.
+_EVERY_HOST = frozenset({
+    ipaddress.ip_network("0.0.0.0/0"), ipaddress.ip_network("::/0"),
+})
+
+
+def _community_clients(
+    networks: set[_Network], hosts: set[_Network],
+) -> tuple[str, list[str] | None]:
+    """What a community's ``network`` (*networks*) and ``client``
+    (*hosts*) entries say of it, for
+    :meth:`.._helpers.Communities.state`: why it is not read (``""``
+    where it is), and its list.
+
+    The community answers a manager in any of them: VyOS states a
+    community's ``client`` as an address "allowed to contact system" and
+    its ``network`` as a "Subnet of SNMP client(s) allowed to contact
+    system" (VyOS, SNMP:
+    https://docs.vyos.io/en/latest/configuration/service/snmp.html), and
+    each is a line of its own of ``snmpd.conf``.  So the list is every
+    entry, IPv4 first, each in address order and once, host bits
+    cleared as the other parsers clear them; and where it holds both
+    ``0.0.0.0/0`` and ``::/0`` it is every host (``None``).  ``0.0.0.0/0``
+    alone is an IPv4 list: no IPv6 manager is answered.
+
+    A community with ``client`` entries and no ``network`` is not read:
+    from VyOS 1.4 ``network`` has a default of every address (vyos-1x,
+    ``interface-definitions/service_snmp.xml.in``), so such a community
+    answers every host there, and what VyOS 1.3 did with it is not
+    established -- whichever list were taken, the other release would
+    answer otherwise.
+    """
+    if not networks:
+        return RESTRICTED, None
+    every = networks | hosts
+    if _EVERY_HOST.issubset(every):
+        return "", None
+    return "", [str(n) for n in sorted(every, key=lambda n: (n.version, n))]
+
+
 def _split_header(header: str) -> tuple[str, str]:
     """Split a block header ``"ethernet eth0"`` into ``("ethernet",
     "eth0")``; a single-token header ``"static"`` into ``("static",
@@ -617,6 +666,11 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # Each v1/v2c community with what its statements say; read after
     # the last line.
     communities = Communities(default=False)
+    # Each community's ``network`` and ``client`` entries, each read as
+    # a network; its list is made after the last line
+    # (:func:`_community_clients`).
+    community_networks: dict[str, set[_Network]] = {}
+    community_hosts: dict[str, set[_Network]] = {}
     snmp_location = ""
     snmp_contact = ""
     # Each v1/v2c ``trap-target`` address, once, in the order met, with
@@ -658,6 +712,18 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             once.add(lg["members"], member)
         # Materialise the member iface + set its back-reference.
         _touch_iface(member, "ethernet")["lag_member_of"] = bond
+
+    def _community_entry(community: str, key: str, value: str) -> None:
+        """One ``network`` or ``client`` (*key*) of *community*; a
+        value that is not an address or a network restricts it in a way
+        the parser cannot say, and the community is left out."""
+        try:
+            network = ipaddress.ip_network(value.strip(), strict=False)
+        except ValueError:
+            communities.state(community, why=RESTRICTED)
+            return
+        held = community_networks if key == "network" else community_hosts
+        held.setdefault(community, set()).add(network)
 
     def _touch_v3_user(name: str) -> dict:
         u = v3_users.get(name)
@@ -925,9 +991,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             ):
                 snmp_seen = True
             # ── Phase 3: ``snmp { community <name> { ... } }`` (v1/v2c),
-            # read-only unless its ``authorization`` is ``rw``; a
-            # ``client`` or ``network`` under it restricts it (VyOS,
-            # SNMP), and it is not read.
+            # read-only unless its ``authorization`` is ``rw``; the
+            # networks and hosts it answers are its ``network`` and
+            # ``client`` entries (VyOS, SNMP), made into its list after
+            # the last line (:func:`_community_clients`).
             elif (
                 node[0] == "community" and node[1]
                 and len(stack) == 3
@@ -936,21 +1003,25 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                 snmp_seen = True
                 communities.state(node[1])
             # A block under a community: the set form writes
-            # ``authorization ro`` as a block holding ``ro``.
+            # ``authorization ro`` as a block holding ``ro``, and
+            # ``network <prefix>`` as a block holding the prefix.
             elif (
                 len(stack) == 4
                 and stack[0][0] == "service" and stack[1][0] == "snmp"
                 and stack[2][0] == "community" and stack[2][1]
             ):
-                if not (node[0] == "authorization" and not node[1]):
+                if node not in _COMMUNITY_BLOCKS:
                     communities.state(stack[2][1], why=RESTRICTED)
             elif (
                 len(stack) == 5
                 and stack[0][0] == "service" and stack[1][0] == "snmp"
                 and stack[2][0] == "community" and stack[2][1]
-                and stack[3] == ("authorization", "")
+                and stack[3] in _COMMUNITY_BLOCKS
             ):
-                communities.state(stack[2][1], *_community_access(node[0]))
+                if stack[3][0] == "authorization":
+                    communities.state(stack[2][1], *_community_access(node[0]))
+                else:
+                    _community_entry(stack[2][1], stack[3][0], _unquote(node[0]))
             # ``snmp { trap-target <address> { community <c> } }``: a
             # host sent v1/v2c traps, with its own community (read below:
             # a leaf in the brace form, a node in the set form), not its
@@ -1218,6 +1289,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         ):
             if key == "authorization":
                 communities.state(stack[2][1], *_community_access(value))
+            elif key in ("network", "client"):
+                _community_entry(stack[2][1], key, value)
             else:
                 communities.state(stack[2][1], why=RESTRICTED)
             continue
@@ -1411,6 +1484,12 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     ]
 
     # ── Phase 3 surfaces ──
+    for community in ticked({**community_networks, **community_hosts}):
+        why, clients = _community_clients(
+            community_networks.get(community, set()),
+            community_hosts.get(community, set()),
+        )
+        communities.state(community, why=why, clients=clients)
     if snmp_seen:
         intent.snmp = CanonicalSNMP(
             communities=communities.read(),

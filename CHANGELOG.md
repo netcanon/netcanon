@@ -63,6 +63,25 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A VyOS SNMP community restricted to some networks keeps them, both
+  ways.**  A VyOS community answers a manager within any of its
+  `network` and `client` entries, and the parser left out every
+  community with either, so such a community reached no target, VyOS
+  itself included; and a FortiOS or RouterOS community that lists its
+  hosts was left out on VyOS.  Each entry is now read into the
+  community's list (`clients`, IPv4 first, in address order, host bits
+  cleared, a bare address as `/32` or `/128`), `0.0.0.0/0` with `::/0`
+  as every host, and each network of a list is written back as a
+  `network` of the community -- a host too, since from VyOS 1.4 a
+  community with a `client` and no `network` answers every host.  For
+  that reason a community with a `client` and no `network` is still
+  left out at the parse, with a row, and so is an entry that is not an
+  address.  As a target VyOS leaves out a community no host may query
+  (`/snmp/community/clients/none`), and the job says so and is
+  `partial`.  A list that holds an IPv6 network is now a shape of its
+  own (`/snmp/community/clients/ipv6`): VyOS writes it, and RouterOS
+  and FortiOS leave such a community out.  See
+  `docs/vendors/vyos.md` and `docs/CAPABILITIES.md` (Tier 2, `snmp`).
 - **A RouterOS SNMP community restricted to one network keeps it, both
   ways.**  A RouterOS community answers only the addresses its
   `addresses` allows, and the parser left out every community with an

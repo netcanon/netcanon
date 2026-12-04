@@ -13,25 +13,29 @@ no list: open to every host, in a job that said ``completed``.
 The parser now reads who may query into
 ``CanonicalSNMPCommunity.clients`` (``None`` where an entry is the whole
 address space), the FortiOS renderer writes the table back, RouterOS
-writes a list of ONE network as the community's ``addresses`` and reads
-it back, and every other target, and RouterOS for any other list, is
-handed the tree without such a community, at the boundary every
-``render`` crosses, and the job says each one it left out.
+writes a list of ONE IPv4 network as the community's ``addresses`` and
+reads it back, VyOS writes any list that is not empty as the
+community's ``network`` entries and reads them back, and every other
+target, and RouterOS or VyOS for any other list, is handed the tree
+without such a community, at the boundary every ``render`` crosses, and
+the job says each one it left out.
 
 What each piece of text means is written out here by hand:
 
-* the FortiOS parser, over each shape of host entry, and the RouterOS
-  parser over each shape of ``addresses``;
+* the FortiOS parser, over each shape of host entry, the RouterOS
+  parser over each shape of ``addresses``, and the VyOS parser over
+  each shape of ``network`` and ``client``, in both of its forms;
 * a FortiOS source of a community open to every host, one that lists
   its hosts, one that lists none and one that lists one network, onto
   every public codec: the communities each output STATES, read as text
   by a reader of this module for each grammar and with the target's own
   parser, compared for equality with a table typed by hand; the FortiOS
-  output's host entries and the RouterOS output's ``addresses``, read
-  as text; the lists the target's parser reads back; the job's warnings
-  and status;
-* a RouterOS source of a community restricted to one network, onto
-  every public codec;
+  output's host entries, the RouterOS output's ``addresses`` and the
+  VyOS output's ``network`` and ``client`` entries, read as text; the
+  lists the target's parser reads back; the job's warnings and status;
+* a RouterOS source of a community restricted to one network, and VyOS
+  sources of a list of several networks and of an IPv6 one, onto every
+  public codec;
 * which lists each codec says it writes, against its matrix;
 * each check, handed the defect it is for, and the gate taken out.
 """
@@ -42,8 +46,8 @@ from typing import Any
 
 import pytest
 
+from netcanon.migration._snmp_clients import IPV6, PATH, SEVERAL, restricted_communities_said
 from netcanon.migration._snmp_clients import NONE as PATH_NONE
-from netcanon.migration._snmp_clients import PATH, SEVERAL, restricted_communities_said
 from netcanon.migration.canonical.intent import (
     CanonicalIntent,
     CanonicalSNMP,
@@ -122,7 +126,8 @@ SOURCE = (
 #: The communities each public codec's output states, typed by hand: a
 #: target with no form for the list states the open community alone (or
 #: none, where it writes no community); RouterOS states the one whose
-#: list is one network as well.
+#: list is one network as well, and VyOS every one whose list is not
+#: empty.
 STATES: dict[str, list[str]] = {
     "arista_eos": [OPEN],
     "aruba_aoscx": [OPEN],
@@ -136,7 +141,7 @@ STATES: dict[str, list[str]] = {
     "juniper_junos": [OPEN],
     "mikrotik_routeros": [OPEN, ONE],
     "opnsense": [OPEN],
-    "vyos": [OPEN],
+    "vyos": [OPEN, LISTED, ONE],
 }
 
 #: The communities each job says it left out, by number, typed by hand.
@@ -144,6 +149,7 @@ LEFT_OUT: dict[str, list[int]] = {
     **{target: [2, 3, 4] for target in STATES},
     "fortigate_cli": [],
     "mikrotik_routeros": [2, 3],
+    "vyos": [3],
 }
 
 #: The FortiOS output's host entries: (record, address, mask,
@@ -162,6 +168,20 @@ FORTIOS_ENTRIES = [
 #: ``addresses``, typed by hand (``None``: none written, which is every
 #: address).
 ROUTEROS_ADDRESSES: list[tuple[str, str | None]] = [(OPEN, None), (ONE, "192.0.2.40/32")]
+
+#: Each community block the VyOS output states, in order, with its
+#: ``network`` and ``client`` lines as (word, value), typed by hand.  A
+#: host is a ``network`` too: from VyOS 1.4 a community with a ``client``
+#: and no ``network`` answers every host.
+VYOS_ENTRIES: list[tuple[str, list[tuple[str, str]]]] = [
+    (OPEN, []),
+    (LISTED, [
+        ("network", "192.0.2.20/32"),
+        ("network", "192.0.2.30/32"),
+        ("network", "198.51.100.0/24"),
+    ]),
+    (ONE, [("network", "192.0.2.40/32")]),
+]
 
 _COMMENT = ("!", "#", "//", "<!--", "/*")
 _CISCO_STYLE = {
@@ -188,8 +208,7 @@ def _stated(target: str, text: str) -> list[str]:
     elif target == "juniper_junos":
         found = [m.group(1) for ln in lines if (m := re.match(r"set snmp community (\S+)", ln))]
     elif target == "vyos":
-        # A community is a block; a trap target's ``community`` is not.
-        found = [m.group(1) for ln in lines if (m := re.fullmatch(r"community (\S+) \{", ln))]
+        found = [name for name, _ in _vyos_entries(text)]
     elif target == "opnsense":
         found = [m.group(1) for ln in lines if (m := re.fullmatch(r"<rocommunity>([^<]*)</rocommunity>", ln))]
     elif target == "mikrotik_routeros":
@@ -213,6 +232,23 @@ def _routeros_addresses(text: str) -> list[tuple[str, str | None]]:
         ):
             addresses = re.search(r"(?<!\S)addresses=(\S+)", ln)
             out.append((m.group(1), addresses.group(1) if addresses else None))
+    return out
+
+
+def _vyos_entries(text: str) -> list[tuple[str, list[tuple[str, str]]]]:
+    """Each community block of a VyOS *text*, in order, with its
+    ``network`` and ``client`` lines as (word, value).  A community is
+    a block; a trap target's ``community`` is a line, and is not one."""
+    out: list[tuple[str, list[tuple[str, str]]]] = []
+    inside = False
+    for ln in _lines(text):
+        if m := re.fullmatch(r"community (\S+) \{", ln):
+            out.append((m.group(1), []))
+            inside = True
+        elif inside and ln == "}":
+            inside = False
+        elif inside and (m := re.fullmatch(r"(network|client) (\S+)", ln)):
+            out[-1][1].append((m.group(1), m.group(2)))
     return out
 
 
@@ -271,6 +307,8 @@ def _problems(target: str, job: Any) -> list[str]:
             problems.append(f"the host entries are {entries}")
     if target == "mikrotik_routeros" and _routeros_addresses(text) != ROUTEROS_ADDRESSES:
         problems.append(f"the addresses written are {_routeros_addresses(text)}")
+    if target == "vyos" and _vyos_entries(text) != VYOS_ENTRIES:
+        problems.append(f"the entries written are {_vyos_entries(text)}")
     heads = [w.split(":", 1)[0] for w in said]
     if heads != [f"SNMP community {n}" for n in LEFT_OUT[target]]:
         problems.append(f"the job says {heads}")
@@ -304,17 +342,20 @@ def test_onto_each_target(target: str) -> None:
 
 
 #: The lists each codec writes, by shape, typed by hand: a list of one
-#: network, of several, and an empty one (no host may query).
+#: IPv4 network, of several, an empty one (no host may query) and one of
+#: an IPv6 network.
 WRITES: dict[str, set[str]] = {
     **{target: set() for target in STATES},
     "fortigate_cli": {"one", "several", "none"},
     "mikrotik_routeros": {"one"},
+    "vyos": {"one", "several", "ipv6"},
 }
 
 _SHAPES = {
     "one": (["192.0.2.0/24"], PATH),
     "several": (["192.0.2.0/24", "198.51.100.0/24"], SEVERAL),
     "none": ([], PATH_NONE),
+    "ipv6": (["2001:db8::/32"], IPV6),
 }
 
 
@@ -322,7 +363,8 @@ _SHAPES = {
 def test_each_codec_says_which_lists_it_writes(target: str) -> None:
     """The codec's answer and its matrix's, for each shape of list: the
     walk names :data:`PATH` for every list, and a path of its own for
-    a list of several and for an empty one."""
+    a list of several, for an empty one and for one that holds an IPv6
+    network."""
     codec = get_codec(target)
     for shape, (clients, path) in _SHAPES.items():
         writes = shape in WRITES[target]
@@ -341,6 +383,8 @@ def test_the_walk_names_each_shape_of_list() -> None:
     assert walked(_SHAPES["one"][0]) == [PATH]
     assert walked(_SHAPES["several"][0]) == [PATH, SEVERAL]
     assert walked([]) == [PATH, PATH_NONE]
+    assert walked(_SHAPES["ipv6"][0]) == [PATH, IPV6]
+    assert walked(["192.0.2.0/24", "2001:db8::/32"]) == [PATH, IPV6, SEVERAL]
 
 
 def test_fortios_leaves_out_a_list_it_cannot_write() -> None:
@@ -521,6 +565,102 @@ def test_a_routeros_list_of_one_onto_each_target(target: str) -> None:
     assert not any("fakeC" in w for w in job.warnings)
 
 
+#: A VyOS community's ``network`` and ``client`` lines (word, value) ->
+#: its list, or "left out" (with a row that says it is restricted).
+#: ``None`` is every host.  The community answers a manager in any
+#: entry; a ``client`` with no ``network`` answers every host from VyOS
+#: 1.4, and is not read.
+VYOS_PARSES: dict[str, tuple[list[tuple[str, str]], list[str] | str | None]] = {
+    "none": ([], None),
+    "a network": ([("network", "192.0.2.0/24")], ["192.0.2.0/24"]),
+    "host bits": ([("network", "192.0.2.7/24")], ["192.0.2.0/24"]),
+    "a network and a client": (
+        [("client", "192.0.2.9"), ("network", "198.51.100.0/24")],
+        ["192.0.2.9/32", "198.51.100.0/24"],
+    ),
+    "IPv4 first, in address order, once each": (
+        [("network", "2001:db8::/32"), ("network", "198.51.100.0/24"),
+         ("client", "192.0.2.9"), ("network", "198.51.100.0/24")],
+        ["192.0.2.9/32", "198.51.100.0/24", "2001:db8::/32"],
+    ),
+    "an IPv6 client": (
+        [("client", "2001:db8::9"), ("network", "192.0.2.0/24")],
+        ["192.0.2.0/24", "2001:db8::9/128"],
+    ),
+    "every host": ([("network", "0.0.0.0/0"), ("network", "::/0")], None),
+    "every IPv4 host": ([("network", "0.0.0.0/0")], ["0.0.0.0/0"]),
+    "a client alone": ([("client", "192.0.2.9")], "left out"),
+    "not a network": ([("network", "nms")], "left out"),
+}
+
+
+def _vyos(entries: list[tuple[str, str]], form: str) -> str:
+    """A VyOS config of a community ``fakeRO`` and a community
+    ``fakeC`` with *entries*, in *form* (``set`` or ``brace``)."""
+    if form == "set":
+        return "".join([
+            "set system host-name r1\n",
+            "set service snmp community fakeRO authorization 'ro'\n",
+            "set service snmp community fakeC authorization 'ro'\n",
+            *(f"set service snmp community fakeC {word} '{value}'\n" for word, value in entries),
+        ])
+    return "".join([
+        "system {\n    host-name r1\n}\nservice {\n    snmp {\n",
+        "        community fakeRO {\n            authorization ro\n        }\n",
+        "        community fakeC {\n            authorization ro\n",
+        *(f"            {word} {value}\n" for word, value in entries),
+        "        }\n    }\n}\n",
+    ])
+
+
+@pytest.mark.parametrize("form", ["set", "brace"])
+@pytest.mark.parametrize("case", sorted(VYOS_PARSES))
+def test_the_vyos_parser_reads_each_entry(case: str, form: str) -> None:
+    entries, want = VYOS_PARSES[case]
+    tree = get_codec("vyos").parse(_vyos(entries, form))
+    records = [(c.community, c.clients) for c in tree.snmp.communities]
+    rows = [r for r in tree.dropped_tier3_sections if "communit" in r]
+    if want == "left out":
+        assert records == [("fakeRO", None)]
+        assert len(rows) == 1 and "restricted" in rows[0], rows
+        assert "fakeC" not in rows[0]
+    else:
+        assert records == [("fakeRO", None), ("fakeC", want)]
+        assert rows == []
+
+
+#: The list of each VyOS source sent onto every target, by the shape
+#: it is in :data:`WRITES`.
+VYOS_LISTS = {
+    "several": ["192.0.2.0/24", "198.51.100.0/24"],
+    "ipv6": ["2001:db8::/32"],
+}
+
+
+@pytest.mark.parametrize("shape", sorted(VYOS_LISTS))
+@pytest.mark.parametrize("target", sorted(STATES))
+def test_a_vyos_list_onto_each_target(target: str, shape: str) -> None:
+    """A VyOS community restricted to several networks, or to an IPv6
+    one, reaches each target that writes such a list, with its list,
+    and is left out and said on every other."""
+    networks = VYOS_LISTS[shape]
+    job = run_plan_with_checked_names(
+        get_codec("vyos"), get_codec(target),
+        _vyos([("network", n) for n in networks], "set"), port_rename_map={},
+    )
+    writes = shape in WRITES[target]
+    want = (["fakeRO", "fakeC"] if writes else ["fakeRO"]) if STATES[target] else []
+    text = job.rendered or ""
+    assert _stated(target, text) == want
+    back = get_codec(target).parse(text).snmp
+    lists = [(c.community, c.clients) for c in back.communities] if back else []
+    assert lists == [(name, networks if name == "fakeC" else None) for name in want]
+    said = [w.split(":", 1)[0] for w in job.warnings if w.startswith("SNMP community ")]
+    assert said == ([] if writes else ["SNMP community 2"])
+    assert job.status is (MigrationJobStatus.completed if writes else MigrationJobStatus.partial)
+    assert not any("fakeC" in w for w in job.warnings)
+
+
 def test_the_last_statement_of_a_list_decides() -> None:
     """A later statement that states a list, every host included,
     decides; one that states none leaves the list as it is."""
@@ -595,14 +735,32 @@ class TestEachCheckFails:
         assert text != job.rendered
         assert _problems("mikrotik_routeros", job.model_copy(update={"rendered": text}))
 
-    @pytest.mark.parametrize("target", ["arista_eos", "mikrotik_routeros"])
+    def test_a_vyos_community_written_open(self) -> None:
+        job = _job("vyos")
+        text = "\n".join(ln for ln in job.rendered.splitlines() if "network 192.0.2" not in ln)
+        assert text != job.rendered
+        assert _problems("vyos", job.model_copy(update={"rendered": text}))
+
+    def test_a_vyos_network_left_out(self) -> None:
+        job = _job("vyos")
+        text = job.rendered.replace("            network 198.51.100.0/24\n", "")
+        assert text != job.rendered
+        assert _problems("vyos", job.model_copy(update={"rendered": text}))
+
+    def test_a_vyos_host_written_as_a_client(self) -> None:
+        job = _job("vyos")
+        text = job.rendered.replace("network 192.0.2.40/32", "client 192.0.2.40")
+        assert text != job.rendered
+        assert _problems("vyos", job.model_copy(update={"rendered": text}))
+
+    @pytest.mark.parametrize("target", ["arista_eos", "mikrotik_routeros", "vyos"])
     def test_the_gate_taken_out(self, target: str, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(
             codec_base, "without_restricted_communities", lambda tree, *_args: tree,
         )
         assert _problems(target, _job(target))
 
-    @pytest.mark.parametrize("target", ["fortigate_cli", "mikrotik_routeros"])
+    @pytest.mark.parametrize("target", ["fortigate_cli", "mikrotik_routeros", "vyos"])
     def test_the_list_not_written_where_it_can_be(
         self, target: str, monkeypatch: pytest.MonkeyPatch,
     ) -> None:

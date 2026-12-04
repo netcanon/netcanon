@@ -865,21 +865,25 @@ the policy locally:
 
 * **`netcanon/migration/_snmp_clients.py`** — an SNMP community only
   the hosts of a list may query (a FortiOS record's hosts, a RouterOS
-  community's `addresses`, `CanonicalSNMPCommunity.clients`).  Public
+  community's `addresses`, a VyOS community's `network` and `client`,
+  `CanonicalSNMPCommunity.clients`).  Public
   API: `without_restricted_communities(tree, writes)` (what
   `CodecBase.render` hands a target: the tree without each community
   whose list the codec's `writes_snmp_clients_of` does not write),
   `restricted_communities_said(tree, writes)` (the pipeline's warnings,
   one a community, by number), `paths_of(clients)` (what the walk
-  names: `PATH` for a list, with `SEVERAL` for more than one network
-  and `NONE` for an empty one), and `CLIENTS_NOT_WRITTEN` (the three
-  `UnsupportedPath` a codec that writes no list declares, spread with
-  `*`).  A renderer that writes a list overrides
+  names: `PATH` for a list, with `SEVERAL` for more than one network,
+  `NONE` for an empty one and `IPV6` for one that holds an IPv6
+  network), `is_network(text, version)` (what a codec asks of each
+  entry before it says it writes a list), and `CLIENTS_NOT_WRITTEN`
+  (the four `UnsupportedPath` a codec that writes no list declares,
+  spread with `*`).  A renderer that writes a list overrides
   `writes_snmp_clients_of` to say which lists it writes, writes every
   network of each, its parser reads them back in the same change, and
   its matrix declares unsupported only the shapes it does not write
-  (RouterOS: `SEVERAL` and `NONE`); a renderer that writes none need
-  do nothing, since it is never handed such a community.
+  (RouterOS: `SEVERAL`, `NONE` and `IPV6`; FortiOS: `IPV6`; VyOS:
+  `NONE`); a renderer that writes none need do nothing, since it is
+  never handed such a community.
 
 * **`netcanon/migration/_time_zones.py`** — a time zone by its name in
   the tz database.  Public API: `zone_name(written)` (the tree's name,

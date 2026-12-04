@@ -251,7 +251,8 @@ class CodecBase(ABC):
         (``CanonicalSNMPCommunity.clients``).
 
         No list, unless a codec says otherwise: FortiOS writes a list of
-        IPv4 networks, RouterOS a list of one.  A community whose list is
+        IPv4 networks, RouterOS a list of one IPv4 network, VyOS any list
+        that is not empty.  A community whose list is
         not written is left out of the tree :meth:`render` is handed,
         never written open to every host, and the codec declares
         unsupported each path of a list it does not write

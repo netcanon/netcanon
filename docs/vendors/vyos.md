@@ -76,8 +76,7 @@ translatable with caveats:
   under a bond is a unit of the LAG, `bondN.<vid>`, as it is under an
   ethernet port
 - SNMP — `service snmp` v1/v2c communities (`authorization ro`
-  or `rw`; one with a `client` or a `network` is left out, with a
-  row) + v3 USM (community,
+  or `rw`) + v3 USM (community,
   location, contact, v3 users) + v1/v2c trap targets
   (`trap-target <address> { community <c> }`).  A trap target is
   read by its address, with its community; its `port` is not.  As a
@@ -92,6 +91,25 @@ translatable with caveats:
   sends one address its traps with two writes the first, and the
   other is a `/* review */` comment.  Up to 0.8.1 no trap target was
   written or read.
+  A community answers a manager within any of its `network` entries
+  ("Subnet of SNMP client(s) allowed to contact system", VyOS, SNMP)
+  and its `client` entries, so they are read as the networks the
+  community is answered from (`clients`): IPv4 first, in address
+  order, host bits cleared, a bare address as `/32` or `/128`, and
+  `0.0.0.0/0` with `::/0` as every host.  Each network of a list is
+  written back as a `network` of the community, a host as one of
+  `/32` or `/128`: from VyOS 1.4 `network` defaults to every address
+  (vyos-1x, `service_snmp.xml.in`), so a community with a `client` and
+  no `network` answers every host there, and on 1.3 that is not
+  established.  Such a community is left out at the parse, with a
+  row, and so is one whose entry is not an address.  So a FortiOS or
+  RouterOS community restricted to its hosts arrives restricted to
+  them, IPv6 networks included.  No VyOS form for a community no host
+  may query is established: as a target VyOS leaves out a community
+  the source answers from no host, and says so (the job is
+  `partial`).  Up to 0.8.1 a community with any `network` or `client`
+  was left out
+  ([VyOS, SNMP](https://docs.vyos.io/en/latest/configuration/service/snmp.html)).
 - VRFs — `vrf name <X>` instances + the per-interface binding
   (`interfaces ethernet ethN { vrf X }`)
 - VXLAN — `interfaces vxlan vxlanN` netdevs (one VNI per netdev:

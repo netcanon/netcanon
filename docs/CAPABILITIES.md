@@ -173,17 +173,23 @@ lossy where vendors disagree on representation.
   disabled (FortiOS `status disable`, RouterOS `disabled=yes`).
   The one restriction the tree holds is a list of networks a
   community is answered from (`clients`): a FortiOS community answers
-  queries only from the hosts its record lists, and a RouterOS one
-  only from the network its `addresses` states.  FortiOS reads and
-  writes a list of IPv4 networks, RouterOS a list of one; every other
-  target has no form for a list yet, so such a community is left out
-  there and the job says so and is `partial` (`/snmp/community/clients`
-  is unsupported), and RouterOS leaves out a community the source
-  answers from several networks or from none, for which no RouterOS
-  form is established (`/snmp/community/clients/more-than-one`,
-  `/snmp/community/clients/none`).  A RouterOS community with several
-  networks or an IPv6 one in `addresses` is still left out at the
-  parse, with a row.  A FortiOS record with no host entry is a community
+  queries only from the hosts its record lists, a RouterOS one only
+  from the network its `addresses` states, and a VyOS one only from
+  its `network` and `client` entries.  FortiOS reads and writes a list
+  of IPv4 networks, RouterOS a list of one IPv4 network, VyOS a list of
+  any length, IPv6 included; every other target has no form for a list
+  yet, so such a community is left out there and the job says so and
+  is `partial` (`/snmp/community/clients` is unsupported).  Each target
+  that writes a list leaves out the shapes it has no form for:
+  RouterOS a list of several networks or of none, and an IPv6 network
+  (`/snmp/community/clients/more-than-one`,
+  `/snmp/community/clients/none`, `/snmp/community/clients/ipv6`);
+  FortiOS an IPv6 network; VyOS a list of none.  A RouterOS community
+  with several networks or an IPv6 one in `addresses` is still left
+  out at the parse, with a row, and so is a VyOS community with a
+  `client` and no `network`, which from VyOS 1.4 answers every host.
+  VyOS writes a host as a `network` of one address for the same
+  reason.  A FortiOS record with no host entry is a community
   no host may query.  Onto FortiOS, a community the source lets any
   host query is written with the whole address space as a `query`
   entry.  FortiOS has no write access for a community, so a read-write

@@ -665,7 +665,12 @@ def _render_service(snmp, source_vendor: str = "") -> list[str]:
     Returns ``[]`` when there is no SNMP configuration so the caller
     omits the enclosing ``service { }`` block entirely.  Each v1/v2c
     community is a block of its own, ``authorization ro`` or ``rw`` as
-    the tree says (VyOS, SNMP).
+    the tree says (VyOS, SNMP), and a ``network`` for each network of
+    its list: a host too is a ``network`` (a /32 or a /128), for a
+    community with ``client`` entries and no ``network`` answers every
+    host from VyOS 1.4 (:func:`.parse._community_clients`).  A list
+    this codec does not write never reaches here
+    (``VyOSCodec.writes_snmp_clients_of``).
     """
     if snmp is None:
         return []
@@ -680,6 +685,7 @@ def _render_service(snmp, source_vendor: str = "") -> list[str]:
         access = "rw" if c.read_write else "ro"
         body.append(f"        community {c.community} {{")
         body.append(f"            authorization {access}")
+        body.extend(f"            network {n}" for n in c.clients or ())
         body.append("        }")
     if snmp.contact:
         body.append(f"        contact {_q(snmp.contact)}")

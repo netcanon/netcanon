@@ -60,7 +60,8 @@ from ....models.migration import (
     LossyPath,
     UnsupportedPath,
 )
-from ..._snmp_clients import CLIENTS_NOT_WRITTEN
+from ..._snmp_clients import NONE as CLIENTS_NONE
+from ..._snmp_clients import is_network
 from ...canonical.intent import CanonicalIntent
 from .._input_shape import detect_input_shape
 from ..base import CodecBase
@@ -169,6 +170,15 @@ class VyOSCodec(CodecBase):
     name: ClassVar[str] = "vyos"
     #: See ``CodecBase.local_user_target_label``.
     local_user_target_label: ClassVar[str | None] = "VyOS"
+
+    def writes_snmp_clients_of(self, clients: list[str]) -> bool:
+        """See ``CodecBase.writes_snmp_clients_of``: any list of IPv4 or
+        IPv6 networks, each a ``network`` of the community -- "Subnet of
+        SNMP client(s) allowed to contact system" (VyOS, SNMP).  No form
+        for an empty list is established: a community with no
+        ``network`` and no ``client`` answers every host."""
+        return bool(clients) and all(is_network(c) for c in clients)
+
     version_hint: ClassVar[str | None] = "1.3/1.4"
     input_format: ClassVar[str] = "cli-vyos"
     direction: ClassVar[str] = "bidirectional"
@@ -519,7 +529,16 @@ class VyOSCodec(CodecBase):
             ),
         ],
         unsupported=[
-            *CLIENTS_NOT_WRITTEN,
+            UnsupportedPath(
+                path=CLIENTS_NONE,
+                reason=(
+                    "A community the source answers from no host: VyOS states "
+                    "the networks and hosts a community answers (`network`, "
+                    "`client`), and one that states neither answers every "
+                    "host, so no form for none is established.  The community "
+                    "is left out rather than written open to every host."
+                ),
+            ),
             UnsupportedPath(
                 path="/interfaces/interface/dot1q-native",
                 reason=(

@@ -72,8 +72,10 @@ from ....models.migration import (
     LossyPath,
     UnsupportedPath,
 )
+from ..._snmp_clients import IPV6 as CLIENTS_IPV6
 from ..._snmp_clients import NONE as CLIENTS_NONE
 from ..._snmp_clients import SEVERAL as CLIENTS_SEVERAL
+from ..._snmp_clients import is_network
 from ...canonical.intent import CanonicalIntent
 from .._input_shape import detect_input_shape
 from ..base import CodecBase
@@ -196,12 +198,13 @@ class MikroTikRouterOSCodec(CodecBase):
     writes_radius_servers: ClassVar[bool] = True
 
     def writes_snmp_clients_of(self, clients: list[str]) -> bool:
-        """See ``CodecBase.writes_snmp_clients_of``: a list of ONE
+        """See ``CodecBase.writes_snmp_clients_of``: a list of ONE IPv4
         network, as the community's ``addresses`` (MikroTik, SNMP
         community: the addresses allowed to use it, and a request from
         any other gets no reply).  No form for several networks, or for
-        none, is established."""
-        return len(clients) == 1
+        none, is established, and the parser reads no IPv6 network back,
+        so none is written."""
+        return len(clients) == 1 and is_network(clients[0], 4)
 
     version_hint: ClassVar[str | None] = "7.x"
     input_format: ClassVar[str] = "cli-mikrotik"
@@ -556,6 +559,16 @@ class MikroTikRouterOSCodec(CodecBase):
                     "form for it is established (what `read-access=no` "
                     "answers is not documented), so the community is left "
                     "out rather than written open to every host."
+                ),
+            ),
+            UnsupportedPath(
+                path=CLIENTS_IPV6,
+                reason=(
+                    "A community the source answers from an IPv6 network: the "
+                    "RouterOS parser reads one IPv4 network in `addresses`, "
+                    "and nothing is written that it cannot read back, so the "
+                    "community is left out rather than written open to every "
+                    "host."
                 ),
             ),
             UnsupportedPath(

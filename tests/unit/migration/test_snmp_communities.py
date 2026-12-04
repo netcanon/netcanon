@@ -114,12 +114,14 @@ SOURCES: dict[str, tuple[str, list[tuple[str, bool]], list[str]]] = {
         [("fakeRO", False), ("fakeRW", True)],
         ["restricted"],
     ),
-    # VyOS: authorization ro / rw; a network restricts.
+    # VyOS: authorization ro / rw; a community's networks are read
+    # (`test_a_community_only_its_hosts_query.py`), and a client with no
+    # network, which answers every host from VyOS 1.4, is not.
     "vyos": (
         "set system host-name r1\n"
         "set service snmp community fakeRO authorization ro\n"
         "set service snmp community fakeRW authorization rw\n"
-        "set service snmp community fakeNet network 10.0.0.0/8\n",
+        "set service snmp community fakeNet client 10.0.0.9\n",
         [("fakeRO", False), ("fakeRW", True)],
         ["restricted"],
     ),

@@ -8,7 +8,10 @@ host entry of ``host-type trap`` is sent traps and not answered.  Its
 parser reads the networks that may query into
 ``CanonicalSNMPCommunity.clients``, and its renderer writes them back.
 RouterOS states ONE network a community answers (``addresses``), and
-its parser and renderer read and write a list of one.  A renderer that
+its parser and renderer read and write a list of one IPv4 network.
+VyOS states the networks (``network``) and the hosts (``client``) a
+community answers, and its parser and renderer read and write a list of
+any length, IPv6 included.  A renderer that
 wrote such a community without its list would answer every host --
 which every one did, in a job that said ``completed``, up to this
 module.  So:
@@ -26,9 +29,10 @@ module.  So:
 * the pipeline says each community left out
   (:func:`restricted_communities_said`), and the job is ``partial``;
 * the validation report walks :data:`PATH` for each such community,
-  :data:`SEVERAL` for a list of more than one network and :data:`NONE`
-  for an empty one (:func:`paths_of`), and a codec declares unsupported
-  each of them it does not write -- all three where it writes no list
+  :data:`SEVERAL` for a list of more than one network, :data:`NONE`
+  for an empty one and :data:`IPV6` for one that holds an IPv6 network
+  (:func:`paths_of`), and a codec declares unsupported each of them it
+  does not write -- all four where it writes no list
   (:data:`CLIENTS_NOT_WRITTEN`).
 
 Every other platform's restriction (an ACL, a view, its own list of
@@ -40,6 +44,7 @@ lost them all.
 
 from __future__ import annotations
 
+import ipaddress
 from collections.abc import Callable
 from typing import Any
 
@@ -55,6 +60,9 @@ SEVERAL = f"{PATH}/more-than-one"
 #: Walked beside :data:`PATH` for an empty list: no host may query.
 NONE = f"{PATH}/none"
 
+#: Walked beside :data:`PATH` for a list that holds an IPv6 network.
+IPV6 = f"{PATH}/ipv6"
+
 #: The declarations of a codec that writes no list.
 CLIENTS_NOT_WRITTEN = (
     UnsupportedPath(
@@ -62,9 +70,10 @@ CLIENTS_NOT_WRITTEN = (
         reason=(
             "Not written: the source answers this community's queries "
             "only from the hosts it lists (a FortiOS record's hosts, a "
-            "RouterOS community's `addresses`), and this renderer has no "
-            "form for that list, so the community is left out rather than "
-            "written open to every host."
+            "RouterOS community's `addresses`, a VyOS community's "
+            "`network` and `client`), and this renderer has no form for "
+            "that list, so the community is left out rather than written "
+            "open to every host."
         ),
     ),
     UnsupportedPath(
@@ -83,10 +92,29 @@ CLIENTS_NOT_WRITTEN = (
             "source answers from no host is left out."
         ),
     ),
+    UnsupportedPath(
+        path=IPV6,
+        reason=(
+            "Not written: this renderer has no form for the list of "
+            "networks a community is answered from, so a community the "
+            "source answers from an IPv6 network is left out."
+        ),
+    ),
 )
 
 #: Whether a target writes a community's list of clients.
 WritesClients = Callable[[list[str]], bool]
+
+
+def is_network(text: str, version: int | None = None) -> bool:
+    """Whether *text* is an IP network, of *version* (4 or 6) where one
+    is given: what a codec asks of each entry of a list before it says
+    it writes the list (``CodecBase.writes_snmp_clients_of``)."""
+    try:
+        network = ipaddress.ip_network(text, strict=False)
+    except ValueError:
+        return False
+    return version is None or network.version == version
 
 
 def paths_of(clients: list[str] | None) -> list[str]:
@@ -96,9 +124,12 @@ def paths_of(clients: list[str] | None) -> list[str]:
         return []
     if not clients:
         return [PATH, NONE]
+    out = [PATH]
     if len(clients) > 1:
-        return [PATH, SEVERAL]
-    return [PATH]
+        out.append(SEVERAL)
+    if any(":" in c for c in clients):
+        out.append(IPV6)
+    return out
 
 
 def _restricted(tree: Any, writes: WritesClients) -> list[tuple[int, Any]]:

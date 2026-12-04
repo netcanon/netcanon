@@ -236,8 +236,9 @@ def _maximal_intent() -> CanonicalIntent:
             # /snmp/community/more-than-one and /snmp/community/read-write;
             # a third only the hosts of one network may query, walked
             # as /snmp/community/clients; a fourth the hosts of two
-            # networks (/snmp/community/clients/more-than-one) and a
-            # fifth no host (/snmp/community/clients/none).
+            # networks (/snmp/community/clients/more-than-one), a
+            # fifth no host (/snmp/community/clients/none) and a sixth
+            # the hosts of an IPv6 network (/snmp/community/clients/ipv6).
             communities=[
                 CanonicalSNMPCommunity(community="c"),
                 CanonicalSNMPCommunity(community="c2", read_write=True),
@@ -246,6 +247,7 @@ def _maximal_intent() -> CanonicalIntent:
                     community="c4", clients=["10.0.1.0/24", "10.0.2.0/24"],
                 ),
                 CanonicalSNMPCommunity(community="c5", clients=[]),
+                CanonicalSNMPCommunity(community="c6", clients=["2001:db8::/32"]),
             ],
             # A host sent the first community, one sent a community of
             # its own (/snmp/trap-host/community), and one sent a
