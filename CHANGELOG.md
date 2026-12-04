@@ -55,7 +55,11 @@ timestamp if your timezone matters for an audit.
   the rest.  The IOS-XE SNMP fixture stays set aside, under the reason
   that still holds: none of its communities is read, so each of its trap
   hosts is a comment line.  And the cross-mesh guard's fixed ceiling on
-  codec defects is lowered to the count it measures.
+  codec defects is lowered to the count it measures.  A fixture set
+  aside from the round trip is set aside only while its round trip
+  still fails: once it round-trips, the test fails and names the entry
+  to take out, where it had been skipped before it was tried, and every
+  entry has to name a committed fixture.
 
 ### Fixed
 

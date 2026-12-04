@@ -1531,6 +1531,10 @@ Real-capture tests check this via
 round-trip carve-out for a known gap, use
 `_KNOWN_ROUNDTRIP_GAPS` in `tests/unit/migration/test_real_captures.py`
 with an explanatory string pointing at the Fidelity Polish roadmap entry.
+An entry sets the fixture aside only while its round trip still
+fails: once it round-trips the test fails and names the entry, so the
+change that closes the gap takes it out.  The table names committed
+fixtures only (`test_every_set_aside_fixture_is_committed`).
 
 ### Hash and credential handling
 

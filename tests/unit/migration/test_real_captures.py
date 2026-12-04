@@ -163,6 +163,12 @@ def _discover_fixtures() -> list[tuple[str, Path]]:
 _FIXTURE_PARAMS = _discover_fixtures()
 
 
+def _key(path: Path) -> str:
+    """*path* as the tables of set-aside fixtures name it: relative to
+    the fixtures' root, with forward slashes on every platform."""
+    return str(path.relative_to(REAL_FIXTURES_ROOT)).replace("\\", "/")
+
+
 def _param_id(p: tuple[str, Path]) -> str:
     codec_key, path = p
     return f"{codec_key}::{path.name}"
@@ -208,7 +214,7 @@ def test_real_capture_parses_cleanly(
     codec = _VENDOR_TO_CODEC[codec_key]()
     raw = path.read_text(encoding="utf-8", errors="replace")
 
-    whitelist_reason = _KNOWN_UNSUPPORTED.get(str(path.relative_to(REAL_FIXTURES_ROOT)))
+    whitelist_reason = _KNOWN_UNSUPPORTED.get(_key(path))
     try:
         intent = codec.parse(raw)
     except ParseError as exc:
@@ -307,11 +313,7 @@ def test_real_capture_round_trips_stable(
     if getattr(codec.__class__, "direction", "") == "parse_only":
         pytest.skip(f"{codec_key} is parse_only; round-trip not applicable")
 
-    gap_reason = _KNOWN_ROUNDTRIP_GAPS.get(
-        str(path.relative_to(REAL_FIXTURES_ROOT)).replace("\\", "/")
-    )
-    if gap_reason is not None:
-        pytest.skip(f"known round-trip gap: {gap_reason}")
+    gap_reason = _KNOWN_ROUNDTRIP_GAPS.get(_key(path))
 
     raw = path.read_text(encoding="utf-8", errors="replace")
     try:
@@ -442,6 +444,18 @@ def test_real_capture_round_trips_stable(
                 )
         return d
 
+    # A known gap is set aside only while it is one: a fixture of the
+    # table that round-trips now fails, so that the change that closes
+    # the gap takes its entry out, rather than leave a test skipped that
+    # would pass.
+    if gap_reason is not None:
+        if _compare(first) == _compare(second, frozenset(implied)):
+            pytest.fail(
+                f"{codec_key} round-trips {path.name} now: take its entry "
+                f"out of _KNOWN_ROUNDTRIP_GAPS ({gap_reason})"
+            )
+        pytest.skip(f"known round-trip gap: {gap_reason}")
+
     assert _compare(first) == _compare(second, frozenset(implied)), (
         f"{codec_key} round-trip not stable on {path.name}: "
         f"canonical representation changed after parse->render->parse"
@@ -452,6 +466,32 @@ def test_real_capture_round_trips_stable(
 # Drift guards — fail loud on structural mismatches between the
 # fixture tree, the codec registry, and the mapping above.
 # ---------------------------------------------------------------------------
+
+
+def test_every_set_aside_fixture_is_committed() -> None:
+    """An entry of ``_KNOWN_ROUNDTRIP_GAPS`` or ``_KNOWN_UNSUPPORTED``
+    for a fixture that was renamed or removed sets nothing aside and
+    never fails: each names a fixture this module runs."""
+    committed = {_key(path) for _, path in _FIXTURE_PARAMS}
+    assert set(_KNOWN_ROUNDTRIP_GAPS) - committed == set()
+    assert set(_KNOWN_UNSUPPORTED) - committed == set()
+
+
+def test_a_known_gap_that_round_trips_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The round-trip test, handed an entry for a fixture that
+    round-trips, fails and names the entry: the defect the table is
+    guarded for is an entry left in after its gap closed."""
+    codec_key, path = next(
+        (key, path) for key, path in _FIXTURE_PARAMS
+        if key == "arista_eos" and _key(path) not in _KNOWN_ROUNDTRIP_GAPS
+    )
+    monkeypatch.setitem(_KNOWN_ROUNDTRIP_GAPS, _key(path), "fake gap")
+    # Every outcome is caught: a skip let through here would skip this
+    # test too, and a skipped guard passes a local run.
+    with pytest.raises(BaseException) as raised:
+        test_real_capture_round_trips_stable(codec_key, path)
+    assert raised.type is pytest.fail.Exception, raised.type
+    assert "take its entry out" in str(raised.value)
 
 
 def test_every_fixture_dir_has_codec_mapping() -> None:
