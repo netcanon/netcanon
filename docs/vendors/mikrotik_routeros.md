@@ -120,8 +120,11 @@ export's hostname and users were in no output.
   `read-access=no` or a `security` level is left out, with a row,
   and so is one with `disabled=yes`, which is not in force.  The
   `trap-target` hosts are read with the community `trap-community`
-  names (under `trap-version=3` it names a v3 user, and the hosts
-  are sent the tree's first community).  As a target, RouterOS
+  names.  Under `trap-version=3` the hosts are sent SNMPv3
+  notifications as the v3 user that record is, which the tree has
+  no form for: they are not read, and a row counts them (up to
+  0.8.1 they were read as v1/v2c hosts and sent the tree's first
+  community on every target).  As a target, RouterOS
   sends every trap host one community: the first host's, named by
   `trap-community` where it is not the default record; a host sent
   another is

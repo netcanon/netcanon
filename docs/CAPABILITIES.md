@@ -211,9 +211,11 @@ lossy where vendors disagree on representation.
   takes one (none is invented; the job is `partial` and says each
   host), and a host line that sends
   SNMPv3 notifications is not read on EOS, IOS-XE CLI, NX-OS and
-  OS10 (a row).  Up to 0.8.1 the tree held one community: a second
-  was in no output and a read-write one came out read-only; and
-  every trap host was sent the first.
+  OS10 (a row), nor are RouterOS's trap hosts under
+  `trap-version=3` (a row that counts them).  Up to 0.8.1 the
+  tree held one community: a second was in no output and a
+  read-write one came out read-only; and every trap host was sent
+  the first.
 * `lags` — name, mode (LACP / a static aggregate / a bond whose peer
   needs no aggregate, § C), members; vendor-native names
   reconciled via the LAG name-equivalence helper (`Po1` /

@@ -166,6 +166,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # The v1/v2c communities, each with what its lines say
     # (:func:`_parse_snmp_community`); read after the last section.
     communities = Communities(default=False)
+    # The trap hosts and what they are sent: read after the last section.
+    trap_hosts = _TrapHosts()
     for section, lines in sections:
         if section == "/interface vrrp":
             _parse_interface_vrrp(lines, vrrp_scratch)
@@ -211,7 +213,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             # ``/ip route`` and ``/ipv6 route``: the same keys.
             _parse_ip_route(lines, intent, routes_left_out[section])
         elif section == "/snmp":
-            _parse_snmp_root(lines, intent)
+            _parse_snmp_root(lines, intent, trap_hosts)
         elif section == "/snmp community":
             _parse_snmp_community(lines, intent, communities)
         elif section == "/user":
@@ -236,6 +238,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
 
     if intent.snmp is not None:
         intent.snmp.communities = communities.read()
+    trap_hosts.read(intent)
     intent.dropped_tier3_sections.extend(communities.rows("/snmp community"))
     intent.dhcp_servers, dhcp_rows, dhcp_left_out = dhcp.read()
     intent.dropped_tier3_sections.extend(dhcp_rows)
@@ -1652,21 +1655,60 @@ def _parse_ipv6_address(
         ))
 
 
-def _parse_snmp_root(lines: list[str], intent: CanonicalIntent) -> None:
+class _TrapHosts:
+    """The trap hosts of ``/snmp``, gathered over every section that
+    states them and read after the last (:meth:`read`).
+
+    ``trap-target`` lists the trap hosts, and ``trap-community`` names
+    the community record every one of them is sent its traps with
+    (MikroTik, SNMP): each host is given it.  The router has one of
+    each setting, and a config may state them in ``/snmp`` sections of
+    their own -- this codec's renderer writes ``trap-community`` in a
+    section after the communities are made -- so neither is resolved
+    until every section has been read.
+
+    Under ``trap-version=3`` the hosts are sent SNMPv3 notifications,
+    and the record is used for its security settings as a v3 user, not
+    as a community.  The tree's trap hosts are v1 and v2c hosts, each
+    with a community, so such hosts are not read and a row counts them
+    (never naming the record): read as hosts, they were sent v2c traps
+    with the tree's first community on every target, a string the
+    receiver was never given.
+    """
+
+    def __init__(self) -> None:
+        self.targets: list[str] = []
+        self.community = ""
+        self.version_3 = False
+
+    def read(self, intent: CanonicalIntent) -> None:
+        """Put the hosts on *intent*, or the row that counts them."""
+        if not self.targets or intent.snmp is None:
+            return
+        if self.version_3:
+            intent.dropped_tier3_sections.append(
+                f"/snmp trap-version=3: {len(self.targets)} trap host(s) "
+                "sent SNMPv3 notifications as the v3 user trap-community "
+                "names, which the tree has no form for; not translated"
+            )
+            return
+        for address in ticked(self.targets):
+            intent.snmp.trap_hosts.append(
+                CanonicalSNMPTrapHost(address=address, community=self.community),
+            )
+
+
+def _parse_snmp_root(
+    lines: list[str], intent: CanonicalIntent, trap_hosts: _TrapHosts,
+) -> None:
     """Parse ``/snmp set enabled=yes contact=X location=Y`` (Tier 2).
 
     Sets global SNMP agent properties (contact + location).  The
     community strings live under ``/snmp community`` and are handled
-    by :func:`_parse_snmp_community`.
-
-    ``trap-target`` lists the trap hosts, and ``trap-community`` names
-    the community record every one of them is sent its traps with
-    (MikroTik, SNMP): each host is given it.  Under ``trap-version=3``
-    that record is an SNMPv3 user, not a community, and the hosts are
-    given none (each is then sent the first community, as before).
+    by :func:`_parse_snmp_community`; what the lines say of the trap
+    hosts is stated to *trap_hosts*, which the caller reads after the
+    last section.
     """
-    trap_community = ""
-    version_3 = False
     for line in ticked(lines):
         if not line.startswith("set"):
             continue
@@ -1678,19 +1720,13 @@ def _parse_snmp_root(lines: list[str], intent: CanonicalIntent) -> None:
         if "location" in kv:
             intent.snmp.location = kv["location"]
         if "trap-target" in kv:
-            for host in kv["trap-target"].split(","):
-                h = host.strip()
-                if h:
-                    intent.snmp.trap_hosts.append(
-                        CanonicalSNMPTrapHost(address=h),
-                    )
+            for host in ticked(kv["trap-target"].split(",")):
+                if host.strip():
+                    trap_hosts.targets.append(host.strip())
         if "trap-community" in kv:
-            trap_community = kv["trap-community"]
+            trap_hosts.community = kv["trap-community"]
         if "trap-version" in kv:
-            version_3 = kv["trap-version"].strip() == "3"
-    if trap_community and not version_3 and intent.snmp is not None:
-        for host in ticked(intent.snmp.trap_hosts):
-            host.community = trap_community
+            trap_hosts.version_3 = kv["trap-version"].strip() == "3"
 
 
 def _parse_radius(

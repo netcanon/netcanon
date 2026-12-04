@@ -119,7 +119,10 @@ timestamp if your timezone matters for an audit.
   line that asks for a check on the device and does not hold the
   job.  The sanitiser redacts a host's own community as the
   community it is, and one that holds a line break is left out with
-  its host.  A host's SNMPv3 user is not in the tree yet.  See
+  its host.  A host's SNMPv3 user is not in the tree yet: a host
+  sent v3 notifications is a row and no trap host, and RouterOS's
+  `trap-target` hosts under `trap-version=3`, which had been read as
+  v1/v2c hosts and sent the first community, are now one too.  See
   `docs/CAPABILITIES.md` (Tier 2, `snmp`) and `SECURITY.md` ("A trap
   host's own SNMP community").
 

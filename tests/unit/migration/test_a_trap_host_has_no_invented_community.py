@@ -11,7 +11,9 @@ trap group called ``targets`` -- the name Junos sends as the community.
 And the EOS, IOS-XE CLI, NX-OS and OS10 parsers read a host that sends
 SNMPv3 notifications as a v1 / v2c one, so an OS10 ``traps version 3
 priv <user>`` host came back from OS10 itself as ``traps version 2c
-public``.
+public``.  RouterOS's ``trap-target`` hosts under ``trap-version=3``,
+sent their traps as the v3 user ``trap-community`` names, were read the
+same way, and sent the tree's first community on every target.
 
 Every public codec is a target here, and its output is read as text, by
 a reader typed below for each grammar: where each host is written (a line
@@ -224,6 +226,81 @@ def test_a_line_of_an_nxos_host_of_its_own_is_no_host() -> None:
     assert tree.snmp is not None
     assert [h.address for h in tree.snmp.trap_hosts] == ["192.0.2.20"]
     assert "snmp-server host" in tree.dropped_tier3_sections
+
+
+def _routeros_v3(version: str) -> str:
+    """A RouterOS export with a v2c community, a v3 user, and two trap
+    hosts sent their traps as the user under ``trap-version=<version>``
+    (MikroTik, SNMP: under version 3 the record ``trap-community`` names
+    is used for its security settings)."""
+    return (
+        "/snmp community\n"
+        "set [ find default=yes ] name=fakeCommA\n"
+        "add authentication-protocol=SHA1 name=fakeUser security=authorized\n"
+        "/snmp\n"
+        f"set enabled=yes trap-community=fakeUser trap-target={HOSTS[0]},{HOSTS[1]} "
+        f"trap-version={version}\n"
+        "/system identity\n"
+        "set name=r1\n"
+    )
+
+
+def test_routeros_v3_trap_hosts_are_no_v2c_hosts() -> None:
+    """Read as hosts, they were sent v2c traps with ``fakeCommA``, which
+    their receivers were never given: they are not read, and one row
+    counts them without naming the user."""
+    tree = get_codec("mikrotik_routeros").parse(_routeros_v3("3"))
+    assert tree.snmp is not None
+    assert tree.snmp.trap_hosts == []
+    rows = [r for r in tree.dropped_tier3_sections if r.startswith("/snmp trap-version=3")]
+    assert len(rows) == 1, tree.dropped_tier3_sections
+    assert "2 trap host(s)" in rows[0]
+    assert "fakeUser" not in rows[0]
+    # The user itself is read as any v3 user is.
+    assert [u.name for u in tree.snmp.v3_users] == ["fakeUser"]
+
+
+def test_a_routeros_v3_trap_host_is_in_force_on_no_target() -> None:
+    tree = get_codec("mikrotik_routeros").parse(_routeros_v3("3"))
+    for name in list_public_codecs():
+        out = get_codec(name).render(tree)
+        for host in HOSTS:
+            assert _how_written(name, out, host) == "none", (name, host)
+
+
+@pytest.mark.parametrize("version", ["2", "3"])
+def test_routeros_trap_settings_are_the_routers_in_any_section(version: str) -> None:
+    """The router has one ``trap-target``, ``trap-community`` and
+    ``trap-version``, and a config may state each in a ``/snmp`` section
+    of its own (this codec's renderer writes ``trap-community`` after
+    the communities): each applies to the hosts of every section."""
+    text = (
+        "/snmp\n"
+        f"set enabled=yes trap-target={HOSTS[0]},{HOSTS[1]}\n"
+        "/snmp community\n"
+        "set [ find default=yes ] name=fakeCommA\n"
+        "add name=fakeCommB\n"
+        "/snmp\n"
+        f"set trap-community=fakeCommB trap-version={version}\n"
+    )
+    tree = get_codec("mikrotik_routeros").parse(text)
+    assert tree.snmp is not None
+    if version == "3":
+        assert tree.snmp.trap_hosts == []
+        assert [r for r in tree.dropped_tier3_sections if r.startswith("/snmp trap-version=3")]
+    else:
+        assert [(h.address, h.community) for h in tree.snmp.trap_hosts] == [
+            (HOSTS[0], "fakeCommB"), (HOSTS[1], "fakeCommB"),
+        ]
+
+
+def test_routeros_v2c_trap_hosts_are_still_read() -> None:
+    """The same export under ``trap-version=2`` reads both hosts, with
+    no row: the test above is not passed by reading no hosts at all."""
+    tree = get_codec("mikrotik_routeros").parse(_routeros_v3("2"))
+    assert tree.snmp is not None
+    assert [h.address for h in tree.snmp.trap_hosts] == list(HOSTS)
+    assert not [r for r in tree.dropped_tier3_sections if r.startswith("/snmp trap")]
 
 
 # --- each reader, handed the defect it is for ------------------------------
