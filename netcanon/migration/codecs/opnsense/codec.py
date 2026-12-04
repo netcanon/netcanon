@@ -51,6 +51,7 @@ from ....models.migration import (
     LossyPath,
     UnsupportedPath,
 )
+from ..._snmp_clients import CLIENTS_NOT_WRITTEN
 from ...canonical.intent import CanonicalIntent
 from ..base import CodecBase
 from ..registry import register
@@ -494,6 +495,7 @@ class OPNsenseCodec(CodecBase):
             ),
         ],
         unsupported=[
+            CLIENTS_NOT_WRITTEN,
             UnsupportedPath(
                 path="/snmp/trap-host/community",
                 reason=(

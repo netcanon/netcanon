@@ -207,10 +207,30 @@ firewall translation is your primary need, see
   read-only: FortiOS has no write access for a community, so a
   read-write community from another platform is written read-only.
   A record with `status disable` is left out, with a row.  A
-  record's hosts are read as trap hosts; that FortiOS answers a
-  community's queries only from its hosts is not carried, so on
-  another platform the community answers any host (a known
-  limitation).  A record's hosts are read with its name as their
+  record's `config hosts` table is two lists, by each entry's
+  `host-type` (`any` where none is set): FortiOS answers a
+  community's queries only from a manager within an entry of `any`
+  or `query` (Fortinet, "SNMP access to FortiGate"), and sends its
+  traps to an entry of `any` or `trap` that is one address ("No traps
+  will be sent when IP type is subnet", Fortinet's CLI reference).
+  The first list is the community's `clients`, in address order --
+  none where an entry is the whole address space, `0.0.0.0 0.0.0.0`
+  -- and is written back with each entry's `host-type`.  No other
+  target has a form for the list yet, so a community that lists its
+  hosts is left out there, never written open to every host, and the
+  job says so and is `partial`.  A record with no host entry is read
+  as a community no host may query: no Fortinet page found says what
+  it answers, and the reading that answers fewer is taken.  A
+  community from another platform, which any host may query, is
+  written with the whole address space as a `query` entry.  Not read,
+  and counted in a row: IPv6 hosts (`config hosts6`), so a community
+  is answered from fewer hosts than on the source; an entry of
+  `host-type trap` that is a subnet, which is sent no traps; and a
+  record with an entry that is not an IPv4 address and mask, or of
+  another `host-type`, which is left out with its hosts.  Up to 0.8.1
+  every entry was read as a trap host, and on another platform the
+  community answered any host.  A
+  record's hosts are read with its name as their
   community, and a trap host is a host of the record of the
   community its source sends it (the tree's first, where the source
   names none for it); with no community, each host is a `review:`

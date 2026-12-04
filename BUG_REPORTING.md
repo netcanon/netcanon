@@ -145,7 +145,7 @@ the same redacted value all 5 times).
 | SNMPv3 user names (USM securityName) | `snmpv3userN` (independent counter from local-user-name) |
 | SNMPv3 auth/priv passphrases | `REDACTED-AUTH-N` / `REDACTED-PRIV-N` |
 | RADIUS shared secrets | `REDACTED-RADIUS-N` |
-| RADIUS / SNMP-trap / NTP / syslog / DHCP gateway+range+subnet hosts | Public IPv4 / IPv6 → docs ranges; an FQDN NTP / syslog / trap / RADIUS target → `host-N.example.test`; private IP + bare single label preserved |
+| RADIUS / SNMP-trap / NTP / syslog / DHCP gateway+range+subnet hosts, and the networks that may query an SNMP community (a FortiOS record's hosts; prefix length preserved) | Public IPv4 / IPv6 → docs ranges; an FQDN NTP / syslog / trap / RADIUS target → `host-N.example.test`; private IP + bare single label preserved |
 | Interface IPv6 addresses | Public / global IPv6 → `2001:db8::`; ULA / link-local / loopback / multicast preserved |
 | A tunnel's source address and destination | Public IPv4 / IPv6 → docs ranges; a host-name destination → `host-N.example.test`; private IP and a source interface preserved |
 | A VXLAN VTEP's source address and flood-list peers | Public IPv4 / IPv6 → docs ranges, the same value the interface that holds the address gets; private IP and a source interface preserved |

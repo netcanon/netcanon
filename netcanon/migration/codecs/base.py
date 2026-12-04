@@ -53,6 +53,7 @@ from .._long_numbers import first_long_run, first_long_run_line, parse_refused, 
 from .._one_line import first_control_character, first_line_break
 from .._radius_secrets import radius_secret_is_migratable, refused_secret_warning
 from .._roles import below_admin_warnings
+from .._snmp_clients import without_restricted_communities
 from .._user_secrets import empty_hash_warnings, is_migratable, unmigratable_hash_warnings
 from .._usm_keys import usm_warning
 from ..limits import census, metered
@@ -244,6 +245,14 @@ class CodecBase(ABC):
     #: asks the same question.
     writes_radius_servers: ClassVar[bool] = False
 
+    #: Whether :meth:`render` writes the networks a community's queries
+    #: are answered from (``CanonicalSNMPCommunity.clients``): FortiOS
+    #: only.  Where ``False``, such a community is left out of the tree
+    #: :meth:`render` is handed, never written open to every host, and
+    #: the codec declares ``/snmp/community/clients`` unsupported
+    #: (:mod:`netcanon.migration._snmp_clients`).
+    writes_snmp_clients: ClassVar[bool] = False
+
     #: What :meth:`render` writes for a LAG the tree holds as an
     #: ``active-backup`` bond (:mod:`netcanon.migration._bonds`):
     #: ``"itself"`` where the platform has such a bond, ``"static"``
@@ -426,7 +435,10 @@ class CodecBase(ABC):
         what it is about to make without being handed anything, the
         finished tree is counted whoever made it, and the length of
         every output is held to the limit.  A caller that opened no
-        scope is counted against the standard limits.  A text that
+        scope is counted against the standard limits.  A target that
+        does not write the hosts a community's queries are answered
+        from (``writes_snmp_clients``) is handed the tree without such
+        a community (:mod:`netcanon.migration._snmp_clients`).  A text that
         holds a run of more digits than a number is read from is
         refused before any parser reads it, and a tree that holds one
         before any renderer does (:mod:`netcanon.migration._long_numbers`):
@@ -518,6 +530,11 @@ class CodecBase(ABC):
                 where = first_long_run(tree)
                 if where is not None:
                     raise RenderError(render_refused(codec_name, where))
+                # A community only the hosts it lists may query is left
+                # out where the target has no form for the list: written
+                # without it, it would answer every host (`_snmp_clients`).
+                if not self.writes_snmp_clients:
+                    tree = without_restricted_communities(tree)
                 if self.vlans_have_only_a_name:
                     from .._vlan_labels import vlan_labels_as_names
 

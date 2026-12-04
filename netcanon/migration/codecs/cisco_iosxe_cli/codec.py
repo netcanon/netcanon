@@ -56,6 +56,7 @@ from ....models.migration import (
     LossyPath,
     UnsupportedPath,
 )
+from ..._snmp_clients import CLIENTS_NOT_WRITTEN
 from ...canonical.intent import CanonicalIntent
 from ...canonical.xpath_walker import _walk_canonical
 from .._input_shape import detect_input_shape
@@ -483,6 +484,7 @@ class CiscoIOSXECLICodec(CodecBase):
             ),
         ],
         unsupported=[
+            CLIENTS_NOT_WRITTEN,
             UnsupportedPath(
                 path="/snmp/trap-host/trap-only-community",
                 reason=(

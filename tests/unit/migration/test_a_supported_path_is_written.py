@@ -457,6 +457,15 @@ def snmp_communities(at):
     ]))
 
 
+@_probe("/snmp/community/clients")
+def snmp_community_clients(at):
+    # A community only the hosts of a network and one host may query
+    # (FortiOS): a target with no form for the list leaves it out.
+    return _tree(at, snmp=CanonicalSNMP(communities=[
+        CanonicalSNMPCommunity(community="zzcomm", clients=["10.9.9.0/24", "10.9.10.9/32"]),
+    ]))
+
+
 @_probe("/snmp/trap-host/community", "/snmp/trap-host/trap-only-community")
 def snmp_trap_host_communities(at):
     # One host sent the second community, one sent a community the

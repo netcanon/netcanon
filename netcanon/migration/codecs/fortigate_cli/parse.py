@@ -1210,50 +1210,146 @@ def _apply_snmp_community(
 
     Every community is read, and read-only: "The FortiGate SNMP
     implementation is read-only" (Fortinet, SNMP), so FortiOS has no
-    form for write access.  A community's ``config hosts`` table names
-    the hosts its traps go to, which are the tree's trap hosts; the
-    same table also limits which hosts may query it, which the tree has
-    no place for (the vendor page says so).  A community of ``set status
+    form for write access.  A community's ``config hosts`` table is two
+    lists in one, by each entry's ``host-type`` (Fortinet, ``config
+    system snmp community``; ``any`` where none is set):
+
+    * the managers that may QUERY the community -- a manager has to be
+      within an entry's address or range (Fortinet, "SNMP access to
+      FortiGate"), and an entry of ``trap`` is not answered -- which are
+      the community's ``clients``, in address order.  An entry of the
+      whole address space (``0.0.0.0 0.0.0.0``) lets any manager query,
+      and the community has no list (``None``).  A table with no entry
+      that may query is a community no host may query (``[]``): no
+      Fortinet page found says what a community with no hosts answers,
+      and the reading that answers fewer is taken;
+    * the hosts its traps go to -- an entry of ``any`` or ``trap`` that
+      is one address, since "No traps will be sent when IP type is
+      subnet" -- which are the tree's trap hosts, each sent the record's
+      name.  An entry of ``trap`` that is a subnet does nothing, and a
+      row counts it.
+
+    An entry the parser cannot read as an address and a mask, or of a
+    ``host-type`` it does not know, restricts the community in a way it
+    cannot say: the community is left out, its hosts with it, and a row
+    counts it.  ``config hosts6`` (IPv6 managers) is not read, and a row
+    counts its entries: the community is then answered from fewer hosts
+    than on the source, never more.  A community of ``set status
     disable`` is not in force: it is not read, and a row counts it.
     """
     communities = Communities(default=False)
+    # Per community string: the networks that may query it, and whether
+    # an entry lets any manager.
+    clients_of: dict[str, set[ipaddress.IPv4Network]] = {}
+    anyone: set[str] = set()
+    inert = v6_hosts = 0
     for edit in ticked(block.edits):
         name = edit.settings.get("name")
         if not name:
             continue
         if intent.snmp is None:
             intent.snmp = CanonicalSNMP()
+        community = name[0]
         status = edit.settings.get("status")
         if status and status[0].lower() == "disable":
             communities.state(
-                name[0], why="disabled on the source, so not in force",
+                community, why="disabled on the source, so not in force",
             )
             continue
-        communities.state(name[0])
-        # Nested hosts sub-block records trap targets.
+        clients = clients_of.setdefault(community, set())
+        trap_hosts: list[str] = []
+        unread = False
         for sub in edit.sub_blocks:
+            if sub.config_path == "hosts6":
+                v6_hosts += len(sub.edits)
+                continue
             if sub.config_path != "hosts":
                 continue
             for host_edit in sub.edits:
                 ip_tokens = host_edit.settings.get("ip")
                 if not ip_tokens:
                     continue
-                # FortiOS writes `set ip "1.2.3.4 255.255.255.255"`
-                # as a single quoted string — shlex keeps it together.
-                # Split on whitespace to pull out just the IP.
-                first_token = ip_tokens[0].split()[0]
-                # The host is sent its traps with the record's name.
-                intent.snmp.trap_hosts.append(CanonicalSNMPTrapHost(
-                    address=first_token, community=name[0],
-                ))
+                network = _snmp_host_network(ip_tokens)
+                kind = (host_edit.settings.get("host-type") or ["any"])[0].lower()
+                if network is None or kind not in ("any", "query", "trap"):
+                    unread = True
+                    continue
+                if kind != "trap":
+                    if network.prefixlen == 0:
+                        anyone.add(community)
+                    else:
+                        clients.add(network)
+                if kind != "query":
+                    if network.prefixlen < 32:
+                        inert += kind == "trap"
+                    elif int(network.network_address):
+                        trap_hosts.append(str(network.network_address))
+        if unread:
+            communities.state(community, why=(
+                "a host entry that is not an IPv4 address and mask, or of a "
+                "host-type the parser does not know, restricts who may query "
+                "it"
+            ))
+            continue
+        communities.state(community)
+        # Each host is sent its traps with the record's name.
+        intent.snmp.trap_hosts.extend(
+            CanonicalSNMPTrapHost(address=address, community=community)
+            for address in trap_hosts
+        )
     if intent.snmp is not None:
         seen = {c.community for c in intent.snmp.communities}
-        intent.snmp.communities.extend(
-            c for c in communities.read() if c.community not in seen
-        )
+        for c in communities.read():
+            if c.community in seen:
+                continue
+            if c.community not in anyone:
+                c.clients = [
+                    str(network) for network in sorted(
+                        clients_of.get(c.community, ()),
+                        key=lambda n: (int(n.network_address), n.prefixlen),
+                    )
+                ]
+            intent.snmp.communities.append(c)
     intent.dropped_tier3_sections.extend(
         communities.rows("config system snmp community"),
     )
+    if inert:
+        intent.dropped_tier3_sections.append(
+            f"config system snmp community: {inert} host(s) of host-type trap "
+            "whose address is a subnet, to which FortiOS sends no traps; not "
+            "translated"
+        )
+    if v6_hosts:
+        intent.dropped_tier3_sections.append(
+            f"config system snmp community / config hosts6: {v6_hosts} IPv6 "
+            "host(s), which may query a community or be sent its traps; not "
+            "translated, so a community is answered from fewer hosts than on "
+            "the source"
+        )
+
+
+def _snmp_host_network(tokens: list[str]) -> ipaddress.IPv4Network | None:
+    """The network a ``config hosts`` entry's ``set ip`` gives.
+
+    FortiOS prints ``set ip 10.0.0.1 255.255.255.255``, an address and
+    a mask, and a quoted value holds the two as one; an address alone,
+    or one with a prefix length, is read as well.
+
+    Returns:
+        The network (host bits cleared), or ``None`` where the words are
+        not one address and one mask.
+    """
+    words = " ".join(tokens).split()
+    if len(words) == 1:
+        text = words[0] if "/" in words[0] else f"{words[0]}/32"
+    elif len(words) == 2:
+        text = f"{words[0]}/{words[1]}"
+    else:
+        return None
+    try:
+        return ipaddress.IPv4Network(text, strict=False)
+    except ValueError:
+        return None
 
 
 def _apply_snmp_user(

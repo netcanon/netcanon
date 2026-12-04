@@ -546,6 +546,11 @@ per_field_expectation:
       <rocommunity> / <syslocation> / <syscontact> / <traphost>``.
       OPNsense takes one community: the first FortiOS community is
       written as ``<rocommunity>`` and a comment counts the rest.
+      A community whose
+      record lists the hosts that may query it (``clients``) is left
+      out: OPNsense has no form for the list yet
+      (``/snmp/community/clients`` unsupported), and the job names it
+      and is ``partial``.
       Note FortiOS labels the location
       field ``description`` while OPNsense uses ``syslocation`` —
       the canonical field is ``location``.  v3 USM is unsupported

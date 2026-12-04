@@ -59,6 +59,36 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A FortiOS SNMP community answers only the hosts it lists, on
+  every target.**  A FortiOS community record's `config hosts` table
+  names the managers that may query it as well as the hosts its traps
+  go to, by each entry's `host-type` (`any` where none is set,
+  `query`, `trap`): FortiOS answers a manager only from within an
+  entry's address or range, and does not answer an entry of `trap`.
+  The parser read every entry as a trap host, so on every other
+  platform the community was written with no list, open to every
+  host, in jobs that said `completed`; an entry of a subnet was read
+  as a trap host at its network address, and the entry of the whole
+  address space (`0.0.0.0 0.0.0.0`) as a trap host at `0.0.0.0`.  The
+  tree now holds each community's list (`clients`; none where an
+  entry is the whole address space), and FortiOS writes it back with
+  each entry's `host-type`.  No other target has a form for the list
+  yet, so such a community is left out there, never written open, and
+  the job says each one and is `partial` (`/snmp/community/clients` is
+  unsupported).  A community with no host entry is read as one no host
+  may query: no Fortinet page found says what such a community
+  answers, and the reading that answers fewer is taken.  Onto FortiOS,
+  a community the source lets any host query is now written with the
+  whole address space as a `query` entry, where it had answered its
+  trap hosts alone, or no host.  Not read, and counted in a row: IPv6
+  hosts (`config hosts6`), so the community is answered from fewer
+  hosts than on the source; an entry of `host-type trap` that is a
+  subnet (FortiOS sends it no traps); and a community with an entry
+  the parser cannot read, which is left out.  The sanitiser redacts a
+  public network of a list as it redacts any address, its prefix
+  length kept.  See `docs/vendors/fortigate.md` and
+  `docs/CAPABILITIES.md` (Tier 2, `snmp`).
+
 - **A trap host is sent the community its source sends it.**  The
   canonical tree held each trap host as an address, and every target
   sent every host the tree's first community: a host whose line named
@@ -146,10 +176,10 @@ timestamp if your timezone matters for an audit.
   lists the strings and `source_snmp_community` stays as the first;
   code that builds a `CanonicalSNMP` with `community=` is refused with
   a `TypeError` that quotes no value, and the cross-vendor expectation
-  files name the field `snmp.communities`.  Not reached: a FortiOS
-  community answers queries only from its hosts, which is not
-  carried, so on another platform it answers any host; and a trap
-  host that the source sends another community is sent the first.
+  files name the field `snmp.communities`.  The two gaps this left --
+  a FortiOS community answers queries only from its hosts, and a trap
+  host may be sent another community than the first -- are closed by
+  the entries above.
 
 - **A RouterOS menu that nothing reads is said, and a command written
   with its menu's path is read in that menu.**  The parser reads a

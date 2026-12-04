@@ -358,11 +358,19 @@ per_field_expectation:
     references: [fgt-aoscx-surface]
 
   "snmp.communities":
-    disposition: good
-    note: >
-      Preserved on the 2 cells that configure SNMP; the AOS-CX render emits an
-      `snmp-server community` line and re-parses it.  The community value is
-      deliberately not quoted here — it is a credential.
+    disposition: lossy
+    reason: >
+      A FortiOS community answers queries only from the hosts its
+      record lists (``config hosts``, by ``host-type``); the tree
+      carries the list (``clients``), and AOS-CX has no form for
+      it yet (``/snmp/community/clients`` unsupported), so such a
+      community is left out rather than written open to every host,
+      and the job names it by number and is ``partial``.  The one
+      community of each populated cell lists its hosts, so the field
+      drifts (1 to 0).  A community any host may query crosses as
+      an ``snmp-server community`` line (the value is deliberately
+      not quoted here: it is a credential).  Up to 0.8.1 every community crossed, open to every
+      host.
     references: [fgt-aoscx-surface]
 
   "snmp.location":

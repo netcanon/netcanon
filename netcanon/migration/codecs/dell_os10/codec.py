@@ -54,6 +54,7 @@ from ....models.migration import (
     LossyPath,
     UnsupportedPath,
 )
+from ..._snmp_clients import CLIENTS_NOT_WRITTEN
 from ...canonical.intent import CanonicalIntent
 from .._input_shape import detect_input_shape
 from ..base import CodecBase
@@ -572,6 +573,7 @@ class DellOS10Codec(CodecBase):
             ),
         ],
         unsupported=[
+            CLIENTS_NOT_WRITTEN,
             UnsupportedPath(
                 path="/interfaces/interface/tunnel-source-address",
                 reason=(

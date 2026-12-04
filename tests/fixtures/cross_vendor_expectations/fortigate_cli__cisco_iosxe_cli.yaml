@@ -250,9 +250,13 @@ per_field_expectation:
     disposition: lossy
     reason: >
       v1/v2c surface (community / location / contact / trap_hosts)
-      round-trips cleanly: every community of FortiGate's
-      edit-table crosses, each as Cisco RO (FortiOS SNMP is
-      read-only).
+      round-trips cleanly for a community any host may query: every
+      such community of FortiGate's edit-table crosses, each as
+      Cisco RO (FortiOS SNMP is read-only).  A community whose
+      record lists the hosts that may query it (``clients``) is left
+      out: IOS-XE CLI has no form for the list yet
+      (``/snmp/community/clients`` unsupported), and the job names it
+      and is ``partial``.
       v3 USM (v3_users): name / group / protocol enum round-trip
       with auth-protocol enum coercion (FortiOS ``sha224``/``sha384``
       flatten to Cisco ``sha``); auth/priv passphrases NOT cross-

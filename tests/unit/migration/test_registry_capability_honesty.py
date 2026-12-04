@@ -233,10 +233,13 @@ def _maximal_intent() -> CanonicalIntent:
             domain_name="lab.example", lease_time=7200, interface="Ethernet1")],
         snmp=CanonicalSNMP(
             # Two communities, the second read-write: walked as
-            # /snmp/community/more-than-one and /snmp/community/read-write.
+            # /snmp/community/more-than-one and /snmp/community/read-write;
+            # and a third only the hosts of one network may query, walked
+            # as /snmp/community/clients.
             communities=[
                 CanonicalSNMPCommunity(community="c"),
                 CanonicalSNMPCommunity(community="c2", read_write=True),
+                CanonicalSNMPCommunity(community="c3", clients=["10.0.0.0/24"]),
             ],
             # A host sent the first community, one sent a community of
             # its own (/snmp/trap-host/community), and one sent a

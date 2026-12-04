@@ -863,6 +863,20 @@ the policy locally:
   character is left out before either mend (`secrets_left_out`): a
   renderer is never handed one with a space in its place.
 
+* **`netcanon/migration/_snmp_clients.py`** — an SNMP community only
+  the hosts of a list may query (a FortiOS record's hosts,
+  `CanonicalSNMPCommunity.clients`).  Public API:
+  `without_restricted_communities(tree)` (what `CodecBase.render`
+  hands a target whose `writes_snmp_clients` is `False`),
+  `restricted_communities_said(tree, writes)` (the pipeline's warnings,
+  one a community, by number), `CLIENTS_NOT_WRITTEN` (the
+  `UnsupportedPath` such a codec declares) and `PATH`.  A renderer
+  that writes the list sets `writes_snmp_clients = True` on its codec
+  and writes every network of it, its parser reads it back in the same
+  change, and it leaves `CLIENTS_NOT_WRITTEN` out of its matrix; a
+  renderer that does not need do nothing, since it is never handed
+  such a community.
+
 * **`netcanon/migration/_time_zones.py`** — a time zone by its name in
   the tz database.  Public API: `zone_name(written)` (the tree's name,
   or `None` for a value of another shape), `junos_zone(written)` and

@@ -48,6 +48,7 @@ from ....models.migration import (
     LossyPath,
     UnsupportedPath,
 )
+from ..._snmp_clients import CLIENTS_NOT_WRITTEN
 from ...canonical.intent import (
     CanonicalEvpnType5Route,  # noqa: F401 — reserved for GAP 6+ follow-up
     CanonicalIntent,
@@ -432,6 +433,7 @@ class AristaEOSCodec(CodecBase):
             ),
         ],
         unsupported=[
+            CLIENTS_NOT_WRITTEN,
             UnsupportedPath(
                 path="/interfaces/interface/tunnel-source-address",
                 reason=(

@@ -159,6 +159,10 @@ class FortiGateCLICodec(CodecBase):
     local_user_target_label: ClassVar[str | None] = "FortiOS"
     #: See ``CodecBase.writes_radius_servers``.
     writes_radius_servers: ClassVar[bool] = True
+
+    #: See ``CodecBase.writes_snmp_clients``: a community record's
+    #: ``config hosts`` entries of ``host-type`` ``any`` or ``query``.
+    writes_snmp_clients: ClassVar[bool] = True
     version_hint: ClassVar[str | None] = "7.x"
     input_format: ClassVar[str] = "cli-fortigate"
     direction: ClassVar[str] = "bidirectional"

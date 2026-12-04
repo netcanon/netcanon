@@ -72,6 +72,7 @@ from ....models.migration import (
     LossyPath,
     UnsupportedPath,
 )
+from ..._snmp_clients import CLIENTS_NOT_WRITTEN
 from ...canonical.intent import CanonicalIntent
 from .._input_shape import detect_input_shape
 from ..base import CodecBase
@@ -527,6 +528,7 @@ class MikroTikRouterOSCodec(CodecBase):
             ),
         ],
         unsupported=[
+            CLIENTS_NOT_WRITTEN,
             UnsupportedPath(
                 path="/snmp/trap-host/trap-only-community",
                 reason=(

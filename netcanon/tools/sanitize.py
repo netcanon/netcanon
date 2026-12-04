@@ -724,6 +724,16 @@ def sanitize_intent(  # noqa: C901
                 ))
                 trap_host.community = new_value
 
+        # The networks whose managers may query a community (a FortiOS
+        # record's hosts): a public one is redacted as any address is,
+        # its prefix length kept.
+        for index, community in enumerate(sanitized.snmp.communities):
+            if community.clients:
+                community.clients = _redact_ip_list(
+                    community.clients, f"snmp.communities[{index}].clients",
+                    "ipv4-public", table, subs, redactor=table.redact_cidr,
+                )
+
         for j, v3user in enumerate(sanitized.snmp.v3_users):
             # Phase-3 R6.1: redact the SNMPv3 username too (same
             # rationale as local-user-name above — USM securityName

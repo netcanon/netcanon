@@ -1007,6 +1007,22 @@ secret, so one that holds a line break or a control character is left
 out first, with what it composes (`secrets_left_out`, over the table
 `SECRETS`), and the job is `partial`.
 
+**A community only some hosts may query is not written open**
+(`netcanon/migration/_snmp_clients.py`).  Every platform's restriction
+on an SNMP community is left out at the parse, with a row, except
+FortiOS's: a FortiOS community answers queries only from the hosts its
+record lists, nearly every record lists some, and FortiOS to FortiOS
+would have lost them all.  So the tree holds that list
+(`CanonicalSNMPCommunity.clients`), and a target that has no form for it
+(`writes_snmp_clients` is `False`, every codec but FortiOS today) is
+handed the tree without such a community at the boundary every `render`
+crosses (`CodecBase`), whoever calls it -- each trap host first given
+its community by name, so that no host is sent the next community in
+place of one left out.  The pipeline says each community left out, by
+its number, and the job is `partial`.  It is the same shape as the
+credential gates: the boundary makes the safe side the default, and a
+target opts in by writing the list.
+
 **A time zone by its name** (`netcanon/migration/_time_zones.py`).
 The tree holds a zone as the tz database names it, or `""`.  Five
 codecs read it from their own grammar and write it back in it; the

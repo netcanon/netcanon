@@ -171,7 +171,15 @@ lossy where vendors disagree on representation.
   restriction, and written without it the community would answer
   more hosts or more objects.  So is a community the source holds
   disabled (FortiOS `status disable`, RouterOS `disabled=yes`).
-  FortiOS has no write access for a community, so a read-write
+  FortiOS is the one restriction the tree holds: a FortiOS community
+  answers queries only from the hosts its record lists, and that list
+  is read (`clients`) and written back on FortiOS; every other target
+  has no form for it yet, so such a community is left out there and
+  the job says so and is `partial` (`/snmp/community/clients` is
+  unsupported).  A FortiOS record with no host entry is a community
+  no host may query.  Onto FortiOS, a community the source lets any
+  host query is written with the whole address space as a `query`
+  entry.  FortiOS has no write access for a community, so a read-write
   community is written read-only there (`/snmp/community/read-write`
   is lossy); OPNsense's snmpd takes one read community, so it
   writes the first, read-only, and a `review:` comment for the

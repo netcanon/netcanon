@@ -993,6 +993,36 @@ class TestSNMPContactLocationRedaction:
         assert not any(s.category == "snmp-location" for s in subs)
 
 
+class TestSNMPCommunityClientRedaction:
+    """The networks that may query a community (a FortiOS record's
+    hosts): a public one is redacted, its prefix length kept; a private
+    one is kept."""
+
+    def test_public_client_redacted_private_preserved(self):
+        intent = CanonicalIntent(snmp=CanonicalSNMP(communities=[
+            CanonicalSNMPCommunity(
+                community="x", clients=["8.8.8.0/24", "192.168.50.0/24"],
+            ),
+        ]))
+        sanitized, subs = sanitize_intent(intent)
+        public, private = sanitized.snmp.communities[0].clients
+        assert not public.startswith("8.8.8.")
+        assert public.startswith(("192.0.2.", "198.51.100.", "203.0.113."))
+        assert public.endswith("/24")
+        assert private == "192.168.50.0/24"
+        assert [s.field for s in subs if s.category == "ipv4-public"] == [
+            "snmp.communities[0].clients[0]",
+        ]
+
+    def test_a_community_open_to_every_host_has_no_list(self):
+        intent = CanonicalIntent(snmp=CanonicalSNMP(communities=[
+            CanonicalSNMPCommunity(community="x"),
+            CanonicalSNMPCommunity(community="y", clients=[]),
+        ]))
+        sanitized, _ = sanitize_intent(intent)
+        assert [c.clients for c in sanitized.snmp.communities] == [None, []]
+
+
 class TestSNMPTrapHostRedaction:
     """SNMP trap-target hosts: public IPv4 → docs range, private
     preserved, FQDN → host placeholder (audit 65f9c01 #20)."""

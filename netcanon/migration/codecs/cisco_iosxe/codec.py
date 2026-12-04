@@ -109,6 +109,7 @@ from ....models.migration import (
     LossyPath,
     UnsupportedPath,
 )
+from ..._snmp_clients import CLIENTS_NOT_WRITTEN
 from ...limits import ticked
 from .._helpers import Uniques, address_key
 from ..base import CodecBase, ParseError, RenderError
@@ -444,6 +445,7 @@ class CiscoIOSXECodec(CodecBase):
             ),
         ],
         unsupported=[
+            CLIENTS_NOT_WRITTEN,
             UnsupportedPath(
                 path="/snmp/trap-host/community",
                 reason=(

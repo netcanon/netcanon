@@ -8,7 +8,11 @@ a MIB view came out open to every host.  The tree now holds a list of
 records (:class:`CanonicalSNMPCommunity`), each a string and whether it
 may write, and a community whose source restricts it (an ACL, a view, a
 list of clients, a custom group) is left out with a row saying so, as
-is one the source holds disabled.
+is one the source holds disabled.  FortiOS is the exception: a
+community there answers only the hosts it lists, and that list is in
+the tree (``clients``), so such a community is read, and left out by a
+target with no form for the list
+(``test_a_community_only_its_hosts_query.py``).
 
 What each source means is written out by hand here, from the vendors'
 own grammar, and each output is read back with the target's parser and
@@ -132,7 +136,10 @@ SOURCES: dict[str, tuple[str, list[tuple[str, bool]], list[str]]] = {
         ["restricted", "disabled"],
     ),
     # FortiOS: no write access at all; a community with status disable
-    # is not in force.
+    # is not in force.  A community answers only the hosts it lists, so
+    # each lists the whole address space here, which any manager is
+    # within; one that lists less is carried with its list
+    # (``test_a_community_only_its_hosts_query.py``).
     "fortigate_cli": (
         "config system global\n"
         '    set hostname "r1"\n'
@@ -140,9 +147,19 @@ SOURCES: dict[str, tuple[str, list[tuple[str, bool]], list[str]]] = {
         "config system snmp community\n"
         "    edit 1\n"
         '        set name "fakeRO"\n'
+        "        config hosts\n"
+        "            edit 1\n"
+        '                set ip "0.0.0.0 0.0.0.0"\n'
+        "            next\n"
+        "        end\n"
         "    next\n"
         "    edit 2\n"
         '        set name "fakeTwo"\n'
+        "        config hosts\n"
+        "            edit 1\n"
+        '                set ip "0.0.0.0 0.0.0.0"\n'
+        "            next\n"
+        "        end\n"
         "    next\n"
         "    edit 3\n"
         '        set name "fakeOff"\n'

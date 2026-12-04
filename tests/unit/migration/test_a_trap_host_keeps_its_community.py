@@ -498,6 +498,11 @@ SOURCES: dict[str, tuple[str, str, list[tuple[str, str]]]] = {
         "    host-name r1\n"
         "}\n"
     ), [("192.0.2.41", FIRST), ("192.0.2.42", SECOND), ("192.0.2.43", TRAP_ONLY)]),
+    # A FortiOS record answers only the hosts it lists: each lists the
+    # whole address space for queries, and its host for traps alone, so
+    # that neither community is restricted (a restricted one is left out
+    # where a target has no form for its list:
+    # ``test_a_community_only_its_hosts_query.py``).
     "FortiOS": ("fortigate_cli", (
         "config system global\n"
         '    set hostname "r1"\n'
@@ -507,7 +512,12 @@ SOURCES: dict[str, tuple[str, str, list[tuple[str, str]]]] = {
         '        set name "fakeFirst"\n'
         "        config hosts\n"
         "            edit 1\n"
+        "                set ip 0.0.0.0 0.0.0.0\n"
+        "                set host-type query\n"
+        "            next\n"
+        "            edit 2\n"
         "                set ip 192.0.2.41 255.255.255.255\n"
+        "                set host-type trap\n"
         "            next\n"
         "        end\n"
         "    next\n"
@@ -515,7 +525,12 @@ SOURCES: dict[str, tuple[str, str, list[tuple[str, str]]]] = {
         '        set name "fakeSecond"\n'
         "        config hosts\n"
         "            edit 1\n"
+        "                set ip 0.0.0.0 0.0.0.0\n"
+        "                set host-type query\n"
+        "            next\n"
+        "            edit 2\n"
         "                set ip 192.0.2.42 255.255.255.255\n"
+        "                set host-type trap\n"
         "            next\n"
         "        end\n"
         "    next\n"

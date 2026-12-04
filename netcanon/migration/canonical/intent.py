@@ -629,15 +629,26 @@ class CanonicalSNMPCommunity(BaseModel):
             a platform that has no form for write access (FortiOS, an
             OPNsense read community) reads every community as
             read-only.
+        clients: The networks whose managers may query the community,
+            each ``<address>/<prefix length>``, in address order; or
+            ``None`` where the source lets any host query it.  FortiOS
+            states one list a community (the hosts of its record, a
+            manager having to be within one of them), and its parser
+            fills this; an empty list is a community no host may
+            query.  A target with no form for the list leaves the
+            community out rather than write it open to every host
+            (:mod:`netcanon.migration._snmp_clients`).
 
-    What restricts a community (an ACL, a MIB view, a list of clients)
-    has no place here: a community whose source states one is not
-    read, and a row says so, since written without it the community
-    would be open to every host, or to every object.
+    What else restricts a community (an ACL, a MIB view, another
+    platform's list of clients) has no place here: a community whose
+    source states one is not read, and a row says so, since written
+    without it the community would be open to every host, or to every
+    object.
     """
 
     community: str
     read_write: bool = False
+    clients: list[str] | None = None
 
 
 class CanonicalSNMPTrapHost(BaseModel):

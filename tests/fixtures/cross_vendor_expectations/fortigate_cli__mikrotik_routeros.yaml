@@ -282,7 +282,11 @@ per_field_expectation:
     reason: >
       v1/v2c surface (community / location / contact / trap_hosts)
       mostly round-trips: every community of FortiOS's edit-table
-      crosses, each read-only; multi-host trap targets collapse to RouterOS's single
+      that any host may query crosses, each read-only.  A community whose
+      record lists the hosts that may query it (``clients``) is left
+      out: RouterOS has no form for the list yet
+      (``/snmp/community/clients`` unsupported), and the job names it
+      and is ``partial``.  Multi-host trap targets collapse to RouterOS's single
       ``trap-target=`` (first wins).  v3 USM has multiple cliffs:
       (1) FortiOS supports SHA-2 family (sha224/256/384/512) and
       AES-192/256 but RouterOS supports only MD5 / SHA1 / AES-128

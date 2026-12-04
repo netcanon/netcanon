@@ -326,6 +326,11 @@ def _walk_canonical(intent: CanonicalIntent) -> Iterable[str]:  # noqa: C901
                 yield "/snmp/community/read-write"
             if number:
                 yield "/snmp/community/more-than-one"
+            # One the source lets only the hosts it lists query: a
+            # target with no form for the list leaves it out
+            # (`netcanon.migration._snmp_clients`).
+            if community.clients is not None:
+                yield "/snmp/community/clients"
         if intent.snmp.location:
             yield "/snmp/location"
         if intent.snmp.contact:

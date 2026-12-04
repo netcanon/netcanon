@@ -147,6 +147,48 @@ def _esc(value: str) -> str:
     return value.replace("\\", "\\\\").replace('"', '\\"')
 
 
+def _snmp_host_entries(
+    trap_hosts: list[str], clients: list[str] | None,
+) -> list[tuple[str, str, str]]:
+    """The ``config hosts`` entries of a community record: its trap
+    hosts, and the networks that may query it.
+
+    One table holds both, by each entry's ``host-type``.  Where the
+    tree lists who may query (``clients``), a trap host that may also
+    query is ``any``, one that may not is ``trap``, and each other
+    network ``query``.  Where it lists none (``None``: the source lets
+    any host query), each trap host is ``any`` and the whole address
+    space is a ``query`` entry: FortiOS answers only a manager within an
+    entry (Fortinet, "SNMP access to FortiGate"), so without it such a
+    community would answer its trap hosts alone, or no host at all.
+
+    Returns:
+        ``(address, mask, host-type)`` for each entry, trap hosts in the
+        tree's order and then the other networks in the list's.
+    """
+    if clients is None:
+        return [
+            *((host, "255.255.255.255", "any") for host in trap_hosts),
+            ("0.0.0.0", "0.0.0.0", "query"),
+        ]
+    rest = list(dict.fromkeys(clients))
+    entries = []
+    for host in trap_hosts:
+        if f"{host}/32" in rest:
+            rest.remove(f"{host}/32")
+            entries.append((host, "255.255.255.255", "any"))
+        else:
+            entries.append((host, "255.255.255.255", "trap"))
+    for client in rest:
+        try:
+            network = ipaddress.IPv4Network(client, strict=False)
+        except ValueError:
+            # Not a network: left out, which answers fewer hosts.
+            continue
+        entries.append((str(network.network_address), str(network.netmask), "query"))
+    return entries
+
+
 def _svi_ip_mask(addr: Any) -> tuple[str, str]:
     """Return ``(ip, dotted-mask)`` for an SVI IPv4 address.
 
@@ -1359,11 +1401,14 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                         "read-only",
                         f"snmp community {number}",
                     ))
-                if hosts_of.get(number):
+                entries = _snmp_host_entries(hosts_of.get(number, []), c.clients)
+                if entries:
                     out.append("        config hosts")
-                    for idx, host in enumerate(hosts_of[number], start=1):
+                    for idx, (address, mask, kind) in enumerate(entries, start=1):
                         out.append(f"            edit {idx}")
-                        out.append(f'                set ip "{host} 255.255.255.255"')
+                        out.append(f'                set ip "{address} {mask}"')
+                        if kind != "any":
+                            out.append(f"                set host-type {kind}")
                         out.append("            next")
                     out.append("        end")
                 out.append("    next")

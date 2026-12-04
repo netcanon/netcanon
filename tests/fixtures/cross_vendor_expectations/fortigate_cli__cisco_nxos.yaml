@@ -467,11 +467,19 @@ per_field_expectation:
   # the v1/v2c surface round-trips and only the v3 USM table is lost. --
 
   "snmp.communities":
-    disposition: good
-    note: >
-      Preserved on both populated cells.  Every community of FortiOS's
-      edit-table crosses as `snmp-server community <name>`, read-only:
-      FortiOS SNMP has no write access to carry.
+    disposition: lossy
+    reason: >
+      A FortiOS community answers queries only from the hosts its
+      record lists (``config hosts``, by ``host-type``); the tree
+      carries the list (``clients``), and NX-OS has no form for
+      it yet (``/snmp/community/clients`` unsupported), so such a
+      community is left out rather than written open to every host,
+      and the job names it by number and is ``partial``.  The one
+      community of each populated cell lists its hosts, so the field
+      drifts (1 to 0).  A community any host may query crosses as
+      ``snmp-server community <name>``, read-only: FortiOS SNMP
+      has no write access to carry.  Up to 0.8.1 every community crossed, open to every
+      host.
     references: [fg-nxos-surface]
 
   "snmp.location":

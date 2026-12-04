@@ -457,14 +457,19 @@ per_field_expectation:
   # location, the v3 users and a trap target for each trap host.
 
   "snmp.communities":
-    disposition: good
-    note: >
-      Preserved on both cells that carry SNMP.  Both matrices declare
-      `/snmp/community` supported, and the render emits
-      `community <name> { authorization ro }`.  Note this is the v1/v2c
-      community string crossing intact — it is credential-grade material in
-      practice, so treat it as something to rotate at cutover rather than
-      something the migration has helpfully preserved.
+    disposition: lossy
+    reason: >
+      A FortiOS community answers queries only from the hosts its
+      record lists (``config hosts``, by ``host-type``); the tree
+      carries the list (``clients``), and VyOS has no form for
+      it yet (``/snmp/community/clients`` unsupported), so such a
+      community is left out rather than written open to every host,
+      and the job names it by number and is ``partial``.  The one
+      community of each populated cell lists its hosts, so the field
+      drifts (1 to 0).  A community any host may query crosses as
+      ``community <name> { authorization ro }`` (credential-grade
+      material: rotate it at cutover rather than count it preserved).  Up to 0.8.1 every community crossed, open to every
+      host.
     references: [fgt-vyos-surface]
 
   "snmp.location":

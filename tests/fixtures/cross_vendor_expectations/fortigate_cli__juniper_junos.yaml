@@ -549,13 +549,21 @@ per_field_expectation:
   # ── Tier 2 — SNMP ──
 
   snmp.communities:
-    disposition: good
-    note: >
-      Every FortiOS ``config system snmp community / edit N / set
-      name "X"`` record crosses as ``set snmp community X
-      authorization read-only``: FortiOS SNMP is read-only, so a
-      FortiOS community has no write access to carry.  Up to 0.8.1
-      the FortiGate parser read the first record only.
+    disposition: lossy
+    reason: >
+      A FortiOS community answers queries only from the hosts its
+      record lists (``config hosts``, by ``host-type``); the tree
+      carries the list (``clients``), and Junos has no form for
+      it yet (``/snmp/community/clients`` unsupported), so such a
+      community is left out rather than written open to every host,
+      and the job names it by number and is ``partial``.  The one
+      community of each populated cell lists its hosts, so the field
+      drifts (1 to 0).  A community any host may query crosses as
+      ``set snmp community X authorization read-only``: FortiOS
+      SNMP is read-only, so a FortiOS community has no write access
+      to carry.  Up to 0.8.1 the FortiGate parser read the first
+      record only.  Up to 0.8.1 every community crossed, open to every
+      host.
     references: [fortios-snmp-cli, junos-snmp-overview]
 
   snmp.location:

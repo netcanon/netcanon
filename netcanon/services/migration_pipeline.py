@@ -154,6 +154,7 @@ from ..migration._one_line import (
     text_only_each,
 )
 from ..migration._said import said_while_rendering
+from ..migration._snmp_clients import restricted_communities_said
 from ..migration._tier3_detection import is_left_out_row, is_no_command_row
 from ..migration._vlan_labels import vlan_labels_as_names
 from ..migration.codecs.base import CodecBase, ParseError, RenderError
@@ -423,7 +424,14 @@ def run_plan(
         # What the target leaves out for a reason of its own, said as
         # the job's warnings (an AOS-S switch holds one manager and one
         # operator account): the renderer itself returns text only.
-        target_said = target.render_warnings(tree)
+        # And each SNMP community the target leaves out because the
+        # source lets only the hosts it lists query it
+        # (`netcanon.migration._snmp_clients`), whatever the codec's own
+        # warnings ask.
+        target_said = [
+            *target.render_warnings(tree),
+            *restricted_communities_said(tree, target.writes_snmp_clients),
+        ]
         job.warnings.extend(target_said)
         # And what the renderer decides line by line -- a value the
         # target does not read as one value, a VRRP group of another

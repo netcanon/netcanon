@@ -37,6 +37,7 @@ from ....models.migration import (
     UnsupportedPath,
 )
 from ..._bonds import active_backup_warnings
+from ..._snmp_clients import CLIENTS_NOT_WRITTEN
 from ...canonical.intent import CanonicalIntent
 from .._input_shape import detect_input_shape
 from ..base import CodecBase
@@ -562,6 +563,7 @@ class ArubaAOSSCodec(CodecBase):
             ),
         ],
         unsupported=[
+            CLIENTS_NOT_WRITTEN,
             UnsupportedPath(
                 path="/interfaces/interface/config/ip-mtu",
                 reason=(
