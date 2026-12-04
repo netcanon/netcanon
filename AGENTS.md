@@ -1948,13 +1948,14 @@ tests use these exclusively — never CSS classes or element structure.  See
   `review:` line in a job that is not `completed`.  And a parser reads
   the forms its device takes, not the forms its renderer wrote: the
   AOS-S parser read `ip route <dest> Trk1` back, so a round trip agreed
-  with itself over a line the switch refuses.  Still open, each a
-  change of its own: the tree's only spelling of a discard route is
-  `Null0` in its interface (a FortiOS `blackhole` route parses as a
-  route with no next hop), several renderers write `Null0` as it
-  stands where a next hop goes, not yet held to each vendor's grammar,
-  and the FortiOS, RouterOS and VyOS renderers write a route in a VRF
-  into the global table.  Guarded by
+  with itself over a line the switch refuses.  The same was open on
+  other targets, each closed by a change of its own: the route that
+  discards is the tree's `Null0`, whatever the source's word for it,
+  and every renderer writes its own target's form for it, never an
+  interface called `Null0` (`tests/unit/migration/test_a_route_that_discards.py`);
+  and a route in a VRF is written under that VRF on VyOS, and left
+  out under a `review:` line on FortiOS and RouterOS, never put into
+  the global table.  Guarded by
   `tests/unit/migration/codecs/aruba_aoss/test_a_route_the_switch_takes.py`,
   which reads the output with a reader of HPE's grammar typed in the
   test and works out each route's next hop from the source's tree.
