@@ -478,8 +478,10 @@ per_field_expectation:
   "snmp.v3_users":
     disposition: lossy
     reason: >
-      2 of 4 USM users arrive across the 3 cells that carry one. The source key
-      is a RouterOS passphrase — portable — except where `/export` omitted it
+      2 of 2 USM users arrive, on the one cell that carries one (the synthetic
+      kitchen sink; no committed RouterOS export has a v3 user, the two records
+      once counted here being each export's community). The source key is a
+      RouterOS passphrase — portable — except where `/export` omitted it
       entirely, leaving nothing to migrate. NX-OS installs a v3 key with
       `snmp-server user ... localizedkey`, which asserts the digest is ALREADY
       localised against this agent's engine ID — true only of a key NX-OS itself
@@ -487,9 +489,10 @@ per_field_expectation:
       whatever the source, so a foreign key was installed as if the Nexus had
       derived it and the v3 user authenticated nobody while looking migrated.
       Such a key is now REFUSED: no `snmp-server user` line, and a review
-      comment names the user. 2 users are refused here. The 2 that arrive carry
-      a passphrase, which IS portable: NX-OS localises it itself, so those
-      render without the keyword and are usable. Recorded `lossy` rather than
+      comment names the user. No committed input has a user without its key, so
+      no cell shows the refusal; it holds for every v3 user an export prints
+      without one. The 2 that arrive carry a passphrase, which IS portable:
+      NX-OS localises it itself, so those render without the keyword and are usable. Recorded `lossy` rather than
       `unsupported`: the surrounding SNMP surface (community, contact, location,
       trap hosts) still migrates, and cells that carry no USM user are
       unaffected. Re-create each refused v3 user on the target and re-key it;

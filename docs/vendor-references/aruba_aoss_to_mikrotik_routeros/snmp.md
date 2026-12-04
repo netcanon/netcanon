@@ -56,11 +56,13 @@ add name=audit-v3 authentication-protocol=MD5 \
     encryption-password="<pass>"
 ```
 
-RouterOS overloads the `/snmp community` section for BOTH v1/v2c
-and v3 USM users — disambiguated by the presence of the crypto
-knobs.  The `security=` parameter encodes the v3 securityLevel:
-`none` = noAuthNoPriv, `authorized` = authNoPriv, `private` =
-authPriv.
+RouterOS keeps BOTH v1/v2c communities and v3 USM users in the
+`/snmp community` menu, and the `security=` parameter says which:
+`none` (the default) = noAuthNoPriv, a community whose name alone
+grants access; `authorized` = authNoPriv and `private` = authPriv,
+v3 users that answer no v1 or v2c request.  The crypto knobs do not
+decide it: an export that prints every property prints them on the
+default community too.
 
 Authentication options on RouterOS 7.x are `MD5` / `SHA1` only.
 Encryption options are `DES` / `AES` (= AES-128).  Newer RouterOS

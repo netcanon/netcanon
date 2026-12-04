@@ -2341,23 +2341,28 @@ def _parse_snmp_community(
     """Parse ``/snmp community set [ find default=yes ] name=X``
     + ``add name=Y`` lines.
 
-    RouterOS overloads the ``/snmp community`` section to carry BOTH
-    v1/v2c communities AND v3 USM users — disambiguated by the
-    presence of ``authentication-protocol=`` on the line:
+    RouterOS keeps v1/v2c communities and SNMPv3 users in one menu, and
+    a record's ``security`` says which it is (MikroTik, SNMP):
 
-    * No auth-proto → a v1/v2c community, stated to *communities*,
-      which the caller reads after the last section.
-    * Has auth-proto → SNMPv3 user (populates
-      :attr:`CanonicalSNMP.v3_users`).
+    * ``none``, the default -- the name alone grants access, as a
+      v1/v2c community: stated to *communities*, which the caller reads
+      after the last section.
+    * ``authorized`` (authNoPriv) or ``private`` (authPriv) -- an
+      SNMPv3 user, which answers no v1 or v2c request
+      (:attr:`CanonicalSNMP.v3_users`, :func:`_v3_user`).
+
+    Whether a line prints an ``authentication-protocol`` says nothing:
+    an export that prints every property prints the default record's
+    (``MD5``, ``DES``) under ``security=none``, and read by that the
+    router's community was a v3 user with no key and the tree had no
+    community.
 
     A community reads (``read-access``, ``yes`` by default) and does
     not write (``write-access``, ``no`` by default) (MikroTik, SNMP).
-    One whose ``addresses`` are not every address, that does not read,
-    or whose ``security`` asks for more than none, is restricted, and
-    one that is ``disabled`` is not in force: neither is read, and a
-    row counts them.
+    One whose ``addresses`` are not every address or that does not
+    read is restricted, and one that is ``disabled`` is not in force:
+    neither is read, and a row counts them.
     """
-    from ...canonical.intent import CanonicalSNMPv3User  # lazy local import
     for line in ticked(lines):
         kv = _parse_kv(line)
         name = kv.get("name")
@@ -2365,24 +2370,45 @@ def _parse_snmp_community(
             continue
         if intent.snmp is None:
             intent.snmp = CanonicalSNMP()
-        auth_proto_raw = kv.get("authentication-protocol", "")
-        priv_proto_raw = kv.get("encryption-protocol", "")
-        if auth_proto_raw or priv_proto_raw:
-            # Has crypto knobs → v3 user record.
-            intent.snmp.v3_users.append(CanonicalSNMPv3User(
-                name=name,
-                auth_protocol=_MT_AUTH_MAP.get(
-                    auth_proto_raw.lower(), auth_proto_raw.lower(),
-                ),
-                auth_passphrase=kv.get("authentication-password", ""),
-                priv_protocol=_MT_PRIV_MAP.get(
-                    priv_proto_raw.lower(), priv_proto_raw.lower(),
-                ),
-                priv_passphrase=kv.get("encryption-password", ""),
-            ))
+        level = kv.get("security", "").strip().lower()
+        if level in _V3_LEVELS:
+            intent.snmp.v3_users.append(
+                _v3_user(name, kv, privacy=_V3_LEVELS[level]),
+            )
         else:
-            # Plain v1/v2c community.
             communities.state(name, *_community_says(kv))
+
+
+#: The ``security`` levels of a record that is an SNMPv3 user, each
+#: with whether it encrypts: ``authorized`` is authNoPriv and
+#: ``private`` authPriv, and neither answers a v1 or v2c request
+#: (MikroTik, SNMP: https://manual.mikrotik.com/docs/cli-reference/snmp/community/).
+_V3_LEVELS = {"authorized": False, "private": True}
+
+
+def _v3_user(name: str, kv: dict[str, str], *, privacy: bool):
+    """The SNMPv3 user a ``/snmp community`` record of a security
+    level is.
+
+    A protocol the line does not print is the router's default --
+    ``MD5`` for authentication, ``DES`` for encryption (MikroTik,
+    SNMP) -- and the encryption settings are read only under
+    ``private``: under ``authorized`` an export still prints them, and
+    they encrypt nothing.
+    """
+    from ...canonical.intent import CanonicalSNMPv3User  # lazy local import
+
+    auth = kv.get("authentication-protocol", "").strip().lower() or "md5"
+    user = CanonicalSNMPv3User(
+        name=name,
+        auth_protocol=_MT_AUTH_MAP.get(auth, auth),
+        auth_passphrase=kv.get("authentication-password", ""),
+    )
+    if privacy:
+        priv = kv.get("encryption-protocol", "").strip().lower() or "des"
+        user.priv_protocol = _MT_PRIV_MAP.get(priv, priv)
+        user.priv_passphrase = kv.get("encryption-password", "")
+    return user
 
 
 #: What ``addresses`` of a community is where it admits every host.
@@ -2403,6 +2429,8 @@ def _community_says(kv: dict[str, str]) -> tuple[bool | None, str]:
     if (
         addresses - _EVERY_ADDRESS
         or said("read-access") in ("no", "false")
+        # A level this parser does not know (the two it knows are v3
+        # users, :data:`_V3_LEVELS`): not taken for a community.
         or said("security") not in ("", "none")
     ):
         return None, RESTRICTED

@@ -63,6 +63,30 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A RouterOS SNMP record is a community or a v3 user by its
+  `security`, both ways.**  RouterOS keeps v1/v2c communities and
+  SNMPv3 users in one menu, `/snmp community`, and a record's
+  `security` says which: `none`, the default, is a community whose
+  name alone grants access, and `authorized` or `private` a v3 user
+  that answers no v1 or v2c request (MikroTik, SNMP community).  The
+  parser took any record that printed an `authentication-protocol`
+  for a v3 user, and an export that prints every property prints the
+  default record's protocols (`MD5`, `DES`) under `security=none`: on
+  both committed RouterOS exports that have the menu, the router's
+  community was a v3 user with no key, and no target's output had a
+  community.  And the renderer wrote a v3 user with no `security`,
+  so on the router an authenticated user was a community any host
+  could use by the user's name.  The parser reads a record by its
+  level now (a protocol it does not print is the router's default,
+  and the encryption settings count only under `private`), and the
+  renderer writes the level; a user with no authentication has no
+  v3-only record on RouterOS, and is written with no level -- so
+  `security=none`, the default -- under a `review:` line that says
+  v1 and v2c requests are answered by its name too.  The synthetic RouterOS kitchen sink's two v3
+  users state `security=private`, as a router needs them to.  See
+  `docs/vendors/mikrotik_routeros.md` and `docs/CAPABILITIES.md`
+  (Tier 2, `snmp`).
+
 - **A FortiOS SNMP community answers only the hosts it lists, on
   every target.**  A FortiOS community record's `config hosts` table
   names the managers that may query it as well as the hosts its traps

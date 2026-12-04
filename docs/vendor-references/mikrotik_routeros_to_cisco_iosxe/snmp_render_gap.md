@@ -25,9 +25,11 @@ add name=v3user authentication-protocol=SHA1 \
     encryption-password="..."
 ```
 
-RouterOS overloads the `/snmp community` section for both v1/v2c
-and v3 USM identities — a community with auth/encryption fields
-populated is a v3 user, otherwise it's a v2c community string.
+RouterOS keeps both v1/v2c communities and v3 USM identities in the
+`/snmp community` menu — a record with `security=authorized` or
+`security=private` is a v3 user, and one with `security=none` (the
+default) a v2c community string, whatever auth/encryption fields an
+export prints on it.
 The MikroTik parser populates:
 
 * `intent.snmp.community` — first non-v3 community

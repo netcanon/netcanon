@@ -100,6 +100,8 @@ def test_mikrotik_renders_snmp_v3_user() -> None:
 
     assert "/snmp community" in out
     assert "add name=monitor" in out
+    # authPriv: without the level the record would be a community.
+    assert "security=private" in out
     # Canonical sha256 -> RouterOS-native SHA256 keyword.
     assert "authentication-protocol=SHA256" in out
     assert 'authentication-password="opaque-auth-blob"' in out

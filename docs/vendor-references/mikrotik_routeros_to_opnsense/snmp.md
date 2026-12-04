@@ -20,10 +20,11 @@ add name=monitor-v3 authentication-protocol=SHA1 \
     encryption-password="fake-priv-passphrase-1"
 ```
 
-RouterOS overloads the ``/snmp community`` section to carry BOTH
-v1/v2c communities and v3 USM users — disambiguated by the presence
-of crypto knobs (``authentication-protocol=`` indicates a v3 user).
-``security=none|authorized|private`` encodes the v3 securityLevel.
+RouterOS keeps BOTH v1/v2c communities and v3 USM users in the
+``/snmp community`` menu, told apart by ``security=``: ``none`` (the
+default) is a community, ``authorized`` / ``private`` a v3 user.  The
+crypto knobs do not decide it -- an export that prints every property
+prints ``authentication-protocol=`` on the default community too.
 Auth protocols are MD5 / SHA1 only (no SHA-2 family).  Encryption
 options are DES and AES (= AES-128); RouterOS does not implement
 AES-192 / AES-256 / 3DES.  Trap targets are SINGLE-target

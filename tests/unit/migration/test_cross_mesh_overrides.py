@@ -731,7 +731,7 @@ _SNMPV3_SRC_CONFIGS = {
     "mikrotik_routeros": (
         "# 2026-01-01 12:00:00 by RouterOS 7.18.2\n"
         "/snmp community\n"
-        'add name=netadmin authentication-protocol=SHA1 '
+        'add name=netadmin security=private authentication-protocol=SHA1 '
         'authentication-password="SHApass" '
         'encryption-protocol=aes-128-cfb '
         'encryption-password="AESpass"\n'

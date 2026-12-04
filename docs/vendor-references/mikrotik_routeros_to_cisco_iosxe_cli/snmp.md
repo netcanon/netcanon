@@ -19,9 +19,10 @@ add name=v3readuser security=private \
     encryption-protocol=AES encryption-password=S3cretPriv!
 ```
 
-RouterOS overloads `/snmp community` to carry both v1/v2c
-communities and v3 USM users — disambiguated by the presence of
-`authentication-protocol=`.  Auth options: `MD5` / `SHA1`.
+RouterOS keeps both v1/v2c communities and v3 USM users in
+`/snmp community` — told apart by `security=` (`none`, the default,
+is a community; `authorized` / `private` a v3 user), not by whether
+an export prints `authentication-protocol=`.  Auth options: `MD5` / `SHA1`.
 Encryption options: `DES` / `AES` (AES-128).  Trap target is
 single-valued.
 

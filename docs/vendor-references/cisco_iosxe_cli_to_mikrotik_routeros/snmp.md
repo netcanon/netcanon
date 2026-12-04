@@ -45,10 +45,10 @@ add name=v3readuser security=private \
     encryption-protocol=AES encryption-password=S3cretPriv!
 ```
 
-RouterOS overloads the `/snmp community` section to carry BOTH v1/v2c
-and v3 USM users — disambiguated by the presence of crypto knobs
-(`authentication-protocol=` indicates a v3 user).  The `security=`
-parameter is RouterOS's encoding of the v3 securityLevel:
+RouterOS keeps BOTH v1/v2c communities and v3 USM users in the
+`/snmp community` menu, and the `security=` parameter says which (the
+crypto knobs do not: an export that prints every property prints
+`authentication-protocol=` on the default community too):
 
 - `security=none`           = noAuthNoPriv (v1/v2c-style or v3 with no crypto)
 - `security=authorized`     = authNoPriv

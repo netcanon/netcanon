@@ -75,11 +75,11 @@ set enabled=yes contact="noc@example.net" location="Synthetic Lab Rack 7" \
 /snmp community
 set [ find default=yes ] name=public
 add name=write-rw
-add name=monitor-v3 authentication-protocol=SHA1 \
+add name=monitor-v3 security=private authentication-protocol=SHA1 \
     authentication-password="fake-auth-passphrase-1" \
     encryption-protocol=AES \
     encryption-password="fake-priv-passphrase-1"
-add name=audit-v3 authentication-protocol=SHA256 \
+add name=audit-v3 security=private authentication-protocol=SHA256 \
     authentication-password="fake-auth-passphrase-2" \
     encryption-protocol=aes-256-cfb \
     encryption-password="fake-priv-passphrase-2"

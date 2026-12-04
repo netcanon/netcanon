@@ -651,6 +651,20 @@ def test_expectation_yaml_coverage_not_reduced(mesh_and_recon, baseline):
 # line; and juniper_junos__arista_eos (2 to 1), whose YAML no longer
 # declares the field lost, the group's name being carried as the
 # community each target is sent.
+#
+# Raised for ``snmp`` and ``snmp.v3_users`` when a RouterOS SNMP record
+# became a community or a v3 user by its ``security`` level:
+# mikrotik_routeros__aruba_aoss (1 to 2), mikrotik_routeros__cisco_nxos
+# (0 to 1), mikrotik_routeros__fortigate_cli (2 to 3) and
+# mikrotik_routeros__juniper_junos (1 to 2).  Each committed export's
+# default community had been read as a v3 user with no key, and the loss
+# of that user on these four targets was the only cell to show what their
+# YAMLs declare.  The declared losses stand for a real v3 user -- one an
+# export prints without its key is lost on each of the four, as the
+# misread ones were -- and, onto FortiOS, for a community that may write,
+# which it writes read-only (``tests/unit/migration/test_snmp_communities.py``).
+# No committed RouterOS input has either, and the synthetic kitchen sink's
+# two v3 users, each with a passphrase, arrive on all four.
 # ---------------------------------------------------------------------------
 
 _UNEVIDENCED_BASELINE: dict[str, int] = {
@@ -697,11 +711,12 @@ _UNEVIDENCED_BASELINE: dict[str, int] = {
     "juniper_junos__mikrotik_routeros": 2,
     "juniper_junos__opnsense": 4,
     "mikrotik_routeros__arista_eos": 1,
-    "mikrotik_routeros__aruba_aoss": 1,
+    "mikrotik_routeros__aruba_aoss": 2,
     "mikrotik_routeros__cisco_iosxe": 1,
     "mikrotik_routeros__cisco_iosxe_cli": 2,
-    "mikrotik_routeros__fortigate_cli": 2,
-    "mikrotik_routeros__juniper_junos": 1,
+    "mikrotik_routeros__cisco_nxos": 1,
+    "mikrotik_routeros__fortigate_cli": 3,
+    "mikrotik_routeros__juniper_junos": 2,
     "mikrotik_routeros__opnsense": 6,
     "opnsense__arista_eos": 3,
     "opnsense__cisco_iosxe": 2,

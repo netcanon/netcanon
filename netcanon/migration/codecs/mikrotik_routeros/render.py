@@ -1030,6 +1030,24 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     )
                     continue
                 add_parts = ["add", f"name={_quote_if_needed(u.name)}"]
+                # The level is what makes the record a v3 user: with
+                # none it is ``security=none``, whose name alone grants
+                # access over v1 and v2c, and an authenticated user
+                # came out as a community anyone could use by its name
+                # (MikroTik, SNMP).  A user with no authentication has
+                # no v3-only record here, and the line says so (it
+                # carries no ``key=value``, so the parser skips it).
+                if u.auth_protocol:
+                    add_parts.append(
+                        "security=private" if u.priv_protocol
+                        else "security=authorized"
+                    )
+                else:
+                    lines.append(
+                        f"# snmpv3 user {u.name} -- review: a user with no "
+                        f"authentication is written as security none, and "
+                        f"RouterOS answers v1 and v2c requests by its name too"
+                    )
                 if u.auth_protocol:
                     mt_auth = _CAN_TO_MT_AUTH.get(
                         u.auth_protocol, "SHA1",

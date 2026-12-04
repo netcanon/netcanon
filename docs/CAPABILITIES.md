@@ -215,7 +215,14 @@ lossy where vendors disagree on representation.
   `trap-version=3` (a row that counts them).  Up to 0.8.1 the
   tree held one community: a second was in no output and a
   read-write one came out read-only; and every trap host was sent
-  the first.
+  the first.  RouterOS keeps communities and v3 users in one menu,
+  and a record's `security` says which: `none` (the default) is a
+  community, `authorized` or `private` a v3 user, which answers no
+  v1 or v2c request.  Up to 0.8.1 a RouterOS record that printed an
+  authentication protocol was read as a v3 user, so an export that
+  prints every property had no community; and onto RouterOS a v3
+  user was written with no `security`, which made it a community
+  any host could use by its name.
 * `lags` — name, mode (LACP / a static aggregate / a bond whose peer
   needs no aggregate, § C), members; vendor-native names
   reconciled via the LAG name-equivalence helper (`Po1` /

@@ -97,9 +97,9 @@ Real configs from carriers, Batfish parser tests, and vendor-published examples.
 | junos/saidvandeklundert_snmpv3_junos172.set | WARN 16/21 | WARN 14/21 | WARN 14/21 | WARN 20/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | OK 21/21 | WARN 15/21 | WARN 15/21 | WARN 15/21 |
 | junos/tsg8139_evpn_leaf_dhcpv6_junos232.set | WARN 19/21 | WARN 18/21 | WARN 20/21 | WARN 20/21 | WARN 19/21 | WARN 17/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 18/21 |
 | mikrotik/ntc_ip_address_export.rsc | WARN 20/21 | WARN 19/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | WARN 19/21 |
-| mikrotik/routeros_diff_verbose_export.rsc | WARN 17/21 | WARN 16/21 | WARN 16/21 | WARN 20/21 | WARN 17/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 18/21 | WARN 19/21 | OK 21/21 | WARN 19/21 | WARN 17/21 |
+| mikrotik/routeros_diff_verbose_export.rsc | WARN 18/21 | WARN 17/21 | WARN 17/21 | WARN 20/21 | WARN 18/21 | WARN 16/21 | WARN 17/21 | WARN 17/21 | WARN 19/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | WARN 18/21 |
 | mikrotik/taqavi_initial_provisioning.rsc | WARN 18/21 | WARN 17/21 | WARN 16/21 | WARN 20/21 | WARN 18/21 | WARN 17/21 | WARN 17/21 | WARN 17/21 | WARN 19/21 | WARN 19/21 | OK 21/21 | WARN 19/21 | WARN 18/21 |
-| mikrotik/user_contrib_crs310_ros7.rsc | WARN 17/21 | WARN 18/21 | WARN 17/21 | WARN 20/21 | WARN 17/21 | WARN 18/21 | WARN 17/21 | WARN 17/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | WARN 18/21 | WARN 18/21 |
+| mikrotik/user_contrib_crs310_ros7.rsc | WARN 18/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 20/21 | WARN 19/21 | OK 21/21 | WARN 19/21 | WARN 19/21 |
 | opnsense/opnsense_acl_test_config.xml | WARN 18/21 | WARN 17/21 | WARN 16/21 | WARN 20/21 | WARN 18/21 | WARN 17/21 | WARN 17/21 | WARN 17/21 | WARN 19/21 | WARN 20/21 | WARN 18/21 | WARN 20/21 | WARN 18/21 |
 | opnsense/opnsense_core_default.xml | WARN 18/21 | WARN 18/21 | WARN 17/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 18/21 | OK 21/21 | WARN 19/21 |
 | opnsense/opnsense_docs_carp_ha_backup.xml | WARN 18/21 | WARN 17/21 | WARN 16/21 | WARN 20/21 | WARN 17/21 | WARN 17/21 | WARN 17/21 | WARN 17/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | WARN 18/21 |
@@ -8114,16 +8114,15 @@ One section per non-OK real-capture cell (1155 total).  Sections are ordered by 
 | hostname | DRIFT |  | vyos | hostname: '' → 'vyos' |
 | interfaces | DRIFT | [{"name": "eth3_vlan1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "10.80.90.5", "prefix_length": 27, "virt... | [{"name": "eth3_vlan1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "10.80.90.5", "prefix_length": 27, "virt... | {"interfaces[1] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ""}, "interface_type": {"source": "ianaift:ethernetCsmacd", "target": ""}}} |
 
-### mikrotik/routeros_diff_verbose_export.rsc → arista_eos  (WARN 17/21)
+### mikrotik/routeros_diff_verbose_export.rsc → arista_eos  (WARN 18/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | hostname | DRIFT | Quinta Router | Quinta_Router | hostname: 'Quinta Router' → 'Quinta_Router' |
 | timezone | DRIFT | Europe/Lisbon |  | timezone: 'Europe/Lisbon' → '' |
 | interfaces | DRIFT | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_len... | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_length": 24, "vir... | count drift: 9 → 8 (interfaces) |
-| snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "public", "group": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", "priv_protocol": "d... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'public', 'group': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_kind': '', 'priv_protoco... |
 
-### mikrotik/routeros_diff_verbose_export.rsc → aruba_aoscx  (WARN 16/21)
+### mikrotik/routeros_diff_verbose_export.rsc → aruba_aoscx  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
@@ -8131,9 +8130,8 @@ One section per non-OK real-capture cell (1155 total).  Sections are ordered by 
 | timezone | DRIFT | Europe/Lisbon |  | timezone: 'Europe/Lisbon' → '' |
 | interfaces | DRIFT | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_len... | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_leng... | {"interfaces[0] {'name': 'downstream'}": {"interface_type": {"source": "ianaift:bridge", "target": "ianaift:other"}}, "interfaces[1] {'name': 'ether1'}": {"default_name": {"source": "ether1", "targ... |
 | dhcp_servers | DRIFT | [{"interface": "gn-mgmt", "network": "10.99.99.0/24", "start_ip": "10.99.99.10", "end_ip": "10.99.99.100", "gateway": "10.99.99.1", "dns_servers": ["10.99.99.1"], "lease_time": 600, "domain_name": ... | [] | all 2 dhcp_servers dropped |
-| snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "public", "group": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", "priv_protocol": "d... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'public', 'group': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_kind': '', 'priv_protoco... |
 
-### mikrotik/routeros_diff_verbose_export.rsc → aruba_aoss  (WARN 16/21)
+### mikrotik/routeros_diff_verbose_export.rsc → aruba_aoss  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
@@ -8141,7 +8139,6 @@ One section per non-OK real-capture cell (1155 total).  Sections are ordered by 
 | interfaces | DRIFT | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_len... | [{"name": "Vlan84", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:l3ipvlan", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "10.99.99.1", "prefix_length... | count drift: 9 → 8 (interfaces) |
 | vlans | DRIFT | [] | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 84, "name": "", "description": "", "tagged_ports": ["ether3"], "untagged_ports": []... | 2 vlans appeared in target (parser bug?) |
 | dhcp_servers | DRIFT | [{"interface": "gn-mgmt", "network": "10.99.99.0/24", "start_ip": "10.99.99.10", "end_ip": "10.99.99.100", "gateway": "10.99.99.1", "dns_servers": ["10.99.99.1"], "lease_time": 600, "domain_name": ... | [{"interface": "Vlan84", "network": "10.99.99.0/24", "start_ip": "10.99.99.10", "end_ip": "10.99.99.100", "gateway": "10.99.99.1", "dns_servers": ["10.99.99.1"], "lease_time": 600, "domain_name": "... | {"dhcp_servers[0] {'network': '10.99.99.0/24'}": {"interface": {"source": "gn-mgmt", "target": "Vlan84"}}, "dhcp_servers[1] {'network': '192.168.1.0/24'}": {"interface": {"source": "downstream", "t... |
-| snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "public", "group": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", "priv_protocol": "d... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'public', 'group': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_kind': '', 'priv_protoco... |
 
 ### mikrotik/routeros_diff_verbose_export.rsc → cisco_iosxe  (WARN 20/21)
 
@@ -8153,16 +8150,15 @@ One section per non-OK real-capture cell (1155 total).  Sections are ordered by 
 | timezone | UNSUPPORTED (by design) | Europe/Lisbon |  | timezone: 'Europe/Lisbon' → '' |
 | interfaces | DRIFT | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_len... | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_len... | {"interfaces[1] {'name': 'ether1'}": {"default_name": {"source": "ether1", "target": ""}, "mtu": {"source": 1500, "target": null}}, "interfaces[2] {'name': 'ether2'}": {"default_name": {"source": "... |
 | dhcp_servers | UNSUPPORTED (by design) | [{"interface": "gn-mgmt", "network": "10.99.99.0/24", "start_ip": "10.99.99.10", "end_ip": "10.99.99.100", "gateway": "10.99.99.1", "dns_servers": ["10.99.99.1"], "lease_time": 600, "domain_name": ... | [] | all 2 dhcp_servers dropped |
-| snmp | UNSUPPORTED (by design) | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "public", "group": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", "priv_protocol": "d... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'public', 'group': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_kind': '', 'priv_protoco... |
+| snmp | UNSUPPORTED (by design) | {"communities": [{"community": "public", "read_write": false, "clients": null}], "location": "", "contact": "", "trap_hosts": [], "v3_users": []} |  | snmp: {'communities': [{'community': 'public', 'read_write': False, 'clients': None}], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': []} → None |
 
-### mikrotik/routeros_diff_verbose_export.rsc → cisco_iosxe_cli  (WARN 17/21)
+### mikrotik/routeros_diff_verbose_export.rsc → cisco_iosxe_cli  (WARN 18/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | hostname | DRIFT | Quinta Router | Quinta_Router | hostname: 'Quinta Router' → 'Quinta_Router' |
 | timezone | DRIFT | Europe/Lisbon |  | timezone: 'Europe/Lisbon' → '' |
 | interfaces | DRIFT | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_len... | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_leng... | count drift: 9 → 8 (interfaces) |
-| snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "public", "group": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", "priv_protocol": "d... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'public', 'group': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_kind': '', 'priv_protoco... |
 
 ### mikrotik/routeros_diff_verbose_export.rsc → cisco_iosxr  (WARN 16/21)
 
@@ -8173,19 +8169,9 @@ One section per non-OK real-capture cell (1155 total).  Sections are ordered by 
 | interfaces | DRIFT | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_len... | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_leng... | {"interfaces[0] {'name': 'downstream'}": {"interface_type": {"source": "ianaift:bridge", "target": "ianaift:other"}}, "interfaces[1] {'name': 'ether1'}": {"default_name": {"source": "ether1", "targ... |
 | vlans | DRIFT | [] | [{"id": 84, "name": "", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}] | 1 vlans appeared in target (parser bug?) |
 | dhcp_servers | DRIFT | [{"interface": "gn-mgmt", "network": "10.99.99.0/24", "start_ip": "10.99.99.10", "end_ip": "10.99.99.100", "gateway": "10.99.99.1", "dns_servers": ["10.99.99.1"], "lease_time": 600, "domain_name": ... | [] | all 2 dhcp_servers dropped |
-| snmp | UNSUPPORTED (by design) | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "public", "group": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", "priv_protocol": "d... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'public', 'group': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_kind': '', 'priv_protoco... |
+| snmp | UNSUPPORTED (by design) | {"communities": [{"community": "public", "read_write": false, "clients": null}], "location": "", "contact": "", "trap_hosts": [], "v3_users": []} |  | snmp: {'communities': [{'community': 'public', 'read_write': False, 'clients': None}], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': []} → None |
 
-### mikrotik/routeros_diff_verbose_export.rsc → cisco_nxos  (WARN 16/21)
-
-| Field | Disposition | Source | Target | Drift |
-|---|---|---|---|---|
-| hostname | DRIFT | Quinta Router | Quinta_Router | hostname: 'Quinta Router' → 'Quinta_Router' |
-| timezone | DRIFT | Europe/Lisbon |  | timezone: 'Europe/Lisbon' → '' |
-| interfaces | DRIFT | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_len... | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_leng... | {"interfaces[0] {'name': 'downstream'}": {"interface_type": {"source": "ianaift:bridge", "target": "ianaift:other"}}, "interfaces[1] {'name': 'ether1'}": {"default_name": {"source": "ether1", "targ... |
-| dhcp_servers | DRIFT | [{"interface": "gn-mgmt", "network": "10.99.99.0/24", "start_ip": "10.99.99.10", "end_ip": "10.99.99.100", "gateway": "10.99.99.1", "dns_servers": ["10.99.99.1"], "lease_time": 600, "domain_name": ... | [] | all 2 dhcp_servers dropped |
-| snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "public", "group": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", "priv_protocol": "d... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'public', 'group': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_kind': '', 'priv_protoco... |
-
-### mikrotik/routeros_diff_verbose_export.rsc → dell_os10  (WARN 16/21)
+### mikrotik/routeros_diff_verbose_export.rsc → cisco_nxos  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
@@ -8193,38 +8179,42 @@ One section per non-OK real-capture cell (1155 total).  Sections are ordered by 
 | timezone | DRIFT | Europe/Lisbon |  | timezone: 'Europe/Lisbon' → '' |
 | interfaces | DRIFT | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_len... | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_leng... | {"interfaces[0] {'name': 'downstream'}": {"interface_type": {"source": "ianaift:bridge", "target": "ianaift:other"}}, "interfaces[1] {'name': 'ether1'}": {"default_name": {"source": "ether1", "targ... |
 | dhcp_servers | DRIFT | [{"interface": "gn-mgmt", "network": "10.99.99.0/24", "start_ip": "10.99.99.10", "end_ip": "10.99.99.100", "gateway": "10.99.99.1", "dns_servers": ["10.99.99.1"], "lease_time": 600, "domain_name": ... | [] | all 2 dhcp_servers dropped |
-| snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "public", "group": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", "priv_protocol": "d... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'public', 'group': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_kind': '', 'priv_protoco... |
 
-### mikrotik/routeros_diff_verbose_export.rsc → fortigate_cli  (WARN 18/21)
+### mikrotik/routeros_diff_verbose_export.rsc → dell_os10  (WARN 17/21)
+
+| Field | Disposition | Source | Target | Drift |
+|---|---|---|---|---|
+| hostname | DRIFT | Quinta Router | Quinta_Router | hostname: 'Quinta Router' → 'Quinta_Router' |
+| timezone | DRIFT | Europe/Lisbon |  | timezone: 'Europe/Lisbon' → '' |
+| interfaces | DRIFT | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_len... | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_leng... | {"interfaces[0] {'name': 'downstream'}": {"interface_type": {"source": "ianaift:bridge", "target": "ianaift:other"}}, "interfaces[1] {'name': 'ether1'}": {"default_name": {"source": "ether1", "targ... |
+| dhcp_servers | DRIFT | [{"interface": "gn-mgmt", "network": "10.99.99.0/24", "start_ip": "10.99.99.10", "end_ip": "10.99.99.100", "gateway": "10.99.99.1", "dns_servers": ["10.99.99.1"], "lease_time": 600, "domain_name": ... | [] | all 2 dhcp_servers dropped |
+
+### mikrotik/routeros_diff_verbose_export.rsc → fortigate_cli  (WARN 19/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_len... | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "pr... | {"interfaces[0] {'name': 'downstream'}": {"interface_type": {"source": "ianaift:bridge", "target": "ianaift:ethernetCsmacd"}}, "interfaces[1] {'name': 'ether1'}": {"default_name": {"source": "ether... |
 | vlans | DRIFT | [] | [{"id": 84, "name": "gn-mgmt", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}] | 1 vlans appeared in target (parser bug?) |
-| snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "public", "group": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", "priv_protocol": "d... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'public', 'group': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_kind': '', 'priv_protoco... |
 
-### mikrotik/routeros_diff_verbose_export.rsc → juniper_junos  (WARN 19/21)
+### mikrotik/routeros_diff_verbose_export.rsc → juniper_junos  (WARN 20/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_len... | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_length": 24, "vir... | count drift: 9 → 8 (interfaces) |
-| snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "public", "group": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", "priv_protocol": "d... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'public', 'group': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_kind': '', 'priv_protoco... |
 
-### mikrotik/routeros_diff_verbose_export.rsc → opnsense  (WARN 19/21)
+### mikrotik/routeros_diff_verbose_export.rsc → opnsense  (WARN 20/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_len... | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_length": 24, "vir... | {"interfaces[0] {'name': 'downstream'}": {"interface_type": {"source": "ianaift:bridge", "target": ""}}, "interfaces[1] {'name': 'ether1'}": {"default_name": {"source": "ether1", "target": ""}, "in... |
-| snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "public", "group": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", "priv_protocol": "d... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'public', 'group': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_kind': '', 'priv_protoco... |
 
-### mikrotik/routeros_diff_verbose_export.rsc → vyos  (WARN 17/21)
+### mikrotik/routeros_diff_verbose_export.rsc → vyos  (WARN 18/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | hostname | DRIFT | Quinta Router | Quinta_Router | hostname: 'Quinta Router' → 'Quinta_Router' |
 | interfaces | DRIFT | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_len... | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_length": 24, "vir... | {"interfaces[0] {'name': 'downstream'}": {"interface_type": {"source": "ianaift:bridge", "target": ""}}, "interfaces[1] {'name': 'ether1'}": {"default_name": {"source": "ether1", "target": ""}, "in... |
 | dhcp_servers | DRIFT | [{"interface": "gn-mgmt", "network": "10.99.99.0/24", "start_ip": "10.99.99.10", "end_ip": "10.99.99.100", "gateway": "10.99.99.1", "dns_servers": ["10.99.99.1"], "lease_time": 600, "domain_name": ... | [] | all 2 dhcp_servers dropped |
-| snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "public", "group": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", "priv_protocol": "d... | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": []} | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["v3_users"]} |
 
 ### mikrotik/taqavi_initial_provisioning.rsc → arista_eos  (WARN 18/21)
 
@@ -8329,31 +8319,28 @@ One section per non-OK real-capture cell (1155 total).  Sections are ordered by 
 | dhcp_servers | DRIFT | [{"interface": "bridge-lan", "network": "192.168.1.0/24", "start_ip": "192.168.1.20", "end_ip": "192.168.1.199", "gateway": "192.168.1.1", "dns_servers": ["192.168.1.1", "8.8.8.8"], "lease_time": 8... | [] | all 1 dhcp_servers dropped |
 | local_users | DRIFT | [{"name": "netadmin", "privilege_level": 15, "hashed_password": "ChangeMe123!", "role": "full"}] | [{"name": "netadmin", "privilege_level": 15, "hashed_password": "ChangeMe123!", "role": ""}] | {"local_users[0] {'name': 'netadmin'}": {"role": {"source": "full", "target": ""}}} |
 
-### mikrotik/user_contrib_crs310_ros7.rsc → arista_eos  (WARN 17/21)
+### mikrotik/user_contrib_crs310_ros7.rsc → arista_eos  (WARN 18/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | timezone | DRIFT | America/Los_Angeles |  | timezone: 'America/Los_Angeles' → '' |
 | interfaces | DRIFT | [{"name": "Access Point", "default_name": "ether2", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1500, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.8... | [{"name": "Desktop", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": 1500, "ip_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchport_mode": null, ... | count drift: 16 → 9 (interfaces) |
 | vlans | DRIFT | [{"id": 10, "name": "uservlan10", "description": "User", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 100, "name": "clustervlan100", "description": "Cluster", "tagged_por... | [{"id": 10, "name": "User", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 100, "name": "Cluster", "description": "", "tagged_ports": [], "untagged_ports... | {"vlans[0] {'id': 10, 'name': 'uservlan10'}": {"description": {"source": "User", "target": ""}, "name": {"source": "uservlan10", "target": "User"}}, "vlans[1] {'id': 100, 'name': 'clustervlan100'}"... |
-| snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "public", "group": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", "priv_protocol": "d... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'public', 'group': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_kind': '', 'priv_protoco... |
 
-### mikrotik/user_contrib_crs310_ros7.rsc → aruba_aoscx  (WARN 18/21)
+### mikrotik/user_contrib_crs310_ros7.rsc → aruba_aoscx  (WARN 19/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | timezone | DRIFT | America/Los_Angeles |  | timezone: 'America/Los_Angeles' → '' |
 | interfaces | DRIFT | [{"name": "Access Point", "default_name": "ether2", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1500, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.8... | [{"name": "Access", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": 1500, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.88.1", "prefix_length"... | {"interfaces[0] {'name': 'Access Point'}": {"default_name": {"source": "ether2", "target": ""}, "interface_type": {"source": "ianaift:ethernetCsmacd", "target": "ianaift:other"}, "name": {"source":... |
-| snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "public", "group": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", "priv_protocol": "d... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'public', 'group': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_kind': '', 'priv_protoco... |
 
-### mikrotik/user_contrib_crs310_ros7.rsc → aruba_aoss  (WARN 17/21)
+### mikrotik/user_contrib_crs310_ros7.rsc → aruba_aoss  (WARN 18/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | timezone | DRIFT | America/Los_Angeles |  | timezone: 'America/Los_Angeles' → '' |
 | interfaces | DRIFT | [{"name": "Access Point", "default_name": "ether2", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1500, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.8... | [{"name": "Desktop", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "sw... | count drift: 16 → 5 (interfaces) |
 | vlans | DRIFT | [{"id": 10, "name": "uservlan10", "description": "User", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 100, "name": "clustervlan100", "description": "Cluster", "tagged_por... | [{"id": 10, "name": "User", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 100, "name": "Cluster", "description": "", "tagged_ports": [], "untagged_ports... | {"vlans[0] {'id': 10, 'name': 'uservlan10'}": {"description": {"source": "User", "target": ""}, "name": {"source": "uservlan10", "target": "User"}}, "vlans[1] {'id': 100, 'name': 'clustervlan100'}"... |
-| snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "public", "group": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", "priv_protocol": "d... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'public', 'group': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_kind': '', 'priv_protoco... |
 
 ### mikrotik/user_contrib_crs310_ros7.rsc → cisco_iosxe  (WARN 20/21)
 
@@ -8364,16 +8351,15 @@ One section per non-OK real-capture cell (1155 total).  Sections are ordered by 
 | timezone | UNSUPPORTED (by design) | America/Los_Angeles |  | timezone: 'America/Los_Angeles' → '' |
 | interfaces | DRIFT | [{"name": "Access Point", "default_name": "ether2", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1500, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.8... | [{"name": "Access Point", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.88.1", ... | {"interfaces[0] {'name': 'Access Point'}": {"default_name": {"source": "ether2", "target": ""}, "mtu": {"source": 1500, "target": null}}, "interfaces[1] {'name': 'CLUSTER - PVE3'}": {"default_name"... |
 | vlans | UNSUPPORTED (by design) | [{"id": 10, "name": "uservlan10", "description": "User", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 100, "name": "clustervlan100", "description": "Cluster", "tagged_por... | [] | all 5 vlans dropped |
-| snmp | UNSUPPORTED (by design) | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "public", "group": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", "priv_protocol": "d... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'public', 'group': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_kind': '', 'priv_protoco... |
+| snmp | UNSUPPORTED (by design) | {"communities": [{"community": "public", "read_write": false, "clients": null}], "location": "", "contact": "", "trap_hosts": [], "v3_users": []} |  | snmp: {'communities': [{'community': 'public', 'read_write': False, 'clients': None}], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': []} → None |
 
-### mikrotik/user_contrib_crs310_ros7.rsc → cisco_iosxe_cli  (WARN 17/21)
+### mikrotik/user_contrib_crs310_ros7.rsc → cisco_iosxe_cli  (WARN 18/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | timezone | DRIFT | America/Los_Angeles |  | timezone: 'America/Los_Angeles' → '' |
 | interfaces | DRIFT | [{"name": "Access Point", "default_name": "ether2", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1500, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.8... | [{"name": "Access", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": 1500, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.88.1", "prefix_length"... | {"interfaces[0] {'name': 'Access Point'}": {"default_name": {"source": "ether2", "target": ""}, "interface_type": {"source": "ianaift:ethernetCsmacd", "target": "ianaift:other"}, "name": {"source":... |
 | vlans | DRIFT | [{"id": 10, "name": "uservlan10", "description": "User", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 100, "name": "clustervlan100", "description": "Cluster", "tagged_por... | [{"id": 10, "name": "User", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 100, "name": "Cluster", "description": "", "tagged_ports": [], "untagged_ports... | {"vlans[0] {'id': 10, 'name': 'uservlan10'}": {"description": {"source": "User", "target": ""}, "name": {"source": "uservlan10", "target": "User"}}, "vlans[1] {'id': 100, 'name': 'clustervlan100'}"... |
-| snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "public", "group": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", "priv_protocol": "d... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'public', 'group': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_kind': '', 'priv_protoco... |
 
 ### mikrotik/user_contrib_crs310_ros7.rsc → cisco_iosxr  (WARN 18/21)
 
@@ -8382,56 +8368,50 @@ One section per non-OK real-capture cell (1155 total).  Sections are ordered by 
 | timezone | DRIFT | America/Los_Angeles |  | timezone: 'America/Los_Angeles' → '' |
 | interfaces | DRIFT | [{"name": "Access Point", "default_name": "ether2", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1500, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.8... | [{"name": "Access", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": 1500, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.88.1", "prefix_length"... | {"interfaces[0] {'name': 'Access Point'}": {"default_name": {"source": "ether2", "target": ""}, "interface_type": {"source": "ianaift:ethernetCsmacd", "target": "ianaift:other"}, "name": {"source":... |
 | vlans | DRIFT | [{"id": 10, "name": "uservlan10", "description": "User", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 100, "name": "clustervlan100", "description": "Cluster", "tagged_por... | [] | all 5 vlans dropped |
-| snmp | UNSUPPORTED (by design) | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "public", "group": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", "priv_protocol": "d... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'public', 'group': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_kind': '', 'priv_protoco... |
+| snmp | UNSUPPORTED (by design) | {"communities": [{"community": "public", "read_write": false, "clients": null}], "location": "", "contact": "", "trap_hosts": [], "v3_users": []} |  | snmp: {'communities': [{'community': 'public', 'read_write': False, 'clients': None}], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': []} → None |
 
-### mikrotik/user_contrib_crs310_ros7.rsc → cisco_nxos  (WARN 17/21)
+### mikrotik/user_contrib_crs310_ros7.rsc → cisco_nxos  (WARN 18/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | timezone | DRIFT | America/Los_Angeles |  | timezone: 'America/Los_Angeles' → '' |
 | interfaces | DRIFT | [{"name": "Access Point", "default_name": "ether2", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1500, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.8... | [{"name": "Desktop", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": 1500, "ip_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchport_... | count drift: 16 → 9 (interfaces) |
 | vlans | DRIFT | [{"id": 10, "name": "uservlan10", "description": "User", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 100, "name": "clustervlan100", "description": "Cluster", "tagged_por... | [{"id": 10, "name": "User", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 100, "name": "Cluster", "description": "", "tagged_ports": [], "untagged_ports... | {"vlans[0] {'id': 10, 'name': 'uservlan10'}": {"description": {"source": "User", "target": ""}, "name": {"source": "uservlan10", "target": "User"}}, "vlans[1] {'id': 100, 'name': 'clustervlan100'}"... |
-| snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "public", "group": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", "priv_protocol": "d... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'public', 'group': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_kind': '', 'priv_protoco... |
 
-### mikrotik/user_contrib_crs310_ros7.rsc → dell_os10  (WARN 17/21)
+### mikrotik/user_contrib_crs310_ros7.rsc → dell_os10  (WARN 18/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | timezone | DRIFT | America/Los_Angeles |  | timezone: 'America/Los_Angeles' → '' |
 | interfaces | DRIFT | [{"name": "Access Point", "default_name": "ether2", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1500, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.8... | [{"name": "Desktop", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": 1500, "ip_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchport_... | count drift: 16 → 14 (interfaces) |
 | vlans | DRIFT | [{"id": 10, "name": "uservlan10", "description": "User", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 100, "name": "clustervlan100", "description": "Cluster", "tagged_por... | [{"id": 10, "name": "User", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 100, "name": "Cluster", "description": "", "tagged_ports": [], "untagged_ports... | {"vlans[0] {'id': 10, 'name': 'uservlan10'}": {"description": {"source": "User", "target": ""}, "name": {"source": "uservlan10", "target": "User"}}, "vlans[1] {'id': 100, 'name': 'clustervlan100'}"... |
-| snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "public", "group": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", "priv_protocol": "d... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'public', 'group': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_kind': '', 'priv_protoco... |
 
-### mikrotik/user_contrib_crs310_ros7.rsc → fortigate_cli  (WARN 19/21)
+### mikrotik/user_contrib_crs310_ros7.rsc → fortigate_cli  (WARN 20/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "Access Point", "default_name": "ether2", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1500, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.8... | [{"name": "Access Point", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1500, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.88.1", ... | {"interfaces[0] {'name': 'Access Point'}": {"default_name": {"source": "ether2", "target": ""}}, "interfaces[1] {'name': 'CLUSTER - PVE3'}": {"default_name": {"source": "ether7", "target": ""}}, "i... |
-| snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "public", "group": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", "priv_protocol": "d... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'public', 'group': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_kind': '', 'priv_protoco... |
 
-### mikrotik/user_contrib_crs310_ros7.rsc → juniper_junos  (WARN 18/21)
+### mikrotik/user_contrib_crs310_ros7.rsc → juniper_junos  (WARN 19/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "Access Point", "default_name": "ether2", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1500, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.8... | [{"name": "Access", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": 1500, "ip_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchport_mode": null, "... | count drift: 16 → 12 (interfaces) |
 | vlans | DRIFT | [{"id": 10, "name": "uservlan10", "description": "User", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 100, "name": "clustervlan100", "description": "Cluster", "tagged_por... | [{"id": 10, "name": "User", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 100, "name": "Cluster", "description": "", "tagged_ports": [], "untagged_ports... | {"vlans[0] {'id': 10, 'name': 'uservlan10'}": {"description": {"source": "User", "target": ""}, "name": {"source": "uservlan10", "target": "User"}}, "vlans[1] {'id': 100, 'name': 'clustervlan100'}"... |
-| snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "public", "group": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", "priv_protocol": "d... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'public', 'group': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_kind': '', 'priv_protoco... |
 
-### mikrotik/user_contrib_crs310_ros7.rsc → opnsense  (WARN 18/21)
-
-| Field | Disposition | Source | Target | Drift |
-|---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "Access Point", "default_name": "ether2", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1500, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.8... | [{"name": "Access Point", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": 1500, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.88.1", "prefix_length": 24, "... | {"interfaces[0] {'name': 'Access Point'}": {"default_name": {"source": "ether2", "target": ""}, "interface_type": {"source": "ianaift:ethernetCsmacd", "target": ""}}, "interfaces[1] {'name': 'CLUST... |
-| vlans | DRIFT | [{"id": 10, "name": "uservlan10", "description": "User", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 100, "name": "clustervlan100", "description": "Cluster", "tagged_por... | [] | all 5 vlans dropped |
-| snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "public", "group": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", "priv_protocol": "d... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'public', 'group': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_kind': '', 'priv_protoco... |
-
-### mikrotik/user_contrib_crs310_ros7.rsc → vyos  (WARN 18/21)
+### mikrotik/user_contrib_crs310_ros7.rsc → opnsense  (WARN 19/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "Access Point", "default_name": "ether2", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1500, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.8... | [{"name": "Access Point", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": 1500, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.88.1", "prefix_length": 24, "... | {"interfaces[0] {'name': 'Access Point'}": {"default_name": {"source": "ether2", "target": ""}, "interface_type": {"source": "ianaift:ethernetCsmacd", "target": ""}}, "interfaces[1] {'name': 'CLUST... |
 | vlans | DRIFT | [{"id": 10, "name": "uservlan10", "description": "User", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 100, "name": "clustervlan100", "description": "Cluster", "tagged_por... | [] | all 5 vlans dropped |
-| snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "public", "group": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", "priv_protocol": "d... | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": []} | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["v3_users"]} |
+
+### mikrotik/user_contrib_crs310_ros7.rsc → vyos  (WARN 19/21)
+
+| Field | Disposition | Source | Target | Drift |
+|---|---|---|---|---|
+| interfaces | DRIFT | [{"name": "Access Point", "default_name": "ether2", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1500, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.8... | [{"name": "Access Point", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": 1500, "ip_mtu": null, "ipv4_addresses": [{"ip": "192.168.88.1", "prefix_length": 24, "... | {"interfaces[0] {'name': 'Access Point'}": {"default_name": {"source": "ether2", "target": ""}, "interface_type": {"source": "ianaift:ethernetCsmacd", "target": ""}}, "interfaces[1] {'name': 'CLUST... |
+| vlans | DRIFT | [{"id": 10, "name": "uservlan10", "description": "User", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 100, "name": "clustervlan100", "description": "Cluster", "tagged_por... | [] | all 5 vlans dropped |
 
 ### opnsense/opnsense_acl_test_config.xml → arista_eos  (WARN 18/21)
 

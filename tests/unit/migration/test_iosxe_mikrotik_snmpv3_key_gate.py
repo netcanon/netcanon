@@ -154,10 +154,13 @@ def test_a_same_vendor_user_whose_export_omitted_the_key_survives(
 
     Re-rendering that config to the SAME platform must keep the user: there is
     no foreign key to refuse, and dropping it loses a record the operator still
-    has on the box.  Regression guard — two committed RouterOS captures carry
-    ``public`` with an md5 protocol and no key, and gating them by value-first
-    (``if not value: return False`` ahead of the same-vendor check) broke
-    ``test_real_capture_round_trips_stable``.
+    has on the box.  Regression guard — gating by value first (``if not
+    value: return False`` ahead of the same-vendor check) once broke
+    ``test_real_capture_round_trips_stable`` on two committed RouterOS
+    exports.  What it held there was the default community, which the parser
+    then read as a keyless v3 user because the export prints its default
+    protocols; it reads a record by its ``security`` level now, and the rule
+    stands for a user whose export left its key out.
     """
     comment, configured = _TARGETS[target]
     out = _render(target, target, auth="", priv="")

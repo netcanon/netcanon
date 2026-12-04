@@ -529,10 +529,11 @@ class CanonicalSNMPv3User(BaseModel):
       / set priv-proto {aes|aes256|aes256cisco|des} / set priv-pwd
       ENC <hash>``
     * MikroTik RouterOS:
-      ``/snmp community / add name=<name> authentication-protocol=
-      {MD5|SHA1} authentication-password="<pass>" encryption-protocol=
-      {AES|DES} encryption-password="<pass>"`` (RouterOS overloads
-      its ``/snmp community`` section for both v1/v2c and v3).
+      ``/snmp community / add name=<name> security={authorized|private}
+      authentication-protocol={MD5|SHA1} authentication-password=
+      "<pass>" encryption-protocol={AES|DES} encryption-password=
+      "<pass>"`` (RouterOS keeps v1/v2c communities and v3 users in
+      one menu; ``security`` says which, ``none`` being a community).
     * Juniper Junos:
       ``set snmp v3 usm local-engine user <name> authentication-
       {md5|sha|sha224|sha256} authentication-key "<key>"`` +

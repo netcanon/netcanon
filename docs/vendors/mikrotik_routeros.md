@@ -112,13 +112,27 @@ export's hostname and users were in no output.
 
 [Tier 2](../CAPABILITIES.md#tier-2--translatable-with-caveats):
 
-- SNMP — `/snmp community` (RouterOS overloads its `/snmp community`
-  section for both v1/v2c and v3 — community + auth-protocol +
-  auth-password + encryption-protocol + encryption-password).
+- SNMP — `/snmp community` (RouterOS keeps v1/v2c communities and
+  v3 users in one menu — community + auth-protocol + auth-password +
+  encryption-protocol + encryption-password).  A record's `security`
+  says which it is: `none`, the default, is a community, and
+  `authorized` (authNoPriv) or `private` (authPriv) a v3 user, which
+  answers no v1 or v2c request
+  ([MikroTik, SNMP community](https://manual.mikrotik.com/docs/cli-reference/snmp/community/)).
+  Up to 0.8.1 a record that printed an `authentication-protocol` was
+  read as a v3 user — and an export that prints every property
+  prints the default record's protocols, so its community was a v3
+  user with no key, in no target's output; as a target, a v3 user
+  was written with no `security`, which made it a community anyone
+  could use by its name.  A v3 user is written with its level now;
+  one with no authentication has no v3-only form, and is written
+  with no level (so `security=none`, the default) under a `review:`
+  line that says so.
   Every v1/v2c community is read, `write-access=yes` as
   read-write; one with `addresses` narrower than every host,
-  `read-access=no` or a `security` level is left out, with a row,
-  and so is one with `disabled=yes`, which is not in force.  The
+  `read-access=no` or a `security` level the parser does not know is
+  left out, with a row, and so is one with `disabled=yes`, which is
+  not in force.  The
   `trap-target` hosts are read with the community `trap-community`
   names.  Under `trap-version=3` the hosts are sent SNMPv3
   notifications as the v3 user that record is, which the tree has

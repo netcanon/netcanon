@@ -218,7 +218,7 @@ def usm_is_migratable(
     # users, including one whose `/export` omitted the secret.  The
     # empty-value rule below is about cross-vendor portability ("nothing to
     # migrate"), and must not refuse a record the operator still has on the
-    # box -- two committed RouterOS captures carry exactly that shape.
+    # box (a RouterOS `security=private` user exported without its password).
     if _same_vendor(source_vendor, target_vendor):
         return True
     if not value:

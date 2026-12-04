@@ -336,10 +336,11 @@ class TestFortiGateCLISNMPv3:
 
 
 class TestMikroTikRouterOSSNMPv3:
-    """MikroTik RouterOS — bidirectional.  Grammar overloads the
-    ``/snmp community`` section for both v1/v2c communities and
-    v3 USM users, disambiguated by presence of
-    ``authentication-protocol=``."""
+    """MikroTik RouterOS — bidirectional.  The ``/snmp community`` menu
+    holds both v1/v2c communities and v3 USM users, and a record's
+    ``security`` says which: ``none`` (the default) is a community,
+    ``authorized`` and ``private`` a v3 user that answers no v1 or v2c
+    request (MikroTik, SNMP)."""
 
     def test_parses_v3_user_in_snmp_community_section(self):
         raw = (
@@ -347,7 +348,7 @@ class TestMikroTikRouterOSSNMPv3:
             "/snmp\n"
             "set enabled=yes\n"
             "/snmp community\n"
-            'add name=netadmin authentication-protocol=SHA1 '
+            'add name=netadmin security=private authentication-protocol=SHA1 '
             'authentication-password="SHApass" '
             'encryption-protocol=aes-256-cfb '
             'encryption-password="AESpass"\n'
@@ -360,12 +361,12 @@ class TestMikroTikRouterOSSNMPv3:
 
     def test_v2c_community_and_v3_user_coexist(self):
         """``set [ find default=yes ] name=X`` is v2c; the ``add name=Y
-        authentication-protocol=...`` line is v3.  Both populate the
+        security=authorized ...`` line is v3.  Both populate the
         canonical tree without stepping on each other."""
         raw = (
             "/snmp community\n"
             "set [ find default=yes ] name=public\n"
-            'add name=netadmin authentication-protocol=SHA1 '
+            'add name=netadmin security=authorized authentication-protocol=SHA1 '
             'authentication-password="pw1"\n'
         )
         tree = MikroTikRouterOSCodec().parse(raw)
@@ -379,11 +380,11 @@ class TestMikroTikRouterOSSNMPv3:
             "set enabled=yes\n"
             "/snmp community\n"
             "set [ find default=yes ] name=public\n"
-            'add name=a authentication-protocol=SHA1 '
+            'add name=a security=private authentication-protocol=SHA1 '
             'authentication-password="p1" '
             'encryption-protocol=aes-128-cfb '
             'encryption-password="p2"\n'
-            'add name=b authentication-protocol=MD5 '
+            'add name=b security=authorized authentication-protocol=MD5 '
             'authentication-password="p3"\n'
         )
         c = MikroTikRouterOSCodec()
@@ -391,6 +392,68 @@ class TestMikroTikRouterOSSNMPv3:
         retree = c.parse(c.render(tree))
         assert tree.snmp.trap_community == retree.snmp.trap_community
         assert tree.snmp.v3_users == retree.snmp.v3_users
+
+    def test_a_record_printed_with_every_property_is_a_community(self):
+        """An export that prints every property prints the default
+        record's protocols under ``security=none``: it is the router's
+        community, not a v3 user with no key."""
+        raw = (
+            "/snmp community\n"
+            "set [ find default=yes ] addresses=::/0 "
+            "authentication-protocol=MD5 disabled=no "
+            "encryption-protocol=DES name=fakeComm read-access=yes "
+            "security=none write-access=no\n"
+        )
+        tree = MikroTikRouterOSCodec().parse(raw)
+        assert [c.community for c in tree.snmp.communities] == ["fakeComm"]
+        assert tree.snmp.v3_users == []
+
+    @pytest.mark.parametrize("level,priv", [
+        ("authorized", ""), ("private", "des"),
+    ])
+    def test_a_level_makes_a_v3_user_with_the_defaults(self, level, priv):
+        """A protocol the line does not print is the default (``MD5``,
+        ``DES``), and the encryption settings an export prints under
+        ``authorized`` encrypt nothing."""
+        raw = (
+            "/snmp community\n"
+            f"add encryption-protocol=DES name=fakeUser security={level}\n"
+        )
+        tree = MikroTikRouterOSCodec().parse(raw)
+        assert tree.snmp.communities == []
+        [user] = tree.snmp.v3_users
+        assert (user.name, user.auth_protocol, user.priv_protocol) == (
+            "fakeUser", "md5", priv,
+        )
+
+    @pytest.mark.parametrize("priv", ["", "aes128"])
+    def test_a_v3_user_is_written_with_its_level(self, priv):
+        """Without ``security`` the record is ``none``, whose name alone
+        grants access over v1 and v2c: an authenticated user came out
+        as a community anyone could use by its name."""
+        intent = CanonicalIntent(source_vendor="mikrotik_routeros")
+        intent.snmp = CanonicalSNMP(v3_users=[CanonicalSNMPv3User(
+            name="fakeUser", auth_protocol="sha", auth_passphrase="p1",
+            priv_protocol=priv, priv_passphrase="p2" if priv else "",
+        )])
+        out = MikroTikRouterOSCodec().render(intent)
+        [line] = [ln for ln in out.splitlines() if "name=fakeUser" in ln]
+        level = "private" if priv else "authorized"
+        assert f"security={level}" in line.split()
+        back = MikroTikRouterOSCodec().parse(out)
+        assert back.snmp.communities == []
+        assert [u.name for u in back.snmp.v3_users] == ["fakeUser"]
+
+    def test_a_user_with_no_authentication_is_said(self):
+        """RouterOS has no v3-only record without authentication: the
+        record is written as ``security=none`` and a comment line says
+        that v1 and v2c requests are answered by its name too."""
+        intent = CanonicalIntent(source_vendor="juniper_junos")
+        intent.snmp = CanonicalSNMP(v3_users=[CanonicalSNMPv3User(name="fakeUser")])
+        out = MikroTikRouterOSCodec().render(intent)
+        said = [ln for ln in out.splitlines() if ln.startswith("# snmpv3 user fakeUser")]
+        assert len(said) == 1 and "review:" in said[0] and "=" not in said[0]
+        assert not any("security=" in ln for ln in out.splitlines())
 
 
 class TestCrossVendorSNMPv3Render:
