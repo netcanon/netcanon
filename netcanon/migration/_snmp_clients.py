@@ -11,7 +11,10 @@ RouterOS states ONE network a community answers (``addresses``), and
 its parser and renderer read and write a list of one IPv4 network.
 VyOS states the networks (``network``) and the hosts (``client``) a
 community answers, and its parser and renderer read and write a list of
-any length, IPv6 included.  A renderer that
+any length, IPv6 included.  Junos states a community's ``clients``,
+each one granted or ``restrict``; its parser reads the entries that
+grant where an entry restricts every other host, and its renderer
+writes any list, closed by ``default restrict``.  A renderer that
 wrote such a community without its list would answer every host --
 which every one did, in a job that said ``completed``, up to this
 module.  So:

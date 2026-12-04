@@ -57,8 +57,29 @@ welcome.
   authentication-key + privacy-key forms; VACM mappings via
   `security-to-group`.  Every `snmp community` is read,
   `authorization read-write` as read-write, and `read-only` or no
-  statement as read-only; one with any other statement (`clients`,
-  a `view`, a `routing-instance`) is left out, with a row.  A trap
+  statement as read-only; one with any other statement (a
+  `client-list-name`, a `view`, a `routing-instance`) is left out,
+  with a row.  With no `clients` statement every client may use a
+  community; a `clients` entry with no `restrict` grants its network,
+  and one closed by an entry that restricts every other host
+  (`default restrict`, which Juniper recommends to deny every client
+  not granted, or `0/0` / `0.0.0.0/0 restrict`, its example's form
+  for "all other hosts") is read as the networks the community is
+  answered from (`clients`): IPv4 first, in address order, host bits
+  cleared, a bare address as `/32` or `/128`
+  ([SNMP Communities](https://www.juniper.net/documentation/us/en/software/junos/network-mgmt/topics/topic-map/snmp-communities.html)).
+  A list that grants and has no such entry, or that restricts a
+  narrower network, is left out, with a row: what it does to a host
+  it does not name is not stated.  Where the list is closed by the
+  IPv4 space alone, whether an IPv6 manager it does not grant is
+  refused is not stated either, and the list read refuses it.  As a
+  target, each network of a list is written as a `clients` entry,
+  IPv6 included (the
+  [`clients`](https://www.juniper.net/documentation/us/en/software/junos/cli-reference/topics/ref/statement/clients-edit-snmp.html)
+  statement names IPv4 and IPv6 client addresses), closed by
+  `clients default restrict`, which is also the form of a community
+  no host may query.  So a FortiOS, RouterOS or VyOS community
+  restricted to its hosts arrives restricted to them.  A trap
   group's name is the community its
   v1 / v2c traps are sent with: a source group's hosts are read with
   its name as their community, and a trap host goes in a group named

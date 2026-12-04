@@ -219,11 +219,13 @@ firewall translation is your primary need, see
   writes a list of one network (its community's `addresses`), so a
   community that lists one network crosses there with it, and VyOS
   writes a list of any length (each a `network` of the community), so
-  every community that lists a host crosses there; no other target
-  has a form for the list yet, and neither RouterOS nor VyOS has one
-  for a record with no host entry (RouterOS none for several networks
-  either), so such a community is left out there, never written open
-  to every host, and the job says so and is `partial`.
+  every community that lists a host crosses there, and Junos writes
+  any list (each a `clients` entry, closed by `default restrict`), a
+  record with no host entry included; no other target has a form for
+  the list yet, and neither RouterOS nor VyOS has one for a record
+  with no host entry (RouterOS none for several networks either), so
+  such a community is left out there, never written open to every
+  host, and the job says so and is `partial`.
   A RouterOS community restricted to one network arrives as a
   community with that network as a `query` entry.  A record with no
   host entry is read

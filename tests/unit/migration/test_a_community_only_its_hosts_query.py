@@ -126,8 +126,8 @@ SOURCE = (
 #: The communities each public codec's output states, typed by hand: a
 #: target with no form for the list states the open community alone (or
 #: none, where it writes no community); RouterOS states the one whose
-#: list is one network as well, and VyOS every one whose list is not
-#: empty.
+#: list is one network as well, VyOS every one whose list is not empty,
+#: and Junos every one.
 STATES: dict[str, list[str]] = {
     "arista_eos": [OPEN],
     "aruba_aoscx": [OPEN],
@@ -138,7 +138,7 @@ STATES: dict[str, list[str]] = {
     "cisco_nxos": [OPEN],
     "dell_os10": [OPEN],
     "fortigate_cli": [OPEN, LISTED, NONE, ONE],
-    "juniper_junos": [OPEN],
+    "juniper_junos": [OPEN, LISTED, NONE, ONE],
     "mikrotik_routeros": [OPEN, ONE],
     "opnsense": [OPEN],
     "vyos": [OPEN, LISTED, ONE],
@@ -148,6 +148,7 @@ STATES: dict[str, list[str]] = {
 LEFT_OUT: dict[str, list[int]] = {
     **{target: [2, 3, 4] for target in STATES},
     "fortigate_cli": [],
+    "juniper_junos": [],
     "mikrotik_routeros": [2, 3],
     "vyos": [3],
 }
@@ -183,6 +184,23 @@ VYOS_ENTRIES: list[tuple[str, list[tuple[str, str]]]] = [
     (ONE, [("network", "192.0.2.40/32")]),
 ]
 
+#: Each community the Junos output states, in order, with its
+#: ``clients`` entries as (address, ``"restrict"`` or ``""``), typed by
+#: hand.  A list is closed by ``default restrict``, which refuses every
+#: client not granted, IPv6 managers among them; the IPv4 space alone
+#: (``0.0.0.0/0 restrict``) would not say so.
+JUNOS_CLIENTS: list[tuple[str, list[tuple[str, str]]]] = [
+    (OPEN, []),
+    (LISTED, [
+        ("192.0.2.20/32", ""),
+        ("192.0.2.30/32", ""),
+        ("198.51.100.0/24", ""),
+        ("default", "restrict"),
+    ]),
+    (NONE, [("default", "restrict")]),
+    (ONE, [("192.0.2.40/32", ""), ("default", "restrict")]),
+]
+
 _COMMENT = ("!", "#", "//", "<!--", "/*")
 _CISCO_STYLE = {
     "arista_eos", "aruba_aoscx", "cisco_iosxe_cli", "cisco_nxos", "dell_os10",
@@ -206,7 +224,10 @@ def _stated(target: str, text: str) -> list[str]:
     elif target == "aruba_aoss":
         found = [m.group(1) for ln in lines if (m := re.match(r'snmp-server community "([^"]*)"', ln))]
     elif target == "juniper_junos":
-        found = [m.group(1) for ln in lines if (m := re.match(r"set snmp community (\S+)", ln))]
+        found = [
+            m.group(1) for ln in lines
+            if (m := re.fullmatch(r"set snmp community (\S+) authorization \S+", ln))
+        ]
     elif target == "vyos":
         found = [name for name, _ in _vyos_entries(text)]
     elif target == "opnsense":
@@ -250,6 +271,18 @@ def _vyos_entries(text: str) -> list[tuple[str, list[tuple[str, str]]]]:
         elif inside and (m := re.fullmatch(r"(network|client) (\S+)", ln)):
             out[-1][1].append((m.group(1), m.group(2)))
     return out
+
+
+def _junos_clients(text: str) -> list[tuple[str, list[tuple[str, str]]]]:
+    """Each community a Junos *text* states, in the order first stated,
+    with its ``clients`` entries as (address, ``"restrict"`` or ``""``)."""
+    out: dict[str, list[tuple[str, str]]] = {}
+    for ln in _lines(text):
+        if m := re.fullmatch(r"set snmp community (\S+) authorization \S+", ln):
+            out.setdefault(m.group(1), [])
+        elif m := re.fullmatch(r"set snmp community (\S+) clients (\S+)(?: (restrict))?", ln):
+            out.setdefault(m.group(1), []).append((m.group(2), m.group(3) or ""))
+    return list(out.items())
 
 
 def _fortios_records(text: str) -> list[tuple[str, list[tuple[str, str, str]]]]:
@@ -309,6 +342,8 @@ def _problems(target: str, job: Any) -> list[str]:
         problems.append(f"the addresses written are {_routeros_addresses(text)}")
     if target == "vyos" and _vyos_entries(text) != VYOS_ENTRIES:
         problems.append(f"the entries written are {_vyos_entries(text)}")
+    if target == "juniper_junos" and _junos_clients(text) != JUNOS_CLIENTS:
+        problems.append(f"the clients written are {_junos_clients(text)}")
     heads = [w.split(":", 1)[0] for w in said]
     if heads != [f"SNMP community {n}" for n in LEFT_OUT[target]]:
         problems.append(f"the job says {heads}")
@@ -347,6 +382,7 @@ def test_onto_each_target(target: str) -> None:
 WRITES: dict[str, set[str]] = {
     **{target: set() for target in STATES},
     "fortigate_cli": {"one", "several", "none"},
+    "juniper_junos": {"one", "several", "none", "ipv6"},
     "mikrotik_routeros": {"one"},
     "vyos": {"one", "several", "ipv6"},
 }
@@ -661,6 +697,123 @@ def test_a_vyos_list_onto_each_target(target: str, shape: str) -> None:
     assert not any("fakeC" in w for w in job.warnings)
 
 
+#: A Junos community's ``clients`` entries (address, ``"restrict"`` or
+#: ``""``) -> its list, or "left out" (with a row that says it is
+#: restricted).  ``None`` is every host.  With no ``clients`` every
+#: client may use the community; the entries that grant are its list
+#: where an entry refuses every other host (``default``, ``0/0`` or
+#: ``0.0.0.0/0`` with ``restrict``); a list that grants and is not
+#: closed, or that restricts a narrower network, says what it does to a
+#: host in a way Juniper does not state, and is not read.
+JUNOS_PARSES: dict[str, tuple[list[tuple[str, str]], list[str] | str | None]] = {
+    "no clients": ([], None),
+    "closed by default": (
+        [("192.0.2.0/24", ""), ("default", "restrict")], ["192.0.2.0/24"],
+    ),
+    "closed by the IPv4 space": (
+        [("192.0.2.0/24", ""), ("0.0.0.0/0", "restrict")], ["192.0.2.0/24"],
+    ),
+    "closed by 0/0": ([("192.0.2.0/24", ""), ("0/0", "restrict")], ["192.0.2.0/24"]),
+    "closed first": ([("default", "restrict"), ("192.0.2.0/24", "")], ["192.0.2.0/24"]),
+    "a host": ([("192.0.2.9", ""), ("default", "restrict")], ["192.0.2.9/32"]),
+    "host bits": ([("192.0.2.7/24", ""), ("default", "restrict")], ["192.0.2.0/24"]),
+    "IPv4 first, in address order, once each": (
+        [("2001:db8::/32", ""), ("198.51.100.0/24", ""), ("192.0.2.9", ""),
+         ("198.51.100.0/24", ""), ("default", "restrict")],
+        ["192.0.2.9/32", "198.51.100.0/24", "2001:db8::/32"],
+    ),
+    "none granted": ([("default", "restrict")], []),
+    "every host": (
+        [("0.0.0.0/0", ""), ("::/0", ""), ("default", "restrict")], None,
+    ),
+    "not closed": ([("192.0.2.0/24", "")], "left out"),
+    "a narrower network restricted": (
+        [("192.0.2.0/24", ""), ("192.0.2.128/25", "restrict"), ("default", "restrict")],
+        "left out",
+    ),
+    "not an address": ([("nms", ""), ("default", "restrict")], "left out"),
+}
+
+
+def _junos(entries: list[tuple[str, str]], form: str) -> str:
+    """A Junos config of a community ``fakeRO`` and a community
+    ``fakeC`` with *entries*, in *form* (``set``, or ``brace`` as the
+    device prints it)."""
+    if form == "set":
+        return "".join([
+            "set system host-name r1\n",
+            "set snmp community fakeRO authorization read-only\n",
+            "set snmp community fakeC authorization read-only\n",
+            *(
+                f"set snmp community fakeC clients {address}{' ' + word if word else ''}\n"
+                for address, word in entries
+            ),
+        ])
+    block = [
+        "        clients {\n",
+        *(f"            {address}{' ' + word if word else ''};\n" for address, word in entries),
+        "        }\n",
+    ] if entries else []
+    return "".join([
+        "system {\n    host-name r1;\n}\nsnmp {\n",
+        "    community fakeRO {\n        authorization read-only;\n    }\n",
+        "    community fakeC {\n        authorization read-only;\n",
+        *block,
+        "    }\n}\n",
+    ])
+
+
+@pytest.mark.parametrize("form", ["set", "brace"])
+@pytest.mark.parametrize("case", sorted(JUNOS_PARSES))
+def test_the_junos_parser_reads_each_entry(case: str, form: str) -> None:
+    entries, want = JUNOS_PARSES[case]
+    tree = get_codec("juniper_junos").parse(_junos(entries, form))
+    records = [(c.community, c.clients) for c in tree.snmp.communities]
+    rows = [r for r in tree.dropped_tier3_sections if "communit" in r]
+    if want == "left out":
+        assert records == [("fakeRO", None)]
+        assert len(rows) == 1 and "restricted" in rows[0], rows
+        assert "fakeC" not in rows[0]
+    else:
+        assert records == [("fakeRO", None), ("fakeC", want)]
+        assert rows == []
+
+
+#: The list of each Junos source sent onto every target, by the shape
+#: it is in :data:`WRITES`.
+JUNOS_LISTS = {
+    "one": ["192.0.2.0/24"],
+    "several": ["192.0.2.0/24", "198.51.100.0/24"],
+    "none": [],
+    "ipv6": ["2001:db8::/32"],
+}
+
+
+@pytest.mark.parametrize("shape", sorted(JUNOS_LISTS))
+@pytest.mark.parametrize("target", sorted(STATES))
+def test_a_junos_list_onto_each_target(target: str, shape: str) -> None:
+    """A Junos community restricted to a list of each shape reaches each
+    target that writes such a list, with its list, and is left out and
+    said on every other."""
+    networks = JUNOS_LISTS[shape]
+    job = run_plan_with_checked_names(
+        get_codec("juniper_junos"), get_codec(target),
+        _junos([*((n, "") for n in networks), ("default", "restrict")], "set"),
+        port_rename_map={},
+    )
+    writes = shape in WRITES[target]
+    want = (["fakeRO", "fakeC"] if writes else ["fakeRO"]) if STATES[target] else []
+    text = job.rendered or ""
+    assert _stated(target, text) == want
+    back = get_codec(target).parse(text).snmp
+    lists = [(c.community, c.clients) for c in back.communities] if back else []
+    assert lists == [(name, networks if name == "fakeC" else None) for name in want]
+    said = [w.split(":", 1)[0] for w in job.warnings if w.startswith("SNMP community ")]
+    assert said == ([] if writes else ["SNMP community 2"])
+    assert job.status is (MigrationJobStatus.completed if writes else MigrationJobStatus.partial)
+    assert not any("fakeC" in w for w in job.warnings)
+
+
 def test_the_last_statement_of_a_list_decides() -> None:
     """A later statement that states a list, every host included,
     decides; one that states none leaves the list as it is."""
@@ -686,9 +839,10 @@ class TestEachCheckFails:
         assert _problems("arista_eos", job.model_copy(update={"rendered": text}))
 
     def test_a_community_left_out_and_not_said(self) -> None:
-        job = _job("juniper_junos")
+        job = _job("arista_eos")
         quiet = [w for w in job.warnings if not w.startswith("SNMP community ")]
-        assert _problems("juniper_junos", job.model_copy(update={"warnings": quiet}))
+        assert quiet != job.warnings
+        assert _problems("arista_eos", job.model_copy(update={"warnings": quiet}))
 
     def test_a_community_left_out_in_a_completed_job(self) -> None:
         job = _job("vyos")
@@ -753,6 +907,29 @@ class TestEachCheckFails:
         assert text != job.rendered
         assert _problems("vyos", job.model_copy(update={"rendered": text}))
 
+    def test_a_junos_community_written_open(self) -> None:
+        job = _job("juniper_junos")
+        text = "\n".join(
+            ln for ln in job.rendered.splitlines() if not ln.endswith(" clients default restrict")
+        )
+        assert text != job.rendered
+        assert _problems("juniper_junos", job.model_copy(update={"rendered": text}))
+
+    def test_a_junos_client_left_out(self) -> None:
+        job = _job("juniper_junos")
+        text = job.rendered.replace(f"set snmp community {LISTED} clients 198.51.100.0/24\n", "")
+        assert text != job.rendered
+        assert _problems("juniper_junos", job.model_copy(update={"rendered": text}))
+
+    def test_a_junos_list_closed_for_ipv4_alone(self) -> None:
+        """Closed by the IPv4 space, the list the parser reads back is
+        the same: only the text shows that an IPv6 manager is no longer
+        said to be refused."""
+        job = _job("juniper_junos")
+        text = job.rendered.replace(" clients default restrict", " clients 0.0.0.0/0 restrict")
+        assert text != job.rendered
+        assert _problems("juniper_junos", job.model_copy(update={"rendered": text}))
+
     @pytest.mark.parametrize("target", ["arista_eos", "mikrotik_routeros", "vyos"])
     def test_the_gate_taken_out(self, target: str, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(
@@ -760,7 +937,9 @@ class TestEachCheckFails:
         )
         assert _problems(target, _job(target))
 
-    @pytest.mark.parametrize("target", ["fortigate_cli", "mikrotik_routeros", "vyos"])
+    @pytest.mark.parametrize(
+        "target", ["fortigate_cli", "juniper_junos", "mikrotik_routeros", "vyos"],
+    )
     def test_the_list_not_written_where_it_can_be(
         self, target: str, monkeypatch: pytest.MonkeyPatch,
     ) -> None:

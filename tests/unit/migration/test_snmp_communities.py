@@ -105,7 +105,10 @@ SOURCES: dict[str, tuple[str, list[tuple[str, bool]], list[str]]] = {
         [("fakeRO", False), ("fakeRW", True)],
         [],
     ),
-    # Junos: authorization read-only / read-write; clients restrict.
+    # Junos: authorization read-only / read-write; a list of clients is
+    # read where an entry restricts every other host
+    # (`test_a_community_only_its_hosts_query.py`), and one with no such
+    # entry is not.
     "juniper_junos": (
         "set system host-name r1\n"
         "set snmp community fakeRO authorization read-only\n"

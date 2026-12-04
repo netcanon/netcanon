@@ -640,14 +640,18 @@ class CanonicalSNMPCommunity(BaseModel):
             its parser fills a list of one IPv4 network.  VyOS states
             networks and hosts (``network``, ``client``), and its
             parser fills a list of all of them, IPv4 first, IPv6
-            included.  A target that does not write the list leaves
+            included.  Junos states ``clients`` entries that grant or
+            restrict, and its parser fills a list of those that grant
+            where an entry restricts every other host.  A target that
+            does not write the list leaves
             the community out rather than write it open to every host
             (:mod:`netcanon.migration._snmp_clients`).
 
     What else restricts a community (an ACL, a MIB view, another
     platform's list of clients, a RouterOS list of several networks
-    or an IPv6 one, a VyOS ``client`` with no ``network``) has no
-    place here: a community whose
+    or an IPv6 one, a VyOS ``client`` with no ``network``, a Junos
+    list that no entry closes or that restricts a narrower network)
+    has no place here: a community whose
     source states one is not read, and a row says so, since written
     without it the community would be open to every host, or to every
     object.

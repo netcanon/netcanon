@@ -866,6 +866,7 @@ the policy locally:
 * **`netcanon/migration/_snmp_clients.py`** — an SNMP community only
   the hosts of a list may query (a FortiOS record's hosts, a RouterOS
   community's `addresses`, a VyOS community's `network` and `client`,
+  a Junos community's closed `clients` list,
   `CanonicalSNMPCommunity.clients`).  Public
   API: `without_restricted_communities(tree, writes)` (what
   `CodecBase.render` hands a target: the tree without each community

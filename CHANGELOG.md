@@ -63,6 +63,23 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A Junos SNMP community restricted to its clients keeps them, both
+  ways.**  A Junos community with a `clients` list answers only the
+  clients it grants where an entry restricts every other host
+  (`default restrict`, or `0/0` / `0.0.0.0/0 restrict`), and the parser
+  left out every community with a `clients` statement, so such a
+  community reached no target, Junos itself included; and a FortiOS,
+  RouterOS or VyOS community that lists its hosts was left out on
+  Junos.  The entries that grant are now read into the community's
+  list (`clients`, IPv4 first, in address order, host bits cleared, a
+  bare address as `/32` or `/128`), and each network of a list is
+  written back as a `clients` entry, IPv6 included, closed by `clients
+  default restrict` -- which is also Junos's form for a community no
+  host may query.  A list that grants with no entry that restricts
+  every other host, or that restricts a narrower network, is still
+  left out at the parse, with a row: what it does to a host it does
+  not name is not stated.  See `docs/vendors/juniper_junos.md` and
+  `docs/CAPABILITIES.md` (Tier 2, `snmp`).
 - **A VyOS SNMP community restricted to some networks keeps them, both
   ways.**  A VyOS community answers a manager within any of its
   `network` and `client` entries, and the parser left out every

@@ -133,10 +133,11 @@ export's hostname and users were in no output.
   `addresses` allows (a request from any other gets no reply), and
   one IPv4 address or network there is read as the network the
   community is answered from (`clients`), and written back as
-  `addresses=<network>`.  So a FortiOS or VyOS community that lists
-  one IPv4 network arrives restricted to it, and a RouterOS one
-  restricted to one network reaches FortiOS as a `query` entry and
-  VyOS as a `network`; every other target has no form for the list,
+  `addresses=<network>`.  So a FortiOS, VyOS or Junos community that
+  lists one IPv4 network arrives restricted to it, and a RouterOS one
+  restricted to one network reaches FortiOS as a `query` entry, VyOS
+  as a `network` and Junos as a `clients` entry closed by `default
+  restrict`; every other target has no form for the list,
   and leaves such a community out and says so (the job is
   `partial`).  RouterOS states one network a community answers, and
   no form for several, or for none, is established, nor is one the

@@ -10,9 +10,9 @@ Intra-vendor self-pairs skipped (no Phase 3 YAML — by design, Phase 3 is cross
 
 | Variance class | Count | Severity |
 |---|---:|---|
-| ALIGNED | 8519 | ok |
+| ALIGNED | 8521 | ok |
 | CODEC_BUG | 4 | **high** |
-| EXPECTED_LOSSY | 4135 | ok |
+| EXPECTED_LOSSY | 4133 | ok |
 | EXPECTED_UNSUPPORTED | 2625 | ok |
 | METHODOLOGY_ISSUE_under | 1645 | low/medium |
 | METHODOLOGY_ISSUE_over | 15 | low |

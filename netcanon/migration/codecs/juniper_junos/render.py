@@ -1204,13 +1204,19 @@ def render_intent(tree: Any) -> str:  # noqa: C901
 
     # --- snmp ---
     if tree.snmp is not None:
+        # A community's list is a ``clients`` entry for each network,
+        # closed by ``default restrict`` -- "deny access to all SNMP
+        # clients for which access is not granted" (Juniper, SNMP
+        # Communities) -- which is also its form for a list of none.  A
+        # list this codec does not write never reaches here
+        # (``JunosCodec.writes_snmp_clients_of``).
         for c in tree.snmp.communities:
             access = "read-write" if c.read_write else "read-only"
-            out.append(
-                f"set snmp community "
-                f"{_quote_if_needed(c.community)} "
-                f"authorization {access}"
-            )
+            name = _quote_if_needed(c.community)
+            out.append(f"set snmp community {name} authorization {access}")
+            if c.clients is not None:
+                out.extend(f"set snmp community {name} clients {n}" for n in c.clients)
+                out.append(f"set snmp community {name} clients default restrict")
         if tree.snmp.location:
             out.append(
                 f"set snmp location {_quote_always(tree.snmp.location)}"

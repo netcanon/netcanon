@@ -126,6 +126,7 @@ live here because they are parse-only.
 
 from __future__ import annotations
 
+import ipaddress
 import logging
 import re
 from collections.abc import Iterable, Iterator, Sequence
@@ -1500,6 +1501,12 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     intent.syslog_servers = list(dict.fromkeys(intent.syslog_servers))
     server_rows = _servers_of_the_global_table(intent, found)
     if intent.snmp is not None:
+        for community in ticked(found.community_granted.keys() | found.community_closed):
+            why, clients = _community_clients(
+                found.community_granted.get(community, set()),
+                community in found.community_closed,
+            )
+            found.communities.state(community, why=why, clients=clients)
         intent.snmp.communities = found.communities.read()
     for number, gname, path in ticked(met_in_groups):
         if gname in applied:
@@ -2523,6 +2530,11 @@ class _Found:
         # The SNMP communities, with what each statement of each says
         # (:func:`_apply_snmp`); read after the last line.
         self.communities = Communities(default=False)
+        # Each community's ``clients`` entries that grant, as networks,
+        # and the communities whose list is closed; made into lists
+        # after the last line (:func:`_community_clients`).
+        self.community_granted: dict[str, set[_Network]] = {}
+        self.community_closed: set[str] = set()
         # A VLAN's description, by the VLAN's name: a set-form config
         # may state it ahead of ``vlan-id``, so the record it belongs
         # to may not be made yet when the line is read.
@@ -4856,6 +4868,78 @@ def _static_routes_not_held_rows(
     return rows
 
 
+#: The ``clients`` entries that, with ``restrict``, refuse every host
+#: not granted: ``default restrict``, which Juniper recommends "to deny
+#: access to all SNMP clients for which access is not granted", and the
+#: whole IPv4 space, which its example restricts for "all other hosts"
+#: (Juniper, SNMP Communities).
+_EVERY_OTHER_HOST = frozenset({"default", "0/0", "0.0.0.0/0"})
+
+_Network = ipaddress.IPv4Network | ipaddress.IPv6Network
+
+#: The networks that are every host: a list that grants both answers
+#: any manager, and is no list.
+_EVERY_HOST = frozenset({
+    ipaddress.ip_network("0.0.0.0/0"), ipaddress.ip_network("::/0"),
+})
+
+
+def _community_client(
+    found: _Found, community: str, address: str, after: list[str],
+) -> None:
+    """``set snmp community <community> clients <address> [restrict]``.
+
+    An entry with no ``restrict`` grants its network (a bare address is
+    one host, the narrowest reading: the pages say an entry is an
+    address and a prefix); one of :data:`_EVERY_OTHER_HOST` with
+    ``restrict`` closes the list.  Any other ``restrict`` entry, and an
+    entry that is not an address, restrict the community in a way the
+    tree has no form for -- how Juniper matches a host that two entries
+    hold is not stated -- and it is not read.
+    """
+    if after == ["restrict"] and address in _EVERY_OTHER_HOST:
+        found.communities.state(community)
+        found.community_closed.add(community)
+        return
+    if not after:
+        try:
+            network = ipaddress.ip_network(address, strict=False)
+        except ValueError:
+            network = None
+        if network is not None:
+            found.communities.state(community)
+            found.community_granted.setdefault(community, set()).add(network)
+            return
+    found.communities.state(community, why=RESTRICTED)
+
+
+def _community_clients(
+    granted: set[_Network], closed: bool,
+) -> tuple[str, list[str] | None]:
+    """What a community's ``clients`` entries say of it, for
+    :meth:`.._helpers.Communities.state`: why it is not read (``""``
+    where it is), and its list.
+
+    With no ``clients`` statement every client may use the community;
+    the entries that grant are the list where the list is closed by an
+    entry that restricts every other host (*closed*, Juniper, SNMP
+    Communities) -- IPv4 first, each in address order and once, host
+    bits cleared, and ``None`` where it grants both whole address
+    spaces.  A list closed and granting nothing is a community no host
+    may query.  A list that grants and is NOT closed is not read: what
+    it does to a host it does not hold is not stated, and either
+    reading may be wrong.  Where the list is closed by the IPv4 space
+    alone, whether an IPv6 manager it does not grant is refused is not
+    stated either; the list read refuses it, which answers no host the
+    source does not.
+    """
+    if not closed:
+        return RESTRICTED, None
+    if _EVERY_HOST.issubset(granted):
+        return "", None
+    return "", [str(n) for n in sorted(granted, key=lambda n: (n.version, n))]
+
+
 def _apply_snmp(
     tokens: list[str], intent: CanonicalIntent, found: _Found | None = None,
 ) -> None:
@@ -4881,19 +4965,23 @@ def _apply_snmp(
         intent.snmp = CanonicalSNMP()
     if head == "community" and len(tokens) >= 2:
         # Every community, read-only unless a statement of it says
-        # ``authorization read-write`` (Juniper, ``authorization``).
-        # Any other statement under it (``clients``, ``view``,
-        # ``routing-instance``) restricts it, and it is not read.
+        # ``authorization read-write`` (Juniper, ``authorization``).  A
+        # ``clients`` entry grants or restricts (:func:`_community_client`);
+        # any other statement under it (``client-list-name``, ``view``,
+        # ``routing-instance``) restricts it in a way the tree has no
+        # form for, and it is not read.
+        found = found or _Found(intent)
         rest = tokens[2:]
         if not rest:
-            access, why = None, ""
+            found.communities.state(tokens[1])
         elif rest == ["authorization", "read-only"]:
-            access, why = False, ""
+            found.communities.state(tokens[1], False)
         elif rest == ["authorization", "read-write"]:
-            access, why = True, ""
+            found.communities.state(tokens[1], True)
+        elif rest[0] == "clients" and len(rest) in (2, 3):
+            _community_client(found, tokens[1], rest[1], rest[2:])
         else:
-            access, why = None, RESTRICTED
-        (found or _Found(intent)).communities.state(tokens[1], access, why)
+            found.communities.state(tokens[1], why=RESTRICTED)
     elif head == "location" and len(tokens) >= 2:
         intent.snmp.location = tokens[1]
     elif head == "contact" and len(tokens) >= 2:

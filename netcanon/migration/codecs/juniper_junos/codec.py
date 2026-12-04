@@ -63,7 +63,7 @@ from ....models.migration import (
     LossyPath,
     UnsupportedPath,
 )
-from ..._snmp_clients import CLIENTS_NOT_WRITTEN
+from ..._snmp_clients import is_network
 from ...canonical.intent import CanonicalIntent
 from .._input_shape import detect_input_shape
 from ..base import CodecBase
@@ -430,7 +430,6 @@ class JunosCodec(CodecBase):
             ),
         ],
         unsupported=[
-            *CLIENTS_NOT_WRITTEN,
             UnsupportedPath(
                 path="/interfaces/interface/tunnel-source-address",
                 reason=(
@@ -582,6 +581,21 @@ class JunosCodec(CodecBase):
         """The question the renderer asks of an SNMPv3 user
         (:func:`.render.refuses_snmpv3_user`)."""
         return _refuses_snmpv3_user(user, source_vendor)
+
+    def writes_snmp_clients_of(self, clients: list[str]) -> bool:
+        """See ``CodecBase.writes_snmp_clients_of``: any list of
+        networks, each a ``clients`` entry of the community, closed by
+        ``default restrict`` (Juniper, SNMP Communities: it denies every
+        client not granted), which is also the form of a list of none.
+
+        An entry may be an IPv6 network: the ``clients`` statement's
+        reference names IPv4 and IPv6 client addresses, and Juniper's
+        own example restricts an IPv6 one.  Another of its pages asks
+        for an IPv4 address there; if a device refuses an IPv6 entry,
+        the commit fails, and if it ignores one, ``default restrict``
+        refuses that manager -- neither answers a host the source does
+        not."""
+        return all(is_network(c) for c in clients)
 
     # -----------------------------------------------------------------
     # Cross-vendor port-name translation

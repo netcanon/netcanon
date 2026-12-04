@@ -104,7 +104,9 @@ translatable with caveats:
   established.  Such a community is left out at the parse, with a
   row, and so is one whose entry is not an address.  So a FortiOS or
   RouterOS community restricted to its hosts arrives restricted to
-  them, IPv6 networks included.  No VyOS form for a community no host
+  them, IPv6 networks included, and a VyOS one reaches Junos as its
+  `clients` entries, closed by `default restrict`.  No VyOS form for a
+  community no host
   may query is established: as a target VyOS leaves out a community
   the source answers from no host, and says so (the job is
   `partial`).  Up to 0.8.1 a community with any `network` or `client`

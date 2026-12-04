@@ -174,10 +174,14 @@ lossy where vendors disagree on representation.
   The one restriction the tree holds is a list of networks a
   community is answered from (`clients`): a FortiOS community answers
   queries only from the hosts its record lists, a RouterOS one only
-  from the network its `addresses` states, and a VyOS one only from
-  its `network` and `client` entries.  FortiOS reads and writes a list
-  of IPv4 networks, RouterOS a list of one IPv4 network, VyOS a list of
-  any length, IPv6 included; every other target has no form for a list
+  from the network its `addresses` states, a VyOS one only from
+  its `network` and `client` entries, and a Junos one whose `clients`
+  close with an entry that restricts every other host (`default`,
+  `0/0` or `0.0.0.0/0`) only from the entries that grant.  FortiOS
+  reads and writes a list of IPv4 networks, RouterOS a list of one
+  IPv4 network, VyOS a list of any length, IPv6 included, and Junos
+  any list, IPv6 included, closed by `default restrict` (which also
+  says "no host"); every other target has no form for a list
   yet, so such a community is left out there and the job says so and
   is `partial` (`/snmp/community/clients` is unsupported).  Each target
   that writes a list leaves out the shapes it has no form for:
@@ -187,7 +191,10 @@ lossy where vendors disagree on representation.
   FortiOS an IPv6 network; VyOS a list of none.  A RouterOS community
   with several networks or an IPv6 one in `addresses` is still left
   out at the parse, with a row, and so is a VyOS community with a
-  `client` and no `network`, which from VyOS 1.4 answers every host.
+  `client` and no `network`, which from VyOS 1.4 answers every host,
+  and a Junos community whose `clients` grant and close with no entry
+  that restricts every other host, or restrict a narrower network:
+  what such a list does to a host it does not name is not stated.
   VyOS writes a host as a `network` of one address for the same
   reason.  A FortiOS record with no host entry is a community
   no host may query.  Onto FortiOS, a community the source lets any

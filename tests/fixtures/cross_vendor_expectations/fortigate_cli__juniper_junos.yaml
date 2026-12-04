@@ -549,21 +549,23 @@ per_field_expectation:
   # ── Tier 2 — SNMP ──
 
   snmp.communities:
-    disposition: lossy
-    reason: >
-      A FortiOS community answers queries only from the hosts its
-      record lists (``config hosts``, by ``host-type``); the tree
-      carries the list (``clients``), and Junos has no form for
-      it yet (``/snmp/community/clients`` unsupported), so such a
-      community is left out rather than written open to every host,
-      and the job names it by number and is ``partial``.  The one
-      community of each populated cell lists its hosts, so the field
-      drifts (1 to 0).  A community any host may query crosses as
-      ``set snmp community X authorization read-only``: FortiOS
-      SNMP is read-only, so a FortiOS community has no write access
-      to carry.  Up to 0.8.1 the FortiGate parser read the first
-      record only.  Up to 0.8.1 every community crossed, open to every
-      host.
+    disposition: good
+    note: >
+      Preserved on both cells that carry SNMP.  A FortiOS community
+      answers queries only from the hosts its record lists (``config
+      hosts``, by ``host-type``); the tree carries the list
+      (``clients``), and Junos writes each network of it as a
+      ``clients`` entry of the community, closed by ``clients default
+      restrict`` (every client not granted is refused), so the one
+      community of each populated cell crosses with its list.  A
+      record with no host entry (no host may query) crosses as
+      ``default restrict`` alone.  A community any host may query
+      crosses as ``set snmp community X authorization read-only``:
+      FortiOS SNMP is read-only, so a FortiOS community has no write
+      access to carry.  Up to 0.8.1 the FortiGate parser read the
+      first record only, and every community crossed open to every
+      host; after that, up to the release that wrote ``clients``, a
+      community with a list was left out on Junos.
     references: [fortios-snmp-cli, junos-snmp-overview]
 
   snmp.location:

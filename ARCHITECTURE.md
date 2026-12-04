@@ -1015,12 +1015,14 @@ record lists, nearly every record lists some, and FortiOS to FortiOS
 would have lost them all.  So the tree holds that list
 (`CanonicalSNMPCommunity.clients`); RouterOS, which states one
 network a community answers (`addresses`), reads and writes a list of
-one IPv4 network, and VyOS, which states its networks and hosts
-(`network`, `client`), reads and writes a list of any length.  Each
+one IPv4 network, VyOS, which states its networks and hosts
+(`network`, `client`), reads and writes a list of any length, and
+Junos reads a `clients` list that an entry closes to every other
+host and writes any list, closed by `default restrict`.  Each
 codec says, a community at a time, whether it writes the list
 (`writes_snmp_clients_of`: FortiOS a list of IPv4 networks, RouterOS a
-list of one IPv4 network, VyOS any list that is not empty, no other
-codec any), and a target is handed the tree
+list of one IPv4 network, VyOS any list that is not empty, Junos any
+list, no other codec any), and a target is handed the tree
 without each community whose list it does not write, at the boundary
 every `render` crosses (`CodecBase`), whoever calls it -- each trap host
 first given
