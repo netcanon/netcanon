@@ -355,8 +355,10 @@ to `job.error` after any the job already has.
    `untranslated_ports`).  The third list starts from the
    translator's own: it says as data which names it left
    (`PortRenameResult.untranslated`), and keeps apart a name the
-   config only refers to — a route to `Null0`, a VXLAN source
-   address — which holds no job.  Of the names it left, the job
+   config only refers to — a route out of a name the config has no
+   stanza for, a VXLAN source address — which holds no job.  (A
+   route to `Null0` is the route that discards; its `Null0` names no
+   interface, and the translator is not handed it.)  Of the names it left, the job
    lists those that are a FOREIGN name on the target.  A name is
    not one between two codecs of one platform (one `vendor_id`:
    IOS-XE as CLI text and over NETCONF), nor where the target
@@ -1883,8 +1885,8 @@ device has a port of that name.
 A static route's or DHCP pool's interface, a VRRP track entry and a
 VTEP source are *references*: a real port named only there must be
 part of the mapping, but what those fields hold is not always an
-interface — a route to `Null0`, an EOS pool's own name, a VTEP
-source address — so a reference counts only when the declared
+interface — an EOS pool's own name, a VTEP source address, a VRRP
+track object number — so a reference counts only when the declared
 inventory lists it or the source codec's classifier positively calls
 it a hardware port.  From the evidence is taken what is not
 hardware: an interface whose canonical type says SVI, LAG, loopback,

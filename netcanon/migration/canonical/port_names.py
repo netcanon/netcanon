@@ -400,13 +400,14 @@ class PortRenameResult(BaseModel):
     """As :attr:`untranslated`, for a name the tree holds only where
     it REFERS to an interface: a static route's or a DHCP pool's
     interface, a VRRP track entry, a VXLAN source.  What those
-    places hold is not always an interface -- a route to ``Null0``,
-    a pool keyed by a zone name, a track object number, a source
-    ADDRESS -- and nothing says such a name
-    is one: the classifier, which alone could, did not read it.
+    places hold is not always an interface -- a route out of a name
+    the config has no stanza for, a pool keyed by a zone name, a
+    track object number, a source ADDRESS -- and nothing says such a
+    name is one: the classifier, which alone could, did not read it.
     Kept apart so that a caller can hold a job for a port left under
-    another vendor's name without holding one for every route to
-    ``Null0``."""
+    another vendor's name without holding one for every such
+    reference.  (The route that discards is not one: its ``Null0``
+    names no interface, and the sweep does not visit it.)"""
 
     untagged: dict[str, str] = Field(default_factory=dict)
     """Sub-interfaces sent after their port across vendors although
@@ -492,7 +493,9 @@ def _swept_names(intent: CanonicalIntent) -> Iterator[str]:
         yield lag.name
         yield from lag.members
     for route in intent.static_routes:
-        if route.interface:
+        # The route that discards names no interface: ``Null0`` is the
+        # tree's word for it, which each renderer writes in its own form.
+        if route.interface and not route.discards:
             yield route.interface
     for pool in intent.dhcp_servers:
         if pool.interface:
@@ -523,7 +526,7 @@ def _only_referred_to(intent: CanonicalIntent) -> set[str]:
             referred[iface.vlan_parent] += 1
         if iface.tunnel_source_interface:
             referred[iface.tunnel_source_interface] += 1
-    referred.update(r.interface for r in intent.static_routes if r.interface)
+    referred.update(r.interface for r in intent.static_routes if r.interface and not r.discards)
     referred.update(p.interface for p in intent.dhcp_servers if p.interface)
     referred.update(v.source_interface for v in intent.vxlan_vnis if v.source_interface)
     swept = Counter(_swept_names(intent))
@@ -580,7 +583,7 @@ def rewrite_port_names(
         lag.name = resolve(lag.name)
         lag.members = [resolve(m) for m in lag.members]
     for route in intent.static_routes:
-        if route.interface:
+        if route.interface and not route.discards:
             route.interface = resolve(route.interface)
         # A next hop that is an interface follows the interface.
         reference = route_port_reference(route, named_before, units=units)
@@ -690,9 +693,10 @@ def collect_hardware_port_names(
     A static route's or a DHCP pool's interface, a VRRP track entry and
     a VTEP source are REFERENCES.  The rename sweep rewrites them, so a
     real port named only there must be part of any mapping — but what
-    those fields hold is not always an interface: a route to ``Null0``,
-    a pool keyed by a zone name, a track OBJECT number, a VTEP source
-    address.  A reference therefore counts
+    those fields hold is not always an interface: a pool keyed by a
+    zone name, a track OBJECT number, a VTEP source address.  (The
+    route that discards is no reference: the sweep does not visit
+    its ``Null0``.)  A reference therefore counts
     only when something says it is a port: the declared inventory lists
     it (*always*), or *classify* positively calls it a hardware kind.
 
@@ -1243,7 +1247,10 @@ def translate_port_names(  # noqa: C901
         * ``intent.vlans[].untagged_ports[]``
         * ``intent.lags[].name``
         * ``intent.lags[].members[]``
-        * ``intent.static_routes[].interface``
+        * ``intent.static_routes[].interface`` -- not the route that
+          discards (:attr:`~.intent.CanonicalStaticRoute.discards`),
+          whose ``Null0`` names no interface and is written in each
+          target's own form
         * ``intent.dhcp_servers[].interface``
         * ``intent.vxlan_vnis[].source_interface``
 

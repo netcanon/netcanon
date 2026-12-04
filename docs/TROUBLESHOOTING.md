@@ -1018,10 +1018,12 @@ vendor's name.
 
 Still only a warning: a name the config has only in a static route,
 a DHCP pool, a tracking entry or a VXLAN source, and that the
-translator cannot read — a route to `Null0`, say.  It is left as it
-is and holds no job, since what those places hold is not always an
-interface.  Read a finished job's warnings for `could not classify
-port name`.
+translator cannot read — a route out of a name the config has no
+stanza for, say.  It is left as it is and holds no job, since what
+those places hold is not always an interface.  Read a finished job's
+warnings for `could not classify port name`.  (A route to `Null0`
+is not one: it is the route that discards, written in each target's
+own form, and no warning names it.)
 
 ### "Two of my ports became one port"
 

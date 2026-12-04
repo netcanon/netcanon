@@ -2326,12 +2326,13 @@ What still says `completed`, and is yours to check:
   DHCP pool, a tracking entry or a VXLAN source that the translator
   cannot read is left as it is, with the same `could not classify`
   warning, and holds no job: what those places hold is not always
-  an interface (a route to `Null0`, a source address).  Read a
-  finished job's warnings for that line.  A route to `Null0` is the
-  route that discards, and each target writes it in its own form
-  (`blackhole` on RouterOS; up to 0.8.1 it was `gateway=Null0`
-  there, in a job that could be `completed`), though the warning
-  still names `Null0`.
+  an interface (a route out of a name the config has no stanza for,
+  a source address).  Read a finished job's warnings for that line.
+  A route to `Null0` is not one of these: it is the route that
+  discards, which each target writes in its own form (`blackhole` on
+  RouterOS; up to 0.8.1 it was `gateway=Null0` there, in a job that
+  could be `completed`), and the translator does not take its
+  `Null0` for a name (up to 0.8.1 it warned of it here).
 * **A LAG under a name the target does not read as a LAG.**  A
   FortiGate aggregate keeps its own name (`agg1`) where the
   translator cannot read it, and EOS, OS10 and VyOS then write an
@@ -2521,9 +2522,13 @@ the port), and, where the source platform's names have no letter
 case, another spelling of a name in the lists.
 `source_other_names` also holds what
 a config writes where an interface name goes without naming one —
-a route to `Null0`.  (A VTEP source given as an address was one up
-to 0.8.1; the address has a field of its own now, and the interface
-that holds it is the VTEP's source interface.)
+a VRRP `track <object number>`, which is read as a port name (§ G,
+"Known limitations").  (A route to `Null0` was one up to
+0.8.1; it is the route
+that discards, which names no interface.  A VTEP source given as an
+address was one up to 0.8.1; the address has a field of its own
+now, and the interface that holds it is the VTEP's source
+interface.)
 
 **A rename or a drop entered on a row of *Other names in the
 config* is recorded, and the output does not always show it.**  The
@@ -3253,8 +3258,9 @@ nothing, as before.
 * What is "a port the config uses" depends on how well the source
   codec tells a port from a logical interface.  Loopbacks, tunnels,
   SVIs and LAGs are left out, and so is a name only a route or a DHCP
-  pool mentions unless the codec recognises it as a port (`Null0` is
-  not one).  Some firewall pseudo-interfaces the codec does not
+  pool mentions unless the codec recognises it as a port (IOS-XE's
+  `Dialer1` is not one; `Null0` in the route that discards is no name
+  at all).  Some firewall pseudo-interfaces the codec does not
   classify are still reported as off-inventory.  So is an
   `interface Null0` stanza (a common hardening stanza on IOS), and a
   VRRP `track <object number>` is read as a port name and can be

@@ -95,9 +95,18 @@ timestamp if your timezone matters for an audit.
   `tests/unit/migration/test_a_route_that_discards.py`, which sends
   each source's form onto every public codec and reads the output as
   text, by a reader of its own for each grammar, and with the
-  target's parser, and hands each reader the defect it is for.  Still
-  open: the translator still warns that it left `Null0` as it was,
-  though only the four targets that print `Null0` write it.
+  target's parser, and hands each reader the defect it is for.  And
+  `Null0` in such a route is no name for the port translator: up to
+  0.8.1 every job with one warned that it had left `Null0` as it
+  was, listed it among the config's names (`source_other_names`, and
+  a row of the rename dialog), and took an entry for it in the port
+  map, which gave the route an interface so that it no longer
+  discarded.  The translator now leaves the route alone; an entry for
+  `Null0` is one for no port, and the job says so.  An `interface
+  Null0` stanza is an interface of the config, and is a name as
+  before.  Guarded by `tests/unit/migration/test_port_names.py` and
+  `tests/unit/migration/test_run_plan_checked_names.py`, onto every
+  public codec.
 
 - **An OS10 route out of an interface is read as Dell writes it, and
   written so.**  Dell gives the next hop of `ip route` as an address,

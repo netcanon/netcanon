@@ -1375,19 +1375,60 @@ class TestANameLeftAsItWas:
         assert job.untranslated_ports != sorted(job.untranslated_ports)
 
     def test_a_reference_is_not_listed(self) -> None:
-        """A route to ``Null0``.  The translator cannot read that
-        either and leaves it, but it is no interface of the config:
-        what a route names is not always one, and a job is not held
-        for every route to nowhere."""
+        """A route out of ``GigabitEthernet1``, which the config has no
+        stanza for.  The translator cannot read the name and leaves it,
+        but nothing says it is an interface of the config: what a
+        route names is not always one, and a job is not held for every
+        route to a name the config does not configure."""
+        text = _IOS_UNREAD.replace(
+            "interface GigabitEthernet1\n ip address 10.2.0.1 255.255.255.0\n!\n", "",
+        ).replace(
+            "ip route 10.50.0.0 255.255.0.0 Null0\n",
+            "ip route 10.50.0.0 255.255.0.0 Null0\nip route 10.60.0.0 255.255.0.0 GigabitEthernet1\n",
+        )
+        job = _checked("cisco_iosxe_cli", "arista_eos", text)
+        assert (
+            "cisco_iosxe_cli: could not classify port name 'GigabitEthernet1'; left verbatim"
+        ) in job.warnings
+        assert "ip route 10.60.0.0/16 GigabitEthernet1" in job.rendered
+        assert (job.status, job.untranslated_ports, job.error) == (COMPLETED, [], None)
+
+    @pytest.mark.parametrize("target", list_public_codecs())
+    def test_the_route_that_discards_is_no_name(self, target: str) -> None:
+        """``Null0`` in a route is the tree's word for the route that
+        discards, which each target writes in its own form: the
+        translator is not asked to read it, and says nothing of it.  Up
+        to 0.8.1 every job with such a route warned that ``Null0`` was
+        left as it was."""
+        text = _IOS_UNREAD.replace(
+            "interface GigabitEthernet1\n ip address 10.2.0.1 255.255.255.0\n!\n", "",
+        )
+        job = _checked("cisco_iosxe_cli", target, text)
+        assert not [w for w in job.warnings if "null0" in w.lower()], target
+        assert "Null0" not in job.port_renames, target
+        back = get_codec(target).parse(job.rendered or "")
+        # Two targets write no static route at all, and the job says so
+        # (test_a_route_that_discards).
+        written = [] if target in {"cisco_iosxe", "opnsense"} else ["10.50.0.0/16"]
+        assert [r.destination for r in back.static_routes if r.discards] == written, target
+
+    def test_the_check_fails_with_the_sweep_of_0_8_1(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Put back as it was up to 0.8.1, the sweep hands the translator
+        the route that discards, and the warning is back."""
+        from netcanon.migration.canonical import port_names
+
+        real = port_names._swept_names
+
+        def swept_as_in_0_8_1(intent):
+            yield from real(intent)
+            yield from (r.interface for r in intent.static_routes if r.discards)
+
+        monkeypatch.setattr(port_names, "_swept_names", swept_as_in_0_8_1)
         text = _IOS_UNREAD.replace(
             "interface GigabitEthernet1\n ip address 10.2.0.1 255.255.255.0\n!\n", "",
         )
         job = _checked("cisco_iosxe_cli", "arista_eos", text)
-        assert (
-            "cisco_iosxe_cli: could not classify port name 'Null0'; left verbatim"
-        ) in job.warnings
-        assert "ip route 10.50.0.0/16 Null0" in job.rendered
-        assert (job.status, job.untranslated_ports, job.error) == (COMPLETED, [], None)
+        assert [w for w in job.warnings if "null0" in w.lower()]
 
     def test_a_logical_name_counts_too(self) -> None:
         """An AOS-S VLAN's address is carried on an interface its

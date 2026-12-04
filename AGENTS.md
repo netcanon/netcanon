@@ -1097,7 +1097,8 @@ tests use these exclusively — never CSS classes or element structure.  See
   classify stayed in the tree under its source name with a warning
   line and nothing else.  `PortRenameResult.untranslated` says it —
   for a name the config CONFIGURES something under; one it only
-  refers to (a route to `Null0`, a VXLAN source address) is listed
+  refers to (a route out of a name with no stanza, a VXLAN source
+  address) is listed
   apart, since what those places hold is not always an interface,
   and a job is not held for every route to nowhere.  A canonical
   field that holds a port name is a place the config configures one

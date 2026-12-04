@@ -1224,7 +1224,9 @@ class TestNamesLeftAsTheyWere:
     def _tree() -> CanonicalIntent:
         """Three names the IOS-XE classifier does not read where the
         config CONFIGURES something (an interface, a VLAN member, a
-        LAG member), and two where it only refers to one."""
+        LAG member), and two where it only refers to one.  And the
+        route that discards, whose ``Null0`` names no interface and is
+        not handed to the classifier at all."""
         return CanonicalIntent(
             interfaces=[
                 CanonicalInterface(name="GigabitEthernet1/0/1"),
@@ -1240,6 +1242,7 @@ class TestNamesLeftAsTheyWere:
                 CanonicalStaticRoute(
                     destination="10.9.0.0/16", gateway="", interface="GigabitEthernet1",
                 ),
+                CanonicalStaticRoute(destination="10.7.0.0/16", gateway="", interface="Dialer1"),
             ],
             dhcp_servers=[CanonicalDHCPPool(interface="lan-zone", network="192.168.10.0/24")],
         )
@@ -1260,27 +1263,49 @@ class TestNamesLeftAsTheyWere:
         assert not set(result.untranslated).intersection(result.dropped)
 
     def test_a_reference_is_listed_apart(self):
-        """A route to ``Null0`` and a pool keyed by a zone name: what
-        those places hold is not always an interface, and nothing
-        says these are.  ``GigabitEthernet1`` is in a route too, and
-        is an interface of the config: it is not one of them."""
+        """A route out of ``Dialer1``, which the config has no stanza
+        for, and a pool keyed by a zone name: what those places hold
+        is not always an interface, and nothing says these are.
+        ``GigabitEthernet1`` is in a route too, and is an interface of
+        the config: it is not one of them."""
         intent = self._tree()
         result = translate_port_names(intent, CiscoIOSXECLICodec(), ArubaAOSSCodec())
-        assert result.untranslated_references == ["Null0", "lan-zone"]
+        assert result.untranslated_references == ["Dialer1", "lan-zone"]
         assert "GigabitEthernet1" not in result.untranslated_references
         assert not set(result.untranslated).intersection(result.untranslated_references)
+
+    def test_the_route_that_discards_names_nothing(self):
+        """``Null0`` is the tree's word for the route that discards,
+        which every renderer writes in its own form: no list has it,
+        the translator is not asked to read it, and the route still
+        discards after the pass -- an entry for it in the map is one
+        for no port, and said so.  Up to 0.8.1 it was a reference the
+        translator could not read, and every such job warned of it;
+        and an entry gave the route an interface, so that it no longer
+        discarded."""
+        intent = self._tree()
+        result = translate_port_names(
+            intent, CiscoIOSXECLICodec(), ArubaAOSSCodec(), rename_map={"Null0": "1/9"},
+        )
+        assert "Null0" not in result.untranslated + result.untranslated_references
+        assert [w for w in result.warnings if "Null0" in w] == [
+            "port_rename: source port 'Null0' does not exist in the parsed config; entry ignored",
+        ]
+        assert "Null0" not in result.applied
+        assert [r.destination for r in intent.static_routes if r.discards] == ["10.0.0.0/8"]
 
     def test_references_are_counted_by_place(self):
         intent = self._tree()
         intent.static_routes.append(
-            CanonicalStaticRoute(destination="10.8.0.0/16", gateway="", interface="Null0"),
+            CanonicalStaticRoute(destination="10.8.0.0/16", gateway="", interface="Dialer1"),
         )
         intent.interfaces[0].vrrp_groups = [
             CanonicalVRRPGroup(group_id=1, track_interfaces=["Async1", "7"]),
         ]
         intent.vxlan_vnis = [CanonicalVxlan(vni=10100, vlan_id=10, source_interface="192.0.2.1")]
         # ``Async1`` is tracked AND a member of a VLAN: configured.
-        assert _only_referred_to(intent) == {"Null0", "lan-zone", "7", "192.0.2.1"}
+        # ``Null0`` in a route that discards is no name at all.
+        assert _only_referred_to(intent) == {"Dialer1", "lan-zone", "7", "192.0.2.1"}
 
     def test_a_name_with_an_entry_is_not_listed(self):
         """To another name, to ``None`` -- or to ITSELF, which is how
@@ -1333,7 +1358,7 @@ class TestNamesLeftAsTheyWere:
         transform(self._tree())
         transform(self._tree())
         assert result.untranslated == ["GigabitEthernet1", "Async1", "Cable"]
-        assert result.untranslated_references == ["Null0", "lan-zone"]
+        assert result.untranslated_references == ["Dialer1", "lan-zone"]
 
     def test_a_plain_tree_lists_nothing(self):
         result = translate_port_names({"x": 1}, CiscoIOSXECLICodec(), ArubaAOSSCodec())

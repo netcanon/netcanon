@@ -219,8 +219,9 @@ by concern and listed alphabetically within each section.
   not read as any kind of port, which it leaves as the source config
   has it (`could not classify port name ...; left verbatim`).  A
   source vendor's name in another vendor's config, listed in
-  `untranslated_ports`.  A name the config only refers to (a route to
-  `Null0`) is left the same way and is not listed.  Nor is a name
+  `untranslated_ports`.  A name the config only refers to (a route out
+  of a name the config has no stanza for) is left the same way and is
+  not listed.  Nor is a name
   that is no foreign name where it lands: any name between two
   codecs of one platform (IOS-XE over CLI and NETCONF), and a
   logical name the target itself writes exactly so for the same

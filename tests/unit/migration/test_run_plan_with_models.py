@@ -1931,11 +1931,16 @@ class TestTheOtherNamesAreCapturedToo:
 
     def test_a_reference_to_no_interface_is_one(self) -> None:
         """The translator sweeps a route's interface without asking what
-        it names, so `Null0` there is a name it rewrites."""
+        it names, so a name the config has no stanza for is a name it
+        rewrites.  `Null0` in the route that discards is not: it is the
+        tree's word for that route, which every renderer writes in its
+        own form (up to 0.8.1 it was listed here)."""
         ios = get_codec("cisco_iosxe_cli")
-        job = run_plan_with_overrides(ios, ios, _IOS_ROUTES_TO_NOWHERE, port_rename_map={})
-        assert "Null0" in job.source_other_names
-        assert "Null0" not in job.source_ports
+        text = _IOS_ROUTES_TO_NOWHERE + "ip route 10.7.0.0 255.255.0.0 Dialer1\n"
+        job = run_plan_with_overrides(ios, ios, text, port_rename_map={})
+        assert "Dialer1" in job.source_other_names
+        assert "Dialer1" not in job.source_ports
+        assert "Null0" not in [*job.source_other_names, *job.source_ports]
 
     def test_a_vtep_address_is_no_name(self) -> None:
         """Up to 0.8.1 an AOS-CX VTEP's address was kept in the field for
@@ -2325,7 +2330,11 @@ class TestWhereATreeHoldsPortNames:
                          "vrrp_groups": [{"group_id": 1, "track_interfaces": ["1"]}]}],
             vlans=[{"id": 2, "tagged_ports": ["p2"], "untagged_ports": ["p3"]}],
             lags=[{"name": "ae1", "members": ["p4"]}],
-            static_routes=[{"destination": "0.0.0.0/0", "interface": "Null0"}],
+            static_routes=[
+                {"destination": "0.0.0.0/0", "interface": "r1"},
+                # The route that discards: its `Null0` is no name.
+                {"destination": "10.0.0.0/8", "interface": "Null0"},
+            ],
             dhcp_servers=[{"interface": "lan"}],
             vxlan_vnis=[{"vni": 10, "vlan_id": 10, "source_interface": "192.168.100.1"}],
         )
@@ -2333,7 +2342,7 @@ class TestWhereATreeHoldsPortNames:
         physical = collect_hardware_port_names(
             tree, classify=lambda _name: PortIdentity(kind="physical"),
         )
-        assert physical == ["p1", "1", "p2", "p3", "p4", "Null0", "lan", "192.168.100.1"]
+        assert physical == ["p1", "1", "p2", "p3", "p4", "r1", "lan", "192.168.100.1"]
 
     def test_the_kinds_and_types_that_are_not_hardware(self) -> None:
         """The membership of both sets, written out: a kind moved from
@@ -2392,10 +2401,12 @@ ip route 10.0.0.0 255.0.0.0 Null0
 
 
 class TestTokensThatAreNotPorts:
-    """A route to ``Null0`` or (up to 0.8.1, when such a route was not
-    left out) to the keyword ``dhcp``, a VTEP source address (up to
-    0.8.1), a DHCP pool keyed by a zone name: the rename sweep visits
-    those fields, and none of them holds a port.  A correctly declared
+    """A route to ``Null0`` (up to 0.8.1; the route that discards is
+    no name now, and the sweep does not visit it) or (up to 0.8.1,
+    when such a route was not left out) to the keyword ``dhcp``, a
+    VTEP source address (up to 0.8.1), a DHCP pool keyed by a zone
+    name: the rename sweep visited those fields, and none of them
+    holds a port.  A correctly declared
     device must not be told to check its source model on their
     account."""
 
