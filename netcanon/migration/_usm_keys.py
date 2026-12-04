@@ -56,6 +56,8 @@ stable while the rendered TEXT was wrong.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 PLAINTEXT = "plaintext"
 LOCALISED = "localised"
 CIPHERTEXT = "ciphertext"
@@ -307,3 +309,31 @@ def usm_warning(user, source_vendor: str, target_label: str) -> str:
         f"{why}.  It is a review comment; create the user on the device "
         f"and key it there."
     )
+
+
+def protocols_lacked(user, auth: Mapping[str, str], priv: Mapping[str, str]) -> list[str]:
+    """Each protocol of an SNMPv3 *user* a target has no value for, as a
+    review line names it (``sha224 authentication``, ``3des encryption``).
+
+    A renderer writes such a user as a review line, never as a record
+    with another protocol in its place: a key derived with another hash
+    matches no manager, and a user encrypted with another cipher -- a
+    weaker one, where ``3des`` was written ``des`` -- is not the user the
+    source holds.
+
+    Args:
+        user: The :class:`CanonicalSNMPv3User`.
+        auth: Each canonical authentication protocol the target has,
+            with the word it writes for it.
+        priv: The same for the privacy protocols.
+
+    Returns:
+        A phrase for each protocol of *user* that is not in its table;
+        empty where the target has both.
+    """
+    lacked = []
+    if user.auth_protocol and user.auth_protocol.lower() not in auth:
+        lacked.append(f"{user.auth_protocol} authentication")
+    if user.priv_protocol and user.priv_protocol.lower() not in priv:
+        lacked.append(f"{user.priv_protocol} encryption")
+    return lacked

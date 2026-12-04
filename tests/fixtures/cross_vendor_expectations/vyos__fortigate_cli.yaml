@@ -522,10 +522,10 @@ per_field_expectation:
       RENAMED, NOT DEGRADED: `priv_protocol` goes `aes` -> `aes128`.  This is
       AES being spelled with its key length, not a cipher substitution.  The
       distinction matters because fortigate_cli's lossy reason for
-      `/snmp/v3-user/priv-protocol` warns about a `3des` source cipher being
-      replaced with AES — a real security-level change.  Nothing on this
-      corpus uses 3DES, so that declared risk is untriggered here and must
-      not be reported as if it fired.
+      `/snmp/v3-user/priv-protocol` covers a `3des` or `aes192` source
+      cipher, which FortiOS has not: such a user is a review line in place
+      of the user.  Nothing on this corpus uses either, so that declared
+      loss is untriggered here and must not be reported as if it fired.
       CARRIED: `auth_passphrase` and `priv_passphrase` both gain a literal
       `ENC ` prefix with the body byte-identical (lengths 40 -> 44 and
       18 -> 22).  The secret is preserved; only its canonical encoding

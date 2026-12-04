@@ -63,6 +63,19 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A FortiOS SNMPv3 user is written with its own protocols, or not at
+  all.**  FortiOS's `config system snmp user` takes `auth-proto` md5,
+  sha, sha224, sha256, sha384 or sha512 and `priv-proto` des, aes
+  (AES-128), aes256 or aes256cisco (Fortinet, FortiOS CLI reference).
+  The renderer wrote `3des` as `aes`, another cipher, and AES-192 as
+  `aes192`, a value FortiOS does not take, in jobs that said
+  `completed`.  Each protocol FortiOS has is still written as it names
+  it; a user of AES-192 or 3DES is a `#` comment line with `review:` in
+  place of the user, and the job is `partial`.  Known limitation:
+  `aes256cisco`, AES-256 with Cisco's key extension, is read as AES-256
+  and written back `aes256`; the canonical tree has no word for the
+  key extension.
+
 - **A Dell OS10 SNMPv3 user is written with its own protocols, or not
   at all.**  OS10's `snmp-server user` takes `auth` md5 or sha (SHA-1)
   and `priv` des or aes (AES-128), and no other (Dell, OS10 User

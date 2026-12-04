@@ -44,6 +44,8 @@ _EXPECTED: dict[str, dict[str, str]] = {
     "/snmp/v3-user/priv-protocol": {
         # dell_os10 offers only `priv des` / `priv aes`: a user of AES-192,
         # AES-256 or 3DES is a review line in place of the user.
+        # fortigate_cli has no AES-192 and no 3DES (the same), and reads
+        # `aes256cisco` as AES-256.
         "aruba_aoscx": "lossy", "aruba_aoss": "lossy", "dell_os10": "lossy",
         "fortigate_cli": "lossy",
         "mikrotik_routeros": "lossy", "vyos": "lossy",

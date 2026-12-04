@@ -67,7 +67,7 @@ from ..._user_secrets import (
     holds_no_secret,
     is_migratable,
 )
-from ..._usm_keys import user_usm_is_migratable, user_usm_kind
+from ..._usm_keys import protocols_lacked, user_usm_is_migratable, user_usm_kind
 from ..._vlan_labels import vlan_labels
 from ...canonical.intent import CanonicalIntent, CanonicalVlan
 from ...canonical.transforms import is_every_vlan
@@ -1052,7 +1052,8 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     )
                 if u.auth_protocol:
                     add_parts.append(
-                        f"authentication-protocol={_SNMPV3_AUTH[u.auth_protocol]}"
+                        f"authentication-protocol="
+                        f"{_SNMPV3_AUTH[u.auth_protocol.lower()]}"
                     )
                     if u.auth_passphrase:
                         add_parts.append(
@@ -1061,7 +1062,8 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                         )
                 if u.priv_protocol:
                     add_parts.append(
-                        f"encryption-protocol={_SNMPV3_PRIV[u.priv_protocol]}"
+                        f"encryption-protocol="
+                        f"{_SNMPV3_PRIV[u.priv_protocol.lower()]}"
                     )
                     if u.priv_passphrase:
                         add_parts.append(
@@ -1659,22 +1661,9 @@ _SNMPV3_PRIV = {
 
 
 def snmpv3_protocols_lacked(user) -> list[str]:
-    """Each protocol of an SNMPv3 *user* RouterOS has no value for, as
-    a review line names it (``sha224 authentication``,
-    ``3des encryption``).
-
-    The renderer writes such a user as a review line and not as a
-    record with another protocol in its place: a key derived with
-    another hash matches no manager, and a user encrypted with another
-    cipher -- weaker, where ``3des`` was written ``DES`` -- is not the
-    user the source holds.
-    """
-    lacked = []
-    if user.auth_protocol and user.auth_protocol not in _SNMPV3_AUTH:
-        lacked.append(f"{user.auth_protocol} authentication")
-    if user.priv_protocol and user.priv_protocol not in _SNMPV3_PRIV:
-        lacked.append(f"{user.priv_protocol} encryption")
-    return lacked
+    """Each protocol of an SNMPv3 *user* RouterOS has no value for
+    (:func:`netcanon.migration._usm_keys.protocols_lacked`)."""
+    return protocols_lacked(user, _SNMPV3_AUTH, _SNMPV3_PRIV)
 
 
 def refuses_snmpv3_user(user, source_vendor: str) -> bool:

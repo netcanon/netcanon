@@ -472,8 +472,9 @@ per_field_expectation:
       credentials do not migrate.  Note for planning: fortigate_cli declares
       `/snmp/v3-user/engine-id`, `/priv-protocol` and `/group` lossy in its own
       right, so even a source that did carry USM material would arrive with the
-      engineID dropped, a `3des` cipher substituted with AES and the VACM group
-      gone.
+      engineID dropped and the VACM group gone, and a user of a `3des` or
+      `aes192` cipher, which FortiOS has not, as a review line in place of the
+      user.
     references: [iosxr-fortigate-surface]
 
   # -- LAGs -- the surface that survives best, against expectation -----------

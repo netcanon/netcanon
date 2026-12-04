@@ -203,7 +203,15 @@ firewall translation is your primary need, see
 
 - SNMP v1/v2c/v3 USM — `config system snmp community` for v1/v2c;
   `config system snmp user` with `auth-proto` / `priv-proto` /
-  `auth-pwd ENC ...` for v3.  Every community record is read, and
+  `auth-pwd ENC ...` for v3.  `auth-proto` is md5, sha, sha224,
+  sha256, sha384 or sha512 and `priv-proto` des, aes (AES-128), aes256
+  or aes256cisco (Fortinet, FortiOS CLI reference), each written as
+  FortiOS names it; a user of AES-192 or 3DES, which FortiOS has not,
+  is a `#` comment line with `review:` in place of the user, and the
+  job is `partial` (up to 0.8.1 3DES was written `aes` and AES-192
+  `aes192`).  `aes256cisco`, AES-256 with Cisco's key extension, is
+  read as AES-256 and written back `aes256`: the canonical tree has no
+  word for the key extension.  Every community record is read, and
   read-only: FortiOS has no write access for a community, so a
   read-write community from another platform is written read-only.
   A record with `status disable` is left out, with a row.  A

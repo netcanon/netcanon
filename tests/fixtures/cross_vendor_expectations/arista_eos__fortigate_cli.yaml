@@ -298,9 +298,10 @@ per_field_expectation:
       sha-family pre-hashes) are not parseable by FortiOS, and
       FortiOS's ``ENC <opaque-base64>`` requires the FortiGate
       device's master key.  Operator MUST re-key v3 users on the
-      target.  Protocol-enum coercion: Arista ``aes192`` has no
-      FortiOS analogue (FortiOS supports aes/aes256/aes256cisco/des)
-      and would coerce or drop.  ``engine_id`` field exists in
+      target.  Protocol enum: Arista ``aes192`` has no FortiOS
+      analogue (FortiOS supports aes/aes256/aes256cisco/des), so such
+      a user is a review line in place of the user and the job is
+      partial, never written with another cipher.  ``engine_id`` field exists in
       canonical but not wired through either codec.
     references: [snmp_aaa, snmp_aaa_fortios]
 

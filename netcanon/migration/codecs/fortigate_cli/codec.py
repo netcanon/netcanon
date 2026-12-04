@@ -445,10 +445,15 @@ class FortiGateCLICodec(CodecBase):
             LossyPath(
                 path="/snmp/v3-user/priv-protocol",
                 reason=(
-                    "FortiOS has no 3DES privacy cipher; a `3des` source "
-                    "cipher is substituted with AES on render (a cipher "
-                    "change, not a re-key) -- verify the resulting security "
-                    "level.  AES-128/192/256 and DES round-trip faithfully."
+                    "FortiOS `priv-proto` is des, aes (AES-128) or aes256, "
+                    "each written as FortiOS names it.  It has no AES-192 "
+                    "and no 3DES: a user of one is a `#` comment line with "
+                    "`review:` in place of the user, never written with "
+                    "another cipher (3DES was once written `aes` and AES-192 "
+                    "`aes192`, which FortiOS does not take), and the job is "
+                    "`partial`.  FortiOS's `aes256cisco` (AES-256 with "
+                    "Cisco's key extension) is read as AES-256 and written "
+                    "back `aes256`."
                 ),
                 severity="warn",
             ),

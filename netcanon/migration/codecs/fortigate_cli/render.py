@@ -65,7 +65,7 @@ from ..._radius_secrets import (
     unwrap_native_secret,
 )
 from ..._roles import below_admin, format_below_admin_comment, own_role
-from ..._said import review
+from ..._said import review, review_line
 from ..._user_secrets import (
     classify_hash,
     format_empty_hash_comment,
@@ -76,6 +76,7 @@ from ..._user_secrets import (
 from ..._usm_keys import (
     PLAINTEXT,
     classify_usm_key,
+    protocols_lacked,
     user_usm_is_migratable,
     user_usm_kind,
 )
@@ -131,6 +132,29 @@ _LABEL_NOT_WRITTEN_REVIEW = (
     "has one label for a VLAN interface, its alias, which holds the "
     "description the source gives the interface -- choose which to keep"
 )
+
+
+#: Each canonical SNMPv3 authentication protocol FortiOS has, as
+#: ``set auth-proto`` names it: md5, sha (SHA-1), sha224, sha256, sha384
+#: and sha512 (Fortinet, FortiOS CLI reference, ``config system snmp
+#: user``).
+_SNMPV3_AUTH = {
+    "md5": "md5", "sha": "sha", "sha224": "sha224", "sha256": "sha256",
+    "sha384": "sha384", "sha512": "sha512",
+}
+
+#: Each canonical SNMPv3 privacy protocol FortiOS has, as ``set
+#: priv-proto`` names it: des, aes (AES-128) and aes256 (the same page).
+#: FortiOS has no AES-192 and no 3DES.  Its ``aes256cisco`` is AES-256
+#: with Cisco's key extension, which the parser reads as AES-256 and
+#: which is not written here (see the codec's ``priv-protocol`` reason).
+_SNMPV3_PRIV = {"des": "des", "aes": "aes", "aes128": "aes", "aes256": "aes256"}
+
+
+def snmpv3_protocols_lacked(user) -> list[str]:
+    """Each protocol of an SNMPv3 *user* FortiOS has no value for
+    (:func:`netcanon.migration._usm_keys.protocols_lacked`)."""
+    return protocols_lacked(user, _SNMPV3_AUTH, _SNMPV3_PRIV)
 
 
 def _esc(value: str) -> str:
@@ -1415,21 +1439,11 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             out.append("end")
         # SNMPv3 users.  security-level derives from auth/priv
         # presence (noAuthNoPriv / auth-no-priv / auth-priv — the
-        # three FortiOS-accepted values).  Canonical priv_protocol
-        # back to FortiOS: aes128 → aes; aes256 / aes192 / des
-        # preserved.  Canonical auth_protocol maps 1:1 to the FortiOS
-        # token — md5 / sha / sha224 / sha256 / sha384 / sha512 are
-        # all natively accepted, so each is preserved verbatim.
-        # Unknown / empty auth_protocol → sha fallback to satisfy
-        # FortiOS validation when security-level implies auth.
-        _CAN_TO_FG_AUTH = {
-            "md5": "md5", "sha": "sha", "sha224": "sha224",
-            "sha256": "sha256", "sha384": "sha384", "sha512": "sha512",
-        }
-        _CAN_TO_FG_PRIV = {
-            "des": "des", "aes": "aes", "aes128": "aes",
-            "aes192": "aes192", "aes256": "aes256", "3des": "aes",
-        }
+        # three FortiOS-accepted values).  Each protocol is written as
+        # FortiOS names it (``_SNMPV3_AUTH`` / ``_SNMPV3_PRIV``); a user
+        # of one FortiOS has not -- AES-192, 3DES -- is a review line in
+        # place of the user.  3DES was written ``aes`` and AES-192
+        # ``aes192``, a value FortiOS does not take.
         if tree.snmp.v3_users:
             out.append("config system snmp user")
             for u in tree.snmp.v3_users:
@@ -1451,6 +1465,15 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                         f"target"
                     )
                     continue
+                lacked = snmpv3_protocols_lacked(u)
+                if lacked:
+                    out.append("# " + review_line(
+                        f"snmpv3 user {u.name}",
+                        f"FortiOS has no {' and no '.join(lacked)}, and a "
+                        f"user written with another would not match its "
+                        f"manager; re-create this user on the target",
+                    ))
+                    continue
                 out.append(f'    edit "{_esc(u.name)}"')
                 if u.auth_protocol and u.priv_protocol:
                     out.append("        set security-level auth-priv")
@@ -1459,7 +1482,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 else:
                     out.append("        set security-level no-auth-no-priv")
                 if u.auth_protocol:
-                    fg_auth = _CAN_TO_FG_AUTH.get(u.auth_protocol, "sha")
+                    fg_auth = _SNMPV3_AUTH[u.auth_protocol.lower()]
                     out.append(f"        set auth-proto {fg_auth}")
                     if u.auth_passphrase:
                         # Preserve operator-supplied hash verbatim.
@@ -1480,7 +1503,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                                 f'        set auth-pwd "ENC {_esc(val)}"'
                             )
                 if u.priv_protocol:
-                    fg_priv = _CAN_TO_FG_PRIV.get(u.priv_protocol, "aes")
+                    fg_priv = _SNMPV3_PRIV[u.priv_protocol.lower()]
                     out.append(f"        set priv-proto {fg_priv}")
                     if u.priv_passphrase:
                         val = u.priv_passphrase

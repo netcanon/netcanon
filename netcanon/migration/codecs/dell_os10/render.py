@@ -109,7 +109,12 @@ from ..._user_secrets import (
     holds_no_secret,
     is_migratable,
 )
-from ..._usm_keys import PLAINTEXT, user_usm_is_migratable, user_usm_kind
+from ..._usm_keys import (
+    PLAINTEXT,
+    protocols_lacked,
+    user_usm_is_migratable,
+    user_usm_kind,
+)
 from ...canonical.intent import CanonicalIntent, CanonicalInterface
 from .._helpers import (
     TRUNK_ALL,
@@ -140,21 +145,9 @@ _SNMPV3_PRIV = {"des": "des", "aes": "aes", "aes128": "aes"}
 
 
 def snmpv3_protocols_lacked(user) -> list[str]:
-    """Each protocol of an SNMPv3 *user* OS10 has no value for, as a
-    review line names it (``sha256 authentication``).
-
-    The renderer writes such a user as a review line and not as a
-    record with another protocol in its place: a key derived with
-    another hash matches no manager, and a user encrypted with another
-    cipher -- AES-128 for AES-256, DES for 3DES -- is not the user the
-    source holds.
-    """
-    lacked = []
-    if user.auth_protocol and user.auth_protocol.lower() not in _SNMPV3_AUTH:
-        lacked.append(f"{user.auth_protocol} authentication")
-    if user.priv_protocol and user.priv_protocol.lower() not in _SNMPV3_PRIV:
-        lacked.append(f"{user.priv_protocol} encryption")
-    return lacked
+    """Each protocol of an SNMPv3 *user* OS10 has no value for
+    (:func:`netcanon.migration._usm_keys.protocols_lacked`)."""
+    return protocols_lacked(user, _SNMPV3_AUTH, _SNMPV3_PRIV)
 
 #: Synthesised OS10 release stamped into the banner when the source
 #: device's own release is unknown.  When the tree was parsed by THIS

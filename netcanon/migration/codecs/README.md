@@ -709,6 +709,10 @@ the policy locally:
   (`test_a_credential_review_line_has_its_warning` in
   `tests/unit/migration/test_a_render_warning_holds_the_job.py`
   fails for a target whose review lines and warnings disagree).
+  `protocols_lacked(user, auth, priv)` names each protocol of a user
+  that the target's own two tables (canonical protocol → the word the
+  target writes) do not hold; a renderer writes such a user as a
+  review line, never with another hash or cipher in its place.
 
 * **`netcanon/migration/_one_value.py`** — a credential or an
   account's name is written as ONE value of the place it goes, or not
