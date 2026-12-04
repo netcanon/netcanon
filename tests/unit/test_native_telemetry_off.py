@@ -57,10 +57,12 @@ def test_a_fastapi_without_the_setting_is_given_nothing(monkeypatch: pytest.Monk
     assert native_telemetry_off() == {}
 
 
-def test_the_keyword_is_a_copy() -> None:
-    """A caller that edits what it was given does not edit the next app's."""
-    if not INSTALLED_HAS_THE_SETTING:
-        pytest.skip("the installed FastAPI has no telemetry setting")
+def test_the_keyword_is_a_copy(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A caller that edits what it was given does not edit the next app's.
+
+    No test here skips: the tier's skips are pinned, and a skip that came
+    and went with the installed FastAPI would move the count."""
+    monkeypatch.setattr(netcanon_main, "FastAPI", _WithTheSetting)
     given = native_telemetry_off()["telemetry"]
     given["logs"] = True
     assert NO_NATIVE_TELEMETRY == OFF

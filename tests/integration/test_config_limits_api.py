@@ -82,7 +82,7 @@ from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 
 from netcanon.config import Settings
-from netcanon.main import create_app
+from netcanon.main import create_app, native_telemetry_off
 from netcanon.migration import limits as L
 
 pytestmark = pytest.mark.integration
@@ -1041,7 +1041,7 @@ class TestTheTurnStaysUntilTheAnswerHasGoneOut:
         from netcanon.api.routes._migration_helpers import AnswerSent, request_answer
 
         returned, send_the_rest = threading.Event(), threading.Event()
-        app = FastAPI()
+        app = FastAPI(**native_telemetry_off())
         app.add_middleware(AnswerSent)
 
         @app.post("/work")
@@ -1081,7 +1081,7 @@ class TestTheTurnStaysUntilTheAnswerHasGoneOut:
         turn is not left waiting for that."""
         from netcanon.api.routes._migration_helpers import request_answer
 
-        app = FastAPI()
+        app = FastAPI(**native_telemetry_off())
         seen: list[object] = []
 
         @app.post("/work")

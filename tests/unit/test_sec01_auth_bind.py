@@ -21,6 +21,7 @@ from netcanon.api.auth import (
 )
 from netcanon.cli import main as cli_main
 from netcanon.config import Settings
+from netcanon.main import native_telemetry_off
 
 pytestmark = pytest.mark.unit
 
@@ -31,7 +32,7 @@ pytestmark = pytest.mark.unit
 
 
 def _client(api_key: str) -> TestClient:
-    app = FastAPI()
+    app = FastAPI(**native_telemetry_off())
 
     class _Settings:
         pass

@@ -45,7 +45,7 @@ from pydantic import BaseModel, ConfigDict, field_serializer
 
 from netcanon.api.routes import _migration_helpers as helpers
 from netcanon.config import Settings
-from netcanon.main import create_app
+from netcanon.main import create_app, native_telemetry_off
 from netcanon.migration import limits as L
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.migration.fixture_dirs import DIR_TO_CODEC_NAME
@@ -91,7 +91,7 @@ class _Framework:
     model."""
 
     def __init__(self) -> None:
-        app = FastAPI()
+        app = FastAPI(**native_telemetry_off())
         self.job: MigrationJob | None = None
 
         @app.post("/job", response_model=MigrationJob)
