@@ -769,6 +769,20 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
             ):
                 member_state["enabled"] = False
                 disabled_devices.add(member)
+            bundle = attrs.get("bundle")
+            if (
+                bundle is not None
+                and "lag_member_of" not in member_state
+                and not held_back(*own, bundle[0], "802.3ad", bundle[1])
+            ):
+                # A port of the range joins the range's bundle, as a
+                # port's own ``802.3ad`` line makes it join; its own
+                # line wins.
+                member_state["lag_member_of"] = bundle[1]
+                entry = lag_state.setdefault(
+                    bundle[1], {"members": [], "mode": "static"},
+                )
+                found.once.add(entry["members"], member)
             for addr in attrs.get("ipv4", []):
                 if "/" in addr and not held_back(
                     *own, "unit", "0", "family", "inet", "address", addr,
@@ -1527,6 +1541,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         *_switching_units_0_row(tagged_units_0),
         *_units_not_held_row(units_not_held),
         *_encapsulation_row(encapsulated),
+        *_bundle_rows(found),
         *_in_several_vlans_row(in_several),
         *_no_native_unit_row(no_native_unit),
         *_older_native_rows(older_native),
@@ -2528,6 +2543,14 @@ class _Found:
         # Each device that states an ``encapsulation`` of its own, in
         # the order read (:func:`_encapsulation_row`).
         self.encapsulated: dict[str, None] = {}
+        # Each port whose ``802.3ad`` states something other than its
+        # bundle's name (``primary``, ``backup``, ``lacp ...``); each
+        # port that names a ``redundant-parent``; each device that
+        # states ``redundant-ether-options`` -- in the order read
+        # (:func:`_bundle_rows`).
+        self.bundle_options: dict[str, None] = {}
+        self.redundant_parent: dict[str, None] = {}
+        self.redundant_ether: dict[str, None] = {}
         # The SNMP communities, with what each statement of each says
         # (:func:`_apply_snmp`); read after the last line.
         self.communities = Communities(default=False)
@@ -2981,9 +3004,13 @@ def _apply_interfaces(  # noqa: C901
     * ``interfaces ae<N> aggregated-ether-options lacp <mode>`` —
       captured into *lag_state* under the ae-name; the materialiser
       turns it into a :class:`CanonicalLAG` record.
-    * ``interfaces <member> ether-options 802.3ad ae<N>`` — sets the
+    * ``interfaces <member> <container> 802.3ad ae<N>`` — sets the
       member's ``lag_member_of`` and registers the member with
-      *lag_state*.
+      *lag_state*; the container is ``ether-options``,
+      ``gigether-options`` or ``fastether-options``.  Another word
+      after ``802.3ad`` (``primary``, ``backup``, ``lacp ...``), a
+      ``redundant-parent`` and a reth's ``redundant-ether-options``
+      are said (:func:`_bundle_rows`), with *found*.
     * ``interfaces <name> unit 0 family ethernet-switching ...`` —
       switchport semantics (interface-mode + vlan members).
     * ``interfaces <name> native-vlan-id <vid>`` — trunk native VLAN.
@@ -3090,21 +3117,58 @@ def _apply_interfaces(  # noqa: C901
             entry["mode"] = mode
         return
 
-    # --- Phase 4 rank-4: LAG member binding ---
+    # --- A port's bundle: ``<container> 802.3ad ae<N>`` ---
+    #
+    # Juniper documents the statement under ``ether-options`` on EX
+    # switches and under ``gigether-options`` / ``fastether-options``
+    # on routers (``802.3ad``, the EX Series and the routing pages).
+    # Only the router form went unread, and the bundle came out with
+    # no member on every target in a job that said ``completed``.
+    # The statement also takes ``primary`` / ``backup`` (link
+    # protection) and a member's own ``lacp`` block: the word after
+    # ``802.3ad`` is a bundle's name only where it IS one (an ``ae<N>``,
+    # no unit).  Taken whatever it was, ``802.3ad lacp force-up`` made
+    # a bundle called ``lacp`` and moved the port into it.
     if (
-        second == "ether-options"
-        and len(tokens) >= 4
+        second in _MEMBER_OPTIONS
+        and len(tokens) >= 3
         and tokens[2] == "802.3ad"
         and lag_state is not None
     ):
-        ae_name = tokens[3]
+        ae_name = tokens[3] if len(tokens) >= 4 else ""
+        if not _is_a_bundles_name(ae_name):
+            if found is not None:
+                found.bundle_options[name] = None
+            return
+        if len(tokens) > 4 and found is not None:
+            # ``802.3ad ae1 primary`` typed on one line.
+            found.bundle_options[name] = None
         state["lag_member_of"] = ae_name
-        # Members join via ``ether-options 802.3ad ae<N>`` with no mode of
-        # their own — a bundle seen ONLY through its members (no lacp line) is
+        # Members join via ``802.3ad ae<N>`` with no mode of their own —
+        # a bundle seen ONLY through its members (no lacp line) is
         # static, so seed the default ``static`` (an explicit lacp line, if
         # present, overwrites it above).
         entry = lag_state.setdefault(ae_name, {"members": [], "mode": "static"})
         once.add(entry["members"], name)
+        return
+
+    # An SRX chassis cluster's redundant Ethernet interface: a child
+    # link names it with ``redundant-parent reth<N>`` (under the two
+    # router containers, Juniper ``redundant-parent``), and the reth
+    # states ``redundant-ether-options``.  The tree has no form for
+    # one; both are said (:func:`_bundle_rows`), the reth's units are
+    # translated.
+    if (
+        second in _MEMBER_OPTIONS
+        and len(tokens) >= 3
+        and tokens[2] == "redundant-parent"
+    ):
+        if found is not None:
+            found.redundant_parent[name] = None
+        return
+    if second == "redundant-ether-options":
+        if found is not None:
+            found.redundant_ether[name] = None
         return
 
     # --- Phase 4 rank-4: trunk native VLAN ---
@@ -3535,6 +3599,9 @@ def _apply_interface_range(
     * ``interface-range <rname> description "<desc>"``
     * ``interface-range <rname> mtu <N>``
     * ``interface-range <rname> disable``
+    * ``interface-range <rname> <container> 802.3ad ae<N>`` (each
+      member joins the bundle), and what is said of it
+      (``802.3ad`` with another word, ``redundant-parent``)
     * ``interface-range <rname> unit 0 family inet address <ip>/<prefix>``
 
     Collected state gets applied to each member interface at
@@ -3569,6 +3636,27 @@ def _apply_interface_range(
     if sub == "disable":
         state["attrs"]["enabled"] = False
         return
+    # The range's members join a bundle as a port does
+    # (``<container> 802.3ad ae<N>``, :func:`_apply_interfaces`):
+    # given to each member where the ranges are folded.  Unread, the
+    # bundle came out with no member and nothing said.  What is not a
+    # bundle's name, and a ``redundant-parent``, is said under the
+    # range's name (:func:`_bundle_rows`).
+    if sub in _MEMBER_OPTIONS and len(tokens) >= 3:
+        where = f"interface-range {rname}"
+        if tokens[2] == "802.3ad":
+            ae_name = tokens[3] if len(tokens) >= 4 else ""
+            if _is_a_bundles_name(ae_name):
+                state["attrs"]["bundle"] = (sub, ae_name)
+            if found is not None and (
+                not _is_a_bundles_name(ae_name) or len(tokens) > 4
+            ):
+                found.bundle_options[where] = None
+            return
+        if tokens[2] == "redundant-parent":
+            if found is not None:
+                found.redundant_parent[where] = None
+            return
     # ``unit 0 family inet address <ip>/<prefix>`` — shared IP
     # across members is rare but legal; collect for post-pass.
     if (
@@ -3933,6 +4021,61 @@ def _encapsulation_row(names: list[str]) -> list[str]:
         f"interfaces {shown}: encapsulation -- the tree has no form for "
         f"an interface's encapsulation, so the statement is not translated"
     ]
+
+
+#: The containers a port's ``802.3ad`` and ``redundant-parent`` are
+#: stated under: ``ether-options`` (EX), ``gigether-options`` and
+#: ``fastether-options`` (routers and SRX).
+_MEMBER_OPTIONS: frozenset[str] = frozenset({
+    "ether-options", "gigether-options", "fastether-options",
+})
+
+
+def _is_a_bundles_name(word: str) -> bool:
+    """Whether *word* names an aggregated Ethernet bundle: an
+    ``ae<N>`` with no unit, by the port classifier."""
+    return "." not in word and classify_port_name(word).kind == "lag"
+
+
+def _bundle_rows(found: _Found) -> list[str]:
+    """The rows of ``dropped_tier3_sections`` for what a port states
+    of its bundle that the tree has no form for: an ``802.3ad``
+    statement other than the bundle's name, a ``redundant-parent``,
+    and a reth's ``redundant-ether-options`` -- a row each, a few
+    ports named and the rest counted."""
+    def shown(names: dict[str, None]) -> str:
+        listed = list(names)
+        text = ", ".join(listed[:IN_SEVERAL_SHOWN])
+        rest = len(listed) - IN_SEVERAL_SHOWN
+        if rest > 0:
+            text += f" and {rest} more"
+        return text
+
+    rows = []
+    if found.bundle_options:
+        rows.append(
+            f"interfaces {shown(found.bundle_options)}: an 802.3ad "
+            f"statement other than the bundle's name (primary, backup, "
+            f"lacp) -- a member's link protection and its own LACP "
+            f"settings have no form in the tree, so the statement is not "
+            f"translated; the port is still a member of its bundle"
+        )
+    if found.redundant_parent:
+        rows.append(
+            f"interfaces {shown(found.redundant_parent)}: redundant-parent "
+            f"-- a chassis cluster's redundant Ethernet interface has no "
+            f"form in the tree, so the port is not translated as its "
+            f"child link"
+        )
+    if found.redundant_ether:
+        rows.append(
+            f"interfaces {shown(found.redundant_ether)}: "
+            f"redundant-ether-options -- a chassis cluster's redundant "
+            f"Ethernet interface has no form in the tree, so its "
+            f"redundancy group and options are not translated; its units "
+            f"are"
+        )
+    return rows
 
 
 def _in_several_vlans_row(names: list[str]) -> list[str]:

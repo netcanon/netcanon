@@ -18,7 +18,9 @@ across Junos platform families, so SRX / MX would parse + render
 through the same pipeline (insofar as the surfaces overlap with
 Tier 1+2; SRX firewall / NAT / VPN are Tier-3 deferred regardless).
 SRX-platform fixtures aren't in the corpus yet — operator captures
-welcome.
+welcome.  Where the grammar is NOT the same across families, the
+output is the EX / QFX form: a bundle's members are written under
+`ether-options` (below, "LAGs").
 
 ## What translates well
 
@@ -49,7 +51,24 @@ welcome.
   no preference was read or written, and a floating route came
   out equal-cost with its primary.
 - LAGs (`ae<N>` aggregated-ethernet, reconciled with cross-vendor
-  names like `Port-channel<N>` / `trk<N>`)
+  names like `Port-channel<N>` / `trk<N>`).  A port joins one with
+  `802.3ad ae<N>` under `ether-options` (EX), `gigether-options` or
+  `fastether-options` (routers and SRX, per Juniper's `802.3ad`
+  statement pages), on the port or on an `interface-range` it is a
+  `member` of; only an `ae<N>` is read as a bundle's name.  Another
+  word after `802.3ad` -- link protection's `primary` / `backup`, a
+  member's own `lacp` (`force-up`, `port-priority`) -- has no form in
+  the tree and is one row of the banner for every port that states
+  it.  Written back, the membership is in the EX form, `ether-options
+  802.3ad ae<N>`; Juniper's router page lists the statement under
+  `gigether-options` and `fastether-options` only, and whether a
+  router takes it under `ether-options` is not established: onto an
+  MX or SRX, move the line under the port's own container before
+  committing.  ⚠️ Up to 0.8.1 only `ether-options` on a port was read
+  -- a router's bundle came out with no member, in a job that said
+  `completed` -- and any word after `802.3ad` was taken for a
+  bundle's name, so `802.3ad lacp force-up` moved the port into a
+  bundle called `lacp`.  Translate such a config again.
 
 [Tier 2](../CAPABILITIES.md#tier-2--translatable-with-caveats):
 
@@ -292,6 +311,13 @@ Canonical mapping:
 - **QoS / CoS** — `set class-of-service ...`
 - **Routing protocols** — BGP / OSPF / IS-IS / MPLS / LDP stanzas
   (informational only)
+- **SRX chassis cluster redundant Ethernet** — a child link's
+  `redundant-parent reth<N>` and the reth's `redundant-ether-options`
+  are a row each (`interfaces <ports>: redundant-parent -- ...`,
+  `interfaces <reth>: redundant-ether-options -- ...`).  The reth's
+  units are translated under its name; its child links are bare
+  ports, bound to nothing.  ⚠️ Up to 0.8.1 both were read as nothing
+  and said nowhere.
 - **PKI / crypto material**
 - **Everything else no reader takes** — each statement, at the top
   or in a group applied there, that the parser does not read is a
@@ -309,8 +335,9 @@ Canonical mapping:
   whose first word is no top-level statement) is counted in one row
   that shows none of its text, numbered as the text that was given
   numbers it.  What a level the parser reads holds that its reader
-  does not take (`storm-control` under a port's unit) has no row,
-  nor has a `delete` line, which is applied.  ⚠️ A
+  does not take (`storm-control` under a port's unit) has no row --
+  except what a port states of its bundle (above, "LAGs", and the SRX
+  chassis cluster) -- nor has a `delete` line, which is applied.  ⚠️ A
   Junos to Junos job that moves no name writes an applied group's
   body as it was, the statements no reader takes included, and they
   still have their rows: on that path the banner over-reports.

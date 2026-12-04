@@ -63,6 +63,34 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A Junos port's bundle is read from every form Juniper documents,
+  and only from a bundle's name.**  A port joins an aggregated
+  Ethernet bundle with `802.3ad ae<N>`, under `ether-options` on EX
+  switches and under `gigether-options` or `fastether-options` on
+  routers and SRX (Juniper's `802.3ad` statement pages).  Only the EX
+  form was read: a router's bundle came out with no member on every
+  target, in jobs that said `completed` onto six of them, Junos among
+  them.  And the word after `802.3ad` was taken for the bundle's name
+  whatever it was: `802.3ad lacp force-up` made a bundle called
+  `lacp`, and `802.3ad primary` one called `primary`, and moved the
+  port into it -- onto Junos as `ae1`, in a job that said `completed`.
+  Now the three containers are read, on a port and on an
+  `interface-range` it is a `member` of (where nothing of it was
+  read), and only an `ae<N>` is a bundle's name.  What the tree has
+  no form for is said in a row: another word after `802.3ad` (link
+  protection's `primary` / `backup`, a member's own `lacp`), and an
+  SRX chassis cluster's `redundant-parent reth<N>` and the reth's
+  `redundant-ether-options`, which were read as nothing and said
+  nowhere.  No committed input has a form that moved.  The output
+  still writes the EX form, `ether-options 802.3ad ae<N>`, which the
+  router pages do not list (the Junos vendor page says so).  Guarded
+  by
+  `tests/unit/migration/codecs/juniper_junos/test_the_bundle_a_port_is_in.py`,
+  which holds the tree to a table typed by hand, holds the output of
+  every public codec, parsed back with its own parser, to the output
+  of the same bundles in the EX form, and hands each check the defect
+  it is for.
+
 - **A VyOS sub-interface of two 802.1Q tags is left out and said.**
   A sub-interface that matches two tags (IOS-XE and IOS XR
   `encapsulation dot1Q <outer> second-dot1q <inner>`, EOS `inner`,
