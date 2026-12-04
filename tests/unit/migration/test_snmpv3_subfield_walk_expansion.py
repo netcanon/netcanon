@@ -36,7 +36,8 @@ _EXPECTED: dict[str, dict[str, str]] = {
         # SHA-2 is a review line in place of the user.
         # aruba_aoscx has every canonical one (sha224 to sha512 since
         # 10.13), each written as the switch names it.
-        "aruba_aoss": "lossy", "dell_os10": "lossy",
+        # cisco_iosxe_cli has no SHA-224 and pairs SHA-2 with AES only.
+        "aruba_aoss": "lossy", "cisco_iosxe_cli": "lossy", "dell_os10": "lossy",
         "mikrotik_routeros": "lossy", "vyos": "lossy",
         "cisco_iosxe": "unsupported", "cisco_iosxr": "unsupported",
         "opnsense": "unsupported",

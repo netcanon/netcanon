@@ -133,16 +133,23 @@ def _sends_v3(words: list[str]) -> bool:
 def _a_v3_user(words: list[str]) -> bool:
     """``snmp-server user <name> <group> v3 [encrypted] [auth
     <algorithm> <password>] [priv des|3des|aes [128|192|256]
-    <password>]``, and nothing after it."""
+    <password>]``, and nothing after it.  An algorithm is one word, or
+    ``sha-2`` and its size (``sha-2 256``)."""
     if len(words) < 5 or words[4] != "v3":
         return False
     rest = words[5:]
     if rest[:1] == ["encrypted"]:
         rest = rest[1:]
     if rest[:1] == ["auth"]:
-        if len(rest) < 3 or rest[1] not in _V3_AUTH:
+        if rest[1:2] == ["sha-2"] and rest[2:3] in (["256"], ["384"], ["512"]):
+            rest = rest[3:]
+        elif rest[1:2] and rest[1] in _V3_AUTH:
+            rest = rest[2:]
+        else:
             return False
-        rest = rest[3:]
+        if not rest:
+            return False
+        rest = rest[1:]
     if rest[:1] == ["priv"]:
         if len(rest) < 3 or rest[1] not in ("des", "3des", "aes"):
             return False
@@ -772,6 +779,21 @@ def test_a_reader_reads_its_own_line() -> None:
         "version",
         MANY_UNKNOWN.format(count=4, first=2),
     ]
+    _check_every_unread_line_is_said(text)
+
+
+def test_a_v3_user_of_sha_2_is_read() -> None:
+    """A user line of each ``sha-2`` size is read, by the parser and by
+    the model typed here, and so is no row.  Up to 0.8.1 the parser
+    matched no such line, and the user was lost."""
+    text = "".join(
+        f"snmp-server user fakeUser{size} fakeGroup v3 auth sha-2 {size} "
+        f"fakeAuthPass priv aes 256 fakePrivPass\n"
+        for size in (256, 384, 512)
+    )
+    tree = get_codec("cisco_iosxe_cli").parse(text)
+    assert [u.auth_protocol for u in tree.snmp.v3_users] == ["sha256", "sha384", "sha512"]
+    assert _unread_lines(text) == []
     _check_every_unread_line_is_said(text)
 
 

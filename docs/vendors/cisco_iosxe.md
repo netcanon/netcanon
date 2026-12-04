@@ -118,6 +118,18 @@ translatable with caveats:
   line, and a host line that sends SNMPv3 notifications
   (`... version 3 ...`) was read as a v2c host; it is now a row,
   and no trap host.
+  A v3 user's protocols are written as the `snmp-server user`
+  syntax line names them: `auth` md5, sha (SHA-1) or, from
+  17.10.1a, `sha-2 256|384|512`; `priv` des, 3des or `aes
+  128|192|256` (Cisco, SNMP Configuration Guide, IOS XE 17).
+  IOS-XE has no SHA-224 and pairs SHA-2 with AES only, so a user
+  of SHA-224, or of SHA-2 with DES or 3DES, is a `review:` line in
+  place of the user, and the job is `partial`.  A release before
+  17.10.1a takes no `sha-2`, and from 17.11.1a MD5, DES and 3DES
+  are disabled by default (Cisco Field Notice FN72509): such a user
+  is written as the source has it, and the device may refuse it.
+  Up to 0.8.1 a SHA-2 was written as one token (`auth sha256`),
+  which IOS-XE does not take, and a `sha-2` line was not read.
 - RADIUS servers
 - DHCP server pools (network, range, the interface that serves the
   pool, default router, DNS servers, domain name and lease; not an

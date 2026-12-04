@@ -63,6 +63,19 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A Cisco IOS-XE SNMPv3 user is written with its own protocols, or
+  not at all, and a `sha-2` line is read.**  IOS-XE's `snmp-server
+  user ... v3` takes `auth` md5, sha or, from 17.10.1a, `sha-2` 256,
+  384 or 512, and `priv` des, 3des or `aes` 128, 192 or 256; SHA-2
+  pairs with AES only (Cisco, SNMP Configuration Guide, IOS XE 17).
+  The renderer wrote a SHA-2 as one token (`auth sha256`), a line
+  IOS-XE does not take, and the parser matched no `sha-2` line, so
+  such a user was lost with nothing said, in jobs that said
+  `completed`.  Each protocol is now written as the syntax line names
+  it and read back; a user of SHA-224, or of SHA-2 with DES or 3DES,
+  is a `!` comment line with `review:` in place of the user, and the
+  job is `partial`.
+
 - **A FortiOS SNMPv3 user is written with its own protocols, or not at
   all.**  FortiOS's `config system snmp user` takes `auth-proto` md5,
   sha, sha224, sha256, sha384 or sha512 and `priv-proto` des, aes

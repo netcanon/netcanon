@@ -73,6 +73,7 @@ from ..._user_secrets import (
 from ..._usm_keys import (
     PLAINTEXT,
     classify_usm_key,
+    protocols_lacked,
     user_usm_is_migratable,
     user_usm_kind,
 )
@@ -124,6 +125,51 @@ _NO_UNTAGGED_REVIEW = (
     "would tag it, and tags the native VLAN of every 802.1Q trunk of "
     "the switch -- check what this port is to carry untagged"
 )
+
+#: Each canonical SNMPv3 authentication protocol IOS-XE has, as the
+#: ``snmp-server user`` syntax line names it after ``auth``: ``md5``,
+#: ``sha`` (SHA-1) and, from 17.10.1a, ``sha-2`` with a size of 256, 384
+#: or 512 (Cisco, SNMP Configuration Guide, IOS XE 17).  There is no
+#: SHA-224.  An IOS-XE release before 17.10.1a takes no ``sha-2``.
+_SNMPV3_AUTH = {
+    "md5": "md5", "sha": "sha",
+    "sha256": "sha-2 256", "sha384": "sha-2 384", "sha512": "sha-2 512",
+}
+
+#: Each canonical SNMPv3 privacy protocol IOS-XE has, as the syntax line
+#: names it after ``priv``: ``des``, ``3des`` and ``aes`` with a size of
+#: 128, 192 or 256 (the same page).
+_SNMPV3_PRIV = {
+    "des": "des", "3des": "3des",
+    "aes": "aes 128", "aes128": "aes 128",
+    "aes192": "aes 192", "aes256": "aes 256",
+}
+
+#: The privacy protocols IOS-XE pairs with a SHA-2 hash: "The SHA-2
+#: authentication level only supports AES" (the same page, a note under
+#: ``snmp-server user``).
+_SHA2_PRIV = frozenset({"aes", "aes128", "aes192", "aes256"})
+
+
+def snmpv3_protocols_lacked(user: Any) -> list[str]:
+    """Each protocol of an SNMPv3 *user* IOS-XE cannot write it with, as a
+    review line names it (``sha224 authentication``), and the pairing it
+    refuses (``des encryption with SHA-2``).
+
+    The renderer writes such a user as a review line and not as a record
+    with another protocol in its place: a key derived with another hash
+    matches no manager, and a user encrypted with another cipher is not
+    the user the source holds.
+    """
+    lacked = protocols_lacked(user, _SNMPV3_AUTH, _SNMPV3_PRIV)
+    auth = _SNMPV3_AUTH.get((user.auth_protocol or "").lower(), "")
+    priv = (user.priv_protocol or "").lower()
+    if (
+        not lacked and auth.startswith("sha-2")
+        and priv and priv not in _SHA2_PRIV
+    ):
+        lacked.append(f"{user.priv_protocol} encryption with SHA-2")
+    return lacked
 
 
 def _vrf_address_families(tree: Any) -> dict[str, set[str]]:
@@ -1014,9 +1060,11 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             out.append(
                 f"snmp-server host {host.address} version 2c {community}"
             )
-        # SNMPv3 USM users.  Cisco syntax pairs auth/priv with
-        # the v3 keyword; ``aes128`` canonical → ``aes 128`` two
-        # tokens; ``aes192``/``aes256`` similarly split.
+        # SNMPv3 USM users.  Cisco syntax pairs auth/priv with the v3
+        # keyword; each protocol is written as the syntax line names it
+        # (``sha-2 256``, ``aes 128``), from :data:`_SNMPV3_AUTH` and
+        # :data:`_SNMPV3_PRIV`, and a user of one IOS-XE has not is a
+        # review line in place of the user.
         for u in s.v3_users:
             # ⚠️ This slot takes the operator's PASSPHRASE -- IOS-XE derives
             # the localised USM key from it.  A value that is ALREADY a key
@@ -1045,6 +1093,15 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     "! " + left_out(f"snmpv3 user {u.name}", "Cisco IOS-XE")
                 )
                 continue
+            lacked = snmpv3_protocols_lacked(u)
+            if lacked:
+                out.append("! " + review_line(
+                    f"snmpv3 user {u.name}",
+                    f"Cisco IOS-XE has no {' and no '.join(lacked)}, and a "
+                    f"user written with another would not match its "
+                    f"manager; re-create this user on the target",
+                ))
+                continue
             line = [
                 f"snmp-server user {u.name} {u.group or 'v3group'} v3",
             ]
@@ -1057,22 +1114,11 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             ) != PLAINTEXT:
                 line.append("encrypted")
             if u.auth_protocol:
-                line.append(
-                    f"auth {u.auth_protocol} {u.auth_passphrase}"
-                )
+                auth = _SNMPV3_AUTH[u.auth_protocol.lower()]
+                line.append(f"auth {auth} {u.auth_passphrase}")
             if u.priv_protocol:
-                if u.priv_protocol == "aes128":
-                    line.append(f"priv aes 128 {u.priv_passphrase}")
-                elif u.priv_protocol == "aes192":
-                    line.append(f"priv aes 192 {u.priv_passphrase}")
-                elif u.priv_protocol == "aes256":
-                    line.append(f"priv aes 256 {u.priv_passphrase}")
-                elif u.priv_protocol == "aes":
-                    line.append(f"priv aes 128 {u.priv_passphrase}")
-                else:
-                    line.append(
-                        f"priv {u.priv_protocol} {u.priv_passphrase}"
-                    )
+                priv = _SNMPV3_PRIV[u.priv_protocol.lower()]
+                line.append(f"priv {priv} {u.priv_passphrase}")
             out.append(" ".join(line))
         if (s.communities or s.location or s.contact
                 or s.trap_hosts or s.v3_users):

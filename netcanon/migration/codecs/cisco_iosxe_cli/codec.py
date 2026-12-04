@@ -330,6 +330,21 @@ class CiscoIOSXECLICodec(CodecBase):
                 severity="warn",
             ),
             LossyPath(
+                path="/snmp/v3-user/auth-protocol",
+                reason=(
+                    "IOS-XE's `auth` is `md5`, `sha` (SHA-1) or, from "
+                    "17.10.1a, `sha-2 256|384|512`, each written as the "
+                    "syntax line names it.  It has no SHA-224, and pairs "
+                    "SHA-2 with AES encryption only: a user of SHA-224, or "
+                    "of SHA-2 with DES or 3DES, is a `!` comment line with "
+                    "`review:` in place of the user, never written with "
+                    "another hash (every SHA-2 was once written `sha256` "
+                    "and the like, which IOS-XE does not take), and the "
+                    "job is `partial`."
+                ),
+                severity="warn",
+            ),
+            LossyPath(
                 path="/snmp/v3-user/auth-passphrase",
                 reason=(
                     "`snmp-server user <n> <grp> v3 auth <proto> <value>` "

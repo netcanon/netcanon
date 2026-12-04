@@ -2630,12 +2630,16 @@ _SNMP_HOST_RE = re.compile(
 )
 # SNMPv3 user line.  Canonical shape on Cisco IOS-XE CLI:
 #
-#   snmp-server user <name> <group> v3 [auth {md5|sha} <pass>]
-#                                     [priv {des|3des|aes {128|192|256}} <pass>]
+#   snmp-server user <name> <group> v3
+#       [auth {md5|sha|sha-2 {256|384|512}} <pass>]
+#       [priv {des|3des|aes {128|192|256}} <pass>]
 #
 # The ``auth`` and ``priv`` clauses are both optional (noAuthNoPriv
-# is expressible).  ``priv aes 128/192/256`` uses two tokens for the
-# cipher; every other cipher name is a single token.
+# is expressible).  ``auth sha-2 256/384/512`` (from 17.10.1a) and
+# ``priv aes 128/192/256`` use two tokens; every other name is one.
+# A ``sha-2`` line once matched nothing, so the user was lost unsaid.
+# ``sha224`` to ``sha512`` as one token are no Cisco form; they are
+# read because releases of this codec up to 0.8.1 wrote them.
 #
 # ``encrypted`` is an optional keyword immediately after ``v3`` and BEFORE the
 # auth clause, per the Cisco command reference:
@@ -2650,7 +2654,9 @@ _SNMP_HOST_RE = re.compile(
 _SNMP_V3_USER_RE = re.compile(
     r"^snmp-server[^\S\n]+user[^\S\n]+(\S+)[^\S\n]+(\S+)[^\S\n]+v3"
     r"(?:[^\S\n]+(encrypted))?"
-    r"(?:[^\S\n]+auth[^\S\n]+(md5|sha|sha224|sha256|sha384|sha512)[^\S\n]+(\S+))?"
+    r"(?:[^\S\n]+auth[^\S\n]+"
+    r"(md5|sha-2[^\S\n]+(?:256|384|512)|sha|sha224|sha256|sha384|sha512)"
+    r"[^\S\n]+(\S+))?"
     r"(?:[^\S\n]+priv[^\S\n]+(des|3des|aes)(?:[^\S\n]+(128|192|256))?[^\S\n]+(\S+))?"
     r"[^\S\n]*$",
     re.IGNORECASE | re.MULTILINE,
@@ -2942,6 +2948,11 @@ def _parse_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:
         # tokens; canonicalise to the single-token form.  ``3des`` /
         # ``des`` are single tokens; preserved.  Missing priv_bits
         # with ``aes`` falls back to aes128 (Cisco default).
+        # ``sha-2 256`` is SHA-256: the canonical name is the size after
+        # ``sha``.
+        auth_p = (auth_p or "").lower()
+        if auth_p.startswith("sha-2"):
+            auth_p = "sha" + auth_p.split()[-1]
         if priv_p and priv_p.lower() == "aes":
             priv_p_norm = f"aes{priv_bits}" if priv_bits else "aes128"
         elif priv_p:
@@ -2951,7 +2962,7 @@ def _parse_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:
         snmp.v3_users.append(CanonicalSNMPv3User(
             name=name,
             group=group,
-            auth_protocol=(auth_p or "").lower(),
+            auth_protocol=auth_p,
             auth_passphrase=auth_pw or "",
             auth_kind=kind,
             priv_protocol=priv_p_norm,
