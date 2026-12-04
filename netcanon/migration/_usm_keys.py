@@ -317,6 +317,49 @@ def usm_warning(user, source_vendor: str, target_label: str) -> str:
     )
 
 
+def unstated_cipher(user, source_vendor: str, target_vendor: str) -> str:
+    """The review line for an SNMPv3 *user* whose privacy key names no
+    cipher, or ``""``.
+
+    A parser leaves ``priv_protocol`` empty beside a privacy key where
+    the source's text names no cipher and what its device takes for one
+    is not established from the text.  NX-OS's bare ``priv <key>`` is
+    such a line: its default moved from DES to AES-128 ("New users
+    (Release 10.1(1) and later) are default configured with AES-128
+    protocol", Cisco, Nexus 9000 System Management Configuration Guide;
+    the Nexus 7000 8.x guide names no release for the same change), and
+    a printout need not say which release wrote it.
+
+    Onto another platform such a user was written with no privacy at
+    all -- the key dropped, the user's traffic sent in the clear -- or,
+    on Dell OS10, with AES, in jobs that said ``completed``.  Neither is
+    the user the source holds, so the line takes its place (it is said:
+    :func:`netcanon.migration._said.review_line`).  Between two configs
+    of one platform the user is written as it stands.
+
+    Args:
+        user: The :class:`CanonicalSNMPv3User`.
+        source_vendor: ``tree.source_vendor``.
+        target_vendor: The rendering codec's name.
+
+    Returns:
+        The line, without the target's comment marker; ``""`` where the
+        user names its cipher, has no privacy key, or the job is between
+        two configs of one platform.
+    """
+    if (
+        not user.priv_passphrase or user.priv_protocol
+        or _same_vendor(source_vendor, target_vendor)
+    ):
+        return ""
+    return review_line(f"snmpv3 user {user.name}", (
+        "the source gives this user a privacy key with no privacy "
+        "protocol, and which cipher the source device uses with it is not "
+        "established; written with another cipher, or with none, the user "
+        "would not match its manager; re-create this user on the target"
+    ))
+
+
 def protocols_lacked(user, auth: Mapping[str, str], priv: Mapping[str, str]) -> list[str]:
     """Each protocol of an SNMPv3 *user* a target has no value for, as a
     review line names it (``sha224 authentication``, ``3des encryption``).

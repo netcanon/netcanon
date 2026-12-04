@@ -63,6 +63,21 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An NX-OS SNMPv3 user whose `priv` names no cipher keeps its
+  privacy, or is said.**  NX-OS prints `priv <key>` with no cipher as
+  often as `priv aes-128 <key>`, and which cipher the bare form is the
+  text does not say: the default moved from DES to AES-128 ("New users
+  (Release 10.1(1) and later) are default configured with AES-128
+  protocol", Cisco, Nexus 9000 System Management Configuration Guide).
+  The parser reads such a user with its key and no privacy protocol,
+  and onto Arista EOS, AOS-S, IOS-XE, FortiOS, Junos and RouterOS the
+  user was written with no privacy at all, its key dropped, and onto
+  Dell OS10 with AES, in jobs that said `completed`.  Onto every
+  platform but NX-OS it is now a comment line with `review:` in place
+  of the user (`_usm_keys.unstated_cipher`), and the job is `partial`;
+  AOS-CX and VyOS already said it.  Onto NX-OS it is written back as it
+  stands.
+
 - **An SNMPv3 user whose AES key is longer than its hash is written
   with its source's method of extending the key, or not at all.**
   MD5 gives 16 bytes of key, SHA-1 20 and SHA-224 28, where AES-192

@@ -70,6 +70,7 @@ from ..._user_secrets import (
 from ..._usm_keys import (
     aes_key_fit,
     protocols_lacked,
+    unstated_cipher,
     user_usm_is_migratable,
     user_usm_kind,
 )
@@ -1022,6 +1023,13 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                         f"re-derive it; re-create this user and re-key it on "
                         f"the target"
                     )
+                    continue
+                # A privacy key that names no cipher is said in place of
+                # the user: written with another cipher, or with none, it
+                # is not the user the source holds.
+                said = unstated_cipher(u, tree.source_vendor, "mikrotik_routeros")
+                if said:
+                    lines.append("# " + said)
                     continue
                 # A protocol RouterOS has no value for is not written as
                 # another: a user keyed with another hash authenticates

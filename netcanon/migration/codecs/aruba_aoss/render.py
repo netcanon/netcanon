@@ -74,7 +74,7 @@ from ..._radius_secrets import (
     format_review_comment as format_radius_review_comment,
 )
 from ..._said import review, review_line
-from ..._usm_keys import protocols_lacked, user_usm_is_migratable, user_usm_kind
+from ..._usm_keys import protocols_lacked, unstated_cipher, user_usm_is_migratable, user_usm_kind
 from ...canonical.intent import CanonicalIntent
 from ...canonical.transforms import (
     _natural_port_sort_key,
@@ -910,6 +910,13 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 lines.append(
                     "; " + left_out(f"snmpv3 user {u.name}", "AOS-S")
                 )
+                continue
+            # A privacy key that names no cipher is said in place of
+            # the user: written with another cipher, or with none, it
+            # is not the user the source holds.
+            said = unstated_cipher(u, tree.source_vendor, "aruba_aoss")
+            if said:
+                lines.append("; " + said)
                 continue
             lacked = protocols_lacked(u, _SNMPV3_AUTH, _SNMPV3_PRIV)
             if lacked:

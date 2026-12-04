@@ -560,10 +560,14 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
             line += f" auth {auth} {user.auth_passphrase}"
             # Emit ``priv`` whenever a privacy passphrase is set — gating on
             # ``priv_protocol`` instead would DROP the key for the bare
-            # ``priv <key>`` (default-DES, no explicit cipher) form, whose
-            # canonical ``priv_protocol`` is empty.  The cipher token is
-            # emitted only when present (``priv aes-128 <key>``); absent it
-            # round-trips the default-DES form (``priv <key>``).
+            # ``priv <key>`` (no explicit cipher) form, whose canonical
+            # ``priv_protocol`` is empty.  The cipher token is emitted only
+            # when present (``priv aes-128 <key>``); absent it round-trips
+            # the bare form (``priv <key>``), whose cipher is the device's
+            # default -- DES before 10.1(1), AES-128 for a user made from it
+            # (see the parser's ``_SNMP_V3_USER_RE``).  Only an NX-OS source
+            # reaches here so: from another platform such a user is said in
+            # place of the user (``_usm_keys.unstated_cipher``).
             if user.priv_passphrase:
                 if user.priv_protocol:
                     priv = _SNMPV3_PRIV[fit.protocol]

@@ -547,6 +547,13 @@ class CiscoNXOSCodec(CodecBase):
                     " held: no NX-OS page found says which method NX-OS extends "
                     "such a key with, and Cisco's and the AES draft's do not "
                     "decrypt each other's users."
+                    "  A user whose `priv` names no cipher (NX-OS prints `priv "
+                    "<key>` as often as `priv aes-128 <key>`, and its default "
+                    "moved from DES to AES-128 at 10.1(1) on the Nexus 9000) is "
+                    "read with no privacy protocol, written back as it stands "
+                    "onto NX-OS, and onto every other platform is a comment line "
+                    "with `review:` in place of the user, and the job is "
+                    "`partial`."
                 ),
                 severity="warn",
             ),

@@ -744,8 +744,9 @@ class TestPhase2bSNMPUsers:
 
 
 # ---------------------------------------------------------------------------
-# Phase 2b regression — SNMPv3 ``priv <key>`` (default-DES, no explicit
-# cipher).  The dogfood mesh (napalm NX-OS captures) caught the sanitizer
+# Phase 2b regression — SNMPv3 ``priv <key>`` (no explicit cipher: the
+# device's default, DES before 10.1(1) and AES-128 for a user made from it).
+# The dogfood mesh (napalm NX-OS captures) caught the sanitizer
 # leaking the priv key here: the parse regex assumed ``priv <cipher> <key>``
 # (two tokens), so the bare ``priv <key> localizedkey`` form swallowed the
 # real key as the "cipher" (un-sanitized ``priv_protocol``) and the
@@ -772,7 +773,7 @@ class TestSNMPv3PrivNoCipherKeyLeak:
         NOT the reverse, which leaked the key through the un-sanitized
         protocol field."""
         pyclass = next(u for u in tree.snmp.v3_users if u.name == "pyclass")
-        assert pyclass.priv_protocol == ""        # default DES, no cipher token
+        assert pyclass.priv_protocol == ""        # no cipher token: not stated
         assert pyclass.priv_passphrase == "0xd1e3bf70"
         assert pyclass.auth_passphrase == "0xd1e3bf70"
 

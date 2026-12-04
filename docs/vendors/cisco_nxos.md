@@ -221,12 +221,24 @@ identical IPv6-anycast deferral).
   was written as one token (`auth sha256`) and AES-192 and 3DES as
   keywords NX-OS does not take, and a hyphenated SHA-2 line was not
   read, so its user was lost.  MD5, SHA-1 and SHA-224 give a key
-  shorter than AES-256 takes, and the two methods of extending it in use (Cisco's
-  and the AES draft's) do not decrypt each other's users; no Cisco
-  page found says which NX-OS uses (the IOS-XE page that names
-  Cisco's method is not a page of NX-OS), so a user from another
+  shorter than AES-256 takes, and the two methods of extending it in
+  use (Cisco's and the AES draft's) do not decrypt each other's users;
+  no Cisco page found says which NX-OS uses (the IOS-XE page that
+  names Cisco's method is not a page of NX-OS), so a user from another
   platform with such a pair is written under a `!` comment line that
   asks for a check on the device, and the job is not held.
+- **A `priv` that names no cipher** — NX-OS prints `priv <key>` with
+  no cipher as often as `priv aes-128 <key>`, and which cipher the
+  bare form is the text does not say: the default moved from DES to
+  AES-128 ("New users (Release 10.1(1) and later) are default
+  configured with AES-128 protocol", Cisco, Nexus 9000 System
+  Management Configuration Guide; the Nexus 7000 8.x guide names no
+  release for the same change).  Such a user is read with its key and
+  no privacy protocol, written back as it stands onto NX-OS, and onto
+  every other platform is a comment line with `review:` in place of
+  the user, and the job is `partial`.  Up to 0.8.1 it was written onto
+  most platforms with no privacy at all, its key dropped, and onto
+  Dell OS10 with AES, in jobs that said `completed`.
 - **`/system/raw-sections/vdc`** and **`…/features`** — N7K VDC
   virtualisation grammar is discarded (a default single-VDC wrapper
   is synthesised on render); `feature <name>` lines are derived on

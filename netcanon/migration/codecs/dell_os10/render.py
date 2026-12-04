@@ -112,6 +112,7 @@ from ..._user_secrets import (
 from ..._usm_keys import (
     PLAINTEXT,
     protocols_lacked,
+    unstated_cipher,
     user_usm_is_migratable,
     user_usm_kind,
 )
@@ -502,6 +503,13 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
             lines.append(
                 "! " + left_out(f"snmpv3 user {user.name}", "Dell OS10")
             )
+            continue
+        # A privacy key that names no cipher is said in place of
+        # the user: written with another cipher, or with none, it
+        # is not the user the source holds.
+        said = unstated_cipher(user, source_vendor, "dell_os10")
+        if said:
+            lines.append("! " + said)
             continue
         lacked = snmpv3_protocols_lacked(user)
         if lacked:

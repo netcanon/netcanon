@@ -56,6 +56,7 @@ from ..._usm_keys import (
     PLAINTEXT,
     aes_key_fit,
     classify_usm_key,
+    unstated_cipher,
     user_usm_is_migratable,
     user_usm_kind,
 )
@@ -380,6 +381,13 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 out.append(
                     "! " + left_out(f"snmpv3 user {u.name}", "Arista EOS")
                 )
+                continue
+            # A privacy key that names no cipher is said in place of
+            # the user: written with another cipher, or with none, it
+            # is not the user the source holds.
+            said = unstated_cipher(u, tree.source_vendor, "arista_eos")
+            if said:
+                out.append("! " + said)
                 continue
             # AES-192 / AES-256 with a hash too short for the key: EOS
             # extends the key with the AES draft's method, and a source

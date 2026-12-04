@@ -317,8 +317,15 @@ _SNMP_HOST_RE = re.compile(
 # verbatim.  ``priv`` is optional (auth-no-priv users); the privacy
 # CIPHER inside ``priv`` is ALSO optional — NX-OS emits ``priv <cipher>
 # <key>`` (e.g. ``priv aes-128 0x…``) when a cipher is configured but the
-# bare ``priv <key>`` form (default DES, no explicit cipher) just as
-# often.  The cipher must therefore match an enumerated token set
+# bare ``priv <key>`` form (no explicit cipher) just as often.  Which
+# cipher a bare ``priv`` is, the text does not say: the default moved
+# from DES to AES-128 ("New users (Release 10.1(1) and later) are default
+# configured with AES-128 protocol", Cisco, Nexus 9000 System Management
+# Configuration Guide; the Nexus 7000 8.x guide names no release for the
+# same change), so the user is read with no privacy protocol beside its
+# key, and every other platform's renderer says it in place of the user
+# (``_usm_keys.unstated_cipher``).  The cipher must therefore match an
+# enumerated token set
 # (``aes-128``/``aes-192``/``aes-256``/``des``/``3des``); a greedy
 # ``(\S+)\s+(\S+)`` instead swallowed the priv KEY as the "cipher" and
 # the trailing ``localizedkey`` keyword as the "key", landing the real

@@ -94,6 +94,7 @@ from ..._usm_keys import (
     aes_key_fit,
     classify_usm_key,
     protocols_lacked,
+    unstated_cipher,
     user_usm_is_migratable,
     user_usm_kind,
 )
@@ -1275,6 +1276,13 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     f"belongs to the source agent, so Junos cannot re-use "
                     f"it; re-create this user and re-key it on the target"
                 )
+                continue
+            # A privacy key that names no cipher is said in place of
+            # the user: written with another cipher, or with none, it
+            # is not the user the source holds.
+            said = unstated_cipher(u, tree.source_vendor, "juniper_junos")
+            if said:
+                out.append("# " + said)
                 continue
             lacked = protocols_lacked(u, _SNMPV3_AUTH, _SNMPV3_PRIV)
             if lacked:
