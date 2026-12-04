@@ -487,15 +487,16 @@ class ArubaAOSSCodec(CodecBase):
                 path="/routing/static-route/interface",
                 reason=(
                     "AOS-S takes an address, a VLAN (``vlan <id>``) or the "
-                    "discard (``blackhole``, written for ``Null0``) as a "
-                    "next hop and nothing else.  A route out any other "
-                    "interface -- a routed port, a LAG, a tunnel -- is "
-                    "left out under a ``; review:`` line, and an interface "
-                    "named beside a gateway is not written.  Error-level: "
-                    "the job is partial for any route that names an "
-                    "interface, the ones written as ``vlan`` or "
-                    "``blackhole`` included, since the matrix cannot tell "
-                    "them apart."
+                    "discard (``blackhole``) as a next hop and nothing "
+                    "else.  A route out any other interface -- a routed "
+                    "port, a LAG, a tunnel -- is left out under a ``; "
+                    "review:`` line, and an interface named beside a "
+                    "gateway is not written.  Error-level: the job is "
+                    "partial for any route out of an interface, the ones "
+                    "written as ``vlan`` included, since the matrix cannot "
+                    "tell them apart.  A route that discards is a path of "
+                    "its own (/routing/static-route/discard), written "
+                    "``blackhole``, and does not make the job partial."
                 ),
                 severity="error",
             ),

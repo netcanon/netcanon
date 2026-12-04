@@ -618,6 +618,19 @@ class OPNsenseCodec(CodecBase):
                 ),
             ),
             UnsupportedPath(
+                path="/routing/static-route/discard",
+                reason=(
+                    "Dropped with the whole route (see /routing/static-route): "
+                    "a route that discards is not written either."
+                ),
+            ),
+            UnsupportedPath(
+                path="/routing/static-route/discard/beside-a-next-hop",
+                reason=(
+                    "Dropped with the whole route (see /routing/static-route)."
+                ),
+            ),
+            UnsupportedPath(
                 path="/interfaces/interface/ipv4/address/secondary-ip",
                 reason=(
                     "Render emits one IPv4 address per interface; "

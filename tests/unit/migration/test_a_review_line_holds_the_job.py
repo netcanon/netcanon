@@ -494,6 +494,19 @@ def _v3_trap_hosts() -> CanonicalIntent:
     )
 
 
+def _a_route_that_discards_beside_a_next_hop() -> CanonicalIntent:
+    """A route that discards beside a next hop of the same destination,
+    which Junos leaves out under a review line; no committed input holds
+    one."""
+    return CanonicalIntent(
+        hostname="s10",
+        static_routes=[
+            CanonicalStaticRoute(destination="10.89.0.0/16", gateway="10.7.7.9"),
+            CanonicalStaticRoute(destination="10.89.0.0/16", interface="Null0", metric=250),
+        ],
+    )
+
+
 _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "each kind": _each_kind,
     "a VLAN alone": _a_vlan_alone,
@@ -504,6 +517,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "a v3 user of protocols a target lacks": _a_v3_user_of_protocols_a_target_lacks,
     "v3 users not whole": _v3_users_not_whole,
     "v3 trap hosts": _v3_trap_hosts,
+    "a route that discards beside a next hop": _a_route_that_discards_beside_a_next_hop,
 }
 
 

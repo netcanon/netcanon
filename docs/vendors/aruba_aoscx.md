@@ -47,7 +47,8 @@ distributed gateway), and VXLAN L2VNI bindings.
   read as a route of the global table, and written so onto every
   target: the management default route (`vrf mgmt`) was the
   switch's default route.  Look for one in an old output.  A
-  route that discards is left out and said (see Common gotchas).
+  route that discards (`nullroute`) is read and written; one of
+  `reject` is left out and said (see Common gotchas).
 - VRFs — name (a bare `vrf <name>` stanza in v1)
 - The domain, the resolvers and the time servers — `ip dns
   domain-name <name>`, `ip dns server-address <address>` and `ntp
@@ -541,18 +542,27 @@ translate it again from `show running-config` as the switch prints it.
   a route that is always installed.  ⚠️ Up to 0.7.7 a distance was
   written as a bare number after the next hop, a form no AOS-CX
   printout or guide shows; it is still read.
-- **A route of `nullroute` or `reject` is left out and said.**
-  HPE documents both words where the next hop goes: `nullroute`
-  discards what the route matches and tells the sender nothing,
-  `reject` discards it and sends an ICMP error.  The tree has no
-  form for a route that discards, so such a route is left out, as
-  is a route whose next hop is a keyword of the rest of the line
-  (`ip route 10.8.0.0/16 distance 5` states none) and a route line
-  the parser does not read (a mask written as an address); one
-  `ip route:` row a kind counts them, and names no destination.
-  Write them on the target by hand.  ⚠️ Up to 0.7.7 the word was
-  read as the route's interface, and the route was written onto
-  IOS-XE and EOS as a route out an interface called `nullroute`,
+- **A route of `nullroute` is the route that discards; one of
+  `reject` is left out and said.**  HPE documents both words where
+  the next hop goes: `nullroute` discards what the route matches and
+  tells the sender nothing, `reject` discards it and sends an ICMP
+  error.  The tree's route that discards is the first, and is
+  written onto each target in its own form (`Null0` on IOS-XE,
+  NX-OS, EOS and IOS XR, `blackhole` on AOS-S, VyOS and RouterOS,
+  `set blackhole enable` on FortiOS, `interface null 0` on OS10,
+  `discard` on Junos) at its distance; as a target this codec writes
+  one `ip route <destination> nullroute [distance <n>]`.  The tree
+  has no form for the second, so a `reject` route is left out, as is
+  a route whose next hop is a keyword of the rest of the line (`ip
+  route 10.8.0.0/16 distance 5` states none) and a route line the
+  parser does not read (a mask written as an address); one `ip
+  route:` row a kind counts them, and names no destination.  Write
+  them on the target by hand.  ⚠️ Up to 0.7.7 the word was read as
+  the route's interface, and the route was written onto IOS-XE and
+  EOS as a route out an interface called `nullroute`, in a job that
+  said `completed`; from 0.8.0 to 0.8.1 a `nullroute` route was left
+  out, and a route to `Null0` from another vendor was written `ip
+  route ... Null0`, a route out an interface AOS-CX does not have,
   in a job that said `completed`.  Look for one in an old output.
 - **A route out an interface named by a type and a number is out
   that interface.**  A loopback, a VLAN interface, a LAG, a VXLAN

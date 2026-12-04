@@ -81,6 +81,9 @@ _SCRIPT_OUTSIDE = frozenset(';$#[](){}\\')
 _ESCAPES = frozenset('\\"$')
 _KEY = re.compile(r"[a-z][a-z0-9-]*")
 _PATH_WORD = re.compile(r"/?[a-z0-9-]+")
+#: The words a command takes with no value: RouterOS 7 writes a route
+#: that discards as ``blackhole`` on its own (MikroTik, IP Routing).
+_FLAGS = frozenset({"blackhole"})
 
 
 def _words(line: str) -> tuple[list[str], list[str]]:
@@ -149,6 +152,8 @@ def _script_in(line: str) -> list[str]:
             found.append(f"a predicate {predicate!r}")
         rest = predicate[1:] + rest
     for word in rest:
+        if word in _FLAGS:
+            continue
         key, eq, value = word.partition("=")
         if not eq or not _KEY.fullmatch(key) or not value:
             found.append(f"{word!r} where a key=value goes")
@@ -180,6 +185,7 @@ class TestTheReader:
         "set [ find default=yes ] name=public",
         "# review: a comment; $[x] {y}",
         "add slaves=ether1,ether2 mode=802.3ad name=bond1",
+        "add dst-address=10.88.0.0/16 blackhole distance=200",
     ])
     def test_it_passes_what_the_renderer_means(self, line: str) -> None:
         assert _script_in(line) == []
@@ -197,6 +203,7 @@ class TestTheReader:
         ('add comment="open', "a string with no end"),
         ("set [ find default-name=ether1 ; ] name=x", "a predicate"),
         ("delete name=x", "'delete' where a command goes"),
+        ("add dst-address=10.88.0.0/16 unreachable", "'unreachable' where a key=value goes"),
     ])
     def test_it_finds_each_kind_of_script(self, line: str, what: str) -> None:
         assert any(what in finding for finding in _script_in(line)), _script_in(line)

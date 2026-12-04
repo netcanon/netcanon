@@ -63,6 +63,42 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A route that discards is written in each target's own form.**
+  The tree holds a route that drops what it matches and answers
+  nothing as a route to `Null0` with no gateway: what IOS-XE, NX-OS,
+  EOS and IOS XR print, and what AOS-S and VyOS read their
+  `blackhole` into.  Up to 0.8.1 AOS-CX and OS10 wrote it `ip route
+  ... Null0`, FortiOS `set device "Null0"` and RouterOS
+  `gateway=Null0` -- a route out of an interface none of them has --
+  in jobs that said `completed`; Junos left it out; and the parsers of
+  AOS-CX (`nullroute`), FortiOS (`set blackhole enable`), RouterOS
+  (`blackhole`, RouterOS 6's `type=blackhole`) and Junos (`discard`)
+  left their own form out, each with a row that said the tree had no
+  form for it.  Each target now writes its own form, from its
+  vendor's page, at the route's distance -- `nullroute` (AOS-CX),
+  `interface null 0` (OS10), `set blackhole enable` (FortiOS),
+  `blackhole` (RouterOS; `type=blackhole` where a RouterOS 6 config
+  is written back), `discard` and its `preference` (Junos) -- and each
+  of those parsers reads its form back.  A route that discards is a
+  path of its own, `/routing/static-route/discard`, so onto AOS-S,
+  which wrote it `blackhole` already, the job is no longer `partial`
+  for it.  Juniper documents `discard` and `next-hop` as forms of a
+  route and does not say whether one route takes both, so onto Junos
+  a route that discards beside a next hop of the same destination
+  (`/routing/static-route/discard/beside-a-next-hop`, unsupported
+  there) is left out under a `# review:` line, its next hops written,
+  and the job is `partial`; the other targets write both routes.  The
+  forms that answer with an ICMP error (`reject` on AOS-CX, VyOS and
+  Junos, Junos `receive`, RouterOS `unreachable` and `prohibit`) and a
+  FortiOS or RouterOS blackhole that names a gateway or a device are
+  still left out, each with a row that says why.  Guarded by
+  `tests/unit/migration/test_a_route_that_discards.py`, which sends
+  each source's form onto every public codec and reads the output as
+  text, by a reader of its own for each grammar, and with the
+  target's parser, and hands each reader the defect it is for.  Still
+  open: the translator still warns that it left `Null0` as it was,
+  though only the four targets that print `Null0` write it.
+
 - **A trap host sent SNMPv3 notifications names its user, and goes
   where the user goes.**  EOS, IOS-XE CLI, NX-OS and OS10 write such
   a host `snmp-server host <address> [traps] version 3 {noauth | auth
@@ -9954,7 +9990,10 @@ timestamp if your timezone matters for an audit.
   committed captures 25 of the 385 jobs that are still `completed`
   have such a name.  Read a finished job's warnings for that line.
   (Mended after 0.8.1 for the keyword `dhcp`: such a route is left
-  out and a row says how many; see `[Unreleased]`, Fixed.)
+  out and a row says how many; and for a route to `Null0`, the tree's
+  route that discards, which each target writes in its own form --
+  `blackhole` on RouterOS -- though the warning still names `Null0`.
+  See `[Unreleased]`, Fixed.)
 - **A FortiGate aggregate under a name the translator cannot read
   is no LAG on EOS, OS10 and VyOS.**  `agg1` keeps its name, and
   those three write an interface `agg1` that is no LAG, beside its

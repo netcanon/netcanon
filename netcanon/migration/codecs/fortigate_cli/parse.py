@@ -88,6 +88,7 @@ from ..._radius_secrets import FORTIOS_ENVELOPE
 from ..._tier3_detection import left_out_rows, unread_block_rows
 from ..._time_zones import unread_zone_row, zone_name
 from ...canonical.intent import (
+    DISCARD_HOP,
     CanonicalIntent,
     CanonicalInterface,
     CanonicalIPv4Address,
@@ -1467,8 +1468,9 @@ _ROUTES_NOT_HELD: dict[str, str] = {
         "config is read; not translated"
     ),
     "blackhole": (
-        "blackhole route(s) (set blackhole enable): the tree has no form "
-        "for a route that discards; not translated"
+        "blackhole route(s) (set blackhole enable) that name a gateway or "
+        "a device as well: the tree's route that discards names neither; "
+        "not translated"
     ),
     "object": (
         "route(s) to an address object or an Internet service (set "
@@ -1499,8 +1501,11 @@ class _RoutesNotHeld:
       such a route would carry traffic the source keeps apart.  So is a
       route whose ``set device`` is an interface in such a VRF (see
       :func:`_in_a_vrf`).
-    * ``set blackhole enable`` -- the tree has no form for a route that
-      discards; without its flag it is a route to nowhere.
+    * ``set blackhole enable`` with a gateway or a device as well --
+      the tree's route that discards names neither.  One with neither
+      is that route (a route out of
+      :data:`~netcanon.migration.canonical.intent.DISCARD_HOP`), and is
+      translated.
     * ``set dstaddr`` / ``set internet-service`` -- the destination is
       an object, and a canonical route's destination is a prefix.
     * ``set dynamic-gateway enable`` -- the next hop is whatever DHCP or
@@ -1582,9 +1587,6 @@ def _read_routes(
         if (vrf and vrf != "0") or _first(edit, "device") in in_a_vrf:
             not_held.counts["vrf"] += 1
             continue
-        if _first(edit, "blackhole").lower() == "enable":
-            not_held.counts["blackhole"] += 1
-            continue
         if (
             _first(edit, "dstaddr")
             or _first(edit, "internet-service") not in ("", "0")
@@ -1596,22 +1598,37 @@ def _read_routes(
         if destination is None:
             not_held.counts["unread"] += 1
             continue
-        if _first(edit, "dynamic-gateway").lower() == "enable":
-            not_held.counts["dynamic"] += 1
-            continue
         gateway = _first(edit, "gateway")
         if gateway in _NO_GATEWAY:
             gateway = ""
         device = _first(edit, "device")
+        distance = _first(edit, "distance")
+        metric = int(distance) if distance.isdigit() else 0
+        if _first(edit, "blackhole").lower() == "enable":
+            # The route that discards (Fortinet's administration guide
+            # gives one as ``set dst``, ``set distance 254`` and ``set
+            # blackhole enable``, and nothing else).
+            if gateway or device:
+                not_held.counts["blackhole"] += 1
+                continue
+            intent.static_routes.append(CanonicalStaticRoute(
+                destination=destination,
+                interface=DISCARD_HOP,
+                metric=metric,
+                description=_first(edit, "comment"),
+            ))
+            continue
+        if _first(edit, "dynamic-gateway").lower() == "enable":
+            not_held.counts["dynamic"] += 1
+            continue
         if not gateway and not device:
             not_held.counts["nowhere"] += 1
             continue
-        distance = _first(edit, "distance")
         intent.static_routes.append(CanonicalStaticRoute(
             destination=destination,
             gateway=gateway,
             interface=device,
-            metric=int(distance) if distance.isdigit() else 0,
+            metric=metric,
             description=_first(edit, "comment"),
         ))
     intent.dropped_tier3_sections.extend(not_held.rows())

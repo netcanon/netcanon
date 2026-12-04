@@ -1402,6 +1402,8 @@ _ROUND_TRIPPING_UNDECLARED = {
     "/interfaces/interface/ipv4/address/secondary-ip",
     "/interfaces/interface/ipv6/address/scope",
     "/routing-instances/instance",
+    "/routing/static-route/discard",
+    "/routing/static-route/discard/beside-a-next-hop",
     "/routing/static-route/gateway",
     "/routing/static-route/interface",
     "/routing/static-route/metric",
@@ -1441,6 +1443,23 @@ class TestUndeclaredPathsGenuinelyRoundTrip:
         assert (back.gateway, back.interface, back.metric) == (
             "10.9.9.9", "ethernet 1/1/1", 200,
         )
+
+    def test_a_route_that_discards_survives_beside_a_next_hop(self, codec):
+        """``interface null 0`` is the route that discards, at its own
+        distance, and a route of the same destination through a next
+        hop stays beside it."""
+        first = codec.parse(
+            "ip route 10.0.0.0/8 10.9.9.9\n"
+            "ip route 10.0.0.0/8 interface null 0 250\n"
+        )
+
+        def _routes(tree):
+            return sorted(
+                (r.gateway, r.interface, r.metric, r.discards) for r in tree.static_routes
+            )
+
+        assert _routes(first) == [("", "Null0", 250, True), ("10.9.9.9", "", 0, False)]
+        assert _routes(codec.parse(codec.render(first))) == _routes(first)
 
     def test_routing_instance_anchor_survives(self, codec):
         first = codec.parse("ip vrf tenant_a\n!\n")

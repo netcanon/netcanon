@@ -555,7 +555,8 @@ text").
 | `/anycast-gateway-mac` | Unsupported | AOS-S has no chassis-wide anycast MAC concept. |
 | `/routing/static-route/metric` | Supported | A route's administrative distance is `distance <N>` on every route form the render writes (an address, `vlan <id>`, `blackhole`), and the parser reads it back; AOS-Switch takes 1 to 255, default 1 (Aruba Central, "Configuring Routing").  ⚠️ Up to 0.7.7 it was declared lossy, while the render wrote it. |
 | `/routing/static-route/vrf` | Unsupported | AOS-S has no VRF (HPE's routing guide names none): a route in a VRF is left out under a `; review:` line rather than written into the switch's one table. |
-| `/routing/static-route/interface` | Lossy (error) | AOS-S takes an address, `vlan <id>`, `reject` or `blackhole` as a next hop.  A route to `Null0` is written `blackhole` and one out a VLAN interface `vlan <id>`; a route out any other interface is left out under a `; review:` line.  The job is `partial` for any route that names an interface, since the matrix reads the field and not its value. |
+| `/routing/static-route/interface` | Lossy (error) | AOS-S takes an address, `vlan <id>`, `reject` or `blackhole` as a next hop.  A route out a VLAN interface is written `vlan <id>`; a route out any other interface is left out under a `; review:` line.  The job is `partial` for any route out of an interface, since the matrix reads the field and not its value. |
+| `/routing/static-route/discard` | Supported | A route that discards is written `blackhole`, at its `distance`, and the parser reads it back.  ⚠️ Up to 0.8.1 it counted as a route out of an interface, and made the job `partial`. |
 | `/interfaces/interface/config/type` | Lossy | AOS-S does not declare IANA `ifType`; codec infers type from interface-name shape (bare number → ethernet, `Trk` → port-channel, `Vlan` → l3ipvlan, `loopback<N>` → softwareLoopback). |
 | `/filter/rule` | Unsupported | AOS-S access-lists are Tier 3 (informational) and not yet auto-rendered. |
 | `/snmp/v3-user/auth-passphrase` | Lossy | `snmpv3 user "<n>" auth <proto> "<value>"` takes the operator's passphrase and AOS-S derives the localised USM key from it, so a value that is already another agent's key cannot be re-derived: the render refuses it (review comment, no `snmpv3 user` line, and the `snmpv3 group` binding drops with it) rather than deriving a key from a key.  A source passphrase is portable and is emitted unchanged. |
@@ -616,7 +617,9 @@ second next hop of the same preference.
 | `/interfaces/interface/ipv4/address/virtual-gateway-mac` | Supported (Wave C) | Per-IRB-unit `virtual-gateway-v4-mac M` populates the per-address MAC override. |
 | `/interfaces/interface/ipv6/address/virtual-gateway-address` | Supported (Wave C) | IPv6 form: `family inet6 address X virtual-gateway-address Y`. |
 | `/interfaces/interface/ipv6/address/virtual-gateway-mac` | Supported (Wave C) | `virtual-gateway-v6-mac M`. |
-| `/routing/static-route/vrf` | Supported (v0.2.0) | `set routing-instances <NAME> routing-options static route <dest> next-hop <gw>` harvests onto `CanonicalStaticRoute.vrf` and renders back out (the routing-instances dispatcher now descends into `routing-options static`).  Top-level `set routing-options static route` lines round-trip with `vrf=""`.  next-hop form only — a route of `rib <NAME>.inet.0` and `rib <NAME>.inet6.0` is read the same way (an IPv6 one is written there), and a static route of another table is left out with a row; `discard` / `reject` routes are left out with a row, as in the global table (⚠️ up to 0.7.7 no `rib` line was read); a VRF implied solely by a static route does not materialise an empty routing-instance. |
+| `/routing/static-route/vrf` | Supported (v0.2.0) | `set routing-instances <NAME> routing-options static route <dest> next-hop <gw>` harvests onto `CanonicalStaticRoute.vrf` and renders back out (the routing-instances dispatcher now descends into `routing-options static`).  Top-level `set routing-options static route` lines round-trip with `vrf=""`.  next-hop form only — a route of `rib <NAME>.inet.0` and `rib <NAME>.inet6.0` is read the same way (an IPv6 one is written there), and a static route of another table is left out with a row; a `discard` route is read and written as in the global table, and `reject` / `receive` routes are left out with a row (⚠️ up to 0.7.7 no `rib` line was read); a VRF implied solely by a static route does not materialise an empty routing-instance. |
+| `/routing/static-route/discard` | Supported | A route that discards (`discard`) is read and written with its `preference`, in the global table and in a routing instance, and a route to `Null0` from another vendor is written so.  ⚠️ From 0.8.0 to 0.8.1 a `discard` route was left out with a row, and a route to `Null0` was left out as a route out of an interface. |
+| `/routing/static-route/discard/beside-a-next-hop` | Unsupported | Juniper documents `discard` and `next-hop` as forms of a route and does not say whether one route takes both, so a route that discards beside a next hop of the same destination (a floating discard) is left out under a `# review:` line, its next hops written, and the job is `partial`. |
 | `/system/timezone` | Supported | `set system time-zone <name>`: a name of the tz database, or Junos's `GMT±N` (POSIX: `GMT+1` is an hour behind GMT; -14 to +12), read as the database's `Etc/GMT±N` and written back as `GMT±N` (Juniper, "Configure the Time Zone").  An abbreviation (`PDT`), or an offset Junos does not take, is a row and no zone.  A config that states none gives the output none, and Junos keeps its default, UTC. |
 | `/anycast-gateway-mac` | Unsupported | Junos has no chassis-wide anycast-gateway MAC; per-IRB-unit overrides live on `CanonicalIPv4Address.virtual_gateway_mac` (the `virtual-gateway-v4-mac` / `-v6-mac` grammar) and round-trip through the supported per-address surface instead.  Cross-vendor migration from a source carrying a system-wide MAC (Arista, NX-OS) must distribute the value across every IRB unit's per-address MAC on the receiving Junos side. |
 | `/interfaces/interface/subinterfaces/subinterface` | Lossy | Unit 0 collapses into the parent, unless it carries a tag (`unit 0 vlan-id N` under `vlan-tagging`): then it is `<parent>.0`, beside a parent that keeps its own lines, and onto another vendor it is named by its tag (`Ethernet1.54`); a tagged unit 0 with `family ethernet-switching` is left out, with a row.  A unit of another kind -- one that states a family other than `inet`, `inet6`, `iso` and `mpls` (`bridge`, `ccc`, `vpls`, `ethernet-switching` above unit 0 under `flexible-ethernet-services`), or an `encapsulation` and no inet family (`vlan-bridge`, `vlan-ccc`) -- is left out, with a row; a port's `encapsulation`, and a routed unit's, are said in a row.  Units 1+ materialise as distinct `<parent>.<unit>` interfaces, and per-unit 802.1Q tagging (`unit N vlan-id`) is captured on `/interfaces/interface/dot1q-vlan` (GAP 7 — round-trips), and an inner tag (`vlan-tags outer N inner M`) on `/interfaces/interface/dot1q-inner-vlan`; the device is written `vlan-tagging`, `stacked-vlan-tagging` or `flexible-vlan-tagging` as its units need. From another vendor, a unit numbered above 16,384 (Juniper's range for `unit`) is written as the unit of its tag (of two tags, its inner tag), and one with no tag holds the job. A unit whose tag statement matches more than one tag (a range, a list, a TPID other than 0x8100) is left out, with a row. Per-unit subinterface attributes beyond the address + 802.1Q tags remain unmodelled. |
@@ -814,7 +817,7 @@ comment and a warning of the job (see
 | `/anycast-gateway-mac` | Unsupported | No chassis-wide anycast MAC concept. |
 | `/system/ntp-server` | Supported | `<system><timeservers>`, its servers joined by one space (OPNsense `services_ntpd.php`, `ntpd.inc`), is read and written; ntpd runs where it is set.  A server `<ntpd><noselect>` names is polled and takes no time, and is left out; `prefer`, and a pool (named in `<ntpd><ispool>`, or a name under `pool.ntp.org`), are not kept; each is counted in a row, and so is a word that is no address or host name; the service's own settings under `<ntpd>` are a row naming their elements.  As a target a server that is no address or host name is a `<!-- review: -->` comment and the job is `partial`.  ⚠️ Up to 0.7.7 no time server was read or written (see [`vendors/opnsense.md`](vendors/opnsense.md)). |
 | `/system/timezone` | Supported | `<system><timezone>`, a name of the tz database; UTC is written `Etc/UTC`, OPNsense's default.  A value of another shape is a row and no zone. |
-| `/routing/static-route` (and `gateway` / `metric` / `description` / `interface`) | Unsupported | The parser harvests routes from `<gateways>` + `<staticroutes>`, so OPNsense-as-**source** translates outward fine (a route whose `<disabled>` is set, and a gateway whose `<disabled>` is `1`, are not in force there, and are left out and listed as `disabled:` rows) — but the `config.xml` renderer emits neither block, so a route translated **into** OPNsense does not survive at all.  A record that vanishes is unsupported, not lossy: validation reports `block`, and an X→OPNsense plan tells the operator to re-create routing on the target rather than warning them past it. |
+| `/routing/static-route` (and `gateway` / `metric` / `description` / `interface` / `discard`) | Unsupported | The parser harvests routes from `<gateways>` + `<staticroutes>`, so OPNsense-as-**source** translates outward fine (a route whose `<disabled>` is set, and a gateway whose `<disabled>` is `1`, are not in force there, and are left out and listed as `disabled:` rows) — but the `config.xml` renderer emits neither block, so a route translated **into** OPNsense does not survive at all.  A record that vanishes is unsupported, not lossy: validation reports `block`, and an X→OPNsense plan tells the operator to re-create routing on the target rather than warning them past it. |
 | `/routing/static-route/vrf` | Unsupported | Separate rationale from the render gap above: OPNsense's `config.xml` has no VRF model at all, so a per-VRF binding parses-and-ignores and stays unsupported even once `<staticroutes>` rendering lands. |
 | `/interfaces/interface/config/description` | Lossy | OPNsense imposes no length limit on description text; other vendors (Cisco 240 chars, Juniper 900) may truncate on render. |
 | `/vlans/vlan/id` | Lossy | OPNsense has no VLAN apart from a VLAN device on a parent (`<vlan>` with `<if>` and `<tag>`).  A VLAN on a bridge, or on a zone's key (`<if>lan</if>`, written where the config has no port), is read back as a VLAN; one another platform carries on a port or a LAG is written as a VLAN device on it, which the parser reads back as a routed sub-interface of the port (its tag the VLAN's id), with no VLAN record. |
@@ -1456,11 +1459,14 @@ and true of the same sentence — they are not in the output:
   device is assigned to.  It has no interface to be on, and is
   left out.
 * **`/ip route: <n> route(s) in a routing table other than main
-  ...`** and **`/ip route: <n> blackhole, unreachable or prohibit
-  route(s) ...`** (RouterOS) — the routes of a VRF, and the routes
-  that discard what they match.  The tree has a form for neither,
-  and they are left out.  Write them on the target by hand, a VRF's
-  routes in that VRF.
+  ...`** and **`/ip route: <n> unreachable or prohibit route(s), or
+  blackhole route(s) that name a gateway ...`** (RouterOS) — the
+  routes of a VRF, the routes that discard what they match and
+  answer with an ICMP error, and a `blackhole` route that names a
+  gateway as well.  The tree has a form for none of them, and they
+  are left out.  Write them on the target by hand, a VRF's routes in
+  that VRF.  A `blackhole` route that names no gateway is the tree's
+  route that discards, and is translated.
 * **`router static: <n> route(s) whose next hop is in another VRF
   ...`** (IOS XR), **`ip route: <n> route(s) whose next hop is in
   another VRF ...`** (IOS-XE, NX-OS, EOS) and **`protocols static:
@@ -1520,11 +1526,13 @@ and true of the same sentence — they are not in the output:
   detection is not.
 * **`routing-options static: <n> route(s) whose next hop is in
   another VRF (next-table <table>) ...`** and **`routing-options
-  static: <n> discard, reject or receive route(s) ...`** (Junos, in
-  the global table and in a routing instance) — a route whose next
-  hop is looked up in another table, and a route that forwards to
-  no next hop.  The tree has a form for neither, and they are left
-  out.  Write them on the target by hand.
+  static: <n> reject or receive route(s) ...`** (Junos, in the
+  global table and in a routing instance) — a route whose next hop
+  is looked up in another table, and a route that answers with an
+  ICMP error (`reject`) or goes to the Routing Engine (`receive`).
+  The tree has a form for neither, and they are left out.  Write
+  them on the target by hand.  A `discard` route is the tree's route
+  that discards, and is translated.
 * **`routing-options static: <n> next hop(s) at a preference the
   tree does not hold ...`** and **`routing-options static: <n>
   qualified next hop(s) with a metric of their own ...`** (Junos)
@@ -1545,35 +1553,38 @@ and true of the same sentence — they are not in the output:
   would carry traffic the source does not, so it is left out.
   Write it on the target by hand where the target has such a table.
 * **`router static: <n> route(s) of a VRF other than 0 ...`**,
-  **`router static: <n> blackhole route(s) ...`**, **`router static:
+  **`router static: <n> blackhole route(s) (set blackhole enable)
+  that name a gateway or a device as well ...`**, **`router static:
   <n> route(s) to an address object or an Internet service ...`**,
   **`router static: <n> route(s) whose gateway is learned from DHCP
   or PPP ...`**, **`router static: <n> route(s) with neither a
   gateway nor a device ...`** and **`router static: <n> route(s)
   whose destination is not read ...`** (FortiOS; `router static6`
   for IPv6) — a route of a VRF (`set vrf <id>`), a route that
-  discards (`set blackhole enable`), a route whose destination is an
-  object (`set dstaddr`, `set internet-service`), a route whose next
-  hop is whatever DHCP or PPP gives its interface (`set
-  dynamic-gateway enable`), an SD-WAN route (`set sdwan-zone`), and
-  a `set dst` that is not a prefix.  The tree has a form for none of
-  them, and they are left out: in the global table of the output a
-  route of a VRF would carry traffic the source keeps apart, and
-  without its flag a blackhole route is a route to nowhere.  Write
-  them on the target by hand.  A route printed with no `set dst` is
-  a default route, FortiOS's `show` leaving out a setting at its
-  default.
-* **`ip route: <n> route(s) that discard (nullroute, reject) ...`**,
-  **`ip route: <n> route(s) that state no next hop ...`** and
-  **`ip route: <n> route line(s) not read ...`** (AOS-CX, `ipv6
-  route` alike) — a route whose next hop is `nullroute` (it
-  discards what it matches) or `reject` (and answers the sender
-  with an ICMP error), a route whose next hop is a keyword of the
-  rest of the line (`distance`, `vrf`, `tag`, ...), and a line that
-  begins as a route does and that the parser does not read (a mask
-  written as an address).  The tree has a form for none of them,
-  and they are left out: each is in force on the switch, and the
-  row says so.  Write them on the target by hand.
+  discards (`set blackhole enable`) and names a gateway or a device
+  as well, a route whose destination is an object (`set dstaddr`,
+  `set internet-service`), a route whose next hop is whatever DHCP
+  or PPP gives its interface (`set dynamic-gateway enable`), an
+  SD-WAN route (`set sdwan-zone`), and a `set dst` that is not a
+  prefix.  The tree has a form for none of them, and they are left
+  out: in the global table of the output a route of a VRF would
+  carry traffic the source keeps apart.  Write them on the target by
+  hand.  A blackhole route that names neither is the tree's route
+  that discards, and is translated.  A route printed with no `set
+  dst` is a default route, FortiOS's `show` leaving out a setting at
+  its default.
+* **`ip route: <n> route(s) that discard and answer with an ICMP
+  error (reject) ...`**, **`ip route: <n> route(s) that state no
+  next hop ...`** and **`ip route: <n> route line(s) not read ...`**
+  (AOS-CX, `ipv6 route` alike) — a route whose next hop is `reject`
+  (it discards what it matches and answers the sender with an ICMP
+  error), a route whose next hop is a keyword of the rest of the
+  line (`distance`, `vrf`, `tag`, ...), and a line that begins as a
+  route does and that the parser does not read (a mask written as an
+  address).  The tree has a form for none of them, and they are left
+  out: each is in force on the switch, and the row says so.  Write
+  them on the target by hand.  A route of `nullroute` is the tree's
+  route that discards, and is translated.
 * **`protocols static: <n> reject route(s) ...`**, **`protocols
   static: <n> route(s) through the gateway DHCP gives an interface
   ...`**, **`protocols static: <n> route(s) of a routing table
@@ -1585,9 +1596,9 @@ and true of the same sentence — they are not in the output:
   route of `protocols static table <id>`, a table only policy
   routing sends traffic to, and an IPv6 next hop steered over SRv6
   (`segments`).  The tree has a form for none of them, and they are
-  left out.  The one discard the tree holds is a route to `Null0`,
-  which is what a `blackhole` route is read as.  Write them on the
-  target by hand.
+  left out.  The one discard the tree holds is the route that
+  discards and answers nothing, which is what a `blackhole` route is
+  read as.  Write them on the target by hand.
 
 Per-vendor detection patterns
 ([`netcanon/migration/_tier3_detection.py`](../netcanon/migration/_tier3_detection.py)):
@@ -2301,10 +2312,12 @@ What still says `completed`, and is yours to check:
   DHCP pool, a tracking entry or a VXLAN source that the translator
   cannot read is left as it is, with the same `could not classify`
   warning, and holds no job: what those places hold is not always
-  an interface (a route to `Null0`, a source address).  `ip route
-  10.50.0.0 255.255.0.0 Null0` onto
-  RouterOS is `gateway=Null0`, in a job that can be `completed`.
-  Read a finished job's warnings for that line.
+  an interface (a route to `Null0`, a source address).  Read a
+  finished job's warnings for that line.  A route to `Null0` is the
+  route that discards, and each target writes it in its own form
+  (`blackhole` on RouterOS; up to 0.8.1 it was `gateway=Null0`
+  there, in a job that could be `completed`), though the warning
+  still names `Null0`.
 * **A LAG under a name the target does not read as a LAG.**  A
   FortiGate aggregate keeps its own name (`agg1`) where the
   translator cannot read it, and EOS, OS10 and VyOS then write an

@@ -549,6 +549,21 @@ def route_iface_only(at):
                  static_routes=[CanonicalStaticRoute(destination="10.88.0.0/16", interface="Tunnel0")])
 
 
+@_probe("/routing/static-route/discard")
+def route_discard(at):
+    """A route that discards: the tree's ``Null0`` with no gateway."""
+    return _tree(at, interfaces=[_routed(at)], static_routes=[CanonicalStaticRoute(
+        destination="10.88.0.0/16", interface="Null0", metric=200)])
+
+
+@_probe("/routing/static-route/discard/beside-a-next-hop")
+def route_discard_beside(at):
+    """A floating discard under a next hop of the same destination."""
+    return _tree(at, interfaces=[_routed(at)], static_routes=[
+        CanonicalStaticRoute(destination="10.88.0.0/16", gateway="10.7.7.9"),
+        CanonicalStaticRoute(destination="10.88.0.0/16", interface="Null0", metric=250)])
+
+
 @_probe("/routing/static-route/vrf")
 def route_vrf(at):
     return _tree(at, interfaces=[_routed(at, vrf="VRFZ")], routing_instances=[_ri()], static_routes=[

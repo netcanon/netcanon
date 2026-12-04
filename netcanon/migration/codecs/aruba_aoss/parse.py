@@ -98,6 +98,7 @@ from dataclasses import dataclass, field
 from ..._radius_secrets import AOSS_ENVELOPE
 from ..._tier3_detection import is_an_aoss_section_line, left_out_rows, unread_top_level_rows
 from ...canonical.intent import (
+    DISCARD_HOP,
     CanonicalDHCPPool,
     CanonicalIntent,
     CanonicalInterface,
@@ -290,9 +291,6 @@ _IPV6_ROUTE_NAMED_RE = re.compile(
 #: said in a row, never passed in silence.
 _ANY_ROUTE_RE = re.compile(r"^ip(?:v6)?[ \t]+route\b", re.IGNORECASE)
 
-#: The name the tree gives a next hop that discards the traffic: the
-#: interface IOS-XE, NX-OS, EOS and IOS XR route to.
-DISCARD_HOP = "Null0"
 _VLAN_HEADER_RE = re.compile(r"^vlan\s+(\d+)\s*$", re.IGNORECASE)
 # ``trunk <port-list> <name> <type>`` — AOS-S link-aggregation form.
 # Examples:

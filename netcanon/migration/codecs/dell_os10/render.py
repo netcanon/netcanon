@@ -935,14 +935,24 @@ def _render_static_route(route) -> str:
     of the global RIB.  That grammar is IPv4-only in every capture held,
     so an IPv6 management route falls back to ``ipv6 route vrf
     management``, which re-parses to the same canonical record.
+
+    The route that discards (:attr:`CanonicalStaticRoute.discards`) is
+    out of ``interface null 0``, Dell's null interface (SmartFabric
+    OS10 User Guide, ``ip route``); up to 0.8.1 it was out of
+    ``Null0``, a name OS10 does not take.  No ``management route`` of
+    one is documented, so one of the management VRF is written ``ip
+    route vrf management``.
     """
-    nexthop = route.gateway or route.interface
+    if route.discards:
+        nexthop = "interface null 0"
+    else:
+        nexthop = route.gateway or route.interface
     if route.interface and route.gateway:
         # Two-token next-hop: OS10 spells it `<interface> <gateway>`.
         nexthop = f"{route.interface} {route.gateway}"
 
     is_v6 = ":" in (route.destination or "")
-    if route.vrf == "management" and not is_v6:
+    if route.vrf == "management" and not is_v6 and not route.discards:
         # The `management route` grammar carries no administrative
         # distance.  A same-vendor tree can never have one here (OS10
         # emits none, so the parser reads none), and inventing syntax to

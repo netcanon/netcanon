@@ -149,6 +149,7 @@ from ..._tier3_detection import (
     unread_top_level_rows,
 )
 from ...canonical.intent import (
+    DISCARD_HOP,
     CanonicalIntent,
     CanonicalInterface,
     CanonicalIPv4Address,
@@ -341,6 +342,15 @@ _IP_ROUTE_RE = re.compile(
 _IPV6_ROUTE_RE = re.compile(
     r"^ipv6\s+route\s+(?:vrf\s+(?P<vrf>\S+)\s+)?"
     r"(?P<dest>[0-9A-Fa-f:]+/\d+)\s+(?P<rest>\S(?:.*\S)?)\s*$",
+    re.IGNORECASE,
+)
+#: The next hop of a route that discards: ``interface null 0`` (Dell,
+#: SmartFabric OS10 User Guide, ``ip route``: "interface null 0" is
+#: the null-interface next hop), then the route's distance if any.
+#: ``null 0`` and ``null0`` without the keyword are read alike.  Each
+#: run of white space is bounded by a word on both sides.
+_DISCARD_NEXT_HOP_RE = re.compile(
+    r"(?:interface[ \t]+)?null[ \t]*0(?:[ \t]+(?P<distance>[0-9]{1,10}))?",
     re.IGNORECASE,
 )
 #: ``management route <dest>/<len> <gateway>`` — the management-VRF default.
@@ -1747,6 +1757,13 @@ def _split_nexthop(rest: str) -> tuple[str, str, int]:
         ethernet 1/1/1            → egress interface, SPACE-separated
         ethernet 1/1/1 10.1.1.1   → interface + gateway
         10.1.1.1 200              → gateway + administrative distance
+        interface null 0          → the route that discards
+
+    The last is Dell's form for a route that drops what it matches
+    (:data:`_DISCARD_NEXT_HOP_RE`), read as the tree's route out of
+    :data:`~netcanon.migration.canonical.intent.DISCARD_HOP`; up to
+    0.8.1 its ``0`` was taken for a distance and the route was out of
+    an interface called ``interface null``.
 
     A fixed ``(\\S+)`` capture would fail to match the space-separated
     interface form outright, silently dropping the route — hence the
@@ -1755,6 +1772,10 @@ def _split_nexthop(rest: str) -> tuple[str, str, int]:
     precedes it (so a bare numeric next-hop can never be eaten as a
     metric).
     """
+    null = _DISCARD_NEXT_HOP_RE.fullmatch(rest)
+    if null:
+        distance = null.group("distance")
+        return "", DISCARD_HOP, int(distance) if distance else 0
     tokens = rest.split()
     metric = 0
     if len(tokens) > 1 and tokens[-1].isdigit():

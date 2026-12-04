@@ -140,6 +140,7 @@ from ..._tier3_detection import (
 )
 from ..._time_zones import junos_zone, unread_zone_row
 from ...canonical.intent import (
+    DISCARD_HOP,
     CanonicalDHCPPool,
     CanonicalIntent,
     CanonicalInterface,
@@ -4597,17 +4598,21 @@ def _apply_rib_static_route(
 #: the tree has no form for, by the kind of row that counts it
 #: (Juniper, "static (Routing Options)"): ``next-table`` names "the
 #: next routing table to the destination", a table a canonical
-#: route cannot name; ``discard`` and ``reject`` "do not forward
-#: packets addressed to this destination", and ``receive`` sends them
-#: to the Routing Engine, none of which a route with no next hop says
-#: on another platform.  (A ``qualified-next-hop`` is read: it is a
-#: next hop at a preference of its own, :func:`_apply_static_route`.)
+#: route cannot name; ``reject`` drops what it matches and answers
+#: with an ICMP unreachable, which the tree's route that discards does
+#: not, and ``receive`` sends it to the Routing Engine.  ``discard``,
+#: which drops it and answers nothing, IS that route (a route out of
+#: :data:`~netcanon.migration.canonical.intent.DISCARD_HOP`), and is
+#: read by :func:`_apply_static_route`; up to 0.8.1 it was a row.  (A
+#: ``qualified-next-hop`` is read too: it is a next hop at a
+#: preference of its own.)
 _STATIC_ROUTE_KINDS_NOT_HELD: dict[str, str] = {
     "next-table": "next-table",
-    "discard": "no-next-hop",
     "reject": "no-next-hop",
     "receive": "no-next-hop",
 }
+#: The word of the route that discards (above).
+_DISCARD = "discard"
 
 #: The preference of a static route that states none (Juniper,
 #: "preference (Routing Options)": "Default: 5 (for static
@@ -4639,7 +4644,8 @@ def _apply_static_route(
     of a routing instance: *words* are what follows ``route``.
 
     ``<dest> next-hop <gw>`` and ``<dest> qualified-next-hop <gw>``
-    are read as a next hop; what a qualified next hop states of its
+    are read as a next hop, and ``<dest> discard`` as the tree's route
+    that discards; what a qualified next hop states of its
     own preference and metric, and the route's ``preference <n>``,
     are kept on *found* for :func:`_resolve_static_preferences`.  A
     route of a form the tree has no form for
@@ -4682,6 +4688,12 @@ def _apply_static_route(
                 gateway=gateway,
                 interface="",
                 vrf=vrf,
+            ))
+        return True
+    if form == _DISCARD and len(words) == 2:
+        if (dest, "", vrf) not in (found or _Found(intent)).routes:
+            intent.static_routes.append(CanonicalStaticRoute(
+                destination=dest, interface=DISCARD_HOP, vrf=vrf,
             ))
         return True
     kind = _STATIC_ROUTE_KINDS_NOT_HELD.get(form)
@@ -4845,9 +4857,9 @@ def _static_routes_not_held_rows(
     )
     if routes_not_held["no-next-hop"]:
         rows.append(
-            f"{head}: {len(routes_not_held['no-next-hop'])} discard, "
-            "reject or receive route(s): the tree has no form for a "
-            "route that forwards to no next hop; not translated"
+            f"{head}: {len(routes_not_held['no-next-hop'])} reject or "
+            "receive route(s): the tree's route that discards answers "
+            "nothing and goes to no Routing Engine; not translated"
         )
     if routes_not_held["qualified-next-hop"]:
         rows.append(

@@ -219,7 +219,12 @@ def _maximal_intent() -> CanonicalIntent:
             # metric / description / interface exercise the static-route
             # sub-field walk so the per-codec lossy/unsupported declarations
             # for the codecs that drop them are reachable (run3).
-            metric=200, description="primary uplink", interface="Ethernet2")],
+            metric=200, description="primary uplink", interface="Ethernet2"),
+            # A route that discards, beside a next hop of its destination:
+            # /routing/static-route/discard and .../beside-a-next-hop.
+            CanonicalStaticRoute(
+                destination="0.0.0.0/0", interface="Null0", vrf="TENANT",
+                metric=250)],
         anycast_gateway_mac="00:1c:73:00:dc:01",
         dhcp_servers=[CanonicalDHCPPool(
             network="10.0.0.0/24", start_ip="10.0.0.10", end_ip="10.0.0.99",

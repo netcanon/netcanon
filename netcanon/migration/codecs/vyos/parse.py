@@ -137,6 +137,7 @@ from ..._tier3_detection import (
 )
 from ..._time_zones import unread_zone_row, zone_name
 from ...canonical.intent import (
+    DISCARD_HOP,
     CanonicalIntent,
     CanonicalInterface,
     CanonicalIPv4Address,
@@ -1603,12 +1604,10 @@ _HOP_FRAMES: dict[str, tuple[str, ...]] = {
     "next-hop-interface": ("interface-route", "interface-route6"),
 }
 
-#: The next hop the tree gives a route that discards what it
-#: matches: the interface IOS-XE, NX-OS, EOS and IOS XR route to, as
-#: the AOS-S parser reads its own ``blackhole``.  Whether the source
-#: answered such traffic with an ICMP error is not in the tree, so a
-#: ``reject`` route, which does, is not read as one.
-_DISCARD_HOP = "Null0"
+#: ``blackhole`` is read as the tree's route that discards
+#: (:data:`~netcanon.migration.canonical.intent.DISCARD_HOP`), which
+#: answers nothing; a ``reject`` route, which answers with an ICMP
+#: error, is not read as one.
 
 #: The routes the tree has no form for, by kind, with what the row of
 #: each says: "Configure a reject route for the specified subnet",
@@ -1620,7 +1619,7 @@ _ROUTES_NOT_HELD: dict[str, str] = {
     "reject": (
         "reject route(s): a reject route discards with an ICMP error "
         "to the sender, which the tree's one discard (a route to "
-        f"{_DISCARD_HOP}) does not say"
+        f"{DISCARD_HOP}) does not say"
     ),
     "dhcp-interface": (
         "route(s) through the gateway DHCP gives an interface "
@@ -1714,7 +1713,8 @@ def _open_route(
     belongs under (:func:`_route_frame`): ``next-hop <address>`` is
     the route's gateway, ``interface <name>`` and
     ``next-hop-interface <name>`` its interface, ``blackhole`` the
-    discard (:data:`_DISCARD_HOP`).  Up to 0.7.7 only ``next-hop`` was
+    discard (:data:`~netcanon.migration.canonical.intent.DISCARD_HOP`).
+    Up to 0.7.7 only ``next-hop`` was
     read, and a route out an interface or to the discard was dropped
     with nothing said.  Returns the new scratch dict (so the caller
     can attach a ``distance`` metric, the interface a next hop names,
@@ -1727,7 +1727,7 @@ def _open_route(
         return None
     gateway, interface = "", ""
     if kind == "blackhole":
-        interface = _DISCARD_HOP
+        interface = DISCARD_HOP
     elif not arg:
         return None
     elif kind == "next-hop":

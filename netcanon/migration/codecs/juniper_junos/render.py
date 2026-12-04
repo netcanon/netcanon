@@ -1421,7 +1421,20 @@ def _static_route_lines(routes: list[CanonicalStaticRoute]) -> list[str]:
     none, where one of them states no distance (the tree's 0, which
     is Junos's own default), else the least.  A next hop at another
     distance is a ``qualified-next-hop <gw> preference <distance>``.
-    A route with no next hop is not written: Junos requires one.
+    A route out of an interface with no next hop is not written: Junos
+    requires one.
+
+    The route that discards (:attr:`CanonicalStaticRoute.discards`) is
+    ``<destination> discard``, which drops what it matches and sends no
+    ICMP unreachable (``reject`` sends one), under its distance as the
+    route's ``preference``.  Juniper documents ``discard`` and
+    ``next-hop`` as forms of a route, and no Juniper page we have read
+    says whether one route takes both (not established), so a route
+    that discards beside a next hop of its destination is not written,
+    under a comment line; its
+    validation path (``/routing/static-route/discard/beside-a-next-hop``)
+    is unsupported and the job says so.  Up to 0.8.1 no route that
+    discards was written.
     """
     primary: dict[tuple[str, str], int] = {}
     for route in routes:
@@ -1432,7 +1445,7 @@ def _static_route_lines(routes: list[CanonicalStaticRoute]) -> list[str]:
     lines: list[str] = []
     written: set[tuple[str, str]] = set()
     for route in routes:
-        if not route.gateway:
+        if not route.gateway and not route.discards:
             continue
         if ":" in route.destination:
             table = f"{route.vrf}.inet6.0" if route.vrf else "inet6.0"
@@ -1453,6 +1466,22 @@ def _static_route_lines(routes: list[CanonicalStaticRoute]) -> list[str]:
             head = f"set routing-options {static} route {route.destination}"
         key = (route.vrf, route.destination)
         metric = max(route.metric, 0)
+        if route.discards:
+            if key in primary:
+                lines.append("# review: " + review(
+                    f"static route {route.destination}"
+                    + (f" in VRF {route.vrf}" if route.vrf else "")
+                    + " discards beside a next hop of the same destination; "
+                    "Juniper documents discard and next-hop as forms of a "
+                    "route, and whether one route takes both is not "
+                    "established, so the route that discards is not written"
+                ))
+            elif key not in written:
+                written.add(key)
+                lines.append(f"{head} discard")
+                if metric:
+                    lines.append(f"{head} preference {metric}")
+            continue
         if metric == primary[key]:
             lines.append(f"{head} next-hop {route.gateway}")
         else:

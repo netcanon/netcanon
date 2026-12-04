@@ -225,9 +225,12 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
     ),
     (
         "The OpenConfig render writes no static route: each is dropped, "
-        "with its interface, metric and description.",
+        "with its interface, metric and description, a route that "
+        "discards included.",
         (
             "/routing/static-route/interface",
+            "/routing/static-route/discard",
+            "/routing/static-route/discard/beside-a-next-hop",
             "/routing/static-route/metric",
             "/routing/static-route/description",
         ),

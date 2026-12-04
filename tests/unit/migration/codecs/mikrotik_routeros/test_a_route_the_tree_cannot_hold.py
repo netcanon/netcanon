@@ -12,7 +12,11 @@ Up to 0.7.7 the ``/ip route`` parser read ``dst-address``,
 * a route held ``disabled=yes`` was written as a route in force;
 * a ``blackhole`` route, and RouterOS 6's ``type=blackhole``,
   ``unreachable`` and ``prohibit``, was a route with no next hop, or,
-  with a gateway, a route that forwards;
+  with a gateway, a route that forwards.  From 0.7.8 to 0.8.1 each was
+  left out with a row; a ``blackhole`` route with no gateway is now the
+  tree's route that discards, which each target writes in its own form
+  (``tests/unit/migration/test_a_route_that_discards.py``), and the
+  others are still left out;
 * ``192.0.2.9@main`` -- a gateway resolved in the main table, where one
   that names no table is resolved -- was a next hop of that spelling.
 
@@ -53,6 +57,9 @@ _KEPT = [
     "add dst-address=10.210.0.0/16 gateway=192.0.2.9 routing-table=main",
     'add comment="via blackhole box" dst-address=10.209.0.0/16 gateway=192.0.2.9',
     "add dst-address=10.211.0.0/16 gateway=192.0.2.9 disabled=no",
+    "add dst-address=10.206.0.0/16 blackhole",
+    "add blackhole=yes dst-address=10.213.0.0/16",
+    "add dst-address=10.214.0.0/16 type=blackhole",
 ]
 
 #: The same routes, as a config with none of the forms writes them.
@@ -62,18 +69,20 @@ _PLAIN = [
     "add dst-address=10.210.0.0/16 gateway=192.0.2.9",
     'add comment="via blackhole box" dst-address=10.209.0.0/16 gateway=192.0.2.9',
     "add dst-address=10.211.0.0/16 gateway=192.0.2.9",
+    "add dst-address=10.206.0.0/16 blackhole",
+    "add dst-address=10.213.0.0/16 blackhole",
+    "add dst-address=10.214.0.0/16 blackhole",
 ]
 
-#: Routes no output has: of another table, held disabled, discarding.
+#: Routes no output has: of another table, held disabled, discarding
+#: with an answer, or discarding beside a gateway.
 _LEFT_OUT = {
     "routing-table": "add dst-address=10.203.0.0/16 gateway=192.0.2.9@vrf1 routing-table=vrf1",
     "routing-table, @main": "add dst-address=10.204.0.0/16 gateway=192.0.2.9 routing-table=vrf1",
     "routing-mark": "add dst-address=10.212.0.0/16 gateway=192.0.2.9 routing-mark=to-isp2",
     "gateway in vrf2": "add dst-address=10.207.0.0/16 gateway=192.0.2.9@vrf2",
     "disabled": "add dst-address=10.205.0.0/16 gateway=192.0.2.9 disabled=yes",
-    "blackhole": "add dst-address=10.206.0.0/16 blackhole",
-    "blackhole=yes": "add blackhole=yes dst-address=10.213.0.0/16",
-    "type=blackhole": "add dst-address=10.214.0.0/16 type=blackhole",
+    "blackhole with a gateway": "add dst-address=10.217.0.0/16 gateway=192.0.2.9 blackhole",
     "type=unreachable": "add dst-address=10.215.0.0/16 type=unreachable",
     "type=prohibit": "add dst-address=10.216.0.0/16 type=prohibit",
 }
@@ -136,6 +145,14 @@ class TestTheTree:
         (route,) = _routes(_text([_KEPT[3]]))
         assert route.description == "via blackhole box"
 
+    def test_a_blackhole_route_is_the_route_that_discards(self) -> None:
+        routes = _routes(_text(_KEPT[5:]))
+        assert [(r.destination, r.gateway, r.interface, r.discards) for r in routes] == [
+            ("10.206.0.0/16", "", "Null0", True),
+            ("10.213.0.0/16", "", "Null0", True),
+            ("10.214.0.0/16", "", "Null0", True),
+        ]
+
     def test_a_list_of_gateways_is_a_route_a_gateway(self) -> None:
         """An ECMP list is a route for each gateway it names, once
         each and without ``@main`` -- what the tree says of ECMP, and
@@ -171,9 +188,9 @@ class TestTheRows:
             "disabled: ip route 10.205.0.0/16 (a route the source holds disabled, "
             "so it installs nothing; not translated)",
         ]
-        assert [row.split(":", 2)[1].split()[0] for row in others] == ["4", "5"]
+        assert [row.split(":", 2)[1].split()[0] for row in others] == ["4", "3"]
         assert "routing table other than main" in others[0]
-        assert "blackhole, unreachable or prohibit" in others[1]
+        assert "unreachable or prohibit route(s), or blackhole route(s) that name a gateway" in others[1]
 
     def test_a_route_that_is_in_force_has_no_row(self) -> None:
         assert self._rows(_KEPT) == []

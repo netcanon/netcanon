@@ -42,8 +42,13 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
   range expansion (`A2-A6,A8-A10,A12-A24`), `primary-vlan`
 - Static routes (incl. `ip default-gateway` form), with a next hop
   in the forms HPE's routing guide gives: an address, `vlan <id>`
-  (a route out `Vlan<id>` elsewhere) and `blackhole` (a route to
-  `Null0`), each with its `distance`.  `reject` discards with an ICMP
+  (a route out `Vlan<id>` elsewhere) and `blackhole` (the route that
+  discards: `Null0` on IOS-XE, NX-OS, EOS and IOS XR, `nullroute` on
+  AOS-CX, `set blackhole enable` on FortiOS, `interface null 0` on
+  OS10, `discard` on Junos), each with its `distance`.  As a target
+  this codec writes a route that discards `blackhole`; up to 0.8.1
+  such a route made the job `partial`, as a route out an interface
+  still does.  `reject` discards with an ICMP
   error the canonical tree cannot say, so it is not read; it is listed
   with every other route line the parser does not read.  A route out
   another interface (a routed port, a LAG, a tunnel) or in a VRF --

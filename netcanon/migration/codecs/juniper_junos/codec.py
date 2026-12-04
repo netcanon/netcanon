@@ -495,7 +495,20 @@ class JunosCodec(CodecBase):
                 reason=(
                     "Render emits ``next-hop <gateway>`` only; a gateway-less "
                     "/ interface-only (connected) static route is dropped "
-                    "(run3)."
+                    "(run3).  A route that discards is a path of its own "
+                    "(/routing/static-route/discard), written ``discard``."
+                ),
+            ),
+            UnsupportedPath(
+                path="/routing/static-route/discard/beside-a-next-hop",
+                reason=(
+                    "Juniper documents ``discard`` and ``next-hop`` as "
+                    "forms of a route (static (Routing Options)) and does "
+                    "not say whether one route takes both, so a route that "
+                    "discards beside a next hop of the same destination -- "
+                    "a floating discard under a gateway -- is left out "
+                    "under a ``# review:`` line and the next hops are "
+                    "written."
                 ),
             ),
             # ── Tier-1/2 surfaces this codec drops on render — declared so the

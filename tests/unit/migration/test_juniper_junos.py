@@ -2346,10 +2346,18 @@ class TestVRRPAnycastCapabilities:
             "set routing-instances RED routing-options static route "
             "10.10.0.0/16 next-hop 10.0.0.2" in out
         )
-        # discard / reject blackhole forms carry no next-hop and are not
-        # modelled (next-hop form only — mirrors the global table).
+        # ``discard`` is the tree's route that discards, in a routing
+        # instance as in the global table, and comes back as it was;
+        # ``reject`` answers with an ICMP error, and is not modelled.
         intent2 = codec.parse(
             "set routing-instances BLUE routing-options static route "
             "10.20.0.0/16 discard\n"
+            "set routing-instances BLUE routing-options static route "
+            "10.21.0.0/16 reject\n"
         )
-        assert not [r for r in intent2.static_routes if r.vrf == "BLUE"]
+        assert [(r.destination, r.interface, r.discards) for r in intent2.static_routes
+                if r.vrf == "BLUE"] == [("10.20.0.0/16", "Null0", True)]
+        assert (
+            "set routing-instances BLUE routing-options static route "
+            "10.20.0.0/16 discard"
+        ) in codec.render(intent2).splitlines()

@@ -2387,7 +2387,13 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int]] = {
     # And from (24, 0, 14, 1, 1, 5): a job whose target refuses a credential
     # (a password, an SNMPv3 key, a RADIUS secret) is `partial` for
     # that before a name is checked (-19).
-    "cisco_iosxr": (14, 0, 11, 1, 0, 0),
+    # And from (14, 0, 11, 1, 0, 0): a route to `Null0` is the route
+    # that discards, which Junos writes as `discard`, where it had been
+    # a route out an interface, unsupported there.  Onto Junos the job
+    # of the border router of the iBGP design, `partial` for that path
+    # alone, passes the validation report, and its loopbacks, which the
+    # Junos output has no name for, hold it (+1 a logical name dropped).
+    "cisco_iosxr": (14, 0, 11, 2, 0, 0),
     # And from (0, 0, 11, 0, 0, 0): a job whose target refuses a credential
     # (a password, an SNMPv3 key, a RADIUS secret) is `partial` for
     # that before a name is checked (-9).
@@ -2667,8 +2673,8 @@ class TestEveryCommittedCapture:
     def test_the_totals(self) -> None:
         """What the documents say moved, kept true by the table."""
         by_reason = [sum(row[i] for row in _MOVES.values()) for i in range(6)]
-        assert by_reason == [44, 0, 36, 1, 26, 15]
-        assert sum(by_reason) == 122
+        assert by_reason == [44, 0, 36, 2, 26, 15]
+        assert sum(by_reason) == 123
         assert sum(sum(row.values()) for row in _STANDS.values()) == 94
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))

@@ -42,6 +42,7 @@ from typing import Any, NamedTuple
 from ..._tier3_detection import left_out_rows, unread_menu_rows
 from ..._time_zones import unread_zone_row, zone_name
 from ...canonical.intent import (
+    DISCARD_HOP,
     CanonicalDHCPPool,
     CanonicalIntent,
     CanonicalInterface,
@@ -2492,8 +2493,12 @@ _MAIN_TABLE = "main"
 
 #: RouterOS 6's ``type=`` for a route that discards what it matches
 #: (``blackhole``, ``unreachable``, ``prohibit``); RouterOS 7 writes a
-#: ``blackhole`` flag instead.
+#: ``blackhole`` flag instead.  A ``blackhole`` route discards
+#: silently, and the two others answer with an ICMP error: only the
+#: first is the tree's route that discards (a route out of
+#: :data:`~netcanon.migration.canonical.intent.DISCARD_HOP`).
 _DISCARDING_TYPES = frozenset({"blackhole", "unreachable", "prohibit"})
+_SILENT = "blackhole"
 
 #: The sections of static routes: "To add or remove routes /ip(ipv6)
 #: route menus should be used", ``/ip route`` listing the IPv4 routes
@@ -2517,10 +2522,13 @@ class _RoutesLeftOut:
       the output such a route would carry traffic the source keeps
       apart (MikroTik warns that a gateway resolved in another VRF
       leaks traffic between them).  One row counts them.
-    * A route that discards (RouterOS 7's ``blackhole``, RouterOS 6's
-      ``type=blackhole|unreachable|prohibit``) -- the tree has no form
-      for one, and without its flag it is a route to nowhere, or, with
-      a gateway, a route that forwards.  One row counts them.
+    * A route that discards and answers with an ICMP error (RouterOS
+      6's ``type=unreachable|prohibit``), or one that discards and
+      names a gateway as well -- the tree's route that discards
+      answers nothing and has no gateway, and without its flag such a
+      route is a route to nowhere, or, with a gateway, a route that
+      forwards.  One row counts them.  A ``blackhole`` route with no
+      gateway is the tree's route that discards, and is translated.
     """
 
     def __init__(self, section: str) -> None:
@@ -2545,9 +2553,10 @@ class _RoutesLeftOut:
             )
         if self.discarding:
             rows.append(
-                f"{self.section}: {self.discarding} blackhole, unreachable or "
-                "prohibit route(s): the tree has no form for a route that "
-                "discards; not translated"
+                f"{self.section}: {self.discarding} unreachable or prohibit "
+                "route(s), or blackhole route(s) that name a gateway: the "
+                "tree's route that discards answers nothing and names no "
+                "gateway; not translated"
             )
         return rows
 
@@ -2588,34 +2597,44 @@ def _parse_ip_route(
         if table != _MAIN_TABLE:
             left_out.elsewhere += 1
             continue
-        if _discards(line, kv):
+        # RouterOS admin distance (``distance=<n>``, default 1).  Landed on
+        # CanonicalStaticRoute.metric so a floating static (e.g.
+        # ``distance=250``) round-trips instead of silently reparsing to 0.
+        distance_raw = kv.get("distance", "")
+        metric = int(distance_raw) if distance_raw.isdigit() else 0
+        comment = kv.get("comment", "")
+        discards = _discards(line, kv)
+        if discards == _SILENT and not kv.get("gateway"):
+            charge("routes", 1, dest)
+            intent.static_routes.append(CanonicalStaticRoute(
+                destination=dest, interface=DISCARD_HOP, metric=metric,
+                description=comment,
+            ))
+            continue
+        if discards:
             left_out.discarding += 1
             continue
         gateways = _gateways(kv.get("gateway", ""))
         if gateways is None:
             left_out.elsewhere += 1
             continue
-        # RouterOS admin distance (``distance=<n>``, default 1).  Landed on
-        # CanonicalStaticRoute.metric so a floating static (e.g.
-        # ``distance=250``) round-trips instead of silently reparsing to 0.
-        distance_raw = kv.get("distance", "")
-        metric = int(distance_raw) if distance_raw.isdigit() else 0
         charge("routes", len(gateways), dest)
-        comment = kv.get("comment", "")
         for gateway in gateways:
             intent.static_routes.append(_the_route(dest, gateway, metric, comment))
 
 
-def _discards(line: str, kv: dict[str, str]) -> bool:
-    """Whether the ``add`` line is a route that discards what it
-    matches: RouterOS 7's ``blackhole`` flag (a word of the line that is
-    no ``key=value``, or ``blackhole=yes``), or RouterOS 6's
-    ``type=blackhole|unreachable|prohibit``."""
-    if kv.get("type", "").lower() in _DISCARDING_TYPES:
-        return True
+def _discards(line: str, kv: dict[str, str]) -> str:
+    """How the ``add`` line discards what it matches, or ``""`` where
+    it does not: RouterOS 7's ``blackhole`` flag (a word of the line
+    that is no ``key=value``, or ``blackhole=yes``), or RouterOS 6's
+    ``type=blackhole|unreachable|prohibit``, by the word (``blackhole``
+    alone is silent: :data:`_SILENT`)."""
+    kind = kv.get("type", "").lower()
+    if kind in _DISCARDING_TYPES:
+        return kind
     if kv.get("blackhole", "").lower() in ("yes", "true"):
-        return True
-    return "blackhole" in _KV_RE.sub(" ", line).split()
+        return _SILENT
+    return _SILENT if "blackhole" in _KV_RE.sub(" ", line).split() else ""
 
 
 def _gateways(gateway_raw: str) -> list[str] | None:

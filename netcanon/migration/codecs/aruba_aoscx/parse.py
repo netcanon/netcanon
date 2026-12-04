@@ -104,6 +104,7 @@ from ..._tier3_detection import (
 )
 from ..._user_secrets import classify_hash
 from ...canonical.intent import (
+    DISCARD_HOP,
     CanonicalIntent,
     CanonicalInterface,
     CanonicalIPv4Address,
@@ -397,11 +398,16 @@ _ROUTE_TAIL_WORDS = {
 #: The words HPE documents where a route's next hop goes that are no
 #: next hop: ``nullroute`` ("packets are silently discarded and no ICMP
 #: error notification is sent to the sender") and ``reject`` (discarded,
-#: "and an ICMP error notification is sent to the sender").  The tree
-#: has no form for a route that discards; read as the route's
-#: interface, the word was written onto other vendors as a route out
-#: an interface called ``nullroute`` (up to 0.7.7).
-_ROUTES_THAT_DISCARD = frozenset({"nullroute", "reject"})
+#: "and an ICMP error notification is sent to the sender").  Read as
+#: the route's interface, the word was written onto other vendors as a
+#: route out an interface called ``nullroute`` (up to 0.7.7).
+#: ``nullroute`` is the tree's route that discards (a route out of
+#: :data:`~netcanon.migration.canonical.intent.DISCARD_HOP`), and the
+#: renderer writes it back (up to 0.8.1 it was left out with a row);
+#: ``reject`` answers, which that route does not, and is left out with
+#: a row.
+_SILENT_DISCARD = "nullroute"
+_REJECT = "reject"
 #: A line that begins as a route does, for the routes the two patterns
 #: above do not read (``ip route`` and ``ipv6 route``; ``ip
 #: route-map`` is no route).
@@ -430,8 +436,8 @@ _IPV6_WORD_RE = re.compile(r"(?<![0-9A-Fa-f:])[0-9A-Fa-f]*:[0-9A-Fa-f:]*")
 #: The rows of :func:`_routes_not_held_rows`, a kind each, as each ends.
 _ROUTES_NOT_HELD: dict[str, str] = {
     "discard": (
-        "route(s) that discard (nullroute, reject): the tree has no "
-        "form for a route that discards; not translated"
+        "route(s) that discard and answer with an ICMP error (reject): "
+        "the tree's route that discards answers nothing; not translated"
     ),
     "no_next_hop": (
         "route(s) that state no next hop (a keyword where the next hop "
@@ -1813,9 +1819,11 @@ def _parse_static_routes(
     written apart (``loopback 77``; :func:`_spaced_next_hop`).
 
     A word where the next hop goes is not always a next hop.  A route
-    of ``nullroute`` or ``reject`` (:data:`_ROUTES_THAT_DISCARD`) and
-    one whose next hop is a word of :data:`_ROUTE_TAIL_WORDS` (it
-    states none) are left out, as is a route line neither pattern
+    of ``nullroute`` is the tree's route that discards, out of
+    :data:`~netcanon.migration.canonical.intent.DISCARD_HOP`.  A route
+    of ``reject``, which answers with an ICMP error, and one whose next
+    hop is a word of :data:`_ROUTE_TAIL_WORDS` (it states none) are
+    left out, as is a route line neither pattern
     reads: each is counted on *not_held* under its kind, once for its
     destination and VRF (an unread line, once for its text)
     (:func:`_routes_not_held_rows`).  Up to 0.7.7 such a word was the
@@ -1840,7 +1848,7 @@ def _parse_static_routes(
                 gw_or_iface, gw2, rest, _IPV6_WORD_RE,
             )
             metric, vrf = _route_tail(rest)
-            kind = _not_a_next_hop(gw_or_iface)
+            kind = _not_a_next_hop(gw_or_iface, gw2)
             if kind:
                 not_held[kind].add(f"{dest} {vrf}")
                 continue
@@ -1855,7 +1863,7 @@ def _parse_static_routes(
                     ipaddress.IPv6Address(gw_or_iface)
                     gateway = gw_or_iface
                 except ipaddress.AddressValueError:
-                    iface = gw_or_iface
+                    iface = _next_hop_interface(gw_or_iface)
             routes.append(CanonicalStaticRoute(
                 destination=dest,  # already <prefix>/<len>
                 gateway=gateway,
@@ -1874,7 +1882,7 @@ def _parse_static_routes(
             gw_or_iface, gw2, rest, _IPV4_WORD_RE,
         )
         metric, vrf = _route_tail(rest)
-        kind = _not_a_next_hop(gw_or_iface)
+        kind = _not_a_next_hop(gw_or_iface, gw2)
         if kind:
             not_held[kind].add(f"{dest_ip}/{prefix} {vrf}")
             continue
@@ -1890,7 +1898,7 @@ def _parse_static_routes(
                 ipaddress.IPv4Address(gw_or_iface)
                 gateway = gw_or_iface
             except ipaddress.AddressValueError:
-                iface = gw_or_iface
+                iface = _next_hop_interface(gw_or_iface)
         routes.append(CanonicalStaticRoute(
             destination=f"{dest_ip}/{prefix}",
             gateway=gateway,
@@ -1901,14 +1909,28 @@ def _parse_static_routes(
     return routes
 
 
-def _not_a_next_hop(word: str) -> str:
+def _not_a_next_hop(word: str, then: str | None) -> str:
     """The kind of :data:`_ROUTES_NOT_HELD` of a route whose next hop
-    is *word*, or ``""`` where *word* is a next hop."""
-    if word.lower() in _ROUTES_THAT_DISCARD:
+    is *word*, followed by the address *then* (or none), or ``""``
+    where *word* is a next hop -- ``nullroute`` alone among them, the
+    route that discards (:func:`_next_hop_interface`).  ``nullroute``
+    with an address after it is in no form HPE documents, and states
+    no next hop the tree can hold."""
+    low = word.lower()
+    if low == _SILENT_DISCARD:
+        return "no_next_hop" if then else ""
+    if low == _REJECT:
         return "discard"
-    if word.lower() in _ROUTE_TAIL_WORDS:
+    if low in _ROUTE_TAIL_WORDS:
         return "no_next_hop"
     return ""
+
+
+def _next_hop_interface(word: str) -> str:
+    """The tree's interface for a next hop that is no address:
+    :data:`~netcanon.migration.canonical.intent.DISCARD_HOP` for
+    ``nullroute``, otherwise the name as read."""
+    return DISCARD_HOP if word.lower() == _SILENT_DISCARD else word
 
 
 def _routes_not_held_rows(not_held: dict[str, set[str]]) -> list[str]:

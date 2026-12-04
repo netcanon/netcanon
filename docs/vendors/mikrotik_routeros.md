@@ -382,10 +382,23 @@ can appear BEFORE `/interface vrrp` in the source.
   of another routing table (`routing-table=` on RouterOS 7,
   `routing-mark=` on 6), or one whose gateway is resolved in one
   (`192.0.2.9@vrf1`), is a VRF's route, and no VRF of a RouterOS
-  config is read; a `blackhole` route, and RouterOS 6's
-  `type=blackhole`, `unreachable` and `prohibit`, discards what it
-  matches, which the tree has no form for.  One row counts the routes
-  of each of the two.  A route held `disabled=yes` installs nothing,
+  config is read; an `unreachable` or `prohibit` route discards what
+  it matches and answers with an ICMP error, and a `blackhole` route
+  that names a gateway discards it on a route that also forwards,
+  neither of which the tree has a form for.  One row counts the
+  routes of each of the two.  A `blackhole` route that names no
+  gateway (RouterOS 7's bare word, RouterOS 6's `type=blackhole`) is
+  the tree's route that discards, and is written onto each target in
+  its own form at its distance (`Null0` on IOS-XE, NX-OS, EOS and IOS
+  XR, `blackhole` on AOS-S and VyOS, `nullroute` on AOS-CX, `set
+  blackhole enable` on FortiOS, `interface null 0` on OS10, `discard`
+  on Junos); as a target this codec writes one `add
+  dst-address=<destination> blackhole`, and `type=blackhole` where a
+  RouterOS 6 config is written back.  From 0.8.0 to 0.8.1 a
+  `blackhole` route was left out with a row, and a route to `Null0`
+  from another vendor was written `gateway=Null0`, a gateway no
+  RouterOS device has, in a job that said `completed`.  A route held
+  `disabled=yes` installs nothing,
   and is a `disabled: ip route <destination>` row (`ipv6 route` for
   one of `/ipv6 route`, which is read the same way).  ⚠️ Up to 0.7.7
   each was read as a route of the main table, in force: a VRF's route

@@ -46,7 +46,15 @@ mis-parse it into a plausible-looking wrong answer.
 - L2 switchport — access / trunk mode, access VLAN, trunk allowed-VLAN
   list, trunk **native** VLAN, `channel-group` membership
 - VLANs — ID, name, tagged / untagged port lists
-- Static routes — including per-VRF (`ip route vrf <name> …`)
+- Static routes — including per-VRF (`ip route vrf <name> …`).  A
+  route out of `interface null 0` (Dell's null interface) is the
+  route that discards, read and written in that form at its
+  distance, and onto each other target in its own form (`Null0` on
+  IOS-XE, NX-OS, EOS and IOS XR, `blackhole` on AOS-S, VyOS and
+  RouterOS, `nullroute` on AOS-CX, `set blackhole enable` on
+  FortiOS, `discard` on Junos).  ⚠️ Up to 0.8.1 a route to `Null0`
+  from another vendor was written `ip route <destination> Null0`, a
+  form no OS10 guide gives, in a job that said `completed`.
 - VRFs — name (`ip vrf <name>`)
 - The management plane, in its bare forms: `ip domain-name <name>`,
   `ip name-server <ip> [<ip> …]`, `ntp server <host>` and `logging

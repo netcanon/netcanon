@@ -290,6 +290,10 @@ def _walk_canonical(intent: CanonicalIntent) -> Iterable[str]:  # noqa: C901
                 yield "/vlans/vlan/ipv4/address/virtual-gateway-address"
             if addr.virtual_gateway_mac:
                 yield "/vlans/vlan/ipv4/address/virtual-gateway-mac"
+    forwarding = {
+        (route.vrf, route.destination)
+        for route in intent.static_routes if not route.discards
+    }
     for route in intent.static_routes:
         yield "/routing/static-route"
         # Next-hop gateway (audit e5b77d7, PR-2c walk-expansion).  Walk it
@@ -312,7 +316,21 @@ def _walk_canonical(intent: CanonicalIntent) -> Iterable[str]:  # noqa: C901
             yield "/routing/static-route/metric"
         if route.description:
             yield "/routing/static-route/description"
-        if route.interface:
+        # The route that discards is out of ``Null0`` by name only: a
+        # target writes its own form for it, or none, which is not the
+        # question of whether it writes a route out of an interface.
+        # Walked as one path, a target that writes ``blackhole`` but no
+        # route out of a routed port had to call both lossy, and the
+        # one it wrote was reported as a loss (AOS-S, up to 0.8.1).
+        # And one that discards beside a route of its destination that
+        # forwards (a floating discard under a next hop, the usual
+        # backstop) is a second question: a target that takes discard
+        # OR next hops for a destination (Junos) writes one of the two.
+        if route.discards:
+            yield "/routing/static-route/discard"
+            if (route.vrf, route.destination) in forwarding:
+                yield "/routing/static-route/discard/beside-a-next-hop"
+        elif route.interface:
             yield "/routing/static-route/interface"
     if intent.anycast_gateway_mac:
         yield "/anycast-gateway-mac"

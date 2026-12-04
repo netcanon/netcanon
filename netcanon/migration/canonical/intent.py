@@ -75,6 +75,7 @@ Schema extensions (wire-through in same commit as schema):
 
 from __future__ import annotations
 
+import re
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -443,13 +444,37 @@ class CanonicalVlan(BaseModel):
     ipv4_addresses: list[CanonicalIPv4Address] = Field(default_factory=list)
 
 
+#: The interface the tree names as the next hop of a route that
+#: discards what it matches, sending nothing back: the name IOS-XE,
+#: NX-OS, EOS and IOS XR give it.  Every other parser reads its own
+#: silent form into it (AOS-S and VyOS ``blackhole``, AOS-CX
+#: ``nullroute``, FortiOS ``set blackhole enable``, RouterOS
+#: ``blackhole``, OS10 ``interface null 0``, Junos ``discard``), and
+#: every renderer writes its own form for it
+#: (:attr:`CanonicalStaticRoute.discards`).  A form that answers with
+#: an ICMP error (``reject``, ``unreachable``, ``prohibit``) is not
+#: this route, and is left out with a row where it is read.
+DISCARD_HOP = "Null0"
+#: The spellings of :data:`DISCARD_HOP` a config may hold: any letter
+#: case, and a space before the number.
+_DISCARD_HOP_RE = re.compile(r"null[ \t]*0", re.IGNORECASE)
+
+
+def is_discard_hop(name: str) -> bool:
+    """Whether *name* is :data:`DISCARD_HOP`, in any of its spellings."""
+    return bool(_DISCARD_HOP_RE.fullmatch(name))
+
+
 class CanonicalStaticRoute(BaseModel):
     """A single static route entry (Tier 1 — auto-translatable routing primitive).
 
     Attributes:
         destination: CIDR notation: "10.0.0.0/24" or "0.0.0.0/0".
-        gateway: Next-hop IP; empty for connected/blackhole.
-        interface: Outgoing interface name (vendor-native).
+        gateway: Next-hop IP; empty for a route out of an interface
+            alone, the route that discards included.
+        interface: Outgoing interface name (vendor-native).  With no
+            gateway, :data:`DISCARD_HOP` is the route that discards
+            (:attr:`discards`), whatever the source's word for it.
         metric: Administrative distance / metric.
         description: Operator-supplied description (Cisco ``ip route
             ... name X``, Junos ``static route ... description X``).
@@ -474,6 +499,15 @@ class CanonicalStaticRoute(BaseModel):
     metric: int = 0
     description: str = ""
     vrf: str = ""
+
+    @property
+    def discards(self) -> bool:
+        """Whether this is the route that discards: out of
+        :data:`DISCARD_HOP`, in any of its spellings, with no gateway.
+        A renderer writes its target's silent form for it, never an
+        interface called ``Null0`` (written so onto AOS-CX, OS10,
+        FortiOS and RouterOS up to 0.8.1, none of which has one)."""
+        return not self.gateway and is_discard_hop(self.interface)
 
 
 # ---------------------------------------------------------------------------

@@ -186,15 +186,25 @@ firewall translation is your primary need, see
   is left out with a `disabled:` row, and one the tree cannot hold is
   left out with a row of the Tier-3 banner that counts them: a route
   of a VRF other than 0 (`set vrf <id>` on the route, or on the
-  interface its `set device` names), a blackhole (`set blackhole
-  enable`), a route to an address object or an Internet service
+  interface its `set device` names), a blackhole that names a gateway
+  or a device, a route to an address object or an Internet service
   (`set dstaddr`, `set internet-service`), one whose gateway is
   learned from DHCP or PPP (`set dynamic-gateway enable`), and an
-  SD-WAN route with neither a gateway nor a device.  ⚠️ Up to 0.7.7 a
-  route printed with no `set dst` and a route to an address object
-  were missing from every output with nothing said, a blackhole route
-  was a route with no next hop, and a disabled route or a route of
-  another VRF was written as a route in force in the global table.
+  SD-WAN route with neither a gateway nor a device.  A blackhole
+  route (`set blackhole enable`, no gateway and no device) is the
+  tree's route that discards, and is written onto each target in its
+  own form at its distance (`Null0` on IOS-XE, NX-OS, EOS and IOS
+  XR, `blackhole` on AOS-S, VyOS and RouterOS, `nullroute` on AOS-CX,
+  `interface null 0` on OS10, `discard` on Junos); as a target this
+  codec writes such a route `set blackhole enable` and its `set
+  distance`.  ⚠️ Up to 0.7.7 a route printed with no `set dst` and a
+  route to an address object were missing from every output with
+  nothing said, a blackhole route was a route with no next hop, and a
+  disabled route or a route of another VRF was written as a route in
+  force in the global table.  From 0.8.0 to 0.8.1 a blackhole route
+  was left out with a row, and a route to `Null0` from another vendor
+  was written `set device "Null0"`, a route out an interface FortiOS
+  does not have, in a job that said `completed`.
 - LAGs (`config system interface` with `set type aggregate` +
   member lists; a member with no `edit` of its own, as in a pasted
   fragment, is given a port record)

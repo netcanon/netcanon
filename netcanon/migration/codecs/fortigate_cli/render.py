@@ -1707,10 +1707,17 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         else:
             dst_ip, dst_prefix = _split_cidr(route.destination)
             out.append(f"        set dst {dst_ip} {_prefix_to_mask(dst_prefix)}")
-        if route.gateway:
-            out.append(f"        set gateway {route.gateway}")
-        if route.interface:
-            out.append(f'        set device "{_esc(route.interface)}"')
+        if route.discards:
+            # The route that discards: ``set blackhole enable``, with
+            # no device or gateway, as Fortinet's administration guide
+            # gives one.  Up to 0.8.1 it was ``set device "Null0"``,
+            # an interface a FortiGate does not have.
+            out.append("        set blackhole enable")
+        else:
+            if route.gateway:
+                out.append(f"        set gateway {route.gateway}")
+            if route.interface:
+                out.append(f'        set device "{_esc(route.interface)}"')
         if route.metric:
             # FortiOS admin distance (default 10); emit only when the
             # canonical metric is set so ordinary routes stay clean.

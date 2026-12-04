@@ -12,7 +12,8 @@ every route, the IPv6 ones included, as an ``add`` of ``/ip route``.
 Read here: a RouterOS ``/ipv6 route`` onto every public codec, the
 output read with the target's own parser; the forms ``/ipv6 route``
 shares with ``/ip route`` (a route of another table, a disabled route, a
-route that discards), left out and said alike; and an IPv6 route of
+blackhole route that names a gateway), left out and said alike, and a
+``blackhole`` route, the tree's route that discards, kept; and an IPv6 route of
 another vendor onto RouterOS, the output read as text by the section
 each ``add`` is in -- a reader of this module's own, not the parser.
 """
@@ -49,14 +50,15 @@ _HEAD = [
 _KEPT = [
     "add dst-address=2001:db8:10::/48 gateway=2001:db8:1::fe",
     'add comment="uplink" distance=5 dst-address=::/0 gateway=fe80::1%ether1',
+    "add blackhole distance=200 dst-address=2001:db8:60::/48",
 ]
 
 #: Routes of ``/ipv6 route`` no output has: of another table, held
-#: disabled, discarding.
+#: disabled, discarding beside a gateway.
 _LEFT_OUT = [
     "add dst-address=2001:db8:40::/48 gateway=2001:db8:1::fc routing-table=blue",
     "add disabled=yes dst-address=2001:db8:30::/48 gateway=2001:db8:1::fd",
-    "add blackhole dst-address=2001:db8:50::/48",
+    "add blackhole dst-address=2001:db8:50::/48 gateway=2001:db8:1::fb",
 ]
 
 
@@ -83,6 +85,7 @@ class TestTheParser:
             ("10.10.0.0/16", "192.0.2.254", "", 0, ""),
             ("2001:db8:10::/48", "2001:db8:1::fe", "", 0, ""),
             ("::/0", "fe80::1", "ether1", 5, "uplink"),
+            ("2001:db8:60::/48", "", "Null0", 200, ""),
         ]
 
     def test_what_is_left_out_is_said_as_in_ip_route(self) -> None:
@@ -96,7 +99,9 @@ class TestTheParser:
         others = [row for row in rows if not is_left_out_row(row)]
         assert [row.split(":", 1)[0] for row in others] == ["/ipv6 route", "/ipv6 route"]
         assert "1 route(s) in a routing table other than main" in others[0]
-        assert "1 blackhole, unreachable or prohibit" in others[1]
+        assert "1 unreachable or prohibit route(s), or blackhole route(s) that name a gateway" in (
+            others[1]
+        )
 
     def test_each_section_counts_its_own(self) -> None:
         text = "\n".join([
@@ -126,7 +131,7 @@ class TestOntoEveryTarget:
             assert job.status != MigrationJobStatus.completed
             assert not back
         else:
-            assert {"2001:db8:10::/48", "::/0"} <= back, target
+            assert {"2001:db8:10::/48", "::/0", "2001:db8:60::/48"} <= back, target
 
     @pytest.mark.parametrize("target", PUBLIC)
     def test_a_route_left_out_reaches_no_output_and_is_said(self, target: str) -> None:

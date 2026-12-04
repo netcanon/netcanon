@@ -237,7 +237,7 @@ CONFIG = (
     "interface vlan 10\n"
     "    ip address 198.51.100.1/24\n"
     "ip route 0.0.0.0/0 198.51.100.254\n"
-    "ip route 10.9.0.0/16 nullroute\n"
+    "ip route 10.9.0.0/16 reject\n"
     "ip dns server-address 192.0.2.53\n"  # 40
     "ip prefix-list PL seq 10 permit 10.0.0.0/8\n"
     "router bgp 65000\n"
@@ -288,10 +288,12 @@ CONFIG_ROWS = [
     MANY_UNKNOWN.format(count=2, first=56),
 ]
 
-#: The row the parser makes for CONFIG's route that discards.
+#: The row the parser makes for CONFIG's route that discards and
+#: answers (``reject``).
 DISCARD_ROW = (
-    "ip route: 1 route(s) that discard (nullroute, reject): the tree has no "
-    "form for a route that discards; not translated"
+    "ip route: 1 route(s) that discard and answer with an ICMP error "
+    "(reject): the tree's route that discards answers nothing; not "
+    "translated"
 )
 
 #: Every row the committed AOS-CX inputs give, together: typed by hand.

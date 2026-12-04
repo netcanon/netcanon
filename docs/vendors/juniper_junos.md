@@ -585,7 +585,8 @@ EVPN-Type-5 and MPLS L3VPN snapshots).
   said.**  A route whose next hop is looked up in another table
   (`next-table <table>`, "the next routing table to the
   destination", Juniper, "static (Routing Options)"), a route
-  that forwards to no next hop (`discard`, `reject`, `receive`),
+  that answers with an ICMP error or goes to the Routing Engine
+  (`reject`, `receive`),
   a next hop at a preference the tree does not hold (0, or 255
   and above) and a `qualified-next-hop` with a `metric` of its
   own at the preference of another next hop of the route are not
@@ -596,6 +597,24 @@ EVPN-Type-5 and MPLS L3VPN snapshots).
   or `inet6.0` (the instance's own two, in a routing instance) is
   left out as well, and one row counts them.  ⚠️ Up to 0.7.7 they
   were left out and nothing said so.
+- **A route of `discard` is the route that discards.**  It drops
+  what it matches and answers nothing, and it is written onto each
+  target in its own form at its `preference` (`Null0` on IOS-XE,
+  NX-OS, EOS and IOS XR, `blackhole` on AOS-S, VyOS and RouterOS,
+  `nullroute` on AOS-CX, `set blackhole enable` on FortiOS,
+  `interface null 0` on OS10).  As a target this codec writes one
+  `discard` and its `preference`.  Juniper documents `discard` and
+  `next-hop` as forms of a route and does not say one route takes
+  both, so a route that discards beside a next hop of the same
+  destination (a floating discard, which IOS-XE writes as a second
+  `ip route` to `Null0` at a higher distance) is left out under a
+  `# review:` line, its next hops written, and the job is `partial`
+  (`/routing/static-route/discard/beside-a-next-hop`).  Write it on
+  the device by hand.  ⚠️ From 0.8.0 to 0.8.1 a
+  `discard` route was left out with a row; before 0.8.0 it was left
+  out and nothing said so; and a route to `Null0` from another
+  vendor was left out of the output as a route out of an interface,
+  which this codec does not write.
 - **Units.**  A tagged unit (`set interfaces ge-0/0/1 unit 54
   vlan-id 54`) is an interface of its own here, `ge-0/0/1.54`.
   Between two Junos configs it keeps its name, and follows a

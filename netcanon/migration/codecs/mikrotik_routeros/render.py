@@ -183,7 +183,11 @@ def _ros_major(version: str) -> int | None:
 def _route_gateway(route: Any) -> str:
     """The ``gateway=`` value of one route: ``<ip>%<iface>`` where both
     are set (the next hop pinned to an egress interface), else the one
-    that is."""
+    that is -- and none for the route that discards, which is written
+    ``blackhole`` (up to 0.8.1, ``gateway=Null0``: an interface
+    RouterOS does not have)."""
+    if route.discards:
+        return ""
     if route.gateway and route.interface:
         return f"{route.gateway}%{route.interface}"
     return route.gateway or route.interface or ""
@@ -902,10 +906,17 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     # Every route was an ``add`` of ``/ip route``, IPv6 ones included.
     # An ECMP route is a line a gateway, but for RouterOS 6, which is
     # written one list (:func:`_route_lines`).
-    one_list = (
+    #
+    # The route that discards is RouterOS 7's ``blackhole`` word
+    # (``/ip route add dst-address=... blackhole``) and RouterOS 6's
+    # ``type=blackhole``; ``unreachable`` and ``prohibit`` answer with
+    # an ICMP error, which that route does not (MikroTik, IP Routing,
+    # above, names the three types and the two ways to discard).
+    ros6 = (
         tree.source_vendor == "mikrotik_routeros"
         and _ros_major(tree.source_version) == 6
     )
+    one_list = ros6
     for head, routes in (
         ("/ip route", [r for r in tree.static_routes if ":" not in (r.destination or "")]),
         ("/ipv6 route", [r for r in tree.static_routes if ":" in (r.destination or "")]),
@@ -933,6 +944,8 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             # one: an interface named with a space is part of it.
             if gateways:
                 parts.append(f"gateway={_quote_if_needed(','.join(gateways))}")
+            if route.discards:
+                parts.append("type=blackhole" if ros6 else "blackhole")
             if route.metric:
                 # RouterOS admin distance (default 1); emit only when the
                 # canonical metric is set so ordinary routes stay clean.

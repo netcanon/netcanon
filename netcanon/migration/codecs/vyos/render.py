@@ -56,7 +56,7 @@ from ..._user_secrets import (
     holds_no_secret,
     is_migratable,
 )
-from ...canonical.intent import CanonicalIntent
+from ...canonical.intent import CanonicalIntent, is_discard_hop
 from .._helpers import (
     no_trap_community_said,
     one_mtu_written,
@@ -462,11 +462,6 @@ def _render_ntp(servers: list) -> list[str]:
     return out
 
 
-#: A next hop that discards the traffic, as the tree names it: IOS-XE,
-#: NX-OS, EOS and IOS XR route to the interface ``Null0``.
-_DISCARD_HOP_RE = re.compile(r"^null[ \t]*0$", re.IGNORECASE)
-
-
 def _is_address(value: str) -> bool:
     try:
         ipaddress.ip_address(value)
@@ -500,9 +495,9 @@ def _route_hop(route, pad: str) -> list[str]:
     inner = [f"{pad}    distance {route.metric}"] if route.metric else []
     if hop:
         head = f"next-hop {hop}"
-        if via and not _DISCARD_HOP_RE.match(via):
+        if via and not is_discard_hop(via):
             inner.append(f"{pad}    interface {via}")
-    elif _DISCARD_HOP_RE.match(via):
+    elif is_discard_hop(via):
         head = "blackhole"
     else:
         head = f"interface {via}"

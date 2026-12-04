@@ -474,13 +474,16 @@ per_field_expectation:
     references: [junos-nxos-surface]
 
   "static_routes[].interface":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side absence, and declared: the Junos matrix marks
-      `/routing/static-route/interface` unsupported and the parser hard-codes
-      `interface=""`, so an interface-only (connected) static route is never
-      carried (0 of 11 cells).  The gap is on the Junos PARSE side, not in the
-      NX-OS target.
+      The Junos parser fills a route's interface for one route only: a
+      `discard` route is the tree's route that discards, out of `Null0`, and
+      NX-OS writes it `ip route <dest> Null0`; preserved on the 2 cells that
+      carry one.  Every other route is read with `interface=""`, and the Junos
+      matrix marks `/routing/static-route/interface` unsupported, so an
+      interface-only (connected) static route is never carried -- a gap on the
+      Junos PARSE side, not in the NX-OS target.  Up to 0.8.1 a `discard`
+      route was left out with a row (0 of 11 cells carried an interface).
     references: [junos-nxos-surface]
 
   "static_routes[].description":

@@ -12,7 +12,12 @@ else, so:
 * a route to an address object (``set dstaddr``) was no route either,
   with nothing said;
 * a ``blackhole`` route was a route with no next hop on every target
-  (``ip route <prefix> distance 254`` onto AOS-CX);
+  (``ip route <prefix> distance 254`` onto AOS-CX).  From 0.7.8 to
+  0.8.1 it was left out with a row; it is now the tree's route that
+  discards, which each target writes in its own form
+  (``tests/unit/migration/test_a_route_that_discards.py``), and only a
+  ``blackhole`` route that names a gateway or a device as well is left
+  out;
 * a route held ``set status disable`` was written as a route in force;
 * a route of a VRF other than 0 (``set vrf <id>``) was a route of the
   global table of the output, carrying traffic the source keeps apart;
@@ -73,6 +78,7 @@ _KEPT = [
     _edit(6, "status enable", "dst 10.212.0.0 255.255.0.0", "gateway 192.0.2.9",
           "distance 10", 'device "port1"', "blackhole disable", "dynamic-gateway disable",
           "dstaddr ''", "internet-service 0", "vrf 0"),
+    _edit(7, "dst 10.206.0.0 255.255.0.0", "blackhole enable", "distance 254", "vrf 0"),
 ]
 
 #: The same routes, as a config with none of the forms writes them.
@@ -85,6 +91,7 @@ _PLAIN = [
     _edit(5, "dst 10.211.0.0 255.255.0.0", "gateway 192.0.2.9", 'device "port1"'),
     _edit(6, "dst 10.212.0.0 255.255.0.0", "gateway 192.0.2.9", "distance 10",
           'device "port1"'),
+    _edit(7, "dst 10.206.0.0 255.255.0.0", "blackhole enable", "distance 254"),
 ]
 
 #: Routes no output has, by the row that counts them.
@@ -93,8 +100,8 @@ _LEFT_OUT = {
                       "gateway 192.0.2.9", 'device "port1"'),
     "vrf": _edit(21, "dst 10.203.0.0 255.255.0.0", "gateway 192.0.2.9",
                  'device "port1"', "vrf 5"),
-    "blackhole": _edit(22, "dst 10.206.0.0 255.255.0.0", "blackhole enable",
-                       "distance 254", "vrf 0"),
+    "blackhole with a gateway": _edit(22, "dst 10.215.0.0 255.255.0.0", "blackhole enable",
+                                      "gateway 192.0.2.9", 'device "port1"'),
     "blackhole to an object": _edit(23, 'dstaddr "bogons"', "blackhole enable", "vrf 0"),
     "dstaddr": _edit(24, 'dstaddr "branch-nets"', "gateway 192.0.2.9", 'device "port1"'),
     "internet-service": _edit(25, "internet-service 327682", "gateway 192.0.2.9",
@@ -107,10 +114,12 @@ _LEFT_OUT = {
 
 #: IPv6: kept, as the plain config writes it, and left out.
 _KEPT6 = [_edit(1, "gateway 2001:db8::9", 'device "port1"'),
-          _edit(2, "dst 2001:db8:8::/48", "gateway ::", 'device "port1"')]
+          _edit(2, "dst 2001:db8:8::/48", "gateway ::", 'device "port1"'),
+          _edit(3, "dst 2001:db8:6::/48", "blackhole enable")]
 _PLAIN6 = [_edit(1, "dst ::/0", "gateway 2001:db8::9", 'device "port1"'),
-           _edit(2, "dst 2001:db8:8::/48", 'device "port1"')]
-_LEFT_OUT6 = [_edit(3, "dst 2001:db8:6::/48", "blackhole enable")]
+           _edit(2, "dst 2001:db8:8::/48", 'device "port1"'),
+           _edit(3, "dst 2001:db8:6::/48", "blackhole enable")]
+_LEFT_OUT6 = [_edit(4, "dst 2001:db8:7::/48", "blackhole enable", 'device "port1"')]
 
 
 def _text(routes: list[list[str]], routes6: list[list[str]] = ()) -> str:
@@ -182,8 +191,15 @@ class TestTheTree:
     def test_each_form_makes_no_route(self, form: str) -> None:
         assert _routes(_text([_LEFT_OUT[form]])) == []
 
-    def test_an_ipv6_blackhole_makes_no_route(self) -> None:
+    def test_an_ipv6_blackhole_that_names_a_device_makes_no_route(self) -> None:
         assert _routes(_text([], _LEFT_OUT6)) == []
+
+    def test_a_blackhole_route_is_the_route_that_discards(self) -> None:
+        routes = _routes(_text([_KEPT[6]], [_KEPT6[2]]))
+        assert [(r.destination, r.gateway, r.interface, r.metric, r.discards) for r in routes] == [
+            ("10.206.0.0/16", "", "Null0", 254, True),
+            ("2001:db8:6::/48", "", "Null0", 0, True),
+        ]
 
     def test_a_comment_is_not_a_flag(self) -> None:
         (route,) = _routes(_text([_KEPT[3]]))
@@ -202,13 +218,16 @@ class TestTheRows:
             "disabled: config router static edit 20 (a route the source holds disabled, "
             "so it installs nothing; not translated)",
         ]
+        # The blackhole route to an address object is counted with the
+        # routes to an address object: its destination is what the tree
+        # cannot hold.
         assert [(row.split(":", 1)[0], row.split(":", 2)[1].split()[0]) for row in others] == [
-            ("router static", "1"), ("router static", "2"), ("router static", "2"),
+            ("router static", "1"), ("router static", "1"), ("router static", "3"),
             ("router static", "1"), ("router static", "1"), ("router static", "1"),
             ("router static6", "1"),
         ]
         assert "VRF other than 0" in others[0]
-        assert "blackhole route(s)" in others[1]
+        assert "blackhole route(s)" in others[1] and "name a gateway or a device" in others[1]
         assert "address object" in others[2]
         assert "DHCP or PPP" in others[3]
         assert "neither a gateway nor a device" in others[4]

@@ -75,7 +75,7 @@ from ..._radius_secrets import (
 )
 from ..._said import review, review_line
 from ..._usm_keys import protocols_lacked, unstated_cipher, user_usm_is_migratable, user_usm_kind
-from ...canonical.intent import CanonicalIntent
+from ...canonical.intent import CanonicalIntent, is_discard_hop
 from ...canonical.transforms import (
     _natural_port_sort_key,
     synthesize_svis_from_vlan_l3,
@@ -1469,11 +1469,6 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     return "\n".join(lines) + "\n"
 
 
-#: A next hop that discards the traffic, as the tree names it: IOS-XE,
-#: NX-OS, EOS and IOS XR route to the interface ``Null0``.
-_DISCARD_HOP_RE = re.compile(r"^null[ \t]*0$", re.IGNORECASE)
-
-
 def _is_address(value: str) -> bool:
     try:
         ipaddress.ip_address(value)
@@ -1531,7 +1526,7 @@ def _route_line(route: Any, not_a_vlan: frozenset[str] = frozenset()) -> str:
         if dest == "default":
             dest = "0.0.0.0/0"
         return f"{keyword} route {dest} {hop}{dist}"
-    if _DISCARD_HOP_RE.match(via):
+    if is_discard_hop(via):
         return f"{keyword} route {dest} blackhole{dist}"
     vlan_id = vlan_id_of_name(via, not_a_vlan)
     if vlan_id is not None:

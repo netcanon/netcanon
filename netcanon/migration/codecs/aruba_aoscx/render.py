@@ -606,8 +606,16 @@ def _render_static_route(route) -> str:
     ends ``vrf <name>``, as the switch prints it.  Where a route has
     both, the VRF is written last; no printout of the two together has
     been seen, so the order is not established.
+
+    The route that discards (:attr:`CanonicalStaticRoute.discards`) is
+    ``nullroute``, which HPE documents as discarding silently, with no
+    ICMP error sent; up to 0.8.1 it was written as a route out of an
+    interface called ``Null0``, which AOS-CX does not have.
     """
-    nexthop = route.gateway or route.interface
+    if route.discards:
+        nexthop = "nullroute"
+    else:
+        nexthop = route.gateway or route.interface
     # Two-token next-hop ``<iface> <gateway>``: emit BOTH, interface first, per
     # the ``ip route <dest> <iface> <gateway>`` grammar — else a route carrying
     # both fields drops the interface (HEAD-review L1-9 render half).
