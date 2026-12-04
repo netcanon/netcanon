@@ -214,7 +214,13 @@ per_field_expectation:
       addition, not a loss: a VLAN the render links to no VLAN interface of
       the source is written as a `<parent>_vlan<id>` device, which the
       OPNsense parser reads back as an interface record of its own
-      (`ianaift:l3ipvlan`). No source record is lost.
+      (`ianaift:l3ipvlan`). The one loss is on purpose: a sub-interface of
+      two 802.1Q tags (`encapsulation dot1Q <outer> second-dot1q <inner>`;
+      the whole interface list of one committed input, 6 records) is left
+      out under a review comment in `<interfaces>`, said in the job's
+      warnings, which hold the job `partial`. Written as a VLAN device of
+      its outer tag alone, as it was up to 0.8.1, it would take that VLAN's
+      single-tagged frames.
     references: [opnsense-interfaces, cisco-iface-cmd-ref]
 
   interfaces[].description:

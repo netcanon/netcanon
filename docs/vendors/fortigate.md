@@ -159,8 +159,14 @@ firewall translation is your primary need, see
   assignment"): where the output has one twice on a parent, the
   second block is under a `# review:` line that names the first.  A
   sub-interface of two tags (IOS-XE `second-dot1q`, EOS `inner`,
-  Junos `vlan-tags`) is written with its outer tag, and the job is
-  `partial`, the validation report listing the inner tag.
+  Junos `vlan-tags`) is left out under a `# interface <name> (inner
+  tag <n>) -- review:` line in `config system interface`, which holds
+  the job `partial`.  FortiOS has a form for it on some models -- a
+  VLAN interface on a VLAN interface, which Fortinet's "QinQ 802.1Q in
+  802.1Q" documents for FortiGate VM, and 802.1ad otherwise, whose
+  outer tag is another EtherType -- and this codec writes neither.
+  ⚠️ Up to 0.8.1 it was written as a VLAN interface of its outer tag
+  alone, which takes that VLAN's single-tagged frames.
   ⚠️ Up to 0.7.7 the tag was the number in its name (`set vlanid
   100` for a unit tagged 200).
 - **A VLAN's alias is its label.**  FortiOS names a VLAN after its
@@ -596,7 +602,8 @@ was a statement in no block.
   a VLAN interface whose `set vlanid` is no VLAN id (0, 4095), which
   up to 0.7.7 made no VLAN and kept the interface with no tag.  A
   source's sub-interface of two tags (IOS-XE `second-dot1q`, EOS
-  `inner`, Junos `vlan-tags`) has no form here, and is `partial`.
+  `inner`, Junos `vlan-tags`) has no form in this codec's output: it
+  is left out under a `# review:` line, and the job is `partial`.
 - **Names no other vendor has** — a hardware switch (`internal`,
   `lan`) and the SSL-VPN pseudo-interface (`ssl.root`) have no form
   on another vendor and are dropped, with whatever address they

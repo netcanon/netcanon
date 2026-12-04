@@ -14,17 +14,20 @@ one ``vif`` written as often as there were units -- six times, on a
 committed IOS-XE input -- which VyOS's loader refuses.
 
 Up to 0.8.1 VyOS wrote each such unit as ``vif <outer>``, and AOS-CX,
-NX-OS, FortiOS and OPNsense still write one under its outer tag.  Each
-of those jobs is ``partial``, because the validation report lists the
-inner tag as a field the target drops, but "dropped" does not say that
-the unit was written for another VLAN's frames.  AOS-S leaves such a
-unit out and says it in a comment line, and VyOS now does the same.
+NX-OS, FortiOS and OPNsense wrote one under its outer tag.  Each of
+those jobs was ``partial``, because the validation report lists the
+inner tag as a field the target drops, but "dropped" did not say that
+the unit was written for another VLAN's frames.  AOS-S left such a
+unit out and said it in a comment line, and the other five now do the
+same (VyOS by its own line, the four by
+``codecs._helpers.two_tags_left_out``).
 
 Read here, from the OUTPUT read back with each target's own parser and
 found by the unit's address: what every public codec does with one
 Q-in-Q unit, from each source grammar that states one, compared for
-equality with a table typed here; every committed input onto VyOS; and
-the VyOS check with the old renderer put back, which has to fail.
+equality with a table typed here; every committed input onto each
+target that leaves it out with the shared line or VyOS's; and each
+check with the old renderer put back, which has to fail.
 """
 
 from __future__ import annotations
@@ -33,6 +36,10 @@ import functools
 
 import pytest
 
+from netcanon.migration.codecs.aruba_aoscx import render as aoscx_render
+from netcanon.migration.codecs.cisco_nxos import render as nxos_render
+from netcanon.migration.codecs.fortigate_cli import render as fortios_render
+from netcanon.migration.codecs.opnsense import render as opnsense_render
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.migration.codecs.vyos import render as vyos_render
 from netcanon.models.migration import MigrationJob, MigrationJobStatus
@@ -110,10 +117,10 @@ _ONE_TAG = "198.51.100.1"
 #: What each public codec, as a target, writes for the unit of two
 #: tags, typed here from the outputs read back.
 _KEEPS_BOTH = {"arista_eos", "cisco_iosxe_cli", "cisco_iosxr", "juniper_junos", "mikrotik_routeros"}
-_LEAVES_IT_OUT = {"aruba_aoss", "vyos"}
-#: Open, and in the CHANGELOG's known limitations: the unit under its
-#: outer tag alone, in a job that is ``partial`` for the inner tag.
-_STILL_OUTER_ALONE = {"aruba_aoscx", "cisco_nxos", "fortigate_cli", "opnsense"}
+#: The targets that leave it out with the shared line, which up to
+#: 0.8.1 wrote it under its outer tag alone; and VyOS, and AOS-S.
+_SHARED_LINE = {"aruba_aoscx", "cisco_nxos", "fortigate_cli", "opnsense"}
+_LEAVES_IT_OUT = {"aruba_aoss", "vyos", *_SHARED_LINE}
 #: Their parsers read no tag back on any unit, of one tag or two, so
 #: the output says nothing here either way.
 _NO_TAG_READ_BACK = {"cisco_iosxe", "dell_os10"}
@@ -153,13 +160,12 @@ def _what_it_does(source: str, target: str) -> str:
 def _table() -> dict[str, str]:
     table = dict.fromkeys(_KEEPS_BOTH, "both")
     table.update(dict.fromkeys(_LEAVES_IT_OUT, "left out"))
-    table.update(dict.fromkeys(_STILL_OUTER_ALONE, "outer alone"))
     table.update(dict.fromkeys(_NO_TAG_READ_BACK, "no tag read back"))
     return table
 
 
 def test_the_table_covers_every_public_codec_once() -> None:
-    sets = [_KEEPS_BOTH, _LEAVES_IT_OUT, _STILL_OUTER_ALONE, _NO_TAG_READ_BACK]
+    sets = [_KEEPS_BOTH, _LEAVES_IT_OUT, _NO_TAG_READ_BACK]
     assert sum(len(s) for s in sets) == len(set().union(*sets))
     assert set().union(*sets) == set(PUBLIC)
 
@@ -182,17 +188,93 @@ def test_each_target_does_what_the_table_says(source: str) -> None:
 
 
 @pytest.mark.parametrize("source", sorted(_SOURCES))
-@pytest.mark.parametrize("target", sorted(_LEAVES_IT_OUT | _STILL_OUTER_ALONE))
+@pytest.mark.parametrize("target", sorted(_LEAVES_IT_OUT))
 def test_a_job_that_does_not_keep_both_is_not_completed(source: str, target: str) -> None:
     assert _job(source, target, _SOURCES[source]).status != MigrationJobStatus.completed
 
 
 @pytest.mark.parametrize("source", sorted(_SOURCES))
-def test_the_unit_of_one_tag_is_still_written(source: str) -> None:
+@pytest.mark.parametrize("target", sorted(_SHARED_LINE | {"vyos"}))
+def test_the_unit_of_one_tag_is_still_written(source: str, target: str) -> None:
     """Only the unit of two tags is left out: its neighbour of one tag
     is in the output, with its tag."""
-    rendered = _job(source, "vyos", _SOURCES[source]).rendered or ""
-    assert _at("vyos", rendered, _ONE_TAG) == [(30, None)]
+    rendered = _job(source, target, _SOURCES[source]).rendered or ""
+    assert _at(target, rendered, _ONE_TAG) == [(30, None)]
+
+
+#: Each renderer that writes the shared line, by the module it is
+#: looked up in, to put the old renderer back.
+_RENDERERS = {
+    "aruba_aoscx": aoscx_render,
+    "cisco_nxos": nxos_render,
+    "fortigate_cli": fortios_render,
+    "opnsense": opnsense_render,
+}
+
+
+def _every_committed_input(target: str) -> None:
+    """Every unit of two tags a committed input holds is left out of
+    *target*'s output, by its address, and said by its inner tag; and
+    the check reads some."""
+    seen = 0
+    for codec, name, path in CAPTURES:
+        text = path.read_text(encoding="utf-8", errors="replace")
+        two_tags = [
+            i for i in get_codec(codec).parse(text).interfaces
+            if i.dot1q_vlan is not None and i.dot1q_inner_vlan is not None
+        ]
+        if not two_tags:
+            continue
+        job = run_plan_with_checked_names(get_codec(codec), get_codec(target), text, {})
+        assert job.status != MigrationJobStatus.completed, name
+        back = get_codec(target).parse(job.rendered or "")
+        written = {a.ip for i in back.interfaces for a in i.ipv4_addresses}
+        for unit in two_tags:
+            seen += 1
+            assert not {a.ip for a in unit.ipv4_addresses} & written, name
+            assert any(f"(inner tag {unit.dot1q_inner_vlan})" in w for w in job.warnings), name
+    assert seen > 0
+
+
+def test_each_renderer_of_the_shared_line_is_named() -> None:
+    assert set(_RENDERERS) == _SHARED_LINE
+
+
+class TestTheSharedLine:
+    """AOS-CX, NX-OS, FortiOS and OPNsense leave the unit out with
+    ``interface <name> (inner tag <n>) -- review: ...``, said once."""
+
+    @pytest.mark.parametrize("source", sorted(_SOURCES))
+    @pytest.mark.parametrize("target", sorted(_SHARED_LINE))
+    def test_it_is_said_once_and_written(self, source: str, target: str) -> None:
+        job = _job(source, target, _SOURCES[source])
+        said = [w for w in job.warnings if "(inner tag 15)" in w]
+        assert len(said) == 1, job.warnings
+        assert "two 802.1Q tags here (2234, then 15)" in said[0]
+        written = [
+            line for line in (job.rendered or "").splitlines()
+            if "(inner tag 15)" in line and "review:" in line
+        ]
+        assert len(written) == 1, target
+
+    @pytest.mark.parametrize("target", sorted(_SHARED_LINE))
+    def test_every_committed_input(self, target: str) -> None:
+        _every_committed_input(target)
+
+    @pytest.mark.parametrize("source", sorted(_SOURCES))
+    @pytest.mark.parametrize("target", sorted(_SHARED_LINE))
+    def test_the_check_fails_with_the_renderer_of_0_8_1(
+        self, source: str, target: str, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Put back as it was up to 0.8.1, the renderer writes the unit
+        under its outer tag alone, which the reading of the table calls
+        "outer alone", and says nothing of it."""
+        monkeypatch.setattr(_RENDERERS[target], "two_tags_left_out", lambda iface, as_what: "")
+        job = run_plan_with_checked_names(
+            get_codec(source), get_codec(target), _SOURCES[source], {},
+        )
+        assert _at(target, job.rendered or "", _TWO_TAGS) == [(2234, None)]
+        assert not [w for w in job.warnings if "(inner tag 15)" in w]
 
 
 class TestOntoVyos:
@@ -210,27 +292,7 @@ class TestOntoVyos:
         assert _comments_the_grammar_refuses(rendered) == []
 
     def test_every_committed_input(self) -> None:
-        """Every unit of two tags a committed input holds is left out of
-        the VyOS output, by its address, and said by its inner tag; and
-        the check reads some."""
-        seen = 0
-        for codec, name, path in CAPTURES:
-            text = path.read_text(encoding="utf-8", errors="replace")
-            two_tags = [
-                i for i in get_codec(codec).parse(text).interfaces
-                if i.dot1q_vlan is not None and i.dot1q_inner_vlan is not None
-            ]
-            if not two_tags:
-                continue
-            job = run_plan_with_checked_names(get_codec(codec), get_codec("vyos"), text, {})
-            assert job.status != MigrationJobStatus.completed, name
-            back = get_codec("vyos").parse(job.rendered or "")
-            written = {a.ip for i in back.interfaces for a in i.ipv4_addresses}
-            for unit in two_tags:
-                seen += 1
-                assert not {a.ip for a in unit.ipv4_addresses} & written, name
-                assert any(f"(inner tag {unit.dot1q_inner_vlan})" in w for w in job.warnings), name
-        assert seen > 0
+        _every_committed_input("vyos")
 
     @pytest.mark.parametrize("source", sorted(_SOURCES))
     def test_the_check_fails_with_the_renderer_of_0_8_1(

@@ -261,8 +261,12 @@ XML element mapping:
   tag on a parent (`Vlan.xml`): where the output has a tag twice on
   one, the second `<vlan>` holds a review comment that names the
   first -- merge the two, or move one to another port.  A Q-in-Q
-  sub-interface is a device of its outer tag, and its inner tag is
-  listed as a loss.
+  sub-interface (IOS-XE `second-dot1q`, EOS `inner`, Junos
+  `vlan-tags`) is neither a zone nor a device: it is left out under a
+  review comment in `<interfaces>`, which holds the job `partial`.
+  This codec writes no VLAN device on a VLAN device.  ⚠️ Up to 0.8.1
+  it was a device of its outer tag alone, which takes that VLAN's
+  single-tagged frames, and its inner tag was listed as a loss.
 - **Static routes are source-side only.**  The parser harvests
   `<staticroutes>` + `<gateways>` into `CanonicalStaticRoute` (since
   #350), so OPNsense-*as-source* routes translate outward — but the

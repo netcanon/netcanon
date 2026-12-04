@@ -61,6 +61,7 @@ from .._helpers import (
     ONE_TRAP_COMMUNITY_OPNSENSE,
     another_trap_community_why,
     one_mtu_written,
+    two_tags_left_out,
     v3_trap_host_why,
     vlan_carriers,
 )
@@ -294,15 +295,26 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
     member_records = {
         id(record) for _, record in lagg_members.values() if record is not None
     }
+    # A unit of two tags is neither a zone nor a VLAN device: this codec
+    # writes no device on a device, and as a VLAN device of its outer
+    # tag it would take another VLAN's frames.  Its line stands where
+    # its zone would have.
+    two_tags = {
+        id(i): line for i in intent.interfaces
+        if (line := two_tags_left_out(i, "a VLAN device of one tag"))
+    }
     # A VLAN device that holds nothing a zone holds is written in
     # <vlans> alone (see _unassigned_vlan_devices).
     unassigned = _unassigned_vlan_devices(intent)
     zones = [
         i for i in intent.interfaces
         if id(i) not in member_records and id(i) not in unassigned
+        and id(i) not in two_tags
     ]
-    if zones:
+    if zones or two_tags:
         ifaces_el = ET.SubElement(root, "interfaces")
+        for line in two_tags.values():
+            ifaces_el.append(ET.Comment(_comment_text(line)))
         used_tags: dict[str, int] = {}
         for iface in zones:
             base_tag = _zone_tag_for(iface.name)
@@ -340,7 +352,10 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
     # its own tag.  Before, its zone was written and no <vlan>: the
     # zone assigned a device the output did not have, and the tag
     # was nowhere.
-    devices = _vlan_devices(intent)
+    devices = [
+        device for device in _vlan_devices(intent)
+        if id(device.record) not in two_tags
+    ]
     if intent.vlans or devices:
         vlans_el = ET.SubElement(root, "vlans")
         parent_default = _vlan_parent_default(intent)

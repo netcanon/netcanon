@@ -149,16 +149,26 @@ per_field_expectation:
       after it.
     references: [iosxecli-aoscx-surface]
 
-  # -- Interfaces -- the inventory survives; the L2 surface does not ---------
+  # -- Interfaces -- the inventory survives but for two-tag units; the L2 ----
+  # -- surface does not -----------------------------------------------------
 
   "interfaces[].name":
-    disposition: good
-    note: >
-      The interface inventory is fully preserved on this pair — 144 records
-      in, 144 out across all 15 cells, every name intact.  Worth stating
-      explicitly because the sibling aruba_aoscx__arista_eos pair loses
-      records wholesale; this one does not, which is why the interface
-      sub-fields below can honestly be `good`.
+    disposition: lossy
+    reason: >
+      131 of 137 records arrive across the 10 cells that populate
+      interfaces, every surviving name intact.  The 6 that do not are the
+      whole interface list of one committed input, each a sub-interface of
+      two 802.1Q tags (`encapsulation dot1Q <outer> second-dot1q <inner>`).
+      HPE documents one tag for an AOS-CX sub-interface (`encapsulation
+      dot1q <id>`), and written with its outer tag alone such a unit would
+      take that VLAN's single-tagged frames, which the source never carried
+      -- as it did up to 0.8.1.  Each is left out on purpose under a `!
+      interface <name> (inner tag <n>) -- review:` line, said in the job's
+      warnings, which hold the job `partial`.  Every other record survives,
+      which is why the interface sub-fields below can honestly be `good`;
+      the sibling aruba_aoscx__arista_eos pair loses records wholesale.
+      Before cutover, search the render for `(inner tag` and build each such
+      unit by hand on a platform that takes two tags.
     references: [iosxecli-aoscx-surface]
 
   "interfaces[].description":

@@ -434,8 +434,12 @@ translate it again from `show running-config` as the switch prints it.
 - **One tag per sub-interface.**  The sub-interface statement this
   codec reads and writes is `encapsulation dot1q <id>`, one tag: a
   source's sub-interface of two tags (IOS-XE `second-dot1q`, EOS
-  `inner`, Junos `vlan-tags`) is written with its outer tag, and the
-  job is `partial`, the validation report listing the inner tag.
+  `inner`, Junos `vlan-tags`) is left out under a `! interface <name>
+  (inner tag <n>) -- review:` line, which holds the job `partial`;
+  its neighbours of one tag are written.  ⚠️ Up to 0.8.1 it was
+  written with its outer tag alone, which gives its address to that
+  VLAN's single-tagged frames, and only the validation report's
+  "inner tag dropped" said anything.  Translate such a config again.
   An `encapsulation dot1q` line that is not one VLAN id, 1 to 4094
   (`encapsulation dot1q 0`: VID 0 is a priority tag and no VLAN),
   is not read: the sub-interface is left out with its addresses, and

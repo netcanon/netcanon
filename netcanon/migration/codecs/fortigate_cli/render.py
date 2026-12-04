@@ -95,6 +95,7 @@ from .._helpers import (
     no_trap_community,
     one_mtu_written,
     trap_only_community,
+    two_tags_left_out,
     v3_trap_host_said,
     vlan_carriers,
 )
@@ -976,6 +977,15 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 f"duplicate dropped -- review source names for unique mapping"
             )
             continue
+        # A unit of two tags is not written: FortiOS stacks a VLAN
+        # interface on another (Fortinet, "QinQ 802.1Q in 802.1Q", for
+        # VM models; 802.1ad otherwise, another outer EtherType), and
+        # this codec writes neither.  As one VLAN interface of its
+        # outer tag it would take another VLAN's frames.
+        two_tags = two_tags_left_out(iface, "a VLAN interface of one tag")
+        if two_tags:
+            collision_comments.append("# " + two_tags)
+            continue
         # Cross-vendor empty-stub leak (Finding 8): foreign-shaped
         # name with no canonical content -> elide so the rendered
         # output isn't polluted by the source vendor's port-naming
@@ -1015,7 +1025,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         and v["vlanid"] not in existing_vlan_ids
     ]
 
-    if deduped_ifaces or vlan_children:
+    if deduped_ifaces or vlan_children or collision_comments:
         out.append("config system interface")
         for c in collision_comments:
             out.append(f"    {c}")

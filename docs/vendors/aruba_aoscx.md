@@ -636,7 +636,14 @@ translate it again from `show running-config` as the switch prints it.
   of the LAG, its address on the LAG itself, in jobs that said
   `completed`.  A split port's sub-interface (`1/1/1:1.201`) is not
   read as one, since the split port's name is not read: the job
-  lists the name and is `partial`.
+  lists the name and is `partial`.  A source's sub-interface of two
+  tags (IOS-XE `second-dot1q`, EOS `inner`, Junos `vlan-tags`) has
+  no form here -- HPE documents one tag -- and is left out under a
+  `! interface <name> (inner tag <n>) -- review:` line, which holds
+  the job `partial`; its neighbours of one tag are written.  ⚠️ Up to
+  0.8.1 it was written as a sub-interface of its outer tag alone,
+  which gives its address to that VLAN's single-tagged frames: frames
+  the source never carried.  Translate such a config again.
 - **A port or LAG that has sub-interfaces is written with no address
   of its own.**  HPE's guide gives such an interface no IP address of
   its own, and an EOS or IOS-XE routed port has one beside its units.

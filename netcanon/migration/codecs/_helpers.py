@@ -2317,6 +2317,41 @@ def second_dot1q_tags(statement: str) -> Tags | None:
     return None
 
 
+def two_tags_left_out(iface: CanonicalInterface, as_what: str) -> str:
+    """The comment line for a sub-interface that matches two 802.1Q
+    tags, on a target that writes no form for two, or ``""`` for any
+    other interface.
+
+    A unit of two tags (``dot1q_inner_vlan``: Cisco ``second-dot1q``,
+    EOS ``inner``, Junos ``vlan-tags``) takes only the frames that
+    carry both.  Written as *as_what*, a sub-interface of its outer tag
+    alone, it would take that VLAN's single-tagged frames instead, with
+    the unit's address: frames the source never carried, which a
+    sub-interface of that VLAN on the port would claim too.  So the
+    unit is not written, and this line says why; it is said in the
+    job's warnings (:func:`.._said.review_line`), which holds the job.
+    The AOS-S and VyOS renderers write their own line for the same.
+
+    Args:
+        iface: An interface of the tree.
+        as_what: What the target would have written the unit as.
+
+    Returns:
+        ``interface <name> (inner tag <inner>) -- review: <why>``, for
+        the renderer to write behind its comment marker, or ``""``.
+    """
+    inner = iface.dot1q_inner_vlan
+    if inner is None:
+        return ""
+    outer = iface.dot1q_vlan
+    return review_line(
+        f"interface {iface.name} (inner tag {inner})",
+        f"the source config matches two 802.1Q tags here ({outer}, then "
+        f"{inner}) and this codec writes no form for two; as {as_what} it "
+        f"would take the frames of VLAN {outer} alone, so it is not written",
+    )
+
+
 def unread_tags_row(where: str, statement: str) -> str:
     """The row of ``dropped_tier3_sections`` for a sub-interface left
     out because its tag statement is not read whole.

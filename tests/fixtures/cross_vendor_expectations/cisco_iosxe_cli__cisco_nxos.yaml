@@ -113,17 +113,27 @@ per_field_expectation:
     references: [iosxecli-nxos-surface]
 
   # -- Interfaces.  Top-level key omitted on purpose: the interface records
-  # themselves survive on every cell (name, addressing, state and MTU preserve
-  # on all 11 populated cells) and the drift is confined to the nine
-  # sub-fields declared below. --
+  # themselves survive on every cell but one (a sub-interface of two 802.1Q
+  # tags is left out; see `interfaces[].name`), and the drift is confined to
+  # the sub-fields declared below. --
 
   "interfaces[].name":
-    disposition: good
-    note: >
+    disposition: lossy
+    reason: >
       Names are carried verbatim by design -- the cross-mesh audit scores name
       STABILITY; native translation (`TenGigabitEthernet1/0/1` ->
       `Ethernet1/1`) belongs to the orchestrator's port-rename layer, which
-      this path does not engage.  Preserved on all 11 populated cells.
+      this path does not engage.  131 of 137 records arrive across the 10
+      cells that populate interfaces.  The 6 that do not are the whole
+      interface list of one committed input, each a sub-interface of two
+      802.1Q tags (`encapsulation dot1Q <outer> second-dot1q <inner>`).  The
+      NX-OS sub-interface statement is `encapsulation dot1q <id>`, one tag, and
+      written with its outer tag alone such a unit would take that VLAN's
+      single-tagged frames, which the source never carried -- as it did up to
+      0.8.1.  Each is left out on purpose under a `! interface <name> (inner
+      tag <n>) -- review:` line, said in the job's warnings, which hold the
+      job `partial`.  Before cutover, search the render for `(inner tag` and
+      build each such unit by hand on a platform that takes two tags.
     references: [iosxecli-nxos-surface]
 
   "interfaces[].description":

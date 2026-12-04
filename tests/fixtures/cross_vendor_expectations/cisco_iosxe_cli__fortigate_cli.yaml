@@ -176,7 +176,11 @@ per_field_expectation:
     disposition: lossy
     reason: >
       Per-interface fields divide cleanly: name (lossy — speed-prefix
-      drop), description (good with truncation to 25 chars per
+      drop; and a sub-interface of two 802.1Q tags is left out on purpose
+      under a `# review:` line, said in the job's warnings, which hold the
+      job `partial` -- the whole interface list of one committed input, 6
+      records -- since a VLAN interface of its outer tag alone, as written
+      up to 0.8.1, would take that VLAN's single-tagged frames), description (good with truncation to 25 chars per
       FortiOS alias cap), enabled (good), ipv4_addresses (good for
       primary, lossy for secondaries — FortiGate render emits only
       the first), ipv6_addresses (lossy on link-local scope),

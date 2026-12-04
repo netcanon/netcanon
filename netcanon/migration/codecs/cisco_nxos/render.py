@@ -64,6 +64,7 @@ from .._helpers import (
     second_host_line_doubted,
     switchport_trunk_allowed_value,
     switchport_trunk_native_value,
+    two_tags_left_out,
     v3_trap_host_words,
     v3_trap_user_not_written,
     vtep_source_address_of,
@@ -304,6 +305,12 @@ def render_intent(tree: CanonicalIntent) -> str:
     # has a native VLAN.
     stated = native_vlan_stated(tree.interfaces)
     for iface in _sort_interfaces_nxos([*tree.interfaces, *synth_svis]):
+        # A unit of two tags has no form here; under its outer tag
+        # alone it would take another VLAN's frames.
+        two_tags = two_tags_left_out(iface, "a sub-interface of one tag")
+        if two_tags:
+            lines.append("! " + two_tags)
+            continue
         lines.extend(_render_interface(
             iface, lag_mode_by_name, not tag_every_native and iface.name not in stated,
         ))

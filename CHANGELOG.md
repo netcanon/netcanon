@@ -111,10 +111,31 @@ timestamp if your timezone matters for an audit.
   which sends one such unit from each grammar that states one onto
   every public codec, reads it back by its address with the target's
   own parser, and holds what each target does to a table typed by
-  hand; and which puts the old renderer back and fails.  Still open,
-  and pinned in that table: AOS-CX, NX-OS, FortiOS and OPNsense still
-  write such a unit under its outer tag alone, in a job that is
-  `partial` for the inner tag.
+  hand; and which puts the old renderer back and fails.  AOS-CX,
+  NX-OS, FortiOS and OPNsense, which still wrote such a unit under its
+  outer tag alone, are the next entry.
+
+- **A sub-interface of two 802.1Q tags is left out and said onto
+  AOS-CX, NX-OS, FortiOS and OPNsense too.**  Each wrote such a unit
+  as a sub-interface (on FortiOS a VLAN interface, on OPNsense a VLAN
+  device) of its outer tag alone, which gives the unit's address to
+  that VLAN's single-tagged frames: frames the source never carried,
+  which a sub-interface of that VLAN on the port would claim too.  The
+  jobs were `partial` only because the validation report listed the
+  inner tag as dropped.  Now each leaves the unit out with a comment
+  line, `interface <name> (inner tag <n>) -- review: ...`, said in the
+  job's warnings, as AOS-S and VyOS do; its neighbours of one tag are
+  written as before.  NX-OS and AOS-CX write one tag on a
+  sub-interface.  FortiOS has a form on some models (a VLAN interface
+  on a VLAN interface, which Fortinet's "QinQ 802.1Q in 802.1Q"
+  documents for FortiGate VM, and 802.1ad otherwise) and OPNsense a
+  VLAN device on a VLAN device; this codec writes neither yet, and
+  its parsers read neither back as two tags.  Guarded by
+  `tests/unit/migration/test_a_unit_of_two_tags.py`, whose table no
+  longer pins any target as writing the outer tag alone: the four are
+  read back by the unit's address over every committed input, the line
+  is held to one warning and one comment, and each check fails with
+  the old renderer put back.
 
 - **A VyOS review comment stands before a node.**  The VyOS renderer
   wrote what it left out as a `/* */` comment where the thing would
@@ -9604,6 +9625,10 @@ timestamp if your timezone matters for an audit.
   a row.  A RouterOS VLAN interface on a BRIDGE that says
   `use-service-tag=yes` is read as the bridge's VLAN interface, as
   before: the bridge's own tag type (`ether-type`) is not read.
+  (Mended after 0.8.1 for AOS-CX, NX-OS, FortiOS, OPNsense and
+  VyOS: such a sub-interface is left out under a comment line, said
+  in the job's warnings, where it had been written under its outer
+  tag alone.  See `[Unreleased]`, Fixed.)
 - **The tree has no IPv6 MTU, and some IP MTUs are not carried.**
   IOS-XE and IOS XR `ipv6 mtu` and a Junos unit 0's `family inet6 mtu`
   are not read.  A Junos unit's `family inet6 mtu` above unit 0 is

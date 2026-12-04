@@ -85,6 +85,7 @@ from .._helpers import (
     native_vlan_stated,
     same_vendor_version,
     trunk_list_says,
+    two_tags_left_out,
     vtep_source_address_of,
     wants_no_untagged_vlan,
 )
@@ -251,6 +252,12 @@ def render_intent(tree: CanonicalIntent) -> str:
     # no address of their own: by the validation's rule.
     carriers = ports_with_sub_interfaces(tree)
     for iface in _sort_interfaces([*tree.interfaces, *synth_svis]):
+        # A unit of two tags has no form here; under its outer tag
+        # alone it would take another VLAN's frames.
+        two_tags = two_tags_left_out(iface, "a sub-interface of one tag")
+        if two_tags:
+            lines.append("! " + two_tags)
+            continue
         lines.extend(_render_interface(
             iface, lag_mode_by_name, tree.anycast_gateway_mac, stated, carriers,
         ))
