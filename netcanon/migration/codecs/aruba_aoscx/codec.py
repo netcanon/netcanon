@@ -464,7 +464,15 @@ class ArubaAOSCXCodec(CodecBase):
                     " It has no 3DES: a user of it is a `!` comment line "
                     "with `review:` in place of the user, never written with "
                     "another cipher (`3des` was once written `des`, a weaker "
-                    "one), and the job is `partial`."
+                    "one), and the job is `partial`.  At its default "
+                    "`snmpv3 security-level auth-privacy` the switch admits "
+                    "only a user with privacy, and the output does not "
+                    "change that level: a user with none is written under "
+                    "a `review:` line.  A user with no authentication, or "
+                    "with a protocol and not its key, is a `review:` line "
+                    "in place of the user (one with no authentication was "
+                    "once left out unsaid, and an empty key slot once "
+                    "written)."
                 ),
                 severity="warn",
             ),

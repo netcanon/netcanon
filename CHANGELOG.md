@@ -63,6 +63,24 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An AOS-CX SNMPv3 user is written whole, or a comment line says
+  why not.**  AOS-CX's `snmpv3 user` names each protocol with its key,
+  and at its default `snmpv3 security-level auth-privacy` the switch
+  admits only a user with authentication and privacy (HPE, AOS-CX
+  command reference).  A user with no authentication was left out
+  with no line; a user with a protocol and not its key was written
+  with an empty slot after `auth-pass plaintext` or `priv-pass
+  plaintext`; a privacy key with no protocol was dropped and the user
+  written with none; and a user with no privacy was written with
+  nothing to say the switch disables it -- each in a job that said
+  `completed`.  The first three are now a `!` comment line with
+  `review:` in place of the user, the last is written under such a
+  line, each is said in the job's warnings, and the job is `partial`.
+  The output does not change the switch's security level.  A RouterOS
+  output's line for a user with no authentication (written as
+  `security=none`) is said in the job's warnings now as well, and the
+  job is `partial`.
+
 - **An AOS-S SNMPv3 user is written with the protocols its syntax
   names, or not at all.**  AOS-S's `snmpv3 user` names `auth md5` or
   `auth sha` and `priv des` or `priv aes` (AES-128); it names no SHA-2

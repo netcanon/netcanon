@@ -319,7 +319,9 @@ def _run(target: Any, source: str, tree: CanonicalIntent) -> MigrationJob:
 #: passes, and a change of policy is seen here.
 _REVIEWED = {
     "arista_eos": 17,
-    "aruba_aoscx": 15,
+    # 16 since a user with no authentication (the NX-OS one with privacy
+    # alone) is a review line onto AOS-CX; it was left out unsaid.
+    "aruba_aoscx": 16,
     "aruba_aoss": 18,
     "cisco_iosxe": 0,
     "cisco_iosxe_cli": 19,

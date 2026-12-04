@@ -12,7 +12,9 @@ review line in place of the user, said in the job's warnings, and the
 job is ``partial``.  Up to 0.8.1 every SHA-2 was written ``sha``,
 ``aes192`` and ``aes256`` ``aes``, and ``3des`` ``des``: a user keyed
 with another hash, which authenticates no manager, or encrypted with
-another cipher, in a job that said ``completed``.
+another cipher, in a job that said ``completed``.  A user with no
+privacy is written under a review line, since the switch's default
+security level disables it (``test_snmpv3_users_whole.py``).
 """
 from __future__ import annotations
 
@@ -122,10 +124,20 @@ def _problems(auth: str, priv: str, job: Any) -> list[str]:
     got = [(k, words[words.index(k) + 1]) for k, _ in want if k in words[:-1]]
     if got != want:
         problems.append(f"the user is written as {records}, not with {want}")
-    if said or warned:
-        problems.append(f"it is said: {said} {warned}")
     if users != [("fakeUser", BACK.get(auth, auth), BACK.get(priv, priv))]:
         problems.append(f"it is read back as {users}")
+    if not priv:
+        # Written, and said: the switch's default security level admits
+        # only a user with privacy (test_snmpv3_users_whole.py).
+        if len(said) != 1 or "no privacy" not in said[0]:
+            problems.append(f"the lines that say it are {said}")
+        if len(warned) != 1:
+            problems.append(f"the job says {warned}")
+        if job.status is not MigrationJobStatus.partial:
+            problems.append(f"the job is {job.status.value}")
+        return problems
+    if said or warned:
+        problems.append(f"it is said: {said} {warned}")
     if job.status is not MigrationJobStatus.completed:
         problems.append(f"the job is {job.status.value}")
     return problems

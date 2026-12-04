@@ -133,6 +133,43 @@ def snmpv3_protocols_lacked(user) -> list[str]:
     return protocols_lacked(user, _SNMPV3_AUTH, _SNMPV3_PRIV)
 
 
+# Which users the switch admits is a setting of the whole switch,
+# ``snmpv3 security-level {auth | auth-privacy}``: ``auth-privacy``
+# admits only a user with authentication and privacy and is the
+# default, ``auth`` admits a user with authentication alone too, and
+# the ``no`` form admits any user (HPE, AOS-CX command reference,
+# ``snmpv3 security-level``, 10.04 and 10.07, and the SNMP/MIB Guide
+# of 10.14, as their text is indexed: the pages refuse an automated
+# read).  The syntax of ``snmpv3 user`` takes ``auth`` as optional and
+# ``priv`` only after it.  So a user with no authentication is not
+# written, and one with no privacy is written with a comment line:
+# this output does not change the level of the whole switch.  The
+# parser does not read ``snmpv3 security-level``.
+
+
+def snmpv3_keys_missing(user) -> list[str]:
+    """What an SNMPv3 *user* lacks that an AOS-CX user line needs: each
+    protocol is written with its key, so a protocol with no key, or a
+    privacy key with no protocol, cannot be written whole.
+
+    Args:
+        user: The :class:`CanonicalSNMPv3User`, which has an
+            authentication protocol.
+
+    Returns:
+        A phrase for each thing missing, as a comment line says it;
+        empty where the user can be written whole.
+    """
+    missing = []
+    if not user.auth_passphrase:
+        missing.append("no authentication key")
+    if user.priv_protocol and not user.priv_passphrase:
+        missing.append("no privacy key")
+    if user.priv_passphrase and not user.priv_protocol:
+        missing.append("a privacy key with no privacy protocol")
+    return missing
+
+
 def render_intent(tree: CanonicalIntent) -> str:
     """Render a :class:`CanonicalIntent` as Aruba AOS-CX config text."""
     # A name that is not one word where AOS-CX reads one is written as
@@ -407,8 +444,12 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
     AOS-CX uses ``system-location`` / ``system-contact`` (not ``location``
     / ``contact``); each protocol is written as the switch names it
     (:data:`_SNMPV3_AUTH`, :data:`_SNMPV3_PRIV`), and a user of one it
-    has not (``3des``) is a review line in place of the user.  Trap hosts
-    and the ``snmp-server vrf`` binding are not emitted (deferred).
+    has not (``3des``) is a review line in place of the user.  So is a
+    user with no authentication, and one that lacks a key for a protocol
+    or a protocol for a key (:func:`snmpv3_keys_missing`); a user with no
+    privacy is written under a review line, since the switch's default
+    ``snmpv3 security-level`` disables it.  Trap hosts and the
+    ``snmp-server vrf`` binding are not emitted (deferred).
 
     ⚠️ The v3 key keyword is a CLAIM about the value.  ``auth-pass
     ciphertext <blob>`` says the value is encrypted under THIS device's key,
@@ -438,8 +479,19 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
     if snmp.contact:
         lines.append(f"snmp-server system-contact {snmp.contact}")
     for user in snmp.v3_users:
+        # A user with no authentication is not written: the switch admits
+        # by default only a user with authentication and privacy, and this
+        # output does not lower that for the whole switch.  It was left
+        # out with no line, in a job that said ``completed``.
         if not user.auth_protocol:
-            continue  # AOS-CX snmpv3 users require an auth protocol
+            lines.append("! " + review_line(
+                f"snmpv3 user {user.name}",
+                "the source gives this user no authentication, and AOS-CX "
+                "admits by default only a user with authentication and "
+                "privacy (snmpv3 security-level auth-privacy); re-create "
+                "this user with keys on the target",
+            ))
+            continue
         if refuses_snmpv3_user(user, source_vendor):
             kind = user_usm_kind(user, source_vendor)
             lines.append(
@@ -471,6 +523,31 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
                 f"re-create this user on the target",
             ))
             continue
+        # Each protocol is written with its key.  A user that has one and
+        # not the other was written with an empty slot (``auth-pass
+        # plaintext`` and nothing after it), which the switch refuses or
+        # prompts for and the parser reads as another keyword; and a
+        # privacy key with no protocol was dropped, the user written with
+        # no privacy at all.
+        missing = snmpv3_keys_missing(user)
+        if missing:
+            lines.append("! " + review_line(
+                f"snmpv3 user {user.name}",
+                f"the source gives this user {' and '.join(missing)}, and "
+                f"an AOS-CX user line names each protocol with its key; "
+                f"re-create this user and key it on the target",
+            ))
+            continue
+        # A user with no privacy is written as the source holds it, and
+        # said: at the switch's default level it is disabled.
+        if not user.priv_protocol:
+            lines.append("! " + review_line(
+                f"snmpv3 user {user.name}",
+                "this user has no privacy, and AOS-CX admits by default "
+                "only a user with authentication and privacy (snmpv3 "
+                "security-level auth-privacy); it is disabled until the "
+                "level is set to auth on the switch",
+            ))
         # Claim the value is this device's ciphertext only when it is.  A
         # passphrase goes through ``plaintext`` so AOS-CX encrypts it itself.
         # Each token carries its OWN keyword, so they are resolved

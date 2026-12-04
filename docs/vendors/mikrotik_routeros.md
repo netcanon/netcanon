@@ -127,7 +127,9 @@ export's hostname and users were in no output.
   could use by its name.  A v3 user is written with its level now;
   one with no authentication has no v3-only form, and is written
   with no level (so `security=none`, the default) under a `review:`
-  line that says so.
+  line that says so, which the job's warnings say too, and the job is
+  `partial` (up to 0.8.1 the line was in the output alone, in a job
+  that said `completed`).
   A v3 user's protocols are written as the router names them —
   `MD5`, `SHA1`, `SHA256`, `SHA384`, `SHA512`; `DES`, `AES`
   (AES-128), `AES256` — and the `aes-…-cfb` names an earlier release

@@ -167,6 +167,23 @@ in v1 (parity with the NX-OS / IOS-XE IPv6-anycast deferral).
   and 3DES `des`: a user keyed with another hash, which authenticates
   no manager, or encrypted with a weaker cipher, in a job that said
   `completed`.
+- **SNMPv3 users the switch admits** — which users an AOS-CX switch
+  admits is a setting of the whole switch, `snmpv3 security-level`:
+  at its default, `auth-privacy`, only a user with authentication and
+  privacy; at `auth`, one with authentication alone too (HPE, AOS-CX
+  command reference, `snmpv3 security-level`, as its text is indexed:
+  the pages refuse an automated read).  The output does not change
+  that level, and the parser does not read it.  So a user with no
+  privacy is written as the source holds it, under a `!` comment line
+  with `review:` that says the switch disables it until the level is
+  `auth`; a user with no authentication, or with a protocol and not
+  its key, or with a privacy key and no privacy protocol, is such a
+  line in place of the user.  Each is said in the job's warnings and
+  the job is `partial`.  ⚠️ Up to 0.8.1 a user with no authentication
+  was left out with no line, a user with a protocol and no key was
+  written with an empty slot after `auth-pass plaintext` or
+  `priv-pass plaintext`, and a privacy key with no protocol was
+  dropped, in jobs that said `completed`.
 - **`/vxlan-vnis/source-interface`** — AOS-CX states the VTEP source
   as an IPv4 *address* (`interface vxlan 1 / source ip <X>`), not an
   interface name like NX-OS / Arista, so the interface is not written:

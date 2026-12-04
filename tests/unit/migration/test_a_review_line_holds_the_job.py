@@ -446,6 +446,29 @@ def _a_v3_user_of_protocols_a_target_lacks() -> CanonicalIntent:
     )
 
 
+def _v3_users_not_whole() -> CanonicalIntent:
+    """SNMPv3 users AOS-CX cannot write whole: one with no
+    authentication, one with a privacy protocol and no key for it, and
+    one with a privacy key and no protocol.  No committed input sends
+    such a user onto AOS-CX."""
+    return CanonicalIntent(
+        hostname="s8",
+        snmp=CanonicalSNMP(v3_users=[
+            CanonicalSNMPv3User(name="fakeNoAuth"),
+            CanonicalSNMPv3User(
+                name="fakeNoPrivKey",
+                auth_protocol="sha", auth_passphrase="fakeAuthPass", auth_kind="plaintext",
+                priv_protocol="aes",
+            ),
+            CanonicalSNMPv3User(
+                name="fakeNoPrivProto",
+                auth_protocol="sha", auth_passphrase="fakeAuthPass", auth_kind="plaintext",
+                priv_passphrase="fakePrivPass", priv_kind="plaintext",
+            ),
+        ]),
+    )
+
+
 _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "each kind": _each_kind,
     "a VLAN alone": _a_vlan_alone,
@@ -454,6 +477,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "trap hosts of their own": _trap_hosts_of_their_own,
     "a switched port with an address": _a_switched_port_with_an_address,
     "a v3 user of protocols a target lacks": _a_v3_user_of_protocols_a_target_lacks,
+    "v3 users not whole": _v3_users_not_whole,
 }
 
 

@@ -1045,11 +1045,15 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                         else "security=authorized"
                     )
                 else:
-                    lines.append(
-                        f"# snmpv3 user {u.name} -- review: a user with no "
-                        f"authentication is written as security none, and "
-                        f"RouterOS answers v1 and v2c requests by its name too"
-                    )
+                    # Through review_line, so that the job says it too:
+                    # written as a plain f-string, it was a line no
+                    # warning restated, in a job that said ``completed``.
+                    lines.append("# " + review_line(
+                        f"snmpv3 user {u.name}",
+                        "a user with no authentication is written as "
+                        "security none, and RouterOS answers v1 and v2c "
+                        "requests by its name too",
+                    ))
                 if u.auth_protocol:
                     add_parts.append(
                         f"authentication-protocol="
