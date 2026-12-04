@@ -57,6 +57,9 @@ stable while the rendered TEXT was wrong.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
+
+from ._said import review_line
 
 PLAINTEXT = "plaintext"
 LOCALISED = "localised"
@@ -332,11 +335,209 @@ def protocols_lacked(user, auth: Mapping[str, str], priv: Mapping[str, str]) -> 
 
     Returns:
         A phrase for each protocol of *user* that is not in its table;
-        empty where the target has both.
+        empty where the target has both.  AES-256 with Cisco's key
+        extension (``aes256c``) is looked up, and named, as AES-256:
+        which extension a target writes is :func:`aes_key_fit`'s.
     """
     lacked = []
     if user.auth_protocol and user.auth_protocol.lower() not in auth:
         lacked.append(f"{user.auth_protocol} authentication")
-    if user.priv_protocol and user.priv_protocol.lower() not in priv:
-        lacked.append(f"{user.priv_protocol} encryption")
+    cipher = aes_cipher(user.priv_protocol)
+    if cipher and cipher not in priv:
+        lacked.append(f"{cipher} encryption")
     return lacked
+
+
+# ---------------------------------------------------------------------------
+# AES-192 / AES-256: how a key too short for the cipher is extended
+# ---------------------------------------------------------------------------
+#
+# A localised key is as long as the authentication hash makes it: 16 bytes
+# from MD5, 20 from SHA-1, 28 from SHA-224.  AES-192 needs 24 bytes and
+# AES-256 32, and RFC 3826 defines AES-128 only, so there are two ways of
+# extending such a key, and an agent and its manager have to use the same:
+#
+# * the AES draft's (draft-blumenthal-aes-usm-04): the key is followed by
+#   the hash of itself, again until it is long enough -- net-snmp's
+#   ``AES-192`` / ``AES-256``;
+# * Cisco's, after the 3DES draft (draft-reeder-snmpv3-usm-3desede): the
+#   key is taken for a passphrase, localised again, and appended --
+#   net-snmp's ``AES-192-C`` / ``AES-256-C``, whose OIDs are in
+#   CISCO-SNMP-USM-OIDS-MIB.
+#
+# Both extend a key only where it is too short (net-snmp,
+# ``snmplib/keytools.c``, ``netsnmp_extend_kul``), so a user whose hash
+# gives the cipher enough -- SHA-256 or longer for AES-256 -- is the same
+# user on every platform.  The extension is a property of the device, not
+# of the key or the passphrase: the device derives it from either, so a
+# passphrase carried across vendors is still the wrong user where the two
+# extend it differently.
+
+#: Cisco's extension: Cisco's page for the feature defines AES-192 and
+#: AES-256 by CISCO-SNMP-USM-OIDS-MIB, not by the AES draft ("AES and 3-DES
+#: Encryption Support for SNMP Version 3"); Fortinet's ``aes256cisco`` is
+#: "compatible with CISCO" and its ``aes256`` is not.
+CISCO_EXTENSION = "Cisco's method"
+#: The AES draft's extension.
+DRAFT_EXTENSION = "the AES draft's method"
+#: An extension established to differ from Cisco's and no more: FortiOS's
+#: ``aes256``, which Fortinet sets beside the one compatible with Cisco.
+NOT_CISCO_EXTENSION = "a method other than Cisco's"
+
+#: How each platform's own AES-192 / AES-256 keyword extends a key, where
+#: a vendor's own page or tool says it.  A platform that is not here is
+#: one no page found says it of: NX-OS, Junos, AOS-CX and RouterOS.
+#:
+#: * IOS-XE -- Cisco, "AES and 3-DES Encryption Support for SNMP
+#:   Version 3": AES-192 and AES-256 are "as per CISCO-SNMP-USM-OIDS-MIB".
+#: * EOS -- Arista's AVD (``pyavd/j2filters/snmp_hash.py``), which makes
+#:   the localised keys an EOS config holds, appends the hash of the key
+#:   to itself: the AES draft's method.  An inference from Arista's tool,
+#:   not a sentence of the EOS manual.
+#: * FortiOS -- Fortinet, CLI reference, ``config system snmp user``:
+#:   ``aes256cisco`` is the AES-256 "compatible with CISCO", so ``aes256``
+#:   is not; which method it is, Fortinet does not say.
+_PLATFORM_EXTENSION: dict[str, str] = {
+    "cisco_iosxe": CISCO_EXTENSION,
+    "cisco_iosxe_cli": CISCO_EXTENSION,
+    "arista_eos": DRAFT_EXTENSION,
+    "fortigate": NOT_CISCO_EXTENSION,
+    "fortigate_cli": NOT_CISCO_EXTENSION,
+}
+
+#: The AES ciphers whose key a hash can be too short for, with the bytes
+#: each needs.  ``aes256c`` is AES-256 with Cisco's extension, named apart
+#: where a platform has a keyword of its own for it (FortiOS
+#: ``aes256cisco``); it is the same cipher.
+_AES_KEY_BYTES: dict[str, int] = {"aes192": 24, "aes256": 32, "aes256c": 32}
+_CIPHER_OF: dict[str, str] = {"aes256c": "aes256"}
+
+#: The bytes of a localised key, by the authentication protocol that made
+#: it (the length of the hash), and the name a line gives the hash.
+_HASH_BYTES: dict[str, tuple[int, str]] = {
+    "md5": (16, "MD5"), "sha": (20, "SHA-1"), "sha1": (20, "SHA-1"),
+    "sha224": (28, "SHA-224"), "sha256": (32, "SHA-256"),
+    "sha384": (48, "SHA-384"), "sha512": (64, "SHA-512"),
+}
+
+#: The keywords a target has for one AES cipher, each with the extension
+#: it makes a key with, the first the one written where neither is known
+#: to fit.  A target not here has one keyword, of its platform's method.
+_TARGET_FORMS: dict[str, dict[str, tuple[tuple[str, str], ...]]] = {
+    "fortigate_cli": {
+        "aes256": (
+            (NOT_CISCO_EXTENSION, "aes256"), (CISCO_EXTENSION, "aes256c"),
+        ),
+    },
+}
+
+
+def aes_cipher(protocol: str) -> str:
+    """The cipher of a canonical privacy *protocol*, lower-cased:
+    ``aes256`` for ``aes256c``, the protocol itself otherwise."""
+    protocol = (protocol or "").lower()
+    return _CIPHER_OF.get(protocol, protocol)
+
+
+@dataclass(frozen=True)
+class AesKeyFit:
+    """How a target writes an SNMPv3 user's AES-192 or AES-256 privacy.
+
+    Attributes:
+        protocol: The canonical privacy protocol whose keyword the target
+            writes (``aes256c`` only on a target that has a keyword for
+            Cisco's method).
+        refused: The review line written in place of the user (with no
+            comment marker), already said as a warning of the job, or
+            ``""``: the two platforms are established to extend the key
+            differently, and the target has no keyword for the source's
+            method.
+        doubted: The line written beside the user that asks for a check
+            on the device (with no comment marker; a doubt, which no
+            warning restates), or ``""``: the user is written, and that
+            the two extend the key alike is not established.
+    """
+
+    protocol: str
+    refused: str = ""
+    doubted: str = ""
+
+
+def _agree(source: str | None, target: str | None) -> bool | None:
+    """Whether two methods of extending a key are the same: ``None``
+    where that is not established."""
+    if source is None or target is None:
+        return None
+    if source == target and source != NOT_CISCO_EXTENSION:
+        return True
+    if CISCO_EXTENSION in (source, target) and source != target:
+        return False
+    return None
+
+
+def aes_key_fit(user, source_vendor: str, target_vendor: str, target_label: str) -> AesKeyFit:
+    """How *target_vendor* writes the privacy of SNMPv3 *user*.
+
+    A user of no AES-192 or AES-256, a same-platform job and a user whose
+    hash gives the cipher a key long enough are written as they stand.
+    Otherwise the target writes the keyword that extends the key with
+    the source's method; a review line stands in place of the user where
+    every keyword it has is established to extend it otherwise; and
+    where that is not established either way, the user is written and a
+    line asks for a check on the device.
+
+    The refusal is said as a warning of the job when the fit is made
+    (:func:`netcanon.migration._said.review_line`), so a renderer asks
+    once for each user it writes, and writes ``fit.refused`` or
+    ``fit.doubted`` after its own comment marker.
+
+    Args:
+        user: The :class:`CanonicalSNMPv3User`.
+        source_vendor: The tree's ``source_vendor``.
+        target_vendor: The target codec's registered name.
+        target_label: The target as a line names it (``Cisco IOS-XE``).
+
+    Returns:
+        The :class:`AesKeyFit`.
+    """
+    protocol = (user.priv_protocol or "").lower()
+    if protocol not in _AES_KEY_BYTES or _same_vendor(source_vendor, target_vendor):
+        return AesKeyFit(protocol)
+    cipher = aes_cipher(protocol)
+    hash_bytes, hash_name = _HASH_BYTES.get(
+        (user.auth_protocol or "").lower(), (0, "its authentication hash"),
+    )
+    if hash_bytes >= _AES_KEY_BYTES[protocol]:
+        return AesKeyFit(cipher)
+    source = (
+        CISCO_EXTENSION if protocol != cipher
+        else _PLATFORM_EXTENSION.get(source_vendor)
+    )
+    forms = _TARGET_FORMS.get(target_vendor, {}).get(cipher) or (
+        (_PLATFORM_EXTENSION.get(target_vendor), cipher),
+    )
+    for method, form in forms:
+        if _agree(source, method):
+            return AesKeyFit(form)
+    unknown = next(
+        ((method, form) for method, form in forms if _agree(source, method) is None),
+        None,
+    )
+    method, form = unknown or forms[0]
+    unnamed = "with a method no vendor page found names"
+    why = (
+        f"{cipher.upper().replace('AES', 'AES-')} needs more key than "
+        f"{hash_name} gives, and the source extends it "
+        f"{'with ' + source if source else unnamed} where {target_label} "
+        f"extends it {'with ' + method if method else unnamed}"
+    )
+    place = f"snmpv3 user {user.name}"
+    if unknown is None:
+        return AesKeyFit(form, refused=review_line(place, (
+            f"{why}: a manager set for the source would not decrypt this "
+            f"user here; re-create this user on the target"
+        )))
+    return AesKeyFit(form, doubted=(
+        f"{place} -- review: {why}: that a manager set for the source "
+        f"decrypts this user here is not established, check it on the device"
+    ))

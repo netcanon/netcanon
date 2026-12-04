@@ -67,7 +67,12 @@ from ..._user_secrets import (
     holds_no_secret,
     is_migratable,
 )
-from ..._usm_keys import protocols_lacked, user_usm_is_migratable, user_usm_kind
+from ..._usm_keys import (
+    aes_key_fit,
+    protocols_lacked,
+    user_usm_is_migratable,
+    user_usm_kind,
+)
 from ..._vlan_labels import vlan_labels
 from ...canonical.intent import CanonicalIntent, CanonicalVlan
 from ...canonical.transforms import is_every_vlan
@@ -1031,6 +1036,15 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                         f"manager; re-create this user on the target",
                     ))
                     continue
+                # AES-256 with a hash too short for the key: how RouterOS
+                # extends it is not established, so a source that names
+                # its method is written with a line that asks for a check.
+                fit = aes_key_fit(u, tree.source_vendor, "mikrotik_routeros", "RouterOS")
+                if fit.refused:
+                    lines.append("# " + fit.refused)
+                    continue
+                if fit.doubted:
+                    lines.append("# " + fit.doubted)
                 add_parts = ["add", f"name={_quote_if_needed(u.name)}"]
                 # The level is what makes the record a v3 user: with
                 # none it is ``security=none``, whose name alone grants
@@ -1067,7 +1081,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 if u.priv_protocol:
                     add_parts.append(
                         f"encryption-protocol="
-                        f"{_SNMPV3_PRIV[u.priv_protocol.lower()]}"
+                        f"{_SNMPV3_PRIV[fit.protocol]}"
                     )
                     if u.priv_passphrase:
                         add_parts.append(

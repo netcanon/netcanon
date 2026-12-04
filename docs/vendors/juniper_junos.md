@@ -100,7 +100,13 @@ welcome.
   refuses such a statement.  Junos has no AES-192, so a user of it is
   a `review:` line in place of the user, and the job is `partial`;
   up to 0.8.1 it was written `privacy-aes192`, which Junos does not
-  have.
+  have.  MD5, SHA-1 and SHA-224 give a key shorter than AES-256
+  takes, and
+  the two methods of extending it in use (Cisco's and the AES
+  draft's) do not decrypt each other's users; no Juniper page found
+  says which Junos uses, so a user from another platform with such
+  a pair is written under a `#` comment line that asks for a check
+  on the device, and the job is not held.
 - RADIUS — `set system radius-server`
 - DHCP server pools — `access address-assignment pool` and a
   `dhcp-local-server` group that binds the pool's interface; the

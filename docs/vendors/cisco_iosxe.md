@@ -130,6 +130,18 @@ translatable with caveats:
   is written as the source has it, and the device may refuse it.
   Up to 0.8.1 a SHA-2 was written as one token (`auth sha256`),
   which IOS-XE does not take, and a `sha-2` line was not read.
+  MD5 and SHA-1 give a key shorter than AES-192 or AES-256 takes,
+  and IOS-XE extends it with Cisco's method ("as per
+  CISCO-SNMP-USM-OIDS-MIB": Cisco, AES and 3-DES Encryption Support
+  for SNMP Version 3), where another platform may use the AES
+  draft's, and a manager set for one does not decrypt a user made
+  with the other.  So such a user from Arista EOS (the draft's
+  method) or written FortiOS `aes256` (not Cisco's) is a `review:`
+  line in place of the user, and the job is `partial`; from a
+  platform whose method no vendor page found names, it is written
+  under a `!` comment line that asks for a check on the device.
+  Up to 0.8.1 each was written as it stood, in a job that said
+  `completed`.
 - RADIUS servers
 - DHCP server pools (network, range, the interface that serves the
   pool, default router, DNS servers, domain name and lease; not an

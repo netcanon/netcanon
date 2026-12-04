@@ -1411,10 +1411,10 @@ def _apply_snmp_user(
             "aes128": "aes128",
             "aes192": "aes192",
             "aes256": "aes256",
-            # ``aes256cisco`` is an interop mode — treat as aes256
-            # on the canonical (lossy) and let operators re-key on
-            # non-FortiGate targets.
-            "aes256cisco": "aes256",
+            # ``aes256cisco`` is AES-256 "compatible with CISCO": it
+            # extends a key the hash is too short for with Cisco's
+            # method, and ``aes256`` does not (Fortinet, CLI reference).
+            "aes256cisco": "aes256c",
         }
         auth_proto_tokens = edit.settings.get("auth-proto") or [""]
         priv_proto_tokens = edit.settings.get("priv-proto") or [""]

@@ -473,6 +473,12 @@ class MikroTikRouterOSCodec(CodecBase):
                     "comment line with `review:` in place of the user, never "
                     "written with another cipher (`3des` was once written "
                     "`DES`, a weaker one), and the job is `partial`."
+                    "  A user from another platform whose hash (MD5, SHA-1) gives"
+                    " less key than AES-256 takes is written under a `#` comment "
+                    "line that asks for a check on the device, and the job is not"
+                    " held: no MikroTik page found says which method RouterOS "
+                    "extends such a key with, and Cisco's and the AES draft's do "
+                    "not decrypt each other's users."
                 ),
                 severity="warn",
             ),

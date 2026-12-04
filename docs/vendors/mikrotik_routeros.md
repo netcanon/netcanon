@@ -138,7 +138,12 @@ export's hostname and users were in no output.
   and the job is `partial`.  Up to 0.8.1 `sha224` was written
   `SHA256`, `sha384` `SHA512` and `3des` `DES`: a user keyed with
   another hash, which authenticates no manager, or encrypted with a
-  weaker cipher.
+  weaker cipher.  MD5 and SHA-1 give a key shorter than AES-256
+  takes, and the two methods of extending it in use (Cisco's and the
+  AES draft's) do not decrypt each other's users; no MikroTik page
+  found says which RouterOS uses, so a user from another platform
+  with such a pair is written under a `#` comment line that asks for
+  a check on the device, and the job is not held.
   Every v1/v2c community is read, `write-access=yes` as
   read-write.  A community answers only the addresses its
   `addresses` allows (a request from any other gets no reply), and

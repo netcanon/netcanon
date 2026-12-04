@@ -91,6 +91,7 @@ from ..._user_secrets import (
 )
 from ..._usm_keys import (
     PLAINTEXT,
+    aes_key_fit,
     classify_usm_key,
     protocols_lacked,
     user_usm_is_migratable,
@@ -1284,6 +1285,15 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     f"re-create this user on the target",
                 ))
                 continue
+            # AES-256 with a hash too short for the key: how Junos extends
+            # it is not established, so a source that names its method is
+            # written with a line that asks for a check.
+            fit = aes_key_fit(u, tree.source_vendor, "juniper_junos", "Junos")
+            if fit.refused:
+                out.append("# " + fit.refused)
+                continue
+            if fit.doubted:
+                out.append("# " + fit.doubted)
             # The two keys land on two independent ``set`` lines, so each
             # picks its own leaf.
             auth_leaf = (
@@ -1309,7 +1319,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     f"{_quote_always(u.auth_passphrase)}"
                 )
             if u.priv_protocol:
-                priv_cmd = _SNMPV3_PRIV[u.priv_protocol.lower()]
+                priv_cmd = _SNMPV3_PRIV[fit.protocol]
                 out.append(
                     f"set snmp v3 usm local-engine user "
                     f"{_quote_if_needed(u.name)} {priv_cmd} "

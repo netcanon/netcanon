@@ -75,6 +75,7 @@ from ..._user_secrets import (
 )
 from ..._usm_keys import (
     PLAINTEXT,
+    aes_key_fit,
     classify_usm_key,
     protocols_lacked,
     user_usm_is_migratable,
@@ -144,11 +145,14 @@ _SNMPV3_AUTH = {
 }
 
 #: Each canonical SNMPv3 privacy protocol FortiOS has, as ``set
-#: priv-proto`` names it: des, aes (AES-128) and aes256 (the same page).
-#: FortiOS has no AES-192 and no 3DES.  Its ``aes256cisco`` is AES-256
-#: with Cisco's key extension, which the parser reads as AES-256 and
-#: which is not written here (see the codec's ``priv-protocol`` reason).
-_SNMPV3_PRIV = {"des": "des", "aes": "aes", "aes128": "aes", "aes256": "aes256"}
+#: priv-proto`` names it: des, aes (AES-128), aes256, and aes256cisco,
+#: the AES-256 "compatible with CISCO" (the same page): Cisco's method of
+#: extending a key the hash is too short for, canonical ``aes256c``.
+#: FortiOS has no AES-192 and no 3DES.
+_SNMPV3_PRIV = {
+    "des": "des", "aes": "aes", "aes128": "aes", "aes256": "aes256",
+    "aes256c": "aes256cisco",
+}
 
 
 def snmpv3_protocols_lacked(user) -> list[str]:
@@ -1474,6 +1478,15 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                         f"manager; re-create this user on the target",
                     ))
                     continue
+                # AES-256 with a hash too short for the key: FortiOS has
+                # ``aes256cisco`` for Cisco's method of extending it and
+                # ``aes256`` for another; the source's method picks one.
+                fit = aes_key_fit(u, tree.source_vendor, "fortigate_cli", "FortiOS")
+                if fit.refused:
+                    out.append("# " + fit.refused)
+                    continue
+                if fit.doubted:
+                    out.append("# " + fit.doubted)
                 out.append(f'    edit "{_esc(u.name)}"')
                 if u.auth_protocol and u.priv_protocol:
                     out.append("        set security-level auth-priv")
@@ -1503,7 +1516,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                                 f'        set auth-pwd "ENC {_esc(val)}"'
                             )
                 if u.priv_protocol:
-                    fg_priv = _SNMPV3_PRIV[u.priv_protocol.lower()]
+                    fg_priv = _SNMPV3_PRIV[fit.protocol]
                     out.append(f"        set priv-proto {fg_priv}")
                     if u.priv_passphrase:
                         val = u.priv_passphrase

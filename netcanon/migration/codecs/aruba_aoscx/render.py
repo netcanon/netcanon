@@ -68,6 +68,7 @@ from ..._user_secrets import (
 )
 from ..._usm_keys import (
     PLAINTEXT,
+    aes_key_fit,
     classify_usm_key,
     protocols_lacked,
     user_usm_is_migratable,
@@ -538,6 +539,15 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
                 f"re-create this user and key it on the target",
             ))
             continue
+        # AES-192 / AES-256 with a hash too short for the key: how AOS-CX
+        # extends it is not established, so a source that names its
+        # method is written with a line that asks for a check.
+        fit = aes_key_fit(user, source_vendor, "aruba_aoscx", "AOS-CX")
+        if fit.refused:
+            lines.append("! " + fit.refused)
+            continue
+        if fit.doubted:
+            lines.append("! " + fit.doubted)
         # A user with no privacy is written as the source holds it, and
         # said: at the switch's default level it is disabled.
         if not user.priv_protocol:
@@ -573,7 +583,7 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
             f"auth-pass {auth_kw} {user.auth_passphrase}"
         )
         if user.priv_protocol:
-            priv = _SNMPV3_PRIV[user.priv_protocol.lower()]
+            priv = _SNMPV3_PRIV[fit.protocol]
             line += (
                 f" priv {priv} priv-pass {priv_kw} {user.priv_passphrase}"
             )

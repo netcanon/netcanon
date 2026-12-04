@@ -341,6 +341,15 @@ class CiscoIOSXECLICodec(CodecBase):
                     "another hash (every SHA-2 was once written `sha256` "
                     "and the like, which IOS-XE does not take), and the "
                     "job is `partial`."
+                    "  A user whose hash (MD5, SHA-1) gives less key than AES-192"
+                    " or AES-256 takes is written only where its source extends "
+                    "the key as IOS-XE does, with Cisco's method (Cisco, AES and "
+                    "3-DES Encryption Support for SNMP Version 3): from Arista "
+                    "EOS (the AES draft's method) or written FortiOS `aes256` it "
+                    "is a `!` comment line with `review:` in place of the user, "
+                    "and the job is `partial`; from a platform whose method no "
+                    "vendor page names, it is written under a `!` comment line "
+                    "that asks for a check on the device."
                 ),
                 severity="warn",
             ),

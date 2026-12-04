@@ -64,6 +64,13 @@ READS: dict[str, dict[str, str]] = {
 }
 
 
+#: The cells whose hash gives less key than the AES cipher takes: the
+#: user is written with one line that asks for a check on the device,
+#: since the tree does not say which method its source extends the key
+#: with (``test_an_aes_key_longer_than_its_hash.py``).
+DOUBTED = {("sha", "aes256")}
+
+
 class _Gives:
     """A source that gives *tree* for any text, and is otherwise the
     codec it stands in front of."""
@@ -125,6 +132,10 @@ def _problems(auth: str, priv: str, job: Any) -> list[str]:
         want.append(f"encryption-protocol={PRIV[priv]}")
     if len(records) != 1 or not all(w in records[0].split() for w in want):
         problems.append(f"the user is written as {records}, not with {want}")
+    asks = [ln for ln in said if "check it on the device" in ln]
+    if len(asks) != ((auth, priv) in DOUBTED):
+        problems.append(f"the lines that ask for a check are {asks}")
+    said = [ln for ln in said if ln not in asks]
     if said or warned:
         problems.append(f"it is said: {said} {warned}")
     if users != [("fakeUser", BACK.get(auth, auth), BACK.get(priv, priv))]:

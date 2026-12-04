@@ -72,6 +72,8 @@ from ..._user_secrets import (
 )
 from ..._usm_keys import (
     PLAINTEXT,
+    aes_cipher,
+    aes_key_fit,
     classify_usm_key,
     protocols_lacked,
     user_usm_is_migratable,
@@ -163,12 +165,12 @@ def snmpv3_protocols_lacked(user: Any) -> list[str]:
     """
     lacked = protocols_lacked(user, _SNMPV3_AUTH, _SNMPV3_PRIV)
     auth = _SNMPV3_AUTH.get((user.auth_protocol or "").lower(), "")
-    priv = (user.priv_protocol or "").lower()
+    priv = aes_cipher(user.priv_protocol)
     if (
         not lacked and auth.startswith("sha-2")
         and priv and priv not in _SHA2_PRIV
     ):
-        lacked.append(f"{user.priv_protocol} encryption with SHA-2")
+        lacked.append(f"{priv} encryption with SHA-2")
     return lacked
 
 
@@ -1102,6 +1104,15 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     f"manager; re-create this user on the target",
                 ))
                 continue
+            # AES-192 / AES-256 with a hash too short for the key: IOS-XE
+            # extends the key with Cisco's method, and a source that
+            # extends it otherwise is another user here.
+            fit = aes_key_fit(u, tree.source_vendor, "cisco_iosxe_cli", "Cisco IOS-XE")
+            if fit.refused:
+                out.append("! " + fit.refused)
+                continue
+            if fit.doubted:
+                out.append("! " + fit.doubted)
             line = [
                 f"snmp-server user {u.name} {u.group or 'v3group'} v3",
             ]
@@ -1117,7 +1128,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 auth = _SNMPV3_AUTH[u.auth_protocol.lower()]
                 line.append(f"auth {auth} {u.auth_passphrase}")
             if u.priv_protocol:
-                priv = _SNMPV3_PRIV[u.priv_protocol.lower()]
+                priv = _SNMPV3_PRIV[fit.protocol]
                 line.append(f"priv {priv} {u.priv_passphrase}")
             out.append(" ".join(line))
         if (s.communities or s.location or s.contact

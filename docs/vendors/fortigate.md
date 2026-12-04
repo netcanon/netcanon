@@ -209,9 +209,15 @@ firewall translation is your primary need, see
   FortiOS names it; a user of AES-192 or 3DES, which FortiOS has not,
   is a `#` comment line with `review:` in place of the user, and the
   job is `partial` (up to 0.8.1 3DES was written `aes` and AES-192
-  `aes192`).  `aes256cisco`, AES-256 with Cisco's key extension, is
-  read as AES-256 and written back `aes256`: the canonical tree has no
-  word for the key extension.  Every community record is read, and
+  `aes192`).  MD5, SHA-1 and SHA-224 give a key shorter than AES-256
+  takes:
+  `aes256cisco` extends it with Cisco's method, which Fortinet calls
+  "compatible with CISCO", and `aes256` otherwise, and each is read
+  and written back as itself (up to 0.8.1 `aes256cisco` came back
+  `aes256`).  A user from IOS-XE with such a hash is written
+  `aes256cisco`; from Arista EOS or a platform whose method no vendor
+  page names, `aes256` under a `#` comment line that asks for a check
+  on the device.  Every community record is read, and
   read-only: FortiOS has no write access for a community, so a
   read-write community from another platform is written read-only.
   A record with `status disable` is left out, with a row.  A

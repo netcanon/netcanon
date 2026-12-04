@@ -308,6 +308,16 @@ class AristaEOSCodec(CodecBase):
                     "Same as the auth key: the privacy value is refused with "
                     "the user unless it is a portable passphrase or came from "
                     "EOS itself -- re-key the v3 user on the target."
+                    "  A user whose hash (MD5, SHA-1; SHA-224 for AES-256) gives"
+                    " less key than AES-192"
+                    " or AES-256 takes is written only where its source extends "
+                    "the key as EOS does, with the AES draft's method (an "
+                    "inference from Arista's AVD, which makes the localised keys "
+                    "an EOS config holds): from IOS-XE or FortiOS `aes256cisco` "
+                    "(Cisco's method) it is a `!` comment line with `review:` in "
+                    "place of the user, and the job is `partial`; from a platform"
+                    " whose method is not established, it is written under a `!` "
+                    "comment line that asks for a check on the device."
                 ),
                 severity="warn",
             ),

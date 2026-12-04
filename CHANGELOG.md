@@ -63,6 +63,29 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An SNMPv3 user whose AES key is longer than its hash is written
+  with its source's method of extending the key, or not at all.**
+  MD5 gives 16 bytes of key, SHA-1 20 and SHA-224 28, where AES-192
+  takes 24 and AES-256 32.  Two methods of extending the key are in use, Cisco's
+  and the AES draft's, and a manager set for one does not decrypt a
+  user made with the other.  IOS-XE uses Cisco's (Cisco, AES and
+  3-DES Encryption Support for SNMP Version 3), FortiOS writes
+  Cisco's as `aes256cisco` and another as `aes256` (Fortinet, CLI
+  reference), and Arista EOS the draft's (an inference from Arista's
+  AVD, not a sentence of the EOS manual).  Such a user was written
+  with the target's AES keyword whatever its source's method, in jobs
+  that said `completed`.  A user from a platform whose method is
+  known onto one whose method differs is now a comment line with
+  `review:` in place of the user, and the job is `partial`; where
+  either method is not established (NX-OS, Junos, AOS-CX, RouterOS,
+  a tree with no source) the user is written under a comment line
+  that asks for a check on the device, and the job is not held.
+  FortiOS `aes256cisco` is read as a protocol of its own and written
+  back as itself, and onto FortiOS a user from IOS-XE is written
+  `aes256cisco`; up to 0.8.1 it came back `aes256`.  A hash as long
+  as the key (SHA-256 and longer, and SHA-224 for AES-192) needs no
+  extension, and such a user is written as before.
+
 - **A fresh install answers its requests again: FastAPI's own
   OpenTelemetry instrumentation is off.**  Recent FastAPI releases
   instrument every request with OpenTelemetry unless the app says
@@ -165,10 +188,9 @@ timestamp if your timezone matters for an audit.
   `aes192`, a value FortiOS does not take, in jobs that said
   `completed`.  Each protocol FortiOS has is still written as it names
   it; a user of AES-192 or 3DES is a `#` comment line with `review:` in
-  place of the user, and the job is `partial`.  Known limitation:
-  `aes256cisco`, AES-256 with Cisco's key extension, is read as AES-256
-  and written back `aes256`; the canonical tree has no word for the
-  key extension.
+  place of the user, and the job is `partial`.  (`aes256cisco` is now
+  read and written back as itself; see the entry on keys longer than
+  their hash.)
 
 - **A Dell OS10 SNMPv3 user is written with its own protocols, or not
   at all.**  OS10's `snmp-server user` takes `auth` md5 or sha (SHA-1)

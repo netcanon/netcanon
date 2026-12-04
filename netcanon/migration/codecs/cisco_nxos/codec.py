@@ -541,6 +541,12 @@ class CiscoNXOSCodec(CodecBase):
                     "with another cipher, the user would match no manager.  "
                     "Up to 0.8.1 such a user was written `priv aes-192` or "
                     "`priv 3des`, keywords NX-OS does not take."
+                    "  A user from another platform whose hash (MD5, SHA-1, SHA-224) gives"
+                    " less key than AES-256 takes is written under a `!` comment "
+                    "line that asks for a check on the device, and the job is not"
+                    " held: no NX-OS page found says which method NX-OS extends "
+                    "such a key with, and Cisco's and the AES draft's do not "
+                    "decrypt each other's users."
                 ),
                 severity="warn",
             ),

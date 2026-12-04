@@ -473,6 +473,13 @@ class ArubaAOSCXCodec(CodecBase):
                     "in place of the user (one with no authentication was "
                     "once left out unsaid, and an empty key slot once "
                     "written)."
+                    "  A user from another platform whose hash (MD5, SHA-1;"
+                    " SHA-224 for AES-256) gives"
+                    " less key than AES-192 or AES-256 takes is written under a "
+                    "`!` comment line that asks for a check on the device, and "
+                    "the job is not held: no HPE page found says which method "
+                    "AOS-CX extends such a key with, and Cisco's and the AES "
+                    "draft's do not decrypt each other's users."
                 ),
                 severity="warn",
             ),

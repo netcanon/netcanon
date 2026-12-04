@@ -552,11 +552,13 @@ def snmpv3_protocols_lacked(user) -> list[str]:
     cipher -- AES-128 for AES-256, DES for 3DES -- is not the user the
     source holds.
     """
+    from ..._usm_keys import aes_cipher  # lazy: policy module
+
     lacked = []
     if user.auth_protocol and user.auth_protocol.lower() not in _SNMPV3_AUTH:
         lacked.append(f"{user.auth_protocol} authentication")
     if user.priv_protocol and user.priv_protocol.lower() not in _SNMPV3_PRIV:
-        lacked.append(f"{user.priv_protocol} encryption")
+        lacked.append(f"{aes_cipher(user.priv_protocol)} encryption")
     return lacked
 
 

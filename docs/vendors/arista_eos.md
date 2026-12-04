@@ -50,6 +50,17 @@ corpus yet — operator captures from EOS 4.27+ are welcome (see
   line, and a host line that sends SNMPv3 notifications
   (`... version 3 ...`) was read as a v2c host; it is now a row,
   and no trap host.
+  MD5 and SHA-1 give a key shorter than AES-192 or AES-256 takes,
+  and SHA-224 one shorter than AES-256's.  EOS extends it with the AES draft's method -- an inference from
+  Arista's AVD, whose `snmp_hash` filter makes the localised keys an
+  EOS config holds, not a sentence of the EOS manual -- where IOS-XE
+  and FortiOS `aes256cisco` use Cisco's, and a manager set for one
+  does not decrypt a user made with the other.  So such a user from
+  either is a `review:` line in place of the user, and the job is
+  `partial`; from a platform whose method is not established, it is
+  written under a `!` comment line that asks for a check on the
+  device.  Up to 0.8.1 each was written as it stood, in a job that
+  said `completed`.
 - RADIUS — `radius-server host`
 - Local users with hashed passwords — `secret sha512 $6$` and
   `secret 5 $1$` form-preserving cross-vendor migration.  A

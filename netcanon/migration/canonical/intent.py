@@ -574,8 +574,11 @@ class CanonicalSNMPv3User(BaseModel):
         priv_protocol: Privacy cipher.  Normalised to lower-case
             short form: ``""`` (no priv), ``"des"``, ``"3des"``,
             ``"aes"`` (= AES-128 default), ``"aes128"``,
-            ``"aes192"``, ``"aes256"``.  Empty with a non-empty
-            auth_protocol = auth-no-priv.
+            ``"aes192"``, ``"aes256"``, ``"aes256c"`` (AES-256 that
+            extends a key its hash is too short for with Cisco's
+            method, FortiOS ``aes256cisco``; ``"aes256"`` says nothing
+            of the method, :func:`netcanon.migration._usm_keys.aes_key_fit`).
+            Empty with a non-empty auth_protocol = auth-no-priv.
         priv_passphrase: Opaque pre-hashed / encrypted privacy
             key.  Never plaintext.
         auth_kind / priv_kind: PROVENANCE of the corresponding key --

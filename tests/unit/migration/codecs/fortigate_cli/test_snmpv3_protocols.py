@@ -41,7 +41,7 @@ AUTH: dict[str, str | None] = {
 #: as, or ``None`` where FortiOS has none.
 PRIV: dict[str, str | None] = {
     "des": "des", "3des": None, "aes": "aes", "aes128": "aes",
-    "aes192": None, "aes256": "aes256",
+    "aes192": None, "aes256": "aes256", "aes256c": "aes256cisco",
 }
 
 #: What a protocol is read back as, where not itself: FortiOS ``aes`` is
@@ -49,8 +49,8 @@ PRIV: dict[str, str | None] = {
 BACK = {"aes": "aes128"}
 
 #: Each keyword the reference lists, with the canonical protocol it is
-#: read as.  ``aes256cisco`` is AES-256 with Cisco's key extension; the
-#: canonical tree has no word for the extension (a known limitation).
+#: read as.  ``aes256cisco`` is AES-256 that extends a key the hash is
+#: too short for with Cisco's method, which the tree calls ``aes256c``.
 READS: dict[str, dict[str, str]] = {
     "auth-proto": {
         "md5": "md5", "sha": "sha", "sha224": "sha224",
@@ -58,9 +58,16 @@ READS: dict[str, dict[str, str]] = {
     },
     "priv-proto": {
         "des": "des", "aes": "aes128", "aes256": "aes256",
-        "aes256cisco": "aes256",
+        "aes256cisco": "aes256c",
     },
 }
+
+
+#: The cells whose hash gives less key than the AES cipher takes: the
+#: user is written with one line that asks for a check on the device,
+#: since the tree does not say which method its source extends the key
+#: with (``test_an_aes_key_longer_than_its_hash.py``).
+DOUBTED = {("sha", "aes256")}
 
 
 class _Gives:
@@ -143,6 +150,10 @@ def _problems(auth: str, priv: str, job: Any) -> list[str]:
     got = {k: v for k, v in (records[0] if len(records) == 1 else {}).items() if k in want}
     if got != want:
         problems.append(f"the user is written as {records}, not with {want}")
+    asks = [ln for ln in said if "check it on the device" in ln]
+    if len(asks) != ((auth, priv) in DOUBTED):
+        problems.append(f"the lines that ask for a check are {asks}")
+    said = [ln for ln in said if ln not in asks]
     if said or warned:
         problems.append(f"it is said: {said} {warned}")
     if users != [("fakeUser", BACK.get(auth, auth), BACK.get(priv, priv))]:

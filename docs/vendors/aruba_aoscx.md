@@ -166,7 +166,13 @@ in v1 (parity with the NX-OS / IOS-XE IPv6-anycast deferral).
   authentication protocol but MD5 was written `sha`, every AES `aes`
   and 3DES `des`: a user keyed with another hash, which authenticates
   no manager, or encrypted with a weaker cipher, in a job that said
-  `completed`.
+  `completed`.  MD5 and SHA-1 give a key shorter than AES-192 or
+  AES-256 takes, and SHA-224 one shorter than AES-256's; the two
+  methods of extending it in use (Cisco's
+  and the AES draft's) do not decrypt each other's users; no HPE
+  page found says which AOS-CX uses, so a user from another platform
+  with such a pair is written under a `!` comment line that asks for
+  a check on the device, and the job is not held.
 - **SNMPv3 users the switch admits** — which users an AOS-CX switch
   admits is a setting of the whole switch, `snmpv3 security-level`:
   at its default, `auth-privacy`, only a user with authentication and

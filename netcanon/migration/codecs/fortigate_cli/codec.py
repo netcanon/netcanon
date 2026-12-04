@@ -451,9 +451,15 @@ class FortiGateCLICodec(CodecBase):
                     "`review:` in place of the user, never written with "
                     "another cipher (3DES was once written `aes` and AES-192 "
                     "`aes192`, which FortiOS does not take), and the job is "
-                    "`partial`.  FortiOS's `aes256cisco` (AES-256 with "
-                    "Cisco's key extension) is read as AES-256 and written "
-                    "back `aes256`."
+                    "`partial`.  FortiOS's `aes256cisco` is AES-256 that "
+                    "extends a key its hash is too short for with Cisco's "
+                    "method, and `aes256` with another; each is read and "
+                    "written back as itself.  A user from another vendor "
+                    "whose hash is too short for AES-256 is written with "
+                    "the keyword of its source's method: `aes256cisco` from "
+                    "IOS-XE, and from a source whose method no vendor page "
+                    "names, `aes256` under a comment line that asks for a "
+                    "check on the device."
                 ),
                 severity="warn",
             ),

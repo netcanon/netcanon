@@ -54,6 +54,7 @@ from ..._user_secrets import (
 )
 from ..._usm_keys import (
     PLAINTEXT,
+    aes_key_fit,
     classify_usm_key,
     user_usm_is_migratable,
     user_usm_kind,
@@ -380,6 +381,15 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     "! " + left_out(f"snmpv3 user {u.name}", "Arista EOS")
                 )
                 continue
+            # AES-192 / AES-256 with a hash too short for the key: EOS
+            # extends the key with the AES draft's method, and a source
+            # that extends it with Cisco's is another user here.
+            fit = aes_key_fit(u, tree.source_vendor, "arista_eos", "Arista EOS")
+            if fit.refused:
+                out.append("! " + fit.refused)
+                continue
+            if fit.doubted:
+                out.append("! " + fit.doubted)
             parts = [f"snmp-server user {u.name} {u.group or 'v3group'} v3"]
             # Recovering an already-localised key is only half the job: the
             # bare slot takes a PASSPHRASE and EOS derives from it, so the key
@@ -395,8 +405,8 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 )
             if u.priv_protocol:
                 wire_priv = (
-                    "aes" if u.priv_protocol == "aes128"
-                    else u.priv_protocol
+                    "aes" if fit.protocol == "aes128"
+                    else fit.protocol
                 )
                 parts.append(f"priv {wire_priv} {u.priv_passphrase}")
             out.append(" ".join(parts))

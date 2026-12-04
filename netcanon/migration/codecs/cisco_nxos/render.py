@@ -44,6 +44,7 @@ from ..._user_secrets import (
 )
 from ..._usm_keys import (
     PLAINTEXT,
+    aes_key_fit,
     protocols_lacked,
     user_usm_is_migratable,
     user_usm_kind,
@@ -539,6 +540,15 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
                 f"re-create this user on the target",
             ))
             continue
+        # AES-256 with a hash too short for the key: how NX-OS extends it
+        # is not established, so a source that names its method is
+        # written with a line that asks for a check.
+        fit = aes_key_fit(user, source_vendor, "cisco_nxos", "Cisco NX-OS")
+        if fit.refused:
+            lines.append("! " + fit.refused)
+            continue
+        if fit.doubted:
+            lines.append("! " + fit.doubted)
         # One keyword covers the whole line, so it must describe the least
         # portable key the user carries.
         localised = user_usm_kind(user, source_vendor) != PLAINTEXT
@@ -556,7 +566,7 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
             # round-trips the default-DES form (``priv <key>``).
             if user.priv_passphrase:
                 if user.priv_protocol:
-                    priv = _SNMPV3_PRIV[user.priv_protocol.lower()]
+                    priv = _SNMPV3_PRIV[fit.protocol]
                     line += f" priv {priv} {user.priv_passphrase}"
                 else:
                     line += f" priv {user.priv_passphrase}"

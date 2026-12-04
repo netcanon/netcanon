@@ -220,7 +220,13 @@ identical IPv6-anycast deferral).
   in place of the user and the job is `partial`.  Up to 0.8.1 a SHA-2
   was written as one token (`auth sha256`) and AES-192 and 3DES as
   keywords NX-OS does not take, and a hyphenated SHA-2 line was not
-  read, so its user was lost.
+  read, so its user was lost.  MD5, SHA-1 and SHA-224 give a key
+  shorter than AES-256 takes, and the two methods of extending it in use (Cisco's
+  and the AES draft's) do not decrypt each other's users; no Cisco
+  page found says which NX-OS uses (the IOS-XE page that names
+  Cisco's method is not a page of NX-OS), so a user from another
+  platform with such a pair is written under a `!` comment line that
+  asks for a check on the device, and the job is not held.
 - **`/system/raw-sections/vdc`** and **`…/features`** — N7K VDC
   virtualisation grammar is discarded (a default single-VDC wrapper
   is synthesised on render); `feature <name>` lines are derived on
