@@ -165,6 +165,7 @@ from .._helpers import (
     GrowingIndex,
     Tags,
     Uniques,
+    V3Groups,
     a_tag,
     ip_mtu_read,
     mtu_read,
@@ -1539,6 +1540,12 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     # The SNMPv3 trap hosts, and the row of each statement of them that
     # is not read, at the first line of those (:mod:`.snmp_notify`).
     notified = found.notifications.resolve(intent.snmp) if intent.snmp is not None else set()
+    # An SNMPv3 user whose group restricts it, and every host sent as
+    # it, once the hosts are made (:func:`_v3_group_access`).
+    v3_rows = (
+        found.v3_groups.keep(intent.snmp, "snmp v3 usm local-engine user")
+        if intent.snmp is not None else []
+    )
     for label in [label for label in ticked(unread_at) if "\n" in label]:
         shown = unread_at.pop(label)
         row, key = label.split("\n", 1)
@@ -1572,6 +1579,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         *_routes_of_other_tables_row(found.routes_of_other_tables),
         *server_rows,
         *found.communities.rows("snmp community"),
+        *v3_rows,
         *trap_rows,
         *([unread_zone_row(
             "system time-zone",
@@ -2639,6 +2647,10 @@ class _Found:
         # last line, when every user's group is known
         # (:class:`~.snmp_notify.V3Notifications`).
         self.notifications = V3Notifications()
+        # The views each group's VACM access entries name, and what each
+        # view holds: a user whose group restricts it is left out after
+        # the last line (:class:`~.._helpers.V3Groups`).
+        self.v3_groups = V3Groups()
 
 
 #: The first words of a statement that this parser knows as a top-level
@@ -5249,8 +5261,11 @@ def _apply_snmp(
         (found or _Found(intent)).trap_groups_elsewhere.add(tokens[1])
     elif head == "view":
         # ``set snmp view <name> oid <oid> include``: read with the
-        # notify view that names it (:mod:`.snmp_notify`).
-        (found or _Found(intent)).notifications.view(tokens)
+        # notify view that names it (:mod:`.snmp_notify`), and with the
+        # group whose access entry names it (:func:`_v3_view`).
+        found = found or _Found(intent)
+        found.notifications.view(tokens)
+        _v3_view(found.v3_groups, tokens)
     elif head == "v3":
         _apply_snmp_v3(tokens[1:], intent, found)
 
@@ -5306,6 +5321,74 @@ def _get_or_create_v3_user(
     return u
 
 
+#: The view statements of a ``vacm access`` entry, as
+#: :meth:`~.._helpers.V3Groups.group` takes them.
+_V3_VIEW_KINDS = {"read-view": "read", "write-view": "write", "notify-view": "notify"}
+
+#: The security models of a ``vacm access`` entry, and whether a USM
+#: user is under it: ``any`` and ``usm``, never ``v1`` or ``v2c``.
+_V3_ACCESS_MODELS = {"any": True, "usm": True, "v1": False, "v2c": False}
+
+
+def _v3_group_access(groups: V3Groups, rest: list[str]) -> None:
+    """One ``vacm access`` statement, *rest* after ``access``: what the
+    group's USM users may read, write or be sent.
+
+    ``group <g> default-context-prefix security-model <m>
+    security-level <l> read-view | write-view | notify-view <v>``
+    (Juniper, "Access Privileges for an SNMP Group") names a view of
+    the group's, for the users of a model of ``any`` or ``usm``; an
+    entry of ``v1`` or ``v2c`` is a community's, and is not read for a
+    user.  An entry under a ``context-prefix`` (a routing instance's
+    context), and any statement of another shape, binds the group to
+    something the tree has no form for (:meth:`.._helpers.V3Groups.other`).
+    An entry that names no view yet (an empty level) names none.
+    """
+    if len(rest) < 2 or rest[0] != "group":
+        return
+    group, tail = rest[1], rest[2:]
+    if not tail:
+        return
+    if tail[0] != "default-context-prefix":
+        groups.other(group)
+        return
+    tail = tail[1:]
+    if not tail:
+        return
+    if tail[0] != "security-model" or len(tail) < 2 or tail[1] not in _V3_ACCESS_MODELS:
+        groups.other(group)
+        return
+    if not _V3_ACCESS_MODELS[tail[1]]:
+        return
+    tail = tail[2:]
+    if not tail:
+        return
+    if tail[0] != "security-level" or len(tail) < 2:
+        groups.other(group)
+        return
+    tail = tail[2:]
+    if not tail:
+        return
+    if len(tail) == 2 and tail[0] in _V3_VIEW_KINDS:
+        groups.group(group, [_V3_VIEW_KINDS[tail[0]], tail[1]])
+    else:
+        groups.other(group)
+
+
+def _v3_view(groups: V3Groups, tokens: list[str]) -> None:
+    """``view <name> oid <oid> include | exclude``, *tokens* after
+    ``snmp``: what the view holds (:meth:`.._helpers.V3Groups.view`).
+    A statement of another shape, an ``oid`` with neither word among
+    them (Juniper's pages state no default), is not read, and the view
+    is not taken for every object."""
+    if len(tokens) < 2:
+        return
+    if len(tokens) == 5 and tokens[2] == "oid" and tokens[4] in ("include", "exclude"):
+        groups.view(tokens[1], [tokens[3], "included" if tokens[4] == "include" else "excluded"])
+    else:
+        groups.unread_view(tokens[1])
+
+
 def _apply_snmp_v3(
     tokens: list[str], intent: CanonicalIntent, found: _Found | None = None,
 ) -> None:
@@ -5325,7 +5408,8 @@ def _apply_snmp_v3(
     access`` -- are gathered, and read after the last line
     (:class:`~.snmp_notify.V3Notifications`).  What is not read of
     them is a row of the parse, as any other ``set snmp v3`` statement
-    no reader takes is.
+    no reader takes is.  A ``vacm access`` entry is also what restricts
+    a group's users (:func:`_v3_group_access`).
 
     ``found`` is the per-parse lookup (:class:`_Found`), where a user
     is found by name; a caller that has none may leave it out.
@@ -5335,7 +5419,10 @@ def _apply_snmp_v3(
     if tokens[:1] in (["target-address"], ["target-parameters"], ["notify"]) or (
         tokens[:2] == ["vacm", "access"]
     ):
-        (found or _Found(intent)).notifications.statement(tokens)
+        found = found or _Found(intent)
+        found.notifications.statement(tokens)
+        if tokens[:2] == ["vacm", "access"]:
+            _v3_group_access(found.v3_groups, tokens[2:])
         return
     # ``usm local-engine user <name> ...``
     if (

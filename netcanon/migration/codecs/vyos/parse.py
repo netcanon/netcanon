@@ -166,6 +166,7 @@ from .._helpers import (
     TRAP_PORT,
     Communities,
     Uniques,
+    V3Groups,
     _is_link_local_v6,
     a_tag,
     next_hop_elsewhere_rows,
@@ -261,6 +262,60 @@ _V3_READ = frozenset({"engineid", "user", "trap-target"})
 #: or a node whose word the parser does not know (its lines are
 #: counted).
 _DETECTORS, _KNOWN, _UNKNOWN = "detector's", "known", "unknown"
+
+
+def _v3_group_or_view(
+    groups: V3Groups,
+    stack: list[tuple[str, str]],
+    key: str,
+    value: str,
+    *,
+    opened: bool,
+) -> None:
+    """Read a line under ``service snmp v3 group <g>`` or ``service snmp
+    v3 view <v>`` into *groups* (:class:`.._helpers.V3Groups`).
+
+    A group reads one view (``view <v>``, which the commit requires),
+    with ``mode ro | rw`` and ``seclevel``; a view is ``oid <oid>``
+    nodes, each with ``exclude <oid>`` subtrees taken out of it
+    (VyOS documentation, "SNMP").  A group's ``mode`` and ``seclevel``
+    restrict nothing of what it reads; any other statement of a group
+    is one this reader does not read, and of a view the same.
+
+    Args:
+        groups: Where what is read goes.
+        stack: The nodes open, the one the line opens among them where
+            it opens one.
+        key: The line's first word (a node's word where it opens one).
+        value: The rest of it (a node's name).
+        opened: Whether the line opens a node.
+    """
+    # The nodes above the line, read where they are: a copy of the
+    # stack for each line is the square of a run of open nodes.
+    depth = len(stack) - 1 if opened else len(stack)
+    if (
+        depth < 4 or stack[0][0] != "service"
+        or stack[1][0] != "snmp" or stack[2][0] != "v3"
+    ):
+        return
+    kind, name = stack[3]
+    if not name:
+        return
+    if kind == "group":
+        if depth == 4 and not opened and key == "view" and value:
+            groups.group(name, ["read", value])
+        elif depth > 4 or opened or key not in ("mode", "seclevel"):
+            groups.other(name)
+    elif kind == "view":
+        if depth == 4 and key == "oid" and value:
+            groups.view(name, [value, "included"])
+        elif (
+            depth == 5 and stack[4][0] == "oid" and not opened
+            and key == "exclude" and value
+        ):
+            groups.view(name, [value, "excluded"])
+        else:
+            groups.unread_view(name)
 
 
 def _root_kind(word: str) -> str:
@@ -583,11 +638,35 @@ def _chunk_setline(tokens: list[str]) -> tuple[list[str], str | None]:
     apart.  ``table`` is a leaf (a VRF's ``table <N>``) except
     directly under ``protocols static``, where ``table <N>`` holds the
     routes of another routing table.
+
+    Under ``service snmp v3``, ``group <g>`` and ``view <v>`` are nodes
+    (``group`` is a leaf under a ``user``), a view's ``oid <o>`` is a
+    node, and what follows a group or an OID is a leaf (``mode ro``,
+    ``view <v>``, ``exclude <o>``), as VyOS prints them.  Read with the
+    tables alone, ``group <g> view <v>`` was one leaf of ``v3`` and a
+    view's OID a run of nodes with no name, so neither reached the
+    reader of a group (:func:`_v3_group_or_view`).
     """
     headers: list[str] = []
     i, n = 0, len(tokens)
     while i < n:
         tok = tokens[i]
+        under_v3 = headers[:3] == ["service", "snmp", "v3"]
+        if under_v3 and len(headers) == 3 and tok in ("group", "view") and i + 1 < n:
+            headers.append(f"{tok} {tokens[i + 1]}")
+            i += 2
+            continue
+        if under_v3 and len(headers) == 4 and headers[3].startswith("group "):
+            return headers, " ".join(tokens[i:])
+        if (
+            under_v3 and len(headers) == 4 and headers[3].startswith("view ")
+            and tok == "oid" and i + 1 < n
+        ):
+            headers.append(f"oid {tokens[i + 1]}")
+            i += 2
+            continue
+        if under_v3 and len(headers) == 5 and headers[3].startswith("view "):
+            return headers, " ".join(tokens[i:])
         if tok == "vrf":
             if i + 1 < n and tokens[i + 1] == "name":
                 headers.append("vrf")          # container; `name` follows
@@ -777,6 +856,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # Each SNMPv3 ``v3 trap-target``, read after the last line, when
     # every user is known (:mod:`.snmp_targets`).
     v3_targets = V3TrapTargets()
+    # The view each ``v3 group`` reads, and what each ``v3 view`` holds:
+    # a user whose group restricts it is left out after the last line
+    # (:func:`_v3_group_or_view`).
+    v3_groups = V3Groups()
     snmp_engine_id = ""               # config-wide v3 engineID (mapped per-user)
     v3_users: dict[str, dict] = {}    # name -> {auth/priv proto+pass, group}
     v3_user_order: list[str] = []
@@ -1021,6 +1104,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             # view) is a path.
             if _in_v3(4):
                 _note_v3(node[0])
+            _v3_group_or_view(v3_groups, stack, node[0], node[1], opened=True)
             # Materialise an interface stub on block-open so an empty
             # interface (no leaves) still round-trips.  ``bonding bondN``
             # is L3-capable AND declares a LAG.
@@ -1240,6 +1324,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             _note(key)
         elif _in_v3(3):
             _note_v3(key)
+        _v3_group_or_view(v3_groups, stack, key, value, opened=False)
 
         # A leaf of an SNMPv3 trap target (:mod:`.snmp_targets`).
         if _in_v3_target(stack):
@@ -1701,6 +1786,12 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             trap_hosts=snmp_hosts,
             v3_users=snmp_users,
         )
+    # An SNMPv3 user whose group restricts it, and every trap target
+    # sent as it (:func:`_v3_group_or_view`).
+    v3_rows = (
+        v3_groups.keep(intent.snmp, "service snmp v3 user")
+        if intent.snmp is not None else []
+    )
     intent.routing_instances = [
         CanonicalRoutingInstance(name=name) for name in vrf_order
     ]
@@ -1762,6 +1853,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             "translated"
         ] if sent_elsewhere else []),
         *agent_rows,
+        *v3_rows,
         *([_V3_TARGET_ROW] if v3_target_unread else []),
         *unread_node_rows(
             unread_paths, in_no_node=in_no_node, first_in_no_node=first_in_no_node,

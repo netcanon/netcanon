@@ -128,10 +128,18 @@ translatable with caveats:
   users read) and `v3 view` (its OIDs) have no form in the tree, which
   holds a user's group by its name only: each is a row of its path,
   `service snmp v3 group` or `service snmp v3 view`, never its name
-  (up to 0.8.1 both were left out with no row).  A user of a group
-  whose view is not every object is still read and written with no
-  view (a known limitation; the IOS-XE, EOS and OS10 parsers leave
-  such a user out).
+  (up to 0.8.1 both were left out with no row).  A user whose group
+  reads a view that is not every object (a view whose `oid` nodes are
+  each `1`, with no `exclude`), a view the config does not define, or
+  a view with a statement this parser does not read (a `mask`), is
+  left out, with every `v3 trap-target` sent as it, and a row
+  (`service snmp v3 user`) counts them and names neither; a group's
+  `mode` and `seclevel` restrict nothing of what it reads.  Up to
+  0.8.1 such a user was written with no view onto every target that
+  writes one.  A user whose group the config does not state is kept.
+  In the `set` form, `group <g>` and `view <v> oid <o>` under `service
+  snmp v3` are read as the nodes VyOS prints them as (up to 0.8.1 a
+  group was read as one setting of `v3`).
   A community answers a manager within any of its `network` entries
   ("Subnet of SNMP client(s) allowed to contact system", VyOS, SNMP)
   and its `client` entries, so they are read as the networks the

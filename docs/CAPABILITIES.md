@@ -311,11 +311,12 @@ lossy where vendors disagree on representation.
   any host could use by its name.  A RouterOS v3 user with
   `disabled=yes` is not in force, and is a row (up to 0.8.1 it was
   read as a user in force).  An SNMPv3 user whose group restricts
-  it -- a view that is not every object, an ACL or a context (IOS-XE,
-  EOS, OS10), or an ACL on the user's own line (IOS-XE, OS10) -- is
-  left out with every trap host sent as it, as a restricted community
-  is, and a row counts them; up to 0.8.1 such a user was written with
-  no restriction.  Junos and VyOS still keep such a user.
+  it -- a view that is not every object (IOS-XE, EOS, OS10, Junos,
+  VyOS), an ACL (IOS-XE, EOS, OS10), a context (IOS-XE, EOS, OS10,
+  Junos), or an ACL on the user's own line (IOS-XE, OS10) -- is left
+  out with every trap host sent as it, as a restricted community is,
+  and a row counts them; up to 0.8.1 such a user was written with no
+  restriction.
 * `lags` — name, mode (LACP / a static aggregate / a bond whose peer
   needs no aggregate, § C), members; vendor-native names
   reconciled via the LAG name-equivalence helper (`Po1` /

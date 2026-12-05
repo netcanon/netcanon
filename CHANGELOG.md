@@ -140,9 +140,19 @@ timestamp if your timezone matters for an audit.
   state, is kept.  The committed OS10 inputs that have a v3 user give
   its group the internet subtree (`1.3.6.1`), which leaves out the
   IEEE MIBs (LLDP-MIB is under `1.0.8802`): the user and the host sent
-  as it are left out.  Still open: Junos (`vacm access`) and VyOS
-  (`service snmp v3 group`) state a group's views in grammars of their
-  own, which their parsers do not read, and keep such a user.
+  as it are left out.  Junos (`vacm access`, `snmp view`) and VyOS
+  (`service snmp v3 group`, `service snmp v3 view`) state a group's
+  views in grammars of their own, and their parsers read them into the
+  same rule: a Junos access entry for USM users under a
+  `context-prefix` is a context, and an `oid` with neither `include`
+  nor `exclude` is not read; a VyOS group's `mode` and `seclevel`
+  restrict nothing it reads, and a view's `mask` is not read.  So a
+  Junos group whose notify view is some notifications, which was a row
+  beside the host sent as its user, now leaves the user and the host
+  out.  VyOS's `set` form now reads `group <g>` and `view <v> oid <o>`
+  under `service snmp v3` as the nodes VyOS prints them as; it read a
+  group as one setting of `v3`.  No committed Junos or VyOS input
+  leaves a user out.
 
 - **A Junos member link is written with no logical unit.**  A port
   that has `ether-options 802.3ad ae<N>` is a member link, and the

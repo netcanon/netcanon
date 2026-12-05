@@ -3131,19 +3131,24 @@ EVERY_OBJECT = frozenset({"iso", "1", ".1"})
 
 
 class V3Groups:
-    """The SNMPv3 groups and MIB views a config states, in the grammar
-    IOS-XE, EOS and OS10 share, so that an SNMPv3 user whose group
-    restricts what it may read, write or be sent is left out
-    (:meth:`keep`).
+    """The SNMPv3 groups and MIB views a config states, so that an
+    SNMPv3 user whose group restricts what it may read, write or be
+    sent is left out (:meth:`keep`).
 
+    In the grammar IOS-XE, EOS and OS10 share (:func:`v3_groups_of`),
     ``snmp-server group <g> v3 <level> [read <v>] [write <v>] [notify
     <v>] ...`` (OS10 writes ``3`` for ``v3``) gives the users of
     ``<g>`` the views it names, and ``snmp-server view <v> <subtree>
-    included | excluded`` says what a view holds.  The tree holds a
-    user's group by its name and nothing of the group: written without
-    it, a user reads every object on a target that has no group (FortiOS,
-    RouterOS, AOS-CX), and on the others is in a group the output does
-    not declare.  So, as a community restricted to a view is
+    included | excluded`` says what a view holds.  Junos (``snmp v3
+    vacm access``, ``snmp view``) and VyOS (``service snmp v3 group``,
+    ``service snmp v3 view``) state the same in grammars of their own,
+    which their parsers read into the same calls (:meth:`group`,
+    :meth:`view`, and :meth:`other` and :meth:`unread_view` for what
+    they do not read).  The tree holds a user's group by its name and
+    nothing of the group: written without it, a user reads every object
+    on a target that has no group (FortiOS, RouterOS, AOS-CX), and on
+    the others is in a group the output does not declare.  So, as a
+    community restricted to a view is
     (:class:`Communities`), a user whose group restricts it is left out
     and counted in a row, never shown -- and with it every trap host
     sent notifications as the user: a host line is a line that composes
@@ -3200,6 +3205,17 @@ class V3Groups:
                 self._other.add(name)
                 return
             named.add(view)
+
+    def other(self, group: str) -> None:
+        """A statement of *group* that this reader does not read, or
+        that binds the group to something the tree has no form for (a
+        context): the group restricts its users."""
+        self._other.add(group)
+
+    def unread_view(self, name: str) -> None:
+        """A statement of the view *name* that this reader does not
+        read: the view is not taken for every object."""
+        self._unread_views.add(name)
 
     def _every_object(self, view: str) -> bool:
         """Whether *view* holds every object: it is defined, read, and

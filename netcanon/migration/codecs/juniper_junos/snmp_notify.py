@@ -32,7 +32,10 @@ a host read here is sent it -- which is what a host in the tree is
 sent: a Cisco ``snmp-server host ... version 3`` line gives its user's
 group such a view of its own, and every target writes the host that
 way.  A view of every notification that no host read here is sent is
-held by nothing in the tree, and is a row.
+held by nothing in the tree, and is a row.  And a notify view that is
+not every notification restricts the user's group: the parser leaves
+the user out, and every host read here that is sent as it, once the
+hosts are read (:class:`.._helpers.V3Groups`).
 
 The renderer writes a host in the same shape (:func:`v3_host_lines`), so
 that the parser reads back what it wrote.

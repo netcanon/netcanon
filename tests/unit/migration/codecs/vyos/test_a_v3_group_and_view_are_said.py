@@ -65,13 +65,16 @@ def _brace(*lines: str) -> str:
 GROUP = "service snmp v3 group"
 VIEW = "service snmp v3 view"
 
-#: Each form, and the rows it gives, typed by hand.
+#: Each form, and the rows it gives, typed by hand.  A view a group
+#: reads here is a view of every object (``oid 1``), which keeps the
+#: user: a group that reads fewer objects leaves its user out, in a row
+#: of its own (``tests/unit/migration/test_a_v3_user_in_a_restricted_group.py``).
 FORMS = {
     "set: a group and its view": (_set(
         "set service snmp v3 group fakeGroup mode ro",
         "set service snmp v3 group fakeGroup seclevel priv",
         "set service snmp v3 group fakeGroup view fakeView",
-        "set service snmp v3 view fakeView oid 1.3.6.1",
+        "set service snmp v3 view fakeView oid 1",
     ), [GROUP, VIEW]),
     "set: a view that excludes an OID": (_set(
         "set service snmp v3 view fakeView oid 1.3.6.1 exclude 1.3.6.1.2",
@@ -83,7 +86,7 @@ FORMS = {
         "                view fakeView",
         "            }",
         "            view fakeView {",
-        "                oid 1.3.6.1 {",
+        "                oid 1 {",
         "                }",
         "            }",
     ), [GROUP, VIEW]),
@@ -97,7 +100,11 @@ FORMS = {
         "            group fakeOther {",
         "                view fakeView",
         "            }",
-    ), [GROUP]),
+        "            view fakeView {",
+        "                oid 1 {",
+        "                }",
+        "            }",
+    ), [GROUP, VIEW]),
     "set: a user, its engine id, no group and no view": (_set(), []),
     "brace: a user, its engine id, no group and no view": (_brace(), []),
 }

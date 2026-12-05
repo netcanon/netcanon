@@ -14,8 +14,10 @@ where each statement of it is one it reads and the device sends the
 host something; anything else stays a row, in the order of the text,
 and a statement that is read is no row.  A notify view is read only
 where it is every notification (``oid .1 include`` and nothing else):
-a host the tree holds is sent every notification, and a view that sends
-fewer is a row beside the host.
+a host the tree holds is sent every notification.  A view that sends
+fewer restricts the user's group, so that the user is left out, and the
+host sent as it with it
+(``tests/unit/migration/test_a_v3_user_in_a_restricted_group.py``).
 
 Every form below is typed by hand, with what it states.
 """
@@ -193,11 +195,9 @@ def test_a_host_the_device_sends_nothing_the_tree_holds_is_rows(case: str) -> No
 #: Each edit after which the host is still read, and the rows that are
 #: then left, typed by hand.  An access entry's level is the WEAKEST a
 #: message may have (RFC 3415, ``vacmAccessSecurityLevel``), and a
-#: model of ``any`` takes USM.  A view of some notifications sends the
-#: host something: the host is read, and the view and its access entry
-#: are rows, since the tree holds no list of notifications.  An access
-#: entry no host read here is sent by (a stronger level than any host's,
-#: another security model) is a row beside the host.
+#: model of ``any`` takes USM.  An access entry no host read here is
+#: sent by (a stronger level than any host's, another security model)
+#: is a row beside the host.
 READ_STILL = {
     "a notify view of a weaker level": (
         ("security-model usm security-level authentication notify-view v1",
@@ -207,10 +207,6 @@ READ_STILL = {
     "a notify view of any model": (
         ("default-context-prefix security-model usm", "default-context-prefix security-model any"),
         [],
-    ),
-    "a view of some notifications": (
-        ("oid .1 include", "oid 1.3.6.1.6.3.1.1.5 include"),
-        ["set snmp v3 vacm access", "set snmp view"],
     ),
     "a second notify view of a stronger level": (
         ("set snmp view v1", "set snmp v3 vacm access group fakeGroup default-context-prefix "
@@ -240,6 +236,27 @@ def test_a_host_sent_something_is_read(case: str) -> None:
     (old, new), rows = READ_STILL[case]
     assert old in TEXT
     assert _read(TEXT.replace(old, new, 1)) == (READ, rows)
+
+
+def test_a_view_of_some_notifications_leaves_the_user_out() -> None:
+    """A group whose notify view is some notifications (``snmpTraps``)
+    restricts its users, as a group that reads one subtree does: the
+    user is left out, and the host sent as it with it, in one row that
+    counts both.  Up to the change that read a group's views, the host
+    was read and the view a row beside it, and every target sent the
+    host every notification.  The host's own statements were read and
+    are no row; the view and its access entry, which nothing in the
+    tree holds, are."""
+    text = TEXT.replace("oid .1 include", "oid 1.3.6.1.6.3.1.1.5 include", 1)
+    tree = get_codec("juniper_junos").parse(text)
+    assert tree.snmp is not None
+    assert (tree.snmp.v3_users, tree.snmp.trap_hosts) == ([], [])
+    assert _read(text) == ([], ["set snmp v3 vacm access", "set snmp view"])
+    left = [row for row in tree.dropped_tier3_sections if "restricted" in row]
+    assert len(left) == 1
+    assert left[0].startswith("snmp v3 usm local-engine user: 1 SNMPv3 user(s) restricted")
+    assert "and 1 trap host(s)" in left[0]
+    assert "fakeV3User" not in left[0]
 
 
 def test_two_addresses_by_one_set_of_parameters_are_two_hosts() -> None:
