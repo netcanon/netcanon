@@ -1,7 +1,7 @@
 {
-  "started_utc": "2026-12-05T14:54:44+00:00",
-  "mesh_json": "tests/fixtures/real/_cross_mesh_runs/20261205T145442Z.json",
-  "mesh_run_started_utc": "2026-12-05T14:54:28+00:00",
+  "started_utc": "2026-12-05T17:10:42+00:00",
+  "mesh_json": "tests/fixtures/real/_cross_mesh_runs/20261205T171036Z.json",
+  "mesh_run_started_utc": "2026-12-05T17:10:18+00:00",
   "cells_total": 1469,
   "expectation_yamls_loaded": 156,
   "covered_codecs": [

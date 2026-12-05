@@ -2780,7 +2780,7 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "GigabitEthernet2/0/4.22341020", "default_name": "", "description": "BLUE \| 800K", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1546, "ip_mtu": null, "ipv4_address... | [] | all 6 interfaces dropped |
+| interfaces | DRIFT | [{"name": "GigabitEthernet2/0/4.22341020", "default_name": "", "description": "BLUE \| 800K", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1546, "ip_mtu": null, "ipv4_address... | [{"name": "GigabitEthernet2/0/4.22341020", "default_name": "", "description": "BLUE \| 800K", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1546, "ip_mtu": null, "ipv4_address... | count drift: 6 → 7 (interfaces) |
 
 ### cisco_iosxe/ntc_carrier_interfaces.txt → vyos  (WARN 19/21)
 
