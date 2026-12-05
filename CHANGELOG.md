@@ -10464,8 +10464,8 @@ timestamp if your timezone matters for an audit.
   an EOS one into IOS-XE.  The global AOS-S `radius-server
   encrypted-key` line is read on the strength of the host-line form
   HPE documents; the global form itself is inferred.  A refused key is
-  said by the review line in the output alone, and the job still says
-  `completed`, as for a FortiOS `ENC` secret.  And a plaintext secret
+  said by a review line in the output and by a warning of the job,
+  which is `partial`, as for a FortiOS `ENC` secret.  And a plaintext secret
   that itself begins with one of the envelopes (`iosxe:`, `eos:`,
   `aoss:`, `fortios:`) is read as that stored form: refused on every
   other target, and on its own platform written in the stored form.
