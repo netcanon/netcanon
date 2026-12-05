@@ -280,6 +280,11 @@ _BUILT_ELSEWHERE: dict[tuple[str, str], str] = {
         "an ET.Comment of a VLAN device whose text is _comment_text(...), "
         "which is comment_text(..., 'xml') from _comments"
     ),
+    ("netcanon/migration/codecs/opnsense/render.py", "outer_on"): (
+        "an ET.Comment of the device of an outer tag written for a unit of "
+        "two tags, whose text is _comment_text(...), which is "
+        "comment_text(..., 'xml') from _comments"
+    ),
     ("netcanon/migration/codecs/opnsense/dhcp_pools.py", "_comment"): (
         "an ET.Comment of a DHCP pool whose text is comment_text(..., 'xml') "
         "from _comments"
