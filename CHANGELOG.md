@@ -148,6 +148,16 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An NX-OS port-channel member with no mode is a member.**  NX-OS
+  takes `channel-group <N> [force] [mode active|passive|on]`, the mode
+  `on` by default, and Cisco's own Layer 3 example writes
+  `channel-group 6` alone.  The parser read only a line whose number
+  was followed by `mode`, so a static member written without it, and
+  any member written with `force`, was read as nothing: the
+  port-channel had no members and the port none, in a job that said
+  `completed`.  Each form is read now, a line with no mode as a static
+  member, and is written back with its mode stated.
+
 - **The IOS-XE NETCONF codec reads and writes VRRP.**  Up to 0.8.1 it
   read no VRRP group and wrote none: a NETCONF document's groups were
   in no output, and onto `cisco_iosxe` every source's were dropped

@@ -248,11 +248,16 @@ _SWITCHPORT_TRUNK_ALLOWED_RE = re.compile(
 _SWITCHPORT_TRUNK_NATIVE_RE = re.compile(
     r"^\s+switchport\s+trunk\s+native\s+vlan\s+(\d+)", re.IGNORECASE,
 )
-# ``channel-group N mode active|passive|on`` declares the port a member
-# of ``port-channelN``.  NX-OS mode vocab → canonical LAG modes
-# (``on`` is static aggregation).
+# ``channel-group N [force] [mode active|passive|on]`` declares the port
+# a member of ``port-channelN``.  NX-OS mode vocab → canonical LAG modes
+# (``on`` is static aggregation).  The mode is optional and ``on`` by
+# default (Cisco's Nexus 9000 interfaces guide, "Configuring Port
+# Channels", whose own Layer 3 example is ``channel-group 6`` alone):
+# a member line with no mode, or with ``force``, was read as nothing,
+# and the port left its port-channel in a job that said ``completed``.
 _CHANNEL_GROUP_RE = re.compile(
-    r"^\s+channel-group\s+(\d+)\s+mode\s+(\S+)", re.IGNORECASE,
+    r"^\s+channel-group\s+(\d+)(?:\s+force)?(?:\s+mode\s+(\S+))?[^\S\n]*$",
+    re.IGNORECASE,
 )
 _NXOS_LAG_MODE_MAP = {"active": "active", "passive": "passive", "on": "static"}
 
@@ -1789,7 +1794,7 @@ def _parse_lags(raw: str) -> list[CanonicalLAG]:
         cgm = _CHANNEL_GROUP_RE.match(line)
         if cgm:
             lag_name = f"port-channel{int(cgm.group(1))}"
-            mode = _NXOS_LAG_MODE_MAP.get(cgm.group(2).lower(), "active")
+            mode = _NXOS_LAG_MODE_MAP.get((cgm.group(2) or "on").lower(), "active")
             members = members_by_lag.setdefault(lag_name, [])
             if current_iface:
                 once.add(members, current_iface)

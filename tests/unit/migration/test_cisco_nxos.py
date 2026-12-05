@@ -620,6 +620,46 @@ class TestPhase2L2:
         lag = next(lag for lag in intent.lags if lag.name == "port-channel7")
         assert lag.mode == "static"
 
+    @pytest.mark.parametrize(
+        ("line", "mode"),
+        [
+            # The mode is optional and ``on`` by default; Cisco's own
+            # Layer 3 example writes ``channel-group 6`` alone.
+            ("channel-group 6", "static"),
+            ("channel-group 6 force", "static"),
+            ("channel-group 6 force mode active", "active"),
+            ("channel-group 6 mode passive", "passive"),
+        ],
+    )
+    def test_a_member_line_in_every_form_is_read(self, codec, line, mode):
+        """Each form of NX-OS's ``channel-group <N> [force] [mode
+        <m>]`` makes the port a member.  Up to 0.8.1 a line with no
+        mode, or with ``force``, was read as nothing: the port-channel
+        had no members and the port none, in a job that said
+        ``completed``."""
+        text = (
+            "!Command: show running-config\nhostname X\n"
+            "interface port-channel6\n  no switchport\n"
+            f"interface Ethernet1/9\n  no switchport\n  {line}\n"
+        )
+        intent = codec.parse(text)
+        lag = next(lag for lag in intent.lags if lag.name == "port-channel6")
+        assert (lag.members, lag.mode) == (["Ethernet1/9"], mode)
+        port = next(i for i in intent.interfaces if i.name == "Ethernet1/9")
+        assert port.lag_member_of == "port-channel6"
+        # And it is written back as a member, the mode stated.
+        nxos_mode = {"static": "on"}.get(mode, mode)
+        assert f"  channel-group 6 mode {nxos_mode}\n" in codec.render(intent)
+
+    def test_a_line_past_the_grammar_is_no_member(self, codec):
+        """A word the grammar does not have after the number is not
+        read as a member line of some mode."""
+        intent = codec.parse(
+            "!Command: show running-config\nhostname X\n"
+            "interface Ethernet1/9\n  channel-group 6 mode active extra\n"
+        )
+        assert not [lag for lag in intent.lags if lag.members]
+
     def test_switchport_and_lag_render_kind_aware(self, codec, tree):
         out = codec.render(tree)
         assert "  switchport access vlan 10" in out

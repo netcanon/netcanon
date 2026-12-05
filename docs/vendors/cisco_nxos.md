@@ -31,7 +31,11 @@ IPv4 Distributed Anycast Gateway.
 - Interfaces — name, description, enabled state, MTU, IPv4 + IPv6
   addresses, VRF binding
 - L2 switchport — access / trunk mode, access-VLAN, trunk allowed-VLAN
-  list, trunk native VLAN, port-channel (`channel-group`) membership
+  list, trunk native VLAN, port-channel (`channel-group <N> [force]
+  [mode <m>]`) membership: a line with no mode is `on` (static), as
+  NX-OS has it by default.  ⚠️ Up to 0.8.1 a member line with no mode,
+  or with `force`, was read as nothing: the port left its
+  port-channel, in a job that said `completed`
 - VLANs — ID, name, tagged/untagged port lists (VLAN-centric
   projection from the per-interface `switchport` form), and an
   address held on the VLAN record (see Common gotchas)
