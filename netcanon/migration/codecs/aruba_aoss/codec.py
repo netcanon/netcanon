@@ -476,6 +476,23 @@ class ArubaAOSSCodec(CodecBase):
                 severity="warn",
             ),
             LossyPath(
+                path="/snmp/v3-user/group",
+                reason=(
+                    "AOS-S has four SNMPv3 groups, `managerpriv`, "
+                    "`managerauth`, `operatorauth` and `operatornoauth`, and "
+                    "no way to add one (AOS-S Management and Configuration "
+                    "Guide, \"Group access levels\").  A user's group from "
+                    "AOS-S is written as it was; from any other platform, "
+                    "whose group of any name is the operator's and reads "
+                    "what that platform gives it, the user is written in no "
+                    "group, with a `;` comment line with `review:` naming "
+                    "the four, and the job is `partial`.  Up to 0.8.1 the "
+                    "source's group was written by its name, a group the "
+                    "switch does not have."
+                ),
+                severity="warn",
+            ),
+            LossyPath(
                 path="/routing/static-route/description",
                 reason=(
                     "Render emits destination, next hop and distance only; "

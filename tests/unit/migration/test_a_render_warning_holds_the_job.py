@@ -322,7 +322,10 @@ _REVIEWED = {
     # 16 since a user with no authentication (the NX-OS one with privacy
     # alone) is a review line onto AOS-CX; it was left out unsaid.
     "aruba_aoscx": 16,
-    "aruba_aoss": 18,
+    # 19 since a user from another platform is in no group of the
+    # switch, which has four and no way to add one, and is said (the EOS
+    # user, written with its passphrase: +1).
+    "aruba_aoss": 19,
     "cisco_iosxe": 0,
     "cisco_iosxe_cli": 19,
     "cisco_iosxr": 5,

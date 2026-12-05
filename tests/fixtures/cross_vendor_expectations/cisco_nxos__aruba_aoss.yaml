@@ -404,8 +404,12 @@ per_field_expectation:
     reason: >
       The sole SNMP attribute that drifts (4 of 11 populated cells; the
       Phase-1 dict diff names `v3_users` as the only value-drift key).  The
-      USM user survives with its name, group and auth protocol; the per-user
-      `engine_id` is blanked, matching the target's own
+      USM user survives with its name and auth protocol.  Its group does
+      not: AOS-S has four SNMPv3 groups and no way to add one, so a user
+      from NX-OS is written in no group, with a `review:` line naming the
+      four (the target's own `/snmp/v3-user/group` declaration), and the
+      operator chooses the group by the access the NX-OS role gave.  The
+      per-user `engine_id` is blanked, matching the target's own
       `/snmp/v3-user/engine-id` declaration — AOS-S treats the engineID as
       device-assigned rather than per-user.  A v3 manager whose credentials
       were localized against the source engineID will not authenticate to the

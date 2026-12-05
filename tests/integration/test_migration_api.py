@@ -1560,7 +1560,11 @@ snmp-server community public RO
 !
 """
 
-    def test_happy_path_returns_completed_job(self, client):
+    def test_happy_path_returns_a_job_that_says_the_groups(self, client):
+        """The job is ``partial`` for the users' groups alone: AOS-S has
+        four SNMPv3 groups and no way to add one, so each IOS-XE user
+        is written in none, and that is said
+        (``tests/unit/migration/codecs/aruba_aoss/test_a_v3_users_group.py``)."""
         resp = client.post(
             "/api/v1/migration/plan/snmpv3",
             json={
@@ -1570,7 +1574,11 @@ snmp-server community public RO
             },
         )
         assert resp.status_code == 200
-        assert resp.json()["status"] == "completed"
+        body = resp.json()
+        assert body["status"] == "partial"
+        said = [w for w in body["warnings"] if "review:" in w.lower()]
+        assert len(said) == 2, said
+        assert all("snmpv3 group" in w for w in said), said
 
     def test_source_v3_users_captured_on_response(self, client):
         resp = client.post(

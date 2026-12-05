@@ -518,6 +518,23 @@ timestamp if your timezone matters for an audit.
   `tests/unit/migration/codecs/mikrotik_routeros/test_a_v3_trap_community.py`,
   which types each form by hand with what it states.
 
+- **An SNMPv3 user written for AOS-S is put only in a group the
+  switch has.**  AOS-S has eight predefined groups, four of them for
+  SNMPv3 users (`managerpriv`, `managerauth`, `operatorauth`,
+  `operatornoauth`), and no way to add or change one (AOS-S
+  Management and Configuration Guide, "Group access levels").  Up to
+  0.8.1 the renderer wrote `snmpv3 group "<group>" user "<name>"
+  sec-model ver3` with the source's group by its name, so a user from
+  IOS-XE, NX-OS, EOS, OS10, Junos or VyOS was bound to a group the
+  switch does not have, in a job that said `completed`.  Now a group
+  is bound only where the config came from AOS-S and the group is one
+  of the four; any other user is written in no group, with a
+  `review:` line naming the four, and the job is `partial`.  A group
+  another platform names `managerpriv` is not bound: it is the
+  operator's, and reads what that platform gives it, not the AOS-S
+  group's view.  Guarded by
+  `tests/unit/migration/codecs/aruba_aoss/test_a_v3_users_group.py`.
+
 - **A VyOS SNMPv3 group and view are said.**  VyOS gives an SNMPv3
   user a `group`, and the group a `mode`, a `seclevel` and the `view`
   its users read; a `view` is a list of OIDs (VyOS documentation,

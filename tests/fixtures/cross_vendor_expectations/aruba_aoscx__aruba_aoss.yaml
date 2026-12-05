@@ -437,7 +437,10 @@ per_field_expectation:
       is narrow: the privacy-protocol designation changes from a bare `aes` to
       `aes128` on re-parse.  Everything else about the USM user survives — the
       username, the auth protocol, the presence of both passphrases, the
-      engine-id state and the group.  aruba_aoss declares
+      engine-id state and the group, which is empty on both sides: AOS-CX
+      binds none, and AOS-S writes the user in no group with a `review:`
+      line naming its four (its `/snmp/v3-user/group` declaration: a user
+      from another platform is put in none of them).  aruba_aoss declares
       `/snmp/v3-user/priv-protocol` lossy for exactly this ("emits aes128 as bare
       `aes`, losing the key-length designation, and has no representation for
       aes192 / aes256") plus `/snmp/v3-user/engine-id` and `.../auth-protocol`.

@@ -1297,7 +1297,10 @@ def _digest(codec: str, path: str) -> str:
 #: that holds the community its traps are sent with, the rest of each
 #: tree as it was -- the IOS-XE kitchen sink with the community line
 #: IOS inserts for a host line's community as well
-#: (``test_a_trap_host_keeps_its_community.py``).
+#: (``test_a_trap_host_keeps_its_community.py``); and the synthetic AOS-S
+#: kitchen sink, when its two SNMPv3 users were put in a group the switch
+#: has (``managerpriv``), the rest of its tree as it was
+#: (``codecs/aruba_aoss/test_a_v3_users_group.py``).
 BEFORE: dict[str, str] = {
     "real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg": "9042d453dc8e",
     "real/aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg": "e5064adfc3c3",
@@ -1329,7 +1332,7 @@ BEFORE: dict[str, str] = {
     # (TestArubaAOSSStack): were "a4e275c2c670" and "fa27e0f87457".
     "real/aruba_aoss/hpe_community_5406rzl2_kb1515.cfg": "d7586dbd6f65",
     "real/aruba_aoss/user_contrib_2930m_wc1611.cfg": "53d8fd9bf5f1",
-    "synthetic/aruba_aoss/kitchen_sink.cfg": "afcfd81a64e7",
+    "synthetic/aruba_aoss/kitchen_sink.cfg": "ff31e3d3fd46",
     "aruba_aoss/show_run_simple.txt": "3f86d912a75c",
     "real/cisco_iosxe/batfish_cisco_aaa.txt": "efa50219e6d1",
     # Moved on purpose, by its tunnels' ends and a row and nothing

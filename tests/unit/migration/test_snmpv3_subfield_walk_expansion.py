@@ -75,6 +75,9 @@ _EXPECTED: dict[str, dict[str, str]] = {
         "mikrotik_routeros": "lossy",
         "cisco_iosxe": "unsupported", "cisco_iosxr": "unsupported",
         "opnsense": "unsupported",
+        # aruba_aoss has four SNMPv3 groups and no way to add one: a
+        # user from another platform is written in no group, said.
+        "aruba_aoss": "lossy",
     },
 }
 

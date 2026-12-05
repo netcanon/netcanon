@@ -64,7 +64,13 @@ def _render(source: str, text: str, target: str) -> str:
 
 
 def _refused(out: str, user: str = "monitor") -> bool:
-    return any(user in ln and "review:" in ln for ln in out.splitlines())
+    """Whether a review line refuses *user*.  AOS-S says a user's group
+    apart from the user (``snmpv3 group <g> user <name>``, a group the
+    switch has not): the user is written, and that line refuses no key."""
+    return any(
+        user in ln and "review:" in ln and "snmpv3 group" not in ln
+        for ln in out.splitlines()
+    )
 
 
 def _emitted(out: str, user: str = "monitor") -> bool:

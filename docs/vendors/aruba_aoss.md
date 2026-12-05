@@ -95,6 +95,16 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
   place of the user and of its `snmpv3 group` line, and the job is
   `partial`.  Up to 0.8.1 each was written as the source named it
   (`auth sha256`, `priv aes256` and the like).
+  The switch's SNMPv3 groups are its own four, `managerpriv`,
+  `managerauth`, `operatorauth` and `operatornoauth`, and none can be
+  added (AOS-S Management and Configuration Guide, "Group access
+  levels").  A user's `snmpv3 group` line from AOS-S is written as it
+  was.  A user from any other platform is written in no group, with a
+  `review:` line naming the four, and the job is `partial`: its group,
+  whatever its name, is the operator's and reads what that platform
+  gives it, so choosing the AOS-S group is the operator's.  Up to
+  0.8.1 the source's group was written by its name, a group the switch
+  does not have.
 - RADIUS — `radius-server host <ip> key <secret>`
 - DHCP server pools: **read and written.**  The parser reads a
   `dhcp-server pool` where the server is enabled (`dhcp-server

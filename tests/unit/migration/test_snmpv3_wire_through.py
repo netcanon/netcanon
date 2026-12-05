@@ -185,7 +185,7 @@ class TestArubaAOSSSNMPv3:
         raw = (
             'hostname "AOS"\n'
             'snmpv3 user "a" auth sha "pw1" priv aes "pw2"\n'
-            'snmpv3 group "G1" user "a" sec-model ver3\n'
+            'snmpv3 group "managerpriv" user "a" sec-model ver3\n'
             'snmpv3 user "b"\n'
         )
         c = ArubaAOSSCodec()
@@ -193,7 +193,7 @@ class TestArubaAOSSSNMPv3:
         retree = c.parse(c.render(tree))
         assert len(retree.snmp.v3_users) == 2
         by_name = {u.name: u for u in retree.snmp.v3_users}
-        assert by_name["a"].group == "G1"
+        assert by_name["a"].group == "managerpriv"
         assert by_name["a"].priv_protocol == "aes128"
         assert by_name["b"].auth_protocol == ""
 

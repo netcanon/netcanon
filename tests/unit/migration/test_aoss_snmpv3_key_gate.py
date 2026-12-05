@@ -95,8 +95,14 @@ def test_a_passphrase_still_migrates_untouched(source_vendor) -> None:
     out = _render(source_vendor, auth=_PASS, priv=_PASS)
     assert f'auth sha "{_PASS}"' in out
     assert f'priv aes "{_PASS}"' in out
-    assert 'snmpv3 group "ROGroup" user "monitor"' in out
-    assert "review:" not in out
+    # The group, from another platform, is no group of the switch: the
+    # user is written in none, and that is said on a line of its own
+    # (``test_a_v3_users_group.py``); no line refuses the user.
+    assert not any("snmpv3 group" in ln for ln in _config_lines(out))
+    assert [ln for ln in out.splitlines() if "review:" in ln] == [
+        ln for ln in out.splitlines()
+        if ln.startswith("; snmpv3 group ROGroup user monitor -- review:")
+    ]
 
 
 def test_a_native_aoss_key_still_round_trips() -> None:
@@ -134,4 +140,10 @@ def test_a_user_with_no_auth_is_not_gated() -> None:
     )
     out = get_codec("aruba_aoss").render(intent)
     assert 'snmpv3 user "reader"' in out
-    assert "review:" not in out
+    # The user's group from NX-OS is no group of the switch, and is said
+    # on a line of its own (``test_a_v3_users_group.py``); no line
+    # refuses the user.
+    assert not [
+        ln for ln in out.splitlines()
+        if "review:" in ln and not ln.startswith("; snmpv3 group ROGroup user reader")
+    ]

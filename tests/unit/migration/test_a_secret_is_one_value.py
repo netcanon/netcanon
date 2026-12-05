@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import copy
 import sys
+from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -152,9 +153,16 @@ def _is_comment(line: str) -> bool:
     return line.lstrip().startswith(_COMMENT)
 
 
-def _reviews(text: str) -> int:
-    return sum(
-        1 for line in text.splitlines()
+def _reviews(text: str) -> Counter[str]:
+    """The review lines of *text*, each with how often it is there.
+
+    A value left out is said where the output holds a review line the
+    render of a one-word value does not: a COUNT is not enough, since a
+    line of the base can be one the left-out record would have carried
+    (AOS-S says a user's group apart from the user, and says nothing of
+    the group of a user it leaves out)."""
+    return Counter(
+        line.strip() for line in text.splitlines()
         if _is_comment(line) and "review" in line
     )
 
@@ -214,7 +222,7 @@ def _judge(source: str, target: str, field: str, value: str) -> list[str]:
             rest = rest.replace(form, "")
         if _ONE_WORD in rest:
             wrong.append(f"not one value: {line.strip()[:100]}")
-    if not written and _reviews(out) <= _reviews(base):
+    if not written and not (_reviews(out) - _reviews(base)):
         wrong.append("left out with no review line")
     return wrong
 

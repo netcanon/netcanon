@@ -68,10 +68,12 @@ class _Gives:
 def _job(auth: str, priv: str) -> Any:
     """A job onto AOS-S of a user of *auth* and *priv*, whose keys are
     passphrases (which AOS-S takes from any source, and derives a key
-    from)."""
-    tree = CanonicalIntent(hostname="a1", snmp=CanonicalSNMP(v3_users=[
+    from).  The user is in a group of the switch, from AOS-S, so that its
+    group is bound and says nothing (``test_a_v3_users_group.py`` is the
+    group's)."""
+    tree = CanonicalIntent(hostname="a1", source_vendor="aruba_aoss", snmp=CanonicalSNMP(v3_users=[
         CanonicalSNMPv3User(
-            name="fakeUser", group="fakeGroup",
+            name="fakeUser", group="managerpriv",
             auth_protocol=auth, auth_passphrase="fakeAuthPass", auth_kind="plaintext",
             priv_protocol=priv,
             priv_passphrase="fakePrivPass" if priv else "",
@@ -79,7 +81,7 @@ def _job(auth: str, priv: str) -> Any:
         ),
     ]))
     return run_plan(
-        _Gives(get_codec("arista_eos"), tree), get_codec("aruba_aoss"), "x\n",
+        _Gives(get_codec("aruba_aoss"), tree), get_codec("aruba_aoss"), "x\n",
     )
 
 

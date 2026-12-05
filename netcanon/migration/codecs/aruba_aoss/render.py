@@ -944,11 +944,17 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 priv = _SNMPV3_PRIV[u.priv_protocol.lower()]
                 parts.append(f'priv {priv} "{u.priv_passphrase}"')
             lines.append(" ".join(parts))
-            if u.group:
+            # A group of the switch's own, from AOS-S, is bound; any other
+            # user is in no group of the switch, and is said
+            # (:func:`snmpv3_group_said`).
+            if binds_snmpv3_group(u, tree.source_vendor):
                 lines.append(
                     f'snmpv3 group "{u.group}" user "{u.name}" '
                     f'sec-model ver3'
                 )
+            said = snmpv3_group_said(u, tree.source_vendor)
+            if said:
+                lines.append("; " + said)
 
     # RADIUS servers (Tier 2).  Emit one ``radius-server host``
     # line per server, with the inline key form (keeps each
@@ -1560,6 +1566,53 @@ _SNMPV3_AUTH = {"md5": "md5", "sha": "sha"}
 #: AES-192.  AES-256 is listed for SNMPv3 from 16.10.0011, but the syntax
 #: line names no keyword for it, so no user of it is written either.
 _SNMPV3_PRIV = {"des": "des", "aes": "aes", "aes128": "aes"}
+
+#: The groups an SNMPv3 user can be put in on AOS-S.  The switch's groups
+#: and views are predefined, eight of them, four for SNMPv3 users, and none
+#: can be added or changed (Aruba, AOS-S 16.10 and 16.11 Management and
+#: Configuration Guide, "Group access levels"; the HP ProCurve guides print
+#: the same table, these four names in lower case).
+_SNMPV3_GROUPS = ("managerpriv", "managerauth", "operatorauth", "operatornoauth")
+
+
+def binds_snmpv3_group(user, source_vendor: str) -> bool:
+    """Whether *user*'s group is written as an ``snmpv3 group`` line.
+
+    Only a group of the switch's own (:data:`_SNMPV3_GROUPS`, in any letter
+    case), and only from AOS-S: a group another platform names
+    ``managerpriv`` is the operator's, and reads what that platform gives
+    it, not the view of the AOS-S group of that name.
+    """
+    return (
+        source_vendor == "aruba_aoss"
+        and user.group.lower() in _SNMPV3_GROUPS
+    )
+
+
+def snmpv3_group_said(user, source_vendor: str) -> str | None:
+    """The review line written in place of *user*'s group, or ``None``
+    where the output states the group as the source does: bound
+    (:func:`binds_snmpv3_group`), or an AOS-S user in no group, as it was.
+
+    Any other user is in no group of the switch: its source group is not
+    one of the switch's, or it has none, which on a source of another
+    platform is not what "no group" is on AOS-S.  Up to 0.8.1 the source's
+    group was written by its name, a group the switch does not have.
+    """
+    if binds_snmpv3_group(user, source_vendor):
+        return None
+    if source_vendor == "aruba_aoss" and not user.group:
+        return None
+    place = (
+        f"snmpv3 group {user.group} user {user.name}" if user.group
+        else f"snmpv3 user {user.name}"
+    )
+    return review_line(
+        place,
+        f"AOS-S has four SNMPv3 groups, {', '.join(_SNMPV3_GROUPS)}, and "
+        f"no way to add one, so this user is in none; put it in the one "
+        f"that gives the access it had on the source, on the target",
+    )
 
 
 def refuses_snmpv3_user(user, source_vendor: str) -> bool:

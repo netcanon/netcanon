@@ -473,7 +473,10 @@ per_field_expectation:
       re-parse ADDED `aes128`.  The designation is asserted, not preserved —
       verify it against the source device before trusting it, because AOS-S
       has no representation for aes192 / aes256 at all.
-      User name, group and auth protocol are preserved on both records.  The
+      User name and auth protocol are preserved on both records.  The group
+      is not: AOS-S has four SNMPv3 groups and no way to add one, so a user
+      from VyOS is written in no group, with a `review:` line naming the
+      four (the target's `/snmp/v3-user/group` declaration).  The
       auth and privacy passphrases are opaque per-vendor material that the
       mesh blanks on both sides before comparing; no passphrase or digest body
       is reproduced in this file or its reference doc.  Recorded `lossy`

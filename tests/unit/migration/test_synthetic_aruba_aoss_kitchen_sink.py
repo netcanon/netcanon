@@ -232,14 +232,14 @@ class TestPopulatesEveryExpectedCanonicalField:
     def test_snmpv3_user_auth_priv(self, tree) -> None:
         # The SHA + AES user.
         m = next(u for u in tree.snmp.v3_users if u.name == "monitor-usr")
-        assert m.group == "auth-priv-grp"
+        assert m.group == "managerpriv"
         assert m.auth_protocol == "sha"
         assert m.priv_protocol == "aes128"  # canonical normalises bare 'aes'
 
     def test_snmpv3_user_md5_des(self, tree) -> None:
         # The MD5 + DES user — exercises the legacy auth/priv combo.
         a = next(u for u in tree.snmp.v3_users if u.name == "audit-usr")
-        assert a.group == "auth-priv-grp"
+        assert a.group == "managerpriv"
         assert a.auth_protocol == "md5"
         assert a.priv_protocol == "des"
 
