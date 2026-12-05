@@ -148,6 +148,29 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An OPNsense VLAN device carries the VLAN of its `<tag>`, whatever
+  its name.**  OPNsense names a VLAN device apart from its tag, and its
+  VLAN form takes `vlan0` and digits and dots for a name, so `vlan0.5`
+  may carry tag 10.  The port-name translator read the digits after the
+  dot as the VLAN: such a device on a bridge, on another VLAN device or
+  on a zone's key came out as the VLAN interface of VLAN 5 (`interface
+  Vlan5` on IOS-XE, NX-OS and EOS, `irb` unit 5 on Junos, `vlan5` on
+  OS10 and AOS-CX, RouterOS `vlan-id=5`, FortiOS `set vlanid 5`)
+  carrying VLAN 10's address, while VLAN 10 was written with nothing
+  on it, in jobs that said nothing of it.  The translator now takes the
+  VLAN of a VLAN device from the VLAN the parser named after it, where
+  the config states the device apart from the VLAN and on a parent
+  (OPNsense, RouterOS and FortiOS do; a name such as IOS-XE `Vlan20`
+  is still read as it stands, whatever VLAN is called `Vlan20`).  On a
+  target whose VLAN has only a name, the pipeline moved a VLAN's label
+  to its name before the translator ran, which broke that link: it
+  moves the label after the transforms now, judged by the interfaces of
+  the tree as it was parsed.  Guarded by
+  `tests/unit/migration/codecs/opnsense/test_a_vlan_device_is_its_tag.py`,
+  which holds the output for `vlan0.5` of tag 10 to the output for
+  `vlan0.10` of tag 10 on every target, and reads every output for a
+  VLAN interface of VLAN 5 by a pattern of its own.
+
 - **An SNMPv3 user whose group restricts it is left out, and said.**
   The tree holds an SNMPv3 user's group by its name and nothing of the
   group.  On IOS-XE, EOS and OS10 a group states the views its users
@@ -10995,14 +11018,6 @@ timestamp if your timezone matters for an audit.
   reported: no other codec writes a VLAN interface on a parent the
   config names.  From another vendor, a VLAN interface of a RouterOS,
   FortiOS or OPNsense output is on a parent the renderer chooses.
-- **An OPNsense VLAN device named `vlan0.<n>` on a bridge, on
-  another VLAN device or on a zone's key is the SVI of VLAN `n` onto
-  another vendor, whatever its tag.**  The port-name translator reads the digits
-  after the dot as the VLAN: such a device `vlan0.5` of tag 10 comes
-  out as `interface Vlan5` on IOS-XE, NX-OS and EOS, the `irb` unit
-  5 on Junos, and RouterOS VLAN 5, carrying VLAN 10's address, in
-  jobs that say `completed`.  A device on a port or a LAGG is a
-  sub-interface named by its tag (Fixed, above).
 - **An OPNsense 802.1ad (QinQ) device is not translated.**  It is left
   out with its zone and what rides on it, and said in a row: the
   canonical tree holds no 802.1ad tag.

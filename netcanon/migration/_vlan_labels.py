@@ -22,9 +22,11 @@ is kept (an AOS-CX ``name``), and its label is lost there, as each
 matrix declares -- save on Junos, which writes it beside the name
 (``set vlans X description``).
 
-Applied twice, to the same effect: by ``run_plan`` right after the
-parse, before the port translator renames the interface the name
-matches -- after it, ``vlan0.10`` names no interface of the tree --
+Applied twice, to the same effect: by ``run_plan`` after the
+transforms, judged by the interfaces of the tree as it was parsed --
+after the port translator, ``vlan0.10`` names no interface of the tree,
+and before it, the translator finds the VLAN of a VLAN device by the
+name the parser gave the VLAN (``vlan0.5`` of tag 10 is VLAN 10) --
 and at the render boundary (``CodecBase``), for a caller that renders
 a parsed tree with no pipeline (the cross-mesh audit).  The second is
 a no-op on a tree the first has seen.  The label is MOVED: the
@@ -114,7 +116,9 @@ def label_is_its_name(vlan: CanonicalVlan, interface_names: AbstractSet[str]) ->
     return not vlan.name.strip() or vlan.name in interface_names
 
 
-def vlan_labels_as_names(tree: Any) -> Any:
+def vlan_labels_as_names(
+    tree: Any, interface_names: AbstractSet[str] | None = None,
+) -> Any:
     """*tree* with each VLAN's label as its name, where
     :func:`label_is_its_name` says so.
 
@@ -126,13 +130,20 @@ def vlan_labels_as_names(tree: Any) -> Any:
 
     Args:
         tree: A parsed tree.
+        interface_names: The names a VLAN's name is compared with: the
+            interfaces of the tree as it was parsed, where *tree* has
+            been through the port translator since.  ``None`` for the
+            interfaces of *tree*.
 
     Returns:
         The tree to render.
     """
     if not isinstance(tree, CanonicalIntent) or not tree.vlans:
         return tree
-    names = {iface.name for iface in tree.interfaces}
+    names = (
+        {iface.name for iface in tree.interfaces}
+        if interface_names is None else interface_names
+    )
     if not any(label_is_its_name(vlan, names) for vlan in tree.vlans):
         return tree
     return tree.model_copy(update={"vlans": [

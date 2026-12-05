@@ -1157,6 +1157,16 @@ def key_by_the_configs_spelling(
     return set_aside
 
 
+def _of_its_vlan(ident: PortIdentity, vlan_id: int | None) -> PortIdentity:
+    """*ident* as the VLAN interface of *vlan_id*, where *ident* is a
+    VLAN interface and *vlan_id* is the VLAN the tree states for it (the
+    ``vlan_of_device`` of :func:`translate_port_names`); *ident* as it
+    is otherwise."""
+    if ident.kind != "svi" or vlan_id is None:
+        return ident
+    return ident.model_copy(update={"index": vlan_id})
+
+
 def translate_port_names(  # noqa: C901
     intent: CanonicalIntent,
     source_codec: CodecBase,
@@ -1493,6 +1503,21 @@ def translate_port_names(  # noqa: C901
         iface.name for iface in intent.interfaces
         if iface.interface_type in ("ianaift:l3ipvlan", "ianaift:l2vlan")
     )
+    # The VLAN of a VLAN device, where the config states the device apart
+    # from the VLAN (OPNsense ``<vlan>``, RouterOS ``/interface vlan``,
+    # FortiOS ``set vlanid``): the parser names the VLAN after the device
+    # and the device states the interface it rides on.  The VLAN is the
+    # tag, never the digits of the device's name: OPNsense ``vlan0.5`` of
+    # ``<tag>10`` went out as the VLAN interface of VLAN 5, carrying VLAN
+    # 10's address, while VLAN 10 was written with nothing on it.
+    rides_on_a_parent: frozenset[str] = frozenset(
+        iface.name for iface in intent.interfaces
+        if iface.name in vlan_interfaces and iface.vlan_parent
+    )
+    vlan_of_device: dict[str, int] = {}
+    for vlan in intent.vlans:
+        if vlan.name in rides_on_a_parent:
+            vlan_of_device.setdefault(vlan.name, vlan.id)
     # Interfaces the source parser typed as a loopback or a tunnel.  No
     # port carries one as its unit: a FortiOS loopback an operator
     # called ``port1.5`` is a name, and went after ``port1`` as unit 5
@@ -1760,6 +1785,7 @@ def translate_port_names(  # noqa: C901
             ident = ident.model_copy(
                 update={"kind": kind_overrides[name]},
             )
+        ident = _of_its_vlan(ident, vlan_of_device.get(name))
         out = target_codec.format_port_identity(ident)
         if out is None or out == "":
             # Target codecs that absorb SVI L3 state into the VLAN

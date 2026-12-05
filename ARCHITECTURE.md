@@ -1075,9 +1075,12 @@ SVI's description), and say so
 where the name is empty or only the name of an interface of the
 config; a name of the VLAN's own (an AOS-CX `name`) is kept, and its
 description stays the loss the matrix declares.  It is applied
-twice: in `run_plan` before the transforms, since the port
-translator renames the interface and leaves the VLAN's name, which
-then matches nothing; and at the render boundary
+twice: in `run_plan` after the transforms, judged by the
+interfaces of the tree as it was parsed, since the port translator
+renames the interface and leaves the VLAN's name, which then matches
+nothing, and finds the VLAN of a VLAN device (OPNsense `vlan0.5` of
+tag 10) by the name the parser gave the VLAN, which is the device's;
+and at the render boundary
 (`CodecBase.render`), on a copy, for a tree that did not come
 through the pipeline.  Moved, not copied: the job's validation then
 lists no description loss for a label that is in the output.

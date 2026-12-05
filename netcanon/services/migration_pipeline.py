@@ -383,11 +383,16 @@ def run_plan(
             getattr(tree, "dropped_tier3_sections", []) or []
         )
         # A target whose VLAN has only a name is given a VLAN's label
-        # as its name where the name is only an interface's -- here,
-        # before the port translator (a transform) renames that
-        # interface and the name matches nothing (``_vlan_labels``).
-        if getattr(target, "vlans_have_only_a_name", False):
-            tree = vlan_labels_as_names(tree)
+        # as its name where the name is only an interface's -- an
+        # interface of the tree as it was parsed, read here: the port
+        # translator (a transform) renames that interface, and the name
+        # then matches nothing (``_vlan_labels``).  The label is moved
+        # after the transforms, since the translator finds the VLAN of a
+        # VLAN device by the name the parser gave the VLAN, which is the
+        # device's (OPNsense ``vlan0.5`` of tag 10 is VLAN 10).
+        parsed_names = frozenset(
+            getattr(iface, "name", "") for iface in getattr(tree, "interfaces", ())
+        )
 
         # Stage 3 — transforms
         job.status = MigrationJobStatus.transforming
@@ -397,6 +402,8 @@ def run_plan(
         )
         for fn in transforms or []:
             tree = fn(tree)
+        if getattr(target, "vlans_have_only_a_name", False):
+            tree = vlan_labels_as_names(tree, interface_names=parsed_names)
         # Every value on one line, said where: a renderer puts a value
         # into its line as it stands, so the text after a line break
         # is a command of its own.  After the transforms, which put an

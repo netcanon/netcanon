@@ -596,14 +596,14 @@ Provenance in
   a DHCP pool on it; a device on a device that is not one tag on a
   port or a LAGG (a third tag, or a tag on a bridge's VLAN); and a
   `<pcp>` other than 0, whose VLAN is kept.
-  Known limitation: onto another vendor, a device `vlan0.<n>` on a
-  bridge or a zone's key is the SVI of VLAN `n`
-  whatever its
-  tag (CHANGELOG, known limitations); on a port it is a sub-interface
-  named by its tag.
+  Onto another vendor, a device on a bridge or a zone's key is the
+  VLAN interface of its `<tag>`, whatever its name (`vlan0.5` of tag
+  10 is VLAN 10's; up to 0.8.1 it was VLAN 5's); on a port it is a
+  sub-interface named by its tag.
   Guarded by
-  `tests/unit/migration/codecs/opnsense/test_a_vlan_device_is_defined.py`
-  and `test_a_vlan_on_a_vlan_is_two_tags.py`.
+  `tests/unit/migration/codecs/opnsense/test_a_vlan_device_is_defined.py`,
+  `test_a_vlan_on_a_vlan_is_two_tags.py` and
+  `test_a_vlan_device_is_its_tag.py`.
 - **Backup-side**: requires `paramiko_shell` collector strategy
   in the device-definition YAML (`opnsense_shell_menu: true`).
 

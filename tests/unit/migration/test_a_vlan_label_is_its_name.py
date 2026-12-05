@@ -440,9 +440,10 @@ def test_a_target_without_the_flag_misses_the_label(target: str, monkeypatch) ->
 def test_the_plan_path_needs_its_own_step(target: str, monkeypatch) -> None:
     """The port translator renames ``vlan0.20`` to the target's VLAN
     interface and leaves the VLAN's name as it was, so the render's
-    rule no longer finds the interface: the pipeline applies it first.
-    AOS-S is not here: the translator leaves that name as it is there."""
-    monkeypatch.setattr(migration_pipeline, "vlan_labels_as_names", lambda tree: tree)
+    rule no longer finds the interface: the pipeline applies it with
+    the names of the parsed tree.  AOS-S is not here: the translator
+    leaves that name as it is there."""
+    monkeypatch.setattr(migration_pipeline, "vlan_labels_as_names", lambda tree, **_: tree)
     assert not _misses("opnsense", target, "bare")
     assert _misses("opnsense", target, "plan")
 

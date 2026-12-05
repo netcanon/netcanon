@@ -914,7 +914,7 @@ the policy locally:
   in a name it is handed.
 
 * **`netcanon/migration/_vlan_labels.py`** — a VLAN's label as its
-  name.  Public API: `vlan_labels_as_names(tree)`,
+  name.  Public API: `vlan_labels_as_names(tree, interface_names=None)`,
   `label_is_its_name(vlan, interface_names)`, `vlan_labels(tree)`,
   `NAMES_A_VLAN_AFTER_ITS_INTERFACE`.  A renderer whose VLAN is an
   interface (RouterOS, FortiOS) asks `vlan_labels` for each VLAN's
