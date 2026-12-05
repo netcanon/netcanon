@@ -344,16 +344,20 @@ per_field_expectation:
     references: [os10-routeros-surface]
 
   snmp.trap_hosts:
-    disposition: lossy
-    reason: >
+    disposition: good
+    note: >
       The trap hosts of the OS10 inputs are sent SNMPv3 notifications as
       a user (`traps version 3 priv <user>`), which the tree holds as
-      the host's `v3_user` and level.  RouterOS has no form this codec
-      writes for such a host: each is a `# review:` comment line (every
-      `trap-target` is sent the one v1 / v2c community) naming the host
-      and the user, and the job is `partial` (mikrotik_routeros declares
-      `/snmp/trap-host/v3-user` unsupported).  A v1 / v2c host is
-      written as before.
+      the host's `v3_user` and level.  Each input's hosts are sent as one
+      user, at its own level, beside no v1 / v2c host, so RouterOS writes
+      them as the `trap-target` of `trap-version=3` with that user as the
+      `trap-community`, and its parser reads them back: preserved on
+      every cell.  Where a tree also has v1 / v2c hosts, or hosts of a
+      second user, RouterOS cannot send them all (one version, one
+      record for every target), and those are `# review:` lines
+      (mikrotik_routeros declares `/snmp/trap-host/v3-user` lossy).  Up
+      to 0.8.1 each such host was a `# review:` comment line and the job
+      `partial`.
     references: [os10-routeros-surface]
 
   snmp.v3_users:

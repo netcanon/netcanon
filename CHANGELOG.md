@@ -390,10 +390,9 @@ timestamp if your timezone matters for an audit.
   `tests/unit/migration/test_a_v3_trap_host_names_its_user.py`, which
   reads every public target's output as text, by a reader of its own
   for each grammar, against a table typed by hand, and hands each
-  reader the defect it is for.  Still open: RouterOS's hosts under
-  `trap-version=3` (a row), and a v3 host onto AOS-S, AOS-CX,
-  IOS-XE NETCONF and IOS XR, whose codecs write none yet.  (Junos,
-  VyOS and FortiOS: the next three entries.)
+  reader the defect it is for.  Still open: a v3 host onto AOS-S,
+  AOS-CX, IOS-XE NETCONF and IOS XR, whose codecs write none yet.
+  (Junos, VyOS, FortiOS and RouterOS: the next four entries.)
 
 - **Junos reads and writes a trap host sent SNMPv3 notifications.**
   Junos sends such a host notifications through four statements
@@ -485,6 +484,39 @@ timestamp if your timezone matters for an audit.
   `tests/unit/migration/codecs/fortigate_cli/test_a_users_notify_hosts.py`,
   which types each form by hand with what it states, and hands the
   check a reader that reads nothing.
+
+- **RouterOS reads and writes a trap host sent SNMPv3 notifications.**
+  RouterOS has one set of trap settings: every `trap-target` is sent
+  the one `trap-version`, as the one record `trap-community` names,
+  and under `trap-version=3` the trap uses "the authentication and
+  encryption of the `trap-community`" (MikroTik, RouterOS manual,
+  `/snmp`).  Up to 0.8.1 the parser counted the targets under
+  `trap-version=3` in a row and translated none, and as a target such
+  a host was a `#` comment line with `review:`
+  (`/snmp/trap-host/v3-user` unsupported).  Now the parser reads each
+  target under `trap-version=3` as a host sent as the user
+  `trap-community` names (`public` where no line states it), at its
+  level, where that record is an SNMPv3 user (`security=authorized`
+  or `private`); otherwise the row counts them, never naming the
+  record.  A v3 user record with `disabled=yes`, which is not in
+  force, had been read as a user in force, and now is not: a row
+  counts it, and its hosts are the row above.  The renderer writes
+  `set trap-community=<user>
+  trap-target=<addresses> trap-version=3` after the user's record,
+  each address once, where the tree has no v1 / v2c host: for one
+  user, the first written host's, at that user's own level.  A host
+  of a tree that also has v1 / v2c hosts, of a second user, at
+  another level, one that is not an IP address, and a host whose
+  user is not written are each a `#` comment line with `review:`
+  naming the host and the user, and the job is `partial`.  Guarded
+  by `tests/unit/migration/test_a_v3_trap_host_names_its_user.py`,
+  now with RouterOS among the targets that write the host (its user
+  record typed by hand) and the grammars it is sent between -- where
+  a user that Junos writes in no group, as a user from FortiOS or
+  RouterOS is, sends Junos no notification, and its host is a
+  comment line there -- and by
+  `tests/unit/migration/codecs/mikrotik_routeros/test_a_v3_trap_community.py`,
+  which types each form by hand with what it states.
 
 - **An NX-OS SNMPv3 user whose `priv` names no cipher keeps its
   privacy, or is said.**  NX-OS prints `priv <key>` with no cipher as

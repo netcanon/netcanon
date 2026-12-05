@@ -84,7 +84,6 @@ from .._helpers import (
     one_mtu_written,
     same_vendor_version,
     trap_only_community,
-    v3_trap_host_said,
 )
 from ..base import RenderError
 from .dhcp_pools import render_pools
@@ -95,6 +94,7 @@ from .parse import (
     _looks_like_vlan_iface,
 )
 from .port_names import is_factory_port_name
+from .snmp_v3_traps import v3_trap_targets
 
 # ---------------------------------------------------------------------------
 # Render-only constants
@@ -968,24 +968,20 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # (`trap_only_community`).  The tree's first community is the
         # default record, renamed, which is what RouterOS sends by
         # default; any other is named after the record is made.
-        # A host sent SNMPv3 notifications is no trap target: they are
-        # all sent v1 / v2c traps, or all v3 (``trap-version``), and
-        # this codec writes v2c (`v3_trap_host_said`).
+        # A host sent SNMPv3 notifications is a trap target only where
+        # every one is: they are all sent v1 / v2c traps, or all v3
+        # (``trap-version``), as one record.  Such hosts are written
+        # after the records are made (:mod:`.snmp_v3_traps`).
         sent = ""
         v2c_hosts = [host for host in tree.snmp.trap_hosts if not host.v3_user]
+        v3_hosts = [host for host in tree.snmp.trap_hosts if host.v3_user]
         if v2c_hosts:
             sent = tree.snmp.community_of(v2c_hosts[0])
             if sent and not tree.snmp.is_a_read_community(sent):
                 sent = tree.snmp.trap_community
         targets: list[str] = []
         held: list[str] = []
-        for host in tree.snmp.trap_hosts:
-            if host.v3_user:
-                held.append("# " + v3_trap_host_said(
-                    f"/snmp trap-target {host.address}", host.v3_user,
-                    host.security_level, "RouterOS",
-                ))
-                continue
+        for host in v2c_hosts:
             community = tree.snmp.community_of(host)
             if community == sent or not community:
                 targets.append(host.address)
@@ -1012,6 +1008,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             )
         lines.append(" ".join(parts))
         lines.append("")
+        # Each user written as a record, with the record's level: what
+        # a v3 trap host may be sent as.
+        written: dict[str, str] = {}
         if tree.snmp.communities or tree.snmp.v3_users:
             lines.append("/snmp community")
             # The first community is the router's default one, renamed;
@@ -1121,6 +1120,8 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                             f'"{_escape(u.priv_passphrase)}"'
                         )
                 lines.append(" ".join(add_parts))
+                if u.auth_protocol:
+                    written[u.name] = "priv" if u.priv_protocol else "auth"
             lines.append("")
         # The record the trap hosts are sent, named once it is made
         # (it is one of the communities added above).
@@ -1128,6 +1129,21 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             lines.append("/snmp")
             lines.append(f"set trap-community={_quote_if_needed(sent)}")
             lines.append("")
+        # The hosts sent SNMPv3 notifications, as the record of their
+        # user made above, or said.
+        if v3_hosts:
+            user, addresses, said = v3_trap_targets(
+                v3_hosts, bool(v2c_hosts), written,
+            )
+            lines.extend(said)
+            if addresses:
+                lines.append("/snmp")
+                lines.append(
+                    f"set trap-community={_quote_if_needed(user)} "
+                    f'trap-target={_quote_if_needed(",".join(addresses))} '
+                    f"trap-version=3"
+                )
+                lines.append("")
 
     # ----- /radius (Tier 2 RADIUS) -----
     if tree.radius_servers:

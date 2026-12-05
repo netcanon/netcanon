@@ -12,12 +12,14 @@ have is a comment line that says so.  Junos writes such a host as the
 statements that make one (a target address, its parameters, a notify
 entry, and a notify view in the VACM access of the user's group), and
 its parser reads them back; VyOS as a ``v3 trap-target`` sent traps with
-its user's keys, which its parser reads back too; and FortiOS as an
+its user's keys, which its parser reads back too; FortiOS as an
 address of its user's ``notify-hosts``, sent at the user's own level,
-read back the same way.  The other targets
+read back the same way; and RouterOS as a ``trap-target`` under
+``trap-version=3``, sent as the record ``trap-community`` names, where
+every trap host is one of that user.  The other targets
 have no form this codec writes for such a host, and write a comment
-line; RouterOS and OPNsense
-would otherwise have written it as a host sent their one v1 / v2c
+line; OPNsense
+would otherwise have written it as a host sent its one v1 / v2c
 community.
 
 Every public codec is a target here, and its output is read as text by
@@ -81,7 +83,7 @@ WRITTEN = {
     "dell_os10": "in force",
     "fortigate_cli": "in force",
     "juniper_junos": "in force",
-    "mikrotik_routeros": "comment",
+    "mikrotik_routeros": "in force",
     "opnsense": "comment",
     "vyos": "in force",
 }
@@ -97,6 +99,7 @@ LINE = {
     "dell_os10": f"snmp-server host {HOST} traps version 3 priv fakeV3User",
     "fortigate_cli": f"set notify-hosts {HOST}",
     "juniper_junos": f"set snmp v3 target-address v3-trap-1 address {HOST}",
+    "mikrotik_routeros": f"set trap-community=fakeV3User trap-target={HOST} trap-version=3",
     "vyos": f"trap-target {HOST} {{",
 }
 
@@ -176,6 +179,7 @@ FORTIOS_HOST = [
 HOST_TEXT = {name: LINE[name] for name in LINE} | {
     "fortigate_cli": "\n".join(FORTIOS_HOST),
     "juniper_junos": "\n".join(JUNOS_HOST),
+    "mikrotik_routeros": "/snmp\n" + LINE["mikrotik_routeros"],
     "vyos": "\n".join(VYOS_HOST_SET),
 }
 
@@ -183,14 +187,23 @@ HOST_TEXT = {name: LINE[name] for name in LINE} | {
 HEAD = {
     "fortigate_cli": 'config system global\n    set hostname "r1"\nend',
     "juniper_junos": "set system host-name r1",
+    "mikrotik_routeros": "/system identity\nset name=r1",
     "vyos": "set system host-name r1",
 }
 
 #: How a line that writes the user begins, in each grammar, its
-#: indentation taken off.
+#: indentation taken off.  On Junos a user sends notifications only
+#: through the VACM access of its group (:data:`JUNOS_HOST`), so the
+#: line is the one that puts the user in a group: a user of a platform
+#: with no groups (FortiOS, RouterOS) is written with none, and its host
+#: is a comment line.
 USER_WRITTEN = {
     "fortigate_cli": 'edit "fakeV3User"',
-    "juniper_junos": "set snmp v3 usm local-engine user fakeV3User ",
+    "juniper_junos": (
+        "set snmp v3 vacm security-to-group security-model usm "
+        "security-name fakeV3User group "
+    ),
+    "mikrotik_routeros": "add name=fakeV3User ",
     "vyos": "user fakeV3User {",
 }
 
@@ -222,6 +235,14 @@ USER_LINE = {
         "privacy-password fakePrivPass\n"
         "set snmp v3 vacm security-to-group security-model usm "
         "security-name fakeV3User group fakeGroup"
+    ),
+    # A record of ``security=private`` is the user (MikroTik, RouterOS
+    # manual, ``/snmp/community``).
+    "mikrotik_routeros": (
+        "/snmp community\n"
+        "add name=fakeV3User security=private authentication-protocol=SHA1 "
+        "authentication-password=fakeAuthPass encryption-protocol=AES "
+        "encryption-password=fakePrivPass"
     ),
     "vyos": (
         "set service snmp v3 user fakeV3User group fakeGroup\n"
@@ -397,6 +418,61 @@ def test_fortios_writes_a_users_hosts_on_one_line_once_each() -> None:
     ]
 
 
+#: Hosts RouterOS writes as a review line in place of a ``trap-target``,
+#: though the output writes their user, typed by hand: RouterOS sends
+#: every trap target one ``trap-version``, as the one record
+#: ``trap-community`` names, at that record's ``security`` (MikroTik,
+#: RouterOS manual, ``/snmp``).  So a host sent at a level that is not
+#: its user's, one that is not an IP address, and a host of a second user
+#: are said; and so is every v3 host of a tree with a v1 / v2c host.
+ROUTEROS_SAID = [
+    ([CanonicalSNMPTrapHost(address=HOST, v3_user="fakeV3User", security_level="auth")],
+     "which is written at priv"),
+    ([CanonicalSNMPTrapHost(address="nms.example.net", v3_user="fakeV3User",
+                            security_level="priv")],
+     "is not an IP address"),
+    ([CanonicalSNMPTrapHost(address="192.0.2.41", v3_user="fakeV3User", security_level="priv"),
+      CanonicalSNMPTrapHost(address=HOST, v3_user="fakeOther", security_level="priv")],
+     "which is fakeV3User here"),
+    ([CanonicalSNMPTrapHost(address="192.0.2.41"),
+      CanonicalSNMPTrapHost(address=HOST, v3_user="fakeV3User", security_level="priv")],
+     "leaves to the v1 / v2c trap hosts"),
+]
+
+
+@pytest.mark.parametrize(("hosts", "why"), ROUTEROS_SAID)
+def test_routeros_says_the_hosts_it_cannot_write(
+    hosts: list[CanonicalSNMPTrapHost], why: str,
+) -> None:
+    tree = _tree(users=[_user(), _user("fakeOther")], hosts=hosts)
+    out = get_codec("mikrotik_routeros").render(tree)
+    said = [ln.strip() for ln in out.splitlines() if " review: " in ln and why in ln]
+    assert len(said) == 1, said
+    assert said[0].startswith(f"# /snmp trap-target {hosts[-1].address} ")
+    assert _in_force("mikrotik_routeros", out, hosts[-1].address) == []
+    assert "add name=fakeV3User " in out
+
+
+def test_routeros_writes_one_users_hosts_on_one_line_once_each() -> None:
+    """Every host of one user is one ``trap-target`` list, an address
+    twice is one host, and the parser reads each back as sent as the
+    user at its level."""
+    hosts = [
+        CanonicalSNMPTrapHost(address=address, v3_user="fakeV3User", security_level="priv")
+        for address in (HOST, "2001:db8::40", HOST)
+    ]
+    codec = get_codec("mikrotik_routeros")
+    out = codec.render(_tree(hosts=hosts))
+    assert [ln.strip() for ln in out.splitlines() if "trap-version" in ln] == [
+        f"set trap-community=fakeV3User trap-target={HOST},2001:db8::40 trap-version=3",
+    ]
+    back = codec.parse(out).snmp
+    assert back is not None
+    assert [(h.address, h.v3_user, h.security_level) for h in back.trap_hosts] == [
+        (HOST, "fakeV3User", "priv"), ("2001:db8::40", "fakeV3User", "priv"),
+    ]
+
+
 @pytest.mark.parametrize("name", sorted(n for n, w in WRITTEN.items() if w == "comment"))
 def test_the_comment_line_names_the_user(name: str) -> None:
     lines = _naming(get_codec(name).render(_tree()), HOST)
@@ -436,7 +512,8 @@ def test_a_host_whose_user_is_refused_is_in_force_nowhere(name: str) -> None:
 #: writes both with nothing to check, and so does VyOS: a ``trap-target``
 #: of ``snmp`` and one of ``snmp v3`` are two nodes.  So does FortiOS: a
 #: host of a community record and an address of a user's
-#: ``notify-hosts``.
+#: ``notify-hosts``.  RouterOS sends every trap target one
+#: ``trap-version``: the v2c host is written and the v3 host said.
 TWO_WAYS = {
     "arista_eos": (2, True),
     "cisco_iosxe_cli": (1, True),
@@ -444,6 +521,7 @@ TWO_WAYS = {
     "dell_os10": (2, True),
     "fortigate_cli": (2, False),
     "juniper_junos": (2, False),
+    "mikrotik_routeros": (1, True),
     "vyos": (2, False),
 }
 
@@ -465,6 +543,14 @@ def test_an_address_sent_two_ways(name: str) -> None:
         assert back is not None
         assert [(h.address, back.community_of(h), h.v3_user) for h in back.trap_hosts] == [
             (HOST, "fakeCommA", ""), (HOST, "", "fakeV3User"),
+        ]
+    elif name == "mikrotik_routeros":
+        # The record a target is sent is a setting of its own: read the
+        # v2c host back, with the community it is sent.
+        back = get_codec(name).parse(out).snmp
+        assert back is not None
+        assert [(h.address, back.community_of(h), h.v3_user) for h in back.trap_hosts] == [
+            (HOST, "fakeCommA", ""),
         ]
     else:
         assert "fakeCommA" in lines[0]

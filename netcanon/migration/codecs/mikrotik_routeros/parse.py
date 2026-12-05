@@ -168,6 +168,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # The v1/v2c communities, each with what its lines say
     # (:func:`_parse_snmp_community`); read after the last section.
     communities = Communities(default=False)
+    # How many SNMPv3 user records are disabled, so not in force.
+    users_disabled = 0
     # The trap hosts and what they are sent: read after the last section.
     trap_hosts = _TrapHosts()
     for section, lines in sections:
@@ -217,7 +219,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         elif section == "/snmp":
             _parse_snmp_root(lines, intent, trap_hosts)
         elif section == "/snmp community":
-            _parse_snmp_community(lines, intent, communities)
+            users_disabled += _parse_snmp_community(lines, intent, communities)
         elif section == "/user":
             _parse_user(lines, intent)
         elif section == "/ip dhcp-server":
@@ -242,6 +244,11 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         intent.snmp.communities = communities.read()
     trap_hosts.read(intent)
     intent.dropped_tier3_sections.extend(communities.rows("/snmp community"))
+    if users_disabled:
+        intent.dropped_tier3_sections.append(
+            f"/snmp community: {users_disabled} SNMPv3 user(s) disabled on "
+            "the source, so not in force; not translated"
+        )
     intent.dhcp_servers, dhcp_rows, dhcp_left_out = dhcp.read()
     intent.dropped_tier3_sections.extend(dhcp_rows)
     intent.dropped_tier3_sections.extend(left_out_rows(dhcp_left_out, rest="disabled"))
@@ -1669,13 +1676,20 @@ class _TrapHosts:
     section after the communities are made -- so neither is resolved
     until every section has been read.
 
-    Under ``trap-version=3`` the hosts are sent SNMPv3 notifications,
-    and the record is used for its security settings as a v3 user, not
-    as a community.  The tree's trap hosts are v1 and v2c hosts, each
-    with a community, so such hosts are not read and a row counts them
-    (never naming the record): read as hosts, they were sent v2c traps
-    with the tree's first community on every target, a string the
-    receiver was never given.
+    Under ``trap-version=3`` the hosts are sent an "SNMPv3 trap, using
+    the authentication and encryption of the ``trap-community``", whose
+    name "works as ... the security name for SNMPv3" (MikroTik, RouterOS
+    manual, ``/snmp`` and ``/snmp/community``): every host is sent
+    SNMPv3 notifications as that record, at its ``security``.  Where the
+    record is an SNMPv3 user of the config (``security=authorized`` or
+    ``private``, :func:`_v3_user`), each host is read as sent as that
+    user at its level; otherwise -- a record of ``security=none``, or
+    none of that name -- the hosts are not read, and a row counts them
+    (never naming the record).  ``trap-community`` is ``public`` where
+    no line states it, the router's default.  Up to 0.8.1 every host
+    under ``trap-version=3`` was the row; read as v2c hosts before
+    that, they were sent the tree's first community on every target, a
+    string the receiver was never given.
     """
 
     def __init__(self) -> None:
@@ -1688,11 +1702,23 @@ class _TrapHosts:
         if not self.targets or intent.snmp is None:
             return
         if self.version_3:
-            intent.dropped_tier3_sections.append(
-                f"/snmp trap-version=3: {len(self.targets)} trap host(s) "
-                "sent SNMPv3 notifications as the v3 user trap-community "
-                "names, which the tree has no form for; not translated"
+            name = self.community or "public"
+            user = next(
+                (u for u in ticked(intent.snmp.v3_users) if u.name == name), None,
             )
+            if user is None:
+                intent.dropped_tier3_sections.append(
+                    f"/snmp trap-version=3: {len(self.targets)} trap host(s) "
+                    "sent SNMPv3 notifications as the record trap-community "
+                    "names, which is no SNMPv3 user of this config (security "
+                    "authorized or private); not translated"
+                )
+                return
+            level = "priv" if user.priv_protocol else "auth"
+            for address in ticked(self.targets):
+                intent.snmp.trap_hosts.append(CanonicalSNMPTrapHost(
+                    address=address, v3_user=user.name, security_level=level,
+                ))
             return
         for address in ticked(self.targets):
             intent.snmp.trap_hosts.append(
@@ -2344,7 +2370,7 @@ _MT_PRIV_MAP = {
 
 def _parse_snmp_community(
     lines: list[str], intent: CanonicalIntent, communities: Communities,
-) -> None:
+) -> int:
     """Parse ``/snmp community set [ find default=yes ] name=X``
     + ``add name=Y`` lines.
 
@@ -2372,7 +2398,15 @@ def _parse_snmp_community(
     are anything else that is not every address, or that does not read,
     is restricted, and one that is ``disabled`` is not in force: neither
     is read, and a row counts them.
+
+    An SNMPv3 user that is ``disabled`` is not in force either: it is
+    not read, and the caller's row counts it.  Up to 0.8.1 it was read
+    as a user in force.
+
+    Returns:
+        How many SNMPv3 user records of *lines* are disabled.
     """
+    disabled = 0
     for line in ticked(lines):
         kv = _parse_kv(line)
         name = kv.get("name")
@@ -2382,11 +2416,15 @@ def _parse_snmp_community(
             intent.snmp = CanonicalSNMP()
         level = kv.get("security", "").strip().lower()
         if level in _V3_LEVELS:
+            if kv.get("disabled", "").strip().lower() in ("yes", "true"):
+                disabled += 1
+                continue
             intent.snmp.v3_users.append(
                 _v3_user(name, kv, privacy=_V3_LEVELS[level]),
             )
         else:
             communities.state(name, *_community_says(kv))
+    return disabled
 
 
 #: The ``security`` levels of a record that is an SNMPv3 user, each

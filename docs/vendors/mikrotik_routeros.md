@@ -119,6 +119,8 @@ export's hostname and users were in no output.
   `authorized` (authNoPriv) or `private` (authPriv) a v3 user, which
   answers no v1 or v2c request
   ([MikroTik, SNMP community](https://manual.mikrotik.com/docs/cli-reference/snmp/community/)).
+  A v3 user with `disabled=yes` is not in force: it is not read, and
+  a row counts it (up to 0.8.1 it was read as a user in force).
   Up to 0.8.1 a record that printed an `authentication-protocol` was
   read as a v3 user — and an export that prints every property
   prints the default record's protocols, so its community was a v3
@@ -167,18 +169,27 @@ export's hostname and users were in no output.
   `disabled=yes`, which is not in force.  The
   `trap-target` hosts are read with the community `trap-community`
   names.  Under `trap-version=3` the hosts are sent SNMPv3
-  notifications as the v3 user that record is, which the tree has
-  no form for: they are not read, and a row counts them (up to
-  0.8.1 they were read as v1/v2c hosts and sent the tree's first
-  community on every target).  As a target, RouterOS
+  notifications as the v3 user that record is ("the authentication
+  and encryption of the `trap-community`", in MikroTik's words), and
+  each is read as a host sent as that user at its level, where the
+  record is a v3 user (`security=authorized` or `private`); where it
+  is not, a row counts them.  `trap-community` is `public` where no
+  line states it.  (Up to 0.8.1 they were a row, and before that
+  they were read as v1/v2c hosts and sent the tree's first
+  community on every target.)  As a target, RouterOS
   sends every trap host one community: the first host's, named by
   `trap-community` where it is not the default record; a host sent
   another is
   a `review:` line, and so is a host sent a community the tree does
   not hold, since a record made for it would answer queries.  A
   host another platform sends SNMPv3 notifications as a user is a
-  `review:` line naming the host and the user, never a
-  `trap-target`, which would be sent the v1 / v2c community.  Up to
+  `trap-target` under `set trap-community=<user> ... trap-version=3`,
+  after the user's record, where every trap host of the tree is one
+  of a single user, at that user's own level, and an IP address:
+  RouterOS sends every target one version, as one record, at that
+  record's security.  Any other such host is a `review:` line naming
+  the host and the user, never a `trap-target` sent the v1 / v2c
+  community (up to 0.8.1 every such host was that line).  Up to
   0.8.1 `trap-community` was not read or written.
 - RADIUS — `/radius`
 - Local users — `/user`.  An export prints no passwords, so as a

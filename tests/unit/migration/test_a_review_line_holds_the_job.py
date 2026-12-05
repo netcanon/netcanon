@@ -505,6 +505,61 @@ def _v3_trap_hosts() -> CanonicalIntent:
     )
 
 
+def _v3_trap_hosts_of_two_users() -> CanonicalIntent:
+    """Trap hosts sent SNMPv3 notifications as two users, and one that
+    is a name: a target that sends every trap host as one record
+    (RouterOS) writes the first user's hosts and says the second's, and
+    takes an IP address only for a host."""
+    users = [
+        CanonicalSNMPv3User(
+            name=name,
+            auth_protocol="sha", auth_passphrase="fakeAuthPass", auth_kind="plaintext",
+            priv_protocol="aes", priv_passphrase="fakePrivPass", priv_kind="plaintext",
+        )
+        for name in ("fakeV3User", "fakeOther")
+    ]
+    return CanonicalIntent(
+        hostname="s10",
+        snmp=CanonicalSNMP(
+            v3_users=users,
+            trap_hosts=[
+                CanonicalSNMPTrapHost(
+                    address="192.0.2.30", v3_user="fakeV3User", security_level="priv",
+                ),
+                CanonicalSNMPTrapHost(
+                    address="192.0.2.31", v3_user="fakeOther", security_level="priv",
+                ),
+                CanonicalSNMPTrapHost(
+                    address="nms.example.net", v3_user="fakeV3User", security_level="priv",
+                ),
+            ],
+        ),
+    )
+
+
+def _v3_trap_hosts_beside_v2c_ones() -> CanonicalIntent:
+    """A trap host sent SNMPv3 notifications beside one sent v2c traps:
+    a target that sends every trap host one version (RouterOS) writes
+    the v2c host and says the other."""
+    return CanonicalIntent(
+        hostname="s11",
+        snmp=CanonicalSNMP(
+            communities=[CanonicalSNMPCommunity(community="fakeCommA")],
+            v3_users=[CanonicalSNMPv3User(
+                name="fakeV3User",
+                auth_protocol="sha", auth_passphrase="fakeAuthPass", auth_kind="plaintext",
+                priv_protocol="aes", priv_passphrase="fakePrivPass", priv_kind="plaintext",
+            )],
+            trap_hosts=[
+                CanonicalSNMPTrapHost(address="192.0.2.32"),
+                CanonicalSNMPTrapHost(
+                    address="192.0.2.33", v3_user="fakeV3User", security_level="priv",
+                ),
+            ],
+        ),
+    )
+
+
 def _a_route_that_discards_beside_a_next_hop() -> CanonicalIntent:
     """A route that discards beside a next hop of the same destination,
     which Junos leaves out under a review line; no committed input holds
@@ -541,6 +596,8 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "a v3 user of protocols a target lacks": _a_v3_user_of_protocols_a_target_lacks,
     "v3 users not whole": _v3_users_not_whole,
     "v3 trap hosts": _v3_trap_hosts,
+    "v3 trap hosts of two users": _v3_trap_hosts_of_two_users,
+    "v3 trap hosts beside v2c ones": _v3_trap_hosts_beside_v2c_ones,
     "a route that discards beside a next hop": _a_route_that_discards_beside_a_next_hop,
     "a second route by one next hop": _a_second_route_by_one_next_hop,
 }

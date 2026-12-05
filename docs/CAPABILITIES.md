@@ -245,13 +245,19 @@ lossy where vendors disagree on representation.
   as an IPv4 address of its user's `notify-hosts`, for a host at the
   user's own level (FortiOS sends a user's notifications at that
   level), on the same terms; a host of a user that sends no traps on
-  port 162, and an IPv6 host, are a row.  Every other target writes
-  such a host as a `review:` line (`/snmp/trap-host/v3-user` is
+  port 162, and an IPv6 host, are a row.  RouterOS reads and writes
+  it as a `trap-target` under `trap-version=3`, sent as the record
+  `trap-community` names, where that record is an SNMPv3 user: as a
+  target only where every trap host of the tree is one of a single
+  user, at that user's own level (RouterOS sends every trap target
+  one version, as one record), on the same terms.  Every other target
+  writes such a host as a `review:` line (`/snmp/trap-host/v3-user` is
   unsupported there).  A rename
   of the user takes its hosts with it, and a user dropped drops
   them, with a warning.  A `version 3` host line with no level is
   not read (a row), nor are RouterOS's trap hosts under
-  `trap-version=3` (a row that counts them).  In 0.8.0 and 0.8.1
+  `trap-version=3` whose `trap-community` is no SNMPv3 user (a row
+  that counts them).  In 0.8.0 and 0.8.1
   every host line that sends SNMPv3 notifications was a row, and
   before 0.8.0 it was read as a v2c host.  Up to 0.8.1 the
   tree held one community: a second was in no output and a
@@ -263,7 +269,9 @@ lossy where vendors disagree on representation.
   authentication protocol was read as a v3 user, so an export that
   prints every property had no community; and onto RouterOS a v3
   user was written with no `security`, which made it a community
-  any host could use by its name.
+  any host could use by its name.  A RouterOS v3 user with
+  `disabled=yes` is not in force, and is a row (up to 0.8.1 it was
+  read as a user in force).
 * `lags` — name, mode (LACP / a static aggregate / a bond whose peer
   needs no aggregate, § C), members; vendor-native names
   reconciled via the LAG name-equivalence helper (`Po1` /
@@ -798,7 +806,7 @@ made (`routes`, § H).
 | `/snmp/v3-user/priv-protocol` | Lossy | RouterOS's `encryption-protocol` is `DES`, `AES` (AES-128) or `AES256` (the same page), each written as the router names it; the parser also reads the `aes-128-cfb`, `aes-192-cfb` and `aes-256-cfb` names an earlier release may print.  It has no AES-192 and no 3DES: a user of either is a `#` comment line with `review:` in place of the user, and the job is `partial`.  ⚠️ Up to 0.8.1 `3des` was written `DES`, a weaker cipher, and AES as `aes-128-cfb` / `aes-192-cfb` / `aes-256-cfb`, names the current CLI reference does not list.  MD5 and SHA-1 give a key shorter than AES-256 takes, and the two methods of extending it in use (Cisco's and the AES draft's) do not decrypt each other's users; no MikroTik page found says which RouterOS uses, so a user from another platform with such a pair is written under a `#` comment line that asks for a check on the device, and the job is not held. |
 | `/snmp/trap-host/community` | Lossy | RouterOS sends every trap host the one community its `trap-community` names, which is written as the first host's: each host the source sends another community is a `#` comment line with `review:`, not written, and the job is `partial`. |
 | `/snmp/trap-host/trap-only-community` | Lossy | A trap host whose community is none of the device's: RouterOS sends its traps with a community record (`trap-community`), which answers queries, so the host is a `#` comment line with `review:`, not written, and the job is `partial`. |
-| `/snmp/trap-host/v3-user` | Unsupported | A trap host sent SNMPv3 notifications as a user is a `#` comment line with `review:`, not a `trap-target`: RouterOS sends every trap target one `trap-version` and one `trap-community`, so such a host would otherwise be sent the community the v1 / v2c hosts are.  The job is `partial`. |
+| `/snmp/trap-host/v3-user` | Lossy | RouterOS sends every trap target one `trap-version`, as the one record `trap-community` names, at that record's `security`: under `trap-version=3` the trap uses "the authentication and encryption of the `trap-community`" ([CLI reference, `/snmp`](https://manual.mikrotik.com/docs/cli-reference/snmp/)).  So a trap host sent SNMPv3 notifications as a user is a `trap-target` of `set trap-community=<user> trap-target=<addresses> trap-version=3`, written after the user's record, where the source has no v1 / v2c host, and for one user (the first written host's) at that user's own level, each an IP address; the parser reads it back with its user and level.  Any other such host -- of a tree that also has v1 / v2c hosts, of a second user, at another level, not an IP address, or of a user the output does not write -- is a `#` comment line with `review:` naming the host and the user, and the job is `partial`.  As a source, the targets under `trap-version=3` are read as hosts sent as the user `trap-community` names (`public` where no line states it) where that record is an SNMPv3 user (`security=authorized` or `private`); otherwise a row counts them.  ⚠️ Up to 0.8.1 such a host was a `#` comment line on RouterOS, and the targets under `trap-version=3` were a row. |
 | `/nat/rule` | Unsupported | NAT rules are Tier 3 — informational only. |
 | `/vxlan-vnis/{vni,source-interface,source-address,udp-port}` | Unsupported | RouterOS VXLAN exists but is rare in canonical scope and not modelled in v1. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  RouterOS writes `group=full` at privilege 15, `group=write` from 10 to 14 and `group=read` below 10, chosen from the privilege level from any source, a RouterOS one included: a custom group is read as privilege 1 and written `read`. |

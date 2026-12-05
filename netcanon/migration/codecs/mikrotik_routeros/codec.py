@@ -147,11 +147,6 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
         "No EVPN Type-5 route is written: the codec has no form for one.",
         ("/evpn-type5-routes/route",),
     ),
-    (
-        "A trap host sent SNMPv3 notifications as a user is a comment "
-        "line, not a host: the codec writes no form for one.",
-        ("/snmp/trap-host/v3-user",),
-    ),
 )
 
 
@@ -312,6 +307,20 @@ class MikroTikRouterOSCodec(CodecBase):
                     "`trap-community` names: hosts the source sends other "
                     "communities are written only where they share one (the first "
                     "host's), and each other host is a `review:` comment line."
+                ),
+                severity="warn",
+            ),
+            LossyPath(
+                path="/snmp/trap-host/v3-user",
+                reason=(
+                    "RouterOS sends every trap host one `trap-version`, as the "
+                    "one record `trap-community` names, at that record's "
+                    "security: hosts sent SNMPv3 notifications are written "
+                    "(`trap-version=3`) only where the source has no v1 / v2c "
+                    "host, all as one user (the first written host's), each at "
+                    "that user's own level; each other host is a `review:` "
+                    "comment line "
+                    "(`snmp_v3_traps`)."
                 ),
                 severity="warn",
             ),

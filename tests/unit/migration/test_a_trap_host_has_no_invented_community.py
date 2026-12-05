@@ -13,7 +13,9 @@ SNMPv3 notifications as a v1 / v2c one, so an OS10 ``traps version 3
 priv <user>`` host came back from OS10 itself as ``traps version 2c
 public``.  RouterOS's ``trap-target`` hosts under ``trap-version=3``,
 sent their traps as the v3 user ``trap-community`` names, were read the
-same way, and sent the tree's first community on every target.
+same way, and sent the tree's first community on every target; they are
+read as sent SNMPv3 notifications as that user now
+(``test_a_v3_trap_host_names_its_user.py``).
 
 Every public codec is a target here, and its output is read as text, by
 a reader typed below for each grammar: where each host is written (a line
@@ -274,26 +276,33 @@ def _routeros_v3(version: str) -> str:
 
 
 def test_routeros_v3_trap_hosts_are_no_v2c_hosts() -> None:
-    """Read as hosts, they were sent v2c traps with ``fakeCommA``, which
-    their receivers were never given: they are not read, and one row
-    counts them without naming the user."""
+    """Read as v2c hosts, they were sent ``fakeCommA``, which their
+    receivers were never given: they are read as sent SNMPv3
+    notifications as the user, sent no community, with no row."""
     tree = get_codec("mikrotik_routeros").parse(_routeros_v3("3"))
     assert tree.snmp is not None
-    assert tree.snmp.trap_hosts == []
-    rows = [r for r in tree.dropped_tier3_sections if r.startswith("/snmp trap-version=3")]
-    assert len(rows) == 1, tree.dropped_tier3_sections
-    assert "2 trap host(s)" in rows[0]
-    assert "fakeUser" not in rows[0]
+    assert [
+        (h.address, tree.snmp.community_of(h), h.v3_user, h.security_level)
+        for h in tree.snmp.trap_hosts
+    ] == [(HOSTS[0], "", "fakeUser", "auth"), (HOSTS[1], "", "fakeUser", "auth")]
+    assert not [r for r in tree.dropped_tier3_sections if r.startswith("/snmp trap-version=3")]
     # The user itself is read as any v3 user is.
     assert [u.name for u in tree.snmp.v3_users] == ["fakeUser"]
 
 
-def test_a_routeros_v3_trap_host_is_in_force_on_no_target() -> None:
+def test_a_routeros_v3_trap_host_is_sent_the_community_on_no_target() -> None:
+    """Wherever a target writes such a host in force, the line sends no
+    community of the source: a v3 host's line names its user."""
     tree = get_codec("mikrotik_routeros").parse(_routeros_v3("3"))
     for name in list_public_codecs():
         out = get_codec(name).render(tree)
+        marker = COMMENT.get(name)
         for host in HOSTS:
-            assert _how_written(name, out, host) == "none", (name, host)
+            in_force = [
+                ln for ln in _naming(out, host)
+                if not (marker and ln.startswith(marker))
+            ]
+            assert not [ln for ln in in_force if "fakeCommA" in ln], (name, host)
 
 
 @pytest.mark.parametrize("version", ["2", "3"])
