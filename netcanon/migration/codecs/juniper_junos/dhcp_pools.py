@@ -33,6 +33,16 @@ own addresses are taken out) is a ``# review:`` line in place of its
 lines, and has no group.  Each review line is also a warning of the job
 (``JunosCodec.render_warnings``), read from the same function.
 
+A pool that states both ends of its range and no network is written
+with the network of the address of its interface that holds the range,
+under a ``# review:`` line: Juniper's procedure for an IPv4 pool
+configures "the network address and the prefix length of the addresses
+in the pool", and no page of it says what a pool with none hands out or
+whether it commits.  Where no address of the pool's interface in the
+output holds the range (or the pool names no interface), the pool is a
+``# review:`` line in place of its lines, as above.  A pool of a Junos
+config is written as it stands: the device read it so.
+
 A pool can state several ranges (``range <R> low|high``), and Juniper's
 subscriber-management pages say every range of a pool is searched for
 an address to hand out; the tree holds one run of a pool.  The parser
@@ -394,6 +404,36 @@ def _how(pool: CanonicalDHCPPool, own: OwnAddresses) -> Handed | str | None:
     return what_it_hands_out(pool, own)
 
 
+def _networks_by_name(interfaces: Sequence[CanonicalInterface]) -> dict[str, list[ipaddress.IPv4Network]]:
+    """The IPv4 networks of the addresses of each interface of the
+    output, by the interface's name."""
+    held: dict[str, list[ipaddress.IPv4Network]] = {}
+    for iface in ticked(interfaces):
+        for address in iface.ipv4_addresses:
+            try:
+                network = ipaddress.IPv4Network(f"{address.ip}/{address.prefix_length}", strict=False)
+            except ValueError:
+                continue
+            held.setdefault(iface.name, []).append(network)
+    return held
+
+
+def _network_holding(
+    pool: CanonicalDHCPPool, networks: Mapping[str, Sequence[ipaddress.IPv4Network]],
+) -> ipaddress.IPv4Network | str:
+    """The network of the address of *pool*'s interface that holds both
+    ends of its range, or why there is none (a reason that begins "no"
+    or "it", to follow "it states no network, and")."""
+    if not pool.interface:
+        return "it names no interface whose network it could be given"
+    low, high = as_int(pool.start_ip), as_int(pool.end_ip)
+    if low is not None and high is not None:
+        for network in ticked(networks.get(pool.interface, ())):
+            if int(network.network_address) <= low <= high <= int(network.broadcast_address):
+                return network
+    return f"no address of {pool.interface} in this output holds its range"
+
+
 def _one_end(label: str, handed: Handed, lines: list[str], warnings: list[str]) -> tuple[str, str]:
     """The review line and the warning of a pool that states one end of
     its range, and the range it is written with."""
@@ -418,6 +458,7 @@ def render_pools(
     pools: Sequence[CanonicalDHCPPool], interfaces: Sequence[CanonicalInterface],
     name_of: Callable[[CanonicalDHCPPool, int], str],
     quote: Callable[[str], str], quote_always: Callable[[str], str],
+    *, own_platform: bool = False,
 ) -> tuple[list[str], list[str]]:
     """The lines of a Junos output for *pools*, and the job's warnings.
 
@@ -429,11 +470,14 @@ def render_pools(
             its place in *pools*.
         quote: How the renderer writes a name that may need quotes.
         quote_always: How it writes free text.
+        own_platform: Whether the tree was read from a Junos config, whose
+            pool with no network is written as it stands.
 
     Returns:
         The lines, and one warning for each review line among them.
     """
     own = OwnAddresses(interfaces)
+    networks = _networks_by_name(interfaces)
     lines: list[str] = []
     warnings: list[str] = []
     for idx, pool in enumerate(ticked(pools)):
@@ -449,11 +493,37 @@ def render_pools(
                 "the output says so.",
             )
             continue
+        network = pool.network
+        if how is None and not network and not own_platform:
+            # Both ends of a range, and no network.
+            held = _network_holding(pool, networks)
+            span = f"{pool.start_ip}-{pool.end_ip}"
+            if isinstance(held, str):
+                lines.append(
+                    f"# review: a DHCP pool of the source ({label}) is not written: it states "
+                    f"no network, and {held}, {span}",
+                )
+                warnings.append(
+                    f"Junos DHCP pool {label}: it is not written: it states no network, and "
+                    f"{held}; a review line in the output says so.",
+                )
+                continue
+            network = str(held)
+            lines.append(
+                f"# review: the source states no network for the DHCP pool of {label}: written "
+                f"with {network}, the network of the address of {pool.interface} that holds "
+                f"its range, {span}",
+            )
+            warnings.append(
+                f"Junos DHCP pool {label}: the source states no network; it is written with "
+                f"{network}, the network of its interface's address; a review line in the "
+                "output says so.",
+            )
         start, end = (pool.start_ip, pool.end_ip) if how is None else _one_end(label, how, lines, warnings)
         name = name_of(pool, idx)
         path = f"set access address-assignment pool {quote(name)} family inet"
-        if pool.network:
-            lines.append(f"{path} network {pool.network}")
+        if network:
+            lines.append(f"{path} network {network}")
         if start:
             lines.append(f"{path} range r1 low {start}")
         if end:

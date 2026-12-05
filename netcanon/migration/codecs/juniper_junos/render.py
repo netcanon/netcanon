@@ -83,7 +83,7 @@ from ..._derived_values import (
     review_comment as derived_review_comment,
 )
 from ..._one_value import ADDRESSES, one_value_tree
-from ..._roles import own_role
+from ..._roles import own_role, same_platform
 from ..._said import review, review_line
 from ..._time_zones import junos_written
 from ..._user_secrets import (
@@ -2407,6 +2407,7 @@ def _dhcp_pools(tree: CanonicalIntent) -> tuple[list[str], list[str]]:
     return render_pools(
         tree.dhcp_servers, pool_interfaces(tree), _dhcp_pool_name,
         _quote_if_needed, _quote_always,
+        own_platform=same_platform(tree.source_vendor, "juniper_junos"),
     )
 
 

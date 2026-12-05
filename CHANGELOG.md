@@ -173,6 +173,22 @@ timestamp if your timezone matters for an audit.
   which holds the list to the output read as text, by a pattern of
   MikroTik's factory names typed there, over every committed input
   onto RouterOS.
+- **A DHCP pool with a range and no network is given a network on
+  Junos, or left out, and said.**  Juniper's procedure for an IPv4
+  address-assignment pool configures its network, and no page of it
+  says what a pool with none hands out or whether it commits.  A pool
+  that states both ends of its range and no network (a RouterOS server
+  with no `/ip dhcp-server network` entry; an OPNsense zone with no
+  static address) was written onto Junos with no `network`, in a job
+  that said nothing of it.  It is now written with the network of the
+  address of its interface that holds the range, under a `# review:`
+  line; where no address of its interface in the output holds the
+  range, or it names no interface, it is a `# review:` line in place
+  of its lines.  Each is a warning of the job, which is `partial`.  A
+  pool read from a Junos config is written as it stands.  Guarded by
+  `tests/unit/migration/codecs/juniper_junos/test_a_pool_with_one_end.py`
+  (`TestNoNetwork`), which reads each output back with the Junos
+  parser.
 
 - **An OPNsense VLAN device carries the VLAN of its `<tag>`, whatever
   its name.**  OPNsense names a VLAN device apart from its tag, and its
@@ -10364,9 +10380,6 @@ timestamp if your timezone matters for an audit.
   middle of what it hands out); the tree holds one range, so the
   largest run is kept, and a row of the sections not translated says
   so.
-- **A DHCP pool with both ends of a range and no network is written
-  on Junos with no `network`.**  Junos has not been shown to take a
-  pool with no network.
 - **The HSRP version is not kept.**  The tree has no field for it:
   the IOS-XE CLI and NX-OS renderers write version 2 only where a
   group needs it (a group above 255, or on IOS-XE an IPv6 address),

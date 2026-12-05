@@ -648,8 +648,12 @@ addresses the output gives its own interfaces, under a `# review:`
 line, since Juniper's reference of `range` does not say what a range
 with one end is.  One that can be given no address (no network and
 not both ends of a range, a range outside its network, no address
-left) is a `# review:` line in place of its lines.  Each review line
-is a warning of the job too.  A pool with several ranges is read as
+left) is a `# review:` line in place of its lines.  One from another
+vendor that states both ends of its range and no network is written
+with the network of the address of its interface that holds the
+range, under a `# review:` line, and is not written, with one, where
+no address of its interface holds it.  Each review line is a warning
+of the job too.  A pool with several ranges is read as
 the largest run they make, and a row of the sections not translated
 names the pool where the others are left out; what a pool excludes
 (`excluded-address`, `excluded-range`, the older `exclude-address`)

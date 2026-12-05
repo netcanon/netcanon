@@ -131,8 +131,6 @@ class TestAsItStands:
     @pytest.mark.parametrize("pool", [
         {"network": "192.0.2.0/24"},
         {"network": "192.0.2.0/24", "start_ip": "192.0.2.10", "end_ip": "192.0.2.20"},
-        # Both ends and no network: the range is the pool, as written.
-        {"start_ip": "192.0.2.10", "end_ip": "192.0.2.20"},
     ])
     def test_nothing_is_said(self, pool: dict[str, str]) -> None:
         tree = _tree(**pool)
@@ -141,6 +139,77 @@ class TestAsItStands:
         assert _warnings(tree) == []
         assert _back(out) == [(pool.get("network", ""), pool.get("start_ip", ""), pool.get("end_ip", ""))]
         assert "dhcp-local-server group" in out
+
+
+class TestNoNetwork:
+    """Both ends of a range and no network.  Juniper's procedure for
+    an IPv4 pool configures its network, and no page says what a pool
+    with none does: it had been written with none, and nothing said."""
+
+    def test_the_network_of_its_interface(self) -> None:
+        tree = _tree(start_ip="192.0.2.10", end_ip="192.0.2.20")
+        out = JUNOS.render(tree)
+        assert _review(out) == [
+            "# review: the source states no network for the DHCP pool of ge-0/0/1: written "
+            "with 192.0.2.0/24, the network of the address of ge-0/0/1 that holds its range, "
+            "192.0.2.10-192.0.2.20",
+        ]
+        assert _warnings(tree) == [
+            "Junos DHCP pool ge-0/0/1: the source states no network; it is written with "
+            "192.0.2.0/24, the network of its interface's address; a review line in the "
+            "output says so.",
+        ]
+        assert _back(out) == [("192.0.2.0/24", "192.0.2.10", "192.0.2.20")]
+        assert "dhcp-local-server group" in out
+
+    @pytest.mark.parametrize(("interface", "start", "reason"), [
+        ("ge-0/0/1", "198.51.100.10", "no address of ge-0/0/1 in this output holds its range"),
+        # One end in the interface's network, one out of it.
+        ("ge-0/0/1", "192.0.2.10", "no address of ge-0/0/1 in this output holds its range"),
+        ("", "192.0.2.10", "it names no interface whose network it could be given"),
+    ])
+    def test_not_written_and_said(self, interface: str, start: str, reason: str) -> None:
+        tree = _tree(start_ip=start, end_ip="198.51.100.20")
+        tree.dhcp_servers[0].interface = interface
+        out = JUNOS.render(tree)
+        label = interface or "with no interface and no network"
+        assert "address-assignment" not in out
+        assert _review(out) == [
+            f"# review: a DHCP pool of the source ({label}) is not written: it states no "
+            f"network, and {reason}, {start}-198.51.100.20",
+        ]
+        assert _warnings(tree) == [
+            f"Junos DHCP pool {label}: it is not written: it states no network, and "
+            f"{reason}; a review line in the output says so.",
+        ]
+        assert _back(out) == []
+
+    def test_a_pool_of_a_junos_config_as_it_stands(self) -> None:
+        tree = _tree(start_ip="192.0.2.10", end_ip="192.0.2.20")
+        tree.source_vendor = JUNOS.capabilities.vendor_id
+        out = JUNOS.render(tree)
+        assert _review(out) == [] and _warnings(tree) == []
+        assert _back(out) == [("", "192.0.2.10", "192.0.2.20")]
+
+    def test_from_a_routeros_server_with_no_network_entry(self) -> None:
+        """RouterOS states a server's network apart from its pool; with
+        no ``/ip dhcp-server network`` entry the tree has no network."""
+        from netcanon.services.migration_pipeline import run_plan_with_checked_names
+
+        text = (
+            "/ip pool\nadd name=p1 ranges=192.0.2.10-192.0.2.20\n"
+            "/ip dhcp-server\nadd address-pool=p1 interface=ether2 name=d1\n"
+            "/ip address\nadd address=192.0.2.1/24 interface=ether2\n"
+        )
+        job = run_plan_with_checked_names(
+            get_codec("mikrotik_routeros"), JUNOS, text, port_rename_map={},
+        )
+        assert job.status.value == "partial"
+        assert "family inet network 192.0.2.0/24" in job.rendered
+        assert any("the source states no network" in w for w in job.warnings)
+        assert [(p.network, p.start_ip, p.end_ip) for p in JUNOS.parse(job.rendered).dhcp_servers] == [
+            ("192.0.2.0/24", "192.0.2.10", "192.0.2.20"),
+        ]
 
 
 def test_each_review_line_is_a_warning() -> None:

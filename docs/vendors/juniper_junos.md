@@ -219,8 +219,13 @@ output is the EX / QFX form: a bundle's members are written under
   exclusions leave more than one run, one left with no address (not
   translated), and one with an exclusion that cannot be read (not
   taken out).  A
-  pool with both ends of a range and no network is written with no
-  `network`, which Junos has not been shown to take
+  pool from another vendor with both ends of a range and no network is
+  written with the network of the address of its interface that holds
+  the range, under a `# review:` line (Juniper's procedure configures
+  a pool's network, and does not say what a pool with none does), or,
+  where no such address is in the output, is a `# review:` line in
+  place of its lines.  ⚠️ Up to 0.8.1 it was written with no `network`,
+  and nothing said
 - Local users with hashed passwords — `$1$` / `$5$` / `$6$` / `$9$`
   form-preserving migration.  A user with no `authentication` (a
   `remote` template for RADIUS or TACACS+ login) is a `review:` line
