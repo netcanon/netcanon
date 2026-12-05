@@ -2706,12 +2706,17 @@ def v3_trap_user_not_written(comment: str, line: str, user: str) -> str:
     Returns:
         ``<comment> <line> -- review: ...``, a comment on the target.
     """
-    return f"{comment} " + review_line(
-        line,
+    return f"{comment} " + review_line(line, v3_trap_user_why(user))
+
+
+def v3_trap_user_why(user: str) -> str:
+    """The words :func:`v3_trap_user_not_written` says after ``review:``,
+    for a target that wraps its comment itself (VyOS's ``/* */``)."""
+    return (
         f"this trap host is sent SNMPv3 notifications as the user {user}, "
         f"which is not written here (left out above, or not stated in a "
         f"form the source's parser reads); not written: create the user, "
-        f"then the host, on the device",
+        f"then the host, on the device"
     )
 
 

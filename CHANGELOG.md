@@ -391,9 +391,9 @@ timestamp if your timezone matters for an audit.
   reads every public target's output as text, by a reader of its own
   for each grammar, against a table typed by hand, and hands each
   reader the defect it is for.  Still open: RouterOS's hosts under
-  `trap-version=3` (a row), and a v3 host onto VyOS, AOS-S, FortiOS,
+  `trap-version=3` (a row), and a v3 host onto AOS-S, FortiOS,
   AOS-CX, IOS-XE NETCONF and IOS XR, whose codecs write none yet.
-  (Junos: the next entry.)
+  (Junos and VyOS: the next two entries.)
 
 - **Junos reads and writes a trap host sent SNMPv3 notifications.**
   Junos sends such a host notifications through four statements
@@ -427,6 +427,35 @@ timestamp if your timezone matters for an audit.
   `tests/unit/migration/codecs/juniper_junos/test_a_v3_trap_host_is_read_whole.py`,
   which types each form by hand with what it states, and hands the
   check a reader that reads nothing.
+
+- **VyOS reads and writes a trap host sent SNMPv3 notifications.**
+  VyOS sends such a host notifications through `service snmp v3
+  trap-target <address>`: the user it is sent as, an authentication
+  key and a privacy key of the target's own (the commit requires
+  both, each in exactly one of `plaintext-password` and
+  `encrypted-password`), and `type`, whose default is `inform`
+  (VyOS documentation, "SNMP").  Up to 0.8.1 the parser read no `v3
+  trap-target` and gave no row for one, so such a target was in no
+  output with nothing said; and as a target such a host was a `/*
+  review */` comment (`/snmp/trap-host/v3-user` unsupported).  Now
+  the renderer writes a `v3 trap-target` of `type trap` beside a user
+  the output writes, with that user's keys and protocols in the
+  leaves the user's are written in.  A host sent at a level short of
+  `priv` (a trap target is sent with both keys), one that is not an
+  IP address, a second host of an address already written, and a
+  host whose user is not written are each a `/* review */` comment
+  naming the host and the user, and the job is `partial`.  The parser
+  reads a trap target as a host only where it states nothing the
+  tree's host and its user do not hold -- `type trap`, port 162 and
+  UDP, a user the config declares, and on each side that user's
+  protocol and key in the user's leaf; any other trap target is a
+  row, `service snmp v3 trap-target`, and no host.  Guarded by
+  `tests/unit/migration/test_a_v3_trap_host_names_its_user.py`, now
+  with VyOS among the targets that write the host (its block typed by
+  hand) and the grammars it is sent between, and by
+  `tests/unit/migration/codecs/vyos/test_a_v3_trap_target_is_read_whole.py`,
+  which types each form by hand, in both input forms, with what it
+  states, and hands the check a reader that reads nothing.
 
 - **An NX-OS SNMPv3 user whose `priv` names no cipher keeps its
   privacy, or is said.**  NX-OS prints `priv <key>` with no cipher as
@@ -930,8 +959,9 @@ timestamp if your timezone matters for an audit.
   and a tree that holds no community are each a `/* review */`
   comment; no community is made up.  `/snmp/trap-host` is supported
   on VyOS now.  Not reached: a VyOS trap target's own community and
-  its `port` are not read (the tree holds no community per host);
-  `v3 trap-target` is not read either.
+  its `port` are not read (the tree holds no community per host).  A
+  `v3 trap-target` is read as the entry on VyOS and SNMPv3 trap hosts
+  says.
 
 - **A Junos statement that nothing reads is said, and so is a line in
   no hierarchy level.**  The parser reads a handful of hierarchy

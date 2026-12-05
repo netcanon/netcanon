@@ -11,8 +11,10 @@ only there: a host sent notifications as a user the target does not
 have is a comment line that says so.  Junos writes such a host as the
 statements that make one (a target address, its parameters, a notify
 entry, and a notify view in the VACM access of the user's group), and
-its parser reads them back.  The other targets have no form this codec
-writes for such a host, and write a comment line; RouterOS and OPNsense
+its parser reads them back; VyOS as a ``v3 trap-target`` sent traps with
+its user's keys, which its parser reads back too.  The other targets
+have no form this codec writes for such a host, and write a comment
+line; RouterOS and OPNsense
 would otherwise have written it as a host sent their one v1 / v2c
 community.
 
@@ -79,7 +81,7 @@ WRITTEN = {
     "juniper_junos": "in force",
     "mikrotik_routeros": "comment",
     "opnsense": "comment",
-    "vyos": "comment",
+    "vyos": "in force",
 }
 
 #: The line in force that names the host on each target that writes
@@ -92,6 +94,7 @@ LINE = {
     "cisco_nxos": f"snmp-server host {HOST} traps version 3 priv fakeV3User",
     "dell_os10": f"snmp-server host {HOST} traps version 3 priv fakeV3User",
     "juniper_junos": f"set snmp v3 target-address v3-trap-1 address {HOST}",
+    "vyos": f"trap-target {HOST} {{",
 }
 
 #: Every statement of the host on Junos, typed by hand from Juniper's
@@ -118,13 +121,51 @@ JUNOS_HOST = [
 
 #: The text that makes the host in each grammar: its line, or on Junos
 #: every statement of it.
-HOST_TEXT = {name: LINE[name] for name in LINE} | {"juniper_junos": "\n".join(JUNOS_HOST)}
+#: Every statement of the host on VyOS, typed by hand from VyOS's
+#: "SNMP" page: a ``v3 trap-target`` sent traps (the default is
+#: ``inform``) as the user, with an authentication and a privacy key
+#: of its own, each of which the commit requires -- its user's, in the
+#: leaf the user's are written in.  As the renderer writes it, a line
+#: each with its indentation taken off.
+VYOS_HOST = [
+    f"trap-target {HOST} {{",
+    "auth {",
+    "plaintext-password fakeAuthPass",
+    "type sha",
+    "}",
+    "privacy {",
+    "plaintext-password fakePrivPass",
+    "type aes",
+    "}",
+    "type trap",
+    "user fakeV3User",
+    "}",
+]
+
+#: The same host in VyOS's set form, which a source text states.
+VYOS_HOST_SET = [
+    f"set service snmp v3 trap-target {HOST} auth plaintext-password fakeAuthPass",
+    f"set service snmp v3 trap-target {HOST} auth type sha",
+    f"set service snmp v3 trap-target {HOST} privacy plaintext-password fakePrivPass",
+    f"set service snmp v3 trap-target {HOST} privacy type aes",
+    f"set service snmp v3 trap-target {HOST} type trap",
+    f"set service snmp v3 trap-target {HOST} user fakeV3User",
+]
+
+HOST_TEXT = {name: LINE[name] for name in LINE} | {
+    "juniper_junos": "\n".join(JUNOS_HOST),
+    "vyos": "\n".join(VYOS_HOST_SET),
+}
 
 #: The first line of a text in each grammar.
-HEAD = {"juniper_junos": "set system host-name r1"}
+HEAD = {"juniper_junos": "set system host-name r1", "vyos": "set system host-name r1"}
 
-#: How a line that writes the user begins, in each grammar.
-USER_WRITTEN = {"juniper_junos": "set snmp v3 usm local-engine user fakeV3User "}
+#: How a line that writes the user begins, in each grammar, its
+#: indentation taken off.
+USER_WRITTEN = {
+    "juniper_junos": "set snmp v3 usm local-engine user fakeV3User ",
+    "vyos": "user fakeV3User {",
+}
 
 #: Each grammar's SNMPv3 user line, whose keys are passphrases, typed by
 #: hand: the user a host line of the same text names.
@@ -152,6 +193,13 @@ USER_LINE = {
         "privacy-password fakePrivPass\n"
         "set snmp v3 vacm security-to-group security-model usm "
         "security-name fakeV3User group fakeGroup"
+    ),
+    "vyos": (
+        "set service snmp v3 user fakeV3User group fakeGroup\n"
+        "set service snmp v3 user fakeV3User auth plaintext-password fakeAuthPass\n"
+        "set service snmp v3 user fakeV3User auth type sha\n"
+        "set service snmp v3 user fakeV3User privacy plaintext-password fakePrivPass\n"
+        "set service snmp v3 user fakeV3User privacy type aes"
     ),
 }
 
@@ -238,6 +286,41 @@ def test_junos_writes_every_statement_of_the_host_together() -> None:
     assert lines[at:at + len(JUNOS_HOST)] == JUNOS_HOST
 
 
+def test_vyos_writes_every_statement_of_the_host_together() -> None:
+    lines = [ln.strip() for ln in get_codec("vyos").render(_tree()).splitlines()]
+    at = lines.index(VYOS_HOST[0])
+    assert lines[at:at + len(VYOS_HOST)] == VYOS_HOST
+
+
+#: Hosts VyOS writes as a review line in place of a ``v3 trap-target``,
+#: though the output writes their user, typed by hand: a host sent at a
+#: level short of ``priv`` (a trap target is sent with both keys), one
+#: that is not an IP address (a trap target is keyed by one), and a
+#: second host of an address already written.
+VYOS_SAID = [
+    ([CanonicalSNMPTrapHost(address=HOST, v3_user="fakeV3User", security_level="auth")],
+     "(auth)"),
+    ([CanonicalSNMPTrapHost(address="nms.example.net", v3_user="fakeV3User",
+                            security_level="priv")],
+     "is not an IP address"),
+    ([CanonicalSNMPTrapHost(address=HOST, v3_user="fakeV3User", security_level="priv"),
+      CanonicalSNMPTrapHost(address=HOST, v3_user="fakeV3User", security_level="priv")],
+     "keys a trap target by its address"),
+]
+
+
+@pytest.mark.parametrize(("hosts", "why"), VYOS_SAID)
+def test_vyos_says_the_hosts_it_cannot_write(
+    hosts: list[CanonicalSNMPTrapHost], why: str,
+) -> None:
+    out = get_codec("vyos").render(_tree(hosts=hosts))
+    said = [ln.strip() for ln in out.splitlines() if " review: " in ln and why in ln]
+    assert len(said) == 1, said
+    assert said[0].startswith("/* service snmp v3 trap-target ") and "fakeV3User" in said[0]
+    written = [ln.strip() for ln in out.splitlines()].count(f"trap-target {HOST} {{")
+    assert written == (1 if len(hosts) == 2 else 0)
+
+
 @pytest.mark.parametrize("name", sorted(n for n, w in WRITTEN.items() if w == "comment"))
 def test_the_comment_line_names_the_user(name: str) -> None:
     lines = _naming(get_codec(name).render(_tree()), HOST)
@@ -274,13 +357,15 @@ def test_a_host_whose_user_is_refused_is_in_force_nowhere(name: str) -> None:
 #: EOS and OS10 write both, the second behind such a line.  Junos sends
 #: v1 / v2c traps through a trap group and SNMPv3 notifications through
 #: a target address, two statements that hold no place in common, and
-#: writes both with nothing to check.
+#: writes both with nothing to check, and so does VyOS: a ``trap-target``
+#: of ``snmp`` and one of ``snmp v3`` are two nodes.
 TWO_WAYS = {
     "arista_eos": (2, True),
     "cisco_iosxe_cli": (1, True),
     "cisco_nxos": (2, True),
     "dell_os10": (2, True),
     "juniper_junos": (2, False),
+    "vyos": (2, False),
 }
 
 
@@ -294,7 +379,16 @@ def test_an_address_sent_two_ways(name: str) -> None:
     lines = _in_force(name, out, HOST)
     count, checked = TWO_WAYS[name]
     assert len(lines) == count, lines
-    assert "fakeCommA" in lines[0]
+    if name == "vyos":
+        # A block's community is on a line of its own: read both hosts
+        # back instead, each with the community it is sent.
+        back = get_codec(name).parse(out).snmp
+        assert back is not None
+        assert [(h.address, back.community_of(h), h.v3_user) for h in back.trap_hosts] == [
+            (HOST, "fakeCommA", ""), (HOST, "", "fakeV3User"),
+        ]
+    else:
+        assert "fakeCommA" in lines[0]
     assert any(" review: " in ln for ln in _naming(out, HOST)) is checked
 
 
@@ -364,7 +458,7 @@ def test_the_host_goes_with_its_user_between_the_four(source: str, target: str) 
     text = f"{head}\n{USER_LINE[source]}\n{HOST_TEXT[source]}\n"
     out = get_codec(target).render(get_codec(source).parse(text))
     begins = USER_WRITTEN.get(target, "snmp-server user fakeV3User ")
-    user_written = any(ln.startswith(begins) for ln in out.splitlines())
+    user_written = any(ln.lstrip().startswith(begins) for ln in out.splitlines())
     if source == target:
         assert user_written
     assert bool(_in_force(target, out, HOST)) == user_written

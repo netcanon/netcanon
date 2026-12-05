@@ -67,8 +67,9 @@ from .._helpers import (
     no_trap_community_said,
     one_mtu_written,
     same_vendor_version,
-    v3_trap_host_said,
+    v3_trap_user_why,
 )
+from .snmp_targets import target_lines
 
 logger = logging.getLogger(__name__)
 
@@ -802,8 +803,12 @@ def _snmp_v3_review(name: str, source_vendor: str) -> str:
     )
 
 
-def _render_snmp_v3(users: list, source_vendor: str = "") -> list[str]:
+def _render_snmp_v3(users: list, source_vendor: str = "", hosts: list = ()) -> list[str]:
     """Render the ``v3 { }`` USM sub-block (nested under ``snmp``).
+
+    *hosts* are the trap hosts sent SNMPv3 notifications as a user: each
+    a ``trap-target`` in the block, sent traps as a user it writes, or a
+    review line in place of it (:func:`_v3_trap_targets`).
 
     Users are sorted by name for stable output.  A single config-wide
     ``engineid`` is emitted when every surviving USM user shares one (the
@@ -873,16 +878,32 @@ def _render_snmp_v3(users: list, source_vendor: str = "") -> list[str]:
         "        " + _review(review_line(f"snmpv3 user {u.name}", why))
         for u, why in unfit
     )
+    # The leaf each written user's keys go in: the one the value's kind
+    # says, and the trap targets sent as the user take the same.
+    leaves: dict[str, tuple[str, str]] = {}
+    for u in carried:
+        if not (splits(u.name) or splits(u.group) or any(
+            breaks_its_quotes(v) for v in (u.auth_passphrase, u.priv_passphrase)
+        )):
+            leaves[u.name] = tuple(
+                "plaintext-password"
+                if classify_usm_key(key, source_vendor, kind) == PLAINTEXT
+                else "encrypted-password"
+                for key, kind in (
+                    (u.auth_passphrase, u.auth_kind), (u.priv_passphrase, u.priv_kind),
+                )
+            )
+    targets, said = _v3_trap_targets(hosts, carried, leaves)
+    out.extend(said)
     if not carried:
         return out
     out.append("        v3 {")
     engine_ids = {u.engine_id for u in carried if u.engine_id}
     if len(engine_ids) == 1:
         out.append(f"            engineid {next(iter(engine_ids))}")
+    out.extend(targets)
     for u in carried:
-        if splits(u.name) or splits(u.group) or any(
-            breaks_its_quotes(v) for v in (u.auth_passphrase, u.priv_passphrase)
-        ):
+        if u.name not in leaves:
             out.append(
                 "            "
                 + _review(left_out(f"snmpv3 user {u.name}", "VyOS"))
@@ -891,20 +912,7 @@ def _render_snmp_v3(users: list, source_vendor: str = "") -> list[str]:
         out.append(f"            user {u.name} {{")
         if u.group:
             out.append(f"                group {u.group}")
-        auth_leaf = (
-            "plaintext-password"
-            if classify_usm_key(
-                u.auth_passphrase, source_vendor, u.auth_kind,
-            ) == PLAINTEXT
-            else "encrypted-password"
-        )
-        priv_leaf = (
-            "plaintext-password"
-            if classify_usm_key(
-                u.priv_passphrase, source_vendor, u.priv_kind,
-            ) == PLAINTEXT
-            else "encrypted-password"
-        )
+        auth_leaf, priv_leaf = leaves[u.name]
         out.append("                auth {")
         out.append(
             f"                    {auth_leaf} {_one_leaf_value(u.auth_passphrase)}"
@@ -926,6 +934,83 @@ def _render_snmp_v3(users: list, source_vendor: str = "") -> list[str]:
         out.append("            }")
     out.append("        }")
     return out
+
+
+def _v3_trap_targets(
+    hosts: list, carried: list, leaves: dict[str, tuple[str, str]],
+) -> tuple[list[str], list[str]]:
+    """The ``v3 trap-target`` nodes of *hosts*, and the review lines of
+    those that are not written.
+
+    VyOS sends a host SNMPv3 notifications as a ``v3 trap-target
+    <address>``: the security name (``user``) and an authentication
+    and a privacy key of its own, each of which the commit requires,
+    and ``type``, whose default is ``inform`` (VyOS documentation,
+    "SNMP").  A host is written so, ``type trap``, with the keys its
+    user is written with, in the same leaves -- only where the output
+    writes the user, the host is sent at ``priv`` (VyOS sends a trap
+    target with both keys), its address is an IP address (the target
+    is keyed by one) and no host before it took that address.  Any
+    other is a review line, said in the job's warnings; the parser
+    reads back what is written (:mod:`.snmp_targets`).
+
+    Args:
+        hosts: The trap hosts sent SNMPv3 notifications, in the tree's
+            order.
+        carried: The v3 users the output writes.
+        leaves: For each user written whole, by name, the leaves its
+            authentication and privacy keys are written in.
+
+    Returns:
+        ``(targets, said)``: the lines of the targets, for their place
+        in ``v3 { }``; and the review lines, for theirs in ``snmp { }``.
+    """
+    users = {u.name: u for u in carried if u.name in leaves}
+    written: list = []
+    keys: dict[str, tuple[tuple[str, str, str], tuple[str, str, str]]] = {}
+    taken: set[str] = set()
+    said: list[str] = []
+    for host in ticked(hosts):
+        where = f"service snmp v3 trap-target {host.address}"
+        user = users.get(host.v3_user)
+        try:
+            ipaddress.ip_address(host.address)
+            why = ""
+        except ValueError:
+            why = (
+                f"this trap host, sent SNMPv3 notifications as the user "
+                f"{host.v3_user}, is not an IP address, and VyOS takes an "
+                f"address for a trap target; not written: re-create it on "
+                f"the device"
+            )
+        if not why and user is None:
+            why = v3_trap_user_why(host.v3_user)
+        elif not why and host.security_level != "priv":
+            why = (
+                f"this trap host is sent SNMPv3 notifications as the user "
+                f"{host.v3_user} ({host.security_level or 'no level'}), and "
+                f"VyOS sends a trap target with an authentication and a "
+                f"privacy key (priv), each of which it requires of one; not "
+                f"written: re-create it on the device"
+            )
+        elif not why and host.address in taken:
+            why = (
+                f"this trap host is sent SNMPv3 notifications as the user "
+                f"{host.v3_user}, and VyOS keys a trap target by its address, "
+                f"which is written above for another; not written: re-create "
+                f"it on the device"
+            )
+        if why:
+            said.append("        " + _review(review_line(where, why)))
+            continue
+        taken.add(host.address)
+        written.append(host)
+        auth_leaf, priv_leaf = leaves[user.name]
+        keys[user.name] = (
+            (auth_leaf, user.auth_passphrase, _SNMPV3_AUTH[user.auth_protocol.lower()]),
+            (priv_leaf, user.priv_passphrase, _SNMPV3_PRIV[user.priv_protocol.lower()]),
+        )
+    return target_lines(written, keys, _one_leaf_value), said
 
 
 def _render_service(snmp, source_vendor: str = "") -> list[str]:
@@ -961,7 +1046,10 @@ def _render_service(snmp, source_vendor: str = "") -> list[str]:
     if snmp.location:
         body.append(f"        location {_q(snmp.location)}")
     body.extend(_render_trap_targets(snmp))
-    body.extend(_render_snmp_v3(snmp.v3_users, source_vendor))
+    body.extend(_render_snmp_v3(
+        snmp.v3_users, source_vendor,
+        hosts=[host for host in snmp.trap_hosts if host.v3_user],
+    ))
     if not body:
         return []
     return ["service {", "    snmp {", *body, "    }", "}"]
@@ -994,13 +1082,10 @@ def _render_trap_targets(snmp) -> list[str]:
     said: set[tuple[str, str]] = set()
     for trap_host in snmp.trap_hosts:
         host = trap_host.address
-        # A host sent SNMPv3 notifications is not a trap target, which
-        # is sent v2c traps with a community (`v3_trap_host_said`).
+        # A host sent SNMPv3 notifications is a ``v3 trap-target``, with
+        # its user's keys, not this one sent v2c traps with a community
+        # (:func:`_render_snmp_v3`).
         if trap_host.v3_user:
-            out.append("        " + _review(v3_trap_host_said(
-                f"service snmp v3 trap-target {host}", trap_host.v3_user,
-                trap_host.security_level, "VyOS",
-            )))
             continue
         community = snmp.community_of(trap_host)
         try:

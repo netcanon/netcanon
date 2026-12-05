@@ -165,6 +165,8 @@ from .._helpers import (
 )
 from .._input_shape import detect_input_shape
 from ..base import ParseError
+from .snmp_targets import ROW as _V3_TARGET_ROW
+from .snmp_targets import V3TrapTargets
 
 logger = logging.getLogger(__name__)
 
@@ -387,6 +389,32 @@ def _split_header(header: str) -> tuple[str, str]:
     if not parts:
         return ("", "")
     return (parts[0], _unquote(parts[1]) if len(parts) > 1 else "")
+
+
+def _in_v3_target(stack: list[tuple[str, str]]) -> bool:
+    """Whether the node open at the top of *stack* is a ``service snmp v3
+    trap-target <address>``, or a node in one (:mod:`.snmp_targets`)."""
+    return (
+        len(stack) >= 4
+        and stack[0][0] == "service" and stack[1][0] == "snmp"
+        and stack[2][0] == "v3" and stack[3][0] == "trap-target"
+        and bool(stack[3][1])
+    )
+
+
+def _v3_target_under(stack: list[tuple[str, str]], *, below: int) -> tuple[str, ...] | None:
+    """The words of the nodes open in a trap target on *stack*, leaving
+    out the top *below* of them (``1`` for a node that has just opened),
+    or ``None`` where they are more than two.
+
+    No statement the reader reads is deeper than two (``protocol udp``),
+    and the path is not walked past that, so that a text nested deep in
+    one target costs each line no more than the shallow one does.
+    """
+    depth = len(stack) - 4 - below
+    if depth > 2:
+        return None
+    return tuple(word for word, _ in stack[4:4 + depth])
 
 
 def _is_v6(addr: str) -> bool:
@@ -677,6 +705,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # Each v1/v2c ``trap-target`` address, once, in the order met, with
     # the community its block names (``""`` where it names none).
     trap_hosts: dict[str, str] = {}
+    # Each SNMPv3 ``v3 trap-target``, read after the last line, when
+    # every user is known (:mod:`.snmp_targets`).
+    v3_targets = V3TrapTargets()
     snmp_engine_id = ""               # config-wide v3 engineID (mapped per-user)
     v3_users: dict[str, dict] = {}    # name -> {auth/priv proto+pass, group}
     v3_user_order: list[str] = []
@@ -1045,6 +1076,17 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                 and stack[2][0] == "trap-target" and stack[2][1]
             ):
                 trap_hosts[stack[2][1]] = node[1]
+            # ``service snmp v3 trap-target <address>``, and each node in
+            # it: a host sent SNMPv3 notifications, or a row
+            # (:mod:`.snmp_targets`).
+            elif _in_v3_target(stack):
+                snmp_seen = True
+                if len(stack) == 4:
+                    v3_targets.target(node[1])
+                else:
+                    v3_targets.node(
+                        stack[3][1], _v3_target_under(stack, below=1), node[0], node[1],
+                    )
             # ── Phase 3: an SNMP v3 ``user <name>`` block (distinct from
             # the ``system login user`` block above — guarded by path).
             elif (
@@ -1107,6 +1149,11 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             first_in_no_node = first_in_no_node or number
         elif len(stack) == 1 and root_kind == _KNOWN:
             _note(key)
+
+        # A leaf of an SNMPv3 trap target (:mod:`.snmp_targets`).
+        if _in_v3_target(stack):
+            v3_targets.leaf(stack[3][1], _v3_target_under(stack, below=0), key, value)
+            continue
 
         # system host-name
         if (
@@ -1491,14 +1538,20 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             community_hosts.get(community, set()),
         )
         communities.state(community, why=why, clients=clients)
+    # The v3 trap targets: a host each where it states only what it and
+    # its user hold; the others are the row of :mod:`.snmp_targets`.
+    v3_hosts, v3_target_unread = v3_targets.resolve(v3_users)
     if snmp_seen:
         intent.snmp = CanonicalSNMP(
             communities=communities.read(),
             location=snmp_location,
             contact=snmp_contact,
             trap_hosts=[
-                CanonicalSNMPTrapHost(address=address, community=community)
-                for address, community in ticked(trap_hosts.items())
+                *(
+                    CanonicalSNMPTrapHost(address=address, community=community)
+                    for address, community in ticked(trap_hosts.items())
+                ),
+                *v3_hosts,
             ],
             v3_users=[
                 CanonicalSNMPv3User(
@@ -1569,6 +1622,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             "system time-zone", "not a name of the tz database",
         )] if zone_unread else []),
         *communities.rows("service snmp community"),
+        *([_V3_TARGET_ROW] if v3_target_unread else []),
         *unread_node_rows(
             unread_paths, in_no_node=in_no_node, first_in_no_node=first_in_no_node,
         ),

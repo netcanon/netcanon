@@ -97,11 +97,21 @@ translatable with caveats:
   (`service snmp trap-target <address> -- review: ...`); no community
   is made up.  A trap target holds one community: a source that
   sends one address its traps with two writes the first, and the
-  other is a `/* review */` comment.  A host another platform sends
-  SNMPv3 notifications as a user is a `/* review */` comment naming
-  the host and the user: the codec writes no `v3 trap-target`.
-  Up to 0.8.1 no trap target was
-  written or read.
+  other is a `/* review */` comment.  A host sent SNMPv3
+  notifications as a user is a `v3 trap-target <address>` of `type
+  trap`, sent as that user with the user's keys and protocols, written
+  only beside a user the output writes: a trap target holds an
+  authentication and a privacy key of its own, and the commit requires
+  both ([VyOS, "SNMP"](https://docs.vyos.io/en/latest/configuration/service/snmp.html)).
+  A host sent at a level short of `priv`, one that is not an address,
+  a second host of an address already written, and a host whose user
+  is not written are each a `/* review */` comment naming the host and
+  the user.  A source's `v3 trap-target` is read as such a host only
+  where it states nothing else -- `type trap` (the default is
+  `inform`), port 162, UDP, a user the config declares, and on each
+  side that user's protocol and key in the user's leaf; any other is
+  the row `service snmp v3 trap-target`.  Up to 0.8.1 no trap target
+  was written or read, and a `v3 trap-target` was not a row either.
   A community answers a manager within any of its `network` entries
   ("Subnet of SNMP client(s) allowed to contact system", VyOS, SNMP)
   and its `client` entries, so they are read as the networks the

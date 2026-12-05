@@ -141,11 +141,6 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
             "/vlans/vlan/ipv4/address/ip",
         ),
     ),
-    (
-        "A trap host sent SNMPv3 notifications as a user is a comment "
-        "line, not a host: the codec writes no form for one.",
-        ("/snmp/trap-host/v3-user",),
-    ),
 )
 
 
@@ -297,6 +292,10 @@ class VyOSCodec(CodecBase):
             "/snmp/trap-host",
             "/snmp/trap-host/community",
             "/snmp/trap-host/trap-only-community",
+            # A host sent SNMPv3 notifications: a ``v3 trap-target`` sent
+            # traps with its user's keys, beside a user the output writes
+            # (``snmp_targets``); otherwise a review line.
+            "/snmp/trap-host/v3-user",
             "/snmp/v3-user",
             # ── Phase 3: VRF routing-instances (`vrf name <X>`) + the
             # per-interface binding (`interfaces ethernet ethN { vrf X }`).
