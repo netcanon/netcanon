@@ -368,11 +368,27 @@ def translate_vlan_ids(  # noqa: C901
         if new_id in by_target_id:
             # Collision: merge this VLAN's data into the existing entry.
             existing = by_target_id[new_id]
+            on_both_before = _on_both_lists(existing) | _on_both_lists(v)
             _merge_vlan(existing, v)
             result.warnings.append(
                 f"vlan_rename: multiple source VLANs mapped to {new_id} — "
                 f"tagged/untagged port lists merged"
             )
+            # A port one of the two VLANs had untagged and the other
+            # tagged is now on both lists of the one VLAN.  Its own
+            # lines (pass 2) make the merged VLAN its untagged VLAN,
+            # and every target that writes a port from those lines
+            # writes it so; an output written from the VLANs' lists
+            # (AOS-S) wrote `untagged` and `tagged` under one VLAN.
+            # The lists say what the port's lines say.
+            on_both = _on_both_lists(existing) - on_both_before
+            made_both = [p for p in existing.untagged_ports if p in on_both]
+            if made_both:
+                gone = set(made_both)
+                existing.tagged_ports = [
+                    p for p in existing.tagged_ports if p not in gone
+                ]
+                result.warnings.append(_untagged_and_tagged_warning(new_id, made_both))
         else:
             kept.append(v)
             by_target_id[new_id] = v
@@ -725,6 +741,32 @@ def _number_only_warning(
         f"vlan_rename: interface {name!r} had native VLAN {before} "
         f"outside its allowed list, and {how} — {after} is taken out "
         f"of the list, and the trunk does not carry native VLAN {after}"
+    )
+
+
+def _on_both_lists(vlan) -> set[str]:
+    """The ports *vlan* lists both untagged and tagged."""
+    return set(vlan.untagged_ports) & set(vlan.tagged_ports)
+
+
+#: How many port names a warning of a merge names before it counts the
+#: rest.
+_NAMED_PORTS = 8
+
+
+def _untagged_and_tagged_warning(vid: int, ports: list[str]) -> str:
+    """The warning for the ports a merge put on both lists of VLAN
+    *vid*, which are taken off its tagged list, in the order of its
+    untagged list."""
+    named = ", ".join(repr(p) for p in ports[:_NAMED_PORTS])
+    more = len(ports) - _NAMED_PORTS
+    if more > 0:
+        named += f" and {more} more"
+    return (
+        f"vlan_rename: VLAN {vid} was untagged on {named} in one of the "
+        f"VLANs merged into it and tagged in another; it is the port's "
+        f"untagged VLAN, as the port's own lines now say, and the port "
+        f"is taken off its tagged list"
     )
 
 

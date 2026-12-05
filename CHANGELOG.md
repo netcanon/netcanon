@@ -190,6 +190,18 @@ timestamp if your timezone matters for an audit.
   (`TestNoNetwork`), which reads each output back with the Junos
   parser.
 
+- **A VLAN merge puts no port on both lists of one VLAN.**  A trunk
+  that carries VLAN 1 untagged and VLAN 10 tagged, with a VLAN map
+  that merges the two (10 to 1, or 1 to 10), is untagged in the
+  merged VLAN by its own lines, and every target that writes a port
+  from those lines wrote it so.  An AOS-S output is written from the
+  VLANs' member lists, which the merge joined as they stood: the
+  merged VLAN's stanza had `untagged <port>` AND `tagged <port>`, in a
+  job whose warnings spoke of the VLANs only.  The merge now takes
+  such a port off the merged VLAN's tagged list, and a warning names
+  it.  A port that one source VLAN already listed both ways keeps its
+  lists (see the known limitations on an AOS-S port tagged and
+  untagged in one VLAN).
 - **A list of stacked AOS-S port names is written as ranges.**  An
   AOS-S output wrote a list of a stack's ports one name at a time
   (`1/1,1/2,...,1/48`); it writes the ranges the parser reads
@@ -10835,7 +10847,7 @@ timestamp if your timezone matters for an audit.
     `review:` line (two synthetic captures have one, VLAN 1).
   - *OS10 `interface range`* is still not read: the ports of such a
     stanza have no VLANs in any output (20 ports of two committed
-    captures).
+    captures).  (Mended after 0.8.1: see `[Unreleased]`, Fixed.)
   - *The IOS-XE NETCONF and IOS XR codecs read no trunk at all.*
     Neither parser reads a port's switchport mode, its allowed
     list or its native VLAN, and neither renderer writes them
@@ -10864,7 +10876,8 @@ timestamp if your timezone matters for an audit.
     defect of the first entry under Fixed).  **In an AOS-S output
     of a job with that warning, look at the stanza of the merged
     VLAN for a port that is on both its `untagged` and its `tagged`
-    line, and take it off the one that is not meant.**
+    line, and take it off the one that is not meant.**  (Mended after
+    0.8.1: see `[Unreleased]`, Fixed.)
 - **A port with a trunk line and no `switchport mode trunk` line is
   read as a trunk** by the NX-OS and EOS parsers, though a port of
   either platform is an access port until it is told otherwise, and

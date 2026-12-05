@@ -223,6 +223,47 @@ class TestCollisionMerge:
         # Warning about the target-already-exists case.
         assert any("already exists" in w for w in result.warnings)
 
+    @pytest.mark.parametrize("rename_map", [{10: 1}, {1: 10}], ids=["10-to-1", "1-to-10"])
+    def test_a_port_untagged_in_one_and_tagged_in_the_other_is_untagged(self, rename_map):
+        """A trunk carries VLAN 1 untagged and VLAN 10 tagged, and the
+        map merges the two: the merged VLAN is the port's untagged
+        VLAN, by its own lines, and its lists say the same -- the
+        port is not also on the tagged list.  A port the merge did
+        not put on both lists keeps its lists."""
+        intent = CanonicalIntent(
+            vlans=[
+                CanonicalVlan(id=1, untagged_ports=["1/1", "1/2"], tagged_ports=["1/9"]),
+                CanonicalVlan(id=10, tagged_ports=["1/1", "1/3", "1/9"], untagged_ports=["1/9"]),
+            ],
+            interfaces=[
+                CanonicalInterface(
+                    name="1/1", switchport_mode="trunk",
+                    trunk_native_vlan=1, trunk_allowed_vlans=[1, 10],
+                ),
+            ],
+        )
+        result = translate_vlan_ids(intent, rename_map=rename_map)
+        (merged,) = intent.vlans
+        assert merged.untagged_ports == ["1/1", "1/2", "1/9"]
+        assert merged.tagged_ports == ["1/9", "1/3"]
+        (iface,) = intent.interfaces
+        assert iface.trunk_allowed_vlans == [merged.id]
+        assert iface.trunk_native_vlan == merged.id
+        (said,) = [w for w in result.warnings if "taken off its tagged list" in w]
+        assert f"VLAN {merged.id} was untagged on '1/1'" in said
+        assert "'1/9'" not in said
+
+    def test_the_warning_counts_what_it_does_not_name(self):
+        ports = [str(n) for n in range(1, 13)]
+        intent = CanonicalIntent(vlans=[
+            CanonicalVlan(id=1, untagged_ports=ports),
+            CanonicalVlan(id=10, tagged_ports=ports),
+        ])
+        result = translate_vlan_ids(intent, rename_map={10: 1})
+        assert intent.vlans[0].tagged_ports == []
+        (said,) = [w for w in result.warnings if "taken off its tagged list" in w]
+        assert "untagged on '1', '2', '3', '4', '5', '6', '7', '8' and 4 more in" in said
+
     def test_merged_vlan_concatenates_svi_addresses(self):
         intent = CanonicalIntent(vlans=[
             CanonicalVlan(id=10, ipv4_addresses=[

@@ -4054,14 +4054,13 @@ matter; the matrix is honest about both.
     Check on the switch that such a trunk receives untagged frames
     into its native VLAN, or name the VLAN on `vlan members`.
   * **A VLAN map that merges a trunk's untagged VLAN with a VLAN
-    it carries tagged puts the port on both lines of an AOS-S
-    VLAN.**  The six targets that write the port's own lines carry
-    the merged VLAN untagged.  AOS-S is written from the VLANs'
-    member lists, which the map joins: the merged VLAN's stanza has
-    `untagged <port>` and `tagged <port>`, in a job that says only
-    `multiple source VLANs mapped to <N> — tagged/untagged port
-    lists merged`.  What a switch makes of the two lines is not
-    established: take the port off the one that is not meant.
+    it carries tagged** makes the merged VLAN the port's untagged
+    VLAN on every target: the port's own lines say so, and the merge
+    takes the port off the merged VLAN's tagged list, which is what
+    an AOS-S output is written from.  The job's warnings name each
+    such port (`... taken off its tagged list`).  ⚠️ Up to 0.8.1 an
+    AOS-S output listed the port `untagged` AND `tagged` under the
+    one VLAN, in a job that spoke of the VLANs only.
   * **The default of OS10 and of AOS-S is not read as a source.**
     An OS10 trunk's native VLAN is the default VLAN of its switch
     when it states no access VLAN, by Dell's page ("By default,
