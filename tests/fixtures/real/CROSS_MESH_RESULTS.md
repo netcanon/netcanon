@@ -46,7 +46,7 @@ Real configs from carriers, Batfish parser tests, and vendor-published examples.
 | cisco_iosxe/batfish_iosxe_basic_vrrp.txt | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 | OK 21/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 18/21 | WARN 20/21 |
 | cisco_iosxe/ciscolive_brkops1104_evpn_leaf_iosxe1715.txt | WARN 18/21 | WARN 16/21 | WARN 19/21 | WARN 20/21 | OK 21/21 | WARN 17/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 17/21 | WARN 18/21 | WARN 18/21 | WARN 16/21 |
 | cisco_iosxe/cml_saumur_iosxe1712_pvrstp.txt | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 19/21 | OK 21/21 | OK 21/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 |
-| cisco_iosxe/ntc_carrier_interfaces.txt | WARN 20/21 | WARN 19/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 |
+| cisco_iosxe/ntc_carrier_interfaces.txt | WARN 20/21 | WARN 19/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 |
 | cisco_iosxe/racc_cat8000v_iosxe179_netconf.txt | WARN 19/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | OK 21/21 | WARN 20/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 |
 | cisco_iosxe/racc_csr1000v_iosxe169_bgp_ospf.txt | WARN 19/21 | WARN 18/21 | WARN 18/21 | OK 21/21 | OK 21/21 | WARN 20/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 17/21 | WARN 18/21 |
 | cisco_iosxe/racc_csr1_iosxe173_umbrella_sig.txt | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 20/21 | OK 21/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 | WARN 18/21 |
@@ -2757,11 +2757,12 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "GigabitEthernet2/0/4.22341020", "default_name": "", "description": "BLUE \| 800K", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1546, "ip_mtu": null, "ipv4_address... | [{"name": "GigabitEthernet2/0/4.22341020", "default_name": "", "description": "BLUE \| 800K", "enabled": true, "interface_type": "ianaift:other", "mtu": 1546, "ip_mtu": null, "ipv4_addresses": [{"i... | {"interfaces[0] {'name': 'GigabitEthernet2/0/4.22341020'}": {"dot1q_inner_vlan": {"source": 1020, "target": null}, "dot1q_vlan": {"source": 2234, "target": null}, "interface_type": {"source": "iana... |
 
-### cisco_iosxe/ntc_carrier_interfaces.txt → fortigate_cli  (WARN 20/21)
+### cisco_iosxe/ntc_carrier_interfaces.txt → fortigate_cli  (WARN 19/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "GigabitEthernet2/0/4.22341020", "default_name": "", "description": "BLUE \| 800K", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1546, "ip_mtu": null, "ipv4_address... | [] | all 6 interfaces dropped |
+| interfaces | DRIFT | [{"name": "GigabitEthernet2/0/4.22341020", "default_name": "", "description": "BLUE \| 800K", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1546, "ip_mtu": null, "ipv4_address... | [{"name": "GigabitEthernet2/0/4.2234", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:l3ipvlan", "mtu": null, "ip_mtu": null, "ipv4_addresses": [], "ipv6_address... | count drift: 6 → 1 (interfaces) |
+| vlans | DRIFT | [] | [{"id": 2234, "name": "GigabitEthernet2/0/4.2234", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}] | 1 vlans appeared in target (parser bug?) |
 
 ### cisco_iosxe/ntc_carrier_interfaces.txt → juniper_junos  (WARN 20/21)
 

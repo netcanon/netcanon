@@ -176,11 +176,18 @@ per_field_expectation:
     disposition: lossy
     reason: >
       Per-interface fields divide cleanly: name (lossy — speed-prefix
-      drop; and a sub-interface of two 802.1Q tags is left out on purpose
-      under a `# review:` line, said in the job's warnings, which hold the
-      job `partial` -- the whole interface list of one committed input, 6
-      records -- since a VLAN interface of its outer tag alone, as written
-      up to 0.8.1, would take that VLAN's single-tagged frames), description (good with truncation to 25 chars per
+      drop; and a sub-interface of two 802.1Q tags is written as
+      Fortinet's "QinQ 802.1Q in 802.1Q", the VLAN interface of its inner
+      tag on a VLAN interface of its port and outer tag, made where the
+      source has none.  The FortiGate parser reads that back as two tags
+      only where the port is one it knows by its name or its `set type`,
+      and the mesh leaves IOS-XE names as they are: on
+      `ntc_carrier_interfaces.txt` the outer interface on
+      `GigabitEthernet2/0/4` is read back as a VLAN interface, and its six
+      units, on a VLAN interface that is no tag on a port, are left out
+      with a row -- 6 records go to 1.  Up to 0.8.1 the six were written
+      as VLAN interfaces of their outer tag alone, which take that VLAN's
+      single-tagged frames, and after that left out), description (good with truncation to 25 chars per
       FortiOS alias cap), enabled (good), ipv4_addresses (good for
       primary, lossy for secondaries — FortiGate render emits only
       the first), ipv6_addresses (lossy on link-local scope),
@@ -218,9 +225,9 @@ per_field_expectation:
       `batfish_cisco_interface.txt` and all 4 on the kitchen sink, each
       carried by it), and a sub-interface on a
       port FortiOS does not name grows the list:
-      `ntc_carrier_interfaces.txt` goes from no VLAN record to six, each of
-      2234 (the outer tag of six Q-in-Q units, which the IOS-XE parser
-      reads alone), named and described after its unit.
+      `ntc_carrier_interfaces.txt` goes from no VLAN record to one, 2234,
+      the outer VLAN interface written for its six units of two tags
+      (above), named after it.
     references: [vlans]
 
   static_routes:
