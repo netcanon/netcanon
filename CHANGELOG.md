@@ -10980,9 +10980,15 @@ timestamp if your timezone matters for an audit.
   listed in `untranslated_ports` in a job that is `partial`.  See
   `[Unreleased]`, Fixed.)
 - **A FortiGate aggregate under a name the translator cannot read
-  is no LAG on EOS, OS10 and VyOS.**  `agg1` keeps its name, and
-  those three write an interface `agg1` that is no LAG, beside its
-  members as plain ports, in a `partial` job that lists the name
+  is no LAG that holds its addresses, on any target but FortiOS and
+  RouterOS.**  `agg1` keeps its name, which RouterOS takes for its
+  bond's.  EOS, OS10 and VyOS write an interface `agg1` that is no
+  LAG, beside its members as plain ports; IOS-XE, NX-OS, AOS-CX and
+  Junos put the members in a LAG of their own numbering
+  (`channel-group 1`, `lag 1`, `ae1`) and the addresses on an
+  interface `agg1`; AOS-S, IOS XR, IOS-XE over NETCONF and OPNsense
+  write it under the name `agg1`, which none of them gives a LAG.
+  Each such job is `partial` and lists the name
   (`untranslated_ports`).  Give the aggregate a name in the port
   map.
 - **AOS-CX writes no VLAN line for a port under a name it cannot
