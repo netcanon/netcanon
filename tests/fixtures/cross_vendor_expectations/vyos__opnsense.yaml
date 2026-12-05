@@ -21,8 +21,8 @@
 # correlated drift, so each interface key below is `good` on its own
 # measurement rather than dragged down by a vanishing parent.
 #
-# The real losses on this pair are three total drops the firewall cannot
-# express (static routes, VXLAN, VRFs), the SNMPv3 user store, and
+# The real losses on this pair are two total drops the firewall cannot
+# express (VXLAN, VRFs), the SNMPv3 user store, and
 # local-user credential material — the last of which is a defect, not just a
 # gap, and is documented in full in the reference note.
 #
@@ -330,27 +330,24 @@ per_field_expectation:
   # -- Routing -- the router surface the firewall does not render ------------
 
   static_routes:
-    disposition: unsupported
+    disposition: lossy
     reason: >
-      A total drop, and the most consequential loss on this pair.  Verified
-      by round-tripping the four route-carrying fixtures rather than
-      inferred from the drift shape: 7 static routes across those 4 cells
-      (`scottlaird-vyos-parser.conf`, `wcni-kind-gw0.conf`,
-      `wcni-kind-gw1.conf`, `kitchen_sink.conf`) become 0 after
-      parse -> render -> re-parse.
-      opnsense declares `/routing/static-route` unsupported and is precise
-      about the asymmetry: its PARSE harvests routes (the `<gateways>`
-      default route plus `<staticroutes>/<route>` entries, resolving named
-      gateways to their IP), but the config.xml RENDERER emits no
-      `<staticroutes>` block, so gateway, metric, description, interface and
-      VRF binding all go with the unrendered route.  vyos declares
-      `/routing/static-route` supported, so the source side is not the
-      problem.
-      Recorded `unsupported` rather than `lossy` because the records vanish
-      rather than degrade (#436) — `lossy` warns and stays compatible, which
-      would badly understate migrating a router and silently arriving with
-      an empty routing table.  Re-enter every static route on the target and
-      diff it against the source before cutover.
+      OPNsense routes through a gateway, and the renderer writes it so: each
+      next hop is a `<gateways><gateway_item>` on the zone the route names, or
+      else on the zone whose written address holds it; a route is a
+      `<staticroutes><route>` that names its gateway; the default route is the
+      gateway's `<defaultgw>`; and a route that discards goes through the
+      built-in Null4 / Null6. The parser reads each back. What does not cross:
+      a route's distance (OPNsense has none; declared lossy), and, each under
+      a `review:` comment that holds the job, a route of a VRF (OPNsense has
+      none), a route out of an interface alone (declared unsupported at
+      `/routing/static-route/interface`), and every route to a destination
+      beside the one written (OPNsense deletes a route's destination before it
+      adds the route, so it installs one a destination: the lowest distance is
+      written). A next hop no written zone holds is a gateway with no
+      interface, under a `review:` comment, for the operator to finish. On
+      this pair's committed inputs every route crosses; three next hops are
+      gateways no written zone holds, and one route's distance is lost.
     references: [vyos-opnsense-surface]
 
   dhcp_servers:

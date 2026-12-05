@@ -394,19 +394,25 @@ per_field_expectation:
     references: [os10-opnsense-surface]
 
   static_routes:
-    disposition: unsupported
+    disposition: lossy
     reason: >
-      OPNsense renders no instance of this surface, so the record
-      cannot exist on the target side at all. Parse harvests routes
-      (the <gateways> default route + <staticroutes>/<route> entries,
-      resolving named gateways to their IP; promotion #15), but the
-      config.xml renderer emits no <staticroutes>/<route> block, so
-      the ENTIRE route is dropped on render. Declared unsupported
-      (block): the record does not survive, which is not a lossy
-      round-trip (audit f92e97a T0-1; severity corrected in the scope
-      re-weight wave). Measured over 1 cell: drifted on 1, preserved
-      on 0, both sides empty on 0. Sample drift: all 3 static_routes
-      dropped.
+      OPNsense routes through a gateway, and the renderer writes it so: each
+      next hop is a `<gateways><gateway_item>` on the zone the route names, or
+      else on the zone whose written address holds it; a route is a
+      `<staticroutes><route>` that names its gateway; the default route is the
+      gateway's `<defaultgw>`; and a route that discards goes through the
+      built-in Null4 / Null6. The parser reads each back. What does not cross:
+      a route's distance (OPNsense has none; declared lossy), and, each under
+      a `review:` comment that holds the job, a route of a VRF (OPNsense has
+      none), a route out of an interface alone (declared unsupported at
+      `/routing/static-route/interface`), and every route to a destination
+      beside the one written (OPNsense deletes a route's destination before it
+      adds the route, so it installs one a destination: the lowest distance is
+      written). A next hop no written zone holds is a gateway with no
+      interface, under a `review:` comment, for the operator to finish. On
+      this pair's committed inputs the routes left out are routes of a VRF
+      (the `management` VRF and a tenant VRF); one next hop is a gateway no
+      written zone holds.
     references: [os10-opnsense-surface]
 
   syslog_servers:

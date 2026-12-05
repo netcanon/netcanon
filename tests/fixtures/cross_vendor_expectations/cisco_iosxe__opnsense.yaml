@@ -369,11 +369,9 @@ per_field_expectation:
       `<network-instances><protocols><protocol identifier=STATIC>`,
       so intent.static_routes is empty after parse and there is
       never a record for the target to lose.  The OPNsense target
-      independently declares `/routing/static-route` unsupported
-      (its config.xml renderer emits neither `<gateways>` nor
-      `<staticroutes>`) — so this is a double-gap, and closing the
-      IOS-XE parse side alone would move this row to
-      `unsupported`, not to `good`.
+      writes static routes through gateways, without their distance,
+      so closing the IOS-XE parse side would move this row to
+      `lossy`, as on every other source onto OPNsense.
     references: [oc-network-instance]
 
   # ── Tier 2 — auto-translate with review ──

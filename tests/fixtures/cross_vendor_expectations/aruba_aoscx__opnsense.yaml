@@ -24,7 +24,7 @@
 # records that exist on both sides.
 #
 # What is lost is not structure but content: everything L2-switching
-# (port-to-VLAN membership), everything routing (static routes, VRFs),
+# (port-to-VLAN membership), VRFs and the static routes in them,
 # everything overlay (VXLAN), the anycast/virtual-gateway addressing, SNMPv3
 # users, and every local account.
 #
@@ -55,8 +55,8 @@ meta:
     back named after its OPNsense device, the name moved to the
     description where the VLAN had none),
     port-to-VLAN membership and the whole switchport surface, the VLAN-mounted
-    SVI record (the subnet relocates, the anycast gateway does not), every
-    static route, every VRF, VXLAN, the SNMPv3 user store, the anycast-gateway
+    SVI record (the subnet relocates, the anycast gateway does not), a
+    static route's distance, every VRF, VXLAN, the SNMPv3 user store, the anycast-gateway
     MAC, and every local account, whose password AOS-CX holds as ciphertext under its own key.
   certainty: medium
   references:
@@ -396,22 +396,24 @@ per_field_expectation:
   # -- Routing --------------------------------------------------------------
 
   static_routes:
-    disposition: unsupported
+    disposition: lossy
     reason: >
-      A total drop of the entire routing table, verified by round-trip on both
-      populated cells: 1 route on `canu_csm17_spine001_ipv6_vrf` and 2 on the
-      kitchen sink (a default route plus `10.99.0.0/16` at metric 200) become 0
-      on the target, and the rendered `config.xml` contains no `<staticroutes>`
-      block and no `<gateways>` block at all.  opnsense declares
-      `/routing/static-route` unsupported together with every child —
-      `/gateway`, `/metric`, `/description`, `/interface`, `/vrf` — with the
-      mechanism stated: parse harvests routes, "but the config.xml renderer
-      emits no <staticroutes>".
-      This exact surface is the netcanon #436 case study: while it sat declared
-      `lossy` the plan reported `severity=warn, compatible=True` — actively
-      calling the migration compatible while discarding the whole routing
-      table.  It is `unsupported` here for the same reason.  Every static route
-      must be re-authored on the OPNsense side; nothing carries over.
+      OPNsense routes through a gateway, and the renderer writes it so: each
+      next hop is a `<gateways><gateway_item>` on the zone the route names, or
+      else on the zone whose written address holds it; a route is a
+      `<staticroutes><route>` that names its gateway; the default route is the
+      gateway's `<defaultgw>`; and a route that discards goes through the
+      built-in Null4 / Null6. The parser reads each back. What does not cross:
+      a route's distance (OPNsense has none; declared lossy), and, each under
+      a `review:` comment that holds the job, a route of a VRF (OPNsense has
+      none), a route out of an interface alone (declared unsupported at
+      `/routing/static-route/interface`), and every route to a destination
+      beside the one written (OPNsense deletes a route's destination before it
+      adds the route, so it installs one a destination: the lowest distance is
+      written). A next hop no written zone holds is a gateway with no
+      interface, under a `review:` comment, for the operator to finish. On
+      this pair's committed inputs every route crosses; two next hops are
+      gateways no written zone holds, and one route's distance is lost.
     references: [aoscx-opnsense-surface]
 
   "routing_instances[].name":

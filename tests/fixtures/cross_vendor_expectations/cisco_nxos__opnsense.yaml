@@ -8,9 +8,9 @@
 # codec whose entire configuration surface is one `config.xml` document.  Most
 # of the loss below is that role mismatch — the EVPN-VXLAN fabric, the VRF
 # surface and the whole L2 switching surface have no OPNsense target — but two
-# of the biggest losses are render-side coverage gaps instead (static routes,
-# syslog), and those are called out as such so an operator knows which
-# ones a codec change could close.
+# of the biggest losses were render-side coverage gaps instead (static
+# routes, now written through gateways, and syslog), and those are called
+# out as such so an operator knows which ones a codec change could close.
 #
 # Every disposition here is authored from a MEASUREMENT, not from the two
 # capability matrices: an in-process `tools/run_full_mesh.py` pass over the
@@ -24,8 +24,8 @@
 # or `local_users` — every source record survives as a record and the loss is
 # confined to the sub-fields named below — so those three are addressed by
 # SUB-FIELD keys only and no `STRUCTURAL_ONLY` collapse occurs on this pair.
-# `static_routes`, `vxlan_vnis` and `routing_instances` keep a top-level key
-# because there the RECORD itself vanishes.
+# `vxlan_vnis` and `routing_instances` keep a top-level key because there the
+# RECORD itself vanishes, and `static_routes` because a route of a VRF does.
 #
 # Schema spec: tests/fixtures/cross_vendor_expectations/README.md
 # Vendor reference cache: docs/vendor-references/cisco_nxos_to_opnsense/
@@ -442,21 +442,25 @@ per_field_expectation:
   # -- Routing: the wholesale losses --
 
   static_routes:
-    disposition: unsupported
+    disposition: lossy
     reason: >
-      Whole-record disposition because no route survives: all 8 populated
-      cells re-parse with zero routes ("all N static_routes dropped"; 13 route
-      records in total, 6 of them default routes including an IPv6 `::/0`).
-      The opnsense matrix declares `/routing/static-route` and every leaf
-      beneath it unsupported — the codec PARSES `<gateways>` +
-      `<staticroutes>` (promotion #15) but the `config.xml` renderer emits
-      neither block, so destination, next hop, metric, description and VRF
-      binding all go together, and no such element appears in the render.
-      This is the pair's most dangerous loss because it is silent: the
-      migrated firewall comes up with interface addressing that looks correct
-      and NO default route.  Re-create each route on the target as a named
-      `<gateway_item>` first, then a route referencing it — and do it before
-      the box is cut over, not after.
+      OPNsense routes through a gateway, and the renderer writes it so: each
+      next hop is a `<gateways><gateway_item>` on the zone the route names, or
+      else on the zone whose written address holds it; a route is a
+      `<staticroutes><route>` that names its gateway; the default route is the
+      gateway's `<defaultgw>`; and a route that discards goes through the
+      built-in Null4 / Null6. The parser reads each back. What does not cross:
+      a route's distance (OPNsense has none; declared lossy), and, each under
+      a `review:` comment that holds the job, a route of a VRF (OPNsense has
+      none), a route out of an interface alone (declared unsupported at
+      `/routing/static-route/interface`), and every route to a destination
+      beside the one written (OPNsense deletes a route's destination before it
+      adds the route, so it installs one a destination: the lowest distance is
+      written). A next hop no written zone holds is a gateway with no
+      interface, under a `review:` comment, for the operator to finish. On
+      this pair's committed inputs the routes left out are routes of a VRF,
+      most of them of the `management` VRF; one route that crosses loses its
+      distance.
     references: [nxos-opnsense-surface]
 
   routing_instances:

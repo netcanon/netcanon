@@ -20,9 +20,10 @@
 # therefore honestly `good`, and the losses that ARE declared each stand on
 # their own measurement rather than corroborating one another.
 #
-# The dominant loss is the routing plane: static routes (20 records / 6
-# cells) and routing instances (15 records / 8 cells) are whole-record drops,
-# both declared unsupported at the exact path by the opnsense matrix.
+# The dominant loss is the routing plane: routing instances (15 records / 8
+# cells) are whole-record drops, declared unsupported at the exact path by
+# the opnsense matrix, and so is every static route in one; the routes of
+# the global table cross through gateways (see `static_routes`).
 #
 # Dispositions are grounded in the codecs' `CapabilityMatrix` declarations
 # and a full `run_full_mesh.py` pass over the committed corpus (12 fixture
@@ -47,9 +48,9 @@ meta:
     (names, descriptions, admin state, MTU, IPv4 and IPv6 addressing, LAG
     membership -- except that a bundle member is written in its lagg
     alone, so its own description is not), `Bundle-Ether` LAGs, VLAN ids
-    and local usernames all survive.  What does not is the entire routing
-    plane — static routes and
-    VRFs are dropped wholesale — along with the interface type
+    and local usernames all survive, and so do the static routes of the
+    global table.  What does not is the rest of the routing plane — VRFs
+    and the routes in them are dropped wholesale — along with the interface type
     discriminator, IOS-XR task-group roles and most user password material.
   certainty: medium
   references:
@@ -343,21 +344,24 @@ per_field_expectation:
   # -- Routing -- the dominant loss on this pair -----------------------------
 
   static_routes:
-    disposition: unsupported
+    disposition: lossy
     reason: >
-      A total drop, measured on every cell that populates it: 20 static-route
-      records across 6 cells (1, 1, 1, 12, 1 and 4) all round-trip to 0, and
-      the rendered `config.xml` contains no `<staticroutes>` block at all.
-      opnsense declares `/routing/static-route` UNSUPPORTED and is explicit
-      about the asymmetry — its parser HARVESTS routes (the `<gateways>`
-      default route plus `<staticroutes>/<route>` entries) but its renderer
-      emits none, so gateway, metric, description, interface and per-VRF
-      binding are all dropped with the route.  cisco_iosxr declares
-      `/routing/static-route` SUPPORTED, so this loss is entirely
-      target-side.  Recorded `unsupported` rather than `lossy` because the
-      records vanish (#436) — an IOS-XR router's whole static-route table
-      arrives empty, which is a reachability failure rather than a
-      degradation.  Re-create the routes on the firewall before cutover.
+      OPNsense routes through a gateway, and the renderer writes it so: each
+      next hop is a `<gateways><gateway_item>` on the zone the route names, or
+      else on the zone whose written address holds it; a route is a
+      `<staticroutes><route>` that names its gateway; the default route is the
+      gateway's `<defaultgw>`; and a route that discards goes through the
+      built-in Null4 / Null6. The parser reads each back. What does not cross:
+      a route's distance (OPNsense has none; declared lossy), and, each under
+      a `review:` comment that holds the job, a route of a VRF (OPNsense has
+      none), a route out of an interface alone (declared unsupported at
+      `/routing/static-route/interface`), and every route to a destination
+      beside the one written (OPNsense deletes a route's destination before it
+      adds the route, so it installs one a destination: the lowest distance is
+      written). A next hop no written zone holds is a gateway with no
+      interface, under a `review:` comment, for the operator to finish. On
+      this pair's committed inputs the routes left out are routes of a VRF,
+      one route out of an interface alone and one second next hop.
     references: [iosxr-opnsense-surface]
 
   dhcp_servers:

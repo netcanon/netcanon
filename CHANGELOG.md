@@ -28,6 +28,23 @@ timestamp if your timezone matters for an audit.
 
 ### Changed
 
+- **OPNsense writes static routes.**  Up to 0.8.1 the OPNsense
+  renderer wrote no route, and every route of a migration into
+  OPNsense was declared unsupported: the firewall came up with its
+  addresses and no default route.  A route is now written as OPNsense
+  routes: a gateway for its next hop, on the zone the route names or
+  on the zone whose address holds the next hop, and a
+  `<staticroutes>` entry that names the gateway; the default route is
+  the gateway's `<defaultgw>`, and a route that discards goes through
+  the built-in `Null4` / `Null6`, which the parser now reads back as a
+  route that discards.  OPNsense has no distance and installs one
+  route a destination (it deletes the destination before it adds each
+  route), so a route's distance is declared lossy, and of several
+  routes to one destination the lowest distance is written and each
+  other is left out under a `review:` comment that holds the job.  A
+  route of a VRF, a route out of an interface alone and a next hop no
+  zone of the output holds are said the same way.
+
 - **IOS XR reads and writes SNMP.**  Up to 0.8.1 the codec neither
   read nor wrote it: an IOS XR config's communities, location, contact
   and trap hosts were in no output, and an IOS XR output had none of

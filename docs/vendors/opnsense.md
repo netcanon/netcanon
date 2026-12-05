@@ -274,19 +274,38 @@ XML element mapping:
   reads both back as two tags.  ⚠️ Up to 0.8.1 such a sub-interface
   was a device of its outer tag alone, which takes that VLAN's
   single-tagged frames, and its inner tag was listed as a loss.
-- **Static routes are source-side only.**  The parser harvests
-  `<staticroutes>` + `<gateways>` into `CanonicalStaticRoute` (since
-  #350), so OPNsense-*as-source* routes translate outward — but the
-  `config.xml` renderer emits **no** `<staticroutes>`/`<route>` block,
-  so an X→OPNsense migration drops every static route on render.
-  Because the record does not survive at all, this is declared
-  **unsupported**, not lossy: `/routing/static-route` and every leaf
-  beneath it (`gateway`, `metric`, `description`, `interface`, `vrf`)
-  are `UnsupportedPath` entries, so validation reports `block` rather
-  than `warn` and the operator is told to re-create routing on the
-  target.  It was declared lossy until the scope re-weight wave —
-  honest about the loss, but understating a total one as a skimmable
-  warning.
+- **Static routes go through gateways, one a destination, with no
+  distance.**  OPNsense routes through a gateway: a route names a
+  gateway by its name, and the default route is the gateway marked
+  `<defaultgw>`.  So a route translated into OPNsense is written as a
+  `<gateways><gateway_item>` for its next hop — on the zone the route
+  names, or else on the zone whose written address holds the next hop
+  (`<fargw>` for an IPv4 next hop outside the named zone's subnet) —
+  and a `<staticroutes><route>` that names the gateway; a default
+  route sets the gateway's `<defaultgw>`; a route that discards goes
+  through the built-in `Null4` / `Null6`, and the parser reads such a
+  route back as one that discards.  What does not cross, each under a
+  `review:` comment that holds the job `partial`:
+  - a route of a VRF (OPNsense has no VRF);
+  - a route out of an interface alone: a gateway has an address
+    (`/routing/static-route/interface` is unsupported);
+  - every route to a destination beside the one written.  OPNsense
+    deletes a route's destination before it adds the route (core
+    `system.inc`), so it installs one route a destination: of a
+    primary and its floating backup, or of two equal next hops, the
+    route with the lowest distance is written (a distance not stated
+    counts lowest), and a route that discards beside one that forwards
+    is left out (`/routing/static-route/discard/beside-a-next-hop`);
+  - the description of a default route, which is a gateway.
+
+  A route's distance is not written — OPNsense has none (a gateway's
+  priority chooses among default gateways only) — and is declared
+  lossy.  A next hop that no zone of the output holds (one the source
+  resolved through another route, or on an interface the output does
+  not write) is written as a gateway with no `<interface>`, under a
+  `review:` comment: OPNsense uses no gateway without one, so the
+  operator chooses the interface.  ⚠️ Up to 0.8.1 the renderer wrote
+  no route at all, and every route was declared unsupported.
 
 ## What we don't do
 

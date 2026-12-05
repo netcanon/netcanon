@@ -1470,9 +1470,9 @@ class TestANameLeftAsItWas:
         assert not [w for w in job.warnings if "null0" in w.lower()], target
         assert "Null0" not in job.port_renames, target
         back = get_codec(target).parse(job.rendered or "")
-        # Two targets write no static route at all, and the job says so
+        # One target writes no static route at all, and the job says so
         # (test_a_route_that_discards).
-        written = [] if target in {"cisco_iosxe", "opnsense"} else ["10.50.0.0/16"]
+        written = [] if target == "cisco_iosxe" else ["10.50.0.0/16"]
         assert [r.destination for r in back.static_routes if r.discards] == written, target
 
     def test_the_check_fails_with_the_sweep_of_0_8_1(self, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -22,7 +22,8 @@ What is checked here:
 * every such source onto every public codec: the OUTPUT, read back
   with the target's parser, holds both distances as the source meant
   them, so the backup is still the backup; the targets that write no
-  static route are a set pinned by hand;
+  static route are a set pinned by hand, and so are those that install
+  one route a destination, which write the primary alone;
 * a destination none of whose next hops states a distance, and a route
   of another VRF, are left as they were.
 
@@ -72,7 +73,14 @@ NO_DISTANCE: dict[str, str] = {
 
 #: The targets whose output holds no static route at all.  Typed by
 #: hand; each declares its routes unsupported.
-WRITE_NO_ROUTE = frozenset({"cisco_iosxe", "opnsense"})
+WRITE_NO_ROUTE = frozenset({"cisco_iosxe"})
+
+#: The targets that install one route a destination and have no
+#: distance: the primary is written, at none, and the backup is left
+#: out and said.  OPNsense deletes a route's destination before it adds
+#: the route (core ``system.inc``), so a second route would replace the
+#: first.
+WRITE_THE_PRIMARY_ALONE = frozenset({"opnsense"})
 
 DESTINATION = "10.9.0.0/16"
 #: The next hop that states no distance, and the one that states one.
@@ -245,11 +253,20 @@ class TestTheBackupStaysTheBackup:
         back = _read_back(source, target)
         if target in WRITE_NO_ROUTE:
             assert back == {}
+        elif target in WRITE_THE_PRIMARY_ALONE:
+            meant = _meant(source)
+            primary = min(meant, key=meant.__getitem__)
+            assert back == {primary: 0}
         else:
             assert back == _meant(source)
 
     def test_the_targets_that_write_no_route(self) -> None:
         assert {t for t in PUBLIC if not _read_back("cisco_iosxe_cli", t)} == WRITE_NO_ROUTE
+
+    def test_the_targets_that_write_one_route(self) -> None:
+        assert {
+            t for t in PUBLIC if len(_read_back("cisco_iosxe_cli", t)) == 1
+        } == WRITE_THE_PRIMARY_ALONE
 
 
 # ---------------------------------------------------------------------------

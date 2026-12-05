@@ -138,6 +138,7 @@ from ..._tier3_detection import (
 )
 from ..._time_zones import unread_zone_row, zone_name
 from ...canonical.intent import (
+    DISCARD_HOP,
     CanonicalDHCPPool,
     CanonicalIntent,
     CanonicalInterface,
@@ -916,6 +917,10 @@ _RADIUS_TAKES: frozenset[str] = frozenset({
 #: A ``<gateway_item>`` (:func:`_parse_static_routes`).
 _GATEWAY_TAKES: frozenset[str] = frozenset({"name", "gateway", "disabled", "defaultgw"})
 
+#: OPNsense's built-in gateways of a route that discards
+#: (``Routing/Gateways.php``; ``system.inc``: ``-blackhole``).
+_NULL_GATEWAYS: frozenset[str] = frozenset({"Null4", "Null6"})
+
 #: A ``<staticroutes><route>`` (:func:`_parse_static_routes`).
 _ROUTE_TAKES: frozenset[str] = frozenset({"network", "gateway", "disabled", "descr"})
 
@@ -1144,16 +1149,17 @@ def _parse_static_routes(
 ) -> None:
     """Harvest the box default route + explicit static routes.
 
-    Two sources feed :class:`CanonicalStaticRoute`.  OPNsense render still
-    emits no ``<staticroutes>`` block (declared lossy), so this closes a
-    *source* silent-loss — opnsense-as-source previously dropped its
-    default route entirely — rather than delivering a round-trip.
+    Two sources feed :class:`CanonicalStaticRoute` (the renderer writes
+    both, :mod:`.static_routes`).
 
       * ``<gateway_item defaultgw=1>`` synthesises the default route
         (``0.0.0.0/0`` / ``::/0`` keyed off the gateway's address family),
         which lives nowhere in the parsed tree today.
       * ``<staticroutes><route>`` carries a ``<network>`` destination and a
         ``<gateway>`` that is EITHER a literal IP OR a gateway_item name.
+        ``Null4`` and ``Null6``, where no gateway of the config has the
+        name, are OPNsense's built-in gateways of a route that discards
+        (``system.inc``: ``-blackhole``).
 
     Guards: leave out a disabled gateway or route; and — the
     load-bearing one — apply the IP check to the RESOLVED next-hop, so
@@ -1203,13 +1209,16 @@ def _parse_static_routes(
 
     seen: set[tuple[str, str]] = set()
 
-    def _add(destination: str, gateway: str, description: str = "") -> None:
-        key = (destination, gateway)
+    def _add(
+        destination: str, gateway: str, description: str = "", interface: str = "",
+    ) -> None:
+        key = (destination, gateway or interface)
         if key in seen:
             return
         seen.add(key)
         intent.static_routes.append(CanonicalStaticRoute(
             destination=destination, gateway=gateway, description=description,
+            interface=interface,
         ))
 
     # Default route(s): one per enabled defaultgw gateway_item with a real IP.
@@ -1239,6 +1248,10 @@ def _parse_static_routes(
                 f"{_path_text(path)}: a static route with no <network> or no "
                 f"<gateway>, not translated"
             )
+            continue
+        if gw_raw in _NULL_GATEWAYS and gw_raw not in name_to_ip:
+            _add(network, "", (route_el.findtext("descr") or "").strip(), DISCARD_HOP)
+            read.append((path, route_el, _ROUTE_TAKES))
             continue
         next_hop = gw_raw if _is_ip(gw_raw) else name_to_ip.get(gw_raw, "")
         if not _is_ip(next_hop):

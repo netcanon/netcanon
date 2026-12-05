@@ -96,13 +96,18 @@ _SOURCES: dict[tuple[str, str], str] = {
 _NO_SOURCE_FORM = {
     "cisco_iosxe": "its parser reads no static route (/static_routes is unsupported)",
     "opnsense": (
-        "a static route goes through a gateway, and one through a gateway the "
-        "config does not hold is a row"
+        "a route that discards goes through the built-in Null4 or Null6 and "
+        "states no distance, and each form here states one (its own form is "
+        "read in TestOpnsenseOwnForm)"
     ),
 }
 
 #: The targets that write no static route at all: the job says so.
-_WRITES_NO_ROUTE = {"cisco_iosxe", "opnsense"}
+_WRITES_NO_ROUTE = {"cisco_iosxe"}
+
+#: The targets whose route has no distance: the route is written, and
+#: the distance is said lost (the job's validation report).
+_WRITES_NO_DISTANCE = {"opnsense"}
 
 
 # ---------------------------------------------------------------------------
@@ -218,6 +223,27 @@ def _read_vyos(text: str) -> tuple[list[tuple[str, int]], set[int]]:
     return sorted((d, n) for d, n in found), taken
 
 
+def _read_opnsense(text: str) -> tuple[list[tuple[str, int]], set[int]]:
+    """A ``<route>`` of ``<staticroutes>`` whose ``<gateway>`` is the
+    built-in ``Null4`` or ``Null6`` (core ``system.inc``: a route
+    through one is ``-blackhole``), at no distance: OPNsense has none."""
+    found, taken = [], set()
+    lines = text.splitlines()
+    network, start = "", -1
+    for number, line in enumerate(lines):
+        stripped = line.strip()
+        if stripped == "<route>":
+            network, start = "", number
+        elif match := re.fullmatch(r"<network>(\S+)</network>", stripped):
+            network = match[1]
+        elif start >= 0 and re.fullmatch(r"<gateway>Null[46]</gateway>", stripped) and network:
+            found.append((network, 0))
+            taken |= set(range(start, number + 1))
+        elif stripped == "</route>":
+            start = -1
+    return sorted(found), taken
+
+
 _NULL0_LINE = r"(?P<p>\S+/\d+) Null0(?: (?P<d>\d+))?"
 
 #: Each target's reader: the routes that discard, (prefix, distance),
@@ -234,6 +260,7 @@ _READERS = {
     "mikrotik_routeros": _read_routeros,
     "fortigate_cli": _read_fortios,
     "vyos": _read_vyos,
+    "opnsense": _read_opnsense,
 }
 
 #: A null interface, in any spelling.
@@ -289,10 +316,11 @@ class TestOntoEveryTarget:
             assert job.status == MigrationJobStatus.partial
             assert "10.88." not in job.rendered
             return
+        distance = 0 if target in _WRITES_NO_DISTANCE else 200
         routes, taken = _READERS[target](job.rendered)
-        assert routes == [("10.88.0.0/16", 200)], job.rendered
+        assert routes == [("10.88.0.0/16", distance)], job.rendered
         assert _named_elsewhere(job.rendered, taken) == []
-        assert _discards_read_back(target, job.rendered) == [("10.88.0.0/16", 200)]
+        assert _discards_read_back(target, job.rendered) == [("10.88.0.0/16", distance)]
         assert job.status == MigrationJobStatus.completed, job.error
 
 
@@ -309,7 +337,7 @@ _BESIDE = (
 
 
 class TestBesideANextHop:
-    @pytest.mark.parametrize("target", sorted(set(_READERS) - {"juniper_junos"}))
+    @pytest.mark.parametrize("target", sorted(set(_READERS) - {"juniper_junos", "opnsense"}))
     def test_both_routes_are_written(self, target: str) -> None:
         job = _job("cisco_iosxe_cli", target, _BESIDE)
         routes, taken = _READERS[target](job.rendered)
@@ -331,6 +359,53 @@ class TestBesideANextHop:
         (comment,) = [line for line in lines if "10.89.0.0/16" in line and line.startswith("#")]
         assert "discards beside a next hop" in comment
         assert job.status == MigrationJobStatus.partial
+
+    def test_opnsense_writes_the_next_hop_and_says_the_route_left_out(self) -> None:
+        """OPNsense installs one route a destination, with no distance:
+        the next hop is written, and the discard beside it is left out
+        and said."""
+        job = _job("cisco_iosxe_cli", "opnsense", _BESIDE)
+        routes, taken = _READERS["opnsense"](job.rendered)
+        assert routes == [("10.88.0.0/16", 0)]
+        assert _named_elsewhere(job.rendered, taken) == []
+        tree = get_codec("opnsense").parse(job.rendered)
+        assert [(r.destination, r.gateway) for r in tree.static_routes if not r.discards] == [
+            ("10.89.0.0/16", "10.7.7.9"),
+        ]
+        (comment,) = [
+            line for line in job.rendered.splitlines()
+            if "10.89.0.0/16" in line and line.strip().startswith("<!--")
+        ]
+        assert "discards beside a route of its destination that forwards" in comment
+        assert job.status == MigrationJobStatus.partial
+
+
+class TestOpnsenseOwnForm:
+    """OPNsense's own route that discards: through the built-in gateway
+    of its family, which the config does not list."""
+
+    def test_it_reads_as_a_route_that_discards(self) -> None:
+        text = (
+            "<opnsense><staticroutes><route><network>10.88.0.0/16</network>"
+            "<gateway>Null4</gateway></route><route><network>2001:db8:88::/48</network>"
+            "<gateway>Null6</gateway></route></staticroutes></opnsense>"
+        )
+        tree = get_codec("opnsense").parse(text)
+        assert [(r.destination, r.gateway, r.discards) for r in tree.static_routes] == [
+            ("10.88.0.0/16", "", True), ("2001:db8:88::/48", "", True),
+        ]
+
+    def test_a_gateway_the_config_names_null4_is_that_gateway(self) -> None:
+        """A gateway of the config's own called Null4 is a next hop, not
+        the built-in one."""
+        text = (
+            "<opnsense><gateways><gateway_item><name>Null4</name><interface>lan</interface>"
+            "<gateway>192.0.2.9</gateway></gateway_item></gateways>"
+            "<staticroutes><route><network>10.88.0.0/16</network>"
+            "<gateway>Null4</gateway></route></staticroutes></opnsense>"
+        )
+        tree = get_codec("opnsense").parse(text)
+        assert [(r.gateway, r.discards) for r in tree.static_routes] == [("192.0.2.9", False)]
 
 
 class TestTheChecksCanFail:

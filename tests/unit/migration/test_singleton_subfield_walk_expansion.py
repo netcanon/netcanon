@@ -47,13 +47,11 @@ _SUBPATHS = [_SR + "gateway", _RI + "instance-type", _V6 + "scope"]
 #: anchor at all.
 _EXPECTED: dict[str, dict[str, str]] = {
     # Gateway: every codec renders `ip route <dest> <next-hop>` faithfully
-    # except OPNsense and the NETCONF stub, neither of which renders any
-    # <staticroutes> anchor at all -> unsupported for both.  OPNsense was
-    # ``lossy`` here until the scope re-weight wave, in parity with a route
-    # anchor that was itself mis-declared lossy; a next-hop with no route to
-    # hang on has not been downgraded, it is gone.
+    # except the NETCONF stub, which renders no static route at all ->
+    # unsupported.  OPNsense writes the next hop as a gateway the route
+    # names, and reads it back.
     _SR + "gateway": dict.fromkeys(
-        ("opnsense", "cisco_iosxe"), "unsupported",
+        ("cisco_iosxe",), "unsupported",
     ),
     # instance-type: only Arista (mac-vrf/vrf branch) and Junos (explicit
     # `instance-type`) round-trip the discriminator.  The CLI VRF renderers

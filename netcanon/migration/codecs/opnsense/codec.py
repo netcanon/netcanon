@@ -305,6 +305,19 @@ class OPNsenseCodec(CodecBase):
         ],
         lossy=[
             LossyPath(
+                path="/routing/static-route/metric",
+                reason=(
+                    "An OPNsense static route has no distance (a gateway's "
+                    "priority chooses among default gateways only), so a "
+                    "route is written without it, and OPNsense installs one "
+                    "route a destination: of several routes to one "
+                    "destination the one with the lowest distance is "
+                    "written, and each other is left out under a `review:` "
+                    "comment."
+                ),
+                severity="warn",
+            ),
+            LossyPath(
                 path="/snmp/community/read-write",
                 reason=(
                     "The snmpd element takes a read community only: a "
@@ -544,86 +557,35 @@ class OPNsenseCodec(CodecBase):
                     "instance-type discriminator is dropped (audit e5b77d7, PR-2c)."
                 ),
             ),
-            # ---- static routes: the WHOLE surface, not a partial loss ----
+            # ---- static routes ----
             #
-            # This codec's config.xml renderer emits no <staticroutes>/<route>
-            # block at all (see render.py), so every static route vanishes on
-            # render — destination, next-hop and all.  A record that does not
-            # survive at all is ``unsupported``; ``lossy`` means "survives with
-            # caveats".  These four leaves were declared lossy from the
-            # f92e97a T0-1 audit (which was fixing a worse bug — the base path
-            # was UNDECLARED, so classify() defaulted it to ``supported`` and
-            # the route vanished under ``severity: ok``).  Lossy was the right
-            # step then and the wrong resting place: it left this subtree
-            # self-contradictory, with the total drop reported ``warn`` while
-            # its own child /routing/static-route/interface — the SAME render
-            # behaviour, one leaf down — reported ``block``.  Now the whole
-            # subtree is unsupported and validate_against blocks uniformly, so
-            # an operator is told to re-create routing on the OPNsense target
-            # rather than to skim a warning.  Guarded by
-            # test_registry_capability_honesty.py::
-            # test_whole_static_route_drop_is_declared, which since this change
-            # requires ``unsupported`` — not merely "declared" — whenever a
-            # plain gateway route round-trips to nothing.
-            UnsupportedPath(
-                path="/routing/static-route",
-                reason=(
-                    "Parse harvests routes (the <gateways> default route + "
-                    "<staticroutes>/<route> entries, resolving named gateways "
-                    "to their IP; promotion #15), but the config.xml renderer "
-                    "emits no <staticroutes>/<route> block, so the ENTIRE "
-                    "route is dropped on render. Declared unsupported (block): "
-                    "the record does not survive, which is not a lossy "
-                    "round-trip (audit f92e97a T0-1; severity corrected in the "
-                    "scope re-weight wave)."
-                ),
-            ),
-            UnsupportedPath(
-                path="/routing/static-route/gateway",
-                reason=(
-                    "Dropped with the whole route (see /routing/static-route): "
-                    "no <staticroutes> block is rendered, so the next-hop "
-                    "gateway has nothing to attach to (audit e5b77d7, PR-2c)."
-                ),
-            ),
-            UnsupportedPath(
-                path="/routing/static-route/metric",
-                reason=(
-                    "Dropped with the whole route (see /routing/static-route): "
-                    "no <staticroutes> block is rendered, so the "
-                    "administrative distance (metric) goes with it "
-                    "(audit f92e97a T0-1)."
-                ),
-            ),
-            UnsupportedPath(
-                path="/routing/static-route/description",
-                reason=(
-                    "Dropped with the whole route (see /routing/static-route): "
-                    "the route name / description goes with the unrendered "
-                    "route (audit f92e97a T0-1)."
-                ),
-            ),
+            # Written as OPNsense routes them (static_routes.py): a
+            # <gateways><gateway_item> on the zone that holds the next
+            # hop, and a <staticroutes><route> that names the gateway; a
+            # default route is the gateway's <defaultgw>, and a route
+            # that discards goes through the built-in Null4 / Null6.
+            # The route, its gateway, its description and the route
+            # that discards are supported; its metric is lossy (below),
+            # and what follows is not written.
             UnsupportedPath(
                 path="/routing/static-route/interface",
                 reason=(
-                    "No <staticroutes> block is rendered (see "
-                    "/routing/static-route), so an interface-only (connected) "
-                    "static route — which has no gateway to fall back on — is "
-                    "dropped entirely, a reachability loss (audit f92e97a "
-                    "T0-1)."
-                ),
-            ),
-            UnsupportedPath(
-                path="/routing/static-route/discard",
-                reason=(
-                    "Dropped with the whole route (see /routing/static-route): "
-                    "a route that discards is not written either."
+                    "An OPNsense route goes through a gateway, and a gateway "
+                    "has an address: a route out of an interface alone "
+                    "(connected) is not written, a reachability loss said in "
+                    "a `review:` comment.  A route with a next hop is written "
+                    "through a gateway on the interface it names, which the "
+                    "parser does not read back as the route's interface."
                 ),
             ),
             UnsupportedPath(
                 path="/routing/static-route/discard/beside-a-next-hop",
                 reason=(
-                    "Dropped with the whole route (see /routing/static-route)."
+                    "An OPNsense route has no metric, so a route that "
+                    "discards beside a route of the same destination that "
+                    "forwards (a floating discard under a next hop) cannot "
+                    "be ordered under it: the discard is left out under a "
+                    "review comment and the next hop is written."
                 ),
             ),
             UnsupportedPath(
@@ -810,12 +772,9 @@ class OPNsenseCodec(CodecBase):
             UnsupportedPath(
                 path="/routing/static-route/vrf",
                 reason=(
-                    "Per-VRF static-route binding parses-and-ignores in "
-                    "v1.  Schema exists on CanonicalStaticRoute.vrf; "
-                    "wire-up scheduled for v0.2.0.  Independent of the "
-                    "whole-route render drop above: OPNsense's config.xml "
-                    "has no VRF model at all, so this leaf stays unsupported "
-                    "even once <staticroutes> rendering lands."
+                    "OPNsense's config.xml has no VRF model, so a route of "
+                    "a VRF is not written: a review comment says so where "
+                    "it would be."
                 ),
             ),
             # -- Paths this codec writes nothing for (see _NOT_RENDERED). --

@@ -22,8 +22,8 @@
 #     centric port lists).  This is the unusual fit-on-this-pair —
 #     in the wider mesh Cisco/Aruba/Arista all use port-list shape.
 #   * static_routes — lossy (OPNsense's two-block <gateways> +
-#     <staticroutes> model with named-gateway JOIN; OPNsense codec
-#     parser/render unwired)
+#     <staticroutes> model with named-gateway JOIN, written and read;
+#     a route's distance does not cross)
 #   * dhcp_servers — interface-bound on both ends, lossy on
 #     edit-id-vs-zone-label addressing and DNS four-cap on FortiOS
 #   * snmp — v1/v2c good; v3 USM unsupported on OPNsense (lives in
@@ -482,25 +482,24 @@ per_field_expectation:
     references: [fgt-vlans, opn-vlans]
 
   static_routes:
-    disposition: unsupported
+    disposition: lossy
     reason: >
-      FortiGate's flat ``config router static`` per-route table
-      flattens cleanly into canonical (FortiGate codec parses
-      dst/mask -> prefix/prefix_length; gateway -> next_hop;
-      device -> interface).  OPNsense rendering would have to
-      synthesise a ``<gateway_item>`` per unique next-hop on the
-      canonical list (or reuse an existing one if the operator
-      pre-declared it), then emit ``<route>`` elements.  It emits
-      neither, so a route from a FortiGate source does not survive
-      the trip at all.  Unsupported, not lossy: the record vanishes
-      rather than arriving with caveats, and the OPNsense
-      capability matrix declares ``/routing/static-route`` and
-      every leaf beneath it unsupported so validate_against blocks
-      instead of warning.  Additionally, FortiGate's
-      ``set dst 0.0.0.0 0.0.0.0`` (default route) is a first-class
-      entry; the OPNsense equivalent is to set the WAN zone's
-      default-gateway flag rather than emit a ``<route>`` — an
-      idiom mismatch that outlives the render gap.
+      OPNsense routes through a gateway, and the renderer writes it so: each
+      next hop is a `<gateways><gateway_item>` on the zone the route names, or
+      else on the zone whose written address holds it; a route is a
+      `<staticroutes><route>` that names its gateway; the default route is the
+      gateway's `<defaultgw>`; and a route that discards goes through the
+      built-in Null4 / Null6. The parser reads each back. What does not cross:
+      a route's distance (OPNsense has none; declared lossy), and, each under
+      a `review:` comment that holds the job, a route of a VRF (OPNsense has
+      none), a route out of an interface alone (declared unsupported at
+      `/routing/static-route/interface`), and every route to a destination
+      beside the one written (OPNsense deletes a route's destination before it
+      adds the route, so it installs one a destination: the lowest distance is
+      written). A next hop no written zone holds is a gateway with no
+      interface, under a `review:` comment, for the operator to finish. On
+      this pair's committed inputs every route crosses, through a gateway on
+      the port it names; the distances they state are lost.
     references: [fgt-static-routes, opn-static-routes]
 
   # ── Tier 2 — auto-translate with review ──

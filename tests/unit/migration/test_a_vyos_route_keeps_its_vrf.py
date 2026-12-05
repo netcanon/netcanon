@@ -261,11 +261,12 @@ _INTO_THE_GLOBAL_TABLE: set[str] = set()
 
 #: The targets whose renderer writes no static route of any table (each
 #: says so: the job is not ``completed``).
-_NO_ROUTE_AT_ALL = {"cisco_iosxe", "opnsense"}
+_NO_ROUTE_AT_ALL = {"cisco_iosxe"}
 
 #: The targets that leave a route of a VRF out under a review line: AOS-S
-#: has no VRF, and the FortiOS and RouterOS outputs put nothing in one.
-_LEFT_OUT = {"aruba_aoss", "fortigate_cli", "mikrotik_routeros"}
+#: and OPNsense have no VRF, and the FortiOS and RouterOS outputs put
+#: nothing in one.
+_LEFT_OUT = {"aruba_aoss", "fortigate_cli", "mikrotik_routeros", "opnsense"}
 
 _HOLDS_IT = sorted(set(PUBLIC) - _INTO_THE_GLOBAL_TABLE - _NO_ROUTE_AT_ALL - _LEFT_OUT)
 

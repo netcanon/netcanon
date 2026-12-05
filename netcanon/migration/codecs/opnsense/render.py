@@ -67,6 +67,7 @@ from .._helpers import (
 from ..base import RenderError
 from .dhcp_pools import render_pools
 from .port_names import classify_port_name
+from .static_routes import render_routes
 from .time_servers import write_time_servers
 
 # ---------------------------------------------------------------------------
@@ -301,6 +302,7 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
         i for i in intent.interfaces
         if id(i) not in member_records and id(i) not in unassigned
     ]
+    written_zones: list[tuple[str, CanonicalInterface]] = []
     if zones:
         ifaces_el = ET.SubElement(root, "interfaces")
         used_tags: dict[str, int] = {}
@@ -318,6 +320,7 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
             used_tags[base_tag] = seen + 1
             zone_el = ET.SubElement(ifaces_el, zone_name)
             _zone_body(zone_el, iface)
+            written_zones.append((zone_name, iface))
 
     # VLANs.  A <vlan> is a VLAN device (core ``Vlan.xml``): <if> the
     # device it rides on, <tag>, <pcp>, <proto>, <descr>, and <vlanif>
@@ -535,6 +538,10 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
                         f"and OPNsense assigns no member of a LAGG: not "
                         f"written: {', '.join(held)}"
                     ) + " "))
+
+    # Static routes (Tier 1): gateways on the zones above, and the
+    # routes through them (:mod:`.static_routes`).
+    render_routes(root, intent.static_routes, written_zones)
 
     # SNMP (Tier 2) — OPNsense snmpd plugin element.
     if intent.snmp is not None and (

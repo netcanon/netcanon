@@ -743,22 +743,30 @@ class TestCrossAdapter:
     def test_fortigate_to_opnsense(self):
         """FortiGate -> OPNsense.  The FortiGate fixture carries NTP
         servers, which OPNsense writes as ``<system><timeservers>``,
-        joined by one space.  It carries static routes as well, which
-        OPNsense declares unsupported, so the migration terminates as
-        ``partial`` with a ``block`` validation severity for those, and
-        for nothing about its time servers.  The rest of the config
-        (hostname, interfaces) renders."""
+        joined by one space.  It carries static routes as well, each
+        through a gateway on the port it names: OPNsense writes each
+        next hop as a gateway of that zone, the default route as the
+        gateway's ``<defaultgw>``, and the other route as a
+        ``<staticroutes>`` entry that names its gateway.  A route's
+        interface is declared unsupported (a route out of an interface
+        alone is not written, and the parser does not read a gateway's
+        interface back as the route's), so the migration terminates as
+        ``partial`` with a ``block`` severity for that, and for nothing
+        about its time servers or its routes as such."""
         raw = FIXTURES.joinpath("fortios_simple.conf").read_text()
         job = run_plan(FortiGateCLICodec(), OPNsenseCodec(), raw)
         assert job.status is MigrationJobStatus.partial
         assert job.validation is not None
         assert job.validation.severity == "block"
         unsupported = {u.path for u in job.validation.unsupported_paths}
-        assert "/routing/static-route" in unsupported
-        assert "/system/ntp-server" not in unsupported
+        assert unsupported == {"/routing/static-route/interface"}
         rendered = job.rendered or ""
         assert "<timeservers>pool.ntp.org time.google.com</timeservers>" in rendered
         assert "<hostname>fgt-edge-01</hostname>" in rendered
+        routes = OPNsenseCodec().parse(rendered).static_routes
+        assert sorted((r.destination, r.gateway) for r in routes) == [
+            ("0.0.0.0/0", "198.51.100.1"), ("10.100.0.0/24", "192.168.10.254"),
+        ]
 
     def test_fortigate_to_iosxe_netconf(self):
         """FortiGate -> Cisco IOS-XE NETCONF.  The cisco_iosxe NETCONF

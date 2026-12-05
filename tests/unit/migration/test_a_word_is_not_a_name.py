@@ -678,8 +678,12 @@ _NO_ROUTE_OUT_THE_LOOPBACK = {
     "aruba_aoss",       # no loopback 77: the name is dropped, and listed
     "cisco_iosxe",      # the NETCONF codec renders no static route
     "juniper_junos",    # writes no route whose next hop is an interface alone
-    "opnsense",         # renders no static route
+    "opnsense",         # writes no route whose next hop is an interface alone
 }
+
+#: Targets whose route has no distance: a route is written at none (its
+#: validation report says the distance is lost).
+_WRITES_NO_DISTANCE = {"opnsense"}
 
 
 
@@ -704,7 +708,7 @@ def _check_the_loopbacks_route() -> None:
         (route,) = routes
         out = route.interface or route.gateway
         assert out == job.port_renames.get("loopback77", "loopback77"), target
-        assert route.metric == 123, target
+        assert route.metric == (0 if target in _WRITES_NO_DISTANCE else 123), target
     assert no_route == _NO_ROUTE_OUT_THE_LOOPBACK
     cx = _job("cisco_iosxe_cli", _XE_ROUTES, "aruba_aoscx").rendered
     assert "ip route 198.51.100.0/24 loopback 77 distance 123" in cx.splitlines()
@@ -863,7 +867,8 @@ def _check_the_cx_routes() -> None:
             assert route.interface.lower() not in ("loopback", "vlan"), (target, destination)
             if route.interface:
                 assert route.interface == job.port_renames.get(interface, interface), (target, destination)
-            assert (route.gateway, route.metric) == (gateway, metric), (target, destination)
+            distance = 0 if target in _WRITES_NO_DISTANCE else metric
+            assert (route.gateway, route.metric) == (gateway, distance), (target, destination)
     assert no_route == _NO_ROUTE_OUT_THE_LOOPBACK
 
 
@@ -992,7 +997,7 @@ _NO_ROUTE_OUT_THE_VLAN = {
     "cisco_iosxe",      # the NETCONF codec renders no static route
     "cisco_iosxr",      # no name for the VLAN interface: dropped, and listed
     "juniper_junos",    # writes no route whose next hop is an interface alone
-    "opnsense",         # renders no static route
+    "opnsense",         # writes no route whose next hop is an interface alone
     "vyos",             # no name for the VLAN interface: dropped, and listed
 }
 
@@ -1043,7 +1048,8 @@ def _check_the_os10_routes() -> None:
                 else:
                     got = route.interface
                 assert got == expected, (target, destination)
-            assert (route.gateway, route.metric) == (gateway, metric), (target, destination)
+            distance = 0 if target in _WRITES_NO_DISTANCE else metric
+            assert (route.gateway, route.metric) == (gateway, distance), (target, destination)
     assert no_route == _NO_ROUTE_OUT_THE_VLAN
 
 
@@ -1223,7 +1229,7 @@ end
 _DHCP_DESTINATIONS = {"0.0.0.0/0", "198.51.100.0/24", "::/0"}
 
 #: Targets whose output has no static route at all.
-_RENDERS_NO_STATIC_ROUTE = {"cisco_iosxe", "opnsense"}
+_RENDERS_NO_STATIC_ROUTE = {"cisco_iosxe"}
 
 
 def _check_no_route_from_dhcp(target: str, job: MigrationJob) -> None:

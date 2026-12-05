@@ -104,15 +104,9 @@ _KNOWN_ROUNDTRIP_GAPS: dict[str, tuple[str, frozenset[str]]] = {
     # CLOSED in HEAD-review Fid-F3 — the render ``/interface bonding`` block
     # now re-emits ``comment=`` so bond1/bond2 descriptions round-trip; the
     # entry was deleted per this dict's rot-detection contract.
-    # opnsense: parse now harvests <staticroutes>/<gateways> (#15) but the
-    # renderer emits no <staticroutes> block (declared lossy on the
-    # opnsense codec), so the single harvested route (172.16.0.0/12) is
-    # dropped on render and the re-parse sees an empty list.
-    "opnsense::kitchen_sink.xml": (
-        "static routes harvested on parse but not re-emitted on render — "
-        "declared lossy on the opnsense codec (render half pending)",
-        frozenset({"static_routes"}),
-    ),
+    # NB: the opnsense::kitchen_sink.xml static-route gap was closed when
+    # the renderer began writing <gateways> and <staticroutes>; the entry
+    # was deleted per this dict's rot-detection contract.
 }
 
 

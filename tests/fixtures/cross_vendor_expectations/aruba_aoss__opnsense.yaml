@@ -466,23 +466,25 @@ per_field_expectation:
     references: [opnsense-vlans, aruba-vlans]
 
   static_routes:
-    disposition: unsupported
+    disposition: lossy
     reason: >
-      OPNsense splits static-route declaration into two blocks:
-      ``<gateways>/<gateway_item>`` (named gateways) and
-      ``<staticroutes>/<route>`` (routes referencing named
-      gateways).  The OPNsense codec PARSES both (promotion #15)
-      but its ``config.xml`` renderer emits neither, so a route
-      from an Aruba source does not survive the trip at all.
-      Unsupported, not lossy: the record vanishes rather than
-      arriving with caveats, and the OPNsense capability matrix
-      declares ``/routing/static-route`` and every leaf beneath it
-      unsupported so validate_against blocks instead of warning.
-      Aruba's legacy ``ip default-gateway`` form normalises to a
-      ``0.0.0.0/0`` canonical record, but the OPNsense idiom is to
-      set the default via the WAN zone's ``<gateway>`` rather than
-      a ``0.0.0.0/0`` route — a second, independent mismatch that
-      survives even once ``<staticroutes>`` rendering lands.
+      OPNsense routes through a gateway, and the renderer writes it so: each
+      next hop is a `<gateways><gateway_item>` on the zone the route names, or
+      else on the zone whose written address holds it; a route is a
+      `<staticroutes><route>` that names its gateway; the default route is the
+      gateway's `<defaultgw>`; and a route that discards goes through the
+      built-in Null4 / Null6. The parser reads each back. What does not cross:
+      a route's distance (OPNsense has none; declared lossy), and, each under
+      a `review:` comment that holds the job, a route of a VRF (OPNsense has
+      none), a route out of an interface alone (declared unsupported at
+      `/routing/static-route/interface`), and every route to a destination
+      beside the one written (OPNsense deletes a route's destination before it
+      adds the route, so it installs one a destination: the lowest distance is
+      written). A next hop no written zone holds is a gateway with no
+      interface, under a `review:` comment, for the operator to finish. On
+      this pair's committed inputs every destination crosses; one second next
+      hop of a destination is left out, and one next hop is a gateway no
+      written zone holds.
     references: [opnsense-gateways, aruba-static-routes]
 
   # ── Tier 2 — auto-translate with review ──

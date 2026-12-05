@@ -479,24 +479,26 @@ per_field_expectation:
     references: [opnsense-vlans]
 
   static_routes:
-    disposition: unsupported
+    disposition: lossy
     reason: >
-      OPNsense splits static-route declaration into two blocks:
-      ``<gateways>/<gateway_item>`` (named gateways) and
-      ``<staticroutes>/<route>`` (routes referencing named
-      gateways).  The OPNsense codec PARSES both blocks
-      (``parse.py`` ``_parse_static_routes`` harvests the
-      ``<gateway_item>`` default route + ``<staticroutes>/<route>``
-      entries, resolving named gateways to their IP; promotion #15),
-      but the config.xml renderer emits neither, so a route from a
-      Cisco source does not survive the trip at all.  Unsupported,
-      not lossy: the record vanishes rather than arriving with
-      caveats, and the OPNsense capability matrix declares
-      ``/routing/static-route`` and every leaf beneath it
-      unsupported so validate_against blocks instead of warning.
-      Per-VRF static routes (Cisco ``ip route vrf X ...``) carry a
-      populated ``CanonicalStaticRoute.vrf`` and would drop on this
-      cross-pair independently, because OPNsense has no VRF model.
+      OPNsense routes through a gateway, and the renderer writes it so: each
+      next hop is a `<gateways><gateway_item>` on the zone the route names, or
+      else on the zone whose written address holds it; a route is a
+      `<staticroutes><route>` that names its gateway; the default route is the
+      gateway's `<defaultgw>`; and a route that discards goes through the
+      built-in Null4 / Null6. The parser reads each back. What does not cross:
+      a route's distance (OPNsense has none; declared lossy), and, each under
+      a `review:` comment that holds the job, a route of a VRF (OPNsense has
+      none), a route out of an interface alone (declared unsupported at
+      `/routing/static-route/interface`), and every route to a destination
+      beside the one written (OPNsense deletes a route's destination before it
+      adds the route, so it installs one a destination: the lowest distance is
+      written). A next hop no written zone holds is a gateway with no
+      interface, under a `review:` comment, for the operator to finish. On
+      this pair's committed inputs more than half the routes are left out,
+      nearly all of them routes out of an interface alone (a loopback, a
+      dialer, a serial or tunnel port), with one route of a VRF and one second
+      next hop; three routes that cross lose their distance.
     references: [opnsense-gateways]
 
   # ── Tier 2 — auto-translate with review ──

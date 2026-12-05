@@ -361,7 +361,8 @@ across vendors.  Full per-codec matrix is in
   VRF binding), VLANs, static routes.  Nearly every shipped codec
   parses + renders these — the per-codec §A tables in
   [`docs/CAPABILITIES.md`](docs/CAPABILITIES.md) are authoritative for
-  the exceptions (OPNsense renders no static routes, VyOS has no
+  the exceptions (OPNsense writes one static route a destination and
+  no route's distance, VyOS has no
   top-level VLAN database, per-interface VRF binding is wired on a
   subset of codecs, and the experimental `cisco_iosxe` NETCONF stub
   renders interfaces and v1/v2c SNMP only).  DNS / NTP servers translate
