@@ -279,8 +279,10 @@ def _v3_group_or_view(
     with ``mode ro | rw`` and ``seclevel``; a view is ``oid <oid>``
     nodes, each with ``exclude <oid>`` subtrees taken out of it
     (VyOS documentation, "SNMP").  A group's ``mode`` and ``seclevel``
-    restrict nothing of what it reads; any other statement of a group
-    is one this reader does not read, and of a view the same.
+    restrict nothing of what it reads: ``mode rw`` writes the view as
+    well, and ``seclevel`` is the level of the group's one entry.  Any
+    other statement of a group is one this reader does not read, and of
+    a view the same.
 
     Args:
         groups: Where what is read goes.
@@ -304,7 +306,12 @@ def _v3_group_or_view(
     if kind == "group":
         if depth == 4 and not opened and key == "view" and value:
             groups.group(name, ["read", value])
-        elif depth > 4 or opened or key not in ("mode", "seclevel"):
+        elif depth == 4 and not opened and key == "mode" and value in ("ro", "rw"):
+            if value == "rw":
+                groups.writes(name)
+        elif depth == 4 and not opened and key == "seclevel" and value in ("auth", "priv"):
+            groups.at_level(name, "", value)
+        else:
             groups.other(name)
     elif kind == "view":
         if depth == 4 and key == "oid" and value:

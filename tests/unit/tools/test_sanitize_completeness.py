@@ -151,6 +151,7 @@ _NON_SENSITIVE: dict[tuple[str, str], tuple[str, str]] = {
     ("CanonicalSNMPv3User", "auth_kind"): ("METADATA", "USM key provenance marker read from the source line"),
     ("CanonicalSNMPv3User", "auth_protocol"): ("ENUM", "md5 | sha | ..."),
     ("CanonicalSNMPv3User", "group"): ("IDENTIFIER", "VACM group name"),
+    ("CanonicalSNMPv3User", "group_access"): ("ENUM", "empty | read | read-write"),
     ("CanonicalSNMPv3User", "priv_kind"): ("METADATA", "USM key provenance marker read from the source line"),
     ("CanonicalSNMPv3User", "priv_protocol"): ("ENUM", "des | aes | ..."),
     ("CanonicalStaticRoute", "description"): ("FREE_TEXT", "route description"),

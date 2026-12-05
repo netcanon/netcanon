@@ -502,6 +502,17 @@ class ArubaAOSCXCodec(CodecBase):
                 severity="warn",
             ),
             LossyPath(
+                path="/snmp/v3-user/group-access",
+                reason=(
+                    "AOS-CX `snmpv3 user` syntax carries no VACM group, "
+                    "so what the source's group grants the user (to read "
+                    "every object, or to read and write it) is not "
+                    "written; what the switch gives an SNMPv3 user in its "
+                    "place is not established here."
+                ),
+                severity="warn",
+            ),
+            LossyPath(
                 path="/snmp/v3-user/group",
                 reason=(
                     "AOS-CX `snmpv3 user` syntax carries no VACM group "

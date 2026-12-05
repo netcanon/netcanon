@@ -93,7 +93,7 @@ def _job(auth: str, priv: str) -> Any:
     passphrases (which NX-OS takes from any source, and localises)."""
     tree = CanonicalIntent(hostname="n1", snmp=CanonicalSNMP(v3_users=[
         CanonicalSNMPv3User(
-            name="fakeUser", group="fakeGroup",
+            name="fakeUser", group="fakeGroup", group_access="read",
             auth_protocol=auth, auth_passphrase="fakeAuthPass", auth_kind="plaintext",
             priv_protocol=priv,
             priv_passphrase="fakePrivPass" if priv else "",

@@ -232,7 +232,10 @@ firewall translation is your primary need, see
 
 - SNMP v1/v2c/v3 USM — `config system snmp community` for v1/v2c;
   `config system snmp user` with `auth-proto` / `priv-proto` /
-  `auth-pwd ENC ...` for v3.  `auth-proto` is md5, sha, sha224,
+  `auth-pwd ENC ...` for v3.  A user is written with no group, so what
+  the source's group grants it (read access to every object, or read
+  and write access to it) is not written; it has what FortiOS gives
+  an SNMPv3 user.  `auth-proto` is md5, sha, sha224,
   sha256, sha384 or sha512 and `priv-proto` des, aes (AES-128), aes256
   or aes256cisco (Fortinet, FortiOS CLI reference), each written as
   FortiOS names it.  The device's `show` prints neither `auth-proto

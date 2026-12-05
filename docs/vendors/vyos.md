@@ -137,6 +137,15 @@ translatable with caveats:
   `mode` and `seclevel` restrict nothing of what it reads.  Up to
   0.8.1 such a user was written with no view onto every target that
   writes one.  A user whose group the config does not state is kept.
+  What a kept user's group grants it -- read access to every object
+  (`mode ro`), or read and write access to it (`mode rw`), where the
+  user meets the group's `seclevel` -- is held, and a VyOS output
+  declares the group with it (`group <g> { mode ...; seclevel ...;
+  view all-objects }`, beside `view all-objects { oid 1 { } }`).
+  Onto another platform a user whose group the config does not state
+  is written into its group under a `review:` line, and the job is
+  `partial`; between two VyOS configs no line is written.  Up to 0.8.1
+  every kept user was written into a group the output did not declare.
   In the `set` form, `group <g>` and `view <v> oid <o>` under `service
   snmp v3` are read as the nodes VyOS prints them as (up to 0.8.1 a
   group was read as one setting of `v3`).

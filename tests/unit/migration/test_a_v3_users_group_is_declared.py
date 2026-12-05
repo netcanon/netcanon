@@ -1,0 +1,820 @@
+"""What an SNMPv3 user's group grants it is declared with the group.
+
+The tree held a user's group by its NAME and nothing of the group.  A
+user whose group restricts it is left out at the parse
+(``test_a_v3_user_in_a_restricted_group.py``); one that was kept was
+written into its group on every target that has groups, and the group
+was declared nowhere in the output.  On IOS-XE, EOS, OS10, Junos and
+VyOS that is a group the device does not have, so what the user may
+read was not what the source granted it, in jobs that said
+``completed``.  On NX-OS a group is a role, and a group named as a role
+NX-OS has built in (``network-admin``) gave the user the role's access,
+whatever the source's group granted.
+
+The tree now holds what the group grants a user
+(``CanonicalSNMPv3User.group_access``): ``read`` where the entry of the
+group the user meets reads every object, ``read-write`` where it writes
+every object as well, and nothing where the source states no grant the
+tree can carry.  The entry a user meets is the one of the strongest
+level the user's own level reaches (RFC 3415: an entry's level is the
+weakest a message may have).  Each parser states the grant from its own
+grammar, and each target that has groups declares one that grants it,
+with a view of every object of its own; where the tree states none, a
+line asks for a check.  What is checked here:
+
+* each form, typed by hand in each source grammar, with the grant it
+  states written beside it;
+* each target's output, read as TEXT by a reader written here for its
+  grammar: the user's group grants what the tree says, a write view
+  only where the user writes, and a line that asks for a check where
+  the tree states no grant;
+* each target's output parsed again by its own parser;
+* every source onto every target that declares groups, through the plan
+  path;
+* each check handed the defect it is for;
+* the committed inputs: how many users each source states each grant
+  for, compared for equality.
+"""
+
+from __future__ import annotations
+
+import functools
+import itertools
+import re
+from collections import Counter
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+
+from netcanon.migration.canonical.intent import (
+    CanonicalIntent,
+    CanonicalSNMP,
+    CanonicalSNMPv3User,
+)
+from netcanon.migration.codecs._helpers import v3_group_not_declared
+from netcanon.migration.codecs.registry import get_codec
+from netcanon.migration.codecs.vyos import render as vyos_render
+from netcanon.migration.fixture_dirs import DIR_TO_CODEC_NAME
+from netcanon.models.migration import MigrationJob
+from netcanon.services.migration_pipeline import run_plan_with_checked_names
+
+pytestmark = pytest.mark.unit
+
+#: The user every form states, and its group.
+USER = "mon1"
+GROUP = "G"
+
+# ---------------------------------------------------------------------------
+# (a) What each source grammar states
+# ---------------------------------------------------------------------------
+
+#: The user's line at the privacy level and at the authentication level
+#: alone, in the grammar IOS-XE, EOS and OS10 share (made-up keys).
+_CISCO_USERS = {
+    "cisco_iosxe_cli": {
+        "priv": f"snmp-server user {USER} {GROUP} v3 auth sha fakeAuthWord1 priv aes 128 fakePrivWord1",
+        "auth": f"snmp-server user {USER} {GROUP} v3 auth sha fakeAuthWord1",
+    },
+    "arista_eos": {
+        "priv": f"snmp-server user {USER} {GROUP} v3 auth sha fakeAuthWord1 priv aes fakePrivWord1",
+        "auth": f"snmp-server user {USER} {GROUP} v3 auth sha fakeAuthWord1",
+    },
+    "dell_os10": {
+        "priv": f"snmp-server user {USER} {GROUP} 3 auth sha fakeAuthWord1 priv aes fakePrivWord1",
+        "auth": f"snmp-server user {USER} {GROUP} 3 auth sha fakeAuthWord1",
+    },
+}
+
+#: The word for v3 and for v2c on a group line.
+_CISCO_VERSIONS = {
+    "cisco_iosxe_cli": ("v3", "v2c"),
+    "arista_eos": ("v3", "v2c"),
+    "dell_os10": ("3", "2c"),
+}
+
+_VIEW = "snmp-server view ALL iso included"
+
+#: Each form of the shared grammar: the lines above the user's (``{v3}``
+#: and ``{v2c}`` are the grammar's words), the user's level, and the
+#: grant, typed by hand.
+CISCO_FORMS: dict[str, tuple[list[str], str, str]] = {
+    "read every object": ([_VIEW, "snmp-server group G {v3} priv read ALL"], "priv", "read"),
+    "read and write every object": (
+        [_VIEW, "snmp-server group G {v3} priv read ALL write ALL"], "priv", "read-write",
+    ),
+    # A view to write and none to read: the user reads the platform's
+    # default view, which the tree cannot say.
+    "write and no read view": ([_VIEW, "snmp-server group G {v3} priv write ALL"], "priv", ""),
+    "no read view": (["snmp-server group G {v3} priv"], "priv", ""),
+    "no group line": ([], "priv", ""),
+    # An entry of a weaker level is met by a stronger user.
+    "an entry of a weaker level": ([_VIEW, "snmp-server group G {v3} auth read ALL"], "priv", "read"),
+    # An entry of a stronger level is met by no weaker user.
+    "an entry of a stronger level alone": (
+        [_VIEW, "snmp-server group G {v3} priv read ALL"], "auth", "",
+    ),
+    "the strongest entry a user at privacy meets": ([
+        _VIEW,
+        "snmp-server group G {v3} auth read ALL",
+        "snmp-server group G {v3} priv read ALL write ALL",
+    ], "priv", "read-write"),
+    "the strongest entry a user at authentication meets": ([
+        _VIEW,
+        "snmp-server group G {v3} auth read ALL",
+        "snmp-server group G {v3} priv read ALL write ALL",
+    ], "auth", "read"),
+    # A v2c line of the group is a community's: it grants a USM user
+    # nothing.
+    "a v2c line that writes": ([
+        _VIEW,
+        "snmp-server group G {v2c} read ALL write ALL",
+        "snmp-server group G {v3} priv read ALL",
+    ], "priv", "read"),
+}
+
+
+def _cisco_text(codec: str, form: str) -> str:
+    lines, level, _grant = CISCO_FORMS[form]
+    v3, v2c = _CISCO_VERSIONS[codec]
+    return "\n".join([
+        "hostname r1",
+        *(line.format(v3=v3, v2c=v2c) for line in lines),
+        _CISCO_USERS[codec][level],
+    ]) + "\n"
+
+
+#: NX-OS: the group is a role.  ``network-admin`` reads and writes every
+#: object, ``network-operator`` reads it (Cisco, "Configuring User
+#: Accounts and RBAC", the predefined roles); another role is one the
+#: config defines, which the tree cannot say.
+NXOS_FORMS = {
+    "network-admin": "read-write",
+    "network-operator": "read",
+    "G": "",
+}
+
+
+def _nxos_text(role: str) -> str:
+    return "\n".join([
+        "hostname r1",
+        f"snmp-server user {USER} {role} auth sha fakeAuthWord1 priv aes-128 fakePrivWord1",
+    ]) + "\n"
+
+
+_JUNOS_USERS = {
+    "priv": [
+        f'set snmp v3 usm local-engine user {USER} authentication-sha '
+        'authentication-password "fakeAuthWord1"',
+        f'set snmp v3 usm local-engine user {USER} privacy-aes128 '
+        'privacy-password "fakePrivWord1"',
+    ],
+    "auth": [
+        f'set snmp v3 usm local-engine user {USER} authentication-sha '
+        'authentication-password "fakeAuthWord1"',
+    ],
+}
+_JUNOS_GROUP = f"set snmp v3 vacm security-to-group security-model usm security-name {USER} group G"
+_JUNOS_VIEW = "set snmp view ALL oid .1 include"
+
+
+def _access(model: str, level: str, what: str) -> str:
+    return (
+        f"set snmp v3 vacm access group G default-context-prefix "
+        f"security-model {model} security-level {level} {what}"
+    )
+
+
+#: Each Junos form: the access entries and views, the user's level, and
+#: the grant, typed by hand (Juniper, "Access Privileges for an SNMP
+#: Group").
+JUNOS_FORMS: dict[str, tuple[list[str], str, str]] = {
+    "read every object": ([_JUNOS_VIEW, _access("usm", "privacy", "read-view ALL")], "priv", "read"),
+    "read and write every object": ([
+        _JUNOS_VIEW,
+        _access("usm", "privacy", "read-view ALL"),
+        _access("usm", "privacy", "write-view ALL"),
+    ], "priv", "read-write"),
+    "a notify view and no read view": (
+        [_JUNOS_VIEW, _access("usm", "privacy", "notify-view ALL")], "priv", "",
+    ),
+    "no access entry": ([], "priv", ""),
+    "an entry of a weaker level": (
+        [_JUNOS_VIEW, _access("usm", "authentication", "read-view ALL")], "priv", "read",
+    ),
+    "an entry of a stronger level alone": (
+        [_JUNOS_VIEW, _access("usm", "privacy", "read-view ALL")], "auth", "",
+    ),
+    "the strongest entry a user meets": ([
+        _JUNOS_VIEW,
+        _access("usm", "authentication", "read-view ALL"),
+        _access("usm", "privacy", "read-view ALL"),
+        _access("usm", "privacy", "write-view ALL"),
+    ], "priv", "read-write"),
+    # ``any`` takes USM.
+    "a model of any": ([_JUNOS_VIEW, _access("any", "privacy", "read-view ALL")], "priv", "read"),
+    # Of two entries of one level, the one of the user's own model is
+    # the one met (RFC 3415, ``vacmAccessTable``: a specific model is
+    # preferred to ``any``).
+    "usm over any at one level": ([
+        _JUNOS_VIEW,
+        _access("any", "privacy", "read-view ALL"),
+        _access("any", "privacy", "write-view ALL"),
+        _access("usm", "privacy", "read-view ALL"),
+    ], "priv", "read"),
+    # An entry of v2c is a community's.
+    "an entry of v2c": ([_JUNOS_VIEW, _access("v2c", "none", "read-view ALL")], "priv", ""),
+}
+
+
+def _junos_text(form: str) -> str:
+    lines, level, _grant = JUNOS_FORMS[form]
+    return "\n".join([
+        "set system host-name r1", *_JUNOS_USERS[level], _JUNOS_GROUP, *lines,
+    ]) + "\n"
+
+
+_VYOS_USERS = {
+    "priv": [
+        f"set service snmp v3 user {USER} auth plaintext-password fakeAuthWord1",
+        f"set service snmp v3 user {USER} auth type sha",
+        f"set service snmp v3 user {USER} privacy plaintext-password fakePrivWord1",
+        f"set service snmp v3 user {USER} privacy type aes",
+    ],
+    "auth": [
+        f"set service snmp v3 user {USER} auth plaintext-password fakeAuthWord1",
+        f"set service snmp v3 user {USER} auth type sha",
+    ],
+}
+_VYOS_VIEW = "set service snmp v3 view ALL oid 1"
+
+#: Each VyOS form: the group's statements and views, the user's level,
+#: and the grant, typed by hand.  A group reads its one view, writes it
+#: in ``mode rw``, and is met by a user of its ``seclevel`` or stronger
+#: (VyOS documentation, "SNMP").
+VYOS_FORMS: dict[str, tuple[list[str], str, str]] = {
+    "read every object": ([
+        "set service snmp v3 group G mode ro",
+        "set service snmp v3 group G view ALL",
+        _VYOS_VIEW,
+    ], "priv", "read"),
+    "read and write every object": ([
+        "set service snmp v3 group G mode rw",
+        "set service snmp v3 group G seclevel priv",
+        "set service snmp v3 group G view ALL",
+        _VYOS_VIEW,
+    ], "priv", "read-write"),
+    "a seclevel a user at privacy meets": ([
+        "set service snmp v3 group G mode ro",
+        "set service snmp v3 group G seclevel auth",
+        "set service snmp v3 group G view ALL",
+        _VYOS_VIEW,
+    ], "priv", "read"),
+    "a seclevel a user at authentication does not meet": ([
+        "set service snmp v3 group G mode ro",
+        "set service snmp v3 group G seclevel priv",
+        "set service snmp v3 group G view ALL",
+        _VYOS_VIEW,
+    ], "auth", ""),
+    "no group statement": ([], "priv", ""),
+}
+
+
+def _vyos_text(form: str) -> str:
+    lines, level, _grant = VYOS_FORMS[form]
+    return "\n".join([
+        "set system host-name r1",
+        *_VYOS_USERS[level],
+        f"set service snmp v3 user {USER} group G",
+        *lines,
+    ]) + "\n"
+
+
+#: Every form of every source: ``(codec, text, grant)``.
+PARSE_CASES: dict[str, tuple[str, str, str]] = {
+    **{
+        f"{codec}: {form}": (codec, _cisco_text(codec, form), CISCO_FORMS[form][2])
+        for codec in _CISCO_USERS for form in CISCO_FORMS
+    },
+    **{
+        f"cisco_nxos: {role}": ("cisco_nxos", _nxos_text(role), grant)
+        for role, grant in NXOS_FORMS.items()
+    },
+    **{
+        f"juniper_junos: {form}": ("juniper_junos", _junos_text(form), JUNOS_FORMS[form][2])
+        for form in JUNOS_FORMS
+    },
+    **{
+        f"vyos: {form}": ("vyos", _vyos_text(form), VYOS_FORMS[form][2])
+        for form in VYOS_FORMS
+    },
+}
+
+
+def _users(codec: str, text: str) -> list[tuple[str, str]]:
+    tree = get_codec(codec).parse(text)
+    return [(u.name, u.group_access) for u in (tree.snmp.v3_users if tree.snmp else [])]
+
+
+@pytest.mark.parametrize("case", sorted(PARSE_CASES))
+def test_each_form_states_its_grant(case: str) -> None:
+    codec, text, grant = PARSE_CASES[case]
+    assert _users(codec, text) == [(USER, grant)]
+
+
+# ---------------------------------------------------------------------------
+# (b) What each target writes, read as text
+# ---------------------------------------------------------------------------
+
+#: What a grant gives a user, as the readers below give it.
+KINDS = {"read": {"read"}, "read-write": {"read", "write"}}
+
+_EVERY = {"iso", "1", ".1"}
+
+
+def _cisco_reader(v3: str) -> Callable[[str], tuple[str, dict[str, set[str]]]]:
+    """A reader of the grammar IOS-XE, EOS and OS10 share: the group the
+    user's line names, and what each group's line at the privacy level
+    grants, counting only a view of the root, included."""
+
+    def read(text: str) -> tuple[str, dict[str, set[str]]]:
+        views = {
+            m.group(1) for m in re.finditer(
+                r"^snmp-server view (\S+) (\S+) included$", text, re.M,
+            ) if m.group(2) in _EVERY
+        }
+        grants: dict[str, set[str]] = {}
+        for m in re.finditer(rf"^snmp-server group (\S+) {v3} priv(.*)$", text, re.M):
+            words = m.group(2).split()
+            kinds = grants.setdefault(m.group(1), set())
+            for kind, view in itertools.pairwise(words):
+                if kind in ("read", "write") and view in views:
+                    kinds.add(kind)
+        m = re.search(rf"^snmp-server user {USER} (\S+) {v3} ", text, re.M)
+        return (m.group(1) if m else "", grants)
+
+    return read
+
+
+#: NX-OS's built-in roles, and what each grants (as :data:`NXOS_FORMS`).
+_ROLES = {"network-admin": {"read", "write"}, "network-operator": {"read"}}
+
+
+def _nxos_reader(text: str) -> tuple[str, dict[str, set[str]]]:
+    m = re.search(rf"^snmp-server user {USER} (\S+) auth ", text, re.M)
+    return (m.group(1) if m else "", dict(_ROLES))
+
+
+def _junos_reader(text: str) -> tuple[str, dict[str, set[str]]]:
+    views = {
+        m.group(1) for m in re.finditer(r"^set snmp view (\S+) oid (\S+) include$", text, re.M)
+        if m.group(2) in _EVERY
+    }
+    grants: dict[str, set[str]] = {}
+    for m in re.finditer(
+        r"^set snmp v3 vacm access group (\S+) default-context-prefix "
+        r"security-model usm security-level privacy (read|write)-view (\S+)$",
+        text, re.M,
+    ):
+        kinds = grants.setdefault(m.group(1), set())
+        if m.group(3) in views:
+            kinds.add(m.group(2))
+    m = re.search(
+        rf"^set snmp v3 vacm security-to-group security-model usm security-name {USER} group (\S+)$",
+        text, re.M,
+    )
+    return (m.group(1) if m else "", grants)
+
+
+def _vyos_reader(text: str) -> tuple[str, dict[str, set[str]]]:
+    """VyOS prints a node's children in order of their names: a group's
+    ``mode``, ``seclevel`` and ``view``; a view's ``oid`` nodes."""
+    views = {
+        m.group(1) for m in re.finditer(r"^\s*view (\S+) \{\n\s*oid 1 \{\n\s*\}\n\s*\}$", text, re.M)
+    }
+    grants: dict[str, set[str]] = {}
+    for m in re.finditer(
+        r"^\s*group (\S+) \{\n\s*mode (ro|rw)\n\s*seclevel priv\n\s*view (\S+)\n\s*\}$",
+        text, re.M,
+    ):
+        kinds = grants.setdefault(m.group(1), set())
+        if m.group(3) in views:
+            kinds |= {"read", "write"} if m.group(2) == "rw" else {"read"}
+    m = re.search(rf"^\s*user {USER} \{{\n(?:\s*[^}}\n]*\n)*?\s*group (\S+)\n", text, re.M)
+    return (m.group(1) if m else "", grants)
+
+
+#: The targets that declare groups, each with its reader.
+READERS: dict[str, Callable[[str], tuple[str, dict[str, set[str]]]]] = {
+    "cisco_iosxe_cli": _cisco_reader("v3"),
+    "arista_eos": _cisco_reader("v3"),
+    "dell_os10": _cisco_reader("3"),
+    "cisco_nxos": _nxos_reader,
+    "juniper_junos": _junos_reader,
+    "vyos": _vyos_reader,
+}
+TARGETS = sorted(READERS)
+
+
+def _said(text: str, user: str = USER) -> list[str]:
+    """The lines that name *user* and ask for a check."""
+    alone = re.compile(r"(?<![\w.-])" + re.escape(user) + r"(?![\w.-])")
+    return [line.strip() for line in text.splitlines() if alone.search(line) and "review:" in line]
+
+
+def _problems(target: str, text: str, grant: str, group: str = GROUP) -> list[str]:
+    """What is wrong with *text*, a target's output for a user in
+    *group* whose group grants it *grant*."""
+    named, grants = READERS[target](text)
+    said = _said(text)
+    problems = []
+    if grant:
+        if named != (group if target != "cisco_nxos" else named):
+            problems.append(f"the user is in {named!r}")
+        if grants.get(named) != KINDS[grant]:
+            problems.append(f"its group grants {grants.get(named)}, not {KINDS[grant]}")
+        if said:
+            problems.append(f"a line asks for a check: {said}")
+    else:
+        if target != "cisco_nxos" and named in grants:
+            problems.append(f"the group {named!r} is declared, granting {grants[named]}")
+        if target == "cisco_nxos" and named in _ROLES:
+            problems.append(f"the user is in the built-in role {named!r}")
+        if len(said) != 1:
+            problems.append(f"the lines that ask for a check are {said}")
+    return problems
+
+
+def _tree(grant: str, group: str = GROUP, source: str = "cisco_iosxe_cli") -> CanonicalIntent:
+    return CanonicalIntent(hostname="r1", source_vendor=source, snmp=CanonicalSNMP(v3_users=[
+        CanonicalSNMPv3User(
+            name=USER, group=group, group_access=grant,
+            auth_protocol="sha", auth_passphrase="fakeAuthWord1", auth_kind="plaintext",
+            priv_protocol="aes", priv_passphrase="fakePrivWord1", priv_kind="plaintext",
+        ),
+    ]))
+
+
+@functools.cache
+def _rendered(target: str, grant: str, group: str = GROUP) -> str:
+    return get_codec(target).render(_tree(grant, group))
+
+
+@pytest.mark.parametrize("grant", ["read", "read-write", ""])
+@pytest.mark.parametrize("target", TARGETS)
+def test_each_target_declares_the_grant_or_says_it_cannot(target: str, grant: str) -> None:
+    assert _problems(target, _rendered(target, grant), grant) == []
+
+
+@pytest.mark.parametrize("grant", ["read", "read-write"])
+@pytest.mark.parametrize("target", TARGETS)
+def test_each_target_reads_its_own_output_back(target: str, grant: str) -> None:
+    assert _users(target, _rendered(target, grant)) == [(USER, grant)]
+
+
+@pytest.mark.parametrize("role", sorted(_ROLES))
+def test_a_group_named_as_a_role_with_no_grant_is_no_user_on_nxos(role: str) -> None:
+    """Written in it, the user would have the role's access."""
+    text = _rendered("cisco_nxos", "", role)
+    assert _users("cisco_nxos", text) == []
+    assert len(_said(text)) == 1
+
+
+@pytest.mark.parametrize("target", ["cisco_iosxe_cli", "juniper_junos", "vyos"])
+def test_two_users_of_one_group_and_level_are_given_the_narrower_grant(target: str) -> None:
+    """One group at one level is one declaration: a user that writes
+    and one that only reads are both given read, and the one that writes
+    loses it -- the narrower side."""
+    tree = _tree("read")
+    tree.snmp.v3_users.append(tree.snmp.v3_users[0].model_copy(
+        update={"name": "mon2", "group_access": "read-write"},
+    ))
+    named, grants = READERS[target](get_codec(target).render(tree))
+    assert (named, grants.get(named)) == (GROUP, {"read"})
+
+
+def test_vyos_declares_a_group_once_at_the_weaker_level() -> None:
+    """A VyOS group has one ``seclevel``: a group whose users are at two
+    levels is declared at the weaker, which each of them meets."""
+    priv = _tree("read").snmp.v3_users[0]
+    auth = priv.model_copy(update={"name": "mon2", "priv_protocol": "", "priv_passphrase": ""})
+    assert vyos_render._v3_groups([priv, auth]) == {GROUP: ("auth", "read")}
+
+
+@pytest.mark.parametrize(("target", "source"), [("juniper_junos", "juniper_junos"), ("vyos", "vyos")])
+def test_between_two_configs_of_one_platform_no_line_is_written(target: str, source: str) -> None:
+    """From Junos or VyOS, a user whose group's grant the tree does not
+    state is in a group that grants it nothing to read (or, on Junos, in
+    none), and is written as it was."""
+    tree = _tree("", source=source)
+    assert _said(get_codec(target).render(tree)) == []
+    tree.snmp.v3_users[0].group = ""
+    if target == "juniper_junos":
+        assert _said(get_codec(target).render(tree)) == []
+
+
+def test_onto_junos_a_user_in_no_group_is_said() -> None:
+    tree = _tree("", group="")
+    assert len(_said(get_codec("juniper_junos").render(tree))) == 1
+
+
+def _user(name: str, grant: str, level: str, group: str = GROUP) -> CanonicalSNMPv3User:
+    keys = {"auth_protocol": "sha", "auth_passphrase": "fakeAuthWord1", "auth_kind": "plaintext"}
+    if level == "priv":
+        keys |= {"priv_protocol": "aes", "priv_passphrase": "fakePrivWord1", "priv_kind": "plaintext"}
+    return CanonicalSNMPv3User(name=name, group=group, group_access=grant, **keys)
+
+
+def _of(*users: CanonicalSNMPv3User) -> CanonicalIntent:
+    return CanonicalIntent(
+        hostname="r1", source_vendor="cisco_iosxe_cli",
+        snmp=CanonicalSNMP(v3_users=list(users)),
+    )
+
+
+#: The text of a declaration of the group at the authentication level,
+#: in each grammar that keys a group by its level.
+_AT_AUTH = {
+    "cisco_iosxe_cli": f"snmp-server group {GROUP} v3 auth",
+    "arista_eos": f"snmp-server group {GROUP} v3 auth",
+    "dell_os10": f"snmp-server group {GROUP} 3 auth",
+    "juniper_junos": f"access group {GROUP} default-context-prefix security-model usm "
+                     "security-level authentication",
+    "vyos": "seclevel auth",
+}
+
+
+@pytest.mark.parametrize("target", sorted(_AT_AUTH))
+def test_no_entry_is_declared_that_a_user_of_no_grant_meets(target: str) -> None:
+    """A user that writes at the privacy level, one at the
+    authentication level whose grant the tree does not state, and one at
+    the authentication level that writes, in one group: an entry at the
+    authentication level would grant the second what the source did
+    not.  It is not declared; the first keeps its own, and the third
+    meets nothing, and says so.  VyOS writes no user without privacy
+    and says each in its place."""
+    text = get_codec(target).render(_of(
+        _user("w1", "read-write", "priv"), _user("u1", "", "auth"), _user("w2", "read-write", "auth"),
+    ))
+    assert _AT_AUTH[target] not in text
+    assert [len(_said(text, name)) for name in ("w1", "u1", "w2")] == [0, 1, 1]
+    expected = {"w1": "read-write"} if target == "vyos" else {"w1": "read-write", "u1": "", "w2": ""}
+    assert dict(_users(target, text)) == expected
+
+
+@pytest.mark.parametrize("target", sorted(_AT_AUTH))
+def test_a_group_of_two_levels_and_two_grants(target: str) -> None:
+    """A user that writes at the privacy level and one that reads at
+    the authentication level: where a group is keyed by its level both
+    are declared.  VyOS keys a group by one level, and writes no user
+    without privacy (the second is said in its place), so its groups
+    are at the privacy level."""
+    text = get_codec(target).render(_of(_user("w1", "read-write", "priv"), _user("r1", "read", "auth")))
+    back = dict(_users(target, text))
+    if target == "vyos":
+        assert back == {"w1": "read-write"}
+        assert [len(_said(text, name)) for name in ("w1", "r1")] == [0, 1]
+    else:
+        assert back == {"w1": "read-write", "r1": "read"}
+        assert [len(_said(text, name)) for name in ("w1", "r1")] == [0, 0]
+
+
+def test_a_user_that_meets_a_narrower_grant_says_so() -> None:
+    """What a user meets is checked against its grant on every target
+    (:func:`v3_group_not_declared`): handed entries that fold two
+    levels into the narrower grant, as a grammar that keys a group by
+    one level would, the user that writes is said."""
+    writer = _user("w1", "read-write", "priv")
+    assert v3_group_not_declared(writer, GROUP, "VyOS", declared=[(GROUP, "auth", "read")])
+    assert v3_group_not_declared(writer, GROUP, "VyOS", declared=[(GROUP, "priv", "read-write")]) is None
+    assert v3_group_not_declared(writer, GROUP, "VyOS", declared=[(GROUP + "2", "priv", "read-write")])
+
+
+@pytest.mark.parametrize(("source", "said"), [("cisco_iosxe_cli", 1), ("cisco_nxos", 0)])
+def test_onto_nxos_a_user_in_no_group_is_said(source: str, said: int) -> None:
+    """NX-OS writes a user of no group in no role, and NX-OS gives such
+    a user a role of its own: from another platform, where the user's
+    group grants it nothing the tree can say, a line says so; between
+    two NX-OS configs the user is as the source had it."""
+    tree = _of(_user("u1", "", "priv", group="")).model_copy(update={"source_vendor": source})
+    text = get_codec("cisco_nxos").render(tree)
+    assert len(_said(text, "u1")) == said
+    assert re.search(r"^snmp-server user u1 auth ", text, re.M)
+
+
+#: A protocol each target refuses a user for: ``(field, value)``.
+_REFUSED_FOR = {
+    "cisco_iosxe_cli": ("auth_protocol", "sha224"),
+    "dell_os10": ("auth_protocol", "sha256"),
+    "juniper_junos": ("priv_protocol", "aes192"),
+}
+
+
+@pytest.mark.parametrize("target", sorted(_REFUSED_FOR))
+def test_what_is_declared_is_what_each_user_is_checked_against(target: str) -> None:
+    """A user that writes and one that reads, in one group at one
+    level, and the second refused by the target for its protocol: the
+    entry is decided over both, as each user is checked against it, so
+    the output declares the narrower grant, and the user that writes
+    says that it meets it.  Decided over the written users alone, the
+    output declared what the first was granted while its line said it
+    met less."""
+    field, value = _REFUSED_FOR[target]
+    refused = _user("r1", "read", "priv").model_copy(update={field: value})
+    text = get_codec(target).render(_of(_user("w1", "read-write", "priv"), refused))
+    back = dict(_users(target, text))
+    assert back == {"w1": "read"}
+    assert len(_said(text, "w1")) == 1
+    assert "read access to every object" in _said(text, "w1")[0]
+
+
+@pytest.mark.parametrize(("target", "default"), [
+    ("cisco_iosxe_cli", "v3group"), ("arista_eos", "v3group"), ("dell_os10", "netadmin"),
+])
+def test_a_user_of_no_group_is_counted_in_the_group_it_is_written_into(
+    target: str, default: str,
+) -> None:
+    """A target writes a user of no group into a group of its own name;
+    a user of the source's group of that name is not declared a grant
+    the other would meet."""
+    text = get_codec(target).render(_of(
+        _user("r1", "read", "priv", group=default), _user("u1", "", "priv", group=""),
+    ))
+    assert f"snmp-server group {default} " not in text
+    assert [len(_said(text, name)) for name in ("r1", "u1")] == [1, 1]
+
+
+# ---------------------------------------------------------------------------
+# (c) Every source onto every target that declares groups
+# ---------------------------------------------------------------------------
+
+#: A user whose group reads every object, and one whose group reads and
+#: writes it, in each source's grammar: ``(text, the group's name)``.
+SOURCE_TEXTS: dict[str, dict[str, tuple[str, str]]] = {
+    **{
+        codec: {
+            "read": (_cisco_text(codec, "read every object"), GROUP),
+            "read-write": (_cisco_text(codec, "read and write every object"), GROUP),
+        }
+        for codec in _CISCO_USERS
+    },
+    "cisco_nxos": {
+        "read": (_nxos_text("network-operator"), "network-operator"),
+        "read-write": (_nxos_text("network-admin"), "network-admin"),
+    },
+    "juniper_junos": {
+        "read": (_junos_text("read every object"), GROUP),
+        "read-write": (_junos_text("read and write every object"), GROUP),
+    },
+    "vyos": {
+        "read": (_vyos_text("read every object"), GROUP),
+        "read-write": (_vyos_text("read and write every object"), GROUP),
+    },
+}
+
+
+@functools.cache
+def _plan(source: str, text: str, target: str) -> MigrationJob:
+    return run_plan_with_checked_names(
+        get_codec(source), get_codec(target), text, port_rename_map={},
+    )
+
+
+@pytest.mark.parametrize("grant", ["read", "read-write"])
+@pytest.mark.parametrize("target", TARGETS)
+@pytest.mark.parametrize("source", sorted(SOURCE_TEXTS))
+def test_every_source_onto_every_target(source: str, target: str, grant: str) -> None:
+    text, group = SOURCE_TEXTS[source][grant]
+    rendered = _plan(source, text, target).rendered or ""
+    assert _problems(target, rendered, grant, group) == []
+    assert _users(target, rendered) == [(USER, grant)]
+
+
+# ---------------------------------------------------------------------------
+# (d) Each check, handed what it is for
+# ---------------------------------------------------------------------------
+
+#: The line that defines the view of every object, in each grammar that
+#: has one.
+_VIEW_LINE = {
+    "cisco_iosxe_cli": "snmp-server view all-objects iso included",
+    "arista_eos": "snmp-server view all-objects iso included",
+    "dell_os10": "snmp-server view all-objects iso included",
+    "juniper_junos": "set snmp view all-objects oid .1 include",
+    "vyos": "oid 1 {",
+}
+
+#: An edit that makes a user that reads one that writes as well.
+_TO_WRITE = {
+    "cisco_iosxe_cli": ("read all-objects", "read all-objects write all-objects"),
+    "arista_eos": ("read all-objects", "read all-objects write all-objects"),
+    "dell_os10": ("read all-objects", "read all-objects write all-objects"),
+    "cisco_nxos": ("network-operator", "network-admin"),
+    "juniper_junos": (
+        "read-view all-objects",
+        "read-view all-objects\nset snmp v3 vacm access group G default-context-prefix "
+        "security-model usm security-level privacy write-view all-objects",
+    ),
+    "vyos": ("mode ro", "mode rw"),
+}
+
+
+def _without(text: str, line: str) -> str:
+    return "\n".join(ln for ln in text.splitlines() if ln.strip() != line)
+
+
+class TestEachCheckFails:
+    @pytest.mark.parametrize("target", sorted(_VIEW_LINE))
+    def test_the_view_taken_out(self, target: str) -> None:
+        text = _rendered(target, "read")
+        assert _VIEW_LINE[target] in [ln.strip() for ln in text.splitlines()]
+        assert _problems(target, _without(text, _VIEW_LINE[target]), "read")
+
+    @pytest.mark.parametrize("target", TARGETS)
+    def test_a_write_given_to_a_user_that_reads(self, target: str) -> None:
+        old, new = _TO_WRITE[target]
+        text = _rendered(target, "read")
+        assert old in text
+        assert _problems(target, text.replace(old, new, 1), "read")
+
+    @pytest.mark.parametrize("target", TARGETS)
+    def test_a_user_that_writes_given_read(self, target: str) -> None:
+        old, new = _TO_WRITE[target]
+        text = _rendered(target, "read-write")
+        if target == "juniper_junos":
+            text = _without(text, new.splitlines()[1])
+        else:
+            text = text.replace(new.splitlines()[0], old, 1)
+        assert _problems(target, text, "read-write")
+
+    @pytest.mark.parametrize("target", TARGETS)
+    def test_the_line_that_asks_for_a_check_taken_out(self, target: str) -> None:
+        text = _rendered(target, "")
+        [line] = _said(text)
+        assert _problems(target, _without(text, line), "")
+
+    @pytest.mark.parametrize("target", TARGETS)
+    def test_a_line_that_asks_for_a_check_beside_a_grant(self, target: str) -> None:
+        text = _rendered(target, "read")
+        line = f"! snmpv3 user {USER} -- review: a line no grant needs"
+        assert _problems(target, f"{line}\n{text}", "read")
+
+    @pytest.mark.parametrize("target", sorted(set(TARGETS) - {"cisco_nxos"}))
+    def test_a_group_declared_for_a_user_with_no_grant(self, target: str) -> None:
+        declared = _rendered(target, "read")
+        assert _problems(target, f"{_said(_rendered(target, ''))[0]}\n{declared}", "")
+
+    def test_a_user_in_a_built_in_role_with_no_grant(self) -> None:
+        text = _rendered("cisco_nxos", "read")
+        line = _said(_rendered("cisco_nxos", ""))[0]
+        assert _problems("cisco_nxos", f"{line}\n{text}", "")
+
+
+# ---------------------------------------------------------------------------
+# (e) The committed inputs
+# ---------------------------------------------------------------------------
+
+FIXTURES = Path(__file__).resolve().parents[2] / "fixtures"
+
+#: How many users the committed inputs of each source state each grant
+#: for ("" for none).  NX-OS states a role for most of its users
+#: (``network-admin``), and no group for the others; two Junos users'
+#: group reads the root view, and two are in a group with no access
+#: entry; and the other sources' users are in a group the config does
+#: not state, or states with no read view.
+GRANTS = {
+    "arista_eos": {"": 2},
+    "cisco_iosxe_cli": {"read": 2},
+    "cisco_nxos": {"read-write": 8, "": 4},
+    "dell_os10": {"": 2},
+    "juniper_junos": {"read": 2, "": 2},
+    "vyos": {"": 2},
+}
+
+
+def _committed() -> list[tuple[str, Path]]:
+    found = []
+    for directory in sorted((FIXTURES / "real").iterdir()):
+        codec = DIR_TO_CODEC_NAME.get(directory.name)
+        if codec in READERS and directory.is_dir():
+            found += [(codec, path) for path in sorted(directory.iterdir())]
+    for codec in READERS:
+        directory = FIXTURES / "synthetic" / codec
+        if directory.is_dir():
+            found += [(codec, path) for path in sorted(directory.iterdir())]
+    return [
+        (codec, path) for codec, path in found
+        if path.suffix.lower() in {".txt", ".cfg", ".conf", ".set"}
+    ]
+
+
+def test_the_committed_inputs() -> None:
+    counted: dict[str, Counter[str]] = {}
+    read = 0
+    for codec, path in _committed():
+        read += 1
+        tree = get_codec(codec).parse(path.read_text(encoding="utf-8", errors="replace"))
+        for user in tree.snmp.v3_users if tree.snmp else []:
+            counted.setdefault(codec, Counter())[user.group_access] += 1
+    assert read > 20
+    assert {codec: dict(grants) for codec, grants in counted.items()} == GRANTS

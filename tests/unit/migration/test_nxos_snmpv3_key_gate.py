@@ -44,7 +44,7 @@ def _render(source_vendor: str, auth=_KEY, priv=_PRIV) -> str:
         snmp=CanonicalSNMP(
             communities=[CanonicalSNMPCommunity(community="public")],
             v3_users=[CanonicalSNMPv3User(
-                name="monitor", group="network-operator", auth_protocol="md5",
+                name="monitor", group="network-operator", group_access="read", auth_protocol="md5",
                 auth_passphrase=auth, priv_protocol="aes128", priv_passphrase=priv,
             )],
         ),

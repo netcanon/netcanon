@@ -53,7 +53,8 @@ _PRIV = "b" * 40
 
 def _intent(source_vendor: str, **user_kw) -> CanonicalIntent:
     kw = {
-        "name": "monitor", "group": "operators", "auth_protocol": "sha",
+        "name": "monitor", "group": "operators", "group_access": "read",
+        "auth_protocol": "sha",
         "auth_passphrase": _KEY, "priv_protocol": "aes", "priv_passphrase": _PRIV,
     }
     kw.update(user_kw)

@@ -1177,7 +1177,7 @@ class TestAnIndexBuiltOnce:
     def test_vyos_carries_or_names_each_user(self) -> None:
         # Each user VyOS takes has a group and privacy: it refuses on
         # commit a user without them, and the render says such a user.
-        whole = {"priv_protocol": "aes", "group": "fakeGroup"}
+        whole = {"priv_protocol": "aes", "group": "fakeGroup", "group_access": "read"}
         users = [
             CanonicalSNMPv3User(
                 name="u3", auth_protocol="sha", auth_passphrase="fakepass3",

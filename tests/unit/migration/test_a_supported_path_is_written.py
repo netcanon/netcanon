@@ -536,6 +536,15 @@ def snmpv3(at):
         priv_protocol="aes", priv_passphrase="zzprivpass1", engine_id="80000009ff")]))
 
 
+@_probe("/snmp/v3-user/group-access")
+def snmpv3_group_access(at):
+    # A user whose group reads and writes every object: a target that
+    # declares groups writes one that grants that, and reads it back.
+    return _tree(at, snmp=CanonicalSNMP(v3_users=[CanonicalSNMPv3User(
+        name="zzv3", group="zzgroup", group_access="read-write", auth_protocol="sha",
+        auth_passphrase="zzauthpass1", priv_protocol="aes", priv_passphrase="zzprivpass1")]))
+
+
 @_probe("/routing/static-route", "/routing/static-route/gateway", "/routing/static-route/metric",
         "/routing/static-route/description")
 def route(at):

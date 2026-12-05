@@ -125,6 +125,17 @@ translatable with caveats:
   written onto every target that writes one, in jobs that said
   `completed`.  A user whose group names no view, or whose group the
   config does not state, is kept.
+  What a kept user's group grants it -- read access to every object,
+  or read and write access to it, from the entry of the group the user
+  meets -- is held, and an output declares the group with it
+  (`snmp-server view all-objects iso included`, `snmp-server group <g>
+  3 <level> read all-objects`, with `write all-objects` where it
+  writes).  A user whose group's grant the tree does not hold (a group
+  the config does not declare, an entry at the user's level that names
+  no read view) is written into its group under a `review:` line, and
+  the job is `partial`, between two configs of this platform as well.
+  Up to 0.8.1 every kept user was written into a group the output did
+  not declare.
   The committed inputs that have a v3 user give its group the
   internet subtree (`1.3.6.1`), which leaves out the IEEE MIBs, and
   the user and the host sent as it are left out.

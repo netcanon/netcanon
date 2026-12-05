@@ -474,6 +474,17 @@ class MikroTikRouterOSCodec(CodecBase):
                 severity="warn",
             ),
             LossyPath(
+                path="/snmp/v3-user/group-access",
+                reason=(
+                    "RouterOS writes an SNMPv3 user as a `/snmp "
+                    "community` entry with no group, so what the source's "
+                    "group grants it (to read every object, or to read "
+                    "and write it) is not written; the entry has "
+                    "RouterOS's own read and write access."
+                ),
+                severity="warn",
+            ),
+            LossyPath(
                 path="/snmp/v3-user/group",
                 reason=(
                     "RouterOS overloads `/snmp community` for v3 users and "

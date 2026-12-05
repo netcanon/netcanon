@@ -44,7 +44,7 @@ def _render(source_vendor: str, auth=_KEY, priv=_PRIV) -> str:
         snmp=CanonicalSNMP(
             communities=[CanonicalSNMPCommunity(community="public")],
             v3_users=[CanonicalSNMPv3User(
-                name="monitor", group="view-all", auth_protocol="sha",
+                name="monitor", group="view-all", group_access="read", auth_protocol="sha",
                 auth_passphrase=auth, priv_protocol="aes128",
                 priv_passphrase=priv,
             )],
@@ -140,7 +140,7 @@ def test_a_user_with_no_auth_is_not_gated() -> None:
         hostname="fw1",
         source_vendor="cisco_nxos",
         snmp=CanonicalSNMP(v3_users=[CanonicalSNMPv3User(
-            name="reader", group="view-all",
+            name="reader", group="view-all", group_access="read",
         )]),
     )
     out = get_codec("juniper_junos").render(intent)

@@ -51,6 +51,21 @@ IPv4 Distributed Anycast Gateway.
 [Tier 2](../CAPABILITIES.md#tier-2--translatable-with-caveats) —
 translatable with caveats:
 
+- SNMPv3 user groups -- an NX-OS user's group is a role:
+  `network-admin` reads and writes every object and `network-operator`
+  reads it (Cisco's predefined roles), and those two are read as that
+  grant; another role is one the config defines, whose grant the tree
+  does not hold.  As a target, a user whose group reads and writes
+  every object is written in `network-admin`, one whose group reads it
+  in `network-operator`.  A user whose grant the tree does not hold is
+  written into its group under a `review:` line, and the job is
+  `partial`; where that group is named as one of NX-OS's built-in
+  roles, the line is in the user's place, since written the user would
+  have the role's access.  A user of no group from another platform is
+  written in no role, under a `review:` line, since it then has the
+  role NX-OS gives such a user.  Up to 0.8.1 a user's group was written by
+  its name alone, and a group named `network-admin` on another
+  platform gave the user that role on NX-OS.
 - SNMP v2c community + v3 USM (community, location, contact,
   trap-hosts, v3 users with auth + priv).  Every community is read:
   `rw` or `group network-admin` writes, `ro` or `group

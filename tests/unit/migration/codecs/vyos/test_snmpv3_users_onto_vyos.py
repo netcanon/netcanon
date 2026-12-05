@@ -46,7 +46,7 @@ pytestmark = pytest.mark.unit
 AUTH_KEY = "fakeAuthPass"
 PRIV_KEY = "fakePrivPass"
 WHOLE: dict[str, str] = {
-    "group": "fakeGroup",
+    "group": "fakeGroup", "group_access": "read",
     "auth_protocol": "sha", "auth_passphrase": AUTH_KEY, "auth_kind": "plaintext",
     "priv_protocol": "aes", "priv_passphrase": PRIV_KEY, "priv_kind": "plaintext",
 }

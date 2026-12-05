@@ -398,6 +398,8 @@ def _walk_canonical(intent: CanonicalIntent) -> Iterable[str]:  # noqa: C901
                 yield "/snmp/v3-user/priv-passphrase"
             if v3.group:
                 yield "/snmp/v3-user/group"
+            if v3.group_access:
+                yield "/snmp/v3-user/group-access"
             if v3.engine_id:
                 yield "/snmp/v3-user/engine-id"
     for pool in intent.dhcp_servers:

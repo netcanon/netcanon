@@ -113,6 +113,8 @@ from .._helpers import (
     mtu_written,
     no_trap_community,
     no_vtep_source,
+    v3_group_not_declared,
+    v3_groups_declared,
     v3_trap_user_not_written,
     vtep_source_address_of,
 )
@@ -124,7 +126,7 @@ from .port_names import (
     media_mtu_counts_a_tag,
     takes_vlan_tagging,
 )
-from .snmp_notify import v3_host_lines
+from .snmp_notify import v3_group_lines, v3_host_lines
 
 logger = logging.getLogger(__name__)
 
@@ -1221,6 +1223,14 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # Each user written, to its group: a trap host is sent SNMPv3
         # notifications as one of these, or is a comment line.
         users_written: dict[str, str] = {}
+        # Each user written, for the groups declared after them.
+        written: list = []
+        # From Junos, a user whose group's grant the tree does not state
+        # is in a group that grants it nothing to read, or in none, as
+        # here (:func:`.._helpers.v3_group_not_declared`).
+        as_the_source = tree.source_vendor == "juniper_junos"
+        # What is declared, for each user to be checked against.
+        declared = v3_groups_declared(tree.snmp.v3_users)
         for u in tree.snmp.v3_users:
             # ⚠️ ``authentication-key`` is the PROCESSED form -- the value
             # Junos stores for a key of its own.  Another agent's key written
@@ -1306,14 +1316,35 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     f"set snmp v3 usm local-engine user "
                     f"{_quote_if_needed(u.name)} authentication-none"
                 )
+            # The group is declared after the users where the tree
+            # states what it grants; where it does not, the user is in a
+            # group this output does not declare, or in none, and a line
+            # says so.
             if u.group:
+                undeclared = v3_group_not_declared(
+                    u, u.group, "Junos", as_the_source=as_the_source,
+                    declared=declared,
+                )
+                if undeclared:
+                    out.append("# " + undeclared)
                 out.append(
                     f"set snmp v3 vacm security-to-group "
                     f"security-model usm security-name "
                     f"{_quote_if_needed(u.name)} group "
                     f"{_quote_if_needed(u.group)}"
                 )
+            elif not as_the_source:
+                out.append("# " + review_line(
+                    f"snmpv3 user {u.name}",
+                    "the source states no group for it, and this output "
+                    "puts it in none (no vacm security-to-group line); put "
+                    "it in a group on Junos with what the user may read",
+                ))
             users_written[u.name] = u.group
+            written.append(u)
+        out.extend(v3_group_lines(
+            v3_groups_declared(written, beside=tree.snmp.v3_users), _quote_if_needed,
+        ))
         said, in_force = _v3_trap_host_lines(v3_hosts, users_written)
         for slot, line in zip(v3_slots, said, strict=True):
             host_lines[slot] = line

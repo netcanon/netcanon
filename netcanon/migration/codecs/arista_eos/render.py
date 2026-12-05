@@ -72,6 +72,9 @@ from .._helpers import (
     second_host_line_doubted,
     switchport_trunk_allowed_value,
     switchport_trunk_native_value,
+    v3_group_lines,
+    v3_group_not_declared,
+    v3_groups_declared,
     v3_trap_host_words,
     v3_trap_user_not_written,
     vni_vlan_not_stated,
@@ -368,6 +371,10 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # hosts go here, and are made after the users (`_trap_host_lines`).
         hosts_at = len(out)
         users_written: set[str] = set()
+        # Each user written, for the groups declared before them, and
+        # what is declared, for each user to be checked against.
+        written: list = []
+        declared = v3_groups_declared(tree.snmp.v3_users, default="v3group")
         # SNMPv3 users.  ``aes128`` canonical → ``aes`` on EOS wire
         # (Arista accepts both but the bare form is the
         # platform-natural default); ``aes192`` / ``aes256`` emit
@@ -418,7 +425,16 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 continue
             if fit.doubted:
                 out.append("! " + fit.doubted)
-            parts = [f"snmp-server user {u.name} {u.group or 'v3group'} v3"]
+            # The group is declared before the users where the tree
+            # states what it grants; where it does not, the user is in a
+            # group this output does not declare, and a line says so.
+            group = u.group or "v3group"
+            undeclared = v3_group_not_declared(
+                u, group, "Arista EOS", declared=declared,
+            )
+            if undeclared:
+                out.append("! " + undeclared)
+            parts = [f"snmp-server user {u.name} {group} v3"]
             # Recovering an already-localised key is only half the job: the
             # bare slot takes a PASSPHRASE and EOS derives from it, so the key
             # must go back out behind its own ENGINE clause or the switch
@@ -439,7 +455,13 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 parts.append(f"priv {wire_priv} {u.priv_passphrase}")
             out.append(" ".join(parts))
             users_written.add(u.name)
-        out[hosts_at:hosts_at] = _trap_host_lines(tree.snmp, users_written)
+            written.append(u)
+        out[hosts_at:hosts_at] = [
+            *v3_group_lines(
+                written, "v3", beside=tree.snmp.v3_users, default="v3group",
+            ),
+            *_trap_host_lines(tree.snmp, users_written),
+        ]
         if (
             tree.snmp.communities or tree.snmp.location
             or tree.snmp.contact or tree.snmp.trap_hosts

@@ -405,6 +405,18 @@ def _hosts_sent_elsewhere(raw: str) -> frozenset[str]:
 # with nothing said.  The one-token forms are still read, since releases up
 # to 0.8.1 wrote them; so are ``aes-192`` and ``3des``, which NX-OS does
 # not take and those releases wrote.
+#: What an SNMPv3 user's group grants it, where the group is one of the
+#: roles NX-OS has built in (``group_access``).  The group of an
+#: ``snmp-server user`` line is a role (Cisco, NX-OS System Management
+#: Command Reference: "defined by the role name command"), and SNMP
+#: applies the role's policy to the user (Nexus 5000 System Management
+#: Configuration Guide).  ``network-admin`` has "Complete read-and-write
+#: access to the entire Cisco NX-OS device", ``network-operator``
+#: complete read access (Nexus 9000 Security Configuration Guide).  Any
+#: other role is one the config defines, or one limited to a VDC, which
+#: the tree does not hold: nothing is given.
+_V3_ROLE_ACCESS = {"network-admin": "read-write", "network-operator": "read"}
+
 _SNMP_V3_USER_RE = re.compile(
     r"^snmp-server[^\S\n]+user[^\S\n]+(\S+)(?:[^\S\n]+(\S+))?"
     r"[^\S\n]+auth[^\S\n]+"
@@ -2211,6 +2223,7 @@ def _parse_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:
         snmp.v3_users.append(CanonicalSNMPv3User(
             name=name,
             group=group or "",
+            group_access=_V3_ROLE_ACCESS.get(group or "", ""),
             # ``sha-256`` is SHA-256, as ``aes-128`` is AES-128.
             auth_protocol=(auth_p or "").lower().replace("-", ""),
             auth_passphrase=auth_pw or "",

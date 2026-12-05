@@ -474,6 +474,50 @@ def _v3_users_not_whole() -> CanonicalIntent:
     )
 
 
+def _a_v3_user_in_a_group_named_as_a_role() -> CanonicalIntent:
+    """An SNMPv3 user in a group named as a role NX-OS has built in,
+    whose grant the source does not state: NX-OS would give the user
+    the role's access, and says the user in its place; the others write
+    it into a group the output does not declare, and say so.  No
+    committed input sends such a user onto NX-OS."""
+    return CanonicalIntent(
+        hostname="s12",
+        snmp=CanonicalSNMP(v3_users=[CanonicalSNMPv3User(
+            name="fakeRoleUser", group="network-admin",
+            auth_protocol="sha", auth_passphrase="fakeAuthPass", auth_kind="plaintext",
+            priv_protocol="aes", priv_passphrase="fakePrivPass", priv_kind="plaintext",
+        )]),
+    )
+
+
+def _a_v3_group_of_two_grants() -> CanonicalIntent:
+    """Two SNMPv3 users of one group whose grants differ: one at the
+    privacy level that reads and writes, and one at the authentication
+    level whose grant the source does not state.  The group is declared
+    at no level the second meets, so the first meets no entry of it
+    where groups are keyed by level, and says so (VyOS writes no user
+    without privacy, and says each in its place).  No committed input
+    holds a group whose users' grants differ."""
+    return CanonicalIntent(
+        hostname="s13",
+        snmp=CanonicalSNMP(v3_users=[
+            CanonicalSNMPv3User(
+                name="fakeWriter", group="fakeShared", group_access="read-write",
+                auth_protocol="sha", auth_passphrase="fakeAuthPass", auth_kind="plaintext",
+                priv_protocol="aes", priv_passphrase="fakePrivPass", priv_kind="plaintext",
+            ),
+            CanonicalSNMPv3User(
+                name="fakeUnstated", group="fakeShared",
+                auth_protocol="sha", auth_passphrase="fakeAuthPass", auth_kind="plaintext",
+            ),
+            CanonicalSNMPv3User(
+                name="fakeAuthWriter", group="fakeShared", group_access="read-write",
+                auth_protocol="sha", auth_passphrase="fakeAuthPass", auth_kind="plaintext",
+            ),
+        ]),
+    )
+
+
 def _v3_trap_hosts() -> CanonicalIntent:
     """Trap hosts sent SNMPv3 notifications: one as a user the tree
     holds, and one as a user it does not, which no target writes; no
@@ -646,6 +690,8 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "a switched port with an address": _a_switched_port_with_an_address,
     "a v3 user of protocols a target lacks": _a_v3_user_of_protocols_a_target_lacks,
     "v3 users not whole": _v3_users_not_whole,
+    "a v3 user in a group named as a role": _a_v3_user_in_a_group_named_as_a_role,
+    "a v3 group of two grants": _a_v3_group_of_two_grants,
     "v3 trap hosts": _v3_trap_hosts,
     "v3 trap hosts of two users": _v3_trap_hosts_of_two_users,
     "v3 trap hosts beside v2c ones": _v3_trap_hosts_beside_v2c_ones,

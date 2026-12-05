@@ -476,6 +476,17 @@ class ArubaAOSSCodec(CodecBase):
                 severity="warn",
             ),
             LossyPath(
+                path="/snmp/v3-user/group-access",
+                reason=(
+                    "AOS-S has four SNMPv3 groups and no way to add one: "
+                    "the user is written under a line that asks for a "
+                    "check, and what the source's group grants it (to "
+                    "read every object, or to read and write it) is not "
+                    "written."
+                ),
+                severity="warn",
+            ),
+            LossyPath(
                 path="/snmp/v3-user/group",
                 reason=(
                     "AOS-S has four SNMPv3 groups, `managerpriv`, "

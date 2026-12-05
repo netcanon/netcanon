@@ -97,7 +97,7 @@ def _job(auth: str, priv: str) -> Any:
     ``-password`` statements, and derives a key from)."""
     tree = CanonicalIntent(hostname="j1", snmp=CanonicalSNMP(v3_users=[
         CanonicalSNMPv3User(
-            name="fakeUser", group="fakeGroup",
+            name="fakeUser", group="fakeGroup", group_access="read",
             auth_protocol=auth, auth_passphrase="fakeAuthPass", auth_kind="plaintext",
             priv_protocol=priv,
             priv_passphrase="fakePrivPass" if priv else "",

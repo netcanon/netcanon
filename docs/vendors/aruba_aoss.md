@@ -128,7 +128,9 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
   whatever its name, is the operator's and reads what that platform
   gives it, so choosing the AOS-S group is the operator's.  Up to
   0.8.1 the source's group was written by its name, a group the switch
-  does not have.
+  does not have.  What the source's group granted the user (read
+  access to every object, or read and write access to it) is not
+  written, and what AOS-S's own four groups grant is not read.
   The switch answers SNMPv3 only after `snmpv3 enable`, which the
   HP ProCurve Management and Configuration Guide ("Configuring
   SNMPv3") says enables the switch to receive SNMPv3 messages; `no

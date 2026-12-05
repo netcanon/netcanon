@@ -427,13 +427,17 @@ per_field_expectation:
     references: [iosxecli-nxos-surface]
 
   "snmp.v3_users":
-    disposition: good
-    note: >
+    disposition: lossy
+    reason: >
       Measured, not assumed: the two SNMPv3 USM users on the cell that
-      configures them round-trip with name, group, auth protocol, privacy
-      cipher and opaque key material intact -- `snmp` preserves whole on both
-      populated cells, so no sub-field drifts.  The caveat is a version one,
-      not a pair one: the cisco_nxos matrix declares the v3 auth and privacy
+      configures them keep name, auth protocol, privacy cipher and opaque key
+      material, and lose their group's name.  An NX-OS user's group is a
+      role, so a user whose IOS-XE group reads every object is written in
+      `network-operator` (one that reads and writes it, in `network-admin`),
+      and the source's group (`MONITOR-GRP`) does not come back: the cisco_nxos
+      matrix declares `/snmp/v3-user/group` lossy.  Up to 0.8.1 the group was
+      written by its name, a role the output did not define.  The other
+      caveat is a version one, not a pair one: the cisco_nxos matrix declares the v3 auth and privacy
       passphrases lossy because NX-OS 10.x uses a `localizedV2key` digest
       while this codec normalises to the older `localizedkey` form, and it
       declares the per-user engineID lossy because NX-OS emits it in

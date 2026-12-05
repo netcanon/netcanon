@@ -203,6 +203,9 @@ class DellOS10Codec(CodecBase):
             "/snmp/trap-host/v3-user",
             "/snmp/v3-user",
             "/snmp/v3-user/group",
+            # What the group grants is declared with it (a view of every
+            # object, read and written where the group writes).
+            "/snmp/v3-user/group-access",
             # Local users (Phase 3a).  Unlike NX-OS, OS10 carries a REAL
             # numeric `priv-lvl` alongside the named role, so the privilege
             # level round-trips rather than being derived from the role.

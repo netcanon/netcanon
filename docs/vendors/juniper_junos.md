@@ -101,7 +101,18 @@ output is the EX / QFX form: a bundle's members are written under
   user would read more objects, or be in a group the output does not
   declare; up to 0.8.1 such a user was written onto every target that
   writes one.  A user whose group has no access entry, or only an
-  entry of `v1` or `v2c`, is kept, as is a user in no group.  So a
+  entry of `v1` or `v2c`, is kept, as is a user in no group.  What
+  a kept user's group grants it -- read access to every object, or
+  read and write access to it, from the access entry the user meets --
+  is held, and an output declares the group with it (as `set snmp v3
+  vacm access group <g> default-context-prefix security-model usm
+  security-level <level> read-view all-objects`, and `write-view` where
+  it writes, beside `set snmp view all-objects oid .1 include`).  Onto
+  another platform a user whose group grants it nothing to read is
+  written into its group under a `review:` line, and the job is
+  `partial`; between two Junos configs no line is written, since the
+  output keeps the user reading nothing.  Up to 0.8.1 every kept user
+  was written into a group the output did not declare.  So a
   group whose notify view is some notifications, which up to 0.8.1
   was a row beside the host sent as its user, now leaves the user and
   the host out.  Every `snmp community` is read,

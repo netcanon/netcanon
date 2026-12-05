@@ -133,10 +133,12 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
     ),
     (
         "No SNMPv3 user is written (`/snmp/v3-user` is unsupported), so "
-        "neither is its authentication passphrase or its engine ID.",
+        "neither is its authentication passphrase, its engine ID or what "
+        "its group grants it.",
         (
             "/snmp/v3-user/auth-passphrase",
             "/snmp/v3-user/engine-id",
+            "/snmp/v3-user/group-access",
         ),
     ),
     (

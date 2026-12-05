@@ -174,6 +174,10 @@ in v1 (parity with the NX-OS / IOS-XE IPv6-anycast deferral).
   page found says which AOS-CX uses, so a user from another platform
   with such a pair is written under a `!` comment line that asks for
   a check on the device, and the job is not held.
+- **`/snmp/v3-user/group-access`** — AOS-CX's `snmpv3 user` carries no
+  group, so what the source's group grants a user (read access to
+  every object, or read and write access to it) is not written; what
+  the switch gives an SNMPv3 user in its place is not established here.
 - **SNMPv3 users the switch admits** — which users an AOS-CX switch
   admits is a setting of the whole switch, `snmpv3 security-level`:
   at its default, `auth-privacy`, only a user with authentication and

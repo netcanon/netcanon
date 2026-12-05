@@ -109,6 +109,9 @@ from .._helpers import (
     switchport_trunk_native_value,
     trap_only_community,
     trunk_list_says,
+    v3_group_lines,
+    v3_group_not_declared,
+    v3_groups_declared,
     v3_trap_host_words,
     v3_trap_user_not_written,
     vni_vlan_not_stated,
@@ -1092,6 +1095,10 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # are made after the users (`_trap_host_lines`).
         hosts_at = len(out)
         users_written: set[str] = set()
+        # Each user written, for the groups declared before them, and
+        # what is declared, for each user to be checked against.
+        written: list = []
+        declared = v3_groups_declared(s.v3_users, default="v3group")
         # SNMPv3 USM users.  Cisco syntax pairs auth/priv with the v3
         # keyword; each protocol is written as the syntax line names it
         # (``sha-2 256``, ``aes 128``), from :data:`_SNMPV3_AUTH` and
@@ -1150,8 +1157,17 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 continue
             if fit.doubted:
                 out.append("! " + fit.doubted)
+            # The group is declared before the users where the tree
+            # states what it grants; where it does not, the user is in a
+            # group this output does not declare, and a line says so.
+            group = u.group or "v3group"
+            undeclared = v3_group_not_declared(
+                u, group, "Cisco IOS-XE", declared=declared,
+            )
+            if undeclared:
+                out.append("! " + undeclared)
             line = [
-                f"snmp-server user {u.name} {u.group or 'v3group'} v3",
+                f"snmp-server user {u.name} {group} v3",
             ]
             # Recovering an already-derived key is only half the job: the bare
             # slot takes a PASSPHRASE and IOS-XE derives from it, so a stored
@@ -1169,7 +1185,11 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 line.append(f"priv {priv} {u.priv_passphrase}")
             out.append(" ".join(line))
             users_written.add(u.name)
-        out[hosts_at:hosts_at] = _trap_host_lines(s, users_written)
+            written.append(u)
+        out[hosts_at:hosts_at] = [
+            *v3_group_lines(written, "v3", beside=s.v3_users, default="v3group"),
+            *_trap_host_lines(s, users_written),
+        ]
         if (s.communities or s.location or s.contact
                 or s.trap_hosts or s.v3_users):
             out.append("!")

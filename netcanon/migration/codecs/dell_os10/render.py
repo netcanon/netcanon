@@ -131,6 +131,9 @@ from .._helpers import (
     trunk_list_says,
     trunk_list_written,
     trunk_untagged_vlan,
+    v3_group_lines,
+    v3_group_not_declared,
+    v3_groups_declared,
     v3_trap_host_words,
     v3_trap_user_not_written,
 )
@@ -469,6 +472,10 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
     # (`_trap_host_lines`).
     hosts_at = len(lines)
     users_written: set[str] = set()
+    # Each user written, for the groups declared before them, and what
+    # is declared, for each user to be checked against.
+    written: list = []
+    declared = v3_groups_declared(snmp.v3_users, default="netadmin")
     for user in snmp.v3_users:
         if refuses_snmpv3_user(user, source_vendor):
             kind = user_usm_kind(user, source_vendor)
@@ -508,7 +515,16 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
         # One keyword governs the whole line, so it must describe the
         # LEAST portable key the user carries.
         localised = user_usm_kind(user, source_vendor) != PLAINTEXT
-        line = f"snmp-server user {user.name} {user.group or 'netadmin'} 3"
+        # The group is declared before the users where the tree states
+        # what it grants; where it does not, the user is in a group this
+        # output does not declare, and a line says so.
+        group = user.group or "netadmin"
+        undeclared = v3_group_not_declared(
+            user, group, "Dell OS10", declared=declared,
+        )
+        if undeclared:
+            lines.append("! " + undeclared)
+        line = f"snmp-server user {user.name} {group} 3"
         if user.auth_protocol:
             auth = _SNMPV3_AUTH[user.auth_protocol.lower()]
             line += f" auth {auth} {user.auth_passphrase}"
@@ -519,7 +535,11 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
                 line += " localized"
         lines.append(line)
         users_written.add(user.name)
-    lines[hosts_at:hosts_at] = _trap_host_lines(snmp, users_written)
+        written.append(user)
+    lines[hosts_at:hosts_at] = [
+        *v3_group_lines(written, "3", beside=snmp.v3_users, default="netadmin"),
+        *_trap_host_lines(snmp, users_written),
+    ]
     return lines
 
 

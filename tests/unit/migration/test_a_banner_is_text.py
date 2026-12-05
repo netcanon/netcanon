@@ -1306,7 +1306,11 @@ def _digest(codec: str, path: str) -> str:
 #: (``test_a_trap_host_in_another_vrf.py``); and the IOS XR input with
 #: SNMP communities, when IOS XR's SNMP was read, its row for those
 #: lines gone and the rest of its tree as it was
-#: (``codecs/cisco_iosxr/test_snmp.py``).
+#: (``codecs/cisco_iosxr/test_snmp.py``); and every NX-OS input with an
+#: SNMPv3 user in a role NX-OS has built in, and the IOS-XE kitchen sink,
+#: whose users' group reads every object, when the tree said what a
+#: user's group grants it, the rest of each tree as it was
+#: (``test_a_v3_users_group_is_declared.py``).
 BEFORE: dict[str, str] = {
     "real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg": "9042d453dc8e",
     "real/aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg": "e5064adfc3c3",
@@ -1384,28 +1388,28 @@ BEFORE: dict[str, str] = {
     # view its SNMPv3 group reads is stated (every object), a line
     # listed among the sections not translated
     # (test_a_v3_user_in_a_restricted_group.py): was "019999069776".
-    "synthetic/cisco_iosxe_cli/kitchen_sink.txt": "232cd5fc815d",
+    "synthetic/cisco_iosxe_cli/kitchen_sink.txt": "de2f94b3dc98",
     "iosxe/show_run_simple.txt": "b7afff98990f",
     "real/cisco_nxos/akarneliuk_evpn_vxlan_mcast_leaf_c1l1_nxos939.txt": "46008b538eab",
-    "real/cisco_nxos/batfish_nxos_bgp_redist_d1.txt": "b738b9483d97",
+    "real/cisco_nxos/batfish_nxos_bgp_redist_d1.txt": "a7b021880d64",
     "real/cisco_nxos/batfish_nxos_evpn_l2vni_nx1.txt": "8828fd1669be",
-    "real/cisco_nxos/batfish_nxos_evpn_l3vni_nx1.txt": "2df531a46cde",
-    "real/cisco_nxos/batfish_nxos_evpn_l3vni_nx2.txt": "3e23e2365e7c",
+    "real/cisco_nxos/batfish_nxos_evpn_l3vni_nx1.txt": "9178de9b8ab2",
+    "real/cisco_nxos/batfish_nxos_evpn_l3vni_nx2.txt": "62097bebdb0c",
     "real/cisco_nxos/batfish_nxos_hsrp_nxos1.txt": "453349b09d8b",
     "real/cisco_nxos/batfish_nxos_hsrp_nxos2.txt": "c3dfe660f1db",
-    "real/cisco_nxos/batfish_nxos_n9kv_ebgp_r1.txt": "94e61b7147cf",
+    "real/cisco_nxos/batfish_nxos_n9kv_ebgp_r1.txt": "bd65b5d34eb0",
     # Moved on purpose, by its HSRP group and nothing else: its
     # `key-string 7` is a type-7 key that is not read (the "7" was read
     # as the key), and the statements of the group that are not
     # translated are rows (test_hsrp_is_read.py): was "d0775abcee6e".
-    "real/cisco_nxos/busterswt_spine_leaf_xk32_1_nxos9312.txt": "502e6b32e870",
-    "real/cisco_nxos/nautobot_gc_nxos_snmp_spine01_nxos933.txt": "17e75de8303d",
-    "real/cisco_nxos/networklessons_clab_dag_symmetric_irb_leaf1_nxos1027.cfg": "fcfd6d8304a2",
+    "real/cisco_nxos/busterswt_spine_leaf_xk32_1_nxos9312.txt": "1f4ef3b24b35",
+    "real/cisco_nxos/nautobot_gc_nxos_snmp_spine01_nxos933.txt": "aeee05bb7bc6",
+    "real/cisco_nxos/networklessons_clab_dag_symmetric_irb_leaf1_nxos1027.cfg": "40407e7c1d55",
     "real/cisco_nxos/networklessons_clab_vxlan_mcast_leaf2_nxos.cfg": "37f3d591b64b",
     # Moved on purpose, by a row and nothing else: its `hsrp version 2`
     # is not kept, and a row says so (test_hsrp_is_read.py): was
     # "f3cb7a5a89f3".
-    "synthetic/cisco_nxos/kitchen_sink.cfg": "d510261acf5f",
+    "synthetic/cisco_nxos/kitchen_sink.cfg": "be3e0f89a37a",
     # Moved on purpose, by its `interface range` rows and nothing else: each
     # such stanza is listed among the sections not translated
     # (test_a_header_names_one_interface.py): was "254896e1a85a".  And

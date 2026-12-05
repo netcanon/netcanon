@@ -484,6 +484,52 @@ timestamp if your timezone matters for an audit.
   group as one setting of `v3`.  No committed Junos or VyOS input
   leaves a user out.
 
+- **The group an SNMPv3 user is written into is declared with what it
+  grants.**  A user that is kept was written into its group by the
+  group's name alone, on every target that has groups, and the output
+  declared the group nowhere: on IOS-XE, EOS, OS10, Junos and VyOS a
+  group the output does not have, so what the user could read was not
+  what the source granted it; and on NX-OS, where a group is a role, a
+  group named as a role NX-OS has built in (`network-admin`) gave the
+  user that role's access, whatever the source's group granted -- in
+  jobs that said `completed`.  The tree now holds what a user's group
+  grants it (`group_access`): read access to every object, or read and
+  write access to it, from the entry of the group the user meets (the
+  one of the strongest level the user's own level reaches, and of the
+  user's own security model before `any`: RFC 3415), and nothing where
+  the source states no grant the tree can carry (a group it does not
+  declare, an entry at the user's level that names no read view, a
+  role the config defines).  NX-OS's `network-admin` reads and writes,
+  `network-operator` reads.  Each target that has groups declares one
+  that grants it, with a view of every object of its own
+  (`all-objects`): IOS-XE, EOS and OS10 an `snmp-server view` line and
+  an `snmp-server group` line at the user's level, Junos a `vacm
+  access` entry and an `snmp view`, VyOS a `group` block and a `view`,
+  NX-OS the role (so the source's group name is not kept there, and
+  the NX-OS matrix now declares `/snmp/v3-user/group` lossy).  Where
+  the tree states no grant, the user is written into its group under a
+  line that asks for a check, and the job is `partial`; on NX-OS a
+  group named as a built-in role is such a line in the user's place,
+  and a user of no group from another platform, written in no role,
+  is written under one.  Between two Junos configs, or two VyOS
+  configs, no line is written: from those parsers no stated grant
+  means the group grants the user nothing to read, which the output
+  keeps.  Where the users of one group differ, no entry is declared
+  that a user of no stated grant would meet (it would grant that user
+  what the source did not), an entry two users share is given the
+  narrower grant (a user the target does not write included, so that
+  what is declared is what each user is checked against), and a user
+  that then meets less than its grant says so.  AOS-CX, AOS-S, FortiOS and RouterOS write a user in
+  no group of the source's, and their capability matrices say the
+  grant is not written.  Over the committed inputs one job's status
+  moves: the synthetic OS10 input onto OS10, `completed` to `partial`,
+  its users in a group the config does not declare.  Still open:
+  between two IOS-XE, EOS or OS10 configs such a user is written as
+  it was, under the line, since the tree does not tell a group the
+  config does not declare from one whose entry names no read view;
+  what AOS-S's own groups grant is not read; and what the four targets
+  without groups give a user is not established.
+
 - **A Junos member link is written with no logical unit.**  A port
   that has `ether-options 802.3ad ae<N>` is a member link, and the
   bundle's unit carries its traffic; operators report that Junos

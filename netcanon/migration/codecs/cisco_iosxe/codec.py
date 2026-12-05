@@ -273,6 +273,7 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
             "/snmp/v3-user",
             "/snmp/v3-user/auth-passphrase",
             "/snmp/v3-user/engine-id",
+            "/snmp/v3-user/group-access",
         ),
     ),
     (

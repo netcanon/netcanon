@@ -64,9 +64,12 @@ from ..._user_secrets import (
 from ...canonical.intent import CanonicalIntent, is_discard_hop
 from ...limits import ticked
 from .._helpers import (
+    V3_EVERY_OBJECT_VIEW,
     no_trap_community_said,
     one_mtu_written,
     same_vendor_version,
+    v3_group_not_declared,
+    v3_groups_declared,
     v3_trap_user_why,
 )
 from .snmp_targets import target_lines
@@ -901,6 +904,17 @@ def _render_snmp_v3(users: list, source_vendor: str = "", hosts: list = ()) -> l
     engine_ids = {u.engine_id for u in carried if u.engine_id}
     if len(engine_ids) == 1:
         out.append(f"            engineid {next(iter(engine_ids))}")
+    groups = _v3_groups(u for u in carried if u.name in leaves)
+    # What is declared, for each user to be checked against: one entry
+    # a group, at its one level, which folds two levels of a group into
+    # the narrower grant.
+    declared = [(group, level, access) for group, (level, access) in groups.items()]
+    for group, (level, access) in groups.items():
+        out.append(f"            group {group} {{")
+        out.append(f"                mode {'rw' if access == 'read-write' else 'ro'}")
+        out.append(f"                seclevel {level}")
+        out.append(f"                view {V3_EVERY_OBJECT_VIEW}")
+        out.append("            }")
     out.extend(targets)
     for u in carried:
         if u.name not in leaves:
@@ -909,6 +923,16 @@ def _render_snmp_v3(users: list, source_vendor: str = "", hosts: list = ()) -> l
                 + _review(left_out(f"snmpv3 user {u.name}", "VyOS"))
             )
             continue
+        # Where the tree does not state what the user's group grants,
+        # the group is not declared, and a line says so -- unless the
+        # source is VyOS, whose parser states no grant only for a group
+        # the config does not state either.
+        undeclared = v3_group_not_declared(
+            u, u.group, "VyOS", as_the_source=source_vendor == "vyos",
+            declared=declared,
+        )
+        if undeclared:
+            out.append("            " + _review(undeclared))
         out.append(f"            user {u.name} {{")
         if u.group:
             out.append(f"                group {u.group}")
@@ -932,8 +956,40 @@ def _render_snmp_v3(users: list, source_vendor: str = "", hosts: list = ()) -> l
             )
             out.append("                }")
         out.append("            }")
+    if groups:
+        out.append(f"            view {V3_EVERY_OBJECT_VIEW} {{")
+        out.append("                oid 1 {")
+        out.append("                }")
+        out.append("            }")
     out.append("        }")
     return out
+
+
+def _v3_groups(users) -> dict[str, tuple[str, str]]:
+    """The groups to declare for the v3 users *users* the block writes,
+    each to its ``(seclevel, access)``.
+
+    A VyOS group has one ``seclevel`` (``auth`` or ``priv``), where
+    IOS-XE and Junos key a group by its level
+    (:func:`.._helpers.v3_groups_declared`): a group whose users are at
+    two levels is written at the weaker, which every user of it can ask
+    at, with the narrower grant, and a user that then meets less than
+    its grant is said (:func:`.._helpers.v3_group_not_declared`).  VyOS
+    refuses a user without privacy (:func:`snmpv3_not_written`), so
+    the users the block writes are all at the privacy level, and a user
+    of no level VyOS takes declares nothing.
+    """
+    rank = {"auth": 1, "priv": 2}
+    groups: dict[str, tuple[str, str]] = {}
+    for group, level, access in v3_groups_declared(users):
+        if level not in rank:
+            continue
+        held = groups.get(group)
+        if held is not None:
+            level = min(held[0], level, key=rank.__getitem__)
+            access = access if held[1] == access else "read"
+        groups[group] = (level, access)
+    return groups
 
 
 def _v3_trap_targets(

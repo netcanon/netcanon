@@ -47,6 +47,7 @@ from collections.abc import Callable, Iterable
 
 from ...canonical.intent import CanonicalSNMP, CanonicalSNMPTrapHost
 from ...limits import ticked
+from .._helpers import V3_EVERY_OBJECT_VIEW
 
 #: Junos's security levels, as the tree writes them.
 LEVELS = {"none": "noauth", "authentication": "auth", "privacy": "priv"}
@@ -73,6 +74,9 @@ LABELS = frozenset({
 #: for any of them.
 TAG = "v3-traps"
 VIEW = "all-notifications"
+
+#: The view a group of every object reads (:func:`v3_group_lines`).
+EVERY_OBJECT = V3_EVERY_OBJECT_VIEW
 
 #: The OIDs a view of every notification is written with.
 _EVERY_OID = frozenset({".1", "1"})
@@ -248,6 +252,33 @@ class V3Notifications:
             ):
                 read.update((key, f"view {view}"))
         return read
+
+
+def v3_group_lines(
+    groups: Iterable[tuple[str, str, str]], quote: Callable[[str], str],
+) -> list[str]:
+    """The ``set`` lines that declare the groups *groups*, each
+    ``(group, level, access)`` as ``V3Groups`` gives them
+    (``v3_groups_declared`` in ``codecs/_helpers.py``): an access entry
+    of the group at the level, for the users' own model, that reads a
+    view of every object, and writes it where the group writes.
+
+    Args:
+        groups: The groups to declare.
+        quote: The renderer's quoting of a name (``_quote_if_needed``).
+    """
+    lines: list[str] = []
+    for group, level, access in ticked(groups):
+        entry = (
+            f"set snmp v3 vacm access group {quote(group)} default-context-prefix "
+            f"security-model usm security-level {JUNOS_LEVEL[level]}"
+        )
+        lines.append(f"{entry} read-view {EVERY_OBJECT}")
+        if access == "read-write":
+            lines.append(f"{entry} write-view {EVERY_OBJECT}")
+    if lines:
+        lines.append(f"set snmp view {EVERY_OBJECT} oid .1 include")
+    return lines
 
 
 def v3_host_lines(

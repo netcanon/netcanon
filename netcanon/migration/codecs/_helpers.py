@@ -39,6 +39,7 @@ if TYPE_CHECKING:
         CanonicalSNMP,
         CanonicalSNMPCommunity,
         CanonicalSNMPTrapHost,
+        CanonicalSNMPv3User,
     )
 
 _K = TypeVar("_K", bound=Hashable)
@@ -3193,6 +3194,23 @@ class V3Groups:
     group the config does not state.  A v1 or v2c line of a group is no
     v3 line.
 
+    A user that is kept is given what its group grants
+    (``group_access``), where that is a grant every target that declares
+    a group can write: ``read`` for a group that reads a view of every
+    object, ``read-write`` for one that writes it too.  A group is
+    entries, one a security level (and on Junos a model), and a request
+    meets the entry of the strongest level that is not stronger than
+    its own, an entry of the user's model before one of ``any`` (RFC
+    3415, 4); so the grant is that of the entry a request at the
+    strongest level the user's keys give meets.  A target writes the
+    group at that level: a request at a weaker level, which on the
+    source may meet a weaker entry, meets none there, the narrower
+    side.  Nothing is given for a group the config does not declare, or
+    whose entry at the user's level names no read view or is not there
+    (such a user reads nothing, or the platform's default view, on the
+    source); a target writes such a user under a line that asks for a
+    check.
+
     Each line is one dictionary lookup, and :meth:`keep` reads each
     view, each group and each user once.  (Asked of each user, whether
     its group restricts it walked every line of the group's views again:
@@ -3208,6 +3226,13 @@ class V3Groups:
         self._named: dict[str, set[str]] = {}
         #: The groups a v3 line of which says something else of.
         self._other: set[str] = set()
+        #: Each group's entries (an IOS-XE group line is one a level, a
+        #: Junos access entry one a model and level): its level
+        #: (``noauth``, ``auth``, ``priv``, or ``""`` where none is
+        #: read), whether its model is the user's own (Junos ``usm``
+        #: before ``any``), and what it names a view for (``read``,
+        #: ``write``, ``notify``).
+        self._entries: dict[str, dict[str, _V3Entry]] = {}
 
     def view(self, name: str, words: Sequence[str]) -> None:
         """One ``snmp-server view`` line: *name* and the *words* after it
@@ -3219,10 +3244,26 @@ class V3Groups:
         else:
             self._unread_views.add(name)
 
-    def group(self, name: str, words: Sequence[str]) -> None:
+    def group(
+        self, name: str, words: Sequence[str], *,
+        entry: str = "", level: str = "", own_model: bool = False,
+    ) -> None:
         """One v3 ``snmp-server group`` line: *name* and the *words*
-        after its level (``priv``, ``auth``, ``noauth``)."""
+        after its level (``priv``, ``auth``, ``noauth``).
+
+        Args:
+            name: The group.
+            words: Pairs of a kind (``read``, ``write``, ``notify``)
+                and a view.
+            entry: Which of the group's entries the line is of (its
+                level, on IOS-XE; its model and level, on Junos).
+            level: The entry's level: ``noauth``, ``auth``, ``priv``,
+                or ``""`` where the line states none.
+            own_model: Whether the entry's model is the user's own
+                (Junos ``usm``), met before one of ``any``.
+        """
         named = self._named.setdefault(name, set())
+        kinds = self.at_level(name, entry, level, own_model=own_model).kinds
         pairs = iter(words)
         for word in pairs:
             view = next(pairs, None)
@@ -3230,6 +3271,40 @@ class V3Groups:
                 self._other.add(name)
                 return
             named.add(view)
+            kinds.add(word.lower())
+
+    def at_level(
+        self, group: str, entry: str, level: str, *, own_model: bool = False,
+    ) -> _V3Entry:
+        """The entry *entry* of *group*, made where it is new, with the
+        *level* a grammar states, here or on a line of its own (VyOS
+        ``seclevel``)."""
+        held = self._entries.setdefault(group, {}).setdefault(
+            entry, _V3Entry(own_model=own_model),
+        )
+        if level:
+            held.level = level
+        return held
+
+    def writes(self, group: str) -> None:
+        """*group* writes the views it reads (VyOS ``mode rw``)."""
+        self.at_level(group, "", "").kinds.add("write")
+
+    def _access(self, group: str, user: CanonicalSNMPv3User) -> str:
+        """What *group* grants *user*, as the tree writes it: ``read``,
+        ``read-write``, or ``""`` (:class:`V3Groups`)."""
+        strongest = _V3_LEVEL_RANK[v3_user_level(user)]
+        met: _V3Entry | None = None
+        for held in self._entries.get(group, {}).values():
+            # A level the reader does not know is met by no request.
+            rank = _V3_LEVEL_RANK.get(held.level, 3) if held.level else 0
+            if rank <= strongest and (
+                met is None or (rank, held.own_model) > (met.rank, met.own_model)
+            ):
+                met = held
+        if met is None or "read" not in met.kinds:
+            return ""
+        return "read-write" if "write" in met.kinds else "read"
 
     def other(self, group: str) -> None:
         """A statement of *group* that this reader does not read, or
@@ -3283,6 +3358,9 @@ class V3Groups:
             user.name for user in ticked(snmp.v3_users)
             if user.group in restricting or user.name in restricted_by_line
         }
+        for user in ticked(snmp.v3_users):
+            if user.name not in left:
+                user.group_access = self._access(user.group, user)
         if not left:
             return []
         users = len(snmp.v3_users)
@@ -3302,12 +3380,45 @@ class V3Groups:
         ]
 
 
+#: The order of the SNMPv3 security levels, as :class:`V3Groups` keeps
+#: them.
+_V3_LEVEL_RANK = {"noauth": 0, "auth": 1, "priv": 2}
+
+
+class _V3Entry:
+    """One entry of an SNMPv3 group (:class:`V3Groups`): its level,
+    whether its model is the user's own, and the kinds of view it
+    names."""
+
+    __slots__ = ("kinds", "level", "own_model")
+
+    def __init__(self, *, own_model: bool = False) -> None:
+        self.level = ""
+        self.own_model = own_model
+        self.kinds: set[str] = set()
+
+    @property
+    def rank(self) -> int:
+        """Where the entry's level is in the order of levels."""
+        return _V3_LEVEL_RANK.get(self.level, 3) if self.level else 0
+
+
+def v3_user_level(user: CanonicalSNMPv3User) -> str:
+    """The strongest level *user*'s keys can give: ``priv``, ``auth``
+    or ``noauth``."""
+    if user.priv_protocol or user.priv_passphrase:
+        return "priv"
+    if user.auth_protocol or user.auth_passphrase:
+        return "auth"
+    return "noauth"
+
+
 #: ``snmp-server group <g> v3 <level> <words>`` (IOS-XE, EOS; OS10
-#: writes ``3``): the group, then the words after its level.  A v1 or
-#: v2c line is not matched.  Each reads one line (``[^\S\n]``, never
+#: writes ``3``): the group, its level, then the words after it.  A v1
+#: or v2c line is not matched.  Each reads one line (``[^\S\n]``, never
 #: ``\s``).
 _V3_GROUP_RE = re.compile(
-    r"^snmp-server[^\S\n]+group[^\S\n]+(\S+)[^\S\n]+v?3[^\S\n]+\S+([^\n]*)",
+    r"^snmp-server[^\S\n]+group[^\S\n]+(\S+)[^\S\n]+v?3[^\S\n]+(\S+)([^\n]*)",
     re.IGNORECASE | re.MULTILINE,
 )
 
@@ -3319,6 +3430,205 @@ _V3_VIEW_RE = re.compile(
 )
 
 
+#: The name of the view a target that declares groups writes for a
+#: group of every object (``group_access``).  Nothing else of the tree
+#: names a view: a community restricted to one is not in it.
+V3_EVERY_OBJECT_VIEW = "all-objects"
+
+
+def v3_groups_declared(
+    users: Iterable[CanonicalSNMPv3User],
+    *,
+    beside: Iterable[CanonicalSNMPv3User] | None = None,
+    default: str = "",
+) -> list[tuple[str, str, str]]:
+    """The groups to declare for the users *users* a target writes,
+    each ``(group, level, access)`` in the order first met: one for each
+    group and level of a user whose group's grant the tree states
+    (``group_access``), at the user's own level (:func:`v3_user_level`).
+
+    A grammar keys a group by its level (IOS-XE, EOS, OS10, Junos), so
+    a group whose users are at two levels is two entries.  The entry
+    writes only where every user of it writes: two records that disagree
+    are given the narrower grant.
+
+    A user meets the strongest entry of its group at its own level or a
+    weaker one (RFC 3415), so an entry is not declared at a level that a
+    user of the group whose grant the tree does NOT state would meet --
+    its own level or a weaker one: declared, it would grant that user
+    what the source did not.  Such a user is counted in the group the
+    target writes it into, which for a user with no group is the
+    target's own default.
+
+    Args:
+        users: The users the target writes.
+        beside: The users an entry is decided over -- those whose grant
+            is not stated keep it from being declared, and those whose
+            grant is stated are folded into it -- *users* where not
+            given.  A renderer that checks each user against the
+            declarations before it knows which it will write passes
+            every user of the tree, to both calls, so that what it
+            writes is what it checked against: an entry is declared
+            only for a group and level of a user it writes, with the
+            grant every user of the tree at that group and level allows.
+        default: The group the target writes a user with no group into;
+            ``""`` where it writes such a user into none.
+    """
+    users = list(users)
+    pool = users if beside is None else list(beside)
+    blank: dict[str, int] = {}
+    for user in ticked(pool):
+        group = user.group or default
+        if group and not user.group_access:
+            rank = _V3_LEVEL_RANK.get(v3_user_level(user), 3)
+            blank[group] = max(rank, blank.get(group, rank))
+
+    def stated(user: CanonicalSNMPv3User) -> tuple[str, str] | None:
+        if not user.group or not user.group_access:
+            return None
+        key = (user.group, v3_user_level(user))
+        if _V3_LEVEL_RANK.get(key[1], 3) <= blank.get(user.group, -1):
+            return None
+        return key
+
+    grants: dict[tuple[str, str], str] = {}
+    for user in ticked(pool):
+        key = stated(user)
+        if key is not None:
+            held = grants.get(key)
+            grants[key] = (
+                user.group_access if held is None or held == user.group_access else "read"
+            )
+    declared: dict[tuple[str, str], str] = {}
+    for user in ticked(users):
+        key = stated(user)
+        if key is not None and key in grants:
+            declared[key] = grants[key]
+    return [(group, level, access) for (group, level), access in declared.items()]
+
+
+def v3_group_lines(
+    users: Iterable[CanonicalSNMPv3User],
+    version: str,
+    *,
+    beside: Iterable[CanonicalSNMPv3User] | None = None,
+    default: str = "",
+) -> list[str]:
+    """``snmp-server view`` and ``snmp-server group`` lines that declare
+    the groups of the users *users* a target writes
+    (:func:`v3_groups_declared`), in the grammar IOS-XE, EOS and OS10
+    share: a view of every object (``iso``, included), read, and
+    written where the group writes.
+
+    Args:
+        users: The users the target writes.
+        version: The word for SNMPv3 on a group line: ``v3`` (IOS-XE,
+            EOS) or ``3`` (OS10).
+        beside: As :func:`v3_groups_declared`.
+        default: As :func:`v3_groups_declared`.
+
+    Returns:
+        The lines, the view first; none where no group is declared.
+    """
+    view = V3_EVERY_OBJECT_VIEW
+    groups = [
+        f"snmp-server group {group} {version} {level} read {view}"
+        + (f" write {view}" if access == "read-write" else "")
+        for group, level, access in v3_groups_declared(
+            users, beside=beside, default=default,
+        )
+    ]
+    return [f"snmp-server view {view} iso included", *groups] if groups else []
+
+
+#: What a grant gives a user, as a sentence says it.
+_V3_GRANT_WORDS = {
+    "read": "read access to every object",
+    "read-write": "read and write access to every object",
+}
+
+
+def v3_grant_met(
+    user: CanonicalSNMPv3User, group: str, declared: Iterable[tuple[str, str, str]],
+) -> str:
+    """What *user*, written into the group *group*, meets among the
+    entries *declared* (``(group, level, access)``, as
+    :func:`v3_groups_declared` gives them): the grant of the strongest
+    entry of its group at its own level or a weaker one, or ``""``
+    where it meets none."""
+    rank = _V3_LEVEL_RANK.get(v3_user_level(user), 3)
+    met, best = "", -1
+    for name, level, access in declared:
+        held = _V3_LEVEL_RANK.get(level, 3)
+        if name == group and best < held <= rank:
+            met, best = access, held
+    return met
+
+
+def v3_group_not_declared(
+    user: CanonicalSNMPv3User,
+    group: str,
+    target: str,
+    *,
+    as_the_source: bool = False,
+    declared: Iterable[tuple[str, str, str]] | None = None,
+) -> str | None:
+    """The review line for a user a target writes into the group
+    *group* where what it meets there is not what the source granted
+    it, or ``None`` where it is: a user whose group's grant the tree
+    does not state (``group_access``), written into a group the output
+    does not declare for it; and a user whose grant is stated, where
+    the output declares its group otherwise (:func:`v3_grant_met`).
+
+    Args:
+        user: The user written.
+        group: The group the line writes it into.
+        target: The target's name, as a sentence gives it.
+        declared: The entries the target declares, as
+            :func:`v3_groups_declared` gives them; where not given, a
+            user whose grant is stated is taken to meet it.
+        as_the_source: Whether the source is the target's own platform
+            and its parser states no grant only where the user's group
+            grants it nothing to read: Junos (no access entry the user
+            meets, or one with no read view) and VyOS (a group the
+            config does not state).  The user is then written as the
+            source had it, and no line is written.  Not so where the
+            parser also states none for a group whose entry names no
+            read view, and the user reads the platform's default view
+            (IOS-XE, EOS, OS10), nor for a role the config defines
+            (NX-OS): the definition is not written.
+    """
+    grant = user.group_access
+    met = grant if declared is None else v3_grant_met(user, group, declared)
+    if grant and met != grant:
+        return review_line(
+            f"snmpv3 user {user.name}",
+            f"the source's group grants it {_V3_GRANT_WORDS[grant]}, and "
+            + (
+                f"what this output declares of the group {group} grants it "
+                f"{_V3_GRANT_WORDS[met]}"
+                if met else
+                f"this output declares no entry of the group {group} it meets"
+            )
+            + f": another user of the group, granted less or with no grant "
+            f"the tree can carry, shares the declaration; declare a group "
+            f"of its own on {target} with what it may read",
+        )
+    # A user whose grant is not stated meets nothing the output
+    # declares: no entry is declared at a level such a user meets
+    # (:func:`v3_groups_declared`).
+    if grant or as_the_source:
+        return None
+    return review_line(
+        f"snmpv3 user {user.name}",
+        f"it is written into the group {group}, which this output does "
+        f"not declare: the source states no grant of its group that "
+        f"the tree can carry (a group it does not declare, one whose "
+        f"entry at the user's level names no read view, a role); "
+        f"declare the group on {target} with what the user may read",
+    )
+
+
 def v3_groups_of(raw: str) -> V3Groups:
     """The SNMPv3 groups and MIB views *raw* states, in the grammar
     IOS-XE, EOS and OS10 share (:class:`V3Groups`)."""
@@ -3326,7 +3636,8 @@ def v3_groups_of(raw: str) -> V3Groups:
     for m in ticked(_V3_VIEW_RE.finditer(raw)):
         groups.view(m.group(1), m.group(2).split())
     for m in ticked(_V3_GROUP_RE.finditer(raw)):
-        groups.group(m.group(1), m.group(2).split())
+        level = m.group(2).lower()
+        groups.group(m.group(1), m.group(3).split(), entry=level, level=level)
     return groups
 
 

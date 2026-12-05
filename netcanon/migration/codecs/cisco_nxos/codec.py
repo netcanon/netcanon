@@ -573,6 +573,19 @@ class CiscoNXOSCodec(CodecBase):
                 severity="warn",
             ),
             LossyPath(
+                path="/snmp/v3-user/group",
+                reason=(
+                    "An NX-OS SNMPv3 user's group is a role: a user whose "
+                    "source group reads and writes every object is "
+                    "written in `network-admin`, one whose group reads it "
+                    "in `network-operator`, so the source's group name is "
+                    "not kept.  A user whose group's grant the tree does "
+                    "not hold is written in its own group under a comment "
+                    "line with `review:`."
+                ),
+                severity="warn",
+            ),
+            LossyPath(
                 path="/snmp/v3-user/engine-id",
                 reason=(
                     "NX-OS emits engineID in colon-decimal "

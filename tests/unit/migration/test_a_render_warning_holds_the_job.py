@@ -273,7 +273,7 @@ def _credential_cases() -> list[tuple[str, str, CanonicalIntent]]:
         cases.append((token, source, CanonicalIntent(
             hostname="s1", source_vendor=source,
             snmp=CanonicalSNMP(v3_users=[CanonicalSNMPv3User(
-                name=token, group="grpz", auth_protocol=auth,
+                name=token, group="grpz", group_access="read", auth_protocol=auth,
                 auth_passphrase=akey, auth_kind=akind,
                 priv_protocol=priv, priv_passphrase=pkey,
             )]),

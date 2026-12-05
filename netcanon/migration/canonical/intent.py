@@ -642,10 +642,27 @@ class CanonicalSNMPv3User(BaseModel):
             vendors derive the engineID from the device; operators
             override only in specialised environments.  Empty =
             vendor-default engineID.
+        group_access: What the user's group grants it, where the
+            source states that in a form every target that declares
+            a group can write: ``"read"`` (the group reads every
+            object) or ``"read-write"`` (it reads and writes every
+            object).  ``""`` where the source does not say: a group
+            the config does not declare, one whose entry at the
+            strongest level the user's keys give names no read view
+            (the platform's default view) or is not there, a role the
+            parser does not know, a platform with no groups.
+            A user whose group restricts it to some objects is not in
+            the tree at all (``V3Groups`` in
+            ``netcanon/migration/codecs/_helpers.py``).  A target that
+            declares groups writes, for a stated access, the group and
+            a view of every object at the user's own level; for
+            ``""`` it writes the user under a review line that holds
+            the job, the group being one the output does not declare.
     """
 
     name: str
     group: str = ""
+    group_access: str = ""                          # "" | "read" | "read-write"
     auth_protocol: str = ""                         # "" | "md5" | "sha" | ...
     auth_passphrase: str = ""                       # opaque hash, never plaintext
     auth_kind: str = ""                             # "" = infer from source codec

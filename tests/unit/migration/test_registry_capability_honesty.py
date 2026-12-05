@@ -268,7 +268,7 @@ def _maximal_intent() -> CanonicalIntent:
                     address="10.0.0.12", v3_user="u", security_level="priv"),
             ],
             v3_users=[CanonicalSNMPv3User(
-                name="u", group="g", auth_protocol="sha",
+                name="u", group="g", group_access="read", auth_protocol="sha",
                 auth_passphrase="$9$a", priv_protocol="aes",
                 priv_passphrase="$9$p", engine_id="80000009ff")]),
         lags=[CanonicalLAG(

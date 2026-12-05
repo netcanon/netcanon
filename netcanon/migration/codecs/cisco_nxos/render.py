@@ -65,6 +65,7 @@ from .._helpers import (
     switchport_trunk_allowed_value,
     switchport_trunk_native_value,
     two_tags_left_out,
+    v3_group_not_declared,
     v3_trap_host_words,
     v3_trap_user_not_written,
     vni_vlan_not_stated,
@@ -557,9 +558,38 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
         # One keyword covers the whole line, so it must describe the least
         # portable key the user carries.
         localised = user_usm_kind(user, source_vendor) != PLAINTEXT
+        # The group is a role.  Where the tree states what the source's
+        # group grants, the user is written in the role built in for
+        # that; where it does not, a group named as a built-in role
+        # would give the user the role's access, which nothing says the
+        # source's group gave, and another is a role this output does
+        # not declare.  A user with no group is written with no role, as
+        # the source wrote it: from NX-OS that is what the source had,
+        # and from another platform the user has the role NX-OS gives a
+        # user of none, which nothing says the source gave, and a line
+        # says so.
+        role = _V3_ACCESS_ROLE.get(user.group_access, user.group)
+        if not user.group_access and user.group in _V3_ACCESS_ROLE.values():
+            lines.append("! " + review_line(
+                f"snmpv3 user {user.name}",
+                f"its group is named {user.group}, a role NX-OS has built "
+                f"in, and the source states no grant of the group that the "
+                f"tree can carry: written in it, the user would have the "
+                f"role's access; re-create this user in a role on the target",
+            ))
+            continue
+        if user.group and not user.group_access:
+            lines.append("! " + v3_group_not_declared(user, user.group, "Cisco NX-OS"))
+        elif not user.group and source_vendor != "cisco_nxos":
+            lines.append("! " + review_line(
+                f"snmpv3 user {user.name}",
+                "the source states no group for it, and this output writes "
+                "it in no role, so it has the role NX-OS gives such a user; "
+                "put it in a role on NX-OS with what the user may read",
+            ))
         line = f"snmp-server user {user.name}"
-        if user.group:
-            line += f" {user.group}"
+        if role:
+            line += f" {role}"
         if user.auth_protocol:
             auth = _SNMPV3_AUTH[user.auth_protocol.lower()]
             line += f" auth {auth} {user.auth_passphrase}"
@@ -590,6 +620,13 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
         users_written.add(user.name)
     lines[hosts_at:hosts_at] = _trap_host_lines(snmp, users_written)
     return lines
+
+
+#: The role NX-OS has built in for what an SNMPv3 user's group grants
+#: (``group_access``): the group of an ``snmp-server user`` line is a
+#: role, ``network-admin`` reads and writes the whole device, and
+#: ``network-operator`` reads it (the parser's ``_V3_ROLE_ACCESS``).
+_V3_ACCESS_ROLE = {"read-write": "network-admin", "read": "network-operator"}
 
 
 def _trap_host_lines(snmp, users_written: set[str]) -> list[str]:

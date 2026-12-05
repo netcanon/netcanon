@@ -591,7 +591,13 @@ def _without_what_rows_name(text: str, also: tuple[int, ...] = ()) -> None:
     parses to, its rows apart.  ``group_content`` is apart too: it is
     the body of each applied group as it was written, which a job onto
     Junos writes back (see ``test_onto_junos_a_groups_body_is_written_as_it_was``);
-    and ``apply_groups``, which names those bodies."""
+    and ``apply_groups``, which names those bodies.
+    And so is what an SNMPv3 user's group grants it (``group_access``):
+    a ``vacm access`` entry and the ``snmp view`` it names are rows,
+    since the tree holds neither the view's name nor an entry of a
+    level no user meets, and the grant of the entry a user meets is
+    read from the same lines.  Taken out, they leave the group granting
+    nothing the tree can say."""
     set_text = _set_form(text)
     _rows, _nowhere, named = _by_hand(set_text)
     left = "\n".join(
@@ -604,6 +610,8 @@ def _without_what_rows_name(text: str, also: tuple[int, ...] = ()) -> None:
         tree.pop("dropped_tier3_sections")
         tree.pop("group_content")
         tree.pop("apply_groups")
+        for user in (tree["snmp"] or {}).get("v3_users", []):
+            user.pop("group_access")
         return tree
 
     assert tree_of(left) == tree_of(set_text)

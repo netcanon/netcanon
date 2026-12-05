@@ -78,6 +78,9 @@ _EXPECTED: dict[str, dict[str, str]] = {
         # aruba_aoss has four SNMPv3 groups and no way to add one: a
         # user from another platform is written in no group, said.
         "aruba_aoss": "lossy",
+        # cisco_nxos: a group is a role, so a user is written in the role
+        # its group's grant names and the source's group name is not kept.
+        "cisco_nxos": "lossy",
     },
 }
 

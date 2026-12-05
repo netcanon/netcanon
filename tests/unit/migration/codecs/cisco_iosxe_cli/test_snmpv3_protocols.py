@@ -95,7 +95,7 @@ def _job(auth: str, priv: str) -> Any:
     passphrases (which IOS-XE takes from any source, and derives from)."""
     tree = CanonicalIntent(hostname="r1", snmp=CanonicalSNMP(v3_users=[
         CanonicalSNMPv3User(
-            name="fakeUser", group="fakeGroup",
+            name="fakeUser", group="fakeGroup", group_access="read",
             auth_protocol=auth, auth_passphrase="fakeAuthPass", auth_kind="plaintext",
             priv_protocol=priv,
             priv_passphrase="fakePrivPass" if priv else "",

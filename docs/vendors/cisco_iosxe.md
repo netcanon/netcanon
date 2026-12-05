@@ -144,6 +144,17 @@ translatable with caveats:
   such a user was written onto every target that writes one, in jobs
   that said `completed`.  A user whose group names no view, or whose
   group the config does not state, is kept.
+  What a kept user's group grants it -- read access to every object,
+  or read and write access to it, from the entry of the group the user
+  meets -- is held, and an output declares the group with it
+  (`snmp-server view all-objects iso included`, `snmp-server group <g>
+  v3 <level> read all-objects`, with `write all-objects` where it
+  writes).  A user whose group's grant the tree does not hold (a group
+  the config does not declare, an entry at the user's level that names
+  no read view) is written into its group under a `review:` line, and
+  the job is `partial`, between two configs of this platform as well.
+  Up to 0.8.1 every kept user was written into a group the output did
+  not declare.
   A v3 user's protocols are written as the `snmp-server user`
   syntax line names them: `auth` md5, sha (SHA-1) or, from
   17.10.1a, `sha-2 256|384|512`; `priv` des, 3des or `aes

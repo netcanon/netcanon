@@ -493,6 +493,16 @@ class FortiGateCLICodec(CodecBase):
                 severity="warn",
             ),
             LossyPath(
+                path="/snmp/v3-user/group-access",
+                reason=(
+                    "FortiOS writes an SNMPv3 user with no group, so what "
+                    "the source's group grants it (to read every object, "
+                    "or to read and write it) is not written; the user "
+                    "has what FortiOS gives one."
+                ),
+                severity="warn",
+            ),
+            LossyPath(
                 path="/snmp/v3-user/group",
                 reason=(
                     "FortiOS `config system snmp user` carries no VACM group "

@@ -70,6 +70,17 @@ corpus yet — operator captures from EOS 4.27+ are welcome (see
   such a user was written onto every target that writes one, in jobs
   that said `completed`.  A user whose group names no view, or whose
   group the config does not state, is kept.
+  What a kept user's group grants it -- read access to every object,
+  or read and write access to it, from the entry of the group the user
+  meets -- is held, and an output declares the group with it
+  (`snmp-server view all-objects iso included`, `snmp-server group <g>
+  v3 <level> read all-objects`, with `write all-objects` where it
+  writes).  A user whose group's grant the tree does not hold (a group
+  the config does not declare, an entry at the user's level that names
+  no read view) is written into its group under a `review:` line, and
+  the job is `partial`, between two configs of this platform as well.
+  Up to 0.8.1 every kept user was written into a group the output did
+  not declare.
   MD5 and SHA-1 give a key shorter than AES-192 or AES-256 takes,
   and SHA-224 one shorter than AES-256's.  EOS extends it with the AES draft's method -- an inference from
   Arista's AVD, whose `snmp_hash` filter makes the localised keys an

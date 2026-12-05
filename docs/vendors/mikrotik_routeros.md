@@ -137,7 +137,10 @@ export's hostname and users were in no output.
   with no level (so `security=none`, the default) under a `review:`
   line that says so, which the job's warnings say too, and the job is
   `partial` (up to 0.8.1 the line was in the output alone, in a job
-  that said `completed`).
+  that said `completed`).  A v3 user is a `/snmp community` entry with
+  no group, so what the source's group grants it (read access to every
+  object, or read and write access to it) is not written; the entry
+  has RouterOS's own read and write access.
   A v3 user's protocols are written as the router names them —
   `MD5`, `SHA1`, `SHA256`, `SHA384`, `SHA512`; `DES`, `AES`
   (AES-128), `AES256` — and the `aes-…-cfb` names an earlier release

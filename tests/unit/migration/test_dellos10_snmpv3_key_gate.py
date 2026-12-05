@@ -56,7 +56,7 @@ def _render(source_vendor: str, auth=_KEY, priv=_PRIV, **kinds) -> str:
         snmp=CanonicalSNMP(
             communities=[CanonicalSNMPCommunity(community="public")],
             v3_users=[CanonicalSNMPv3User(
-                name="monitor", group="netadmin", auth_protocol="sha",
+                name="monitor", group="netadmin", group_access="read", auth_protocol="sha",
                 auth_passphrase=auth, priv_protocol="aes128",
                 priv_passphrase=priv, **kinds,
             )],
@@ -141,7 +141,7 @@ def test_a_user_with_no_auth_is_not_gated() -> None:
         hostname="leaf1",
         source_vendor="cisco_nxos",
         snmp=CanonicalSNMP(v3_users=[CanonicalSNMPv3User(
-            name="reader", group="netadmin",
+            name="reader", group="netadmin", group_access="read",
         )]),
     )
     out = DellOS10Codec().render(intent)

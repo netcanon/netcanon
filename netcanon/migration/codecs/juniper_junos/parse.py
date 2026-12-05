@@ -193,6 +193,7 @@ from .port_names import (
     takes_vlan_tagging,
 )
 from .snmp_notify import LABELS as _NOTIFY_LABELS
+from .snmp_notify import LEVELS as _V3_ACCESS_LEVELS
 from .snmp_notify import V3Notifications, statement_key
 
 logger = logging.getLogger(__name__)
@@ -5489,17 +5490,25 @@ def _v3_group_access(groups: V3Groups, rest: list[str]) -> None:
         return
     if not _V3_ACCESS_MODELS[tail[1]]:
         return
+    model = tail[1]
     tail = tail[2:]
     if not tail:
         return
     if tail[0] != "security-level" or len(tail) < 2:
         groups.other(group)
         return
+    level = tail[1]
     tail = tail[2:]
     if not tail:
         return
     if len(tail) == 2 and tail[0] in _V3_VIEW_KINDS:
-        groups.group(group, [_V3_VIEW_KINDS[tail[0]], tail[1]])
+        # Each model and level is an entry of its own; a level Junos
+        # does not have is kept as written, and given to no user.
+        groups.group(
+            group, [_V3_VIEW_KINDS[tail[0]], tail[1]],
+            entry=f"{model} {level}", level=_V3_ACCESS_LEVELS.get(level, level),
+            own_model=model == "usm",
+        )
     else:
         groups.other(group)
 

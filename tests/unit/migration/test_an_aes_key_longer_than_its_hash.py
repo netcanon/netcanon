@@ -200,7 +200,7 @@ def _job(source: str, auth: str, target: str) -> Any:
     codec, vendor, priv = SOURCES[source]
     tree = CanonicalIntent(hostname="r1", source_vendor=vendor, snmp=CanonicalSNMP(v3_users=[
         CanonicalSNMPv3User(
-            name="fakeUser", group="fakeGroup",
+            name="fakeUser", group="fakeGroup", group_access="read",
             auth_protocol=auth, auth_passphrase=AUTH_KEY, auth_kind="plaintext",
             priv_protocol=priv, priv_passphrase=PRIV_KEY, priv_kind="plaintext",
         ),
