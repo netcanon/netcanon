@@ -2242,7 +2242,7 @@ One section per non-OK real-capture cell (1155 total).  Sections are ordered by 
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "Async1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchport_m... | [{"name": "Ethernet0", "default_name": "", "description": "description-goes-here", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1500, "ip_mtu": null, "ipv4_addresses": [{"ip"... | count drift: 24 → 6 (interfaces) |
+| interfaces | DRIFT | [{"name": "Async1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchport_m... | [{"name": "Ethernet0", "default_name": "", "description": "description-goes-here", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1500, "ip_mtu": null, "ipv4_addresses": [{"ip"... | count drift: 23 → 6 (interfaces) |
 | lags | DRIFT | [{"name": "Port-channel1", "members": ["Ethernet0"], "mode": "active"}] | [{"name": "Port-Channel1", "members": ["Ethernet0"], "mode": "active"}] | {"lags[0] {'name': 'Port-channel1'}": {"name": {"source": "Port-channel1", "target": "Port-Channel1"}}} |
 
 ### cisco_iosxe/batfish_cisco_interface.txt → aruba_aoscx  (WARN 18/21)
@@ -2257,7 +2257,7 @@ One section per non-OK real-capture cell (1155 total).  Sections are ordered by 
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "Async1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchport_m... | [{"name": "Ethernet0", "default_name": "", "description": "description-goes-here", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip"... | count drift: 24 → 2 (interfaces) |
+| interfaces | DRIFT | [{"name": "Async1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchport_m... | [{"name": "Ethernet0", "default_name": "", "description": "description-goes-here", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip"... | count drift: 23 → 2 (interfaces) |
 | lags | DRIFT | [{"name": "Port-channel1", "members": ["Ethernet0"], "mode": "active"}] | [{"name": "trk1", "members": ["Ethernet0"], "mode": "active"}] | {"lags[0] {'name': 'Port-channel1'}": {"name": {"source": "Port-channel1", "target": "trk1"}}} |
 
 ### cisco_iosxe/batfish_cisco_interface.txt → cisco_iosxe  (WARN 20/21)
@@ -2295,14 +2295,14 @@ One section per non-OK real-capture cell (1155 total).  Sections are ordered by 
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "Async1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchport_m... | [{"name": "Async1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "swi... | count drift: 24 → 26 (interfaces) |
+| interfaces | DRIFT | [{"name": "Async1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchport_m... | [{"name": "Async1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "swi... | count drift: 23 → 25 (interfaces) |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": ["Ethernet0"], "untagged_ports": [], "ipv4_addresses": []}, {"id": 1005, "name": "", "description": "", "tagged_ports": ["Ethernet0"], "unt... | [] | all 9 vlans dropped |
 
 ### cisco_iosxe/batfish_cisco_interface.txt → juniper_junos  (WARN 18/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "Async1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchport_m... | [{"name": "Ethernet0", "default_name": "", "description": "description-goes-here", "enabled": true, "interface_type": "", "mtu": 1500, "ip_mtu": null, "ipv4_addresses": [{"ip": "13.9.2.2", "prefix_... | count drift: 24 → 2 (interfaces) |
+| interfaces | DRIFT | [{"name": "Async1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchport_m... | [{"name": "Ethernet0", "default_name": "", "description": "description-goes-here", "enabled": true, "interface_type": "", "mtu": 1500, "ip_mtu": null, "ipv4_addresses": [{"ip": "13.9.2.2", "prefix_... | count drift: 23 → 2 (interfaces) |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": ["Ethernet0"], "untagged_ports": [], "ipv4_addresses": []}, {"id": 1005, "name": "", "description": "", "tagged_ports": ["Ethernet0"], "unt... | [{"id": 1, "name": "VLAN-1", "description": "", "tagged_ports": ["Ethernet0"], "untagged_ports": [], "ipv4_addresses": []}, {"id": 1005, "name": "VLAN-1005", "description": "", "tagged_ports": ["Et... | {"vlans[0] {'id': 1, 'name': ''}": {"name": {"source": "", "target": "VLAN-1"}}, "vlans[1] {'id': 1005, 'name': ''}": {"name": {"source": "", "target": "VLAN-1005"}}, "vlans[2] {'id': 1006, 'name':... |
 | lags | DRIFT | [{"name": "Port-channel1", "members": ["Ethernet0"], "mode": "active"}] | [{"name": "ae1", "members": ["Ethernet0"], "mode": "active"}] | {"lags[0] {'name': 'Port-channel1'}": {"name": {"source": "Port-channel1", "target": "ae1"}}} |
 
@@ -2310,21 +2310,21 @@ One section per non-OK real-capture cell (1155 total).  Sections are ordered by 
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "Async1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchport_m... | [{"name": "Async1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchport_mode": null, "... | count drift: 24 → 27 (interfaces) |
+| interfaces | DRIFT | [{"name": "Async1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchport_m... | [{"name": "Async1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchport_mode": null, "... | count drift: 23 → 26 (interfaces) |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": ["Ethernet0"], "untagged_ports": [], "ipv4_addresses": []}, {"id": 1005, "name": "", "description": "", "tagged_ports": ["Ethernet0"], "unt... | [{"id": 1, "name": "vlan1", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 1005, "name": "vlan1005", "description": "", "tagged_ports": [], "untagged_por... | {"vlans[0] {'id': 1, 'name': ''}": {"name": {"source": "", "target": "vlan1"}, "tagged_ports": {"source": ["Ethernet0"], "target": []}}, "vlans[1] {'id': 1005, 'name': ''}": {"name": {"source": "",... |
 
 ### cisco_iosxe/batfish_cisco_interface.txt → opnsense  (WARN 19/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "Async1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchport_m... | [{"name": "Async1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchport_mode": null, "... | count drift: 24 → 25 (interfaces) |
+| interfaces | DRIFT | [{"name": "Async1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchport_m... | [{"name": "Async1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchport_mode": null, "... | count drift: 23 → 24 (interfaces) |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": ["Ethernet0"], "untagged_ports": [], "ipv4_addresses": []}, {"id": 1005, "name": "", "description": "", "tagged_ports": ["Ethernet0"], "unt... | [] | all 9 vlans dropped |
 
 ### cisco_iosxe/batfish_cisco_interface.txt → vyos  (WARN 18/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "Async1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchport_m... | [{"name": "Async1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchport_mode": null, "... | count drift: 24 → 25 (interfaces) |
+| interfaces | DRIFT | [{"name": "Async1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchport_m... | [{"name": "Async1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchport_mode": null, "... | count drift: 23 → 24 (interfaces) |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": ["Ethernet0"], "untagged_ports": [], "ipv4_addresses": []}, {"id": 1005, "name": "", "description": "", "tagged_ports": ["Ethernet0"], "unt... | [] | all 9 vlans dropped |
 | lags | DRIFT | [{"name": "Port-channel1", "members": ["Ethernet0"], "mode": "active"}] | [] | all 1 lags dropped |
 
