@@ -663,6 +663,9 @@ def test_render_l2_and_lag_grammar(codec: ArubaAOSCXCodec) -> None:
     "/snmp/contact",
     "/snmp/v3-user",
     "/snmp/v3-user/auth-protocol",
+    "/snmp/trap-host",
+    "/snmp/trap-host/community",
+    "/snmp/trap-host/trap-only-community",
     "/interfaces/interface/ipv4/address/virtual-gateway-address",
     "/anycast-gateway-mac",
     "/vxlan-vnis/vni",
@@ -692,6 +695,9 @@ def test_matrix_supported(codec: ArubaAOSCXCodec, path: str) -> None:
     "/snmp/v3-user/priv-protocol",
     "/snmp/v3-user/priv-passphrase",
     "/snmp/v3-user/group",
+    # A v3 host line states no level: written only beside a user written
+    # at the host's level (codecs/aruba_aoscx/test_trap_hosts.py).
+    "/snmp/trap-host/v3-user",
     "/vxlan-vnis/source-interface",
     # Fable review MTX-2: the VTEP render emits no UDP-port override, so a
     # non-default VXLAN UDP port drops on render (re-parses as 4789). Was
@@ -718,7 +724,6 @@ def test_snmpv3_protocol_reasons_say_what_is_written(
 
 
 @pytest.mark.parametrize("path", [
-    "/snmp/trap-host",
     "/vxlan-vnis/l2vni-route-target",
     "/routing-instances/instance/l3-vni",
     "/routing-protocols/bgp",

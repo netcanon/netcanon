@@ -46,6 +46,7 @@ HOSTS = ("192.0.2.20", "192.0.2.21")
 #: The comment marker of each target that writes a review line for a host.
 COMMENT = {
     "arista_eos": "!",
+    "aruba_aoscx": "!",
     "cisco_iosxe_cli": "!",
     "cisco_nxos": "!",
     "dell_os10": "!",
@@ -64,7 +65,7 @@ COMMENT = {
 #: the loss, or writes no trap host at all).
 WITH_NO_COMMUNITY = {
     "arista_eos": "review",
-    "aruba_aoscx": "none",
+    "aruba_aoscx": "review",
     "aruba_aoss": "review",
     "cisco_iosxe": "none",
     "cisco_iosxe_cli": "review",

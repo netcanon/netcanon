@@ -465,13 +465,15 @@ per_field_expectation:
   "snmp.trap_hosts":
     disposition: good
     note: >
-      Zero drift on 4 of 4 populated cells — but stated precisely, because
-      this one is an unexercised cell rather than a demonstrated success.
-      aruba_aoscx declares `/snmp/trap-host` UNSUPPORTED, so the source never
-      emits a trap destination and the field is empty on both sides of every
-      cell; vyos declares it supported (a `trap-target` per host).  There is
-      no round-trip here to point at.  Trap destinations must be re-entered
-      on the target.
+      Empty on both sides of every committed cell: no committed AOS-CX
+      input states a trap host, so this `good` records that nothing was
+      lost, not that a host was seen to migrate.  Up to 0.8.1 the
+      aruba_aoscx parser gave every `snmp-server host` line a row; it
+      now reads a host sent v1 / v2c traps with its community, and one
+      sent SNMPv3 notifications as a user at the level of the user's
+      keys (HPE, AOS-CX SNMP/MIB Guide, `snmp-server host`); a line that
+      names a port or a VRF is still a row, as the tree holds neither.
+      VyOS writes each host a `trap-target`.
     references: [aoscx-vyos-surface]
 
   "snmp.v3_users":

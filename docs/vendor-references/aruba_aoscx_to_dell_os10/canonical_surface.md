@@ -1,5 +1,8 @@
 # AOS-CX → Dell OS10: measured canonical surface
 
+<!-- aoscx-trap-hosts -->
+> **Update 2026-12-05 — AOS-CX reads and writes its trap hosts.**  This page was measured when aruba_aoscx declared `/snmp/trap-host` unsupported: its parser gave every `snmp-server host` line a row, and its renderer wrote no host line.  It now reads a host sent v1 / v2c traps with the community its line names, and one sent SNMPv3 notifications as a user at the level of the user's keys (HPE, AOS-CX SNMP/MIB Guide); a line that names a port or a VRF is still a row, as the tree holds neither.  No committed AOS-CX input states a trap host, so no cell of this page moves.  What the page says below of trap hosts describes the codec before that change.
+
 <!-- os10-management-plane -->
 > **Update 2026-11-12 — OS10 reads and writes its management plane.**  This page was measured when the dell_os10 parser read no `ip domain-name`, `ip name-server`, `ntp server` or `logging server` line and its renderer wrote none.  It now reads each in its bare form and writes it (an NTP or syslog server as a host name or an address, at most three name servers, a value the form does not take left out under a `! review:` line), and the four keys are measured again: `domain` unsupported (none of the 7 cells states one); `dns_servers` unsupported (none of the 7 cells states one); `ntp_servers` unsupported (none of the 7 cells states one); `syslog_servers` unsupported (none of the 7 cells states one).  The sections below for these keys keep the measurement of their date; `tests/fixtures/cross_vendor_expectations/aruba_aoscx__dell_os10.yaml` holds the current one.
 

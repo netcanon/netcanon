@@ -465,17 +465,12 @@ per_field_expectation:
   "snmp.trap_hosts":
     disposition: unsupported
     reason: >
-      Symmetric gap — the one SNMP sub-field that is blocked on BOTH sides
-      rather than just missing on the source.  cisco_iosxe declares
-      `/snmp/trap-host` unsupported, and so does aruba_aoscx: its
-      `snmp-server host ... trap version ... community ...` receiver grammar
-      is not wired, while v2c community, system-location, system-contact and
-      v3 USM users are.  Empty on both sides of the one cell.  This is the
-      operational difference that makes the `unsupported` label worth using:
-      unlike community/location/contact above, typing trap receivers into the
-      AOS-CX config will not survive a pass through this codec, so keep them
-      in your provisioning source of truth rather than relying on the
-      migrated config.
+      cisco_iosxe declares `/snmp/trap-host` unsupported, and the one
+      cell holds no trap host on either side: none reaches the target
+      from this source.  aruba_aoscx reads and writes trap hosts
+      (`snmp-server host <address> trap version ...`); up to 0.8.1 it
+      declared them unsupported as well.  Keep the trap receivers of a
+      NETCONF source in your provisioning source of truth.
     references: [iosxe-aoscx-surface]
 
   "snmp.v3_users":

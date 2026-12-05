@@ -414,12 +414,16 @@ per_field_expectation:
   "snmp.trap_hosts":
     disposition: good
     note: >
-      No trap-host drift on any of the 4 cells that populate SNMP.  Stated
-      precisely, because the field deserves it: no committed AOS-CX cell
-      actually carries a trap host, and aruba_aoscx declares `/snmp/trap-host`
-      unsupported as a source.  So this `good` records the ABSENCE of drift in
-      a populated SNMP block, not an observed trap-host migration.  Re-author
-      `/snmp trap-target` on the target and verify it independently.
+      Empty on both sides of every committed cell: no committed AOS-CX
+      input states a trap host, so this `good` records that nothing was
+      lost, not that a host was seen to migrate.  Up to 0.8.1 the
+      aruba_aoscx parser gave every `snmp-server host` line a row; it
+      now reads a host sent v1 / v2c traps with its community, and one
+      sent SNMPv3 notifications as a user at the level of the user's
+      keys (HPE, AOS-CX SNMP/MIB Guide, `snmp-server host`); a line that
+      names a port or a VRF is still a row, as the tree holds neither.
+      RouterOS sends every trap target one community and one version,
+      and says each host it cannot write.
     references: [aoscx-routeros-surface]
 
   "snmp.v3_users":

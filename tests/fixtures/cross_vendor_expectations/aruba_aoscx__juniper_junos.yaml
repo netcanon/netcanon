@@ -408,13 +408,17 @@ per_field_expectation:
   "snmp.trap_hosts":
     disposition: good
     note: >
-      Preserved on all 4 cells that carry an SNMP record — but on EMPTY data:
-      no committed cell carries a trap host at all, and aruba_aoscx declares
-      `/snmp/trap-host` UNSUPPORTED as a source.  So this `good` rests on the
-      absence of data rather than a demonstrated round-trip, and a real
-      AOS-CX config with trap receivers would not emit them.  Re-author trap
-      destinations on the target and verify; do not read this disposition as
-      a guarantee.
+      Empty on both sides of every committed cell: no committed AOS-CX
+      input states a trap host, so this `good` records that nothing was
+      lost, not that a host was seen to migrate.  Up to 0.8.1 the
+      aruba_aoscx parser gave every `snmp-server host` line a row; it
+      now reads a host sent v1 / v2c traps with its community, and one
+      sent SNMPv3 notifications as a user at the level of the user's
+      keys (HPE, AOS-CX SNMP/MIB Guide, `snmp-server host`); a line that
+      names a port or a VRF is still a row, as the tree holds neither.
+      Junos writes a v1 / v2c host as a target of a trap group named for
+      its community, and a v3 host as the statements it sends one
+      through.
     references: [aoscx-junos-surface]
 
   "snmp.v3_users":

@@ -442,16 +442,18 @@ per_field_expectation:
   "snmp.trap_hosts":
     disposition: good
     note: >
-      The audit measures this preserved on 4 of 4 cells that populate SNMP, so
-      it is recorded `good` — but say plainly what that measurement is: an
-      EMPTY trap-host list arriving empty.  No committed AOS-CX cell configures
-      a trap host, so nothing was ever at risk.
-      Do NOT read this as "traps migrate".  The `snmp` object as a whole is
-      dropped by the render (see `snmp.communities`), aruba_aoscx declares
-      `/snmp/trap-host` unsupported on the SOURCE side, and cisco_iosxe
-      declares it unsupported on the target side.  A populated trap-host list
-      would not survive.  This `good` is a true statement about this corpus and
-      a misleading one about this pair.
+      Empty on both sides of every committed cell: no committed AOS-CX
+      input states a trap host, so this `good` records that nothing was
+      lost, not that a host was seen to migrate.  Up to 0.8.1 the
+      aruba_aoscx parser gave every `snmp-server host` line a row; it
+      now reads a host sent v1 / v2c traps with its community, and one
+      sent SNMPv3 notifications as a user at the level of the user's
+      keys (HPE, AOS-CX SNMP/MIB Guide, `snmp-server host`); a line that
+      names a port or a VRF is still a row, as the tree holds neither.
+      But cisco_iosxe declares `/snmp/trap-host` unsupported on the
+      target side, and the render drops the `snmp` object as a whole
+      (see `snmp.communities`): a populated list would not survive this
+      pair.
     references: [aoscx-iosxe-surface]
 
   "snmp.v3_users":

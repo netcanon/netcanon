@@ -405,17 +405,17 @@ per_field_expectation:
     references: [aoss-aoscx-surface]
 
   "snmp.trap_hosts":
-    disposition: unsupported
-    reason: >
-      A total drop on both cells that populate it (1 and 2 receivers): the
-      re-parsed render carries zero trap hosts.  aruba_aoscx declares
-      `/snmp/trap-host` UNSUPPORTED at the exact path — the
-      `snmp-server host ... trap version ... community ...` grammar is
-      deferred — while community, system-location, system-contact and v3 USM
-      users are supported.  The receivers vanish rather than degrade, so
-      `unsupported` rather than `lossy` (#436).  A migrated switch will
-      answer polls but send no traps: re-author trap receivers on the target
-      before you rely on alerting.
+    disposition: good
+    note: >
+      Preserved on both cells that populate it (1 and 2 receivers).
+      aruba_aoscx writes a host sent v1 / v2c traps `snmp-server host
+      <address> trap version v2c community <community>`, with the
+      community its source sends it, and reads it back with it (HPE,
+      AOS-CX SNMP/MIB Guide, `snmp-server host`); the tree holds no
+      host's port, VRF, version or kind, and the output writes v2c traps
+      to the default port in the default VRF.  Up to 0.8.1 aruba_aoscx
+      declared `/snmp/trap-host` unsupported and wrote no host line, so
+      every host was dropped.
     references: [aoss-aoscx-surface]
 
   "snmp.v3_users":

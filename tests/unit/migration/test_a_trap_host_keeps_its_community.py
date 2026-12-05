@@ -2,7 +2,7 @@
 
 A host line names the community the host's traps are sent with: the
 community word of a Cisco-style ``snmp-server host`` line, ``community``
-on an AOS-S host line or in a VyOS ``trap-target``, the name of the
+on an AOS-S or AOS-CX host line or in a VyOS ``trap-target``, the name of the
 Junos trap group (Junos sends the group's name as the community), the
 FortiOS community record a host is under, RouterOS ``trap-community``.
 Up to 0.8.1 the tree held a host as an address and nothing else, and
@@ -57,7 +57,7 @@ HOSTS = ("192.0.2.31", "192.0.2.32", "192.0.2.33")
 #: the host (the codec writes no trap host, and declares the loss).
 WRITTEN: dict[str, tuple[str, str, str]] = {
     "arista_eos": (FIRST, SECOND, TRAP_ONLY),
-    "aruba_aoscx": ("none", "none", "none"),
+    "aruba_aoscx": (FIRST, SECOND, TRAP_ONLY),
     "aruba_aoss": (FIRST, SECOND, TRAP_ONLY),
     "cisco_iosxe": ("none", "none", "none"),
     "cisco_iosxe_cli": (FIRST, SECOND, "review"),
@@ -79,6 +79,7 @@ _COLUMN = {FIRST: 0, SECOND: 1, TRAP_ONLY: 2}
 #: The comment marker of each target that writes a comment line.
 COMMENT = {
     "arista_eos": "!",
+    "aruba_aoscx": "!",
     "cisco_iosxe_cli": "!",
     "cisco_nxos": "!",
     "dell_os10": "!",
@@ -165,6 +166,17 @@ def _sent_with(codec: str, out: str, host: str) -> str | None:
     elif codec == "aruba_aoss":
         for line in lines:
             m = re.match(rf'snmp-server host {a} community "([^"]*)"', line)
+            if m:
+                found.append(m.group(1))
+    elif codec == "aruba_aoscx":
+        # ``snmp-server host <address> {trap | inform} version {v1 | v2c}
+        # community <string> [port <n>] [vrf <name>]``.
+        for line in lines:
+            m = re.fullmatch(
+                rf"snmp-server host {a} (?:trap|inform) version v(?:1|2c) "
+                rf"community (\S+)(?: port \d+)?(?: vrf \S+)?",
+                line,
+            )
             if m:
                 found.append(m.group(1))
     elif codec == "juniper_junos":
@@ -345,6 +357,11 @@ _FORTIOS_UNDER_FIRST = (
     ("cisco_nxos", "snmp-server host 192.0.2.32 traps version 2c fakeFirst\n", FIRST),
     ("dell_os10", "snmp-server host 192.0.2.32 traps version 2c fakeFirst\n", FIRST),
     ("aruba_aoss", 'snmp-server host 192.0.2.32 community "fakeFirst"\n', FIRST),
+    ("aruba_aoscx", "snmp-server host 192.0.2.32 trap version v2c community fakeFirst\n", FIRST),
+    ("aruba_aoscx",
+     "snmp-server host 192.0.2.32 inform version v2c community fakeFirst port 1 vrf X\n", FIRST),
+    ("aruba_aoscx", "snmp-server host 192.0.2.32 trap version v3 user fakeFirst\n", "unread"),
+    ("aruba_aoscx", "! snmp-server host 192.0.2.32 -- review: why\n", "review"),
     ("juniper_junos", "set snmp trap-group fakeFirst targets 192.0.2.32\n", FIRST),
     ("vyos", "trap-target 192.0.2.32 {\n    community fakeFirst\n}\n", FIRST),
     ("vyos", "trap-target 192.0.2.32 {\n}\n", ""),
@@ -375,7 +392,8 @@ def test_each_reader_reads_what_it_is_handed(codec: str, text: str, expected: st
 @pytest.mark.parametrize(("codec", "answers", "sends"), [
     ("arista_eos", "snmp-server community fakeTrapOnly ro",
      "snmp-server host 192.0.2.33 version 2c fakeTrapOnly"),
-    ("aruba_aoscx", "snmp-server community fakeTrapOnly", ""),
+    ("aruba_aoscx", "snmp-server community fakeTrapOnly",
+     "snmp-server host 192.0.2.33 trap version v2c community fakeTrapOnly"),
     ("aruba_aoss", 'snmp-server community "fakeTrapOnly" Operator',
      'snmp-server host 192.0.2.33 community "fakeTrapOnly"'),
     ("cisco_iosxe", "<community>fakeTrapOnly</community>", ""),
@@ -456,6 +474,18 @@ SOURCES: dict[str, tuple[str, str, list[tuple[str, str]]]] = {
         'snmp-server host 192.0.2.41 community "fakeFirst"\n'
         'snmp-server host 192.0.2.42 community "fakeSecond" trap-level critical\n'
         'snmp-server host 192.0.2.43 "fakeTrapOnly"\n'
+    ), [("192.0.2.41", FIRST), ("192.0.2.42", SECOND), ("192.0.2.43", TRAP_ONLY)]),
+    # HPE's AOS-CX SNMP/MIB Guide, ``snmp-server host`` (as its text is
+    # indexed): ``{trap | inform} version {v1 | v2c} [community <s>]
+    # [port <n>] [vrf <name>]``.  A host line with a port or a VRF is not
+    # read (a row): the tree holds neither.
+    "AOS-CX": ("aruba_aoscx", (
+        "hostname r1\n"
+        "snmp-server community fakeFirst\n"
+        "snmp-server community fakeSecond\n"
+        "snmp-server host 192.0.2.41 trap version v2c community fakeFirst\n"
+        "snmp-server host 192.0.2.42 inform version v2c community fakeSecond\n"
+        "snmp-server host 192.0.2.43 trap version v1 community fakeTrapOnly\n"
     ), [("192.0.2.41", FIRST), ("192.0.2.42", SECOND), ("192.0.2.43", TRAP_ONLY)]),
     "Junos": ("juniper_junos", (
         "set system host-name r1\n"

@@ -615,8 +615,8 @@ def test_the_check_fails_for_a_reader_of_the_first_community_alone(
     in no output and no row, and the check sees it."""
     whole = cx_parse._parse_snmp
 
-    def first_alone(raw: str) -> tuple[object, list[str]]:
-        snmp, rows = whole(raw)
+    def first_alone(raw: str, trap_hosts: object = None) -> tuple[object, list[str]]:
+        snmp, rows = whole(raw, trap_hosts)
         if snmp is not None:
             snmp = snmp.model_copy(update={"communities": snmp.communities[:1]})
         return snmp, rows

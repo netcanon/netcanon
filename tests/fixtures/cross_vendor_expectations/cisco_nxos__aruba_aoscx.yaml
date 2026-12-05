@@ -401,21 +401,18 @@ per_field_expectation:
     references: [nxos-aoscx-surface]
 
   "snmp.trap_hosts":
-    disposition: unsupported
-    reason: >
-      Drifts on exactly the 2 cells that actually carry a trap receiver, and
-      the record vanishes whole: `nautobot_gc_nxos_snmp_spine01` loses
-      `10.1.1.1` and `kitchen_sink` loses `192.0.2.50`, both to `[]`.  On the
-      other 9 populated cells the source declares no trap host, so the field
-      is preserved by having nothing to lose — do not read those 9 as evidence
-      the surface works.  aruba_aoscx declares `/snmp/trap-host` UNSUPPORTED:
-      "the `snmp-server host <ip> trap version ... community ...`
-      trap-receiver grammar is deferred; v2c community + system-location /
-      system-contact + v3 USM users are supported".  Unsupported rather than
-      lossy because the receiver disappears rather than arriving degraded.
-      Re-add every trap destination on the target, and confirm the NMS is
-      actually receiving before the source is decommissioned — a switch that
-      sends no traps looks identical to a healthy one.
+    disposition: good
+    note: >
+      Preserved on the 2 cells that carry a trap receiver (one host
+      each); the other populated cells hold none.  aruba_aoscx writes a
+      host sent v1 / v2c traps `snmp-server host <address> trap version
+      v2c community <community>`, with the community its source sends
+      it, and reads it back with it (HPE, AOS-CX SNMP/MIB Guide,
+      `snmp-server host`); the tree holds no host's port, VRF, version
+      or kind, and the output writes v2c traps to the default port in
+      the default VRF.  Up to 0.8.1 aruba_aoscx declared
+      `/snmp/trap-host` unsupported and wrote no host line, so every
+      host was dropped.
     references: [nxos-aoscx-surface]
 
   "snmp.v3_users":

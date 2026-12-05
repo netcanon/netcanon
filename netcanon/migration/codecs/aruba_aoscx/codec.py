@@ -123,11 +123,6 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
         "No EVPN Type-5 route is written: the codec has no form for one.",
         ("/evpn-type5-routes/route",),
     ),
-    (
-        "No trap host is written (see /snmp/trap-host), so neither is "
-        "one sent SNMPv3 notifications as a user.",
-        ("/snmp/trap-host/v3-user",),
-    ),
 )
 
 
@@ -271,6 +266,12 @@ class ArubaAOSCXCodec(CodecBase):
             "/snmp/location",
             "/snmp/contact",
             "/snmp/v3-user",
+            # `snmp-server host <address> trap version v2c community <c>`
+            # (:mod:`.snmp_trap_hosts`); a community the switch answers
+            # no query with is on the host line alone.
+            "/snmp/trap-host",
+            "/snmp/trap-host/community",
+            "/snmp/trap-host/trap-only-community",
             # ── Phase 3: active-gateway anycast (VSX/EVPN distributed
             # gateway) — `active-gateway ip <vip>` mirrors into
             # virtual_gateway_address + `active-gateway ip mac <mac>`. ──
@@ -510,6 +511,19 @@ class ArubaAOSCXCodec(CodecBase):
                 severity="warn",
             ),
             LossyPath(
+                path="/snmp/trap-host/v3-user",
+                reason=(
+                    "`snmp-server host <address> trap version v3 user <name>` "
+                    "states no level: the switch sends at the level of the "
+                    "user's keys.  A host is written so beside a user the "
+                    "output writes at the host's own level (`priv` with a "
+                    "privacy protocol, `auth` without); each other host is a "
+                    "`!` comment line with `review:` naming the host and the "
+                    "user, and the job is `partial`."
+                ),
+                severity="warn",
+            ),
+            LossyPath(
                 path="/vxlan-vnis/source-interface",
                 reason=(
                     "AOS-CX states the VTEP source as an IPv4 *address* "
@@ -573,20 +587,6 @@ class ArubaAOSCXCodec(CodecBase):
         ],
         unsupported=[
             *CLIENTS_NOT_WRITTEN,
-            UnsupportedPath(
-                path="/snmp/trap-host/community",
-                reason=(
-                    "No trap host is written (see /snmp/trap-host), so neither is "
-                    "the community it is sent."
-                ),
-            ),
-            UnsupportedPath(
-                path="/snmp/trap-host/trap-only-community",
-                reason=(
-                    "No trap host is written (see /snmp/trap-host), so neither is "
-                    "the community it is sent."
-                ),
-            ),
             UnsupportedPath(
                 path="/interfaces/interface/address-beside-sub-interfaces",
                 reason=(
@@ -697,16 +697,6 @@ class ArubaAOSCXCodec(CodecBase):
             UnsupportedPath(
                 path="/radius-servers/server/key",
                 reason="Render emits no AAA radius-server config; the RADIUS shared secret is dropped on migration.",
-            ),
-            # ── SNMP trap hosts (deferred — `snmp-server host` grammar) ──
-            UnsupportedPath(
-                path="/snmp/trap-host",
-                reason=(
-                    "The `snmp-server host <ip> trap version ... community "
-                    "...` trap-receiver grammar is deferred; v2c community "
-                    "+ system-location / system-contact + v3 USM users are "
-                    "supported."
-                ),
             ),
             # ── VRF description + RD / route-target + per-VRF static ──
             UnsupportedPath(

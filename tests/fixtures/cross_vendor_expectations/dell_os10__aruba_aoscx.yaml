@@ -317,14 +317,21 @@ per_field_expectation:
     references: [os10-aoscx-surface]
 
   snmp.trap_hosts:
-    disposition: unsupported
-    reason: >
-      AOS-CX renders no instance of this surface, so the record cannot
-      exist on the target side at all. The `snmp-server host <ip> trap
-      version ... community ...` trap-receiver grammar is deferred;
-      v2c community + system-location / system-contact + v3 USM users
-      are supported. Measured over 1 cell: drifted on 1, preserved on
-      0, both sides empty on 0.
+    disposition: good
+    note: >
+      Preserved on the 3 cells that carry a trap host: one sent v2c
+      traps, and two sent SNMPv3 notifications as a user, each written
+      `snmp-server host <address> trap version v3 user <user>` beside a
+      user whose keys are at the host's level (the line states no level:
+      the switch sends at the level of the user's keys).  aruba_aoscx
+      writes a host sent v1 / v2c traps `snmp-server host <address> trap
+      version v2c community <community>`, with the community its source
+      sends it, and reads it back with it (HPE, AOS-CX SNMP/MIB Guide,
+      `snmp-server host`); the tree holds no host's port, VRF, version
+      or kind, and the output writes v2c traps to the default port in
+      the default VRF.  Up to 0.8.1 aruba_aoscx declared
+      `/snmp/trap-host` unsupported and wrote no host line, so every
+      host was dropped.
     references: [os10-aoscx-surface]
 
   snmp.v3_users:

@@ -373,13 +373,11 @@ per_field_expectation:
   "snmp.trap_hosts":
     disposition: unsupported
     reason: >
-      The one SNMP key both sides fail, which is why it is not
-      `not_applicable` like its siblings.  cisco_iosxr emits no SNMP at all,
-      AND aruba_aoscx declares `/snmp/trap-host` unsupported — the
-      `snmp-server host <ip> trap version ... community ...` receiver grammar
-      is deferred there.  So even re-authoring on the target will not hold trap
-      receivers through this codec.  Trivially empty on all 12 cells; this
-      rests on the two declarations.
+      cisco_iosxr emits no SNMP at all, so no trap host reaches the
+      target: trivially empty on all 12 cells.  aruba_aoscx reads and
+      writes trap hosts (`snmp-server host <address> trap version ...`);
+      up to 0.8.1 it declared them unsupported as well.  Re-author the
+      trap receivers of an IOS-XR source on the target.
     references: [iosxr-aoscx-surface]
 
   "snmp.v3_users":

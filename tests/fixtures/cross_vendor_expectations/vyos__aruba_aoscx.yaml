@@ -420,15 +420,17 @@ per_field_expectation:
   "snmp.trap_hosts":
     disposition: good
     note: >
-      Measured preserved on all 4 cells that carry an SNMP block — but say
-      plainly what that measurement is: empty-to-empty.  vyos reads a
-      `trap-target <address>` by its address, but no committed VyOS input
-      configures one; aruba_aoscx declares `/snmp/trap-host` UNSUPPORTED,
-      stating that the `snmp-server host … trap version …` receiver
-      grammar is deferred.
-      So this `good` records that nothing was lost on this corpus, and is NOT
-      a claim that trap receivers would migrate — a source that carried them
-      would lose them.  Re-enter trap destinations on the target by hand.
+      Empty on both sides of every cell that carries an SNMP block: no
+      committed VyOS input configures a `trap-target`, so this `good`
+      records that nothing was lost, not that a host was seen to
+      migrate.  aruba_aoscx writes a host sent v1 / v2c traps
+      `snmp-server host <address> trap version v2c community
+      <community>`, with the community its source sends it, and reads it
+      back with it (HPE, AOS-CX SNMP/MIB Guide, `snmp-server host`); the
+      tree holds no host's port, VRF, version or kind, and the output
+      writes v2c traps to the default port in the default VRF.  Up to
+      0.8.1 aruba_aoscx declared `/snmp/trap-host` unsupported and wrote
+      no host line.
     references: [vyos-aoscx-surface]
 
   "snmp.v3_users":

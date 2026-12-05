@@ -113,6 +113,7 @@ from ...canonical.intent import (
     CanonicalLocalUser,
     CanonicalRoutingInstance,
     CanonicalSNMP,
+    CanonicalSNMPTrapHost,
     CanonicalSNMPv3User,
     CanonicalStaticRoute,
     CanonicalVlan,
@@ -274,6 +275,22 @@ _SNMPV3_USER_RE = re.compile(
     r"[^\S\n]+(\S+)"
     r"(?:[^\S\n]+priv[^\S\n]+(\S+)[^\S\n]+priv-pass[^\S\n]+(ciphertext|plaintext)"
     r"[^\S\n]+(\S+))?",
+    re.IGNORECASE | re.MULTILINE,
+)
+#: A trap host: ``snmp-server host <address> trap version {v1 | v2c}
+#: [community <string>] [port <udp-port>] [vrf <vrf>]``, the same with
+#: ``inform version v2c``, and ``snmp-server host <address> {trap |
+#: inform} version v3 user <name> [port <udp-port>] [vrf <vrf>]`` (HPE,
+#: AOS-CX SNMP/MIB Guide of 10.14 and 10.15, ``snmp-server host``, as
+#: their text is indexed: the pages refuse an automated read; a lab
+#: guide's running configuration prints ``snmp-server host <address>
+#: trap version v3 user <name> vrf mgmt``).  The tree holds neither a
+#: host's port nor its VRF, so only a line that ends after its community
+#: or its user is read (:func:`_parse_trap_hosts`).
+_SNMP_HOST_RE = re.compile(
+    r"^snmp-server[^\S\n]+host[^\S\n]+(\S+)[^\S\n]+(trap|inform)"
+    r"[^\S\n]+version[^\S\n]+(v1|v2c|v3)[^\S\n]+(community|user)"
+    r"[^\S\n]+(\S+)[^\S\n]*$",
     re.IGNORECASE | re.MULTILINE,
 )
 
@@ -949,10 +966,15 @@ def parse_intent(raw: str) -> CanonicalIntent:
     # lines of the top level with the whole text in view
     # (:mod:`.management_plane`).
     management = read_management_plane(raw)
+    # The trap hosts, whose lines are taken where they are read and are
+    # rows where they are not (:func:`_parse_trap_hosts`).
+    trap_hosts = _parse_trap_hosts(raw)
     # Each line in column 0 that no reader below takes is a row, asked
     # before any stanza is taken out so that a row's line number is the
     # line's in the text that was pasted; the rows go after every other.
-    top_level = _rows_for_what_no_reader_takes(raw, management.taken)
+    top_level = _rows_for_what_no_reader_takes(
+        raw, management.taken | trap_hosts.taken,
+    )
 
     intent = CanonicalIntent(
         source_vendor="aruba_aoscx",
@@ -1007,8 +1029,8 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.local_users = _parse_local_users(raw)
 
     # SNMP (Phase 2b) — v2c community + system-location / system-contact
-    # + v3 USM users.
-    intent.snmp, community_rows = _parse_snmp(raw)
+    # + v3 USM users + the trap hosts read above.
+    intent.snmp, community_rows = _parse_snmp(raw, trap_hosts)
     intent.dropped_tier3_sections.extend(community_rows)
 
     # The domain, the resolvers and the time servers of the ``default``
@@ -1609,31 +1631,112 @@ def _parse_communities(raw: str) -> Communities:
     return communities
 
 
-def _parse_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:
+@dataclass
+class TrapHosts:
+    """The trap hosts of an AOS-CX text (:func:`_parse_trap_hosts`).
+
+    Attributes:
+        hosts: Each host read, once, in the order of the text.
+        taken: The lines read, as ``str.splitlines`` gives them: any
+            other ``snmp-server host`` line is a row of the parse
+            (:func:`_rows_for_what_no_reader_takes`).
+    """
+
+    hosts: list[CanonicalSNMPTrapHost] = field(default_factory=list)
+    taken: set[str] = field(default_factory=set)
+
+
+def _an_address(word: str) -> bool:
+    """Whether *word* is an IPv4 or IPv6 address that names a host."""
+    try:
+        return not ipaddress.ip_address(word).is_unspecified
+    except ValueError:
+        return False
+
+
+def _parse_trap_hosts(raw: str) -> TrapHosts:
+    """The trap hosts the ``snmp-server host`` lines of *raw* state.
+
+    A line of ``version v1`` or ``version v2c`` that names its community
+    is a host sent that community (``inform`` is of v2c alone); a line of
+    ``version v3`` names the user its notifications are sent as, and
+    states no level: the switch admits a user at the level of its own
+    keys (``snmpv3 security-level``, which admits by default only a user
+    with authentication and privacy, and disables any other), so the
+    host is sent at the level of the user's keys -- ``priv`` where the
+    user has a privacy protocol, ``auth`` where it has authentication
+    alone.  The parser does not read ``snmpv3 security-level``, for the
+    host as for the user.  A host the tree cannot hold whole is not read,
+    and its line is a row of the parse: one that names a port or a VRF
+    (the tree holds neither), a v1 / v2c line that names no community
+    (what the switch sends then is not established), a v3 line whose
+    user no ``snmpv3 user`` line of the text states, an address that is
+    not an IP address, and ``inform version v1``.
+
+    Up to 0.8.1 every ``snmp-server host`` line was a row.
+    """
+    levels: dict[str, str] = {}
+    for m in ticked(_SNMPV3_USER_RE.finditer(raw)):
+        levels.setdefault(m.group(1), "priv" if m.group(5) else "auth")
+    read = TrapHosts()
+    seen: set[tuple[str, str, str]] = set()
+    for m in ticked(_SNMP_HOST_RE.finditer(raw)):
+        address, kind, version, keyword, value = m.groups()
+        kind, version, keyword = kind.lower(), version.lower(), keyword.lower()
+        if not _an_address(address):
+            continue
+        if version == "v3":
+            if keyword != "user" or value not in levels:
+                continue
+            host = CanonicalSNMPTrapHost(
+                address=address, v3_user=value, security_level=levels[value],
+            )
+        else:
+            if keyword != "community" or (kind == "inform" and version != "v2c"):
+                continue
+            host = CanonicalSNMPTrapHost(address=address, community=value)
+        read.taken.add(_line_at(raw, m.start()))
+        key = (host.address, host.community or host.v3_user, host.security_level)
+        if key not in seen:
+            seen.add(key)
+            read.hosts.append(host)
+    return read
+
+
+def _parse_snmp(
+    raw: str, trap_hosts: TrapHosts | None = None,
+) -> tuple[CanonicalSNMP | None, list[str]]:
     """Extract SNMP config from AOS-CX text (v2c communities + v3 USM).
 
     AOS-CX diverges from NX-OS: ``snmp-server system-location`` /
     ``system-contact`` (not ``location`` / ``contact``), and a ``snmpv3
     user`` block whose auth / priv keys are ``<ciphertext|plaintext>
     <blob>``.  The auth protocol is lower-cased; the privacy cipher is
-    lower-cased too (``des`` / ``aes``).  Trap hosts (``snmp-server
-    host``) and the ``snmp-server vrf`` binding are deferred
-    (parse-and-ignore).  The communities are :func:`_parse_communities`.
+    lower-cased too (``des`` / ``aes``).  The trap hosts are
+    :func:`_parse_trap_hosts`; the ``snmp-server vrf`` binding is a row.
+    The communities are :func:`_parse_communities`.
+
+    Args:
+        raw: The text.
+        trap_hosts: Its trap hosts, as :func:`_parse_trap_hosts` reads
+            them; read here where not given.
 
     Returns:
         The SNMP record, or ``None`` when no SNMP lines are present so
         the tree doesn't carry an empty stub; and the rows for the
         communities left out.
     """
+    if trap_hosts is None:
+        trap_hosts = _parse_trap_hosts(raw)
     communities = _parse_communities(raw)
     rows = communities.rows("snmp-server community")
     read = communities.read()
     location_m = _SNMP_LOCATION_RE.search(raw)
     contact_m = _SNMP_CONTACT_RE.search(raw)
     v3_matches = list(_SNMPV3_USER_RE.finditer(raw))
-    if not (read or location_m or contact_m or v3_matches):
+    if not (read or location_m or contact_m or v3_matches or trap_hosts.hosts):
         return None, rows
-    snmp = CanonicalSNMP(communities=read)
+    snmp = CanonicalSNMP(communities=read, trap_hosts=trap_hosts.hosts)
     if location_m:
         snmp.location = location_m.group(1).strip().strip('"')
     if contact_m:

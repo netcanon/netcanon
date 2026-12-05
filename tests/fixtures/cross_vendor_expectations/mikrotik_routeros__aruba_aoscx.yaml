@@ -380,16 +380,17 @@ per_field_expectation:
     references: [mikrotik-aoscx-surface]
 
   "snmp.trap_hosts":
-    disposition: unsupported
-    reason: >
-      A total drop, verified by round-trip rather than inferred: the source
-      trap receiver vanishes and the rendered AOS-CX config contains no
-      `snmp-server host` line anywhere.  The target declares `/snmp/trap-host`
-      unsupported — the trap-receiver grammar is not wired in this codec
-      phase, while v2c community, system-location / system-contact and v3 USM
-      users are.  Recorded `unsupported` rather than `lossy` because the
-      record vanishes (#436).  Re-point trap receivers at the NMS by hand, or
-      the switch will go quiet after cutover.
+    disposition: good
+    note: >
+      Preserved on the one cell that configures a trap receiver.
+      aruba_aoscx writes a host sent v1 / v2c traps `snmp-server host
+      <address> trap version v2c community <community>`, with the
+      community its source sends it, and reads it back with it (HPE,
+      AOS-CX SNMP/MIB Guide, `snmp-server host`); the tree holds no
+      host's port, VRF, version or kind, and the output writes v2c traps
+      to the default port in the default VRF.  Up to 0.8.1 aruba_aoscx
+      declared `/snmp/trap-host` unsupported and wrote no host line, so
+      every host was dropped.
     references: [mikrotik-aoscx-surface]
 
   "snmp.v3_users":

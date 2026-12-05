@@ -14,13 +14,16 @@ entry, and a notify view in the VACM access of the user's group), and
 its parser reads them back; VyOS as a ``v3 trap-target`` sent traps with
 its user's keys, which its parser reads back too; FortiOS as an
 address of its user's ``notify-hosts``, sent at the user's own level,
-read back the same way; and RouterOS as a ``trap-target`` under
+read back the same way; RouterOS as a ``trap-target`` under
 ``trap-version=3``, sent as the record ``trap-community`` names, where
-every trap host is one of that user.  The other targets
-have no form this codec writes for such a host, and write a comment
-line; OPNsense
-would otherwise have written it as a host sent its one v1 / v2c
-community.
+every trap host is one of that user; AOS-S as a ``snmpv3 notify``
+entry, a ``snmpv3 targetaddress`` and the ``snmpv3 params`` it names;
+and AOS-CX as ``snmp-server host <address> trap version v3 user
+<user>``, which states no level (the switch sends at the level of the
+user's keys), so only where the user is written at the host's level.
+OPNsense has no form this codec writes for such a host, and writes a
+comment line; it would otherwise have written it as a host sent its one
+v1 / v2c community.
 
 Every public codec is a target here, and its output is read as text by
 a reader typed below for each grammar: where the host is written (a
@@ -58,6 +61,7 @@ HOST = "192.0.2.40"
 #: trap host, typed by hand.
 MARKER = {
     "arista_eos": "!",
+    "aruba_aoscx": "!",
     "cisco_iosxe_cli": "!",
     "cisco_nxos": "!",
     "dell_os10": "!",
@@ -74,7 +78,7 @@ MARKER = {
 #: codec writes no trap host at all, and its matrix says so).
 WRITTEN = {
     "arista_eos": "in force",
-    "aruba_aoscx": "none",
+    "aruba_aoscx": "in force",
     "aruba_aoss": "in force",
     "cisco_iosxe": "none",
     "cisco_iosxe_cli": "in force",
@@ -94,6 +98,7 @@ WRITTEN = {
 #: one that names the address.
 LINE = {
     "arista_eos": f"snmp-server host {HOST} version 3 priv fakeV3User",
+    "aruba_aoscx": f"snmp-server host {HOST} trap version v3 user fakeV3User",
     "aruba_aoss": (
         f'snmpv3 targetaddress "v3-trap-1" params "v3-trap-1" {HOST} '
         f'taglist "v3-traps"'
@@ -216,6 +221,7 @@ HEAD = {
 #: with no groups (FortiOS, RouterOS) is written with none, and its host
 #: is a comment line.
 USER_WRITTEN = {
+    "aruba_aoscx": "snmpv3 user fakeV3User ",
     "aruba_aoss": 'snmpv3 user "fakeV3User" ',
     "fortigate_cli": 'edit "fakeV3User"',
     "juniper_junos": (
@@ -232,6 +238,11 @@ USER_LINE = {
     "arista_eos": (
         "snmp-server user fakeV3User fakeGroup v3 auth sha fakeAuthPass "
         "priv aes fakePrivPass"
+    ),
+    # HPE, AOS-CX SNMP/MIB Guide, ``snmpv3 user``.
+    "aruba_aoscx": (
+        "snmpv3 user fakeV3User auth sha auth-pass plaintext fakeAuthPass "
+        "priv aes priv-pass plaintext fakePrivPass"
     ),
     # A switch answers SNMPv3 after ``snmpv3 enable``, and its user is
     # in one of the switch's own groups.
@@ -635,9 +646,12 @@ def test_a_host_whose_user_is_refused_is_in_force_nowhere(name: str) -> None:
 #: ``notify-hosts``.  RouterOS sends every trap target one
 #: ``trap-version``: the v2c host is written and the v3 host said.
 #: AOS-S writes both with nothing to check: an ``snmp-server host`` and
-#: an ``snmpv3 targetaddress`` are two tables of the switch.
+#: an ``snmpv3 targetaddress`` are two tables of the switch.  AOS-CX
+#: writes both, the second behind such a line: both are ``snmp-server
+#: host`` lines of one address.
 TWO_WAYS = {
     "arista_eos": (2, True),
+    "aruba_aoscx": (2, True),
     "aruba_aoss": (2, False),
     "cisco_iosxe_cli": (1, True),
     "cisco_nxos": (2, True),
@@ -875,7 +889,8 @@ def test_the_readers_see_a_host_in_force() -> None:
         "juniper_junos", f"set snmp v3 target-address v3-trap-1 address {HOST}\n", HOST,
     ) == "in force"
     # A target with no marker of its own reads every line as in force.
-    assert _how("aruba_aoscx", f"! {HOST}\n", HOST) == "in force"
+    assert _how("cisco_iosxr", f"! {HOST}\n", HOST) == "in force"
+    assert _how("aruba_aoscx", f"! {HOST}\n", HOST) == "comment"
 
 
 def test_the_readers_tell_a_comment_and_nothing_apart() -> None:

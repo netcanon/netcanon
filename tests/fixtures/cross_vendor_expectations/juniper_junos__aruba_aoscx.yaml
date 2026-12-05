@@ -413,18 +413,17 @@ per_field_expectation:
     references: [junos-aoscx-surface]
 
   "snmp.trap_hosts":
-    disposition: unsupported
-    reason: >
-      One cell populates trap receivers and loses all of them: the kitchen
-      sink's two trap hosts render as no `snmp-server host` line at all.
-      aruba_aoscx declares `/snmp/trap-host` unsupported — the
-      trap-receiver grammar is explicitly deferred while community,
-      location, contact and v3 USM users are supported — so this is a hard
-      target-side block and `unsupported` is the honest severity.  Read the
-      5 "preserved" cells with care: on those, trap_hosts is an EMPTY list
-      on both sides, i.e. there was nothing to lose, not evidence that trap
-      hosts migrate.  Re-create trap receivers on the target, and expect
-      monitoring to go quiet rather than to alarm if you forget.
+    disposition: good
+    note: >
+      Preserved on the one cell that populates trap receivers (2 hosts).
+      aruba_aoscx writes a host sent v1 / v2c traps `snmp-server host
+      <address> trap version v2c community <community>`, with the
+      community its source sends it, and reads it back with it (HPE,
+      AOS-CX SNMP/MIB Guide, `snmp-server host`); the tree holds no
+      host's port, VRF, version or kind, and the output writes v2c traps
+      to the default port in the default VRF.  Up to 0.8.1 aruba_aoscx
+      declared `/snmp/trap-host` unsupported and wrote no host line, so
+      every host was dropped.
     references: [junos-aoscx-surface]
 
   "snmp.v3_users":

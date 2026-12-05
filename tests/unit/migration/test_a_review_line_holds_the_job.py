@@ -580,6 +580,18 @@ def _a_v3_trap_host_above_its_users_level() -> CanonicalIntent:
     )
 
 
+def _more_trap_hosts_than_a_switch_takes() -> CanonicalIntent:
+    """Thirty-one trap hosts sent one community: a target that takes at
+    most thirty (AOS-CX) says the last; no committed input holds one."""
+    return CanonicalIntent(
+        hostname="s13",
+        snmp=CanonicalSNMP(
+            communities=[CanonicalSNMPCommunity(community="fakeCommA")],
+            trap_hosts=[CanonicalSNMPTrapHost(address=f"192.0.2.{n}") for n in range(100, 131)],
+        ),
+    )
+
+
 def _a_route_that_discards_beside_a_next_hop() -> CanonicalIntent:
     """A route that discards beside a next hop of the same destination,
     which Junos leaves out under a review line; no committed input holds
@@ -619,6 +631,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "v3 trap hosts of two users": _v3_trap_hosts_of_two_users,
     "v3 trap hosts beside v2c ones": _v3_trap_hosts_beside_v2c_ones,
     "a v3 trap host above its user's level": _a_v3_trap_host_above_its_users_level,
+    "more trap hosts than a switch takes": _more_trap_hosts_than_a_switch_takes,
     "a route that discards beside a next hop": _a_route_that_discards_beside_a_next_hop,
     "a second route by one next hop": _a_second_route_by_one_next_hop,
 }

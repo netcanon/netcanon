@@ -16,7 +16,7 @@ its vendor says it, or no page found does:
   two entries for the same management station (HPE, ArubaOS-Switch
   16.05 Management and Configuration Guide, "SNMP Trap Receivers").
   Both are written.
-* EOS, NX-OS, OS10: no vendor page found says whether a second host line
+* EOS, NX-OS, OS10, AOS-CX: no vendor page found says whether a second host line
   for one address adds a receiver or replaces the first.  Both are
   written, as the source holds them, under a doubt line that asks for a
   check on the device; it makes no warning.
@@ -25,7 +25,7 @@ its vendor says it, or no page found does:
 * RouterOS, OPNsense, VyOS: one community for every host, or one for a
   trap target: the first is written and the rest said (these were said
   before this module).
-* AOS-CX, IOS XR, IOS-XE NETCONF write no trap host.
+* IOS XR, IOS-XE NETCONF write no trap host.
 
 Each output is read twice: as TEXT, by a reader written here for each
 target's grammar, and with the target's own parser.  Each check is
@@ -77,6 +77,7 @@ WRITES: dict[str, tuple[list[str], str | None]] = {
     "arista_eos": (BOTH, "doubt"),
     "cisco_nxos": (BOTH, "doubt"),
     "dell_os10": (BOTH, "doubt"),
+    "aruba_aoscx": (BOTH, "doubt"),
     "aruba_aoss": (BOTH, None),
     "fortigate_cli": (BOTH, None),
     "juniper_junos": (BOTH, None),
@@ -84,7 +85,6 @@ WRITES: dict[str, tuple[list[str], str | None]] = {
     "mikrotik_routeros": ([FIRST], "said"),
     "opnsense": ([FIRST], "said"),
     "vyos": ([FIRST], "said"),
-    "aruba_aoscx": ([], None),
     "cisco_iosxr": ([], None),
     "cisco_iosxe": ([], None),
 }
@@ -105,6 +105,9 @@ def _sent(target: str, text: str) -> list[str]:
     found: list[str] = []
     if target in ("arista_eos", "cisco_iosxe_cli", "cisco_nxos", "dell_os10"):
         found = [m.group(1) for line in lines if (m := _CISCO.fullmatch(line))]
+    elif target == "aruba_aoscx":
+        host = re.compile(rf"snmp-server host {_A} trap version v2c community (\S+)")
+        found = [m.group(1) for line in lines if (m := host.fullmatch(line))]
     elif target == "aruba_aoss":
         host = re.compile(rf'snmp-server host {_A} community "([^"]*)"')
         found = [m.group(1) for line in lines if (m := host.fullmatch(line))]
@@ -248,6 +251,14 @@ class TestEachCheckFails:
         job = _job("juniper_junos", "cisco_iosxe_cli")
         done = job.model_copy(update={"status": MigrationJobStatus.completed})
         assert _problems("cisco_iosxe_cli", done)
+
+    def test_the_aoscx_second_host_lost(self) -> None:
+        job = _job("juniper_junos", "aruba_aoscx")
+        text = "\n".join(
+            line for line in job.rendered.splitlines() if SECOND not in line or ADDRESS not in line
+        )
+        assert text != job.rendered
+        assert _problems("aruba_aoscx", job.model_copy(update={"rendered": text}))
 
     def test_a_host_lost_where_both_are_kept(self) -> None:
         job = _job("arista_eos", "aruba_aoss")

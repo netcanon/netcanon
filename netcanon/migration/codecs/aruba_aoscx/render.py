@@ -90,6 +90,7 @@ from .._helpers import (
     wants_no_untagged_vlan,
 )
 from .management_plane import management_lines
+from .snmp_trap_hosts import trap_host_lines
 
 #: Synthesised AOS-CX release stamped into the ``!Version`` banner when the
 #: source device's own release is unknown.  When the tree was parsed from THIS
@@ -456,8 +457,9 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
     user with no authentication, and one that lacks a key for a protocol
     or a protocol for a key (:func:`snmpv3_keys_missing`); a user with no
     privacy is written under a review line, since the switch's default
-    ``snmpv3 security-level`` disables it.  Trap hosts and the
-    ``snmp-server vrf`` binding are not emitted (deferred).
+    ``snmpv3 security-level`` disables it.  The trap hosts follow the
+    users (:func:`.snmp_trap_hosts.trap_host_lines`); the ``snmp-server
+    vrf`` binding is not emitted (the tree holds none).
 
     ⚠️ The v3 key keyword is a CLAIM about the value.  ``auth-pass
     ciphertext <blob>`` says the value is encrypted under THIS device's key,
@@ -473,6 +475,8 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
     Policy: :mod:`netcanon.migration._usm_keys`.
     """
     lines: list[str] = []
+    #: Each user written, by name, with the level of its keys.
+    written: dict[str, str] = {}
     # A community is one word ("spaces are not allowed").  Its access is
     # a line of its context, read-only where the context has none.
     for c in snmp.communities:
@@ -595,6 +599,9 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
                 f" priv {priv} priv-pass {priv_kw} {user.priv_passphrase}"
             )
         lines.append(line)
+        written[user.name] = "priv" if user.priv_protocol else "auth"
+    # The trap hosts after the users, whom a v3 host line names.
+    lines.extend(trap_host_lines(snmp, written))
     return lines
 
 

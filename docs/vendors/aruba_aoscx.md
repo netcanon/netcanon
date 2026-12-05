@@ -78,7 +78,7 @@ translatable with caveats:
 - LAGs (`interface lag N`, reconciled with cross-vendor names like
   `Port-channel<N>` / `ae<N>`)
 - SNMP v2c communities + v3 USM (communities, location, contact, v3
-  users).  A community is read-only unless its context says
+  users, trap hosts).  A community is read-only unless its context says
   `access-level rw`; one with a `view` is left out, with a row.
 - Local users — named AOS-CX `group` (administrators / operators /
   auditors / custom) + `password ciphertext` blob
@@ -191,6 +191,31 @@ in v1 (parity with the NX-OS / IOS-XE IPv6-anycast deferral).
   written with an empty slot after `auth-pass plaintext` or
   `priv-pass plaintext`, and a privacy key with no protocol was
   dropped, in jobs that said `completed`.
+- **Trap hosts (`/snmp/trap-host/v3-user`)** — a host is one line
+  (HPE, AOS-CX SNMP/MIB Guide, `snmp-server host`, as its text is
+  indexed): `snmp-server host <address> trap version v2c community
+  <community>` for a host sent v1 / v2c traps, with the community its
+  source sends it, and `snmp-server host <address> trap version v3
+  user <user>` for one sent SNMPv3 notifications as a user.  The v3
+  line states no level: the switch sends at the level of the user's
+  keys, so such a host is written only beside a user the output writes
+  at the host's own level (`priv` with a privacy protocol, `auth`
+  without), and read back at that level.  Whether a host line's
+  community is also one the switch answers queries with is not
+  established; the switch's own communities are `snmp-server
+  community` lines.  The tree does not say whether a host is sent v1
+  or v2c, traps or informs, nor its port or its VRF: the output writes
+  v2c traps to the default port in the default VRF, and as a source a
+  line that names a port or a VRF is not read (a row), nor is
+  `inform version v1`, a line with no community, or a `version v3`
+  line whose user no `snmpv3 user` line states.  A host at another
+  level, of a user the output does not write, that is not an IP
+  address, with no community, or past the thirtieth (the most AOS-CX
+  takes) is a `!` comment line with `review:`, and the job is
+  `partial`; a second host line for one address is written under a
+  `!` comment line that asks for a check on the device.  ⚠️ Up to
+  0.8.1 every `snmp-server host` line was a row, and no trap host was
+  written.
 - **`/vxlan-vnis/source-interface`** — AOS-CX states the VTEP source
   as an IPv4 *address* (`interface vxlan 1 / source ip <X>`), not an
   interface name like NX-OS / Arista, so the interface is not written:
@@ -220,9 +245,10 @@ in v1 (parity with the NX-OS / IOS-XE IPv6-anycast deferral).
 is visible, not silent):
 
 - **Management plane** — `timezone`, syslog servers, DHCP server
-  pools, RADIUS servers (host + secret), SNMP trap-hosts
-  (`snmp-server host`).  The domain, the resolvers and the time
-  servers are translated (see What translates well).
+  pools, RADIUS servers (host + secret), and the `snmp-server vrf`
+  binding.  The domain, the resolvers, the time servers and the SNMP
+  trap hosts are translated (see What translates well and the trap
+  hosts above).
 - **VRF detail** — VRF description, route-distinguisher and
   route-target (these live under the deferred `evpn` / `router bgp`
   blocks; only the bare `vrf <name>` is wired)

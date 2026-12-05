@@ -543,6 +543,36 @@ timestamp if your timezone matters for an audit.
   `tests/unit/migration/codecs/aruba_aoss/test_a_v3_trap_host.py`,
   which types each form by hand with what it states.
 
+- **AOS-CX reads and writes its trap hosts.**  AOS-CX states a host in
+  one line (HPE, AOS-CX SNMP/MIB Guide, `snmp-server host`):
+  `snmp-server host <address> {trap | inform} version {v1 | v2c}
+  community <community>`, and `... version v3 user <user>`.  Up to
+  0.8.1 the parser gave every such line a row and the codec declared
+  every trap host unsupported, so a host of an AOS-CX config was in no
+  output, and a host from any other platform was in no AOS-CX output
+  and no comment line.  Now the parser reads a host line that ends
+  after its community or its user, at an IP address; one that names a
+  port or a VRF (the tree holds neither), `inform version v1`, a line
+  with no community and a v3 line whose user no `snmpv3 user` line
+  states stay rows.  The v3 line states no level: the switch sends at
+  the level of the user's keys, so the parser reads the host at that
+  level, and the renderer writes such a host only beside a user it
+  writes at the host's own level.  A v1 / v2c host is written with its
+  own community; whether a host line's community is also one the
+  switch answers queries with is not established.  Any host it cannot
+  write -- at another level, of a user not written, not an IP address,
+  with no community, past the thirtieth -- is a `!` comment line with
+  `review:`, and the job is `partial`; a second host line for one
+  address is written under a comment line that asks for a check on the
+  device.  Guarded by
+  `tests/unit/migration/codecs/aruba_aoscx/test_trap_hosts.py`, which
+  types each form by hand with what it states and each tree with the
+  lines written for it, and looks for the hosts of an AOS-CX config in
+  every target's output, and by the tests of every target's trap hosts
+  (`test_a_trap_host_keeps_its_community.py`,
+  `test_a_v3_trap_host_names_its_user.py`), now with AOS-CX among the
+  targets that write them.
+
 - **An SNMPv3 user written for AOS-S is put only in a group the
   switch has.**  AOS-S has eight predefined groups, four of them for
   SNMPv3 users (`managerpriv`, `managerauth`, `operatorauth`,

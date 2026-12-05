@@ -414,15 +414,24 @@ per_field_expectation:
     references: [iosxecli-aoscx-surface]
 
   "snmp.trap_hosts":
-    disposition: unsupported
+    disposition: lossy
     reason: >
-      Drops entirely on both cells that populate SNMP — 2 receivers on one, 5
-      on the other, `[]` on the target in each case.  aruba_aoscx declares
-      `/snmp/trap-host` unsupported: the trap-receiver grammar is deferred
-      while v2c community, system-location/contact and v3 USM users are
-      supported.  A migrated switch is polled but sends no traps, which is the
-      kind of gap nobody notices until an incident.  Re-author trap receivers
-      on the target.
+      Of the two cells that populate it, one (2 receivers) is preserved.
+      The other holds 5 host lines for one address, and every community
+      it states is restricted (an ACL) and left out: the 2 host lines
+      that name no community are comment lines that say why (no
+      community is invented), and the other 3 name 2 communities between
+      them and are written as 2 host lines, the second under a comment
+      line that asks for a check (no AOS-CX page found says whether a
+      second host line for one address adds a receiver or replaces the
+      first).  aruba_aoscx writes a host sent v1 / v2c traps
+      `snmp-server host <address> trap version v2c community
+      <community>`, with the community its source sends it, and reads it
+      back with it (HPE, AOS-CX SNMP/MIB Guide, `snmp-server host`); the
+      tree holds no host's port, VRF, version or kind, and the output
+      writes v2c traps to the default port in the default VRF.  Up to
+      0.8.1 aruba_aoscx declared `/snmp/trap-host` unsupported and wrote
+      no host line, so every host was dropped.
     references: [iosxecli-aoscx-surface]
 
   "snmp.v3_users":

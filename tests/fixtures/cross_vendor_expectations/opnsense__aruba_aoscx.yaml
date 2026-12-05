@@ -407,20 +407,18 @@ per_field_expectation:
     references: [opnsense-aoscx-surface]
 
   "snmp.trap_hosts":
-    disposition: unsupported
-    reason: >
-      A total drop of the trap-receiver list, proven by round-trip rather than
-      read off the counts.  The raw numbers look mild — 2 cells "preserved",
-      1 drifted — but the 2 preserved cells carry an EMPTY trap-host list on
-      both sides, so they confirm nothing.  On the one cell that actually
-      defines trap receivers, both of them are gone: the rendered AOS-CX
-      config contains only `snmp-server community`, `system-location` and
-      `system-contact`, with no trap-receiver line at all.  aruba_aoscx
-      declares `/snmp/trap-host` unsupported ("the `snmp-server host <ip> trap
-      version ... community ...` trap-receiver grammar is deferred").
-      `unsupported` because the entries vanish whole.  Polling survives this
-      migration; trapping does not — re-add trap receivers on the target or
-      the NMS goes quiet without any config diff explaining why.
+    disposition: good
+    note: >
+      Preserved on the one cell that defines trap receivers (2 hosts,
+      each sent the element's one community).  aruba_aoscx writes a host
+      sent v1 / v2c traps `snmp-server host <address> trap version v2c
+      community <community>`, with the community its source sends it,
+      and reads it back with it (HPE, AOS-CX SNMP/MIB Guide,
+      `snmp-server host`); the tree holds no host's port, VRF, version
+      or kind, and the output writes v2c traps to the default port in
+      the default VRF.  Up to 0.8.1 aruba_aoscx declared
+      `/snmp/trap-host` unsupported and wrote no host line, so every
+      host was dropped.
     references: [opnsense-aoscx-surface]
 
   "snmp.v3_users":
