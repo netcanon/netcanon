@@ -283,7 +283,14 @@ lossy where vendors disagree on representation.
   states a `destination-port` other than 162, a `routing-instance`
   or a `logical-system`, and a VyOS `trap-target` that states a
   `port` other than 162 is no host; a row counts each (up to 0.8.1
-  each was read as a host in the global table).  In 0.8.0 and 0.8.1
+  each was read as a host in the global table).  Nor is a FortiOS
+  community's host where the record sends no traps or sends them to
+  a port other than 162, or where the host entry states an outgoing
+  interface or a VRF (an SNMPv3 user's `notify-hosts` too); a
+  FortiOS community with a `mib-view` is left out, as one restricted
+  to a view is on every platform, and one that answers no query on
+  port 161 is read as one no host may query; a row counts each (up
+  to 0.8.1 none of those statements was read).  In 0.8.0 and 0.8.1
   every host line that sends SNMPv3 notifications was a row, and
   before 0.8.0 it was read as a v2c host.  Up to 0.8.1 the
   tree held one community: a second was in no output and a

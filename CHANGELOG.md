@@ -624,6 +624,37 @@ timestamp if your timezone matters for an audit.
   each grammar onto every public codec and looks for each host in the
   output as text, and is handed each parser with its rule taken out.
 
+- **A FortiOS community's own settings decide whether its hosts are
+  trap hosts and who may query it.**  A `config system snmp community`
+  record states whether it sends traps and answers queries, per
+  version and on which port (`trap-v1-status`, `trap-v2c-status`,
+  `trap-v1-rport`, `trap-v2c-rport`, `query-v1-status`,
+  `query-v2c-status`, `query-v1-port`, `query-v2c-port`: `enable`, 162
+  and 161 by default), FortiOS 7.2 a `mib-view`, and FortiOS 7.6 a
+  host entry's `interface-select-method` and 7.6.1 its `vrf-select`
+  (Fortinet, FortiOS 7.6.4 CLI reference, `config system snmp
+  community`).  Up to 0.8.1 the parser read none of them: a host of a
+  community whose traps are off, go to another port, or go through an
+  interface or a VRF the host states was written onto every target as
+  a trap host in the global table, to port 162, and a community
+  restricted to a view, or that answers no query on port 161, as one
+  its hosts may query -- in jobs that said `completed`.  Now such a
+  host is left out; a community with a view is left out, as a
+  community restricted to a view is on every platform; and one that
+  answers no query is read as one no host may query.  A row counts
+  each, never a name or an address.  `interface-select-method auto` or
+  `sdwan` is the device's own routing, and leaves a host as it was.
+  An SNMPv3 user's `notify-hosts` is not read either where the user
+  states an outgoing interface or a VRF.  No committed FortiOS input
+  states any of these (its one `mib-view` is empty).  Guarded by
+  `tests/unit/migration/codecs/fortigate_cli/test_a_communitys_own_settings.py`,
+  which types each form by hand with what it states, sends a source
+  of each kind of host onto every public codec and looks for each
+  host in the output as text, holds a community that answers no query
+  to the output of one no host may query, and is handed the parser
+  with each rule taken out; and by
+  `tests/unit/migration/codecs/fortigate_cli/test_a_users_notify_hosts.py`.
+
 - **An SNMPv3 user written for AOS-S is put only in a group the
   switch has.**  AOS-S has eight predefined groups, four of them for
   SNMPv3 users (`managerpriv`, `managerauth`, `operatorauth`,

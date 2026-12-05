@@ -103,14 +103,21 @@ from ...canonical.intent import (
     CanonicalVRRPGroup,
 )
 from ...limits import ticked
-from .._helpers import Communities, _mask_to_prefix, a_few_named, a_tag
+from .._helpers import RESTRICTED, Communities, _mask_to_prefix, a_few_named, a_tag
 from .._helpers import _prefix_to_mask as _shared_prefix_to_mask
 from .._input_shape import detect_input_shape
 from .._scanner import Body, without_text_bodies
 from ..base import ParseError
 from .dhcp_pools import pools_of
 from .port_names import classify_port_name
-from .snmp_notify import read_notify_hosts
+from .snmp_notify import (
+    SENT,
+    community_answers,
+    community_rows,
+    community_traps,
+    reached_another_way,
+    read_notify_hosts,
+)
 from .snmp_notify import rows as notify_rows
 from .vlan_heuristics import infer_iface_type as _infer_iface_type
 
@@ -1249,13 +1256,37 @@ def _apply_snmp_community(
     counts its entries: the community is then answered from fewer hosts
     than on the source, never more.  A community of ``set status
     disable`` is not in force: it is not read, and a row counts it.
+
+    A record's own settings say whether it answers and where its traps
+    go (Fortinet, FortiOS 7.6.4 CLI reference, ``config system snmp
+    community``: each status ``enable``, each query port 161 and each
+    trap ``rport`` 162 by default):
+
+    * a ``mib-view`` (FortiOS 7.2, "SNMP access control MIB view")
+      restricts the community, which is left out as a community
+      restricted to a view is on every platform, its hosts with it;
+    * a record answers a query where ``query-v1-status`` or
+      ``query-v2c-status`` is ``enable`` with its port at 161.  One that
+      answers none is read as answered by no host (its entries give no
+      ``clients``), and a row counts it;
+    * its hosts are sent traps where ``trap-v1-status`` or
+      ``trap-v2c-status`` is ``enable``, each version to its ``rport``.
+      A record that sends none, or sends a version to a port other than
+      162, has no trap host, and nor does a host entry that states an
+      outgoing interface or a VRF (:func:`.snmp_notify.reached_another_way`):
+      the tree holds no host's port or VRF, and every output writes a
+      host in the global table, to port 162.  A row counts each such
+      host.
     """
     communities = Communities(default=False)
     # Per community string: the networks that may query it, and whether
     # an entry lets any manager.
     clients_of: dict[str, set[ipaddress.IPv4Network]] = {}
     anyone: set[str] = set()
-    inert = v6_hosts = 0
+    inert = v6_hosts = through = unanswered = 0
+    # Per way a record sends its traps other than as the tree holds a
+    # host: how many hosts it has.
+    unsent: dict[str, int] = {}
     for edit in ticked(block.edits):
         name = edit.settings.get("name")
         if not name:
@@ -1263,14 +1294,15 @@ def _apply_snmp_community(
         if intent.snmp is None:
             intent.snmp = CanonicalSNMP()
         community = name[0]
-        status = edit.settings.get("status")
-        if status and status[0].lower() == "disable":
-            communities.state(
-                community, why="disabled on the source, so not in force",
-            )
+        set_aside = _community_set_aside(edit)
+        if set_aside:
+            communities.state(community, why=set_aside)
             continue
+        answers = community_answers(edit.settings)
+        traps = community_traps(edit.settings)
         clients = clients_of.setdefault(community, set())
         trap_hosts: list[str] = []
+        through_here = 0
         unread = False
         for sub in edit.sub_blocks:
             if sub.config_path == "hosts6":
@@ -1287,7 +1319,7 @@ def _apply_snmp_community(
                 if network is None or kind not in ("any", "query", "trap"):
                     unread = True
                     continue
-                if kind != "trap":
+                if kind != "trap" and answers:
                     if network.prefixlen == 0:
                         anyone.add(community)
                     else:
@@ -1296,7 +1328,10 @@ def _apply_snmp_community(
                     if network.prefixlen < 32:
                         inert += kind == "trap"
                     elif int(network.network_address):
-                        trap_hosts.append(str(network.network_address))
+                        if reached_another_way(host_edit.settings):
+                            through_here += 1
+                        else:
+                            trap_hosts.append(str(network.network_address))
         if unread:
             communities.state(community, why=(
                 "a host entry that is not an IPv4 address and mask, or of a "
@@ -1305,6 +1340,12 @@ def _apply_snmp_community(
             ))
             continue
         communities.state(community)
+        unanswered += not answers
+        if traps == SENT:
+            through += through_here
+        else:
+            unsent[traps] = unsent.get(traps, 0) + len(trap_hosts) + through_here
+            trap_hosts = []
         # Each host is sent its traps with the record's name.
         intent.snmp.trap_hosts.extend(
             CanonicalSNMPTrapHost(address=address, community=community)
@@ -1339,6 +1380,21 @@ def _apply_snmp_community(
             "translated, so a community is answered from fewer hosts than on "
             "the source"
         )
+    intent.dropped_tier3_sections.extend(
+        community_rows(unanswered, unsent, through),
+    )
+
+
+def _community_set_aside(edit: _EditBlock) -> str:
+    """Why the config system snmp community record *edit* is not
+    read, or "": set status disable (not in force), or a
+    mib-view (FortiOS 7.2, "SNMP access control MIB view"), which
+    restricts it as a view does on every platform."""
+    if _first(edit, "status").lower() == "disable":
+        return "disabled on the source, so not in force"
+    if _first(edit, "mib-view"):
+        return RESTRICTED
+    return ""
 
 
 def _snmp_host_network(tokens: list[str]) -> ipaddress.IPv4Network | None:

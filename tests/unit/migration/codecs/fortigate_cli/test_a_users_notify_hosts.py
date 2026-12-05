@@ -95,6 +95,19 @@ READ = {
         ),
         [(HOST, "fakeV3User", "priv")],
     ),
+    # The device's own routing picks the interface: "automatically", or
+    # "by SD-WAN or policy routing rules" (Fortinet, FortiOS 7.6.4 CLI
+    # reference); VRF 0 is the default.
+    "the interface chosen by routing": (
+        _text("security-level auth-priv", "interface-select-method auto",
+              "vrf-select 0", f"notify-hosts {HOST}"),
+        [(HOST, "fakeV3User", "priv")],
+    ),
+    "the interface chosen by SD-WAN": (
+        _text("security-level auth-priv", "interface-select-method sdwan",
+              f"notify-hosts {HOST}"),
+        [(HOST, "fakeV3User", "priv")],
+    ),
 }
 
 
@@ -112,6 +125,12 @@ NOT_READ = {
     "a level FortiOS does not name": _text("security-level fake-level", f"notify-hosts {HOST}"),
     "not an address": _text("security-level auth-priv", "notify-hosts nms.example.net"),
     "no address at all": _text("security-level auth-priv", "notify-hosts 0.0.0.0"),
+    # Where the tree holds no interface and no VRF (FortiOS 7.6, 7.6.1).
+    "an interface stated": _text(
+        "security-level auth-priv", "interface-select-method specify",
+        'interface "port2"', f"notify-hosts {HOST}",
+    ),
+    "a VRF stated": _text("security-level auth-priv", "vrf-select 3", f"notify-hosts {HOST}"),
 }
 
 

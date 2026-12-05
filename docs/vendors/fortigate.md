@@ -274,7 +274,24 @@ firewall translation is your primary need, see
   record with an entry that is not an IPv4 address and mask, or of
   another `host-type`, which is left out with its hosts.  Up to 0.8.1
   every entry was read as a trap host, and on another platform the
-  community answered any host.  A
+  community answered any host.  A record's own settings are read as
+  well (Fortinet, FortiOS 7.6.4 CLI reference, `config system snmp
+  community`).  A record with a `mib-view` (FortiOS 7.2) is left out,
+  its hosts with it, as a community restricted to a view is on every
+  platform.  A record that answers no query on port 161 -- both
+  `query-v1-status` and `query-v2c-status` `disable`, or each version
+  enabled on another `query-v1-port` or `query-v2c-port` -- is read as
+  a community no host may query.  Its hosts are no trap hosts where
+  both `trap-v1-status` and `trap-v2c-status` are `disable`, or a
+  version enabled is sent to a `trap-v1-rport` or `trap-v2c-rport`
+  other than 162; nor is a host entry that states its outgoing
+  interface (`interface-select-method specify`, FortiOS 7.6) or a
+  `vrf-select` other than 0 (7.6.1): the tree holds no host's port,
+  interface or VRF, and every output writes a host in the global
+  table, to port 162.  `auto` and `sdwan` are the device's own
+  routing, and leave a host as it was.  A row counts each, never a
+  name or an address; up to 0.8.1 none of those statements was
+  read.  A
   record's hosts are read with its name as their
   community, and a trap host is a host of the record of the
   community its source sends it (the tree's first, where the source
@@ -285,7 +302,8 @@ firewall translation is your primary need, see
   notifications as a user is an address of that user's `set
   notify-hosts`, both ways: read where FortiOS sends it traps on port
   162 (the user's `status`, `trap-status` and `trap-rport` at their
-  defaults), as a host sent at the user's `security-level`, and
+  defaults, and no outgoing interface or VRF stated), as a host sent
+  at the user's `security-level`, and
   written as one `notify-hosts` line of the user's entry.  FortiOS
   sends a user's notifications at the user's own level, so a host
   another platform sends at another level, one that is not an IPv4
