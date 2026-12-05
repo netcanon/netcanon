@@ -879,16 +879,23 @@ class TestATrunkThatStatesNoList:
         with L.limits_scope(UNCOUNTED):
             assert _charges("vlan_ids", lambda: get_codec("dell_os10").parse(os10)) == []
 
-    @pytest.mark.parametrize(("again", "each", "said"), [
-        (" switchport mode trunk\n", "a copy for the record of the stanza", "GigabitEthernet1/0/1"),
-        (" switchport trunk allowed vlan add 5\n", "the list the line starts from", "add 5"),
+    @pytest.mark.parametrize(("again", "each", "said", "made"), [
+        (" switchport mode trunk\n", "a copy for the record of the stanza", "GigabitEthernet1/0/1", 5),
+        (" switchport trunk allowed vlan add 5\n", "the list the line starts from", "add 5", 9),
         (" switchport mode trunk\n switchport trunk allowed vlan remove 7\n", "the list the line starts from",
-         "remove 7"),
+         "remove 7", 9),
     ])
-    def test_a_stanza_met_again_is_counted_again(self, again: str, each: str, said: str) -> None:
+    def test_a_stanza_met_again_is_counted_again(
+        self, again: str, each: str, said: str, made: int,
+    ) -> None:
         """A parser that makes a record a stanza gives each record a
         list of its own.  The stanza of a trunk of every VLAN, met
-        again with two short lines, is 4,094 ids more each time."""
+        again with two short lines, is 4,094 ids more each time -- and
+        where the stanza adds to the list or takes from it, 4,094 more:
+        the list the line makes, which the record of the stanza holds
+        until the config has been read, and the copy of the list the
+        interface is left with, which every record of a trunk is
+        given (the one interface the device has)."""
         first = "interface GigabitEthernet1/0/1\n switchport mode trunk\n switchport trunk allowed vlan 1-4094\n!\n"
         text = "hostname T\n" + first + ("interface GigabitEthernet1/0/1\n" + again + "!\n") * 4
         with L.limits_scope(UNCOUNTED):
@@ -897,7 +904,9 @@ class TestATrunkThatStatesNoList:
         lists = [port.trunk_allowed_vlans for port in trees[0].interfaces]
         assert len(lists) == 5 and len({id(ids) for ids in lists}) == 5, each
         assert sum(charged) >= sum(len(ids) for ids in lists) > 4 * 4000, each
-        assert len(charged) == 5 and charged[0] == 4094
+        assert len(charged) == made and charged[0] == 4094
+        # Every record holds what the interface's lines come to.
+        assert len({tuple(ids) for ids in (port.trunk_allowed_vlans for port in trees[0].interfaces)}) == 1
         exc = _refused("cisco_iosxe_cli", text, TINY)
         assert (exc.kind, exc.exact, exc.lists) == ("vlan_ids", False, 2)
         assert f"the last one read: the allowed list of a stanza that is met again: {said})" in str(exc)

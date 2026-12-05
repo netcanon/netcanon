@@ -1089,18 +1089,32 @@ class TestTwoRecordsOfOneName:
     reads a stanza met twice as two).  The projection keeps what it
     knows of an interface by the record, not by the name: by name,
     the second record's list took the place of the first's and the
-    first VLAN lost its port."""
+    first VLAN lost its port.  Each record of a trunk now holds the
+    list the interface is left with (``TrunksByName.settle``), so
+    through a parser the two rules agree; the trees built by hand
+    hold the projection to its own."""
 
-    def test_each_records_list_is_its_own(self) -> None:
+    @staticmethod
+    def _tagged(second_line: str) -> dict[int, list[str]]:
         text = "\n".join([
             "hostname sw1", "!", "vlan 10", "!", "vlan 20", "!",
             "interface GigabitEthernet1/0/1", " switchport mode trunk",
             " switchport trunk allowed vlan 10", "!",
             "interface GigabitEthernet1/0/1", " switchport mode trunk",
-            " switchport trunk allowed vlan 20", "!", "end", "",
+            f" {second_line}", "!", "end", "",
         ])
         tree = get_codec("cisco_iosxe_cli").parse(text)
-        tagged = {vlan.id: vlan.tagged_ports for vlan in tree.vlans}
+        return {vlan.id: vlan.tagged_ports for vlan in tree.vlans}
+
+    def test_a_second_list_stated_outright_replaces_the_first(self) -> None:
+        """The switch applies both stanzas to one interface, and the
+        second outright line replaces the list: the trunk carries VLAN
+        20 alone, and VLAN 10 has no port."""
+        tagged = self._tagged("switchport trunk allowed vlan 20")
+        assert tagged == {10: [], 20: ["GigabitEthernet1/0/1"]}
+
+    def test_a_second_stanza_that_adds_to_the_list(self) -> None:
+        tagged = self._tagged("switchport trunk allowed vlan add 20")
         assert tagged == {10: ["GigabitEthernet1/0/1"], 20: ["GigabitEthernet1/0/1"]}
 
     def test_two_records_built_by_hand(self) -> None:

@@ -1897,6 +1897,30 @@ timestamp if your timezone matters for an audit.
   line: it was written as a trunk.  If you translated onto NX-OS or
   EOS, a trunk that kept `switchport access vlan` in the source has no
   such line in the output.
+- **A trunk whose two stanzas each state a list carries the second.**
+  A config can hold the stanza of one interface twice, and the device
+  applies every line of the name to one interface: on IOS-XE, NX-OS
+  and EOS a `switchport trunk allowed vlan` line that states a list
+  outright replaces the list.  Up to 0.8.1 the IOS-XE, NX-OS, OS10 and
+  AOS-CX parsers, which make a record of each stanza, gave each record
+  of such a trunk the list as it stood when its stanza ended, so the
+  first record carried the first list.  A target whose lines add up (Junos `vlan members`,
+  AOS-S `tagged`) then carried both lists where the switch carries
+  the second, and a target that writes each stanza wrote the first
+  list under the first, in a job that said `completed`.  Every record
+  of a trunk now holds the list the interface is left with.  A record
+  of the name that is no trunk keeps the list its own stanza states,
+  as before.  This was listed among 0.8.0's known limitations.
+  Tests in
+  `tests/unit/migration/test_a_trunk_says_none_nothing_or_all.py` send
+  such a trunk from IOS-XE, NX-OS and EOS onto every target that
+  writes a trunk's VLANs, and read each output as text and with the
+  target's own parser; they fail with the old rule put back.  What a
+  stanza met again adds to or takes from the list is counted once
+  more where every record is given its copy
+  (`tests/unit/migration/test_limits.py`).  If you translated a
+  config that states one trunk's list in two stanzas, look in the
+  output for the first list.
 
 ### Security
 
@@ -10627,10 +10651,10 @@ timestamp if your timezone matters for an audit.
   `add` in it is not written on NX-OS, OS10, AOS-CX or AOS-S, which
   write a list for a trunk alone.  Both are older than this release.
   Where the parser makes two records of the name, the job warns of
-  duplicate stanzas.  (Mended after 0.8.1 for the second: a stanza of
-  trunk lines and no mode, of an interface whose mode stated last is
-  trunk, is a record of that trunk; see `[Unreleased]`, Fixed.  The
-  first stands.)
+  duplicate stanzas.  (Mended after 0.8.1, both: a stanza of trunk
+  lines and no mode, of an interface whose mode stated last is trunk,
+  is a record of that trunk, and every record of a trunk holds the
+  list the interface is left with; see `[Unreleased]`, Fixed.)
 - **Selecting a profile in the rename modal still does not change
   auto-translated names.**  The translator derives a target name from the
   shape of the source name (Cisco `GigabitEthernet1/0/1` becomes AOS-S

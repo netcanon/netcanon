@@ -3924,7 +3924,8 @@ matter; the matrix is honest about both.
     only.**  Its allowed lines are applied to one list, in order;
     each stanza is still written, with the mode it states (a stanza
     of trunk lines and no mode line, of an interface whose mode
-    stated last is trunk, is written as that trunk).
+    stated last is trunk, is written as that trunk), and each trunk
+    stanza with the list the interface is left with.
 * **A trunk's allowed list holds its native VLAN.**  The list is
   what the trunk carries, the native VLAN among them, and a native
   VLAN the list leaves out is stated and not carried.  The platforms

@@ -1514,11 +1514,14 @@ class TrunksByName:
 
     * An interface that states an allowed line has what its lines
       come to, each applied in the order it is met, whichever stanza
-      it is in.  A record whose stanza states one has that list as it
-      stood when the record was made (its stanza had ended).  A TRUNK
-      whose own stanza states none has it too -- as it stood then,
-      or, where the interface had stated none yet, as the interface
-      is left with it.
+      it is in, and every record of it that is a TRUNK has that list
+      as the interface is left with it: the list the device carries.
+      Up to 0.8.1 a record had the list as it stood when the record
+      was made, so a trunk whose two stanzas each stated a list
+      outright was two records of two lists, and a target whose lines
+      add up (Junos ``vlan members``, AOS-S ``tagged``) carried both
+      where the switch carries the second.  A record that is no trunk
+      keeps the list its own stanza states (below).
     * A trunk whose interface states none, in any stanza, has the
       platform's list (:data:`TRUNK_THAT_STATES_NO_LIST`) -- where
       the interface SAYS it is a trunk.  No parser of the table takes
@@ -1568,10 +1571,12 @@ class TrunksByName:
     (:func:`unstated_trunk_list`), and for the first ``add`` or
     ``remove`` of an interface (:func:`merge_trunk_allowed`).  And a
     stanza that is met again is a record of its own with a list of
-    its own: the interface's list copied for it (:meth:`settle`), or
-    made anew by an ``add`` or a ``remove`` while the list it
-    started from stays with the record of the earlier stanza
-    (:meth:`allowed_line`).  A list a line states outright is
+    its own: the interface's list copied for it (:meth:`settle`).  An
+    ``add`` or a ``remove`` in such a stanza makes a list as well,
+    while the list it started from stays with the record of the
+    earlier stanza (:meth:`allowed_line`): a record that turns out to
+    be no trunk keeps the list its own stanza left.  Both are made,
+    and both are counted.  A list a line states outright is
     counted where its ranges are read, and once: the ids of a line
     are read one time, whatever is made of them.
 
@@ -1792,11 +1797,11 @@ class TrunksByName:
                 if not in_its_stanza or allowed is None:
                     continue
             else:
-                if allowed is None:
-                    # Nothing stated when the record was made: what
-                    # the interface states by the end, if anything.
-                    allowed = self._allowed.get(key)
-                    from_nothing = self._from_nothing.get(key, allowed)
+                # What the interface states by the end, if anything:
+                # every line of the name is applied to one interface,
+                # whichever stanza it is in.
+                allowed = self._allowed.get(key)
+                from_nothing = self._from_nothing.get(key, allowed)
                 if key not in self._said_trunk:
                     # A trunk no line of its interface says is one:
                     # nothing of the platform's list.  (No parser of

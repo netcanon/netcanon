@@ -1004,6 +1004,21 @@ _CISCO_TWICE: dict[str, tuple[tuple[str, ...], tuple[str, ...], set[int]]] = {
     "the mode line, then its list": ((), (f"{_ALLOWED} 10",), {10}),
 }
 
+#: Two stanzas that each state a list outright.  On IOS-XE, NX-OS and
+#: EOS an outright `switchport trunk allowed vlan` line replaces the
+#: list (`add` and `remove` change it), so the trunk carries the
+#: second.  Up to 0.8.1 the IOS-XE and NX-OS parsers, which make a
+#: record of each stanza, gave each record the list as it stood when
+#: its stanza ended: the first record carried VLAN 10, and a target
+#: whose lines add up (Junos `vlan members`, AOS-S `tagged`) carried
+#: both.  (EOS keeps one record a name, and read it so already.)
+#: OS10 is not asked: no Dell page this test can quote says whether
+#: its outright line replaces the list or adds to it.
+_OUTRIGHT_TWICE: tuple[tuple[str, ...], tuple[str, ...], set[int]] = (
+    (f"{_ALLOWED} 10",), (f"{_ALLOWED} 100",), {100},
+)
+_REPLACES_THE_LIST = ("cisco_iosxe_cli", "arista_eos", "cisco_nxos")
+
 #: (source codec, what its two stanzas hold) -> (the trunk's lines in
 #: the first, in the second, the declared VLANs the device then has on
 #: the trunk).  Every one of the six parsers of the table is here: the
@@ -1015,6 +1030,7 @@ TWICE: dict[tuple[str, str], tuple[tuple[str, ...], tuple[str, ...], set[int]]] 
         for source in ("cisco_iosxe_cli", "arista_eos", "cisco_nxos", "dell_os10")
         for title, case in _CISCO_TWICE.items()
     },
+    **{(source, "its list, then another list"): _OUTRIGHT_TWICE for source in _REPLACES_THE_LIST},
     ("aruba_aoscx", "its list, then the native line again"): (
         ("vlan trunk native 1", "vlan trunk allowed 10"), ("vlan trunk native 1",), {10},
     ),
