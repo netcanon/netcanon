@@ -190,6 +190,16 @@ timestamp if your timezone matters for an audit.
   (`TestNoNetwork`), which reads each output back with the Junos
   parser.
 
+- **An AOS-S config with the same white space in front of every line is
+  the config.**  The top of an AOS-S config is read from column 0, so
+  a paste that put white space in front of every line (a mail's quote,
+  a block of a document) was read as nothing: no VLAN, no port, a job
+  that held for that reason alone.  The switch reads a command and not
+  its column, so the parser now takes off the white space every line
+  that holds something starts with, before anything reads the text
+  (the banners and the rows of the sections not translated included),
+  and such a config parses to the tree of the config as printed.  A
+  text whose lines are indented unevenly at the top is read as before.
 - **A bidirectional control is mended like a control character.**  A
   right-to-left override, an isolate or a directional mark (the
   characters Unicode gives the property `Bidi_Control`) a value held
@@ -10621,7 +10631,9 @@ timestamp if your timezone matters for an audit.
   indentation.  Choose the source codec by hand.
 - **An indented AOS-S stanza header is no header.**  The top of the
   config is read from column 0 only, so a paste that put white space
-  in front of every line (` vlan 10`) is read as nothing.
+  in front of every line (` vlan 10`) is read as nothing.  (Mended
+  after 0.8.1 where every line holds the same white space in front:
+  see `[Unreleased]`, Fixed.)
 - **A line of the top inside an AOS-S stanza that lost its indentation
   ends the stanza.**  `ip route ...` between two lines of a flat VLAN
   stanza is read as the route, and the VLAN's lines after it are read

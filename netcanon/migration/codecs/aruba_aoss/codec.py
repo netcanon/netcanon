@@ -45,7 +45,12 @@ from ..registry import register
 from . import port_names as _port_names
 from ._svi_absorption import ABSORBS_SVI_INTO_VLAN
 from .accounts import account_warnings
-from .parse import _parse_port_list, parse_intent, without_banner_bodies
+from .parse import (
+    _parse_port_list,
+    parse_intent,
+    without_a_common_indent,
+    without_banner_bodies,
+)
 from .render import (
     _format_port_list,
     loopback_warnings,
@@ -783,9 +788,11 @@ class ArubaAOSSCodec(CodecBase):
         # stanza declares, a statement read and left out, and each kind
         # of line in column 0 that no reader takes) follow.  Read from
         # the text the parser read: a banner's lines are text, not
-        # stanzas.
+        # stanzas, and white space common to every line is not there.
         intent.dropped_tier3_sections = [
-            *detect_tier3_sections_aoss(without_banner_bodies(raw)),
+            *detect_tier3_sections_aoss(
+                without_banner_bodies(without_a_common_indent(raw)),
+            ),
             *intent.dropped_tier3_sections,
         ]
         return intent

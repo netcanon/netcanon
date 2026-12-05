@@ -687,9 +687,13 @@ What is not established, and what Netcanon does there:
   their body lines and close each stanza with `exit`, and so do not
   have this shape; whether any release prints otherwise is not
   established.
-- **An indented stanza header is no header.**  A line of the top is
-  read only from column 0, so ` vlan 10` (a paste that put one space
-  in front of every line) is read as nothing.
+- **A config with the same white space in front of every line** (a
+  mail's quote, a block of a document) is read with that white space
+  taken off, its own indentation kept: the switch reads a command and
+  not its column.  ⚠️ Up to 0.8.1 it was read as nothing, since a
+  line of the top is read only from column 0.
+- **An indented stanza header beside a line of the top in column 0 is
+  no header**: ` vlan 10` after `hostname "sw"` is read as nothing.
 - **Detection needs the indentation, or the banner.**  An AOS-S
   config whose `;` banner was cut off and whose indentation was lost
   is detected as no codec; choose AOS-S as the source by hand.  With

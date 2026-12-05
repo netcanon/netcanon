@@ -93,6 +93,7 @@ from __future__ import annotations
 
 import ipaddress
 import logging
+import os
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -2495,6 +2496,39 @@ def _rows_for_what_no_reader_takes(lines: list[str], unread: Iterable[int]) -> l
 # ---------------------------------------------------------------------------
 
 
+def without_a_common_indent(raw: str) -> str:
+    """*raw* with the white space that every line holding something
+    starts with taken off, or *raw* itself where none is common.
+
+    A paste that put the same white space in front of every line -- a
+    mail's quote, a block of a document -- was read as nothing, since
+    the top of the config is read from column 0.  The switch reads a
+    command and not its column (a context ends at its ``exit``, an
+    ``end`` or a command that enters another), so such a text is the
+    config the switch printed, its own indentation kept.  A line of
+    white space alone is left as it is.  A text whose lines are
+    indented unevenly at the top is not touched.
+    """
+    lines = raw.splitlines(keepends=True)
+    common: str | None = None
+    for line in ticked(lines):
+        body = line.rstrip("\r\n")
+        rest = body.lstrip(" \t")
+        if not rest:
+            continue
+        lead = body[: len(body) - len(rest)]
+        # White space, compared a character at a time, not a path.
+        common = lead if common is None else os.path.commonprefix([common, lead])  # noqa: RUF071
+        if not common:
+            return raw
+    if not common:
+        return raw
+    size = len(common)
+    return "".join(
+        line[size:] if line.startswith(common) else line for line in ticked(lines)
+    )
+
+
 def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     """Parse AOS-S ``show running-config`` text into a
     :class:`CanonicalIntent`.
@@ -2516,6 +2550,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # ``given``: the length of the text as it came, for the debug line
     # at the end.
     given = len(raw)
+    # A paste that put the same white space in front of every line is
+    # the config: before the banners, whose openers are read from
+    # column 0 like the rest of the top.
+    raw = without_a_common_indent(raw)
     raw = without_banner_bodies(raw)
     # Shape sanity — Round-4.2 shared helper tolerates leading
     # shell-echo / banner framing on real captures.

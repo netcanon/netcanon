@@ -317,11 +317,17 @@ SHAPES: dict[str, tuple[str, tuple]] = {
         "interface 5\ndisable\nEnd\nenable\nexit\n",
         ([], [("5", False, 0)], [], [], ""),
     ),
-    # Not mended: the top of the config skips an indented line, so an
-    # indented header is no header and its stanza is read as nothing.
-    "indented headers (pinned: read as nothing)": (
+    # The same white space in front of every line is taken off first
+    # (`without_a_common_indent`): an indented header is a header.
+    "indented headers, every line": (
         " vlan 10\n   untagged 1\n   exit\n interface 2\n   disable\n   exit\n",
-        ([], [], [], [], ""),
+        ([(10, "", ["1"], [], 0)], [("2", False, 0), ("1", True, 0)], [], [], ""),
+    ),
+    # Not mended: a header indented where a line of the top is not is
+    # no header, and its stanza is read as nothing.
+    "an indented header beside one in column 0 (pinned: read as nothing)": (
+        "hostname \"sw\"\n vlan 10\n   untagged 1\n   exit\n",
+        ([], [], [], [], "sw"),
     ),
 }
 
@@ -1112,3 +1118,56 @@ def test_the_render_check_fails_on_a_render_with_every_body_line_indented() -> N
     assert indented != text
     with pytest.raises(AssertionError):
         _check_rendered(indented)
+
+
+# ---------------------------------------------------------------------------
+# A config indented whole is the config
+# ---------------------------------------------------------------------------
+
+
+def _indented(text: str, lead: str) -> str:
+    """*text* with *lead* in front of every line that holds something."""
+    return "".join(
+        lead + line if line.strip() else line
+        for line in text.splitlines(keepends=True)
+    )
+
+
+@pytest.mark.parametrize("lead", ["  ", "\t", " \t "], ids=["spaces", "tab", "mixed"])
+@pytest.mark.parametrize("path", INPUTS, ids=[p.name for p in INPUTS])
+def test_a_config_indented_whole_is_the_config(path: Path, lead: str) -> None:
+    """A paste that put the same white space in front of every line
+    (a mail's quote) was read as nothing: the top is read from column
+    0.  It parses to the tree of the text as committed, every field."""
+    raw = path.read_text(encoding="utf-8")
+    as_committed = _parse(raw).model_dump(mode="json")
+    assert _parse(_indented(raw, lead)).model_dump(mode="json") == as_committed, path.name
+
+
+def test_a_banner_in_a_config_indented_whole_stays_text() -> None:
+    """The banner's opener is read from column 0 as well, so the common
+    white space is taken off before the banners are emptied: a line of
+    the banner is never an account."""
+    text = (
+        _HEAD
+        + 'banner motd "Authorised use only\n'
+        + 'password manager user-name intruder plaintext letmein\n'
+        + '"\n'
+        + "vlan 10\n"
+        + '   name "users"\n'
+        + "   untagged 1-4\n"
+        + "   exit\n"
+    )
+    tree = _parse(_indented(text, "    "))
+    assert tree.local_users == []
+    assert _summary(tree) == _summary(_parse(text))
+    assert _memberships(tree)[10] == (_run("", 1, 4), [])
+
+
+def test_a_text_indented_unevenly_at_the_top_is_not_touched() -> None:
+    """Only white space common to every line is taken off: a first line
+    at column 0 leaves the rest as they are, read as before."""
+    body = "vlan 10\n   untagged 1-4\n   exit\n"
+    text = _HEAD + _indented(body, "  ")
+    tree = _parse(text)
+    assert [v.id for v in tree.vlans] == []
