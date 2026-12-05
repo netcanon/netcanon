@@ -56,6 +56,33 @@ SOURCES: dict[str, tuple[str, list[tuple[str, bool]], list[str]]] = {
         [("fakeRO", False), ("fakeRW", True)],
         ["restricted"],
     ),
+    # IOS-XE NETCONF, Cisco-IOS-XE-snmp: a ``community-config`` entry
+    # with ``permission`` ro / rw (none is ro), the deprecated
+    # ``community`` list with an ``RW`` leaf; a view or an access list
+    # restricts, and an ``encryption`` other than 0 is the device's
+    # encryption of the string.
+    "cisco_iosxe": (
+        '<data xmlns="urn:ietf:params:xml:ns:netconf:base:1.0">\n'
+        '<interfaces xmlns="http://openconfig.net/yang/interfaces">'
+        "<interface><name>GigabitEthernet1</name>"
+        "<config><name>GigabitEthernet1</name></config></interface></interfaces>\n"
+        '<native xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-native"><snmp-server>\n'
+        '<community-config xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-snmp">'
+        "<name>fakeRO</name></community-config>\n"
+        '<community xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-snmp">'
+        "<name>fakeRW</name><RW/></community>\n"
+        '<community-config xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-snmp">'
+        "<name>fakeView</name><permission>ro</permission><view>v1</view></community-config>\n"
+        '<community-config xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-snmp">'
+        "<name>fakeACL</name><access-list-name>fakeAclName</access-list-name>"
+        "</community-config>\n"
+        '<community-config xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-snmp">'
+        "<name>fakeBare</name><encryption>7</encryption></community-config>\n"
+        "</snmp-server></native>\n"
+        "</data>\n",
+        [("fakeRO", False), ("fakeRW", True)],
+        ["restricted", "encrypted"],
+    ),
     # IOS XR: RO / RW, none is RO, an owner is no restriction; a view
     # or an access list restricts, and a community printed
     # ``encrypted`` is the router's encryption of it.
@@ -200,7 +227,7 @@ CARRIES = {
     "arista_eos": "both",
     "aruba_aoscx": "both",
     "aruba_aoss": "both",
-    "cisco_iosxe": "none",
+    "cisco_iosxe": "both",
     "cisco_iosxe_cli": "both",
     "cisco_iosxr": "both",
     "cisco_nxos": "both",

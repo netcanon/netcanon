@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   Synthetic kitchen-sink fixture for the cisco_iosxe (NETCONF/OpenConfig
-  XML) codec.  This codec is a Phase-0.5 stub that parses ONLY the
-  /openconfig-interfaces/ subtree into the CanonicalIntent.  Other
+  XML) codec.  This codec is a Phase-0.5 stub that parses the
+  /openconfig-interfaces/ subtree and, from Cisco's native model, the
+  v1/v2c SNMP (/native/snmp-server) into the CanonicalIntent.  Other
   OpenConfig namespaces (system, vlan, network-instance, ...) are
   declared in the codec's CapabilityMatrix as supported but not yet
   wired into parse(); the cisco_iosxe_cli sibling codec covers them
@@ -18,6 +19,13 @@
         (ethernetCsmacd, softwareLoopback, tunnel, l2vlan, ieee8023adLag)
     * CanonicalInterface.ipv4_addresses (single + multiple per interface)
     * CanonicalInterface.ipv6_addresses (single + multiple per interface)
+    * CanonicalSNMP.communities (read-only and read-write), location,
+      contact and trap_hosts (one v2c host sent a read community)
+
+  Left out on parse, each counted in a row of dropped_tier3_sections:
+
+    * an SNMP community restricted to a view
+    * an SNMP trap host in a VRF
 
   Lossy paths exercised on the wire (declared lossy in the matrix —
   parsed into the intermediate dict but NOT carried through to
@@ -28,7 +36,8 @@
   Out of scope for this codec / fixture (declared unsupported in the
   capability matrix; covered by cisco_iosxe_cli or future wire-up):
 
-    * VXLAN VNIs, SNMPv3 USM users, switchport access/trunk membership,
+    * VXLAN VNIs, SNMPv3 USM users (no SNMPv3 user is read or written
+      over NETCONF), switchport access/trunk membership,
       VRF / routing-instance bindings, EVPN Type-5 routes, LAG mode
       (mode is rendered "active" by default; not surfaced from XML),
       DHCP server pools, RADIUS, local users, syslog, banner, BGP/OSPF.
@@ -381,5 +390,43 @@
         </config>
       </interface>
     </interfaces>
+    <!--
+      SNMP, in Cisco's native model (Cisco-IOS-XE-native, with the nodes
+      Cisco-IOS-XE-snmp adds to it; IOS-XE 17.x): a read-only and a
+      read-write community, the location and the contact, and one v2c
+      trap host sent the read-only community.  A community restricted to
+      a view and a host in a VRF are left out, each counted in a row.
+    -->
+    <native xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-native">
+      <snmp-server>
+        <community-config xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-snmp">
+          <name>kitchenRO</name>
+          <permission>ro</permission>
+        </community-config>
+        <community-config xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-snmp">
+          <name>kitchenRW</name>
+          <permission>rw</permission>
+        </community-config>
+        <community-config xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-snmp">
+          <name>kitchenView</name>
+          <permission>ro</permission>
+          <view>kitchenViewName</view>
+        </community-config>
+        <location xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-snmp">Lab rack 4</location>
+        <contact xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-snmp">noc team</contact>
+        <host-config xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-snmp">
+          <ip-community>
+            <ip-address>192.0.2.50</ip-address>
+            <community-or-user>kitchenRO</community-or-user>
+            <version>2c</version>
+          </ip-community>
+          <ip-vrf-community>
+            <ip-address>192.0.2.51</ip-address>
+            <vrf>Mgmt-vrf</vrf>
+            <community-or-user>kitchenRO</community-or-user>
+          </ip-vrf-community>
+        </host-config>
+      </snmp-server>
+    </native>
   </data>
 </rpc-reply>

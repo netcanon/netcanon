@@ -57,7 +57,7 @@ meta:
     interface-type hint (lost on every record) and the VLAN declaration
     (VyOS has no VLAN database).  Everything else in the config is absent
     before the migration even starts, because this source codec collects
-    only `/openconfig-interfaces/` — hostname, VRFs, static routes, SNMP,
+    only `/openconfig-interfaces/` — hostname, VRFs, static routes, SNMPv3 users,
     local users and RADIUS never enter the canonical tree.  Note the
     hostname behaviour specifically: the render does not leave it blank,
     it stamps the VyOS factory default `vyos`.
@@ -434,69 +434,71 @@ per_field_expectation:
       migration.
     references: [iosxe-vyos-surface]
 
-  # -- SNMP -- absent on the source side entirely ----------------------------
+  # -- SNMP -----------------------------------------------------------------
   #
-  # The cisco_iosxe parser produced NO SNMP block: `intent.snmp` is None on
-  # the single cell, and the stub declares `/snmp` plus every granular
-  # `/snmp/*` path unsupported.  All five keys below are therefore source-side
-  # gaps, and each says which side the re-authoring belongs on.
+  # Re-measured when cisco_iosxe (NETCONF) began to read and write SNMP.  The
+  # one committed NETCONF input, the synthetic kitchen sink, states
+  # communities, a location, a contact and a v1/v2c trap host in Cisco's
+  # native model; a host sent a community that is none of the device's
+  # rests on a hand-built document.  No SNMPv3 user is read.
 
   "snmp.communities":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap, declared and measured: cisco_iosxe declares
-      `/snmp/community` and the `/snmp` top-level marker unsupported and
-      produces no SNMP block at all — the OpenConfig stub has no SNMP parse
-      path, and the matrix points at the cisco_iosxe_cli sibling for that
-      surface.
-      vyos declares `/snmp/community` SUPPORTED, so communities re-authored
-      on the target will stick.
+      Preserved on the one committed IOS-XE NETCONF input (the synthetic
+      kitchen sink), a read-only and a read-write community; none
+      drifts.  Up to 0.8.1 the cisco_iosxe (NETCONF) parser read only
+      the interfaces subtree and set no SNMP, and this key recorded a
+      source-side gap.  The parser reads a `community-config` entry
+      (`permission` `ro` where none is stated) and the older `community`
+      list; a community restricted to a view or an ACL, or stored
+      encrypted, is left out and counted in a row that shows no value.
     references: [iosxe-vyos-surface]
 
   "snmp.location":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap, same mechanism as `snmp.communities`: `/snmp/location`
-      is declared unsupported on cisco_iosxe and no SNMP block is emitted on
-      any cell.  vyos declares `/snmp/location` SUPPORTED — re-author it on
-      the target.
+      Preserved on the one committed IOS-XE NETCONF input (the synthetic
+      kitchen sink), whose location is of several words; the element's
+      text is read whole and re-parses unchanged on VyOS.  Up to 0.8.1
+      the cisco_iosxe (NETCONF) parser read only the interfaces subtree
+      and set no SNMP, and this key recorded a source-side gap.
     references: [iosxe-vyos-surface]
 
   "snmp.contact":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap, same shape as `snmp.location`: `/snmp/contact`
-      declared unsupported on cisco_iosxe, nothing emitted, `intent.snmp` is
-      None.  vyos declares `/snmp/contact` SUPPORTED.
+      Preserved on the one committed IOS-XE NETCONF input (the synthetic
+      kitchen sink), whose contact is of several words; the element's
+      text is read whole and re-parses unchanged on VyOS.  Up to 0.8.1
+      the cisco_iosxe (NETCONF) parser read only the interfaces subtree
+      and set no SNMP, and this key recorded a source-side gap.
     references: [iosxe-vyos-surface]
 
   "snmp.trap_hosts":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap: cisco_iosxe declares `/snmp/trap-host` unsupported and
-      produces no SNMP block, so trap destinations never enter the canonical
-      tree.
-      On the target side vyos declares `/snmp/trap-host` supported (a
-      `trap-target` per host), but nothing reaches it from this source.
-      Re-enter trap destinations on the target.
+      Preserved on the one committed IOS-XE NETCONF input (the synthetic
+      kitchen sink), whose host is sent a read community.  A hand-built
+      document whose host is sent a community that is none of the
+      device's communities, scored by the reconciler's own comparison,
+      re-parses unchanged on VyOS as well.  The parser reads a v1/v2c
+      host of `host-config` (`ip-community`, and `ip-community-port` at
+      port 162) and of the older `host` list; a host in a VRF, sent to
+      another port, or sent SNMPv3 notifications is left out and counted
+      in a row that shows no value.  Up to 0.8.1 the cisco_iosxe
+      (NETCONF) parser read only the interfaces subtree and set no SNMP,
+      and this key recorded a source-side gap.
     references: [iosxe-vyos-surface]
 
   "snmp.v3_users":
     disposition: not_applicable
     note: >
-      Source-side gap, and the most explicit one: cisco_iosxe declares
-      `/snmp/v3-user` plus `/auth-protocol`, `/priv-protocol`,
-      `/priv-passphrase` and `/group` unsupported, stating that SNMPv3 USM
-      wire-up needs the Cisco-IOS-XE-snmp native YANG module which this stub
-      does not cover.  No USM material of any kind enters the canonical tree,
-      so none is measured and none is described anywhere in this file.
-      Two forward-looking target-side notes, declaration-grounded rather than
-      observed: vyos declares five `/snmp/v3-user/*` paths LOSSY, two of them
-      explicitly as CRYPTOGRAPHIC DOWNGRADES — a stronger source auth
-      algorithm collapses to `sha` (SHA-1), and AES-192/256 or 3DES lose
-      their exact strength — and it stores the auth/privacy keys as an opaque
-      blob that does not survive a cross-vendor move.  SNMPv3 users must be
-      re-created and re-keyed on the target regardless.
+      cisco_iosxe reads no SNMPv3 user: an SNMPv3 `user` or `group` of
+      the native `snmp-server` is counted in a row of the parse, and a
+      host sent SNMPv3 notifications is left out the same way, so the
+      canonical list is empty from this source.  Re-create SNMPv3 users
+      on the target.
     references: [iosxe-vyos-surface]
 
   # -- LAGs -- never collected on the source side ----------------------------

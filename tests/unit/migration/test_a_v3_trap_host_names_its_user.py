@@ -67,6 +67,7 @@ MARKER = {
     "cisco_nxos": "!",
     "dell_os10": "!",
     "aruba_aoss": ";",
+    "cisco_iosxe": "<!--",
     "fortigate_cli": "#",
     "juniper_junos": "#",
     "mikrotik_routeros": "#",
@@ -75,15 +76,14 @@ MARKER = {
 }
 
 #: Where each target writes a host sent SNMPv3 notifications as a user
-#: the output writes, typed by hand.  ``none``: no line names it (the
-#: codec writes no trap host at all, and its matrix says so).
-#: ``comment``: a comment line, the target writing no SNMPv3 user
-#: (IOS XR) or no host sent as one (OPNsense).
+#: the output writes, typed by hand.  ``comment``: a comment line, the
+#: target writing no SNMPv3 user (IOS XR, IOS-XE NETCONF) or no host
+#: sent as one (OPNsense).
 WRITTEN = {
     "arista_eos": "in force",
     "aruba_aoscx": "in force",
     "aruba_aoss": "in force",
-    "cisco_iosxe": "none",
+    "cisco_iosxe": "comment",
     "cisco_iosxe_cli": "in force",
     "cisco_iosxr": "comment",
     "cisco_nxos": "in force",
@@ -891,8 +891,10 @@ def test_the_readers_see_a_host_in_force() -> None:
     assert _how(
         "juniper_junos", f"set snmp v3 target-address v3-trap-1 address {HOST}\n", HOST,
     ) == "in force"
-    # A target with no marker of its own reads every line as in force.
-    assert _how("cisco_iosxe", f"! {HOST}\n", HOST) == "in force"
+    # An XML comment is a comment of the NETCONF output, and an element
+    # naming the host is in force.
+    assert _how("cisco_iosxe", f"<!-- {HOST} -->\n", HOST) == "comment"
+    assert _how("cisco_iosxe", f"<ip-address>{HOST}</ip-address>\n", HOST) == "in force"
     assert _how("aruba_aoscx", f"! {HOST}\n", HOST) == "comment"
 
 

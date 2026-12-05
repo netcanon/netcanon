@@ -124,15 +124,14 @@ SOURCE = (
 )
 
 #: The communities each public codec's output states, typed by hand: a
-#: target with no form for the list states the open community alone (or
-#: none, where it writes no community); RouterOS states the one whose
-#: list is one network as well, VyOS every one whose list is not empty,
-#: and Junos every one.
+#: target with no form for the list states the open community alone;
+#: RouterOS states the one whose list is one network as well, VyOS every
+#: one whose list is not empty, and Junos every one.
 STATES: dict[str, list[str]] = {
     "arista_eos": [OPEN],
     "aruba_aoscx": [OPEN],
     "aruba_aoss": [OPEN],
-    "cisco_iosxe": [],
+    "cisco_iosxe": [OPEN],
     "cisco_iosxe_cli": [OPEN],
     "cisco_iosxr": [OPEN],
     "cisco_nxos": [OPEN],
@@ -232,6 +231,12 @@ def _stated(target: str, text: str) -> list[str]:
         found = [name for name, _ in _vyos_entries(text)]
     elif target == "opnsense":
         found = [m.group(1) for ln in lines if (m := re.fullmatch(r"<rocommunity>([^<]*)</rocommunity>", ln))]
+    elif target == "cisco_iosxe":
+        # An XML output, read as one text: each ``community-config``
+        # entry of the native ``snmp-server``, by its ``name`` key.
+        found = re.findall(
+            r"<community-config(?: [^>]*)?><name>([^<]*)</name>", "".join(lines),
+        )
     elif target == "mikrotik_routeros":
         found = [name for name, _ in _routeros_addresses(text)]
     elif target == "fortigate_cli":

@@ -30,6 +30,12 @@
 # requires the canonical tree to actually carry data that gets
 # degraded — and the canonical tree is structurally empty here for
 # non-interface fields.
+#
+# Re-measured after 0.8.1: cisco_iosxe now reads and writes v1/v2c SNMP
+# (communities, the location, the contact and trap hosts) in Cisco's
+# native model, `/native/snmp-server`, and still no SNMPv3 user.  Where
+# the text above counts SNMP among what the codec does not read or write,
+# read SNMPv3 users; the `snmp.*` keys below hold the measured state.
 
 meta:
   source_vendor: cisco_iosxe
@@ -382,45 +388,89 @@ per_field_expectation:
       `<dhcpd>` blocks; canonical input is empty here.
     references: [opnsense-dhcp]
 
+  # -- SNMP -----------------------------------------------------------------
+  #
+  # Re-measured when cisco_iosxe (NETCONF) began to read and write SNMP.  The
+  # one committed NETCONF input, the synthetic kitchen sink, states
+  # communities, a location, a contact and a v1/v2c trap host in Cisco's
+  # native model; a host sent a community that is none of the device's
+  # rests on a hand-built document.  No SNMPv3 user is read.
+
   snmp:
-    disposition: not_applicable
-    note: >
-      cisco_iosxe parser doesn't walk SNMP XML.  intent.snmp is
-      None after parse.  OPNsense target accepts the full v1/v2c
-      surface; v3 USM unsupported on OPNsense (lives in plugin's
-      snmpd.conf).
+    disposition: lossy
+    reason: >
+      Drifted on the one committed IOS-XE NETCONF input (the synthetic
+      kitchen sink).  What does not reach OPNsense: a second community,
+      which is not written; and a trap host sent a community that is
+      none of the device's, measured on a hand-built document (see the
+      `snmp.*` keys).  The location and the contact do.  Up to 0.8.1 the
+      cisco_iosxe (NETCONF) parser read only the interfaces subtree and
+      set no SNMP, and this key recorded a source-side gap.
     references: [oc-system, cisco-snmp-yang, opnsense-snmp]
 
   "snmp.communities":
-    disposition: not_applicable
-    note: Parse-side wire-up gap. Same as `snmp` above.
-    references: [opnsense-snmp]
+    disposition: lossy
+    reason: >
+      Drifted on the one committed IOS-XE NETCONF input (the synthetic
+      kitchen sink): OPNsense's snmpd takes one community, its read
+      community, so the first is written and the other (the read-write
+      one) is not, under a comment line that says so.  Up to 0.8.1 the
+      cisco_iosxe (NETCONF) parser read only the interfaces subtree and
+      set no SNMP, and this key recorded a source-side gap.  The parser
+      reads a `community-config` entry (`permission` `ro` where none is
+      stated) and the older `community` list; a community restricted to
+      a view or an ACL, or stored encrypted, is left out and counted in
+      a row that shows no value.
+    references: [oc-system, cisco-snmp-yang, opnsense-snmp]
 
   "snmp.location":
-    disposition: not_applicable
-    note: Parse-side wire-up gap.
-    references: [opnsense-snmp]
+    disposition: good
+    note: >
+      Preserved on the one committed IOS-XE NETCONF input (the synthetic
+      kitchen sink), whose location is of several words; the element's
+      text is read whole and re-parses unchanged on OPNsense.  Up to
+      0.8.1 the cisco_iosxe (NETCONF) parser read only the interfaces
+      subtree and set no SNMP, and this key recorded a source-side gap.
+    references: [oc-system, cisco-snmp-yang, opnsense-snmp]
 
   "snmp.contact":
-    disposition: not_applicable
-    note: Parse-side wire-up gap.
-    references: [opnsense-snmp]
+    disposition: good
+    note: >
+      Preserved on the one committed IOS-XE NETCONF input (the synthetic
+      kitchen sink), whose contact is of several words; the element's
+      text is read whole and re-parses unchanged on OPNsense.  Up to
+      0.8.1 the cisco_iosxe (NETCONF) parser read only the interfaces
+      subtree and set no SNMP, and this key recorded a source-side gap.
+    references: [oc-system, cisco-snmp-yang, opnsense-snmp]
 
   "snmp.trap_hosts":
-    disposition: not_applicable
-    note: Parse-side wire-up gap.
-    references: [opnsense-snmp]
+    disposition: lossy
+    reason: >
+      Preserved on the one committed IOS-XE NETCONF input (the synthetic
+      kitchen sink), whose host is sent a read community.  A hand-built
+      document whose host is sent a community that is none of the
+      device's communities, scored by the reconciler's own comparison,
+      drifts, since such a host is not written on OPNsense: the snmpd
+      element of an OPNsense config holds one community, its read
+      community, so a host sent another is not written; it is a comment
+      line that says why.  The parser reads a v1/v2c host of
+      `host-config` (`ip-community`, and `ip-community-port` at port
+      162) and of the older `host` list; a host in a VRF, sent to
+      another port, or sent SNMPv3 notifications is left out and counted
+      in a row that shows no value.  Up to 0.8.1 the cisco_iosxe
+      (NETCONF) parser read only the interfaces subtree and set no SNMP,
+      and this key recorded a source-side gap.
+    references: [oc-system, cisco-snmp-yang, opnsense-snmp]
 
   "snmp.v3_users":
     disposition: not_applicable
     note: >
-      Triply not_applicable — cisco_iosxe parser doesn't walk SNMP
-      XML, the cisco_iosxe matrix declares /snmp/v3-user
-      `unsupported` explicitly (Phase 0.5 stub; native YANG
-      bridging not covered), AND the OPNsense matrix declares
-      /snmp/v3-user `unsupported` (lives in plugin's snmpd.conf,
-      not config.xml).  No path to migrate v3 users on this pair.
-    references: [cisco-snmp-yang, opnsense-snmp]
+      cisco_iosxe reads no SNMPv3 user: an SNMPv3 `user` or `group` of
+      the native `snmp-server` is counted in a row of the parse, and a
+      host sent SNMPv3 notifications is left out the same way, so the
+      canonical list is empty from this source.  Re-create SNMPv3 users
+      on the target.
+    references: [oc-system, cisco-snmp-yang, opnsense-snmp]
 
   lags:
     disposition: not_applicable

@@ -40,6 +40,12 @@
 # empty on both sides of that cell, so their disposition rests on the two
 # capability matrices rather than on an observed round-trip.  Each such entry
 # says so in its own words rather than leaving the reader to infer it.
+#
+# Re-measured after 0.8.1: cisco_iosxe now reads and writes v1/v2c SNMP
+# (communities, the location, the contact and trap hosts) in Cisco's
+# native model, `/native/snmp-server`, and still no SNMPv3 user.  Where
+# the text above counts SNMP among what the codec does not read or write,
+# read SNMPv3 users; the `snmp.*` keys below hold the measured state.
 
 meta:
   source_vendor: cisco_iosxe
@@ -432,61 +438,71 @@ per_field_expectation:
       pointing at an external server.
     references: [iosxe-aoscx-surface]
 
+  # -- SNMP -----------------------------------------------------------------
+  #
+  # Re-measured when cisco_iosxe (NETCONF) began to read and write SNMP.  The
+  # one committed NETCONF input, the synthetic kitchen sink, states
+  # communities, a location, a contact and a v1/v2c trap host in Cisco's
+  # native model; a host sent a community that is none of the device's
+  # rests on a hand-built document.  No SNMPv3 user is read.
+
   "snmp.communities":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap: cisco_iosxe declares the whole `/snmp` surface
-      unsupported (its Phase 0.5 parse path never touches SNMP XML), so
-      `intent.snmp` is `None` after parse — measured on the one cell, both
-      sides.  aruba_aoscx declares the v2c community SUPPORTED, so re-authoring
-      it on the target will stick.  Treat that as a security decision, not a
-      transcription: a community string copied forward from a decade-old
-      Cisco config is a credential, and the migration is a good moment to
-      rotate it.
+      Preserved on the one committed IOS-XE NETCONF input (the synthetic
+      kitchen sink), a read-only and a read-write community; none
+      drifts.  Up to 0.8.1 the cisco_iosxe (NETCONF) parser read only
+      the interfaces subtree and set no SNMP, and this key recorded a
+      source-side gap.  The parser reads a `community-config` entry
+      (`permission` `ro` where none is stated) and the older `community`
+      list; a community restricted to a view or an ACL, or stored
+      encrypted, is left out and counted in a row that shows no value.
     references: [iosxe-aoscx-surface]
 
   "snmp.location":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap, same cause as `snmp.communities` — `intent.snmp` is
-      `None` after the cisco_iosxe parse, so nothing reaches the target on the
-      one cell.  aruba_aoscx declares system-location supported; re-author it
-      on the target and it will render.
+      Preserved on the one committed IOS-XE NETCONF input (the synthetic
+      kitchen sink), whose location is of several words; the element's
+      text is read whole and re-parses unchanged on AOS-CX.  Up to 0.8.1
+      the cisco_iosxe (NETCONF) parser read only the interfaces subtree
+      and set no SNMP, and this key recorded a source-side gap.
     references: [iosxe-aoscx-surface]
 
   "snmp.contact":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap, same cause as `snmp.communities`.  aruba_aoscx declares
-      system-contact supported, so this is re-authorable on the target rather
-      than lost to it.
+      Preserved on the one committed IOS-XE NETCONF input (the synthetic
+      kitchen sink), whose contact is of several words; the element's
+      text is read whole and re-parses unchanged on AOS-CX.  Up to 0.8.1
+      the cisco_iosxe (NETCONF) parser read only the interfaces subtree
+      and set no SNMP, and this key recorded a source-side gap.
     references: [iosxe-aoscx-surface]
 
   "snmp.trap_hosts":
-    disposition: unsupported
-    reason: >
-      cisco_iosxe declares `/snmp/trap-host` unsupported, and the one
-      cell holds no trap host on either side: none reaches the target
-      from this source.  aruba_aoscx reads and writes trap hosts
-      (`snmp-server host <address> trap version ...`); up to 0.8.1 it
-      declared them unsupported as well.  Keep the trap receivers of a
-      NETCONF source in your provisioning source of truth.
+    disposition: good
+    note: >
+      Preserved on the one committed IOS-XE NETCONF input (the synthetic
+      kitchen sink), whose host is sent a read community.  A hand-built
+      document whose host is sent a community that is none of the
+      device's communities, scored by the reconciler's own comparison,
+      re-parses unchanged on AOS-CX as well.  The parser reads a v1/v2c
+      host of `host-config` (`ip-community`, and `ip-community-port` at
+      port 162) and of the older `host` list; a host in a VRF, sent to
+      another port, or sent SNMPv3 notifications is left out and counted
+      in a row that shows no value.  Up to 0.8.1 the cisco_iosxe
+      (NETCONF) parser read only the interfaces subtree and set no SNMP,
+      and this key recorded a source-side gap.
     references: [iosxe-aoscx-surface]
 
   "snmp.v3_users":
     disposition: not_applicable
     note: >
-      Source-side gap: cisco_iosxe declares `/snmp/v3-user` and every child
-      unsupported and `intent.snmp` is `None` after parse, so no USM user
-      reaches the target on the one cell.  Two things a reader should carry
-      forward anyway, from the target's own declarations rather than from any
-      observation here.  First, aruba_aoscx declares
-      `/snmp/v3-user/priv-protocol` lossy: it has no 3DES, and a user of it
-      is a `review:` comment line in place of the user, so a future wire-up
-      of the source parser would not make every v3 user migrate unattended.
-      Second, the privacy key is a device-key-encrypted blob that
-      is portable only on the same device.  Re-create SNMPv3 users on the
-      target and re-key them; do not attempt to transcribe secret material.
+      cisco_iosxe reads no SNMPv3 user: an SNMPv3 `user` or `group` of
+      the native `snmp-server` is counted in a row of the parse, and a
+      host sent SNMPv3 notifications is left out the same way, so the
+      canonical list is empty from this source.  Re-create SNMPv3 users
+      on the target.
     references: [iosxe-aoscx-surface]
 
   radius_servers:

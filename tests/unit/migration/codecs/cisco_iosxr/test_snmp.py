@@ -165,9 +165,6 @@ def _naming(out: str, word: str) -> bool:
 
 PUBLIC = sorted(list_public_codecs())
 
-#: The targets that write no trap host at all.
-WRITE_NO_HOST = frozenset({"cisco_iosxe"})
-
 
 def _problems(target: str) -> list[str]:
     job = run_plan(get_codec("cisco_iosxr"), get_codec(target), _config())
@@ -175,7 +172,7 @@ def _problems(target: str) -> list[str]:
     out = job.rendered
     found = [f"{w} is in the output" for w in (*LEFT_OUT_HOSTS, *LEFT_OUT_COMMUNITIES)
              if _naming(out, w)]
-    if target not in WRITE_NO_HOST and not _naming(out, READ_HOST):
+    if not _naming(out, READ_HOST):
         found.append("the host that is read is not in the output")
     return found
 

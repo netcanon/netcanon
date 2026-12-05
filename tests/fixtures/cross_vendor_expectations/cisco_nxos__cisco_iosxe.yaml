@@ -31,6 +31,12 @@
 #
 # Authored 2026-08-20 as part of the cisco_nxos expectation mesh (A6),
 # sibling to cisco_nxos__arista_eos.yaml.
+#
+# Re-measured after 0.8.1: cisco_iosxe now reads and writes v1/v2c SNMP
+# (communities, the location, the contact and trap hosts) in Cisco's
+# native model, `/native/snmp-server`, and still no SNMPv3 user.  Where
+# the text above counts SNMP among what the codec does not read or write,
+# read SNMPv3 users; the `snmp.*` keys below hold the measured state.
 
 meta:
   source_vendor: cisco_nxos
@@ -42,7 +48,7 @@ meta:
     interface-level data — names, admin state, descriptions, IPv4/IPv6
     addressing — and accepts that everything else must be applied by another
     path.  A Nexus leaf carries VLANs, SVIs, VRFs, VXLAN VNIs, port-channels,
-    HSRP groups, SNMP and local accounts; none of that survives this target's
+    HSRP groups, SNMPv3 users and local accounts; none of that survives this target's
     Phase-0.5 render.  For an actual Nexus 9000 -> Catalyst 9000 / ISR / ASR
     migration use the `cisco_nxos -> cisco_iosxe_cli` pair.
   certainty: medium
@@ -356,22 +362,85 @@ per_field_expectation:
       move this row — the target render has to be wired too.
     references: [nxos-iosxe-surface]
 
+  # -- SNMP -----------------------------------------------------------------
+  #
+  # Re-measured when cisco_iosxe (NETCONF) began to read and write SNMP in
+  # Cisco's native model: communities, the location, the contact and v1/v2c
+  # trap hosts.  It still reads and writes no SNMPv3 user.
+
   snmp:
+    disposition: lossy
+    reason: >
+      Drifted on all 11 committed cells that populate it: every one of
+      them carries SNMPv3 users, which do not reach the device (see
+      `snmp.v3_users`); the communities, location, contact and trap
+      hosts of the 2 cells that set them are preserved.  cisco_iosxe
+      writes SNMP in Cisco's native model (the `snmp-server` container
+      of Cisco-IOS-XE-native, with the nodes Cisco-IOS-XE-snmp adds to
+      it, as IOS-XE 17.x holds them).  It reads and writes no SNMPv3
+      user.  Up to 0.8.1 cisco_iosxe (NETCONF) wrote no SNMP, and this
+      key recorded the whole `snmp` object dropped on the target.
+    references: [nxos-iosxe-surface]
+
+  snmp.communities:
+    disposition: good
+    note: >
+      Preserved on both committed cells that populate it; none drifts.
+      Written as a `community-config` entry with its `permission` (`ro`
+      or `rw`), its access kept.  A community the source answers only
+      from listed hosts or networks is not written (the codec has no
+      form for that list; matrix `/snmp/community/clients`); no
+      committed cell of this pair has one.  Up to 0.8.1 cisco_iosxe
+      (NETCONF) wrote no SNMP, and this key recorded the whole `snmp`
+      object dropped on the target.
+    references: [nxos-iosxe-surface]
+
+  snmp.location:
+    disposition: good
+    note: >
+      Preserved on both committed cells that populate it; none drifts.
+      Written as the `location` leaf of the native `snmp-server`, the
+      text held whole as the element's text.  Up to 0.8.1 cisco_iosxe
+      (NETCONF) wrote no SNMP, and this key recorded the whole `snmp`
+      object dropped on the target.
+    references: [nxos-iosxe-surface]
+
+  snmp.contact:
+    disposition: good
+    note: >
+      Preserved on both committed cells that populate it; none drifts.
+      Written as the `contact` leaf of the native `snmp-server`, the
+      text held whole as the element's text.  Up to 0.8.1 cisco_iosxe
+      (NETCONF) wrote no SNMP, and this key recorded the whole `snmp`
+      object dropped on the target.
+    references: [nxos-iosxe-surface]
+
+  snmp.trap_hosts:
+    disposition: good
+    note: >
+      Preserved on both committed cells that populate it; none drifts.
+      Written as an `ip-community` entry of the native `host-config`
+      (address, community, `version` 2c; the port is the model's
+      default, 162).  A host sent SNMPv3 notifications, one with no
+      community, one whose community is none of the device's communities
+      (Cisco documents IOS releases that make such a host's community a
+      community of its own, which any host could query with), and a
+      second host of one address sent another community are XML comments
+      that say why.  Up to 0.8.1 cisco_iosxe (NETCONF) wrote no SNMP,
+      and this key recorded the whole `snmp` object dropped on the
+      target.
+    references: [nxos-iosxe-surface]
+
+  snmp.v3_users:
     disposition: unsupported
     reason: >
-      Drops entirely on all 11 populated cells: Phase 1 records the whole
-      `snmp` object going to `None`.  The target matrix declares `/snmp`
-      unsupported along with every child — community, location, contact,
-      trap-host and the full v3 USM surface (user, group, auth-protocol,
-      priv-protocol, priv-passphrase).  Community strings, trap
-      destinations and SNMPv3 users all disappear; v3 accounts must be
-      re-created and re-keyed on the target, since the localized keys the
-      NX-OS side carries (`0x<hex-digest>` shape) are not reproduced
-      anywhere in the render.  The device is unmonitorable until this is
-      redone.  Note the target's own reason: SNMPv3 wire-up needs the
-      `Cisco-IOS-XE-snmp` native YANG module, which this OpenConfig stub
-      does not cover — so this is a modelling gap, not just an unwired
-      branch.
+      Drifted on 11 committed cells that populate it.  cisco_iosxe reads
+      and writes no SNMPv3 user (its matrix declares `/snmp/v3-user`
+      unsupported), so a user does not reach the device, and a trap host
+      sent SNMPv3 notifications is an XML comment.  Re-create SNMPv3
+      users on the target by hand.  The communities, location, contact
+      and v1/v2c trap hosts of this pair do migrate (the other `snmp.*`
+      keys).
     references: [nxos-iosxe-surface]
 
   lags:

@@ -52,23 +52,28 @@ COMMENT = {
     "cisco_nxos": "!",
     "dell_os10": "!",
     "aruba_aoss": ";",
+    "cisco_iosxe": "<!--",
     "fortigate_cli": "#",
     "juniper_junos": "#",
     "vyos": "/*",
 }
+
+#: What a review line says before its reason, in each target's comment:
+#: an XML comment holds no ``--`` (XML 1.0), and the NETCONF output
+#: writes it ``- -``.
+_REVIEW = {"cisco_iosxe": " - - review: "}
 
 #: Where each target writes a trap host when the tree holds no community,
 #: typed by hand.  ``review``: a review line, nothing in force (the target's
 #: host line takes a community).  ``bare``: a line in force with no
 #: community -- the host is a trap target of its own, and the device's own
 #: setting says what its traps are sent with (RouterOS ``trap-community``,
-#: OPNsense's trap string).  ``none``: no line names it (the codec declares
-#: the loss, or writes no trap host at all).
+#: OPNsense's trap string).
 WITH_NO_COMMUNITY = {
     "arista_eos": "review",
     "aruba_aoscx": "review",
     "aruba_aoss": "review",
-    "cisco_iosxe": "none",
+    "cisco_iosxe": "review",
     "cisco_iosxe_cli": "review",
     "cisco_iosxr": "review",
     "cisco_nxos": "review",
@@ -102,7 +107,7 @@ def _how_written(codec: str, out: str, host: str) -> str:
     in_force = [ln for ln in lines if not (marker and ln.startswith(marker))]
     if in_force:
         return "bare" if codec not in COMMENT else "in force"
-    if all(" -- review: " in ln for ln in lines):
+    if all(_REVIEW.get(codec, " -- review: ") in ln for ln in lines):
         return "review"
     return "comment"
 
@@ -170,6 +175,15 @@ def test_with_a_community_each_host_is_sent_it(name: str) -> None:
             continue
         if name == "vyos":
             assert _vyos_block(out, host) == ["community fakeCommA"], (name, host)
+            continue
+        if name == "cisco_iosxe":
+            # The host's ``ip-community`` entry, its keys on lines of
+            # their own: read as one text.
+            joined = "".join(ln.strip() for ln in out.splitlines())
+            assert (
+                f"<ip-community><ip-address>{host}</ip-address>"
+                "<community-or-user>fakeCommA</community-or-user>"
+            ) in joined, (name, host)
             continue
         for line in _naming(out, host):
             assert "fakeCommA" in line, (name, line)

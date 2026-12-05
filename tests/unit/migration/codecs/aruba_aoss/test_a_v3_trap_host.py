@@ -158,13 +158,7 @@ def _check_the_host_reaches(job, target: str) -> None:
     assert job.status.value != "completed", target
 
 
-#: The targets that write no SNMPv3 trap host and say nothing of one,
-#: as the guard of every target pins them (``WRITTEN``): a gap of their
-#: own, not of this parser.
-WRITE_NONE = sorted(name for name, how in WRITTEN.items() if how == "none")
-
-
-@pytest.mark.parametrize("target", sorted(set(list_public_codecs()) - set(WRITE_NONE)))
+@pytest.mark.parametrize("target", sorted(list_public_codecs()))
 def test_a_host_of_an_aoss_config_reaches_every_target(target: str) -> None:
     job = run_plan_with_checked_names(
         get_codec("aruba_aoss"), get_codec(target),
@@ -173,16 +167,11 @@ def test_a_host_of_an_aoss_config_reaches_every_target(target: str) -> None:
     _check_the_host_reaches(job, target)
 
 
-@pytest.mark.parametrize("target", WRITE_NONE)
-def test_a_target_that_writes_no_v3_host_still_has_none(target: str) -> None:
-    """When one of them is given a form, its pin in ``WRITTEN`` changes
-    and this test with it."""
-    job = run_plan_with_checked_names(
-        get_codec("aruba_aoss"), get_codec(target),
-        _aoss(_NOTIFY, _TARGET, _PARAMS), port_rename_map={},
-    )
-    with pytest.raises(AssertionError):
-        _check_the_host_reaches(job, target)
+def test_no_target_writes_no_v3_host_and_says_nothing() -> None:
+    """Every target writes the host, or a comment line for it, as the
+    guard of every target pins them (``WRITTEN``): none is left out of
+    the test above as a gap of its own."""
+    assert sorted(name for name, how in WRITTEN.items() if how == "none") == []
 
 
 def test_the_check_fails_on_an_output_with_no_host() -> None:

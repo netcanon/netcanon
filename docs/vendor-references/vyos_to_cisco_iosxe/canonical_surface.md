@@ -3,6 +3,9 @@
 <!-- a-vyos-route-keeps-its-vrf -->
 > **Update 2026-11-12 — a VyOS route of a VRF is read.**  The VyOS parser read no route under `vrf name <X> protocols static`, and its matrix declared `/routing/static-route/vrf` unsupported.  It now reads such a route into its VRF and declares the path supported.  No committed VyOS input has a route in a VRF, so no measurement of this pair moved.  Lists below that name `/routing/static-route/vrf` among the paths `vyos` declares unsupported describe the codec before that change.  Current dispositions are in `tests/fixtures/cross_vendor_expectations/vyos__cisco_iosxe.yaml`.
 
+<!-- iosxe-netconf-snmp -->
+> **Update 2026-12-05 — IOS-XE over NETCONF reads and writes SNMP.**  This page was written when the cisco_iosxe codec read and wrote only the interfaces subtree, so the whole `snmp` object was dropped on this pair.  It now writes, in Cisco's native model (`/native/snmp-server`), each community as a `community-config` entry with its `permission`, the location, the contact and each v1/v2c trap host as an `ip-community` entry of `host-config`; a host sent SNMPv3 notifications, one with no community and one whose community is none of the device's are XML comments, and no SNMPv3 user is written.  On this pair's committed cells the communities, location and contact now arrive (no committed VyOS input states a trap host); the SNMPv3 users do not.  What the page says below of SNMP describes the codec before that change.
+
 Cached measurement backing
 `tests/fixtures/cross_vendor_expectations/vyos__cisco_iosxe.yaml`.
 

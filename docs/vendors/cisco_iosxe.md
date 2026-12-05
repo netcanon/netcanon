@@ -17,8 +17,9 @@ Two codecs ship for the IOS-XE family:
   you specifically need NETCONF output.
 
   > **Fixed: a job onto this codec no longer reports what it drops
-  > as translated.**  The codec writes interfaces only, and of an
-  > interface its name, description, state, type and addresses.  Its
+  > as translated.**  The codec writes interfaces, and of an
+  > interface its name, description, state, type and addresses, and
+  > the v1/v2c SNMP (below).  Its
   > capability matrix declared the other surfaces by a marker, which
   > does not cover the leaves under it, so a job's report listed a
   > local user, a LAG, a VRF, a DHCP pool, a VLAN's members and an
@@ -67,7 +68,8 @@ vendors (or vice versa), use `cisco_iosxe_cli`.
   <ip>` harvest + render, promotion #1 — applies to `cisco_iosxe_cli`).
   `timezone` is declared **unsupported** in the capability matrix and
   does not round-trip; the NETCONF `cisco_iosxe` stub renders interfaces
-  only, so the rest of this list applies to `cisco_iosxe_cli`.
+  and the v1/v2c SNMP only, so the rest of this list applies to
+  `cisco_iosxe_cli`.
 - Interfaces — name, description, enabled state, IPv4 + IPv6
   addresses, MTU, `ip mtu` (the IP MTU, a field of its own; ⚠️ not
   read up to 0.7.7), VRF binding, `kind` override.  `ipv6 mtu` is
@@ -151,6 +153,41 @@ translatable with caveats:
   under a `!` comment line that asks for a check on the device.
   Up to 0.8.1 each was written as it stood, in a job that said
   `completed`.
+- SNMP over NETCONF (`cisco_iosxe`).  OpenConfig has no SNMP model;
+  IOS-XE states its SNMP in Cisco's native one,
+  `<native><snmp-server>` (Cisco-IOS-XE-native, with the nodes
+  Cisco-IOS-XE-snmp adds to it; the
+  [YangModels repository](https://github.com/YangModels/yang/tree/main/vendor/cisco/xe)
+  holds both for each release).  The codec reads a community
+  (`community-config`, `permission` `ro` -- the default -- or `rw`;
+  the older `community` list with its `RO` / `RW` leaves), the
+  location, the contact and a v1/v2c trap host (`host-config`'s
+  `ip-community`, and `ip-community-port` at port 162; the older
+  `host` list), and writes each back as a `community-config` entry
+  and an `ip-community` entry of version `2c`, as the CLI codec
+  writes a host line.  Left out, each counted in a row that shows no
+  value: a community with a `view` or an ACL, one stored encrypted
+  (`encryption` other than `0`), one with a setting the codec does
+  not read; a host in a VRF (`ip-vrf-community`, `vrf`), one sent to
+  another UDP port, one stored encrypted, one sent SNMPv3
+  notifications; and every other element of `snmp-server` (an
+  SNMPv3 user or group, a view, a trap setting).  No SNMPv3 user is
+  read or written over NETCONF.  What the CLI codec writes as a
+  `review:` line -- a host with no community, one whose community is
+  none of the device's, a second host of one address, one sent
+  SNMPv3 notifications -- is an XML comment that says the same, and
+  the job is `partial`.  A value is the text of an element and is
+  written whole, so a community with white space or a quote in it is
+  written as it stands (the CLI codec leaves such a community out);
+  whether the device takes it is for the device to say when the
+  `<edit-config>` is sent.  The elements are those of IOS-XE 17.x:
+  no 16.x release has `community-config` or `host-config`.  The
+  output is now the `<config>` element an `<edit-config>` carries,
+  holding the OpenConfig `<interfaces>` and, where there is SNMP to
+  write, the native `<native>`.  ⚠️ Up to 0.8.1 the NETCONF codec read
+  and wrote no SNMP: a document's communities, location, contact and
+  hosts were in no output, and onto `cisco_iosxe` a source's were
+  dropped (each `unsupported`, the job `partial`).
 - RADIUS servers
 - DHCP server pools (network, range, the interface that serves the
   pool, default router, DNS servers, domain name and lease; not an

@@ -1,5 +1,8 @@
 # SNMP render gap — `fortigate_cli` source to `cisco_iosxe` target
 
+<!-- iosxe-netconf-snmp -->
+> **Update 2026-12-05 — IOS-XE over NETCONF reads and writes SNMP.**  This page was written when the cisco_iosxe codec read and wrote only the interfaces subtree, so the whole `snmp` object was dropped on this pair.  It now writes, in Cisco's native model (`/native/snmp-server`), each community as a `community-config` entry with its `permission`, the location, the contact and each v1/v2c trap host as an `ip-community` entry of `host-config`; a host sent SNMPv3 notifications, one with no community and one whose community is none of the device's are XML comments, and no SNMPv3 user is written.  On this pair's committed cells the location and contact now arrive; a FortiOS community answers only the hosts it lists, a list the cisco_iosxe codec has no form for, so the communities and their trap hosts still do not, nor do the SNMPv3 users.  What the page says below of SNMP describes the codec before that change.
+
 Source: [Fortinet FortiGate CLI Reference 7.4 — `config system snmp community` / `config system snmp user`](https://docs.fortinet.com/document/fortigate/7.4.0/cli-reference/)
 Retrieved: 2026-05-01
 

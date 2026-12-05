@@ -26,6 +26,12 @@
 #
 # Authored 2026-05-01 as part of Phase 3 cross-mesh audit (one of
 # six aruba_aoss-mesh parallel pairs).
+#
+# Re-measured after 0.8.1: cisco_iosxe now reads and writes v1/v2c SNMP
+# (communities, the location, the contact and trap hosts) in Cisco's
+# native model, `/native/snmp-server`, and still no SNMPv3 user.  Where
+# the text above counts SNMP among what the codec does not read or write,
+# read SNMPv3 users; the `snmp.*` keys below hold the measured state.
 
 meta:
   source_vendor: cisco_iosxe
@@ -386,49 +392,83 @@ per_field_expectation:
       target to lose.  The aruba_aoss render writes a ``dhcp-server
       pool`` for each pool it is given.
 
+  # -- SNMP -----------------------------------------------------------------
+  #
+  # Re-measured when cisco_iosxe (NETCONF) began to read and write SNMP.  The
+  # one committed NETCONF input, the synthetic kitchen sink, states
+  # communities, a location, a contact and a v1/v2c trap host in Cisco's
+  # native model; a host sent a community that is none of the device's
+  # rests on a hand-built document.  No SNMPv3 user is read.
+
   snmp:
-    disposition: not_applicable
+    disposition: good
     note: >
-      cisco_iosxe parser doesn't walk SNMP XML.  intent.snmp is
-      None after parse.  AOS-S target accepts the full v1/v2c
-      surface and v3 USM; flips to good for v1/v2c once the
-      parser is wired.  v3 stays unsupported on the cisco_iosxe
-      side because the matrix lists /snmp/v3-user under
-      `unsupported` (Phase 0.5 stub; SNMPv3 USM requires the
-      Cisco-IOS-XE-snmp native YANG module that isn't bridged).
-    references: [oc-system, cisco-snmp-yang]
+      Preserved on the one committed IOS-XE NETCONF input (the synthetic
+      kitchen sink), which states communities, a location, a contact and
+      a v1/v2c trap host in Cisco's native model; none drifts.  No
+      SNMPv3 user is read (see `snmp.v3_users`).  Up to 0.8.1 the
+      cisco_iosxe (NETCONF) parser read only the interfaces subtree and
+      set no SNMP, and this key recorded a source-side gap.
+    references: [oc-system, cisco-snmp-yang, aoss-mcg, aoss-asg]
 
   "snmp.communities":
-    disposition: not_applicable
-    note: Parse-side wire-up gap. Same as `snmp` above.
-    references: [aoss-mcg]
+    disposition: good
+    note: >
+      Preserved on the one committed IOS-XE NETCONF input (the synthetic
+      kitchen sink), a read-only and a read-write community; none
+      drifts.  Up to 0.8.1 the cisco_iosxe (NETCONF) parser read only
+      the interfaces subtree and set no SNMP, and this key recorded a
+      source-side gap.  The parser reads a `community-config` entry
+      (`permission` `ro` where none is stated) and the older `community`
+      list; a community restricted to a view or an ACL, or stored
+      encrypted, is left out and counted in a row that shows no value.
+    references: [oc-system, cisco-snmp-yang, aoss-mcg, aoss-asg]
 
   "snmp.location":
-    disposition: not_applicable
-    note: Parse-side wire-up gap. Same as `snmp` above.
-    references: [aoss-mcg]
+    disposition: good
+    note: >
+      Preserved on the one committed IOS-XE NETCONF input (the synthetic
+      kitchen sink), whose location is of several words; the element's
+      text is read whole and re-parses unchanged on AOS-S.  Up to 0.8.1
+      the cisco_iosxe (NETCONF) parser read only the interfaces subtree
+      and set no SNMP, and this key recorded a source-side gap.
+    references: [oc-system, cisco-snmp-yang, aoss-mcg, aoss-asg]
 
   "snmp.contact":
-    disposition: not_applicable
-    note: Parse-side wire-up gap. Same as `snmp` above.
-    references: [aoss-mcg]
+    disposition: good
+    note: >
+      Preserved on the one committed IOS-XE NETCONF input (the synthetic
+      kitchen sink), whose contact is of several words; the element's
+      text is read whole and re-parses unchanged on AOS-S.  Up to 0.8.1
+      the cisco_iosxe (NETCONF) parser read only the interfaces subtree
+      and set no SNMP, and this key recorded a source-side gap.
+    references: [oc-system, cisco-snmp-yang, aoss-mcg, aoss-asg]
 
   "snmp.trap_hosts":
-    disposition: not_applicable
-    note: Parse-side wire-up gap. Same as `snmp` above.
-    references: [aoss-mcg]
+    disposition: good
+    note: >
+      Preserved on the one committed IOS-XE NETCONF input (the synthetic
+      kitchen sink), whose host is sent a read community.  A hand-built
+      document whose host is sent a community that is none of the
+      device's communities, scored by the reconciler's own comparison,
+      re-parses unchanged on AOS-S as well.  The parser reads a v1/v2c
+      host of `host-config` (`ip-community`, and `ip-community-port` at
+      port 162) and of the older `host` list; a host in a VRF, sent to
+      another port, or sent SNMPv3 notifications is left out and counted
+      in a row that shows no value.  Up to 0.8.1 the cisco_iosxe
+      (NETCONF) parser read only the interfaces subtree and set no SNMP,
+      and this key recorded a source-side gap.
+    references: [oc-system, cisco-snmp-yang, aoss-mcg, aoss-asg]
 
   "snmp.v3_users":
     disposition: not_applicable
     note: >
-      Doubly not_applicable — cisco_iosxe parser doesn't walk SNMP
-      XML, AND the matrix declares /snmp/v3-user `unsupported`
-      explicitly (Phase 0.5 stub).  intent.snmp.v3_users is empty
-      after parse.  Even if v1/v2c SNMP eventually wires up, v3
-      stays unsupported on the cisco_iosxe side until native-YANG
-      bridging lands.  AOS-S target supports v3 USM natively
-      (`/snmp/v3-user` declared `supported`).
-    references: [cisco-snmp-yang, aoss-asg]
+      cisco_iosxe reads no SNMPv3 user: an SNMPv3 `user` or `group` of
+      the native `snmp-server` is counted in a row of the parse, and a
+      host sent SNMPv3 notifications is left out the same way, so the
+      canonical list is empty from this source.  Re-create SNMPv3 users
+      on the target.
+    references: [oc-system, cisco-snmp-yang, aoss-mcg, aoss-asg]
 
   lags:
     disposition: not_applicable

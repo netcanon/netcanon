@@ -2,9 +2,10 @@
 Unit tests for the synthetic ``cisco_iosxe`` kitchen-sink fixture.
 
 The cisco_iosxe codec is a Phase-0.5 NETCONF/OpenConfig stub: it
-parses ONLY the ``/openconfig-interfaces/`` subtree into the
+parses the ``/openconfig-interfaces/`` subtree and the v1/v2c SNMP of
+Cisco's native model (``/native/snmp-server``) into the
 :class:`CanonicalIntent` (sibling cisco_iosxe_cli covers hostname /
-DNS / NTP / VLANs / static routes / SNMP / users via running-config
+DNS / NTP / VLANs / static routes / SNMPv3 / users via running-config
 text).  This module locks in the supported feature surface — every
 canonical-tree field the codec actually populates from the wire — so
 that a future codec wire-up (e.g. /openconfig-system → hostname) is
@@ -321,10 +322,11 @@ class TestPopulatesEveryExpectedCanonicalField:
     def test_top_level_sections_unpopulated(
         self, parsed: CanonicalIntent
     ) -> None:
-        """The cisco_iosxe NETCONF codec parses ONLY the
-        ``<interfaces>`` subtree.  Top-level system / routing / SNMP /
-        users sections stay at their canonical defaults — empty
-        strings, empty lists, ``None``.
+        """The cisco_iosxe NETCONF codec parses the ``<interfaces>``
+        subtree and the native ``snmp-server`` (asserted in
+        :class:`TestSnmp` below).  Top-level system / routing / users
+        sections stay at their canonical defaults — empty strings,
+        empty lists, ``None``.
 
         The capability matrix declares many of these as ``supported``
         (so cross-codec translations targeting iosxe don't see the
@@ -347,7 +349,6 @@ class TestPopulatesEveryExpectedCanonicalField:
         assert parsed.syslog_servers == []
         assert parsed.static_routes == []
         assert parsed.dhcp_servers == []
-        assert parsed.snmp is None
         assert parsed.lags == []
         assert parsed.local_users == []
         assert parsed.radius_servers == []
@@ -355,6 +356,35 @@ class TestPopulatesEveryExpectedCanonicalField:
         assert parsed.evpn_type5_routes == []
         assert parsed.routing_instances == []
         assert parsed.raw_sections == {}
+
+
+class TestSnmp:
+    """The native ``snmp-server`` of the fixture: what is read, and the
+    rows of what is left out (no value in either)."""
+
+    def test_communities(self, parsed: CanonicalIntent) -> None:
+        assert parsed.snmp is not None
+        assert [(c.community, c.read_write) for c in parsed.snmp.communities] == [
+            ("kitchenRO", False), ("kitchenRW", True),
+        ]
+
+    def test_location_and_contact(self, parsed: CanonicalIntent) -> None:
+        assert parsed.snmp is not None
+        assert parsed.snmp.location == "Lab rack 4"
+        assert parsed.snmp.contact == "noc team"
+
+    def test_trap_host(self, parsed: CanonicalIntent) -> None:
+        assert parsed.snmp is not None
+        assert [(h.address, parsed.snmp.community_of(h)) for h in parsed.snmp.trap_hosts] == [
+            ("192.0.2.50", "kitchenRO"),
+        ]
+        assert parsed.snmp.v3_users == []
+
+    def test_rows_of_what_is_left_out(self, parsed: CanonicalIntent) -> None:
+        rows = [r for r in parsed.dropped_tier3_sections if r.startswith("snmp-server")]
+        assert len(rows) == 2, rows
+        assert not any("kitchenView" in r or "192.0.2.51" in r or "Mgmt-vrf" in r
+                       for r in rows)
 
 
 # ---------------------------------------------------------------------------
@@ -428,10 +458,15 @@ def test_round_trip_stable(raw_xml: str) -> None:
     guarantees only that the SUPPORTED subset round-trips.  Anything
     the codec drops on parse (top-level system data, VLANs, MTU)
     cannot possibly come back on re-parse — but every field that
-    survives the parse must come back identically.
+    survives the parse must come back identically.  The rows of what
+    the first parse left out (an SNMP community restricted to a view, a
+    host in a VRF) are of the source; what they count is not in the
+    output, so the second parse has none.
     """
     codec = CiscoIOSXECodec()
     first_parse = codec.parse(raw_xml)
+    assert first_parse.dropped_tier3_sections
     rendered = codec.render(first_parse)
     second_parse = codec.parse(rendered)
-    assert second_parse == first_parse
+    assert second_parse.dropped_tier3_sections == []
+    assert second_parse == first_parse.model_copy(update={"dropped_tier3_sections": []})

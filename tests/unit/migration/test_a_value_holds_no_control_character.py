@@ -451,9 +451,10 @@ def _without_the_rule() -> Any:
 
 #: Where a secret mended as any other value is written with a space in
 #: its place: the targets that write a community holding white space
-#: between quotes.
+#: whole, between quotes or as the text of an XML element.
 _ANOTHER_SECRET_WITHOUT_THE_RULE = {
-    "aruba_aoss", "fortigate_cli", "juniper_junos", "mikrotik_routeros", "opnsense",
+    "aruba_aoss", "cisco_iosxe", "fortigate_cli", "juniper_junos", "mikrotik_routeros",
+    "opnsense",
 }
 
 

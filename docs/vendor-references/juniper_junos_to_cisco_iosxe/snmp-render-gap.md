@@ -1,5 +1,8 @@
 # SNMP — render-side wire-up gap (v1/v2c + v3)
 
+<!-- iosxe-netconf-snmp -->
+> **Update 2026-12-05 — IOS-XE over NETCONF reads and writes SNMP.**  This page was written when the cisco_iosxe codec read and wrote only the interfaces subtree, so the whole `snmp` object was dropped on this pair.  It now writes, in Cisco's native model (`/native/snmp-server`), each community as a `community-config` entry with its `permission`, the location, the contact and each v1/v2c trap host as an `ip-community` entry of `host-config`; a host sent SNMPv3 notifications, one with no community and one whose community is none of the device's are XML comments, and no SNMPv3 user is written.  On this pair's committed cells the communities, location and contact now arrive; the trap hosts of the one cell that has any are sent a community that is none of the device's and are XML comments, and the SNMPv3 users do not arrive.  What the page says below of SNMP describes the codec before that change.
+
 Source: [Junos SNMP overview](https://www.juniper.net/documentation/us/en/software/junos/network-mgmt/topics/concept/snmp-overview.html)
 Retrieved: 2026-05-01
 

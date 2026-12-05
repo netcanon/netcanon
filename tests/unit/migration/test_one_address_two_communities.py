@@ -26,7 +26,8 @@ its vendor says it, or no page found does:
 * RouterOS, OPNsense, VyOS: one community for every host, or one for a
   trap target: the first is written and the rest said (these were said
   before this module).
-* IOS-XE NETCONF writes no trap host.
+* IOS-XE NETCONF: the same device, and the same rule -- Cisco's native
+  model is the configuration the CLI's host line makes.
 
 Each output is read twice: as TEXT, by a reader written here for each
 target's grammar, and with the target's own parser.  Each check is
@@ -94,7 +95,7 @@ WRITES: dict[str, tuple[list[str], str | None]] = {
     "mikrotik_routeros": ([FIRST], "said"),
     "opnsense": ([FIRST], "said"),
     "vyos": ([FIRST], "said"),
-    "cisco_iosxe": ([], None),
+    "cisco_iosxe": ([FIRST], "said"),
 }
 
 _COMMENT = ("!", "#", ";", "<!--", "/*")
@@ -156,6 +157,14 @@ def _sent(target: str, text: str) -> list[str]:
             if re.search(rf"\btrap-target={_A}(?:\s|$)", line):
                 m = re.search(r"\btrap-community=(\S+)", line)
                 found.append(m.group(1) if m else default)
+    elif target == "cisco_iosxe":
+        # The NETCONF output's ``ip-community`` entries, read as one
+        # text: an address and the community it is sent.
+        found = re.findall(
+            rf"<ip-community><ip-address>{_A}</ip-address>"
+            r"<community-or-user>([^<]*)</community-or-user>",
+            "".join(lines),
+        )
     elif target == "opnsense" and f"<traphost>{ADDRESS}</traphost>" in text:
         m = re.search(r"<rocommunity>([^<]*)</rocommunity>", text)
         found.append(m.group(1) if m else "")

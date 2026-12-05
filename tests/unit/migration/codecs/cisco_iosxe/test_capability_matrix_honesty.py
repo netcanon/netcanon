@@ -3,10 +3,11 @@ Regression-guard: cisco_iosxe NETCONF codec's CapabilityMatrix must
 honestly reflect its render coverage.
 
 The cisco_iosxe codec is a Phase 0.5 stub whose ``_render_canonical()``
-emits ONLY the ``openconfig-interfaces`` subtree.  Every other canonical
-surface (system / vlans / static-routes / snmp / lags / local_users /
-radius / dhcp / vrf / vxlan / evpn) lands on the canonical tree but is
-silently dropped on render.
+emits the ``openconfig-interfaces`` subtree and, from Cisco's native
+model, the v1/v2c SNMP (communities, location, contact, trap hosts).
+Every other canonical surface (system / vlans / static-routes / SNMPv3
+users / lags / local_users / radius / dhcp / vrf / vxlan / evpn) lands
+on the canonical tree but is dropped on render.
 
 Wave 10β-A flagged the previous matrix as artifactual: it declared
 those surfaces ``supported`` to keep cross-mesh translations from
@@ -131,7 +132,7 @@ def _populate_kitchen_sink_intent() -> CanonicalIntent:
         snmp=CanonicalSNMP(
             communities=[CanonicalSNMPCommunity(community="readonly-guard")],
             location="lab",
-            contact="netops@example.test",
+            contact="netops-guard",
             trap_hosts=["10.255.0.10"],
             v3_users=[
                 CanonicalSNMPv3User(
@@ -198,6 +199,20 @@ def _populate_kitchen_sink_intent() -> CanonicalIntent:
 #: walks to XML.  Anything outside this set is dropped on render.
 _RENDERED_TOP_LEVEL_FIELDS: frozenset[str] = frozenset({
     "interfaces",
+    "snmp",
+})
+
+#: The SNMP leaves the render writes (``snmp.py``): every other leaf of
+#: ``/snmp`` -- an SNMPv3 user, a host sent SNMPv3 notifications, a
+#: community only a host is sent -- is dropped.
+_RENDERED_SNMP: frozenset[str] = frozenset({
+    "/snmp/community",
+    "/snmp/community/read-write",
+    "/snmp/community/more-than-one",
+    "/snmp/location",
+    "/snmp/contact",
+    "/snmp/trap-host",
+    "/snmp/trap-host/community",
 })
 
 
@@ -217,7 +232,6 @@ _DROPPED_TOP_LEVEL_FIELDS: frozenset[str] = frozenset({
     "vlans",
     "static_routes",
     "dhcp_servers",
-    "snmp",
     "lags",
     "local_users",
     "radius_servers",
@@ -237,11 +251,11 @@ class TestRenderCoverageHonesty:
     drops; the matrix's `supported` set must mirror what render emits.
     """
 
-    def test_render_emits_only_interfaces_subtree(self):
+    def test_render_emits_only_interfaces_and_snmp(self):
         """Walk a kitchen-sink CanonicalIntent through the render and
-        confirm every non-``interfaces`` sentinel is absent from the
-        output.  Regression guard against a partial render expansion
-        landing without a matrix update."""
+        confirm every sentinel but those of the interfaces and the
+        v1/v2c SNMP is absent from the output.  Regression guard against
+        a partial render expansion landing without a matrix update."""
         intent = _populate_kitchen_sink_intent()
         rendered = CiscoIOSXECodec().render(intent)
 
@@ -261,8 +275,11 @@ class TestRenderCoverageHonesty:
         assert "198.51.100.2" not in rendered
         # DHCP sentinel.
         assert "192.0.2." not in rendered
-        # SNMP sentinels.
-        assert "readonly-guard" not in rendered
+        # SNMP: the community, the contact and the trap host are
+        # written; the SNMPv3 user is not.
+        assert "readonly-guard" in rendered
+        assert "netops-guard" in rendered
+        assert "10.255.0.10<" in rendered
         assert "snmpv3-guard" not in rendered
         # LAG sentinel.
         assert "Port-Channel1" not in rendered
@@ -362,11 +379,15 @@ def _said_translated_but_dropped(caps: CapabilityMatrix) -> list[str]:
 
 
 def _outside_an_interface_not_unsupported(caps: CapabilityMatrix) -> list[str]:
-    """Every walkable path outside an interface's record that *caps* does
-    not classify ``unsupported``.  The render writes no record but an
-    interface, so nothing else survives, even in part."""
+    """Every walkable path outside an interface's record and the SNMP
+    leaves the render writes that *caps* does not classify
+    ``unsupported``.  The render writes no other record, so nothing
+    else survives, even in part."""
     return sorted(
-        p for p in _WALKABLE if not p.startswith("/interfaces/") and caps.classify(p) != "unsupported"
+        p for p in _WALKABLE
+        if not p.startswith("/interfaces/")
+        and p not in _RENDERED_SNMP
+        and caps.classify(p) != "unsupported"
     )
 
 
@@ -452,11 +473,9 @@ class TestGranularXpathDeclarations:
             "/vlans/vlan/id",
             "/vlans/vlan/name",
             "/routing/static-route",
-            "/snmp/community",
-            "/snmp/location",
-            "/snmp/contact",
-            "/snmp/trap-host",
             "/snmp/v3-user",
+            "/snmp/trap-host/v3-user",
+            "/snmp/trap-host/trap-only-community",
         ]
         for xp in unrendered_walker_xpaths:
             assert caps.classify(xp) == "unsupported", (
@@ -485,3 +504,11 @@ class TestGranularXpathDeclarations:
                 f"`supported` — this xpath is emitted by "
                 f"_render_canonical()."
             )
+
+    def test_snmp_xpaths_classify_supported(self):
+        """Positive control: the SNMP leaves the render writes classify
+        as ``supported``, and each is a path the walker yields."""
+        caps = CiscoIOSXECodec().capabilities
+        assert _RENDERED_SNMP <= _WALKABLE
+        for xp in sorted(_RENDERED_SNMP):
+            assert caps.classify(xp) == "supported", (xp, caps.classify(xp))

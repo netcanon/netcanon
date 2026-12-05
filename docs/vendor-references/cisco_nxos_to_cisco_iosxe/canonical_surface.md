@@ -1,5 +1,8 @@
 # NX-OS -> Cisco IOS-XE (NETCONF/OpenConfig): measured canonical surface
 
+<!-- iosxe-netconf-snmp -->
+> **Update 2026-12-05 — IOS-XE over NETCONF reads and writes SNMP.**  This page was written when the cisco_iosxe codec read and wrote only the interfaces subtree, so the whole `snmp` object was dropped on this pair.  It now writes, in Cisco's native model (`/native/snmp-server`), each community as a `community-config` entry with its `permission`, the location, the contact and each v1/v2c trap host as an `ip-community` entry of `host-config`; a host sent SNMPv3 notifications, one with no community and one whose community is none of the device's are XML comments, and no SNMPv3 user is written.  On this pair's committed cells the communities, location, contact and trap hosts now arrive; the SNMPv3 users do not.  What the page says below of SNMP describes the codec before that change.
+
 Source: `netcanon/migration/codecs/cisco_nxos/codec.py` and
 `netcanon/migration/codecs/cisco_iosxe/codec.py` (`CapabilityMatrix`), joined
 against a full `tools/run_full_mesh.py` pass over the committed corpus

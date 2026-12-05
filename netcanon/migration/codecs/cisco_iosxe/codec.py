@@ -68,13 +68,18 @@ Why namespace-stripped?
 Render coverage (Phase 0.5 stub)
 --------------------------------
 ``render()`` accepts both :class:`CanonicalIntent` (the canonical
-shape ``parse()`` emits) and the legacy nested-dict shape, then emits
-a bare ``<interfaces>`` OpenConfig fragment with the canonical
-namespace declared.  Output is deterministic — child ordering is
-stable so downstream textual diff stages produce reproducible
-results.  Coverage is intentionally narrow (interface + ipv4); the
-full edit-config envelope and remaining OpenConfig modules grow in
-later phases.
+shape ``parse()`` emits) and the legacy nested-dict shape.  A
+:class:`CanonicalIntent` is written as a NETCONF ``<config>`` element
+(the one an ``<edit-config>`` carries) holding the OpenConfig
+``<interfaces>`` subtree and, where the tree has SNMP, the native
+``<native><snmp-server>`` subtree (:mod:`.snmp`); the legacy dict as a
+bare ``<interfaces>`` fragment.  Output is deterministic — child
+ordering is stable so downstream textual diff stages produce
+reproducible results.  Coverage is intentionally narrow (interface +
+addresses, SNMP); the remaining modules grow in later phases.
+
+``parse()`` reads the OpenConfig ``<interfaces>`` subtree and the native
+``snmp-server`` container (:mod:`.snmp`).
 
 Round-trip invariant (proven in unit tests):
     The intent returned by ``parse(render(intent))`` reproduces the
@@ -115,6 +120,7 @@ from .._helpers import Uniques, address_key
 from ..base import CodecBase, ParseError, RenderError
 from ..cisco_iosxe_cli import port_names as _cli_port_names
 from ..registry import register
+from .snmp import native_xml, read_snmp
 
 if TYPE_CHECKING:
     from ...canonical.intent import CanonicalIntent, CanonicalInterface
@@ -132,6 +138,9 @@ logger = logging.getLogger(__name__)
 # without having to track which exact prefix the device used.
 _NS_IF = "http://openconfig.net/yang/interfaces"
 _NS_IP = "http://openconfig.net/yang/interfaces/ip"
+#: The NETCONF base namespace, of the ``<config>`` element the render
+#: writes (RFC 6241).
+_NS_NC = "urn:ietf:params:xml:ns:netconf:base:1.0"
 
 #: OpenConfig system-state software version, e.g.
 #: ``openconfig-system:system/state/software-version``.  Unlike the CLI
@@ -255,9 +264,16 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
         ),
     ),
     (
-        "The OpenConfig render writes no SNMP subtree: an SNMPv3 user is "
-        "dropped, with its passphrases and engine ID.",
-        ("/snmp/v3-user/auth-passphrase", "/snmp/v3-user/engine-id"),
+        "No SNMPv3 user is read or written over NETCONF (see "
+        "/snmp/v3-user/group): one is dropped, with its passphrases and "
+        "engine ID, and a host sent SNMPv3 notifications is an XML "
+        "comment.",
+        (
+            "/snmp/trap-host/v3-user",
+            "/snmp/v3-user",
+            "/snmp/v3-user/auth-passphrase",
+            "/snmp/v3-user/engine-id",
+        ),
     ),
     (
         "VRRP / HSRP / CARP groups are not rendered (see "
@@ -289,11 +305,6 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
             "/interfaces/interface/dhcp-client-v6",
             "/interfaces/interface/lag-member-of",
         ),
-    ),
-    (
-        "No trap host is written (see /snmp/trap-host), so neither is "
-        "one sent SNMPv3 notifications as a user.",
-        ("/snmp/trap-host/v3-user",),
     ),
 )
 
@@ -359,9 +370,10 @@ class CiscoIOSXECodec(CodecBase):
     # The NETCONF/OpenConfig codec is a Phase-0.5 stub — two categories
     # are unsupported as rename targets:
     #
-    # ``"snmpv3"`` — no SNMPv3 wire-up (would require Cisco-IOS-XE-snmp
-    #   native YANG bridging that hasn't landed).  Matches the
-    #   capability-matrix ``/snmp/v3-user`` ``Unsupported`` declaration.
+    # ``"snmpv3"`` — no SNMPv3 user is read or written (:mod:`.snmp`
+    #   reads and writes the v1/v2c surface of the native model only).
+    #   Matches the capability-matrix ``/snmp/v3-user`` ``Unsupported``
+    #   declaration.
     #
     # ``"ports"`` was here until #482 on the grounds that
     #   classify_port_name + format_port_identity were inherited no-ops.
@@ -385,9 +397,10 @@ class CiscoIOSXECodec(CodecBase):
     #:
     #: Render-coverage honesty (Wave 10γ-2): this codec is a Phase 0.5
     #: stub whose ``_render_canonical()`` emits ONLY the
-    #: ``openconfig-interfaces`` subtree.  Every other canonical surface
+    #: ``openconfig-interfaces`` subtree and the v1/v2c SNMP of the
+    #: native model (:mod:`.snmp`).  Every other canonical surface
     #: (system/hostname, system/dns-server, system/ntp-server, vlans,
-    #: routing/static-route, snmp, lags, local_users, radius_servers,
+    #: routing/static-route, SNMPv3, lags, local_users, radius_servers,
     #: dhcp_servers, routing_instances, vxlan_vnis, evpn_type5_routes)
     #: lands on the canonical tree but is silently dropped by render.
     #: The matrix below honestly declares those surfaces ``unsupported``
@@ -416,6 +429,16 @@ class CiscoIOSXECodec(CodecBase):
             "/interfaces/interface/ipv4/address/prefix-length",
             "/interfaces/interface/ipv6/address/ip",         # GAP-EVPN-3
             "/interfaces/interface/ipv6/address/prefix-length",  # GAP-EVPN-3
+            # SNMP, in the native model (:mod:`.snmp`): `community-config`
+            # with its `permission`, `location`, `contact`, and a v1/v2c
+            # host as a `host-config` `ip-community` entry.
+            "/snmp/community",
+            "/snmp/community/read-write",
+            "/snmp/community/more-than-one",
+            "/snmp/location",
+            "/snmp/contact",
+            "/snmp/trap-host",
+            "/snmp/trap-host/community",
         ],
         lossy=[
             LossyPath(
@@ -455,17 +478,13 @@ class CiscoIOSXECodec(CodecBase):
         unsupported=[
             *CLIENTS_NOT_WRITTEN,
             UnsupportedPath(
-                path="/snmp/trap-host/community",
-                reason=(
-                    "No trap host is written (see /snmp/trap-host), so neither is "
-                    "the community it is sent."
-                ),
-            ),
-            UnsupportedPath(
                 path="/snmp/trap-host/trap-only-community",
                 reason=(
-                    "No trap host is written (see /snmp/trap-host), so neither is "
-                    "the community it is sent."
+                    "A trap host whose community is none of the device's: "
+                    "Cisco documents IOS releases that make a host line's "
+                    "community that is no `snmp-server community` a "
+                    "community of its own, which any host could query with, "
+                    "so the host is an XML comment and is not written."
                 ),
             ),
             UnsupportedPath(
@@ -725,61 +744,35 @@ class CiscoIOSXECodec(CodecBase):
                     "identifier=STATIC>`.  Render-side wire-up gap."
                 ),
             ),
-            UnsupportedPath(
-                path="/snmp/community",
-                reason=(
-                    "Phase 0.5 stub render does not walk intent.snmp.  "
-                    "v1/v2c surface is render-side wire-up gap; the "
-                    "v3 surface is doubly unsupported (see "
-                    "/snmp/v3-user)."
-                ),
-            ),
-            UnsupportedPath(
-                path="/snmp/community/read-write",
-                reason="Same render-side wire-up gap as /snmp/community.",
-            ),
-            UnsupportedPath(
-                path="/snmp/community/more-than-one",
-                reason="Same render-side wire-up gap as /snmp/community.",
-            ),
-            UnsupportedPath(
-                path="/snmp/location",
-                reason="Same render-side wire-up gap as /snmp/community.",
-            ),
-            UnsupportedPath(
-                path="/snmp/contact",
-                reason="Same render-side wire-up gap as /snmp/community.",
-            ),
-            UnsupportedPath(
-                path="/snmp/trap-host",
-                reason="Same render-side wire-up gap as /snmp/community.",
-            ),
-            UnsupportedPath(
-                path="/snmp/v3-user",
-                reason=(
-                    "The NETCONF/OpenConfig codec is a stub (Phase 0.5 "
-                    "experimental) — SNMPv3 USM wire-up requires the "
-                    "Cisco-IOS-XE-snmp native YANG module, not covered "
-                    "today.  The ``cisco_iosxe_cli`` sibling codec "
-                    "parses v3 users from ``show running-config`` "
-                    "output instead."
-                ),
-            ),
+            # ── SNMP: no SNMPv3 user (:mod:`.snmp`).  The ``cisco_iosxe_cli``
+            # sibling codec reads and writes one. ──
             UnsupportedPath(
                 path="/snmp/v3-user/auth-protocol",
-                reason="SNMPv3 USM not wired in the Phase-0.5 stub (see /snmp/v3-user); the auth algorithm is dropped.",
+                reason=(
+                    "No SNMPv3 user is read or written over NETCONF; "
+                    "the SNMPv3 auth algorithm is dropped on migration."
+                ),
             ),
             UnsupportedPath(
                 path="/snmp/v3-user/priv-protocol",
-                reason="SNMPv3 USM not wired in the Phase-0.5 stub (see /snmp/v3-user); the privacy cipher is dropped.",
+                reason=(
+                    "No SNMPv3 user is read or written over NETCONF; "
+                    "the SNMPv3 privacy cipher is dropped on migration."
+                ),
             ),
             UnsupportedPath(
                 path="/snmp/v3-user/priv-passphrase",
-                reason="SNMPv3 USM not wired in the Phase-0.5 stub (see /snmp/v3-user); the privacy key is dropped.",
+                reason=(
+                    "No SNMPv3 user is read or written over NETCONF; "
+                    "the SNMPv3 privacy key is dropped on migration."
+                ),
             ),
             UnsupportedPath(
                 path="/snmp/v3-user/group",
-                reason="SNMPv3 USM not wired in the Phase-0.5 stub (see /snmp/v3-user); the VACM group is dropped.",
+                reason=(
+                    "No SNMPv3 user is read or written over NETCONF; "
+                    "the SNMPv3 VACM group is dropped on migration."
+                ),
             ),
             UnsupportedPath(
                 path="/vxlan-vnis/vni",
@@ -867,10 +860,6 @@ class CiscoIOSXECodec(CodecBase):
             UnsupportedPath(
                 path="/static_routes",
                 reason="Top-level field marker — see /routing/static-route.",
-            ),
-            UnsupportedPath(
-                path="/snmp",
-                reason="Top-level field marker — see /snmp/community.",
             ),
             UnsupportedPath(
                 path="/lags",
@@ -1078,7 +1067,12 @@ class CiscoIOSXECodec(CodecBase):
         # parity with the CLI codecs so future XML extensions get the
         # banner for free without changing the call site.
         from ..._tier3_detection import detect_tier3_sections_iosxe_xml
-        intent.dropped_tier3_sections = detect_tier3_sections_iosxe_xml(raw)
+        # SNMP, from the native ``snmp-server`` container (:mod:`.snmp`):
+        # what it leaves out is counted in rows that show no value.
+        intent.snmp, snmp_rows = read_snmp(root)
+        intent.dropped_tier3_sections = (
+            detect_tier3_sections_iosxe_xml(raw) + snmp_rows
+        )
         logger.debug(
             "cisco_iosxe parsed: hostname=%r ifaces=%d vlans=%d "
             "routes=%d lags=%d users=%d snmp=%s (input=%d chars)",
@@ -1106,9 +1100,13 @@ class CiscoIOSXECodec(CodecBase):
         pre-canonical shape retained for backward compatibility with
         Phase 1 callers).
 
-        Output shape: bare ``<interfaces>`` root with the openconfig
-        namespace declared.  Callers wrapping this in a NETCONF
-        ``<edit-config>`` envelope (Phase 1) can embed it verbatim.
+        Output shape: for a :class:`CanonicalIntent`, a NETCONF
+        ``<config>`` element holding the openconfig ``<interfaces>``
+        subtree and, where the tree has SNMP, the native
+        ``<native><snmp-server>`` subtree (:mod:`.snmp`), each with its
+        namespace declared: the element an ``<edit-config>`` carries,
+        as it stands.  For the legacy dict, a bare ``<interfaces>``
+        root.
 
         The output is deterministic (stable child ordering) — required
         for the textual diff stage downstream.
@@ -1185,7 +1183,15 @@ class CiscoIOSXECodec(CodecBase):
                         ET.SubElement(ac_el, f"{{{_NS_IP}}}prefix-length").text = str(v6.prefix_length)
         ET.register_namespace("", _NS_IF)
         ET.register_namespace("oc-ip", _NS_IP)
-        raw_xml = ET.tostring(root, encoding="unicode")
+        # One ``<config>`` element, as an ``<edit-config>`` carries it:
+        # the OpenConfig interfaces, then the native SNMP (:mod:`.snmp`),
+        # each subtree with its own default namespace.
+        raw_xml = (
+            f'<config xmlns="{_NS_NC}">'
+            + ET.tostring(root, encoding="unicode")
+            + native_xml(intent.snmp)
+            + "</config>"
+        )
         from xml.dom.minidom import parseString
         pretty = parseString(raw_xml).toprettyxml(indent="  ")
         lines = pretty.splitlines()

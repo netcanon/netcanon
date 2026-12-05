@@ -25,6 +25,12 @@
 # Vendor reference cache: docs/vendor-references/cisco_iosxe_to_cisco_iosxe_cli/
 #
 # Authored 2026-04-30 alongside the forward direction.
+#
+# Re-measured after 0.8.1: cisco_iosxe now reads and writes v1/v2c SNMP
+# (communities, the location, the contact and trap hosts) in Cisco's
+# native model, `/native/snmp-server`, and still no SNMPv3 user.  Where
+# the text above counts SNMP among what the codec does not read or write,
+# read SNMPv3 users; the `snmp.*` keys below hold the measured state.
 
 meta:
   source_vendor: cisco_iosxe
@@ -390,43 +396,87 @@ per_field_expectation:
       out of scope for the OpenConfig-only `cisco_iosxe` codec.
     references: [iosxe-dhcp-cg]
 
+  # -- SNMP -----------------------------------------------------------------
+  #
+  # Re-measured when cisco_iosxe (NETCONF) began to read and write SNMP.  The
+  # one committed NETCONF input, the synthetic kitchen sink, states
+  # communities, a location, a contact and a v1/v2c trap host in Cisco's
+  # native model; a host sent a community that is none of the device's
+  # rests on a hand-built document.  No SNMPv3 user is read.
+
   snmp:
-    disposition: not_applicable
-    note: >
-      The NETCONF parser doesn't walk SNMP XML.  `intent.snmp` is
-      None after parse.  Flips to good for v1/v2c surface and good
-      for v3 same-vendor (engineID stable) once wired.
-    references: [iosxe-snmp-17]
+    disposition: lossy
+    reason: >
+      Preserved on the one committed IOS-XE NETCONF input (the synthetic
+      kitchen sink).  What does not reach IOS-XE: a trap host sent a
+      community that is none of the device's, measured on a hand-built
+      document (see the `snmp.*` keys).  The location and the contact
+      do.  Up to 0.8.1 the cisco_iosxe (NETCONF) parser read only the
+      interfaces subtree and set no SNMP, and this key recorded a
+      source-side gap.
+    references: [iosxe-snmp-17, cisco-snmp-yang]
 
   "snmp.communities":
-    disposition: not_applicable
-    note: Parse-side wire-up gap. Same as `snmp` above.
-    references: [iosxe-snmp-17]
+    disposition: good
+    note: >
+      Preserved on the one committed IOS-XE NETCONF input (the synthetic
+      kitchen sink), a read-only and a read-write community; none
+      drifts.  Up to 0.8.1 the cisco_iosxe (NETCONF) parser read only
+      the interfaces subtree and set no SNMP, and this key recorded a
+      source-side gap.  The parser reads a `community-config` entry
+      (`permission` `ro` where none is stated) and the older `community`
+      list; a community restricted to a view or an ACL, or stored
+      encrypted, is left out and counted in a row that shows no value.
+    references: [iosxe-snmp-17, cisco-snmp-yang]
 
   "snmp.location":
-    disposition: not_applicable
-    note: Parse-side wire-up gap. Same as `snmp` above.
-    references: [iosxe-snmp-17]
+    disposition: good
+    note: >
+      Preserved on the one committed IOS-XE NETCONF input (the synthetic
+      kitchen sink), whose location is of several words; the element's
+      text is read whole and re-parses unchanged on IOS-XE.  Up to 0.8.1
+      the cisco_iosxe (NETCONF) parser read only the interfaces subtree
+      and set no SNMP, and this key recorded a source-side gap.
+    references: [iosxe-snmp-17, cisco-snmp-yang]
 
   "snmp.contact":
-    disposition: not_applicable
-    note: Parse-side wire-up gap. Same as `snmp` above.
-    references: [iosxe-snmp-17]
+    disposition: good
+    note: >
+      Preserved on the one committed IOS-XE NETCONF input (the synthetic
+      kitchen sink), whose contact is of several words; the element's
+      text is read whole and re-parses unchanged on IOS-XE.  Up to 0.8.1
+      the cisco_iosxe (NETCONF) parser read only the interfaces subtree
+      and set no SNMP, and this key recorded a source-side gap.
+    references: [iosxe-snmp-17, cisco-snmp-yang]
 
   "snmp.trap_hosts":
-    disposition: not_applicable
-    note: Parse-side wire-up gap. Same as `snmp` above.
-    references: [iosxe-snmp-17]
+    disposition: lossy
+    reason: >
+      Preserved on the one committed IOS-XE NETCONF input (the synthetic
+      kitchen sink), whose host is sent a read community.  A hand-built
+      document whose host is sent a community that is none of the
+      device's communities, scored by the reconciler's own comparison,
+      drifts, since such a host is not written on IOS-XE: IOS-XE makes a
+      host line's community that is not an `snmp-server community` a
+      community of its own (Cisco documents this of IOS releases), so
+      written it would answer queries the source did not; it is a
+      comment line that says why.  The parser reads a v1/v2c host of
+      `host-config` (`ip-community`, and `ip-community-port` at port
+      162) and of the older `host` list; a host in a VRF, sent to
+      another port, or sent SNMPv3 notifications is left out and counted
+      in a row that shows no value.  Up to 0.8.1 the cisco_iosxe
+      (NETCONF) parser read only the interfaces subtree and set no SNMP,
+      and this key recorded a source-side gap.
+    references: [iosxe-snmp-17, cisco-snmp-yang]
 
   "snmp.v3_users":
     disposition: not_applicable
     note: >
-      The NETCONF codec capability matrix lists `/snmp/v3-user` under
-      `unsupported` explicitly.  Parser doesn't read v3 user XML;
-      `intent.snmp.v3_users` is empty after parse.  Once wired (via
-      Cisco-IOS-XE-snmp native YANG bridging), v3 users round-trip
-      cleanly same-vendor — engineID is constant on the same device,
-      so passphrase hashes survive.
+      cisco_iosxe reads no SNMPv3 user: an SNMPv3 `user` or `group` of
+      the native `snmp-server` is counted in a row of the parse, and a
+      host sent SNMPv3 notifications is left out the same way, so the
+      canonical list is empty from this source.  Re-create SNMPv3 users
+      on the target.
     references: [iosxe-snmp-17, cisco-snmp-yang]
 
   lags:

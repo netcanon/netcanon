@@ -364,7 +364,7 @@ across vendors.  Full per-codec matrix is in
   the exceptions (OPNsense renders no static routes, VyOS has no
   top-level VLAN database, per-interface VRF binding is wired on a
   subset of codecs, and the experimental `cisco_iosxe` NETCONF stub
-  renders interfaces only).  DNS / NTP servers translate
+  renders interfaces and v1/v2c SNMP only).  DNS / NTP servers translate
   on most codecs; `syslog` servers translate on `juniper_junos`,
   `cisco_iosxe_cli`, `arista_eos` (`logging host <ip>` /
   `set system syslog host <ip>`), `cisco_nxos` (`logging server

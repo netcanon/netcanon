@@ -43,6 +43,12 @@
 # Vendor reference cache: docs/vendor-references/fortigate_cli_to_cisco_iosxe/
 #
 # Authored 2026-05-01 as part of Phase 3 cross-mesh audit.
+#
+# Re-measured after 0.8.1: cisco_iosxe now reads and writes v1/v2c SNMP
+# (communities, the location, the contact and trap hosts) in Cisco's
+# native model, `/native/snmp-server`, and still no SNMPv3 user.  Where
+# the text above counts SNMP among what the codec does not read or write,
+# read SNMPv3 users; the `snmp.*` keys below hold the measured state.
 
 meta:
   source_vendor: fortigate_cli
@@ -53,7 +59,7 @@ meta:
     codec.  The target render emits only the openconfig-interfaces
     subtree, so this pair is appropriate ONLY for the narrow case
     where the downstream consumer needs interface-level data and
-    accepts that everything else (system services, VLANs, SNMP,
+    accepts that everything else (system services, VLANs, SNMPv3 users,
     RADIUS, local users, LAGs, static-routes, DHCP server pools)
     must be applied separately.  For a real FortiGate edge -> Cisco
     IOS-XE migration, route through `fortigate_cli -> cisco_iosxe_cli`
@@ -413,53 +419,83 @@ per_field_expectation:
       native YANG.  Render-side gap.
     references: [openconfig_yang_scope]
 
+  # -- SNMP -----------------------------------------------------------------
+  #
+  # Re-measured when cisco_iosxe (NETCONF) began to read and write SNMP in
+  # Cisco's native model: communities, the location, the contact and v1/v2c
+  # trap hosts.  It still reads and writes no SNMPv3 user.
+
   snmp:
-    disposition: unsupported
+    disposition: lossy
     reason: >
-      FortiGate parser populates `intent.snmp` (community, location,
-      contact, trap_hosts, v3_users) from `config system snmp
-      sysinfo` / `config system snmp community` / `config system
-      snmp user` blocks.  cisco_iosxe render does NOT walk
-      `intent.snmp`.  Render-side wire-up gap on the v1/v2c surface;
-      the v3 surface is doubly unsupported because the cisco_iosxe
-      matrix lists `/snmp/v3-user` under `unsupported` explicitly
-      ("Phase 0.5 stub — SNMPv3 USM wire-up requires
-      Cisco-IOS-XE-snmp native YANG bridging").
+      Drifted on both committed cells that populate it: the communities
+      are not written, nor the hosts sent them, nor the SNMPv3 user of
+      one cell (see the `snmp.*` keys); the location and the contact are
+      written.  cisco_iosxe writes SNMP in Cisco's native model (the
+      `snmp-server` container of Cisco-IOS-XE-native, with the nodes
+      Cisco-IOS-XE-snmp adds to it, as IOS-XE 17.x holds them).  It
+      reads and writes no SNMPv3 user.  Up to 0.8.1 cisco_iosxe
+      (NETCONF) wrote no SNMP, and this key recorded the whole `snmp`
+      object dropped on the target.
     references: [snmp_render_gap, cisco_snmp_yang]
 
   "snmp.communities":
     disposition: unsupported
-    reason: Same render-side wire-up gap as snmp.
-    references: [snmp_render_gap]
+    reason: >
+      Drifted on 2 of 2 committed cells that populate it, and the
+      records vanish (#436).  A FortiOS community record answers queries
+      only from the hosts it lists, which the fortigate_cli parser reads
+      as the community's clients, and the cisco_iosxe codec has no form
+      for that list (matrix `/snmp/community/clients`): written
+      unrestricted, the community would answer queries the source did
+      not, so it is not written.  Re-create each community on the device
+      with an ACL that restricts it to those hosts.  Up to 0.8.1
+      cisco_iosxe (NETCONF) wrote no SNMP, and this key recorded the
+      whole `snmp` object dropped on the target.
+    references: [snmp_render_gap, cisco_snmp_yang]
 
   "snmp.location":
-    disposition: unsupported
-    reason: Same render-side wire-up gap.
-    references: [snmp_render_gap]
+    disposition: good
+    note: >
+      Preserved on both committed cells that populate it; none drifts.
+      Written as the `location` leaf of the native `snmp-server`, the
+      text held whole as the element's text.  Up to 0.8.1 cisco_iosxe
+      (NETCONF) wrote no SNMP, and this key recorded the whole `snmp`
+      object dropped on the target.
+    references: [snmp_render_gap, cisco_snmp_yang]
 
   "snmp.contact":
-    disposition: unsupported
-    reason: Same render-side wire-up gap.
-    references: [snmp_render_gap]
+    disposition: good
+    note: >
+      Preserved on both committed cells that populate it; none drifts.
+      Written as the `contact` leaf of the native `snmp-server`, the
+      text held whole as the element's text.  Up to 0.8.1 cisco_iosxe
+      (NETCONF) wrote no SNMP, and this key recorded the whole `snmp`
+      object dropped on the target.
+    references: [snmp_render_gap, cisco_snmp_yang]
 
   "snmp.trap_hosts":
     disposition: unsupported
-    reason: Same render-side wire-up gap.
-    references: [snmp_render_gap]
+    reason: >
+      Drifted on 2 of 2 committed cells that populate it.  A FortiOS
+      trap host is a host of a community record, and that community is
+      not written on cisco_iosxe (see `snmp.communities`), so each
+      host's community is none of the device's and the host is an XML
+      comment that says why.  Re-create the trap hosts with the
+      communities.  Up to 0.8.1 cisco_iosxe (NETCONF) wrote no SNMP, and
+      this key recorded the whole `snmp` object dropped on the target.
+    references: [snmp_render_gap, cisco_snmp_yang]
 
   "snmp.v3_users":
     disposition: unsupported
     reason: >
-      Doubly unsupported — render-side wire-up gap PLUS the
-      cisco_iosxe matrix declares `/snmp/v3-user` `unsupported`
-      explicitly (Phase 0.5 stub; SNMPv3 USM requires the
-      Cisco-IOS-XE-snmp native YANG module that isn't bridged in
-      this codec).  Even if v1/v2c SNMP eventually wires up, v3
-      stays unsupported on the cisco_iosxe target until native-YANG
-      bridging lands.  Cross-vendor passphrase migration would
-      require re-keying because USM keys are salted with vendor-
-      specific engineID-derived constants (FortiOS `ENC <opaque-
-      base64>` is not Cisco-accepted).
+      Drifted on 1 committed cell that populates it.  cisco_iosxe reads
+      and writes no SNMPv3 user (its matrix declares `/snmp/v3-user`
+      unsupported), so a user does not reach the device, and a trap host
+      sent SNMPv3 notifications is an XML comment.  Re-create SNMPv3
+      users on the target by hand.  The communities, location, contact
+      and v1/v2c trap hosts of this pair do migrate (the other `snmp.*`
+      keys).
     references: [snmp_render_gap, cisco_snmp_yang]
 
   lags:

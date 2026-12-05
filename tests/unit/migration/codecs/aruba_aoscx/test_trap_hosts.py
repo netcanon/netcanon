@@ -290,15 +290,7 @@ def _check_the_hosts_reach(job, target: str) -> None:
         assert job.status.value != "completed", (target, want)
 
 
-#: The targets that write no trap host and say nothing of one, as the
-#: guards of every target pin them: a gap of their own, not of this codec.
-WRITE_NONE = sorted(
-    name for name in list_public_codecs()
-    if WRITTEN_V3[name] == "none" and set(WRITTEN_V2C[name]) == {"none"}
-)
-
-
-@pytest.mark.parametrize("target", sorted(set(list_public_codecs()) - set(WRITE_NONE)))
+@pytest.mark.parametrize("target", sorted(list_public_codecs()))
 def test_the_hosts_of_an_aoscx_config_reach_every_target(target: str) -> None:
     job = run_plan_with_checked_names(
         get_codec("aruba_aoscx"), get_codec(target), _SOURCE, port_rename_map={},
@@ -306,19 +298,14 @@ def test_the_hosts_of_an_aoscx_config_reach_every_target(target: str) -> None:
     _check_the_hosts_reach(job, target)
 
 
-@pytest.mark.parametrize("target", WRITE_NONE)
-def test_a_target_that_writes_no_host_still_has_none(target: str) -> None:
-    """When one of them is given a form, its pins change and this test
-    with them."""
-    job = run_plan_with_checked_names(
-        get_codec("aruba_aoscx"), get_codec(target), _SOURCE, port_rename_map={},
-    )
-    with pytest.raises(AssertionError):
-        _check_the_hosts_reach(job, target)
-
-
-def test_the_target_that_writes_no_host_is_the_one_named() -> None:
-    assert WRITE_NONE == ["cisco_iosxe"]
+def test_no_target_writes_no_host_and_says_nothing() -> None:
+    """Every target writes a trap host, or a comment line for one, as
+    the guards of every target pin them: none is left out of the test
+    above as a gap of its own."""
+    assert [
+        name for name in list_public_codecs()
+        if WRITTEN_V3[name] == "none" and set(WRITTEN_V2C[name]) == {"none"}
+    ] == []
 
 
 def test_the_check_fails_on_an_output_with_no_host() -> None:

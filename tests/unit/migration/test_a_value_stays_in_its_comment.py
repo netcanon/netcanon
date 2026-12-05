@@ -288,6 +288,10 @@ _BUILT_ELSEWHERE: dict[tuple[str, str], str] = {
         "an ET.Comment of a time server not written, whose text is "
         "comment_text(..., 'xml') from _comments"
     ),
+    ("netcanon/migration/codecs/cisco_iosxe/snmp.py", "_said"): (
+        "an ET.Comment of an SNMP setting the IOS-XE NETCONF output does "
+        "not write, whose text is comment_text(..., 'xml') from _comments"
+    ),
 }
 
 

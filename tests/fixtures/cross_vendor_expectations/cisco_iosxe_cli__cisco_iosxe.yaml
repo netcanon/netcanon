@@ -19,6 +19,12 @@
 #
 # Authored 2026-04-30 as part of Phase 3 cross-mesh audit (one of seven
 # parallel pairs).
+#
+# Re-measured after 0.8.1: cisco_iosxe now reads and writes v1/v2c SNMP
+# (communities, the location, the contact and trap hosts) in Cisco's
+# native model, `/native/snmp-server`, and still no SNMPv3 user.  Where
+# the text above counts SNMP among what the codec does not read or write,
+# read SNMPv3 users; the `snmp.*` keys below hold the measured state.
 
 meta:
   source_vendor: cisco_iosxe_cli
@@ -413,49 +419,88 @@ per_field_expectation:
       sibling codec.
     references: [iosxe-dhcp-cg]
 
+  # -- SNMP -----------------------------------------------------------------
+  #
+  # Re-measured when cisco_iosxe (NETCONF) began to read and write SNMP in
+  # Cisco's native model: communities, the location, the contact and v1/v2c
+  # trap hosts.  It still reads and writes no SNMPv3 user.
+
   snmp:
-    disposition: unsupported
+    disposition: lossy
     reason: >
-      The NETCONF codec declares `/snmp/community`, `/snmp/location`,
-      `/snmp/contact`, `/snmp/trap-host` as supported and `/snmp/v3-
-      user` as explicitly unsupported, but the codec's render path
-      emits no SNMP XML.  All five canonical SNMP fields are dropped
-      on render.  Flips to good for v1/v2c surface and good for v3
-      same-vendor (engineID stable so passphrase hashes round-trip)
-      once wired.
+      Drifted on both committed cells that populate it: on one the
+      SNMPv3 user does not reach the device, on the other a trap host
+      sent a community that is none of the device's is an XML comment
+      (see `snmp.trap_hosts` and `snmp.v3_users`).  cisco_iosxe writes
+      SNMP in Cisco's native model (the `snmp-server` container of
+      Cisco-IOS-XE-native, with the nodes Cisco-IOS-XE-snmp adds to it,
+      as IOS-XE 17.x holds them).  It reads and writes no SNMPv3 user.
+      Up to 0.8.1 cisco_iosxe (NETCONF) wrote no SNMP, and this key
+      recorded the whole `snmp` object dropped on the target.
     references: [iosxe-snmp-17, cisco-snmp-yang]
 
   "snmp.communities":
-    disposition: unsupported
-    reason: >
-      Phase-0.5 wire-up gap.  Same as `snmp` above.
-    references: [iosxe-snmp-17]
+    disposition: good
+    note: >
+      Preserved on the one committed cell that populates it.  Written as
+      a `community-config` entry with its `permission` (`ro` or `rw`),
+      its access kept.  A community the source answers only from listed
+      hosts or networks is not written (the codec has no form for that
+      list; matrix `/snmp/community/clients`); no committed cell of this
+      pair has one.  Up to 0.8.1 cisco_iosxe (NETCONF) wrote no SNMP,
+      and this key recorded the whole `snmp` object dropped on the
+      target.
+    references: [iosxe-snmp-17, cisco-snmp-yang]
 
   "snmp.location":
-    disposition: unsupported
-    reason: Phase-0.5 wire-up gap. Same as `snmp` above.
-    references: [iosxe-snmp-17]
+    disposition: good
+    note: >
+      Preserved on both committed cells that populate it; none drifts.
+      Written as the `location` leaf of the native `snmp-server`, the
+      text held whole as the element's text.  Up to 0.8.1 cisco_iosxe
+      (NETCONF) wrote no SNMP, and this key recorded the whole `snmp`
+      object dropped on the target.
+    references: [iosxe-snmp-17, cisco-snmp-yang]
 
   "snmp.contact":
-    disposition: unsupported
-    reason: Phase-0.5 wire-up gap. Same as `snmp` above.
-    references: [iosxe-snmp-17]
+    disposition: good
+    note: >
+      Preserved on both committed cells that populate it; none drifts.
+      Written as the `contact` leaf of the native `snmp-server`, the
+      text held whole as the element's text.  Up to 0.8.1 cisco_iosxe
+      (NETCONF) wrote no SNMP, and this key recorded the whole `snmp`
+      object dropped on the target.
+    references: [iosxe-snmp-17, cisco-snmp-yang]
 
   "snmp.trap_hosts":
-    disposition: unsupported
-    reason: Phase-0.5 wire-up gap. Same as `snmp` above.
-    references: [iosxe-snmp-17]
+    disposition: lossy
+    reason: >
+      Drifted on 1 of 2 committed cells that populate it, preserved on
+      1: on the cell that drifts the hosts are sent a community that is
+      none of the device's communities (IOS-XE makes such a host's
+      community a community of its own), so each is an XML comment.
+      Written as an `ip-community` entry of the native `host-config`
+      (address, community, `version` 2c; the port is the model's
+      default, 162).  A host sent SNMPv3 notifications, one with no
+      community, one whose community is none of the device's communities
+      (Cisco documents IOS releases that make such a host's community a
+      community of its own, which any host could query with), and a
+      second host of one address sent another community are XML comments
+      that say why.  Up to 0.8.1 cisco_iosxe (NETCONF) wrote no SNMP,
+      and this key recorded the whole `snmp` object dropped on the
+      target.
+    references: [iosxe-snmp-17, cisco-snmp-yang]
 
   "snmp.v3_users":
     disposition: unsupported
     reason: >
-      The NETCONF codec capability matrix lists `/snmp/v3-user` under
-      `unsupported` explicitly: "The NETCONF/OpenConfig codec is a
-      stub (Phase 0.5 experimental) — SNMPv3 USM wire-up requires the
-      Cisco-IOS-XE-snmp native YANG module, not covered today."  CLI
-      source's v3 users are dropped.  Note: the codec's
-      `unsupported_rename_categories = frozenset({"snmpv3"})` exists
-      to surface this gap in the per-pane override UI.
+      Drifted on 1 committed cell that populates it.  cisco_iosxe reads
+      and writes no SNMPv3 user (its matrix declares `/snmp/v3-user`
+      unsupported), so a user does not reach the device, and a trap host
+      sent SNMPv3 notifications is an XML comment.  Re-create SNMPv3
+      users on the target by hand.  The communities, location, contact
+      and v1/v2c trap hosts of this pair do migrate (the other `snmp.*`
+      keys).
     references: [iosxe-snmp-17, cisco-snmp-yang]
 
   lags:

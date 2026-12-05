@@ -44,6 +44,12 @@
 # Vendor reference cache: docs/vendor-references/cisco_iosxr_to_cisco_iosxe/
 #
 # Authored 2026-08-25 opening the cisco_iosxr expectation mesh (A6 wave 3).
+#
+# Re-measured after 0.8.1: cisco_iosxe now reads and writes v1/v2c SNMP
+# (communities, the location, the contact and trap hosts) in Cisco's
+# native model, `/native/snmp-server`, and still no SNMPv3 user.  Where
+# the text above counts SNMP among what the codec does not read or write,
+# read SNMPv3 users; the `snmp.*` keys below hold the measured state.
 
 meta:
   source_vendor: cisco_iosxr
@@ -368,57 +374,72 @@ per_field_expectation:
 
   # -- SNMP -----------------------------------------------------------------
   #
-  # Re-measured when cisco_iosxr began to read and write SNMP.  One of the
-  # committed IOS XR inputs states communities the parser reads; none sets
-  # a location, a contact or a host it reads, so those keys rest on a
-  # hand-built config.  No SNMPv3 user is read.
+  # Re-measured when cisco_iosxe (NETCONF) began to read and write SNMP.  One
+  # of the committed IOS XR inputs states communities the parser reads; none
+  # sets a location, a contact or a host it reads, so those keys rest on a
+  # hand-built config.  Neither codec reads or writes an SNMPv3 user.
 
   "snmp.communities":
-    disposition: unsupported
-    reason: >
-      Drifted on the one committed IOS XR input that states communities
-      the parser reads.  The cisco_iosxe (NETCONF / OpenConfig) render
-      writes no SNMP subtree (its matrix declares `/snmp/community`,
-      `/snmp/location`, `/snmp/contact` and `/snmp/trap-host`
-      unsupported), so what the IOS XR source states does not reach the
-      target.  Up to 0.8.1 the cisco_iosxr parser read no `snmp-server`
-      line, and this key recorded a source-side gap.
+    disposition: good
+    note: >
+      Preserved on the one committed IOS XR input that states
+      communities the parser reads (1 of 12 cells; none drifts).  Up to
+      0.8.1 cisco_iosxe (NETCONF) wrote no SNMP, and this key recorded
+      the whole `snmp` object dropped on the target.  Written as a
+      `community-config` entry with its `permission` (`ro` or `rw`), its
+      access kept.  A community the source answers only from listed
+      hosts or networks is not written (the codec has no form for that
+      list; matrix `/snmp/community/clients`); no committed cell of this
+      pair has one.  The IOS XR parser reads `snmp-server community <c>
+      [RO | RW]` (`RO` where no access is stated); a community
+      restricted to a view or an ACL, or printed `encrypted`, is left
+      out and counted in a row.
     references: [iosxr-iosxe-surface]
 
   "snmp.location":
-    disposition: unsupported
-    reason: >
+    disposition: good
+    note: >
       No committed IOS XR input sets this field, so the disposition
       rests on a hand-built config sent through the pair and scored by
-      the reconciler's own comparison.  The cisco_iosxe (NETCONF /
-      OpenConfig) render writes no SNMP subtree (its matrix declares
-      `/snmp/community`, `/snmp/location`, `/snmp/contact` and
-      `/snmp/trap-host` unsupported), so what the IOS XR source states
-      does not reach the target.
+      the reconciler's own comparison.  `snmp-server location` of
+      several words is read to the end of the line and re-parses
+      unchanged on cisco_iosxe.  Written as the `location` leaf of the
+      native `snmp-server`, the text held whole as the element's text.
+      Up to 0.8.1 cisco_iosxe (NETCONF) wrote no SNMP, and this key
+      recorded the whole `snmp` object dropped on the target.
     references: [iosxr-iosxe-surface]
 
   "snmp.contact":
-    disposition: unsupported
-    reason: >
+    disposition: good
+    note: >
       No committed IOS XR input sets this field, so the disposition
       rests on a hand-built config sent through the pair and scored by
-      the reconciler's own comparison.  The cisco_iosxe (NETCONF /
-      OpenConfig) render writes no SNMP subtree (its matrix declares
-      `/snmp/community`, `/snmp/location`, `/snmp/contact` and
-      `/snmp/trap-host` unsupported), so what the IOS XR source states
-      does not reach the target.
+      the reconciler's own comparison.  `snmp-server contact` of several
+      words is read to the end of the line and re-parses unchanged on
+      cisco_iosxe.  Written as the `contact` leaf of the native
+      `snmp-server`, the text held whole as the element's text.  Up to
+      0.8.1 cisco_iosxe (NETCONF) wrote no SNMP, and this key recorded
+      the whole `snmp` object dropped on the target.
     references: [iosxr-iosxe-surface]
 
   "snmp.trap_hosts":
-    disposition: unsupported
+    disposition: lossy
     reason: >
       No committed IOS XR input sets this field, so the disposition
       rests on a hand-built config sent through the pair and scored by
-      the reconciler's own comparison.  The cisco_iosxe (NETCONF /
-      OpenConfig) render writes no SNMP subtree (its matrix declares
-      `/snmp/community`, `/snmp/location`, `/snmp/contact` and
-      `/snmp/trap-host` unsupported), so what the IOS XR source states
-      does not reach the target.
+      the reconciler's own comparison.  A v2c host whose community is a
+      read community re-parses unchanged; a host sent a community that
+      is none of the device's communities (on IOS XR the host line names
+      the community it sends) is not written on cisco_iosxe: Cisco
+      documents IOS releases that make such a host's community a
+      community of its own, which any host could query with, so it is an
+      XML comment that says why.  The IOS XR parser reads a v1/v2c
+      `snmp-server host` line only where it states `udp-port 162`:
+      Cisco's IOS XR reference gives 161 as the default port, and the
+      tree holds no port, so a host line with no port, or another port,
+      is left out and counted in a row.  Up to 0.8.1 cisco_iosxe
+      (NETCONF) wrote no SNMP, and this key recorded the whole `snmp`
+      object dropped on the target.
     references: [iosxr-iosxe-surface]
 
   "snmp.v3_users":
@@ -427,8 +448,8 @@ per_field_expectation:
       cisco_iosxr reads no SNMPv3 user: its `snmp-server user` and
       `group` lines are counted in a row of the parse, and a host sent
       SNMPv3 notifications is left out the same way, so the canonical
-      list is empty from this source.  Re-create SNMPv3 users on the
-      target.
+      list is empty from this source.  cisco_iosxe reads and writes none
+      either.  Re-create SNMPv3 users on the target.
     references: [iosxr-iosxe-surface]
 
   # -- LAGs -----------------------------------------------------------------

@@ -59,7 +59,7 @@ WRITTEN: dict[str, tuple[str, str, str]] = {
     "arista_eos": (FIRST, SECOND, TRAP_ONLY),
     "aruba_aoscx": (FIRST, SECOND, TRAP_ONLY),
     "aruba_aoss": (FIRST, SECOND, TRAP_ONLY),
-    "cisco_iosxe": ("none", "none", "none"),
+    "cisco_iosxe": (FIRST, SECOND, "review"),
     "cisco_iosxe_cli": (FIRST, SECOND, "review"),
     "cisco_iosxr": (FIRST, SECOND, "review"),
     "cisco_nxos": (FIRST, SECOND, TRAP_ONLY),
@@ -85,6 +85,7 @@ COMMENT = {
     "cisco_nxos": "!",
     "dell_os10": "!",
     "aruba_aoss": ";",
+    "cisco_iosxe": "<!--",
     "fortigate_cli": "#",
     "juniper_junos": "#",
     "mikrotik_routeros": "#",
@@ -95,13 +96,14 @@ COMMENT = {
 _CISCO_STYLE = {"arista_eos", "cisco_iosxe_cli", "cisco_nxos", "dell_os10"}
 
 #: How each grammar states a community the device ANSWERS queries with,
-#: typed by hand (``{c}`` is the community).  ``None``: the codec writes
-#: no SNMP, and the community is in no line of its output.
-_ANSWERS: dict[str, str | None] = {
+#: typed by hand (``{c}`` is the community).  The IOS-XE NETCONF output
+#: is read as one text, its lines joined (:func:`_joined`).
+_ANSWERS: dict[str, str] = {
     "arista_eos": r"^snmp-server community {c}(?!\S)",
     "aruba_aoscx": r"^snmp-server community {c}(?!\S)",
     "aruba_aoss": r'^snmp-server community "{c}"',
-    "cisco_iosxe": None,
+    # A ``community-config`` entry of the native ``snmp-server``.
+    "cisco_iosxe": r"<community-config(?: [^>]*)?><name>{c}</name>",
     "cisco_iosxe_cli": r"^snmp-server community {c}(?!\S)",
     "cisco_iosxr": r"^snmp-server community {c}(?!\S)",
     "cisco_nxos": r"^snmp-server community {c}(?!\S)",
@@ -134,6 +136,23 @@ def _naming(out: str, host: str) -> list[str]:
 def _is_comment(codec: str, line: str) -> bool:
     marker = COMMENT.get(codec)
     return bool(marker) and line.startswith(marker)
+
+
+def _joined(codec: str, out: str) -> str:
+    """The lines of *out* that are not comments, stripped and joined: an
+    XML output read as one text, whatever its line breaks."""
+    return "".join(ln for ln in _lines(out) if not _is_comment(codec, ln))
+
+
+#: The IOS-XE NETCONF ``host-config`` entry that sends a host its
+#: traps: Cisco-IOS-XE-snmp's ``ip-community`` list (keys ``ip-address``
+#: and ``community-or-user``; the port is the default, 162), or
+#: ``ip-community-port`` with ``udp-port`` 162.
+_NETCONF_HOST = (
+    r"<(ip-community(?:-port)?)><ip-address>{a}</ip-address>"
+    r"<community-or-user>([^<]*)</community-or-user>"
+    r"(?:<udp-port>162</udp-port>)?(?:<version>(?:1|2c)</version>)?</\1>"
+)
 
 
 def _vyos_block(out: str, host: str) -> list[str] | None:
@@ -189,6 +208,9 @@ def _sent_with(codec: str, out: str, host: str) -> str | None:
     elif codec in _HOST_LINE:
         sends = re.compile(_HOST_LINE[codec].replace("{a}", a))
         found = [m.group(1) for line in lines if (m := sends.fullmatch(line))]
+    elif codec == "cisco_iosxe":
+        joined = _joined(codec, out)
+        found = [m.group(2) for m in re.finditer(_NETCONF_HOST.replace("{a}", a), joined)]
     elif codec == "aruba_aoss":
         for line in lines:
             m = re.match(rf'snmp-server host {a} community "([^"]*)"', line)
@@ -254,10 +276,9 @@ def _how(codec: str, out: str, host: str) -> str:
 def _answers(codec: str, out: str, community: str) -> bool:
     """Whether *out* makes *community* one the device answers queries
     with, read from its text."""
-    pattern = _ANSWERS[codec]
-    if pattern is None:
-        return community in out
-    compiled = re.compile(pattern.format(c=re.escape(community)))
+    compiled = re.compile(_ANSWERS[codec].format(c=re.escape(community)))
+    if codec == "cisco_iosxe":
+        return compiled.search(_joined(codec, out)) is not None
     return any(compiled.search(ln) for ln in _lines(out) if not _is_comment(codec, ln))
 
 
@@ -384,6 +405,15 @@ _FORTIOS_UNDER_FIRST = (
      "/snmp\nset enabled=yes trap-target=192.0.2.31,192.0.2.32\n"
      "/snmp community\nadd name=fakeSecond\n/snmp\nset trap-community=fakeSecond\n", SECOND),
     ("opnsense", "<rocommunity>fakeFirst</rocommunity>\n<traphost>192.0.2.32</traphost>\n", FIRST),
+    ("cisco_iosxe",
+     "<host-config>\n  <ip-community>\n    <ip-address>192.0.2.32</ip-address>\n"
+     "    <community-or-user>fakeFirst</community-or-user>\n    <version>2c</version>\n"
+     "  </ip-community>\n</host-config>\n", FIRST),
+    ("cisco_iosxe",
+     "<ip-community-port><ip-address>192.0.2.32</ip-address>"
+     "<community-or-user>fakeFirst</community-or-user><udp-port>162</udp-port>"
+     "</ip-community-port>\n", FIRST),
+    ("cisco_iosxe", "<!-- snmp-server host 192.0.2.32 - - review: why -->\n", "review"),
     # A longer address is another host.
     ("arista_eos", "snmp-server host 192.0.2.320 version 2c fakeFirst\n", "none"),
     # A comment is no line in force; a review line is told from it.
@@ -391,6 +421,15 @@ _FORTIOS_UNDER_FIRST = (
     ("cisco_iosxe_cli", "! snmp-server host 192.0.2.32 version 2c fakeFirst\n", "comment"),
     ("mikrotik_routeros", "# /snmp trap-target 192.0.2.32 -- review: why\n", "review"),
     ("opnsense", "<!-- review: snmpd traphost 192.0.2.32: why -->\n", "review"),
+    # A host sent to another port, or in a VRF, is no host this reader
+    # passes.
+    ("cisco_iosxe",
+     "<ip-community-port><ip-address>192.0.2.32</ip-address>"
+     "<community-or-user>fakeFirst</community-or-user><udp-port>2000</udp-port>"
+     "</ip-community-port>\n", "unread"),
+    ("cisco_iosxe",
+     "<ip-vrf-community><ip-address>192.0.2.32</ip-address><vrf>X</vrf>"
+     "<community-or-user>fakeFirst</community-or-user></ip-vrf-community>\n", "unread"),
     # A line in force no reader knows is not passed as anything.
     ("cisco_iosxe_cli", "snmp-server host 192.0.2.32 fakeFirst\n", "unread"),
     ("juniper_junos", "set snmp trap-group fakeFirst targets 192.0.2.32 port 1\n", "unread"),
@@ -406,7 +445,11 @@ def test_each_reader_reads_what_it_is_handed(codec: str, text: str, expected: st
      "snmp-server host 192.0.2.33 trap version v2c community fakeTrapOnly"),
     ("aruba_aoss", 'snmp-server community "fakeTrapOnly" Operator',
      'snmp-server host 192.0.2.33 community "fakeTrapOnly"'),
-    ("cisco_iosxe", "<community>fakeTrapOnly</community>", ""),
+    ("cisco_iosxe",
+     "<community-config xmlns=\"x\">\n  <name>fakeTrapOnly</name>\n"
+     "  <permission>ro</permission>\n</community-config>",
+     "<ip-community>\n  <ip-address>192.0.2.33</ip-address>\n"
+     "  <community-or-user>fakeTrapOnly</community-or-user>\n</ip-community>"),
     ("cisco_iosxe_cli", "snmp-server community fakeTrapOnly RO",
      "snmp-server host 192.0.2.33 version 2c fakeTrapOnly"),
     ("cisco_iosxr", "snmp-server community fakeTrapOnly RO",
@@ -429,7 +472,7 @@ def test_the_answers_reader_tells_a_community_from_a_host_sent_it(
     if sends:
         assert not _answers(codec, sends + "\n", TRAP_ONLY)
     marker = COMMENT.get(codec)
-    if marker and _ANSWERS[codec] is not None:
+    if marker:
         # A comment line answers nothing.
         assert not _answers(codec, f"{marker} {answers.strip()}\n", TRAP_ONLY)
 
@@ -599,6 +642,36 @@ SOURCES: dict[str, tuple[str, str, list[tuple[str, str]]]] = {
         "/system identity\n"
         "set name=r1\n"
     ), [("192.0.2.42", SECOND), ("192.0.2.43", SECOND)]),
+    # Cisco-IOS-XE-snmp (17.9, 17.12): ``host-config``'s ``ip-community``
+    # (the default port) and ``ip-community-port`` (``udp-port`` 162),
+    # and the older ``host`` list, which both releases mark deprecated.
+    "IOS-XE NETCONF": ("cisco_iosxe", (
+        '<data xmlns="urn:ietf:params:xml:ns:netconf:base:1.0">\n'
+        '  <interfaces xmlns="http://openconfig.net/yang/interfaces">\n'
+        "    <interface><name>GigabitEthernet1</name>"
+        "<config><name>GigabitEthernet1</name></config></interface>\n"
+        "  </interfaces>\n"
+        '  <native xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-native">\n'
+        "    <snmp-server>\n"
+        '      <community-config xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-snmp">'
+        "<name>fakeFirst</name></community-config>\n"
+        '      <community-config xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-snmp">'
+        "<name>fakeSecond</name><permission>ro</permission></community-config>\n"
+        '      <host-config xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-snmp">\n'
+        "        <ip-community><ip-address>192.0.2.41</ip-address>"
+        "<community-or-user>fakeFirst</community-or-user><version>2c</version>"
+        "</ip-community>\n"
+        "        <ip-community-port><ip-address>192.0.2.42</ip-address>"
+        "<community-or-user>fakeSecond</community-or-user><udp-port>162</udp-port>"
+        "<version>2c</version></ip-community-port>\n"
+        "      </host-config>\n"
+        '      <host xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-snmp">'
+        "<ip-address>192.0.2.43</ip-address>"
+        "<community-or-user>fakeTrapOnly</community-or-user><informs/></host>\n"
+        "    </snmp-server>\n"
+        "  </native>\n"
+        "</data>\n"
+    ), [("192.0.2.41", FIRST), ("192.0.2.42", SECOND), ("192.0.2.43", TRAP_ONLY)]),
     # OPNsense names no community for a trap host: it is sent the one
     # community there is.
     "OPNsense": ("opnsense", (

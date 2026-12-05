@@ -1,5 +1,8 @@
 # SNMP render gap — RouterOS source to cisco_iosxe NETCONF target
 
+<!-- iosxe-netconf-snmp -->
+> **Update 2026-12-05 — IOS-XE over NETCONF reads and writes SNMP.**  This page was written when the cisco_iosxe codec read and wrote only the interfaces subtree, so the whole `snmp` object was dropped on this pair.  It now writes, in Cisco's native model (`/native/snmp-server`), each community as a `community-config` entry with its `permission`, the location, the contact and each v1/v2c trap host as an `ip-community` entry of `host-config`; a host sent SNMPv3 notifications, one with no community and one whose community is none of the device's are XML comments, and no SNMPv3 user is written.  On this pair's committed cells the communities, location, contact and trap hosts now arrive; the SNMPv3 users do not.  What the page says below of SNMP describes the codec before that change.
+
 Source: [openconfig-system YANG schema docs](https://openconfig.net/projects/models/schemadocs/yangdoc/openconfig-system.html)
 Retrieved: 2026-05-01
 

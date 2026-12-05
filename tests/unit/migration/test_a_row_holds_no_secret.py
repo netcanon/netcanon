@@ -45,6 +45,9 @@ PUBLIC = list_public_codecs()
 
 _NOT_A_CAPTURE = {".md", ".json", ".yaml", ".yml", ".py"}
 
+#: The namespace of the SNMP nodes of IOS-XE's native model.
+_XE_SNMP = "http://cisco.com/ns/yang/Cisco-IOS-XE-snmp"
+
 #: The IOS family's ``crypto`` lines that hold a secret on the header
 #: line itself.  The IOS-XE CLI, EOS and AOS-S detectors take a
 #: ``crypto isakmp|ipsec|map|pki`` line whole; the NX-OS one, every
@@ -178,15 +181,27 @@ PLANTS: dict[str, tuple[str, ...]] = {
         "<openvpn><openvpn-server><shared_key>{m}</shared_key></openvpn-server></openvpn>",
         "<snmpd><rocommunity>{m}</rocommunity></snmpd>",
     ),
+    # Children of the native ``snmp-server`` (Cisco-IOS-XE-snmp), each
+    # left out with a row: a community restricted to a view, one stored
+    # encrypted, a host in a VRF, an SNMPv3 user, and an element whose
+    # NAME is the secret (a name in a document is text nobody vouches
+    # for).  The detector reads no text; these rows are the SNMP
+    # reader's.
+    "cisco_iosxe": (
+        f'<community-config xmlns="{_XE_SNMP}"><name>{{m}}</name><view>V1</view></community-config>',
+        f'<community-config xmlns="{_XE_SNMP}"><name>{{m}}</name>'
+        "<encryption>7</encryption></community-config>",
+        f'<host-config xmlns="{_XE_SNMP}"><ip-vrf-community><ip-address>192.0.2.9</ip-address>'
+        "<vrf>V1</vrf><community-or-user>{m}</community-or-user></ip-vrf-community></host-config>",
+        f'<user xmlns="{_XE_SNMP}"><names><username>U1</username><grpname>G1</grpname>'
+        "<v3><auth-config><algorithm>sha</algorithm><password>{m}</password></auth-config></v3>"
+        "</names></user>",
+        f'<{{m}} xmlns="{_XE_SNMP}">1</{{m}}>',
+    ),
 }
 
 #: A public codec with no lines above, and why.
-NOT_PLANTED = {
-    "cisco_iosxe": (
-        "its detector reads no text (a NETCONF document's rows are none), "
-        "which test_a_netconf_document_has_no_row holds it to"
-    ),
-}
+NOT_PLANTED: dict[str, str] = {}
 
 #: A Junos config as the device prints it (braces), typed by hand: the
 #: committed Junos captures are all in ``display set`` form.
@@ -237,8 +252,21 @@ def _planted(codec: str, raw: str) -> str:
 
     At the end of the text, as a pasted text has them; before an
     IOS-family ``end``, which some parsers stop at; inside the
-    OPNsense document's root."""
+    OPNsense document's root; inside a NETCONF document's native
+    ``snmp-server``, or in one of its own at the end of the document's
+    ``<data>``."""
     block = "".join(form.format(m=marker) + "\n" for marker, form in _markers(codec).items())
+    if codec == "cisco_iosxe":
+        at = raw.find("</snmp-server>")
+        if at >= 0:
+            return raw[:at] + block + raw[at:]
+        at = raw.rfind("</data>")
+        assert at >= 0
+        native = (
+            '<native xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-native"><snmp-server>\n'
+            + block + "</snmp-server></native>\n"
+        )
+        return raw[:at] + native + raw[at:]
     if codec == "opnsense":
         at = raw.rfind("</opnsense>")
         assert at >= 0
@@ -370,11 +398,19 @@ def test_a_junos_config_as_printed() -> None:
     assert _found(tree.dropped_tier3_sections, markers) == set()
 
 
-def test_a_netconf_document_has_no_row() -> None:
+def test_a_netconf_documents_rows_are_its_snmp() -> None:
+    """The NETCONF detector reads no text: every row of a committed
+    NETCONF document is the SNMP reader's, and each planted element is
+    counted in one."""
     documents = [path for codec, _label, path in _captures() if codec == "cisco_iosxe"]
     assert documents
     for path in documents:
-        assert get_codec("cisco_iosxe").parse(path.read_text(encoding="utf-8")).dropped_tier3_sections == []
+        raw = path.read_text(encoding="utf-8")
+        rows = get_codec("cisco_iosxe").parse(raw).dropped_tier3_sections
+        assert all(row.startswith("snmp-server") for row in rows), rows
+        planted = get_codec("cisco_iosxe").parse(_planted("cisco_iosxe", raw)).dropped_tier3_sections
+        assert len(planted) > len(rows)
+        assert all(row.startswith("snmp-server") for row in planted), planted
 
 
 @pytest.mark.parametrize("target", sorted(PUBLIC))

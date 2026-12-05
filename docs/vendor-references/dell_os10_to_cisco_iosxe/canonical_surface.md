@@ -3,6 +3,9 @@
 <!-- os10-management-plane -->
 > **Update 2026-11-12 — OS10 reads and writes its management plane.**  This page was measured when the dell_os10 parser read no `ip domain-name`, `ip name-server`, `ntp server` or `logging server` line and its renderer wrote none.  It now reads each in its bare form and writes it (an NTP or syslog server as a host name or an address, at most three name servers, a value the form does not take left out under a `! review:` line), and the four keys are measured again: `domain` unsupported (none of the 10 cells states one); `dns_servers` unsupported (dropped on 3, both sides empty on 7 of 10 cells); `ntp_servers` unsupported (dropped on 3, both sides empty on 7 of 10 cells); `syslog_servers` unsupported (dropped on 2, both sides empty on 8 of 10 cells).  The sections below for these keys keep the measurement of their date; `tests/fixtures/cross_vendor_expectations/dell_os10__cisco_iosxe.yaml` holds the current one.
 
+<!-- iosxe-netconf-snmp -->
+> **Update 2026-12-05 — IOS-XE over NETCONF reads and writes SNMP.**  This page was written when the cisco_iosxe codec read and wrote only the interfaces subtree, so the whole `snmp` object was dropped on this pair.  It now writes, in Cisco's native model (`/native/snmp-server`), each community as a `community-config` entry with its `permission`, the location, the contact and each v1/v2c trap host as an `ip-community` entry of `host-config`; a host sent SNMPv3 notifications, one with no community and one whose community is none of the device's are XML comments, and no SNMPv3 user is written.  On this pair's committed cells the communities, location and contact now arrive, and the trap host of one cell; a host sent SNMPv3 notifications is an XML comment, and the SNMPv3 users do not arrive.  What the page says below of SNMP describes the codec before that change.
+
 Cached measurement backing
 `tests/fixtures/cross_vendor_expectations/dell_os10__cisco_iosxe.yaml`.
 

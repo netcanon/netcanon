@@ -40,6 +40,12 @@
 #
 # Authored 2026-08-25 extending the aruba_aoscx expectation mesh (A6 wave 2),
 # alongside the aruba_aoscx__arista_eos pair.
+#
+# Re-measured after 0.8.1: cisco_iosxe now reads and writes v1/v2c SNMP
+# (communities, the location, the contact and trap hosts) in Cisco's
+# native model, `/native/snmp-server`, and still no SNMPv3 user.  Where
+# the text above counts SNMP among what the codec does not read or write,
+# read SNMPv3 users; the `snmp.*` keys below hold the measured state.
 
 meta:
   source_vendor: aruba_aoscx
@@ -50,7 +56,7 @@ meta:
     reconciler, or a YANG-driven pipeline.  The interface layer crosses intact:
     every record, its name, description, admin state, IANA type and its IPv4 /
     IPv6 addresses.  Nothing above the interface layer crosses at all —
-    hostname, VLANs, LAG aggregation, SNMP, local users, VRFs, VXLAN, static
+    hostname, VLANs, LAG aggregation, SNMPv3 users, local users, VRFs, VXLAN, static
     routes and the anycast gateway MAC are dropped by the Phase-0.5 render.
     Do not use this pair to plan a switch replacement; use cisco_iosxe_cli.
   certainty: medium
@@ -399,74 +405,76 @@ per_field_expectation:
       interfaces.
     references: [aoscx-iosxe-surface]
 
+  # -- SNMP -----------------------------------------------------------------
+  #
+  # Re-measured when cisco_iosxe (NETCONF) began to read and write SNMP in
+  # Cisco's native model: communities, the location, the contact and v1/v2c
+  # trap hosts.  It still reads and writes no SNMPv3 user.
+
   "snmp.communities":
-    disposition: unsupported
-    reason: >
-      The entire `snmp` object is dropped: on all 4 cells that populate SNMP
-      the re-parsed target intent has `snmp = None`.  cisco_iosxe declares
-      `/snmp` and all nine child paths unsupported — the stub render does not
-      walk `intent.snmp`.
-      Precision on the count: only 1 of those 4 cells actually sets a community
-      string (the kitchen sink), which is why the audit scores this key drifted
-      on 1 cell and preserved on 3 — the other three carry an empty community
-      that survives as empty.  The community that does exist is not reproduced
-      here.
-      This one needed proving rather than arguing: the total-drop classifier
-      reported `snmp` as PARTIAL (which would mean `lossy`) while the matrix
-      said unsupported.  The round-trip settles it — nothing partial survives;
-      the classifier's verdict is an artefact of `snmp` being a single
-      sub-object rather than a list.  Recorded `unsupported`.
+    disposition: good
+    note: >
+      Preserved on the one committed cell that populates it.  Written as
+      a `community-config` entry with its `permission` (`ro` or `rw`),
+      its access kept.  A community the source answers only from listed
+      hosts or networks is not written (the codec has no form for that
+      list; matrix `/snmp/community/clients`); no committed cell of this
+      pair has one.  Up to 0.8.1 cisco_iosxe (NETCONF) wrote no SNMP,
+      and this key recorded the whole `snmp` object dropped on the
+      target.
     references: [aoscx-iosxe-surface]
 
   "snmp.location":
-    disposition: unsupported
-    reason: >
-      Dropped on all 3 cells that set it — both DCN core fixtures carry a site
-      string and so does the kitchen sink; the fourth SNMP-bearing cell leaves
-      it empty, which is why the audit scores 3 drifted and 1 preserved.  It
-      vanishes with the whole `snmp` object.  cisco_iosxe declares
-      `/snmp/location` unsupported with the same render-side wire-up gap as
-      `/snmp/community`.  Same single cause as the other `snmp.*` keys, not
-      independent corroboration.
+    disposition: good
+    note: >
+      Preserved on all 3 committed cells that populate it; none drifts.
+      Written as the `location` leaf of the native `snmp-server`, the
+      text held whole as the element's text.  Up to 0.8.1 cisco_iosxe
+      (NETCONF) wrote no SNMP, and this key recorded the whole `snmp`
+      object dropped on the target.
     references: [aoscx-iosxe-surface]
 
   "snmp.contact":
-    disposition: unsupported
-    reason: >
-      Dropped on the same 3 cells that set a location, for the same single
-      reason — the whole `snmp` object vanishes.  cisco_iosxe declares
-      `/snmp/contact` unsupported.  Re-author SNMP contact and location
-      downstream; nothing about the SNMP surface crosses this pair.
+    disposition: good
+    note: >
+      Preserved on all 3 committed cells that populate it; none drifts.
+      Written as the `contact` leaf of the native `snmp-server`, the
+      text held whole as the element's text.  Up to 0.8.1 cisco_iosxe
+      (NETCONF) wrote no SNMP, and this key recorded the whole `snmp`
+      object dropped on the target.
     references: [aoscx-iosxe-surface]
 
   "snmp.trap_hosts":
     disposition: good
     note: >
       Empty on both sides of every committed cell: no committed AOS-CX
-      input states a trap host, so this `good` records that nothing was
-      lost, not that a host was seen to migrate.  Up to 0.8.1 the
-      aruba_aoscx parser gave every `snmp-server host` line a row; it
-      now reads a host sent v1 / v2c traps with its community, and one
-      sent SNMPv3 notifications as a user at the level of the user's
-      keys (HPE, AOS-CX SNMP/MIB Guide, `snmp-server host`); a line that
-      names a port or a VRF is still a row, as the tree holds neither.
-      But cisco_iosxe declares `/snmp/trap-host` unsupported on the
-      target side, and the render drops the `snmp` object as a whole
-      (see `snmp.communities`): a populated list would not survive this
-      pair.
+      input states a trap host the parser reads, so this `good` records
+      that nothing was lost.  Written as an `ip-community` entry of the
+      native `host-config` (address, community, `version` 2c; the port
+      is the model's default, 162).  A host sent SNMPv3 notifications,
+      one with no community, one whose community is none of the device's
+      communities (Cisco documents IOS releases that make such a host's
+      community a community of its own, which any host could query
+      with), and a second host of one address sent another community are
+      XML comments that say why.  The aruba_aoscx parser reads a host
+      sent v1 / v2c traps with its community, and one sent SNMPv3
+      notifications as a user at the level of the user's keys (HPE,
+      AOS-CX SNMP/MIB Guide, `snmp-server host`); a line that names a
+      port or a VRF is a row, as the tree holds neither.  Up to 0.8.1
+      cisco_iosxe (NETCONF) wrote no SNMP, and this key recorded the
+      whole `snmp` object dropped on the target.
     references: [aoscx-iosxe-surface]
 
   "snmp.v3_users":
     disposition: unsupported
     reason: >
-      Drops on both cells that carry a v3 user, with the rest of the `snmp`
-      object.  cisco_iosxe declares `/snmp/v3-user` and its auth-protocol,
-      priv-protocol, priv-passphrase and group children unsupported: SNMPv3
-      USM wire-up needs the Cisco-IOS-XE-snmp native YANG module, which this
-      stub does not cover.  aruba_aoscx independently declares six
-      `/snmp/v3-user/*` child paths lossy on the source side.
-      SNMPv3 users must be re-created on the target — no credential-bearing
-      SNMP material crosses this pair, and none of it is quoted here.
+      Drifted on 2 committed cells that populate it.  cisco_iosxe reads
+      and writes no SNMPv3 user (its matrix declares `/snmp/v3-user`
+      unsupported), so a user does not reach the device, and a trap host
+      sent SNMPv3 notifications is an XML comment.  Re-create SNMPv3
+      users on the target by hand.  The communities, location, contact
+      and v1/v2c trap hosts of this pair do migrate (the other `snmp.*`
+      keys).
     references: [aoscx-iosxe-surface]
 
   radius_servers:

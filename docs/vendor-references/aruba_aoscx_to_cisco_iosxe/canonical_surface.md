@@ -6,6 +6,9 @@
 <!-- aoscx-management-plane -->
 > **Update 2026-11-20 — AOS-CX reads and writes its domain, resolvers and time servers.**  This page was measured when the aruba_aoscx parser read no `ip dns domain-name`, `ip dns server-address` or `ntp server` line.  It now reads each of the `default` VRF (a time server only where `ntp enable` is stated, a server of another VRF left out and counted in a row), and the three keys are measured again: `domain` unsupported (none of the 7 cells states one); `dns_servers` unsupported (drifted on 1, both sides empty on 6 of 7 cells); `ntp_servers` unsupported (drifted on 1, both sides empty on 6 of 7 cells).  The sections below for these keys keep the measurement of their date; `tests/fixtures/cross_vendor_expectations/aruba_aoscx__cisco_iosxe.yaml` holds the current one.
 
+<!-- iosxe-netconf-snmp -->
+> **Update 2026-12-05 — IOS-XE over NETCONF reads and writes SNMP.**  This page was written when the cisco_iosxe codec read and wrote only the interfaces subtree, so the whole `snmp` object was dropped on this pair.  It now writes, in Cisco's native model (`/native/snmp-server`), each community as a `community-config` entry with its `permission`, the location, the contact and each v1/v2c trap host as an `ip-community` entry of `host-config`; a host sent SNMPv3 notifications, one with no community and one whose community is none of the device's are XML comments, and no SNMPv3 user is written.  On this pair's committed cells the communities, location and contact now arrive (no committed AOS-CX input states a trap host); the SNMPv3 users do not.  What the page says below of SNMP describes the codec before that change.
+
 Cached measurement backing
 `tests/fixtures/cross_vendor_expectations/aruba_aoscx__cisco_iosxe.yaml`.
 

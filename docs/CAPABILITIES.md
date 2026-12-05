@@ -265,7 +265,8 @@ lossy where vendors disagree on representation.
   OPNsense writes such a host as a `review:` line
   (`/snmp/trap-host/v3-user` is unsupported there), IOS XR writes it
   as a comment line (no SNMPv3 user is written there), and IOS-XE
-  NETCONF writes no trap host at all, as its matrix says.  A rename
+  NETCONF as an XML comment (no SNMPv3 user is written there
+  either).  A rename
   of the user takes its hosts with it, and a user dropped drops
   them, with a warning.  A `version 3` host line with no level is
   not read (a row), nor are RouterOS's trap hosts under
@@ -493,11 +494,15 @@ place for is a row of the sections not translated (see
 #### `cisco_iosxe` (NETCONF / OpenConfig, bidirectional Phase 0.5 stub)
 
 This codec is an experimental stub — its `_render_canonical()`
-emits **only the `openconfig-interfaces` subtree**, and of an
+emits **the `openconfig-interfaces` subtree**, and of an
 interface only its name, description, enabled state, type and
-addresses.  Every other canonical surface is declared `unsupported`
-so the cross-mesh audit matrix flags the gap honestly rather than
-masquerading as drift.
+addresses, and **the v1/v2c SNMP of Cisco's native model**
+(`<native><snmp-server>`: communities, location, contact and trap
+hosts; see [`vendors/cisco_iosxe.md`](vendors/cisco_iosxe.md)),
+inside the `<config>` element an `<edit-config>` carries.  Every
+other canonical surface is declared `unsupported` so the cross-mesh
+audit matrix flags the gap honestly rather than masquerading as
+drift.
 
 | Path (granular) | Class |
 |---|---|
@@ -510,13 +515,14 @@ masquerading as drift.
 | `/system/{hostname,dns-server,ntp-server}` | Unsupported |
 | `/vlans/vlan/{id,name}` | Unsupported |
 | `/routing/static-route` | Unsupported |
-| `/routing/static-route/vrf` | Unsupported (ship-before-wire v0.2.0; schema present but stub renders interfaces only) |
-| `/snmp/{community,location,contact,trap-host,v3-user}` | Unsupported |
-| `/snmp/trap-host/v3-user` | Unsupported | No trap host is written (see `/snmp/trap-host`), so neither is the user an SNMPv3 one is sent notifications as. |
+| `/routing/static-route/vrf` | Unsupported (ship-before-wire v0.2.0; schema present but stub renders only interfaces and v1/v2c SNMP) |
+| `/snmp/{community,community/read-write,community/more-than-one,location,contact,trap-host,trap-host/community}` | Supported (native `community-config`, `location`, `contact`, and a `host-config` `ip-community` entry; up to 0.8.1 unsupported) |
+| `/snmp/trap-host/trap-only-community` | Unsupported (a host sent a community the device does not state is an XML comment: IOS makes such a community one it answers queries with) |
+| `/snmp/v3-user`, `/snmp/trap-host/v3-user` | Unsupported (no SNMPv3 user is read or written; a host sent SNMPv3 notifications is an XML comment) |
 | `/vxlan-vnis/{vni,source-interface,source-address,udp-port}` | Unsupported |
 | `/routing-instances/instance` | Unsupported |
 | `/evpn-type5-routes/route` | Unsupported |
-| `/interfaces/interface/vrrp-groups/group` | Unsupported (ship-before-wire v0.2.0 Wave B; stub renders interfaces only) |
+| `/interfaces/interface/vrrp-groups/group` | Unsupported (ship-before-wire v0.2.0 Wave B; stub renders only interfaces and v1/v2c SNMP) |
 | `/interfaces/interface/ipv4/address/virtual-gateway-address` | Unsupported (ship-before-wire v0.2.0 Wave C) |
 | `/interfaces/interface/ipv6/address/virtual-gateway-address` | Unsupported (ship-before-wire v0.2.0 Wave C) |
 | `/anycast-gateway-mac` | Unsupported (ship-before-wire v0.2.0 Wave C) |
@@ -3758,9 +3764,9 @@ matter; the matrix is honest about both.
 ## Cross-paradigm exceptions
 
 * **`cisco_iosxe` (NETCONF) is a Phase 0.5 stub.**  The render path
-  emits ONLY `openconfig-interfaces`.  Its capability matrix
-  declares the gap — every non-interface canonical surface is
-  `unsupported`.  Operators who need full NETCONF output should use
+  emits `openconfig-interfaces` and the v1/v2c SNMP of the native
+  model only.  Its capability matrix declares the gap — every other
+  canonical surface is `unsupported`.  Operators who need full NETCONF output should use
   the CLI sibling (`cisco_iosxe_cli`) which renders complete config
   text.
 * **OPNsense SNMPv3 is Tier 3.**  OPNsense stores SNMPv3 in raw

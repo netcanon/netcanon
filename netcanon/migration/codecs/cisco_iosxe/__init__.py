@@ -3,8 +3,8 @@ Cisco IOS-XE NETCONF adapter — 1st shipped codec; OpenConfig wire format.
 
 Scope
 -----
-Operates against captured OpenConfig NETCONF ``<get-config>`` responses
-(and produces ``<edit-config>``-ready output).  Live ncclient transport
+Operates against OpenConfig NETCONF ``<get-config>`` responses (and
+produces the ``<config>`` element an ``<edit-config>`` carries).  Live ncclient transport
 is the embedded server's responsibility — the same split as the backup
 collectors vs. collectors-consumers in the existing app.
 
@@ -14,15 +14,15 @@ Shares ``vendor_id=cisco_iosxe`` with the CLI codec (``cisco_iosxe_cli``)
 
 Supported / lossy / unsupported xpaths: see ``_CAPS`` on
 :class:`.codec.CiscoIOSXECodec`.  The render path emits the
-``openconfig-interfaces`` subtree only; other surfaces are explicitly
+``openconfig-interfaces`` subtree and the v1/v2c SNMP of Cisco's native
+model (``<native><snmp-server>``); other surfaces are explicitly
 declared unsupported in the matrix.  IPv4 and IPv6 addresses on
 sub-interfaces are both shipped.
 
-Declares ``unsupported_rename_categories = {'snmpv3'}`` — SNMPv3
-round-trip is parser-side only (render emits no SNMPv3 container),
-so the rename rail flips amber for that category.  Port names go
-through the CLI sibling's shared port-name bridge, so ``ports`` is
-not declared.
+Declares ``unsupported_rename_categories = {'snmpv3'}`` — no SNMPv3
+user is read or written, so the rename rail flips amber for that
+category.  Port names go through the CLI sibling's shared port-name
+bridge, so ``ports`` is not declared.
 
 Module layout:
     * codec.py — ``CiscoIOSXECodec`` class (metadata, delegation,
@@ -31,10 +31,15 @@ Module layout:
                  modules) because the XML-tree traversal differs
                  enough from the CLI-text codec pattern that a split
                  offered no clarity win; see ``codecs/README.md``.
+    * snmp.py — SNMP in the native model: ``read_snmp`` (communities,
+                location, contact and v1/v2c trap hosts of
+                ``/native/snmp-server``, with a row for what is left
+                out) and ``native_xml`` (the same, written, with an XML
+                comment where the CLI sibling writes a comment line).
 
 Direction: ``bidirectional``.
 Certainty: ``best_effort`` — Phase-0.5 NETCONF stub; render covers
-    the ``openconfig-interfaces`` subtree only.  See
+    the ``openconfig-interfaces`` subtree and the v1/v2c SNMP only.  See
     ``tests/fixtures/real/RESULTS.md`` for the under-development matrix.
 """
 

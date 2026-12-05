@@ -1,5 +1,8 @@
 # SNMP — `cisco_iosxe` source to `fortigate_cli` target
 
+<!-- iosxe-netconf-snmp -->
+> **Update 2026-12-05 — IOS-XE over NETCONF reads and writes SNMP.**  This page was written when the cisco_iosxe parser read only the interfaces subtree, so `intent.snmp` was empty from this source.  It now reads, from Cisco's native model, the communities (`community-config` and the older `community` list), the location, the contact and v1/v2c trap hosts (`host-config` and the older `host` list); a community restricted to a view or an ACL or stored encrypted, a host in a VRF or sent to another port, and every SNMPv3 user and host are left out and counted in a row.  On this pair's one committed NETCONF cell (the synthetic kitchen sink) the location, contact and trap host arrive; the read-write community arrives read-only, as FortiOS SNMP is.  A host sent a community that is none of the device's is not written on this target (measured on a hand-built document).  What the page says below of SNMP describes the codec before that change.
+
 Source: [openconfig-system YANG schema docs (SNMP augment)](https://openconfig.net/projects/models/schemadocs/yangdoc/openconfig-system.html)
 Retrieved: 2026-05-01
 

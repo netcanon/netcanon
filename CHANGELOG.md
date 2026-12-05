@@ -52,6 +52,38 @@ timestamp if your timezone matters for an audit.
   text by a reader of its own, and is handed the parser with each rule
   taken out.
 
+- **IOS-XE over NETCONF reads and writes SNMP.**  Up to 0.8.1 the
+  NETCONF codec (`cisco_iosxe`) neither read nor wrote it: a
+  document's communities, location, contact and trap hosts were in no
+  output, and onto `cisco_iosxe` a source's were dropped, as the matrix
+  said.  OpenConfig has no SNMP model, so the codec now reads and
+  writes Cisco's native one, `<native><snmp-server>`: a community
+  (`community-config`, `ro` -- the default -- or `rw`; the older
+  `community` list is read and never written), the location, the
+  contact and a v1/v2c host (`host-config`'s `ip-community`, and
+  `ip-community-port` at port 162; the older `host` list is read and
+  never written).  A community restricted to a view or an ACL, or
+  stored encrypted, is left out, and so is a host in a VRF, one sent
+  to another port, one stored encrypted or one sent SNMPv3
+  notifications, and every other element of `snmp-server`: no SNMPv3
+  user is read or written.  A row counts each and shows no value.
+  What the CLI codec writes as a `!` comment line that asks for a
+  check is an XML comment here, saying the same.  A value is the text
+  of an element and is written whole: a community with white space in
+  it, which the CLI codec leaves out, is written as it stands.  The
+  elements are those of IOS-XE 17.x (no 16.x release has
+  `community-config` or `host-config`).  The output is now the
+  `<config>` element an `<edit-config>` carries, holding the OpenConfig
+  `<interfaces>` and, where there is SNMP, the native `<native>`; up to
+  0.8.1 it was a bare `<interfaces>`.  Guarded by
+  `tests/unit/migration/codecs/cisco_iosxe/test_snmp.py`, which types
+  each form by hand with what it states, sends a document of every form
+  onto every public codec and looks for what is left out, and for the
+  hosts that are read, in the output as text, reads a NETCONF output as
+  text by a reader of its own, and is handed the parser with each rule
+  taken out; and by the cross-codec SNMP tests, which now read a
+  NETCONF output too.
+
 - **The demo bundle pins product v0.8.1.**  A demo tag's pipeline on
   GitLab verifies the pinned product image on GitLab's own registry,
   which holds no release before 0.8.0, so the old pin (v0.7.7) would

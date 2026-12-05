@@ -91,11 +91,11 @@ class TestExistingDeclarationsPreserved:
         # test_capability_matrix_honesty.py.
         for required in (
             "/system/hostname",
-            "/snmp/community",
+            "/snmp/v3-user",
             "/vxlan-vnis/vni",
             "/routing-instances/instance",
             "/hostname",
-            "/snmp",
+            "/local_users",
             "/vlans",
         ):
             assert required in unsupported_paths, (

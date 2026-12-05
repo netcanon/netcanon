@@ -3,6 +3,9 @@
 <!-- os10-management-plane -->
 > **Update 2026-11-12 — OS10 reads and writes its management plane.**  This page was measured when the dell_os10 parser read no `ip domain-name`, `ip name-server`, `ntp server` or `logging server` line and its renderer wrote none.  It now reads each in its bare form and writes it (an NTP or syslog server as a host name or an address, at most three name servers, a value the form does not take left out under a `! review:` line), and the four keys are measured again: `domain` unsupported (the one cell states none); `dns_servers` unsupported (the one cell states none); `ntp_servers` unsupported (the one cell states none); `syslog_servers` unsupported (the one cell states none).  The sections below for these keys keep the measurement of their date; `tests/fixtures/cross_vendor_expectations/cisco_iosxe__dell_os10.yaml` holds the current one.
 
+<!-- iosxe-netconf-snmp -->
+> **Update 2026-12-05 — IOS-XE over NETCONF reads and writes SNMP.**  This page was written when the cisco_iosxe parser read only the interfaces subtree, so `intent.snmp` was empty from this source.  It now reads, from Cisco's native model, the communities (`community-config` and the older `community` list), the location, the contact and v1/v2c trap hosts (`host-config` and the older `host` list); a community restricted to a view or an ACL or stored encrypted, a host in a VRF or sent to another port, and every SNMPv3 user and host are left out and counted in a row.  On this pair's one committed NETCONF cell (the synthetic kitchen sink) the communities, location, contact and trap host arrive.  What the page says below of SNMP describes the codec before that change.
+
 Cached measurement backing
 `tests/fixtures/cross_vendor_expectations/cisco_iosxe__dell_os10.yaml`.
 

@@ -398,57 +398,72 @@ per_field_expectation:
 
   # -- SNMP -----------------------------------------------------------------
   #
-  # Re-measured when cisco_iosxr began to read and write SNMP: communities,
-  # the location, the contact and v1/v2c trap hosts.  It still reads and
-  # writes no SNMPv3 user.
+  # Re-measured when cisco_iosxe (NETCONF) began to read and write SNMP.  The
+  # one committed NETCONF input, the synthetic kitchen sink, states
+  # communities, a location, a contact and a v1/v2c trap host in Cisco's
+  # native model; a host sent a community that is none of the device's
+  # rests on a hand-built document.  No SNMPv3 user is read.
 
   "snmp.communities":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap: the cisco_iosxe (NETCONF / OpenConfig) parser
-      reads only the interfaces subtree and sets no SNMP, so the
-      canonical field is empty from this source.  The IOS XR side now
-      writes communities, the location, the contact and v1/v2c trap
-      hosts; re-author them there by hand.
+      Preserved on the one committed IOS-XE NETCONF input (the synthetic
+      kitchen sink), a read-only and a read-write community; none
+      drifts.  Up to 0.8.1 the cisco_iosxe (NETCONF) parser read only
+      the interfaces subtree and set no SNMP, and this key recorded a
+      source-side gap.  The parser reads a `community-config` entry
+      (`permission` `ro` where none is stated) and the older `community`
+      list; a community restricted to a view or an ACL, or stored
+      encrypted, is left out and counted in a row that shows no value.
     references: [iosxe-iosxr-surface]
 
   "snmp.location":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap: the cisco_iosxe (NETCONF / OpenConfig) parser
-      reads only the interfaces subtree and sets no SNMP, so the
-      canonical field is empty from this source.  The IOS XR side now
-      writes communities, the location, the contact and v1/v2c trap
-      hosts; re-author them there by hand.
+      Preserved on the one committed IOS-XE NETCONF input (the synthetic
+      kitchen sink), whose location is of several words; the element's
+      text is read whole and re-parses unchanged on IOS XR.  Up to 0.8.1
+      the cisco_iosxe (NETCONF) parser read only the interfaces subtree
+      and set no SNMP, and this key recorded a source-side gap.
     references: [iosxe-iosxr-surface]
 
   "snmp.contact":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap: the cisco_iosxe (NETCONF / OpenConfig) parser
-      reads only the interfaces subtree and sets no SNMP, so the
-      canonical field is empty from this source.  The IOS XR side now
-      writes communities, the location, the contact and v1/v2c trap
-      hosts; re-author them there by hand.
+      Preserved on the one committed IOS-XE NETCONF input (the synthetic
+      kitchen sink), whose contact is of several words; the element's
+      text is read whole and re-parses unchanged on IOS XR.  Up to 0.8.1
+      the cisco_iosxe (NETCONF) parser read only the interfaces subtree
+      and set no SNMP, and this key recorded a source-side gap.
     references: [iosxe-iosxr-surface]
 
   "snmp.trap_hosts":
-    disposition: not_applicable
-    note: >
-      Source-side gap: the cisco_iosxe (NETCONF / OpenConfig) parser
-      reads only the interfaces subtree and sets no SNMP, so the
-      canonical field is empty from this source.  The IOS XR side now
-      writes communities, the location, the contact and v1/v2c trap
-      hosts; re-author them there by hand.
+    disposition: lossy
+    reason: >
+      Preserved on the one committed IOS-XE NETCONF input (the synthetic
+      kitchen sink), whose host is sent a read community.  A hand-built
+      document whose host is sent a community that is none of the
+      device's communities, scored by the reconciler's own comparison,
+      drifts, since such a host is not written on IOS XR: it is not
+      established whether IOS XR, as Cisco documents of IOS, makes a
+      host line's community that is no `snmp-server community` a
+      community of its own, so it is a comment line that says why.  The
+      parser reads a v1/v2c host of `host-config` (`ip-community`, and
+      `ip-community-port` at port 162) and of the older `host` list; a
+      host in a VRF, sent to another port, or sent SNMPv3 notifications
+      is left out and counted in a row that shows no value.  Up to 0.8.1
+      the cisco_iosxe (NETCONF) parser read only the interfaces subtree
+      and set no SNMP, and this key recorded a source-side gap.
     references: [iosxe-iosxr-surface]
 
   "snmp.v3_users":
     disposition: not_applicable
     note: >
-      Source-side gap: the cisco_iosxe (NETCONF / OpenConfig) parser
-      reads only the interfaces subtree and sets no SNMP, so the
-      canonical field is empty from this source.  IOS XR writes no
-      SNMPv3 user either.
+      cisco_iosxe reads no SNMPv3 user: an SNMPv3 `user` or `group` of
+      the native `snmp-server` is counted in a row of the parse, and a
+      host sent SNMPv3 notifications is left out the same way, so the
+      canonical list is empty from this source.  Re-create SNMPv3 users
+      on the target.
     references: [iosxe-iosxr-surface]
 
   # -- LAGs -----------------------------------------------------------------

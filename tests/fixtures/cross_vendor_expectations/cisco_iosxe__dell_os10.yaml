@@ -294,49 +294,71 @@ per_field_expectation:
       nothing is claimed lost.
     references: [iosxe-nc-os10-surface]
 
+  # -- SNMP -----------------------------------------------------------------
+  #
+  # Re-measured when cisco_iosxe (NETCONF) began to read and write SNMP.  The
+  # one committed NETCONF input, the synthetic kitchen sink, states
+  # communities, a location, a contact and a v1/v2c trap host in Cisco's
+  # native model; a host sent a community that is none of the device's
+  # rests on a hand-built document.  No SNMPv3 user is read.
+
   snmp.communities:
-    disposition: not_applicable
+    disposition: good
     note: >
-      Measured empty on both sides of all 1 cells: Cisco IOS-XE
-      (NETCONF) declares this surface unsupported, so it never enters
-      the canonical tree from this source. Re-author it on the target
-      rather than assume there was nothing there.
+      Preserved on the one committed IOS-XE NETCONF input (the synthetic
+      kitchen sink), a read-only and a read-write community; none
+      drifts.  Up to 0.8.1 the cisco_iosxe (NETCONF) parser read only
+      the interfaces subtree and set no SNMP, and this key recorded a
+      source-side gap.  The parser reads a `community-config` entry
+      (`permission` `ro` where none is stated) and the older `community`
+      list; a community restricted to a view or an ACL, or stored
+      encrypted, is left out and counted in a row that shows no value.
     references: [iosxe-nc-os10-surface]
 
   snmp.contact:
-    disposition: not_applicable
+    disposition: good
     note: >
-      Measured empty on both sides of all 1 cells: Cisco IOS-XE
-      (NETCONF) declares this surface unsupported, so it never enters
-      the canonical tree from this source. Re-author it on the target
-      rather than assume there was nothing there.
+      Preserved on the one committed IOS-XE NETCONF input (the synthetic
+      kitchen sink), whose contact is of several words; the element's
+      text is read whole and re-parses unchanged on OS10.  Up to 0.8.1
+      the cisco_iosxe (NETCONF) parser read only the interfaces subtree
+      and set no SNMP, and this key recorded a source-side gap.
     references: [iosxe-nc-os10-surface]
 
   snmp.location:
-    disposition: not_applicable
+    disposition: good
     note: >
-      Measured empty on both sides of all 1 cells: Cisco IOS-XE
-      (NETCONF) declares this surface unsupported, so it never enters
-      the canonical tree from this source. Re-author it on the target
-      rather than assume there was nothing there.
+      Preserved on the one committed IOS-XE NETCONF input (the synthetic
+      kitchen sink), whose location is of several words; the element's
+      text is read whole and re-parses unchanged on OS10.  Up to 0.8.1
+      the cisco_iosxe (NETCONF) parser read only the interfaces subtree
+      and set no SNMP, and this key recorded a source-side gap.
     references: [iosxe-nc-os10-surface]
 
   snmp.trap_hosts:
-    disposition: not_applicable
+    disposition: good
     note: >
-      Measured empty on both sides of all 1 cells: Cisco IOS-XE
-      (NETCONF) declares this surface unsupported, so it never enters
-      the canonical tree from this source. Re-author it on the target
-      rather than assume there was nothing there.
+      Preserved on the one committed IOS-XE NETCONF input (the synthetic
+      kitchen sink), whose host is sent a read community.  A hand-built
+      document whose host is sent a community that is none of the
+      device's communities, scored by the reconciler's own comparison,
+      re-parses unchanged on OS10 as well.  The parser reads a v1/v2c
+      host of `host-config` (`ip-community`, and `ip-community-port` at
+      port 162) and of the older `host` list; a host in a VRF, sent to
+      another port, or sent SNMPv3 notifications is left out and counted
+      in a row that shows no value.  Up to 0.8.1 the cisco_iosxe
+      (NETCONF) parser read only the interfaces subtree and set no SNMP,
+      and this key recorded a source-side gap.
     references: [iosxe-nc-os10-surface]
 
   snmp.v3_users:
     disposition: not_applicable
     note: >
-      Measured empty on both sides of all 1 cells: Cisco IOS-XE
-      (NETCONF) declares this surface unsupported, so it never enters
-      the canonical tree from this source. Re-author it on the target
-      rather than assume there was nothing there.
+      cisco_iosxe reads no SNMPv3 user: an SNMPv3 `user` or `group` of
+      the native `snmp-server` is counted in a row of the parse, and a
+      host sent SNMPv3 notifications is left out the same way, so the
+      canonical list is empty from this source.  Re-create SNMPv3 users
+      on the target.
     references: [iosxe-nc-os10-surface]
 
   static_routes:
