@@ -330,18 +330,19 @@ per_field_expectation:
     references: [iosxe-os10-surface]
 
   snmp.trap_hosts:
-    disposition: lossy
-    reason: >
-      OS10 sends a trap with a community (`snmp-server host <ip> traps
-      version 2c <community>`), each host the community its own host line
-      names.  A host line that names none (one that ends, or sets a VRF or a
-      port where the community goes) leaves the host with none where every
-      community the source states is restricted (an ACL or a view) and so
-      left out: such a host is a comment line, not a host, and no community
-      is invented.  One committed input shows it: every community it states
-      is restricted to an ACL, and 2 of its 5 host lines name no community.
-      Up to 0.8.1 its hosts were written with a restricted community, which
-      the output left open to every host.
+    disposition: good
+    note: >
+      Preserved on the cells that configure a trap receiver.  OS10 sends
+      a trap with a community (`snmp-server host <ip> traps version 2c
+      <community>`), each host the community its own host line names.
+      A source host line that names a VRF other than the global table, or
+      a UDP port other than 162, is a row of the source and no host: the
+      tree holds neither.  A host with no community (where every
+      community the source states is restricted, to an ACL or a view, and
+      so left out) is a comment line, not a host, and no community is
+      invented; no committed input has one.  Up to 0.8.1 its hosts were
+      written with a restricted community, which the output left open to
+      every host.
     references: [iosxe-os10-surface]
 
   snmp.v3_users:

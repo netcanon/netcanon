@@ -417,14 +417,12 @@ per_field_expectation:
     disposition: lossy
     reason: >
       Of the two cells that populate it, one (2 receivers) is preserved.
-      The other holds 5 host lines for one address, and every community
-      it states is restricted (an ACL) and left out: the 2 host lines
-      that name no community are comment lines that say why (no
-      community is invented), and the other 3 name 2 communities between
-      them and are written as 2 host lines, the second under a comment
-      line that asks for a check (no AOS-CX page found says whether a
-      second host line for one address adds a receiver or replaces the
-      first).  aruba_aoscx writes a host sent v1 / v2c traps
+      The other holds 3 host lines for one address that name 2
+      communities between them (2 more name another VRF, and are rows of
+      the source): they are written as 2 host lines, one for each
+      community, the second under a comment line that asks for a check
+      (no AOS-CX page found says whether a second host line for one
+      address adds a receiver or replaces the first).  aruba_aoscx writes a host sent v1 / v2c traps
       `snmp-server host <address> trap version v2c community
       <community>`, with the community its source sends it, and reads it
       back with it (HPE, AOS-CX SNMP/MIB Guide, `snmp-server host`); the

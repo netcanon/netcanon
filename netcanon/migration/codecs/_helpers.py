@@ -2623,11 +2623,54 @@ _NOT_A_COMMUNITY = frozenset({
 #: ``priv`` (authPriv).
 V3_HOST_LEVELS = ("noauth", "auth", "priv")
 
+#: The words of a Cisco-style host line that name the VRF its
+#: notifications are sent in: ``vrf <name>`` (IOS-XE, EOS) and NX-OS's
+#: ``use-vrf <name>``.
+_THE_HOSTS_VRF = frozenset({"vrf", "use-vrf"})
 
-def host_line_trap_host(address: str, rest: str) -> CanonicalSNMPTrapHost | None:
+#: The UDP port a host is sent notifications to where its line names
+#: none (Cisco, ``snmp-server host``: "The default is 162").
+TRAP_PORT = "162"
+
+
+def _sent_elsewhere(words: Sequence[str], default_vrf: str | None) -> bool:
+    """Whether a host line's *words* send its notifications somewhere the
+    tree cannot hold: in a VRF other than the global table, to a UDP
+    port other than :data:`TRAP_PORT`, or filtered by a VRF (NX-OS
+    ``filter-vrf``: only notifications that occurred in it are sent).
+
+    Args:
+        words: The words of the line after the host's address.
+        default_vrf: The name the platform gives its global table on
+            such a line (``default``), or ``None`` where every VRF a line
+            names is another.
+    """
+    for at, word in enumerate(words):
+        low = word.lower()
+        value = words[at + 1] if at + 1 < len(words) else ""
+        if low in _THE_HOSTS_VRF and (
+            default_vrf is None or value.lower() != default_vrf
+        ):
+            return True
+        if low == "filter-vrf" or (low == "udp-port" and value != TRAP_PORT):
+            return True
+    return False
+
+
+def host_line_trap_host(
+    address: str, rest: str, *, default_vrf: str | None = None,
+) -> CanonicalSNMPTrapHost | None:
     """The trap host a Cisco-style ``snmp-server host <address> <rest>``
     line states, or ``None`` where the line is one this reader does not
     read, which is then a row of the parse.
+
+    A host's VRF and port are not in the tree, which writes every host
+    in the target's global table to port 162.  A line that names a VRF
+    other than the global table (``vrf <name>``, ``use-vrf <name>``),
+    filters by one (``filter-vrf``) or names a UDP port other than 162
+    (``udp-port <n>``, anywhere on the line) is not read: read past
+    them, such a host was written onto every target where its traps
+    reach nothing, in a job that said nothing.
 
     The words that may come before what the host is sent with
     (:data:`_BEFORE_THE_COMMUNITY`) are passed over.  A line of
@@ -2644,15 +2687,22 @@ def host_line_trap_host(address: str, rest: str) -> CanonicalSNMPTrapHost | None
     Args:
         address: The host's address.
         rest: The line after the host's address.
+        default_vrf: The name the platform's host line gives the
+            global table (``default`` on EOS and NX-OS), or ``None``
+            where no vendor page read names it, so that every VRF a
+            line names is another.
 
     Returns:
         The host: with its community, or ``""`` where the line names
         none (it ends first, or a keyword stands where the community
         goes); or with its v3 user and level.  ``None`` for a ``version
-        3`` line not read.
+        3`` line not read, and for a line that sends its notifications
+        in another VRF or to another port.
     """
     from ..canonical.intent import CanonicalSNMPTrapHost  # lazy local import
     words = rest.split()
+    if _sent_elsewhere(words, default_vrf):
+        return None
     at = 0
     while at < len(words):
         word = words[at].lower()

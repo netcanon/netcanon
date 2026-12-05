@@ -1300,7 +1300,10 @@ def _digest(codec: str, path: str) -> str:
 #: (``test_a_trap_host_keeps_its_community.py``); and the synthetic AOS-S
 #: kitchen sink, when its two SNMPv3 users were put in a group the switch
 #: has (``managerpriv``), the rest of its tree as it was
-#: (``codecs/aruba_aoss/test_a_v3_users_group.py``).
+#: (``codecs/aruba_aoss/test_a_v3_users_group.py``); and the IOS-XE
+#: input with host lines that name a VRF or a UDP port, when such a
+#: line became a row and no trap host, the rest of its tree as it was
+#: (``test_a_trap_host_in_another_vrf.py``).
 BEFORE: dict[str, str] = {
     "real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg": "9042d453dc8e",
     "real/aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg": "e5064adfc3c3",
@@ -1350,7 +1353,7 @@ BEFORE: dict[str, str] = {
     # was "ab1f0cce8811".
     "real/cisco_iosxe/batfish_cisco_ip_route.txt": "8c473f531317",
     "real/cisco_iosxe/batfish_cisco_logging.txt": "98513693bd56",
-    "real/cisco_iosxe/batfish_cisco_snmp.txt": "4caf93f9b890",
+    "real/cisco_iosxe/batfish_cisco_snmp.txt": "7c25c477add7",
     "real/cisco_iosxe/batfish_iosxe_basic_vrrp.txt": "a815181890bd",
     "real/cisco_iosxe/ciscolive_brkops1104_evpn_leaf_iosxe1715.txt": "2ec5c1582fdb",
     # The IOSv capture whose every line is at column 0 was here: the

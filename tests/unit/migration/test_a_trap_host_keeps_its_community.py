@@ -438,7 +438,7 @@ SOURCES: dict[str, tuple[str, str, list[tuple[str, str]]]] = {
         "snmp-server host 192.0.2.41 version 2c fakeFirst\n"
         "snmp-server host 192.0.2.42 fakeSecond\n"
         "snmp-server host 192.0.2.43 informs version 2c fakeSecond\n"
-        "snmp-server host 192.0.2.44 vrf Mgmt version 2c fakeSecond udp-port 1162\n"
+        "snmp-server host 192.0.2.44 version 2c fakeSecond udp-port 162\n"
         "!\n"
         "end\n"
     ), [("192.0.2.41", FIRST), ("192.0.2.42", SECOND),
@@ -448,7 +448,7 @@ SOURCES: dict[str, tuple[str, str, list[tuple[str, str]]]] = {
         "snmp-server community fakeFirst ro\n"
         "snmp-server community fakeSecond ro\n"
         "snmp-server host 192.0.2.41 version 2c fakeFirst\n"
-        "snmp-server host 192.0.2.42 vrf MGMT version 2c fakeSecond\n"
+        "snmp-server host 192.0.2.42 vrf default version 2c fakeSecond\n"
         "snmp-server host 192.0.2.43 informs version 2c fakeTrapOnly\n"
     ), [("192.0.2.41", FIRST), ("192.0.2.42", SECOND), ("192.0.2.43", TRAP_ONLY)]),
     "NX-OS": ("cisco_nxos", (
@@ -457,7 +457,7 @@ SOURCES: dict[str, tuple[str, str, list[tuple[str, str]]]] = {
         "snmp-server community fakeSecond group network-operator\n"
         "snmp-server host 192.0.2.41 traps version 2c fakeFirst\n"
         "snmp-server host 192.0.2.42 informs version 2c fakeSecond\n"
-        "snmp-server host 192.0.2.43 traps version 2c fakeTrapOnly udp-port 1162\n"
+        "snmp-server host 192.0.2.43 traps version 2c fakeTrapOnly udp-port 162\n"
     ), [("192.0.2.41", FIRST), ("192.0.2.42", SECOND), ("192.0.2.43", TRAP_ONLY)]),
     "OS10": ("dell_os10", (
         "hostname r1\n"

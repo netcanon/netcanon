@@ -145,6 +145,24 @@ def _sends_v3(words: list[str]) -> bool:
 NOT_A_USER = ("udp-port", "use-vrf", "filter-vrf", "source-interface")
 
 
+def _sent_elsewhere(words: list[str]) -> bool:
+    """Whether a host line of *words* (in lower case) sends its
+    notifications in another VRF (``vrf <name>``, ``use-vrf <name>``: IOS-XE gives the
+    global table no name there), filtered by one
+    (``filter-vrf``), or to a UDP port other than 162 (``udp-port
+    <n>``, anywhere on the line): a line the parser does not read,
+    since the tree holds no host's VRF or port."""
+    if words[:2] != ["snmp-server", "host"]:
+        return False
+    for at, word in enumerate(words[3:], start=3):
+        after = words[at + 1:at + 2]
+        if word in ("vrf", "use-vrf") or word == "filter-vrf":
+            return True
+        if word == "udp-port" and after != ["162"]:
+            return True
+    return False
+
+
 def _a_v3_user(words: list[str]) -> bool:
     """``snmp-server user <name> <group> v3 [encrypted] [auth
     <algorithm> <password>] [priv des|3des|aes [128|192|256]
@@ -191,8 +209,9 @@ def _read_by_hand(words: list[str]) -> bool:
       route [vrf <name>] <prefix>/<length> <next hop> ...`` and ``ip
       default-gateway <address>``.
     * ``snmp-server host <IPv4 address> ...``, not one that sends
-      SNMPv3 notifications (:func:`_sends_v3`), and an SNMPv3 user
-      (:func:`_a_v3_user`).
+      SNMPv3 notifications (:func:`_sends_v3`) nor one sent in a VRF
+      or to another port (:func:`_sent_elsewhere`), and an SNMPv3
+      user (:func:`_a_v3_user`).
     * ``ip dhcp pool <name>``, ``ip dhcp excluded-address ...`` and
       ``[no] service dhcp``.
     * ``radius server <name>`` and ``radius-server host <IPv4
@@ -224,7 +243,10 @@ def _read_by_hand(words: list[str]) -> bool:
     if words[:2] == ["ip", "default-gateway"]:
         return len(words) >= 3 and _dotted(words[2])
     if words[:2] == ["snmp-server", "host"]:
-        return len(words) >= 3 and _dotted(words[2]) and not _sends_v3(words)
+        return (
+            len(words) >= 3 and _dotted(words[2])
+            and not _sends_v3(words) and not _sent_elsewhere(words)
+        )
     if words[:2] == ["snmp-server", "user"]:
         return _a_v3_user(words)
     if words[:3] == ["ip", "dhcp", "pool"]:
@@ -356,6 +378,8 @@ CONFIG = (
     "42 is no command\n"  # 85
     "snmp-server host 192.0.2.21 informs version 3 fakeUser\n"
     "snmp-server host 192.0.2.22 informs version 3 priv fakeUser\n"
+    "snmp-server host 192.0.2.23 vrf Mgmt-intf version 2c fakeCommunityA\n"
+    "snmp-server host 192.0.2.24 version 2c fakeCommunityA udp-port 1162\n"
     "end\n"
 )
 
@@ -439,7 +463,10 @@ COMMITTED_ROWS = {
     "snmp-server", "snmp-server aaa-user", "snmp-server chassis-id",
     "snmp-server community-map", "snmp-server context",
     "snmp-server enable", "snmp-server engineid", "snmp-server file-transfer",
-    "snmp-server group", "snmp-server ifindex", "snmp-server ifmib",
+    "snmp-server group",
+    # A host line in a VRF (``vrf <name>``, ``use-vrf <name>``).
+    "snmp-server host",
+    "snmp-server ifindex", "snmp-server ifmib",
     "snmp-server logging", "snmp-server manager",
     "snmp-server max-ifindex-per-module", "snmp-server mib",
     "snmp-server overload-control", "snmp-server packetsize",

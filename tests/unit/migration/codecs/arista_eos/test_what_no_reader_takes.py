@@ -101,6 +101,23 @@ def _sends_v3(words: list[str]) -> bool:
 NOT_A_USER = ("udp-port", "use-vrf", "filter-vrf", "source-interface")
 
 
+def _sent_elsewhere(words: list[str]) -> bool:
+    """Whether a host line of *words* (in lower case) sends its
+    notifications in another VRF (``vrf <name>`` other than ``default``), filtered by one
+    (``filter-vrf``), or to a UDP port other than 162 (``udp-port
+    <n>``, anywhere on the line): a line the parser does not read,
+    since the tree holds no host's VRF or port."""
+    if words[:2] != ["snmp-server", "host"]:
+        return False
+    for at, word in enumerate(words[3:], start=3):
+        after = words[at + 1:at + 2]
+        if (word in ("vrf", "use-vrf") and after != ["default"]) or word == "filter-vrf":
+            return True
+        if word == "udp-port" and after != ["162"]:
+            return True
+    return False
+
+
 def _read_by_hand(words: list[str]) -> bool:
     """Whether the parser reads the line of *words* (in lower case):
     one that begins as :data:`READ_BY_HAND` has it, or one of the forms
@@ -133,6 +150,7 @@ def _read_by_hand(words: list[str]) -> bool:
             len(words) > 2
             and re.fullmatch(r"\d+\.\d+\.\d+\.\d+", words[2]) is not None
             and not _sends_v3(words)
+            and not _sent_elsewhere(words)
         )
     if words[:2] == ["snmp-server", "user"]:
         return len(words) > 4 and words[4] == "v3"

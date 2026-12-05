@@ -86,6 +86,7 @@ from ...canonical.intent import (
 )
 from ...limits import ticked
 from .._helpers import (
+    TRAP_PORT,
     Communities,
     TrunksByName,
     Uniques,
@@ -298,12 +299,17 @@ _SNMP_CONTACT_RE = re.compile(
 # the community goes (`... version 3 {noauth|auth|priv} <user>`).  A
 # `version 3` line that states no level and user is not read: read as
 # a v2c host, as it once was, it was sent the tree's first community.
-# It is a row (`host_line_trap_host`, `_snmp_host_of`).
+# It is a row (`host_line_trap_host`, `_snmp_host_of`).  So is a
+# line that names a UDP port other than 162 (`udp-port <n>`) or a
+# VRF other than `default`: the tree holds neither, and such a
+# host was written in the target's global table to port 162.
 # And NX-OS prints a host's VRF and source interface on lines of
 # their own (`snmp-server host <ip> use-vrf <vrf>`, `... source-interface
 # <if>`, beside its `traps` line): such a line is no second host -- nor
 # a first, for a v3 host -- and what it states is not translated, so
-# it is a row.
+# it is a row.  Where it sends the host in a VRF other than `default`,
+# or filters it by one, the host's other lines are rows too
+# (`_hosts_sent_elsewhere`).
 _SNMP_HOST_RE = re.compile(
     r"^snmp-server[^\S\n]+host[^\S\n]+(\d+\.\d+\.\d+\.\d+)(?![\d.])"
     r"(?![^\S\n]+(?:use-vrf|filter-vrf|source-interface)\b)"
@@ -315,9 +321,55 @@ _SNMP_HOST_RE = re.compile(
 def _snmp_host_of(line: str) -> CanonicalSNMPTrapHost | None:
     """The trap host an ``snmp-server host`` *line* states, or ``None``
     where it is not read (:func:`host_line_trap_host`): a ``version 3``
-    line that names no level and user is a row."""
+    line that names no level and user, and a line that names another
+    VRF or UDP port, is a row.  So is a line of a host that a line of
+    its own sends in another VRF (:func:`_hosts_sent_elsewhere`), which
+    the parse leaves out and the rows ask after."""
     m = _SNMP_HOST_RE.match(line)
-    return host_line_trap_host(m.group(1), m.group(2)) if m else None
+    return host_line_trap_host(
+        m.group(1), m.group(2), default_vrf=_DEFAULT_VRF,
+    ) if m else None
+
+
+# The line NX-OS prints for a host's VRF, beside the line that states
+# what the host is sent: `snmp-server host <ip> use-vrf <vrf>` (the VRF
+# its notifications are sent in) or `... filter-vrf <vrf>` (only those
+# that occur in it are sent), each with the port of the host it is for
+# (`udp-port <n>`; 162 where it names none).
+_SNMP_HOST_VRF_RE = re.compile(
+    r"^snmp-server[^\S\n]+host[^\S\n]+(\d+\.\d+\.\d+\.\d+)(?![\d.])"
+    r"[^\S\n]+(use-vrf|filter-vrf)\b([^\n]*)",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def _hosts_sent_elsewhere(raw: str) -> frozenset[str]:
+    """The addresses whose host on port 162 a line of its own sends in a
+    VRF other than ``default``, or filters by one.
+
+    The tree holds no host's VRF, and every renderer writes a host in
+    the target's global table: read from its other line, such a host
+    was written where its traps reach nothing.  Its lines are not read
+    (rows, :func:`_rows_for_what_no_reader_takes`), whichever order they
+    come in.  A ``use-vrf`` line for the host on another port leaves the
+    host on 162 where it is: the line of that other host names its port,
+    and is a row of its own (:func:`host_line_trap_host`).
+
+    Args:
+        raw: The config text.
+
+    Returns:
+        The hosts' addresses, as their lines write them.
+    """
+    moved: set[str] = set()
+    for m in ticked(_SNMP_HOST_VRF_RE.finditer(raw)):
+        words = m.group(3).lower().split()
+        port = words[words.index("udp-port") + 1:][:1] if "udp-port" in words else []
+        if port not in ([], [TRAP_PORT]):
+            continue
+        if m.group(2).lower() == "filter-vrf" or words[:1] != [_DEFAULT_VRF]:
+            moved.add(m.group(1))
+    return frozenset(moved)
 
 
 # NX-OS SNMPv3 USM user:
@@ -910,6 +962,7 @@ def _rows_for_what_no_reader_takes(raw: str) -> list[str]:
             line = _line_at(raw, m.start())
             once[line] = once.get(line, 0) + 1
     users: set[str] = set()
+    moved = _hosts_sent_elsewhere(raw)
 
     def taken(line: str) -> bool:
         # The lines come in order: a line a reader of one line read is
@@ -926,6 +979,10 @@ def _rows_for_what_no_reader_takes(raw: str) -> list[str]:
                 return False
             users.add(user.group(1))
             return True
+        host = _SNMP_HOST_RE.match(line)
+        if host is not None and host.group(1) in moved:
+            # A host another line sends in another VRF (``_parse_snmp``).
+            return False
         if any(reader(line) for reader in _TOP_LEVEL_READERS):
             return True
         return is_a_nxos_section_line(line)
@@ -2116,10 +2173,12 @@ def _parse_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:
     read = communities.read()
     location_m = _SNMP_LOCATION_RE.search(raw)
     contact_m = _SNMP_CONTACT_RE.search(raw)
+    moved = _hosts_sent_elsewhere(raw)
     hosts = [
         host for host in (
-            host_line_trap_host(address, rest)
+            host_line_trap_host(address, rest, default_vrf=_DEFAULT_VRF)
             for address, rest in ticked(_SNMP_HOST_RE.findall(raw))
+            if address not in moved
         )
         if host is not None
     ]

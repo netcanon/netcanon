@@ -50,7 +50,8 @@ pytestmark = pytest.mark.unit
 #: ``test_a_header_names_one_interface.py``), by how each begins:
 #: typed from the OS10 grammar, not taken from the parser.  An
 #: ``snmp-server host`` line that sends SNMPv3 notifications is read
-#: only where it states a level and then a user (:func:`_a_v3_host`).
+#: only where it states a level and then a user (:func:`_a_v3_host`),
+#: and one sent in a VRF or to another port is not (:func:`_sent_elsewhere`).
 READ_BY_HAND = (
     "hostname ",
     "ip vrf ",
@@ -110,6 +111,24 @@ def _a_v3_host(words: list[str]) -> bool:
         and len(after) > 2
         and after[2] != "udp-port"
     )
+
+
+def _sent_elsewhere(words: list[str]) -> bool:
+    """Whether a host line of *words* (in lower case) sends its
+    notifications in another VRF (``vrf <name>``: no Dell page read names the global
+    table there), filtered by one
+    (``filter-vrf``), or to a UDP port other than 162 (``udp-port
+    <n>``, anywhere on the line): a line the parser does not read,
+    since the tree holds no host's VRF or port."""
+    if words[:2] != ["snmp-server", "host"]:
+        return False
+    for at, word in enumerate(words[3:], start=3):
+        after = words[at + 1:at + 2]
+        if word in ("vrf", "use-vrf") or word == "filter-vrf":
+            return True
+        if word == "udp-port" and after != ["162"]:
+            return True
+    return False
 
 
 #: Words of a session, not of the configuration.
@@ -222,7 +241,9 @@ def _unread_lines(text: str) -> list[tuple[int, list[str]]]:
         flat = " ".join(_words(line)) + " "
         if flat.split()[0] in SESSION:
             continue
-        if flat.startswith(READ_BY_HAND) and not _a_v3_host(_words(line)):
+        if flat.startswith(READ_BY_HAND) and not (
+            _a_v3_host(_words(line)) or _sent_elsewhere(_words(line))
+        ):
             continue
         if _a_bare_management_line(_words(line)):
             continue

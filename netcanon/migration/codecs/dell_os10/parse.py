@@ -420,7 +420,11 @@ _SNMP_CONTACT_RE = re.compile(
 # the community goes (`... version 3 {noauth|auth|priv} <user>`).  A
 # `version 3` line that states no level and user is not read: read as
 # a v2c host, as it once was, it was sent the tree's first community.
-# It is a row (`host_line_trap_host`, `_snmp_host_of`).
+# It is a row (`host_line_trap_host`, `_snmp_host_of`).  So is a
+# line that names a VRF or a UDP port other than 162 (`udp-port
+# <n>`): the tree holds neither, and such a host was written in
+# the target's global table to port 162.  No Dell page read names
+# the global table on such a line, so every VRF named is another.
 _SNMP_HOST_RE = re.compile(
     r"^snmp-server[^\S\n]+host[^\S\n]+(\d+\.\d+\.\d+\.\d+)(?![\d.])"
     r"([^\n]*)",
@@ -431,7 +435,8 @@ _SNMP_HOST_RE = re.compile(
 def _snmp_host_of(line: str) -> CanonicalSNMPTrapHost | None:
     """The trap host an ``snmp-server host`` *line* states, or ``None``
     where it is not read (:func:`host_line_trap_host`): a ``version 3``
-    line that names no level and user is a row."""
+    line that names no level and user, and a line that names another
+    VRF or UDP port, is a row."""
     m = _SNMP_HOST_RE.match(line)
     return host_line_trap_host(m.group(1), m.group(2)) if m else None
 

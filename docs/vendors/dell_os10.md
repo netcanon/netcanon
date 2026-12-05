@@ -99,7 +99,11 @@ translatable with caveats:
   OS10 page found says whether a second host line for one address
   adds a receiver or replaces the first (Dell's OS9 guides say a
   later line replaces the earlier, which is another OS).  The line
-  does not hold the job.  Up to 0.8.1
+  does not hold the job.  A host line that names a VRF (`vrf
+  <name>`) or a UDP port other than 162 (`udp-port <n>`) is not
+  read, and a row says so: the tree holds no host's VRF or port,
+  and every output writes a host in the global table, to port 162;
+  up to 0.8.1 such a line was read as a host there.  Up to 0.8.1
   every host was written with the tree's first community.  Up to 0.7.7 such a host was
   written `public` under a review line, and a `traps version 3 ...
   <user>` host was read as a v2c host -- from OS10 to OS10 it came

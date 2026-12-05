@@ -270,7 +270,15 @@ lossy where vendors disagree on representation.
   them, with a warning.  A `version 3` host line with no level is
   not read (a row), nor are RouterOS's trap hosts under
   `trap-version=3` whose `trap-community` is no SNMPv3 user (a row
-  that counts them).  In 0.8.0 and 0.8.1
+  that counts them).  Nor is a host line that sends a host's
+  notifications in a VRF other than the global table, or to a UDP
+  port other than 162 (IOS-XE and OS10 `vrf <name>`, any name; EOS
+  `vrf <name>` and NX-OS `use-vrf <name>` other than `default`;
+  NX-OS `filter-vrf`; `udp-port <n>`): the tree holds no host's VRF
+  or port, and every output writes a host in the global table, to
+  port 162.  On NX-OS, which prints `use-vrf` and `filter-vrf` on
+  lines of their own, the host's other lines are not read either.
+  Up to 0.8.1 such a host was read as one in the global table.  In 0.8.0 and 0.8.1
   every host line that sends SNMPv3 notifications was a row, and
   before 0.8.0 it was read as a v2c host.  Up to 0.8.1 the
   tree held one community: a second was in no output and a

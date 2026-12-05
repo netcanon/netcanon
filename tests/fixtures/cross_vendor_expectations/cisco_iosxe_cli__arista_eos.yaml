@@ -213,18 +213,20 @@ per_field_expectation:
       sections not translated.
 
   snmp:
-    disposition: lossy
-    reason: >
-      v1 / v2c surface (community / location / contact / trap_hosts)
-      round-trips cleanly — both vendors share the
-      ``snmp-server community / location / contact / host`` grammar.
-      v3 USM (v3_users) round-trips the username + group + protocol
-      enum (auth_protocol / priv_protocol) but the opaque
-      auth_passphrase / priv_passphrase blobs are NOT cross-
-      compatible: USM keys are salted with vendor-specific engineID
-      constants, so Cisco-derived passphrases will fail on Arista
-      after migration.  Operator must re-key v3 users on the target
-      device.  Documented in CanonicalSNMPv3User docstring.
+    disposition: good
+    note: >
+      Measured, not assumed: on the three cells that configure SNMP the
+      whole of `snmp` (communities, location, contact, trap hosts and
+      SNMPv3 users) comes back as the source holds it; both vendors share
+      the `snmp-server community / location / contact / host / user`
+      grammar.  A source host line that names a VRF other than the global
+      table, or a UDP port other than 162, is a row of the source and no
+      host: the tree holds neither.  An SNMPv3 key reaches EOS as the
+      passphrase IOS-XE was given, from which EOS derives the key with
+      its own engine ID.  A key IOS-XE marks `encrypted` is already
+      localised to the source's engine ID and is refused on EOS: the
+      user is a comment line in its place, and the job warns.  No
+      committed input has one.
     references: [snmp]
 
   lags:

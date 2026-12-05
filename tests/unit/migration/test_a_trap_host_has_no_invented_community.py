@@ -242,15 +242,17 @@ def test_a_v3_host_whose_user_is_not_stated_is_in_force_on_no_target(
 
 def test_a_line_of_an_nxos_host_of_its_own_is_no_host() -> None:
     """NX-OS prints a host's VRF and source interface on lines of their
-    own: no second host, and no first one for a v3 host."""
+    own: no second host, and no first one for a v3 host.  (A host that a
+    use-vrf line sends in another VRF is not read at all:
+    test_a_trap_host_in_another_vrf.py.)"""
     nxos = get_codec("cisco_nxos")
     tree = nxos.parse(
         "hostname n1\n"
         "snmp-server host 192.0.2.20 traps version 2c fakeCommA\n"
-        "snmp-server host 192.0.2.20 use-vrf management\n"
+        "snmp-server host 192.0.2.20 use-vrf default\n"
         "snmp-server host 192.0.2.20 source-interface mgmt0\n"
         "snmp-server host 192.0.2.21 traps version 3 priv fakeUser\n"
-        "snmp-server host 192.0.2.21 use-vrf management\n"
+        "snmp-server host 192.0.2.21 use-vrf default\n"
     )
     assert tree.snmp is not None
     assert [(h.address, h.v3_user) for h in tree.snmp.trap_hosts] == [

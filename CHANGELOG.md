@@ -573,6 +573,35 @@ timestamp if your timezone matters for an audit.
   `test_a_v3_trap_host_names_its_user.py`), now with AOS-CX among the
   targets that write them.
 
+- **A trap host sent in another VRF, or to another port, is not
+  written as one in the global table.**  IOS-XE, EOS, NX-OS and OS10
+  state a host's VRF and UDP port on its `snmp-server host` line (`vrf
+  <name>`, `udp-port <n>`; for the port Cisco's `snmp-server host` page
+  says "The default is 162"), and NX-OS prints a host's VRF on a line
+  of its own (`snmp-server host <address> use-vrf <name>`, or
+  `filter-vrf <name>`, which sends only the notifications that occur in
+  it).  The tree holds neither, and every renderer writes a host in the
+  target's global table, to port 162.  Up to 0.8.1 the four parsers
+  read past both, so a host in a management VRF, or one listening on
+  another port, was written onto every target where its traps reach
+  nothing, in a job that said `completed`; an NX-OS `use-vrf` line was
+  a row, and its host was written all the same.  Now a host line that
+  names a VRF other than the global table, or a port other than 162, is
+  not read and is a row of the parse, as on AOS-CX.  On EOS and NX-OS
+  the global table is `default`; IOS-XE gives it no name there, and no
+  Dell page read names it on an OS10 host line, so on those two every
+  VRF a line names is another.  On NX-OS a host that a `use-vrf` line
+  (other than `default`) or a `filter-vrf` line sends elsewhere is not
+  read from its other lines either, whichever order they come in.  One
+  committed IOS-XE input has two such lines, which are rows now; its
+  other three hosts arrive whole on NX-OS, OS10 and Junos, whose
+  expectations for it were `lossy` and are `good`.  Guarded by
+  `tests/unit/migration/test_a_trap_host_in_another_vrf.py`, which
+  types each grammar's forms by hand with what each states and looks
+  for a host in another VRF in the output of every public codec, as
+  text, and by each of the four parsers' hand readers of the lines it
+  leaves to a row.
+
 - **An SNMPv3 user written for AOS-S is put only in a group the
   switch has.**  AOS-S has eight predefined groups, four of them for
   SNMPv3 users (`managerpriv`, `managerauth`, `operatorauth`,

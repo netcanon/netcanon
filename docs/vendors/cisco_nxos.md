@@ -75,7 +75,13 @@ translatable with caveats:
   The `use-vrf`, `filter-vrf` or `source-interface` line NX-OS
   prints beside a host's `traps` line is a row as well (its VRF and
   source interface are not translated); up to 0.7.7 it was read as
-  a host.
+  a host.  Where that line sends the host in a VRF other than
+  `default` (`use-vrf <name>`) or filters it by one (`filter-vrf`),
+  the host's `traps` line is not read either, and is a row; so is a
+  host line that names a UDP port other than 162 (`udp-port <n>`).
+  The tree holds no host's VRF or port, and every output writes a
+  host in the global table, to port 162: up to 0.8.1 such a host
+  was written there.
 - Local users — named NX-OS `role` (network-admin / network-operator
   / custom) + hashed password, form-preserving
 - VRFs — name, description, route-distinguisher, route-target

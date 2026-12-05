@@ -702,28 +702,28 @@ def test_an_address_sent_two_ways(name: str) -> None:
 FORMS = {
     "arista_eos": [
         (f"snmp-server host {HOST} version 3 priv fakeV3User", ("fakeV3User", "priv")),
-        (f"snmp-server host {HOST} vrf MGMT version 3 auth fakeV3User", ("fakeV3User", "auth")),
-        (f"snmp-server host {HOST} informs version 3 noauth fakeV3User udp-port 1162",
+        (f"snmp-server host {HOST} vrf default version 3 auth fakeV3User", ("fakeV3User", "auth")),
+        (f"snmp-server host {HOST} informs version 3 noauth fakeV3User udp-port 162",
          ("fakeV3User", "noauth")),
         (f"snmp-server host {HOST} version 3 fakeV3User", None),
     ],
     "cisco_iosxe_cli": [
         (f"snmp-server host {HOST} version 3 priv fakeV3User", ("fakeV3User", "priv")),
         (f"snmp-server host {HOST} informs version 3 auth fakeV3User", ("fakeV3User", "auth")),
-        (f"snmp-server host {HOST} version 3 noauth fakeV3User udp-port 1162",
+        (f"snmp-server host {HOST} version 3 noauth fakeV3User udp-port 162",
          ("fakeV3User", "noauth")),
         (f"snmp-server host {HOST} version 3 fakeV3User", None),
     ],
     "cisco_nxos": [
         (f"snmp-server host {HOST} traps version 3 priv fakeV3User", ("fakeV3User", "priv")),
         (f"snmp-server host {HOST} informs version 3 auth fakeV3User", ("fakeV3User", "auth")),
-        (f"snmp-server host {HOST} traps version 3 noauth fakeV3User udp-port 1162",
+        (f"snmp-server host {HOST} traps version 3 noauth fakeV3User udp-port 162",
          ("fakeV3User", "noauth")),
         (f"snmp-server host {HOST} traps version 3 fakeV3User", None),
     ],
     "dell_os10": [
         (f"snmp-server host {HOST} traps version 3 priv fakeV3User", ("fakeV3User", "priv")),
-        (f"snmp-server host {HOST} informs version 3 auth fakeV3User udp-port 1162",
+        (f"snmp-server host {HOST} informs version 3 auth fakeV3User udp-port 162",
          ("fakeV3User", "auth")),
         (f"snmp-server host {HOST} traps version 3 noauth fakeV3User envmon",
          ("fakeV3User", "noauth")),

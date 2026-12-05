@@ -134,6 +134,41 @@ def _sends_v3(words: list[str]) -> bool:
 NOT_A_USER = ("udp-port", "use-vrf", "filter-vrf", "source-interface")
 
 
+def _sent_elsewhere(words: list[str]) -> bool:
+    """Whether a host line of *words* (in lower case) sends its
+    notifications in another VRF (``use-vrf <name>`` or ``vrf <name>`` other than
+    ``default``), filtered by one
+    (``filter-vrf``), or to a UDP port other than 162 (``udp-port
+    <n>``, anywhere on the line): a line the parser does not read,
+    since the tree holds no host's VRF or port."""
+    if words[:2] != ["snmp-server", "host"]:
+        return False
+    for at, word in enumerate(words[3:], start=3):
+        after = words[at + 1:at + 2]
+        if (word in ("vrf", "use-vrf") and after != ["default"]) or word == "filter-vrf":
+            return True
+        if word == "udp-port" and after != ["162"]:
+            return True
+    return False
+
+
+def _moved_by_hand(text: str) -> set[str]:
+    """The addresses a host line of their own sends in a VRF other than
+    ``default`` (``use-vrf <name>``) or filters by one (``filter-vrf``),
+    for the host on port 162 (no ``udp-port``, or ``udp-port 162``):
+    every line of such a host is a row."""
+    moved = set()
+    for line in text.lower().splitlines():
+        words = line.split()
+        if words[:2] != ["snmp-server", "host"] or len(words) < 5:
+            continue
+        if "udp-port" in words and words[words.index("udp-port") + 1:][:1] != ["162"]:
+            continue
+        if words[3] == "filter-vrf" or (words[3] == "use-vrf" and words[4] != "default"):
+            moved.add(words[2])
+    return moved
+
+
 def _read_by_hand(words: list[str]) -> bool:
     """Whether the parser reads the line of *words* (in lower case),
     whichever line of its kind it is: one that begins as
@@ -150,7 +185,9 @@ def _read_by_hand(words: list[str]) -> bool:
       route <prefix>/<length> <next hop> ...``.
     * ``snmp-server host <IPv4 address> ...``, not one that sends
       SNMPv3 notifications (:func:`_sends_v3`) nor one that states the
-      host's ``use-vrf``, ``filter-vrf`` or ``source-interface``.
+      host's ``use-vrf``, ``filter-vrf`` or ``source-interface``, nor
+      one sent in another VRF or to another port
+      (:func:`_sent_elsewhere`).
     * ``snmp-server user <name> [<group>] auth <algorithm> ...``.
     * ``snmp-server community <name> ...``: every line with a name is a
       community, or counted in the row of the restricted ones
@@ -180,6 +217,7 @@ def _read_by_hand(words: list[str]) -> bool:
             and re.fullmatch(r"\d+\.\d+\.\d+\.\d+", words[2]) is not None
             and words[3:4] not in (["use-vrf"], ["filter-vrf"], ["source-interface"])
             and not _sends_v3(words)
+            and not _sent_elsewhere(words)
         )
     if words[:2] == ["snmp-server", "user"]:
         return "auth" in words[3:5] and words.index("auth") + 2 < len(words) and words[
@@ -305,6 +343,8 @@ CONFIG_ROWS = [
     "logging server",
     "logging level",
     "ntp source-interface",
+    # The host line 192.0.2.30, which a use-vrf line sends in another VRF.
+    "snmp-server host",
     "snmp-server enable",
     "vlan configuration",
     "spanning-tree mode",
@@ -315,7 +355,6 @@ CONFIG_ROWS = [
     "line vty",
     "boot nxos",
     "no password ...",
-    "snmp-server host",
     MANY_UNKNOWN.format(count=2, first=68),
 ]
 
@@ -394,6 +433,7 @@ def _unread_lines(text: str) -> list[tuple[int, list[str]]]:
     found = []
     once_read: set[tuple[str, ...]] = set()
     users: set[str] = set()
+    moved = _moved_by_hand(nx_parse.without_banner_bodies(text))
     for number, line in enumerate(nx_parse.without_banner_bodies(text).splitlines(), start=1):
         if not line[:1].isalpha():
             continue
@@ -409,7 +449,10 @@ def _unread_lines(text: str) -> list[tuple[int, list[str]]]:
             if words[1] not in users:
                 users.add(words[1])
                 continue
-        elif words[0] in SESSION or _read_by_hand(words):
+        elif words[0] in SESSION or (
+            _read_by_hand(words)
+            and not (words[:2] == ["snmp-server", "host"] and words[2] in moved)
+        ):
             continue
         if detect_tier3_sections_nxos(line):
             continue
