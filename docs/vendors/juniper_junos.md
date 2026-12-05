@@ -591,10 +591,17 @@ EVPN-Type-5 and MPLS L3VPN snapshots).
 - **A static route whose next hop is an interface**
   (`next-hop et-0/0/24.0`) follows that interface when a translation
   between two Junos configs renames it, and is removed with it when
-  it is dropped.  Across vendors the unit form is left as written;
-  with both devices declared (in the Interface rename modal or on
-  the API) the route is then listed
-  (`stale_next_hops`) and the job is `partial`.
+  it is dropped.  Across vendors it is a route out of that interface,
+  under its new name, in the target's own form (`ip route <prefix>
+  Ethernet<n>` on EOS); AOS-S, which names only an address,
+  a VLAN or a null route as a next hop, leaves a route out of a port
+  out and writes a `review` line in its place.  Unit 0 is the port
+  itself.  A unit the config gives no interface of its own
+  (`next-hop et-0/0/24.7` beside an `et-0/0/24` with no unit 7) is
+  left as written across vendors, and a warning of the job says so;
+  with both devices declared (in the Interface rename modal or on the
+  API) the route is then listed (`stale_next_hops`) and the job is
+  `partial`.
 - **A DNS, NTP or syslog server in a routing instance is left
   out.**  `routing-instance <name>` after a `name-server`, an `ntp
   server` or a `syslog host` reaches the server in that instance,

@@ -1407,7 +1407,7 @@ _ROUTEROS_EXPORT = (
 _JUNOS_UNIT_HOP = """set system host-name sw
 set interfaces xe-0/0/3 unit 0 family inet address 10.0.0.1/30
 set interfaces xe-0/0/1 unit 0 family inet address 10.1.0.1/24
-set routing-options static route 0.0.0.0/0 next-hop xe-0/0/3.0
+set routing-options static route 0.0.0.0/0 next-hop xe-0/0/3.7
 """
 
 _FORTIGATE_WITH_AN_AGGREGATE = """config system interface
@@ -1485,10 +1485,12 @@ class TestWhatThePlanSaysBeyondPairs:
     def test_a_route_left_naming_a_port_that_moved_is_said(
         self, page: Page, live_server_url: str,
     ) -> None:
-        """Across vendors a unit of an interface (``next-hop
-        xe-0/0/3.0``) is not followed when its port moves.  Only
-        entries that keep the name the route uses clear that, so the
-        strip says it and the job is not a clean success."""
+        """Across vendors a unit the config gives no interface of its
+        own (``next-hop xe-0/0/3.7``) is not followed when its port
+        moves.  Only entries that keep the name the route uses clear
+        that, so the strip says it and the job is not a clean
+        success.  (Unit 0, ``xe-0/0/3.0``, is the port's own record,
+        and its route goes out of the port the pairing gives it.)"""
         mp = _translate(
             page, live_server_url, "juniper_junos", "arista_eos", _JUNOS_UNIT_HOP,
         )

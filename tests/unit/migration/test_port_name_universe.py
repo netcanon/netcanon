@@ -815,20 +815,30 @@ class TestShapesNoCaptureHas:
         moves = {"xe-0/0/1": "xe-0/0/2", "xe-0/0/2": "xe-0/0/1"}
         assert _what_did_not_follow(get_codec("juniper_junos"), _JUNOS_NEXT_HOP, moves) == []
 
-    def test_across_vendors_a_unit_next_hop_is_left_as_written(self) -> None:
-        """``xe-0/0/1.0`` names unit 0 of a Junos port.  The suffix
-        means that only on Junos, so onto another vendor the next hop
-        is not rewritten into a name that vendor would read differently
-        -- while a next hop that is exactly an interface name still
-        follows it."""
+    def test_across_vendors_a_next_hop_that_is_an_interface_is_a_route_out_of_it(self) -> None:
+        """``xe-0/0/1.0`` names unit 0 of a Junos port, which is the
+        port's own record in the tree.  Another vendor reads a gateway
+        as an address, and the suffix means a unit only on Junos, so
+        onto another vendor the route goes out of the interface under
+        its new name -- as does a next hop that is exactly an
+        interface's name.  A unit the config gives no interface of its
+        own is left as written, and said."""
         junos, eos = get_codec("juniper_junos"), get_codec("arista_eos")
+        entry = {"xe-0/0/1": "Ethernet7"}
         tree = junos.parse(_JUNOS_NEXT_HOP)
-        translate_port_names(tree, junos, eos, rename_map={"xe-0/0/1": "Ethernet7"})
-        assert [route.gateway for route in tree.static_routes] == ["xe-0/0/1.0"]
+        translate_port_names(tree, junos, eos, rename_map=entry)
+        assert [(r.gateway, r.interface) for r in tree.static_routes] == [("", "Ethernet7")]
         tree = junos.parse(_JUNOS_NEXT_HOP)
         tree.static_routes[0].gateway = "xe-0/0/1"
-        translate_port_names(tree, junos, eos, rename_map={"xe-0/0/1": "Ethernet7"})
-        assert [route.gateway for route in tree.static_routes] == ["Ethernet7"]
+        translate_port_names(tree, junos, eos, rename_map=entry)
+        assert [(r.gateway, r.interface) for r in tree.static_routes] == [("", "Ethernet7")]
+        tree = junos.parse(_JUNOS_NEXT_HOP.replace("xe-0/0/1.0", "xe-0/0/1.7"))
+        result = translate_port_names(tree, junos, eos, rename_map=entry)
+        assert [(r.gateway, r.interface) for r in tree.static_routes] == [("xe-0/0/1.7", "")]
+        assert [w for w in result.warnings if "'xe-0/0/1.7'" in w] == [
+            "static route 0.0.0.0/0: next hop 'xe-0/0/1.7', a unit of 'xe-0/0/1', "
+            "is not an interface the output has; it is written as the source has it"
+        ]
 
 
 # ---------------------------------------------------------------------------

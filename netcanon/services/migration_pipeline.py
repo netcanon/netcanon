@@ -2549,15 +2549,20 @@ def _stale_next_hops(
     The translator rewrites a ``gateway`` that is exactly the name of
     an interface of the tree (and, between two configs of one codec,
     such a name with a unit), and removes the route when that
-    interface is dropped.  What it leaves as written: across vendors
-    a unit of an interface (Junos ``next-hop et-0/0/24.0``), a list
-    of gateways held in one route (no parser makes one now: a
-    RouterOS ``gateway=ether1,ether2`` is a route a gateway, each of
-    which follows its port) — and a next hop that names a port of
-    the declared source the config gives no interface record, which
-    the translator cannot know is a port.  Read here from the
-    parsed source tree, the finished run and the pairing, so the plan
-    can say it.
+    interface is dropped.  Across vendors it writes such a next hop,
+    and a Junos unit 0 of an interface (``next-hop et-0/0/24.0``), as
+    a route out of the interface
+    (:func:`~netcanon.migration.canonical.port_names.interface_next_hop`).
+    What it leaves as written: across vendors a unit the config gives
+    no interface record of its own (``et-0/0/24.7`` beside an
+    ``et-0/0/24`` with no unit 7), a list of gateways held in one
+    route (no parser makes one now: a RouterOS
+    ``gateway=ether1,ether2`` is a route a gateway, each of which
+    follows its port) — and a next hop that names a port of the
+    declared source the config gives no interface record, which the
+    translator cannot know is a port.  Read here from the parsed
+    source tree, the finished run and the pairing, so the plan can
+    say it.
 
     A list that names the same ports after the run as before — its own
     two members exchanged — is still right, and is not listed.
@@ -2570,7 +2575,7 @@ def _stale_next_hops(
             the config uses: the target port it is paired with, or
             ``None`` where it has no place.
     """
-    from ..migration.canonical.port_names import route_port_reference
+    from ..migration.canonical.port_names import interface_next_hop, route_port_reference
 
     named = {iface.name for iface in tree.interfaces}
     gone = set(job.port_drops)
@@ -2584,6 +2589,10 @@ def _stale_next_hops(
     stale: list[str] = []
     for route in tree.static_routes:
         if not route.gateway or (route.interface and route.interface in gone):
+            continue
+        # Across vendors, written as a route out of the interface it
+        # names, under that interface's new name -- or removed with it.
+        if not same_codec and interface_next_hop(route, named) is not None:
             continue
         reference = route_port_reference(route, named)
         if reference is not None:

@@ -2346,12 +2346,15 @@ What still says `completed`, and is yours to check:
   and earlier; each parser now gives it a record
   (see [`vendors/opnsense.md`](vendors/opnsense.md),
   [`vendors/aruba_aoss.md`](vendors/aruba_aoss.md)).
-* **A Junos next hop that names a unit keeps the old name across
-  vendors.**  `next-hop ge-0/0/0.0` onto EOS is `ip route
-  10.9.0.0/16 ge-0/0/0.0`, beside a `ge-0/0/0` that became
-  `Ethernet1` (so too onto AOS-CX, IOS-XE CLI, IOS-XR, NX-OS, OS10,
-  RouterOS and VyOS).  With devices declared the plan lists the
-  route (`stale_next_hops`); without, nothing does.
+* **A Junos next hop that names a unit with no interface of its own
+  keeps the old name across vendors.**  `next-hop ge-0/0/1.7`, beside
+  a `ge-0/0/1` the config gives no unit 7, onto EOS is `ip route
+  10.7.0.0/16 ge-0/0/1.7`, and a warning of the job says so.  With
+  devices declared the plan lists the route (`stale_next_hops`) and
+  the job is `partial`; without, it can be `completed`.  Unit 0
+  (`next-hop ge-0/0/1.0`) and a unit that has an interface of its own
+  are a route out of that interface on the target, under its new
+  name; up to 0.8.1 they kept the old name too.
 * **An abbreviation the target expands.**  An entry `"Gi0/1"` onto
   IOS-XE beside the `GigabitEthernet0/1` the translator wrote is one
   interface on the device, and the IOS-XE parser keeps the two
@@ -3089,11 +3092,13 @@ What you get back, on the job's `port_mapping_plan`:
   `unresolved_ports` until you map or drop it.
 * **`stale_next_hops`** — destinations of static routes whose next
   hop still names an interface that has another name in the output,
-  or is not in it: across vendors, a Junos unit (`next-hop
-  et-0/0/24.0`).  A next hop that is exactly an interface's name
-  follows it and is not listed, and so does each route of a RouterOS
-  list of gateways (`gateway=ether1,ether2`), which is a route a
-  gateway.  ⚠️ Up to 0.7.7 such a list was one route, left as
+  or is not in it: across vendors, a Junos unit the config gives no
+  interface of its own (`next-hop et-0/0/24.7` beside an `et-0/0/24`
+  with no unit 7).  A next hop that is exactly an interface's name
+  follows it and is not listed (across vendors as a route out of the
+  interface, as is Junos unit 0, `next-hop et-0/0/24.0`), and so does
+  each route of a RouterOS list of gateways (`gateway=ether1,ether2`),
+  which is a route a gateway.  ⚠️ Up to 0.7.7 such a list was one route, left as
   written, and listed here.  A next hop naming a
   port of the declared source that the config has no interface
   record for is listed.  The job is `partial` while this is not
@@ -3330,10 +3335,10 @@ nothing, as before.
   where the name has a line break in it: the entry of a port with no
   interface is then listed in `off_target` only, and a next hop by a
   port that has one is not reported at all.
-* **A next hop that is not exactly an interface's name is not
-  followed** when the interface moves: a RouterOS route with several
-  gateways, and — across vendors — a Junos unit next hop.  The plan
-  lists the route (`stale_next_hops`) and the job is `partial`.
+* **A Junos next hop that names a unit with no interface of its own
+  is not followed** across vendors when the interface moves
+  (`next-hop et-0/0/24.7` beside an `et-0/0/24` with no unit 7).  The
+  plan lists the route (`stale_next_hops`) and the job is `partial`.
 * A FortiGate VLAN interface the codec reads as a physical port
   (`DMZ` beside a port `dmz`) or as a management port (`MGMT`), and
   its stock `fortilink` aggregate,

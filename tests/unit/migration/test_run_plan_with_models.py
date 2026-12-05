@@ -4790,8 +4790,9 @@ add dst-address=10.25.0.0/16 gateway=192.0.2.1
 class TestANextHopTheRewriteDoesNotReach:
     """A next hop that is exactly an interface name follows the
     interface; a RouterOS list of them is a route a gateway, and each
-    follows its port.  Across vendors a unit of an interface is left
-    as written.  The job used to be ``completed`` with the route still
+    follows its port.  Across vendors a next hop that is an interface,
+    or unit 0 of one, is a route out of it; a unit the config gives no
+    interface of its own is left as written.  The job used to be ``completed`` with the route still
     naming a port that had moved; it now says which routes, and is
     ``partial``.  (A gateway resolved in the main table,
     ``ether3@main``, is read as that gateway, and follows.)"""
@@ -4853,18 +4854,27 @@ class TestANextHopTheRewriteDoesNotReach:
         assert "gateway=ether2" not in job.rendered
 
     def test_across_vendors_a_unit_of_an_interface(self) -> None:
-        """``next-hop xe-0/0/1.0`` means unit 0 of the port only on
-        Junos, so onto another vendor it is not rewritten -- and is now
-        said.  Dropped, the route goes with its port and is listed
-        there instead."""
+        """``next-hop xe-0/0/3.0`` is unit 0 of the port, which is the
+        port's own record in the tree: onto another vendor the route
+        goes out of the port, under the name it is paired with, and is
+        not stale.  A unit the config gives no interface of its own
+        (``xe-0/0/3.7``) means a unit only on Junos, so it is not
+        rewritten -- and is said.  Dropped, the route goes with its
+        port and is listed there instead."""
         junos, eos = get_codec("juniper_junos"), get_codec("arista_eos")
         text = _JUNOS_NEXT_HOP.replace("et-0/0/24", "xe-0/0/3")
         devices = (_profile("juniper_junos/QFX5120-48Y"), _profile("arista_eos/DCS-7050SX-64"))
         job = run_plan_with_models(junos, eos, text, *devices)
-        plan = job.port_mapping_plan
-        assert job.port_renames["xe-0/0/3"] != "xe-0/0/3"
-        assert "ip route 0.0.0.0/0 xe-0/0/3.0" in job.rendered
-        assert plan.stale_next_hops == ["0.0.0.0/0"]
+        moved = job.port_renames["xe-0/0/3"]
+        assert moved != "xe-0/0/3"
+        assert f"ip route 0.0.0.0/0 {moved}" in job.rendered.splitlines()
+        assert "xe-0/0/3" not in job.rendered
+        assert job.port_mapping_plan.stale_next_hops == []
+        job = run_plan_with_models(
+            junos, eos, text.replace("xe-0/0/3.0", "xe-0/0/3.7"), *devices,
+        )
+        assert "ip route 0.0.0.0/0 xe-0/0/3.7" in job.rendered.splitlines()
+        assert job.port_mapping_plan.stale_next_hops == ["0.0.0.0/0"]
         assert job.status == MigrationJobStatus.partial
         job = run_plan_with_models(
             junos, eos, text, *devices, port_rename_map={"xe-0/0/3": None},
@@ -4875,9 +4885,13 @@ class TestANextHopTheRewriteDoesNotReach:
     def test_the_route_is_said_after_the_advice_on_ports(self) -> None:
         """"Map or drop each one" is about the names listed before
         it, and a stale route is not one of them: no entry rewrites
-        it.  So the sentence on routes comes after that advice."""
+        it.  So the sentence on routes comes after that advice.  (The
+        stale route is through a unit the config gives no interface
+        of its own.)"""
         junos, eos = get_codec("juniper_junos"), get_codec("arista_eos")
-        text = _JUNOS_NEXT_HOP.replace("et-0/0/24", "xe-0/0/3") + (
+        text = _JUNOS_NEXT_HOP.replace("et-0/0/24.0", "xe-0/0/3.7").replace(
+            "et-0/0/24", "xe-0/0/3",
+        ) + (
             "set interfaces xe-0/0/60 unit 0 family inet address 10.9.0.1/24\n"
         )
         devices = (_profile("juniper_junos/QFX5120-48Y"), _profile("arista_eos/DCS-7050SX-64"))

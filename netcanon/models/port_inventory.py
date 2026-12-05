@@ -813,10 +813,13 @@ class MappingPlan(BaseModel):
     """Destinations of static routes whose next hop names an
     interface that has another name in the output, or is gone.  A
     next hop that is exactly an interface name follows that
-    interface; a list of them (RouterOS ``gateway=ether1,ether2``)
-    and — across vendors — a unit of an interface (Junos ``next-hop
-    et-0/0/24.0``) are left as written, and so is a next hop naming a port of the declared
-    source that the config has no interface for.  A list whose
+    interface -- across vendors as a route out of it, as does a Junos
+    unit 0 (``next-hop et-0/0/24.0``) -- and each route of a RouterOS
+    list of gateways (``gateway=ether1,ether2``) is a route a gateway,
+    which follows its port.  Across vendors a unit the config gives
+    no interface of its own (``et-0/0/24.7`` beside an ``et-0/0/24``
+    with no unit 7) is left as written, and so is a next hop naming a
+    port of the declared source that the config has no interface for.  A list whose
     members only changed places among themselves is not listed.  The
     job is ``partial`` while this is not empty.  No entry rewrites
     the route: correct it in the output, or keep the names it uses —

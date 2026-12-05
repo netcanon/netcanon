@@ -114,6 +114,29 @@ timestamp if your timezone matters for an audit.
   grammar onto every public codec, and reads both distances back with
   the target's parser.
 
+- **A Junos next hop that is an interface is a route out of that
+  interface on another vendor.**  Junos writes such a next hop as a
+  logical unit (`next-hop ge-0/0/1.0`), and the parser keeps it where
+  an address goes.  Across vendors the translator rewrote it only
+  where it was exactly an interface's name, so a unit was written as
+  the source has it: `ip route 10.9.0.0/16 ge-0/0/1.0` on EOS, beside
+  the `ge-0/0/1` that had become another name -- a route out of an
+  interface the output does not have, in a job that said `completed`
+  on IOS-XE, IOS XR, NX-OS and VyOS.  Now, across vendors, a next hop
+  that is an interface's name, or unit 0 of one (the port itself), is
+  written as a route out of that interface under its new name, in the
+  target's own form (`interface_next_hop` in
+  `netcanon/migration/canonical/port_names.py`).  AOS-S names no port
+  as a next hop, and leaves such a route out with a `review` line, as
+  it did a route out of a port from any source.  A unit the config
+  gives no interface of its own is still left as written, now with a
+  warning (see Known limitations).  Between two Junos configs nothing
+  changes.  No committed input has such a next hop.  Guarded by
+  `tests/unit/migration/test_a_next_hop_that_is_an_interface.py`,
+  which sends Junos unit next hops and RouterOS interface gateways
+  onto every public codec and finds each route's interface in the
+  output by the address it holds.
+
 - **A Junos port's bundle is read from every form Juniper documents,
   and only from a bundle's name.**  A port joins an aggregated
   Ethernet bundle with `802.3ad ae<N>`, under `ether-options` on EX
@@ -10283,16 +10306,15 @@ timestamp if your timezone matters for an audit.
   VLAN (the VLANs pane, `vlan_rename_map`), which takes the
   interface with it on EOS, IOS-XE and AOS-S; make any other such
   change in the output by hand.
-- **A next hop that is not exactly an interface's name is not
-  followed.**  A RouterOS route with several gateways
-  (`gateway=ether1,ether2`) or a routing-table suffix, and — across
-  vendors — a Junos unit next hop, keep the name they had.  With
-  devices declared the plan lists such a route (`stale_next_hops`) and
-  the job is `partial`; without, nothing is reported and the job can
-  be `completed`.  Junos `next-hop ge-0/0/0.0` onto EOS: `ip route
-  10.9.0.0/16 ge-0/0/0.0`, beside a `ge-0/0/0` that became
-  `Ethernet0` (so too onto AOS-CX, IOS-XE CLI, IOS-XR, NX-OS, OS10,
-  RouterOS and VyOS).
+- **A Junos next hop that names a unit with no interface of its own
+  is not followed across vendors.**  `next-hop ge-0/0/1.7`, beside a
+  `ge-0/0/1` the config gives no unit 7, keeps that name on every
+  other target: `ip route 10.7.0.0/16 ge-0/0/1.7` on EOS.  A warning
+  of the job says so; with devices declared the plan lists the route
+  (`stale_next_hops`) and the job is `partial`, and without, the job
+  can be `completed`.  (Unit 0, a unit that has an interface of its
+  own, a RouterOS list of gateways and a gateway resolved in a
+  routing table each follow their interface.)
 - **On RouterOS only a declared target device can move a port onto
   other hardware.**  Without one, an entry of `port_rename_map` names
   the port.  The output then finds it by the factory name it had: a

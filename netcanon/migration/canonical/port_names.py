@@ -24,7 +24,9 @@ This module defines the **vendor-agnostic bridge**:
    one that was not, by sending port names to one another on the
    committed captures and comparing the two outputs parsed again.
 4. :func:`route_port_reference` — a route's next hop that is the
-   name of an interface, which follows that interface.
+   name of an interface, which follows that interface; and
+   :func:`interface_next_hop` — across codecs, such a next hop, or a
+   Junos unit 0, as the interface the route goes out of.
 5. :func:`rewrite_port_names` — the sweep itself: every place a port
    name is kept, written through a resolver.  Used by the translator
    and by a parser that finds one port under two names.
@@ -534,7 +536,11 @@ def _only_referred_to(intent: CanonicalIntent) -> set[str]:
 
 
 def rewrite_port_names(
-    intent: CanonicalIntent, resolve: Callable[[str], str], *, units: bool,
+    intent: CanonicalIntent,
+    resolve: Callable[[str], str],
+    *,
+    units: bool,
+    across_codecs: bool = False,
 ) -> None:
     """Give every port name *intent* holds the name *resolve* returns
     for it, in place.
@@ -558,6 +564,13 @@ def rewrite_port_names(
         units: A next hop with a unit suffix (``et-0/0/24.0``) follows
             its interface too.  True only between two configs of one
             codec, where a unit means the same thing on both sides.
+        across_codecs: The tree is on its way to another codec.  A
+            route whose next hop names an interface, and that states
+            no interface of its own, is then written as a route out
+            of that interface (:func:`interface_next_hop`): its
+            ``interface`` is the interface's new name and its
+            ``gateway`` is empty, since a target reads a gateway as
+            an address.
     """
     # Interface names as the config wrote them: a route's next hop can
     # name one (see route_port_reference).
@@ -585,6 +598,12 @@ def rewrite_port_names(
     for route in intent.static_routes:
         if route.interface and not route.discards:
             route.interface = resolve(route.interface)
+        # Across codecs, a next hop that is an interface is a route
+        # out of that interface, in each target's own form.
+        hop = interface_next_hop(route, named_before) if across_codecs else None
+        if hop is not None:
+            route.interface, route.gateway = resolve(hop), ""
+            continue
         # A next hop that is an interface follows the interface.
         reference = route_port_reference(route, named_before, units=units)
         if reference is not None:
@@ -613,8 +632,10 @@ def collect_port_names(intent: CanonicalIntent) -> list[str]:
     A route's ``gateway`` can hold an interface name too (Junos
     ``next-hop et-0/0/24.0``).  It adds no
     name to this list — it counts only when it is the name of an
-    interface the tree already has — but the sweep rewrites it and a
-    drop takes the route; see :func:`route_port_reference`.
+    interface the tree already has — but the sweep rewrites it (across
+    codecs, into the route's ``interface``) and a drop takes the
+    route; see :func:`route_port_reference` and
+    :func:`interface_next_hop`.
 
     A new canonical field that holds a port name belongs here and in
     the sweep, in the same change.  Reading two functions side by
@@ -649,6 +670,8 @@ def route_port_reference(
     ``interface``.)  Such a route follows its interface
     when the interface is renamed and goes with it when it is
     dropped, exactly as a route bound through ``interface`` does.
+    (Across codecs it is written as a route out of the interface:
+    :func:`interface_next_hop`.)
 
     A gateway counts as an interface reference only when it is
     exactly the name of an interface of the tree, or (with *units*)
@@ -673,6 +696,45 @@ def route_port_reference(
         port, dot, unit = gateway.rpartition(".")
         if dot and unit.isdigit() and port in interface_names:
             return port, dot + unit
+    return None
+
+
+def interface_next_hop(
+    route: CanonicalStaticRoute, interface_names: Collection[str],
+) -> str | None:
+    """The interface a route goes out of when its next hop is that
+    interface and it states no interface of its own -- read for a
+    tree on its way to another codec.
+
+    Junos writes a next hop that is an interface as a logical unit,
+    and its parser keeps it in ``gateway`` (``next-hop ge-0/0/0.0``).
+    Another vendor reads a gateway as an address, and a Junos unit
+    name means nothing there, so such a route is a route OUT of the
+    interface on the target.  A gateway names an interface when it
+    is exactly the name of one of the tree, or -- since a Junos
+    port's unit 0 is the port's own record in the tree -- such a name
+    followed by ``.0`` where that unit has no record of its own.  A
+    unit that has a record is that record's name, and matches
+    exactly.  A unit the config gives no record of its own
+    (``ge-0/0/0.7`` beside a ``ge-0/0/0`` with no unit 7) names no
+    interface of the tree, and is ``None``: it is left as written.
+
+    Args:
+        route: The route.
+        interface_names: The names of the tree's interfaces, as the
+            config wrote them.
+
+    Returns:
+        The interface's name, or ``None``.
+    """
+    gateway = route.gateway
+    if not gateway or route.interface:
+        return None
+    if gateway in interface_names:
+        return gateway
+    port, dot, unit = gateway.rpartition(".")
+    if dot and unit == "0" and port in interface_names:
+        return port
     return None
 
 
@@ -1256,7 +1318,12 @@ def translate_port_names(  # noqa: C901
 
     One more field follows a port without being resolved itself:
     ``intent.static_routes[].gateway``, when it is the name of an
-    interface of the tree (:func:`route_port_reference`).
+    interface of the tree (:func:`route_port_reference`).  Across
+    codecs such a next hop, and a Junos unit 0 of an interface, is
+    moved into the route's ``interface`` under the interface's new
+    name (:func:`interface_next_hop`), since a target reads a gateway
+    as an address; a unit the config gives no interface of its own is
+    left as written, with a warning.
 
     One field is deliberately left alone:
     ``intent.interfaces[].default_name``, a port's factory name
@@ -1878,7 +1945,9 @@ def translate_port_names(  # noqa: C901
     # matter — memoisation keeps us idempotent.  ``default_name`` is not
     # touched: see the docstring.  A unit suffix on a next hop means the
     # same thing on both sides only between two configs of one codec.
-    rewrite_port_names(intent, resolve, units=same_codec)
+    if not same_codec:
+        warnings.extend(_unit_hops_left(intent))
+    rewrite_port_names(intent, resolve, units=same_codec, across_codecs=not same_codec)
 
     # (#17) Detect rename TARGET collisions: two+ source ports resolving to the
     # same final interface/LAG name render duplicate stanzas (same-vendor) or
@@ -2242,6 +2311,30 @@ def _route_goes(
         return True
     reference = route_port_reference(route, named)
     return reference is not None and reference[0] in dropped
+
+
+def _unit_hops_left(intent: CanonicalIntent) -> list[str]:
+    """A warning for each static route whose next hop is a unit of an
+    interface that the rewrite leaves as written: across codecs, a
+    unit :func:`interface_next_hop` does not take for an interface.
+
+    Read before the rewrite, while every name is in source form.  Such
+    a next hop is a source vendor's unit name in another vendor's
+    config, and nobody decided that."""
+    named = {iface.name for iface in intent.interfaces}
+    lines: list[str] = []
+    for route in intent.static_routes:
+        reference = route_port_reference(route, named)
+        if reference is None or not reference[1]:
+            continue
+        if interface_next_hop(route, named) is not None:
+            continue
+        lines.append(
+            f"static route {route.destination}: next hop {route.gateway!r}, a "
+            f"unit of {reference[0]!r}, is not an interface the output has; "
+            "it is written as the source has it"
+        )
+    return lines
 
 
 def _pool_goes(pool: CanonicalDHCPPool, dropped: set[str]) -> bool:

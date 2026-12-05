@@ -1403,8 +1403,11 @@ it"**.
 `port_mapping_plan.stale_next_hops` lists their destinations.  A next
 hop that is exactly an interface's name follows the interface, and
 so does each route of a RouterOS list of gateways
-(`gateway=ether1,ether2`), which is a route a gateway; across
-vendors, a Junos unit (`next-hop et-0/0/24.0`) is left as written.
+(`gateway=ether1,ether2`), which is a route a gateway.  Across
+vendors such a next hop, and a Junos unit 0 (`next-hop et-0/0/24.0`),
+is written as a route out of the interface, and a Junos unit the
+config gives no interface of its own (`next-hop et-0/0/24.7` beside
+an `et-0/0/24` with no unit 7) is left as written.
 The job is `partial` while a route names an interface that has
 another name in the output.
 No entry rewrites the route: correct it in the output, or keep the
