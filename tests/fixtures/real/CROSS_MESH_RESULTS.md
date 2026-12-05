@@ -43,7 +43,7 @@ Real configs from carriers, Batfish parser tests, and vendor-published examples.
 | cisco_iosxe/batfish_cisco_ip_route.txt | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | WARN 20/21 |
 | cisco_iosxe/batfish_cisco_logging.txt | OK 21/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | OK 21/21 | OK 21/21 | OK 21/21 | OK 21/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 |
 | cisco_iosxe/batfish_cisco_snmp.txt | OK 21/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | OK 21/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 |
-| cisco_iosxe/batfish_iosxe_basic_vrrp.txt | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 | OK 21/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 |
+| cisco_iosxe/batfish_iosxe_basic_vrrp.txt | WARN 19/21 | WARN 19/21 | WARN 19/21 | OK 21/21 | OK 21/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 |
 | cisco_iosxe/ciscolive_brkops1104_evpn_leaf_iosxe1715.txt | WARN 18/21 | WARN 16/21 | WARN 19/21 | WARN 20/21 | OK 21/21 | WARN 17/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 17/21 | WARN 18/21 | WARN 18/21 | WARN 16/21 |
 | cisco_iosxe/cml_saumur_iosxe1712_pvrstp.txt | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 19/21 | OK 21/21 | OK 21/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 |
 | cisco_iosxe/ntc_carrier_interfaces.txt | WARN 20/21 | WARN 19/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 |
@@ -176,7 +176,7 @@ Same roll-up but restricted to the synthetic kitchen-sink cells.  These pairs se
 
 ## Per-cell drill-downs — real captures
 
-One section per non-OK real-capture cell (1151 total).  Sections are ordered by source fixture then target codec.
+One section per non-OK real-capture cell (1150 total).  Sections are ordered by source fixture then target codec.
 
 ### arista_eos/batfish_duplicateprivate_eos4211.txt → aruba_aoscx  (WARN 19/21)
 
@@ -2467,16 +2467,6 @@ One section per non-OK real-capture cell (1151 total).  Sections are ordered by 
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "GigabitEthernet0/0", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "10.150.0.... | [{"name": "GigabitEthernet0/0", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "10.150.0.... | {"interfaces[2] {'name': 'GigabitEthernet0/2'}": {"vrrp_groups": {"source": [{"group_id": 12, "mode": "vrrp", "virtual_ips": ["192.168.1.254"], "virtual_ipv6s": [], "virtual_mac": "", "priority": 1... |
 | local_users | DRIFT | [{"name": "cisco", "privilege_level": 15, "hashed_password": "cisco", "role": ""}] | [{"name": "cisco", "privilege_level": 15, "hashed_password": "plaintext:cisco", "role": "manager"}] | {"local_users[0] {'name': 'cisco'}": {"hashed_password": {"source": "cisco", "target": "plaintext:cisco"}, "role": {"source": "", "target": "manager"}}} |
-
-### cisco_iosxe/batfish_iosxe_basic_vrrp.txt → cisco_iosxe  (WARN 20/21)
-
-| Field | Disposition | Source | Target | Drift |
-|---|---|---|---|---|
-| hostname | UNSUPPORTED (by design) | BR1 |  | hostname: 'BR1' → '' |
-| domain | UNSUPPORTED (by design) | test.lab |  | domain: 'test.lab' → '' |
-| interfaces | DRIFT | [{"name": "GigabitEthernet0/0", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "10.150.0.... | [{"name": "GigabitEthernet0/0", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv4_addresses": [{"ip": "10.150.0.... | {"interfaces[2] {'name': 'GigabitEthernet0/2'}": {"vrrp_groups": {"source": [{"group_id": 12, "mode": "vrrp", "virtual_ips": ["192.168.1.254"], "virtual_ipv6s": [], "virtual_mac": "", "priority": 1... |
-| static_routes | UNSUPPORTED (by design) | [{"destination": "192.168.2.0/24", "gateway": "10.1.11.2", "interface": "", "metric": 0, "description": "", "vrf": ""}] | [] | all 1 static_routes dropped |
-| local_users | UNSUPPORTED (by design) | [{"name": "cisco", "privilege_level": 15, "hashed_password": "cisco", "role": ""}] | [] | all 1 local_users dropped |
 
 ### cisco_iosxe/batfish_iosxe_basic_vrrp.txt → cisco_iosxr  (WARN 19/21)
 
