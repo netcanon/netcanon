@@ -159,12 +159,20 @@ firewall translation is your primary need, see
   assignment"): where the output has one twice on a parent, the
   second block is under a `# review:` line that names the first.  A
   sub-interface of two tags (IOS-XE `second-dot1q`, EOS `inner`,
-  Junos `vlan-tags`) is left out under a `# interface <name> (inner
-  tag <n>) -- review:` line in `config system interface`, which holds
-  the job `partial`.  FortiOS has a form for it on some models -- a
-  VLAN interface on a VLAN interface, which Fortinet's "QinQ 802.1Q in
-  802.1Q" documents for FortiGate VM, and 802.1ad otherwise, whose
-  outer tag is another EtherType -- and this codec writes neither.
+  Junos `vlan-tags`) is written in Fortinet's form for it,
+  ["QinQ 802.1Q in 802.1Q"](https://docs.fortinet.com/document/fortigate/7.0.7/administration-guide/554099): the VLAN interface of its inner tag on the
+  VLAN interface of its port and outer tag.  Where the output has no
+  VLAN interface of that tag on the port, one is written,
+  `<port>.<outer>` (another name where the output has that one), with
+  `set vlan-protocol 8021q`, under a comment that says so.  A comment
+  beside the unit says what Fortinet says of the form: it documents it
+  for FortiGate VM models, and where the NPU of a hardware FortiGate
+  does not offload it, the policies that use it need `set
+  auto-asic-offload disable` ([technical tip 200376](https://community.fortinet.com/fortigate-3/technical-tip-hardware-acceleration-npu-offloading-not-supported-with-802-1-q-in-q-vlan-tags-200376)).  The
+  output writes no policy, so that is yours to do; the comment does not
+  hold the job.  A unit whose name gives no port, in an output with no
+  port to put it on, is left out under a `# interface <name> (inner
+  tag <n>) -- review:` line, which holds the job `partial`.
   ⚠️ Up to 0.8.1 it was written as a VLAN interface of its outer tag
   alone, which takes that VLAN's single-tagged frames.
   ⚠️ Up to 0.7.7 the tag was the number in its name (`set vlanid
@@ -629,21 +637,23 @@ was a statement in no block.
   its members as ports of no LAG -- onto FortiOS it came back with no
   type and no members -- and such a bond of another platform was
   written as a static aggregate (`set lacp-mode static`).
-- **Two tags are left out.**  A VLAN interface whose `set
-  interface` is another VLAN interface, and one that says `set
-  vlan-protocol 8021ad`, is left out with its addresses, and a row
-  of the Tier-3 banner names it (a route or a DHCP server that names
-  it keeps the name, which is then defined by nothing in the
-  output): the tree's tags are 802.1Q
-  tags, Fortinet documents Q-in-Q with an 802.1ad outer tag ("QinQ",
-  FortiOS Administration Guide), and whether a VLAN interface on an
-  `8021q` one sends two 802.1Q tags is not established.  ⚠️ Up to
+- **Two 802.1Q tags are read; 802.1ad is left out.**  A VLAN
+  interface whose `set interface` is a VLAN interface of one 802.1Q
+  tag on a port or an aggregate is two 802.1Q tags on that port, the
+  outer interface's outside and its own inside -- Fortinet's
+  ["QinQ 802.1Q in 802.1Q"](https://docs.fortinet.com/document/fortigate/7.0.7/administration-guide/554099) -- where neither says `set vlan-protocol 8021ad`
+  (`8021q` is the default, [CLI reference, `config system interface`](https://docs.fortinet.com/document/fortigate/7.0.0/cli-reference/10620/config-system-interface)), and it goes onto another
+  vendor as a sub-interface of the port with both tags.  ⚠️ Up to
+  0.8.1 it was left out with a row of the Tier-3 banner.  A VLAN
+  interface that says `8021ad` (Fortinet's "QinQ", whose outer tag is
+  another EtherType), one on such an interface, a third tag, and a tag
+  on a switch's VLAN interface are still left out with their
+  addresses, and a row of the Tier-3 banner names each (a route or a
+  DHCP server that names it keeps the name, which is then defined by
+  nothing in the output): the tree's tags are 802.1Q tags.  ⚠️ Up to
   0.7.7 each was read as a VLAN interface of one 802.1Q tag.  So is
   a VLAN interface whose `set vlanid` is no VLAN id (0, 4095), which
-  up to 0.7.7 made no VLAN and kept the interface with no tag.  A
-  source's sub-interface of two tags (IOS-XE `second-dot1q`, EOS
-  `inner`, Junos `vlan-tags`) has no form in this codec's output: it
-  is left out under a `# review:` line, and the job is `partial`.
+  up to 0.7.7 made no VLAN and kept the interface with no tag.
 - **Names no other vendor has** — a hardware switch (`internal`,
   `lan`) and the SSL-VPN pseudo-interface (`ssl.root`) have no form
   on another vendor and are dropped, with whatever address they

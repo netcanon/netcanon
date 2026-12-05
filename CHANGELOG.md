@@ -340,29 +340,26 @@ timestamp if your timezone matters for an audit.
   own parser, and holds what each target does to a table typed by
   hand; and which puts the old renderer back and fails.  AOS-CX,
   NX-OS, FortiOS and OPNsense, which still wrote such a unit under its
-  outer tag alone, are the next two entries.
+  outer tag alone, are the next three entries.
 
 - **A sub-interface of two 802.1Q tags is left out and said onto
-  AOS-CX, NX-OS and FortiOS too.**  Each wrote such a unit
-  as a sub-interface (on FortiOS a VLAN interface) of its outer tag
-  alone, and OPNsense a VLAN device of it, which gives the unit's address to
+  AOS-CX and NX-OS too.**  Each wrote such a unit
+  as a sub-interface of its outer tag alone, FortiOS a VLAN interface
+  of it and OPNsense a VLAN device of it, which gives the unit's address to
   that VLAN's single-tagged frames: frames the source never carried,
   which a sub-interface of that VLAN on the port would claim too.  The
   jobs were `partial` only because the validation report listed the
-  inner tag as dropped.  Now each leaves the unit out with a comment
-  line, `interface <name> (inner tag <n>) -- review: ...`, said in the
-  job's warnings, as AOS-S and VyOS do; its neighbours of one tag are
-  written as before.  NX-OS and AOS-CX write one tag on a
-  sub-interface.  FortiOS has a form on some models (a VLAN interface
-  on a VLAN interface, which Fortinet's "QinQ 802.1Q in 802.1Q"
-  documents for FortiGate VM, and 802.1ad otherwise), which this codec
-  does not write yet, and its parser does not read back as two tags.
-  OPNsense writes both tags (the next entry).  Guarded by
+  inner tag as dropped.  Now AOS-CX and NX-OS, which write one tag on
+  a sub-interface, leave the unit out with a comment line, `interface
+  <name> (inner tag <n>) -- review: ...`, said in the job's warnings,
+  as AOS-S and VyOS do; its neighbours of one tag are written as
+  before.  OPNsense and FortiOS write both tags (the next two
+  entries).  Guarded by
   `tests/unit/migration/test_a_unit_of_two_tags.py`, whose table no
-  longer pins any target as writing the outer tag alone: the three are
-  read back by the unit's address over every committed input, the line
-  is held to one warning and one comment, and each check fails with
-  the old renderer put back.
+  longer pins any target as writing the outer tag alone: each is read
+  back by the unit's address over every committed input, the line is
+  held to one warning and one comment, and each check fails with the
+  old renderer put back.
 
 - **An OPNsense VLAN device on a VLAN device is two 802.1Q tags, read
   and written.**  OPNsense's QinQ is a VLAN device on another ("you
@@ -393,6 +390,39 @@ timestamp if your timezone matters for an audit.
   the XML, the outer device's `<proto>` included -- and sends the
   carrier fixture's six units and an OPNsense source onto every target
   that has a form for them.
+
+- **A FortiOS VLAN interface on a VLAN interface is two 802.1Q tags,
+  read and written.**  Fortinet's ["QinQ 802.1Q in 802.1Q"](https://docs.fortinet.com/document/fortigate/7.0.7/administration-guide/554099) is a VLAN
+  interface of the outer tag on a port and, on it, one of the inner
+  tag, and says it is "supported for FortiGate VM models"; `set
+  vlan-protocol` is `8021q` unless stated ([CLI reference, `config system interface`](https://docs.fortinet.com/document/fortigate/7.0.0/cli-reference/10620/config-system-interface)).  The
+  parser left every VLAN interface on a VLAN interface out with a row.
+  It now reads one whose outer interface is one 802.1Q tag on a port
+  or an aggregate, neither saying `8021ad`, as a sub-interface of the
+  PORT with two tags, as every parser that reads such a unit makes
+  it, and it reaches IOS-XE, IOS XR, EOS, Junos, RouterOS and OPNsense
+  with both.  An `8021ad` tag on either side, a third tag, or a tag on
+  a switch's VLAN interface is still left out with a row.  The renderer
+  writes a unit of two tags from any source as the VLAN interface of
+  its inner tag on the VLAN interface of its port and outer tag; where
+  the output has none, one is written, `<port>.<outer>` (another name
+  where the output has that one), stating `set vlan-protocol 8021q`,
+  under a comment that says so.  A comment beside each unit says that
+  Fortinet documents the form for FortiGate VM, and that where the NPU
+  of a hardware FortiGate does not offload it, the policies that use it
+  need `set auto-asic-offload disable` ([technical tip 200376](https://community.fortinet.com/fortigate-3/technical-tip-hardware-acceleration-npu-offloading-not-supported-with-802-1-q-in-q-vlan-tags-200376)): a policy is
+  no part of what a job writes, so the comment holds no job.  A unit
+  whose name gives no port, where the output has no port to put it on,
+  is left out under a comment line that asks for a check, since as a
+  VLAN interface of its inner tag alone it would read back as that
+  VLAN's interface.  Up to 0.8.1 the renderer wrote such a unit as a
+  VLAN interface of its outer tag alone (the entry before the last).
+  The FortiOS matrix declares `/interfaces/interface/dot1q-inner-vlan`
+  supported.  Guarded by
+  `tests/unit/migration/codecs/fortigate_cli/test_a_vlan_on_a_vlan_is_two_tags.py`,
+  over Fortinet's own example typed by hand, and by
+  `tests/unit/migration/test_a_tag_statement_is_read_whole.py`, whose
+  reader of FortiOS text follows each VLAN interface to its port.
 
 - **A VyOS review comment stands before a node.**  The VyOS renderer
   wrote what it left out as a `/* */` comment where the thing would

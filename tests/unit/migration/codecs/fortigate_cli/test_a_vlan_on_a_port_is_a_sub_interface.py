@@ -14,8 +14,10 @@ by the PARENT:
 * on a FortiLink aggregate, a hardware or software switch, or
   anything that is neither (``internal``, ``fortilink``), it is a VLAN
   interface and a VLAN of its tag, as before;
-* on another VLAN interface (Q-in-Q) it is a second tag, and is left
-  out with a row (``tests/unit/migration/
+* on another VLAN interface (Q-in-Q) it is a second tag: on one of
+  one 802.1Q tag on a port, a sub-interface of that port with two
+  (``test_a_vlan_on_a_vlan_is_two_tags.py``), and otherwise left out
+  with a row (``tests/unit/migration/
   test_a_tag_statement_is_read_whole.py``).
 
 Across vendors a sub-interface goes where its parent goes, named by its
@@ -212,17 +214,17 @@ class TestWhatTheParserReads:
             (30, "fsw30"), (40, "VL_40"), (45, "VL_45"), (50, "VL_50"), (55, "VL_55"),
         ]
 
-    def test_a_vlan_on_a_vlan_is_left_out_and_said(self) -> None:
-        """``VL_65`` rides on the VLAN interface ``wan2``: a second tag,
-        which the tree has no form for on FortiOS."""
+    def test_a_vlan_on_a_vlan_is_a_second_tag(self) -> None:
+        """``VL_65`` rides on the VLAN interface ``wan2``, tag 60 on
+        ``port4``: a sub-interface of ``port4`` with two tags, and no
+        VLAN."""
         tree = get_codec("fortigate_cli").parse(_EACH_PARENT)
-        assert "VL_65" not in {i.name for i in tree.interfaces}
-        assert [r for r in tree.dropped_tier3_sections if "VL_65" in r] == [
-            "config system interface edit VL_65: set interface <a VLAN "
-            "interface> -- a second tag; FortiOS documents Q-in-Q with an "
-            "802.1ad outer tag, and two 802.1Q tags are not established, so "
-            "the interface is not translated"
-        ]
+        iface = next(i for i in tree.interfaces if i.name == "VL_65")
+        assert (
+            iface.interface_type, iface.vlan_parent, iface.dot1q_vlan,
+            iface.dot1q_inner_vlan,
+        ) == ("ianaift:ethernetCsmacd", "port4", 60, 65)
+        assert not [r for r in tree.dropped_tier3_sections if "VL_65" in r]
 
     def test_the_alias_is_the_sub_interfaces_description(self) -> None:
         tree = get_codec("fortigate_cli").parse(

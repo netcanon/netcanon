@@ -95,7 +95,6 @@ from .._helpers import (
     no_trap_community,
     one_mtu_written,
     trap_only_community,
-    two_tags_left_out,
     v3_trap_user_not_written,
     vlan_carriers,
 )
@@ -647,7 +646,8 @@ def _build_vlan_children(
     # rename) without per-shape special cases.
     iface_by_vlan_id: dict[int, CanonicalInterface] = {}
     for cand in deduped_ifaces:
-        if not cand.ipv4_addresses:
+        # A unit of two tags is the interface of no VLAN of the switch.
+        if not cand.ipv4_addresses or cand.dot1q_inner_vlan is not None:
             continue
         cand_vid = _tag_of(cand, tree.vlans)
         if cand_vid is not None and cand_vid not in iface_by_vlan_id:
@@ -978,15 +978,6 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 f"duplicate dropped -- review source names for unique mapping"
             )
             continue
-        # A unit of two tags is not written: FortiOS stacks a VLAN
-        # interface on another (Fortinet, "QinQ 802.1Q in 802.1Q", for
-        # VM models; 802.1ad otherwise, another outer EtherType), and
-        # this codec writes neither.  As one VLAN interface of its
-        # outer tag it would take another VLAN's frames.
-        two_tags = two_tags_left_out(iface, "a VLAN interface of one tag")
-        if two_tags:
-            collision_comments.append("# " + two_tags)
-            continue
         # Cross-vendor empty-stub leak (Finding 8): foreign-shaped
         # name with no canonical content -> elide so the rendered
         # output isn't polluted by the source vendor's port-naming
@@ -1015,8 +1006,23 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     vlan_children = _build_vlan_children(
         tree, deduped_ifaces, scored_parent, carriers,
     )
+    # A unit of two 802.1Q tags is a VLAN interface on the VLAN
+    # interface of its port and outer tag: Fortinet, "QinQ 802.1Q in
+    # 802.1Q", an interface ``set vlanid 100`` on ``port5`` and on it
+    # one ``set interface "vlan-8021q"`` / ``set vlanid 200`` --
+    # "supported for FortiGate VM models".  ``vlan-protocol`` is
+    # ``8021q`` unless stated (FortiOS CLI reference, ``config system
+    # interface``).  It is written after every interface of one tag,
+    # which it can ride on, and where the output has no VLAN interface
+    # of its outer tag on the port, one is written for it.  Up to 0.8.1
+    # such a unit was a VLAN interface of its outer tag alone, which
+    # takes that VLAN's frames; since then it was left out.
+    deduped_ifaces.sort(key=lambda iface: iface.dot1q_inner_vlan is not None)
     existing_vlan_ids = set()
     for cand in deduped_ifaces:
+        if cand.dot1q_inner_vlan is not None:
+            # Its tags are its port's own, and no VLAN of the switch.
+            continue
         vid = _tag_of(cand, tree.vlans)
         if vid is not None:
             existing_vlan_ids.add(vid)
@@ -1036,7 +1042,38 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # "Rules about VLAN configuration and VDOM interface
         # assignment"), and the output says where it has it twice.
         first_on: dict[tuple[str, int], str] = {}
+        # The names of this block's edits, a made one among them.
+        taken_names = set(seen_iface_names) | {child["name"] for child in vlan_children}
+
+        def outer_on(port: str, tag: int, unit: str, at: int) -> str:
+            """The VLAN interface of *tag* on *port*: the one this output
+            has, or one written now, at line *at*, named ``<port>.<tag>``
+            (with a number after it where an interface has that name)."""
+            outer = first_on.get((port, tag))
+            if outer is not None:
+                return outer
+            outer = f"{port}.{tag}"
+            count = 1
+            while outer in taken_names:
+                count += 1
+                outer = f"{port}.{tag}_{count}"
+            taken_names.add(outer)
+            first_on[(port, tag)] = outer
+            out[at:at] = [
+                f'    edit "{_esc(outer)}"',
+                f"        # {_esc(outer)}: the outer tag {tag} of "
+                f"{_esc(unit)}, which has no interface of its own in the "
+                f"source",
+                "        set type vlan",
+                "        set vlan-protocol 8021q",
+                f"        set vlanid {tag}",
+                f'        set interface "{_esc(port)}"',
+                "    next",
+            ]
+            return outer
+
         for iface in deduped_ifaces:
+            at = len(out)
             out.append(f'    edit "{_esc(iface.name)}"')
             # LAG aggregate marker takes precedence over VLAN.
             lag = lag_by_name.get(iface.name)
@@ -1051,7 +1088,11 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 or is_sub
                 or _looks_like_vlan_iface(iface.name)
             )
-            vid = _tag_of(iface, tree.vlans) if is_vlan else None
+            two_tags = is_sub and iface.dot1q_inner_vlan is not None
+            vid = (
+                iface.dot1q_inner_vlan if two_tags
+                else _tag_of(iface, tree.vlans) if is_vlan else None
+            )
             # The interface's own description, and otherwise the
             # VLAN's label: FortiOS has one for the two.  A
             # sub-interface's tag is its port's own, and a VLAN of
@@ -1127,22 +1168,54 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                         iface.name, vlan_parents, scored_parent,
                         carriers.get(vid) if vid is not None else None,
                     )
+                if two_tags and not parent:
+                    # Nothing in this output to write either tag on: as
+                    # a VLAN interface of its inner tag alone it would be
+                    # read as that VLAN's interface.
+                    out[at:] = ["    # " + review_line(
+                        f"interface {iface.name} (inner tag {vid})",
+                        f"two 802.1Q tags ({iface.dot1q_vlan}, then {vid}) "
+                        f"whose name gives no port, and this output has no "
+                        f"interface to write them on, so it is not written",
+                    )]
+                    continue
+                # The port it is placed on: for a unit of two tags, the
+                # port of its outer tag, which the parent then is.
+                placed = parent
+                if two_tags and parent and iface.dot1q_vlan is not None:
+                    parent = outer_on(parent, iface.dot1q_vlan, iface.name, at)
+                    # The output is the source's; the offload is a
+                    # policy's, which no job writes, so this is a note
+                    # and holds no job (Fortinet technical tip 200376:
+                    # an NPU before the NP8 does not offload it).
+                    out.append(
+                        f"        # two 802.1Q tags ({iface.dot1q_vlan} on "
+                        f"\"{_esc(placed)}\", then {vid}): Fortinet "
+                        f"documents 802.1Q in 802.1Q for FortiGate VM "
+                        f"models; where the NPU of a hardware FortiGate "
+                        f"does not offload it, set auto-asic-offload "
+                        f"disable on the policies that use it"
+                    )
                 if vid is not None:
                     out.append("        set type vlan")
                     out.append(f"        set vlanid {vid}")
                     where = f"interface {iface.name}"
                     if no_port and not stated:
+                        tags = (
+                            f"tags {iface.dot1q_vlan}, then {vid}" if two_tags
+                            else f"tag {vid}"
+                        )
                         out.append("        # review: " + review(
-                            f"a routed sub-interface (tag {vid}) whose name "
+                            f"a routed sub-interface ({tags}) whose name "
                             f"gives no port; it is written on "
-                            f"\"{_esc(parent)}\" -- move it to its port"
+                            f"\"{_esc(placed)}\" -- move it to its port"
                             if parent else
-                            f"a routed sub-interface (tag {vid}) whose name "
+                            f"a routed sub-interface ({tags}) whose name "
                             f"gives no port, and this output has none to "
                             f"write it on",
                             where,
                         ))
-                    if stated and parent != stated:
+                    if stated and placed != stated:
                         out.append("        # review: " + review(
                             f"rides on \"{_esc(stated)}\" in the source, "
                             f"which is not in this output; the parent "

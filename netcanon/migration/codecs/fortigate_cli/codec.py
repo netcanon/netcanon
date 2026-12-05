@@ -269,6 +269,15 @@ class FortiGateCLICodec(CodecBase):
             # "port1"`), which the parser reads back as a
             # sub-interface of the port.
             "/interfaces/interface/dot1q-vlan",
+            # Its inner tag (Q-in-Q) is a VLAN interface on the VLAN
+            # interface of its port and outer tag (Fortinet, "QinQ
+            # 802.1Q in 802.1Q"; `vlan-protocol` is 8021q unless
+            # stated), which the parser reads back as a sub-interface of
+            # the port of two tags.  Where the output has no VLAN
+            # interface of the outer tag on the port, one is written for
+            # it.  A comment in the unit says what Fortinet says of the
+            # NPU offload on a hardware FortiGate; it holds no job.
+            "/interfaces/interface/dot1q-inner-vlan",
             # A port's own address beside its VLAN interfaces: `set ip`
             # on the port, read back on the port.
             "/interfaces/interface/address-beside-sub-interfaces",
@@ -581,20 +590,6 @@ class FortiGateCLICodec(CodecBase):
                     "written for its tag alone and nothing in the output sends "
                     "the port's untagged frames to it.  Declared so that it is "
                     "reported as a drop."
-                ),
-            ),
-            UnsupportedPath(
-                path="/interfaces/interface/dot1q-inner-vlan",
-                reason=(
-                    "The inner 802.1Q tag of a Q-in-Q sub-interface (Cisco "
-                    "`encapsulation dot1Q N second-dot1q M`, Junos `vlan-tags "
-                    "outer N inner M`) has no form in this codec: FortiOS "
-                    "documents Q-in-Q with an 802.1ad outer tag (`set "
-                    "vlan-protocol 8021ad`), and two 802.1Q tags are not "
-                    "established.  A FortiOS VLAN interface on a VLAN interface "
-                    "is left out of the parse with a row of "
-                    "dropped_tier3_sections.  Declared so that it is reported "
-                    "as a drop."
                 ),
             ),
             UnsupportedPath(

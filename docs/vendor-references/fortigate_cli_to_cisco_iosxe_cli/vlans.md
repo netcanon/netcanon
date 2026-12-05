@@ -37,8 +37,23 @@ outer VLAN interface says `set vlan-protocol 8021ad`, and the inner
 one is a VLAN interface whose `set interface` is the outer.  It says
 nothing of a VLAN interface on an `8021q` one (the value a verbose
 config prints by default).  The tree's tags are both 802.1Q, so the
-codec leaves out a VLAN interface that says `8021ad` and one on a
-VLAN interface, with a row of the Tier-3 banner.
+codec leaves out a VLAN interface that says `8021ad`, and one on it,
+with a row of the Tier-3 banner.
+
+Source: [Fortinet FortiOS 7.0.7 Administration Guide — QinQ 802.1Q in 802.1Q](https://docs.fortinet.com/document/fortigate/7.0.7/administration-guide/554099).
+Retrieved: 2026-12-05
+
+"QinQ (802.1Q in 802.1Q) is supported for FortiGate VM models".  Its
+example is a VLAN interface `vlan-8021q` on `port5`, `set
+vlan-protocol 8021q`, `set vlanid 100`, and on it a VLAN interface
+`vlan-qinq8021q`, `set interface "vlan-8021q"`, `set vlanid 200`.
+`vlan-protocol` is `8021q` unless stated (FortiOS 7.0.0 CLI reference,
+`config system interface`).  So a Cisco `encapsulation dot1Q N
+second-dot1q M` is the VLAN interface of `M` on the VLAN interface of
+`N` on the port, and the codec reads that shape back as two tags.
+Fortinet's technical tip 200376 says an NPU before the NP8 does not
+offload it; the policies that use it then need `set
+auto-asic-offload disable`, which the output does not write.
 
 ## Cisco IOS-XE
 

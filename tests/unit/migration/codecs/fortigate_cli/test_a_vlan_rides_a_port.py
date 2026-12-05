@@ -36,7 +36,10 @@ first, pinned in ``test_the_trunk_that_names_a_vlan.py``), which port
 a VLAN nothing carries is put on (the scorer, pinned there), a
 routed sub-interface (it rides on the port its name is a unit of),
 and a parent the source states (FortiOS, RouterOS and OPNsense keep
-theirs).
+theirs).  A unit the source states with two 802.1Q tags rides on the
+VLAN interface of its outer tag (FortiOS's form, "QinQ 802.1Q in
+802.1Q"), which is judged in its place; any other VLAN interface on a
+VLAN interface is a parent that cannot carry it.
 """
 
 from __future__ import annotations
@@ -123,12 +126,31 @@ def _can_carry(name: str, body: list[str]) -> bool:
     )
 
 
-def wrong_parents(source: str, text: str) -> list[str]:
+def _parent_of(body: list[str]) -> str | None:
+    return next(
+        (m.group(1) for line in body if (m := re.fullmatch(r'set interface "(.*)"', line))),
+        None,
+    )
+
+
+def two_tag_units(source: str, raw: str, job: Any) -> frozenset[str]:
+    """The output names of the units *raw* states with two 802.1Q
+    tags, read from the source's tree."""
+    renamed = dict(job.port_renames)
+    return frozenset(
+        renamed.get(i.name, i.name)
+        for i in get_codec(source).parse(raw).interfaces
+        if i.dot1q_vlan is not None and i.dot1q_inner_vlan is not None
+    )
+
+
+def wrong_parents(source: str, text: str, two_tags: frozenset[str] = frozenset()) -> list[str]:
     """What is wrong with the parents of the VLAN interfaces of a
     FortiOS output from *source*: a parent that cannot carry a VLAN; a
     VLAN with no parent and no line that says so; and, from a source
     that states no parent, a management port where the output has
-    another port to choose."""
+    another port to choose.  A unit of *two_tags* on a VLAN interface
+    is judged by that interface's parent."""
     blocks = _blocks(text)
     other_ports = [
         name for name, body in blocks.items()
@@ -144,6 +166,8 @@ def wrong_parents(source: str, text: str) -> list[str]:
                 wrong.append(f"{name}: no parent and no review line")
             continue
         parent = parents[0]
+        if name in two_tags and "set type vlan" in blocks.get(parent, []):
+            parent = _parent_of(blocks[parent]) or ""
         if not _can_carry(parent, blocks.get(parent, [])):
             wrong.append(f"{name}: on {parent!r}, which cannot carry a VLAN")
         elif (
@@ -193,6 +217,12 @@ def off_its_carrier(source: str, raw: str, job: Any) -> tuple[list[str], int, li
     subs = {renamed.get(i.name, i.name) for i in tree.interfaces if i.dot1q_vlan is not None}
     carried = _carried_by(tree)
     blocks = _blocks(job.rendered or "")
+    # The VLAN interface of the outer tag a unit of two tags rides on
+    # is a sub-interface too, whether the source has it or it was made.
+    subs |= {
+        _parent_of(blocks[name]) or ""
+        for name in two_tag_units(source, raw, job) if name in blocks
+    }
     wrong: list[str] = []
     gone: list[str] = []
     judged = 0
@@ -222,7 +252,7 @@ def off_its_carrier(source: str, raw: str, job: Any) -> tuple[list[str], int, li
 def test_each_vlan_rides_a_port(source: str, label: str, path: Path) -> None:
     raw = path.read_text(encoding="utf-8")
     job = _job(source, raw)
-    assert wrong_parents(source, job.rendered or "") == []
+    assert wrong_parents(source, job.rendered or "", two_tag_units(source, raw, job)) == []
     wrong, _judged, gone = off_its_carrier(source, raw, job)
     assert wrong == []
     assert _left_out_is_said(job, gone), gone
@@ -388,6 +418,29 @@ def test_the_check_sees_a_vlan_with_no_parent_said_nowhere(monkeypatch: pytest.M
     text = _output("cisco_nxos", _NXOS.format(trunk="", mgmt=""))
     # An empty line is not a review line; the reader strips it.
     assert any("no parent and no review line" in w for w in wrong_parents("cisco_nxos", text))
+
+
+def test_a_vlan_on_a_vlan_interface_is_judged_unless_it_is_two_tags() -> None:
+    """A unit of two tags on the VLAN interface of its outer tag rides
+    on a port; any other VLAN interface on a VLAN interface does not."""
+    text = (
+        "config system interface\n"
+        '    edit "port2"\n        set status up\n    next\n'
+        '    edit "port2.2234"\n        set type vlan\n        set vlanid 2234\n'
+        '        set interface "port2"\n    next\n'
+        '    edit "port2.215"\n        set type vlan\n        set vlanid 15\n'
+        '        set interface "port2.2234"\n    next\n'
+        "end\n"
+    )
+    assert wrong_parents("cisco_iosxe_cli", text, frozenset({"port2.215"})) == []
+    assert wrong_parents("cisco_iosxe_cli", text) == [
+        "port2.215: on 'port2.2234', which cannot carry a VLAN",
+    ]
+    on_a_loopback = text.replace('set interface "port2"', 'set interface "loopback0"')
+    assert wrong_parents("cisco_iosxe_cli", on_a_loopback, frozenset({"port2.215"})) == [
+        "port2.2234: on 'loopback0', which cannot carry a VLAN",
+        "port2.215: on 'loopback0', which cannot carry a VLAN",
+    ]
 
 
 def test_the_check_sees_a_vlan_off_its_carrier(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -716,7 +716,7 @@ translate it again from `show running-config` as the device prints it.
   said.  See [`../CAPABILITIES.md`](../CAPABILITIES.md) § C.
 - **A tag statement is read whole.**  `encapsulation dot1Q 2234
   second-dot1q 15` is a sub-interface of two tags, and reaches IOS-XE,
-  IOS XR, EOS, Junos, RouterOS and OPNsense with both; onto another
+  IOS XR, EOS, Junos, RouterOS, OPNsense and FortiOS with both; onto another
   target the job is
   `partial`.  ⚠️ Up to 0.7.7 it was read as `dot1Q 2234` alone -- the
   six units of the carrier capture came out as six sub-interfaces of

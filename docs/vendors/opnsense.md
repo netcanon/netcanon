@@ -568,8 +568,8 @@ Provenance in
   802.1Q tag on a port or a LAGG is QinQ: where the device it rides on
   states `<proto>802.1q</proto>`, it is a sub-interface of that port
   with two 802.1Q tags, the other device's outside and its own
-  inside, and reaches IOS-XE, IOS XR, EOS, Junos and RouterOS with
-  both.  ⚠️ Up to 0.8.1 it was a VLAN interface of its own tag and a
+  inside, and reaches IOS-XE, IOS XR, EOS, Junos, RouterOS and
+  FortiOS with both.  ⚠️ Up to 0.8.1 it was a VLAN interface of its own tag and a
   VLAN no port carried.  Not translated, and said in
   a row: a device that is not one 802.1Q tag (`802.1ad`, or a blank
   `<proto>` on a device another VLAN rides on, which OPNsense sends as

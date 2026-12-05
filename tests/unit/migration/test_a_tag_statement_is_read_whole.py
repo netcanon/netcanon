@@ -20,10 +20,12 @@ row of ``dropped_tier3_sections``.
 RouterOS states two tags as one VLAN interface on another, and its
 parser read the second as a VLAN interface of one tag: an SVI of the
 inner tag on every target, in jobs that said ``completed``.  FortiOS
-documents two tags with an 802.1ad outer tag, which the tree's tags
-are not, and was read the same way.  OPNsense states them as a VLAN
-device on another whose ``<proto>`` says ``802.1q`` (a blank one is
-802.1ad there), and its parser and renderer now read and write that.
+states them the same way ("QinQ 802.1Q in 802.1Q", for FortiGate VM
+models; ``vlan-protocol`` is ``8021q`` unless stated), and its parser
+left such an interface out; OPNsense states them as a VLAN device on
+another whose ``<proto>`` says ``802.1q`` (a blank one is 802.1ad
+there).  The parsers and renderers of both now read and write them,
+and an 802.1ad tag is left out as before.
 
 Each source is typed by hand in its own grammar, and each output is
 read with a reader of the test's own per target, not with the target's
@@ -84,7 +86,11 @@ CAPTURE_UNITS = {
 #: stack a vlan on top of a vlan", OPNsense manual), the one it rides on
 #: stating ``<proto>802.1q</proto>``: blank, a device another rides on
 #: is sent as 802.1ad (``interfaces.inc``).  It is read as XML, by
-#: :func:`_opnsense_units`; the pattern is its ``<vlan>`` line.
+#: :func:`_opnsense_units`; the pattern is its ``<vlan>`` line.  FortiOS
+#: writes a VLAN interface whose ``set interface`` is one on a port
+#: (Fortinet, "QinQ 802.1Q in 802.1Q"), neither stating ``set
+#: vlan-protocol 8021ad``; it is read edit by edit, by
+#: :func:`_fortios_units`, and the pattern is an ``edit`` line.
 TWO_TAGS = {
     "cisco_iosxe_cli": re.compile(r"^ encapsulation dot1Q (\d+) second-dot1q (\d+)$"),
     "cisco_iosxr": re.compile(r"^ encapsulation dot1q (\d+) second-dot1q (\d+)$"),
@@ -97,7 +103,9 @@ TWO_TAGS = {
         r"vlan-id=(\d+)(?: |$)"
     ),
     "opnsense": re.compile(r"^\s*<vlan(?: [^>]*)?>"),
+    "fortigate_cli": re.compile(r'^    edit "((?:[^"\\]|\\.)*)"$'),
 }
+_FORTIOS_SET = re.compile(r"^        set (\S+) (.*)$")
 
 _ADDRESS = re.compile(r"\baddress (\d{1,3}(?:\.\d{1,3}){3})\b")
 _JUNOS_ADDRESS = re.compile(
@@ -136,6 +144,41 @@ def _opnsense_units(text: str) -> dict[tuple[int, int], str]:
     return found
 
 
+def _fortios_units(text: str) -> dict[tuple[int, int], str]:
+    """(outer, inner) -> the IPv4 address of each edit of *text*'s
+    ``config system interface`` that has a ``vlanid`` and rides on an
+    edit with one, which rides on what has none; neither states
+    ``vlan-protocol 8021ad``, and nothing rides on the inner."""
+    edits: dict[str, dict[str, str]] = {}
+    name = None
+    inside = False
+    for line in text.splitlines():
+        if line in ("config system interface", "end"):
+            inside, name = line != "end", None
+            continue
+        m = TWO_TAGS["fortigate_cli"].match(line) if inside else None
+        if m:
+            name = m[1]
+            edits.setdefault(name, {})
+            continue
+        s = _FORTIOS_SET.match(line) if name is not None else None
+        if s:
+            edits[name].setdefault(s[1], s[2].strip('"'))
+    vlans = {n: e for n, e in edits.items() if "vlanid" in e}
+    ridden = {e.get("interface") for e in vlans.values()}
+    found: dict[tuple[int, int], str] = {}
+    for n, inner in vlans.items():
+        outer = vlans.get(inner.get("interface", ""))
+        if outer is None or n in ridden or outer.get("interface") in vlans:
+            continue
+        if "8021ad" in (inner.get("vlan-protocol"), outer.get("vlan-protocol")):
+            continue
+        found[(int(outer["vlanid"]), int(inner["vlanid"]))] = (
+            inner.get("ip", "").split(" ")[0]
+        )
+    return found
+
+
 def units_of_two_tags(codec: str, text: str) -> dict[tuple[int, int], str]:
     """(outer, inner) -> the IPv4 address of each sub-interface of two
     tags in *text*, read by its grammar (:data:`TWO_TAGS`), not by its
@@ -143,6 +186,8 @@ def units_of_two_tags(codec: str, text: str) -> dict[tuple[int, int], str]:
     if codec == "opnsense":
         assert any(TWO_TAGS[codec].match(line) for line in text.splitlines()) or "<vlans" not in text
         return _opnsense_units(text)
+    if codec == "fortigate_cli":
+        return _fortios_units(text)
     found: dict[tuple[int, int], str] = {}
     lines = text.splitlines()
     if codec == "mikrotik_routeros":
@@ -301,6 +346,19 @@ SOURCES = {
         "  </vlans>\n"
         "</opnsense>\n"
     ),
+    # Fortinet's own form: the outer states 8021q, the inner nothing.
+    "fortigate_cli": (
+        'config system global\n    set hostname "r1"\nend\n'
+        "config system interface\n"
+        '    edit "port2"\n        set type physical\n    next\n'
+        '    edit "provider20"\n        set interface "port2"\n'
+        "        set vlan-protocol 8021q\n        set vlanid 20\n    next\n"
+        '    edit "customer30"\n        set ip 203.0.113.1 255.255.255.0\n'
+        '        set interface "provider20"\n        set vlanid 30\n    next\n'
+        '    edit "port2.40"\n        set ip 192.0.2.129 255.255.255.192\n'
+        '        set interface "port2"\n        set vlanid 40\n    next\n'
+        "end\n"
+    ),
 }
 
 
@@ -319,7 +377,7 @@ def test_each_grammar_onto_each_target(source: str, target: str) -> None:
 #: job onto one of them is held for it.
 NO_INNER_FORM = {
     "aruba_aoscx", "aruba_aoss", "cisco_iosxe", "cisco_nxos", "dell_os10",
-    "fortigate_cli", "vyos",
+    "vyos",
 }
 
 
@@ -484,6 +542,44 @@ def test_the_check_sees_a_routeros_second_tag_read_as_one(monkeypatch) -> None:
     assert units_of_two_tags("cisco_iosxe_cli", rendered) == {}
 
 
+def test_a_fortios_reader_sees_one_tag_on_the_port() -> None:
+    """The old reading, written back: the inner VLAN interface on the
+    port with its own tag alone is no sub-interface of two tags; nor
+    is one on an 802.1ad outer tag."""
+    one = SOURCES["fortigate_cli"].replace(
+        'set interface "provider20"', 'set interface "port2"',
+    )
+    assert units_of_two_tags("fortigate_cli", one) == {}
+    service = SOURCES["fortigate_cli"].replace("8021q", "8021ad")
+    assert units_of_two_tags("fortigate_cli", service) == {}
+    assert units_of_two_tags("fortigate_cli", SOURCES["fortigate_cli"]) == {
+        (20, 30): "203.0.113.1",
+    }
+
+
+def test_the_check_sees_a_fortios_second_tag_left_out(monkeypatch) -> None:
+    """With the pass gone, the inner VLAN interface is left out again,
+    and no target writes two tags."""
+    monkeypatch.setattr(
+        fortios_parse, "_a_vlan_on_a_vlan_is_two_tags", lambda *_a: None,
+    )
+    rendered = _job("fortigate_cli", "cisco_iosxe_cli", SOURCES["fortigate_cli"]).rendered
+    assert units_of_two_tags("cisco_iosxe_cli", rendered) == {}
+
+
+@pytest.mark.parametrize("source", ["fortigate_cli", "mikrotik_routeros"])
+@pytest.mark.parametrize("target", sorted(TWO_TAGS))
+def test_an_inner_tag_is_named_apart_from_its_outer(source: str, target: str) -> None:
+    """A VLAN interface on a VLAN interface, named by the operator:
+    across vendors each is named by its own tag, the inner by its
+    INNER tag, and every job says ``completed``."""
+    job = _job(source, target, SOURCES[source])
+    assert job.status == MigrationJobStatus.completed, (job.error, job.warnings)
+    if target != source:
+        assert job.port_renames["customer30"].endswith(".30")
+        assert job.port_renames["provider20"].endswith(".20")
+
+
 @pytest.mark.parametrize("target", sorted(TWO_TAGS))
 def test_a_routeros_inner_tag_is_named_apart_from_its_outer(target: str) -> None:
     """Across vendors a sub-interface whose config states its port is
@@ -571,9 +667,10 @@ _FGT_SERVICE = (
     "service tag, not an 802.1Q tag, so the interface is not translated"
 )
 _FGT_STACK = (
-    "config system interface edit {}: set interface <a VLAN interface> -- a "
-    "second tag; FortiOS documents Q-in-Q with an 802.1ad outer tag, and two "
-    "802.1Q tags are not established, so the interface is not translated"
+    "config system interface edit {}: set interface <a VLAN interface> that "
+    "is not one 802.1Q tag on a port or an aggregate -- a tag on an 802.1ad "
+    "tag, a third tag, or a tag on a switch's VLAN interface, so the "
+    "interface is not translated"
 )
 
 #: (codec, text, the rows), typed by hand.  Each puts 203.0.113.1 on a
@@ -599,9 +696,26 @@ NO_FORM = [
     ), [_ROS_STACK.format("customer30")]),
     ("fortigate_cli", _fgt(["set vlan-protocol 8021ad"]),
      [_FGT_SERVICE.format("provider20"), _FGT_STACK.format("customer30")]),
-    ("fortigate_cli", _fgt(["set vlan-protocol 8021q"]),
-     [_FGT_STACK.format("customer30")]),
-    ("fortigate_cli", _fgt([]), [_FGT_STACK.format("customer30")]),
+    # An 802.1ad inner tag on an 802.1Q outer: the outer is a unit of
+    # one tag, and stays.
+    ("fortigate_cli", _fgt([]).replace(
+        '        set interface "provider20"\n',
+        '        set vlan-protocol 8021ad\n        set interface "provider20"\n',
+    ), [_FGT_SERVICE.format("customer30")]),
+    # A third tag: middle25 is two tags, and customer30 on it is left out.
+    ("fortigate_cli", _fgt([], inner_on="middle25").replace(
+        '    edit "customer30"\n',
+        '    edit "middle25"\n        set interface "provider20"\n'
+        '        set vlanid 25\n    next\n    edit "customer30"\n',
+    ), [_FGT_STACK.format("customer30")]),
+    # On a hardware switch's VLAN interface, a VLAN of the switch.
+    ("fortigate_cli", _fgt([]).replace(
+        '    edit "port1"\n        set vdom root\n        set type physical\n',
+        '    edit "lan"\n        set vdom root\n        set type hard-switch\n',
+    ).replace(
+        '        set interface "port1"\n        set vlanid 20\n',
+        '        set interface "lan"\n        set vlanid 20\n',
+    ), [_FGT_STACK.format("customer30")]),
 ]
 _NO_FORM_IDS = [f"{c}-{n}" for n, (c, _t, _r) in enumerate(NO_FORM)]
 

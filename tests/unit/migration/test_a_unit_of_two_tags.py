@@ -20,9 +20,10 @@ inner tag as a field the target drops, but "dropped" did not say that
 the unit was written for another VLAN's frames.  AOS-S left such a
 unit out and said it in a comment line, and the other five then did
 the same (VyOS by its own line, the four by
-``codecs._helpers.two_tags_left_out``).  OPNsense now writes both tags,
-a VLAN device on the VLAN device of its outer tag, and its parser
-reads that back (``tests/unit/migration/codecs/opnsense/
+``codecs._helpers.two_tags_left_out``).  OPNsense and FortiOS now
+write both tags, a VLAN device or interface on the one of its outer
+tag, and their parsers read that back (``tests/unit/migration/codecs/
+opnsense/test_a_vlan_on_a_vlan_is_two_tags.py``, ``.../fortigate_cli/
 test_a_vlan_on_a_vlan_is_two_tags.py``).
 
 Read here, from the OUTPUT read back with each target's own parser and
@@ -41,7 +42,6 @@ import pytest
 
 from netcanon.migration.codecs.aruba_aoscx import render as aoscx_render
 from netcanon.migration.codecs.cisco_nxos import render as nxos_render
-from netcanon.migration.codecs.fortigate_cli import render as fortios_render
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.migration.codecs.vyos import render as vyos_render
 from netcanon.models.migration import MigrationJob, MigrationJobStatus
@@ -119,12 +119,12 @@ _ONE_TAG = "198.51.100.1"
 #: What each public codec, as a target, writes for the unit of two
 #: tags, typed here from the outputs read back.
 _KEEPS_BOTH = {
-    "arista_eos", "cisco_iosxe_cli", "cisco_iosxr", "juniper_junos",
-    "mikrotik_routeros", "opnsense",
+    "arista_eos", "cisco_iosxe_cli", "cisco_iosxr", "fortigate_cli",
+    "juniper_junos", "mikrotik_routeros", "opnsense",
 }
 #: The targets that leave it out with the shared line, which up to
 #: 0.8.1 wrote it under its outer tag alone; and VyOS, and AOS-S.
-_SHARED_LINE = {"aruba_aoscx", "cisco_nxos", "fortigate_cli"}
+_SHARED_LINE = {"aruba_aoscx", "cisco_nxos"}
 _LEAVES_IT_OUT = {"aruba_aoss", "vyos", *_SHARED_LINE}
 #: Their parsers read no tag back on any unit, of one tag or two, so
 #: the output says nothing here either way.
@@ -212,7 +212,6 @@ def test_the_unit_of_one_tag_is_still_written(source: str, target: str) -> None:
 _RENDERERS = {
     "aruba_aoscx": aoscx_render,
     "cisco_nxos": nxos_render,
-    "fortigate_cli": fortios_render,
 }
 
 
@@ -245,7 +244,7 @@ def test_each_renderer_of_the_shared_line_is_named() -> None:
 
 
 class TestTheSharedLine:
-    """AOS-CX, NX-OS and FortiOS leave the unit out with
+    """AOS-CX and NX-OS leave the unit out with
     ``interface <name> (inner tag <n>) -- review: ...``, said once."""
 
     @pytest.mark.parametrize("source", sorted(_SOURCES))

@@ -56,8 +56,8 @@ export's hostname and users were in no output.
   goes, named by its tag whatever you named it (`gn-mgmt` on
   `ether3`, VLAN 11, is EOS `Ethernet3.11`).  A VLAN interface on
   such a sub-interface is a second tag: a sub-interface of the port
-  with two 802.1Q tags, which reaches IOS-XE, IOS XR, EOS and Junos
-  named by its inner tag.  ⚠️ Up to 0.7.7 it was read as a VLAN
+  with two 802.1Q tags, which reaches IOS-XE, IOS XR, EOS, Junos,
+  OPNsense and FortiOS named by its inner tag.  ⚠️ Up to 0.7.7 it was read as a VLAN
   interface of one tag, its inner tag, in jobs that said nothing.
   One that says `use-service-tag=yes` on a port, a bond or a VLAN
   interface is an 802.1ad tag, and one on a VLAN interface that is

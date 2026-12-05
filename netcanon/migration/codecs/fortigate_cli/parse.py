@@ -1076,8 +1076,9 @@ def _a_vlan_on_a_port_is_a_sub_interface(
     ``switch``) carries VLANs as a bridge does: a VLAN interface on
     one stays a VLAN interface with its VLAN, and so does one on
     anything else.  One on a VLAN interface (``set vlanid``, whatever
-    its name looks like) is a second tag, which
-    :func:`_tags_with_no_form` leaves out.  Where the parent's edit states no type, or the
+    its name looks like) is a second tag:
+    :func:`_a_vlan_on_a_vlan_is_two_tags` reads it, or
+    :func:`_tags_with_no_form` leaves it out.  Where the parent's edit states no type, or the
     config has no edit for it, its name decides
     (:func:`.port_names.classify_port_name`: ``port4``, ``wan1``, but
     not ``internal`` or ``lan``, which are switches, nor
@@ -1127,6 +1128,70 @@ def _a_vlan_on_a_port_is_a_sub_interface(
         intent.vlans = [vlan for vlan in intent.vlans if id(vlan) not in taken_out]
 
 
+def _a_vlan_on_a_vlan_is_two_tags(
+    blocks: list[_ConfigBlock], intent: CanonicalIntent,
+) -> None:
+    """A VLAN interface on a VLAN interface of one 802.1Q tag on a port
+    or an aggregate is a sub-interface of that port with two 802.1Q
+    tags.
+
+    Fortinet, "QinQ 802.1Q in 802.1Q": an interface ``set
+    vlan-protocol 8021q`` / ``set vlanid 100`` on ``port5``, and on it
+    one ``set interface "vlan-8021q"`` / ``set vlanid 200`` -- "supported
+    for FortiGate VM models".  ``vlan-protocol`` is ``8021q`` where the
+    edit does not state it (FortiOS CLI reference, ``config system
+    interface``: its Default).  So such an interface is typed as the
+    port is, the outer interface's tag outside (``dot1q_vlan``) and its
+    own inside (``dot1q_inner_vlan``), on the PORT -- the tree every
+    parser that reads such a unit makes of it -- and makes no VLAN.
+    Read as a VLAN interface, it was the SVI of its inner tag and a
+    VLAN no port carried; since then it was left out.
+
+    Both tags have to be 802.1Q tags of 1-4094, and the outer interface
+    one tag on a port or an aggregate (:func:`_a_vlan_on_a_port_is_a_sub_interface`
+    has typed it so).  Any other -- an 802.1ad tag on either, a third
+    tag, a tag on a switch's VLAN interface -- is left to
+    :func:`_tags_with_no_form`, which leaves it out and says so.
+    """
+    protocol_of: dict[str, str] = {}
+    for block in blocks:
+        if block.config_path != "system interface":
+            continue
+        for edit in ticked(block.edits):
+            if "vlanid" in edit.settings:
+                protocol = edit.settings.get("vlan-protocol")
+                protocol_of.setdefault(
+                    edit.edit_id, protocol[0].lower() if protocol else "8021q",
+                )
+    named: dict[str, CanonicalInterface] = {}
+    for iface in intent.interfaces:
+        named.setdefault(iface.name, iface)
+    made: dict[str, list[CanonicalVlan]] = {}
+    for vlan in intent.vlans:
+        made.setdefault(vlan.name, []).append(vlan)
+    taken_out: set[int] = set()
+    for iface in ticked(intent.interfaces):
+        outer = named.get(iface.vlan_parent or "")
+        if (
+            iface.interface_type != "ianaift:l3ipvlan"
+            or outer is None or outer is iface or not made.get(iface.name)
+            or protocol_of.get(iface.name) != "8021q"
+            or protocol_of.get(outer.name) != "8021q"
+            or outer.interface_type == "ianaift:l3ipvlan"
+            or outer.dot1q_vlan is None or outer.dot1q_inner_vlan is not None
+            or not 1 <= outer.dot1q_vlan <= 4094
+            or not 1 <= made[iface.name][0].id <= 4094
+        ):
+            continue
+        vlan = made[iface.name].pop(0)
+        iface.interface_type = outer.interface_type
+        iface.vlan_parent = outer.vlan_parent
+        iface.dot1q_vlan, iface.dot1q_inner_vlan = outer.dot1q_vlan, vlan.id
+        taken_out.add(id(vlan))
+    if taken_out:
+        intent.vlans = [vlan for vlan in intent.vlans if id(vlan) not in taken_out]
+
+
 def _tags_with_no_form(blocks: list[_ConfigBlock], intent: CanonicalIntent) -> list[str]:
     """Leave out each VLAN interface whose tag the tree has no form
     for, and say which.
@@ -1137,11 +1202,11 @@ def _tags_with_no_form(blocks: list[_ConfigBlock], intent: CanonicalIntent) -> l
     VLAN interface whose ``set interface`` is another VLAN interface
     is a second tag: "QinQ (802.1ad) allows multiple VLAN tags to be
     inserted into a single frame", the outer one a provider tag
-    (Fortinet, FortiOS Administration Guide, "QinQ").  The guide
-    shows the outer VLAN interface with ``set vlan-protocol 8021ad``
-    and says nothing of one with ``8021q``: whether FortiOS sends two
-    802.1Q tags there is not established.  Read as one tag, either
-    was another interface on every target, in jobs that said
+    (Fortinet, FortiOS Administration Guide, "QinQ").  Two 802.1Q tags
+    on a port are read (:func:`_a_vlan_on_a_vlan_is_two_tags`); a second
+    tag on an 802.1ad tag, a third tag, or a tag on a switch's VLAN
+    interface has no form in the tree.  Read as one tag, each was
+    another interface on every target, in jobs that said
     ``completed``.  A ``set vlanid`` that is no VLAN id (0, 4095)
     made no VLAN, and its interface was one of no tag.  So each is
     left out -- with its VLAN record and
@@ -1200,9 +1265,9 @@ _NO_FORM = {
         "802.1Q tag"
     ),
     "stack": (
-        "set interface <a VLAN interface> -- a second tag; FortiOS "
-        "documents Q-in-Q with an 802.1ad outer tag, and two 802.1Q "
-        "tags are not established"
+        "set interface <a VLAN interface> that is not one 802.1Q tag "
+        "on a port or an aggregate -- a tag on an 802.1ad tag, a third "
+        "tag, or a tag on a switch's VLAN interface"
     ),
 }
 
@@ -2155,6 +2220,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
             ignored += 1
     _link_lag_members(intent)
     _a_vlan_on_a_port_is_a_sub_interface(blocks, intent)
+    _a_vlan_on_a_vlan_is_two_tags(blocks, intent)
     # Read after every block: a pool of ``dns-service local`` or
     # ``default`` gives its clients an interface's address or the
     # FortiGate's own DNS servers, which may be stated after it.
