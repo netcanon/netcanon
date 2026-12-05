@@ -618,6 +618,22 @@ def _a_second_route_by_one_next_hop() -> CanonicalIntent:
     )
 
 
+def _a_unit_of_two_tags_alone() -> CanonicalIntent:
+    """A routed sub-interface of two 802.1Q tags whose name gives no
+    port, and no other interface: FortiOS writes a unit of two tags on
+    the VLAN interface of its port and outer tag, and here has no port
+    to write it on (no committed input holds such a unit)."""
+    return CanonicalIntent(
+        hostname="s12",
+        interfaces=[
+            CanonicalInterface(
+                name="customer", dot1q_vlan=2234, dot1q_inner_vlan=15,
+                ipv4_addresses=[_address("192.0.2.145", 30)],
+            ),
+        ],
+    )
+
+
 _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "each kind": _each_kind,
     "a VLAN alone": _a_vlan_alone,
@@ -634,6 +650,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "more trap hosts than a switch takes": _more_trap_hosts_than_a_switch_takes,
     "a route that discards beside a next hop": _a_route_that_discards_beside_a_next_hop,
     "a second route by one next hop": _a_second_route_by_one_next_hop,
+    "a unit of two tags alone": _a_unit_of_two_tags_alone,
 }
 
 
