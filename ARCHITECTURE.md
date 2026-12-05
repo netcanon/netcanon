@@ -1295,6 +1295,21 @@ reader of each target's grammar typed in the test, never by the
 codec's parser (`tests/unit/migration/test_a_bond_needs_of_its_peer.py`),
 which also holds each codec's attribute to what it writes.
 
+**A next hop that states no distance has its source's default**
+(`netcanon/migration/_route_distances.py`).  A static route's
+`metric` of 0 is "not stated", and a renderer writes it as its
+TARGET's default (5 on Junos, 10 on FortiOS, 1 on most others).  For
+a destination with one next hop that is right; for one whose next
+hops mix a stated and an unstated distance it could put the backup in
+front.  So at the boundary every parse crosses (`CodecBase.parse`),
+such a next hop is given its SOURCE platform's default, from one
+table, `ROUTE_THAT_STATES_NO_DISTANCE`, each value from the vendor's
+own page; a platform whose default no page that could be read states
+is `NOT_ESTABLISHED`, and nothing is filled in for it.  The table is
+held to defaults typed by hand, and every public codec is in it or
+named with its reason, by
+`tests/unit/migration/test_a_route_keeps_its_distance.py`.
+
 When adding a new codec, audit each policy and decide whether to
 opt in.  Most cases: opt in.  Re-implementing the policy locally is
 the wrong call — see `netcanon/migration/codecs/README.md`

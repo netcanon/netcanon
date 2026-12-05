@@ -954,6 +954,20 @@ the policy locally:
   holds the attribute to the output, and a new public codec needs a
   reader of its grammar there.
 
+* **`netcanon/migration/_route_distances.py`** — what a static route
+  that states no distance has for one.  Public API:
+  `ROUTE_THAT_STATES_NO_DISTANCE`, `NOT_ESTABLISHED`,
+  `fill_unstated_distances(tree, codec_name)`.  A parser calls
+  nothing: `CodecBase.parse` gives a next hop that states no distance,
+  beside one of its destination that states one, the source
+  platform's default from the table.  A new codec that reads static
+  routes adds its row, with the vendor's sentence beside it, or
+  `NOT_ESTABLISHED` where no vendor page states the default; one that
+  reads no distance is named, with its reason, in `NO_DISTANCE` in
+  `tests/unit/migration/test_a_route_keeps_its_distance.py`, which
+  fails for a public codec that is in neither, and needs a text of
+  its grammar in that module's `SOURCES`.
+
 * **`netcanon/migration/canonical/transforms.py::project_switchport_to_vlan`**
   — projects per-iface switchport state (`switchport_mode`,
   `access_vlan`, `trunk_allowed_vlans`) back into VLAN-centric

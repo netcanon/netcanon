@@ -3704,6 +3704,18 @@ matter; the matrix is honest about both.
   the supplied password itself, so `_user_secrets._TARGET_ACCEPTS`
   permits only `plaintext` for `mikrotik_routeros`.  Cross-vendor
   hashes always trigger a review comment.
+* **A static route that states no distance is at its platform's
+  default, and the defaults differ.**  5 on Junos, 10 on FortiOS, 1
+  on IOS-XE, NX-OS, IOS XR, AOS-CX, AOS-S and VyOS.  A route that
+  states none is written with none, at the target's default, where
+  no other next hop of its destination states one.  Beside one that
+  does, it is given the SOURCE platform's default when it is parsed
+  and written at that, so the backup stays the backup: an IOS-XE
+  `ip route` with no distance beside a floating route of distance 3
+  is written on Junos at preference 1 beside 3.  Where no vendor page
+  that could be read states the default (EOS, OS10, RouterOS),
+  nothing is filled in, and such a next hop is written at the
+  target's default (a known limitation in the CHANGELOG).
 * **An interface's MTU counts different bytes on different
   platforms.**  The tree holds the payload, the largest IP packet:
   the number IOS-XE, NX-OS, EOS, AOS-CX, RouterOS, FortiOS, VyOS and

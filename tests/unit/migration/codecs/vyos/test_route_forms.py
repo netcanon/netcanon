@@ -408,8 +408,14 @@ class TestOneBlockADestination:
         out = self._out(_ONE_DESTINATION)
         assert _repeated_nodes(out) == []
         assert _hops(out) == _ONE_DESTINATION_HOPS
+        # Read back, a next hop that states no distance beside one of
+        # its destination that states one has VyOS's own default, 1
+        # (`netcanon/migration/_route_distances.py`).
+        mixed = "10.9.0.0/16"
         assert sorted(_routes(out)) == sorted(
-            (r.destination, r.gateway, r.interface, r.metric, "") for r in _ONE_DESTINATION
+            (r.destination, r.gateway, r.interface,
+             r.metric or (1 if r.destination == mixed else 0), "")
+            for r in _ONE_DESTINATION
         )
 
     def test_a_second_route_by_one_next_hop_is_said_before_the_node(self) -> None:
@@ -431,7 +437,9 @@ class TestOneBlockADestination:
         assert "review" not in out
 
     def test_from_another_vendor(self) -> None:
-        """An IOS-XE ECMP pair and a floating route that discards."""
+        """An IOS-XE ECMP pair and a floating route that discards.  The
+        next hop that states no distance, beside one that states 5, is
+        at IOS-XE's default, 1, and is written so."""
         text = (
             "hostname r1\n"
             "interface GigabitEthernet1\n"
@@ -444,7 +452,7 @@ class TestOneBlockADestination:
         assert _repeated_nodes(out) == []
         assert _hops(out)["10.9.0.0/16"] == [
             "next-hop 192.0.2.1 {", "distance 5", "}",
-            "next-hop 192.0.2.3 {", "}",
+            "next-hop 192.0.2.3 {", "distance 1", "}",
             "blackhole {", "distance 250", "}",
         ]
 

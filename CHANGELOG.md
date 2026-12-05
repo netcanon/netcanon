@@ -90,6 +90,30 @@ timestamp if your timezone matters for an audit.
   `tests/unit/migration/test_a_track_is_an_interface.py`, which sends
   both forms onto every public codec and reads each output as text.
 
+- **A next hop that states no distance keeps its place beside one
+  that states one.**  In the tree a static route's distance of 0 is
+  "not stated", and each renderer writes it as its target's own
+  default: 5 on Junos, 10 on FortiOS, 1 on most others.  Where a
+  destination's next hops mix a stated and an unstated distance, that
+  moved the backup: an IOS-XE route that states no distance (1 on the
+  router) beside a floating route of distance 3 came out on Junos at
+  5 beside 3, the backup in front, in a job that said `completed`.
+  Now, at the boundary every parse crosses, such a next hop is given
+  its SOURCE platform's default, from one table
+  (`ROUTE_THAT_STATES_NO_DISTANCE` in
+  `netcanon/migration/_route_distances.py`), each value from the
+  vendor's own page: 1 on IOS-XE, NX-OS, IOS XR, AOS-CX, AOS-S and
+  VyOS, 10 on FortiOS, and 5 on Junos, whose parser already gave it.
+  The output then states that distance.  A destination none of whose
+  next hops states a distance is left as it was, and so is its
+  output.  Where no vendor page that could be read states the default
+  (EOS, OS10, RouterOS), nothing is filled in (see Known limitations).
+  No committed input has such a destination.  Guarded by
+  `tests/unit/migration/test_a_route_keeps_its_distance.py`, which
+  holds the table to the defaults typed by hand, sends each source's
+  grammar onto every public codec, and reads both distances back with
+  the target's parser.
+
 - **A Junos port's bundle is read from every form Juniper documents,
   and only from a bundle's name.**  A port joins an aggregated
   Ethernet bundle with `802.3ad ae<N>`, under `ether-options` on EX
@@ -9517,15 +9541,16 @@ timestamp if your timezone matters for an audit.
   `%<interface>` reaches every target as part of the address.
 
 - **A destination whose next hops mix a stated and an unstated
-  distance keeps its order only where the two platforms' defaults
-  agree.**  "Not stated" is one value in the tree, and each target
-  writes it as its own default: 5 on Junos, 10 on FortiOS, 1 on
-  most others.  The Junos parser gives a next hop beside one that
-  states a preference Junos's own 5; no other parser fills its
-  platform's default, so an IOS-XE route that states no distance
-  (1 on the router) beside a floating route of distance 3 comes out
-  on Junos at 5 beside 3, the backup in front.  No committed input
-  has such a destination.
+  distance keeps its order only where the source platform's default
+  is established.**  Such a next hop is given its source platform's
+  default when it is parsed (`ROUTE_THAT_STATES_NO_DISTANCE`), and
+  the table holds a default only where the vendor's own page states
+  it.  No Arista, Dell or MikroTik page that could be read states one
+  for EOS, OS10 or RouterOS, so a next hop from those that states no
+  distance stays "not stated" and is written as the TARGET's default:
+  an EOS route that states none beside a floating route of distance 3
+  comes out on Junos at 5 beside 3, the backup in front.  No committed
+  input has such a destination.
 - **A tunnel's ends are carried between IOS-XE CLI configs only.**
   No other parser reads a tunnel end, and no other renderer writes
   one: onto any other target the three paths are listed unsupported.

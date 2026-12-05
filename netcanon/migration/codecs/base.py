@@ -53,6 +53,7 @@ from .._long_numbers import first_long_run, first_long_run_line, parse_refused, 
 from .._one_line import first_control_character, first_line_break
 from .._radius_secrets import radius_secret_is_migratable, refused_secret_warning
 from .._roles import below_admin_warnings
+from .._route_distances import fill_unstated_distances
 from .._snmp_clients import without_restricted_communities
 from .._user_secrets import empty_hash_warnings, is_migratable, unmigratable_hash_warnings
 from .._usm_keys import usm_warning
@@ -500,6 +501,11 @@ class CodecBase(ABC):
                     snmp = getattr(tree, "snmp", None)
                     if snmp is not None and hasattr(snmp, "settle_trap_hosts"):
                         snmp.settle_trap_hosts()
+                    # A next hop that states no distance, beside one of
+                    # its destination that states one, has its own
+                    # platform's default: the backup stays the backup
+                    # on every target (`_route_distances`).
+                    fill_unstated_distances(tree, codec_name)
                     # What the tree holds, counted whoever made it: an
                     # expander that counts nothing is still held to
                     # the limits here, after the fact.
