@@ -1839,13 +1839,10 @@ def _not_found_by_hardware(
     """
     if not getattr(target, "ports_keep_a_factory_name", False):
         return {}
-    import re
-
-    from ..migration._one_line import LINE_BREAKS
+    from ..migration._one_line import _A_RUN as breaks
     from ..migration.canonical.port_names import collect_port_names, split_unit
     from ..migration.port_mapping import name_key
 
-    breaks = re.compile("[" + re.escape(LINE_BREAKS) + "]+")
     renames = job.port_renames or {}
     gone = set(job.port_drops or ())
     stands = _one_platform(source, target)
