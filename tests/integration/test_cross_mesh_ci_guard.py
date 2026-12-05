@@ -665,12 +665,27 @@ def test_expectation_yaml_coverage_not_reduced(mesh_and_recon, baseline):
 # which it writes read-only (``tests/unit/migration/test_snmp_communities.py``).
 # No committed RouterOS input has either, and the synthetic kitchen sink's
 # two v3 users, each with a passphrase, arrive on all four.
+#
+# Raised for ``snmp.trap_hosts`` (and ``snmp``) when the IOS-XE NETCONF
+# codec began to read SNMP: cisco_iosxe__cisco_iosxe_cli (1 to 3),
+# cisco_iosxe__cisco_iosxr (0 to 1), cisco_iosxe__fortigate_cli (1 to 2),
+# cisco_iosxe__mikrotik_routeros (0 to 2) and cisco_iosxe__opnsense (0 to
+# 1).  Each of the five targets writes a host sent a community the device
+# does not state as a review line, not a host, and RouterOS and OPNsense
+# send every host one community; the loss is real and pinned by
+# ``tests/unit/migration/test_a_trap_host_keeps_its_community.py``.  The
+# one committed NETCONF input sends its host a community the device
+# states, so every cell preserves the field, and the YAML reasons say
+# so.  The same re-measure found three entries with slack, each by one,
+# and lowered them to what they observe: arista_eos__aruba_aoss (2 to 1),
+# arista_eos__cisco_iosxe_cli (2 to 1) and mikrotik_routeros__aruba_aoss
+# (2 to 1).
 # ---------------------------------------------------------------------------
 
 _UNEVIDENCED_BASELINE: dict[str, int] = {
-    "arista_eos__aruba_aoss": 2,
+    "arista_eos__aruba_aoss": 1,
     "arista_eos__cisco_iosxe": 3,
-    "arista_eos__cisco_iosxe_cli": 2,
+    "arista_eos__cisco_iosxe_cli": 1,
     "arista_eos__fortigate_cli": 2,
     "arista_eos__juniper_junos": 4,
     "arista_eos__mikrotik_routeros": 1,
@@ -685,9 +700,12 @@ _UNEVIDENCED_BASELINE: dict[str, int] = {
     "aruba_aoss__mikrotik_routeros": 4,
     "aruba_aoss__opnsense": 5,
     "cisco_iosxe__aruba_aoss": 1,
-    "cisco_iosxe__cisco_iosxe_cli": 1,
-    "cisco_iosxe__fortigate_cli": 1,
+    "cisco_iosxe__cisco_iosxe_cli": 3,
+    "cisco_iosxe__cisco_iosxr": 1,
+    "cisco_iosxe__fortigate_cli": 2,
     "cisco_iosxe__juniper_junos": 1,
+    "cisco_iosxe__mikrotik_routeros": 2,
+    "cisco_iosxe__opnsense": 1,
     "cisco_iosxe_cli__arista_eos": 1,
     "cisco_iosxe_cli__cisco_iosxe": 1,
     "cisco_iosxe_cli__cisco_nxos": 1,
@@ -711,7 +729,7 @@ _UNEVIDENCED_BASELINE: dict[str, int] = {
     "juniper_junos__mikrotik_routeros": 2,
     "juniper_junos__opnsense": 4,
     "mikrotik_routeros__arista_eos": 1,
-    "mikrotik_routeros__aruba_aoss": 2,
+    "mikrotik_routeros__aruba_aoss": 1,
     "mikrotik_routeros__cisco_iosxe": 1,
     "mikrotik_routeros__cisco_iosxe_cli": 2,
     "mikrotik_routeros__cisco_nxos": 1,
