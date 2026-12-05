@@ -271,7 +271,7 @@ class TestModelTranslationServedByEmbeddedServer:
         )
         assert job["port_renames"]["49"] == "1/A1"
         assert len(job["port_mapping_plan"]["pairings"]) == 52
-        assert "untagged 1/48,1/A1,1/A2,1/A3,1/A4" in job["rendered"]
+        assert "untagged 1/48,1/A1-1/A4" in job["rendered"]
 
         # The desktop window shows the same page as the browser: the
         # device pickers and the port-plan strip are in it, with the

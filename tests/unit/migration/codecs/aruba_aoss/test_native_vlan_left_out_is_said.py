@@ -309,8 +309,8 @@ class TestWhichNames:
         assert _stanza(out, 10) == [
             "   untagged 1/3", _taken_out("Trk1"), _taken_out("1/1"), _taken_out("1/2"), _taken_out("1/4"),
         ]
-        assert _stanza(out, 20) == ["   tagged 1/1,1/2,1/3,1/4,Trk1"]
-        assert _stanza(out, 1) == ["   no untagged 1/1,1/2,1/4,Trk1"]
+        assert _stanza(out, 20) == ["   tagged 1/1-1/4,Trk1"]
+        assert _stanza(out, 1) == ["   no untagged 1/1-1/2,1/4,Trk1"]
         # What the tree says of the two ports, the output's text says.
         assert in_a_trunk_line(out) == {"1/1", "1/2"}
 

@@ -384,8 +384,12 @@ def _given_back(read: list[str], written: list[str]) -> list[str]:
 def _format_port_list(ports: list[str]) -> str:
     """Render a flat port list back into AOS-S range syntax.
 
-    Contiguous numeric ports with the same AOS-S-native alpha prefix
-    collapse into ``prefix<lo>-prefix<hi>``.  Non-contiguous ports
+    Contiguous numeric ports with the same AOS-S-native prefix
+    collapse into ``prefix<lo>-prefix<hi>``: ``1-4``, ``A1-A4``, and
+    on a stack ``1/1-1/24`` and ``1/A1-1/A4``, the forms the parser
+    expands.  A stacked name whose port number has a leading zero is
+    written as it is: a range would write it without the zero, which
+    is another port.  Non-contiguous ports
     or ports whose prefix isn't a recognised AOS-S native shape are
     comma-joined verbatim — this guards foreign-vendor port names
     (Junos ``ae0``, ``xe-0/0/0``, Cisco ``GigabitEthernet1``) that
@@ -396,14 +400,14 @@ def _format_port_list(ports: list[str]) -> str:
     if not ports:
         return ""
     ports = [_as_the_device_writes(p) for p in ports]
-    # Group by alpha prefix preserving order.  Only ports that match
-    # the simple ``<alpha>*<digits>$`` shape are eligible for range
-    # collapse; anything else (containing ``-``, ``.``, ``/``-mid-
-    # name, etc.) bypasses the collapse logic and emits verbatim.
+    # Group by prefix preserving order.  Only ports that match the
+    # ``(<member>/)?<alpha>*<digits>$`` shape are eligible for range
+    # collapse; anything else (containing ``-``, ``.``, a second
+    # ``/``, etc.) bypasses the collapse logic and emits verbatim.
     groups: list[tuple[str, list[int]]] = []
     for p in ports:
-        m = re.match(r"^([A-Za-z]*)(\d+)$", p)
-        if not m:
+        m = re.match(r"^((?:\d+/)?[A-Za-z]*)(\d+)$", p)
+        if not m or ("/" in m.group(1) and m.group(2) != str(int(m.group(2)))):
             groups.append((p, []))  # non-numeric port — keep as-is
             continue
         prefix, num = m.group(1), int(m.group(2))

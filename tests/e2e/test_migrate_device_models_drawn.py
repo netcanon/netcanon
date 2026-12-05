@@ -322,7 +322,7 @@ class TestAcceptedDecisionsAreForOnePairing:
             re.compile(r"\bhas-drop\b")
         )
         assert not _dropped(page, "49")
-        expect(aoss_2930f.output).to_contain_text("untagged 1/48,1/A1,1/A2,1/A3,1/A4")
+        expect(aoss_2930f.output).to_contain_text("untagged 1/48,1/A1-1/A4")
 
     def test_they_are_sent_again_while_the_devices_are_the_same(
         self, aoss_2930f: MigratePage, page: Page,
@@ -3051,8 +3051,8 @@ class TestNothingPairedIsNotSaidToBePaired:
         _apply(page)
         expect(page.locator(_tid("migrate-rename-plan-title"))).to_have_text("Ports paired by position")
         expect(page.locator(_tid("migrate-rename-plan-paired"))).to_have_text("26 paired")
-        expect(mp.output).to_contain_text("untagged 1/1,1/2,")
-        expect(mp.output).to_contain_text("tagged 1/A1,1/A2")
+        expect(mp.output).to_contain_text("untagged 1/1-1/")
+        expect(mp.output).to_contain_text("tagged 1/A1-1/A")
         expect(page.locator(_tid("migrate-rename-status"))).to_have_text("Applied. Rendered output refreshed.")
 
     def test_a_target_whose_names_the_output_has_is_a_hint_as_it_was(

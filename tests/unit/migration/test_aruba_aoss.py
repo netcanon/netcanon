@@ -172,6 +172,20 @@ class TestPortListFormatting:
     def test_single_port(self):
         assert _format_port_list(["25"]) == "25"
 
+    def test_stacked_names_collapse_into_ranges(self):
+        """A stack's names are written as the ranges the parser expands,
+        member by member."""
+        ports = [f"1/{n}" for n in range(1, 25)] + [f"2/{n}" for n in range(1, 25)]
+        ports += ["1/A1", "1/A2", "1/A4"]
+        text = _format_port_list(ports)
+        assert text == "1/1-1/24,2/1-2/24,1/A1-1/A2,1/A4"
+        assert _parse_port_list(text) == ports
+
+    def test_a_stacked_name_with_a_leading_zero_is_written_as_it_is(self):
+        """``1/01`` in a range would be ``1/1``, another port."""
+        assert _format_port_list(["1/01", "1/02", "1/3"]) == "1/01,1/02,1/3"
+        assert _parse_port_list("1/01,1/02,1/3") == ["1/01", "1/02", "1/3"]
+
 
 # ---------------------------------------------------------------------------
 # Parse

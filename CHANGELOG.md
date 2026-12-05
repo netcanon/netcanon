@@ -190,6 +190,12 @@ timestamp if your timezone matters for an audit.
   (`TestNoNetwork`), which reads each output back with the Junos
   parser.
 
+- **A list of stacked AOS-S port names is written as ranges.**  An
+  AOS-S output wrote a list of a stack's ports one name at a time
+  (`1/1,1/2,...,1/48`); it writes the ranges the parser reads
+  (`1/1-1/48`, `1/A1-1/A4`), as it did for a switch that is not
+  stacked.  The ports are the same; a name with a leading zero in its
+  number is still written as it is.
 - **An AOS-S config with the same white space in front of every line is
   the config.**  The top of an AOS-S config is read from column 0, so
   a paste that put white space in front of every line (a mail's quote,
@@ -11193,7 +11199,8 @@ timestamp if your timezone matters for an audit.
 - **Not modelled:** modular chassis, breakout lanes, ports a stack uses
   as its links, and the stack's own configuration.  A rendered AOS-S port
   list of stacked names is correct but not range-compressed
-  (`1/1,1/2,...` rather than `1/1-1/48`).
+  (`1/1,1/2,...` rather than `1/1-1/48`).  (Mended after 0.8.1: see
+  `[Unreleased]`, Fixed.)
 - Thirty profiles are not yet graded, and say so.
 - The evidence grade covers port names and counts only.  Capacity figures
   are sourced separately: the four Arista profiles' `lags.max` is not a

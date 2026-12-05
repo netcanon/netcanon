@@ -741,7 +741,7 @@ class TestStandalone2930FOntoStacked2930M:
 
     def test_every_reference_moved(self, job) -> None:
         assert "interface 1/1" in job.rendered
-        assert "untagged 1/48,1/A1,1/A2,1/A3,1/A4" in job.rendered
+        assert "untagged 1/48,1/A1-1/A4" in job.rendered
         lines = [ln.strip() for ln in job.rendered.splitlines()]
         assert "interface 1" not in lines
         assert not [ln for ln in lines if ln.startswith(("untagged 48", "tagged 35"))]
@@ -1613,7 +1613,7 @@ class TestTheListCheckCanFail:
         ]
 
     def test_a_port_missing_from_one_list(self, job) -> None:
-        spoiled = job.rendered.replace("2/5,", "", 1)
+        spoiled = job.rendered.replace("untagged 2/5-2/30", "untagged 2/6-2/30", 1)
         assert spoiled != job.rendered
         (wrong,) = _lists_not_where_the_job_says(
             _VSF_FABRIC, job.model_copy(update={"rendered": spoiled}),

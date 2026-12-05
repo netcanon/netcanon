@@ -653,7 +653,7 @@ class TestStandalone2930FOntoStacked2930M:
         expect(page.locator(_tid("migrate-rename-auto-49"))).to_have_text("1/A1")
         expect(page.locator(_tid("migrate-rename-why-49"))).to_have_text("uplink 1")
         expect(page.locator(_tid("migrate-rename-why-1"))).to_have_text("access 1")
-        expect(aoss_2930f.output).to_contain_text("untagged 1/48,1/A1,1/A2,1/A3,1/A4")
+        expect(aoss_2930f.output).to_contain_text("untagged 1/48,1/A1-1/A4")
         _held_for_the_account_alone(aoss_2930f)
         # The per-kind count banner gives way to the plan, which names
         # the ports instead of counting them by the shape of a name.
