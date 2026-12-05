@@ -138,6 +138,25 @@ timestamp if your timezone matters for an audit.
   in `tools/run_full_mesh.py`), and still counts what a member states
   beyond its bundle.
 
+- **A Junos config typed with a block on one line is read.**  No
+  device prints `system { host-name r1; }`, but `load merge terminal`
+  takes it, and a config pasted from a note often opens with one.
+  The parser judged the form by its first line that opens a block,
+  and asked only whether that line ENDED in `{`: a text whose first
+  block was on one line was read as set-form, every line of it a row,
+  and the job said that no source construct was recognized; detection
+  offered no codec for it.  The same block after a block that ends its
+  line was read whole.  A line whose first brace is `{` now opens the
+  first block wherever the brace stands on it (a line whose first
+  brace closes opens none), and the probe counts `system { host-name
+  X;` on one line as the two signs it counts on two lines.  Each such
+  text is held, in
+  `tests/unit/migration/codecs/juniper_junos/test_two_forms_one_tree.py`,
+  to its set form typed by hand: a block on one line first, a
+  `version` statement and then a block on each line, a block opened on
+  the line of its first statement, a whole config on one line, and a
+  deactivated block on one line under a comment.
+
 - **A VRRP group tracks an interface, never a number or an address.**
   An IOS-XE VRRP group tracks an OBJECT (`vrrp 12 track 100`), which a
   global `track 100 interface <name> line-protocol` line defines

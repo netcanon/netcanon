@@ -2184,12 +2184,16 @@ def _looks_like_blockform(raw: str) -> bool:
     Read a line at a time from the top, comments left out as the
     tokeniser leaves them out, until a line decides:
 
-      * a line whose last token is ``{`` opens the first block: yes
+      * a line whose first brace is ``{`` opens the first block: yes
         -- unless the brace is all there is of it (JSON), or the text
-        has no ``;`` anywhere;
-      * a line that ends in ``;`` is a statement of the top level,
-        which a device prints ahead of the first block (``version
-        21.4R3.15;``): stepped over;
+        has no ``;`` anywhere.  The brace need not end the line: no
+        device prints a block on one line, but ``load merge
+        terminal`` takes one (``system { host-name r1; }``), and a
+        text that opened with one was read as set-form, every line of
+        it a row and the job "no source constructs were recognized";
+      * a line that ends in ``;`` and opens no block is a statement
+        of the top level, which a device prints ahead of the first
+        block (``version 21.4R3.15;``): stepped over;
       * a line that begins with a set-form verb is set-form, whatever
         it ends in (``set interfaces ge-0/0/1 description b{``); so is
         any other line (a Cisco ``version 17.12`` has no ``;``);
@@ -2198,7 +2202,9 @@ def _looks_like_blockform(raw: str) -> bool:
     """
     if "{" not in raw or ";" not in raw:
         return False
-    first = last = ""
+    # The first token of the line, its last, and the first brace after
+    # its first token.
+    first = last = brace = ""
     try:
         for token in ticked(_blockform_tokens(raw, line_ends=True)):
             if token != _LINE_END:
@@ -2206,17 +2212,19 @@ def _looks_like_blockform(raw: str) -> bool:
                     if token in _SETFORM_WORDS or token[0] in '{}"':
                         return False
                     first = token
+                elif not brace and token in ("{", "}"):
+                    brace = token
                 last = token
             elif first:
-                if last == "{":
+                if brace == "{":
                     return True
-                if last != ";":
+                if last != ";" or brace:
                     return False
                 first = last = ""
     except ParseError:
         # A quote or a comment that never closes, ahead of any block.
         return False
-    return bool(first) and last == "{"
+    return brace == "{"
 
 
 def _tokenise_blockform(raw: str) -> list[str]:

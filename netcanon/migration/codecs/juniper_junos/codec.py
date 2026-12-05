@@ -668,7 +668,9 @@ class JunosCodec(CodecBase):
             asks of the hierarchical form), or two of ``version X;``,
             ``system {`` and ``host-name X;``.  One of the two has
             to end in ``;`` — VyOS writes ``system {`` as well, and
-            ends no statement with one.
+            ends no statement with one.  The last two on one line
+            (``system { host-name r1; }``, which no device prints and
+            ``load merge terminal`` takes) are both.
 
         The lines of a terminal session are dropped first, as the
         parser drops them: a ``{master:0}`` line above the prompt is
@@ -750,6 +752,9 @@ class JunosCodec(CodecBase):
         if re.search(r"^[ \t]+host-name [^\s;]+;[ \t\r]*$", raw_prefix, re.MULTILINE):
             ended += 1
         opened = bool(re.search(r"^system \{[ \t\r]*$", raw_prefix, re.MULTILINE))
+        # The two on one line, as an operator types them.
+        if re.search(r"^system[ \t]*\{[ \t]*host-name[ \t]+[^\s;{}]+;", raw_prefix, re.MULTILINE):
+            ended, opened = ended + 1, True
         if ended and ended + opened >= 2:
             return (86, "Junos hierarchical (block-form) statements")
         return None

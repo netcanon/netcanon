@@ -41,6 +41,7 @@ from netcanon.migration.codecs.juniper_junos.parse import (
     _looks_like_blockform,
 )
 from netcanon.migration.codecs.registry import get_codec
+from netcanon.services.migration_detect import detect_codec
 
 pytestmark = pytest.mark.unit
 
@@ -1671,6 +1672,110 @@ set interfaces xe-0/0/2 mtu 9000
     ],
 )
 
+# ---------------------------------------------------------------------------
+# What an operator types.  No device prints a block on one line, but
+# ``load merge terminal`` takes one, and a config pasted from a note
+# often opens with one.  Up to 0.8.1 a text whose first block was on
+# one line was read as set-form: every line a row, and the job said
+# that no source construct was recognized.  The same block after a
+# block that ends its line was read whole, so each text here opens
+# with one.
+# ---------------------------------------------------------------------------
+
+_BEFORE_TYPED = set(PAIRS)
+
+_pair(
+    "a block on one line first",
+    r"""
+system { host-name r21; }
+interfaces {
+    ge-0/0/1 {
+        unit 0 {
+            family inet {
+                address 10.21.0.1/24;
+            }
+        }
+    }
+}
+""",
+    r"""
+set system host-name r21
+set interfaces ge-0/0/1 unit 0 family inet address 10.21.0.1/24
+""",
+    hostname="r21", interfaces={"ge-0/0/1": ["10.21.0.1/24"]},
+)
+
+_pair(
+    "a statement of the top level, then a block on each line",
+    r"""
+version 21.4R3.15;
+system { host-name r22; name-server { 192.0.2.53; } }
+routing-options { static { route 0.0.0.0/0 next-hop 10.22.0.254; } }
+interfaces { ge-0/0/1 { unit 0 { family inet { address 10.22.0.1/24; } } } }
+""",
+    r"""
+set version 21.4R3.15
+set system host-name r22
+set system name-server 192.0.2.53
+set routing-options static route 0.0.0.0/0 next-hop 10.22.0.254
+set interfaces ge-0/0/1 unit 0 family inet address 10.22.0.1/24
+""",
+    hostname="r22", version="21.4R3.15", dns=["192.0.2.53"],
+    routes=[("0.0.0.0/0", "10.22.0.254")], interfaces={"ge-0/0/1": ["10.22.0.1/24"]},
+)
+
+_pair(
+    "a block opened on the line of its first statement",
+    r"""
+system { host-name r23;
+    name-server { 192.0.2.53; }
+}
+interfaces { ge-0/0/1 {
+    description "uplink { 1 }";
+    unit 0 { family inet { address 10.23.0.1/24; } } }
+}
+""",
+    r"""
+set system host-name r23
+set system name-server 192.0.2.53
+set interfaces ge-0/0/1 description "uplink { 1 }"
+set interfaces ge-0/0/1 unit 0 family inet address 10.23.0.1/24
+""",
+    hostname="r23", dns=["192.0.2.53"], interfaces={"ge-0/0/1": ["10.23.0.1/24"]},
+    descriptions={"ge-0/0/1": "uplink { 1 }"},
+)
+
+_pair(
+    "the whole config on one line",
+    "system { host-name r24; } interfaces { ge-0/0/1 { unit 0 { family inet { address 10.24.0.1/24; } } } }\n",
+    r"""
+set system host-name r24
+set interfaces ge-0/0/1 unit 0 family inet address 10.24.0.1/24
+""",
+    hostname="r24", interfaces={"ge-0/0/1": ["10.24.0.1/24"]},
+)
+
+_pair(
+    "a block on one line, under a comment, that is deactivated",
+    r"""
+/* pasted from the change ticket */
+inactive: snmp { location lab-21; community fakeCommunity { authorization read-only; } }
+system { host-name r25; }
+interfaces { ge-0/0/1 { unit 0 { family inet { address 10.25.1.1/24; } } } }
+""",
+    r"""
+set snmp location lab-21
+set snmp community fakeCommunity authorization read-only
+deactivate snmp
+set system host-name r25
+set interfaces ge-0/0/1 unit 0 family inet address 10.25.1.1/24
+""",
+    hostname="r25", interfaces={"ge-0/0/1": ["10.25.1.1/24"]}, absent=["inactive:"],
+    rows=["inactive: snmp" + _INACTIVE],
+)
+
+#: The texts an operator types, each with a block on one line first.
+TYPED = sorted(set(PAIRS) - _BEFORE_TYPED)
 NAMES = sorted(PAIRS)
 
 
@@ -1705,6 +1810,16 @@ def test_each_form_is_taken_for_what_it_is(name: str) -> None:
     printed, as_set, _holds = PAIRS[name]
     assert _looks_like_blockform(printed)
     assert not _looks_like_blockform(as_set)
+
+
+def test_detection_offers_the_junos_codec_for_what_is_typed() -> None:
+    """Each typed text holds ``system { host-name ...;`` on one line,
+    the two signs the probe counts on two lines.  Detection offered no
+    codec for any of them."""
+    assert len(TYPED) == 5
+    for name in TYPED:
+        found = detect_codec(PAIRS[name][0])
+        assert [candidate.codec for candidate in found][:1] == ["juniper_junos"], (name, found)
 
 
 @pytest.mark.parametrize("name", NAMES)

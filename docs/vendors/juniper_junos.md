@@ -948,7 +948,14 @@ EVPN-Type-5 and MPLS L3VPN snapshots).
   - a capture as it leaves a terminal: the `{master:0}` line, the
     prompt with or without the command, `[edit]`, a pager's
     `---(more)---`, a Markdown fence, a byte-order mark, carriage
-    returns.
+    returns;
+  - a block written on one line (`system { host-name r1; }`), which
+    no device prints and `load merge terminal` takes.  Up to 0.8.1 a
+    text that OPENED with one was read as set-form, every line of it
+    a row, and detection offered no codec for it.  Detection offers
+    the Junos codec for such a text where `system { host-name X;`
+    is on one line, as it does for `system {` and `host-name X;` on
+    two.
 
   A comment begins only where a word could (`/* */`) or a
   statement could (`#`): `member ge-0/*/*;` and a group's `<*/*>`

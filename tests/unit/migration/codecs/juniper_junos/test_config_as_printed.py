@@ -160,6 +160,13 @@ def test_the_version_is_read_from_a_printed_form() -> None:
         # Cisco: a version line with no ``;``, a banner with a brace.
         "version 17.12\nhostname sw1\nbanner motd {\n hello;\n}\n",
         '{\n  "system": {"host-name": "r1"};\n}\n',
+        # A line whose first brace closes: no block is opened by it,
+        # wherever a ``{`` stands after it.
+        "version 21.4R3.15;\nfoo } bar {\n    host-name r1;\n}\n",
+        # A set-form line holding a whole block of braces.
+        "set interfaces ge-0/0/1 description { a; }\nset system host-name r1\n",
+        # A block on one line and no ``;`` anywhere: VyOS again.
+        "system { host-name r1 }\n",
     ],
 )
 def test_what_is_not_the_hierarchical_form_is_not_taken_for_it(text: str) -> None:
@@ -641,6 +648,10 @@ def test_last_commit_over_set_form_counts() -> None:
         "system {\n",
         # ``system {`` and no statement that ends in ``;``.
         "system {\n    host-name r1\n}\n",
+        # The same on one line, and a block on one line that names no
+        # host.
+        "system { host-name r1 }\n",
+        "system { services { ssh; } }\n",
     ],
 )
 def test_one_sign_is_not_enough(text: str) -> None:
@@ -653,6 +664,10 @@ def test_one_sign_is_not_enough(text: str) -> None:
         "version 21.4R3.15;\nsystem {\n    services {\n        ssh;\n    }\n}\n",
         'version "8.2I0 [builder]";\nsystem {\n    services {\n        ssh;\n    }\n}\n',
         "groups {\n    re0 {\n        system {\n            host-name r1;\n        }\n    }\n}\nversion 21.4R3.15;\n",
+        # ``system {`` and ``host-name X;`` on one line, as an operator
+        # types them: the same two signs.
+        "system { host-name r1; }\ninterfaces { ge-0/0/1 { description x; } }\n",
+        "system {host-name r1;\n    services { ssh; }\n}\n",
     ],
 )
 def test_two_signs_are(text: str) -> None:
