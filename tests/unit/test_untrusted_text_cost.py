@@ -42,7 +42,8 @@ of patterns.  It is a SEARCH, in two halves, and a list beside them:
 The last shape is the one the two halves do not build: nothing about
 one line of it is slow.  The search for it is a tool,
 ``tools/stanza_cost_search.py``, which writes every line and block of
-every capture many times over and takes minutes; what it found is
+every capture many times over, and two kinds of top-level line many
+times over together, and takes minutes; what it found is
 pinned here, a text for each handler that was fixed
 (``TestParseFitsTheNumberOfItsStanzas``).  That part IS a list, and
 says so: run the tool when a parser's handler changes.
@@ -63,8 +64,9 @@ for a list that one function both looks through and adds to.
 A search is not a proof.  What is not reached: a pattern put together
 inside a function from parts that are not literals and not kept, on a
 path the capture and its runs do not drive; a handler no capture has a
-line for; work that needs two kinds of stanza to grow together; code
-that is slow on a shape nobody thought to build.  The calls the first
+line for; work that needs two kinds of stanza to grow together where
+they are not two top-level lines whose first words agree and then part;
+code that is slow on a shape nobody thought to build.  The calls the first
 half cannot read -- a pattern that is not a literal, flags that are
 not written out -- are listed by name, so a new one is at least
 looked at.

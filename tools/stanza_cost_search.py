@@ -23,7 +23,24 @@ unit written N times in place:
 * ``C`` -- with a counter in the first line and in every line under
   it that holds a number.
 
-It parses the result at N = ``--small`` and at four times that.  A
+And it grows two KINDS of line together, since a handler that looks,
+for each line of one kind, through what the lines of another made
+costs the product of the two, and either kind written many times
+alone is quick.  The top-level lines of a capture are read as paths
+of their first words, numbers taken out (``snmp-server view V``,
+``set snmp v0 usm``), and a RouterOS section (``/ip pool``) begins the
+path of each line under it.  Two kinds whose paths agree and then part
+(``snmp-server view`` and ``snmp-server user``; ``ip pool`` and ``ip
+dhcp-server network``) are a pair: the first unit of each is written N
+times in place --
+
+* ``B+B`` -- each with a counter;
+* ``A+B`` and ``B+A`` -- one identically, the other with a counter
+  (a view's line that every user's group reads, written again).
+
+It parses the result at N = ``--small`` (``--pair-small`` for a pair:
+the product of two kinds overtakes the cost of reading each line only
+when each kind has hundreds of lines) and at four times that.  A
 unit whose time grows by more than ``--steep`` and passes ``--floor``
 seconds is read again (the quicker of two readings); if it still
 does, it is read at sixteen times ``--small``, and reported if the
@@ -32,14 +49,19 @@ by a longer one: the unit is reported on the two.)
 
 What this is not
 ----------------
-A proof.  It reaches the stanzas the captures hold, in the three
-variants above, at the sizes given.  A handler no capture has a line
-for is not reached; nor is a cost that needs two KINDS of stanza to
-grow together (a lookup among networks for every pool), nor one whose
-constant is too small to pass the floor at these sizes.  The fixed
-cases found with it are pinned in
-``tests/unit/test_untrusted_text_cost.py``; run this when a parser's
-handler changes, or a codec is added.
+A proof.  It reaches the stanzas the captures hold, in the variants
+above, at the sizes given.  A handler no capture has a line for is
+not reached; nor is a cost that needs two kinds of line to grow
+together where the two are not top-level lines whose paths agree and
+then part -- two kinds inside one block (a VRF and a VLAN under
+``router bgp``; every statement of a config written in braces, as the
+committed VyOS inputs are, so none of them gives a pair), two kinds
+that share no first word, or a kind past the first twelve after one
+path (NX-OS ``logging level`` has ninety: those are counted and said,
+not paired) -- nor one whose constant is too small to pass the floor
+at these sizes.  The fixed cases found
+with it are pinned in ``tests/unit/test_untrusted_text_cost.py``; run
+this when a parser's handler changes, or a codec is added.
 
 It also does not look at what a config expands TO.  A port or VLAN
 range (``1-4094``) is a few bytes that parse to thousands of entries;
@@ -51,10 +73,12 @@ Operator usage
 
     python tools/stanza_cost_search.py
     python tools/stanza_cost_search.py --codec arista_eos --small 800
+    python tools/stanza_cost_search.py --codec cisco_iosxe_cli --kinds two
 
 Prints one line per codec and one per flagged unit; exits 1 if any
 unit was flagged.  It takes minutes: it parses every unit of every
-capture several times.
+capture, and every pair of kinds, several times.  ``--kinds one``
+grows one unit at a time only, ``--kinds two`` pairs only.
 """
 
 from __future__ import annotations
@@ -79,6 +103,19 @@ _LAST_NUMBER = re.compile(r"\d+(?!.*\d)")
 _LAST_WORD = re.compile(r"([\w.\-]+)([^\w]*)$")
 #: A block longer than this is a section of a config, not a stanza.
 _LONGEST_BLOCK = 60
+#: How many of a line's first words are its path (:func:`kinds`):
+#: enough for ``set service snmp v0 user`` beside ``... group``.
+_KIND_WORDS = 5
+#: How many kinds after one path are paired with one another, in the
+#: order the capture first has them.  The rest are counted and said:
+#: the pairs are the square of the kinds, and NX-OS ``logging level``
+#: alone has ninety.
+_MOST_BRANCHES = 12
+#: How two kinds are written together: each with a counter, and one
+#: identically beside the other with a counter.
+_TOGETHER = ("BB", "AB", "BA")
+#: A RouterOS section: ``/`` and then a word.
+_SECTION = re.compile(r"/[A-Za-z]")
 
 
 @dataclass(frozen=True)
@@ -90,13 +127,16 @@ class Finding:
     variant: str
     unit: str
     seconds: tuple[float, float, float | None]
+    #: The first line of the second unit, for two kinds grown together.
+    with_line: int = 0
 
     def __str__(self) -> str:
         low, high, top = self.seconds
         third = "" if top is None else f", {top:.2f}s"
+        beside = f" with line {self.with_line}" if self.with_line else ""
         return (
-            f"{self.codec} | {self.capture} line {self.first_line} (+{self.lines - 1}) | {self.variant} | "
-            f"{self.unit[:70]} | {low:.3f}s, {high:.3f}s{third}"
+            f"{self.codec} | {self.capture} line {self.first_line} (+{self.lines - 1}){beside} | "
+            f"{self.variant} | {self.unit[:110 if beside else 70]} | {low:.3f}s, {high:.3f}s{third}"
         )
 
 
@@ -174,25 +214,101 @@ def _numbered(line: str, number: int, cycle: int | None = None) -> str:
     return line
 
 
+def _written(unit: list[str], count: int, variant: str) -> list[str]:
+    """The lines *unit* written *count* times, as *variant* says."""
+    if variant == "A":
+        return unit * count
+    body = []
+    closes_in_xml = len(unit) > 1 and unit[-1].strip().startswith("</")
+    for number in range(1, count + 1):
+        body.append(_numbered(unit[0], number))
+        for position, line in enumerate(unit[1:], start=1):
+            if closes_in_xml and position == len(unit) - 1:
+                body.append(_numbered(line, number))
+            elif variant == "C" and re.search(r"\d", line):
+                body.append(_numbered(line, number, 250))
+            else:
+                body.append(line)
+    return body
+
+
 def written_again(lines: list[str], span: tuple[int, int], count: int, variant: str) -> str:
     """The text with the unit at *span* written *count* times in place."""
     first, end = span
-    unit = lines[first:end]
-    if variant == "A":
-        body = unit * count
-    else:
-        body = []
-        closes_in_xml = len(unit) > 1 and unit[-1].strip().startswith("</")
-        for number in range(1, count + 1):
-            body.append(_numbered(unit[0], number))
-            for position, line in enumerate(unit[1:], start=1):
-                if closes_in_xml and position == len(unit) - 1:
-                    body.append(_numbered(line, number))
-                elif variant == "C" and re.search(r"\d", line):
-                    body.append(_numbered(line, number, 250))
-                else:
-                    body.append(line)
-    return "\n".join([*lines[:first], *body, *lines[end:]])
+    return "\n".join([*lines[:first], *_written(lines[first:end], count, variant), *lines[end:]])
+
+
+def kinds(text: str) -> tuple[list[str], dict[tuple[str, ...], dict[str, tuple[int, int]]]]:
+    """The lines of *text*, and its top-level lines as a tree of words.
+
+    Each top-level line that begins with a letter is a path of its first
+    ``_KIND_WORDS`` words, their numbers taken out (``snmp-server view
+    V``, ``interface Ethernet0/0``, ``set snmp v0 usm``).  A line that
+    begins with ``/`` and a word (a RouterOS section) is no path of its
+    own: its words begin the path of each line after it (``ip pool``).
+
+    Returns:
+        The lines, and each path of one word or more to the words that
+        follow it, in the order the capture first has them, each to the
+        span of the first unit that goes that way: the line, or the
+        block it opens where that is a unit (:func:`units`).
+    """
+    lines, spans = units(text)
+    blocks = {first: (first, end) for first, end in spans if end - first > 1}
+    section: list[str] = []
+    tree: dict[tuple[str, ...], dict[str, tuple[int, int]]] = {}
+    for index, line in enumerate(lines):
+        if not line.strip() or _indent(line):
+            continue
+        said = line.split()
+        if _SECTION.match(said[0]):
+            section = [re.sub(r"\d+", "0", word.lstrip("/")) for word in said if "=" not in word]
+            continue
+        if not said[0][:1].isalpha():
+            continue  # a comment, a line that closes a block, a banner's text
+        path = [*section, *(re.sub(r"\d+", "0", word) for word in said)][:_KIND_WORDS]
+        span = blocks.get(index, (index, index + 1))
+        for depth in range(1, len(path)):
+            tree.setdefault(tuple(path[:depth]), {}).setdefault(path[depth], span)
+    return lines, tree
+
+
+def pairs_of_kinds(
+    text: str,
+) -> tuple[list[str], list[tuple[tuple[str, ...], tuple[int, int], tuple[int, int]]], list[tuple[str, ...]]]:
+    """The lines of *text*; each pair of kinds of its top-level lines
+    whose paths agree and then part (:func:`kinds`); and the kinds not
+    paired, past the first ``_MOST_BRANCHES`` after one path.
+
+    Each pair is a key -- the path they agree on and the two words they
+    part at -- and the spans of the first unit of each, in the order
+    the capture has them.
+    """
+    lines, tree = kinds(text)
+    pairs = []
+    unpaired = []
+    for path, after in tree.items():
+        words = list(after)[:_MOST_BRANCHES]
+        unpaired += [(*path, word) for word in list(after)[_MOST_BRANCHES:]]
+        for position, one in enumerate(words):
+            for other in words[position + 1:]:
+                first, second = sorted((after[one], after[other]))
+                if first[1] <= second[0]:
+                    pairs.append(((*path, one, other), first, second))
+    return lines, pairs, unpaired
+
+
+def written_together(
+    lines: list[str], first: tuple[int, int], second: tuple[int, int], count: int, variants: str,
+) -> str:
+    """The text with the unit at *first* written *count* times in place,
+    as the first letter of *variants* says, and the unit at *second* --
+    a span after it -- as the second letter says."""
+    (a, b), (c, d) = first, second
+    return "\n".join([
+        *lines[:a], *_written(lines[a:b], count, variants[0]),
+        *lines[b:c], *_written(lines[c:d], count, variants[1]), *lines[d:],
+    ])
 
 
 def _seconds(read: Callable[[str], object], text: str) -> float:
@@ -202,6 +318,33 @@ def _seconds(read: Callable[[str], object], text: str) -> float:
     except Exception:  # a codec may refuse the text; how long it took is the point
         pass
     return time.perf_counter() - started
+
+
+def _judged(
+    read: Callable[[str], object], make: Callable[[int], str], small: int,
+    floor: float, steep: float, longest: float,
+) -> tuple[float, float, float | None] | None:
+    """The readings of ``make(small)``, ``make(4 * small)`` and, unless
+    the second took *longest* seconds or more, ``make(16 * small)``,
+    where the time grows faster than the count; ``None`` where not."""
+    low_text = make(small)
+    high_text = make(4 * small)
+    low, high = _seconds(read, low_text), _seconds(read, high_text)
+    if not (high > floor and high > steep * low):
+        return None
+    # One slow reading is the machine; read both again.
+    low, high = min(low, _seconds(read, low_text)), min(high, _seconds(read, high_text))
+    if not (high > floor and high > steep * low):
+        return None
+    # And the growth has to go on.  Small texts are noisy: a step that
+    # looked steep and then levels off is not work that grows with the
+    # square of the count.
+    top = None
+    if high < longest:
+        top = _seconds(read, make(16 * small))
+        if top <= steep * high:
+            return None
+    return low, high, top
 
 
 def search(
@@ -236,37 +379,89 @@ def search(
                 continue
             seen.add(shape)
             for variant in ("A", "B", "C") if span[1] - span[0] > 1 else ("A", "B"):
-                low_text = written_again(lines, span, small, variant)
-                high_text = written_again(lines, span, 4 * small, variant)
-                low, high = _seconds(read, low_text), _seconds(read, high_text)
-                if not (high > floor and high > steep * low):
+                seconds = _judged(
+                    read, lambda count, lines=lines, span=span, variant=variant: written_again(
+                        lines, span, count, variant,
+                    ),
+                    small, floor, steep, longest,
+                )
+                if seconds is None:
                     continue
-                # One slow reading is the machine; read both again.
-                low, high = min(low, _seconds(read, low_text)), min(high, _seconds(read, high_text))
-                if not (high > floor and high > steep * low):
-                    continue
-                # And the growth has to go on.  Small texts are noisy: a
-                # step that looked steep and then levels off is not
-                # work that grows with the square of the count.
-                top = None
-                if high < longest:
-                    top = _seconds(read, written_again(lines, span, 16 * small, variant))
-                    if top <= steep * high:
-                        continue
                 yield Finding(
                     codec=codec, capture=Path(name).name, first_line=span[0] + 1, lines=span[1] - span[0],
                     variant=variant, unit=" / ".join(line.strip() for line in lines[span[0]:span[1]]),
-                    seconds=(low, high, top),
+                    seconds=seconds,
                 )
 
 
-def _one_codec(job: tuple[str, int, float, float]) -> tuple[str, int, list[Finding]]:
-    name, small, floor, steep = job
+def search_pairs(
+    read: Callable[[str], object],
+    texts: list[tuple[str, str]],
+    *,
+    codec: str = "",
+    small: int = 1000,
+    floor: float = 0.08,
+    steep: float = 6.5,
+    longest: float = 6.0,
+    tally: dict[str, int] | None = None,
+) -> Iterator[Finding]:
+    """Every pair of kinds of line of *texts* whose reading, written
+    together, grows faster than their count (:func:`pairs_of_kinds`).
+
+    Args are those of :func:`search`, and:
+        tally: Where to count the pairs grown (``pairs``) and the kinds
+            not paired (``unpaired``), when given.
+    """
+    seen: set[tuple[str, ...]] = set()
+    left: set[tuple[str, ...]] = set()
+    counts = tally if tally is not None else {}
+    for name, text in texts:
+        lines, pairs, unpaired = pairs_of_kinds(text)
+        left.update(unpaired)
+        counts["unpaired"] = len(left)
+        for key, first, second in pairs:
+            if key in seen:
+                continue
+            seen.add(key)
+            counts["pairs"] = counts.get("pairs", 0) + 1
+            for variants in _TOGETHER:
+                seconds = _judged(
+                    read,
+                    lambda count, lines=lines, first=first, second=second, variants=variants: written_together(
+                        lines, first, second, count, variants,
+                    ),
+                    small, floor, steep, longest,
+                )
+                if seconds is None:
+                    continue
+                yield Finding(
+                    codec=codec, capture=Path(name).name, first_line=first[0] + 1, lines=first[1] - first[0],
+                    variant="+".join(variants),
+                    unit=" + ".join(
+                        " / ".join(line.strip() for line in lines[span[0]:span[1]]) for span in (first, second)
+                    ),
+                    seconds=seconds, with_line=second[0] + 1,
+                )
+
+
+def _one_codec(job: tuple[str, int, int, float, float, str]) -> tuple[str, int, list[Finding], str]:
+    name, small, pair_small, floor, steep, which = job
     from netcanon.migration.codecs.registry import get_codec
 
+    read = get_codec(name).parse
     texts = captures().get(name, [])
-    found = list(search(get_codec(name).parse, texts, codec=name, small=small, floor=floor, steep=steep))
-    return name, len(texts), found
+    found: list[Finding] = []
+    said = ""
+    if which in ("one", "both"):
+        found += search(read, texts, codec=name, small=small, floor=floor, steep=steep)
+    if which in ("two", "both"):
+        tally: dict[str, int] = {}
+        found += search_pairs(read, texts, codec=name, small=pair_small, floor=floor, steep=steep, tally=tally)
+        said = (
+            f"; {tally.get('pairs', 0)} pair(s) of kinds grown together, "
+            f"{tally.get('unpaired', 0)} kind(s) past the first {_MOST_BRANCHES} after a path not paired"
+        )
+    return name, len(texts), found, said
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -275,17 +470,24 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0].strip())
     parser.add_argument("--codec", action="append", help="a codec to search (default: every public codec)")
     parser.add_argument("--small", type=int, default=500, help="the smaller count (default 500)")
+    parser.add_argument(
+        "--pair-small", type=int, default=1000, help="the smaller count for two kinds together (default 1000)",
+    )
     parser.add_argument("--floor", type=float, default=0.08, help="seconds a reading must take to be judged")
     parser.add_argument("--steep", type=float, default=6.5, help="growth for four times the count that is too much")
+    parser.add_argument(
+        "--kinds", choices=("one", "two", "both"), default="both",
+        help="grow one unit at a time, two kinds of line together, or both (default)",
+    )
     parser.add_argument("--workers", type=int, default=4)
     args = parser.parse_args(argv)
 
     names = args.codec or list_public_codecs()
-    jobs = [(name, args.small, args.floor, args.steep) for name in names]
+    jobs = [(name, args.small, args.pair_small, args.floor, args.steep, args.kinds) for name in names]
     flagged: list[Finding] = []
     with multiprocessing.Pool(min(args.workers, len(jobs))) as pool:
-        for name, count, found in pool.imap_unordered(_one_codec, jobs):
-            print(f"{name}: {count} capture(s), {len(found)} unit(s) flagged", flush=True)
+        for name, count, found, said in pool.imap_unordered(_one_codec, jobs):
+            print(f"{name}: {count} capture(s), {len(found)} unit(s) flagged{said}", flush=True)
             flagged += found
     for finding in flagged:
         print(finding)

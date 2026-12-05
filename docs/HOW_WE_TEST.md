@@ -408,8 +408,9 @@ into it: of empty lines, of lines that go on, of white space inside
 each of its own lines.  One shape none of those texts has is a config
 with MANY stanzas, read by a handler that looks through everything the
 earlier lines made: that search is `tools/stanza_cost_search.py`, which
-writes every line and block of every capture many times over, takes
-minutes and is run by hand; each handler it found is pinned in the
+writes every line and block of every capture many times over, and two
+kinds of line many times over together (a view and the users of a group
+that reads it), takes minutes and is run by hand; each handler it found is pinned in the
 test module with a text of its own.  So is each record that was given
 many lines (the addresses of one interface, looked through before each
 was added) and each piece of work after the parse that was found doing

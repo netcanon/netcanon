@@ -101,7 +101,8 @@ looks slow is read again; and a step that still looks steep has to be
 steep at another size too before anything is called slow.  So a
 failure there is something to look at before it is retried.  The longer
 search for the same thing — every line and block of every capture
-written many times over — is not a test: `python
+written many times over, and two kinds of line written many times
+over together — is not a test: `python
 tools/stanza_cost_search.py` takes minutes and is run by hand when a
 parser's handler changes (`tests/unit/tools/test_stanza_cost_search.py`
 pins that it can find what it is for).

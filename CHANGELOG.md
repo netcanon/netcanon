@@ -3613,6 +3613,19 @@ timestamp if your timezone matters for an audit.
   substitution of category `vtep-source` says each.  If you shared a
   sanitised AOS-CX or VyOS config with a VTEP that sends from a public
   address, that address was in it.
+- **The stanza cost search grows two kinds of line together.**  A
+  handler that looks, for each line of one kind, through what the
+  lines of another made costs the product of the two, and either kind
+  written many times alone is quick, so `tools/stanza_cost_search.py`
+  did not reach it: the IOS-XE CLI parser's SNMPv3 users of a group
+  whose view is long were found by measuring.  The search now also
+  pairs the top-level lines of a committed input whose first words
+  agree and then part (`snmp-server view` and `snmp-server user`, a
+  RouterOS `/ip pool` and `/ip dhcp-server network`) and writes the
+  two many times over together.  With that parser's mend taken out it
+  finds the SNMPv3 users; with the parser as it is, nothing.  Two kinds
+  inside one block are still not reached, and so no pair is made of a
+  config written all in braces (the committed VyOS inputs).
 
 - **The cross-mesh results show no secret.**  A drifted cell of
   `tests/fixtures/real/CROSS_MESH_RESULTS.md` and of the reconciliation

@@ -7,7 +7,7 @@ what it found is pinned in ``tests/unit/test_untrusted_text_cost.py``.
 A search that cannot find anything passes on every tree, so this pins
 the two things it stands on: the units it cuts, and that a reader which
 looks through what it has made is reported while one that finds by key
-is not.
+is not -- and the same for two kinds of line grown together.
 """
 
 from __future__ import annotations
@@ -193,6 +193,173 @@ class TestTheSearchFindsWhatItIsFor:
             if list(tool.search(refuses, self.TEXTS, small=400, floor=self.FLOOR)):
                 return
         raise AssertionError("a slow reader that raises was not reported")
+
+
+#: An SNMPv3 view, a group that reads it, and a user of the group.
+SNMPV3 = """hostname r1
+!
+snmp-server view V iso included
+snmp-server group G v3 priv read V
+snmp-server user u1 G v3 auth sha fakeAuthWord1
+! a comment
+"""
+
+
+class TestTheKindsOfACapture:
+    def test_a_path_of_its_first_words_with_their_numbers_taken_out(self) -> None:
+        _lines, tree = tool.kinds(SNMPV3)
+        assert tree[("snmp-server",)] == {"view": (2, 3), "group": (3, 4), "user": (4, 5)}
+        assert tree[("snmp-server", "user", "u0")] == {"G": (4, 5)}
+        # A comment, and the line that closes a stanza, are no kind.
+        assert {path[0] for path in tree} == {"hostname", "snmp-server"}
+
+    def test_a_kind_that_opens_a_block_is_the_block(self) -> None:
+        _lines, tree = tool.kinds(SAMPLE)
+        assert tree[("interface",)] == {"Ethernet0": (2, 6)}
+
+    def test_a_set_form_is_paths_that_begin_with_set(self) -> None:
+        _lines, tree = tool.kinds(
+            "set system host-name j1\n"
+            "set snmp v3 usm local-engine user u1 authentication-sha authentication-key fakekey1\n"
+            "set snmp v3 vacm security-to-group security-model usm security-name u1 group G\n"
+            "# a comment\n"
+        )
+        assert tree[("set", "snmp", "v0")] == {"usm": (1, 2), "vacm": (2, 3)}
+        assert tree[("set",)] == {"system": (0, 1), "snmp": (1, 2)}
+        assert {path[0] for path in tree} == {"set"}
+
+    def test_a_routeros_section_begins_the_path_of_each_line_after_it(self) -> None:
+        _lines, tree = tool.kinds(
+            "/ip pool\nadd name=pool1 ranges=10.0.0.2-10.0.0.9\n"
+            "/ip dhcp-server network\nadd address=10.0.0.0/24 gateway=10.0.0.1\n"
+        )
+        assert tree[("ip",)] == {"pool": (1, 2), "dhcp-server": (3, 4)}
+
+    def test_two_kinds_whose_paths_agree_and_then_part_are_a_pair(self) -> None:
+        _lines, pairs, unpaired = tool.pairs_of_kinds(SNMPV3)
+        assert pairs == [
+            (("snmp-server", "view", "group"), (2, 3), (3, 4)),
+            (("snmp-server", "view", "user"), (2, 3), (4, 5)),
+            (("snmp-server", "group", "user"), (3, 4), (4, 5)),
+        ]
+        assert unpaired == []
+
+    def test_past_the_most_kinds_after_one_path_they_are_counted_not_paired(self) -> None:
+        text = "".join(f"logging level facility{letter} 5\n" for letter in "abcdefghijklmno")
+        _lines, pairs, unpaired = tool.pairs_of_kinds(text)
+        assert len(pairs) == tool._MOST_BRANCHES * (tool._MOST_BRANCHES - 1) // 2
+        assert unpaired == [("logging", "level", f"facility{letter}") for letter in "mno"]
+
+    def test_the_kinds_the_snmpv3_cost_was_measured_on_are_a_pair(self) -> None:
+        """The committed input the SNMPv3 users' cost was measured on
+        (see ``test_untrusted_text_cost.py``) is reached: its view and its
+        users are a pair."""
+        text = (_PATH.parents[1] / "tests" / "fixtures" / "synthetic" / "cisco_iosxe_cli" / "kitchen_sink.txt")
+        _lines, pairs, _unpaired = tool.pairs_of_kinds(text.read_text(encoding="utf-8"))
+        assert ("snmp-server", "view", "user") in {key for key, _first, _second in pairs}
+
+    def test_a_config_written_all_in_braces_gives_no_pair(self) -> None:
+        """Its kinds are inside blocks, which the pairs do not reach: a
+        limit the tool's docstring states."""
+        text = "interfaces {\n    ethernet eth0 {\n        description one\n    }\n}\nservice {\n    ssh {\n    }\n}\n"
+        assert tool.pairs_of_kinds(text)[1] == []
+
+    def test_two_kinds_written_together(self) -> None:
+        lines, _tree = tool.kinds(SNMPV3)
+        text = tool.written_together(lines, (2, 3), (4, 5), 3, "AB")
+        assert text.count("snmp-server view V iso included\n") == 3
+        assert [f"fakeAuthWord{n}\n" in text for n in (1, 2, 3)] == [True, True, True]
+        assert text.count("snmp-server group G") == 1 and text.startswith("hostname r1\n!\n")
+
+
+class TestTheSearchFindsTwoKindsThatGrowTogether:
+    """A handler that looks, for each line of one kind, through what the
+    lines of another made: either kind written many times alone is
+    quick, and the two together cost their product."""
+
+    TEXTS = [("sample", "hostname r1\nsnmp-server view V\nsnmp-server user u1 G\n")]
+    FLOOR = 0.005
+
+    @staticmethod
+    def _looks_through_the_views_for_every_user(text: str) -> None:
+        views: list[str] = []
+        for line in text.split("\n"):
+            if line.startswith("snmp-server view "):
+                views.append(line)
+            elif line.startswith("snmp-server user "):
+                _ = [view for view in views if view]
+
+    @staticmethod
+    def _counts_the_views_once(text: str) -> None:
+        views = 0
+        for line in text.split("\n"):
+            views += line.startswith("snmp-server view ")
+            if line.startswith("snmp-server user "):
+                _ = views
+
+    def test_either_kind_alone_is_not_reported(self) -> None:
+        reader = self._looks_through_the_views_for_every_user
+        assert list(tool.search(reader, self.TEXTS, small=200, floor=self.FLOOR)) == []
+
+    def test_the_two_together_are(self) -> None:
+        reader = self._looks_through_the_views_for_every_user
+        # Asked up to three times, as above.
+        for _attempt in range(3):
+            found = list(tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR))
+            if len(found) == 3:
+                break
+        assert {(f.variant, f.first_line, f.with_line) for f in found} == {
+            ("B+B", 2, 3), ("A+B", 2, 3), ("B+A", 2, 3),
+        }
+        assert all(f.seconds[2] is not None and f.seconds[2] > f.seconds[1] for f in found)
+        assert "with line 3" in str(found[0])
+
+    def test_a_reader_that_counts_once_is_not(self) -> None:
+        tally: dict[str, int] = {}
+        found = tool.search_pairs(self._counts_the_views_once, self.TEXTS, small=200, floor=self.FLOOR, tally=tally)
+        assert list(found) == []
+        assert tally == {"pairs": 1, "unpaired": 0}
+
+    def test_the_snmpv3_users_handler_with_its_fix_taken_out(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """The IOS-XE CLI parser once worked out, for each SNMPv3 user,
+        whether its group restricts it by walking every line of the
+        group's views again: the product of the users and the view's
+        lines, found by measuring and pinned in
+        ``test_untrusted_text_cost.py``.  With the walk put back, the
+        search finds it -- the view's line written again beside users
+        with a counter -- and with the parser as it is, nothing.  At a
+        thousand of each, as the search grows a pair: at fewer, the
+        cost of reading each line hides the product.  The longest
+        reading is not taken, to keep the test short."""
+        from netcanon.migration.codecs import _helpers
+        from netcanon.migration.codecs.registry import get_codec
+
+        read = get_codec("cisco_iosxe_cli").parse
+        texts = [("snmpv3", SNMPV3)]
+        lines, _tree = tool.kinds(SNMPV3)
+
+        def view_and_users(count: int) -> str:
+            return tool.written_together(lines, (2, 3), (4, 5), count, "AB")
+
+        assert tool._judged(read, view_and_users, 1000, 0.08, 6.5, 0.5) is None
+
+        class _AgainForEachUser:
+            """The groups that restrict, worked out again for each user
+            that is asked about."""
+
+            def __init__(self, groups: _helpers.V3Groups) -> None:
+                self.groups = groups
+
+            def __contains__(self, group: object) -> bool:
+                views = self.groups._named.get(group, set())
+                return group in self.groups._other or not all(self.groups._every_object(v) for v in views)
+
+        monkeypatch.setattr(_helpers.V3Groups, "_restricting", lambda self: _AgainForEachUser(self))
+        for _attempt in range(3):
+            found = list(tool.search_pairs(read, texts, small=1000, longest=0.5))
+            if found:
+                break
+        assert ("A+B", 3, 5) in {(f.variant, f.first_line, f.with_line) for f in found}
 
 
 class TestTheCapturesItReads:
