@@ -161,6 +161,11 @@ _WALK_EXEMPT: dict[tuple[str, str], tuple[str, str]] = {
     # declare support for a field none of them renders.
     ("CanonicalSNMPv3User", "auth_kind"): ("METADATA", "provenance of auth_passphrase; read from the source line"),
     ("CanonicalSNMPv3User", "priv_kind"): ("METADATA", "provenance of priv_passphrase; read from the source line"),
+    # Provenance ABOUT the walked ``/vxlan-vnis/vlan-id``: whether the parser
+    # derived the VLAN from the VNI (a VyOS ``vxlan`` device with a ``vni`` of
+    # its own, which states no VLAN) or the source states it.  A renderer reads
+    # it to say a derived id on a review line; nobody configures it.
+    ("CanonicalVxlan", "vlan_derived"): ("METADATA", "provenance of vlan_id: derived from the VNI, or stated"),
     # ── Transform hints / render mechanics (not operator-visible fidelity) ──
     ("CanonicalInterface", "kind"): ("TRANSFORM_HINT", "rename-mesh hint, not a render surface"),
     ("CanonicalInterface", "default_name"): ("TRANSFORM_HINT", "MikroTik factory-name render mechanism"),
