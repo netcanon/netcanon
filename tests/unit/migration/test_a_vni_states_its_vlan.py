@@ -13,6 +13,10 @@ a VNI that no VLAN of the output holds -- from VyOS, and from any source
 that binds a VNI to a VLAN it does not declare.  Each line is a warning
 of the job, and the job is ``partial``.
 
+The record says which (``vlan_derived``), not the source vendor: a VyOS
+single VXLAN device's map states its VLANs
+(``codecs/vyos/test_a_single_vxlan_device_is_read.py``).
+
 Read here: the output as TEXT, by a reader of this module's own, for the
 mapping each grammar writes and the review line beside it, typed by hand
 for each target; each check is handed the output with the line taken out
@@ -104,6 +108,7 @@ def test_the_parser_derives_the_id():
     """The premise: the VyOS tree holds an id its text does not state."""
     tree = get_codec("vyos").parse(_VYOS)
     assert [(v.vni, v.vlan_id) for v in tree.vxlan_vnis] == [(10010, _DERIVED)]
+    assert tree.vxlan_vnis[0].vlan_derived
     assert str(_DERIVED) not in _VYOS
 
 
@@ -175,7 +180,9 @@ def test_junos_binds_no_vyos_vni_to_a_vlan_that_shares_its_id():
     tree = CanonicalIntent(
         source_vendor="vyos",
         vlans=[CanonicalVlan(id=_DERIVED, name="v1822")],
-        vxlan_vnis=[CanonicalVxlan(vlan_id=_DERIVED, vni=10010)],
+        vxlan_vnis=[
+            CanonicalVxlan(vlan_id=_DERIVED, vni=10010, vlan_derived=True),
+        ],
     )
     out = get_codec("juniper_junos").render(tree)
     check_junos_leaves_it_out(out, _JUNOS_VYOS)
@@ -200,3 +207,20 @@ def test_a_vlan_the_source_states_is_not_said(target):
     text = _EOS.replace("   vxlan vlan 30 vni 10030\n", "")
     out = _run("arista_eos", target, text).rendered or ""
     assert not [line for line in _comments(out, target) if "VNI 10010" in line]
+
+
+@pytest.mark.parametrize("target", sorted(_WRITES_THE_ID))
+@pytest.mark.parametrize("derived", [True, False])
+def test_the_record_decides_not_the_vendor(target, derived):
+    """A derived VLAN is said whatever the source vendor, and a stated one
+    is not, from VyOS too."""
+    tree = CanonicalIntent(
+        source_vendor="arista_eos" if derived else "vyos",
+        vxlan_vnis=[
+            CanonicalVxlan(vlan_id=_DERIVED, vni=10010, vlan_derived=derived),
+        ],
+    )
+    out = get_codec(target).render(tree)
+    said = f"{_COMMENT[target]} review: {_SAYS}" in _comments(out, target)
+    assert said is derived
+

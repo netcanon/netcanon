@@ -1103,7 +1103,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 udp_port = v.udp_port
                 break
         for v in tree.vxlan_vnis:
-            why = vni_vlan_not_stated(tree, v.vni, v.vlan_id)
+            why = vni_vlan_not_stated(v)
             if why:
                 out.append(f"! review: {why}")
         out.append("interface Vxlan1")

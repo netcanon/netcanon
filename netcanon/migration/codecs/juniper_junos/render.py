@@ -2407,23 +2407,22 @@ def _vnis_by_vlan(tree: CanonicalIntent) -> tuple[dict[int, int], list[str]]:
     each VNI of *tree* that is not written.
 
     Junos binds a VNI to a VLAN (``set vlans <name> vxlan vni``), so a VNI
-    that no VLAN of the output holds is not written: VyOS states no VLAN
-    for a VNI at all (its id is derived, and a VLAN that shares it is
-    another VLAN), and another source can bind one to a VLAN it does not
-    declare.
+    that no VLAN of the output holds is not written: a VNI whose VLAN is
+    derived (``vlan_derived``: a VyOS ``vxlan`` device with a ``vni`` of
+    its own, which states no VLAN, and a VLAN that shares the id is
+    another VLAN), and one a source binds to a VLAN it does not declare.
 
     Returns:
         ``(vni_by_vlan, lines)``.
     """
     declared = {vlan.id for vlan in tree.vlans}
-    from_vyos = same_platform(tree.source_vendor, "vyos")
     vni_by_vlan: dict[int, int] = {}
     lines = []
     for v in tree.vxlan_vnis:
-        if v.vlan_id in declared and not from_vyos:
+        if v.vlan_id in declared and not v.vlan_derived:
             vni_by_vlan[v.vlan_id] = v.vni
             continue
-        if from_vyos:
+        if v.vlan_derived:
             why = (
                 f"VNI {v.vni} is not written: the source states no VLAN for "
                 "it (VyOS binds a VNI to a bridge), and Junos binds a VNI to "

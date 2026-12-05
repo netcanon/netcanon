@@ -331,11 +331,14 @@ render confirms it: `vxlan vxlan0 { vni 10010; source-address 10.255.0.1; port
 The two records that *did* survive (VNI 11 → VLAN 11, on the two `arch3` cells)
 survived by **coincidence**: for any VNI ≤ 4094 the derivation is the identity.
 Read that as "preserved where the numbers happened to agree", not as
-"preserved". `vyos` already declares `/vxlan-vnis/vlan-id` lossy.
+"preserved". `vyos` already declares `/vxlan-vnis/vlan-id` lossy.  The record
+now says that the re-parsed VLAN is derived (`vlan_derived`), so the
+cross-vendor mesh counts those two as drift as well.
 
 Recorded `lossy`: the VNI record survives, the binding value is replaced. It is
-a silent replacement rather than an obvious gap, which is what makes it worth
-checking by hand on every VNI above 4094.
+a replacement rather than an obvious gap -- said in the output by a `review:`
+comment line on each VNI that names the VLAN it does not write, where up to
+0.8.1 it was silent -- which is what makes it worth checking by hand.
 
 ## The VyOS quote rewrite — checked, and not exercised here
 

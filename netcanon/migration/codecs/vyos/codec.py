@@ -521,7 +521,11 @@ class VyOSCodec(CodecBase):
                     "separate `bridge`); the required canonical `vlan_id` is "
                     "synthesised from the VNI and the netdev name is "
                     "regenerated `vxlan<index>` on render — both deterministic "
-                    "(same-vendor round-trip stable, cross-vendor advisory)."
+                    "(same-vendor round-trip stable, cross-vendor advisory).  "
+                    "A VLAN the source states (a single VXLAN device's "
+                    "`vlan-to-vni`, or another vendor's VNI) is not written: "
+                    "the codec writes for VyOS 1.3 too, and a `review:` line "
+                    "names the VNI and the VLAN."
                 ),
                 severity="warn",
             ),

@@ -928,7 +928,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     ordered_vx = sorted(tree.vxlan_vnis, key=lambda x: x.vni)
     if ordered_vx or l3vnis:
         for vx in ordered_vx:
-            why = vni_vlan_not_stated(tree, vx.vni, vx.vlan_id)
+            why = vni_vlan_not_stated(vx)
             if why:
                 out.append(f"! review: {why}")
             out.append(f"vlan configuration {vx.vlan_id}")

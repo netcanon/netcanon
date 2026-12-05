@@ -391,7 +391,7 @@ def _render_vxlan(tree: CanonicalIntent) -> list[str]:
     block = [
         f"! review: {why}"
         for v in sorted(tree.vxlan_vnis, key=lambda x: x.vlan_id)
-        if (why := vni_vlan_not_stated(tree, v.vni, v.vlan_id))
+        if (why := vni_vlan_not_stated(v))
     ]
     block.append("interface vxlan 1")
     if source_ip and _is_ipv4(source_ip):

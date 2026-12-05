@@ -261,17 +261,24 @@ timestamp if your timezone matters for an audit.
   with what it composes, as for a control character.  The other format
   characters (a zero-width space, a joiner) are part of text in
   several scripts and are still written as they stand.
-- **A VyOS single VXLAN device's VLAN-to-VNI map is said, not dropped.**
+- **A VyOS single VXLAN device's VLAN-to-VNI map is translated.**
   VyOS 1.4 and later map VLANs to VNIs on one VXLAN device (`set
   interfaces vxlan <interface> vlan-to-vni <vlan> vni <vni>`, VyOS's
   "Single VXLAN device (SVD)").  The parser read none of it and said
   nothing: such a device has no `vni` of its own, so the tree had no
   VNI, and every job, onto VyOS too, said `completed` with the overlay
-  gone.  The tree's VNI record cannot say that its VLAN is stated,
-  beside the VyOS VNIs whose VLAN is derived, so the map is still not
-  translated: a row of the sections not translated now names the
-  devices and counts the mappings, read alike from the set form and
-  the block form.
+  gone.  A VNI's record now says whether its VLAN is stated or derived
+  from the VNI (`vlan_derived`, which the source vendor stood for), and
+  the map is read: each entry a VNI on its VLAN, with the device's
+  source and port, alike from the set form and the block form.  EOS,
+  NX-OS, AOS-CX and IOS-XE (CLI) write the VLAN with no comment line,
+  and Junos binds the VNI to a VLAN the output declares.  An entry
+  whose VLAN is not 1-4094 or whose VNI is not 1-16777215 is a row of
+  the sections not translated.  Onto VyOS, a VNI whose VLAN the source
+  states -- from any source -- is written as a `vxlan` device of its
+  own under a `review:` comment line that says the VLAN is not
+  written: the codec writes for VyOS 1.3 as well, which has no form
+  for it, and up to 0.8.1 nothing in the output said so.
 - **A VNI is written with a VLAN only where the source states one, and
   said otherwise.**  VyOS binds a VNI to a bridge and states no VLAN
   for it; its parser gives the VNI an id derived from the VNI (VNI

@@ -1103,6 +1103,18 @@ class CanonicalVxlan(BaseModel):
         vlan_id: The VLAN the VNI maps to.  Matches
             :attr:`CanonicalVlan.id` for discoverability; codecs that
             emit VNI mappings should keep both records in sync.
+        vlan_derived: Whether ``vlan_id`` is an id the parser derived
+            from the VNI because the source states no VLAN for it (a
+            VyOS ``vxlan`` device with a ``vni`` of its own, which VyOS
+            binds to a bridge), since the field is required.  ``False``
+            where the source states the VNI's VLAN, as every other
+            parser's VNIs and a VyOS single VXLAN device's
+            ``vlan-to-vni`` map do.  A renderer that writes a derived id
+            as the VNI's VLAN says so
+            (:func:`netcanon.migration.codecs._helpers.vni_vlan_not_stated`),
+            and Junos, which binds a VNI to a VLAN, leaves such a VNI
+            out.  Up to 0.8.1 the source vendor stood for this, and a
+            VyOS VNI whose VLAN the config states could not be held.
         vni: The 24-bit VXLAN Network Identifier (1-16777215).
         mcast_group: Underlay multicast group for BUM replication, or
             empty string for head-end / ingress replication.  Stored as
@@ -1150,6 +1162,7 @@ class CanonicalVxlan(BaseModel):
     """
 
     vlan_id: int = Field(ge=1, le=4094)
+    vlan_derived: bool = False                      # True: vlan_id derived from the VNI (VyOS), not stated
     vni: int = Field(ge=1, le=16777215)
     mcast_group: str = ""                           # empty = no mcast; use flood_list
     flood_list: list[str] = Field(default_factory=list)

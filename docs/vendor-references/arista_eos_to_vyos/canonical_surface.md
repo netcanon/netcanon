@@ -316,8 +316,10 @@ VLAN `100` unchanged.
 one VNI per `vxlan vxlanN` netdev with no VLAN on the device, so the required
 canonical `vlan_id` is **synthesised**. Recorded `lossy` — the record survives
 and the value degrades — but this is the worst-shaped loss on the pair, because
-a silently *wrong* VNI-to-VLAN binding is harder to catch than an absent one.
-Re-derive every binding on the target.
+a *wrong* VNI-to-VLAN binding is harder to catch than an absent one.  The
+output says so: each VNI is written under a `review:` comment line that names
+the VNI and the VLAN, which is not written (up to 0.8.1 nothing in the output
+said so).  Re-derive every binding on the target.
 
 ### 6. SNMPv3 is a cryptographic downgrade
 

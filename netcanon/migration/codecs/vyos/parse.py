@@ -872,8 +872,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # ── Phase 5 scratch ──
     vxlans: dict[str, dict] = {}      # vxlanN -> {vni, mcast, source, udp_port, flood}
     vxlan_order: list[str] = []
-    # A single VXLAN device's ``vlan-to-vni`` entries, by the device.
-    vlan_to_vni: dict[str, int] = {}
+    # A single VXLAN device's ``vlan-to-vni`` entries: the device, then
+    # the VLAN as written, to the VNI as written (a VLAN set again is
+    # one entry, its last VNI, as VyOS keeps one leaf).
+    vlan_to_vni: dict[str, dict[str, str]] = {}
 
     stack: list[tuple[str, str]] = []
     once = Uniques()
@@ -1646,17 +1648,16 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             continue
 
         # A single VXLAN device's map (``vlan-to-vni <vlan> vni <vni>``,
-        # VyOS 1.4 and later) states a VLAN for each VNI, where every
-        # other VNI record of the tree has one derived from the VNI, and
-        # the record cannot say which: the map is not translated, and a
-        # row says so.
+        # VyOS 1.4 and later) states a VLAN for each VNI: read when the
+        # config has been read, with the device's source and port.
         if (
             len(stack) == 3
             and stack[0][0] == "interfaces" and stack[1][0] == "vxlan"
             and stack[2][0] == "vlan-to-vni"
         ):
             if key == "vni" and value:
-                vlan_to_vni[stack[1][1]] = vlan_to_vni.get(stack[1][1], 0) + 1
+                _touch_vxlan(stack[1][1])
+                vlan_to_vni.setdefault(stack[1][1], {})[stack[2][1]] = value
             continue
 
         # ── Phase 5: VXLAN netdev leaves
@@ -1816,20 +1817,43 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         CanonicalRoutingInstance(name=name) for name in vrf_order
     ]
 
-    # ── Phase 5: VXLAN netdevs (one VNI each).  ``vlan_id`` is synthesised
-    # — VyOS carries no VLAN on the netdev (the L2 binding lives on a
-    # separate bridge), but the canonical field is required; the derivation
-    # is deterministic so it survives the round-trip.  Sorted by vni (the
-    # round-trip does not normalise ``vxlan_vnis`` order). ──
+    # ── Phase 5: VXLAN netdevs.  A single VXLAN device's map states a
+    # VLAN for each VNI.  A netdev with a ``vni`` of its own carries no
+    # VLAN (the L2 binding lives on a separate bridge), but the canonical
+    # field is required: ``vlan_id`` is derived, deterministically so it
+    # survives the round-trip, and the record says so (``vlan_derived``).
+    # Sorted by vni (the round-trip does not normalise ``vxlan_vnis``
+    # order). ──
     vxlan_vnis = []
+    map_not_read: dict[str, int] = {}
     for name in vxlan_order:
         vx = vxlans[name]
+        for vlan_text, vni_text in vlan_to_vni.get(name, {}).items():
+            vlan = _number_in(vlan_text, 1, 4094)
+            mapped = _number_in(vni_text, 1, 16777215)
+            if vlan is None or mapped is None:
+                map_not_read[name] = map_not_read.get(name, 0) + 1
+                continue
+            vxlan_vnis.append(
+                CanonicalVxlan(
+                    vlan_id=vlan,
+                    vni=mapped,
+                    mcast_group=vx["mcast"],
+                    flood_list=list(vx["flood"]),
+                    source_interface=vx["source"],
+                    source_address=vx["address"],
+                    udp_port=(
+                        vx["udp_port"] if vx["udp_port"] is not None else 8472
+                    ),
+                )
+            )
         if vx["vni"] is None:
             continue  # a vxlan netdev with no `vni` isn't a usable binding
         vni = vx["vni"]
         vxlan_vnis.append(
             CanonicalVxlan(
                 vlan_id=((vni - 1) % 4094) + 1,
+                vlan_derived=True,
                 vni=vni,
                 mcast_group=vx["mcast"],
                 flood_list=list(vx["flood"]),
@@ -1865,7 +1889,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         *([unread_zone_row(
             "system time-zone", "not a name of the tz database",
         )] if zone_unread else []),
-        *_vlan_to_vni_rows(vlan_to_vni),
+        *_vlan_to_vni_rows(map_not_read),
         *communities.rows("service snmp community"),
         *([
             f"service snmp trap-target: {len(sent_elsewhere)} trap target(s) "
@@ -1988,9 +2012,20 @@ def _table_route(stack: list[tuple[str, str]]) -> tuple[str, str] | None:
     return None
 
 
+def _number_in(text: str, low: int, high: int) -> int | None:
+    """*text* as a number from *low* to *high*, or None: digits of ASCII
+    only, and no more of them than *high* has."""
+    if not (text.isascii() and text.isdigit()) or len(text) > len(str(high)):
+        return None
+    number = int(text)
+    return number if low <= number <= high else None
+
+
 def _vlan_to_vni_rows(entries: dict[str, int]) -> list[str]:
-    """The row of the ``vlan-to-vni`` maps of single VXLAN devices, or
-    none: one row, naming a few devices and the count of the rest."""
+    """The row of the ``vlan-to-vni`` entries of single VXLAN devices
+    that are not read (a VLAN that is not 1-4094, or a VNI that is not
+    1-16777215), or none: one row, naming a few devices and the count of
+    the rest."""
     if not entries:
         return []
     names = list(entries)
@@ -1999,8 +2034,8 @@ def _vlan_to_vni_rows(entries: dict[str, int]) -> list[str]:
     count = sum(entries.values())
     return [
         f"interfaces vxlan vlan-to-vni: {count} VLAN-to-VNI mapping(s) of a "
-        f"single VXLAN device ({shown}{more}): the tree holds no VNI whose "
-        "VLAN a VyOS config states, so none is translated"
+        f"single VXLAN device ({shown}{more}) whose VLAN is not 1-4094 or "
+        "whose VNI is not 1-16777215: not translated"
     ]
 
 

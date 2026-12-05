@@ -412,7 +412,7 @@ def _derived_vni_vlans(tree: CanonicalIntent) -> list[str]:
     return [
         f"! review: {why}"
         for x in tree.vxlan_vnis
-        if (why := vni_vlan_not_stated(tree, x.vni, x.vlan_id))
+        if (why := vni_vlan_not_stated(x))
     ]
 
 

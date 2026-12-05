@@ -1197,6 +1197,13 @@ def _render_vxlan(vxlans: list, interfaces: list = ()) -> list[str]:
     shape.  ``port``
     is always emitted for round-trip symmetry (VyOS's native default 8472
     differs from the canonical 4789).
+
+    A VNI whose VLAN the source states (``vlan_derived`` false: every
+    source but a VyOS ``vxlan`` device with a ``vni`` of its own) is
+    written as a device of its own all the same, under a review line
+    that names the VNI and the VLAN: the codec writes for VyOS 1.3 as
+    well, and only 1.4 and later state a VLAN for a VNI (``vlan-to-vni``
+    on a single VXLAN device).
     """
     usable = [v for v in vxlans if v.vni]
     if not usable:
@@ -1208,6 +1215,14 @@ def _render_vxlan(vxlans: list, interfaces: list = ()) -> list[str]:
     }
     out: list[str] = []
     for idx, v in enumerate(sorted(usable, key=lambda x: x.vni)):
+        if not v.vlan_derived:
+            out.append("    " + _review(review_line(
+                f"VNI {v.vni}",
+                f"the source binds it to VLAN {v.vlan_id}; it is written as "
+                "a vxlan device of its own, which VyOS binds to a bridge, "
+                "and the VLAN is not written (VyOS 1.4 and later state it "
+                "with vlan-to-vni on a single VXLAN device)",
+            )))
         out.append(f"    vxlan vxlan{idx} {{")
         out.append(f"        vni {v.vni}")
         if v.source_address:

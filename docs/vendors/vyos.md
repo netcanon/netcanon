@@ -225,13 +225,21 @@ translatable with caveats:
   the VNI out under a `review:` line, since it binds a VNI to a VLAN.
   The job is `partial`.  ⚠️ Up to 0.8.1 the id was written as the
   VNI's VLAN, and Junos wrote nothing for the VNI, with nothing said.
+  As a target, a VNI whose VLAN the source states is written as a
+  `vxlan` device of its own under a `review:` line that names the VNI
+  and the VLAN, which is not written: the codec writes for 1.3 as well,
+  and only 1.4 and later state a VLAN for a VNI.  ⚠️ Up to 0.8.1 the
+  VLAN was left out with nothing in the output to say so.
 - **A single VXLAN device** (VyOS 1.4 and later, `vlan-to-vni <vlan>
   vni <vni>`, which VyOS's VXLAN page calls "Single VXLAN device
-  (SVD)") states a VLAN for each VNI, and the tree's VNI record cannot
-  say so beside the VNIs whose VLAN is derived: its map is not
-  translated, onto VyOS either, and a row of the sections not
-  translated names the devices and counts the mappings.  ⚠️ Up to
-  0.8.1 the map was dropped with nothing said.
+  (SVD)") states a VLAN for each VNI.  Each entry is read as a VNI on
+  its VLAN, with the device's source and port, and the VNI's record
+  says its VLAN is stated: EOS, NX-OS, AOS-CX and IOS-XE (CLI) write
+  the VLAN with no comment line, Junos binds the VNI to a VLAN the
+  output declares, and VyOS writes it as above.  An entry whose VLAN
+  is not 1-4094 or whose VNI is not 1-16777215 is a row of the
+  sections not translated.  ⚠️ Up to 0.8.1 the map was dropped with
+  nothing said.
 - **`/local-users/user/privilege-level`** — VyOS login users have no
   numeric privilege in the common case; the codec reads every login
   user as privilege 15 with no role.  The `encrypted-password` hash
