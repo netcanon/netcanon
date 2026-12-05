@@ -177,9 +177,9 @@ def _jobs(target: str) -> list[tuple[str, str, Any]]:
 #: that is never given a line passes, and a change of what a renderer
 #: refuses is seen here.
 _SAID: dict[str, int] = {
-    "arista_eos": 39,
+    "arista_eos": 41,
     "aruba_aoscx": 24,
-    "aruba_aoss": 20,
+    "aruba_aoss": 21,
     "cisco_iosxe": 0,
     "cisco_iosxe_cli": 42,
     "cisco_iosxr": 22,
