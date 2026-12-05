@@ -1333,6 +1333,18 @@ def _aoss_v3_users(count: int) -> str:
     ))
 
 
+def _iosxe_v3_users_of_a_long_view(count: int) -> str:
+    """Users of one group, whose view has a line for each: whether the
+    group restricts a user walked every line of its view, for each user.
+    Each line holds every object, so that no line ends the walk."""
+    return _config(
+        "hostname r1",
+        "snmp-server group G v3 priv read V",
+        *("snmp-server view V iso included" for _number in range(count)),
+        *(f"snmp-server user u{number} G v3 auth sha fakeAuthWord{number}" for number in range(count)),
+    )
+
+
 def _aoss_trunks(count: int) -> str:
     return _config(
         *_AOSS_TOP,
@@ -1569,6 +1581,11 @@ STANZAS: dict[str, tuple[str, int, Callable[[int], str]]] = {
     "juniper_junos: one long word in a line": ("juniper_junos", 1000, _junos_long_word),
     "juniper_junos: one long quoted string in a line": ("juniper_junos", 1000, _junos_long_string),
     "cisco_iosxe_cli: Tier-3 sections, each of its own": ("cisco_iosxe_cli", 10000, _iosxe_class_maps),
+    # Found by measuring, before it shipped: 0.40 s at this count and
+    # 5.3 s at four times it.
+    "cisco_iosxe_cli: SNMPv3 users of a group whose view is long": (
+        "cisco_iosxe_cli", 3000, _iosxe_v3_users_of_a_long_view,
+    ),
     "opnsense: laggs over many interfaces": ("opnsense", 3000, _opnsense_laggs),
     "mikrotik_routeros: pools over many networks": ("mikrotik_routeros", 1500, _routeros_pools),
     # Found by reading, before it shipped: 0.25 s at this count and
@@ -1654,6 +1671,7 @@ class TestParseFitsTheNumberOfItsStanzas:
                 lambda t: len(t.interfaces[0].description) // (_WORD_A_UNIT - 1)
             ),
             "cisco_iosxe_cli: Tier-3 sections, each of its own": lambda t: len(t.dropped_tier3_sections),
+            "cisco_iosxe_cli: SNMPv3 users of a group whose view is long": lambda t: len(t.snmp.v3_users),
             "opnsense: laggs over many interfaces": lambda t: len(t.lags),
             "mikrotik_routeros: pools over many networks": lambda t: len(t.dhcp_servers),
             "dell_os10: ranges beside a port's own stanzas": (

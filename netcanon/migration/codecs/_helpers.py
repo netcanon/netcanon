@@ -3163,8 +3163,11 @@ class V3Groups:
     group the config does not state.  A v1 or v2c line of a group is no
     v3 line.
 
-    Each line is one dictionary lookup, and :meth:`keep` reads each user
-    once.
+    Each line is one dictionary lookup, and :meth:`keep` reads each
+    view, each group and each user once.  (Asked of each user, whether
+    its group restricts it walked every line of the group's views again:
+    a config of many users in a group whose view has many lines cost the
+    square of the two.)
     """
 
     def __init__(self) -> None:
@@ -3208,12 +3211,13 @@ class V3Groups:
             and all(included and subtree in EVERY_OBJECT for subtree, included in entries)
         )
 
-    def restricts(self, group: str) -> bool:
-        """Whether *group* restricts what its users may read, write or
-        be sent."""
-        return group in self._other or any(
-            not self._every_object(view) for view in self._named.get(group, ())
-        )
+    def _restricting(self) -> set[str]:
+        """The groups that restrict what their users may read, write
+        or be sent: each view is read once, and each group's views."""
+        whole = {view for view in ticked(self._views) if self._every_object(view)}
+        return self._other | {
+            group for group, views in ticked(self._named.items()) if not views <= whole
+        }
 
     def keep(
         self, snmp: CanonicalSNMP, head: str,
@@ -3233,9 +3237,10 @@ class V3Groups:
         Returns:
             The row, or none where nothing was left out.
         """
+        restricting = self._restricting()
         left = {
             user.name for user in ticked(snmp.v3_users)
-            if self.restricts(user.group) or user.name in restricted_by_line
+            if user.group in restricting or user.name in restricted_by_line
         }
         if not left:
             return []
