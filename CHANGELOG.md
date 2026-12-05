@@ -391,9 +391,42 @@ timestamp if your timezone matters for an audit.
   reads every public target's output as text, by a reader of its own
   for each grammar, against a table typed by hand, and hands each
   reader the defect it is for.  Still open: RouterOS's hosts under
-  `trap-version=3` (a row), and a v3 host onto Junos, VyOS, AOS-S,
-  FortiOS, AOS-CX, IOS-XE NETCONF and IOS XR, whose codecs write
-  none yet.
+  `trap-version=3` (a row), and a v3 host onto VyOS, AOS-S, FortiOS,
+  AOS-CX, IOS-XE NETCONF and IOS XR, whose codecs write none yet.
+  (Junos: the next entry.)
+
+- **Junos reads and writes a trap host sent SNMPv3 notifications.**
+  Junos sends such a host notifications through four statements
+  together: a `snmp v3 target-address` with a tag list and its
+  `target-parameters` (the user and the level), a `snmp v3 notify`
+  entry of `type trap` whose tag is on that list, and a notify view
+  in the `vacm access` entry of the user's group, without which the
+  group sends nothing (Juniper, "SNMPv3 Traps" and "Access
+  Privileges for an SNMP Group").  Up to 0.8.1 the parser read none
+  of these statements (each was a row of `dropped_tier3_sections`),
+  and as a target such a host was a `#` comment line with `review:`
+  (`/snmp/trap-host/v3-user` unsupported).  Now the renderer writes
+  all four beside a user the output writes in a group, with a notify
+  view of every notification (`oid .1 include`), as the `snmp-server
+  host ... version 3` line of IOS-XE, NX-OS, EOS and OS10 gives the
+  user's group; a host whose user is not written or is in no group
+  is still a `review:` line, and the job `partial`.  A user with
+  neither key is written `authentication-none`, so that its binding
+  to its group stands on a user the device has.  The parser reads a
+  host only where every statement of it is one it reads and the
+  device sends the host something -- `v3` and `usm` in the
+  parameters, a `type trap` entry's tag on its list, and a notify
+  view of the user's group at the host's level or a weaker one; an
+  `inform`, a `port` other than 162, a `routing-instance` or a
+  `notify-filter` keeps every statement of the host a row, and a
+  notify view of some notifications is a row beside the host.  The
+  statements of a host that is read are no row.  Guarded by
+  `tests/unit/migration/test_a_v3_trap_host_names_its_user.py`, now
+  with Junos among the targets that write the host (every statement
+  of it typed by hand) and the grammars it is sent between, and by
+  `tests/unit/migration/codecs/juniper_junos/test_a_v3_trap_host_is_read_whole.py`,
+  which types each form by hand with what it states, and hands the
+  check a reader that reads nothing.
 
 - **An NX-OS SNMPv3 user whose `priv` names no cipher keeps its
   privacy, or is said.**  NX-OS prints `priv <key>` with no cipher as

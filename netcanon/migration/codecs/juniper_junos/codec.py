@@ -233,6 +233,10 @@ class JunosCodec(CodecBase):
             "/snmp/trap-host",
             "/snmp/trap-host/community",
             "/snmp/trap-host/trap-only-community",
+            # A host sent SNMPv3 notifications: a target address, its
+            # parameters, a notify entry and its group's notify view
+            # (`snmp_notify`).
+            "/snmp/trap-host/v3-user",
             "/snmp/v3-user",
             "/local-users/user/name",
             "/local-users/user/hashed-password",
@@ -450,14 +454,6 @@ class JunosCodec(CodecBase):
             ),
         ],
         unsupported=[
-            UnsupportedPath(
-                path="/snmp/trap-host/v3-user",
-                reason=(
-                    "A trap host sent SNMPv3 notifications as a user is a "
-                    "comment line, not a host: the codec writes no form "
-                    "for one (a trap group's name is a v1 / v2c community)."
-                ),
-            ),
             UnsupportedPath(
                 path="/interfaces/interface/tunnel-source-address",
                 reason=(

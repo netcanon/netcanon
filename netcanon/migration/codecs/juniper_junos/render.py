@@ -109,7 +109,7 @@ from .._helpers import (
     mtu_written,
     no_trap_community,
     no_vtep_source,
-    v3_trap_host_said,
+    v3_trap_user_not_written,
     vtep_source_address_of,
 )
 from ..base import RenderError
@@ -120,6 +120,7 @@ from .port_names import (
     media_mtu_counts_a_tag,
     takes_vlan_tagging,
 )
+from .snmp_notify import v3_host_lines
 
 logger = logging.getLogger(__name__)
 
@@ -1237,36 +1238,45 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # that hosts sent different communities are in groups of their
         # own; where the tree holds none, the host is a comment line
         # (`no_trap_community`).
+        #
+        # A host sent SNMPv3 notifications is not put in a trap group,
+        # whose name is a v1 / v2c community: it is written after the
+        # users, where it is known which users the output writes
+        # (`_v3_trap_host_lines`), and its comment line, where it has
+        # one, stands here, in its slot of the hosts' lines.
+        hosts_at = len(out)
+        host_lines: list[str] = []
+        v3_hosts: list[Any] = []
+        v3_slots: list[int] = []
         for host in tree.snmp.trap_hosts:
-            # A host sent SNMPv3 notifications is not put in a trap
-            # group, whose name is a v1 / v2c community
-            # (`v3_trap_host_said`).
             if host.v3_user:
-                out.append("# " + v3_trap_host_said(
-                    f"set snmp v3 target-address <name> address {host.address}",
-                    host.v3_user, host.security_level, "Junos",
-                ))
+                v3_slots.append(len(host_lines))
+                v3_hosts.append(host)
+                host_lines.append("")
                 continue
             community = tree.snmp.community_of(host)
             if not community:
-                out.append(no_trap_community(
+                host_lines.append(no_trap_community(
                     "#",
                     f"set snmp trap-group <community> targets {host.address}",
                 ))
                 continue
-            out.append(
+            host_lines.append(
                 f"set snmp trap-group "
                 f"{_quote_if_needed(community)} targets {host.address}"
             )
         # SNMPv3 users — emit USM (auth / priv keys) lines then
         # VACM (group binding), each protocol from :data:`_SNMPV3_AUTH`
-        # and :data:`_SNMPV3_PRIV`.  Empty auth / priv emit nothing for
-        # that half — noAuthNoPriv leaves just the VACM binding
-        # (expressible on Junos too).  A protocol Junos has not is a
+        # and :data:`_SNMPV3_PRIV`.  A user with neither is written
+        # ``authentication-none``, and its VACM binding.  A protocol Junos has not is a
         # review line in place of the user: AES-192 was once written as
         # a statement Junos does not have (``privacy-aes192``), and a
         # protocol no table held would have left that half out, writing
         # the user with no authentication or no privacy at all.
+        #
+        # Each user written, to its group: a trap host is sent SNMPv3
+        # notifications as one of these, or is a comment line.
+        users_written: dict[str, str] = {}
         for u in tree.snmp.v3_users:
             # ⚠️ ``authentication-key`` is the PROCESSED form -- the value
             # Junos stores for a key of its own.  Another agent's key written
@@ -1344,6 +1354,14 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     f"{priv_leaf} "
                     f"{_quote_always(u.priv_passphrase)}"
                 )
+            if not u.auth_protocol and not u.priv_protocol:
+                # A user with no keys (noAuthNoPriv) is a USM user all
+                # the same: written with its VACM binding alone, it was
+                # a security name no USM entry has.
+                out.append(
+                    f"set snmp v3 usm local-engine user "
+                    f"{_quote_if_needed(u.name)} authentication-none"
+                )
             if u.group:
                 out.append(
                     f"set snmp v3 vacm security-to-group "
@@ -1351,6 +1369,12 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     f"{_quote_if_needed(u.name)} group "
                     f"{_quote_if_needed(u.group)}"
                 )
+            users_written[u.name] = u.group
+        said, in_force = _v3_trap_host_lines(v3_hosts, users_written)
+        for slot, line in zip(v3_slots, said, strict=True):
+            host_lines[slot] = line
+        out[hosts_at:hosts_at] = [line for line in host_lines if line]
+        out.extend(in_force)
 
     # --- DHCP server pools (Cluster E.1-B) ---
     #
@@ -2185,6 +2209,54 @@ def _is_md5crypt_tagged(hashed: str) -> bool:
     if algorithm not in ("md5crypt", "1", "5"):
         return False
     return payload.startswith("$1$")
+
+
+def _v3_trap_host_lines(
+    hosts: list[Any], users_written: dict[str, str],
+) -> tuple[list[str], list[str]]:
+    """What the output says of each SNMPv3 trap host of *hosts*, and the
+    lines of those it writes.
+
+    A host is written (:func:`~.snmp_notify.v3_host_lines`) where the
+    output writes its user, in a group: Junos sends a user's
+    notifications only where its group's VACM access names a notify
+    view (Juniper, "SNMPv3 Traps"), and the group is what that access
+    is written for.  Up to 0.8.1 every such host was a comment line.
+    A host whose user is not written, or has no group, is a comment
+    line still, which says why.
+
+    Args:
+        hosts: The trap hosts sent SNMPv3 notifications, in the tree's
+            order.
+        users_written: Each v3 user the output writes, to its group
+            (``""`` for none).
+
+    Returns:
+        ``(said, lines)``: for each host of *hosts*, its comment line,
+        or ``""`` where it is written; and the lines of those written.
+    """
+    said: list[str] = []
+    written: list[tuple[str, str, str, str]] = []
+    for host in hosts:
+        where = f"set snmp v3 target-address <name> address {host.address}"
+        if host.v3_user not in users_written:
+            said.append(v3_trap_user_not_written("#", where, host.v3_user))
+        elif not users_written[host.v3_user]:
+            said.append("# " + review_line(
+                where,
+                f"this trap host is sent SNMPv3 notifications as the user "
+                f"{host.v3_user}, which is in no group here, and Junos sends "
+                f"a user's notifications only where its group's VACM access "
+                f"names a notify view; not written: put the user in a group "
+                f"on the device, then create the host",
+            ))
+        else:
+            said.append("")
+            written.append((
+                host.address, host.v3_user, users_written[host.v3_user],
+                host.security_level,
+            ))
+    return said, v3_host_lines(written, _quote_if_needed)
 
 
 def _quote_if_needed(s: str) -> str:

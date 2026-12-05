@@ -8,10 +8,13 @@ sent the tree's first community.  The tree now holds the user and the
 level (``CanonicalSNMPTrapHost.v3_user``, ``security_level``), and the
 four renderers write the host -- beside a user the output writes, and
 only there: a host sent notifications as a user the target does not
-have is a comment line that says so.  The other targets have no form
-this codec writes for such a host, and write a comment line; RouterOS
-and OPNsense would otherwise have written it as a host sent their one
-v1 / v2c community.
+have is a comment line that says so.  Junos writes such a host as the
+statements that make one (a target address, its parameters, a notify
+entry, and a notify view in the VACM access of the user's group), and
+its parser reads them back.  The other targets have no form this codec
+writes for such a host, and write a comment line; RouterOS and OPNsense
+would otherwise have written it as a host sent their one v1 / v2c
+community.
 
 Every public codec is a target here, and its output is read as text by
 a reader typed below for each grammar: where the host is written (a
@@ -73,20 +76,55 @@ WRITTEN = {
     "cisco_nxos": "in force",
     "dell_os10": "in force",
     "fortigate_cli": "comment",
-    "juniper_junos": "comment",
+    "juniper_junos": "in force",
     "mikrotik_routeros": "comment",
     "opnsense": "comment",
     "vyos": "comment",
 }
 
-#: The line in force on each target that writes one, typed by hand
-#: from each vendor's command reference.
+#: The line in force that names the host on each target that writes
+#: one, typed by hand from each vendor's command reference.  On Junos
+#: the host is several statements (:data:`JUNOS_HOST`), and this is the
+#: one that names the address.
 LINE = {
     "arista_eos": f"snmp-server host {HOST} version 3 priv fakeV3User",
     "cisco_iosxe_cli": f"snmp-server host {HOST} version 3 priv fakeV3User",
     "cisco_nxos": f"snmp-server host {HOST} traps version 3 priv fakeV3User",
     "dell_os10": f"snmp-server host {HOST} traps version 3 priv fakeV3User",
+    "juniper_junos": f"set snmp v3 target-address v3-trap-1 address {HOST}",
 }
+
+#: Every statement of the host on Junos, typed by hand from Juniper's
+#: "SNMPv3 Traps" and "Access Privileges for an SNMP Group": where the
+#: host is and the user and level it is sent as, a notify entry of type
+#: ``trap`` whose tag is on the host's list, and the notify view the
+#: user's group sends at that level -- every notification, as the
+#: ``snmp-server host ... version 3`` line of the other four gives its
+#: group.  With no notify view the group sends nothing.
+JUNOS_HOST = [
+    f"set snmp v3 target-address v3-trap-1 address {HOST}",
+    "set snmp v3 target-address v3-trap-1 tag-list v3-traps",
+    "set snmp v3 target-address v3-trap-1 target-parameters v3-trap-1",
+    "set snmp v3 target-parameters v3-trap-1 parameters message-processing-model v3",
+    "set snmp v3 target-parameters v3-trap-1 parameters security-model usm",
+    "set snmp v3 target-parameters v3-trap-1 parameters security-level privacy",
+    "set snmp v3 target-parameters v3-trap-1 parameters security-name fakeV3User",
+    "set snmp v3 notify v3-traps type trap",
+    "set snmp v3 notify v3-traps tag v3-traps",
+    "set snmp v3 vacm access group fakeGroup default-context-prefix security-model usm "
+    "security-level privacy notify-view all-notifications",
+    "set snmp view all-notifications oid .1 include",
+]
+
+#: The text that makes the host in each grammar: its line, or on Junos
+#: every statement of it.
+HOST_TEXT = {name: LINE[name] for name in LINE} | {"juniper_junos": "\n".join(JUNOS_HOST)}
+
+#: The first line of a text in each grammar.
+HEAD = {"juniper_junos": "set system host-name r1"}
+
+#: How a line that writes the user begins, in each grammar.
+USER_WRITTEN = {"juniper_junos": "set snmp v3 usm local-engine user fakeV3User "}
 
 #: Each grammar's SNMPv3 user line, whose keys are passphrases, typed by
 #: hand: the user a host line of the same text names.
@@ -106,6 +144,14 @@ USER_LINE = {
     "dell_os10": (
         "snmp-server user fakeV3User fakeGroup 3 auth sha fakeAuthPass "
         "priv aes fakePrivPass"
+    ),
+    "juniper_junos": (
+        "set snmp v3 usm local-engine user fakeV3User authentication-sha "
+        "authentication-password fakeAuthPass\n"
+        "set snmp v3 usm local-engine user fakeV3User privacy-aes128 "
+        "privacy-password fakePrivPass\n"
+        "set snmp v3 vacm security-to-group security-model usm "
+        "security-name fakeV3User group fakeGroup"
     ),
 }
 
@@ -182,7 +228,14 @@ def test_each_target_writes_the_host_as_the_table_says() -> None:
 def test_the_line_in_force_names_the_user_and_no_community(name: str) -> None:
     out = get_codec(name).render(_tree())
     assert _in_force(name, out, HOST) == [LINE[name]]
-    assert "fakeCommA" not in LINE[name] and "2c" not in LINE[name]
+    assert "fakeCommA" not in HOST_TEXT[name] and "2c" not in HOST_TEXT[name]
+    assert "fakeV3User" in HOST_TEXT[name]
+
+
+def test_junos_writes_every_statement_of_the_host_together() -> None:
+    lines = get_codec("juniper_junos").render(_tree()).splitlines()
+    at = lines.index(JUNOS_HOST[0])
+    assert lines[at:at + len(JUNOS_HOST)] == JUNOS_HOST
 
 
 @pytest.mark.parametrize("name", sorted(n for n, w in WRITTEN.items() if w == "comment"))
@@ -201,10 +254,11 @@ def test_a_host_whose_user_is_not_in_the_tree_is_in_force_nowhere(name: str) -> 
 def test_a_host_whose_user_is_refused_is_in_force_nowhere(name: str) -> None:
     """The user's keys are localised to another vendor's device, so no
     other vendor writes the user (the shared USM policy): its host is a
-    comment line where the user is not written."""
+    comment line where the user is not written.  The keys are a Junos
+    device's, and onto Junos an IOS-XE device's."""
     tree = _tree(
         users=[_user(auth_kind="localised", priv_kind="localised")],
-        source="juniper_junos",
+        source="cisco_iosxe_cli" if name == "juniper_junos" else "juniper_junos",
     )
     out = get_codec(name).render(tree)
     assert "snmp-server user fakeV3User" not in out
@@ -215,14 +269,18 @@ def test_a_host_whose_user_is_refused_is_in_force_nowhere(name: str) -> None:
 
 #: An address sent v2c traps and also SNMPv3 notifications as a user:
 #: how many lines in force name it on each target that writes a v3 host,
-#: typed by hand.  IOS-XE keeps one host line an address, and says the
-#: second; the others write both, the second behind a line that asks
-#: for a check on the device.
+#: and whether a line asks for a check on the device, typed by hand.
+#: IOS-XE keeps one host line an address, and says the second; NX-OS,
+#: EOS and OS10 write both, the second behind such a line.  Junos sends
+#: v1 / v2c traps through a trap group and SNMPv3 notifications through
+#: a target address, two statements that hold no place in common, and
+#: writes both with nothing to check.
 TWO_WAYS = {
-    "arista_eos": 2,
-    "cisco_iosxe_cli": 1,
-    "cisco_nxos": 2,
-    "dell_os10": 2,
+    "arista_eos": (2, True),
+    "cisco_iosxe_cli": (1, True),
+    "cisco_nxos": (2, True),
+    "dell_os10": (2, True),
+    "juniper_junos": (2, False),
 }
 
 
@@ -234,9 +292,10 @@ def test_an_address_sent_two_ways(name: str) -> None:
     ])
     out = get_codec(name).render(tree)
     lines = _in_force(name, out, HOST)
-    assert len(lines) == TWO_WAYS[name], lines
+    count, checked = TWO_WAYS[name]
+    assert len(lines) == count, lines
     assert "fakeCommA" in lines[0]
-    assert any(" review: " in ln for ln in _naming(out, HOST))
+    assert any(" review: " in ln for ln in _naming(out, HOST)) is checked
 
 
 # --- the four grammars, read ----------------------------------------------
@@ -301,11 +360,11 @@ def test_the_host_goes_with_its_user_between_the_four(source: str, target: str) 
     """From each grammar onto each: the host is in force exactly where
     the output writes the user, and the target's parser reads it back
     with its user and level.  Onto itself, both are written."""
-    text = "hostname r1\n" + USER_LINE[source] + "\n" + LINE[source] + "\n"
+    head = HEAD.get(source, "hostname r1")
+    text = f"{head}\n{USER_LINE[source]}\n{HOST_TEXT[source]}\n"
     out = get_codec(target).render(get_codec(source).parse(text))
-    user_written = any(
-        ln.startswith("snmp-server user fakeV3User") for ln in out.splitlines()
-    )
+    begins = USER_WRITTEN.get(target, "snmp-server user fakeV3User ")
+    user_written = any(ln.startswith(begins) for ln in out.splitlines())
     if source == target:
         assert user_written
     assert bool(_in_force(target, out, HOST)) == user_written
@@ -426,12 +485,19 @@ def test_the_readers_see_a_host_in_force() -> None:
     assert _how("arista_eos", f"snmp-server host {HOST} version 2c fakeCommA\n", HOST) == (
         "in force"
     )
+    assert _how(
+        "juniper_junos", f"set snmp v3 target-address v3-trap-1 address {HOST}\n", HOST,
+    ) == "in force"
     # A target with no marker of its own reads every line as in force.
     assert _how("aruba_aoscx", f"! {HOST}\n", HOST) == "in force"
 
 
 def test_the_readers_tell_a_comment_and_nothing_apart() -> None:
     assert _how("opnsense", f"<!-- review: snmpd traphost {HOST}: x -->\n", HOST) == "comment"
+    assert _how(
+        "juniper_junos", f"# set snmp v3 target-address <name> address {HOST} -- review: x\n",
+        HOST,
+    ) == "comment"
     assert _how("mikrotik_routeros", f"# /snmp trap-target {HOST} -- review: x\n", HOST) == (
         "comment"
     )

@@ -184,6 +184,8 @@ from .port_names import (
     media_mtu_counts_a_tag,
     takes_vlan_tagging,
 )
+from .snmp_notify import LABELS as _NOTIFY_LABELS
+from .snmp_notify import V3Notifications, statement_key
 
 logger = logging.getLogger(__name__)
 
@@ -486,6 +488,15 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         if line is not None and junos_section_row(line):
             return
         label = junos_section_row("set " + " ".join(tokens)) or "set " + " ".join(path)
+        if label in _NOTIFY_LABELS:
+            # A statement that may make an SNMPv3 trap host: whether
+            # it is read is known after the last line, so its row is
+            # kept by the statement, a line break apart (no row holds
+            # one), and folded into its row then
+            # (:mod:`.snmp_notify`).
+            key = statement_key(tokens)
+            if key is not None:
+                label = f"{label}\n{key}"
         if shown < rows.get(label, shown + 1):
             rows[label] = shown
 
@@ -1523,6 +1534,14 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
             )
             found.communities.state(community, why=why, clients=clients)
         intent.snmp.communities = found.communities.read()
+    # The SNMPv3 trap hosts, and the row of each statement of them that
+    # is not read, at the first line of those (:mod:`.snmp_notify`).
+    notified = found.notifications.resolve(intent.snmp) if intent.snmp is not None else set()
+    for label in [label for label in ticked(unread_at) if "\n" in label]:
+        shown = unread_at.pop(label)
+        row, key = label.split("\n", 1)
+        if key not in notified and shown < unread_at.get(row, shown + 1):
+            unread_at[row] = shown
     for number, gname, path in ticked(met_in_groups):
         if gname in applied:
             inactive_met[path] = min(number, inactive_met.get(path, number))
@@ -2598,6 +2617,10 @@ class _Found:
         # Whether the last ``system time-zone`` line states a zone in a
         # form that is not read (:func:`_apply_system`).
         self.zone_unread = False
+        # The statements that make SNMPv3 trap hosts; read after the
+        # last line, when every user's group is known
+        # (:class:`~.snmp_notify.V3Notifications`).
+        self.notifications = V3Notifications()
 
 
 #: The first words of a statement that this parser knows as a top-level
@@ -5152,6 +5175,10 @@ def _apply_snmp(
         intent.snmp.trap_hosts.append(CanonicalSNMPTrapHost(
             address=tokens[3], community=tokens[1],
         ))
+    elif head == "view":
+        # ``set snmp view <name> oid <oid> include``: read with the
+        # notify view that names it (:mod:`.snmp_notify`).
+        (found or _Found(intent)).notifications.view(tokens)
     elif head == "v3":
         _apply_snmp_v3(tokens[1:], intent, found)
 
@@ -5221,15 +5248,23 @@ def _apply_snmp_v3(
     * ``vacm security-to-group security-model usm security-name
       <name> group <group>`` — populate group on the matching user.
 
-    Malformed / unrecognised sub-paths are silently ignored — other
-    ``set snmp v3`` lines (trap-target, notify-view, access) are
-    Tier-3 and out of this codec's scope.
+    And the statements that make an SNMPv3 trap host --
+    ``target-address``, ``target-parameters``, ``notify`` and ``vacm
+    access`` -- are gathered, and read after the last line
+    (:class:`~.snmp_notify.V3Notifications`).  What is not read of
+    them is a row of the parse, as any other ``set snmp v3`` statement
+    no reader takes is.
 
     ``found`` is the per-parse lookup (:class:`_Found`), where a user
     is found by name; a caller that has none may leave it out.
     """
     if intent.snmp is None:
         intent.snmp = CanonicalSNMP()
+    if tokens[:1] in (["target-address"], ["target-parameters"], ["notify"]) or (
+        tokens[:2] == ["vacm", "access"]
+    ):
+        (found or _Found(intent)).notifications.statement(tokens)
+        return
     # ``usm local-engine user <name> ...``
     if (
         len(tokens) >= 6

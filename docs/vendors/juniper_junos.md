@@ -107,11 +107,36 @@ output is the EX / QFX form: a bundle's members are written under
   included; with none it is a `review:` line.  Up to 0.7.7 every
   host went into a group called `targets`, a community nobody
   wrote, and up to 0.8.1 a source group's name was not read: its
-  hosts were sent the tree's first community.  A host another
-  platform sends SNMPv3 notifications as a user is a `review:`
-  line naming the host and the user, never a trap group, whose
-  name is a v1 / v2c community; the job is `partial`.  A group's
+  hosts were sent the tree's first community.  A group's
   `categories` are not carried.
+  A host sent SNMPv3 notifications as a user is never a trap group,
+  whose name is a v1 / v2c community.  Junos sends such a host
+  notifications through four statements together
+  ([SNMPv3 Traps](https://www.juniper.net/documentation/us/en/software/junos/network-mgmt/topics/topic-map/snmpv3-traps.html);
+  [Access Privileges for an SNMP Group](https://www.juniper.net/documentation/us/en/software/junos/network-mgmt/topics/topic-map/access-privileges-for-an-snmp-group.html)):
+  a `target-address` with a `tag-list` and its `target-parameters`
+  (the user and the level), a `notify` entry of `type trap` whose
+  tag is on that list, and a `notify-view` in the `vacm access`
+  entry of the user's group -- with none, the group sends nothing.
+  As a target each such host is written as all four, beside a user
+  the output writes in a group, with a notify view of every
+  notification (`snmp view all-notifications oid .1 include`), as
+  the `snmp-server host ... version 3` line of IOS-XE, NX-OS, EOS
+  and OS10 gives the user's group.  A host whose user is not
+  written, or is in no group, is a `review:` line naming the host
+  and the user, and the job is `partial`.  An address the source
+  sends v2c traps and v3 notifications both is written both ways: a
+  trap group and a target address hold no place in common.
+  As a source a host is read only where every statement of it is
+  one the parser reads and the device sends the host something: the
+  parameters say `v3` and `usm`, a `type trap` entry's tag is on its
+  list, and the user's group has a notify view at the host's level
+  or a weaker one.  An `inform`, a `port` other than 162, a
+  `routing-instance` or a `notify-filter` stays a row of the parse,
+  and so does every statement of such a host; a notify view of some
+  notifications is a row beside the host it sends them to.  Up to
+  0.8.1 every one of these statements was a row, and such a host
+  was a `review:` line as a target.
   A v3 user's protocols are written as the statements Juniper's
   `junos-conf-snmp` YANG module names them (21.4R1 and 24.2R1):
   `authentication-md5`, `authentication-sha`, and from 21.1R1
