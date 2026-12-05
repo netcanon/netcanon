@@ -38,7 +38,8 @@ def _aoss(*lines: str) -> str:
 
 
 def _user(name: str = "fakeV3User", group: str = "") -> list[str]:
-    lines = [f'snmpv3 user "{name}" auth sha "fakeAuthPass" priv aes "fakePrivPass"']
+    """A user, of a switch that runs SNMPv3."""
+    lines = ["snmpv3 enable", f'snmpv3 user "{name}" auth sha "fakeAuthPass" priv aes "fakePrivPass"']
     if group:
         lines.append(f'snmpv3 group "{group}" user "{name}" sec-model ver3')
     return lines

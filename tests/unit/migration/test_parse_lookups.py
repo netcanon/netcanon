@@ -576,6 +576,7 @@ class TestAossRecordsFoundByKey:
 
     def test_a_group_line_before_or_after_its_user_is_that_user(self) -> None:
         tree = _aoss(
+            "snmpv3 enable",
             'snmpv3 group "operatorauth" user "late" sec-model ver3',
             'snmpv3 user "early" auth sha "fakeauthpass"',
             'snmpv3 user "late" auth md5 "fakeauthpass"',

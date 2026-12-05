@@ -156,6 +156,7 @@ class TestArubaAOSSSNMPv3:
     def test_parses_user_with_separate_group_binding(self):
         raw = (
             'hostname "AOS"\n'
+            'snmpv3 enable\n'
             'snmpv3 user "netadmin" auth sha "SHApass" priv aes "AESpass"\n'
             'snmpv3 group "AdminGroup" user "netadmin" sec-model ver3\n'
         )
@@ -172,6 +173,7 @@ class TestArubaAOSSSNMPv3:
         merged by name, not position."""
         raw = (
             'hostname "AOS"\n'
+            'snmpv3 enable\n'
             'snmpv3 group "ROGroup" user "monitor" sec-model ver3\n'
             'snmpv3 user "monitor" auth md5 "MDpass"\n'
         )
@@ -184,6 +186,7 @@ class TestArubaAOSSSNMPv3:
     def test_round_trip_idempotent(self):
         raw = (
             'hostname "AOS"\n'
+            'snmpv3 enable\n'
             'snmpv3 user "a" auth sha "pw1" priv aes "pw2"\n'
             'snmpv3 group "managerpriv" user "a" sec-model ver3\n'
             'snmpv3 user "b"\n'

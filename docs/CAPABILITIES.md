@@ -1158,7 +1158,10 @@ server where SNTP has no unicast mode or `timesync` selects another
 protocol, an NTP server where NTP is not enabled or `timesync` is
 not `ntp` -- is listed as `disabled: sntp server` or `disabled: ntp
 server`.  An AOS-CX time server of a client that is not enabled (no
-`ntp enable`) is listed as `disabled: ntp server`.  An OPNsense
+`ntp enable`) is listed as `disabled: ntp server`.  An AOS-S SNMPv3
+user of a config with no `snmpv3 enable`, which the switch does not
+answer, is listed as `disabled: snmpv3 user`, a row that names no
+user.  An OPNsense
 account whose `<disabled>` is set, which OPNsense locks, is listed as
 `disabled: system user`, a row that names no account; a `<dhcpd>`
 zone with no `<enable>`, which OPNsense does not serve (it is the

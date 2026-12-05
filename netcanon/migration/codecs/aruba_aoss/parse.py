@@ -48,7 +48,8 @@ Wire-format surfaces handled (mirrors the codec's CapabilityMatrix
 servers the switch polls) and syslog, read by
 :mod:`.management_plane`, SNMP (community /
 location / contact / trap-host / v3 USM users with separate
-``snmpv3 user`` and ``snmpv3 group`` lines), local users, RADIUS
+``snmpv3 user`` and ``snmpv3 group`` lines, of a switch that runs
+SNMPv3: ``snmpv3 enable``), local users, RADIUS
 servers, VLANs (with absorbed SVI L3), physical interfaces
 (IPv4 + IPv6 with global / link-local scope discriminator; a port
 that only a VLAN's list or a ``trunk`` line names has a record like
@@ -208,6 +209,15 @@ _SNMPV3_GROUP_BIND_RE = re.compile(
     r'\s+sec-model\s+ver3\s*$',
     re.IGNORECASE,
 )
+# ``snmpv3 enable`` turns SNMPv3 on: the command enables "the switch to
+# receive SNMPv3 messages" (HP ProCurve Management and Configuration
+# Guide, "Configuring SNMPv3"), and ``no snmpv3 enable`` turns it off;
+# the later of the two lines is what the switch runs.  Typed at the CLI
+# the command starts a dialog that configures initial users; in a
+# config it is a line, printed ahead of the users.  A user of a switch
+# that has no such line is one it holds and answers no one as: left
+# out, and said (:func:`parse_intent`).
+_SNMPV3_ENABLE_RE = re.compile(r'^(no\s+)?snmpv3\s+enable\s*$', re.IGNORECASE)
 # ``snmp-server host <address> [community] <community> [trap-level
 # <level>] [inform ...]``: the community the host's traps are sent
 # with is on its line, quoted or not, after the word ``community``
@@ -676,6 +686,7 @@ _TOP_LEVEL_LINES: tuple[re.Pattern[str], ...] = (
     _SNMP_COMMUNITY_LINE_RE,
     _SNMP_SYSTEM_RE,
     _SNMP_HOST_RE,
+    _SNMPV3_ENABLE_RE,
     _SNMPV3_USER_RE,
     _SNMPV3_GROUP_BIND_RE,
     _MANAGEMENT_LINE_RE,
@@ -2507,6 +2518,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         lambda: intent.snmp.v3_users if intent.snmp is not None else _NO_USERS,
         lambda user: user.name,
     )
+    # Whether the switch runs SNMPv3 (``[no] snmpv3 enable``, the later
+    # line); with no such line it does not.
+    snmpv3_enabled = False
     radius_by_host = GrowingIndex(lambda: intent.radius_servers, lambda server: server.host)
     # The dict a trunk line used to build from every interface: of two
     # records of one name the later one answered.  (Two ``interface``
@@ -2598,6 +2612,14 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             intent.snmp.trap_hosts.append(CanonicalSNMPTrapHost(
                 address=snmp_host.group(1), community=community,
             ))
+            i += 1
+            continue
+
+        # ``[no] snmpv3 enable``: the later line is what the switch runs
+        # (:data:`_SNMPV3_ENABLE_RE`).
+        v3_on = _SNMPV3_ENABLE_RE.match(stripped_line)
+        if v3_on:
+            snmpv3_enabled = v3_on.group(1) is None
             i += 1
             continue
 
@@ -3053,9 +3075,22 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         if intent.snmp is None:
             intent.snmp = CanonicalSNMP()
         intent.snmp.communities = read_communities
+    # An SNMPv3 user of a switch that does not run SNMPv3 is a statement
+    # the switch holds and answers no one as: left out, and said after
+    # the time servers.  Written for a target that runs SNMPv3, it would
+    # be answered there.
+    snmpv3_left_out: list[tuple[str, tuple[str, ...]]] = []
+    if intent.snmp is not None and intent.snmp.v3_users and not snmpv3_enabled:
+        snmpv3_left_out = [("snmpv3-off", ("snmpv3", "user"))] * len(intent.snmp.v3_users)
+        intent.snmp.v3_users = []
+        snmp = intent.snmp
+        if not (snmp.communities or snmp.location or snmp.contact or snmp.trap_hosts):
+            intent.snmp = None
     intent.dropped_tier3_sections = [
         *memberships.rows(),
-        *left_out_rows([*dhcp_left_out, *plane_read.left_out], rest="disabled"),
+        *left_out_rows(
+            [*dhcp_left_out, *plane_read.left_out, *snmpv3_left_out], rest="disabled",
+        ),
         *communities.rows("snmp-server community"),
         *_rows_for_what_no_reader_takes(lines, unread),
     ]

@@ -889,7 +889,10 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # the group-binding line, each protocol from
         # :data:`_SNMPV3_AUTH` and :data:`_SNMPV3_PRIV`; a user of a
         # protocol the AOS-S syntax names no keyword for is a review
-        # line in place of the user and of its group binding.
+        # line in place of the user and of its group binding.  The
+        # switch answers SNMPv3 only after ``snmpv3 enable``, written
+        # once, ahead of the first user written.
+        snmpv3_enabled = False
         for u in tree.snmp.v3_users:
             # ⚠️ This slot takes the operator's PASSPHRASE -- AOS-S derives
             # the localised USM key from it when the user is created.  A value
@@ -943,6 +946,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             if u.priv_protocol:
                 priv = _SNMPV3_PRIV[u.priv_protocol.lower()]
                 parts.append(f'priv {priv} "{u.priv_passphrase}"')
+            if not snmpv3_enabled:
+                lines.append("snmpv3 enable")
+                snmpv3_enabled = True
             lines.append(" ".join(parts))
             # A group of the switch's own, from AOS-S, is bound; any other
             # user is in no group of the switch, and is said

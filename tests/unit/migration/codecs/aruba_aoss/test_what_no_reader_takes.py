@@ -115,8 +115,9 @@ def _a_line_of_the_top(words: list[str]) -> bool:
       in the row of the restricted ones: :func:`_communities_by_hand`),
       ``snmp-server location|contact <text>``,
       ``snmp-server host <IPv4 address> ...``.
-    * ``snmpv3 user <name> [auth <algorithm> <key>] [priv <algorithm>
-      <key>]``; ``snmpv3 group <group> user <name> sec-model ver3``.
+    * ``[no] snmpv3 enable``; ``snmpv3 user <name> [auth <algorithm> <key>]
+      [priv <algorithm> <key>]``; ``snmpv3 group <group> user <name>
+      sec-model ver3``.
     * The management plane: ``ip dns domain-name|server-address ...``,
       ``timesync``, ``sntp``, ``ntp``, ``logging``, ``time``.
     * ``ip default-gateway <IPv4 address>``; ``ip route ...`` and ``ipv6
@@ -140,6 +141,8 @@ def _a_line_of_the_top(words: list[str]) -> bool:
         return n >= 3
     if pair == ["snmp-server", "host"]:
         return n >= 3 and _IPV4.match(words[2]) is not None
+    if words in (["snmpv3", "enable"], ["no", "snmpv3", "enable"]):
+        return True
     if pair == ["snmpv3", "user"]:
         return n >= 3 and _snmpv3_user(words)
     if pair == ["snmpv3", "group"]:
@@ -474,7 +477,6 @@ CONFIG_ROWS = [
     "module",
     "snmp-server host",
     "snmp-server enable",
-    "snmpv3 enable",
     "snmpv3 user",
     "ip routing",
     "ip authorized-managers",

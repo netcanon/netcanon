@@ -105,6 +105,23 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
   gives it, so choosing the AOS-S group is the operator's.  Up to
   0.8.1 the source's group was written by its name, a group the switch
   does not have.
+  The switch answers SNMPv3 only after `snmpv3 enable`, which the
+  HP ProCurve Management and Configuration Guide ("Configuring
+  SNMPv3") says enables the switch to receive SNMPv3 messages; `no
+  snmpv3 enable` turns it off, and the later line is what the switch
+  runs.  An SNMPv3 user of a config with no such line is one the
+  switch holds and answers no one as, so it is left out and said in a
+  `disabled: snmpv3 user` row, which names no user.  Written for
+  AOS-S, `snmpv3 enable` comes once, ahead of the first user; with no
+  user written, it is not written.  Typed at the CLI the command
+  starts a dialog that configures initial users; in a config it is a
+  line.  That the switch does not answer SNMPv3 without the line is
+  read from the guide's sentence; the guide does not print the
+  default.  Up to 0.8.1 the line was a row on reading and never
+  written, so an AOS-S config's users came out onto AOS-S on a switch
+  that did not answer them, in a job that said `completed`, and a
+  user with SNMPv3 off was written for every other target as one in
+  force.  `snmpv3 only` and `snmpv3 restricted-access` are rows.
 - RADIUS — `radius-server host <ip> key <secret>`
 - DHCP server pools: **read and written.**  The parser reads a
   `dhcp-server pool` where the server is enabled (`dhcp-server

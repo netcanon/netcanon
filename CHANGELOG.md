@@ -535,6 +535,25 @@ timestamp if your timezone matters for an audit.
   group's view.  Guarded by
   `tests/unit/migration/codecs/aruba_aoss/test_a_v3_users_group.py`.
 
+- **AOS-S `snmpv3 enable` is read and written.**  The switch answers
+  SNMPv3 only after `snmpv3 enable`, which enables it to receive
+  SNMPv3 messages (HP ProCurve Management and Configuration Guide,
+  "Configuring SNMPv3"); `no snmpv3 enable` turns it off.  Up to
+  0.8.1 the parser gave the line a row and the renderer never wrote
+  it, so an AOS-S config translated to AOS-S, and a user from any
+  other platform, came out on a switch that answers no SNMPv3, in a
+  job that said `completed`; and a user of an AOS-S config with no
+  such line, which the switch does not answer, was written for every
+  other target as one in force.  Now the later of `snmpv3 enable` and
+  `no snmpv3 enable` is read; with SNMPv3 off the users are left out
+  and said in a `disabled: snmpv3 user` row, which names no user; and
+  the renderer writes `snmpv3 enable` once, ahead of the first user it
+  writes.  That the switch does not answer SNMPv3 without the line is
+  read from the guide's sentence; the guide does not print the
+  default.  `snmpv3 only` and `snmpv3 restricted-access` stay rows.
+  Guarded by
+  `tests/unit/migration/codecs/aruba_aoss/test_snmpv3_enable.py`.
+
 - **A VyOS SNMPv3 group and view are said.**  VyOS gives an SNMPv3
   user a `group`, and the group a `mode`, a `seclevel` and the `view`
   its users read; a `view` is a list of OIDs (VyOS documentation,

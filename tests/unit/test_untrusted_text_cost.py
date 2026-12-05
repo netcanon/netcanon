@@ -1325,7 +1325,7 @@ def _aoss_radius_no_key(count: int) -> str:
 
 
 def _aoss_v3_users(count: int) -> str:
-    return _config(*_AOSS_TOP, *(
+    return _config(*_AOSS_TOP, "snmpv3 enable", *(
         line for number in range(count) for line in (
             f'snmpv3 user "u{number}" auth sha "fakeauthpass"',
             f'snmpv3 group "operatorauth" user "u{number}" sec-model ver3',
