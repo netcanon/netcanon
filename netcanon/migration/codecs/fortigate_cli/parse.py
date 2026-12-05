@@ -110,6 +110,8 @@ from .._scanner import Body, without_text_bodies
 from ..base import ParseError
 from .dhcp_pools import pools_of
 from .port_names import classify_port_name
+from .snmp_notify import read_notify_hosts
+from .snmp_notify import rows as notify_rows
 from .vlan_heuristics import infer_iface_type as _infer_iface_type
 
 logger = logging.getLogger(__name__)
@@ -1393,7 +1395,13 @@ def _apply_snmp_user(
     together as one quoted string when the operator exported with
     quotes, or as two tokens otherwise.  Either shape round-trips
     because the renderer re-quotes on output.
+
+    A user's ``notify-hosts`` are the hosts it sends SNMPv3
+    notifications to, each read as a trap host sent as the user at its
+    ``security-level`` where FortiOS sends it traps on port 162; the
+    others are a row (:mod:`.snmp_notify`).
     """
+    unread = v6 = 0
     for edit in ticked(block.edits):
         name_tokens = [edit.edit_id] if edit.edit_id else (
             edit.settings.get("name") or []
@@ -1451,6 +1459,11 @@ def _apply_snmp_user(
             priv_protocol=priv_proto,
             priv_passphrase=priv_passphrase,
         ))
+        hosts, not_read, in_v6 = read_notify_hosts(name, edit.settings)
+        intent.snmp.trap_hosts.extend(hosts)
+        unread += not_read
+        v6 += in_v6
+    intent.dropped_tier3_sections.extend(notify_rows(unread, v6))
 
 
 #: What FortiOS takes for a route's destination when no ``set dst``

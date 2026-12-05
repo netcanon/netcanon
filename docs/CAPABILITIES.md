@@ -241,7 +241,11 @@ lossy where vendors disagree on representation.
   terms.  VyOS reads and writes it as a `v3 trap-target` of `type
   trap` that holds its user's keys, for a host at `priv` only (a trap
   target is sent with both keys), on the same terms; a trap target
-  that states anything else is a row.  Every other target writes
+  that states anything else is a row.  FortiOS reads and writes it
+  as an IPv4 address of its user's `notify-hosts`, for a host at the
+  user's own level (FortiOS sends a user's notifications at that
+  level), on the same terms; a host of a user that sends no traps on
+  port 162, and an IPv6 host, are a row.  Every other target writes
   such a host as a `review:` line (`/snmp/trap-host/v3-user` is
   unsupported there).  A rename
   of the user takes its hosts with it, and a user dropped drops
@@ -719,7 +723,7 @@ warning of the job (see [`vendors/fortigate.md`](vendors/fortigate.md)
 | `/snmp/v3-user/priv-passphrase` | Lossy | Same as the auth key — a foreign privacy key is refused with the user; a portable passphrase is emitted without the prefix. |
 | `/snmp/v3-user/priv-protocol` | Lossy | FortiOS's `priv-proto` is `des`, `aes` (AES-128), `aes256` or `aes256cisco` (Fortinet, FortiOS CLI reference), each written as FortiOS names it; `auth-proto` has every canonical hash.  A user of AES-192 or 3DES is a `#` comment line in place of the user, and the job is `partial`.  MD5, SHA-1 and SHA-224 give a key shorter than AES-256 takes: `aes256cisco` extends it with Cisco's method and `aes256` otherwise (Fortinet calls only the first compatible with Cisco), and each is read and written back as itself; a user from IOS-XE with such a hash is written `aes256cisco`, and from Arista EOS or a platform whose method no vendor page names, `aes256` under a `#` comment line that asks for a check on the device.  ⚠️ Up to 0.8.1 3DES was written `aes` and AES-192 `aes192`, which FortiOS does not take. |
 | `/snmp/trap-host/trap-only-community` | Lossy | A trap host whose community is none of the device's: a FortiOS community record answers queries from its hosts, so a record made for it would let the host query with a string the source only sent; the host is a `#` comment line with `review:`, not written, and the job is `partial`.  A host sent one of the device's communities is a host of that community's record. |
-| `/snmp/trap-host/v3-user` | Unsupported | A trap host sent SNMPv3 notifications as a user is a `#` comment line with `review:`, not a host: the codec writes no `notify-hosts` of a `config system snmp user` for one.  The job is `partial`. |
+| `/snmp/trap-host/v3-user` | Supported | A trap host sent SNMPv3 notifications as a user is an address of the user's `set notify-hosts` in its `config system snmp user` entry, one line for each user, each address once, read back with its user and the user's `security-level` (Fortinet, FortiOS CLI reference).  FortiOS sends a user's notifications at the user's own level, so a host at another level, one that is not an IPv4 address, and a host whose user is not written are each a `#` comment line with `review:` naming the host and the user, and the job is `partial`.  Read only where FortiOS sends the host traps on port 162 (`status`, `trap-status` and `trap-rport` at their defaults); any other host, and each `notify-hosts6` host, is counted in a row.  ⚠️ Up to 0.8.1 no `notify-hosts` was read and no row said so, and as a target such a host was a comment line. |
 | `/nat/rule` | Unsupported | FortiGate NAT lives inside firewall policy and address / VIP objects — not auto-translatable. |
 | `/vxlan-vnis/{vni,source-interface,source-address,udp-port}` | Unsupported | VXLAN not modelled — FortiGate is a firewall codec. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  An admin profile is written as it stands only from a config of a FortiGate.  From another platform an account at privilege 15 is given `super_admin`, and one below it is a review comment, since FortiOS documents no built-in profile below super_admin (prof_admin can change the configuration); the source's role is not carried. |

@@ -391,9 +391,9 @@ timestamp if your timezone matters for an audit.
   reads every public target's output as text, by a reader of its own
   for each grammar, against a table typed by hand, and hands each
   reader the defect it is for.  Still open: RouterOS's hosts under
-  `trap-version=3` (a row), and a v3 host onto AOS-S, FortiOS,
-  AOS-CX, IOS-XE NETCONF and IOS XR, whose codecs write none yet.
-  (Junos and VyOS: the next two entries.)
+  `trap-version=3` (a row), and a v3 host onto AOS-S, AOS-CX,
+  IOS-XE NETCONF and IOS XR, whose codecs write none yet.  (Junos,
+  VyOS and FortiOS: the next three entries.)
 
 - **Junos reads and writes a trap host sent SNMPv3 notifications.**
   Junos sends such a host notifications through four statements
@@ -456,6 +456,35 @@ timestamp if your timezone matters for an audit.
   `tests/unit/migration/codecs/vyos/test_a_v3_trap_target_is_read_whole.py`,
   which types each form by hand, in both input forms, with what it
   states, and hands the check a reader that reads nothing.
+
+- **FortiOS reads and writes a trap host sent SNMPv3 notifications.**
+  FortiOS has no v3 trap host of its own: an entry of `config system
+  snmp user` names the managers it sends notifications to, `set
+  notify-hosts` (IPv4) and `set notify-hosts6` (IPv6), and sends them
+  at the user's `security-level`, to port `trap-rport` (162 by
+  default), while `trap-status` and the user's `status` are `enable`
+  (Fortinet, FortiOS CLI reference, `config system snmp user`).  Up to
+  0.8.1 the parser read no `notify-hosts` and gave no row for it, so
+  such a host was in no output with nothing said; and as a target
+  such a host was a `#` comment line with `review:`
+  (`/snmp/trap-host/v3-user` unsupported).  Now the parser reads each
+  IPv4 address as a host sent as the user at its level, where FortiOS
+  sends it traps on port 162; a host of a user that is disabled,
+  sends no traps or sends them to another port, a word that is not an
+  IPv4 address, and each IPv6 host are counted in a row and not
+  translated.  The renderer writes a user's hosts as one `set
+  notify-hosts` line of its entry, each address once; a host sent at
+  a level that is not the user's own (FortiOS sends a user's
+  notifications at the user's level), one that is not an IPv4
+  address, and a host whose user is not written are each a `#`
+  comment line with `review:` naming the host and the user, and the
+  job is `partial`.  Guarded by
+  `tests/unit/migration/test_a_v3_trap_host_names_its_user.py`, now
+  with FortiOS among the targets that write the host (its user entry
+  typed by hand) and the grammars it is sent between, and by
+  `tests/unit/migration/codecs/fortigate_cli/test_a_users_notify_hosts.py`,
+  which types each form by hand with what it states, and hands the
+  check a reader that reads nothing.
 
 - **An NX-OS SNMPv3 user whose `priv` names no cipher keeps its
   privacy, or is said.**  NX-OS prints `priv <key>` with no cipher as

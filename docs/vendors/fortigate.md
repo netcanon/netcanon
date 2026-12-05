@@ -276,10 +276,20 @@ firewall translation is your primary need, see
   names none for it); with no community, each host is a `review:`
   line.  A host sent a community the tree does not hold is a
   `review:` line too: a record made for it would answer queries
-  with a string the source only sent traps with.  A host another
-  platform sends SNMPv3 notifications as a user is a `review:`
-  line naming the host and the user (the codec writes no
-  `notify-hosts` for it), and the job is `partial`.  Up to 0.8.1 every
+  with a string the source only sent traps with.  A host sent SNMPv3
+  notifications as a user is an address of that user's `set
+  notify-hosts`, both ways: read where FortiOS sends it traps on port
+  162 (the user's `status`, `trap-status` and `trap-rport` at their
+  defaults), as a host sent at the user's `security-level`, and
+  written as one `notify-hosts` line of the user's entry.  FortiOS
+  sends a user's notifications at the user's own level, so a host
+  another platform sends at another level, one that is not an IPv4
+  address, and one whose user is not written are each a `review:`
+  line naming the host and the user, and the job is `partial`; a
+  host the parser does not read, and each `notify-hosts6` host, is
+  counted in a row.  Up to 0.8.1 no `notify-hosts` was read and no
+  row said so, and every such host was a `review:` line as a target.
+  Up to 0.8.1 every
   host went under the record of the tree's first community.  Up to 0.7.7 a `public`
   community record was made for such hosts -- one whose hosts may
   query the device with that name, `query-v1-status` and

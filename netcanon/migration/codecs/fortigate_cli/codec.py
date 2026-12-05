@@ -125,11 +125,6 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
         "No EVPN Type-5 route is written: the codec has no form for one.",
         ("/evpn-type5-routes/route",),
     ),
-    (
-        "A trap host sent SNMPv3 notifications as a user is a comment "
-        "line, not a host: the codec writes no form for one.",
-        ("/snmp/trap-host/v3-user",),
-    ),
 )
 
 
@@ -287,6 +282,10 @@ class FortiGateCLICodec(CodecBase):
             "/snmp/contact",
             "/snmp/trap-host",
             "/snmp/trap-host/community",
+            # A host sent SNMPv3 notifications: a ``notify-hosts``
+            # address of its user's entry, sent at the user's level
+            # (``snmp_notify``); otherwise a review line.
+            "/snmp/trap-host/v3-user",
             "/snmp/v3-user",
             # Tier 2 — local admin users.  FortiGate admin accounts
             # map to CanonicalLocalUser: super_admin accprofile →

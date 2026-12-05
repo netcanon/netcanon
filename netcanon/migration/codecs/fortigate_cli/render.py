@@ -96,7 +96,7 @@ from .._helpers import (
     one_mtu_written,
     trap_only_community,
     two_tags_left_out,
-    v3_trap_host_said,
+    v3_trap_user_not_written,
     vlan_carriers,
 )
 from ..base import RenderError
@@ -108,6 +108,7 @@ from .parse import (
     _split_cidr,
 )
 from .port_names import classify_port_name
+from .snmp_notify import notify_line
 from .vlan_heuristics import (
     looks_like_vlan_iface as _looks_like_vlan_iface,
 )
@@ -1412,14 +1413,15 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         for number, c in enumerate(tree.snmp.communities, start=1):
             record_of.setdefault(c.community, number)
         hosts_of: dict[int, list[str]] = {}
+        # Each host sent SNMPv3 notifications, by its user: it is a
+        # ``notify-hosts`` address of the user's own entry, written below
+        # with the user (:mod:`.snmp_notify`), and never a v2c host.
+        notify_of: dict[str, list] = {}
+        v3_hosts: list = []
         for host in tree.snmp.trap_hosts:
-            # A host sent SNMPv3 notifications is not written as a v2c
-            # host (`v3_trap_host_said`).
             if host.v3_user:
-                out.append("# " + v3_trap_host_said(
-                    f"snmp trap host {host.address}", host.v3_user,
-                    host.security_level, "FortiOS",
-                ))
+                v3_hosts.append(host)
+                notify_of.setdefault(host.v3_user, []).append(host)
                 continue
             community = tree.snmp.community_of(host)
             if not community:
@@ -1554,8 +1556,26 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                             out.append(
                                 f'        set priv-pwd "ENC {_esc(val)}"'
                             )
+                # The hosts the user sends notifications to, at its own
+                # level (:func:`.snmp_notify.notify_line`).
+                line, said = notify_line(
+                    u.name,
+                    "priv" if u.auth_protocol and u.priv_protocol
+                    else "auth" if u.auth_protocol else "noauth",
+                    notify_of.pop(u.name, []),
+                )
+                out.extend("        # " + why for why in said)
+                if line:
+                    out.append(line)
                 out.append("    next")
             out.append("end")
+        # A host whose user is not written here: a comment, said.
+        for host in v3_hosts:
+            if host.v3_user in notify_of:
+                out.append(v3_trap_user_not_written(
+                    "#", f"snmp user {host.v3_user} notify-hosts {host.address}",
+                    host.v3_user,
+                ))
 
     # --- system admin (Tier 2 local users) ---
     if tree.local_users:

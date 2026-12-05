@@ -12,7 +12,9 @@ have is a comment line that says so.  Junos writes such a host as the
 statements that make one (a target address, its parameters, a notify
 entry, and a notify view in the VACM access of the user's group), and
 its parser reads them back; VyOS as a ``v3 trap-target`` sent traps with
-its user's keys, which its parser reads back too.  The other targets
+its user's keys, which its parser reads back too; and FortiOS as an
+address of its user's ``notify-hosts``, sent at the user's own level,
+read back the same way.  The other targets
 have no form this codec writes for such a host, and write a comment
 line; RouterOS and OPNsense
 would otherwise have written it as a host sent their one v1 / v2c
@@ -77,7 +79,7 @@ WRITTEN = {
     "cisco_iosxr": "none",
     "cisco_nxos": "in force",
     "dell_os10": "in force",
-    "fortigate_cli": "comment",
+    "fortigate_cli": "in force",
     "juniper_junos": "in force",
     "mikrotik_routeros": "comment",
     "opnsense": "comment",
@@ -93,6 +95,7 @@ LINE = {
     "cisco_iosxe_cli": f"snmp-server host {HOST} version 3 priv fakeV3User",
     "cisco_nxos": f"snmp-server host {HOST} traps version 3 priv fakeV3User",
     "dell_os10": f"snmp-server host {HOST} traps version 3 priv fakeV3User",
+    "fortigate_cli": f"set notify-hosts {HOST}",
     "juniper_junos": f"set snmp v3 target-address v3-trap-1 address {HOST}",
     "vyos": f"trap-target {HOST} {{",
 }
@@ -152,17 +155,41 @@ VYOS_HOST_SET = [
     f"set service snmp v3 trap-target {HOST} user fakeV3User",
 ]
 
+#: The user and its host on FortiOS, typed by hand from Fortinet's CLI
+#: reference, ``config system snmp user``: the host is an address of the
+#: user's own ``notify-hosts``, sent notifications at the user's
+#: ``security-level`` -- so the text of the host holds the user, and the
+#: user's text (:data:`USER_LINE`) is empty.
+FORTIOS_HOST = [
+    "config system snmp user",
+    '    edit "fakeV3User"',
+    "        set security-level auth-priv",
+    f"        set notify-hosts {HOST}",
+    "        set auth-proto sha",
+    '        set auth-pwd "fakeAuthPass"',
+    "        set priv-proto aes",
+    '        set priv-pwd "fakePrivPass"',
+    "    next",
+    "end",
+]
+
 HOST_TEXT = {name: LINE[name] for name in LINE} | {
+    "fortigate_cli": "\n".join(FORTIOS_HOST),
     "juniper_junos": "\n".join(JUNOS_HOST),
     "vyos": "\n".join(VYOS_HOST_SET),
 }
 
 #: The first line of a text in each grammar.
-HEAD = {"juniper_junos": "set system host-name r1", "vyos": "set system host-name r1"}
+HEAD = {
+    "fortigate_cli": 'config system global\n    set hostname "r1"\nend',
+    "juniper_junos": "set system host-name r1",
+    "vyos": "set system host-name r1",
+}
 
 #: How a line that writes the user begins, in each grammar, its
 #: indentation taken off.
 USER_WRITTEN = {
+    "fortigate_cli": 'edit "fakeV3User"',
     "juniper_junos": "set snmp v3 usm local-engine user fakeV3User ",
     "vyos": "user fakeV3User {",
 }
@@ -186,6 +213,8 @@ USER_LINE = {
         "snmp-server user fakeV3User fakeGroup 3 auth sha fakeAuthPass "
         "priv aes fakePrivPass"
     ),
+    # In the host's own text (:data:`FORTIOS_HOST`).
+    "fortigate_cli": "",
     "juniper_junos": (
         "set snmp v3 usm local-engine user fakeV3User authentication-sha "
         "authentication-password fakeAuthPass\n"
@@ -321,6 +350,53 @@ def test_vyos_says_the_hosts_it_cannot_write(
     assert written == (1 if len(hosts) == 2 else 0)
 
 
+#: Hosts FortiOS writes as a review line in place of a ``notify-hosts``
+#: address, though the output writes their user, typed by hand: a host
+#: sent at a level that is not the user's (FortiOS sends a user's
+#: notifications at the user's own level), and one whose address is
+#: not IPv4 (the codec writes ``notify-hosts`` only).
+FORTIOS_SAID = [
+    (CanonicalSNMPTrapHost(address=HOST, v3_user="fakeV3User", security_level="auth"),
+     "at auth"),
+    (CanonicalSNMPTrapHost(address="nms.example.net", v3_user="fakeV3User",
+                           security_level="priv"),
+     "is not an IPv4 address"),
+    (CanonicalSNMPTrapHost(address="2001:db8::40", v3_user="fakeV3User",
+                           security_level="priv"),
+     "is not an IPv4 address"),
+]
+
+
+@pytest.mark.parametrize(("host", "why"), FORTIOS_SAID)
+def test_fortios_says_the_hosts_it_cannot_write(
+    host: CanonicalSNMPTrapHost, why: str,
+) -> None:
+    out = get_codec("fortigate_cli").render(_tree(hosts=[host]))
+    said = [ln.strip() for ln in out.splitlines() if " review: " in ln and why in ln]
+    assert len(said) == 1, said
+    assert said[0].startswith(f"# snmp user fakeV3User notify-hosts {host.address} ")
+    assert "set notify-hosts" not in out
+    assert 'edit "fakeV3User"' in out
+
+
+def test_fortios_writes_a_users_hosts_on_one_line_once_each() -> None:
+    """``notify-hosts`` is a list (Fortinet's Ansible collection types it
+    so): a user's hosts are one line, an address twice is one host."""
+    hosts = [
+        CanonicalSNMPTrapHost(address=address, v3_user="fakeV3User", security_level="priv")
+        for address in (HOST, "192.0.2.41", HOST)
+    ]
+    out = get_codec("fortigate_cli").render(_tree(hosts=hosts))
+    assert [ln.strip() for ln in out.splitlines() if "notify-hosts" in ln] == [
+        f"set notify-hosts {HOST} 192.0.2.41",
+    ]
+    back = get_codec("fortigate_cli").parse(out).snmp
+    assert back is not None
+    assert [(h.address, h.v3_user, h.security_level) for h in back.trap_hosts] == [
+        (HOST, "fakeV3User", "priv"), ("192.0.2.41", "fakeV3User", "priv"),
+    ]
+
+
 @pytest.mark.parametrize("name", sorted(n for n, w in WRITTEN.items() if w == "comment"))
 def test_the_comment_line_names_the_user(name: str) -> None:
     lines = _naming(get_codec(name).render(_tree()), HOST)
@@ -358,12 +434,15 @@ def test_a_host_whose_user_is_refused_is_in_force_nowhere(name: str) -> None:
 #: v1 / v2c traps through a trap group and SNMPv3 notifications through
 #: a target address, two statements that hold no place in common, and
 #: writes both with nothing to check, and so does VyOS: a ``trap-target``
-#: of ``snmp`` and one of ``snmp v3`` are two nodes.
+#: of ``snmp`` and one of ``snmp v3`` are two nodes.  So does FortiOS: a
+#: host of a community record and an address of a user's
+#: ``notify-hosts``.
 TWO_WAYS = {
     "arista_eos": (2, True),
     "cisco_iosxe_cli": (1, True),
     "cisco_nxos": (2, True),
     "dell_os10": (2, True),
+    "fortigate_cli": (2, False),
     "juniper_junos": (2, False),
     "vyos": (2, False),
 }
@@ -379,7 +458,7 @@ def test_an_address_sent_two_ways(name: str) -> None:
     lines = _in_force(name, out, HOST)
     count, checked = TWO_WAYS[name]
     assert len(lines) == count, lines
-    if name == "vyos":
+    if name in ("fortigate_cli", "vyos"):
         # A block's community is on a line of its own: read both hosts
         # back instead, each with the community it is sent.
         back = get_codec(name).parse(out).snmp
@@ -576,6 +655,10 @@ def test_the_readers_see_a_host_in_force() -> None:
     assert _how("mikrotik_routeros", f"set enabled=yes trap-target={HOST}\n", HOST) == "in force"
     assert _how("opnsense", f"<traphost>{HOST}</traphost>\n", HOST) == "in force"
     assert _how("vyos", f"        trap-target {HOST} {{\n", HOST) == "in force"
+    assert _how("fortigate_cli", f"        set notify-hosts {HOST}\n", HOST) == "in force"
+    assert _how(
+        "fortigate_cli", f"        # snmp user u notify-hosts {HOST} -- review: x\n", HOST,
+    ) == "comment"
     assert _how("arista_eos", f"snmp-server host {HOST} version 2c fakeCommA\n", HOST) == (
         "in force"
     )
