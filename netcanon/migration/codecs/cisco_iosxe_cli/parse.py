@@ -252,6 +252,19 @@ _VRRP_TRACK_RE = re.compile(
     r"(?:\s+decrement\s+(?P<dec>\d+))?\s*$",
     re.IGNORECASE,
 )
+#: ``track <object> interface <name> line-protocol`` in column 0: an
+#: object that is up while the interface's line protocol is up (Cisco,
+#: "Configuring Enhanced Object Tracking").  A VRRP group names the
+#: object by its number (:data:`_VRRP_TRACK_RE`); the tree holds the
+#: interface (:func:`_tracked_objects_resolved`).
+_TRACK_LINE_PROTOCOL_RE = re.compile(
+    r"^track[^\S\n]+(?P<object>\d+)[^\S\n]+interface[^\S\n]+(?P<name>\S+)"
+    r"[^\S\n]+line-protocol[^\S\n]*$",
+    re.MULTILINE | re.IGNORECASE,
+)
+#: A line under the one before it (``delay up 5`` under a ``track``
+#: object), matched where that line ends.
+_A_LINE_UNDER_IT_RE = re.compile(r"\r?\n[^\S\n]+\S")
 _VRRP_TIMERS_RE = re.compile(
     r"^\s+vrrp\s+(?P<group>\d+)\s+timers\s+advertise\s+"
     r"(?P<msec>msec\s+)?(?P<value>\d+)\s*$",
@@ -1077,6 +1090,9 @@ def parse_intent(raw: str) -> CanonicalIntent:
     standby_unread = Unread("standby")
     unread_ends: dict[str, list[str]] = {}
     intent.interfaces = _parse_interfaces(raw, standby_unread, unread_ends)
+    intent.dropped_tier3_sections.extend(
+        _tracked_objects_resolved(raw, intent.interfaces),
+    )
     intent.dropped_tier3_sections.extend(_one_native_per_port(intent.interfaces))
     intent.dropped_tier3_sections.extend(standby_unread.rows())
     intent.dropped_tier3_sections.extend(_unread_end_rows(unread_ends))
@@ -1976,9 +1992,10 @@ def _dispatch_vrrp_line(line: str, current: dict[str, Any]) -> bool:
     m = _VRRP_TRACK_RE.match(line)
     if m:
         g = _group(int(m.group("group")))
-        # Decrement value (group 'dec') is lossy — canonical model
-        # records the tracked object name only.  See per-vendor-grammar
-        # § "Track-object with decrement".
+        # The OBJECT's number, which _tracked_objects_resolved turns
+        # into the interface it tracks once the whole config is read.
+        # The decrement (group 'dec') is not held: the tree records
+        # what is tracked, not by how much.
         g["track_interfaces"].append(m.group("object"))
         return True
     m = _VRRP_TIMERS_RE.match(line)
@@ -2041,6 +2058,79 @@ def _standby_line(line: str, hsrp: Groups) -> bool:
     else:
         hsrp.interface_statement(words)
     return True
+
+
+def _tracked_objects_resolved(
+    raw: str, interfaces: list[CanonicalInterface],
+) -> list[str]:
+    """Give each VRRP group the interfaces it tracks, in place, from the
+    objects it names; return the rows of ``dropped_tier3_sections`` for
+    what that leaves out.
+
+    An IOS-XE VRRP group tracks an OBJECT (``vrrp <group> track
+    <object> [decrement <n>]``), and the object, a line of the top
+    level, says what it tracks (Cisco, "Configuring Enhanced Object
+    Tracking").  One that tracks an interface's line protocol
+    (:data:`_TRACK_LINE_PROTOCOL_RE`) stands for that interface, which
+    is what ``track_interfaces`` holds and what the VRRP of the other
+    platforms tracks.  Any other object -- an IP SLA, a route, an
+    interface's IP routing, a list of objects, or a number the config
+    defines no object for -- is no interface: the group is left
+    without it, and a row names the group and the object.  Up to 0.8.1
+    the object's NUMBER was put where an interface name goes and
+    written as one: ``track interface 10`` on Junos, in a job that
+    said ``completed``.
+
+    An object with lines of its own (``delay up 5``) still stands for
+    its interface, and a row says that those lines are not translated.
+    Where the config defines an object twice, the later line is the
+    object, as it is on the device.
+
+    Args:
+        raw: The configuration text.
+        interfaces: The interfaces read from it; their groups hold the
+            object numbers :func:`_dispatch_vrrp_line` read.
+
+    Returns:
+        The rows: at most one for objects that stand for no interface
+        and one for objects whose own lines are not translated.
+    """
+    objects: dict[str, str] = {}
+    with_lines: dict[str, bool] = {}
+    for m in ticked(_TRACK_LINE_PROTOCOL_RE.finditer(raw)):
+        objects[m.group("object")] = m.group("name")
+        with_lines[m.group("object")] = (
+            _A_LINE_UNDER_IT_RE.match(raw, m.end()) is not None
+        )
+    left: list[str] = []
+    used: dict[str, None] = {}
+    for iface in ticked(interfaces):
+        for group in iface.vrrp_groups:
+            names: list[str] = []
+            for number in group.track_interfaces:
+                name = objects.get(number)
+                if name is None:
+                    left.append(f"{iface.name} vrrp {group.group_id} track {number}")
+                    continue
+                used[number] = None
+                names.append(name)
+            group.track_interfaces = list(dict.fromkeys(names))
+    rows: list[str] = []
+    if left:
+        rows.append(
+            f"vrrp track (on {a_few_named(left)}): an object that tracks "
+            "no interface's line protocol -- an IP SLA, a route, an "
+            "interface's IP routing, a list, or one the config does not "
+            "define; not translated"
+        )
+    delayed = [f"track {number}" for number in used if with_lines[number]]
+    if delayed:
+        rows.append(
+            f"{a_few_named(delayed)}: the lines under the object (a delay) "
+            "are not translated; a VRRP group that tracks it tracks the "
+            "interface"
+        )
+    return rows
 
 
 def _build_canonical_interface(raw: dict[str, Any]) -> CanonicalInterface:

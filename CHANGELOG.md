@@ -63,6 +63,33 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A VRRP group tracks an interface, never a number or an address.**
+  An IOS-XE VRRP group tracks an OBJECT (`vrrp 12 track 100`), which a
+  global `track 100 interface <name> line-protocol` line defines
+  (Cisco's "VRRPv3 Object Tracking" and "Configuring Enhanced Object
+  Tracking").  The parser read the object's NUMBER as the name of a
+  tracked interface, so it was written as one onto every target:
+  `track interface 100` on Junos, `vrrp 12 track 100` on EOS, in jobs
+  that said `completed`.  A FortiOS group's `set vrdst` names the
+  destinations whose route the group watches, which are addresses
+  (Fortinet's "Using a Second Destination IP (VRDST)"); the parser read
+  the first as a tracked interface and every other renderer wrote it
+  as one, and the FortiOS renderer wrote a tracked interface as `set
+  vrdst <interface>`, where FortiOS takes an address.  Now the IOS-XE
+  parser reads the object for the interface whose line protocol it
+  tracks, and the renderer writes a tracked interface back as such an
+  object, numbered from 1, before the interfaces; an object that
+  tracks anything else, or that the config does not define, is left
+  out and a row names the groups, as do the lines under an object (a
+  delay), which are not held.  A FortiOS `vrdst` is not read and a row
+  says so, never with the address; a tracked interface is not written
+  onto FortiOS, under a `# review:` line, and the capability matrix
+  declares it `unsupported` there (it was `lossy`).  No committed input
+  has a VRRP track.  Guarded in `tests/unit/migration/test_cisco_iosxe_cli.py`,
+  `tests/unit/migration/test_fortigate_cli.py` and
+  `tests/unit/migration/test_a_track_is_an_interface.py`, which sends
+  both forms onto every public codec and reads each output as text.
+
 - **A Junos port's bundle is read from every form Juniper documents,
   and only from a bundle's name.**  A port joins an aggregated
   Ethernet bundle with `802.3ad ae<N>`, under `ether-options` on EX
@@ -10316,7 +10343,8 @@ timestamp if your timezone matters for an audit.
 - **Two things in a correct IOS config are reported as if the model
   were wrong.**  An `interface Null0` stanza is off-inventory, and a
   VRRP `track <object number>` is read as a port name and can be
-  displaced.
+  displaced.  (Mended after 0.8.1 for the VRRP track: the object is
+  read for the interface it tracks; see `[Unreleased]`, Fixed.)
 - **A management port is paired only with a management port.**
   A source management port with no management port in the target
   model is always left for the operator to decide.

@@ -343,7 +343,6 @@ config system interface
                 set preempt enable
                 set adv-interval 1
                 set authentication "secretpass"
-                set vrdst port2
                 set status enable
             next
         end
@@ -354,9 +353,16 @@ end
 Sub-commands handled: `set vrip <X>` (IPv4 virtual), `set vrip6 <X>`
 (IPv6 VRRPv3), `set priority`, `set preempt enable|disable`,
 `set adv-interval <S>`, `set authentication "<token>"` (→
-`plain:<token>`), `set vrdst <iface>` (destination-tracking, maps
-to canonical `track_interfaces`).  Multiple `edit N` blocks under
+`plain:<token>`).  Multiple `edit N` blocks under
 one `config vrrp` produce multiple `CanonicalVRRPGroup` records.
+A `set vrdst` is not read, and a row of the job names the groups
+that have one: it lists the destinations whose route the group
+watches ([Fortinet: "Using a Second Destination IP
+(VRDST)"](https://help.fortinet.com/fos50hlp/52/FortiOS%205.2%20Help/ha.015.5.html)),
+which are addresses, where the VRRP of every other platform
+tracks an interface.  ⚠️ Up to 0.8.1 the first address was read as
+a tracked interface, and written as one onto every other target
+(`track interface <address>` on Junos).
 
 VRID is bounded to 1-255 (IETF spec + pydantic validator); edits
 with out-of-range IDs or missing `set vrip` are silently dropped on
@@ -387,12 +393,13 @@ parse.
   (defaults to disable — FortiOS uses its NPU MAC instead of the
   IETF `00:00:5E:00:01:VRID`).  The canonical `virtual_mac`
   per-group override has no FortiOS equivalent.
-- **Single `vrdst` per group.**  FortiOS `set vrdst` takes one
-  interface.  Multi-track canonical groups (IOS-XE `track` objects,
-  Arista `vrrp N track ... decrement N`) emit the first and drop
-  the rest with a `# review:` line.  The decrement value is also
-  lossy — `vrdst` is a binary up/down trigger, not a priority-
-  decrement scheme.
+- **A tracked interface is not written.**  FortiOS VRRP watches
+  the route to a destination address (`set vrdst`), not an
+  interface, so a group that tracks an interface (an IOS-XE track
+  object, Arista `vrrp N track ...`, Junos `track interface`) is
+  written without it, under a `# review:` line.  Declared
+  `unsupported` (`track-interfaces`).  ⚠️ Up to 0.8.1 the first
+  tracked interface was written as `set vrdst <interface>`.
 - **`vrgrp`, `vrdst-priority`, `start-time`**, and other FortiOS-
   specific knobs (group-of-groups synchronisation, alternate-
   priority for destination unreachable, startup-delay) are not in

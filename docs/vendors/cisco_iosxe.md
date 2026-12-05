@@ -183,6 +183,8 @@ has `vrrp 12 ip` and `vrrp 12 priority`); the example below adds the
 other sub-commands the parser reads.
 
 ```text
+track 100 interface GigabitEthernet0/3 line-protocol
+!
 interface GigabitEthernet0/2
  ip address 192.168.1.1 255.255.255.0
  vrrp 12 ip 192.168.1.254
@@ -199,7 +201,19 @@ Sub-commands handled: `vrrp N ip X` / `vrrp N ipv6 X` (VRRPv3),
 `priority`, `preempt` (+ `no` form), `description`, `timers advertise
 <S>`, `authentication text <key>` (→ `plain:<key>`),
 `authentication md5 key-string <key>` (→ `md5:<key>`), `track <obj>
-decrement <D>` (the object name surfaces; decrement is lossy).
+decrement <D>`.  A VRRP group tracks an OBJECT, which a global
+`track` line defines ([Cisco: "VRRPv3 Object
+Tracking"](https://www.cisco.com/en/US/docs/ios-xml/ios/ipapp_fhrp/configuration/15-s/fhrp-vrrpv3-obj-trk.html));
+an object that tracks an interface's line protocol stands for
+that interface, which is what the group tracks in the tree, and a
+tracked interface is written back as such an object, numbered
+from 1, before the interfaces.  An object that tracks anything
+else (an IP SLA, a route, an interface's IP routing, a list), or
+that the config does not define, is left out and a row names the
+groups; the decrement and the lines under an object (a delay) are
+not held.  ⚠️ Up to 0.8.1 the object's NUMBER was read as an
+interface's name, and written as one onto every target (`track
+interface 100` on Junos).
 Multiple VRIDs on the same interface produce multiple records.
 
 The renderer writes `vrrp N preempt` for a group that preempts, the
@@ -250,7 +264,7 @@ Canonical mapping:
   the modern AF form round-trips as an empty group shell —
   intentional and operator-visible.
 - **Track decrement value drops.**  `vrrp N track 100 decrement 20`
-  preserves only the track-object name on the canonical
+  keeps only the interface the object tracks, on the canonical
   `track_interfaces` field; the priority-decrement value is lossy
   across every codec that supports it.
 - **IPv6 SD-Access anycast is unsupported.**  IPv4 SD-Access anycast
@@ -1029,8 +1043,8 @@ translate it again from `show running-config` as the device prints it.
   model is right.  Where the target model lists no management port, a
   management port is kept as the target's out-of-band form if it has
   one and still asks for your decision.  An `interface Null0` stanza
-  is reported as off-inventory too, and a VRRP `track <object
-  number>` is read as a port name.  See
+  is reported as off-inventory too.  (A VRRP `track <object
+  number>` was read as a port name up to 0.8.1.)  See
   [`../CAPABILITIES.md`](../CAPABILITIES.md) § G.
 - **Hash portability.**  A local user keeps its secret where the
   target takes that form, and is otherwise left out under a

@@ -588,6 +588,8 @@ set routing-options static route 0.0.0.0/0 next-hop xe-0/0/1.0
 
 _IOS_TRACK = """hostname sw
 !
+track 1 interface GigabitEthernet1/0/1 line-protocol
+!
 interface GigabitEthernet1/0/1
  description a
 !
@@ -597,7 +599,7 @@ interface GigabitEthernet1/0/2
 interface Vlan10
  ip address 10.0.10.2 255.255.255.0
  vrrp 20 ip 10.0.10.1
- vrrp 20 track GigabitEthernet1/0/1
+ vrrp 20 track 1
 !
 end
 """

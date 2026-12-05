@@ -228,9 +228,10 @@ remain Design complete pending v0.3.0+ implementation.
 * **Modern Arista + IOS-XE VRRP address-family multi-line form**
   with full per-AF priority / preempt round-trip — declared
   `lossy` for now (group-ID-only shell parses, AF body drops).
-* **Junos `/routing/static-route/vrf`** — declared `lossy`;
-  routing-instances dispatcher needs per-VRF static-route harvest
-  in a separate scope.
+* **Junos `/routing/static-route/vrf`** — shipped: a route under
+  `set routing-instances <NAME> routing-options static` is read onto
+  the route's VRF and written back there, and the path is declared
+  `supported` (see `docs/CAPABILITIES.md`, Juniper Junos).
 
 ---
 

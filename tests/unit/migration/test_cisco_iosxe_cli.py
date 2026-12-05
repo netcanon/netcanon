@@ -1468,18 +1468,73 @@ class TestVRRPGroups:
         )
 
     def test_track_object_parses(self):
-        """`vrrp N track <obj> decrement <D>` appends to
-        track_interfaces.  Decrement is lossy — only the object name
-        survives."""
+        """`vrrp N track <obj> decrement <D>` names an OBJECT, and an
+        object that tracks an interface's line protocol stands for that
+        interface: the tree holds the interface, and the render gives it
+        an object of its own.  The decrement is not held."""
         codec = CiscoIOSXECLICodec()
-        tree = codec.parse(self._basic_vrrp_config(
-            " vrrp 12 track 100 decrement 20\n",
-        ))
-        assert (
-            tree.interfaces[0].vrrp_groups[0].track_interfaces == ["100"]
+        tree = codec.parse(
+            "track 100 interface GigabitEthernet0/3 line-protocol\n!\n"
+            + self._basic_vrrp_config(" vrrp 12 track 100 decrement 20\n"),
         )
+        assert (
+            tree.interfaces[0].vrrp_groups[0].track_interfaces
+            == ["GigabitEthernet0/3"]
+        )
+        assert not any("vrrp track" in row for row in tree.dropped_tier3_sections)
         rendered = codec.render(tree)
-        assert " vrrp 12 track 100" in rendered
+        assert "track 1 interface GigabitEthernet0/3 line-protocol" in rendered
+        assert " vrrp 12 track 1" in rendered.splitlines()
+        # The object comes before the interface whose group names it.
+        assert rendered.index("track 1 interface") < rendered.index(
+            "interface GigabitEthernet0/2",
+        )
+        again = codec.parse(rendered)
+        assert again.interfaces[0].vrrp_groups[0].track_interfaces == [
+            "GigabitEthernet0/3",
+        ]
+
+    def test_an_object_that_is_no_interface_is_left_out_and_said(self):
+        """An object that tracks something other than an interface's
+        line protocol, or that the config does not define, is not a
+        port name: the group is left without it and a row names it.
+        (Up to 0.8.1 its number was written as an interface's name:
+        ``track interface 100`` on Junos.)"""
+        codec = CiscoIOSXECLICodec()
+        tree = codec.parse(
+            "track 100 ip sla 5 reachability\n"
+            "track 101 interface GigabitEthernet0/3 ip routing\n!\n"
+            + self._basic_vrrp_config(
+                " vrrp 12 track 100 decrement 20\n"
+                " vrrp 12 track 101\n"
+                " vrrp 12 track 102\n",
+            ),
+        )
+        assert tree.interfaces[0].vrrp_groups[0].track_interfaces == []
+        rows = [row for row in tree.dropped_tier3_sections if "vrrp track" in row]
+        assert len(rows) == 1
+        assert "GigabitEthernet0/2 vrrp 12 track 100" in rows[0]
+        assert "and 0 more" not in rows[0]
+        assert "track 102" in rows[0]
+        rendered = codec.render(tree)
+        assert " vrrp 12 track" not in rendered
+
+    def test_an_object_with_a_delay_still_stands_for_its_interface(self):
+        """The lines under an object (``delay up 5``) are not held: the
+        group tracks the interface, and a row says so."""
+        codec = CiscoIOSXECLICodec()
+        tree = codec.parse(
+            "track 7 interface GigabitEthernet0/3 line-protocol\n"
+            " delay up 5\n!\n"
+            + self._basic_vrrp_config(" vrrp 12 track 7\n"),
+        )
+        assert tree.interfaces[0].vrrp_groups[0].track_interfaces == [
+            "GigabitEthernet0/3",
+        ]
+        assert any(
+            row.startswith("track 7: the lines under the object")
+            for row in tree.dropped_tier3_sections
+        )
 
     def test_full_grammar_round_trip_stability(self):
         """Full grammar kitchen-sink: parse → render → re-parse → re-

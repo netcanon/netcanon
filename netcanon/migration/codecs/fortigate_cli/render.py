@@ -1339,21 +1339,18 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                             f'"{_esc(group.authentication[6:])}"'
                         )
                     if group.track_interfaces:
-                        # FortiOS ``set vrdst`` is single-valued; emit
-                        # the first and drop the rest with a review note.
-                        out.append(
-                            f"                set vrdst "
-                            f"{group.track_interfaces[0]}"
-                        )
-                        if len(group.track_interfaces) > 1:
-                            extra = ", ".join(group.track_interfaces[1:])
-                            out.append("                # review: " + review(
-                                f"FortiOS accepts one vrdst per group; "
-                                f"additional track_interfaces dropped: "
-                                f"{extra}",
-                                f"interface {iface.name}, vrrp "
-                                f"{group.group_id}",
-                            ))
+                        # FortiOS's VRRP watches the route to a
+                        # destination ADDRESS (``set vrdst``; Fortinet,
+                        # "Using a Second Destination IP (VRDST)"), not
+                        # an interface.  Up to 0.8.1 the first tracked
+                        # interface was written there as if it were one.
+                        out.append("                # review: " + review(
+                            "FortiOS's VRRP watches a destination's route "
+                            "(set vrdst), not an interface; the tracking "
+                            "of " + ", ".join(group.track_interfaces)
+                            + " is not written",
+                            f"interface {iface.name}, vrrp {group.group_id}",
+                        ))
                     out.append("                set status enable")
                     out.append("            next")
                 out.append("        end")

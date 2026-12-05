@@ -535,20 +535,6 @@ class FortiGateCLICodec(CodecBase):
                 ),
                 severity="warn",
             ),
-            LossyPath(
-                path="/interfaces/interface/vrrp-groups/group/track-interfaces",
-                reason=(
-                    "FortiOS ``set vrdst <iface>`` accepts a single "
-                    "destination-tracking entry per group.  Multi-track "
-                    "canonical groups (IOS-XE ``track`` objects, Arista "
-                    "``vrrp N track Ethernet1 decrement 10``) emit the "
-                    "first and drop the rest with a ``# review:`` line.  "
-                    "The decrement value is also lossy — FortiOS "
-                    "vrdst is a binary up/down trigger, not a "
-                    "priority-decrement scheme."
-                ),
-                severity="warn",
-            ),
             # -- Paths written only in some cases (see _DROPPED). --
             *(
                 LossyPath(path=path, reason=reason, severity="warn")
@@ -557,6 +543,16 @@ class FortiGateCLICodec(CodecBase):
             ),
         ],
         unsupported=[
+            UnsupportedPath(
+                path="/interfaces/interface/vrrp-groups/group/track-interfaces",
+                reason=(
+                    "FortiOS VRRP watches the route to a destination address "
+                    "(``set vrdst``), not an interface, so a group that tracks "
+                    "an interface is written without it, under a ``# review:`` "
+                    "line.  (Up to 0.8.1 the first tracked interface was "
+                    "written as ``set vrdst <interface>``.)"
+                ),
+            ),
             UnsupportedPath(
                 path=CLIENTS_IPV6,
                 reason=(

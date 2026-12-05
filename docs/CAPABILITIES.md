@@ -409,7 +409,7 @@ place for is a row of the sections not translated (see
 
 | Path | Class | Reason summary |
 |---|---|---|
-| `/interfaces/interface/vrrp-groups/group` | Lossy (warn) | Parses the `vrrp <vrid> ip|ipv6|priority|preempt|description|authentication|track|timers` family inside `interface` stanzas; renders the classic single-line per-attribute form (broadest IOS-XE compatibility, 15.x onward).  HSRP is read and written too: `standby [<group>]` with `ip <address> [secondary]`, `ipv6`, `priority`, `preempt`, `authentication text` or `authentication md5 key-string [0]`, and `mac-address`; every other `standby` statement (timers, track, a key chain, a type-7 key, the version) is said in a row of the job, never with its value; `standby version 2` is written only where a group needs it (a group above 255, an IPv6 address).  A CARP group is not written, a `! review:` line in its interface says so, and the redundancy has to be made again on the target.  A virtual MAC is written for an HSRP group only (`…/group/virtual-mac`, lossy).  ⚠️ Up to 0.7.7 no `standby` line was read, and nothing said so.  ⚠️ Up to 0.7.7 the group was declared supported. |
+| `/interfaces/interface/vrrp-groups/group` | Lossy (warn) | Parses the `vrrp <vrid> ip|ipv6|priority|preempt|description|authentication|track|timers` family inside `interface` stanzas; renders the classic single-line per-attribute form (broadest IOS-XE compatibility, 15.x onward).  A `vrrp <vrid> track <object>` is read through the object it names: `track <object> interface <name> line-protocol` stands for that interface, which is what the group tracks in the tree, and a tracked interface is written back as such an object, numbered from 1, before the interfaces.  An object that tracks anything else (an IP SLA, a route, an interface's IP routing, a list) or that the config does not define is left out, and a row names the groups; the decrement and the lines under an object (a delay) are not held.  ⚠️ Up to 0.8.1 the object's NUMBER was read as an interface's name, and written as one onto every target (`track interface 10` on Junos).  HSRP is read and written too: `standby [<group>]` with `ip <address> [secondary]`, `ipv6`, `priority`, `preempt`, `authentication text` or `authentication md5 key-string [0]`, and `mac-address`; every other `standby` statement (timers, track, a key chain, a type-7 key, the version) is said in a row of the job, never with its value; `standby version 2` is written only where a group needs it (a group above 255, an IPv6 address).  A CARP group is not written, a `! review:` line in its interface says so, and the redundancy has to be made again on the target.  A virtual MAC is written for an HSRP group only (`…/group/virtual-mac`, lossy).  ⚠️ Up to 0.7.7 no `standby` line was read, and nothing said so.  ⚠️ Up to 0.7.7 the group was declared supported. |
 | `/interfaces/interface/{ipv4,ipv6}/address/virtual-gateway-mac` | Lossy (IPv4) / Unsupported (IPv6) | The MAC of a virtual gateway is written only with the one gateway the codec writes, an SD-Access anycast gateway that is the interface's own address; the MAC of any other is dropped with it.  No IPv6 virtual gateway is written, so neither is its MAC. |
 | `/interfaces/interface/ipv4/address/virtual-gateway-address` | Lossy (Wave C) | SD-Access anycast-gateway (`virtual_gateway_address == the interface primary IP`) round-trips via `fabric forwarding mode anycast-gateway`, but a SEPARATE cross-vendor VARP virtual IP (the Arista/Junos shape, `virtual_gateway_address != the interface IP`) has no IOS-XE equivalent and drops on render (review comment only).  Demoted from supported to **lossy** so the separate-VIP loss surfaces instead of reporting `severity:ok` (silent-loss guard). |
 | `/anycast-gateway-mac` | Supported (Wave C) | Top-level `fabric forwarding anycast-gateway-mac <MAC>` round-trips between Cisco dotted-triplet wire form (`0001.c73a.0000`) and canonical colon-hex. |
@@ -689,13 +689,13 @@ warning of the job (see [`vendors/fortigate.md`](vendors/fortigate.md)
 
 | Path | Class | Reason |
 |---|---|---|
-| `/interfaces/interface/vrrp-groups/group` | Lossy (warn) | Nested-edit form: `config system interface / edit X / config vrrp / edit <N> / set vrip Y / set priority / set preempt enable / set vrdst <iface>`.  IETF VRRP only: a group of another protocol (HSRP, CARP) is not written, a `# review:` line in its `config vrrp` says so, and the redundancy has to be made again on the target.  ⚠️ Up to 0.7.7 the group was declared supported. |
+| `/interfaces/interface/vrrp-groups/group` | Lossy (warn) | Nested-edit form: `config system interface / edit X / config vrrp / edit <N> / set vrip Y / set priority / set preempt enable`.  A `set vrdst` (the destinations whose route the group watches) is not read, and a row says so: it names addresses, not interfaces.  IETF VRRP only: a group of another protocol (HSRP, CARP) is not written, a `# review:` line in its `config vrrp` says so, and the redundancy has to be made again on the target.  ⚠️ Up to 0.7.7 the group was declared supported. |
 | `/interfaces/interface/vrrp-groups/group/virtual-ipv6s` | Lossy (warn) | An IPv6 virtual IP is written as `set vrip6` in the interface's `config vrrp`, beside `set version 3`.  Fortinet documents IPv6 VRRP in the interface's `config ipv6` / `config vrrp6`, so that line is not one the device takes; and the parser reads no group that has no `vrip`, so a group with IPv6 virtual IPs only does not come back. |
 | `/interfaces/interface/config/vrf` + `/routing-instances/instance/*` | Unsupported | No VRF is written (`/routing-instances/instance` is unsupported), so no field of one is, and no interface is placed in one.  No VRF is read either: a FortiOS interface in a VRF other than 0 (`set vrf <id>`) is kept without its addresses, DHCP client and VRRP groups, and the DHCP pools on it and the routes out it are left out, each with a row.  ⚠️ Up to 0.7.7 each interface's VRF and each field of a VRF were declared supported, and a FortiOS interface in a VRF other than 0 was written with its addresses, pools and routes into the global table. |
 | Fields of records the codec does not write: `/vxlan-vnis/{vlan-id,mcast-group,flood-list}`, `…/{ipv4,ipv6}/address/virtual-gateway-mac`, `/evpn-type5-routes/route` | Unsupported | No VNI, virtual gateway or EVPN route is written, so no field of one is.  Each field is declared on its own (`_NOT_RENDERED`). |
 | `/interfaces/interface/vrrp-groups/group/virtual-ips` | Lossy (Wave B) | FortiOS `config vrrp / edit N` accepts a single `set vrip` per group.  Multi-IP canonical groups (IOS-XE repeated `vrrp N ip X`, Junos `virtual-address [ X Y Z ]`) emit the first VIP and drop the tail with a `# review:` line — operator must split into multiple groups manually. |
 | `/interfaces/interface/vrrp-groups/group/virtual-mac` | Lossy (Wave B) | FortiOS uses `set vrrp-virtual-mac enable/disable` as an interface-wide toggle (defaults to disable, meaning FortiOS uses its own NPU MAC instead of `00:00:5E:00:01:VRID`).  The canonical `virtual_mac` per-group override has no FortiOS equivalent and is silently dropped — cross-vendor renders into FortiGate cannot pin a custom VRID MAC at the group level. |
-| `/interfaces/interface/vrrp-groups/group/track-interfaces` | Lossy (Wave B) | FortiOS `set vrdst <iface>` accepts a single destination-tracking entry per group.  Multi-track canonical groups (IOS-XE `track` objects, Arista `vrrp N track Ethernet1 decrement 10`) emit the first and drop the rest.  The decrement value is also lossy — FortiOS vrdst is a binary up/down trigger, not a priority-decrement scheme. |
+| `/interfaces/interface/vrrp-groups/group/track-interfaces` | Unsupported | FortiOS VRRP watches the route to a destination address (`set vrdst`), not an interface, so a group that tracks an interface is written without it, under a `# review:` line.  ⚠️ Up to 0.8.1 the first tracked interface was written as `set vrdst <interface>`, a line that names an interface where FortiOS takes an address, and a FortiOS `vrdst` address was read as a tracked interface and written as one onto every other target (`track interface <address>` on Junos). |
 | `/interfaces/interface/ipv4/address/virtual-gateway-address` | Unsupported | FortiGate is an edge firewall with no native anycast surface (HA is delivered via VRRP groups, not anycast-MAC fabrics).  **Cross-vendor consequence:** the gateway is dropped and the job is `partial`, the validation report listing it; the interface's own address beside it (Junos `address X virtual-gateway-address Y`, AOS-CX `active-gateway`) is written.  ⚠️ Up to 0.7.7 the address was dropped with it. |
 | `/interfaces/interface/ipv6/address/virtual-gateway-address` | Unsupported | Same as IPv4 — FortiGate has no anycast grammar. |
 | `/anycast-gateway-mac` | Unsupported | No chassis-wide anycast MAC concept. |
@@ -2521,11 +2521,12 @@ drops `GigabitEthernet0/0/1.54` where the config has no stanza for
 the port), and, where the source platform's names have no letter
 case, another spelling of a name in the lists.
 `source_other_names` also holds what
-a config writes where an interface name goes without naming one —
-a VRRP `track <object number>`, which is read as a port name (§ G,
-"Known limitations").  (A route to `Null0` was one up to
+a config writes where an interface name goes without naming one.
+(A route to `Null0` was one up to
 0.8.1; it is the route
-that discards, which names no interface.  A VTEP source given as an
+that discards, which names no interface.  An IOS-XE VRRP `track
+<object number>` was one up to 0.8.1; the object is read for the
+interface it tracks.  A VTEP source given as an
 address was one up to 0.8.1; the address has a field of its own
 now, and the interface that holds it is the VTEP's source
 interface.)
@@ -3262,9 +3263,9 @@ nothing, as before.
   `Dialer1` is not one; `Null0` in the route that discards is no name
   at all).  Some firewall pseudo-interfaces the codec does not
   classify are still reported as off-inventory.  So is an
-  `interface Null0` stanza (a common hardening stanza on IOS), and a
-  VRRP `track <object number>` is read as a port name and can be
-  reported as displaced.  Neither means the source model is wrong.
+  `interface Null0` stanza (a common hardening stanza on IOS), which
+  does not mean the source model is wrong.  (An IOS-XE VRRP `track
+  <object number>` was read as a port name up to 0.8.1.)
 * A source config that spells a port another way than the device
   prints it (`gigabitethernet1/0/1`, `Gi1/0/1`) is not matched to the
   model: every such name is off-inventory.  A real `show

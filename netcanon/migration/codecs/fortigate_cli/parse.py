@@ -663,6 +663,8 @@ def _apply_system_interface(  # noqa: C901
     # O(members x interfaces) quadratic that pinned a worker on adversarial
     # thousand-aggregate inputs (2026-07-06 review MEDIUM #30).
     iface_by_name: dict[str, CanonicalInterface] = {}
+    # The VRRP groups that watch a destination (``set vrdst``).
+    watching: list[str] = []
     for edit in ticked(block.edits):
         name = edit.edit_id
         iface = CanonicalInterface(name=name, enabled=True)
@@ -896,9 +898,12 @@ def _apply_system_interface(  # noqa: C901
         #   * ``set preempt enable``   -> ``preempt=True``
         #   * ``set adv-interval S``   -> ``advertisement_interval``
         #   * ``set authentication T`` -> ``authentication="plain:T"``
-        #   * ``set vrdst <iface>``    -> appended to ``track_interfaces``
-        #     (FortiOS "destination" tracking — semantically close to
-        #     interface-state tracking on other vendors)
+        #   * ``set vrdst <address> ...`` -> not read: the destinations
+        #     whose route the group watches (Fortinet, "Using a Second
+        #     Destination IP (VRDST)").  They are addresses, not
+        #     interfaces, so not ``track_interfaces``, which up to 0.8.1
+        #     held them and every other renderer wrote as an interface
+        #     (``track interface <address>`` on Junos).  A row says so.
         #
         # FortiOS-specific knobs without canonical equivalent (vrgrp,
         # start-time, vrdst-priority, version, vrrp-virtual-mac) are
@@ -958,15 +963,20 @@ def _apply_system_interface(  # noqa: C901
                 auth_tokens = vrrp_edit.settings.get("authentication")
                 if auth_tokens:
                     group.authentication = f"plain:{auth_tokens[0]}"
-                vrdst_tokens = vrrp_edit.settings.get("vrdst")
-                if vrdst_tokens:
-                    # FortiOS allows a single vrdst per edit; preserve
-                    # verbatim as one entry on ``track_interfaces``.
-                    group.track_interfaces.append(vrdst_tokens[0])
+                if vrrp_edit.settings.get("vrdst"):
+                    watching.append(f"{name} vrrp {gid}")
                 iface.vrrp_groups.append(group)
 
         intent.interfaces.append(iface)
         iface_by_name[name] = iface
+    if watching:
+        intent.dropped_tier3_sections.append(
+            "config system interface / config vrrp (on "
+            f"{a_few_named(watching)}): set vrdst, a destination whose "
+            "route the group watches; the tree holds no such "
+            "destination, and the VRRP of the other platforms tracks an "
+            "interface; not translated"
+        )
     # A member defined AFTER its aggregate's edit is linked by
     # ``_link_lag_members``, once, when every block has been read.
 

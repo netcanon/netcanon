@@ -4273,13 +4273,15 @@ class TestANextHopThatIsAnInterface:
 
 _IOS_TRACK = """hostname sw
 !
+track 1 interface GigabitEthernet1/0/30 line-protocol
+!
 interface GigabitEthernet1/0/30
  description uplink
 !
 interface Vlan10
  ip address 10.10.0.2 255.255.255.0
  vrrp 20 ip 10.10.0.1
- vrrp 20 track GigabitEthernet1/0/30 decrement 20
+ vrrp 20 track 1 decrement 20
 !
 end
 """
@@ -4356,7 +4358,8 @@ class TestWhatElseADroppedPortTakes:
         same = _profile("cisco_iosxe/C9300-48P")
         job = run_plan_with_models(ios, ios, _IOS_TRACK, same, same)
         assert job.port_mapping_plan.lost_tracking == []
-        assert "vrrp 20 track GigabitEthernet1/0/30" in job.rendered
+        assert "track 1 interface GigabitEthernet1/0/30 line-protocol" in job.rendered
+        assert " vrrp 20 track 1" in job.rendered.splitlines()
 
     def test_a_vtep_source(self) -> None:
         """The operator drops the loopback the VTEP is bound to.
@@ -6493,11 +6496,13 @@ _LAGG_AS_IT_WAS = _NoRecordForALaggMember()
 #: A VRRP group that tracks a port the config has no stanza for.
 _IOS_TRACKS_A_PORT_WITH_NO_STANZA = """hostname sw
 !
+track 1 interface GigabitEthernet1/0/3 line-protocol
+!
 interface GigabitEthernet1/0/1
  no switchport
  ip address 10.10.0.2 255.255.255.0
  vrrp 20 ip 10.10.0.1
- vrrp 20 track GigabitEthernet1/0/3 decrement 20
+ vrrp 20 track 1 decrement 20
 !
 end
 """

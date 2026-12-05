@@ -457,6 +457,17 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         out.append("vlan dot1q tag native")
         out.append("!")
 
+    # --- track objects ---
+    # A VRRP group of IOS-XE tracks an OBJECT, and the object an
+    # interface's line protocol (Cisco, "Configuring Enhanced Object
+    # Tracking"): each interface a group tracks is given one, before
+    # the interfaces whose groups name it.
+    track_objects = _track_objects(tree)
+    for name, number in track_objects.items():
+        out.append(f"track {number} interface {name} line-protocol")
+    if track_objects:
+        out.append("!")
+
     # --- interfaces ---
     # LAG members carry ``lag_member_of=<lag_name>``.  Cisco needs
     # the matching ``interface Port-channel<N>`` declared as a
@@ -839,7 +850,17 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     )
                 )
             for tracked in group.track_interfaces:
-                body.append(f" vrrp {gid} track {tracked}")
+                number = track_objects.get(tracked)
+                if number is not None:
+                    body.append(f" vrrp {gid} track {number}")
+                else:
+                    body.append(" ! review: " + review(
+                        f"vrrp {gid} tracks {tracked}, which is given no "
+                        "track object (a name of more than one word, or "
+                        f"past the {_TRACK_OBJECTS_MAX} objects IOS-XE "
+                        "numbers); not written",
+                        f"interface {iface.name}",
+                    ))
             # ``timers advertise N`` — only emit when the canonical
             # value differs from the IOS-XE default of 1 second.
             if group.advertisement_interval not in (0, 1):
@@ -1246,6 +1267,38 @@ def _needs_hsrp_version_2(group: Any) -> bool:
     return group.mode == "hsrp" and (
         group.group_id > V1_GROUP_MAX or bool(group.virtual_ipv6s)
     )
+
+
+#: The highest number of a track object (Cisco, "Configuring Enhanced
+#: Object Tracking": an object number from 1 to 1000).
+_TRACK_OBJECTS_MAX = 1000
+
+
+def _track_objects(tree: CanonicalIntent) -> dict[str, int]:
+    """The track object each interface a VRRP group tracks is given,
+    numbered from 1 in the order the groups name them.
+
+    An HSRP group is not asked (:func:`_standby_lines` writes no track
+    line), nor a group of a mode IOS-XE has no form for.  A name that
+    is not one word, which an ``interface`` word of a track line cannot
+    take, is given no object, nor a name past
+    :data:`_TRACK_OBJECTS_MAX`; the group's line for it is a review
+    line.
+
+    Returns:
+        Interface name to object number.
+    """
+    numbers: dict[str, int] = {}
+    for iface in ticked(tree.interfaces):
+        for group in iface.vrrp_groups:
+            if group.mode not in ("", "vrrp"):
+                continue
+            for name in group.track_interfaces:
+                if name in numbers or len(name.split()) != 1:
+                    continue
+                if len(numbers) < _TRACK_OBJECTS_MAX:
+                    numbers[name] = len(numbers) + 1
+    return numbers
 
 
 def _standby_lines(group: Any, where: str = "") -> list[str]:

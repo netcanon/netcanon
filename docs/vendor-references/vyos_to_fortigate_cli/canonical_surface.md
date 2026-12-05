@@ -395,9 +395,10 @@ Stated so a future re-pass does not mistake silence for safety:
   `is_secondary` intact, because no committed VyOS fixture carries a
   link-local or secondary IPv6 address. The declared risk is real and
   untested here.
-- `/interfaces/interface/vrrp-groups/group/*` — FortiOS declares five of these
-  lossy (single `set vrip`, single `set vrdst`, no per-group description,
-  interface-wide virtual MAC, cross-family mode substitution). VyOS emits zero
+- `/interfaces/interface/vrrp-groups/group/*` — FortiOS declares four of these
+  lossy (single `set vrip`, no per-group description, interface-wide virtual
+  MAC, cross-family mode substitution) and the tracked interfaces unsupported
+  (`set vrdst` watches a destination's route, not an interface). VyOS emits zero
   VRRP groups on any cell, so none of it was exercised. First-hop redundancy
   must be re-authored on the FortiGate by hand.
 - `/routing/static-route/description` — VyOS declares it lossy; no committed

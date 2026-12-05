@@ -279,8 +279,10 @@ per_field_expectation:
       value to lose.
       Relevant when planning rather than when reading the drift: fortigate_cli
       DOES render IETF VRRP under `config system interface / config vrrp`, but
-      declares mode, description, virtual-ips, virtual-mac and track-interfaces
-      lossy — multi-IP and multi-track groups collapse to one entry each.
+      declares mode, description, virtual-ips and virtual-mac lossy — a
+      multi-IP group collapses to one entry — and track-interfaces
+      unsupported: FortiOS VRRP watches a destination's route (`set vrdst`),
+      not an interface.
       Re-author first-hop redundancy on the FortiGate from the source config by
       hand and verify against those limits.
     references: [iosxr-fortigate-surface]

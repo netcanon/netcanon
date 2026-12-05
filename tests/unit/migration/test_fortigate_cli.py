@@ -1006,24 +1006,52 @@ end
         assert group.advertisement_interval == 5
         assert group.authentication == "plain:secretpass"
 
-    def test_vrdst_appended_to_track_interfaces(self):
-        """FortiOS ``set vrdst <iface>`` is destination-tracking
-        — the canonical surface is ``track_interfaces`` for
-        cross-vendor consistency."""
+    def test_vrdst_is_no_tracked_interface(self):
+        """FortiOS ``set vrdst <address> ...`` names destinations whose
+        route the group watches (Fortinet, "Using a Second Destination
+        IP (VRDST)"), not interfaces: it is not put where a port name
+        goes, and a row says it is not translated.  (Up to 0.8.1 it was
+        ``track_interfaces``, written ``track interface <address>`` on
+        Junos.)"""
         raw = """\
 config system interface
     edit "port1"
         config vrrp
             edit 1
                 set vrip 192.0.2.254
-                set vrdst port2
+                set vrdst 203.0.113.7 203.0.113.8
             next
         end
     next
 end
 """
         tree = FortiGateCLICodec().parse(raw)
-        assert tree.interfaces[0].vrrp_groups[0].track_interfaces == ["port2"]
+        assert tree.interfaces[0].vrrp_groups[0].track_interfaces == []
+        rows = [r for r in tree.dropped_tier3_sections if "set vrdst" in r]
+        assert len(rows) == 1
+        assert "port1 vrrp 1" in rows[0]
+        # The row names the group, never the destination.
+        assert "203.0.113" not in rows[0]
+
+    def test_a_tracked_interface_is_not_written_as_vrdst(self):
+        """A group that tracks an interface is written without it, under
+        a review line: ``set vrdst`` takes an address.  (Up to 0.8.1 the
+        first tracked interface was written ``set vrdst <interface>``.)"""
+        tree = CanonicalIntent(interfaces=[
+            CanonicalInterface(
+                name="port1",
+                ipv4_addresses=[CanonicalIPv4Address(ip="192.0.2.1", prefix_length=24)],
+                vrrp_groups=[CanonicalVRRPGroup(
+                    group_id=1, virtual_ips=["192.0.2.254"],
+                    track_interfaces=["port2", "port3"],
+                )],
+            ),
+        ])
+        rendered = FortiGateCLICodec().render(tree)
+        assert "vrdst" not in rendered.replace("(set vrdst)", "")
+        reviews = [ln for ln in rendered.splitlines() if "# review:" in ln and "port2" in ln]
+        assert len(reviews) == 1
+        assert "port3" in reviews[0]
 
     def test_render_basic_group(self):
         """Render emits the nested ``config vrrp / edit N / set vrip

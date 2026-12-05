@@ -290,7 +290,8 @@ def _address(ip: str, length: int) -> CanonicalIPv4Address:
 
 def _each_kind() -> CanonicalIntent:
     """A tree that reaches the review lines no committed input reaches:
-    a VRRP group with two addresses, two tracked interfaces and an
+    a VRRP group with two addresses, three tracked interfaces (one of
+    them a name of two words, which no IOS-XE track object takes) and an
     authentication that names no scheme; HSRP groups (one with a key no
     target takes as typed and a description, one with nothing at all);
     an EoIP tunnel; a DHCPv6 client of OPNsense's own (``track6``) on a
@@ -308,7 +309,8 @@ def _each_kind() -> CanonicalIntent:
                 name="Vlan10", ipv4_addresses=[_address("192.0.2.3", 26)],
                 vrrp_groups=[CanonicalVRRPGroup(
                     group_id=1, virtual_ips=["192.0.2.1", "192.0.2.2"],
-                    authentication="zzblob", track_interfaces=["Ethernet3", "Ethernet4"],
+                    authentication="zzblob",
+                    track_interfaces=["Ethernet3", "Ethernet4", "uplink port"],
                     mode="vrrp",
                 )],
             ),
