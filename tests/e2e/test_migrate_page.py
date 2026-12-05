@@ -36,13 +36,14 @@ _IOSXE_MIN = """<?xml version="1.0"?>
 """
 
 #: The sentence the page gives every row that begins ``disabled:`` or
-#: ``incomplete:``: a DHCP row, a route's, a time server's, an
-#: account's and a gateway's all begin with the one word.
+#: ``incomplete:``: a DHCP row, a route's, a time server's, an SNMPv3
+#: user's, an account's and a gateway's all begin with the one word.
 _DISABLED_NOTE = (
     "A line that begins disabled: is a statement the source held and did "
     "not run, and its brackets say which: a DHCP server, pool or setting it "
     "did not serve, a route it did not install, a time server it did not "
-    "poll, or an account or a gateway it held disabled. One that begins "
+    "poll, an SNMPv3 user of a switch that did not run SNMPv3, or an "
+    "account or a gateway it held disabled. One that begins "
     "incomplete: is a DHCP pool the server discards. None of them did "
     "anything there, and each is left out here for that reason. Write it on "
     "the target by hand only if it is to be in force there."
