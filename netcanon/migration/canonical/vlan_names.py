@@ -384,9 +384,9 @@ def translate_vlan_ids(  # noqa: C901
             on_both = _on_both_lists(existing) - on_both_before
             made_both = [p for p in existing.untagged_ports if p in on_both]
             if made_both:
-                gone = set(made_both)
+                taken_off = set(made_both)
                 existing.tagged_ports = [
-                    p for p in existing.tagged_ports if p not in gone
+                    p for p in existing.tagged_ports if p not in taken_off
                 ]
                 result.warnings.append(_untagged_and_tagged_warning(new_id, made_both))
         else:
