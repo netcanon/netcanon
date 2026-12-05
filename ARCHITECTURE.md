@@ -352,7 +352,9 @@ to `job.error` after any the job already has.
    run made by name shape — logical ones included, since there is
    no pairing whose ports alone need protecting — and puts the names
    on the job (`fused_ports`, `unresolved_ports`,
-   `untranslated_ports`).  The third list starts from the
+   `untranslated_ports`, `untagged_units`, and onto RouterOS
+   `unbound_ports`: a port the output, read back with RouterOS's own
+   parser, does not find by its hardware).  The third list starts from the
    translator's own: it says as data which names it left
    (`PortRenameResult.untranslated`), and keeps apart a name the
    config only refers to — a route out of a name the config has no

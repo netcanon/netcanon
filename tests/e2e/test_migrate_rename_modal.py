@@ -1714,6 +1714,63 @@ class TestRenameModalNamesLeftAsTheyWere:
         assert "status: completed" in _status_line(page)
 
 
+#: A Junos port whose RouterOS name, as the translator makes it, is one
+#: no MikroTik device gives a port: its QSFP+ ports are lanes.
+_JUNOS_40G = """set system host-name r1
+set interfaces et-0/0/48 unit 0 family inet address 192.0.2.1/24
+"""
+
+_ET = "et-0/0/48"
+
+
+class TestRenameModalPortNotFoundByItsHardware:
+    """RouterOS finds a port by the name its device gives it.  With no
+    devices declared, a port the output looks up by any other name
+    holds the job: the strip and the row say so, as the port plan
+    does with both devices declared, and an entry that gives the port
+    a name its device has settles it."""
+
+    def test_the_row_says_so_and_a_factory_name_settles_it(
+        self, page: Page, live_server_url: str,
+    ):
+        _open_modal_on(page, live_server_url, "juniper_junos", "mikrotik_routeros", _JUNOS_40G)
+        assert "status: partial" in _status_line(page)
+        assert (
+            "Port names are not settled: 1 port(s) are written under a name "
+            "no line of the output finds the port by"
+        ) in _banner(page)
+
+        strip = _strip(page)
+        expect(strip).to_have_attribute("data-state", "unsettled")
+        assert alike(painted_background(strip), painted_token(page, _TOP, "--badge-failed-bg"))
+        chip = page.locator(_tid("migrate-rename-names-unbound"))
+        assert chip.inner_text() == "1 port not found by its hardware in the output"
+        assert ink(chip) == token_ink(page, "--badge-failed-fg")
+        expect(page.locator(_tid("migrate-rename-names-pending"))).to_have_count(0)
+        assert page.locator(_tid("migrate-rename-names-how")).inner_text().strip() == (
+            "Give each port not found by its hardware the name the target "
+            "device gives it, or drop it. Then Apply."
+        )
+
+        expect(page.locator(_tid(f"migrate-rename-row-{_ET}"))).to_have_class(
+            re.compile(r"\bhas-block\b"),
+        )
+        block = page.locator(_tid(f"migrate-rename-block-{_ET}"))
+        assert block.inner_text() == "⛔"
+        assert block.get_attribute("title") == (
+            "no line of the output finds this port (qsfpplus48) — give it "
+            "the name the target device gives it"
+        )
+
+        field = page.locator(_tid(f"migrate-rename-override-{_ET}"))
+        field.click()
+        field.press_sequentially("qsfpplus1-1")
+        assert _apply(page)["port_rename_map"] == {_ET: "qsfpplus1-1"}
+        assert "status: completed" in _status_line(page)
+        expect(page.locator(_tid("migrate-rename-names-unbound"))).to_have_count(0)
+        expect(page.locator(_tid(f"migrate-rename-block-{_ET}"))).to_have_count(0)
+
+
 #: An OS10 sub-interface that states no 802.1Q tag: the tree holds
 #: none for it, and it goes with its port to another vendor without one.
 _OS10_UNIT_NO_TAG = """! Version 10.5.4.0

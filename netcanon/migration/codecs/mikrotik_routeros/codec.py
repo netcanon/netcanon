@@ -824,6 +824,9 @@ class MikroTikRouterOSCodec(CodecBase):
     def classify_port_name(self, name: str):
         return _port_names.classify_port_name(name)
 
+    def is_factory_port_name(self, name: str) -> bool:
+        return _port_names.is_factory_port_name(name)
+
     def format_port_identity(self, identity) -> str | None:
         return _port_names.format_port_identity(identity)
 

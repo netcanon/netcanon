@@ -504,7 +504,8 @@
     // row's entry is the one the job was made with (portRowAsSent).
     var jobOpen = (typeof jobNamesNotSettled === 'function')
       ? jobNamesNotSettled()
-      : { fused: {}, dropped: [], left: [], untagged: [], untaggedTo: {} };
+      : { fused: {}, dropped: [], left: [], untagged: [], untaggedTo: {},
+          unbound: [], unboundTo: {} };
     var jobFused = jobFusedRows();
     var jobLeft = new Set(jobOpen.left);
     var jobUntagged = new Set(jobOpen.untagged);
@@ -736,6 +737,14 @@
         var untaggedTo = jobUntagged.has(row.source)
           ? (jobOpen.untaggedTo[row.source] || null) : null;
         var isUntagged = jobUntagged.has(row.source) && userVal === undefined;
+        // The job found no line of the output that looks this port up
+        // by its hardware (RouterOS): the name it has is one no device
+        // gives a port.  The job's account stands while the row's entry
+        // is the one the job was made with.
+        var unboundTo = (!isDropped && portRowAsSent(row.source)
+            && Object.prototype.hasOwnProperty.call(jobOpen.unboundTo, row.source))
+          ? jobOpen.unboundTo[row.source] : null;
+        if (unboundTo !== null) tr.classList.add('has-block');
         if (row.warning) tr.classList.add('has-warning');
         if (hasCollision) tr.classList.add('has-collision');
         if (hasOverride) tr.classList.add('has-override');
@@ -1126,9 +1135,12 @@
                 + fusedByJob.others.join(', ')
               : 'Collides with: ' + sharedWith.join(', '),
             'migrate-rename-collision-' + row.source));
-        } else if (blocking.length) {
+        } else if (blocking.length || unboundTo !== null) {
           warnCell.appendChild(mark('mig-rename-collision-icon', '⛔',
-            blocking[0].text, 'migrate-rename-block-' + row.source));
+            blocking.length ? blocking[0].text
+              : 'no line of the output finds this port (' + unboundTo
+                + ') — give it the name the target device gives it',
+            'migrate-rename-block-' + row.source));
         } else if (row.warning) {
           warnCell.appendChild(mark('mig-rename-warn-icon', '⚠', row.warning));
         } else if (offProfile) {

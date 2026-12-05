@@ -580,6 +580,14 @@ class MigrationJob(BaseModel):
             empty.  With both devices declared, a unit the pairing
             accounts for is in ``port_mapping_plan.untagged_units``
             instead; the rest are here.
+        unbound_ports: Hardware ports of the source config that the
+            output, read back with the target's own parser, does not
+            look up by the port's hardware, each with the name it has
+            in the output.  Asked only of a target that finds a port
+            by the name its device gave it (RouterOS), where no
+            devices are declared; with both declared,
+            ``port_mapping_plan.unbound_ports`` says it.  The job is
+            ``partial`` while it is not empty.
         dropped_tier3_sections: Tier-3 stanza headers detected in
             the source bytes that the codec parser deliberately
             drops (firewall rules, NAT, QoS, route-maps, IPsec,
@@ -978,6 +986,45 @@ class MigrationJob(BaseModel):
             "pairing accounts for is in port_mapping_plan.untagged_units "
             "instead; the rest are here.  Filled when the two codecs "
             "differ.  Escape a name before showing it."
+        ),
+    )
+
+    #: Hardware ports of the source config that the output does not
+    #: look up by their hardware, each with the name it has in the
+    #: output (:func:`run_plan_with_checked_names`, which reads the
+    #: output back with the target's own parser).  Asked only of a
+    #: target whose ports keep a factory name beside their own
+    #: (``CodecBase.ports_keep_a_factory_name``: RouterOS), where a
+    #: line finds a port by the name the device gave it: a port the
+    #: output writes under another name with no such line is one no
+    #: device has.  The RouterOS renderer writes no Ethernet line for a
+    #: name that reads as a bridge, a LAG or a VLAN interface
+    #: (``bridge1``, ``bond1``; ``vlan5`` is made a VLAN interface on
+    #: another port), and looks up a name that is no factory name by
+    #: that name (``WAN``, or the ``qsfpplus48`` made of Junos
+    #: ``et-0/0/48``).  Named as :attr:`MappingPlan.unbound_ports` is,
+    #: which says it where both devices are declared: such a job is
+    #: made by :func:`run_plan_with_models`, and this field stays
+    #: empty.  An entry for the port settles it where it names the
+    #: port as the target device names it, or is ``None``.
+    #: Never filled for a name that stands between two configs of one
+    #: platform: the output has it as the input had it.
+    unbound_ports: dict[str, str] = Field(
+        default_factory=dict,
+        description=(
+            "Hardware ports of the source config that the output does not "
+            "look up by the port's hardware, each with the name it has in "
+            "the output.  Asked only of a target that finds a port by the "
+            "name its device gave it (RouterOS): a port written under any "
+            "other name with no line that finds it so is a port no device "
+            "has (a name that reads as a bridge, a LAG or a VLAN interface "
+            "gets no Ethernet line; any other name is looked up by itself).  "
+            "The job is partial while it is not empty.  To settle one, give "
+            "the port an entry in port_rename_map: the name the target "
+            "device gives that port, or null to drop it.  Filled where no "
+            "devices are declared; with both declared, "
+            "port_mapping_plan.unbound_ports says it instead.  Escape a "
+            "name before showing it."
         ),
     )
 

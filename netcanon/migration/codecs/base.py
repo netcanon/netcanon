@@ -838,6 +838,19 @@ class CodecBase(ABC):
         from ..canonical.port_names import PortIdentity
         return PortIdentity(kind="unknown", original=name)
 
+    def is_factory_port_name(self, name: str) -> bool:
+        """Whether *name* is one a device of this platform gives a port
+        as it ships, so that the device has a port under it before any
+        line names one.
+
+        Asked only of a codec whose ``ports_keep_a_factory_name`` is
+        set: there an output that refers to a port by such a name (a
+        VLAN's parent, a LAG's member) with no line of its own for the
+        port still finds the hardware.  ``False`` here; RouterOS says
+        which names are (``etherN``, ``sfp-sfpplusN``, the QSFP lanes).
+        """
+        return False
+
     def format_port_identity(self, identity: PortIdentity) -> str | None:
         """Format a :class:`PortIdentity` as THIS vendor's port name.
 

@@ -1543,6 +1543,33 @@ class TestPortNamesWithNoDevices:
             assert ("10.2.0.1" in job["rendered"]) is (entry is not None), (path, entry)
 
     @pytest.mark.parametrize("path", _PLAN_PATHS)
+    def test_a_port_no_line_finds_by_its_hardware(
+        self, client: TestClient, path: str,
+    ) -> None:
+        """Junos ``et-0/0/48`` is ``qsfpplus48`` onto RouterOS, a name
+        no MikroTik device gives a port, looked up by that name: the
+        job lists it, and an entry that names the hardware settles it,
+        on every plan endpoint."""
+        body = {
+            "source": "juniper_junos", "target": "mikrotik_routeros",
+            "raw_text": (
+                "set system host-name r1\n"
+                "set interfaces et-0/0/48 unit 0 family inet address 192.0.2.1/24\n"
+            ),
+        }
+        resp = client.post(f"/api/v1/migration{path}", json=body)
+        assert resp.headers["X-Netcanon-Job-Status"] == "partial", path
+        job = resp.json()
+        assert job["unbound_ports"] == {"et-0/0/48": "qsfpplus48"}, path
+        assert "no line of the output finds the port by" in job["error"], path
+        for entry in ("qsfpplus1-1", None):
+            resp = client.post(f"/api/v1/migration{path}", json={
+                **body, "port_rename_map": {"et-0/0/48": entry},
+            })
+            assert resp.headers["X-Netcanon-Job-Status"] == "completed", (path, entry)
+            assert resp.json()["unbound_ports"] == {}, (path, entry)
+
+    @pytest.mark.parametrize("path", _PLAN_PATHS)
     def test_a_logical_name_dropped_everywhere(
         self, client: TestClient, path: str,
     ) -> None:

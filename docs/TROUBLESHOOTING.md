@@ -1423,7 +1423,13 @@ port its old name (`{"ether3": "ether3"}`) leaves the route right,
 since a name does not decide a port's hardware there.
 
 The message can also say **"N port(s) are not looked up by their
-hardware in the output"** — on a RouterOS target only.
+hardware in the output"** — on a RouterOS target only, with both
+devices declared.  (With none declared it says **"N port(s) are
+written under a name no line of the output finds the port by"**, and
+`unbound_ports` on the job lists them, each with the name it has in
+the output: give each the name its device gives the port, such as
+`qsfpplus1-1` for the `qsfpplus48` Junos `et-0/0/48` becomes, or
+`null`.  The first cause below is the commonest there.)
 `port_mapping_plan.unbound_ports` lists them, each with the factory
 name it should be looked up by.  RouterOS finds a port by its factory
 name, and there are four ways to end without a line that does, or

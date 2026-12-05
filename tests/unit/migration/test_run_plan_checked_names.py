@@ -124,6 +124,7 @@ def _rest(job: MigrationJob, *, checked: bool = False) -> dict:
     for key in (
         "id", "created_at", "completed_at", "status", "error",
         "fused_ports", "unresolved_ports", "untranslated_ports",
+        "unbound_ports",
     ):
         data.pop(key)
     if checked:
@@ -2352,10 +2353,11 @@ CAPTURES = _captures()
 #: of the output shared by source names one of which is a hardware
 #: port; shared by logical names only; a hardware port dropped; a
 #: logical name dropped; a name left as the source config has it;
-#: more than one of those.  Measured, and pinned: a capture added to
-#: the corpus, or a change to a classifier or a formatter, moves a
-#: number here and says which.
-_MOVES: dict[str, tuple[int, int, int, int, int, int]] = {
+#: more than one of those; a port the output does not find by its
+#: hardware, on a target that finds a port so (``unbound_ports``).
+#: Measured, and pinned: a capture added to the corpus, or a change to
+#: a classifier or a formatter, moves a number here and says which.
+_MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # From (0, 0, 9, 1, 0, 0): the 7060CX-32S and 7050SX3-48YC8
     # captures name their QSFP ports by the first lane
     # (`Ethernet5/1`), which the classifier reads as a breakout lane
@@ -2380,7 +2382,7 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int]] = {
     # interface is a comment line that holds the job, so the 7050SX3's
     # job, whose VTEP source `Loopback1` Junos has no name for, is
     # `partial` before a name is checked (-1 several).
-    "arista_eos": (0, 0, 4, 0, 0, 1),
+    "arista_eos": (0, 0, 4, 0, 0, 1, 0),
     # From (0, 0, 6, 0, 0, 0): onto Junos the global table has one
     # loopback, unit 0 of lo0.  The two arch3 leafs have `loopback 0`
     # and `loopback 1` there; `loopback 1` was written `lo1`, an
@@ -2391,7 +2393,7 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int]] = {
     # And from (0, 0, 1, 0, 0, 0): a job whose target writes a review line for a
     # record it leaves out, or writes otherwise, is `partial` for that
     # before a name is checked (-1).
-    "aruba_aoscx": (0, 0, 0, 0, 0, 0),
+    "aruba_aoscx": (0, 0, 0, 0, 0, 0, 0),
     # From (8, 0, 0, 0, 6, 0): an AOS-S stanza ends at its `exit`, not
     # at a line in column 0.  The KB.15.15 capture, every line at
     # column 0, had been read as three empty VLANs; its 48 letter-slot
@@ -2413,7 +2415,7 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int]] = {
     # And from (7, 0, 0, 0, 7, 2): a job whose target refuses a credential
     # (a password, an SNMPv3 key, a RADIUS secret) is `partial` for
     # that before a name is checked (-9).
-    "aruba_aoss": (0, 0, 0, 0, 7, 0),
+    "aruba_aoss": (0, 0, 0, 0, 7, 0, 0),
     # From (10, 0, 0, 0, 3, 20): the IOSv capture whose every line is
     # at column 0 is refused by the IOS-XE CLI parser now, and is no
     # longer among the captures (it is under `refused/`); two of its
@@ -2460,7 +2462,7 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int]] = {
     # for, were written as they stand onto EOS, AOS-CX, IOS XR, NX-OS,
     # OS10, FortiOS, RouterOS and VyOS (+8 a name left as the source
     # has it).
-    "cisco_iosxe_cli": (7, 0, 0, 0, 11, 5),
+    "cisco_iosxe_cli": (7, 0, 0, 0, 11, 5, 0),
     # From (4, 0, 13, 0, 1, 2): batfish_ibgp_rr has two loopbacks in
     # the global table; onto Junos `Loopback123` was `lo123` (+1).
     # And onto RouterOS a sub-interface is a VLAN interface on its
@@ -2508,14 +2510,14 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int]] = {
     # of the border router of the iBGP design, `partial` for that path
     # alone, passes the validation report, and its loopbacks, which the
     # Junos output has no name for, hold it (+1 a logical name dropped).
-    "cisco_iosxr": (14, 0, 11, 2, 0, 0),
+    "cisco_iosxr": (14, 0, 11, 2, 0, 0, 0),
     # And from (0, 0, 11, 0, 0, 0): a job whose target refuses a credential
     # (a password, an SNMPv3 key, a RADIUS secret) is `partial` for
     # that before a name is checked (-9).
     # And from (0, 0, 2, 0, 0, 0): a job whose target writes a review line for a
     # record it leaves out, or writes otherwise, is `partial` for that
     # before a name is checked (-2).
-    "cisco_nxos": (0, 0, 0, 0, 0, 0),
+    "cisco_nxos": (0, 0, 0, 0, 0, 0, 0),
     # From (0, 0, 14, 0, 0, 0): a job whose target writes a name as one
     # word, since it does not read it as one, is `partial` for that
     # before a name is checked (-2).
@@ -2525,7 +2527,7 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int]] = {
     # had no port to drop; they drop the ports their ranges name now,
     # and list them (+2 a hardware port dropped).  The Advanced inputs'
     # jobs there listed a port already, and list the range's ports too.
-    "dell_os10": (0, 0, 14, 0, 0, 0),
+    "dell_os10": (0, 0, 14, 0, 0, 0, 0),
     # From (0, 0, 0, 0, 0, 11): AOS-S writes a DHCP pool, and
     # `/dhcp-servers/pool` is supported there.  Onto AOS-S the job of
     # a capture with one pool had been `partial` for that path alone;
@@ -2543,7 +2545,7 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int]] = {
     # And from (0, 0, 0, 0, 0, 6): a job whose target refuses a credential
     # (a password, an SNMPv3 key, a RADIUS secret) is `partial` for
     # that before a name is checked (-6).
-    "fortigate_cli": (0, 0, 0, 0, 0, 0),
+    "fortigate_cli": (0, 0, 0, 0, 0, 0, 0),
     # From (0, 0, 7, 0, 5, 7): no record is made for a bare `irb`
     # or `st0` that no line configures, so it is no longer a name
     # left.  Two jobs of batfish_evpntype5 (onto EOS and NX-OS)
@@ -2596,7 +2598,7 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int]] = {
     # that states a zone is `partial` for that before a name is checked
     # (-2 a name shared with a hardware port, -1 a hardware port
     # dropped).
-    "juniper_junos": (3, 0, 7, 0, 0, 5),
+    "juniper_junos": (3, 0, 7, 0, 0, 5, 0),
     # From (0, 0, 0, 0, 21, 7): a RouterOS line broken anywhere and
     # continued is read whole, so the CRS310 capture's ports are
     # called by the names the operator gave them (`Desktop`,
@@ -2644,7 +2646,7 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int]] = {
     # validation report passes them now, and the names they leave as
     # the source has them hold them (+3 left, on one export; +3 several,
     # on the other).
-    "mikrotik_routeros": (0, 0, 0, 0, 16, 3),
+    "mikrotik_routeros": (0, 0, 0, 0, 16, 3, 0),
     # From (4, 0, 0, 0, 23, 1): a VLAN device on a port is a
     # sub-interface of it, so the supergate capture's five devices on
     # `ixl0` are `TenGigE0/0/0/0.10` and the like onto IOS-XR, and
@@ -2678,7 +2680,7 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int]] = {
     # And from (8, 0, 0, 0, 0, 0): a job whose target writes a review line for a
     # record it leaves out, or writes otherwise, is `partial` for that
     # before a name is checked (-2).
-    "opnsense": (6, 0, 0, 0, 0, 0),
+    "opnsense": (6, 0, 0, 0, 0, 0, 0),
     # From (17, 0, 0, 0, 0, 0): EOS counts a port from 1, and `eth0`
     # is written `Ethernet1` there, as `eth1` is: two ports on one name
     # (+9).  Onto AOS-CX and OS10 the same pair is on one name, in jobs
@@ -2706,7 +2708,7 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int]] = {
     # unsupported: onto EOS and OS10 the job of a capture that states a
     # zone is `partial` for that before a name is checked (-2 a name
     # shared with a hardware port).
-    "vyos": (14, 0, 0, 0, 0, 0),
+    "vyos": (14, 0, 0, 0, 0, 0, 0),
 }
 
 #: Names the translator left as the source config has them that a
@@ -2756,6 +2758,8 @@ def _reason(job: MigrationJob) -> int:
         kinds.append(3)
     if job.untranslated_ports:
         kinds.append(4)
+    if job.unbound_ports:
+        kinds.append(6)
     return kinds[0] if len(kinds) == 1 else 5
 
 
@@ -2796,15 +2800,15 @@ class TestEveryCommittedCapture:
 
     def test_the_totals(self) -> None:
         """What the documents say moved, kept true by the table."""
-        by_reason = [sum(row[i] for row in _MOVES.values()) for i in range(6)]
-        assert by_reason == [44, 0, 36, 2, 34, 14]
+        by_reason = [sum(row[i] for row in _MOVES.values()) for i in range(7)]
+        assert by_reason == [44, 0, 36, 2, 34, 14, 0]
         assert sum(by_reason) == 130
         assert sum(sum(row.values()) for row in _STANDS.values()) == 99
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))
     def test_what_moves_and_what_is_read_back(self, codec_name: str) -> None:
         source = get_codec(codec_name)
-        moved = [0, 0, 0, 0, 0, 0]
+        moved = [0, 0, 0, 0, 0, 0, 0]
         stands: Counter[str] = Counter()
         still_completed = 0
         asked = _READ_BACKS["asked"]
@@ -2822,6 +2826,7 @@ class TestEveryCommittedCapture:
                 assert job.rendered == before.rendered, where
                 said = bool(
                     job.fused_ports or job.unresolved_ports or job.untranslated_ports
+                    or job.unbound_ports
                 )
                 if codec_name == target_name:
                     # One codec on both sides and no entry: no name is

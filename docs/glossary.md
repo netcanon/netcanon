@@ -209,12 +209,14 @@ by concern and listed alphabetically within each section.
   logical name such as a loopback or a tunnel (`unresolved_ports`);
   or a name the translator could not read was left as the source
   config has it (`untranslated_ports`); or a sub-interface went with
-  its port to another vendor with no 802.1Q tag (`untagged_units`).
+  its port to another vendor with no 802.1Q tag (`untagged_units`);
+  or, onto RouterOS, a port is written under a name no line of the
+  output finds the port by (`unbound_ports`).
   Settled by entries of `port_rename_map`: a name, `null`, or — for
   a name left as it was — the name itself.  With both devices
   declared the port plan carries what that path found, for hardware
   ports and their units (`port_mapping_plan.fused`,
-  `.unresolved_ports`, `.untagged_units`).
+  `.unresolved_ports`, `.untagged_units`, `.unbound_ports`).
 - **Left under its source name** — a name the port translator could
   not read as any kind of port, which it leaves as the source config
   has it (`could not classify port name ...; left verbatim`).  A

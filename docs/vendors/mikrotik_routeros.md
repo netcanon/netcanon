@@ -591,7 +591,13 @@ Spans RouterOS 6.48.1, 6.48.6, and 7.18.2 — three OS versions.
   such a name, with no `set [ find default-name= ]` line for it, has
   none recorded: naming it renders `set [ find name=WAN ]`, a lookup
   by the new name that matches no port, unless both device models
-  are declared (below).  RouterOS names are free text in their own
+  are declared (below).  Such a port is listed (`unbound_ports`) and
+  the job is `partial`, as is a port given a name that reads as a
+  bridge, a LAG or a VLAN interface (no Ethernet line is written for
+  it), and one the translator names `qsfpplusN` from another vendor
+  (Junos `et-`, IOS-XE `FortyGigabitEthernet`, IOS XR `HundredGigE`):
+  MikroTik's QSFP+ ports are lanes.  ⚠️ Up to 0.8.1, with no devices
+  declared, such a job could say `completed`.  RouterOS names are free text in their own
   letter case, so `SFP-SFPPLUS1` is not read as a port: onto another
   vendor the job lists it as a name the translator could not read.
   The key of an entry is the name the config uses for the port —

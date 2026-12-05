@@ -515,6 +515,49 @@ class TestModelTranslationServedByEmbeddedServer:
         ):
             assert needed in migrate_page, needed
 
+    def test_a_port_not_found_by_its_hardware(self, tmp_path: Path) -> None:
+        """RouterOS finds a port by the name its device gives it,
+        through the embedded server.  With no devices declared, Junos
+        ``et-0/0/48`` is ``qsfpplus48``, a name no MikroTik device gives
+        a port: the job lists it and is ``partial``, an entry that names
+        the hardware settles it, and the page draws it."""
+        app = create_app(_settings(tmp_path))
+        port = _free_port()
+        body = {
+            "source": "juniper_junos", "target": "mikrotik_routeros",
+            "raw_text": (
+                "set system host-name r1\n"
+                "set interfaces et-0/0/48 unit 0 family inet address 192.0.2.1/24\n"
+            ),
+        }
+        settled = {**body, "port_rename_map": {"et-0/0/48": "qsfpplus1-1"}}
+        with patch(
+            "netcanon.api.routes.backups.get_collector",
+            return_value=FakeCollector(output="! noop\n"),
+        ):
+            server = ServerThread(app, port=port, log_level="critical")
+            server.start()
+            try:
+                server.wait_ready(timeout=10.0)
+                migrate_page = _get_text(port, "/migrate")
+                said, job = _post_job(port, "/api/v1/migration/plan", body)
+                settled_said, settled_job = _post_job(
+                    port, "/api/v1/migration/plan/ports", settled,
+                )
+            finally:
+                server.stop()
+                server.join(timeout=5.0)
+
+        assert said == "partial" and job["unbound_ports"] == {"et-0/0/48": "qsfpplus48"}
+        assert "no line of the output finds the port by" in job["error"]
+        assert settled_said == "completed" and settled_job["unbound_ports"] == {}
+        assert "find default-name=qsfpplus1-1" in settled_job["rendered"]
+        for needed in (
+            "job.unbound_ports", "'migrate-rename-names-unbound'",
+            "jobOpen.unboundTo",
+        ):
+            assert needed in migrate_page, needed
+
     def test_with_both_devices_the_names_no_pairing_decides(self, tmp_path: Path) -> None:
         """The pairing decides hardware ports.  Through the embedded
         server, two VLAN interfaces on one and an aggregate left under

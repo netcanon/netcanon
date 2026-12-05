@@ -43,7 +43,9 @@ before any rename engages.
     as the source config has it where that is a foreign name on
     the target, is ``partial``, and says which on
     ``MigrationJob.fused_ports``, ``.unresolved_ports`` and
-    ``.untranslated_ports``.  What every plan endpoint runs when
+    ``.untranslated_ports`` -- and a sub-interface sent with no tag on
+    ``.untagged_units``, and a port a RouterOS output does not find by
+    its hardware on ``.unbound_ports``.  What every plan endpoint runs when
     the request declares no devices.  Its signature is not one of
     the three frozen ones.
 
@@ -142,7 +144,7 @@ from __future__ import annotations
 import ipaddress
 import logging
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from datetime import UTC, datetime
 from typing import Any
 
@@ -1433,6 +1435,7 @@ def _interface_counter(
     kinds: dict[str, set[str]],
     fold_target: bool,
     addresses: dict[str, set[str]] | None = None,
+    tagged: set[str] | None = None,
 ) -> TransformCallable:
     """A transform that fills *rendered* and *kinds* from the tree it
     is handed, and hands the tree on as it was.
@@ -1444,7 +1447,9 @@ def _interface_counter(
     source parser read the interfaces of each name as written to be
     (*kinds*, for :func:`_left_under_a_source_name`).  Given
     *addresses*, the addresses each name's interfaces hold as well
-    (:func:`_fused_in_the_output`).  All are emptied first, so that a
+    (:func:`_fused_in_the_output`).  Given *tagged*, the names, as the
+    target compares them, of the interfaces that carry an 802.1Q tag
+    (:func:`_not_found_by_hardware`).  All are emptied first, so that a
     run made again leaves what IT rendered.
     """
     from ..migration.port_mapping import name_key
@@ -1454,10 +1459,14 @@ def _interface_counter(
         kinds.clear()
         if addresses is not None:
             addresses.clear()
+        if tagged is not None:
+            tagged.clear()
         for iface in getattr(tree, "interfaces", None) or []:
             name = getattr(iface, "name", None)
             if isinstance(name, str):
                 rendered[name_key(name, fold_target)] += 1
+                if tagged is not None and getattr(iface, "dot1q_vlan", None) is not None:
+                    tagged.add(name_key(name, fold_target))
                 kinds.setdefault(name, set()).add(_kind_read(iface))
                 if addresses is not None:
                     held = _addresses_of(iface)
@@ -1759,6 +1768,141 @@ def _left_under_a_source_name(
     ]
 
 
+def _not_found_by_hardware(
+    job: MigrationJob,
+    source: CodecBase,
+    target: CodecBase,
+    rendered: Mapping[str, int],
+    listed: set[str],
+    fold_target: bool,
+    tagged: Collection[str] = frozenset(),
+) -> dict[str, str]:
+    """Hardware ports of the source config that the output does not
+    look up by their hardware, each with the name it has in the
+    output.
+
+    Asked only of a target whose ports keep a factory name beside
+    their own (``CodecBase.ports_keep_a_factory_name``: RouterOS).
+    There a line finds a port by the name the device gave it
+    (``set [ find default-name=ether1 ] name=WAN``), and a port
+    written under any other name with no such line is a port the
+    device does not have: the RouterOS renderer writes no Ethernet
+    line for a name that reads as a bridge, a LAG or a VLAN interface
+    (``bridge1``, ``bond1``, ``vlan5``: the last is made a VLAN
+    interface on another port), and looks up a name that is no
+    factory name by that name (``WAN``, or the ``qsfpplus48`` the
+    translator makes of Junos ``et-0/0/48``), which matches no port of
+    a device as it ships.  Which is which is not re-derived here: the
+    output is read back with the target's own parser, which gives an
+    interface its factory name (``default_name``) from such a line or
+    from a name that is one, and a port is confirmed by an interface
+    under the name it ended on that has one -- or by a
+    name the output only refers to (a VLAN's parent, a LAG's member)
+    that the target calls a factory name
+    (``CodecBase.is_factory_port_name``) and no line gave another
+    name: the device has a port under it as it ships.
+
+    A port is asked about where the tree handed to the renderer has an
+    interface under the name it ended on (*rendered*), or the output
+    uses that name.  Not asked: a sub-interface (it is written on its
+    port and has no hardware of its own), an interface that carries an
+    802.1Q tag in the tree handed to the renderer (*tagged*: an
+    OPNsense VLAN device named ``vlan01`` is written as a VLAN
+    interface on its parent, not looked up), a port an entry or the
+    translator dropped, a name already listed for another reason
+    (*listed*), and a name that stands between two configs of one
+    platform, which the output has as the input had it.  Where the
+    output cannot be read back, every port asked about is returned,
+    confirmed by nothing.  An entry's name that holds a line break is
+    judged as the output has it, each run of breaks a space (the
+    one-line pass, :mod:`netcanon.migration._one_line`).  A name the
+    target's parser does not give back whole (a comma, an ``@`` or a
+    ``%`` in a list it cuts there) is asked about only where the tree
+    has an interface under it; with both devices declared, the pairing's
+    check reads such a name by its pieces (:func:`_unbound_hardware`).
+
+    Args:
+        job: The finished run.
+        source: Source codec.
+        target: Target codec.
+        rendered: The interfaces of the tree handed to the renderer,
+            by name as the target compares names.
+        listed: Names the job lists already: fused, dropped or left.
+        fold_target: Whether the target folds letter case.
+        tagged: The names, as the target compares them, of the tree's
+            interfaces that carry an 802.1Q tag.
+
+    Returns:
+        Source name to the name each has in the output, in the order
+        of ``job.source_ports``; empty where the target keeps no
+        factory name.
+    """
+    if not getattr(target, "ports_keep_a_factory_name", False):
+        return {}
+    import re
+
+    from ..migration._one_line import LINE_BREAKS
+    from ..migration.canonical.port_names import collect_port_names, split_unit
+    from ..migration.port_mapping import name_key
+
+    breaks = re.compile("[" + re.escape(LINE_BREAKS) + "]+")
+    renames = job.port_renames or {}
+    gone = set(job.port_drops or ())
+    stands = _one_platform(source, target)
+    asked: dict[str, str] = {}
+    for name in job.source_ports:
+        if name in gone or name in listed or split_unit(name) is not None:
+            continue
+        final = renames.get(name, name)
+        if stands and final == name:
+            continue
+        if name_key(final, fold_target) in tagged:
+            continue
+        asked[name] = breaks.sub(" ", final)
+    if not asked:
+        return {}
+    read_back = _read_the_output(target, job, "port names")
+    if read_back is None:
+        return asked
+    try:
+        interfaces = getattr(read_back, "interfaces", None) or []
+        found = {
+            name_key(iface.name, fold_target)
+            for iface in interfaces if iface.default_name
+        }
+        # A port a line gave another name is not under its factory
+        # name any more.
+        renamed_away = {
+            name_key(iface.default_name, fold_target)
+            for iface in interfaces
+            if iface.default_name
+            and name_key(iface.default_name, fold_target)
+            != name_key(iface.name, fold_target)
+        }
+        referred = collect_port_names(read_back)
+        used = {name_key(name, fold_target) for name in referred}
+        found.update(
+            name_key(name, fold_target) for name in referred
+            if target.is_factory_port_name(name)
+            and name_key(name, fold_target) not in renamed_away
+        )
+    except LimitExceeded as exc:
+        job.warnings.append(
+            f"port names: the output was not read back with the target codec: {exc}"
+        )
+        return asked
+    except Exception:
+        return asked
+    return {
+        name: final for name, final in asked.items()
+        if name_key(final, fold_target) not in found
+        and (
+            rendered.get(name_key(final, fold_target), 0) > 0
+            or name_key(final, fold_target) in used
+        )
+    }
+
+
 def _names_message(
     fused: Mapping[str, list[str]],
     dropped: list[str],
@@ -1767,6 +1911,7 @@ def _names_message(
     *,
     devices_known: bool = True,
     untagged: Mapping[str, str] | None = None,
+    unbound: Mapping[str, str] | None = None,
 ) -> str:
     """The sentence a job's ``error`` carries when the port translator
     left names unsettled, or ``""``.
@@ -1774,7 +1919,7 @@ def _names_message(
     Each kind in words of its own, counted, and then what settles
     it; which names is on the job as data (``fused_ports``,
     ``unresolved_ports``, ``untranslated_ports``,
-    ``untagged_units``).  With no devices
+    ``untagged_units``, ``unbound_ports``).  With no devices
     declared that is every name the translator placed; with both
     declared, the names the pairing does not decide
     (:func:`_names_the_pairing_leaves`), and the devices are not
@@ -1806,6 +1951,13 @@ def _names_message(
         untagged: ``MigrationJob.untagged_units``.  The pairing does
             not settle one: a unit goes where its port goes either way,
             and no device says which VLAN it carried.
+        unbound: ``MigrationJob.unbound_ports``.  Counted among the
+            names that need an entry either way: whether a pairing
+            settles one depends on its name -- the pairing gives the
+            port its hardware, and the renderer still writes no line
+            for a name the target reads as another kind of interface
+            (``bridge1``) -- so the devices are never offered for one
+            alone.
     """
     from ..migration.canonical.port_names import split_unit
 
@@ -1873,6 +2025,16 @@ def _names_message(
             "the target, the name it is to have (the one it has, if that is "
             "right) or null"
         )
+    if unbound:
+        said.append(
+            f"{len(unbound)} port(s) are written under a name no line of the "
+            f"output finds the port by: the target finds a port by the name "
+            f"its device gives it, and the output configures a port no "
+            f"device has under this one."
+        )
+        settled_by.append(
+            "for such a port, the name the target device gives it, or null"
+        )
     if not said:
         return ""
     said.append(
@@ -1889,6 +2051,7 @@ def _names_message(
         or bool(dropped_others)
         or any(name not in ports for name in untranslated)
         or bool(untagged)
+        or bool(unbound)
     )
     if for_devices and beyond_devices:
         said.append(
@@ -1963,11 +2126,22 @@ def run_plan_with_checked_names(
       which VLAN it carried.  There is no tag for the validation
       report to list, and with devices declared the plan holds such a
       unit (``MappingPlan.untagged_units``); with none, it was a
-      warning line in a job that said ``completed``.
+      warning line in a job that said ``completed``; or
+    * **a port the output does not find by its hardware**
+      (:func:`_not_found_by_hardware`), on a target that finds a port
+      by the name its device gives it (RouterOS,
+      ``ports_keep_a_factory_name``): a port written under a name that
+      reads as a bridge, a LAG or a VLAN interface has no Ethernet
+      line, and one under a name no device gives a port, with no
+      factory name recorded, is looked up by that name -- a port no
+      device has.  Read from the output with the target's own parser.
+      With devices declared the plan lists such a port
+      (``MappingPlan.unbound_ports``).
 
     Such a job is ``partial``, ``job.error`` says so, and the names
     are on the job as data: ``fused_ports``, ``unresolved_ports``,
-    ``untranslated_ports`` and ``untagged_units``.  A job already ``partial`` for
+    ``untranslated_ports``, ``untagged_units`` and ``unbound_ports``.
+    A job already ``partial`` for
     another reason has the sentence appended.  It is settled by
     entries of *port_rename_map*: a name of its own for one of two
     names that share one; for a dropped name a target name or
@@ -1975,7 +2149,8 @@ def run_plan_with_checked_names(
     name left as it was the name it is to have -- the name ITSELF,
     where it is right on the target as it stands -- or ``None``; and
     for a unit sent with no tag, once its VLAN is set on the target,
-    the name it is to have or ``None``.  A
+    the name it is to have or ``None``; and for a port not found by
+    its hardware, the name the target device gives it, or ``None``.  A
     blank target is not an entry
     (:func:`~netcanon.migration.canonical.port_names.names_a_target`).
 
@@ -2067,7 +2242,11 @@ def run_plan_with_checked_names(
     kinds: dict[str, set[str]] = {}
     # ... and the addresses each name holds, to find in the output.
     addresses: dict[str, set[str]] = {}
-    count_interfaces = _interface_counter(rendered, kinds, fold_target, addresses)
+    # ... and the names whose interface carries an 802.1Q tag.
+    tagged: set[str] = set()
+    count_interfaces = _interface_counter(
+        rendered, kinds, fold_target, addresses, tagged,
+    )
 
     job = run_plan_with_overrides(
         source=source,
@@ -2107,9 +2286,17 @@ def run_plan_with_checked_names(
     )
     # The translator lists a unit only where no entry named it.
     untagged = dict(job._untagged)
+    # And a port the output does not find by its hardware, where the
+    # target finds a port so: read from the output, entry or none.
+    listed = {*dropped, *untranslated}
+    for group in fused.values():
+        listed.update(group)
+    unbound = _not_found_by_hardware(
+        job, source, target, rendered, listed, fold_target, tagged,
+    )
     message = _names_message(
         fused, dropped, untranslated, job.source_ports,
-        devices_known=devices_known, untagged=untagged,
+        devices_known=devices_known, untagged=untagged, unbound=unbound,
     )
     if not message:
         return job
@@ -2117,6 +2304,7 @@ def run_plan_with_checked_names(
     job.unresolved_ports = dropped
     job.untranslated_ports = untranslated
     job.untagged_units = untagged
+    job.unbound_ports = unbound
     if job.status == MigrationJobStatus.completed:
         job.status = MigrationJobStatus.partial
         job.error = message
@@ -2126,9 +2314,9 @@ def run_plan_with_checked_names(
         job.error = f"{job.error} {message}" if job.error else message
     logger.debug(
         "run_plan_with_checked_names %s: %s → %s fused=%d unresolved=%d "
-        "untranslated=%d untagged=%d",
+        "untranslated=%d untagged=%d unbound=%d",
         job.id[:8], source.name, target.name, len(fused), len(dropped),
-        len(untranslated), len(untagged),
+        len(untranslated), len(untagged), len(unbound),
     )
     return job
 

@@ -223,7 +223,7 @@
       var open = (typeof jobNamesNotSettled === 'function') ? jobNamesNotSettled() : null;
       var namesUnsettled = !!open && (Object.keys(open.fused).length
         + open.dropped.length + open.left.length
-        + (open.untagged || []).length) > 0;
+        + (open.untagged || []).length + (open.unbound || []).length) > 0;
       // The strip has just been drawn from this job; the footer says
       // the same thing it does.  "Applied." alone, and a green
       // toast, are for a job the strip has nothing to say against.

@@ -1706,7 +1706,12 @@
    *  And the sub-interfaces that went with their port to another
    *  vendor with no 802.1Q tag (``untagged_units``: each with the name
    *  it has in the output, in ``untaggedTo``).  With devices declared
-   *  the plan lists such a unit instead, among its own names. */
+   *  the plan lists such a unit instead, among its own names.
+   *
+   *  And the ports the output does not find by their hardware, on a
+   *  target that finds a port so (RouterOS: ``unbound_ports``, each
+   *  with the name it has in the output, in ``unboundTo``).  With
+   *  devices declared the plan says it of the ports it pairs. */
   function jobNamesNotSettled() {
     var job = _lastJob || {};
     var fused = (job.fused_ports && typeof job.fused_ports === 'object')
@@ -1714,12 +1719,17 @@
     var untaggedTo = (job.untagged_units && typeof job.untagged_units === 'object'
         && !Array.isArray(job.untagged_units))
       ? job.untagged_units : {};
+    var unboundTo = (job.unbound_ports && typeof job.unbound_ports === 'object'
+        && !Array.isArray(job.unbound_ports))
+      ? job.unbound_ports : {};
     return {
       fused: fused,
       dropped: Array.isArray(job.unresolved_ports) ? job.unresolved_ports : [],
       left: Array.isArray(job.untranslated_ports) ? job.untranslated_ports : [],
       untagged: Object.keys(untaggedTo),
       untaggedTo: untaggedTo,
+      unbound: Object.keys(unboundTo),
+      unboundTo: unboundTo,
     };
   }
 
@@ -1776,6 +1786,11 @@
     open.dropped.concat(open.left).forEach(function(name) { look([name]); });
     // A unit is no hardware port, and the pairing gives it no tag.
     if (open.untagged.length) rest = true;
+    // A port not found by its hardware: the pairing gives it its
+    // hardware, and the output still has no line for a name the target
+    // reads as a bridge or a VLAN -- which one it is, the page cannot
+    // tell, so it is among what needs a decision either way.
+    if (open.unbound.length) rest = true;
     return {
       some: some, rest: rest,
       choose: _modelsKnown('source') && _modelsKnown('target'),
@@ -1910,15 +1925,18 @@
     var dropped = open.dropped.length;
     var left = open.left.length;
     var untagged = open.untagged.length;
-    if (!fused && !dropped && !left && !untagged) return null;
+    var unbound = open.unbound.length;
+    if (!fused && !dropped && !left && !untagged && !unbound) return null;
     var ports = new Set((_lastJob && _lastJob.source_ports) || []);
     return {
       fused: fused, dropped: dropped, left: left, untagged: untagged,
+      unbound: unbound,
       // Whether every dropped name is a hardware port: only then are
       // they called ports.  A loopback or a tunnel is not one.
       droppedArePorts: open.dropped.every(function(name) { return ports.has(name); }),
       devices: _devicesWouldSettle(open),
-      look: fused ? 'plan-block' : 'plan-warn',
+      // A port no line finds holds the job as the plan's own does.
+      look: (fused || unbound) ? 'plan-block' : 'plan-warn',
     };
   }
 
@@ -2002,6 +2020,13 @@
         + ' port with no 802.1Q tag: none was read from the source config',
         'chip-warn');
     }
+    if (open.unbound) {
+      // RouterOS finds a port by the name its device gives it.
+      _planChip(el, 'migrate-rename-names-unbound',
+        _plural(open.unbound, 'port', 'ports') + ' not found by '
+        + (open.unbound === 1 ? 'its' : 'their') + ' hardware in the output',
+        'chip-block');
+    }
   }
 
   /** What settles the names in *open*, in words, ending with *then*. */
@@ -2019,6 +2044,9 @@
         ? 'Set the VLAN of each sub-interface sent with no tag on the '
           + 'target by hand, then keep where it went, give it a target, '
           + 'or drop it. ' : '')
+      + (open.unbound
+        ? 'Give each port not found by its hardware the name the target '
+          + 'device gives it, or drop it. ' : '')
       + then;
     el.appendChild(how);
   }

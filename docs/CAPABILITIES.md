@@ -2193,7 +2193,7 @@ writes what the source holds -- asking for a check on the device, or
 saying what its own form refuses when the record is edited there --
 does not hold the job: the output has the value the source had.
 
-### D1. Port names that are not settled (`fused_ports` / `unresolved_ports` / `untranslated_ports` / `untagged_units`)
+### D1. Port names that are not settled (`fused_ports` / `unresolved_ports` / `untranslated_ports` / `untagged_units` / `unbound_ports`)
 
 A warning is not a status.  Unless you declare both devices (section
 G), every port name is translated by the shape of the name, and
@@ -2263,6 +2263,15 @@ are on the job as data:
   `blackhole` on RouterOS.)
 * **`untagged_units`** — each sub-interface sent with its port with
   no tag that no entry names, with the name it has in the output.
+* **`unbound_ports`** — RouterOS targets only: each port the output
+  does not find by its hardware, with the name it has there.
+  RouterOS finds a port by the name its device gives it, so a port
+  written under a name that reads as a bridge, a LAG or a VLAN
+  interface (no Ethernet line), or under one no device gives a port
+  with no factory name recorded for it (`set [ find name=WAN ]`, or
+  the `qsfpplus48` the translator makes of Junos `et-0/0/48`), is a
+  port no device has.  Read from the output with RouterOS's own
+  parser.
 
 Nothing else about the job moves: the output is the one it always
 rendered, and the warning lines (`port_rename: multiple source ports
@@ -2286,7 +2295,9 @@ classify port name ...`) are the ones it always carried.
   hand, then give it the name it went to
   (`{"ethernet1/1/1.54": "Ethernet1.54"}`), another name, or `null`.
   An entry for its PORT does not settle it: the unit moves with the
-  port, still with no tag, and is listed under its new name.
+  port, still with no tag, and is listed under its new name;
+* a port not found by its hardware — the name the target device
+  gives that port (`{"et-0/0/48": "qsfpplus1-1"}`), or `null`.
 
 A value is a name or `null`.  A blank one — `""`, only white
 space, or only characters that draw nothing (control and format
@@ -2441,9 +2452,9 @@ What still says `completed`, and is yours to check:
 * **RouterOS as the target.**  With no devices declared, an entry
   that names a port `bridge1`, `vlan5` or a word of your own
   (`WAN`) can leave the port found by no line, or by the new name
-  (`set [ find name=WAN ]`), in a job that can be `completed`.
-  Section G: only a declared target device can say which hardware a
-  RouterOS port is.
+  (`set [ find name=WAN ]`).  The job lists it (`unbound_ports`) and
+  is `partial`.  Section G: only a declared target device can say
+  which hardware a RouterOS port is.
 * **A name the output has no line for.**  A name left as the source
   has it is listed whether or not the target's renderer wrote
   anything for it (a Junos `irb` that has only a description, onto
@@ -3383,10 +3394,10 @@ nothing, as before.
   VLAN, a bridge or a loopback is paired as the port it is, but the
   RouterOS renderer goes by the shape of the name: for `bond1` or
   `bridge1` it writes no line for the port, and for `vlan10` a VLAN
-  interface on another port — with or without devices declared.  With
-  devices declared the plan lists such a port (`unbound_ports`) and
-  the job is `partial`; give the port another name in
-  `port_rename_map`.
+  interface on another port — with or without devices declared.  The
+  job lists such a port (`unbound_ports`: with devices declared the
+  plan's, without them the job's) and is `partial`; give the port
+  another name in `port_rename_map`.
 * A port the mapping placed that the config names only as a LAG
   member or in a route has no line of its own in RouterOS output.
   Naming it in `port_rename_map` writes the name where the port is

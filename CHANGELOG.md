@@ -148,6 +148,32 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A port RouterOS output does not find by its hardware is said
+  with no devices declared.**  RouterOS finds a port by the name its
+  device gives it (`set [ find default-name=ether1 ] name=WAN`).  An
+  entry of `port_rename_map` that named a port `bridge1`, `bond1` or
+  `vlan5` left the port with no Ethernet line (for `vlan5`, a VLAN
+  interface on another port), and one that named it `WAN`, with no
+  factory name recorded for the port, looked it up by the new name,
+  which matches no port.  The translator did the same with no entry
+  at all: Junos `et-0/0/N`, IOS-XE `FortyGigabitEthernet` and IOS XR
+  `HundredGigE` ports are `qsfpplusN` onto RouterOS, a name no
+  MikroTik device gives a port (its QSFP+ ports are lanes,
+  `qsfpplusN-L`).  With devices declared the plan listed such a port;
+  without, each job said `completed` where nothing else held it.  The
+  job now reads its output back with RouterOS's own parser and lists
+  each such port with the name it has there (`unbound_ports`), and is
+  `partial` until an entry gives the port the name its device gives
+  it, or drops it.  A port the output only refers to by a factory
+  name (the parent of a VLAN interface) is the port the device has
+  under it, and an interface that carries an 802.1Q tag is written as
+  a VLAN interface on its parent: neither is listed.  The rename modal
+  draws the list as the plan's is drawn.  Guarded by
+  `tests/unit/migration/test_a_port_is_found_by_its_hardware.py`,
+  which holds the list to the output read as text, by a pattern of
+  MikroTik's factory names typed there, over every committed input
+  onto RouterOS.
+
 - **An OPNsense VLAN device carries the VLAN of its `<tag>`, whatever
   its name.**  OPNsense names a VLAN device apart from its tag, and its
   VLAN form takes `vlan0` and digits and dots for a name, so `vlan0.5`
@@ -11022,14 +11048,16 @@ timestamp if your timezone matters for an audit.
   `comboN`, `sfp-sfpplusN`, `sfp28-N`, the QSFP lanes).  A port
   known only by a name of yours, with no such line, has no factory
   name recorded, and naming it renders a lookup by the NEW name
-  (`set [ find name=WAN ]`), which matches no port: declare both
-  devices, or add the port's `/interface ethernet` line.
+  (`set [ find name=WAN ]`), which matches no port.  The job lists
+  such a port (`unbound_ports`) and is `partial`: give it the name
+  its device gives it, declare both devices, or add the port's
+  `/interface ethernet` line.
 - **RouterOS output has no Ethernet line for a port whose name reads
   as another kind of interface.**  For `bond1` or `bridge1` no line
   is written for the port; for `vlan10` a VLAN interface on another
-  port is.  With devices declared the plan lists such a port
-  (`unbound_ports`) and the job is `partial`; without, nothing is
-  reported and the job can be `completed`.  IOS-XE onto RouterOS
+  port is.  The job lists such a port (`unbound_ports`; with devices
+  declared, the plan's) and is `partial` (up to 0.8.1, with no devices
+  declared nothing was reported).  IOS-XE onto RouterOS
   with `{"GigabitEthernet1/0/1": "bridge1"}`: no Ethernet line for
   the port, and its address on a `bridge1` nothing defines; with
   `"vlan5"`, the port becomes VLAN 5 of the other port.  Give the
