@@ -2136,7 +2136,7 @@ RUNS_OF_ENTRIES: dict[tuple[str, str, str], str] = {
     ("juniper_junos/parse.py", "_resolve_vlan_member_to_vids", "vlan_id_run(lo, hi)"): "charged",
     ("juniper_junos/parse.py", "read_intent", "vlan_id_run(1, 4094)"): "charged",
     ("juniper_junos/render.py", "<module>", "range(1, 4095)"): "a set of every VLAN id, made once",
-    ("juniper_junos/render.py", "render_intent", "range(first, last + 1)"): "charged",
+    ("juniper_junos/render.py", "_layer2_lines", "range(first, last + 1)"): "charged",
 }
 
 

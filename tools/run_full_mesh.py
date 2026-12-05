@@ -545,6 +545,174 @@ def _without_defined_for_a_name(
     ]
 
 
+#: Targets that write a member link of a bundle with nothing of a
+#: unit, so that its VLANs are its bundle's: Junos takes no logical unit
+#: on a port that has ``ether-options 802.3ad`` (``docs/vendors/
+#: juniper_junos.md``).  On such a target :func:`compute_field_disposition`
+#: reads a member's VLANs where the target put them
+#: (:func:`_members_on_their_bundle`).  The guard of the output keeps
+#: the same set by hand (``CARRIED_BY_THE_BUNDLE`` in
+#: ``tests/unit/migration/test_vlan_members_reach_the_output.py``), and
+#: a test holds the two equal.
+MEMBERS_CARRIED_BY_THE_BUNDLE: frozenset[str] = frozenset({"juniper_junos"})
+
+#: What a port carries at Layer 2: the fields a member link of such a
+#: target has from its bundle.
+_LAYER2_FIELDS: tuple[str, ...] = (
+    "switchport_mode", "access_vlan", "trunk_allowed_vlans", "trunk_native_vlan",
+)
+
+
+def _bundle_keys(dump: dict[str, Any]) -> dict[str, str]:
+    """Each bundle of a tree's dump, and each of its member links, ->
+    one key for the bundle: its members' names, sorted.  The members
+    are the interfaces that name the bundle and the LAG's own list; a
+    bundle with none has no key."""
+    members: dict[str, set[str]] = {}
+    for iface in dump.get("interfaces") or []:
+        bundle = iface.get("lag_member_of")
+        if bundle:
+            members.setdefault(bundle, set()).add(iface["name"])
+    for lag in dump.get("lags") or []:
+        members.setdefault(lag["name"], set()).update(lag.get("members") or ())
+    keys: dict[str, str] = {}
+    for bundle, names in members.items():
+        if not names:
+            continue
+        key = "<bundle of " + ", ".join(sorted(names)) + ">"
+        keys[bundle] = key
+        for name in names:
+            keys.setdefault(name, key)
+    return keys
+
+
+def _on_their_bundle(vlans: list[Any], keys: dict[str, str]) -> list[Any]:
+    """*vlans* with each port list that names a bundle or a member link
+    of one given by bundle (:func:`_bundle_keys`), once each, sorted;
+    every other list as it is."""
+    out: list[Any] = []
+    for vlan in vlans:
+        if not isinstance(vlan, dict):
+            out.append(vlan)
+            continue
+        vlan = dict(vlan)
+        for field in ("tagged_ports", "untagged_ports"):
+            ports = vlan.get(field) or []
+            if any(port in keys for port in ports):
+                vlan[field] = sorted({keys.get(port, port) for port in ports})
+        out.append(vlan)
+    return out
+
+
+def _members_on_their_bundle(
+    source_dump: dict[str, Any], target_dump: dict[str, Any],
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Both dumps as a target that writes no unit on a member link
+    (:data:`MEMBERS_CARRIED_BY_THE_BUNDLE`) carries them.
+
+    A VLAN's port list names a bundle and its member links as one: the
+    bundle, by its members' names, on each side.  The target's bundle
+    is ``ae<N>`` where the source has ``Port-channel1``, and the bare
+    render keeps the bundle's own record under the source's name while
+    the members name ``ae<N>``: a target name that is a SOURCE bundle
+    is the same key where the target has a bundle of the same members.
+    And a member link that the target gives nothing at Layer 2 has the
+    Layer 2 of the record that carries its bundle there (the target's
+    bundle, or the source's name for it), and so does a member link
+    that the SOURCE gives nothing.  A source bundle that states nothing
+    at Layer 2, whose member links all state the same, carries that:
+    the target writes it on the bundle.  What a member states that its
+    bundle does not carry is still drift: the bundle's VLANs are
+    compared with the member's own.
+
+    Args:
+        source_dump: The source tree's ``model_dump()``.
+        target_dump: The target tree's ``model_dump()``.
+
+    Returns:
+        ``(source_dump, target_dump)``, copies where anything changed.
+    """
+    source_keys = _bundle_keys(source_dump)
+    target_keys = _bundle_keys(target_dump)
+    if not source_keys and not target_keys:
+        return source_dump, target_dump
+    source_bundles = {
+        iface.get("lag_member_of") for iface in source_dump.get("interfaces") or []
+    } | {lag["name"] for lag in source_dump.get("lags") or []}
+    held = set(target_keys.values())
+    for name in source_bundles:
+        if name in source_keys and source_keys[name] in held:
+            target_keys.setdefault(name, source_keys[name])
+    source_dump = dict(source_dump)
+    target_dump = dict(target_dump)
+    source_dump["vlans"] = _on_their_bundle(source_dump.get("vlans") or [], source_keys)
+    target_dump["vlans"] = _on_their_bundle(target_dump.get("vlans") or [], target_keys)
+
+    source_interfaces = _lent_by_the_members(source_dump.get("interfaces") or [])
+    source_bundle_of = {
+        iface["name"]: iface.get("lag_member_of")
+        for iface in source_interfaces if iface.get("lag_member_of")
+    }
+    source_dump["interfaces"] = _members_with_the_bundles(
+        source_interfaces, lambda iface: (iface.get("lag_member_of"),),
+    )
+    target_dump["interfaces"] = _members_with_the_bundles(
+        target_dump.get("interfaces") or [],
+        lambda iface: (iface.get("lag_member_of"), source_bundle_of.get(iface["name"])),
+    )
+    return source_dump, target_dump
+
+
+def _states_layer2(iface: dict[str, Any]) -> bool:
+    """Whether a port's record states anything at Layer 2."""
+    return any(iface.get(field) for field in _LAYER2_FIELDS)
+
+
+def _lent_by_the_members(interfaces: list[Any]) -> list[Any]:
+    """*interfaces*, with each bundle record that states nothing at
+    Layer 2 given what every one of its member links states alike,
+    where they state something."""
+    stated: dict[str, set[str]] = {}
+    first: dict[str, dict[str, Any]] = {}
+    for iface in interfaces:
+        bundle = iface.get("lag_member_of")
+        if bundle:
+            layer2 = {field: iface.get(field) for field in _LAYER2_FIELDS}
+            stated.setdefault(bundle, set()).add(json.dumps(
+                {**layer2, "trunk_allowed_vlans": sorted(layer2["trunk_allowed_vlans"] or [])},
+                sort_keys=True, default=str,
+            ))
+            first.setdefault(bundle, layer2)
+    lent = {
+        bundle: first[bundle] for bundle, forms in stated.items()
+        if len(forms) == 1 and any(first[bundle].values())
+    }
+    return [
+        {**iface, **lent[iface["name"]]}
+        if iface["name"] in lent and not _states_layer2(iface) else iface
+        for iface in interfaces
+    ]
+
+
+def _members_with_the_bundles(
+    interfaces: list[Any], carriers: Any,
+) -> list[Any]:
+    """*interfaces*, with each member link that states nothing at
+    Layer 2 given the Layer 2 of the first record *carriers* names for
+    it (``carriers(iface)``: names) that states some."""
+    by_name = {iface["name"]: iface for iface in interfaces}
+    out: list[Any] = []
+    for iface in interfaces:
+        if iface.get("lag_member_of") and not _states_layer2(iface):
+            for name in carriers(iface):
+                carrier = by_name.get(name) if name else None
+                if carrier is not None and _states_layer2(carrier):
+                    iface = {**iface, **{f: carrier.get(f) for f in _LAYER2_FIELDS}}
+                    break
+        out.append(iface)
+    return out
+
+
 def _scalar_summary(value: Any) -> Any:
     """Render a scalar / list / dict value into a JSON-friendly summary.
 
@@ -571,6 +739,8 @@ def compute_field_disposition(
     source: CanonicalIntent,
     target: CanonicalIntent,
     target_unsupported_xpaths: Iterable[str] = (),
+    *,
+    members_carried_by_the_bundle: bool = False,
 ) -> dict[str, Any]:
     """Compare two canonical intents field-by-field.
 
@@ -587,11 +757,17 @@ def compute_field_disposition(
     * ``drift`` — narrowest-possible explanation of WHAT drifted (e.g.
       ``"all VNIs dropped"``, ``"vlans[0].name: 'Tenant_100' → ''"``)
 
+    With ``members_carried_by_the_bundle`` (a target in
+    :data:`MEMBERS_CARRIED_BY_THE_BUNDLE`), a member link's VLANs are
+    read on its bundle (:func:`_members_on_their_bundle`).
+
     The function is pure and platform-agnostic — unit-tested via
     ``tests/unit/audit/test_run_full_mesh.py``.
     """
     src_dump = source.model_dump()
     tgt_dump = target.model_dump()
+    if members_carried_by_the_bundle:
+        src_dump, tgt_dump = _members_on_their_bundle(src_dump, tgt_dump)
     unsupported_xpaths = list(target_unsupported_xpaths)
 
     out: dict[str, Any] = {}
@@ -1001,6 +1177,9 @@ def process_cell(
     ]
     field_disposition = compute_field_disposition(
         pristine_source, canonical_target, target_unsupported,
+        members_carried_by_the_bundle=(
+            target_codec_name in MEMBERS_CARRIED_BY_THE_BUNDLE
+        ),
     )
     cell["field_disposition"] = field_disposition
     # The source's interfaces that another is a sub-interface of by its

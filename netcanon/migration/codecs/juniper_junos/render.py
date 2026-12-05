@@ -9,7 +9,11 @@ DNS / NTP / syslog (under ``set system``), local users
 (``set system login user``), interfaces (with IPv4 / IPv6, MTU,
 disable, sub-interface unit splits, access_vlan as per-unit
 ``vlan-id``), interface-range auto-collapse for >=3 simple
-interfaces sharing a (mtu, description, enabled) tuple, VLANs
+interfaces sharing a (mtu, description, enabled) tuple, LAG
+members (``ether-options 802.3ad ae<N>``, and no logical unit on a
+member: the bundle's unit carries what its own record states, or what
+every member states alike, and what a member states beyond that is a
+review line), VLANs
 (plus VLAN-to-VNI mappings for VXLAN), switch-options
 (``vtep-source-interface`` / ``vxlan-port`` switch-level globals),
 routing-instances (instance-type, RD/RT, interface bindings, L3
@@ -412,6 +416,37 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             _next_ae_fallback_state[0] += 1
         lag_ae_by_canonical_name[lag.name] = ae_name
 
+    def _ae_for(bundle: str) -> str:
+        """The ``ae<N>`` of the bundle *bundle* (a ``lag_member_of``),
+        made where the tree has no LAG record of that name (parser
+        drift or partial input), so that a member is still wired up."""
+        ae_name = lag_ae_by_canonical_name.get(bundle)
+        if ae_name is None:
+            ae_name, ae_id = _lag_name_to_ae(
+                bundle, _used_ae_ids, _next_ae_fallback_state[0],
+            )
+            if ae_id is not None:
+                _used_ae_ids.add(ae_id)
+            else:
+                _next_ae_fallback_state[0] += 1
+            lag_ae_by_canonical_name[bundle] = ae_name
+        return ae_name
+
+    # A member link of an aggregated Ethernet bundle takes no logical
+    # unit: Junos refuses a ``unit`` on a port that has ``802.3ad
+    # ae<N>`` ("logical unit is not allowed on aggregated links"), and
+    # the bundle's own unit carries its VLANs and its addresses.  So a
+    # member is written with its physical settings and its bundle,
+    # and nothing of a unit.  What the bundle carries at Layer 2 is
+    # what its own record states, or -- where that is nothing -- what
+    # every member states alike, which the bundle is then written
+    # with (``_what_each_bundle_carries``).  A member that states
+    # anything else of a unit is said in a review line.
+    bundle_layer2, lent = _what_each_bundle_carries(tree)
+    lent_to_record = {
+        record: member for record, member in lent.values() if record is not None
+    }
+
     # --- empty-interface elision predicate ------------------------
     #
     # When an interface carries zero canonical content (no L3 IPs,
@@ -635,6 +670,25 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             out.append(f"set interfaces {name} disable")
         if emit_mtu:
             out.append(f"set interfaces {name} mtu {media_mtu[name]}")
+        # A member link of a bundle: no unit, and its bundle
+        # (``set interfaces <member> ether-options 802.3ad ae<N>``).
+        # Map the canonical LAG name (Cisco/Arista ``Port-Channel10``,
+        # Aruba ``Trk1``, MikroTik ``bond1``) to its ``ae<N>``.
+        if iface.lag_member_of:
+            ae_name = _ae_for(iface.lag_member_of)
+            alone = _what_a_member_states_alone(
+                iface, bundle_layer2.get(iface.lag_member_of),
+            )
+            if alone:
+                out.append("# review: " + review(
+                    f"{name} is a member link of {ae_name}, and Junos takes "
+                    f"no logical unit on a member link; not written: "
+                    f"{', '.join(alone)}"
+                ))
+            out.append(
+                f"set interfaces {name} ether-options 802.3ad {ae_name}"
+            )
+            continue
         # The tags of the device's unit 0 (``unit 0 vlan-id N``), which
         # the tree keeps on the device's own record.
         if iface.dot1q_vlan is not None:
@@ -728,132 +782,15 @@ def render_intent(tree: Any) -> str:  # noqa: C901
 
         # --- L2 switchport emission (Phase 4 rank-4) ---
         #
-        # Junos models L2 ports as ``unit 0 family ethernet-
-        # switching`` with ``interface-mode access|trunk`` and
-        # ``vlan members`` (a name, an id or a range of ids).
-        # ``trunk_native_vlan`` surfaces as ``native-vlan-id <vid>``
-        # at the iface level.  Emitted after IP addresses so the
-        # L2 lines follow the L3 lines in deterministic order.
-        emitted_l2 = False
-        if iface.switchport_mode == "access":
-            out.append(
-                f"set interfaces {name} unit 0 family ethernet-switching "
-                f"interface-mode access"
-            )
-            if iface.access_vlan is not None:
-                # By name where the output defines the VLAN; by id
-                # where it does not (see the trunk branch).
-                vname = vlan_name_by_id.get(iface.access_vlan)
-                member = (
-                    str(iface.access_vlan) if vname is None
-                    else _quote_if_needed(vname)
-                )
-                out.append(
-                    f"set interfaces {name} unit 0 family "
-                    f"ethernet-switching vlan members {member}"
-                )
-            emitted_l2 = True
-        elif iface.switchport_mode == "trunk":
-            out.append(
-                f"set interfaces {name} unit 0 family ethernet-switching "
-                f"interface-mode trunk"
-            )
-            # `vlan members all` is every VLAN the switch has and
-            # every VLAN it is given later.  Only a list of every
-            # id says that.  A list that leaves ids out (`2-4094`,
-            # `1-99,101-4094`) was written as `all` as well when it
-            # was long enough, and the VLANs it left out were back
-            # on the trunk.  Junos takes ids and ranges of ids as
-            # members beside names, so such a list is written as
-            # it stands.
-            if is_every_vlan(iface.trunk_allowed_vlans):
-                out.append(
-                    f"set interfaces {name} unit 0 family "
-                    f"ethernet-switching vlan members all"
-                )
-            else:
-                # 0 and 4095 are not VLAN ids, and no parser here
-                # makes them; a tree built by hand could.
-                allowed = [
-                    vid for vid in iface.trunk_allowed_vlans
-                    if vid in _VLAN_IDS
-                ]
-                member_lines: list[str] = []
-                for first, last in _runs_of_ids(allowed):
-                    run = range(first, last + 1)
-                    if len(run) <= _LONGEST_RUN_BY_NAME and all(
-                        vid in vlan_name_by_id for vid in run
-                    ):
-                        # VLANs the output defines: by name, as
-                        # Junos prints them.  (A longer run of
-                        # them is the range below: it names the
-                        # same VLANs in one line, where a config
-                        # that defines every VLAN would have
-                        # thousands of lines on every trunk.)
-                        members = [
-                            _quote_if_needed(vlan_name_by_id[vid])
-                            for vid in run
-                        ]
-                    else:
-                        # Ids with no VLAN of their own here (a
-                        # wide range is mostly those): the ids, as
-                        # one range.  A name for each would be a
-                        # VLAN the output does not define.
-                        members = [
-                            str(first) if first == last
-                            else f"{first}-{last}"
-                        ]
-                    for member in members:
-                        member_lines.append(
-                            f"set interfaces {name} unit 0 family "
-                            f"ethernet-switching vlan members {member}"
-                        )
-                # A wide list is a range or two.  What is a line each
-                # is a run of the list, and a VLAN named in a short
-                # run: a list of every other id is two thousand
-                # lines.  One port's lines are counted before they
-                # join the output, so that a render stops at the
-                # limit and not at its end.
-                charge(
-                    "text", sum(map(len, member_lines)) + len(member_lines),
-                    f"{len(member_lines):,} 'vlan members' lines for one port",
-                )
-                out.extend(member_lines)
-            if iface.trunk_native_vlan is not None:
-                out.append(
-                    f"set interfaces {name} native-vlan-id "
-                    f"{iface.trunk_native_vlan}"
-                )
-            emitted_l2 = True
-
-        # --- LAG membership emission (Phase 4 rank-4) ---
-        #
-        # Junos puts LAG membership on the child:
-        # ``set interfaces <member> ether-options 802.3ad ae<N>``.
-        # Map the canonical LAG name (Cisco/Arista
-        # ``Port-Channel10``, Aruba ``Trk1``, MikroTik ``bond1``)
-        # to the matching ``ae<N>`` via the lookup built above.
-        emitted_lag_member = False
-        if iface.lag_member_of:
-            ae_name = lag_ae_by_canonical_name.get(iface.lag_member_of)
-            if ae_name is None:
-                # The canonical tree carries a lag_member_of pointer
-                # but no matching CanonicalLAG record (parser drift
-                # or partial input).  Synthesise one inline so the
-                # rendered config still wires the member up.
-                ae_name, ae_id = _lag_name_to_ae(
-                    iface.lag_member_of, _used_ae_ids,
-                    _next_ae_fallback_state[0],
-                )
-                if ae_id is not None:
-                    _used_ae_ids.add(ae_id)
-                else:
-                    _next_ae_fallback_state[0] += 1
-                lag_ae_by_canonical_name[iface.lag_member_of] = ae_name
-            out.append(
-                f"set interfaces {name} ether-options 802.3ad {ae_name}"
-            )
-            emitted_lag_member = True
+        # Emitted after IP addresses so the L2 lines follow the L3
+        # lines in deterministic order.  A bundle whose own record
+        # states no Layer 2 is written with what its members state
+        # alike (``lent_to_record``).
+        layer2 = _layer2_lines(
+            name, lent_to_record.get(name, iface), vlan_name_by_id,
+        )
+        out.extend(layer2)
+        emitted_l2 = bool(layer2)
 
         # Empty-stub handling: the parse side creates an interface
         # entry for every ``set interfaces <name> ...`` line, even
@@ -881,7 +818,6 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             not has_renderable_attr
             and not is_range_member
             and not emitted_l2
-            and not emitted_lag_member
         ):
             if iface_is_vrf_bound.get(name, False):
                 # VRF-bound stub — keep the bare line so Junos's
@@ -951,6 +887,13 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 # Junos has no active-backup bond: a static ``ae``
                 # (netcanon.migration._bonds).
                 out.append(f"# {active_backup_review(ae_name)}")
+    # A bundle with no record of its own, written with what its
+    # members state alike: its unit, where the members' lines are not.
+    for bundle, (record, member) in lent.items():
+        if record is None:
+            out.extend(_layer2_lines(
+                lag_ae_by_canonical_name[bundle], member, vlan_name_by_id,
+            ))
 
     # --- vlans + VLAN-to-VNI mappings (GAP 6) ---
     # Pre-index VXLAN VNIs by vlan_id for matched emission.
@@ -1788,6 +1731,185 @@ def _runs_of_ids(ids: list[int]) -> list[tuple[int, int]]:
         else:
             runs.append((vid, vid))
     return runs
+
+
+def _layer2_lines(
+    name: str, iface: CanonicalInterface, vlan_name_by_id: dict[int, str],
+) -> list[str]:
+    """The ``unit 0 family ethernet-switching`` lines, and the
+    ``native-vlan-id``, that write *iface*'s Layer 2 on the interface
+    *name*; none for a port that states no switchport mode.
+
+    Junos models L2 ports as ``unit 0 family ethernet-switching`` with
+    ``interface-mode access|trunk`` and ``vlan members`` (a name, an id
+    or a range of ids).  ``trunk_native_vlan`` surfaces as
+    ``native-vlan-id <vid>`` at the iface level.
+    """
+    out: list[str] = []
+    if iface.switchport_mode == "access":
+        out.append(
+            f"set interfaces {name} unit 0 family ethernet-switching "
+            f"interface-mode access"
+        )
+        if iface.access_vlan is not None:
+            # By name where the output defines the VLAN; by id where
+            # it does not (see the trunk branch).
+            vname = vlan_name_by_id.get(iface.access_vlan)
+            member = (
+                str(iface.access_vlan) if vname is None
+                else _quote_if_needed(vname)
+            )
+            out.append(
+                f"set interfaces {name} unit 0 family "
+                f"ethernet-switching vlan members {member}"
+            )
+    elif iface.switchport_mode == "trunk":
+        out.append(
+            f"set interfaces {name} unit 0 family ethernet-switching "
+            f"interface-mode trunk"
+        )
+        # `vlan members all` is every VLAN the switch has and every
+        # VLAN it is given later.  Only a list of every id says that.
+        # A list that leaves ids out (`2-4094`, `1-99,101-4094`) was
+        # written as `all` as well when it was long enough, and the
+        # VLANs it left out were back on the trunk.  Junos takes ids
+        # and ranges of ids as members beside names, so such a list
+        # is written as it stands.
+        if is_every_vlan(iface.trunk_allowed_vlans):
+            out.append(
+                f"set interfaces {name} unit 0 family "
+                f"ethernet-switching vlan members all"
+            )
+        else:
+            # 0 and 4095 are not VLAN ids, and no parser here makes
+            # them; a tree built by hand could.
+            allowed = [
+                vid for vid in iface.trunk_allowed_vlans
+                if vid in _VLAN_IDS
+            ]
+            member_lines: list[str] = []
+            for first, last in _runs_of_ids(allowed):
+                run = range(first, last + 1)
+                if len(run) <= _LONGEST_RUN_BY_NAME and all(
+                    vid in vlan_name_by_id for vid in run
+                ):
+                    # VLANs the output defines: by name, as Junos
+                    # prints them.  (A longer run of them is the range
+                    # below: it names the same VLANs in one line, where
+                    # a config that defines every VLAN would have
+                    # thousands of lines on every trunk.)
+                    members = [
+                        _quote_if_needed(vlan_name_by_id[vid])
+                        for vid in run
+                    ]
+                else:
+                    # Ids with no VLAN of their own here (a wide range
+                    # is mostly those): the ids, as one range.  A name
+                    # for each would be a VLAN the output does not
+                    # define.
+                    members = [
+                        str(first) if first == last
+                        else f"{first}-{last}"
+                    ]
+                for member in members:
+                    member_lines.append(
+                        f"set interfaces {name} unit 0 family "
+                        f"ethernet-switching vlan members {member}"
+                    )
+            # A wide list is a range or two.  What is a line each is a
+            # run of the list, and a VLAN named in a short run: a list
+            # of every other id is two thousand lines.  One port's
+            # lines are counted before they join the output, so that a
+            # render stops at the limit and not at its end.
+            charge(
+                "text", sum(map(len, member_lines)) + len(member_lines),
+                f"{len(member_lines):,} 'vlan members' lines for one port",
+            )
+            out.extend(member_lines)
+        if iface.trunk_native_vlan is not None:
+            out.append(
+                f"set interfaces {name} native-vlan-id "
+                f"{iface.trunk_native_vlan}"
+            )
+    return out
+
+
+#: A port that states nothing of its VLANs, as :func:`_layer2` gives it.
+_NO_LAYER2: tuple[Any, ...] = (None, None, frozenset(), None)
+
+
+def _layer2(iface: CanonicalInterface) -> tuple[Any, ...]:
+    """What *iface* states of its VLANs: its switchport mode, its access
+    VLAN, the set its trunk allows and its native VLAN."""
+    return (
+        iface.switchport_mode,
+        iface.access_vlan,
+        frozenset(iface.trunk_allowed_vlans or ()),
+        iface.trunk_native_vlan,
+    )
+
+
+def _what_each_bundle_carries(
+    tree: CanonicalIntent,
+) -> tuple[
+    dict[str, tuple[Any, ...]],
+    dict[str, tuple[str | None, CanonicalInterface]],
+]:
+    """What each bundle that has members carries at Layer 2, and the
+    bundles written with what their members state.
+
+    A bundle carries what its own record states.  Where that is
+    nothing, or the bundle has no record, and every member states the
+    same, the bundle carries that and is written with it: IOS-XE,
+    NX-OS and EOS print a port-channel's switchport lines on each of
+    its members, and an AOS-S trunk's VLANs can be listed by its
+    ports' names, so what the members state alike is the bundle's.
+    Members that state different things lend the bundle nothing.
+
+    Returns:
+        ``(carried, lent)``, both by the bundle's name as
+        ``lag_member_of`` gives it: the Layer 2 (:func:`_layer2`) each
+        bundle carries, and for a bundle written with its members'
+        lines, the name of its own record (``None`` where it has none)
+        and the member whose lines it is written with.
+    """
+    by_name = {i.name: i for i in tree.interfaces}
+    by_fold = {i.name.casefold(): i for i in tree.interfaces}
+    members: dict[str, list[CanonicalInterface]] = {}
+    for iface in tree.interfaces:
+        if iface.lag_member_of:
+            members.setdefault(iface.lag_member_of, []).append(iface)
+    carried: dict[str, tuple[Any, ...]] = {}
+    lent: dict[str, tuple[str | None, CanonicalInterface]] = {}
+    for bundle, ports in members.items():
+        own = by_name.get(bundle) or by_fold.get(bundle.casefold())
+        if own is not None and _layer2(own) != _NO_LAYER2:
+            carried[bundle] = _layer2(own)
+            continue
+        stated = {_layer2(port) for port in ports}
+        if len(stated) == 1 and stated != {_NO_LAYER2}:
+            carried[bundle] = stated.pop()
+            lent[bundle] = (own.name if own is not None else None, ports[0])
+    return carried, lent
+
+
+def _what_a_member_states_alone(
+    iface: CanonicalInterface, carried: tuple[Any, ...] | None,
+) -> list[str]:
+    """What the member link *iface* states of a unit that its bundle,
+    which carries *carried* at Layer 2, does not: nothing writes it."""
+    alone: list[str] = []
+    if _layer2(iface) not in (_NO_LAYER2, carried):
+        alone.append("its VLANs")
+    if iface.ipv4_addresses or iface.ipv6_addresses:
+        alone.append("its addresses")
+    if iface.vrrp_groups:
+        alone.append("its VRRP groups")
+    if iface.dhcp_client or iface.dhcp_client_v6:
+        alone.append("its DHCP client")
+    if iface.dot1q_vlan is not None:
+        alone.append("its 802.1Q tag")
+    return alone
 
 
 _QUOTE_NEEDED_RE = re.compile(r"[\s\"';$`\\]")

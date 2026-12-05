@@ -274,6 +274,19 @@ AS_THE_VLAN_OF_ITS_TAG: dict[str, int] = {
 }
 _AS_ITS_VLAN = "a sub-interface, as the VLAN of its tag"
 
+#: Targets that write no VLAN on a member link of a bundle: Junos takes
+#: no logical unit on a port that has ``ether-options 802.3ad``, and the
+#: bundle's own unit carries what its members carry.  A member's
+#: membership that the output has on the member's bundle, and not on
+#: the member, is counted apart.  Compared for equality with the
+#: targets on which one is counted.
+CARRIED_BY_THE_BUNDLE = frozenset({"juniper_junos"})
+
+#: Source codec -> those memberships, over every committed capture
+#: onto those targets.  Compared for EQUALITY with what is measured.
+BY_ITS_BUNDLE: dict[str, int] = {"aruba_aoss": 10, "cisco_iosxe_cli": 46, "cisco_nxos": 35}
+_BY_ITS_BUNDLE = "carried by its bundle"
+
 
 # ---------------------------------------------------------------------------
 # The captures
@@ -656,6 +669,36 @@ def _in_a_line(name: str, text: str) -> bool:
 TARGETS_DEFAULT = "untagged by the target's own default"
 
 
+def _said_for(text: str) -> list[str]:
+    """The ports a review line of *text* is for: the head of the stanza
+    each is in (:func:`_review_stanzas`), and the member link a Junos
+    review line names first -- it stands in column 0, in no stanza."""
+    return _review_stanzas(text) + re.findall(r"(?m)^# review: (\S+) is a member link of ", text)
+
+
+def _bundles_of(tree: Any, target: Any, key: Any) -> dict[str, str]:
+    """member -> bundle, by :func:`judge`'s *key*, for each member link
+    of the output *tree*, on a target in :data:`CARRIED_BY_THE_BUNDLE`;
+    none elsewhere."""
+    if target.name not in CARRIED_BY_THE_BUNDLE:
+        return {}
+    return {key(iface.name): key(iface.lag_member_of) for iface in tree.interfaces if iface.lag_member_of}
+
+
+def _on_its_bundle(
+    membership: tuple[int, str, str], have: Any, bundle_of: dict[str, str],
+) -> set[tuple[int, str, str]]:
+    """The same VLAN on the bundle, where *membership* (VLAN, port by
+    :func:`judge`'s key, mode) is of a member link that the output gives
+    the VLAN in neither mode and its bundle has it in the same mode;
+    an empty set where it is not."""
+    vid, port, mode = membership
+    bundle = bundle_of.get(port)
+    if bundle is None or (vid, port, "t") in have or (vid, port, "u") in have:
+        return set()
+    return {(vid, bundle, mode)} & have.keys()
+
+
 def _as_the_vlan_of_its_tag(tree: Any, job: Any, key: Any) -> set[tuple[int, str]]:
     """(tag, port) of each sub-interface of *tree*, by the name its
     port has in *job*'s output (:func:`judge`'s *key*): the port its
@@ -685,8 +728,10 @@ def judge(source: Any, target: Any, raw: str, job: Any) -> dict[str, Any]:
     tally: collections.Counter[str] = collections.Counter()
     wrong: list[str] = []
     assert job.rendered is not None, f"nothing rendered: {job.error}"
-    out = read_tree(target.parse(job.rendered))
+    out_tree = target.parse(job.rendered)
+    out = read_tree(out_tree)
     have = {(vid, key(port), mode): port for (vid, port, mode) in out.memberships(universe)}
+    bundle_of = _bundles_of(out_tree, target, key)
     _READ["jobs"] += 1
     _READ["memberships"] += len(want)
 
@@ -716,17 +761,18 @@ def judge(source: Any, target: Any, raw: str, job: Any) -> dict[str, Any]:
     )
     if set_apart:
         assert job.status != MigrationJobStatus.completed, "a job that lists a port says completed"
-    reviewed = {key(head) for head in _review_stanzas(job.rendered)}
+    reviewed = {key(head) for head in _said_for(job.rendered)}
 
     matched: set[tuple[int, str, str]] = set()
     in_a_line: dict[str, str] = {}
     for (vid, port, mode), xpaths in sorted(want.items()):
         final = None if port in dropped else job.port_renames.get(port, port)
         other = "t" if mode == "u" else "u"
+        carried: set[tuple[int, str, str]] = set()
         if final is not None:
-            for m in (mode, other):
-                if (vid, key(final), m) in have:
-                    matched.add((vid, key(final), m))
+            matched |= {(vid, key(final), mode), (vid, key(final), other)} & have.keys()
+            carried = _on_its_bundle((vid, key(final), mode), have, bundle_of)
+            matched |= carried
         if port in set_apart:
             tally["listed by the job"] += 1
             continue
@@ -741,6 +787,10 @@ def judge(source: Any, target: Any, raw: str, job: Any) -> dict[str, Any]:
         elif (vid, key(final), other) in have:
             tally["mode changed"] += 1
             wrong.append(f"VLAN {vid} on {port!r} ({final!r}) was {mode} and is {other}")
+        elif carried:
+            # A member link, whose bundle carries the VLAN.  Pinned, by
+            # source codec.
+            tally[_BY_ITS_BUNDLE] += 1
         elif key(final) in reviewed:
             tally["said in the stanza"] += 1
         elif target.name in WRITES_NO_PORT_VLANS and xpaths & listed_by_report:
@@ -896,6 +946,17 @@ def test_a_sub_interface_as_its_vlan_is_pinned(every_job: dict) -> None:
             targets.add(target)
     assert dict(made) == AS_THE_VLAN_OF_ITS_TAG
     assert targets == set(SUB_INTERFACE_AS_ITS_VLAN)
+
+
+def test_a_vlan_carried_by_its_bundle_is_pinned(every_job: dict) -> None:
+    made: collections.Counter[str] = collections.Counter()
+    targets: set[str] = set()
+    for (source, _label, target), verdict in every_job.items():
+        if verdict["tally"][_BY_ITS_BUNDLE]:
+            made[source] += verdict["tally"][_BY_ITS_BUNDLE]
+            targets.add(target)
+    assert dict(made) == BY_ITS_BUNDLE
+    assert targets == set(CARRIED_BY_THE_BUNDLE)
 
 
 def test_what_a_stanza_says_is_as_pinned(every_job: dict) -> None:
@@ -1134,6 +1195,74 @@ def test_a_sub_interface_as_its_vlan_is_counted_apart() -> None:
     )
     verdict = judge(source, other, text, job)
     assert gained in verdict["wrong"] and _AS_ITS_VLAN not in verdict["tally"]
+
+
+_BUNDLE = (
+    "hostname sw1\n!\nvlan 10\n name a\n!\nvlan 20\n name b\n!\n"
+    + "".join(
+        f"interface {name}\n switchport mode trunk\n switchport trunk native vlan 10\n"
+        f" switchport trunk allowed vlan 10,20\n{extra}!\n"
+        for name, extra in (
+            ("Port-channel1", ""),
+            ("GigabitEthernet1/0/1", " channel-group 1 mode active\n"),
+            ("GigabitEthernet1/0/2", " channel-group 1 mode active\n"),
+        )
+    )
+    + "end\n"
+)
+
+
+def test_a_members_vlan_on_its_bundle_is_counted_apart() -> None:
+    """IOS-XE prints a port-channel's trunk on each member as well.
+    Onto Junos a member link has no unit, and the bundle carries the
+    trunk: each member's VLAN found on the bundle is counted apart, and
+    nothing is wrong.  With a VLAN taken off the bundle it is lost on
+    the bundle and on each member; and on a target that is not in
+    :data:`CARRIED_BY_THE_BUNDLE` the same output is no account of the
+    members' VLANs."""
+    source, target = get_codec("cisco_iosxe_cli"), get_codec("juniper_junos")
+    job = _run("cisco_iosxe_cli", "juniper_junos", _BUNDLE)
+    assert job.status == MigrationJobStatus.completed, job.error
+    verdict = judge(source, target, _BUNDLE, job)
+    assert verdict["wrong"] == [], verdict["wrong"]
+    assert verdict["tally"][_BY_ITS_BUNDLE] == 4 and verdict["tally"]["kept"] == 2
+    vlan_20 = "set interfaces ae1 unit 0 family ethernet-switching vlan members b\n"
+    assert job.rendered.count(vlan_20) == 1, job.rendered
+    written = job.rendered
+    job.rendered = written.replace(vlan_20, "")
+    lost = judge(source, target, _BUNDLE, job)["wrong"]
+    assert sorted(w.split(" (")[0] for w in lost) == [
+        "VLAN 20 t on 'GigabitEthernet1/0/1'",
+        "VLAN 20 t on 'GigabitEthernet1/0/2'",
+        "VLAN 20 t on 'Port-channel1'",
+    ], lost
+    job.rendered = written
+    other = types.SimpleNamespace(
+        name="not_juniper_junos", parse=target.parse,
+        port_names_case_sensitive=target.port_names_case_sensitive,
+    )
+    verdict = judge(source, other, _BUNDLE, job)
+    assert len(verdict["wrong"]) == 4 and _BY_ITS_BUNDLE not in verdict["tally"]
+
+
+def test_a_member_that_states_more_is_said() -> None:
+    """A member whose trunk is not its bundle's: the Junos review line
+    for it, which stands in no stanza, is an account of its VLANs."""
+    source, target = get_codec("cisco_iosxe_cli"), get_codec("juniper_junos")
+    text = _BUNDLE.replace("allowed vlan 10,20\n channel-group", "allowed vlan 10,20,30\n channel-group", 1)
+    text = text.replace("vlan 20\n name b\n!\n", "vlan 20\n name b\n!\nvlan 30\n name c\n!\n")
+    job = _run("cisco_iosxe_cli", "juniper_junos", text)
+    assert job.status == MigrationJobStatus.partial
+    verdict = judge(source, target, text, job)
+    assert verdict["wrong"] == [], verdict["wrong"]
+    assert verdict["tally"]["said in the stanza"] == 1
+    job.rendered = "\n".join(
+        line for line in job.rendered.splitlines() if " is a member link of " not in line
+    )
+    (said,) = judge(source, target, text, job)["wrong"]
+    assert said.startswith("VLAN 30 t on 'GigabitEthernet1/0/1'") and said.endswith(
+        "nothing on the job or in the output says so"
+    ), said
 
 
 class TestTheCheckItself:

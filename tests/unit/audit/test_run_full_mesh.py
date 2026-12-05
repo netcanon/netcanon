@@ -1061,3 +1061,152 @@ def test_drift_summary_with_only_a_few_drifts_still_works() -> None:
     # Only one record differs; only one entry expected.
     real_keys = [k for k in drift if k != "..."]
     assert len(real_keys) == 1
+
+
+# ---------------------------------------------------------------------------
+# A member link's VLANs on its bundle, on a target that writes no unit on
+# a member link
+# ---------------------------------------------------------------------------
+
+
+def _trunk(name: str, vlans: list[int], member_of: str | None = None) -> CanonicalInterface:
+    return CanonicalInterface(
+        name=name, switchport_mode="trunk", trunk_allowed_vlans=vlans, lag_member_of=member_of,
+    )
+
+
+def _source_with_a_bundle(member_vlans: list[int] | None = None) -> CanonicalIntent:
+    """A port-channel trunk of VLANs 10 and 20 whose two members print
+    the same lines (IOS-XE, NX-OS, EOS), or *member_vlans* on the first."""
+    first = member_vlans if member_vlans is not None else [10, 20]
+    return CanonicalIntent(
+        interfaces=[
+            _trunk("Port-channel1", [10, 20]),
+            _trunk("Gi1/0/1", first, "Port-channel1"),
+            _trunk("Gi1/0/2", [10, 20], "Port-channel1"),
+        ],
+        lags=[CanonicalLAG(name="Port-channel1", members=["Gi1/0/1", "Gi1/0/2"])],
+        vlans=[
+            CanonicalVlan(id=vid, tagged_ports=(
+                ["Gi1/0/1", "Gi1/0/2", "Port-channel1"] if vid in (10, 20)
+                else ["Gi1/0/1"]
+            ))
+            for vid in sorted({10, 20, *first})
+        ],
+    )
+
+
+def _as_junos_writes_it(vids: list[int] = [10, 20]) -> CanonicalIntent:  # noqa: B006
+    """What the Junos output reads back as from the bare render: the
+    bundle's record under the source's name with its trunk, the members
+    with nothing at Layer 2 and in ``ae1``, and each VLAN on the
+    bundle alone."""
+    return CanonicalIntent(
+        interfaces=[
+            _trunk("Port-channel1", [10, 20]),
+            CanonicalInterface(name="Gi1/0/1", lag_member_of="ae1"),
+            CanonicalInterface(name="Gi1/0/2", lag_member_of="ae1"),
+        ],
+        lags=[CanonicalLAG(name="ae1", members=["Gi1/0/1", "Gi1/0/2"])],
+        vlans=[CanonicalVlan(id=vid, tagged_ports=(
+            ["Port-channel1"] if vid in (10, 20) else []
+        )) for vid in vids],
+    )
+
+
+def _drift(source: CanonicalIntent, target: CanonicalIntent, *, carried: bool) -> set[str]:
+    """The sub-fields of interfaces and VLANs that drift, less a
+    member's bundle by name (``ae1`` where the source has
+    ``Port-channel1``: the bare render's, on every such target)."""
+    out = compute_field_disposition(source, target, members_carried_by_the_bundle=carried)
+    drifted: set[str] = set()
+    for field in ("interfaces", "vlans"):
+        if out[field]["preserved"]:
+            continue
+        drift = out[field]["drift"]
+        assert isinstance(drift, dict), drift
+        for diffs in drift.values():
+            drifted |= {f"{field}.{name}" for name in diffs if name != "lag_member_of"}
+    return drifted
+
+
+def test_a_members_vlan_on_its_bundle_is_the_same() -> None:
+    """The bundle carries the members' VLANs, by either of its names;
+    on any other target the members' VLANs are compared as they are."""
+    assert _drift(_source_with_a_bundle(), _as_junos_writes_it(), carried=True) == set()
+    assert _drift(_source_with_a_bundle(), _as_junos_writes_it(), carried=False) == {
+        "interfaces.switchport_mode", "interfaces.trunk_allowed_vlans", "vlans.tagged_ports",
+    }
+
+
+def test_what_a_member_states_beyond_its_bundle_still_drifts() -> None:
+    """Gi1/0/1 states VLAN 30 too; the bundle does not carry it."""
+    source = _source_with_a_bundle(member_vlans=[10, 20, 30])
+    target = _as_junos_writes_it(vids=[10, 20, 30])
+    assert _drift(source, target, carried=True) == {
+        "interfaces.trunk_allowed_vlans", "vlans.tagged_ports",
+    }
+
+
+def test_a_unit_on_a_member_still_drifts() -> None:
+    """A member that the target gives Layer 2 of its own is compared
+    as it is, never with its bundle's."""
+    source = _source_with_a_bundle()
+    target = _as_junos_writes_it()
+    target.interfaces = [
+        _trunk("Gi1/0/1", [10], "ae1") if i.name == "Gi1/0/1" else i
+        for i in target.interfaces
+    ]
+    assert _drift(source, target, carried=True) == {"interfaces.trunk_allowed_vlans"}
+
+
+def test_a_bundle_that_states_nothing_takes_what_its_members_state() -> None:
+    """An AOS-S trunk listed by its ports: the bundle states nothing and
+    the members state the same, and the target writes it on the bundle.
+    Members that disagree lend nothing."""
+    def source(second: list[int]) -> CanonicalIntent:
+        return CanonicalIntent(
+            interfaces=[
+                CanonicalInterface(name="trk1"),
+                _trunk("23", [10, 20], "trk1"),
+                _trunk("24", second, "trk1"),
+            ],
+            vlans=[CanonicalVlan(id=10, tagged_ports=["23", "24"]),
+                   CanonicalVlan(id=20, tagged_ports=sorted({"23", *(["24"] if 20 in second else [])}))],
+        )
+
+    target = CanonicalIntent(
+        interfaces=[
+            _trunk("trk1", [10, 20]),
+            CanonicalInterface(name="23", lag_member_of="ae1"),
+            CanonicalInterface(name="24", lag_member_of="ae1"),
+        ],
+        lags=[CanonicalLAG(name="ae1", members=["23", "24"])],
+        vlans=[CanonicalVlan(id=10, tagged_ports=["ae1"]), CanonicalVlan(id=20, tagged_ports=["ae1"])],
+    )
+    assert _drift(source([10, 20]), target, carried=True) == set()
+    assert _drift(source([10]), target, carried=True) == {
+        "interfaces.switchport_mode", "interfaces.trunk_allowed_vlans",
+    }
+
+
+def test_a_member_that_states_nothing_is_compared_with_its_bundle() -> None:
+    """An EOS member link with no switchport lines of its own: the
+    source's member rides its bundle as the target's does."""
+    source = _source_with_a_bundle()
+    source.interfaces = [
+        CanonicalInterface(name=i.name, lag_member_of=i.lag_member_of) if i.lag_member_of else i
+        for i in source.interfaces
+    ]
+    source.vlans = [
+        CanonicalVlan(id=v.id, tagged_ports=["Port-channel1"]) for v in source.vlans
+    ]
+    assert _drift(source, _as_junos_writes_it(), carried=True) == set()
+
+
+def test_the_set_is_the_guards() -> None:
+    """The mesh reads a member on its bundle for the targets the output
+    guard counts one there for, and no other."""
+    from tests.unit.migration.test_vlan_members_reach_the_output import CARRIED_BY_THE_BUNDLE
+
+    assert run_full_mesh.MEMBERS_CARRIED_BY_THE_BUNDLE == CARRIED_BY_THE_BUNDLE

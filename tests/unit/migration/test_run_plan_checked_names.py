@@ -2386,7 +2386,11 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int]] = {
     # And from (8, 0, 0, 0, 3, 7): a job whose target writes a review line for a
     # record it leaves out, or writes otherwise, is `partial` for that
     # before a name is checked (-2).
-    "cisco_iosxe_cli": (7, 0, 0, 0, 3, 6),
+    # And from (7, 0, 0, 0, 3, 6): onto Junos a member link is written
+    # with no unit, and the batfish interface capture's member that
+    # holds an address is a review line, so the job is `partial` for it
+    # before a name is checked (-1 several).
+    "cisco_iosxe_cli": (7, 0, 0, 0, 3, 5),
     # From (4, 0, 13, 0, 1, 2): batfish_ibgp_rr has two loopbacks in
     # the global table; onto Junos `Loopback123` was `lo123` (+1).
     # And onto RouterOS a sub-interface is a VLAN interface on its
@@ -2718,8 +2722,8 @@ class TestEveryCommittedCapture:
     def test_the_totals(self) -> None:
         """What the documents say moved, kept true by the table."""
         by_reason = [sum(row[i] for row in _MOVES.values()) for i in range(6)]
-        assert by_reason == [44, 0, 36, 2, 26, 15]
-        assert sum(by_reason) == 123
+        assert by_reason == [44, 0, 36, 2, 26, 14]
+        assert sum(by_reason) == 122
         assert sum(sum(row.values()) for row in _STANDS.values()) == 93
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))

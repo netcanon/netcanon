@@ -69,6 +69,20 @@ output is the EX / QFX form: a bundle's members are written under
   `completed` -- and any word after `802.3ad` was taken for a
   bundle's name, so `802.3ad lacp force-up` moved the port into a
   bundle called `lacp`.  Translate such a config again.
+  A member link is written with its own physical settings and its
+  bundle, and with no logical unit: the unit -- its family, its VLANs,
+  its addresses -- is the bundle's, on `ae<N>`.  Juniper's examples
+  configure nothing of a unit on a member, and operators report that
+  Junos refuses to commit one there.  IOS-XE, NX-OS and EOS print a
+  port-channel's switchport lines on each member as well: the bundle
+  is written with what its own stanza states, or -- where it states
+  nothing -- with what every member states alike (so is an AOS-S
+  trunk whose VLANs are listed by its ports).  A member that states
+  more than its bundle carries (other VLANs, an address, a DHCP
+  client, a tag) is a review line above the member's line, and the
+  job is `partial`.  ⚠️ Up to 0.8.1 each member's lines were written
+  as the member's own `unit 0` -- a config Junos does not commit -- in
+  jobs that said `completed`.  Translate such a config again.
 
 [Tier 2](../CAPABILITIES.md#tier-2--translatable-with-caveats):
 

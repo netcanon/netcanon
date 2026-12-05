@@ -119,6 +119,25 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A Junos member link is written with no logical unit.**  A port
+  that has `ether-options 802.3ad ae<N>` is a member link, and the
+  bundle's unit carries its traffic; operators report that Junos
+  refuses to commit a unit on such a port.  IOS-XE, NX-OS and EOS print
+  a port-channel's switchport lines on each member as well, and the
+  Junos renderer wrote them as the member's own `unit 0` -- on every
+  NX-OS bundle of the committed inputs, and on an AOS-S trunk whose
+  VLANs are listed by its ports -- in jobs that said `completed`.  A
+  member is now written with its physical settings and its bundle; the
+  bundle carries what its own record states or, where that is nothing,
+  what every member states alike; and a member that states more (other
+  VLANs, an address, a DHCP client, a tag) is a review line above its
+  line, in a job that is `partial`.  The guard that looks for every
+  VLAN membership in the output counts a member's VLAN found on its
+  bundle apart, by source codec, on Junos only; the cross-mesh
+  comparison reads it there as well (`MEMBERS_CARRIED_BY_THE_BUNDLE`
+  in `tools/run_full_mesh.py`), and still counts what a member states
+  beyond its bundle.
+
 - **A VRRP group tracks an interface, never a number or an address.**
   An IOS-XE VRRP group tracks an OBJECT (`vrrp 12 track 100`), which a
   global `track 100 interface <name> line-protocol` line defines
