@@ -475,7 +475,10 @@ def _v3_trap_hosts() -> CanonicalIntent:
     """Trap hosts sent SNMPv3 notifications: one as a user the tree
     holds, and one as a user it does not, which no target writes; no
     committed input names a user a host is sent as that it states
-    nowhere."""
+    nowhere.  And two more of the user the tree holds, which a target
+    that sends a user's notifications at the user's own level, or to
+    an IPv4 address only, says (FortiOS): one at another level, and an
+    IPv6 one."""
     return CanonicalIntent(
         hostname="s9",
         snmp=CanonicalSNMP(
@@ -490,6 +493,12 @@ def _v3_trap_hosts() -> CanonicalIntent:
                 ),
                 CanonicalSNMPTrapHost(
                     address="192.0.2.25", v3_user="fakeAbsent", security_level="auth",
+                ),
+                CanonicalSNMPTrapHost(
+                    address="192.0.2.26", v3_user="fakeV3User", security_level="auth",
+                ),
+                CanonicalSNMPTrapHost(
+                    address="2001:db8::27", v3_user="fakeV3User", security_level="priv",
                 ),
             ],
         ),
