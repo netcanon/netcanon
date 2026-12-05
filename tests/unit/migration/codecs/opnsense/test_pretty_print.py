@@ -11,9 +11,12 @@ make, and on the render of every committed input of every public codec
 onto OPNsense.
 
 minidom before Python 3.13 writes a quote in text as ``&quot;`` and a
-line feed or a tab in an attribute as it stands; the writer follows
-3.13 and later, so the comparison with minidom runs there, and the
-cases that differ are written out by hand for every version.
+line feed, a carriage return or a tab in an attribute as it stands; the
+writer follows 3.13 and later.  There the comparison is exact.  Before
+3.13 it reads those four escapes alike on both sides
+(:func:`_read_alike`), the cases that differ are written out by hand
+for every version, and the output of every committed input is parsed
+again, which a quote left bare in an attribute would fail.
 """
 
 from __future__ import annotations
@@ -34,10 +37,19 @@ from netcanon.migration.fixture_dirs import DIR_TO_CODEC_NAME
 FIXTURES = Path(__file__).resolve().parents[4] / "fixtures"
 PUBLIC = set(list_public_codecs())
 
-_AS_MINIDOM_DOES = pytest.mark.skipif(
-    sys.version_info < (3, 13),
-    reason="minidom before 3.13 escapes a quote in text; the writer follows 3.13 and later",
-)
+_BEFORE_3_13 = sys.version_info < (3, 13)
+
+
+def _read_alike(text: str) -> str:
+    """*text* as it stands from Python 3.13; before it, with the escapes
+    on which minidom's versions differ read back, and broken into lines
+    as :func:`_minidom` breaks them (a carriage return read back from an
+    attribute ends a line there, as minidom's own did)."""
+    if not _BEFORE_3_13:
+        return text
+    for escape, char in (("&quot;", '"'), ("&#9;", "\t"), ("&#10;", "\n"), ("&#13;", "\r")):
+        text = text.replace(escape, char)
+    return "\n".join(line for line in text.splitlines() if line.strip()) + "\n"
 
 
 def _minidom(root: ET.Element) -> str:
@@ -89,10 +101,9 @@ class TestHeldToMinidom:
         root = _quiet_shapes()
         assert R._pretty_print(root) == _minidom(root)
 
-    @_AS_MINIDOM_DOES
     def test_every_shape(self) -> None:
         root = _every_shape()
-        assert R._pretty_print(root) == _minidom(root)
+        assert _read_alike(R._pretty_print(root)) == _read_alike(_minidom(root))
 
     def test_the_cases_minidom_wrote_otherwise_before_3_13(self) -> None:
         root = ET.Element("r")
@@ -119,6 +130,10 @@ class TestHeldToMinidom:
         """An indentation of one space is seen."""
         root = _quiet_shapes()
         assert R._pretty_print(root).replace("\n  ", "\n ") != _minidom(root)
+        root = _every_shape()
+        assert _read_alike(R._pretty_print(root).replace("\n  ", "\n ")) != _read_alike(
+            _minidom(root)
+        )
 
 
 def _inputs() -> list[tuple[str, Path]]:
@@ -139,7 +154,6 @@ def _inputs() -> list[tuple[str, Path]]:
 INPUTS = _inputs()
 
 
-@_AS_MINIDOM_DOES
 @pytest.mark.parametrize(
     ("codec", "path"), INPUTS, ids=[p.relative_to(FIXTURES).as_posix() for _, p in INPUTS],
 )
@@ -158,7 +172,9 @@ def test_every_committed_input_onto_opnsense_is_written_as_minidom_wrote_it(
     one_line_each(tree)   # as the pipeline does before a render
     get_codec("opnsense").render(tree)
     assert len(trees) == 1
-    assert written(trees[0]) == _minidom(trees[0])
+    text = written(trees[0])
+    assert _read_alike(text) == _read_alike(_minidom(trees[0]))
+    ET.fromstring(text)
 
 
 def test_the_inputs_are_found() -> None:
