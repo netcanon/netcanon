@@ -42,7 +42,7 @@ Real configs from carriers, Batfish parser tests, and vendor-published examples.
 | cisco_iosxe/batfish_cisco_interface.txt | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | OK 21/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 |
 | cisco_iosxe/batfish_cisco_ip_route.txt | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | WARN 20/21 |
 | cisco_iosxe/batfish_cisco_logging.txt | OK 21/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | OK 21/21 | OK 21/21 | OK 21/21 | OK 21/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 |
-| cisco_iosxe/batfish_cisco_snmp.txt | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 |
+| cisco_iosxe/batfish_cisco_snmp.txt | OK 21/21 | WARN 20/21 | OK 21/21 | OK 21/21 | WARN 20/21 | OK 21/21 | OK 21/21 | OK 21/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 |
 | cisco_iosxe/batfish_iosxe_basic_vrrp.txt | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 | OK 21/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 18/21 | WARN 20/21 |
 | cisco_iosxe/ciscolive_brkops1104_evpn_leaf_iosxe1715.txt | WARN 18/21 | WARN 16/21 | WARN 19/21 | WARN 20/21 | OK 21/21 | WARN 17/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 17/21 | WARN 18/21 | WARN 18/21 | WARN 16/21 |
 | cisco_iosxe/cml_saumur_iosxe1712_pvrstp.txt | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 19/21 | OK 21/21 | OK 21/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 |
@@ -176,7 +176,7 @@ Same roll-up but restricted to the synthetic kitchen-sink cells.  These pairs se
 
 ## Per-cell drill-downs — real captures
 
-One section per non-OK real-capture cell (1155 total).  Sections are ordered by source fixture then target codec.
+One section per non-OK real-capture cell (1150 total).  Sections are ordered by source fixture then target codec.
 
 ### arista_eos/batfish_duplicateprivate_eos4211.txt → aruba_aoscx  (WARN 19/21)
 
@@ -2417,19 +2417,7 @@ One section per non-OK real-capture cell (1155 total).  Sections are ordered by 
 |---|---|---|---|---|
 | syslog_servers | DRIFT | ["1.2.3.4", "10.246.131.130", "10.246.131.138", "... and 2 more"] | [] | all 5 syslog_servers dropped |
 
-### cisco_iosxe/batfish_cisco_snmp.txt → arista_eos  (WARN 20/21)
-
-| Field | Disposition | Source | Target | Drift |
-|---|---|---|---|---|
-| snmp | DRIFT | {"communities": [], "location": "UC Santa Cruz 4900M", "contact": "CENIC Core Engineering", "trap_hosts": [{"address": "10.1.2.3", "community": "xyx", "v3_user": "", "security_level": ""}, {"addres... | {"communities": [], "location": "UC Santa Cruz 4900M", "contact": "CENIC Core Engineering", "trap_hosts": [{"address": "10.1.2.3", "community": "xyx", "v3_user": "", "security_level": ""}, {"addres... | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["trap_hosts"]} |
-
 ### cisco_iosxe/batfish_cisco_snmp.txt → aruba_aoscx  (WARN 20/21)
-
-| Field | Disposition | Source | Target | Drift |
-|---|---|---|---|---|
-| snmp | DRIFT | {"communities": [], "location": "UC Santa Cruz 4900M", "contact": "CENIC Core Engineering", "trap_hosts": [{"address": "10.1.2.3", "community": "xyx", "v3_user": "", "security_level": ""}, {"addres... | {"communities": [], "location": "UC Santa Cruz 4900M", "contact": "CENIC Core Engineering", "trap_hosts": [{"address": "10.1.2.3", "community": "xyx", "v3_user": "", "security_level": ""}, {"addres... | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["trap_hosts"]} |
-
-### cisco_iosxe/batfish_cisco_snmp.txt → aruba_aoss  (WARN 20/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
@@ -2441,41 +2429,23 @@ One section per non-OK real-capture cell (1155 total).  Sections are ordered by 
 |---|---|---|---|---|
 | snmp | DRIFT | {"communities": [], "location": "UC Santa Cruz 4900M", "contact": "CENIC Core Engineering", "trap_hosts": [{"address": "10.1.2.3", "community": "xyx", "v3_user": "", "security_level": ""}, {"addres... | {"communities": [], "location": "UC Santa Cruz 4900M", "contact": "CENIC Core Engineering", "trap_hosts": [], "v3_users": []} | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["trap_hosts"]} |
 
-### cisco_iosxe/batfish_cisco_snmp.txt → cisco_nxos  (WARN 20/21)
-
-| Field | Disposition | Source | Target | Drift |
-|---|---|---|---|---|
-| snmp | DRIFT | {"communities": [], "location": "UC Santa Cruz 4900M", "contact": "CENIC Core Engineering", "trap_hosts": [{"address": "10.1.2.3", "community": "xyx", "v3_user": "", "security_level": ""}, {"addres... | {"communities": [], "location": "UC Santa Cruz 4900M", "contact": "CENIC Core Engineering", "trap_hosts": [{"address": "10.1.2.3", "community": "xyx", "v3_user": "", "security_level": ""}, {"addres... | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["trap_hosts"]} |
-
-### cisco_iosxe/batfish_cisco_snmp.txt → dell_os10  (WARN 20/21)
-
-| Field | Disposition | Source | Target | Drift |
-|---|---|---|---|---|
-| snmp | DRIFT | {"communities": [], "location": "UC Santa Cruz 4900M", "contact": "CENIC Core Engineering", "trap_hosts": [{"address": "10.1.2.3", "community": "xyx", "v3_user": "", "security_level": ""}, {"addres... | {"communities": [], "location": "UC Santa Cruz 4900M", "contact": "CENIC Core Engineering", "trap_hosts": [{"address": "10.1.2.3", "community": "xyx", "v3_user": "", "security_level": ""}, {"addres... | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["trap_hosts"]} |
-
 ### cisco_iosxe/batfish_cisco_snmp.txt → fortigate_cli  (WARN 20/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | snmp | DRIFT | {"communities": [], "location": "UC Santa Cruz 4900M", "contact": "CENIC Core Engineering", "trap_hosts": [{"address": "10.1.2.3", "community": "xyx", "v3_user": "", "security_level": ""}, {"addres... | {"communities": [], "location": "UC Santa Cruz 4900M", "contact": "CENIC Core Engineering", "trap_hosts": [], "v3_users": []} | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["trap_hosts"]} |
 
-### cisco_iosxe/batfish_cisco_snmp.txt → juniper_junos  (WARN 20/21)
-
-| Field | Disposition | Source | Target | Drift |
-|---|---|---|---|---|
-| snmp | DRIFT | {"communities": [], "location": "UC Santa Cruz 4900M", "contact": "CENIC Core Engineering", "trap_hosts": [{"address": "10.1.2.3", "community": "xyx", "v3_user": "", "security_level": ""}, {"addres... | {"communities": [], "location": "UC Santa Cruz 4900M", "contact": "CENIC Core Engineering", "trap_hosts": [{"address": "10.1.2.3", "community": "xyx", "v3_user": "", "security_level": ""}, {"addres... | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["trap_hosts"]} |
-
 ### cisco_iosxe/batfish_cisco_snmp.txt → mikrotik_routeros  (WARN 20/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| snmp | DRIFT | {"communities": [], "location": "UC Santa Cruz 4900M", "contact": "CENIC Core Engineering", "trap_hosts": [{"address": "10.1.2.3", "community": "xyx", "v3_user": "", "security_level": ""}, {"addres... | {"communities": [], "location": "UC Santa Cruz 4900M", "contact": "CENIC Core Engineering", "trap_hosts": [{"address": "10.1.2.3", "community": "", "v3_user": "", "security_level": ""}, {"address":... | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["trap_hosts"]} |
+| snmp | DRIFT | {"communities": [], "location": "UC Santa Cruz 4900M", "contact": "CENIC Core Engineering", "trap_hosts": [{"address": "10.1.2.3", "community": "xyx", "v3_user": "", "security_level": ""}, {"addres... | {"communities": [], "location": "UC Santa Cruz 4900M", "contact": "CENIC Core Engineering", "trap_hosts": [], "v3_users": []} | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["trap_hosts"]} |
 
 ### cisco_iosxe/batfish_cisco_snmp.txt → opnsense  (WARN 20/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| snmp | DRIFT | {"communities": [], "location": "UC Santa Cruz 4900M", "contact": "CENIC Core Engineering", "trap_hosts": [{"address": "10.1.2.3", "community": "xyx", "v3_user": "", "security_level": ""}, {"addres... | {"communities": [], "location": "UC Santa Cruz 4900M", "contact": "CENIC Core Engineering", "trap_hosts": [{"address": "10.1.2.3", "community": "", "v3_user": "", "security_level": ""}, {"address":... | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["trap_hosts"]} |
+| snmp | DRIFT | {"communities": [], "location": "UC Santa Cruz 4900M", "contact": "CENIC Core Engineering", "trap_hosts": [{"address": "10.1.2.3", "community": "xyx", "v3_user": "", "security_level": ""}, {"addres... | {"communities": [], "location": "UC Santa Cruz 4900M", "contact": "CENIC Core Engineering", "trap_hosts": [], "v3_users": []} | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["trap_hosts"]} |
 
 ### cisco_iosxe/batfish_cisco_snmp.txt → vyos  (WARN 20/21)
 
