@@ -518,6 +518,27 @@ timestamp if your timezone matters for an audit.
   `tests/unit/migration/codecs/mikrotik_routeros/test_a_v3_trap_community.py`,
   which types each form by hand with what it states.
 
+- **A FortiOS SNMPv3 user printed with its default protocols keeps
+  them.**  FortiOS `show` leaves out a setting at its default, and the
+  defaults of a `config system snmp user` entry are `auth-proto sha`
+  and `priv-proto aes` (AES-128) (Fortinet, FortiOS CLI reference,
+  `config system snmp user`).  The parser took a user's protocols only
+  from the lines that print them, so an `auth-priv` user of SHA and
+  AES, as the device prints it, was read with neither: a
+  FortiOS-to-FortiOS job wrote it at `no-auth-no-priv` with no key, a
+  user in force with no authentication, in a job that said
+  `completed`, and wrote its `notify-hosts` as comment lines.  (Every
+  other target refuses a FortiOS user's key, which is encrypted under
+  the source device, in a `review:` line, and still does.)  Now a
+  protocol the user's `security-level` uses, and whose key the entry
+  holds, is read as the default where no line prints it; a protocol
+  printed is read as it stands, and a level that names a key the
+  entry does not hold is read as before.  Guarded by
+  `tests/unit/migration/codecs/fortigate_cli/test_a_users_default_protocols.py`,
+  which types each level by hand, with and without the protocols
+  printed, reads every public target's output back, and hands the
+  check a parser that fills in no default.
+
 - **An NX-OS SNMPv3 user whose `priv` names no cipher keeps its
   privacy, or is said.**  NX-OS prints `priv <key>` with no cipher as
   often as `priv aes-128 <key>`, and which cipher the bare form is the

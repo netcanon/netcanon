@@ -222,7 +222,12 @@ firewall translation is your primary need, see
   `auth-pwd ENC ...` for v3.  `auth-proto` is md5, sha, sha224,
   sha256, sha384 or sha512 and `priv-proto` des, aes (AES-128), aes256
   or aes256cisco (Fortinet, FortiOS CLI reference), each written as
-  FortiOS names it; a user of AES-192 or 3DES, which FortiOS has not,
+  FortiOS names it.  The device's `show` prints neither `auth-proto
+  sha` nor `priv-proto aes`, the defaults: a protocol the user's
+  `security-level` uses, and whose key the entry holds, is read as
+  the default where no line prints it (up to 0.8.1 such a user was
+  read with no protocol, and written back to FortiOS at
+  `no-auth-no-priv` with no key).  A user of AES-192 or 3DES, which FortiOS has not,
   is a `#` comment line with `review:` in place of the user, and the
   job is `partial` (up to 0.8.1 3DES was written `aes` and AES-192
   `aes192`).  MD5, SHA-1 and SHA-224 give a key shorter than AES-256

@@ -1365,6 +1365,65 @@ def _snmp_host_network(tokens: list[str]) -> ipaddress.IPv4Network | None:
         return None
 
 
+#: The protocols of a FortiOS SNMPv3 user where its entry prints none:
+#: ``show`` leaves out a setting at its default, and the defaults are
+#: ``auth-proto sha`` and ``priv-proto aes`` (AES-128, "CFB128-AES-128"),
+#: as the tree names them -- Fortinet, FortiOS CLI reference, ``config
+#: system snmp user``,
+#: https://docs.fortinet.com/document/fortigate/7.0.3/cli-reference/55620
+#: (and the 7.4 and 7.6 pages of the same command).  ``security-level``
+#: is ``no-auth-no-priv`` by default.
+_SNMP_USER_DEFAULT_AUTH = "sha"
+_SNMP_USER_DEFAULT_PRIV = "aes128"
+
+
+def _protocols_by_default(
+    settings: dict[str, list[str]],
+    auth_proto: str,
+    priv_proto: str,
+    has_auth_key: bool,
+    has_priv_key: bool,
+) -> tuple[str, str]:
+    """A FortiOS SNMPv3 user's protocols, with the defaults the device
+    did not print filled in where its level uses them.
+
+    An entry printed by ``show`` names no ``auth-proto`` where the user
+    authenticates with SHA, and no ``priv-proto`` where it encrypts with
+    AES-128 (:data:`_SNMP_USER_DEFAULT_AUTH`).  Up to 0.8.1 the parser
+    read such a user with no protocol, and every target wrote it as a
+    user with neither, its keys dropped.  A default is filled in only
+    where the user's ``security-level`` uses the protocol and the entry
+    holds its key: an authentication protocol at ``auth-no-priv`` or
+    ``auth-priv``, a privacy protocol at ``auth-priv`` beside an
+    authentication protocol.  A protocol the entry prints is read as it
+    stands, and a level that names a key the entry does not hold is
+    read as before.
+
+    Args:
+        settings: The user entry's settings.
+        auth_proto: The authentication protocol read from the entry,
+            or ``""``.
+        priv_proto: The privacy protocol read from the entry, or ``""``.
+        has_auth_key: Whether the entry holds an ``auth-pwd``.
+        has_priv_key: Whether the entry holds a ``priv-pwd``.
+
+    Returns:
+        ``(auth_proto, priv_proto)``.
+    """
+    level = (settings.get("security-level") or ["no-auth-no-priv"])[0].lower()
+    if (
+        not settings.get("auth-proto") and has_auth_key
+        and level in ("auth-no-priv", "auth-priv")
+    ):
+        auth_proto = _SNMP_USER_DEFAULT_AUTH
+    if (
+        not settings.get("priv-proto") and has_priv_key and auth_proto
+        and level == "auth-priv"
+    ):
+        priv_proto = _SNMP_USER_DEFAULT_PRIV
+    return auth_proto, priv_proto
+
+
 def _apply_snmp_user(
     block: _ConfigBlock, intent: CanonicalIntent,
 ) -> None:
@@ -1395,6 +1454,11 @@ def _apply_snmp_user(
     together as one quoted string when the operator exported with
     quotes, or as two tokens otherwise.  Either shape round-trips
     because the renderer re-quotes on output.
+
+    ``show`` prints no ``auth-proto sha`` and no ``priv-proto aes``, the
+    defaults: a user whose level uses a protocol it does not print, and
+    whose key it holds, is read with the default
+    (:func:`_protocols_by_default`).
 
     A user's ``notify-hosts`` are the hosts it sends SNMPv3
     notifications to, each read as a trap host sent as the user at its
@@ -1452,6 +1516,10 @@ def _apply_snmp_user(
         priv_pwd_tokens = edit.settings.get("priv-pwd") or []
         auth_passphrase = " ".join(auth_pwd_tokens) if auth_pwd_tokens else ""
         priv_passphrase = " ".join(priv_pwd_tokens) if priv_pwd_tokens else ""
+        auth_proto, priv_proto = _protocols_by_default(
+            edit.settings, auth_proto, priv_proto,
+            bool(auth_passphrase), bool(priv_passphrase),
+        )
         intent.snmp.v3_users.append(CanonicalSNMPv3User(
             name=name,
             auth_protocol=auth_proto,
