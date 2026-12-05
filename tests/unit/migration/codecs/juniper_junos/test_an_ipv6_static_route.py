@@ -240,7 +240,7 @@ class TestTheRenderer:
 
 #: The targets whose output holds no static route at all (each job
 #: says so: it is not ``completed``).
-_NO_ROUTE_AT_ALL = {"cisco_iosxe", "opnsense"}
+_NO_ROUTE_AT_ALL = {"cisco_iosxe"}
 
 _GLOBAL_V6 = [
     "set routing-options rib inet6.0 static route 2001:db8:10::/48 next-hop 2001:db8:1::fe",

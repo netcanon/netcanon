@@ -44,6 +44,18 @@ timestamp if your timezone matters for an audit.
   other is left out under a `review:` comment that holds the job.  A
   route of a VRF, a route out of an interface alone and a next hop no
   zone of the output holds are said the same way.
+  Each such route is a comment line of the output, so under the
+  `small` limits (the public demo's) a request whose OPNsense output
+  says tens of thousands of them can pass the limit on rendered text,
+  and it is refused in words where up to 0.8.1 it translated with every
+  route listed as lost: 50,000 RouterOS routes out of interfaces answer
+  `refused: writing the config for opnsense makes 8,329,058 characters
+  of rendered config; the limit is 8,000,000.`  A server under
+  `standard`, the default, allows 64,000,000.  And the renderer writes
+  its output from the tree, where it built a DOM of the whole output
+  to indent it: with routes written, that was some 60 MB more at the
+  peak of the largest request `small` admits.  The text is the same,
+  held to what the DOM wrote on every committed input.
 
 - **IOS XR reads and writes SNMP.**  Up to 0.8.1 the codec neither
   read nor wrote it: an IOS XR config's communities, location, contact

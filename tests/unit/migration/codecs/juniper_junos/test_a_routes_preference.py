@@ -356,7 +356,13 @@ _MEANT = [
 ]
 
 #: The public codecs that hold no static route: their matrix says so.
-_HOLD_NO_ROUTE = {"cisco_iosxe", "opnsense"}
+_HOLD_NO_ROUTE = {"cisco_iosxe"}
+
+#: The public codecs that install one route a destination and hold no
+#: distance (OPNsense: core ``system.inc`` deletes a route's destination
+#: before it adds the route): the route of the lowest distance is
+#: written, and the backup is left out and said.
+_ONE_A_DESTINATION = {"opnsense"}
 
 
 @functools.cache
@@ -380,7 +386,7 @@ def _check_the_distances(target: str, rendered: str) -> None:
 
 
 class TestEveryTarget:
-    @pytest.mark.parametrize("target", sorted(set(PUBLIC) - _HOLD_NO_ROUTE))
+    @pytest.mark.parametrize("target", sorted(set(PUBLIC) - _HOLD_NO_ROUTE - _ONE_A_DESTINATION))
     def test_the_backup_is_the_backup(self, target: str) -> None:
         _check_the_distances(target, _job(target).rendered)
 
@@ -388,6 +394,20 @@ class TestEveryTarget:
     def test_a_target_that_holds_no_route_says_so(self, target: str) -> None:
         assert get_codec(target).capabilities.classify("/routing/static-route") == "unsupported"
         assert _job(target).status.value == "partial"
+
+    @pytest.mark.parametrize("target", sorted(_ONE_A_DESTINATION))
+    def test_one_route_a_destination_writes_the_primary_and_says_the_backup(
+        self, target: str,
+    ) -> None:
+        job = _job(target)
+        back = sorted(
+            (r.destination, r.gateway)
+            for r in get_codec(target).parse(job.rendered).static_routes
+        )
+        assert back == [("0.0.0.0/0", "192.0.2.1"), ("10.0.0.0/8", "192.0.2.1")]
+        assert get_codec(target).capabilities.classify("/routing/static-route/metric") == "lossy"
+        assert any("0.0.0.0/0 via 192.0.2.9" in w for w in job.warnings)
+        assert job.status.value == "partial"
 
     def test_the_metric_is_a_supported_path_of_junos(self) -> None:
         assert get_codec("juniper_junos").capabilities.classify("/routing/static-route/metric") == "supported"

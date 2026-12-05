@@ -215,6 +215,22 @@ once, of the 268.  A route a gateway is about 1.6 KB of a parse
 heaviest row would gain some 80 MB for the parse alone, past the
 instance -- an estimate, which was not measured.
 
+**Since OPNsense writes static routes** (the change after 0.8.1), the
+rows of both tables that translate to OPNsense are not what an image
+of that change does, and they have not been measured again in a
+container.  In a process (Windows, one request at a time, the peak
+working set of the process), before the change and after it: the text
+that reaches every limit at once answers in 16 MB where it answered in
+36, at a peak of 180 MB where it was 177; 50,000 routes out of
+interfaces, and 2,300 interfaces with 50,000 routes out of them, are
+`refused` -- an OPNsense route goes through a gateway, which has an
+address, so each of those routes is a comment line of the output that
+says it was left out, and the output passes `small`'s 8,000,000
+characters (8.3 and 8.9 million) -- at a peak of 151 and 164 MB, where
+translating them was 179 and 204.  The renderer had built a DOM of the
+whole output to indent it, and with routes written the first of those
+peaks was 242 MB; it writes the output from the tree now.
+
 Per-box defaults:
 
 | Box | vCPU / RAM | `MAX_ACTIVE` | warm pool | idle / hard TTL |

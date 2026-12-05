@@ -38,6 +38,7 @@ from __future__ import annotations
 import re
 from typing import Any
 from xml.etree import ElementTree as ET
+from xml.parsers import expat
 
 from ..._comments import comment_text
 from ..._radius_secrets import (
@@ -1210,14 +1211,73 @@ def _pretty_print(root: ET.Element) -> str:
     use two-space indentation with no blank lines between siblings.
     Both render paths share this finalisation so output stays
     indistinguishable.
+
+    The text is what ``xml.dom.minidom`` writes (``toprettyxml`` with
+    two spaces, as Python 3.13 and later escape) for the tree written
+    and read again, less its declaration and its blank lines -- written
+    from the tree itself.  minidom built a DOM of the whole output
+    first: for a config of tens of thousands of static routes that was
+    a hundred megabytes for a moment, where every other target's render
+    of the same tree takes ten.  The tree is still written once and
+    read by expat, which keeps nothing of it, so a tree that is not
+    well-formed XML fails here as it did (an ``ExpatError``).  Held to
+    minidom by ``tests/unit/migration/codecs/opnsense/test_pretty_print.py``.
     """
-    raw_xml = ET.tostring(root, encoding="unicode")
-    from xml.dom.minidom import parseString
-    pretty = parseString(raw_xml).toprettyxml(indent="  ")
-    lines = pretty.splitlines()
-    if lines and lines[0].startswith("<?xml"):
-        lines = lines[1:]
-    return "\n".join(line for line in lines if line.strip()) + "\n"
+    expat.ParserCreate().Parse(ET.tostring(root, encoding="unicode"), True)
+    out: list[str] = []
+    _write_element(root, "", out)
+    pretty = "".join(out)
+    return "\n".join(line for line in pretty.splitlines() if line.strip()) + "\n"
+
+
+def _as_read(data: str) -> str:
+    """Character data as expat reads it back: a line ends in a line feed."""
+    return data.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _escaped(data: str) -> str:
+    return data.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def _escaped_value(value: str) -> str:
+    return (
+        _escaped(value).replace('"', "&quot;").replace("\r", "&#13;")
+        .replace("\n", "&#10;").replace("\t", "&#9;")
+    )
+
+
+def _write_element(element: ET.Element, indent: str, out: list[str]) -> None:
+    """One element as minidom's ``Element.writexml`` writes it: its
+    children are its text, each child element or comment, and the text
+    after each (its tail), as the tree read again holds them."""
+    out.append(f"{indent}<{element.tag}")
+    for name, value in element.items():
+        out.append(f' {name}="{_escaped_value(value)}"')
+    nodes: list[ET.Element | str] = []
+    if element.text:
+        nodes.append(_as_read(element.text))
+    for child in element:
+        nodes.append(child)
+        if child.tail:
+            nodes.append(_as_read(child.tail))
+    if not nodes:
+        out.append("/>\n")
+        return
+    out.append(">")
+    if len(nodes) == 1 and isinstance(nodes[0], str):
+        out.append(_escaped(nodes[0]))
+    else:
+        out.append("\n")
+        inner = indent + "  "
+        for node in nodes:
+            if isinstance(node, str):
+                out.append(_escaped(f"{inner}{node}\n"))
+            elif node.tag is ET.Comment:
+                out.append(f"{inner}<!--{_as_read(str(node.text))}-->\n")
+            else:
+                _write_element(node, inner, out)
+        out.append(indent)
+    out.append(f"</{element.tag}>\n")
 
 
 # ---------------------------------------------------------------------------

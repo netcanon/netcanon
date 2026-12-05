@@ -57,6 +57,13 @@ def _route_lines(text: str) -> list[str]:
     return [line for line in text.splitlines() if line.startswith("add ") and " dst-address=" in f" {line[4:]}"]
 
 
+#: The public codecs that install one route a destination (OPNsense:
+#: core ``system.inc`` deletes a route's destination before it adds the
+#: route): the first gateway is written, and each other is left out on
+#: a comment line of its own.
+_ONE_A_DESTINATION = {"opnsense"}
+
+
 def _lines_with_two(text: str) -> list[str]:
     """The lines of an output that hold two of the list's gateways."""
     return [line for line in text.splitlines() if len(set(_ADDRESS.findall(line))) >= 2]
@@ -160,7 +167,17 @@ class TestOntoEveryTarget:
             assert written == set(), target
             return
         assert written == set(_GATEWAYS), (target, sorted(written))
-        if target == "mikrotik_routeros" and head == _V6:
+        if target in _ONE_A_DESTINATION:
+            back = [
+                (r.destination, r.gateway)
+                for r in get_codec(target).parse(job.rendered).static_routes
+            ]
+            assert back == [("10.220.0.0/16", _GATEWAYS[0])], target
+            said = _lines_with_two(job.rendered)
+            assert all(line.strip().startswith("<!-- review:") for line in said), said
+            assert {_ADDRESS.findall(line)[0] for line in said} == set(_GATEWAYS[1:])
+            assert job.status.value == "partial"
+        elif target == "mikrotik_routeros" and head == _V6:
             assert _lines_with_two(job.rendered) == [_LIST]
         else:
             assert _lines_with_two(job.rendered) == [], target

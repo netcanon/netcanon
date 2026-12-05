@@ -692,6 +692,15 @@ def test_expectation_yaml_coverage_not_reduced(mesh_and_recon, baseline):
 # each of the three writes as a comment
 # (``tests/unit/migration/test_a_v3_trap_host_names_its_user.py``), and
 # the YAML reasons say no committed cell shows it.
+#
+# Raised for ``static_routes`` when OPNsense began to write static
+# routes: aruba_aoss__opnsense (5 to 6).  OPNsense installs one route a
+# destination, so of the AOS-S routes that share one the first is
+# written and each other is left out under a comment.  The harness keys
+# a static route by its destination alone, so the next hop left out is
+# no drift to it; the loss is real, declared, and pinned by
+# ``tests/unit/migration/codecs/mikrotik_routeros/test_a_list_of_gateways.py``
+# and ``tests/unit/migration/codecs/juniper_junos/test_a_routes_preference.py``.
 # ---------------------------------------------------------------------------
 
 _UNEVIDENCED_BASELINE: dict[str, int] = {
@@ -710,7 +719,7 @@ _UNEVIDENCED_BASELINE: dict[str, int] = {
     "aruba_aoss__fortigate_cli": 2,
     "aruba_aoss__juniper_junos": 2,
     "aruba_aoss__mikrotik_routeros": 4,
-    "aruba_aoss__opnsense": 5,
+    "aruba_aoss__opnsense": 6,
     "cisco_iosxe__aruba_aoss": 1,
     "cisco_iosxe__cisco_iosxe_cli": 3,
     "cisco_iosxe__cisco_iosxr": 1,

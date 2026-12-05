@@ -599,7 +599,9 @@ killed in the fourth (`exited true`).
 
 ### 17. An answer nobody reads is let go [O]
 
-The answer to the request of proof 15 is 36 MB, and an instance keeps a
+The answer to the request of proof 15 is 16 MB (36 MB until OPNsense
+wrote static routes, when each route of the text was listed as lost),
+and an instance keeps a
 request's turn until its answer has gone out.  A client that never reads
 would keep both for as long as it kept its connection; so the turn was
 taken back at the request's deadline -- and the answer stayed, and four

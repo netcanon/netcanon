@@ -119,7 +119,7 @@ class TestTheParser:
 
 #: The targets whose output holds no static route at all (each job
 #: says so: it is not ``completed``).
-_NO_ROUTE_AT_ALL = {"cisco_iosxe", "opnsense"}
+_NO_ROUTE_AT_ALL = {"cisco_iosxe"}
 
 
 class TestOntoEveryTarget:
