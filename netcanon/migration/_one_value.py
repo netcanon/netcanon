@@ -32,8 +32,15 @@ A grammar that quotes with no escape (AOS-S: HPE documents escapes for
 a value ends the quoted string, and the rest of the value is CLI words.
 :func:`breaks_its_quotes` asks that question.
 
-RADIUS keys are not here yet: their lines are being rewritten for the
-stored forms of a key, and are taken up after that change.
+A RADIUS key is a secret under the same rule, with its server kept
+(a server with no key is one the operator can see and finish, as the
+RADIUS policy keeps it).  Where the vendor documents that the key runs
+to the end of its line -- IOS-XE: Cisco's command reference says of
+``radius-server host`` that "spaces within and at the end of the key are
+used", says the same of ``key`` in a ``radius server`` stanza, and
+counts a quote as part of the key -- a key with spaces inside it is
+written as it stands, and one that
+:func:`not_kept_to_the_end_of_a_line` is left out.
 
 What is not a secret follows the same rule, by what it is
 (:func:`one_value_tree`, which a renderer calls on the tree before it
@@ -102,22 +109,37 @@ def breaks_its_quotes(value: str | None) -> bool:
     return '"' in value or any(ch.isspace() and ch != " " for ch in value)
 
 
-def left_out(what: str, target_label: str) -> str:
+def not_kept_to_the_end_of_a_line(value: str | None) -> bool:
+    """Whether *value*, written as the rest of a line, would not be read
+    back as it is: white space at its start (which IOS-XE ignores before
+    a RADIUS key) or at its end (which whatever trims the lines of a
+    file drops), or white space other than the space, which no vendor
+    page here documents inside such a value."""
+    if not value:
+        return False
+    return (
+        value[0].isspace()
+        or value[-1].isspace()
+        or any(ch.isspace() and ch != " " for ch in value)
+    )
+
+
+def left_out(what: str, target_label: str, reason: str = "") -> str:
     """The text of the review line for a record left out by this rule.
 
     *what* names the record (``username alice``, ``an SNMP community``)
     and must not hold a secret: the line is written into the output,
-    and the value is the thing that could not be written.  A job that
-    is rendering says it as a warning
+    and the value is the thing that could not be written.  *reason*,
+    where given, says why in place of the sentence for a CLI read a
+    word at a time.  A job that is rendering says it as a warning
     (:func:`netcanon.migration._said.said_while_rendering`): call this
     only for a line the output is given.
     """
-    return _review(
-        what,
+    why = reason or (
         f"a value of it holds white space or a quote, which {target_label} "
-        f"does not read as one value; it is left out, re-create it on the "
-        f"device",
+        f"does not read as one value"
     )
+    return _review(what, f"{why}; it is left out, re-create it on the device")
 
 
 def one_word(value: str) -> str:

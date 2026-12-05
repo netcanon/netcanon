@@ -53,7 +53,13 @@ from ..._derived_values import (
     review_comment as derived_review_comment,
 )
 from ..._naming import sanitise_hostname
-from ..._one_value import ADDRESSES, left_out, one_value_tree, splits
+from ..._one_value import (
+    ADDRESSES,
+    left_out,
+    not_kept_to_the_end_of_a_line,
+    one_value_tree,
+    splits,
+)
 from ..._radius_secrets import (
     IOSXE_ENVELOPE,
     radius_secret_is_migratable,
@@ -1012,11 +1018,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # encrypted under the SOURCE device's key cannot be re-used
         # here, and IOS-XE reads this slot as the literal secret.
         if server.key:
-            if radius_secret_is_migratable(
+            if not radius_secret_is_migratable(
                 server.key, tree.source_vendor, "cisco_iosxe_cli",
             ):
-                out.append(f" key {_radius_key_text(server.key)}")
-            else:
                 out.append(
                     format_radius_review_comment(
                         server.host,
@@ -1025,6 +1029,25 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                         secret=server.key,
                     )
                 )
+            elif not server.key.startswith(IOSXE_ENVELOPE) and (
+                not_kept_to_the_end_of_a_line(unwrap_native_secret(server.key))
+            ):
+                # The key runs to the end of its line (Cisco: spaces
+                # inside it and a quote are part of it).  A leading space
+                # IOS-XE drops, a trailing one goes with the end of a
+                # line of a file, and no page speaks of other white space.
+                out.append("! " + left_out(
+                    f"the key of RADIUS server {server.host}",
+                    "Cisco IOS-XE",
+                    reason=(
+                        "a value of it begins or ends with white space, or "
+                        "holds white space other than the space, and a key "
+                        "that runs to the end of its line on Cisco IOS-XE "
+                        "is not established to keep such a value whole"
+                    ),
+                ))
+            else:
+                out.append(f" key {_radius_key_text(server.key)}")
         out.append("!")
 
     # --- SNMP block ---

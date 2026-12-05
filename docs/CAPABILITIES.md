@@ -2009,8 +2009,11 @@ in rendered output find every such site.
 
   A local user and an SNMPv3 user go whole; a community goes alone,
   and so does every trap host it would be sent to; a VRRP/HSRP key
-  goes alone and the group stays.  The line never holds the secret.  RADIUS keys are not
-  yet under this rule.
+  goes alone and the group stays.  The line never holds the secret.  A RADIUS
+  key goes alone and its server stays.  IOS-XE takes the key to the end
+  of its line (Cisco's command reference), so a key with spaces inside
+  it is written as it stands there, and one that begins or ends with
+  white space, or holds white space other than the space, is left out.
 
 * **A name, an address or a line of text that would not be one
   value** (`one_value_tree`, same module).  The same test for what is

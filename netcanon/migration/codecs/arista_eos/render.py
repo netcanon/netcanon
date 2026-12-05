@@ -135,14 +135,13 @@ def _radius_key_text(key: str) -> str:
     """What follows ``key`` for a secret the RADIUS policy let through.
 
     A value behind ``EOS_ENVELOPE`` goes back as the device wrote it
-    (``7 <blob>``).  A secret as typed is written as it is, unless it
-    begins with a type token and white space, which the parser reads as
-    a type: then ``0`` says that what follows is the secret.
+    (``7 <blob>``).  A secret as typed is written as it is: one that is
+    not one word -- a secret that begins with a type token and a space
+    among them -- is left out before this is asked, since EOS reads the
+    key a word at a time.
     """
     if key.startswith(EOS_ENVELOPE):
         return key[len(EOS_ENVELOPE):]
-    if re.match(r"^\d+[a-z]?\s", key):
-        return f"0 {key}"
     return unwrap_native_secret(key)
 
 
@@ -567,14 +566,26 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             # config that commits and authenticates nobody, and hands
             # the blob to anything that later strips the envelope.
             refused = False
+            split = False
             if server.key:
-                if radius_secret_is_migratable(
+                if not radius_secret_is_migratable(
                     server.key, tree.source_vendor, "arista_eos",
                 ):
-                    parts.append(f"key {_radius_key_text(server.key)}")
-                else:
                     refused = True
+                elif not server.key.startswith(EOS_ENVELOPE) and splits(
+                    _radius_key_text(server.key),
+                ):
+                    # A key that is not one word is the one-value rule's:
+                    # left out, the server kept.  No Arista page here
+                    # says the key runs to the end of the line.
+                    split = True
+                else:
+                    parts.append(f"key {_radius_key_text(server.key)}")
             out.append(" ".join(parts))
+            if split:
+                out.append("! " + left_out(
+                    f"the key of RADIUS server {server.host}", "Arista EOS",
+                ))
             if refused:
                 out.append(
                     format_radius_review_comment(

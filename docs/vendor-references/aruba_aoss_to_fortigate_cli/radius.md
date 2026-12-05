@@ -78,7 +78,7 @@ class CanonicalRADIUSServer(BaseModel):
 
 - **host** — `good`.  Direct preservation.
 - **key** — `good` for a key written as typed: the FortiOS render
-  emits `set secret <secret>`, the secret as typed.  An AOS-S
+  emits `set secret "<secret>"`, the secret as typed.  An AOS-S
   `encrypted-key "<blob>"` is a form only AOS-S reads; it is held
   behind `aoss:`, and the server is written with no secret, beside a
   review line.  (Until 2026-10 this page said the render writes

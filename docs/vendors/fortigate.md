@@ -688,8 +688,9 @@ was a statement in no block.
   route's device, a DHCP pool's interface and domain, a RADIUS server,
   a description -- is written with FortiOS's escape for a `"` and a
   `\` (`\"`, `\\`), and the parser reads an `edit` name back through
-  the same escape.  Not yet under it: a RADIUS key typed in the source
-  is written bare (`set secret <key>`).
+  the same escape.  A RADIUS key typed in the source is under it too
+  (`set secret "<key>"`).  ⚠️ Up to 0.8.1 such a key was written bare,
+  so a key with white space or a quote was not one value of its line.
 - **An admin whose password cannot be carried is left out** as a
   target, with a `# ... review:` line in its place.  ⚠️ Up to 0.7.7
   the admin was written without its password (`edit`, `set accprofile

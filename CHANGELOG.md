@@ -148,6 +148,23 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A RADIUS key is written as one value of its place, or left out
+  and said.**  The rule that writes a secret as one value (0.8.0) left
+  RADIUS keys out, and three targets wrote a key typed with white
+  space or a quote as it stood: EOS `radius-server host <ip> key
+  <key>`, whose own parser read back one word of it; FortiOS `set
+  secret <key>`, unquoted; and AOS-S `key "<key>"`, where a `"` ends
+  the string.  Such a key is now left out on EOS, and one with a
+  quote or white space other than the space on AOS-S, with the
+  server kept, a `review:` line that names the server and not the
+  key, and a warning of the job, which is `partial`.  FortiOS writes
+  it between quotes with its escape.  IOS-XE takes the key to the end
+  of its line (Cisco's command reference: the spaces inside a key are
+  used, and a quote is part of it), so such a key is written as it
+  stands there; one that begins or ends with white space, or holds
+  white space other than the space, is left out the same way.
+  Guarded by `tests/unit/migration/test_a_secret_is_one_value.py`,
+  which now sets the RADIUS key of every synthetic kitchen sink.
 - **An OPNsense zone hands out the lease of its pool, both ways.**
   OPNsense writes `default-lease-time 7200;` and `max-lease-time
   86400;` at the top of its `dhcpd.conf`, and a zone's own lines only
@@ -11253,7 +11270,13 @@ timestamp if your timezone matters for an audit.
   RouterOS renderer writes such a value as one string (Security,
   above); whether an IOS-XE, NX-OS, EOS, AOS-CX, AOS-S, OS10 or IOS XR
   line can be given more words by a value from another vendor -- an
-  SNMP community, a RADIUS key -- is not established here.
+  SNMP community, a RADIUS key -- is not established here.  (A
+  correction after 0.8.1: this was older than 0.8.0 itself.  When 0.8.0
+  was tagged those renderers already wrote a name, an address, a text
+  and a secret as one value of its place, or left it out and said so
+  (Fixed, above), RADIUS keys excepted: EOS, FortiOS and AOS-S
+  wrote a key with white space or a quote as it stood.  RADIUS keys
+  are under the rule now: see `[Unreleased]`, Fixed.)
 
 ## [0.7.7] - 2026-10-07
 

@@ -126,7 +126,7 @@ _SECRET_SLOT = {
     "cisco_iosxe_cli": "^ key {s}$",
     "arista_eos": "^radius-server host {h} key {s}$",
     "aruba_aoss": '^radius-server host {h} key "{s}"$',
-    "fortigate_cli": "^ *set secret {s}$",
+    "fortigate_cli": '^ *set secret "{s}"$',
     "opnsense": "<radius_secret>{s}</radius_secret>",
     "mikrotik_routeros": "^add address={h} secret={s} ",
 }

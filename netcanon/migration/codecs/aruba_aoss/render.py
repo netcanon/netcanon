@@ -996,6 +996,13 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     f'radius-server host {server.host} '
                     f'encrypted-key "{server.key[len(AOSS_ENVELOPE):]}"'
                 )
+            elif breaks_its_quotes(unwrap_native_secret(server.key)):
+                # AOS-S quotes the key with no escape: the one-value
+                # rule's, left out with the server kept.
+                lines.append(f"radius-server host {server.host}")
+                lines.append("; " + left_out(
+                    f"the key of RADIUS server {server.host}", "AOS-S",
+                ))
             else:
                 lines.append(
                     f'radius-server host {server.host} '

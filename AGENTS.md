@@ -1913,7 +1913,9 @@ tests use these exclusively — never CSS classes or element structure.  See
   AOS-S line that quoted an MD5 key it could not write passed it.
   Guarded by `tests/unit/migration/test_a_secret_is_one_value.py`,
   which reads every target's output as text, and is handed each
-  defect it is for.  Not yet under the rule: RADIUS keys.
+  defect it is for.  A RADIUS key is under the rule too, its server
+  kept; on IOS-XE, where Cisco documents that the key runs to the end
+  of its line, a key with spaces inside it is written as it stands.
   **What is not a secret is under the same rule, by what it is**
   (`one_value_tree`, which each line renderer runs on the tree before
   its first line).  A NAME that labels (host name, VLAN, VRF, route

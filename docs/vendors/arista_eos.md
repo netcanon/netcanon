@@ -371,6 +371,12 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
   came out as the secret `7` on every target, EOS included, and `key
   0 <secret>` as the secret `0`.  Look for such a key in an old
   output.
+- **A RADIUS key that is not one word is left out as a target**, with
+  the server kept, beside a `review:` line that names the server and
+  not the key: EOS reads the line a word at a time, and no Arista page
+  here says the key runs to the end of it.  ⚠️ Up to 0.8.1 such a key
+  was written as it stood, and Netcanon's own EOS parser read back
+  only its first word.
 - **`secret 0 <password>` is read as a password as typed**, and is
   written so onto every target that takes one.  Up to 0.7.7 it was
   read as an algorithm `0` that no target takes, and the account was

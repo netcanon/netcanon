@@ -911,6 +911,11 @@ no row; a banner's lines are text, and have no row.
   everywhere.  ⚠️ With 0.7.7 or earlier, the blob came out as the
   secret itself on every target, AOS-S included (`key "<blob>"`).
   Look for such a key in an old output.
+- **A RADIUS key that holds a `"` is left out as a target**, with the
+  server kept, beside a `review:` line that names the server and not
+  the key: AOS-S writes the key between double quotes, with no escape
+  for a quote (the next bullet).  ⚠️ Up to 0.8.1 such a key was
+  written as it stood.
 - **A credential that holds a `"` is left out as a target.**  AOS-S
   writes a password, an SNMP community, an SNMPv3 user and its keys
   and a VRRP password between double quotes, and HPE documents no

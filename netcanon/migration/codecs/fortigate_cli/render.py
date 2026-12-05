@@ -58,11 +58,12 @@ from typing import Any
 from ..._bonds import ACTIVE_BACKUP
 from ..._one_value import ADDRESSES, left_out, one_value_tree, splits
 from ..._radius_secrets import (
-    format_review_comment as format_radius_review_comment,
-)
-from ..._radius_secrets import (
+    FORTIOS_ENVELOPE,
     radius_secret_is_migratable,
     unwrap_native_secret,
+)
+from ..._radius_secrets import (
+    format_review_comment as format_radius_review_comment,
 )
 from ..._roles import below_admin, format_below_admin_comment, own_role
 from ..._said import review, review_line
@@ -1768,10 +1769,14 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 if radius_secret_is_migratable(
                     server.key, tree.source_vendor, "fortigate_cli",
                 ):
-                    out.append(
-                        f"        set secret "
-                        f"{unwrap_native_secret(server.key)}"
-                    )
+                    secret = unwrap_native_secret(server.key)
+                    if server.key.startswith(FORTIOS_ENVELOPE):
+                        # ``ENC <blob>``, as this FortiGate printed it.
+                        out.append(f"        set secret {secret}")
+                    else:
+                        # A secret as typed is one value between quotes,
+                        # with FortiOS's escape, like every other.
+                        out.append(f'        set secret "{_esc(secret)}"')
                 else:
                     out.append(
                         "    "

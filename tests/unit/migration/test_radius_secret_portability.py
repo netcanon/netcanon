@@ -210,7 +210,7 @@ def test_fortigate_does_not_stamp_enc_onto_a_plaintext_secret() -> None:
     rendered = get_codec("fortigate_cli").render(
         _tree(_PLAIN_SECRET, "aruba_aoss")
     )
-    assert f"set secret {_PLAIN_SECRET}" in rendered
+    assert f'set secret "{_PLAIN_SECRET}"' in rendered
     assert f"ENC {_PLAIN_SECRET}" not in rendered
 
 

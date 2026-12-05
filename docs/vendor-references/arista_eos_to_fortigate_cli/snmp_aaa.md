@@ -170,7 +170,7 @@ radius_servers[].acct_port: int
 
 - **host / auth_port** — `good`.  Direct scalar mapping.
 - **key (shared secret)** — `lossy`.  A key written as typed is
-  written `set secret <secret>`.  Arista's `key 7 <hex>` is held
+  written `set secret "<secret>"`.  Arista's `key 7 <hex>` is held
   behind `eos:`, not decoded, and the FortiOS render writes the
   server with no secret, beside a review line that names the form;
   re-key on the target.

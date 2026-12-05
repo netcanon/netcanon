@@ -697,6 +697,15 @@ translate it again from `show running-config` as the device prints it.
   RouterOS as the secret `7 <blob>`, and the one-line `radius-server
   host ... key 7 <blob>` came out on IOS-XE as `key <blob>`: a server
   that authenticates nobody.  Look for such a key in an old output.
+- **A RADIUS key runs to the end of its line** (CLI codec).  Cisco's
+  command reference for `key` in a `radius server` stanza says the
+  spaces inside a key are used and a quote is part of it, so a key with
+  spaces is written as it stands.  One that begins or ends with white
+  space, or holds white space other than the space, is left out with
+  the server kept, beside a `review:` line that names the server and
+  not the key: IOS-XE drops a leading space, a trailing one goes with
+  the end of a line of a file, and no Cisco page here speaks of other
+  white space.
 - **A host's active-backup bond has no form on IOS-XE** (CLI codec).
   A RouterOS `active-backup`, `balance-tlb` or `balance-alb` bond, a
   VyOS `active-backup`, `transmit-load-balance` or

@@ -24,8 +24,14 @@ test owns:
   writes the field.
 
 A field the target does not write at all (its one-word value is not in
-the output outside a comment) is judged for that last point only.  RADIUS keys are not here yet (their
-lines are being rewritten for the stored forms of a key).
+the output outside a comment) is judged for that last point only.
+
+A RADIUS key is here too.  Cisco's command reference for ``key`` in a
+``radius server`` stanza says the key runs to the end of its line, a
+quote being part of it, so on IOS-XE (``_TO_THE_END``) the key is
+written whole when the line ends with it.  A key with white space at an
+end of it, or other than the space, is not written there (IOS-XE drops
+a leading space; the rest is not established), and is held apart.
 """
 
 from __future__ import annotations
@@ -121,7 +127,16 @@ FIELDS: dict[str, tuple[bool, Callable[[Any, str], bool]]] = {
         True, lambda t, v: _each(_groups(t), "authentication", f"plain:{v}")),
     "vrrp_groups[].authentication (md5)": (
         True, lambda t, v: _each(_groups(t), "authentication", f"md5:{v}")),
+    "radius_servers[].key": (
+        True, lambda t, v: _each(t.radius_servers, "key", v)),
 }
+
+#: (target, field) where the vendor documents that the value runs to the
+#: end of its line, typed from its command reference: Cisco says of
+#: ``radius-server host`` that "spaces within and at the end of the key
+#: are used", the same of ``key`` in a ``radius server`` stanza, and
+#: that a quote is part of the key.
+_TO_THE_END = {("cisco_iosxe_cli", "radius_servers[].key")}
 
 
 def _sources() -> list[str]:
@@ -220,6 +235,8 @@ def _judge(source: str, target: str, field: str, value: str) -> list[str]:
         rest = line
         for form in forms:
             rest = rest.replace(form, "")
+        if (target, field) in _TO_THE_END and line.endswith(" " + value):
+            rest = line[: -len(value)]
         if _ONE_WORD in rest:
             wrong.append(f"not one value: {line.strip()[:100]}")
     if not written and not (_reviews(out) - _reviews(base)):
@@ -292,3 +309,56 @@ def test_the_judge_sees_each_defect(
     )
     wrong = _judge(source, target, "snmp.communities[].community", value)
     assert any(w.startswith(said) for w in wrong), wrong
+
+
+class _WritesAKey:
+    """A target that writes a RADIUS key in a line it is handed."""
+
+    def __init__(self, line: str) -> None:
+        self.line = line
+
+    def render(self, tree: Any) -> str:
+        return self.line.format(tree.radius_servers[0].key) + "\n"
+
+
+@pytest.mark.parametrize(
+    ("line", "wrong"),
+    [
+        (" key {}", []),
+        (" key {} timeout 5", ["not one value"]),
+        ("radius-server host 192.0.2.1 key {}", []),
+    ],
+)
+def test_the_judge_reads_a_key_to_the_end_of_its_line(
+    monkeypatch: pytest.MonkeyPatch, line: str, wrong: list[str],
+) -> None:
+    """Only a value that ENDS its line is one value of it: a key with
+    anything after it on IOS-XE is not passed by the allowance."""
+    real = get_codec
+
+    def fake(name: str) -> Any:
+        return _WritesAKey(line) if name == "cisco_iosxe_cli" else real(name)
+
+    monkeypatch.setattr(sys.modules[__name__], "get_codec", fake)
+    said = _judge(
+        "aruba_aoss", "cisco_iosxe_cli", "radius_servers[].key", _SPACED,
+    )
+    assert [w.split(":")[0] for w in said] == wrong, said
+
+
+@pytest.mark.parametrize(
+    "value", [" zq1 zq2", "zq1 zq2 ", "zq1\tzq2", "zq1\u00a0zq2"],
+)
+def test_a_radius_key_iosxe_does_not_keep_is_left_out(value: str) -> None:
+    """White space at an end of a key that runs to the end of its line,
+    or white space other than the space, is not kept by IOS-XE as it
+    stands: the key is left out and said, the server kept."""
+    field = "radius_servers[].key"
+    base = _render("aruba_aoss", "cisco_iosxe_cli", field, _ONE_WORD)
+    out = _render("aruba_aoss", "cisco_iosxe_cli", field, value)
+    assert base is not None and out is not None
+    assert not any(
+        _ONE_WORD in line and not _is_comment(line) for line in out.splitlines()
+    ), out
+    assert _reviews(out) - _reviews(base), out
+    assert any(line.startswith("radius server ") for line in out.splitlines())

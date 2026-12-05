@@ -913,8 +913,11 @@ group kept) and said in a `left_out(...)` review line that names the
 place and never the value.  Where the target quotes, the value is
 quoted with the target's own escape (FortiOS, Junos, VyOS leaves);
 where it quotes with no escape (AOS-S), a value holding a `"`
-(`breaks_its_quotes`) is left out the same way.  RADIUS keys are not yet
-under the rule.  Guarded by
+(`breaks_its_quotes`) is left out the same way.  A RADIUS key is under
+the rule with its server kept; IOS-XE, where Cisco documents that the
+key runs to the end of its line, is given a key with spaces inside it
+as it stands (`not_kept_to_the_end_of_a_line` says what it is not
+given).  Guarded by
 `tests/unit/migration/test_a_secret_is_one_value.py`, which reads the
 output as text.
 

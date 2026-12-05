@@ -85,7 +85,7 @@ class CanonicalRADIUSServer(BaseModel):
 - **host** — `good`.  Direct preservation; FortiGate edit ID is
   operator-curated and the canonical host carries the IP.
 - **key** — `lossy`.  A key written as typed (`key <secret>`, `key
-  0 <secret>`) is written `set secret <secret>`.  A `key 7` or `key
+  0 <secret>`) is written `set secret "<secret>"`.  A `key 7` or `key
   6` is a form only IOS-XE reads: it is held behind `iosxe:`, not
   decoded, and the FortiOS render writes the server with no secret,
   beside a review line that names the form; re-set the key on the
