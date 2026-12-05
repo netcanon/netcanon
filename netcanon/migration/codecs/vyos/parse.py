@@ -587,6 +587,10 @@ _SETFORM_TAG_NODES = frozenset({
     # ``service snmp trap-target <address>``: read as a container, the
     # address was a block of its own, and no trap target was read.
     "trap-target",
+    # ``interfaces vxlan <name> vlan-to-vni <vlan> vni <vni>``, a single
+    # VXLAN device's map (VyOS 1.4 and later): read as a container, the
+    # VLAN was a node of its own.
+    "vlan-to-vni",
 })
 
 #: Terminal keywords — the remainder of the ``set`` line is the leaf value
@@ -868,6 +872,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # ── Phase 5 scratch ──
     vxlans: dict[str, dict] = {}      # vxlanN -> {vni, mcast, source, udp_port, flood}
     vxlan_order: list[str] = []
+    # A single VXLAN device's ``vlan-to-vni`` entries, by the device.
+    vlan_to_vni: dict[str, int] = {}
 
     stack: list[tuple[str, str]] = []
     once = Uniques()
@@ -1639,6 +1645,20 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                     u["priv_kind"] = kind
             continue
 
+        # A single VXLAN device's map (``vlan-to-vni <vlan> vni <vni>``,
+        # VyOS 1.4 and later) states a VLAN for each VNI, where every
+        # other VNI record of the tree has one derived from the VNI, and
+        # the record cannot say which: the map is not translated, and a
+        # row says so.
+        if (
+            len(stack) == 3
+            and stack[0][0] == "interfaces" and stack[1][0] == "vxlan"
+            and stack[2][0] == "vlan-to-vni"
+        ):
+            if key == "vni" and value:
+                vlan_to_vni[stack[1][1]] = vlan_to_vni.get(stack[1][1], 0) + 1
+            continue
+
         # ── Phase 5: VXLAN netdev leaves
         # (interfaces / vxlan vxlanN / {vni|group|remote|source-*|port}) ──
         if (
@@ -1845,6 +1865,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         *([unread_zone_row(
             "system time-zone", "not a name of the tz database",
         )] if zone_unread else []),
+        *_vlan_to_vni_rows(vlan_to_vni),
         *communities.rows("service snmp community"),
         *([
             f"service snmp trap-target: {len(sent_elsewhere)} trap target(s) "
@@ -1965,6 +1986,22 @@ def _table_route(stack: list[tuple[str, str]]) -> tuple[str, str] | None:
     ):
         return stack[2][1], _unquote(stack[3][1])
     return None
+
+
+def _vlan_to_vni_rows(entries: dict[str, int]) -> list[str]:
+    """The row of the ``vlan-to-vni`` maps of single VXLAN devices, or
+    none: one row, naming a few devices and the count of the rest."""
+    if not entries:
+        return []
+    names = list(entries)
+    shown = ", ".join(names[:3])
+    more = f" and {len(names) - 3} more" if len(names) > 3 else ""
+    count = sum(entries.values())
+    return [
+        f"interfaces vxlan vlan-to-vni: {count} VLAN-to-VNI mapping(s) of a "
+        f"single VXLAN device ({shown}{more}): the tree holds no VNI whose "
+        "VLAN a VyOS config states, so none is translated"
+    ]
 
 
 def _routes_not_held_rows(

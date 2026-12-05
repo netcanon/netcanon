@@ -190,6 +190,17 @@ timestamp if your timezone matters for an audit.
   (`TestNoNetwork`), which reads each output back with the Junos
   parser.
 
+- **A VyOS single VXLAN device's VLAN-to-VNI map is said, not dropped.**
+  VyOS 1.4 and later map VLANs to VNIs on one VXLAN device (`set
+  interfaces vxlan <interface> vlan-to-vni <vlan> vni <vni>`, VyOS's
+  "Single VXLAN device (SVD)").  The parser read none of it and said
+  nothing: such a device has no `vni` of its own, so the tree had no
+  VNI, and every job, onto VyOS too, said `completed` with the overlay
+  gone.  The tree's VNI record cannot say that its VLAN is stated,
+  beside the VyOS VNIs whose VLAN is derived, so the map is still not
+  translated: a row of the sections not translated now names the
+  devices and counts the mappings, read alike from the set form and
+  the block form.
 - **A VNI is written with a VLAN only where the source states one, and
   said otherwise.**  VyOS binds a VNI to a bridge and states no VLAN
   for it; its parser gives the VNI an id derived from the VNI (VNI

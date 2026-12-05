@@ -225,6 +225,13 @@ translatable with caveats:
   the VNI out under a `review:` line, since it binds a VNI to a VLAN.
   The job is `partial`.  ⚠️ Up to 0.8.1 the id was written as the
   VNI's VLAN, and Junos wrote nothing for the VNI, with nothing said.
+- **A single VXLAN device** (VyOS 1.4 and later, `vlan-to-vni <vlan>
+  vni <vni>`, which VyOS's VXLAN page calls "Single VXLAN device
+  (SVD)") states a VLAN for each VNI, and the tree's VNI record cannot
+  say so beside the VNIs whose VLAN is derived: its map is not
+  translated, onto VyOS either, and a row of the sections not
+  translated names the devices and counts the mappings.  ⚠️ Up to
+  0.8.1 the map was dropped with nothing said.
 - **`/local-users/user/privilege-level`** — VyOS login users have no
   numeric privilege in the common case; the codec reads every login
   user as privilege 15 with no role.  The `encrypted-password` hash
