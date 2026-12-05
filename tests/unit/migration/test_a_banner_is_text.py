@@ -1336,8 +1336,11 @@ BEFORE: dict[str, str] = {
     # else: `tunnel source` and `tunnel destination` are read, and its
     # `tunnel source dynamic` is listed among the sections not
     # translated (codecs/cisco_iosxe_cli/test_a_tunnels_two_ends.py):
-    # was "ac89fc3d7159".
-    "real/cisco_iosxe/batfish_cisco_interface.txt": "ea32b3609fe4",
+    # was "ac89fc3d7159".  And again, by its empty `interface Null0`
+    # stanza and nothing else: the null interface is no record of the
+    # tree, and an empty stanza is no row
+    # (test_the_null_interface_is_not_a_port.py): was "ea32b3609fe4".
+    "real/cisco_iosxe/batfish_cisco_interface.txt": "5c31657f5445",
     # Moved on purpose, by its two VRF routes and a row and nothing
     # else: the next hop of each is in the global table (`global`), so
     # it is left out and counted (test_a_next_hop_in_another_vrf.py):

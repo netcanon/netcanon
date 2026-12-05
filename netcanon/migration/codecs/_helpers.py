@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING, Any, Generic, NamedTuple, TypeVar
 
 from .._said import review_line
 from .._tier3_detection import left_out_rows
+from ..canonical.intent import is_discard_hop
 from ..canonical.transforms import is_every_vlan
 from ..canonical.transforms import trunk_untagged_vlan as trunk_untagged_vlan
 from ..limits import charge, ticked
@@ -2148,27 +2149,55 @@ def server_elsewhere_rows(head: str, count: int, form: str) -> list[str]:
     ]
 
 
+def names_the_null_interface(header: str) -> bool:
+    """Whether the ``interface`` *header* line opens the stanza of the
+    null interface (``interface Null0``; OS10 ``interface null 0``).
+
+    That interface is where a route that discards goes
+    (:data:`~netcanon.migration.canonical.intent.DISCARD_HOP`): the
+    device has it whatever its config says, and it is no port.  Read
+    as an interface, its stanza was a record named ``Null0`` -- written
+    onto every target as an interface of that name (``ethernet Null0``
+    on VyOS, ``edit "Null0"`` on FortiOS, a port to look up on
+    RouterOS), held as a name nobody had translated, and, with devices
+    declared, listed as a port the source model does not have.
+    """
+    return is_discard_hop(" ".join(header.split()[1:]))
+
+
 def _without_stanzas(
     raw: str, takes_out: Callable[[str], bool],
 ) -> tuple[str, list[str]]:
     """*raw* without each ``interface`` stanza whose header line
-    *takes_out* names, and the header of each, white space apart, in
-    the order met and once each.  A stanza ends where the interface
-    readers end one, at the next line that is not indented: a line that
-    begins with a space or a tab is of the body, and so is an empty
-    line."""
+    *takes_out* names, or that opens the null interface
+    (:func:`names_the_null_interface`), and the header of each, white
+    space apart, in the order met and once each.  The header of a null
+    interface's stanza is given only where a line of its body states
+    something (not an empty line, a ``!`` or an ``exit``): an empty
+    one says nothing that the output lacks.  A stanza ends where the
+    interface readers end one, at the next line that is not indented:
+    a line that begins with a space or a tab is of the body, and so is
+    an empty line."""
     lines = raw.splitlines(keepends=True)
     kept: list[str] | None = None
     headers: dict[str, None] = {}
     inside = False
+    unsaid: str | None = None
     for at, line in enumerate(ticked(lines)):
         if inside and line[:1].isspace():
+            if unsaid is not None and line.strip() not in _NOTHING_STATED:
+                headers[unsaid] = None
+                unsaid = None
             continue
-        inside = False
-        if _HEADER_WORD_RE.match(line) and takes_out(line):
+        inside, unsaid = False, None
+        if _HEADER_WORD_RE.match(line) and (takes_out(line) or names_the_null_interface(line)):
             if kept is None:
                 kept = lines[:at]
-            headers[" ".join(line.split())] = None
+            header = " ".join(line.split())
+            if names_the_null_interface(line):
+                unsaid = None if header in headers else header
+            else:
+                headers[header] = None
             inside = True
             continue
         if kept is not None:
@@ -2176,6 +2205,10 @@ def _without_stanzas(
     if kept is None:
         return raw, []
     return "".join(kept), list(headers)
+
+
+#: A line of a stanza's body that states nothing.
+_NOTHING_STATED = frozenset({"", "!", "exit"})
 
 
 def _opens_with_a_keyword(header: str) -> bool:
@@ -2197,7 +2230,9 @@ def without_stanzas_of_no_one_interface(raw: str) -> tuple[str, list[str]]:
     sees it, its body with it, and its header line is a section row of
     ``dropped_tier3_sections`` (:func:`keyword_stanza_rows`), as an
     IOS-XE ``interface range`` stanza is.  Read as one interface, a
-    range was an interface named for the range on every target.
+    range was an interface named for the range on every target.  The
+    null interface's stanza is taken out too
+    (:func:`names_the_null_interface`).
 
     Returns:
         ``(text, headers)`` as :func:`without_keyword_stanzas` returns
@@ -2222,7 +2257,9 @@ def without_keyword_stanzas(raw: str) -> tuple[str, list[str]]:
     end one, at the next line that is not indented: a line that
     begins with a space or a tab is of the body, and so is an empty
     line.  The keyword is read in any letter case, as ``interface``
-    is.
+    is.  The stanza of the null interface, which is no port, is taken
+    out the same way (:func:`names_the_null_interface`); its header is
+    returned only where its body states something.
 
     Returns:
         ``(text, headers)``: *raw* itself when it has no such stanza;
@@ -2248,7 +2285,9 @@ def keyword_stanza_rows(headers: Iterable[str]) -> list[str]:
     ...`` and ``interface breakout ...`` are in force where they
     were typed and are not translated: the row of each is its header
     line, a section like any other the output does not have.  So is
-    an NX-OS or EOS header that names a range or a list.
+    an NX-OS or EOS header that names a range or a list, and the
+    header of a null interface's stanza that states something
+    (``interface Null0`` with ``no ip unreachables`` under it).
 
     Args:
         headers: The header lines, as :func:`without_keyword_stanzas`

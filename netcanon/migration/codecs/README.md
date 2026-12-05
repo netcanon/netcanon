@@ -1395,7 +1395,11 @@ the policy locally:
   `interface ethernet 1 - 4`, `interface Ethernet1,3`), so a header
   names one interface -- one word, or a type and its number -- or
   none, and a stanza whose header names none is taken out and is a
-  section row through `keyword_stanza_rows`.  (`aruba_aoscx` and
+  section row through `keyword_stanza_rows`.  Both take out the
+  null interface's stanza as well (**`names_the_null_interface`**:
+  `interface Null0`, OS10 `interface null 0`), which is where a
+  route that discards goes and no port; its header is a section row
+  only where its body sets something.  (`aruba_aoscx` and
   `dell_os10` read their headers themselves.)
 
 * **`netcanon/migration/codecs/_helpers.py::next_hop_elsewhere_rows`**

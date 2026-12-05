@@ -1042,9 +1042,9 @@ translate it again from `show running-config` as the device prints it.
   some of them can be displaced), so the job is `partial` although the
   model is right.  Where the target model lists no management port, a
   management port is kept as the target's out-of-band form if it has
-  one and still asks for your decision.  An `interface Null0` stanza
-  is reported as off-inventory too.  (A VRRP `track <object
-  number>` was read as a port name up to 0.8.1.)  See
+  one and still asks for your decision.  (An `interface Null0`
+  stanza was reported as off-inventory, and a VRRP `track <object
+  number>` read as a port name, up to 0.8.1.)  See
   [`../CAPABILITIES.md`](../CAPABILITIES.md) § G.
 - **Hash portability.**  A local user keeps its secret where the
   target takes that form, and is otherwise left out under a

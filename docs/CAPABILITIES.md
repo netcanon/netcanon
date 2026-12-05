@@ -3267,10 +3267,11 @@ nothing, as before.
   pool mentions unless the codec recognises it as a port (IOS-XE's
   `Dialer1` is not one; `Null0` in the route that discards is no name
   at all).  Some firewall pseudo-interfaces the codec does not
-  classify are still reported as off-inventory.  So is an
-  `interface Null0` stanza (a common hardening stanza on IOS), which
-  does not mean the source model is wrong.  (An IOS-XE VRRP `track
-  <object number>` was read as a port name up to 0.8.1.)
+  classify are still reported as off-inventory.  (Up to 0.8.1 so was
+  an `interface Null0` stanza, a common hardening stanza on IOS, and
+  an IOS-XE VRRP `track <object number>` was read as a port name.  The
+  null interface is no port now, and its stanza is a row of
+  `dropped_tier3_sections` where it sets something.)
 * A source config that spells a port another way than the device
   prints it (`gigabitethernet1/0/1`, `Gi1/0/1`) is not matched to the
   model: every such name is off-inventory.  A real `show

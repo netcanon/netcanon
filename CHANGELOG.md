@@ -137,6 +137,30 @@ timestamp if your timezone matters for an audit.
   onto every public codec and finds each route's interface in the
   output by the address it holds.
 
+- **The null interface is not a port.**  `interface Null0` (OS10
+  `interface null 0`) is the stanza of the interface a route that
+  discards goes out of: the device has it whatever its config says.
+  IOS-XE prints it when something is set under it (`no ip
+  unreachables`), and the IOS-XE CLI, NX-OS, EOS, IOS XR and OS10
+  parsers read it as an interface.  Onto every other target that
+  record was an interface named `Null0` (`ethernet Null0 {` on VyOS,
+  `edit "Null0"` on FortiOS, a port to look up on RouterOS,
+  `interface Null0` on AOS-CX), the job was `partial` for a name the
+  translator could not read, and with devices declared it was a port
+  the source model does not have, with advice to check the model.
+  What was set under it was in no record and lost unsaid, between
+  two IOS-XE configs too.  Now the stanza is taken out before any
+  reader sees it, as an `interface range` stanza is
+  (`names_the_null_interface` in
+  `netcanon/migration/codecs/_helpers.py`); where its body sets
+  something, its header is a row of `dropped_tier3_sections`.  A
+  route to the null interface is a route that discards, as before.
+  One committed IOS-XE input has an empty such stanza.  Guarded by
+  `tests/unit/migration/test_the_null_interface_is_not_a_port.py`:
+  each of the five parsers, every committed input of them, each onto
+  every public codec read back with the target's parser and as text,
+  and declared devices.
+
 - **A Junos port's bundle is read from every form Juniper documents,
   and only from a bundle's name.**  A port joins an aggregated
   Ethernet bundle with `802.3ad ae<N>`, under `ether-options` on EX
@@ -268,9 +292,10 @@ timestamp if your timezone matters for an audit.
   a row of the rename dialog), and took an entry for it in the port
   map, which gave the route an interface so that it no longer
   discarded.  The translator now leaves the route alone; an entry for
-  `Null0` is one for no port, and the job says so.  An `interface
-  Null0` stanza is an interface of the config, and is a name as
-  before.  Guarded by `tests/unit/migration/test_port_names.py` and
+  `Null0` is one for no port, and the job says so.  (An `interface
+  Null0` stanza is no interface of the tree either: see the entry on
+  the null interface.)  Guarded by
+  `tests/unit/migration/test_port_names.py` and
   `tests/unit/migration/test_run_plan_checked_names.py`, onto every
   public codec.
 
@@ -10387,11 +10412,6 @@ timestamp if your timezone matters for an audit.
   as the port it names: it is reported as a target the model does not
   list, the job can be `completed`, and that port can end up with two
   source ports on it.  Use the names `POST /inventory` prints.
-- **Two things in a correct IOS config are reported as if the model
-  were wrong.**  An `interface Null0` stanza is off-inventory, and a
-  VRRP `track <object number>` is read as a port name and can be
-  displaced.  (Mended after 0.8.1 for the VRRP track: the object is
-  read for the interface it tracks; see `[Unreleased]`, Fixed.)
 - **A management port is paired only with a management port.**
   A source management port with no management port in the target
   model is always left for the operator to decide.

@@ -2656,7 +2656,11 @@ _STANDS: dict[str, dict[str, int]] = {
     # Read as `ethernet1/11` and `ethernet1/12` the two are ports the
     # classifier reads, and are renamed (`FastEthernet1/11`) between
     # the two codecs as every `Ethernet<slot>/<port>` already is.
-    "cisco_iosxe_cli": {"cisco_iosxe": 18},
+    # 17, from 18: `Null0`, of the committed input with an empty
+    # `interface Null0` stanza, was `<name>Null0</name>` in the
+    # NETCONF output.  The null interface is no interface of the tree
+    # now, and the device has it whatever its config says.
+    "cisco_iosxe_cli": {"cisco_iosxe": 17},
 }
 
 
@@ -2716,7 +2720,7 @@ class TestEveryCommittedCapture:
         by_reason = [sum(row[i] for row in _MOVES.values()) for i in range(6)]
         assert by_reason == [44, 0, 36, 2, 26, 15]
         assert sum(by_reason) == 123
-        assert sum(sum(row.values()) for row in _STANDS.values()) == 94
+        assert sum(sum(row.values()) for row in _STANDS.values()) == 93
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))
     def test_what_moves_and_what_is_read_back(self, codec_name: str) -> None:

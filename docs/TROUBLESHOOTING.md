@@ -1372,8 +1372,8 @@ report is clean"](#my-job-is-partial-and-the-validation-report-is-clean).
   your declaration produces — compare them with the config.  A few
   causes leave the declaration right: the config
   spells a port another way than the device prints it
-  (`gigabitethernet1/0/1`, `Gi1/0/1`); it has an `interface Null0`
-  stanza; or it is a Catalyst or a FortiGate, whose configs list
+  (`gigabitethernet1/0/1`, `Gi1/0/1`); or it is a Catalyst or a
+  FortiGate, whose configs list
   interfaces their profile does not.  Map or drop such a name by
   hand in `port_rename_map`.
 
