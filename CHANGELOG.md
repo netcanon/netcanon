@@ -518,6 +518,24 @@ timestamp if your timezone matters for an audit.
   `tests/unit/migration/codecs/mikrotik_routeros/test_a_v3_trap_community.py`,
   which types each form by hand with what it states.
 
+- **A VyOS SNMPv3 group and view are said.**  VyOS gives an SNMPv3
+  user a `group`, and the group a `mode`, a `seclevel` and the `view`
+  its users read; a `view` is a list of OIDs (VyOS documentation,
+  "SNMP").  The tree holds a user's group by its name and has no form
+  for the group or the view, and up to 0.8.1 the parser gave no row
+  for either: a job from VyOS left them out of every output with
+  nothing said.  Onto VyOS itself the user is written with its group's
+  name and the output declares no group and no view, which VyOS's
+  commit check does not ask for (it asks that a user name a group, in
+  the 1.4 branch and the current one), so what such a user may read is
+  not established.  Now each node of `service snmp v3` no reader takes
+  is a row of its path (`service snmp v3 group`, `service snmp v3
+  view`), never its name or a value under it, bounded with the other
+  rows of nodes no reader takes.  Guarded by
+  `tests/unit/migration/codecs/vyos/test_a_v3_group_and_view_are_said.py`,
+  which types each form by hand, in the `set` form and in braces, with
+  the rows it gives.
+
 - **A FortiOS SNMPv3 user printed with its default protocols keeps
   them.**  FortiOS `show` leaves out a setting at its default, and the
   defaults of a `config system snmp user` entry are `auth-proto sha`

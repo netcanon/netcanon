@@ -112,6 +112,11 @@ translatable with caveats:
   side that user's protocol and key in the user's leaf; any other is
   the row `service snmp v3 trap-target`.  Up to 0.8.1 no trap target
   was written or read, and a `v3 trap-target` was not a row either.
+  A source's `v3 group` (its `mode`, `seclevel` and the `view` its
+  users read) and `v3 view` (its OIDs) have no form in the tree, which
+  holds a user's group by its name only: each is a row of its path,
+  `service snmp v3 group` or `service snmp v3 view`, never its name
+  (up to 0.8.1 both were left out with no row).
   A community answers a manager within any of its `network` entries
   ("Subnet of SNMP client(s) allowed to contact system", VyOS, SNMP)
   and its `client` entries, so they are read as the networks the

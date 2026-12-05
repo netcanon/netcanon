@@ -915,7 +915,9 @@ def unread_node_rows(
     The other lines are counted in one row with nothing of their text
     (:func:`no_node_row`), which is no sign that the text was a
     config.  Not reached: a node or a setting inside a node a reader
-    takes that the reader does not take.
+    takes that the reader does not take -- but for ``service snmp v3``,
+    whose nodes and settings no reader takes (a ``group``, a ``view``)
+    are given here as paths of four words.
     """
     return _unread_rows(
         (" ".join(path) for path in paths), (), "configuration nodes", no_node_row,

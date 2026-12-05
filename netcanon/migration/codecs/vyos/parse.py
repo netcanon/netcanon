@@ -236,6 +236,15 @@ _READ_PATHS = frozenset({
 #: is the word above it.  Anchored at both ends.
 _NODE_WORD_RE = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9_+-]{0,63}\Z")
 
+#: The nodes and settings of ``service snmp v3`` a reader of this parser
+#: takes.  Any other is a row of its path (``service snmp v3 group``,
+#: ``service snmp v3 view``): the tree holds a user's group by its name
+#: and has no form for the group -- its ``mode``, ``seclevel`` and the
+#: ``view`` it reads -- nor for a view and its OIDs (VyOS documentation,
+#: "SNMP", ``service snmp v3 group`` and ``view``).  Up to 0.8.1 they
+#: were left out with no row.
+_V3_READ = frozenset({"engineid", "user", "trap-target"})
+
 #: What a node at the top is to :func:`parse_intent`: a Tier-3 section
 #: (its row is :func:`.._tier3_detection.vyos_section_row`'s), one of
 #: :data:`_ROOTS` (each node under it that no reader takes is a row),
@@ -887,6 +896,22 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             return
         unread_paths[(root, word) if _NODE_WORD_RE.match(word) else (root,)] = None
 
+    def _note_v3(word: str) -> None:
+        """Note *word*, a node or a setting of ``service snmp v3``, as a
+        path no reader takes, unless one does (:data:`_V3_READ`)."""
+        if word in _V3_READ:
+            return
+        path = ("service", "snmp", "v3")
+        unread_paths[(*path, word) if _NODE_WORD_RE.match(word) else path] = None
+
+    def _in_v3(depth: int) -> bool:
+        """Whether the node open at *depth* of :data:`stack` is ``service
+        snmp v3``."""
+        return (
+            len(stack) == depth and stack[0][0] == "service"
+            and stack[1][0] == "snmp" and stack[2][0] == "v3"
+        )
+
     for number, raw_line in ticked(enumerate(raw.splitlines(), start=1)):
         line = raw_line.strip()
         if (
@@ -932,6 +957,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             if root_kind == _UNKNOWN:
                 in_no_node += 1
                 first_in_no_node = first_in_no_node or number
+            # A node of ``service snmp v3`` no reader takes (a group, a
+            # view) is a path.
+            if _in_v3(4):
+                _note_v3(node[0])
             # Materialise an interface stub on block-open so an empty
             # interface (no leaves) still round-trips.  ``bonding bondN``
             # is L3-capable AND declares a LAG.
@@ -1149,6 +1178,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             first_in_no_node = first_in_no_node or number
         elif len(stack) == 1 and root_kind == _KNOWN:
             _note(key)
+        elif _in_v3(3):
+            _note_v3(key)
 
         # A leaf of an SNMPv3 trap target (:mod:`.snmp_targets`).
         if _in_v3_target(stack):
