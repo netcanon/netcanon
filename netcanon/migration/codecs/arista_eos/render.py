@@ -74,6 +74,7 @@ from .._helpers import (
     switchport_trunk_native_value,
     v3_trap_host_words,
     v3_trap_user_not_written,
+    vni_vlan_not_stated,
     vtep_source_address_of,
     wants_no_untagged_vlan,
 )
@@ -1090,6 +1091,10 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             if v.udp_port and v.udp_port != 4789:
                 udp_port = v.udp_port
                 break
+        for v in tree.vxlan_vnis:
+            why = vni_vlan_not_stated(tree, v.vni, v.vlan_id)
+            if why:
+                out.append(f"! review: {why}")
         out.append("interface Vxlan1")
         if src_iface:
             out.append(f"   vxlan source-interface {src_iface}")

@@ -190,6 +190,19 @@ timestamp if your timezone matters for an audit.
   (`TestNoNetwork`), which reads each output back with the Junos
   parser.
 
+- **A VNI is written with a VLAN only where the source states one, and
+  said otherwise.**  VyOS binds a VNI to a bridge and states no VLAN
+  for it; its parser gives the VNI an id derived from the VNI (VNI
+  10010 is VLAN 1822), since the tree's field is required.  EOS,
+  NX-OS, AOS-CX and IOS-XE (CLI) wrote that id as the VNI's VLAN
+  (`vxlan vlan 1822 vni 10010`), a VLAN the operator never wrote, and
+  Junos wrote nothing for the VNI, in jobs that said `completed` with
+  no warning.  The four now write a comment line beside the mapping
+  that names the VNI and the id; Junos, which binds a VNI to a VLAN of
+  its output, leaves out under a comment line any VNI that no VLAN of
+  the output holds, from VyOS and from a source that binds a VNI to a
+  VLAN it does not declare.  Each line is a warning of the job, and
+  the job is `partial`.
 - **An OPNsense VLAN device carries the VLAN of its `<tag>`, whatever
   its name.**  OPNsense names a VLAN device apart from its tag, and its
   VLAN form takes `vlan0` and digits and dots for a name, so `vlan0.5`

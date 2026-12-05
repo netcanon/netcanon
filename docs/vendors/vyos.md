@@ -219,7 +219,12 @@ translatable with caveats:
   netdev with no on-device VLAN (the L2 binding lives on a separate
   `bridge`); the canonical `vlan_id` is synthesised from the VNI and
   the netdev name regenerated `vxlan<index>` on render (deterministic;
-  same-vendor round-trip stable, cross-vendor advisory).
+  same-vendor round-trip stable, cross-vendor advisory).  Onto EOS,
+  NX-OS, AOS-CX and IOS-XE (CLI) the VNI is written with that id under
+  a `review:` comment line that names the VNI and the id; Junos leaves
+  the VNI out under a `review:` line, since it binds a VNI to a VLAN.
+  The job is `partial`.  ⚠️ Up to 0.8.1 the id was written as the
+  VNI's VLAN, and Junos wrote nothing for the VNI, with nothing said.
 - **`/local-users/user/privilege-level`** — VyOS login users have no
   numeric privilege in the common case; the codec reads every login
   user as privilege 15 with no role.  The `encrypted-password` hash

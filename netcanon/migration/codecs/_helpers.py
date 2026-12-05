@@ -24,7 +24,8 @@ from bisect import bisect_left
 from collections.abc import Callable, Collection, Hashable, Iterable, Sequence
 from typing import TYPE_CHECKING, Any, Generic, NamedTuple, TypeVar
 
-from .._said import review_line
+from .._roles import same_platform
+from .._said import review, review_line
 from .._tier3_detection import left_out_rows
 from ..canonical.intent import is_discard_hop
 from ..canonical.transforms import is_every_vlan
@@ -3448,3 +3449,31 @@ def _one_spelling(address: str) -> str:
         return ipaddress.ip_address(address).compressed
     except ValueError:
         return address
+
+
+def vni_vlan_not_stated(tree: Any, vni: int, vlan_id: int) -> str:
+    """Why the VLAN a VNI of *tree* is written with is not the source's,
+    said as a review (:func:`netcanon.migration._said.review`), or "".
+
+    VyOS binds a VNI to a bridge and states no VLAN for it, and its
+    parser gives the VNI an id derived from the VNI, since the tree's
+    field is required.  Written onto another platform as the VNI's
+    VLAN, that id is one the operator never wrote: a renderer that
+    writes it calls this, and writes what it returns on a review line.
+
+    Args:
+        tree: The tree being rendered.
+        vni: The VNI.
+        vlan_id: The VLAN the tree gives it.
+
+    Returns:
+        The words of the review line, or "" where the source states the
+        VNI's VLAN.
+    """
+    if not same_platform(getattr(tree, "source_vendor", ""), "vyos"):
+        return ""
+    return review(
+        f"VNI {vni}: the source states no VLAN for it (VyOS binds a VNI to "
+        f"a bridge); it is written with VLAN {vlan_id}, an id derived from "
+        "the VNI, which the source does not have"
+    )

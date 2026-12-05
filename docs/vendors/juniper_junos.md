@@ -870,6 +870,12 @@ EVPN-Type-5 and MPLS L3VPN snapshots).
   `# set switch-options vtep-source-interface -- review:` line that
   says why, and the job is `partial`.  ⚠️ Up to 0.8.1 no line was
   written for such a VTEP and nothing was said.
+- **A VNI is bound to a VLAN of the output** (`set vlans <name> vxlan
+  vni`).  A VNI that no VLAN of the output holds -- a VyOS VNI, which
+  is bound to a bridge and has no VLAN, or a VNI another source binds
+  to a VLAN it does not declare -- is a `# review:` line that says it
+  is not written, and the job is `partial`.  ⚠️ Up to 0.8.1 such a VNI
+  was left out with nothing said.
 - **A device's `mtu` is a media MTU.**  It counts the 14-byte
   Ethernet header, and 4 bytes more for each 802.1Q tag its tagging
   statement names (Juniper's overhead table: 14, and 18 for 802.1Q):

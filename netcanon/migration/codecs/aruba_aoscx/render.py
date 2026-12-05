@@ -86,6 +86,7 @@ from .._helpers import (
     same_vendor_version,
     trunk_list_says,
     two_tags_left_out,
+    vni_vlan_not_stated,
     vtep_source_address_of,
     wants_no_untagged_vlan,
 )
@@ -387,7 +388,12 @@ def _render_vxlan(tree: CanonicalIntent) -> list[str]:
     if not tree.vxlan_vnis:
         return []
     source_ip = vtep_source_address_of(tree.vxlan_vnis)
-    block = ["interface vxlan 1"]
+    block = [
+        f"! review: {why}"
+        for v in sorted(tree.vxlan_vnis, key=lambda x: x.vlan_id)
+        if (why := vni_vlan_not_stated(tree, v.vni, v.vlan_id))
+    ]
+    block.append("interface vxlan 1")
     if source_ip and _is_ipv4(source_ip):
         block.append(f"    source ip {source_ip}")
     else:

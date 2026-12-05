@@ -67,6 +67,7 @@ from .._helpers import (
     two_tags_left_out,
     v3_trap_host_words,
     v3_trap_user_not_written,
+    vni_vlan_not_stated,
     vtep_source_address_of,
     wants_no_untagged_vlan,
 )
@@ -255,6 +256,7 @@ def render_intent(tree: CanonicalIntent) -> str:
     # vn-segment binding survives cross-vendor sources.
     vni_by_vlan = {x.vlan_id: x.vni for x in tree.vxlan_vnis}
     all_vlan_ids = sorted({v.id for v in tree.vlans} | set(vni_by_vlan))
+    lines.extend(_derived_vni_vlans(tree))
     if all_vlan_ids:
         lines.append(f"vlan {_coalesce_vlan_ids(all_vlan_ids)}")
         names = {v.id: v.name for v in tree.vlans if v.name}
@@ -401,6 +403,17 @@ def _render_static_route(route) -> str:
     if route.metric:
         out += f" {route.metric}"
     return out
+
+
+def _derived_vni_vlans(tree: CanonicalIntent) -> list[str]:
+    """A review line for each VNI whose VLAN the source does not state
+    (:func:`~netcanon.migration.codecs._helpers.vni_vlan_not_stated`),
+    which the VLAN stanzas below declare all the same."""
+    return [
+        f"! review: {why}"
+        for x in tree.vxlan_vnis
+        if (why := vni_vlan_not_stated(tree, x.vni, x.vlan_id))
+    ]
 
 
 def _render_local_user(user, source_vendor: str = "") -> str:

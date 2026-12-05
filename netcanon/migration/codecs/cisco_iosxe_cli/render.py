@@ -105,6 +105,7 @@ from .._helpers import (
     trunk_list_says,
     v3_trap_host_words,
     v3_trap_user_not_written,
+    vni_vlan_not_stated,
     vtep_source_address_of,
     wants_no_untagged_vlan,
 )
@@ -921,6 +922,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     ordered_vx = sorted(tree.vxlan_vnis, key=lambda x: x.vni)
     if ordered_vx or l3vnis:
         for vx in ordered_vx:
+            why = vni_vlan_not_stated(tree, vx.vni, vx.vlan_id)
+            if why:
+                out.append(f"! review: {why}")
             out.append(f"vlan configuration {vx.vlan_id}")
             out.append(f" member evpn-instance 1 vni {vx.vni}")
         if ordered_vx:
