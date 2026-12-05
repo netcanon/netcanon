@@ -105,6 +105,9 @@ _DOUBTS = (
     "needs a media MTU on",
     # An IOS-XE DHCP pool in a VRF.
     "check that this release takes the vrf form",
+    # An OPNsense zone whose maximum lease is its lease, which the
+    # zone's page refuses when the zone is saved again.
+    "OPNsense's DHCP page will not save a maximum lease time",
 )
 
 #: The words of a review line a target says through another channel --

@@ -23,6 +23,12 @@ serve (its interface has no IPv4 address in the output, as an OPNsense
 zone on a DHCP client has none) it is written as it stands.  Each is a
 ``review:`` comment of the output and a warning of the job
 (``OPNsenseCodec.render_warnings``), read from the same function.
+
+A pool's lease over a day is written as the zone's ``<maxleasetime>``
+as well as its ``<defaultleasetime>`` (:data:`OPNSENSE_LONGEST_LEASE`),
+with a ``review:`` comment that says what to do when the zone is next
+saved on OPNsense's DHCP page; the output hands out the lease, so the
+comment asks for no change and is no warning.
 """
 
 from __future__ import annotations
@@ -37,6 +43,27 @@ from .._dhcp_pools import Handed, OwnAddresses, as_int, as_text, what_it_hands_o
 
 #: What OPNsense does with a zone written with no range.
 _NO_RANGE = "and OPNsense takes no DHCP zone without its range"
+
+#: The lease OPNsense's ``dhcpd.conf`` gives a zone that states none of
+#: its own, and the longest it gives any: ``dhcpd_dhcp4_configure``
+#: (``dhcpd.inc``) writes ``default-lease-time 7200;`` and
+#: ``max-lease-time 86400;`` at the top of the file, and a zone's own
+#: ``default-lease-time`` / ``max-lease-time`` only from a
+#: ``<defaultleasetime>`` / ``<maxleasetime>`` that is not empty (PHP's
+#: ``empty``, which a ``0`` is as well).  ISC dhcpd gives no lease
+#: longer than the ``max-lease-time`` in force (its ``dhcpd.conf``
+#: manual), so a zone's lease over a day is cut to a day unless the
+#: zone states a maximum of its own.
+OPNSENSE_DEFAULT_LEASE = 7200
+OPNSENSE_LONGEST_LEASE = 86400
+
+#: What OPNsense's DHCP page says of a zone's maximum that is not
+#: higher than its default lease (``services_dhcp.php``).
+_NOT_HIGHER = (
+    "OPNsense's DHCP page will not save a maximum lease time that is not "
+    "higher than the default lease time, so raise it there before the page "
+    "is next saved"
+)
 
 
 def _comment(text: str) -> ET.Element:
@@ -139,4 +166,16 @@ def render_pools(
             ET.SubElement(zone_el, "domain").text = pool.domain_name
         if pool.lease_time:
             ET.SubElement(zone_el, "defaultleasetime").text = str(pool.lease_time)
+            if pool.lease_time > OPNSENSE_LONGEST_LEASE:
+                # OPNsense's own maximum of a day would cut the lease
+                # to a day: the zone's maximum is its lease.  What the
+                # comment says is for the next save of the zone's page,
+                # not a loss of the output: no warning.
+                zone_el.append(_comment(
+                    f"review: the lease of this pool ({pool.lease_time} "
+                    f"seconds) is longer than OPNsense's own maximum of a "
+                    f"day, so the zone's maximum lease time is written as "
+                    f"its lease; {_NOT_HIGHER}",
+                ))
+                ET.SubElement(zone_el, "maxleasetime").text = str(pool.lease_time)
     return warnings

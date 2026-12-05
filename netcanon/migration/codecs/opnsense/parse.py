@@ -157,6 +157,7 @@ from ...canonical.intent import (
 from ...limits import ticked
 from .._helpers import Uniques
 from ..base import ParseError
+from .dhcp_pools import OPNSENSE_DEFAULT_LEASE, OPNSENSE_LONGEST_LEASE
 from .port_names import classify_port_name
 from .time_servers import read_time_servers
 
@@ -630,7 +631,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                 )
                 continue
             intent.dhcp_servers.append(pool)
-            read.append((("dhcpd", _shown_tag(zone_el)), zone_el, _DHCP_ZONE_TAKES))
+            read.append((
+                ("dhcpd", _shown_tag(zone_el)), zone_el,
+                _zone_takes(zone_el, pool.lease_time),
+            ))
 
     # ----- <laggs> block (Tier 2 LAGs) -----
     laggs_el = root.find("laggs")
@@ -896,7 +900,41 @@ _VLAN_TAKES: frozenset[str] = frozenset({"if", "tag", "vlanif", "descr", "proto"
 #: ``<enable>`` is read where the zones are walked.
 _DHCP_ZONE_TAKES: frozenset[str] = frozenset({
     "enable", "range", "gateway", "dnsserver", "domain", "defaultleasetime",
+    "maxleasetime",
 })
+
+
+def _seconds(zone_el: ET.Element, tag: str) -> int | None:
+    """A zone's lease time of *tag*, or ``None`` where OPNsense writes
+    none of it into ``dhcpd.conf``: no element, an empty one, a ``0``
+    (empty to PHP), or text that is not a number of seconds."""
+    element = zone_el.find(tag)
+    text = (element.text or "").strip() if element is not None else ""
+    if not (text.isascii() and text.isdigit()) or len(text) > 10:
+        return None
+    return int(text) or None
+
+
+def lease_it_hands_out(zone_el: ET.Element) -> int:
+    """The lease a zone's server gives a client that asks for none:
+    the zone's default lease, or OPNsense's own (two hours), no longer
+    than the zone's maximum or OPNsense's own (a day).  Read as the
+    zone's ``<defaultleasetime>`` alone, a zone that states none was a
+    lease of a day on every target, and one of a week a week."""
+    default = _seconds(zone_el, "defaultleasetime") or OPNSENSE_DEFAULT_LEASE
+    longest = _seconds(zone_el, "maxleasetime") or OPNSENSE_LONGEST_LEASE
+    return min(default, longest)
+
+
+def _zone_takes(zone_el: ET.Element, lease: int) -> frozenset[str]:
+    """What of a zone its pool says: its ``<maxleasetime>`` as well,
+    unless that is longer than the pool's lease.  Then it is the
+    longest lease a client may ask for, which the tree holds nothing
+    for, and the element's row says so."""
+    longest = _seconds(zone_el, "maxleasetime")
+    if longest is not None and longest > lease:
+        return _DHCP_ZONE_TAKES - {"maxleasetime"}
+    return _DHCP_ZONE_TAKES
 
 #: A ``<laggs><lagg>``.
 _LAGG_TAKES: frozenset[str] = frozenset({"laggif", "members", "proto"})
@@ -1905,7 +1943,6 @@ def _parse_opnsense_dhcp_zone(
 
     gateway_el = zone_el.find("gateway")
     domain_el = zone_el.find("domain")
-    lease_el = zone_el.find("defaultleasetime")
 
     gateway = (gateway_el.text or "").strip() if gateway_el is not None else ""
     # One server an element, as OPNsense writes them, or several to one
@@ -1915,12 +1952,7 @@ def _parse_opnsense_dhcp_zone(
         if dns_el.text:
             dns_servers.extend(s.strip() for s in dns_el.text.split(",") if s.strip())
     domain = (domain_el.text or "").strip() if domain_el is not None else ""
-    lease = 86400
-    if lease_el is not None and lease_el.text:
-        try:
-            lease = int(lease_el.text.strip())
-        except ValueError:
-            pass
+    lease = lease_it_hands_out(zone_el)
 
     # If nothing useful was captured, skip (empty zone blocks exist
     # in upstream config.xml.sample as reserved-zone scaffolding).

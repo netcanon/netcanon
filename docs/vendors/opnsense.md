@@ -508,6 +508,27 @@ Provenance in
   output bound its DHCP server to `interface lan`, FortiOS wrote
   `set interface "lan"`, and an OPNsense output had `<dhcpd><lan>`
   beside an `<interfaces>` with no `<lan>` in it.
+- **A pool's lease is the one its zone hands out.**  OPNsense
+  writes `default-lease-time 7200;` and `max-lease-time 86400;` at
+  the top of its `dhcpd.conf`, and a zone's own lines only from a
+  `<defaultleasetime>` or `<maxleasetime>` that is not empty
+  (`dhcpd.inc`, 24.7); ISC dhcpd gives no lease longer than the
+  maximum in force (its `dhcpd.conf` manual).  As a source, a zone's
+  lease is its default, or two hours where it states none, no longer
+  than its maximum, or a day; a `<maxleasetime>` longer than that is
+  the longest lease a client may ask for, which no other platform's
+  pool here carries, and the migrate banner lists it.  Onto
+  OPNsense, a lease over a day is written as the zone's
+  `<maxleasetime>` as well as its `<defaultleasetime>`, so that
+  OPNsense's own maximum does not cut it to a day, with a `review:`
+  comment (which asks for no change: the output hands out the lease,
+  and the job is not held for it): OPNsense's DHCP page will not
+  save a maximum that is not higher than the default ("higher than
+  the default lease time", `services_dhcp.php`), so raise it there
+  before the page is next saved.  ⚠️ Up to 0.8.1 a zone that states
+  no default lease was read as a lease of a day, and a lease over a
+  day was written as `<defaultleasetime>` alone, which OPNsense
+  hands out as a day.
 - **A pool with no range, onto OPNsense.**  OPNsense's ISC DHCP
   plugin (`opnsense/plugins`,
   `net/isc-dhcp/src/etc/inc/plugins.inc.d/dhcpd.inc`) serves an

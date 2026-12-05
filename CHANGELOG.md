@@ -148,6 +148,21 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An OPNsense zone hands out the lease of its pool, both ways.**
+  OPNsense writes `default-lease-time 7200;` and `max-lease-time
+  86400;` at the top of its `dhcpd.conf`, and a zone's own lines only
+  from a `<defaultleasetime>` or `<maxleasetime>` that is not empty;
+  ISC dhcpd gives no lease longer than the maximum in force.  The
+  renderer wrote a pool's lease as `<defaultleasetime>` alone, so a
+  lease over a day (FortiOS's default of a week, an IOS-XE `lease 7`)
+  was a day on OPNsense, in a job that said nothing; such a lease is now written as the zone's
+  `<maxleasetime>` too, with a `review:` comment, since OPNsense's
+  DHCP page will not save a maximum that is not higher than the
+  default.  And the parser read a zone that states no
+  default lease as a day, where OPNsense gives two hours (two docs
+  configs and one other committed input); it now reads the lease the
+  zone hands out, its default no longer than its maximum, and lists a
+  maximum longer than that.
 - **A port RouterOS output does not find by its hardware is said
   with no devices declared.**  RouterOS finds a port by the name its
   device gives it (`set [ find default-name=ether1 ] name=WAN`).  An
@@ -10415,7 +10430,11 @@ timestamp if your timezone matters for an audit.
   reached it so before, and a FortiOS `lease-time 0` reaches it
   so now (see "Fixed"), where it was written as no lease and the
   target's default applied.  RouterOS writes its server with no
-  `lease-time=`, under a `review:` line.
+  `lease-time=`, under a `review:` line.  (After 0.8.1 the OPNsense
+  zone's `<maxleasetime>` is written as the lease as well, without
+  which OPNsense's own maximum cut it to a day: see `[Unreleased]`,
+  Fixed.  Whether OPNsense takes the number is still not
+  established.)
 - **What a RouterOS DHCP server has beyond its pool is not
   translated.**  Static leases, `/ip dhcp-server option` and option
   sets, and the keys of a server or a network entry the tree has no

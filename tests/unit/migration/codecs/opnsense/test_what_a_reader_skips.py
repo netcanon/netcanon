@@ -59,6 +59,7 @@ TAKES: dict[str, frozenset[str]] = {
     "_VLAN_TAKES": frozenset({"if", "tag", "vlanif", "descr", "proto", "pcp"}),
     "_DHCP_ZONE_TAKES": frozenset({
         "enable", "range", "gateway", "dnsserver", "domain", "defaultleasetime",
+        "maxleasetime",
     }),
     "_LAGG_TAKES": frozenset({"laggif", "members", "proto"}),
     "_SNMPD_TAKES": frozenset({"rocommunity", "syslocation", "syscontact", "traphost"}),
@@ -154,7 +155,7 @@ HAND = "\n".join((
     "    <lan><enable/><range><from>192.0.2.100</from><to>192.0.2.200</to></range>"
     "<gateway>192.0.2.1</gateway><dnsserver>192.0.2.53</dnsserver>"
     "<dnsserver>198.51.100.53</dnsserver><domain>example.test</domain>"
-    "<defaultleasetime>3600</defaultleasetime>"
+    "<defaultleasetime>604800</defaultleasetime><maxleasetime>604800</maxleasetime>"
     "<staticmap><mac>00:00:5e:00:53:01</mac><ipaddr>192.0.2.150</ipaddr></staticmap></lan>",
     "    <opt1><range><from>198.51.100.100</from><to>198.51.100.200</to></range>"
     "<staticmap><ipaddr>198.51.100.150</ipaddr></staticmap></opt1>",
