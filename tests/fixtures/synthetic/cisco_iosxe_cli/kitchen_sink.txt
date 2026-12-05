@@ -206,6 +206,7 @@ snmp-server location "Lab-A Rack 12 Unit 4"
 snmp-server contact "noc@kitchensink.example.com"
 snmp-server host 198.51.100.250 fakeTrapCommunity
 snmp-server host 198.51.100.251 fakeTrapCommunity
+snmp-server view OPS-MIBVIEW iso included
 snmp-server group MONITOR-GRP v3 priv read OPS-MIBVIEW
 snmp-server user monitor1 MONITOR-GRP v3 auth sha fakeAuthHashSha01 priv aes 128 fakePrivHashAes01
 snmp-server user monitor2 MONITOR-GRP v3 auth sha256 fakeAuthHashSha256 priv aes 256 fakePrivHashAes256

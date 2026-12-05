@@ -345,10 +345,15 @@ per_field_expectation:
   snmp.trap_hosts:
     disposition: lossy
     reason: >
-      Drifted on 2 of 3 committed cells that populate it, preserved on
-      1: on the cells that drift the host is sent SNMPv3 notifications
-      as a user, and cisco_iosxe writes no SNMPv3 user, so it is an XML
-      comment.  Written as an `ip-community` entry of the native
+      Preserved on the one committed cell that populates it, whose host
+      is sent a community.  The loss is of a host sent SNMPv3
+      notifications as a user: cisco_iosxe writes no SNMPv3 user, so
+      such a host is an XML comment
+      (`tests/unit/migration/test_a_v3_trap_host_names_its_user.py`).
+      No committed cell shows it: the OS10 inputs whose hosts were sent
+      as a user send them as one whose group restricts it to a MIB view,
+      which the parser leaves out with every host sent as it (dell_os10
+      vendor page).  Written as an `ip-community` entry of the native
       `host-config` (address, community, `version` 2c; the port is the
       model's default, 162).  A host sent SNMPv3 notifications, one with
       no community, one whose community is none of the device's

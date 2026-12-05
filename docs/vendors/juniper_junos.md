@@ -88,7 +88,11 @@ output is the EX / QFX form: a bundle's members are written under
 
 - SNMP v1/v2c/v3 USM — `set snmp v3 usm local-engine user`
   authentication-key + privacy-key forms; VACM mappings via
-  `security-to-group`.  Every `snmp community` is read,
+  `security-to-group`.  A user whose group reads a view (`vacm
+  access ... read-view`) is still read and written with no view: the
+  tree holds a user's group by its name only, and this parser does
+  not read the view (a known limitation; the IOS-XE, EOS and OS10
+  parsers leave such a user out).  Every `snmp community` is read,
   `authorization read-write` as read-write, and `read-only` or no
   statement as read-only; one with any other statement (a
   `client-list-name`, a `view`, a `routing-instance`) is left out,

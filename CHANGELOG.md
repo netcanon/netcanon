@@ -119,6 +119,31 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An SNMPv3 user whose group restricts it is left out, and said.**
+  The tree holds an SNMPv3 user's group by its name and nothing of the
+  group.  On IOS-XE, EOS and OS10 a group states the views its users
+  may read, write and be sent (`snmp-server group <g> v3 <level> read
+  <view>`, `snmp-server view <view> <subtree> included`), and an ACL or
+  a context it is bound to, and each target was handed the user alone:
+  a user whose group read one subtree was written onto FortiOS,
+  RouterOS and AOS-CX able to read every object, and onto most of the
+  others in a group the output does not declare, in jobs that said
+  `completed`.  A user whose own line names an ACL was the same from
+  OS10, which dropped the ACL; from IOS-XE such a line was not read,
+  and the user was lost with nothing said.  As a community restricted
+  to a view is, such a user is now left out at the parse -- a view of
+  its group that is not every object (a view defined only by `iso`,
+  `1` or `.1`, included), a view the config does not define, an ACL,
+  a context, or an ACL on the user's own line -- with every trap host
+  sent notifications as it, and a row counts them and names neither.
+  A user whose group names no view, or whose group the config does not
+  state, is kept.  The committed OS10 inputs that have a v3 user give
+  its group the internet subtree (`1.3.6.1`), which leaves out the
+  IEEE MIBs (LLDP-MIB is under `1.0.8802`): the user and the host sent
+  as it are left out.  Still open: Junos (`vacm access`) and VyOS
+  (`service snmp v3 group`) state a group's views in grammars of their
+  own, which their parsers do not read, and keep such a user.
+
 - **A Junos member link is written with no logical unit.**  A port
   that has `ether-options 802.3ad ae<N>` is a member link, and the
   bundle's unit carries its traffic; operators report that Junos

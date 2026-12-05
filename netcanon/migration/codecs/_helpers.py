@@ -21,7 +21,7 @@ from __future__ import annotations
 import ipaddress
 import re
 from bisect import bisect_left
-from collections.abc import Callable, Hashable, Iterable, Sequence
+from collections.abc import Callable, Collection, Hashable, Iterable, Sequence
 from typing import TYPE_CHECKING, Any, Generic, NamedTuple, TypeVar
 
 from .._said import review_line
@@ -36,6 +36,7 @@ if TYPE_CHECKING:
     from ..canonical.intent import (
         CanonicalIntent,
         CanonicalInterface,
+        CanonicalSNMP,
         CanonicalSNMPCommunity,
         CanonicalSNMPTrapHost,
     )
@@ -3120,6 +3121,167 @@ class Communities:
             + "; not translated"
             for why, count in by_reason.items()
         ]
+
+
+#: The words for the root of the MIB in a view's subtree (``iso``, and
+#: its number with or without a dot before it).  A view whose subtrees
+#: are each one of these, included, is every object; Junos writes such a
+#: view ``oid .1 include`` (:mod:`.juniper_junos.snmp_notify`).
+EVERY_OBJECT = frozenset({"iso", "1", ".1"})
+
+
+class V3Groups:
+    """The SNMPv3 groups and MIB views a config states, in the grammar
+    IOS-XE, EOS and OS10 share, so that an SNMPv3 user whose group
+    restricts what it may read, write or be sent is left out
+    (:meth:`keep`).
+
+    ``snmp-server group <g> v3 <level> [read <v>] [write <v>] [notify
+    <v>] ...`` (OS10 writes ``3`` for ``v3``) gives the users of
+    ``<g>`` the views it names, and ``snmp-server view <v> <subtree>
+    included | excluded`` says what a view holds.  The tree holds a
+    user's group by its name and nothing of the group: written without
+    it, a user reads every object on a target that has no group (FortiOS,
+    RouterOS, AOS-CX), and on the others is in a group the output does
+    not declare.  So, as a community restricted to a view is
+    (:class:`Communities`), a user whose group restricts it is left out
+    and counted in a row, never shown -- and with it every trap host
+    sent notifications as the user: a host line is a line that composes
+    the user, and left behind it is a host the target is told to send
+    as a user it does not have.
+
+    A group restricts its users where one of its v3 lines names a view
+    that is not every object -- a view whose subtrees are not each the
+    root, included (:data:`EVERY_OBJECT`), one that excludes a subtree,
+    or one the config does not define -- or says anything else of the
+    group: an ACL (``access``), a context, a word this reader does not
+    know, which is never taken for nothing.  So does a user's own line
+    that names an ACL (``snmp-server user ... access <acl>`` on IOS-XE
+    and OS10), which the parser says by the user's name.  A group that
+    names no view gives its users the platform's default; the tree has
+    no form for that either, and such a user is kept, as is a user whose
+    group the config does not state.  A v1 or v2c line of a group is no
+    v3 line.
+
+    Each line is one dictionary lookup, and :meth:`keep` reads each user
+    once.
+    """
+
+    def __init__(self) -> None:
+        self._views: dict[str, list[tuple[str, bool]]] = {}
+        #: Views whose line this reader could not read.
+        self._unread_views: set[str] = set()
+        #: The views each group's v3 lines name.
+        self._named: dict[str, set[str]] = {}
+        #: The groups a v3 line of which says something else of.
+        self._other: set[str] = set()
+
+    def view(self, name: str, words: Sequence[str]) -> None:
+        """One ``snmp-server view`` line: *name* and the *words* after it
+        (the subtree, then ``included`` or ``excluded``)."""
+        if len(words) == 2 and words[1].lower() in ("included", "excluded"):
+            self._views.setdefault(name, []).append(
+                (words[0].lower(), words[1].lower() == "included"),
+            )
+        else:
+            self._unread_views.add(name)
+
+    def group(self, name: str, words: Sequence[str]) -> None:
+        """One v3 ``snmp-server group`` line: *name* and the *words*
+        after its level (``priv``, ``auth``, ``noauth``)."""
+        named = self._named.setdefault(name, set())
+        pairs = iter(words)
+        for word in pairs:
+            view = next(pairs, None)
+            if word.lower() not in ("read", "write", "notify") or view is None:
+                self._other.add(name)
+                return
+            named.add(view)
+
+    def _every_object(self, view: str) -> bool:
+        """Whether *view* holds every object: it is defined, read, and
+        each of its subtrees is the root, included."""
+        entries = self._views.get(view)
+        return (
+            bool(entries)
+            and view not in self._unread_views
+            and all(included and subtree in EVERY_OBJECT for subtree, included in entries)
+        )
+
+    def restricts(self, group: str) -> bool:
+        """Whether *group* restricts what its users may read, write or
+        be sent."""
+        return group in self._other or any(
+            not self._every_object(view) for view in self._named.get(group, ())
+        )
+
+    def keep(
+        self, snmp: CanonicalSNMP, head: str,
+        restricted_by_line: Collection[str] = frozenset(),
+    ) -> list[str]:
+        """Take out of *snmp*, in place, the users whose group restricts
+        them or whose own line does, and every trap host sent as one of
+        them; return a row that counts those, never names them.
+
+        Args:
+            snmp: The SNMP record the parser made.
+            head: Where the users are, as the row begins
+                (``snmp-server user``).
+            restricted_by_line: The names of the users whose own line
+                names an ACL.
+
+        Returns:
+            The row, or none where nothing was left out.
+        """
+        left = {
+            user.name for user in ticked(snmp.v3_users)
+            if self.restricts(user.group) or user.name in restricted_by_line
+        }
+        if not left:
+            return []
+        users = len(snmp.v3_users)
+        snmp.v3_users = [user for user in snmp.v3_users if user.name not in left]
+        hosts = len(snmp.trap_hosts)
+        snmp.trap_hosts = [
+            host for host in ticked(snmp.trap_hosts) if host.v3_user not in left
+        ]
+        return [
+            f"{head}: {users - len(snmp.v3_users)} SNMPv3 user(s) restricted "
+            f"to a MIB view, an ACL or a context, by their group or their "
+            f"own line, and {hosts - len(snmp.trap_hosts)} trap host(s) sent "
+            f"notifications as one: the tree has no form for either "
+            f"restriction, and written without it the user would read more "
+            f"objects, or be in a group the target does not declare; not "
+            f"translated"
+        ]
+
+
+#: ``snmp-server group <g> v3 <level> <words>`` (IOS-XE, EOS; OS10
+#: writes ``3``): the group, then the words after its level.  A v1 or
+#: v2c line is not matched.  Each reads one line (``[^\S\n]``, never
+#: ``\s``).
+_V3_GROUP_RE = re.compile(
+    r"^snmp-server[^\S\n]+group[^\S\n]+(\S+)[^\S\n]+v?3[^\S\n]+\S+([^\n]*)",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+#: ``snmp-server view <v> <subtree> included | excluded``: the view, and
+#: the rest of its line.
+_V3_VIEW_RE = re.compile(
+    r"^snmp-server[^\S\n]+view[^\S\n]+(\S+)([^\n]*)",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def v3_groups_of(raw: str) -> V3Groups:
+    """The SNMPv3 groups and MIB views *raw* states, in the grammar
+    IOS-XE, EOS and OS10 share (:class:`V3Groups`)."""
+    groups = V3Groups()
+    for m in ticked(_V3_VIEW_RE.finditer(raw)):
+        groups.view(m.group(1), m.group(2).split())
+    for m in ticked(_V3_GROUP_RE.finditer(raw)):
+        groups.group(m.group(1), m.group(2).split())
+    return groups
 
 
 def no_vtep_source(indent: str, line: str, address: str = "", comment: str = "!") -> str:

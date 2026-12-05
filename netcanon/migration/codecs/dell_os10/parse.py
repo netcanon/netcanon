@@ -181,6 +181,7 @@ from .._helpers import (
     one_interface_named,
     spaced_port_name,
     trunk_list_read,
+    v3_groups_of,
     without_stanzas_of_no_one_interface,
     without_unread_tags,
 )
@@ -462,7 +463,7 @@ _SNMP_V3_USER_RE = re.compile(
     r"(?:[^\S\n]+auth[^\S\n]+(md5|sha)[^\S\n]+(\S+))?"
     r"(?:[^\S\n]+priv[^\S\n]+(des|aes)[^\S\n]+(\S+))?"
     r"(?:[^\S\n]+(localized))?"
-    r"(?:[^\S\n]+access[^\S\n]+\S+)?[^\S\n]*$",
+    r"(?:[^\S\n]+access[^\S\n]+(\S+))?[^\S\n]*$",
     re.IGNORECASE | re.MULTILINE,
 )
 
@@ -1958,12 +1959,14 @@ def _parse_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:
     Every ``snmp-server community`` line is read, one record a string,
     with its access; a community whose line names an ACL, or that
     states no access (which OS10 requires), is left out and counted in
-    a row (:class:`.._helpers.Communities`).
+    a row (:class:`.._helpers.Communities`).  So is an SNMPv3 user whose
+    group restricts it to a view, or whose line names an ACL
+    (:class:`.._helpers.V3Groups`).
 
     Returns:
         The SNMP record, or ``None`` when the config carries no
         ``snmp-server`` line, so the tree does not gain an empty stub;
-        and the rows for the communities left out.
+        and the rows for the communities and users left out.
 
     ⚠️ The per-line ``localized`` keyword is recorded into ``auth_kind`` /
     ``priv_kind`` rather than inferred from the value.  One keyword governs
@@ -2007,8 +2010,12 @@ def _parse_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:
 
     from ..._usm_keys import LOCALISED, PLAINTEXT  # lazy: policy module
 
+    # A user whose line names an ACL is left out (below).
+    with_an_acl: set[str] = set()
     for m in v3_matches:
-        name, group, _model, auth_p, auth_pw, priv_p, priv_pw, marker = m.groups()
+        name, group, _model, auth_p, auth_pw, priv_p, priv_pw, marker, acl = m.groups()
+        if acl:
+            with_an_acl.add(name)
         kind = LOCALISED if marker else PLAINTEXT
         snmp.v3_users.append(CanonicalSNMPv3User(
             name=name,
@@ -2020,6 +2027,9 @@ def _parse_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:
             priv_passphrase=priv_pw or "",
             priv_kind=kind,
         ))
+    rows += v3_groups_of(raw).keep(snmp, "snmp-server user", with_an_acl)
+    if not (read or location_m or contact_m or snmp.trap_hosts or snmp.v3_users):
+        return None, rows
     return snmp, rows
 
 

@@ -114,6 +114,20 @@ translatable with caveats:
   is absent, or refused with its keys (a localised key from another
   device always is), is a `review:` line, and the job is
   `partial`.
+  A v3 user whose group reads, writes or is sent a view that is not
+  every object (a view defined only by `iso` or `1`, included) or a
+  view the config does not define, or whose own line names an ACL
+  (`access <acl>`, which up to 0.8.1 was dropped), is left out with
+  every host sent notifications as it, and a row counts them and names
+  neither: the tree holds a user's group by its name only, and written
+  without its restriction the user would read more objects, or be in a
+  group the output does not declare.  Up to 0.8.1 such a user was
+  written onto every target that writes one, in jobs that said
+  `completed`.  A user whose group names no view, or whose group the
+  config does not state, is kept.
+  The committed inputs that have a v3 user give its group the
+  internet subtree (`1.3.6.1`), which leaves out the IEEE MIBs, and
+  the user and the host sent as it are left out.
 - Local users — name, role, `priv-lvl`, hashed password
 - **VRRP** — group ID, priority, preempt, virtual addresses
 

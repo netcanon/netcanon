@@ -128,7 +128,10 @@ translatable with caveats:
   users read) and `v3 view` (its OIDs) have no form in the tree, which
   holds a user's group by its name only: each is a row of its path,
   `service snmp v3 group` or `service snmp v3 view`, never its name
-  (up to 0.8.1 both were left out with no row).
+  (up to 0.8.1 both were left out with no row).  A user of a group
+  whose view is not every object is still read and written with no
+  view (a known limitation; the IOS-XE, EOS and OS10 parsers leave
+  such a user out).
   A community answers a manager within any of its `network` entries
   ("Subnet of SNMP client(s) allowed to contact system", VyOS, SNMP)
   and its `client` entries, so they are read as the networks the

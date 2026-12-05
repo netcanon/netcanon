@@ -1380,8 +1380,11 @@ BEFORE: dict[str, str] = {
     # And again, by its two DHCP pools and nothing else: each is read as
     # the server hands it out, with a range and the interface whose
     # subnet is its network (test_a_pool_as_the_server_hands_it_out.py):
-    # was "70caca86d542".
-    "synthetic/cisco_iosxe_cli/kitchen_sink.txt": "019999069776",
+    # was "70caca86d542".  And again, by a row and nothing else: the
+    # view its SNMPv3 group reads is stated (every object), a line
+    # listed among the sections not translated
+    # (test_a_v3_user_in_a_restricted_group.py): was "019999069776".
+    "synthetic/cisco_iosxe_cli/kitchen_sink.txt": "232cd5fc815d",
     "iosxe/show_run_simple.txt": "b7afff98990f",
     "real/cisco_nxos/akarneliuk_evpn_vxlan_mcast_leaf_c1l1_nxos939.txt": "46008b538eab",
     "real/cisco_nxos/batfish_nxos_bgp_redist_d1.txt": "b738b9483d97",
@@ -1411,15 +1414,20 @@ BEFORE: dict[str, str] = {
     # (codecs/dell_os10/test_interface_range.py): was "311f99b61d3e".  And
     # again, by its one SNMPv3 trap host and nothing else: the host line
     # is read as a host with its user and level, and its row is gone
-    # (test_a_v3_trap_host_names_its_user.py): was "cb639b645ffe".
-    "real/dell_os10/azlocal_tor1.txt": "de70f2c5198c",
+    # (test_a_v3_trap_host_names_its_user.py): was "cb639b645ffe".  And
+    # again, by its SNMPv3 user, the trap host sent as it and a row, and
+    # nothing else: the user's group reads one subtree, and both are left
+    # out (test_a_v3_user_in_a_restricted_group.py): was "de70f2c5198c".
+    "real/dell_os10/azlocal_tor1.txt": "4a936730f454",
     # Moved on purpose, by its `interface range` rows and nothing else: each
     # such stanza is listed among the sections not translated
     # (test_a_header_names_one_interface.py): was "88bb0da08716".  And
     # again, by the range's ports and nothing else (the same): was
     # "eb3424ade9ae".  And again, by its one SNMPv3 trap host and nothing
     # else (test_a_v3_trap_host_names_its_user.py): was "5486d64e0e69".
-    "real/dell_os10/azlocal_tor2.txt": "8bf245be6356",
+    # And again, by its SNMPv3 user, the trap host sent as it and a row
+    # (the same): was "8bf245be6356".
+    "real/dell_os10/azlocal_tor2.txt": "16276527c70e",
     "real/dell_os10/azsupport_TOR1_Sample.cfg": "4751d5837437",
     "real/dell_os10/azsupport_TOR2_Sample.cfg": "c67c68101040",
     "real/dell_os10/canu_sw-leaf-bmc-001.cfg": "f56a5b1e7f3a",

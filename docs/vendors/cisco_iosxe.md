@@ -131,6 +131,18 @@ translatable with caveats:
   a host whose user is absent, or refused with its keys, is a
   `review:` line, and the job is `partial`.  A `version 3` line
   with no level is not read (a row).
+  A v3 user whose group reads, writes or is sent a view that is not
+  every object (a view defined only by `iso` or `1`, included) or a
+  view the config does not define, or is bound to an ACL or a context,
+  or whose own line names an ACL (`access <acl>`: up to 0.8.1 such a
+  line was not read, and the user was lost with nothing said), is left
+  out with every host sent notifications as it, and a row counts them
+  and names neither: the tree holds a user's group by its name only,
+  and written without its restriction the user would read more
+  objects, or be in a group the output does not declare.  Up to 0.8.1
+  such a user was written onto every target that writes one, in jobs
+  that said `completed`.  A user whose group names no view, or whose
+  group the config does not state, is kept.
   A v3 user's protocols are written as the `snmp-server user`
   syntax line names them: `auth` md5, sha (SHA-1) or, from
   17.10.1a, `sha-2 256|384|512`; `priv` des, 3des or `aes

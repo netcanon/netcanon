@@ -680,6 +680,18 @@ def test_expectation_yaml_coverage_not_reduced(mesh_and_recon, baseline):
 # and lowered them to what they observe: arista_eos__aruba_aoss (2 to 1),
 # arista_eos__cisco_iosxe_cli (2 to 1) and mikrotik_routeros__aruba_aoss
 # (2 to 1).
+#
+# Raised for ``snmp.trap_hosts`` when an SNMPv3 user whose group restricts
+# it to a MIB view, an ACL or a context began to be left out at the
+# parse, with every trap host sent as it: dell_os10__cisco_iosxe (0 to
+# 1), dell_os10__cisco_iosxr (0 to 1) and dell_os10__opnsense (2 to 3).
+# The hosts of the committed OS10 inputs that these targets lost were all
+# sent as such a user, and are no longer in the source tree; the one cell
+# that still populates the field sends its host a community.  The
+# declared loss is real for a host sent as a user that is kept, which
+# each of the three writes as a comment
+# (``tests/unit/migration/test_a_v3_trap_host_names_its_user.py``), and
+# the YAML reasons say no committed cell shows it.
 # ---------------------------------------------------------------------------
 
 _UNEVIDENCED_BASELINE: dict[str, int] = {
@@ -713,8 +725,10 @@ _UNEVIDENCED_BASELINE: dict[str, int] = {
     "cisco_iosxe_cli__juniper_junos": 4,
     "cisco_iosxe_cli__mikrotik_routeros": 2,
     "cisco_iosxe_cli__opnsense": 5,
+    "dell_os10__cisco_iosxe": 1,
+    "dell_os10__cisco_iosxr": 1,
     "dell_os10__fortigate_cli": 1,
-    "dell_os10__opnsense": 2,
+    "dell_os10__opnsense": 3,
     "fortigate_cli__arista_eos": 1,
     "fortigate_cli__cisco_iosxe": 2,
     "fortigate_cli__cisco_iosxe_cli": 1,

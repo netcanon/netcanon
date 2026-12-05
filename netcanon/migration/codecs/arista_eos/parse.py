@@ -93,6 +93,7 @@ from .._helpers import (
     spaced_port_name,
     tags_every_native_vlan,
     tags_its_native_vlan,
+    v3_groups_of,
     vrf_named,
     vtep_source_by_its_interface,
     without_stanzas_of_no_one_interface,
@@ -1151,7 +1152,18 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             priv_kind=kind,
             engine_id=engine or "",
         ))
+    if snmp.v3_users:
         snmp_hit = True
+    # A user whose group restricts it to a view, an ACL or a context is
+    # left out, with every trap host sent as it, and counted in a row
+    # (:class:`.._helpers.V3Groups`).
+    user_rows = v3_groups_of(raw).keep(snmp, "snmp-server user")
+    if user_rows:
+        intent.dropped_tier3_sections.extend(user_rows)
+        snmp_hit = bool(
+            snmp.communities or snmp.location or snmp.contact
+            or snmp.trap_hosts or snmp.v3_users
+        )
     if snmp_hit:
         intent.snmp = snmp
 

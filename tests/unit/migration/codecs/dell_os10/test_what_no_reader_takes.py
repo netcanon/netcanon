@@ -143,6 +143,11 @@ MANY_UNKNOWN = (
 )
 _COUNTS_UNKNOWN = re.compile(r"begins? with no command this parser knows")
 
+#: A row of lines the parser READS and leaves out (a community or an
+#: SNMPv3 user something restricts): the command's words, a colon, and
+#: how many.  No row of what nothing reads; held to the lines instead.
+_READ_AND_LEFT_OUT = re.compile(r"^(snmp-server (?:community|user)): (\d+) ")
+
 CONFIG = (
     "hostname tor1\n"  # 1
     "!\n"
@@ -269,7 +274,12 @@ def _check_every_unread_line_is_said(text: str) -> None:
     rows = [
         row for row in tree.dropped_tier3_sections
         if row not in elsewhere and not row.startswith(("interface ", "("))
+        and not _READ_AND_LEFT_OUT.match(row)
     ]
+    for row in tree.dropped_tier3_sections:
+        if m := _READ_AND_LEFT_OUT.match(row):
+            lines = [line for line in text.splitlines() if line.startswith(m.group(1) + " ")]
+            assert 0 < int(m.group(2)) <= len(lines), row
     named = [row for row in rows if not _COUNTS_UNKNOWN.search(row)]
     unread = _unread_lines(text)
     uncounted = [(n, words) for n, words in unread if not any(_says(r, words) for r in named)]

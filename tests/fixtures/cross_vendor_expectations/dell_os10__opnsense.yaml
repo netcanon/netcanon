@@ -366,14 +366,18 @@ per_field_expectation:
   snmp.trap_hosts:
     disposition: lossy
     reason: >
-      The trap hosts of the OS10 inputs are sent SNMPv3 notifications as
-      a user (`traps version 3 priv <user>`), which the tree holds as
-      the host's `v3_user` and level.  OPNsense has no form this codec
-      writes for such a host: each is a `review:` comment (every
-      `<traphost>` is sent the element's one community) naming the host
-      and the user, and the job is `partial` (opnsense declares
-      `/snmp/trap-host/v3-user` unsupported).  A v1 / v2c host is
-      written as before.
+      A host sent SNMPv3 notifications as a user (`traps version 3
+      priv <user>`) is held as the host's `v3_user` and level.
+      OPNsense has no form this codec writes for such a host: each is a
+      `review:` comment (every `<traphost>` is sent the element's one
+      community) naming the host and the user, and the job is `partial`
+      (opnsense declares `/snmp/trap-host/v3-user` unsupported;
+      `tests/unit/migration/test_a_v3_trap_host_names_its_user.py`).  A
+      v1 / v2c host is written as before, and is what the one committed
+      cell that populates the field holds: the OS10 inputs whose hosts
+      were sent as a user send them as one whose group restricts it to
+      a MIB view, which the parser leaves out with every host sent as
+      it, so no committed cell shows the loss.
     references: [os10-opnsense-surface]
 
   snmp.v3_users:

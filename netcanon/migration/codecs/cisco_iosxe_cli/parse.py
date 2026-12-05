@@ -106,6 +106,7 @@ from .._helpers import (
     tags_every_native_vlan,
     tags_its_native_vlan,
     untags_its_native_vlan,
+    v3_groups_of,
     vrf_named,
     vtep_source_by_its_interface,
     without_keyword_stanzas,
@@ -2755,6 +2756,11 @@ def _snmp_host_of(line: str) -> CanonicalSNMPTrapHost | None:
 # loss, not a degraded one.  (An older comment here claimed the trailer "lands
 # in the passphrase bucket and round-trips back out on render"; it did not, and
 # the keyword is not a trailer.)
+#
+# ``access [ipv6 <acl>] [priv <acl>] <acl>`` after the keys restricts the
+# hosts the user is answered from.  Up to 0.8.1 such a line matched nothing
+# either, and the user was lost unsaid; it is read now, and the user is left
+# out with a row, as a user whose group restricts it is (``V3Groups``).
 _SNMP_V3_USER_RE = re.compile(
     r"^snmp-server[^\S\n]+user[^\S\n]+(\S+)[^\S\n]+(\S+)[^\S\n]+v3"
     r"(?:[^\S\n]+(encrypted))?"
@@ -2762,7 +2768,7 @@ _SNMP_V3_USER_RE = re.compile(
     r"(md5|sha-2[^\S\n]+(?:256|384|512)|sha|sha224|sha256|sha384|sha512)"
     r"[^\S\n]+(\S+))?"
     r"(?:[^\S\n]+priv[^\S\n]+(des|3des|aes)(?:[^\S\n]+(128|192|256))?[^\S\n]+(\S+))?"
-    r"[^\S\n]*$",
+    r"(?:[^\S\n]+(access)(?=[^\S\n]|$)[^\n]*|[^\S\n]*)$",
     re.IGNORECASE | re.MULTILINE,
 )
 
@@ -3004,12 +3010,14 @@ def _parse_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:
 
     Every ``snmp-server community`` line is read, one record a string;
     a community whose line names a view or an ACL is left out, and
-    counted in a row (:class:`.._helpers.Communities`).
+    counted in a row (:class:`.._helpers.Communities`).  So is an
+    SNMPv3 user whose group restricts it to a view, an ACL or a context,
+    or whose line names an ACL (:class:`.._helpers.V3Groups`).
 
     Returns:
         The SNMP record, or None when no snmp-server lines are present
         so the downstream canonical tree doesn't carry an empty stub;
-        and the rows for the communities left out.
+        and the rows for the communities and users left out.
     """
     communities = Communities(default=False)
     for m in ticked(_SNMP_COMMUNITY_RE.finditer(raw)):
@@ -3044,8 +3052,12 @@ def _parse_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:
     # it is sent notifications as.
     snmp.trap_hosts = hosts
     from ..._usm_keys import LOCALISED  # lazy: policy module
+    # A user whose line names an ACL is left out (below).
+    with_an_acl: set[str] = set()
     for m in v3_matches:
-        name, group, enc, auth_p, auth_pw, priv_p, priv_bits, priv_pw = m.groups()
+        name, group, enc, auth_p, auth_pw, priv_p, priv_bits, priv_pw, acl = m.groups()
+        if acl:
+            with_an_acl.add(name)
         # ``encrypted`` marks the value as the stored, already-derived key;
         # without it the slot holds the operator's passphrase and the codec
         # default applies.
@@ -3075,6 +3087,9 @@ def _parse_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:
             priv_passphrase=priv_pw or "",
             priv_kind=kind,
         ))
+    rows += v3_groups_of(raw).keep(snmp, "snmp-server user", with_an_acl)
+    if not (read or location_m or contact_m or snmp.trap_hosts or snmp.v3_users):
+        return None, rows
     return snmp, rows
 
 
