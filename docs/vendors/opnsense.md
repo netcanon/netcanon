@@ -211,11 +211,12 @@ XML element mapping:
   It tags the frames of that one parent, and OPNsense takes the same
   tag on another parent as another device, so the parser reads the
   parent: a bridge (one `<bridges>` names, or one named `bridge` and
-  digits), another VLAN device, a zone's key (`lan`, `opt3`: never a
-  device's name, and what Netcanon writes for the parent of a VLAN in
-  a config with no port), or a name that says it is a VLAN
-  interface, a loopback or a tunnel keeps the device a VLAN
-  interface and a VLAN of its tag; any other parent is a port, or a
+  digits), a zone's key (`lan`, `opt3`: never a device's name, and
+  what Netcanon writes for the parent of a VLAN in a config with no
+  port), or a name that says it is a VLAN interface, a loopback or a
+  tunnel keeps the device a VLAN interface and a VLAN of its tag;
+  another VLAN device makes it a sub-interface of two tags, or leaves
+  it out (below, "VLAN devices"); any other parent is a port, or a
   LAGG where `<laggs>` names it, whatever its name -- zones are not
   typed, and no classifier reads every driver's name (`igc0`).  The
   device is then typed as its parent, its tag its own, and makes no
@@ -262,10 +263,16 @@ XML element mapping:
   one, the second `<vlan>` holds a review comment that names the
   first -- merge the two, or move one to another port.  A Q-in-Q
   sub-interface (IOS-XE `second-dot1q`, EOS `inner`, Junos
-  `vlan-tags`) is neither a zone nor a device: it is left out under a
-  review comment in `<interfaces>`, which holds the job `partial`.
-  This codec writes no VLAN device on a VLAN device.  ⚠️ Up to 0.8.1
-  it was a device of its outer tag alone, which takes that VLAN's
+  `vlan-tags`) is a VLAN device of its inner tag on the device of its
+  port and outer tag ("stack a vlan on top of a vlan", [OPNsense
+  manual](https://docs.opnsense.org/manual/other-interfaces.html)),
+  and that device states `<proto>802.1q</proto>`: left blank,
+  OPNsense sends a device another rides on as 802.1ad
+  (`interfaces.inc`, `interfaces_vlan_configure`).  Where the output
+  has no device of that tag on the port, one is written,
+  `<port>_vlan<outer>`, under a comment that says so.  The parser
+  reads both back as two tags.  ⚠️ Up to 0.8.1 such a sub-interface
+  was a device of its outer tag alone, which takes that VLAN's
   single-tagged frames, and its inner tag was listed as a loss.
 - **Static routes are source-side only.**  The parser harvests
   `<staticroutes>` + `<gateways>` into `CanonicalStaticRoute` (since
@@ -548,7 +555,7 @@ Provenance in
   gives each device the record of the zone that assigns it (or a
   record of its own where none does), with its parent from `<if>`:
   on a port or a LAGG it is a sub-interface of it (above); on a
-  bridge, another VLAN device or a zone's key it is typed
+  bridge or a zone's key it is typed
   `ianaift:l3ipvlan`, and
   the VLAN is named after the device, its `<descr>` the VLAN's
   description.  The renderer writes each VLAN
@@ -557,18 +564,27 @@ Provenance in
   form would refuse (`Vlan.php`: `vlan0` and digits and dots, `qinq0`
   ... on a parent whose name holds `vlan`, or `<parent>_vlan<tag>`) is
   written with a `<!-- review: -->` comment beside it; an SVI from
-  another vendor is named `vlan0.<id>`.  Not translated, and said in
+  another vendor is named `vlan0.<id>`.  A device on a device of one
+  802.1Q tag on a port or a LAGG is QinQ: where the device it rides on
+  states `<proto>802.1q</proto>`, it is a sub-interface of that port
+  with two 802.1Q tags, the other device's outside and its own
+  inside, and reaches IOS-XE, IOS XR, EOS, Junos and RouterOS with
+  both.  ⚠️ Up to 0.8.1 it was a VLAN interface of its own tag and a
+  VLAN no port carried.  Not translated, and said in
   a row: a device that is not one 802.1Q tag (`802.1ad`, or a blank
   `<proto>` on a device another VLAN rides on, which OPNsense sends as
   802.1ad; a tag outside 1-4094), with what rides on it, its zone and
-  a DHCP pool on it; and a `<pcp>` other than 0, whose VLAN is kept.
+  a DHCP pool on it; a device on a device that is not one tag on a
+  port or a LAGG (a third tag, or a tag on a bridge's VLAN); and a
+  `<pcp>` other than 0, whose VLAN is kept.
   Known limitation: onto another vendor, a device `vlan0.<n>` on a
-  bridge, another VLAN device or a zone's key is the SVI of VLAN `n`
+  bridge or a zone's key is the SVI of VLAN `n`
   whatever its
   tag (CHANGELOG, known limitations); on a port it is a sub-interface
   named by its tag.
   Guarded by
-  `tests/unit/migration/codecs/opnsense/test_a_vlan_device_is_defined.py`.
+  `tests/unit/migration/codecs/opnsense/test_a_vlan_device_is_defined.py`
+  and `test_a_vlan_on_a_vlan_is_two_tags.py`.
 - **Backup-side**: requires `paramiko_shell` collector strategy
   in the device-definition YAML (`opnsense_shell_menu: true`).
 

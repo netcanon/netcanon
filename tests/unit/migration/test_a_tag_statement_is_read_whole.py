@@ -21,7 +21,9 @@ RouterOS states two tags as one VLAN interface on another, and its
 parser read the second as a VLAN interface of one tag: an SVI of the
 inner tag on every target, in jobs that said ``completed``.  FortiOS
 documents two tags with an 802.1ad outer tag, which the tree's tags
-are not, and was read the same way.
+are not, and was read the same way.  OPNsense states them as a VLAN
+device on another whose ``<proto>`` says ``802.1q`` (a blank one is
+802.1ad there), and its parser and renderer now read and write that.
 
 Each source is typed by hand in its own grammar, and each output is
 read with a reader of the test's own per target, not with the target's
@@ -32,6 +34,7 @@ check is handed the defect it is for.
 from __future__ import annotations
 
 import re
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
@@ -76,7 +79,12 @@ CAPTURE_UNITS = {
 #: Junos ``set`` lines.  RouterOS writes two VLAN interfaces, the inner
 #: one on the outer ("In RouterOS, Q-in-Q can be configured by adding
 #: one VLAN interface over another", MikroTik, "VLAN"): the line is an
-#: ``/interface vlan`` one, ``interface=`` the parent.
+#: ``/interface vlan`` one, ``interface=`` the parent.  OPNsense writes
+#: a ``<vlan>`` device whose ``<if>`` is another on a port ("you would
+#: stack a vlan on top of a vlan", OPNsense manual), the one it rides on
+#: stating ``<proto>802.1q</proto>``: blank, a device another rides on
+#: is sent as 802.1ad (``interfaces.inc``).  It is read as XML, by
+#: :func:`_opnsense_units`; the pattern is its ``<vlan>`` line.
 TWO_TAGS = {
     "cisco_iosxe_cli": re.compile(r"^ encapsulation dot1Q (\d+) second-dot1q (\d+)$"),
     "cisco_iosxr": re.compile(r"^ encapsulation dot1q (\d+) second-dot1q (\d+)$"),
@@ -88,6 +96,7 @@ TWO_TAGS = {
         r'^add (?:comment="(?:[^"\\]|\\.)*" )?interface=(\S+) name=(\S+) '
         r"vlan-id=(\d+)(?: |$)"
     ),
+    "opnsense": re.compile(r"^\s*<vlan(?: [^>]*)?>"),
 }
 
 _ADDRESS = re.compile(r"\baddress (\d{1,3}(?:\.\d{1,3}){3})\b")
@@ -100,10 +109,40 @@ _ROUTEROS_ADDRESS = re.compile(
 )
 
 
+def _opnsense_units(text: str) -> dict[tuple[int, int], str]:
+    """(outer, inner) -> the IPv4 address of each device of *text* that
+    rides on a device of one 802.1Q tag on what is no device: the outer
+    states ``802.1q``, the inner ``802.1q`` or nothing, and nothing rides
+    on the inner.  The address is that of the zone whose ``<if>`` is the
+    inner device."""
+    root = ET.fromstring(text)
+    devices = {
+        v.findtext("vlanif"): (v.findtext("if"), int(v.findtext("tag")), v.findtext("proto") or "")
+        for v in root.findall("vlans/vlan")
+    }
+    ridden = {parent for parent, _, _ in devices.values()}
+    zones = root.find("interfaces")
+    address = {
+        zone.findtext("if"): zone.findtext("ipaddr") or ""
+        for zone in (zones if zones is not None else [])
+    }
+    found: dict[tuple[int, int], str] = {}
+    for name, (parent, inner, proto) in devices.items():
+        if parent not in devices or name in ridden:
+            continue
+        on, outer, outer_proto = devices[parent]
+        if on not in devices and outer_proto == "802.1q" and proto in ("", "802.1q"):
+            found[(outer, inner)] = address.get(name, "")
+    return found
+
+
 def units_of_two_tags(codec: str, text: str) -> dict[tuple[int, int], str]:
     """(outer, inner) -> the IPv4 address of each sub-interface of two
     tags in *text*, read by its grammar (:data:`TWO_TAGS`), not by its
     parser."""
+    if codec == "opnsense":
+        assert any(TWO_TAGS[codec].match(line) for line in text.splitlines()) or "<vlans" not in text
+        return _opnsense_units(text)
     found: dict[tuple[int, int], str] = {}
     lines = text.splitlines()
     if codec == "mikrotik_routeros":
@@ -241,6 +280,27 @@ SOURCES = {
         "add address=203.0.113.1/24 interface=customer30\n"
         "add address=192.0.2.129/26 interface=ether2.40\n"
     ),
+    # The device of tag 20 states 802.1q: blank, OPNsense sends a device
+    # another rides on as 802.1ad.  Named as OPNsense's form names them.
+    "opnsense": (
+        '<?xml version="1.0"?>\n<opnsense>\n'
+        "  <system><hostname>r1</hostname></system>\n"
+        "  <interfaces>\n"
+        "    <opt1><if>qinq0.20.30</if><enable>1</enable>"
+        "<ipaddr>203.0.113.1</ipaddr><subnet>24</subnet></opt1>\n"
+        "    <opt2><if>vlan0.40</if><enable>1</enable>"
+        "<ipaddr>192.0.2.129</ipaddr><subnet>26</subnet></opt2>\n"
+        "  </interfaces>\n"
+        "  <vlans>\n"
+        "    <vlan><if>igb1</if><tag>20</tag><pcp>0</pcp><proto>802.1q</proto>"
+        "<vlanif>vlan0.20</vlanif></vlan>\n"
+        "    <vlan><if>vlan0.20</if><tag>30</tag><pcp>0</pcp><proto/>"
+        "<vlanif>qinq0.20.30</vlanif></vlan>\n"
+        "    <vlan><if>igb1</if><tag>40</tag><pcp>0</pcp><proto/>"
+        "<vlanif>vlan0.40</vlanif></vlan>\n"
+        "  </vlans>\n"
+        "</opnsense>\n"
+    ),
 }
 
 
@@ -259,7 +319,7 @@ def test_each_grammar_onto_each_target(source: str, target: str) -> None:
 #: job onto one of them is held for it.
 NO_INNER_FORM = {
     "aruba_aoscx", "aruba_aoss", "cisco_iosxe", "cisco_nxos", "dell_os10",
-    "fortigate_cli", "opnsense", "vyos",
+    "fortigate_cli", "vyos",
 }
 
 

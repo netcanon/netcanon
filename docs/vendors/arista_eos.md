@@ -380,7 +380,7 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
   `secret 0`: the switch hashes the password when it is entered.
 - **A tag statement is read whole.**  `encapsulation dot1q vlan 20
   inner 30` is a sub-interface of two tags, and reaches IOS-XE, IOS XR,
-  EOS and Junos with both.  A range of inner tags and a FlexEncap
+  EOS, Junos, RouterOS and OPNsense with both.  A range of inner tags and a FlexEncap
   block (`encapsulation vlan`, with its `client` and `network` lines)
   have no form in the tree: the sub-interface is left out, with a row
   of the Tier-3 banner (`... -- not one 802.1Q tag and at most one inner tag, so the

@@ -277,6 +277,13 @@ class OPNsenseCodec(CodecBase):
             # refuses a device name with a dot in it when the VLAN is
             # saved, and a review comment in the device says so.
             "/interfaces/interface/dot1q-vlan",
+            # Its inner tag (Q-in-Q) is a VLAN device on the device of
+            # its port and outer tag, which says <proto>802.1q</proto>
+            # ("you would stack a vlan on top of a vlan", OPNsense
+            # manual); the parser reads that back as a sub-interface of
+            # the port of two tags.  Where the output has no device of
+            # the outer tag on the port, one is written for it.
+            "/interfaces/interface/dot1q-inner-vlan",
             # Tier 2 — SNMP (OPNsense snmpd plugin)
             "/snmp/community",
             "/snmp/location",
@@ -527,17 +534,6 @@ class OPNsenseCodec(CodecBase):
                     "written for its tag alone and nothing in the output sends "
                     "the port's untagged frames to it.  Declared so that it is "
                     "reported as a drop."
-                ),
-            ),
-            UnsupportedPath(
-                path="/interfaces/interface/dot1q-inner-vlan",
-                reason=(
-                    "The inner 802.1Q tag of a Q-in-Q sub-interface (Cisco "
-                    "`encapsulation dot1Q N second-dot1q M`, Junos `vlan-tags "
-                    "outer N inner M`) has no form in this codec: such a "
-                    "sub-interface is written as a VLAN device of its outer "
-                    "tag.  Declared so that the inner tag is reported as a "
-                    "drop."
                 ),
             ),
             UnsupportedPath(

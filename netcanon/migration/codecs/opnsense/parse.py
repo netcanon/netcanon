@@ -1546,12 +1546,12 @@ def _parse_vlan_devices(
     carried on every target that has the two (``interface Vlan10``
     on IOS-XE, ``irb.10`` on Junos).  The parent is a bridge where
     ``<bridges>`` names it, another VLAN device where ``<vlans>``
-    does, a LAGG where ``<laggs>`` does, and otherwise a port, unless
+    does (below), a LAGG where ``<laggs>`` does, and otherwise a port, unless
     its name says it is something else (:func:`_port_type_of`):
     zones are not typed, and the classifier does not read every
     driver's name (``igc0``).
 
-    On a bridge, another VLAN device or a name that says it is no
+    On a bridge or a name that says it is no
     port it is a VLAN interface, typed ``ianaift:l3ipvlan``, and the
     tag is a :class:`CanonicalVlan` named after the device, its
     ``<descr>`` its description -- the RouterOS and FortiOS parsers link a VLAN
@@ -1560,15 +1560,31 @@ def _parse_vlan_devices(
     one guessed parent under another device name, and each zone on a
     VLAN named a device the output did not have.
 
+    A device on a device of one 802.1Q tag on a port or a LAGG is a
+    sub-interface of that port with two 802.1Q tags: OPNsense's
+    manual, "802.1ad, also known as QinQ, is supported via the VLAN
+    configuration", by stacking "a vlan on top of a vlan".  It is typed
+    as the port is, the outer device's tag outside (``dot1q_vlan``) and
+    its own inside (``dot1q_inner_vlan``), and its parent is the PORT:
+    the tree every parser that reads such a unit makes of it
+    (``GigabitEthernet0/1.1100``, ``encapsulation dot1Q 100
+    second-dot1q 200``).  Its outer device states
+    ``<proto>802.1q</proto>``, since a blank one is 802.1ad (below).
+    Read as a device of one tag, it was the SVI of its inner tag and a
+    VLAN no port carried.
+
     A device is not translated where its tag is not one 802.1Q tag:
     ``<proto>802.1ad</proto>``, a blank ``<proto>`` on a device another
-    VLAN rides on (``interfaces.inc`` sends that as 802.1ad: QinQ), a
-    ``<proto>`` the model does not have, or a tag outside 1-4094.  Nor
-    is a device that rides on one of those.  Each is left out with a
-    row, and so is the zone on it, whose record is taken out: the
-    canonical tree holds no 802.1ad tag, and written as an 802.1Q tag
-    it would be another VLAN on the wire.  A ``<pcp>`` other than 0 is
-    said in a row; the VLAN is kept.
+    VLAN rides on (``interfaces.inc``, ``interfaces_vlan_configure``,
+    sends that as 802.1ad: QinQ), a ``<proto>`` the model does not
+    have, or a tag outside 1-4094.  Nor is a device that rides on one
+    of those, nor a device on a device that is not one tag on a port
+    or a LAGG (a third tag, or a tag on a bridge's VLAN), which the
+    tree has no form for.  Each is left out with a row, and so is the
+    zone on it, whose record is taken out: the canonical tree holds no
+    802.1ad tag, and written as an 802.1Q tag it would be another VLAN
+    on the wire.  A ``<pcp>`` other than 0 is said in a row; the VLAN
+    is kept.
 
     Args:
         vlans_el: The ``<vlans>`` element.
@@ -1624,30 +1640,10 @@ def _parse_vlan_devices(
         if entry["parent"]:
             children.setdefault(entry["parent"], []).append(entry)
 
-    def where(entry: dict[str, Any]) -> str:
-        return f"<vlans><vlan> {entry['device'] or 'with no <vlanif>'}"
-
     left_out: set[str] = set()
-    reasons: dict[int, str] = {}
-    for entry in entries:
-        proto = entry["proto"]
-        if proto not in _VLAN_PROTOS:
-            reasons[id(entry)] = (
-                f"{where(entry)}: <proto> is not 802.1q or 802.1ad -- not "
-                f"one 802.1Q tag, so the VLAN device is not translated"
-            )
-        elif proto == "802.1ad" or (
-            not proto and entry["device"] and entry["device"] in children
-        ):
-            reasons[id(entry)] = (
-                f"{where(entry)}: an 802.1ad (QinQ) tag -- not one 802.1Q "
-                f"tag, so the VLAN device is not translated"
-            )
-        elif not 1 <= entry["tag"] <= 4094:
-            reasons[id(entry)] = (
-                f"{where(entry)}: <tag> is not 1-4094 -- not an 802.1Q "
-                f"tag, so the VLAN device is not translated"
-            )
+    devices = {entry["device"] for entry in entries if entry["device"]}
+    outer_of = _outer_devices(entries)
+    reasons = _not_one_tag(entries, children, outer_of, laggs, bridges, devices)
     # What rides on a device that is left out goes with it: walked
     # from those devices, each entry once.
     walk = [entry for entry in entries if id(entry) in reasons]
@@ -1658,7 +1654,7 @@ def _parse_vlan_devices(
             for child in children.get(entry["device"], ()):
                 if id(child) not in reasons:
                     reasons[id(child)] = (
-                        f"{where(child)}: rides on {entry['device']}, "
+                        f"{_where(child)}: rides on {entry['device']}, "
                         f"which is not translated, so the VLAN device is "
                         f"not either"
                     )
@@ -1669,7 +1665,6 @@ def _parse_vlan_devices(
         named.setdefault(iface.name, iface)
     zoned = set(named)
     made: set[str] = set()
-    devices = {entry["device"] for entry in entries if entry["device"]}
     for entry in entries:
         reason = reasons.get(id(entry))
         if reason is not None:
@@ -1688,7 +1683,7 @@ def _parse_vlan_devices(
             continue
         if device in made:
             intent.dropped_tier3_sections.append(
-                f"{where(entry)}: a second <vlan> for the same device -- "
+                f"{_where(entry)}: a second <vlan> for the same device -- "
                 f"not translated"
             )
             continue
@@ -1699,14 +1694,24 @@ def _parse_vlan_devices(
             record = CanonicalInterface(name=device)
             intent.interfaces.append(record)
             named[device] = record
-        record.vlan_parent = entry["parent"] or None
-        _read_the_device(
-            record, entry, intent, where(entry),
-            _port_type_of(entry["parent"], laggs, bridges, devices),
-        )
+        outer = outer_of.get(id(entry))
+        if outer is not None:
+            # A unit of two tags: on the port the outer device rides on.
+            record.vlan_parent = outer["parent"]
+            _read_the_device(
+                record, entry, intent, _where(entry),
+                _port_type_of(outer["parent"], laggs, bridges, devices),
+                outer=outer["tag"],
+            )
+        else:
+            record.vlan_parent = entry["parent"] or None
+            _read_the_device(
+                record, entry, intent, _where(entry),
+                _port_type_of(entry["parent"], laggs, bridges, devices),
+            )
         if entry["pcp"] not in ("", "0"):
             intent.dropped_tier3_sections.append(
-                f"{where(entry)}: <pcp> other than 0 -- the priority its "
+                f"{_where(entry)}: <pcp> other than 0 -- the priority its "
                 f"frames are sent with is not translated"
             )
     if left_out:
@@ -1716,13 +1721,89 @@ def _parse_vlan_devices(
     return left_out
 
 
+def _where(entry: dict[str, Any]) -> str:
+    """How a row names the ``<vlan>`` of *entry*."""
+    return f"<vlans><vlan> {entry['device'] or 'with no <vlanif>'}"
+
+
+def _not_one_tag(
+    entries: list[dict[str, Any]], children: dict[str, list[dict[str, Any]]],
+    outer_of: dict[int, dict[str, Any]],
+    laggs: set[str], bridges: set[str], devices: set[str],
+) -> dict[int, str]:
+    """Why each entry of *entries* that is not translated is not, by its
+    ``id()``: its own tag is not one 802.1Q tag, or it rides on a device
+    that is not one tag on a port or a LAGG (:func:`_parse_vlan_devices`).
+    What rides on such an entry is the caller's to walk."""
+    reasons: dict[int, str] = {}
+    for entry in entries:
+        proto = entry["proto"]
+        if proto not in _VLAN_PROTOS:
+            reasons[id(entry)] = (
+                f"{_where(entry)}: <proto> is not 802.1q or 802.1ad -- not "
+                f"one 802.1Q tag, so the VLAN device is not translated"
+            )
+        elif proto == "802.1ad" or (
+            not proto and entry["device"] and entry["device"] in children
+        ):
+            reasons[id(entry)] = (
+                f"{_where(entry)}: an 802.1ad (QinQ) tag -- not one 802.1Q "
+                f"tag, so the VLAN device is not translated"
+            )
+        elif not 1 <= entry["tag"] <= 4094:
+            reasons[id(entry)] = (
+                f"{_where(entry)}: <tag> is not 1-4094 -- not an 802.1Q "
+                f"tag, so the VLAN device is not translated"
+            )
+    # A device on a device is a unit of two tags where the one it rides
+    # on is one tag on a port or a LAGG; on any other, it has no form.
+    # Decided on the config's own <if> lines, so the order of the
+    # <vlan> elements decides nothing.
+    for entry in entries:
+        outer = outer_of.get(id(entry))
+        if outer is None or id(entry) in reasons or id(outer) in reasons:
+            continue
+        if outer["parent"] in devices or _port_type_of(
+            outer["parent"], laggs, bridges, devices,
+        ) is None:
+            reasons[id(entry)] = (
+                f"{_where(entry)}: rides on {outer['device']}, which is "
+                f"not one 802.1Q tag on a port or a LAGG -- a third tag, "
+                f"or a tag on a bridge's VLAN, so the VLAN device is not "
+                f"translated"
+            )
+    return reasons
+
+
+def _outer_devices(entries: list[dict[str, Any]]) -> dict[int, dict[str, Any]]:
+    """The device each entry of *entries* rides on, where that is
+    another ``<vlan>`` of the config (the first for its name), by the
+    ``id()`` of the entry."""
+    by_device: dict[str, dict[str, Any]] = {}
+    for entry in entries:
+        if entry["device"]:
+            by_device.setdefault(entry["device"], entry)
+    return {
+        id(entry): by_device[entry["parent"]]
+        for entry in entries
+        if entry["parent"] in by_device and by_device[entry["parent"]] is not entry
+    }
+
+
 def _read_the_device(
     record: CanonicalInterface, entry: dict[str, Any],
     intent: CanonicalIntent, where: str, port_type: str | None,
+    outer: int | None = None,
 ) -> None:
     """Read the device of *entry* into *record*: a sub-interface of
     its parent where *port_type* is the parent's type, and otherwise a
     VLAN interface and a VLAN of its tag (:func:`_parse_vlan_devices`).
+
+    Args:
+        outer: The tag of the device *entry* rides on, where it is a
+            unit of two tags (*port_type* is then the type of the port
+            that device is on): the record's ``dot1q_vlan``, and the
+            entry's own tag its ``dot1q_inner_vlan``.
     """
     if port_type is None:
         record.interface_type = "ianaift:l3ipvlan"
@@ -1731,7 +1812,10 @@ def _read_the_device(
         ))
         return
     record.interface_type = port_type
-    record.dot1q_vlan = entry["tag"]
+    if outer is None:
+        record.dot1q_vlan = entry["tag"]
+    else:
+        record.dot1q_vlan, record.dot1q_inner_vlan = outer, entry["tag"]
     if entry["descr"] and not record.description:
         record.description = entry["descr"]
     elif entry["descr"] and entry["descr"] != record.description:

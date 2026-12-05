@@ -61,7 +61,6 @@ from .._helpers import (
     ONE_TRAP_COMMUNITY_OPNSENSE,
     another_trap_community_why,
     one_mtu_written,
-    two_tags_left_out,
     v3_trap_host_why,
     vlan_carriers,
 )
@@ -295,26 +294,15 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
     member_records = {
         id(record) for _, record in lagg_members.values() if record is not None
     }
-    # A unit of two tags is neither a zone nor a VLAN device: this codec
-    # writes no device on a device, and as a VLAN device of its outer
-    # tag it would take another VLAN's frames.  Its line stands where
-    # its zone would have.
-    two_tags = {
-        id(i): line for i in intent.interfaces
-        if (line := two_tags_left_out(i, "a VLAN device of one tag"))
-    }
     # A VLAN device that holds nothing a zone holds is written in
     # <vlans> alone (see _unassigned_vlan_devices).
     unassigned = _unassigned_vlan_devices(intent)
     zones = [
         i for i in intent.interfaces
         if id(i) not in member_records and id(i) not in unassigned
-        and id(i) not in two_tags
     ]
-    if zones or two_tags:
+    if zones:
         ifaces_el = ET.SubElement(root, "interfaces")
-        for line in two_tags.values():
-            ifaces_el.append(ET.Comment(_comment_text(line)))
         used_tags: dict[str, int] = {}
         for iface in zones:
             base_tag = _zone_tag_for(iface.name)
@@ -352,18 +340,35 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
     # its own tag.  Before, its zone was written and no <vlan>: the
     # zone assigned a device the output did not have, and the tag
     # was nowhere.
-    devices = [
-        device for device in _vlan_devices(intent)
-        if id(device.record) not in two_tags
-    ]
+    #
+    # A sub-interface of two 802.1Q tags (``dot1q_inner_vlan``) is a
+    # VLAN device on the VLAN device of its port and outer tag:
+    # "802.1ad, also known as QinQ, is supported via the VLAN
+    # configuration", where "you would stack a vlan on top of a vlan"
+    # (OPNsense manual, "Other interfaces").  The device it rides on
+    # says <proto>802.1q</proto>: blank, OPNsense sends a device
+    # another rides on as 802.1ad (``interfaces.inc``,
+    # ``interfaces_vlan_configure``), which is not the tree's tag.  It
+    # is written after every device of one tag, on the device of its
+    # port and outer tag the output has, and where it has none, on one
+    # made for it, ``<port>_vlan<outer>``, under a comment that says
+    # so.  Up to 0.8.1 such a unit was a device of its outer tag alone,
+    # which takes that VLAN's single-tagged frames; since then it was
+    # left out under a review comment.
+    devices = _vlan_devices(intent)
     if intent.vlans or devices:
         vlans_el = ET.SubElement(root, "vlans")
         parent_default = _vlan_parent_default(intent)
         carriers = vlan_carriers(intent)
         written: set[tuple[str, int]] = set()
-        # Each device's parent, and what the output says of it.
+        # Each device's parent, and what the output says of it; for a
+        # unit of two tags, the port of its outer tag.
         placed = {
-            id(device): _device_parent(device, carriers, parent_default)
+            id(device): _device_parent(
+                device if device.record.dot1q_inner_vlan is None
+                else _VlanDevice(device.record, device.record.dot1q_vlan, None),
+                carriers, parent_default,
+            )
             for device in devices if device.tag is not None
         }
         # Which devices carry another VLAN (whose <proto> must then
@@ -373,6 +378,47 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
         # The first device of a tag on a parent: OPNsense keeps one
         # (``Vlan.xml``: the tag is unique with <if>).
         first_on: dict[tuple[str, int], str] = {}
+        # The <proto> of each device written, by its name: a device a
+        # unit of two tags rides on is told 802.1q when the unit is
+        # written.
+        proto_of: dict[str, ET.Element] = {}
+        taken_names = {iface.name for iface in intent.interfaces}
+
+        def outer_on(port: str, tag: int, unit: str) -> str:
+            """The device of *tag* on *port*, written now where the
+            output has none, which says 802.1q.  It is named
+            ``<port>_vlan<tag>``, which OPNsense's form takes for any
+            port and tag, or -- where an interface of the output has
+            that name -- the same with a number after it."""
+            outer = first_on.get((port, tag))
+            if outer is None:
+                outer = f"{port}_vlan{tag}"
+                count = 1
+                while outer in taken_names or outer in proto_of:
+                    count += 1
+                    outer = f"{port}_vlan{tag}_{count}"
+                vlan_el = ET.SubElement(vlans_el, "vlan")
+                vlan_el.append(ET.Comment(_comment_text(
+                    f"{outer}: the outer tag {tag} of {unit}, which has "
+                    f"no interface of its own in the source"
+                )))
+                ET.SubElement(vlan_el, "if").text = port
+                ET.SubElement(vlan_el, "tag").text = str(tag)
+                ET.SubElement(vlan_el, "pcp").text = "0"
+                proto_of[outer] = ET.SubElement(vlan_el, "proto")
+                ET.SubElement(vlan_el, "vlanif").text = outer
+                if not _opnsense_takes_device_name(outer, port, tag):
+                    vlan_el.append(ET.Comment(_comment_text(
+                        f"review: OPNsense's VLAN form refuses the device "
+                        f"name {outer} when this VLAN is saved, and "
+                        f"{port}_vlan{tag} is the name of another "
+                        f"interface of this output"
+                    )))
+                first_on[(port, tag)] = outer
+                written.add((port, tag))
+            if outer in proto_of:
+                proto_of[outer].text = "802.1q"
+            return outer
 
         def write_device(device: _VlanDevice) -> None:
             record = device.record
@@ -383,11 +429,13 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
                 ))))
                 return
             parent, said = placed[id(device)]
+            if record.dot1q_inner_vlan is not None and record.dot1q_vlan is not None:
+                parent = outer_on(parent, record.dot1q_vlan, record.name)
             vlan_el = ET.SubElement(vlans_el, "vlan")
             ET.SubElement(vlan_el, "if").text = parent
             ET.SubElement(vlan_el, "tag").text = str(device.tag)
             ET.SubElement(vlan_el, "pcp").text = "0"
-            proto_el = ET.SubElement(vlan_el, "proto")
+            proto_el = proto_of[record.name] = ET.SubElement(vlan_el, "proto")
             if record.name in parents:
                 proto_el.text = "802.1q"
             # A sub-interface's own description is its device's: no
@@ -436,7 +484,7 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
             ET.SubElement(vlan_el, "if").text = parent_if
             ET.SubElement(vlan_el, "tag").text = str(vlan.id)
             ET.SubElement(vlan_el, "pcp").text = "0"
-            ET.SubElement(vlan_el, "proto")
+            proto_of[f"{parent_if}_vlan{vlan.id}"] = ET.SubElement(vlan_el, "proto")
             descr = _vlan_descr(vlan, "")
             if descr:
                 ET.SubElement(vlan_el, "descr").text = descr
@@ -448,9 +496,13 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
             )
             first_on.setdefault((parent_if, vlan.id), f"{parent_if}_vlan{vlan.id}")
             written.add((parent_if, vlan.id))
-        for device in devices:
-            if device.vlan is None:
-                write_device(device)
+        # A unit of two tags after every device of one tag, which it
+        # can ride on.
+        for device in sorted(
+            (device for device in devices if device.vlan is None),
+            key=lambda device: device.record.dot1q_inner_vlan is not None,
+        ):
+            write_device(device)
 
     # DHCP pools (Tier 2).  OPNsense keys DHCP config by interface
     # zone.  A pool's ``interface`` holds a port name -- this
@@ -893,6 +945,11 @@ def _vlan_devices(intent: CanonicalIntent) -> list[_VlanDevice]:
     unnamed: list[_VlanDevice] = []
     tagged: list[_VlanDevice] = []
     for record in records:
+        if record.dot1q_vlan is not None and record.dot1q_inner_vlan is not None:
+            # A unit of two tags: its own tag is the inner, local to the
+            # device of its outer tag, and no VLAN of the switch.
+            devices.append(_VlanDevice(record, record.dot1q_inner_vlan, None))
+            continue
         if record.dot1q_vlan is not None:
             device = _VlanDevice(record, record.dot1q_vlan, None)
             devices.append(device)

@@ -340,12 +340,12 @@ timestamp if your timezone matters for an audit.
   own parser, and holds what each target does to a table typed by
   hand; and which puts the old renderer back and fails.  AOS-CX,
   NX-OS, FortiOS and OPNsense, which still wrote such a unit under its
-  outer tag alone, are the next entry.
+  outer tag alone, are the next two entries.
 
 - **A sub-interface of two 802.1Q tags is left out and said onto
-  AOS-CX, NX-OS, FortiOS and OPNsense too.**  Each wrote such a unit
-  as a sub-interface (on FortiOS a VLAN interface, on OPNsense a VLAN
-  device) of its outer tag alone, which gives the unit's address to
+  AOS-CX, NX-OS and FortiOS too.**  Each wrote such a unit
+  as a sub-interface (on FortiOS a VLAN interface) of its outer tag
+  alone, and OPNsense a VLAN device of it, which gives the unit's address to
   that VLAN's single-tagged frames: frames the source never carried,
   which a sub-interface of that VLAN on the port would claim too.  The
   jobs were `partial` only because the validation report listed the
@@ -355,14 +355,44 @@ timestamp if your timezone matters for an audit.
   written as before.  NX-OS and AOS-CX write one tag on a
   sub-interface.  FortiOS has a form on some models (a VLAN interface
   on a VLAN interface, which Fortinet's "QinQ 802.1Q in 802.1Q"
-  documents for FortiGate VM, and 802.1ad otherwise) and OPNsense a
-  VLAN device on a VLAN device; this codec writes neither yet, and
-  its parsers read neither back as two tags.  Guarded by
+  documents for FortiGate VM, and 802.1ad otherwise), which this codec
+  does not write yet, and its parser does not read back as two tags.
+  OPNsense writes both tags (the next entry).  Guarded by
   `tests/unit/migration/test_a_unit_of_two_tags.py`, whose table no
-  longer pins any target as writing the outer tag alone: the four are
+  longer pins any target as writing the outer tag alone: the three are
   read back by the unit's address over every committed input, the line
   is held to one warning and one comment, and each check fails with
   the old renderer put back.
+
+- **An OPNsense VLAN device on a VLAN device is two 802.1Q tags, read
+  and written.**  OPNsense's QinQ is a VLAN device on another ("you
+  would stack a vlan on top of a vlan", OPNsense manual, "Other
+  interfaces"), and which Ethertype the outer device sends is its
+  `<proto>`: a blank one on a device another rides on is sent as
+  802.1ad (`interfaces.inc`, `interfaces_vlan_configure`), which the
+  parser already left out with a row.  Where the outer device states
+  `<proto>802.1q</proto>` the parser read the inner one as a VLAN
+  interface of its own tag: an SVI and a VLAN no port carried, on
+  every target that has the two, in jobs that said `completed`.  It is
+  now a sub-interface of the PORT with two tags, the outer device's
+  outside and its own inside, as every parser that reads such a unit
+  makes it, and reaches IOS-XE, IOS XR, EOS, Junos and RouterOS with
+  both.  A device on a device that is not one tag on a port or a LAGG
+  (a third tag, a tag on a bridge's VLAN) is left out with a row.  The
+  renderer writes a unit of two tags from any source as the device of
+  its inner tag on the device of its port and outer tag, which states
+  `802.1q`; where the output has no device of that tag on the port, one
+  is written, `<port>_vlan<outer>`, under a comment that says so.  Up
+  to 0.8.1 it wrote such a unit as a device of its outer tag alone (the
+  entry above).  The OPNsense matrix declares
+  `/interfaces/interface/dot1q-inner-vlan` supported.  Guarded by
+  `tests/unit/migration/codecs/opnsense/test_a_vlan_on_a_vlan_is_two_tags.py`,
+  each element typed by hand, and by
+  `tests/unit/migration/test_a_tag_statement_is_read_whole.py`, which
+  reads every target's output with a reader of its own -- for OPNsense
+  the XML, the outer device's `<proto>` included -- and sends the
+  carrier fixture's six units and an OPNsense source onto every target
+  that has a form for them.
 
 - **A VyOS review comment stands before a node.**  The VyOS renderer
   wrote what it left out as a `/* */` comment where the thing would

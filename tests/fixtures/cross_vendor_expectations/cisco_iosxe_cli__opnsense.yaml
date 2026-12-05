@@ -390,13 +390,13 @@ per_field_expectation:
     references: [vrf-unsupported]
 
   interfaces[].dot1q_inner_vlan:
-    disposition: unsupported
-    reason: >
-      The opnsense matrix declares `/interfaces/interface/dot1q-inner-vlan`
-      unsupported: the inner tag has no form in that codec, whose routed sub-
-      interface tag is itself not wired.  The carrier capture's six Q-in-Q
-      units lose their inner tags; the job is `partial`, the validation report
-      listing the path.
+    disposition: good
+    note: >
+      The six Q-in-Q units of the carrier fixture (`encapsulation dot1Q 2234
+      second-dot1q <n>`) are each a VLAN device of the inner tag on the device
+      of the port and outer tag 2234, which states `<proto>802.1q</proto>`, and
+      are read back with both tags.  Up to 0.8.1 each was a device of the outer
+      tag alone and the inner tag was listed as dropped.
     references: [opnsense-interfaces, cisco-iface-cmd-ref]
 
   vlans:

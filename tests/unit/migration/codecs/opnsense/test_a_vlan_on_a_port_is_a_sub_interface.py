@@ -8,10 +8,12 @@ came out as ``interface Vlan20`` or ``irb.20``, an interface no port
 carries, and VLAN 20 on nothing.  It now reads the PARENT:
 
 * a bridge (one ``<bridges>`` names, or one named ``bridge`` and digits),
-  another VLAN device, a zone's key (``lan``, ``opt3``: never a device's
-  name, and what the renderer writes for a VLAN in a config with no port),
-  or a name that says it is a VLAN interface, a loopback or a tunnel: a
-  VLAN interface and a VLAN of its tag, as before;
+  a zone's key (``lan``, ``opt3``: never a device's name, and what the
+  renderer writes for a VLAN in a config with no port), or a name that
+  says it is a VLAN interface, a loopback or a tunnel: a VLAN interface
+  and a VLAN of its tag, as before;
+* another VLAN device: a sub-interface of two tags, or nothing
+  (``test_a_vlan_on_a_vlan_is_two_tags.py``);
 * anything else: a port, or a LAGG where ``<laggs>`` names it or its name
   says it is one.  The device is a routed sub-interface of it, typed as
   its parent, its tag its own, and no VLAN.  Zones are not typed, and the
@@ -182,9 +184,10 @@ class TestWhatTheParserReads:
             ("vlan04", "ianaift:l3ipvlan", None, "bridge0"),
             ("vlan05", "ianaift:l3ipvlan", None, "bridge1"),
             # A device another rides on, its <proto> stated 802.1q, is on
-            # a port; the one on it is on a VLAN device.
+            # a port; the one on it is a unit of two tags on that port,
+            # the outer tag 60 (test_a_vlan_on_a_vlan_is_two_tags.py).
             ("vlan06", "ianaift:ethernetCsmacd", 60, "igb3"),
-            ("vlan06.65", "ianaift:l3ipvlan", None, "vlan06"),
+            ("vlan06.65", "ianaift:ethernetCsmacd", 60, "igb3"),
             # A name that says it is a VLAN interface.
             ("vlan07", "ianaift:l3ipvlan", None, "vlan0.99"),
             # A zone's key, which is no device.
@@ -202,7 +205,7 @@ class TestWhatTheParserReads:
     def test_a_sub_interface_is_no_vlan(self) -> None:
         tree = get_codec("opnsense").parse(_EACH_PARENT)
         assert sorted((v.id, v.name) for v in tree.vlans) == [
-            (50, "vlan04"), (55, "vlan05"), (65, "vlan06.65"), (70, "vlan07"),
+            (50, "vlan04"), (55, "vlan05"), (70, "vlan07"),
             (80, "vlan08"), (85, "vlan09"),
         ]
 

@@ -68,8 +68,16 @@ always the physical parent NIC and every ``<vlan>`` element with a
 matching ``<if>`` rides it.  Untagged traffic is the parent NIC's
 native frames.
 
-QinQ (802.1ad) is supported by stacking ``<vlan>`` over a
-``<vlan>``-suffixed parent ``<if>``.
+QinQ is a ``<vlan>`` whose ``<if>`` is the device of another
+``<vlan>``: "you would stack a vlan on top of a vlan"
+([OPNsense manual, "Other interfaces"](https://docs.opnsense.org/manual/other-interfaces.html)).
+Which Ethertype a device sends is its ``<proto>`` (``Vlan.xml``:
+blank, ``802.1q`` or ``802.1ad``), and a blank one on a device another
+rides on is sent as 802.1ad, otherwise as 802.1q (opnsense/core
+``interfaces.inc``, ``interfaces_vlan_configure``).  So a Cisco
+``encapsulation dot1Q N second-dot1q M`` -- two 802.1Q tags -- is the
+device of ``M`` on the device of ``N``, which states
+``<proto>802.1q</proto>``.
 
 ## Cross-vendor mapping
 
