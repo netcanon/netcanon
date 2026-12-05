@@ -198,9 +198,10 @@ Recorded `not_applicable`; re-authoring on the target *will* stick:
 `vlans[].untagged_ports` / `.tagged_ports` · `lags` · `local_users[].*` ·
 `vxlan_vnis[].*` · `routing_instances[].name` · `anycast_gateway_mac`
 
-`interfaces[].vrrp_groups` is the widest symmetric gap on the pair: both
-codecs drop the anchor plus mode, priority, preempt, advertisement-interval,
-authentication, virtual-ipv6s and description. AOS-CX expresses first-hop
+`interfaces[].vrrp_groups` is the widest gap on the pair: AOS-CX drops the
+anchor plus mode, priority, preempt, advertisement-interval, authentication,
+virtual-ipv6s and description (and up to 0.8.1 the NETCONF source read none:
+it reads VRRP now, `openconfig-if-ip` `address/vrrp/vrrp-group`). AOS-CX expresses first-hop
 redundancy as the `active-gateway` anycast form instead, and VRRP is a later
 phase in that codec. Transcribe FHRP by hand and treat it as cutover-blocking.
 

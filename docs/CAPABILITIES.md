@@ -501,8 +501,9 @@ place for is a row of the sections not translated (see
 
 This codec is an experimental stub — its `_render_canonical()`
 emits **the `openconfig-interfaces` subtree**, and of an
-interface only its name, description, enabled state, type and
-addresses, and **the v1/v2c SNMP of Cisco's native model**
+interface only its name, description, enabled state, type,
+addresses and VRRP groups, and **the v1/v2c SNMP of Cisco's native
+model**
 (`<native><snmp-server>`: communities, location, contact and trap
 hosts; see [`vendors/cisco_iosxe.md`](vendors/cisco_iosxe.md)),
 inside the `<config>` element an `<edit-config>` carries.  Every
@@ -528,10 +529,10 @@ drift.
 | `/vxlan-vnis/{vni,source-interface,source-address,udp-port}` | Unsupported |
 | `/routing-instances/instance` | Unsupported |
 | `/evpn-type5-routes/route` | Unsupported |
-| `/interfaces/interface/vrrp-groups/group` | Unsupported (ship-before-wire v0.2.0 Wave B; stub renders only interfaces and v1/v2c SNMP) |
-| `/interfaces/interface/ipv4/address/virtual-gateway-address` | Unsupported (ship-before-wire v0.2.0 Wave C) |
-| `/interfaces/interface/ipv6/address/virtual-gateway-address` | Unsupported (ship-before-wire v0.2.0 Wave C) |
-| `/anycast-gateway-mac` | Unsupported (ship-before-wire v0.2.0 Wave C) |
+| `/interfaces/interface/vrrp-groups/group`, `…/group/{preempt,virtual-ips,virtual-ipv6s}` | Supported (`openconfig-if-ip` `address/vrrp/vrrp-group`, written under the address whose subnet holds the group's first virtual IP, IPv4 and IPv6 apart, and read back merged by id; up to 0.8.1 unsupported) |
+| `/interfaces/interface/vrrp-groups/group/{mode,priority,advertisement-interval,track-interfaces}` | Lossy (OpenConfig models VRRP only, so an HSRP or CARP group is not written; a priority of 0 or 255, or an interval over 40 seconds, is out of its YANG range and not written; an interval read in centiseconds is rounded to whole seconds; a tracked interface is written with no `priority-decrement`, which the tree does not hold -- each under a `review:` comment) |
+| `/interfaces/interface/vrrp-groups/group/{authentication,description,virtual-mac}` | Unsupported (OpenConfig's VRRP group config has no leaf for them; the group is written without them, under a `review:` comment that names the group and no value) |
+| `/interfaces/interface/{ipv4,ipv6}/address/virtual-gateway-address`, `/anycast-gateway-mac` | Unsupported (`openconfig-if-ip` has no anycast-gateway leaf, and Cisco's IOS-XE deviations add none; route an EVPN fabric through `cisco_iosxe_cli`) |
 | `/access-list`, `/firewall` | Unsupported (Tier 3) |
 
 A row stands for every leaf the walker yields under it, each declared
@@ -3791,8 +3792,8 @@ matter; the matrix is honest about both.
 ## Cross-paradigm exceptions
 
 * **`cisco_iosxe` (NETCONF) is a Phase 0.5 stub.**  The render path
-  emits `openconfig-interfaces` and the v1/v2c SNMP of the native
-  model only.  Its capability matrix declares the gap — every other
+  emits `openconfig-interfaces` (with each interface's VRRP groups)
+  and the v1/v2c SNMP of the native model only.  Its capability matrix declares the gap — every other
   canonical surface is `unsupported`.  Operators who need full NETCONF output should use
   the CLI sibling (`cisco_iosxe_cli`) which renders complete config
   text.
@@ -4172,6 +4173,7 @@ different bytes on the wire.
 | Vendor | Native grammar (canonical mapping) | Canonical `mode` |
 |---|---|---|
 | Cisco IOS-XE | `interface X / vrrp 10 ip 192.168.1.254 / vrrp 10 priority 110 / vrrp 10 preempt`; HSRP: `interface X / standby 10 ip 192.168.1.254 / standby 10 priority 110 / standby 10 preempt` | `vrrp`, `hsrp` (a group is written in its own protocol; a CARP group is not written) |
+| Cisco IOS-XE (NETCONF) | `interfaces/interface/subinterfaces/subinterface/ipv4/addresses/address/vrrp/vrrp-group[virtual-router-id=10]/config` with `virtual-address`, `priority`, `preempt`, `advertisement-interval` (centiseconds), and `interface-tracking/config/track-interface` (`openconfig-if-ip`); `ipv6` alike | `vrrp` (OpenConfig models VRRP only) |
 | Cisco NX-OS | `interface VlanN / hsrp 10 / ip 192.168.1.254 / priority 110 / preempt` | `hsrp` (every group is written as HSRP, whatever its source `mode`) |
 | Arista EOS | `interface VlanN / vrrp 10 ipv4 192.168.1.254 / vrrp 10 priority 110` (modern multi-line) | `vrrp` |
 | Juniper Junos | `set interfaces irb unit N family inet address X vrrp-group 10 virtual-address Y / priority 110 / preempt` | `vrrp` (each group under the address of its unit whose subnet holds its virtual IP; IPv4 groups only: an IPv6 virtual IP is written as `virtual-inet6-address` under the IPv4 address, not as the `vrrp-inet6-group` Juniper documents) |

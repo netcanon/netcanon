@@ -56,7 +56,7 @@ Across the 1 cell, 10 source interface records produce 10 re-parsed records — 
 | `interfaces[].lag_member_of` | good | 0 | 0 | 1 |
 | `interfaces[].mtu` | good | 0 | 0 | 1 |
 | `interfaces[].name` | lossy | 0 | 1 | 0 |
-| `interfaces[].vrrp_groups` | not_applicable | 0 | 0 | 1 |
+| `interfaces[].vrrp_groups` | good (not_applicable up to 0.8.1, when this was measured: the source read no group) | 0 | 0 | 1 |
 | `lags` | lossy | 0 | 1 | 0 |
 | `local_users` | good | 0 | 0 | 1 |
 | `local_users[].hashed_password` | good | 0 | 0 | 1 |

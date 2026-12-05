@@ -317,16 +317,14 @@ per_field_expectation:
     references: [iosxe-nxos-surface]
 
   "interfaces[].vrrp_groups":
-    disposition: not_applicable
-    note: >
-      The parser does not read first-hop-redundancy state and the source
-      matrix declares the whole `/interfaces/interface/vrrp-groups/group`
-      family unsupported, so no group reaches the target.  Note for the
-      wire-up: the NX-OS renderer expresses ALL FHRP as HSRP and declares
-      mode, advertisement-interval, IPv6 virtual IPs and group description
-      lossy, so this row would land on `lossy`, not `good`.  Re-create the
-      gateway redundancy pair on the target and verify which protocol it
-      ended up speaking.
+    disposition: lossy
+    reason: >
+      cisco_iosxe now reads VRRP (openconfig-if-ip `address/vrrp/vrrp-group`),
+      and the NX-OS renderer expresses ALL FHRP as HSRP, declaring mode,
+      advertisement-interval, IPv6 virtual IPs and group description lossy.
+      No committed NETCONF cell carries a group, so this rests on the two
+      declarations.  Re-create the gateway redundancy pair on the target and
+      verify which protocol it ended up speaking.
     references: [iosxe-nxos-surface]
 
   # -- VLANs.  Top-level key omitted for the same reason as interfaces: the

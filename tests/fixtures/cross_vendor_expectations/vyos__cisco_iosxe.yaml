@@ -304,18 +304,14 @@ per_field_expectation:
   "interfaces[].vrrp_groups":
     disposition: unsupported
     reason: >
-      A symmetric declared gap.  vyos declares
-      `/interfaces/interface/vrrp-groups/group` unsupported along with all
-      seven sub-leaves (mode, priority, preempt, advertisement-interval,
-      authentication, virtual-IPv6, description), so nothing is parsed;
-      cisco_iosxe declares the same anchor unsupported, so nothing would render
-      even if it were.  Measured: 0 of 56 records populate the field on either
-      side.
-      Declared, not observed — there is no round-trip to point at.  Recorded
-      `unsupported` rather than `not_applicable` precisely because the target
-      side is closed too: re-authoring first-hop redundancy through THIS codec
-      will not stick.  The `cisco_iosxe_cli` sibling declares the same path
-      SUPPORTED, so re-author FHRP there or on the device directly.
+      vyos declares `/interfaces/interface/vrrp-groups/group` unsupported
+      along with all seven sub-leaves (mode, priority, preempt,
+      advertisement-interval, authentication, virtual-IPv6, description), so
+      nothing is parsed.  Measured: 0 of 56 records populate the field on
+      either side.  The target side is open now: cisco_iosxe now reads and writes VRRP (openconfig-if-ip
+      `address/vrrp/vrrp-group`), so a group re-authored on the IOS-XE side
+      sticks through this codec.  Recover FHRP from the source config by
+      hand.
     references: [vyos-iosxe-surface]
 
   # -- VLANs -- absent on the source side entirely ----------------------------
@@ -734,8 +730,8 @@ per_field_expectation:
     reason: >
       Symmetric declared gap: BOTH matrices declare `/anycast-gateway-mac`
       unsupported.  vyos never populates the fabric-wide MAC (measured empty on
-      all 13 cells) and cisco_iosxe parses-and-ignores it — schema exists on
-      `CanonicalIntent`, wire-up scheduled for v0.2.0 Wave C.
+      all 13 cells) and cisco_iosxe writes OpenConfig only, where
+      openconfig-if-ip has no anycast-gateway leaf and Cisco's IOS-XE deviations add none.
       Declared, not observed.  Recorded `unsupported` rather than
       `not_applicable` because the target is closed too; note the
       `cisco_iosxe_cli` sibling declares `/anycast-gateway-mac` SUPPORTED, so

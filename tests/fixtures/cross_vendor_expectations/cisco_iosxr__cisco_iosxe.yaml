@@ -261,15 +261,15 @@ per_field_expectation:
   "interfaces[].vrrp_groups":
     disposition: unsupported
     reason: >
-      Symmetric gap.  Both codecs declare the whole
-      `/interfaces/interface/vrrp-groups/group` subtree unsupported — anchor,
-      mode, priority, preempt, advertisement-interval, authentication,
-      virtual-ipv6s and description.  IOS-XR expresses first-hop redundancy
-      outside what this canonical surface models today and the target
-      parse-and-ignores FHRP in the Phase-0.5 stub, so there is no round-trip
-      to be lossy about.  No committed cell populates it, so this rests on the
-      declarations rather than an observation.  Re-author FHRP on the target
-      from the source config by hand.
+      The source declares the whole `/interfaces/interface/vrrp-groups/group`
+      subtree unsupported -- anchor, mode, priority, preempt,
+      advertisement-interval, authentication, virtual-ipv6s and description --
+      as IOS-XR expresses first-hop redundancy outside what this canonical
+      surface models today, so no group reaches the target.  The target side
+      is open now: cisco_iosxe now reads and writes VRRP (openconfig-if-ip
+      `address/vrrp/vrrp-group`).  No
+      committed cell populates it, so this rests on the declaration.
+      Re-author FHRP on the target from the source config by hand.
     references: [iosxr-iosxe-surface]
 
   # -- VLANs -- thin by device class, and dropped wholesale ------------------

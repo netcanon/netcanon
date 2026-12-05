@@ -148,6 +148,23 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **The IOS-XE NETCONF codec reads and writes VRRP.**  Up to 0.8.1 it
+  read no VRRP group and wrote none: a NETCONF document's groups were
+  in no output, and onto `cisco_iosxe` every source's were dropped
+  (`unsupported`, the job `partial`).  A group is now read from each
+  address (`openconfig-if-ip` `address/vrrp/vrrp-group`), IPv4 and
+  IPv6 merged by id, and written under the address whose subnet holds
+  its first virtual address, with its priority, `preempt`, interval
+  and tracked interfaces.  What OpenConfig cannot be told -- an HSRP
+  or CARP group, an id, priority or interval out of its YANG range, a
+  tracking decrement, a description, a key, a virtual MAC -- is left
+  out under a `review:` comment that names the group and no value,
+  and the job is `partial`.  A leaf the tree has no field for
+  (`preempt-delay`, `accept-mode`, a decrement, `virtual-link-local`)
+  is counted in a row that shows no value, and a number out of its
+  range is refused.  The anycast gateway stays `unsupported`:
+  OpenConfig has no leaf for it.
+
 - **A RADIUS key is written as one value of its place, or left out
   and said.**  The rule that writes a secret as one value (0.8.0) left
   RADIUS keys out, and three targets wrote a key typed with white

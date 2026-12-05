@@ -223,8 +223,8 @@ remain Design complete pending v0.3.0+ implementation.
   recommendation: defer until T3 lands (enterprise reach > SP
   audience for the same review-budget cost).
 * **Cisco IOS-XE NETCONF stub (`cisco_iosxe`)** VRRP / anycast
-  wire-up — currently `unsupported` per its Phase-0.5 stub
-  policy.
+  wire-up — VRRP shipped (`openconfig-if-ip`); anycast stays
+  `unsupported`, since OpenConfig has no anycast-gateway leaf.
 * **Modern Arista + IOS-XE VRRP address-family multi-line form**
   with full per-AF priority / preempt round-trip — declared
   `lossy` for now (group-ID-only shell parses, AF body drops).

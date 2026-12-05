@@ -207,8 +207,7 @@ per_field_expectation:
       (`vlan 1`, `vlan 101`, `vlan 102`, `vlan 2`, `vlan 4`, `vlan 6`,
       `vlan 7`, `vlan 15`, `vlan 69`, `vlan 400`, `vlan 20`).  cisco_iosxe
       declares `/interfaces/interface/ipv4/address/virtual-gateway-address`
-      unsupported — the anycast-gateway companion parses and is ignored, with
-      wire-up scheduled for v0.2.0 Wave C.
+      unsupported — the target writes OpenConfig only, and openconfig-if-ip has no anycast-gateway leaf and Cisco's IOS-XE deviations add none.
       This is the field most likely to break first-hop reachability: the SVI
       arrives with its own address but without the shared gateway address the
       hosts point at.  Re-author it explicitly.
@@ -264,13 +263,13 @@ per_field_expectation:
   "interfaces[].vrrp_groups":
     disposition: unsupported
     reason: >
-      Symmetric declared gap and empty on all 7 cells, so this rests on the two
-      declarations rather than an observation.  aruba_aoscx declares the whole
-      `/interfaces/interface/vrrp-groups/group/*` subtree unsupported — AOS-CX
-      expresses first-hop redundancy as VSX active-gateway, not VRRP — and
-      cisco_iosxe declares the same subtree unsupported because VRRP / HSRP /
-      CARP parse-and-ignore in the Phase-0.5 stub.  Neither side can carry an
-      FHRP group; re-author redundancy downstream by hand.
+      Empty on all 7 cells, so this rests on the source's declaration.
+      aruba_aoscx declares the whole `/interfaces/interface/vrrp-groups/group/*`
+      subtree unsupported -- AOS-CX expresses first-hop redundancy as VSX
+      active-gateway, not VRRP -- so no group reaches the target.  The target
+      side is open now: cisco_iosxe now reads and writes VRRP (openconfig-if-ip
+      `address/vrrp/vrrp-group`).  Re-author
+      redundancy downstream by hand.
     references: [aoscx-iosxe-surface]
 
   # -- VLANs -- a total drop, with a partial residue on the interface list ---
@@ -604,9 +603,8 @@ per_field_expectation:
     reason: >
       A total drop on all 5 cells that populate it: the source carries a
       fabric-wide virtual MAC and the re-parsed target carries an empty string.
-      cisco_iosxe declares `/anycast-gateway-mac` unsupported — the system-wide
-      anycast-gateway MAC parses and is ignored in v1, with wire-up scheduled
-      for v0.2.0 Wave C.
+      cisco_iosxe declares `/anycast-gateway-mac` unsupported — the target
+      writes OpenConfig only, and openconfig-if-ip has no anycast-gateway leaf and Cisco's IOS-XE deviations add none.
       Read this together with `interfaces[].ipv4_addresses`: BOTH halves of the
       anycast gateway are lost on this pair — the fabric-wide MAC here, and the
       per-SVI virtual gateway address there.  Nothing of the active-gateway

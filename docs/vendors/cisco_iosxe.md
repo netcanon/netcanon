@@ -18,8 +18,8 @@ Two codecs ship for the IOS-XE family:
 
   > **Fixed: a job onto this codec no longer reports what it drops
   > as translated.**  The codec writes interfaces, and of an
-  > interface its name, description, state, type and addresses, and
-  > the v1/v2c SNMP (below).  Its
+  > interface its name, description, state, type, addresses and VRRP
+  > groups, and the v1/v2c SNMP (below).  Its
   > capability matrix declared the other surfaces by a marker, which
   > does not cover the leaves under it, so a job's report listed a
   > local user, a LAG, a VRF, a DHCP pool, a VLAN's members and an
@@ -70,8 +70,8 @@ vendors (or vice versa), use `cisco_iosxe_cli`.
   <ip>` harvest + render, promotion #1 — applies to `cisco_iosxe_cli`).
   `timezone` is declared **unsupported** in the capability matrix and
   does not round-trip; the NETCONF `cisco_iosxe` stub renders interfaces
-  and the v1/v2c SNMP only, so the rest of this list applies to
-  `cisco_iosxe_cli`.
+  (with their VRRP groups) and the v1/v2c SNMP only, so the rest of
+  this list applies to `cisco_iosxe_cli`.
 - Interfaces — name, description, enabled state, IPv4 + IPv6
   addresses, MTU, `ip mtu` (the IP MTU, a field of its own; ⚠️ not
   read up to 0.7.7), VRF binding, `kind` override.  `ipv6 mtu` is
@@ -225,9 +225,53 @@ translatable with caveats:
 ## L3 redundancy: VRRP + SD-Access anycast-gateway
 
 **New in v0.2.0** (Waves B + C — VRRP and SD-Access anycast-gateway
-wire-up).  `cisco_iosxe_cli` only — the NETCONF codec leaves these
-paths `unsupported` (matrix-only declaration; matches the existing
-`/snmp/v3-user` / `/vxlan-vnis/vni` Phase-0.5 stub pattern).
+wire-up) on `cisco_iosxe_cli`.  The NETCONF codec reads and writes
+VRRP (next section) and no anycast gateway.
+
+### VRRP over NETCONF (`cisco_iosxe`)
+
+OpenConfig models VRRP under the address a group serves
+([`openconfig-if-ip`](https://github.com/openconfig/public/blob/master/release/models/interfaces/openconfig-if-ip.yang),
+`address/vrrp/vrrp-group`): `virtual-router-id` (1-255),
+`virtual-address`, `priority` (1-254), `preempt`, `preempt-delay`,
+`accept-mode`, `advertisement-interval` (1-4095 centiseconds) and
+`interface-tracking` (`track-interface`, `priority-decrement`); IPv6
+adds `virtual-link-local`.  Cisco's IOS-XE deviations
+([YangModels](https://github.com/YangModels/yang/tree/main/vendor/cisco/xe),
+`cisco-xe-openconfig-interfaces-deviation.yang`) mark `accept-mode`
+not supported and leave the rest.
+
+- **Read.**  Each address's groups, merged by id across the
+  addresses and the two families into one group, as the CLI states
+  `vrrp 10 ip` and `vrrp 10 ipv6` on one interface; the first entry
+  of an id gives its priority, preemption, interval and tracking.
+  The interval is rounded to the nearest whole second (the tree holds
+  seconds), and is never less than one.  A group with a
+  `preempt-delay` above 0, `accept-mode` true, a `priority-decrement`
+  above 0, a `virtual-link-local` or another leaf the codec does not
+  read, or a virtual address that is not an address, is counted in a
+  row that shows no value.  A number out of its YANG range, or a
+  boolean that is not `true` or `false`, is refused with its path.
+- **Written.**  A group's IPv4 virtual addresses go under the IPv4
+  address whose subnet holds the first of them (else the primary),
+  its IPv6 ones under an IPv6 address alike, each entry with the
+  group's priority, `preempt` (always written: OpenConfig's default
+  is true), interval in centiseconds and tracked interfaces.
+  `accept-mode` is never written.
+- **Not written, under a `review:` comment in the interface, and the
+  job is `partial`:** an HSRP or CARP group (OpenConfig models VRRP
+  only); an id outside 1-255; a group with no virtual address; virtual
+  addresses of a family the interface has no address of; a priority
+  of 0 or 255 (the address owner; the device's default applies); an
+  interval over 40 seconds; the decrement of a tracked interface (the
+  tree holds none: set it on the device); and a description, a key or
+  a virtual MAC (no leaf).  A comment names the group, never a value.
+- ⚠️ Up to 0.8.1 the NETCONF codec read and wrote no VRRP group: a
+  document's groups were in no output, and onto `cisco_iosxe` a
+  source's were dropped (`unsupported`, the job `partial`).
+- No anycast gateway: `openconfig-if-ip` has no leaf for one and
+  Cisco's deviations add none, so a virtual gateway address and the
+  anycast MAC stay `unsupported`.
 
 ### Classic VRRP
 

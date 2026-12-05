@@ -276,14 +276,9 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
         ),
     ),
     (
-        "VRRP / HSRP / CARP groups are not rendered (see "
-        "/interfaces/interface/vrrp-groups/group): a group's addresses, "
-        "tracked interfaces and MAC are dropped with it.",
-        (
-            "/interfaces/interface/vrrp-groups/group/virtual-ips",
-            "/interfaces/interface/vrrp-groups/group/track-interfaces",
-            "/interfaces/interface/vrrp-groups/group/virtual-mac",
-        ),
+        "OpenConfig's VRRP group config has no virtual MAC leaf: a group "
+        "is written without its MAC, under a review comment.",
+        ("/interfaces/interface/vrrp-groups/group/virtual-mac",),
     ),
     (
         "The anycast gateway is not rendered (see "
@@ -439,8 +434,54 @@ class CiscoIOSXECodec(CodecBase):
             "/snmp/contact",
             "/snmp/trap-host",
             "/snmp/trap-host/community",
+            # VRRP (openconfig-if-ip ``address/vrrp/vrrp-group``): a group
+            # is written under the address that serves it and read back.
+            "/interfaces/interface/vrrp-groups/group",
+            "/interfaces/interface/vrrp-groups/group/preempt",
+            "/interfaces/interface/vrrp-groups/group/virtual-ips",
+            "/interfaces/interface/vrrp-groups/group/virtual-ipv6s",
         ],
         lossy=[
+            LossyPath(
+                path="/interfaces/interface/vrrp-groups/group/mode",
+                reason=(
+                    "OpenConfig models VRRP only: an HSRP or CARP group is "
+                    "not written, under a review comment, and the redundancy "
+                    "has to be made again on the target."
+                ),
+                severity="warn",
+            ),
+            LossyPath(
+                path="/interfaces/interface/vrrp-groups/group/priority",
+                reason=(
+                    "OpenConfig's priority is 1-254: a priority of 0 or 255 "
+                    "(the address owner) is not written, under a review "
+                    "comment, and the device's default applies."
+                ),
+                severity="warn",
+            ),
+            LossyPath(
+                path="/interfaces/interface/vrrp-groups/group/advertisement-interval",
+                reason=(
+                    "OpenConfig's interval is 1-4095 centiseconds and the "
+                    "tree's is whole seconds: an interval read from NETCONF "
+                    "is rounded to the nearest second, and one of more than "
+                    "40 seconds is not written, under a review comment."
+                ),
+                severity="warn",
+            ),
+            LossyPath(
+                path="/interfaces/interface/vrrp-groups/group/track-interfaces",
+                reason=(
+                    "A tracked interface is written (interface-tracking "
+                    "track-interface) with no priority-decrement, which the "
+                    "tree does not hold; OpenConfig's default of 0 changes "
+                    "no priority, and a review comment says to set it on the "
+                    "device.  A decrement read from NETCONF is counted in a "
+                    "row of the sections not translated."
+                ),
+                severity="warn",
+            ),
             LossyPath(
                 path="/interfaces/interface/ipv6/address/scope",
                 reason=(
@@ -554,52 +595,20 @@ class CiscoIOSXECodec(CodecBase):
                 ),
             ),
             UnsupportedPath(
-                path="/interfaces/interface/vrrp-groups/group/mode",
-                reason=(
-                    "VRRP / HSRP / CARP parse-and-ignore in the Phase-0.5 stub "
-                    "(the group anchor is unsupported); the FHRP mode is dropped."
-                ),
-            ),
-            UnsupportedPath(
-                path="/interfaces/interface/vrrp-groups/group/priority",
-                reason=(
-                    "VRRP parse-and-ignore in the Phase-0.5 stub (the group "
-                    "anchor is unsupported); the election priority is dropped."
-                ),
-            ),
-            UnsupportedPath(
-                path="/interfaces/interface/vrrp-groups/group/preempt",
-                reason=(
-                    "VRRP parse-and-ignore in the Phase-0.5 stub (the group "
-                    "anchor is unsupported); the preempt flag is dropped."
-                ),
-            ),
-            UnsupportedPath(
-                path="/interfaces/interface/vrrp-groups/group/advertisement-interval",
-                reason=(
-                    "VRRP parse-and-ignore in the Phase-0.5 stub (the group "
-                    "anchor is unsupported); the advertisement interval is dropped."
-                ),
-            ),
-            UnsupportedPath(
                 path="/interfaces/interface/vrrp-groups/group/authentication",
                 reason=(
-                    "VRRP parse-and-ignore in the Phase-0.5 stub (the group "
-                    "anchor is unsupported); the FHRP authentication is dropped."
-                ),
-            ),
-            UnsupportedPath(
-                path="/interfaces/interface/vrrp-groups/group/virtual-ipv6s",
-                reason=(
-                    "VRRP parse-and-ignore in the Phase-0.5 stub (the group "
-                    "anchor is unsupported); the IPv6 virtual addresses are dropped."
+                    "OpenConfig's VRRP group config (openconfig-if-ip "
+                    "ip-vrrp-config) has no authentication leaf, and this "
+                    "codec writes OpenConfig only: a group is written without "
+                    "it, under a review comment that names the group and not "
+                    "the key."
                 ),
             ),
             UnsupportedPath(
                 path="/interfaces/interface/vrrp-groups/group/description",
                 reason=(
-                    "VRRP parse-and-ignore in the Phase-0.5 stub (the group "
-                    "anchor is unsupported); the group description is dropped."
+                    "OpenConfig's VRRP group config has no description leaf: "
+                    "a group is written without it, under a review comment."
                 ),
             ),
             # VLAN-SVI L3 sub-fields (blind-audit f92e97a T0-2).  This
@@ -932,40 +941,35 @@ class CiscoIOSXECodec(CodecBase):
                     "policy manually."
                 ),
             ),
-            # -- Ship-before-wire (v0.2.0) -- VRRP / anycast / per-VRF static routes --
-            UnsupportedPath(
-                path="/interfaces/interface/vrrp-groups/group",
-                reason=(
-                    "VRRP / HSRP / CARP redundancy groups parse-and-"
-                    "ignore in v1.  CanonicalVRRPGroup schema exists; "
-                    "wire-up scheduled for v0.2.0 Wave B (see "
-                    "docs/v0.2.0-planning/01-vrrp-canonical/)."
-                ),
-            ),
+            # -- Anycast gateway (OpenConfig has no leaf) / per-VRF static routes --
             UnsupportedPath(
                 path="/interfaces/interface/ipv4/address/virtual-gateway-address",
                 reason=(
-                    "Anycast-gateway virtual IPv4 companion parses-and-"
-                    "ignores in v1.  Schema exists on "
-                    "CanonicalIPv4Address; wire-up scheduled for v0.2.0 "
-                    "Wave C (see docs/v0.2.0-planning/02-anycast-gateway/)."
+                    "OpenConfig's interfaces IP model (openconfig-if-ip) "
+                    "has no anycast-gateway leaf, and Cisco's IOS-XE "
+                    "deviations add none; this codec writes OpenConfig "
+                    "only, so the anycast gateway is not written (route "
+                    "an EVPN fabric through cisco_iosxe_cli)."
                 ),
             ),
             UnsupportedPath(
                 path="/interfaces/interface/ipv6/address/virtual-gateway-address",
                 reason=(
-                    "IPv6 anycast-gateway virtual IP companion parses-"
-                    "and-ignores in v1.  Schema exists on "
-                    "CanonicalIPv6Address; wire-up scheduled for v0.2.0 "
-                    "Wave C."
+                    "OpenConfig's interfaces IP model (openconfig-if-ip) "
+                    "has no anycast-gateway leaf, and Cisco's IOS-XE "
+                    "deviations add none; this codec writes OpenConfig "
+                    "only, so the anycast gateway is not written (route "
+                    "an EVPN fabric through cisco_iosxe_cli)."
                 ),
             ),
             UnsupportedPath(
                 path="/anycast-gateway-mac",
                 reason=(
-                    "System-wide anycast-gateway MAC parses-and-ignores "
-                    "in v1.  Schema exists on CanonicalIntent; wire-up "
-                    "scheduled for v0.2.0 Wave C."
+                    "OpenConfig's interfaces IP model (openconfig-if-ip) "
+                    "has no anycast-gateway leaf, and Cisco's IOS-XE "
+                    "deviations add none; this codec writes OpenConfig "
+                    "only, so the anycast gateway is not written (route "
+                    "an EVPN fabric through cisco_iosxe_cli)."
                 ),
             ),
             UnsupportedPath(
@@ -1044,9 +1048,11 @@ class CiscoIOSXECodec(CodecBase):
             source_format="xml-netconf",
         )
         intent.source_version = _extract_version(raw)
+        vrrp_not_read = 0
         for idx, iface_el in ticked(enumerate(interfaces_el.findall(_q("interface")))):
             raw_iface = _parse_interface(iface_el, idx=idx)
             intent.interfaces.append(_iface_dict_to_canonical(raw_iface))
+            vrrp_not_read += _vrrp_not_read(raw_iface)
         # Synthesise CanonicalVlan records from ``Vlan<N>`` SVI
         # interfaces.  OpenConfig models a routed SVI as a regular
         # ``<interface>`` with ``<type>ianaift:l2vlan</type>``; this
@@ -1073,6 +1079,13 @@ class CiscoIOSXECodec(CodecBase):
         intent.dropped_tier3_sections = (
             detect_tier3_sections_iosxe_xml(raw) + snmp_rows
         )
+        if vrrp_not_read:
+            intent.dropped_tier3_sections.append(
+                f"interfaces vrrp: {vrrp_not_read} VRRP group(s) with a "
+                "preempt-delay, accept-mode, priority-decrement, virtual "
+                "address or other setting this codec does not read; not "
+                "translated"
+            )
         logger.debug(
             "cisco_iosxe parsed: hostname=%r ifaces=%d vlans=%d "
             "routes=%d lags=%d users=%d snmp=%s (input=%d chars)",
@@ -1158,6 +1171,8 @@ class CiscoIOSXECodec(CodecBase):
             )
             if iface.interface_type:
                 ET.SubElement(cfg_el, f"{{{_NS_IF}}}type").text = iface.interface_type
+            v4_els: list[tuple[Any, ET.Element]] = []
+            v6_els: list[tuple[Any, ET.Element]] = []
             if iface.ipv4_addresses or iface.ipv6_addresses:
                 subs_el = ET.SubElement(iface_el, f"{{{_NS_IF}}}subinterfaces")
                 si_el = ET.SubElement(subs_el, f"{{{_NS_IF}}}subinterface")
@@ -1167,6 +1182,7 @@ class CiscoIOSXECodec(CodecBase):
                     addrs_el = ET.SubElement(ipv4_el, f"{{{_NS_IP}}}addresses")
                     for addr in iface.ipv4_addresses:
                         a_el = ET.SubElement(addrs_el, f"{{{_NS_IP}}}address")
+                        v4_els.append((addr, a_el))
                         ET.SubElement(a_el, f"{{{_NS_IP}}}ip").text = addr.ip
                         ac_el = ET.SubElement(a_el, f"{{{_NS_IP}}}config")
                         ET.SubElement(ac_el, f"{{{_NS_IP}}}ip").text = addr.ip
@@ -1177,10 +1193,13 @@ class CiscoIOSXECodec(CodecBase):
                     v6_addrs_el = ET.SubElement(ipv6_el, f"{{{_NS_IP}}}addresses")
                     for v6 in iface.ipv6_addresses:
                         a_el = ET.SubElement(v6_addrs_el, f"{{{_NS_IP}}}address")
+                        v6_els.append((v6, a_el))
                         ET.SubElement(a_el, f"{{{_NS_IP}}}ip").text = v6.ip
                         ac_el = ET.SubElement(a_el, f"{{{_NS_IP}}}config")
                         ET.SubElement(ac_el, f"{{{_NS_IP}}}ip").text = v6.ip
                         ET.SubElement(ac_el, f"{{{_NS_IP}}}prefix-length").text = str(v6.prefix_length)
+            if iface.vrrp_groups:
+                _render_vrrp(iface, iface_el, v4_els, v6_els)
         ET.register_namespace("", _NS_IF)
         ET.register_namespace("oc-ip", _NS_IP)
         # One ``<config>`` element, as an ``<edit-config>`` carries it:
@@ -1499,6 +1518,9 @@ def _parse_ipv4(el: ET.Element, iface_idx: int = 0) -> dict[str, Any]:
                             )
                         cfg["prefix-length"] = pl
                 addr["config"] = cfg
+            vrrp_el = _first_child_by_tag(addr_el, "vrrp")
+            if vrrp_el is not None:
+                addr["vrrp"] = _parse_vrrp(vrrp_el, iface_idx)
             addresses.append(addr)
     return {"addresses": {"address": addresses}}
 
@@ -1558,6 +1580,9 @@ def _parse_ipv6(el: ET.Element, iface_idx: int = 0) -> dict[str, Any]:
                             )
                         cfg["prefix-length"] = pl
                 addr["config"] = cfg
+            vrrp_el = _first_child_by_tag(addr_el, "vrrp")
+            if vrrp_el is not None:
+                addr["vrrp"] = _parse_vrrp(vrrp_el, iface_idx)
             addresses.append(addr)
     return {"addresses": {"address": addresses}}
 
@@ -1701,7 +1726,358 @@ def _iface_dict_to_canonical(raw: dict[str, Any]) -> CanonicalInterface:
                 prefix_length=int(prefix),
                 scope="global",
             ))
+    iface.vrrp_groups = _vrrp_groups(subifs)
     return iface
+
+
+#: The ``openconfig-if-ip`` VRRP leaves this codec reads, with their
+#: YANG ranges (``ip-vrrp-config``, revision 2026-10-05):
+#: ``virtual-router-id`` 1-255, ``priority`` 1-254,
+#: ``advertisement-interval`` 1-4095 centiseconds, ``preempt-delay``
+#: 0-3600, and in ``interface-tracking`` ``priority-decrement`` 0-254.
+_VRRP_RANGES: dict[str, tuple[int, int]] = {
+    "virtual-router-id": (1, 255),
+    "priority": (1, 254),
+    "advertisement-interval": (1, 4095),
+    "preempt-delay": (0, 3600),
+    "priority-decrement": (0, 254),
+}
+
+
+def _vrrp_leaf(el: ET.Element, iface_idx: int) -> tuple[str, Any] | None:
+    """One leaf of a VRRP ``config`` element, as ``(name, value)``:
+    a number in its YANG range, a YANG boolean, or the text of an
+    address or an interface name.  None for a leaf this codec does not
+    read.
+
+    Raises:
+        ParseError: A number out of its range, or a boolean that is not
+            ``true`` or ``false`` -- a text no device prints.
+    """
+    tag = _strip_ns(el.tag)
+    text = (el.text or "").strip()
+    path = (
+        f"/interfaces/interface[{iface_idx}]/subinterfaces/subinterface/"
+        f"ip/addresses/address/vrrp/vrrp-group/{tag}"
+    )
+    if tag in _VRRP_RANGES:
+        low, high = _VRRP_RANGES[tag]
+        if (
+            not (text.isascii() and text.isdigit())
+            or len(text) > 5
+            or not low <= int(text) <= high
+        ):
+            raise ParseError(
+                f"cisco_iosxe: VRRP {tag} {text[:20]!r} is not a number "
+                f"{low}-{high}",
+                path=path,
+                snippet=text[:120],
+            )
+        return tag, int(text)
+    if tag in ("preempt", "accept-mode"):
+        if text not in ("true", "false"):
+            raise ParseError(
+                f"cisco_iosxe: VRRP {tag} {text[:20]!r} is not true or false",
+                path=path,
+                snippet=text[:120],
+            )
+        return tag, text == "true"
+    if tag in ("virtual-address", "track-interface"):
+        return tag, text
+    return None
+
+
+def _parse_vrrp(el: ET.Element, iface_idx: int = 0) -> list[dict[str, Any]]:
+    """The ``<vrrp><vrrp-group>`` entries of one address
+    (``openconfig-if-ip``): each group's ``config`` leaves, and the
+    interfaces its ``interface-tracking`` names.
+
+    Returns:
+        One dict a group: its leaves by YANG name, ``virtual-address``
+        and ``track-interface`` as lists, ``priority-decrement`` from
+        the tracking, and ``unread`` true where a ``config`` holds a
+        leaf this codec does not read (``virtual-link-local``, say).  A
+        group with no ``virtual-router-id`` in its config takes the
+        list key's.
+    """
+    groups: list[dict[str, Any]] = []
+    for group_el in el:
+        if _strip_ns(group_el.tag) != "vrrp-group":
+            continue
+        group: dict[str, Any] = {"virtual-address": [], "track-interface": []}
+        holders = [_first_child_by_tag(group_el, "config")]
+        tracking = _first_child_by_tag(group_el, "interface-tracking")
+        if tracking is not None:
+            holders.append(_first_child_by_tag(tracking, "config"))
+        for holder in holders:
+            for leaf_el in holder if holder is not None else ():
+                leaf = _vrrp_leaf(leaf_el, iface_idx)
+                if leaf is None:
+                    group["unread"] = True
+                    continue
+                name, value = leaf
+                if name in ("virtual-address", "track-interface"):
+                    if value:
+                        group[name].append(value)
+                else:
+                    group[name] = value
+        key_el = _first_child_by_tag(group_el, "virtual-router-id")
+        if "virtual-router-id" not in group and key_el is not None:
+            leaf = _vrrp_leaf(key_el, iface_idx)
+            if leaf is not None:
+                group["virtual-router-id"] = leaf[1]
+        if "virtual-router-id" not in group:
+            raise ParseError(
+                "cisco_iosxe: a VRRP group with no virtual-router-id",
+                path=(
+                    f"/interfaces/interface[{iface_idx}]/subinterfaces/"
+                    "subinterface/ip/addresses/address/vrrp/vrrp-group"
+                ),
+            )
+        groups.append(group)
+    return groups
+
+
+def _addresses_of(subifs: list[dict[str, Any]], family: str) -> list[dict[str, Any]]:
+    """Every parsed address of *family* (``ipv4`` / ``ipv6``) on the
+    subinterfaces *subifs*, in their order."""
+    return [
+        addr
+        for subif in subifs
+        for addr in subif.get(family, {}).get("addresses", {}).get("address", [])
+    ]
+
+
+def _virtual_address(text: str, family: str) -> str | None:
+    """*text* as an address of *family*, or None: a VRRP virtual
+    address is written into every target's config, so a text that is
+    not one address is not read."""
+    import ipaddress
+
+    try:
+        address = ipaddress.ip_address(text)
+    except ValueError:
+        return None
+    return str(address) if address.version == (4 if family == "ipv4" else 6) else None
+
+
+def _vrrp_groups(subifs: list[dict[str, Any]]) -> list[Any]:
+    """The interface's VRRP groups, one record a group id.
+
+    OpenConfig puts a group under the address it serves, IPv4 and IPv6
+    apart; the tree holds one group a protocol id with both families'
+    virtual addresses, as the IOS-XE CLI writes ``vrrp 10 ip`` and
+    ``vrrp 10 ipv6`` on one interface.  The first entry of an id gives
+    its priority, preemption, interval and tracking; the others add
+    their virtual addresses and tracked interfaces.  The interval is in
+    centiseconds and the tree's in seconds: it is rounded to the
+    nearest second, and is never less than one.
+    """
+    from ...canonical.intent import CanonicalVRRPGroup
+
+    by_id: dict[int, Any] = {}
+    kept = Uniques()
+    for family, field in (("ipv4", "virtual_ips"), ("ipv6", "virtual_ipv6s")):
+        for addr in _addresses_of(subifs, family):
+            for raw in addr.get("vrrp", []):
+                gid = raw["virtual-router-id"]
+                group = by_id.get(gid)
+                if group is None:
+                    centis = raw.get("advertisement-interval", 100)
+                    group = by_id[gid] = CanonicalVRRPGroup(
+                        group_id=gid,
+                        mode="vrrp",
+                        priority=raw.get("priority", 100),
+                        preempt=raw.get("preempt", True),
+                        advertisement_interval=max(1, (centis + 50) // 100),
+                    )
+                held = getattr(group, field)
+                for text in raw["virtual-address"]:
+                    address = _virtual_address(text, family)
+                    if address is not None:
+                        kept.add(held, address)
+                for name in raw["track-interface"]:
+                    kept.add(group.track_interfaces, name)
+    return list(by_id.values())
+
+
+def _vrrp_not_read(raw_iface: dict[str, Any]) -> int:
+    """How many VRRP groups of the parsed interface hold a leaf the tree
+    has no field for, at a value that does something: a
+    ``preempt-delay`` above 0, ``accept-mode`` true, a tracking
+    ``priority-decrement`` above 0, a leaf this codec does not read, or
+    a virtual address that is not an address of its family."""
+    subifs = raw_iface.get("subinterfaces", {}).get("subinterface", [])
+    count = 0
+    for family in ("ipv4", "ipv6"):
+        for addr in _addresses_of(subifs, family):
+            for raw in addr.get("vrrp", []):
+                if (
+                    raw.get("preempt-delay", 0)
+                    or raw.get("accept-mode", False)
+                    or raw.get("priority-decrement", 0)
+                    or raw.get("unread", False)
+                    or any(
+                        _virtual_address(text, family) is None
+                        for text in raw["virtual-address"]
+                    )
+                ):
+                    count += 1
+    return count
+
+
+def _said(parent: ET.Element, why: str, where: str) -> None:
+    """Append a ``review:`` XML comment that says *why* to *parent*, and
+    say it as a warning of the job (:func:`~netcanon.migration._said.review`)."""
+    from ..._comments import comment_text
+    from ..._said import review
+
+    text = "review: " + review(why, where)
+    parent.append(ET.Comment(f" {comment_text(text, 'xml')} "))
+
+
+def _serving(addresses: list[tuple[Any, ET.Element]], vip: str) -> ET.Element | None:
+    """The element of the address among *addresses* (``(record,
+    element)`` pairs) whose subnet holds *vip*, else of the first
+    primary address, else of the first; None where there is none."""
+    import ipaddress
+
+    if not addresses:
+        return None
+    try:
+        target = ipaddress.ip_address(vip)
+    except ValueError:
+        target = None
+    for record, element in addresses:
+        try:
+            network = ipaddress.ip_interface(
+                f"{record.ip}/{record.prefix_length}"
+            ).network
+        except ValueError:
+            continue
+        if target is not None and target.version == network.version and target in network:
+            return element
+    for record, element in addresses:
+        if not getattr(record, "is_secondary", False):
+            return element
+    return addresses[0][1]
+
+
+def _render_vrrp(
+    iface: Any,
+    iface_el: ET.Element,
+    v4: list[tuple[Any, ET.Element]],
+    v6: list[tuple[Any, ET.Element]],
+) -> None:
+    """Write the interface's VRRP groups under the addresses they serve
+    (``openconfig-if-ip``: ``address/vrrp/vrrp-group``), and say in a
+    ``review:`` comment what is not written.
+
+    A group's IPv4 virtual addresses go under the IPv4 address whose
+    subnet holds the first of them, its IPv6 ones under an IPv6 address
+    alike, each entry with the group's priority, preemption, interval
+    and tracked interfaces.  Not written, and said: a group of another
+    protocol (HSRP, CARP: OpenConfig models VRRP only), an id outside
+    1-255, virtual addresses of a family the interface has no address
+    of, a priority outside 1-254 (OpenConfig's range: 255, the address
+    owner, is the device's to take), an interval of more than 40
+    seconds (4095 centiseconds), the tracking's decrement (the tree
+    holds none, and OpenConfig's default of 0 changes no priority), and
+    a description, authentication or virtual MAC (``ip-vrrp-config``
+    has no leaf for them).  ``accept-mode`` is not written: Cisco's
+    IOS-XE deviations mark it not supported.
+    """
+    where = f"interface {iface.name}"
+    vrrp_of: dict[int, ET.Element] = {}
+    for group in iface.vrrp_groups:
+        gid = group.group_id
+        if group.mode != "vrrp":
+            _said(iface_el, f"{group.mode} group {gid} is not written: the OpenConfig "
+                  "model this codec writes has VRRP only", where)
+            continue
+        if not 1 <= gid <= 255:
+            _said(iface_el, f"VRRP group {gid} is not written: a VRRP group id is 1-255",
+                  where)
+            continue
+        placed = False
+        for vips, addresses, family in (
+            (group.virtual_ips, v4, "IPv4"),
+            (group.virtual_ipv6s, v6, "IPv6"),
+        ):
+            if not vips:
+                continue
+            a_el = _serving(addresses, vips[0])
+            if a_el is None:
+                _said(iface_el, f"VRRP group {gid}: its {family} virtual addresses are "
+                      f"not written, as the interface has no {family} address for "
+                      "them to sit under", where)
+                continue
+            _vrrp_group_element(group, vips, a_el, vrrp_of)
+            placed = True
+        if not group.virtual_ips and not group.virtual_ipv6s:
+            _said(iface_el, f"VRRP group {gid} is not written: it has no virtual "
+                  "address", where)
+            continue
+        if not placed:
+            continue
+        if not 1 <= group.priority <= 254:
+            _said(iface_el, f"VRRP group {gid}: priority {group.priority} is not "
+                  "written (OpenConfig's range is 1-254), so the device's default "
+                  "applies", where)
+        if group.advertisement_interval * 100 > 4095:
+            _said(iface_el, f"VRRP group {gid}: an advertisement interval of "
+                  f"{group.advertisement_interval} seconds is not written "
+                  "(OpenConfig's range is 1-4095 centiseconds)", where)
+        if group.track_interfaces:
+            _said(iface_el, f"VRRP group {gid}: its tracked interfaces are written "
+                  "with no priority-decrement, which the tree does not hold "
+                  "(OpenConfig's default of 0 changes no priority); set it on "
+                  "the device", where)
+        unwritten = [
+            what
+            for what, value in (
+                ("description", group.description),
+                ("authentication", group.authentication),
+                ("virtual MAC", group.virtual_mac),
+            )
+            if value
+        ]
+        if unwritten:
+            _said(iface_el, f"VRRP group {gid}: its {', '.join(unwritten)} "
+                  "is not written (OpenConfig's VRRP config has no leaf for it)",
+                  where)
+
+
+def _vrrp_group_element(
+    group: Any, vips: list[str], a_el: ET.Element, vrrp_of: dict[int, ET.Element],
+) -> None:
+    """One ``vrrp-group`` of *group* with the virtual addresses *vips*,
+    under the address element *a_el* (one ``vrrp`` container an
+    address, kept in *vrrp_of*)."""
+    vrrp_el = vrrp_of.get(id(a_el))
+    if vrrp_el is None:
+        vrrp_el = vrrp_of[id(a_el)] = ET.SubElement(a_el, f"{{{_NS_IP}}}vrrp")
+    gid = str(group.group_id)
+    g_el = ET.SubElement(vrrp_el, f"{{{_NS_IP}}}vrrp-group")
+    ET.SubElement(g_el, f"{{{_NS_IP}}}virtual-router-id").text = gid
+    c_el = ET.SubElement(g_el, f"{{{_NS_IP}}}config")
+    ET.SubElement(c_el, f"{{{_NS_IP}}}virtual-router-id").text = gid
+    for vip in vips:
+        ET.SubElement(c_el, f"{{{_NS_IP}}}virtual-address").text = vip
+    if 1 <= group.priority <= 254:
+        ET.SubElement(c_el, f"{{{_NS_IP}}}priority").text = str(group.priority)
+    ET.SubElement(c_el, f"{{{_NS_IP}}}preempt").text = (
+        "true" if group.preempt else "false"
+    )
+    if group.advertisement_interval >= 1 and group.advertisement_interval * 100 <= 4095:
+        ET.SubElement(c_el, f"{{{_NS_IP}}}advertisement-interval").text = str(
+            group.advertisement_interval * 100
+        )
+    if group.track_interfaces:
+        t_el = ET.SubElement(g_el, f"{{{_NS_IP}}}interface-tracking")
+        tc_el = ET.SubElement(t_el, f"{{{_NS_IP}}}config")
+        for name in group.track_interfaces:
+            ET.SubElement(tc_el, f"{{{_NS_IP}}}track-interface").text = name
 
 
 #: Match an ``Vlan<N>`` SVI interface name.  Cisco IOS-XE OpenConfig

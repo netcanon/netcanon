@@ -191,12 +191,13 @@ per_field_expectation:
     references: [iosxe-nc-os10-surface]
 
   interfaces[].vrrp_groups:
-    disposition: not_applicable
+    disposition: good
     note: >
-      Measured empty on both sides of all 1 cells: Cisco IOS-XE
-      (NETCONF) declares this surface unsupported, so it never enters
-      the canonical tree from this source. Re-author it on the target
-      rather than assume there was nothing there.
+      Empty on both sides of all 1 cells, so this rests on the two
+      declarations: Cisco IOS-XE (NETCONF) now reads VRRP (openconfig-if-ip
+      `address/vrrp/vrrp-group`) and OS10 writes real VRRP, its anchor,
+      priority, preempt and virtual IPs supported.  Up to 0.8.1 the source
+      read no group.
     references: [iosxe-nc-os10-surface]
 
   lags:

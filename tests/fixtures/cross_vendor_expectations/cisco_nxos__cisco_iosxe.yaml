@@ -286,15 +286,16 @@ per_field_expectation:
   "interfaces[].vrrp_groups":
     disposition: unsupported
     reason: >
-      Drifts on 4 of 13 cells — the whole FHRP group list is dropped.  The
-      target matrix declares `/interfaces/interface/vrrp-groups/group`
-      unsupported ("VRRP / HSRP / CARP parse-and-ignore in v1"), together
-      with every leaf under it (mode, priority, preempt, advertisement
-      interval, authentication, virtual IPv6s, description).  NX-OS sources
-      carry `mode="hsrp"` groups, so the entire first-hop redundancy design
-      — virtual IPs, election priorities, preempt behaviour — must be
-      re-created on the target.  Until it is, hosts pointing at the virtual
-      gateway have no default gateway.
+      Drifts on 4 of 13 cells -- the whole FHRP group list is dropped.
+      NX-OS sources carry `mode="hsrp"` groups, and OpenConfig models VRRP
+      only: cisco_iosxe now reads and writes VRRP (openconfig-if-ip
+      `address/vrrp/vrrp-group`), but an HSRP group
+      is not written, a review: comment in its interface says so, and the
+      job is partial (`/interfaces/interface/vrrp-groups/group/mode`,
+      lossy).  The first-hop redundancy design -- virtual IPs, election
+      priorities, preempt behaviour -- must be re-created on the target, as
+      VRRP or in the CLI sibling's HSRP.  Until it is, hosts pointing at the
+      virtual gateway have no default gateway.
     references: [nxos-iosxe-surface]
 
   "interfaces[].voice_vlan":
@@ -560,8 +561,7 @@ per_field_expectation:
       Drops on all 7 populated cells — the chassis-wide MAC goes to `""`; 6
       cells untested.  NX-OS `fabric forwarding anycast-gateway-mac <mac>`
       parses cleanly, but the target matrix declares `/anycast-gateway-mac`
-      unsupported ("parses-and-ignores in v1; schema exists on
-      CanonicalIntent, wire-up scheduled for v0.2.0 Wave C").  Consistent
+      unsupported: it writes OpenConfig only, and openconfig-if-ip has no anycast-gateway leaf and Cisco's IOS-XE deviations add none.  Consistent
       with the per-address `virtual_gateway_address` companion also being
       declared unsupported, so the distributed anycast gateway is lost at
       both the system and the per-SVI level.

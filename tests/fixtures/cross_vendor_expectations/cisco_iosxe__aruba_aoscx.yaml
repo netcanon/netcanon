@@ -280,18 +280,15 @@ per_field_expectation:
   "interfaces[].vrrp_groups":
     disposition: unsupported
     reason: >
-      Symmetric gap, and the widest one on the pair.  cisco_iosxe declares
-      the whole `/interfaces/interface/vrrp-groups/group` subtree unsupported
-      — anchor plus mode, priority, preempt, advertisement-interval,
-      authentication, virtual-ipv6s and description — and aruba_aoscx declares
-      the identical set unsupported because AOS-CX VRRP is a later phase in
-      that codec (its supported first-hop surface is the `active-gateway`
-      anycast form instead).  Not populated on the one cell, so this rests on
-      the two declarations.  It blocks in both directions: there is no
-      round-trip to be lossy about, the group would simply vanish.  Transcribe
-      first-hop redundancy onto the target by hand from the original device
-      config, and treat it as a cutover-blocking item — a migrated pair with
-      no FHRP has no gateway failover.
+      cisco_iosxe now reads VRRP (openconfig-if-ip `address/vrrp/vrrp-group`),
+      but aruba_aoscx declares the whole `/interfaces/interface/vrrp-groups/group`
+      subtree unsupported because AOS-CX VRRP is a later phase in that codec
+      (its supported first-hop surface is the `active-gateway` anycast form
+      instead).  Not populated on the one cell, so this rests on the target's
+      declaration.  A group would vanish on the target: transcribe first-hop
+      redundancy onto it by hand from the original device config, and treat it
+      as a cutover-blocking item -- a migrated pair with no FHRP has no gateway
+      failover.
     references: [iosxe-aoscx-surface]
 
   # -- VLANs -- one synthesised record, and one mount-point surprise ---------

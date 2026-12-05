@@ -265,15 +265,12 @@ per_field_expectation:
   "interfaces[].vrrp_groups":
     disposition: unsupported
     reason: >
-      Symmetric gap: both matrices declare the whole
-      `/interfaces/interface/vrrp-groups/group/*` subtree unsupported — the
-      group anchor plus mode, priority, preempt, advertisement-interval,
-      authentication, virtual-ipv6s and description, eight paths on each side.
-      The target's reason is explicit: "VRRP / FHRP redundancy groups are out
-      of the v1 IOS-XR scope; the group is dropped on migration."  There is no
-      round-trip to be lossy about; the group would vanish entirely.
-      Re-author first-hop redundancy on the XR side by hand.  Rests on the two
-      declarations — no cell on this pair populates VRRP.
+      cisco_iosxe now reads VRRP (openconfig-if-ip `address/vrrp/vrrp-group`),
+      but the target declares the whole `/interfaces/interface/vrrp-groups/group/*`
+      subtree unsupported: "VRRP / FHRP redundancy groups are out of the v1
+      IOS-XR scope; the group is dropped on migration."  The group would vanish
+      entirely.  Re-author first-hop redundancy on the XR side by hand.  Rests
+      on the declaration -- no cell on this pair populates VRRP.
     references: [iosxe-iosxr-surface]
 
   # -- VLANs -- the total structural loss on this pair -----------------------

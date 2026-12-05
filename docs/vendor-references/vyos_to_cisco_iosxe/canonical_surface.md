@@ -65,7 +65,8 @@ The sibling **`cisco_iosxe_cli`** codec declares `/system/hostname`,
 `/snmp/location`, `/snmp/contact`, `/snmp/trap-host`, `/snmp/v3-user`,
 `/vlans/vlan/id`, `/vlans/vlan/name`, `/vxlan-vnis/vni`,
 `/interfaces/interface/vrrp-groups/group` and `/anycast-gateway-mac` **all
-supported** — precisely the surface the NETCONF stub drops. For a real VyOS →
+supported** — precisely the surface the NETCONF stub drops (VRRP excepted
+after 0.8.1, when the NETCONF codec began to write it). For a real VyOS →
 IOS-XE migration, target `cisco_iosxe_cli` unless NETCONF/OpenConfig output is
 itself the requirement. This is not advice extrapolated from a vendor doc; it
 is the two matrices side by side in this repo.
@@ -275,7 +276,8 @@ mechanism, not a second finding.
 never emits them and there is nothing for the target to lose:
 
 `/vlans/vlan/id` · `/vlans/vlan/ipv4/address/{secondary-ip,virtual-gateway-address,virtual-gateway-mac}` ·
-`/interfaces/interface/vrrp-groups/group` (and all seven sub-leaves) ·
+`/interfaces/interface/vrrp-groups/group` (and all seven sub-leaves; the target's
+half up to 0.8.1) ·
 `/interfaces/interface/{switchport-mode,access-vlan,trunk-allowed-vlans,trunk-native-vlan,voice-vlan}` ·
 `/dhcp-servers/pool` · `/radius-servers/server/{host,key}` ·
 `/system/timezone` · `/system/syslog-server` · `/anycast-gateway-mac` ·

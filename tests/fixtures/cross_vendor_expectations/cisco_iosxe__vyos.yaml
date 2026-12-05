@@ -284,19 +284,13 @@ per_field_expectation:
   "interfaces[].vrrp_groups":
     disposition: unsupported
     reason: >
-      A symmetric gap: BOTH matrices declare
-      `/interfaces/interface/vrrp-groups/group` and all seven of its
-      sub-paths — mode, priority, preempt, advertisement-interval,
-      authentication, virtual-IPv6s and description — unsupported.
-      cisco_iosxe parse-and-ignores FHRP in the Phase-0.5 stub; the vyos
-      matrix states that VyOS VRRP / VRRPv3 is not modelled by the codec and
-      that the group is dropped on migration.  Measured: 0 of 10 records
-      populate it, because both sides are empty.
-      Recorded `unsupported` rather than `not_applicable` because the target
-      cannot hold first-hop redundancy either — re-authoring it on the VyOS
-      side will NOT stick through this codec, which is the opposite of the
-      advice attached to the source-side gaps in this file.  Recover FHRP
-      from the source config by hand and configure it outside the migration.
+      cisco_iosxe now reads VRRP (openconfig-if-ip `address/vrrp/vrrp-group`),
+      but the vyos matrix declares `/interfaces/interface/vrrp-groups/group`
+      and all seven of its sub-paths unsupported: VyOS VRRP / VRRPv3 is not
+      modelled by the codec and the group is dropped on migration.  Measured:
+      0 of 10 records populate it.  Re-authoring first-hop redundancy on the
+      VyOS side will NOT stick through this codec: recover FHRP from the source
+      config by hand and configure it outside the migration.
     references: [iosxe-vyos-surface]
 
   # -- VLANs -- a synthesised projection, not a VLAN database ----------------
@@ -691,8 +685,8 @@ per_field_expectation:
     disposition: unsupported
     reason: >
       Symmetric gap: BOTH matrices declare `/anycast-gateway-mac`
-      unsupported.  cisco_iosxe parses-and-ignores the system-wide anycast
-      MAC (schema exists on CanonicalIntent; wire-up scheduled); the vyos
+      unsupported.  cisco_iosxe reads no system-wide anycast MAC
+      (openconfig-if-ip has no anycast-gateway leaf and Cisco's IOS-XE deviations add none); the vyos
       matrix states that VyOS has no VARP / distributed-anycast-gateway
       grammar, so the chassis-wide MAC is dropped on render.  Both codecs
       also declare the matching per-address

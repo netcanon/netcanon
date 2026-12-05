@@ -223,7 +223,10 @@ per_field_expectation:
     reason: >
       The interface list itself round-trips through the NETCONF
       codec's parse/render — name / description / enabled /
-      interface_type / IPv4 / IPv6 are good.  The lossy classification
+      interface_type / IPv4 / IPv6 are good, and so are VRRP groups
+      (openconfig-if-ip `address/vrrp/vrrp-group`; an HSRP group is not
+      written), which is why a cell whose only other drift was its VRRP
+      group is now preserved.  The lossy classification
       reflects per-field drift listed below: switchport / VLAN / LAG /
       VRF / DHCP-client fields are unsupported (NETCONF codec wire-up
       gap), and MTU / interface_type are lossy due to OpenConfig

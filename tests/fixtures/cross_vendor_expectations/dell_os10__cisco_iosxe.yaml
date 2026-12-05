@@ -52,9 +52,8 @@ per_field_expectation:
       the record cannot exist on the target side at all. NOT EXERCISED
       BY THIS CORPUS — all 1 cells are empty on both sides, so this
       disposition rests on the target codec's own capability
-      declaration rather than on an observed round-trip. System-wide
-      anycast-gateway MAC parses-and-ignores in v1. Schema exists on
-      CanonicalIntent; wire-up scheduled for v0.2.0 Wave C. Measured
+      declaration rather than on an observed round-trip. The target
+      writes OpenConfig only, and openconfig-if-ip has no anycast-gateway leaf and Cisco's IOS-XE deviations add none. Measured
       over 1 cell: drifted on 0, preserved on 0, both sides empty on
       1.
     references: [os10-iosxe-nc-surface]
@@ -196,15 +195,16 @@ per_field_expectation:
     references: [os10-iosxe-nc-surface]
 
   interfaces[].vrrp_groups:
-    disposition: unsupported
-    reason: >
-      Cisco IOS-XE (NETCONF) renders no instance of this surface, so
-      the record cannot exist on the target side at all. VRRP / HSRP /
-      CARP redundancy groups parse-and-ignore in v1.
-      CanonicalVRRPGroup schema exists; wire-up scheduled for v0.2.0
-      Wave B (see docs/v0.2.0-planning/01-vrrp-canonical/). Measured
-      over 1 cell: drifted on 1, preserved on 0, both sides empty on
-      0.
+    disposition: good
+    note: >
+      Preserved on 3 of 10 cells; no cell drifts, the other 7 empty on
+      both sides.  OS10 runs real VRRP, and cisco_iosxe now reads and writes VRRP (openconfig-if-ip
+      `address/vrrp/vrrp-group`), each group under the address
+      whose subnet holds its first virtual IP, with its priority,
+      preempt, interval and tracked interfaces.  What OpenConfig has no
+      leaf for (a description, a key, a virtual MAC, a tracking
+      decrement) is left out under a review: comment, and the job is
+      partial.  Up to 0.8.1 every group was dropped.
     references: [os10-iosxe-nc-surface]
 
   lags:
