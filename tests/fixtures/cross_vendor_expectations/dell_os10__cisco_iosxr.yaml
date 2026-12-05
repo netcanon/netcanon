@@ -298,45 +298,74 @@ per_field_expectation:
       this surface.
     references: [os10-iosxr-surface]
 
+  # -- SNMP -----------------------------------------------------------------
+  #
+  # Re-measured when cisco_iosxr began to read and write SNMP: communities,
+  # the location, the contact and v1/v2c trap hosts.  It still reads and
+  # writes no SNMPv3 user.
+
   snmp.communities:
-    disposition: unsupported
-    reason: >
-      Cisco IOS-XR renders no instance of this surface, so the record
-      cannot exist on the target side at all. SNMP parse + render is
-      out of the v1 XR scope. Measured over 1 cell: drifted on 1,
-      preserved on 0, both sides empty on 0.
+    disposition: good
+    note: >
+      Preserved on the one committed cell that populates it.  Up to
+      0.8.1 cisco_iosxr wrote no SNMP, and this key recorded the whole
+      `snmp` object dropped on the target.  Written `snmp-server
+      community <c> RO` or `RW`, its access kept.  A community the
+      source answers only from listed hosts or networks is not written
+      (the IOS XR codec has no form for that list; matrix
+      `/snmp/community/clients`); no committed cell of this pair has
+      one.
     references: [os10-iosxr-surface]
 
   snmp.contact:
-    disposition: lossy
-    reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
-      sides empty on 0.
+    disposition: good
+    note: >
+      Preserved on all 3 committed cells that populate it; none drifts.
+      Up to 0.8.1 cisco_iosxr wrote no SNMP, and this key recorded the
+      whole `snmp` object dropped on the target.  Written `snmp-server
+      contact <text>`; a contact that holds white space is written as it
+      stands under a comment line that asks for a check on the device,
+      since no IOS XR page found shows one of more than one word.  The
+      value re-parses unchanged.
     references: [os10-iosxr-surface]
 
   snmp.location:
-    disposition: lossy
-    reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
-      sides empty on 0.
+    disposition: good
+    note: >
+      Preserved on all 3 committed cells that populate it; none drifts.
+      Up to 0.8.1 cisco_iosxr wrote no SNMP, and this key recorded the
+      whole `snmp` object dropped on the target.  Written `snmp-server
+      location <text>` as it stands; Cisco's IOS XR configuration guide
+      prints a location of several words unquoted.
     references: [os10-iosxr-surface]
 
   snmp.trap_hosts:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
-      sides empty on 0.
+      Drifted on 2 of 3 committed cells that populate it, preserved on
+      1: on the cells that drift the host is sent SNMPv3 notifications
+      as a user, and IOS XR writes no SNMPv3 user, so it is a comment
+      line.  Up to 0.8.1 cisco_iosxr wrote no SNMP, and this key
+      recorded the whole `snmp` object dropped on the target.  Written
+      `snmp-server host <address> traps version 2c <community> udp-port
+      162`, the port stated so that the line does not rest on IOS XR's
+      default of 161.  A host sent SNMPv3 notifications, one with no
+      community, and one whose community is none of the device's
+      communities are comment lines that say why (it is not established
+      whether IOS XR, as Cisco documents of IOS, makes a host line's
+      community that is no `snmp-server community` a community of its
+      own).
     references: [os10-iosxr-surface]
 
   snmp.v3_users:
-    disposition: lossy
+    disposition: unsupported
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
-      sides empty on 0.
+      Drifted on 3 committed cells that populate it.  cisco_iosxr reads
+      and writes no SNMPv3 user (its matrix declares `/snmp/v3-user`
+      unsupported), so a user does not reach the router, and a trap host
+      sent SNMPv3 notifications is a comment line.  Re-create SNMPv3
+      users on the target by hand.  The communities, location, contact
+      and v1/v2c trap hosts of this pair do migrate (the keys above).
     references: [os10-iosxr-surface]
 
   static_routes:

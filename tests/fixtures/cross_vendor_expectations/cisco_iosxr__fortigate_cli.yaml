@@ -54,8 +54,8 @@ meta:
     / outgoing-interface / metric, and local usernames all survive.  What does
     not: every VRF (dropped outright, and with it the per-interface and
     per-static-route VRF bindings), the VLAN name, and every local password.
-    SNMP, syslog, RADIUS and DHCP are absent on the source side and are
-    greenfield work on the target.
+    Syslog, RADIUS, DHCP and SNMPv3 users are absent on the source side and
+    are greenfield work on the target; SNMP communities arrive read-only.
   certainty: medium
   references:
     - id: iosxr-fortigate-surface
@@ -420,63 +420,75 @@ per_field_expectation:
       scopes on the FortiGate as greenfield work outside the migration.
     references: [iosxr-fortigate-surface]
 
-  # -- SNMP -- absent on the source side entirely ----------------------------
+  # -- SNMP -----------------------------------------------------------------
   #
-  # The cisco_iosxr parser produced NO SNMP block on any of the 12 fixtures —
-  # `intent.snmp` is None on every cell — while fortigate_cli declares five
-  # `/snmp/*` paths supported.  All five keys below are therefore source-side
-  # gaps whose re-authoring belongs on the target.
+  # Re-measured when cisco_iosxr began to read and write SNMP.  One of the
+  # committed IOS XR inputs states communities the parser reads; none sets
+  # a location, a contact or a host it reads, so those keys rest on a
+  # hand-built config.  No SNMPv3 user is read.
 
   "snmp.communities":
-    disposition: not_applicable
-    note: >
-      Source-side gap, declared and measured: cisco_iosxr declares
-      `/snmp/community` unsupported and emits no SNMP block on any cell.
-      fortigate_cli declares `/snmp/community` supported, so communities
-      re-authored under `config system snmp community` on the target will
-      stick.
+    disposition: lossy
+    reason: >
+      Drifted on the one committed IOS XR input that states communities
+      the parser reads: both are `RW`, and FortiOS SNMP is read-only, so
+      each is written read-only under a comment line that says so.  Up
+      to 0.8.1 the cisco_iosxr parser read no `snmp-server` line, and
+      this key recorded a source-side gap.  The parser reads
+      `snmp-server community <c> [RO | RW]` (`RO` where no access is
+      stated); a community restricted to a view or an ACL, or printed
+      `encrypted`, is left out and counted in a row that shows no value.
     references: [iosxr-fortigate-surface]
 
   "snmp.location":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap: cisco_iosxr declares nothing under `/snmp/location` and
-      produces no SNMP block at all on this corpus.  fortigate_cli declares
-      `/snmp/location` supported and renders it under `config system snmp
-      sysinfo` — re-author it on the target.
+      No committed IOS XR input sets this field, so the disposition
+      rests on a hand-built config sent through the pair and scored by
+      the reconciler's own comparison.  `snmp-server location` of
+      several words is read to the end of the line and re-parses
+      unchanged on FortiOS.  Up to 0.8.1 the cisco_iosxr parser read no
+      `snmp-server` line, and this key recorded a source-side gap.
     references: [iosxr-fortigate-surface]
 
   "snmp.contact":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap, same shape as `snmp.location`: nothing declared and
-      nothing emitted on the IOS-XR side; `/snmp/contact` is supported on
-      fortigate_cli and renders alongside the location in the same `config
-      system snmp sysinfo` block.
+      No committed IOS XR input sets this field, so the disposition
+      rests on a hand-built config sent through the pair and scored by
+      the reconciler's own comparison.  `snmp-server contact` of several
+      words is read to the end of the line and re-parses unchanged on
+      FortiOS.  Up to 0.8.1 the cisco_iosxr parser read no `snmp-server`
+      line, and this key recorded a source-side gap.
     references: [iosxr-fortigate-surface]
 
   "snmp.trap_hosts":
-    disposition: not_applicable
-    note: >
-      Source-side gap: no `/snmp/trap-host` declaration on cisco_iosxr and no
-      SNMP block on any cell.  fortigate_cli declares `/snmp/trap-host`
-      supported, so trap destinations must be re-entered on the target but will
-      hold once they are.
+    disposition: lossy
+    reason: >
+      No committed IOS XR input sets this field, so the disposition
+      rests on a hand-built config sent through the pair and scored by
+      the reconciler's own comparison.  A v2c host whose community is a
+      read community re-parses unchanged; a host sent a community that
+      is none of the device's communities (on IOS XR the host line names
+      the community it sends) is not written on FortiOS: a FortiOS
+      community record answers queries from its hosts, so written it
+      would answer queries the source did not; it is a comment line that
+      says why.  The parser reads a v1/v2c `snmp-server host` line only
+      where it states `udp-port 162`: Cisco's IOS XR reference gives 161
+      as the default port, and the tree holds no port, so a host line
+      with no port, or another port, is left out and counted in a row.
+      Up to 0.8.1 the cisco_iosxr parser read no `snmp-server` line, and
+      this key recorded a source-side gap.
     references: [iosxr-fortigate-surface]
 
   "snmp.v3_users":
     disposition: not_applicable
     note: >
-      Source-side gap, and the most explicit one: cisco_iosxr declares
-      `/snmp/v3-user/auth-protocol`, `/priv-protocol`, `/priv-passphrase` and
-      `/group` all unsupported, so USM material never enters the canonical
-      tree.  SNMPv3 users must be re-created on the FortiGate regardless —
-      credentials do not migrate.  Note for planning: fortigate_cli declares
-      `/snmp/v3-user/engine-id`, `/priv-protocol` and `/group` lossy in its own
-      right, so even a source that did carry USM material would arrive with the
-      engineID dropped and the VACM group gone, and a user of a `3des` or
-      `aes192` cipher, which FortiOS has not, as a review line in place of the
-      user.
+      cisco_iosxr reads no SNMPv3 user: its `snmp-server user` and
+      `group` lines are counted in a row of the parse, and a host sent
+      SNMPv3 notifications is left out the same way, so the canonical
+      list is empty from this source.  Re-create SNMPv3 users on the
+      target.
     references: [iosxr-fortigate-surface]
 
   # -- LAGs -- the surface that survives best, against expectation -----------

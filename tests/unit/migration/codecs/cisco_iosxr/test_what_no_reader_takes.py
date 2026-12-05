@@ -94,6 +94,8 @@ def _read_by_hand(words: list[str]) -> bool:
     * ``ntp``, alone on its line: the block whose servers are read.
     * ``domain name-server <address>``.
     * ``logging ... <address> ...``: a syslog host.
+    * ``snmp-server community|location|contact|host <...>``: read, or
+      left out and counted in a row of its own.
     """
     if words[0] == "interface":
         return len(words) >= 2
@@ -105,6 +107,8 @@ def _read_by_hand(words: list[str]) -> bool:
         return len(words) >= 3
     if words[0] == "logging":
         return any(_an_address(word) for word in words[1:])
+    if words[0] == "snmp-server":
+        return len(words) >= 3 and words[1] in ("community", "location", "contact", "host")
     return False
 
 
@@ -163,7 +167,7 @@ CONFIG = (
     "frobnicate in a banner\n"  # 25
     "#\n"
     "snmp-server community fakeCommunityA RO\n"
-    "snmp-server location lab\n"
+    "snmp-server traps snmp linkup\n"
     "ssh server v2\n"
     "ssh server vrf mgmt\n"  # 30
     "line console\n"
@@ -228,8 +232,7 @@ CONFIG_ROWS = [
     "domain vrf",
     "logging",
     "username",
-    "snmp-server community",
-    "snmp-server location",
+    "snmp-server traps",
     "ssh server",
     "line console",
     "line default",
@@ -269,7 +272,6 @@ COMMITTED_ROWS = {
     "performance-measurement",
     "ptp",
     "segment-routing",
-    "snmp-server community",
     "snmp-server ifindex",
     "ssh client",
     "ssh server",
@@ -388,7 +390,7 @@ def test_what_the_parser_reads_is_still_read() -> None:
     """The lines CONFIG's rows leave out are read as they were: the
     first hostname and domain, the name server, the syslog host, the
     NTP server, the first line of a user's name, the VRF on a line of
-    its own, the interface and the static route."""
+    its own, the interface, the static route and the SNMP community."""
     tree = get_codec("cisco_iosxr").parse(CONFIG)
     assert tree.hostname == "r1"
     assert tree.domain == "example.net"
@@ -399,6 +401,8 @@ def test_what_the_parser_reads_is_still_read() -> None:
     assert [r.name for r in tree.routing_instances] == ["blue"]
     assert [i.name for i in tree.interfaces] == ["GigabitEthernet0/0/0/0"]
     assert [r.destination for r in tree.static_routes] == ["0.0.0.0/0"]
+    assert tree.snmp is not None
+    assert [c.community for c in tree.snmp.communities] == ["fakeCommunityA"]
 
 
 def test_a_row_shows_no_value() -> None:
@@ -411,8 +415,8 @@ def test_a_row_shows_no_value() -> None:
         "radius-server key 7 fakeRadiusKey\n"
         "username admin secret 10 $6$fake$hashA\n"
         "username admin secret 10 $6$fake$hashB\n"
-        "snmp-server community fakeCommunityA RO\n"
-        "snmp-server community fakeCommunityB RO\n"
+        "snmp-server community fakeCommunityA view fakeView RO\n"
+        "snmp-server community encrypted fakeCommunityB RO\n"
         "key chain fakeChain\n"
         "fakeword fakeSecret\n"
         "logging loghost vrf default\n"
@@ -421,7 +425,7 @@ def test_a_row_shows_no_value() -> None:
     assert "tacacs-server key" in rows
     assert "radius-server key" in rows
     assert "username" in rows
-    assert "snmp-server community" in rows
+    assert len([row for row in rows if row.startswith("snmp-server community:")]) == 2
     assert "key ..." in rows
     assert ONE_UNKNOWN.format(first=9) in rows
     assert "logging" in rows
@@ -568,7 +572,7 @@ def test_a_job_says_the_rows() -> None:
     assert job.rendered, job.error
     for row in CONFIG_ROWS:
         assert row in job.dropped_tier3_sections, row
-    for value in ("example.org", "fakeCommunityA", "192.0.2.54", "r2"):
+    for value in ("example.org", "192.0.2.54", "r2"):
         assert value not in job.rendered, value
 
 

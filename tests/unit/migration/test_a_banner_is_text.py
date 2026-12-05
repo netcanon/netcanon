@@ -1303,7 +1303,10 @@ def _digest(codec: str, path: str) -> str:
 #: (``codecs/aruba_aoss/test_a_v3_users_group.py``); and the IOS-XE
 #: input with host lines that name a VRF or a UDP port, when such a
 #: line became a row and no trap host, the rest of its tree as it was
-#: (``test_a_trap_host_in_another_vrf.py``).
+#: (``test_a_trap_host_in_another_vrf.py``); and the IOS XR input with
+#: SNMP communities, when IOS XR's SNMP was read, its row for those
+#: lines gone and the rest of its tree as it was
+#: (``codecs/cisco_iosxr/test_snmp.py``).
 BEFORE: dict[str, str] = {
     "real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg": "9042d453dc8e",
     "real/aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg": "e5064adfc3c3",
@@ -1462,7 +1465,7 @@ BEFORE: dict[str, str] = {
     "real/cisco_iosxr/batfish_vpnv4_pe1.txt": "3a656fe28a8e",
     "real/cisco_iosxr/batfish_vpnv4_pe2.txt": "b85cb1a63142",
     "real/cisco_iosxr/batfish_vpnv4_pe3.txt": "77b16ca3da7e",
-    "real/cisco_iosxr/iosxr_design_cst_pa3_xr752.cfg": "2a8f8b9f6724",
+    "real/cisco_iosxr/iosxr_design_cst_pa3_xr752.cfg": "74e471a9452f",
     "real/cisco_iosxr/xrdtools_isis_r1.cfg": "178d0314da43",
     "real/cisco_iosxr/xrdtools_sr_xrd1.cfg": "5dd362d97abb",
     "real/cisco_iosxr/xrdtools_srv6_pe1.cfg": "58d0148f4a0f",

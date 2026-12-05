@@ -19,10 +19,10 @@
 # `GigabitEthernet0/0/0/1` shape.  Every `interfaces[].*` value key below is
 # therefore `good` on measurement, with zero mismatches across all 46 records.
 #
-# What is lost instead is WHOLE SUBSYSTEMS.  Four canonical subsystems that
+# What is lost instead is WHOLE SUBSYSTEMS.  Three canonical subsystems that
 # RouterOS populates reach the IOS-XR render and produce no output line at all:
-# `vlans` (9 records -> 0), `dhcp_servers` (5 -> 0), `snmp` (populated -> None)
-# and `radius_servers` (2 -> 0).  Those are vanished records, not degraded
+# `vlans` (9 records -> 0), `dhcp_servers` (5 -> 0) and `radius_servers`
+# (2 -> 0).  Those are vanished records, not degraded
 # ones, so they are recorded `unsupported` (blocks) rather than `lossy`
 # (warns and stays compatible) per netcanon #436.
 #
@@ -57,8 +57,8 @@ meta:
     edge.  Interface inventory, names, descriptions, admin state, MTU, IPv4 and
     IPv6 addressing, static-route destinations and next-hops, LAG membership
     and mode all survive.  What does not is everything RouterOS carries that
-    IOS-XR does not model in v1: the VLAN table, DHCP server pools, SNMP in
-    its entirety, RADIUS servers, per-record interface typing, the
+    IOS-XR does not model in v1: the VLAN table, DHCP server pools, SNMPv3
+    users, RADIUS servers, per-record interface typing, the
     operator-chosen bundle names, and static-route descriptions; and no
     local account of an export arrives, since an export holds no password
     and each is a review comment in its place (an account whose `add` line
@@ -395,65 +395,71 @@ per_field_expectation:
       interface and lease time, so the loss is entirely target-side.
     references: [mikrotik-iosxr-surface]
 
+  # -- SNMP -----------------------------------------------------------------
+  #
+  # Re-measured when cisco_iosxr began to read and write SNMP: communities,
+  # the location, the contact and v1/v2c trap hosts.  It still reads and
+  # writes no SNMPv3 user.
+
   "snmp.communities":
-    disposition: unsupported
-    reason: >
-      SNMP does not cross this pair at all.  Verified by round-trip because the
-      vanish-classifier and the capability matrix disagreed: the classifier
-      called `snmp` "partial -> lossy" while cisco_iosxr declares
-      `/snmp/community` unsupported ("SNMP parse + render is out of the v1 XR
-      scope").  The matrix is right.  On all 3 cells that populate SNMP the
-      source carries a populated `CanonicalSNMP` and the round-tripped intent
-      carries `None`, and the rendered config contains zero `snmp` lines.  The
-      classifier's "partial" reflects only that `snmp` is a single object
-      rather than a list, so its record-vanishing heuristic never fires.
-      `community` itself drifts on 1 cell and is trivially empty on the other 2
-      (those exports enable SNMP with a v3 user and no community), but the
-      whole-object drop is what governs.  Re-author SNMP on the target by hand;
-      the codec will not carry it either way.
+    disposition: good
+    note: >
+      Preserved on all 3 committed cells that populate it; none drifts.
+      Up to 0.8.1 cisco_iosxr wrote no SNMP, and this key recorded the
+      whole `snmp` object dropped on the target.  Written `snmp-server
+      community <c> RO` or `RW`, its access kept.  A community the
+      source answers only from listed hosts or networks is not written
+      (the IOS XR codec has no form for that list; matrix
+      `/snmp/community/clients`); no committed cell of this pair has
+      one.
     references: [mikrotik-iosxr-surface]
 
   "snmp.location":
-    disposition: unsupported
-    reason: >
-      Dropped with the whole SNMP object — see `snmp.communities` for the
-      round-trip proof and the matrix disagreement it settles.  Drifts on the
-      1 cell that sets a location and is trivially empty on the other 2.  Not
-      independent evidence: it vanishes for the same single reason every other
-      `snmp.*` key does.
+    disposition: good
+    note: >
+      Preserved on the one committed cell that populates it.  Up to
+      0.8.1 cisco_iosxr wrote no SNMP, and this key recorded the whole
+      `snmp` object dropped on the target.  Written `snmp-server
+      location <text>` as it stands; Cisco's IOS XR configuration guide
+      prints a location of several words unquoted.
     references: [mikrotik-iosxr-surface]
 
   "snmp.contact":
-    disposition: unsupported
-    reason: >
-      Dropped with the whole SNMP object — same single cause as
-      `snmp.communities`, not a separate finding.  Drifts on the 1 cell that sets
-      a contact, trivially empty on the other 2.
+    disposition: good
+    note: >
+      Preserved on the one committed cell that populates it.  Up to
+      0.8.1 cisco_iosxr wrote no SNMP, and this key recorded the whole
+      `snmp` object dropped on the target.  Written `snmp-server contact
+      <text>`; a contact that holds white space is written as it stands
+      under a comment line that asks for a check on the device, since no
+      IOS XR page found shows one of more than one word.  The value
+      re-parses unchanged.
     references: [mikrotik-iosxr-surface]
 
   "snmp.trap_hosts":
-    disposition: unsupported
-    reason: >
-      Dropped with the whole SNMP object — same single cause as
-      `snmp.communities`.  Drifts on the 1 cell that configures a trap target,
-      trivially empty on the other 2.  Trap destinations must be re-authored on
-      the target: nothing about the migration will preserve them, and a silent
-      loss of trap hosts is the failure mode most likely to go unnoticed after
-      cutover.
+    disposition: good
+    note: >
+      Preserved on the one committed cell that populates it.  Up to
+      0.8.1 cisco_iosxr wrote no SNMP, and this key recorded the whole
+      `snmp` object dropped on the target.  Written `snmp-server host
+      <address> traps version 2c <community> udp-port 162`, the port
+      stated so that the line does not rest on IOS XR's default of 161.
+      A host sent SNMPv3 notifications, one with no community, and one
+      whose community is none of the device's communities are comment
+      lines that say why (it is not established whether IOS XR, as Cisco
+      documents of IOS, makes a host line's community that is no
+      `snmp-server community` a community of its own).
     references: [mikrotik-iosxr-surface]
 
   "snmp.v3_users":
     disposition: unsupported
     reason: >
-      Dropped with the whole SNMP object, and the widest-reaching of the five:
-      it drifts on all 3 cells that populate SNMP, because every RouterOS
-      export in the corpus that enables SNMP carries at least one v3 user even
-      when community, location and contact are empty.  Beyond the whole-object
-      drop, cisco_iosxr independently declares `/snmp/v3-user/auth-protocol`,
-      `/priv-protocol`, `/priv-passphrase` and `/group` unsupported, so the
-      credential material has no target representation even if the object
-      survived.  SNMPv3 users must be re-created on the target — they cannot be
-      migrated.  Passphrase values are deliberately not reproduced here.
+      Drifted on 1 committed cell that populates it.  cisco_iosxr reads
+      and writes no SNMPv3 user (its matrix declares `/snmp/v3-user`
+      unsupported), so a user does not reach the router, and a trap host
+      sent SNMPv3 notifications is a comment line.  Re-create SNMPv3
+      users on the target by hand.  The communities, location, contact
+      and v1/v2c trap hosts of this pair do migrate (the keys above).
     references: [mikrotik-iosxr-surface]
 
   # -- LAGs -----------------------------------------------------------------

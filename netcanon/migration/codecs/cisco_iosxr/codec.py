@@ -39,7 +39,9 @@ routes; and sub-interface ``encapsulation dot1q`` → synthesised VLAN
 records.  Shipped ``bidirectional`` (not the dossier's transient
 ``parse_only``) because the repo forbids a ``parse_only`` + ``cli-*``
 codec (``TestNoOrphanedParseOnlyCliCodec``) — same call the NX-OS codec
-made.  SNMP (out of v1 XR scope) plus the SP-routing / ``route-policy``
+made.  SNMP is read and written for its communities, location,
+contact and v1/v2c trap hosts (:mod:`.snmp`); SNMPv3 users, the
+SP-routing / ``route-policy``
 / MPLS / ``l2vpn`` Tier-3 stanzas remain ``unsupported`` in the matrix
 below — Phase 3 surfaces them on ``dropped_tier3_sections`` (the
 ``detect_tier3_sections_iosxr`` notification banner) rather than
@@ -135,18 +137,10 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
         ),
     ),
     (
-        "SNMP is out of the v1 XR scope (see /snmp/community): the codec "
-        "neither reads nor writes it, so no location, contact, trap host or "
-        "SNMPv3 user reaches the output.",
+        "No SNMPv3 user is read or written on IOS XR (see "
+        "/snmp/v3-user/group), so no host sent SNMPv3 notifications is "
+        "either: such a host is a comment line.",
         (
-            "/snmp",
-            "/snmp/community/read-write",
-            "/snmp/community/more-than-one",
-            "/snmp/location",
-            "/snmp/contact",
-            "/snmp/trap-host",
-            "/snmp/trap-host/community",
-            "/snmp/trap-host/trap-only-community",
             "/snmp/trap-host/v3-user",
             "/snmp/v3-user",
             "/snmp/v3-user/auth-passphrase",
@@ -250,6 +244,16 @@ class CiscoIOSXRCodec(CodecBase):
             "/interfaces/interface/config/ip-mtu-beside-mtu",  # `ipv4 mtu` beside the interface MTU
             # System
             "/system/hostname",
+            # SNMP (:mod:`.snmp`): `snmp-server community <c> RO|RW`,
+            # `location`, `contact`, and a v1/v2c host written with
+            # `udp-port 162`, read where its line states that port.
+            "/snmp/community",
+            "/snmp/community/read-write",
+            "/snmp/community/more-than-one",
+            "/snmp/location",
+            "/snmp/contact",
+            "/snmp/trap-host",
+            "/snmp/trap-host/community",
             # Management plane — DNS / NTP / syslog (promotion #13): parse
             # harvest + render (`domain name-server` / `ntp` block / `logging
             # <ip>`).  `/system/domain` was already wired (classify-default).
@@ -586,36 +590,43 @@ class CiscoIOSXRCodec(CodecBase):
                 path="/radius-servers/server/key",
                 reason="Render emits no AAA radius-server config; the RADIUS shared secret is dropped on migration.",
             ),
-            # ── SNMP — out of the v1 XR scope ──
+            # ── SNMP: no SNMPv3 user (:mod:`.snmp`) ──
             UnsupportedPath(
-                path="/snmp/community",
-                reason="SNMP parse + render is out of the v1 XR scope.",
+                path="/snmp/trap-host/trap-only-community",
+                reason=(
+                    "A trap host whose community is none of the device's: "
+                    "whether IOS XR, as Cisco documents of IOS, makes a host "
+                    "line's community that is no `snmp-server community` a "
+                    "community of its own, which any host could query with, is "
+                    "not established, so the host is a comment line and is not "
+                    "written."
+                ),
             ),
             UnsupportedPath(
                 path="/snmp/v3-user/auth-protocol",
                 reason=(
-                    "SNMP is out of the v1 XR scope (see /snmp/community); "
+                    "No SNMPv3 user is read or written on IOS XR; "
                     "the SNMPv3 auth algorithm is dropped on migration."
                 ),
             ),
             UnsupportedPath(
                 path="/snmp/v3-user/priv-protocol",
                 reason=(
-                    "SNMP is out of the v1 XR scope (see /snmp/community); "
+                    "No SNMPv3 user is read or written on IOS XR; "
                     "the SNMPv3 privacy cipher is dropped on migration."
                 ),
             ),
             UnsupportedPath(
                 path="/snmp/v3-user/priv-passphrase",
                 reason=(
-                    "SNMP is out of the v1 XR scope (see /snmp/community); "
+                    "No SNMPv3 user is read or written on IOS XR; "
                     "the SNMPv3 privacy key is dropped on migration."
                 ),
             ),
             UnsupportedPath(
                 path="/snmp/v3-user/group",
                 reason=(
-                    "SNMP is out of the v1 XR scope (see /snmp/community); "
+                    "No SNMPv3 user is read or written on IOS XR; "
                     "the SNMPv3 VACM group is dropped on migration."
                 ),
             ),

@@ -9,7 +9,7 @@
 # RD read from `router bgp`); aruba_aoss is a campus L2/L3 access switch.
 # The source carries a routing surface the target has no grammar for, while
 # the campus surface the target is built around — VLAN port membership,
-# SVI-on-VLAN L3, SNMP — is empty on the source side.
+# SVI-on-VLAN L3 — is empty on the source side.
 #
 # The dominant loss on this pair is NOT the interface inventory.  Unlike the
 # campus->DC pairs, an interface record survives: a routed sub-interface is
@@ -377,49 +377,70 @@ per_field_expectation:
       serving it.
     references: [iosxr-aoss-surface]
 
+  # -- SNMP -----------------------------------------------------------------
+  #
+  # Re-measured when cisco_iosxr began to read and write SNMP.  One of the
+  # committed IOS XR inputs states communities the parser reads; none sets
+  # a location, a contact or a host it reads, so those keys rest on a
+  # hand-built config.  No SNMPv3 user is read.
+
   "snmp.communities":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap: cisco_iosxr declares `/snmp/community` unsupported and
-      declares nothing supported anywhere under `/snmp`, so the canonical snmp
-      block is None on all 12 cells and nothing reaches the target.  aruba_aoss
-      declares `/snmp/community` SUPPORTED, so communities re-authored on the
-      target will stick — worth doing by hand as part of the cutover.
+      Preserved on the one committed IOS XR input that states
+      communities the parser reads (1 of 12 cells; none drifts).  Up to
+      0.8.1 the cisco_iosxr parser read no `snmp-server` line, and this
+      key recorded a source-side gap.  The parser reads `snmp-server
+      community <c> [RO | RW]` (`RO` where no access is stated); a
+      community restricted to a view or an ACL, or printed `encrypted`,
+      is left out and counted in a row that shows no value.
     references: [iosxr-aoss-surface]
 
   "snmp.location":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap, same shape as `snmp.communities`: the IOS-XR parse never
-      populates the snmp block, so there is nothing to migrate.  aruba_aoss
-      declares `/snmp/location` supported — re-author it on the target.
+      No committed IOS XR input sets this field, so the disposition
+      rests on a hand-built config sent through the pair and scored by
+      the reconciler's own comparison.  `snmp-server location` of
+      several words is read to the end of the line and re-parses
+      unchanged on AOS-S.  Up to 0.8.1 the cisco_iosxr parser read no
+      `snmp-server` line, and this key recorded a source-side gap.
     references: [iosxr-aoss-surface]
 
   "snmp.contact":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap, same shape as `snmp.communities`.  aruba_aoss declares
-      `/snmp/contact` supported — re-author it on the target.
+      No committed IOS XR input sets this field, so the disposition
+      rests on a hand-built config sent through the pair and scored by
+      the reconciler's own comparison.  `snmp-server contact` of several
+      words is read to the end of the line and re-parses unchanged on
+      AOS-S.  Up to 0.8.1 the cisco_iosxr parser read no `snmp-server`
+      line, and this key recorded a source-side gap.
     references: [iosxr-aoss-surface]
 
   "snmp.trap_hosts":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap, same shape as `snmp.communities`.  aruba_aoss declares
-      `/snmp/trap-host` supported, so trap destinations re-authored on the
-      target will stick — re-point them before the old device is retired or
-      the NMS goes quiet without an alarm.
+      No committed IOS XR input sets this field, so the disposition
+      rests on a hand-built config sent through the pair and scored by
+      the reconciler's own comparison.  A v2c host to port 162 re-parses
+      unchanged on AOS-S, whether or not its community is one of the
+      device's read communities.  The parser reads a v1/v2c `snmp-server
+      host` line only where it states `udp-port 162`: Cisco's IOS XR
+      reference gives 161 as the default port, and the tree holds no
+      port, so a host line with no port, or another port, is left out
+      and counted in a row.  Up to 0.8.1 the cisco_iosxr parser read no
+      `snmp-server` line, and this key recorded a source-side gap.
     references: [iosxr-aoss-surface]
 
   "snmp.v3_users":
     disposition: not_applicable
     note: >
-      Source-side gap: cisco_iosxr declares four `/snmp/v3-user/*` child paths
-      unsupported (auth-protocol, priv-protocol, priv-passphrase, group) and
-      never populates the block.  aruba_aoss declares `/snmp/v3-user`
-      supported with three child paths lossy, but none of that can fire from
-      this source.  SNMPv3 users must be created fresh on the target
-      regardless — USM credentials never port across a migration.
+      cisco_iosxr reads no SNMPv3 user: its `snmp-server user` and
+      `group` lines are counted in a row of the parse, and a host sent
+      SNMPv3 notifications is left out the same way, so the canonical
+      list is empty from this source.  Re-create SNMPv3 users on the
+      target.
     references: [iosxr-aoss-surface]
 
   # -- LAGs -----------------------------------------------------------------
@@ -501,7 +522,7 @@ per_field_expectation:
     note: >
       Source-side gap: cisco_iosxr declares `/radius-servers/server/host` and
       `/key` unsupported and no committed cell populates the field, so nothing
-      reaches the target.  Unlike the SNMP gaps this one has no re-authoring
+      reaches the target.  Unlike SNMP, which this pair now carries, it has no re-authoring
       story inside netcanon — aruba_aoss declares nothing for RADIUS either, so
       AAA on the target is hand work outside the migration entirely.
     references: [iosxr-aoss-surface]

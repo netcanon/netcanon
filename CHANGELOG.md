@@ -28,6 +28,30 @@ timestamp if your timezone matters for an audit.
 
 ### Changed
 
+- **IOS XR reads and writes SNMP.**  Up to 0.8.1 the codec neither
+  read nor wrote it: an IOS XR config's communities, location, contact
+  and trap hosts were in no output, and an IOS XR output had none of
+  the source's, as the matrix said.  Now a community (`RO`, the
+  default, or `RW`), the location, the contact and a v1/v2c host are
+  read and written.  A host is read only where its line states
+  `udp-port 162`: Cisco's IOS XR command reference gives 161 as the
+  default port of `snmp-server host`, the tree holds no host's port and
+  every output writes a host to port 162, so a host whose line names no
+  port is left out rather than sent where its line may not send it; and
+  each host is written with `udp-port 162`, so that the line does not
+  rest on the default.  A community restricted to a view or an ACL, or
+  printed `encrypted` (the router's encryption of the community, not the
+  community), is left out, and so is a host sent to another port, one
+  whose community is printed `encrypted`, or one sent SNMPv3
+  notifications: no SNMPv3 user is read or written yet.  A row counts
+  each and shows no value.  Guarded by
+  `tests/unit/migration/codecs/cisco_iosxr/test_snmp.py`, which types
+  each form by hand with what it states, sends a config of every form
+  onto every public codec and looks for what is left out, and for the
+  host that is read, in the output as text, reads an IOS XR output as
+  text by a reader of its own, and is handed the parser with each rule
+  taken out.
+
 - **The demo bundle pins product v0.8.1.**  A demo tag's pipeline on
   GitLab verifies the pinned product image on GitLab's own registry,
   which holds no release before 0.8.0, so the old pin (v0.7.7) would

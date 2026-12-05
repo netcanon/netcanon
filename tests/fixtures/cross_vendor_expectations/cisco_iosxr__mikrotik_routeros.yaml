@@ -386,57 +386,75 @@ per_field_expectation:
       `/ip dhcp-server network` -- so re-authoring on the target will stick.
     references: [iosxr-routeros-surface]
 
-  # -- SNMP -- a whole-subsystem source-side gap ----------------------------
+  # -- SNMP -----------------------------------------------------------------
   #
-  # This block is `not_applicable` five times over for one hard reason, and it
-  # is a codec fact rather than a corpus fact: `netcanon/migration/codecs/
-  # cisco_iosxr/parse.py` contains NO SNMP handling at all, and `intent.snmp`
-  # is None on all 12 cells.  `iosxr_design_cst_pa3_xr752.cfg` carries three
-  # `snmp-server` lines that the source codec discards before this pair is
-  # involved.  RouterOS is the stronger side here (supported=5), so every one
-  # of these will stick if re-authored on the target.
+  # Re-measured when cisco_iosxr began to read and write SNMP.  One of the
+  # committed IOS XR inputs states communities the parser reads; none sets
+  # a location, a contact or a host it reads, so those keys rest on a
+  # hand-built config.  No SNMPv3 user is read.
 
   "snmp.communities":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap: the IOS-XR codec parses no SNMP, and its matrix
-      additionally declares `/snmp/community` unsupported.  RouterOS supports
-      it — re-author the community on the target.
+      Preserved on the one committed IOS XR input that states
+      communities the parser reads (1 of 12 cells; none drifts).  Up to
+      0.8.1 the cisco_iosxr parser read no `snmp-server` line, and this
+      key recorded a source-side gap.  The parser reads `snmp-server
+      community <c> [RO | RW]` (`RO` where no access is stated); a
+      community restricted to a view or an ACL, or printed `encrypted`,
+      is left out and counted in a row that shows no value.
     references: [iosxr-routeros-surface]
 
   "snmp.location":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap — never parsed by cisco_iosxr, so nothing reaches the
-      target.  RouterOS declares no loss on it; re-author `/snmp set location`
-      by hand.
+      No committed IOS XR input sets this field, so the disposition
+      rests on a hand-built config sent through the pair and scored by
+      the reconciler's own comparison.  `snmp-server location` of
+      several words is read to the end of the line and re-parses
+      unchanged on RouterOS.  Up to 0.8.1 the cisco_iosxr parser read no
+      `snmp-server` line, and this key recorded a source-side gap.
     references: [iosxr-routeros-surface]
 
   "snmp.contact":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap, same shape as `snmp.location`.  Re-author
-      `/snmp set contact` on the target.
+      No committed IOS XR input sets this field, so the disposition
+      rests on a hand-built config sent through the pair and scored by
+      the reconciler's own comparison.  `snmp-server contact` of several
+      words is read to the end of the line and re-parses unchanged on
+      RouterOS.  Up to 0.8.1 the cisco_iosxr parser read no
+      `snmp-server` line, and this key recorded a source-side gap.
     references: [iosxr-routeros-surface]
 
   "snmp.trap_hosts":
-    disposition: not_applicable
-    note: >
-      Source-side gap — cisco_iosxr never populates trap targets.  RouterOS
-      declares no loss on trap hosts; re-author them on the target.
+    disposition: lossy
+    reason: >
+      No committed IOS XR input sets this field, so the disposition
+      rests on a hand-built config sent through the pair and scored by
+      the reconciler's own comparison.  A v2c host whose community is a
+      read community re-parses unchanged; a host sent a community that
+      is none of the device's communities (on IOS XR the host line names
+      the community it sends) is not written on RouterOS: RouterOS sends
+      its traps with a community record (trap-community), which answers
+      queries, so written it would answer queries the source did not; it
+      is a comment line that says why.  The parser reads a v1/v2c
+      `snmp-server host` line only where it states `udp-port 162`:
+      Cisco's IOS XR reference gives 161 as the default port, and the
+      tree holds no port, so a host line with no port, or another port,
+      is left out and counted in a row.  Up to 0.8.1 the cisco_iosxr
+      parser read no `snmp-server` line, and this key recorded a
+      source-side gap.
     references: [iosxr-routeros-surface]
 
   "snmp.v3_users":
     disposition: not_applicable
     note: >
-      Source-side gap: cisco_iosxr parses no SNMP and declares
-      `/snmp/v3-user/auth-protocol`, `/priv-protocol`, `/priv-passphrase` and
-      `/group` unsupported.  Re-authoring on the target is possible but
-      degrades — RouterOS declares four v3-user paths lossy: it has no
-      SHA-224, AES-192 or 3DES (a user of one is a review line in place of
-      the user, never written with another algorithm) and no VACM group
-      binding.  Choose target-supported algorithms explicitly rather than
-      porting the source's.
+      cisco_iosxr reads no SNMPv3 user: its `snmp-server user` and
+      `group` lines are counted in a row of the parse, and a host sent
+      SNMPv3 notifications is left out the same way, so the canonical
+      list is empty from this source.  Re-create SNMPv3 users on the
+      target.
     references: [iosxr-routeros-surface]
 
   # -- LAGs -----------------------------------------------------------------

@@ -23,7 +23,7 @@
 # `.ipv6_addresses` are honestly `good` rather than collateral damage from a
 # vanishing record. The interface losses on this pair are per-attribute and
 # each is declared on its own measured merits. The structural drops happen one
-# level up, at whole top-level lists — vlans, vxlan_vnis, dhcp_servers, snmp,
+# level up, at whole top-level lists — vlans, vxlan_vnis, dhcp_servers,
 # anycast_gateway_mac — every one of which the IOS-XR render omits entirely.
 #
 # Dispositions are grounded in the codecs' `CapabilityMatrix` declarations and
@@ -52,7 +52,7 @@ meta:
     with its stored hash, all survive (an account with no password is a
     review comment in its place).  What does not survive is everything below the routed layer:
     the VLAN database, VXLAN VNIs, the anycast gateway MAC, switchport
-    membership, SNMP, DHCP pools and RADIUS are dropped outright, and
+    membership, SNMPv3 users, DHCP pools and RADIUS are dropped outright, and
     interface type, LAG naming, VARP anycast SVI addressing and implicit user
     roles degrade.
   certainty: medium
@@ -375,75 +375,71 @@ per_field_expectation:
       the router entirely, which is the usual SP answer.
     references: [arista-iosxr-surface]
 
-  # -- SNMP -- out of scope on the target, dropped whole ---------------------
+  # -- SNMP -----------------------------------------------------------------
   #
-  # All five keys below describe ONE behaviour: cisco_iosxr emits no SNMP at
-  # all, so the entire canonical `snmp` object re-parses as None.  They are
-  # declared separately because the schema keys them separately, not because
-  # five independent losses were observed.
+  # Re-measured when cisco_iosxr began to read and write SNMP: communities,
+  # the location, the contact and v1/v2c trap hosts.  It still reads and
+  # writes no SNMPv3 user.
 
   "snmp.communities":
-    disposition: unsupported
-    reason: >
-      The whole SNMP subtree is dropped, not degraded.  Verified by round-trip
-      on both cells that populate it: the canonical `snmp` object goes to
-      `None` and the IOS-XR render contains ZERO lines matching `snmp`.
-      cisco_iosxr declares `/snmp/community` unsupported with the reason
-      "SNMP parse + render is out of the v1 XR scope"; arista_eos declares 5
-      supported `/snmp/*` paths, so the source carries the data and the target
-      bins it.
-      Recorded `unsupported` rather than `lossy` on the round-trip, against
-      the drift-shape heuristic which classes this `partial` — that heuristic
-      keys off the drift summary's trailing token and the summary here ends in
-      `None` rather than in an empty-string marker.  The observed behaviour
-      is a total drop, so it blocks.  Community strings must be re-created on
-      the target.
+    disposition: good
+    note: >
+      Preserved on all 2 committed cells that populate it; none drifts.
+      Up to 0.8.1 cisco_iosxr wrote no SNMP, and this key recorded the
+      whole `snmp` object dropped on the target.  Written `snmp-server
+      community <c> RO` or `RW`, its access kept.  A community the
+      source answers only from listed hosts or networks is not written
+      (the IOS XR codec has no form for that list; matrix
+      `/snmp/community/clients`); no committed cell of this pair has
+      one.
     references: [arista-iosxr-surface]
 
   "snmp.location":
-    disposition: unsupported
-    reason: >
-      Same single cause as `snmp.communities`: the entire `snmp` object is
-      dropped by the IOS-XR render, taking `location` with it.  This is not
-      independent corroboration of the community finding — it is the same
-      observation keyed differently.
-      One caveat stated plainly: of the two cells that populate SNMP, only one
-      sets a location, so this key measures drifted on one cell and
-      "preserved" on the other purely because the source location was empty
-      there and an empty value cannot be seen to vanish.
+    disposition: good
+    note: >
+      Preserved on the one committed cell that populates it.  Up to
+      0.8.1 cisco_iosxr wrote no SNMP, and this key recorded the whole
+      `snmp` object dropped on the target.  Written `snmp-server
+      location <text>` as it stands; Cisco's IOS XR configuration guide
+      prints a location of several words unquoted.
     references: [arista-iosxr-surface]
 
   "snmp.contact":
-    disposition: unsupported
-    reason: >
-      Same single cause as `snmp.communities` — the whole `snmp` object is
-      dropped on render, so the contact string never reaches the target.  Same
-      caveat as `snmp.location`: only one of the two SNMP-populated cells sets
-      a contact.
+    disposition: good
+    note: >
+      Preserved on the one committed cell that populates it.  Up to
+      0.8.1 cisco_iosxr wrote no SNMP, and this key recorded the whole
+      `snmp` object dropped on the target.  Written `snmp-server contact
+      <text>`; a contact that holds white space is written as it stands
+      under a comment line that asks for a check on the device, since no
+      IOS XR page found shows one of more than one word.  The value
+      re-parses unchanged.
     references: [arista-iosxr-surface]
 
   "snmp.trap_hosts":
-    disposition: unsupported
-    reason: >
-      Same single cause as `snmp.communities`.  Trap destinations are dropped
-      entirely — no `snmp-server host` equivalent is emitted — so a migrated
-      device goes silent to the NMS rather than trapping to a wrong target.
-      Re-create trap hosts on IOS-XR before cutover if alerting depends on
-      them.
+    disposition: good
+    note: >
+      Preserved on the one committed cell that populates it.  Up to
+      0.8.1 cisco_iosxr wrote no SNMP, and this key recorded the whole
+      `snmp` object dropped on the target.  Written `snmp-server host
+      <address> traps version 2c <community> udp-port 162`, the port
+      stated so that the line does not rest on IOS XR's default of 161.
+      A host sent SNMPv3 notifications, one with no community, and one
+      whose community is none of the device's communities are comment
+      lines that say why (it is not established whether IOS XR, as Cisco
+      documents of IOS, makes a host line's community that is no
+      `snmp-server community` a community of its own).
     references: [arista-iosxr-surface]
 
   "snmp.v3_users":
     disposition: unsupported
     reason: >
-      Same single cause as `snmp.communities`, and the most consequential
-      instance of it: cisco_iosxr declares
-      `/snmp/v3-user/auth-protocol`, `/priv-protocol`, `/priv-passphrase` and
-      `/group` each individually unsupported, and the whole `snmp` object is
-      dropped regardless.  SNMPv3 users, their auth and privacy algorithms and
-      their key material do not migrate and must be re-created on the target.
-      The passphrase values carried by the corpus are deliberately NOT quoted
-      here or in the reference note — they are operator-traceable key material
-      even where the fixture value is synthetic.
+      Drifted on 1 committed cell that populates it.  cisco_iosxr reads
+      and writes no SNMPv3 user (its matrix declares `/snmp/v3-user`
+      unsupported), so a user does not reach the router, and a trap host
+      sent SNMPv3 notifications is a comment line.  Re-create SNMPv3
+      users on the target by hand.  The communities, location, contact
+      and v1/v2c trap hosts of this pair do migrate (the keys above).
     references: [arista-iosxr-surface]
 
   # -- LAGs -----------------------------------------------------------------

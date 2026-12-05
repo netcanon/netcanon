@@ -182,7 +182,7 @@ _SAID: dict[str, int] = {
     "aruba_aoss": 20,
     "cisco_iosxe": 0,
     "cisco_iosxe_cli": 42,
-    "cisco_iosxr": 19,
+    "cisco_iosxr": 22,
     "cisco_nxos": 35,
     "dell_os10": 32,
     "fortigate_cli": 16,

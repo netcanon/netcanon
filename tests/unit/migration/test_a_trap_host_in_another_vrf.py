@@ -176,7 +176,7 @@ PUBLIC = sorted(list_public_codecs())
 
 #: The targets that write no trap host at all: the host in the global
 #: table is in no line of theirs either.
-WRITE_NO_HOST = frozenset({"cisco_iosxe", "cisco_iosxr"})
+WRITE_NO_HOST = frozenset({"cisco_iosxe"})
 
 
 def _naming(out: str, address: str) -> list[str]:

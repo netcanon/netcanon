@@ -1,5 +1,8 @@
 # Cisco IOS-XR → Dell OS10: measured canonical surface
 
+<!-- iosxr-snmp -->
+> **Update 2026-12-05 — IOS XR reads and writes SNMP.**  This page was measured when the cisco_iosxr parser read no `snmp-server` line, so `intent.snmp` was empty on every cell.  It now reads `snmp-server community <c> [RO | RW]`, the location, the contact and a v1/v2c host whose line states `udp-port 162`; a community restricted to a view or an ACL or printed `encrypted`, a host with no port or another port, and a host sent SNMPv3 notifications are left out and counted in a row, and no SNMPv3 user is read.  One committed IOS XR input states communities the parser reads; on this pair they arrive as they stand.  What the page says below of SNMP describes the codec before that change.
+
 <!-- os10-management-plane -->
 > **Update 2026-11-12 — OS10 reads and writes its management plane.**  This page was measured when the dell_os10 parser read no `ip domain-name`, `ip name-server`, `ntp server` or `logging server` line and its renderer wrote none.  It now reads each in its bare form and writes it (an NTP or syslog server as a host name or an address, at most three name servers, a value the form does not take left out under a `! review:` line), and the four keys are measured again: `domain` good (preserved on 8, both sides empty on 4 of 12 cells); `dns_servers` good (none of the 12 cells states one); `ntp_servers` good (preserved on 1, both sides empty on 11 of 12 cells); `syslog_servers` good (none of the 12 cells states one).  The sections below for these keys keep the measurement of their date; `tests/fixtures/cross_vendor_expectations/cisco_iosxr__dell_os10.yaml` holds the current one.
 

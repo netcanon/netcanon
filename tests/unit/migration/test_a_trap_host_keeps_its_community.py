@@ -61,7 +61,7 @@ WRITTEN: dict[str, tuple[str, str, str]] = {
     "aruba_aoss": (FIRST, SECOND, TRAP_ONLY),
     "cisco_iosxe": ("none", "none", "none"),
     "cisco_iosxe_cli": (FIRST, SECOND, "review"),
-    "cisco_iosxr": ("none", "none", "none"),
+    "cisco_iosxr": (FIRST, SECOND, "review"),
     "cisco_nxos": (FIRST, SECOND, TRAP_ONLY),
     "dell_os10": (FIRST, SECOND, TRAP_ONLY),
     "fortigate_cli": (FIRST, SECOND, "review"),
@@ -81,6 +81,7 @@ COMMENT = {
     "arista_eos": "!",
     "aruba_aoscx": "!",
     "cisco_iosxe_cli": "!",
+    "cisco_iosxr": "!",
     "cisco_nxos": "!",
     "dell_os10": "!",
     "aruba_aoss": ";",
@@ -102,7 +103,7 @@ _ANSWERS: dict[str, str | None] = {
     "aruba_aoss": r'^snmp-server community "{c}"',
     "cisco_iosxe": None,
     "cisco_iosxe_cli": r"^snmp-server community {c}(?!\S)",
-    "cisco_iosxr": None,
+    "cisco_iosxr": r"^snmp-server community {c}(?!\S)",
     "cisco_nxos": r"^snmp-server community {c}(?!\S)",
     "dell_os10": r"^snmp-server community {c}(?!\S)",
     "fortigate_cli": r'^set name "{c}"$',
@@ -151,6 +152,28 @@ def _vyos_block(out: str, host: str) -> list[str] | None:
     raise AssertionError(f"trap-target {host}: no closing brace")
 
 
+#: The line that sends a host its traps, in each grammar that writes
+#: a host on one line whose community is a word of its own, typed by
+#: hand (``{a}`` is the address).
+_HOST_LINE = {
+    # ``snmp-server host <address> {trap | inform} version {v1 | v2c}
+    # community <string> [port <n>] [vrf <name>]``.
+    "aruba_aoscx": (
+        r"snmp-server host {a} (?:trap|inform) version v(?:1|2c) "
+        r"community (\S+)(?: port \d+)?(?: vrf \S+)?"
+    ),
+    # ``snmp-server host <address> [clear] [traps | informs]
+    # [version {1 | 2c}] <community> udp-port <port>``: a line sends
+    # traps to port 162 only where it says so, Cisco's IOS XR
+    # reference giving 161 as the default.
+    "cisco_iosxr": (
+        r"snmp-server host {a} (?:clear )?(?:traps |informs )?"
+        r"(?:version (?:1|2c) )?(\S+) udp-port 162"
+    ),
+    "juniper_junos": r"set snmp trap-group (\S+) targets {a}",
+}
+
+
 def _sent_with(codec: str, out: str, host: str) -> str | None:
     """The community *out* sends *host* its traps with, read from its
     text in *codec*'s grammar, or ``None`` where no line in force that
@@ -163,25 +186,12 @@ def _sent_with(codec: str, out: str, host: str) -> str | None:
             m = re.match(rf"snmp-server host {a} (?:.* )?version 2c (\S+)", line)
             if m:
                 found.append(m.group(1))
+    elif codec in _HOST_LINE:
+        sends = re.compile(_HOST_LINE[codec].replace("{a}", a))
+        found = [m.group(1) for line in lines if (m := sends.fullmatch(line))]
     elif codec == "aruba_aoss":
         for line in lines:
             m = re.match(rf'snmp-server host {a} community "([^"]*)"', line)
-            if m:
-                found.append(m.group(1))
-    elif codec == "aruba_aoscx":
-        # ``snmp-server host <address> {trap | inform} version {v1 | v2c}
-        # community <string> [port <n>] [vrf <name>]``.
-        for line in lines:
-            m = re.fullmatch(
-                rf"snmp-server host {a} (?:trap|inform) version v(?:1|2c) "
-                rf"community (\S+)(?: port \d+)?(?: vrf \S+)?",
-                line,
-            )
-            if m:
-                found.append(m.group(1))
-    elif codec == "juniper_junos":
-        for line in lines:
-            m = re.fullmatch(rf"set snmp trap-group (\S+) targets {a}", line)
             if m:
                 found.append(m.group(1))
     elif codec == "vyos":
@@ -399,7 +409,8 @@ def test_each_reader_reads_what_it_is_handed(codec: str, text: str, expected: st
     ("cisco_iosxe", "<community>fakeTrapOnly</community>", ""),
     ("cisco_iosxe_cli", "snmp-server community fakeTrapOnly RO",
      "snmp-server host 192.0.2.33 version 2c fakeTrapOnly"),
-    ("cisco_iosxr", "snmp-server community fakeTrapOnly RO", ""),
+    ("cisco_iosxr", "snmp-server community fakeTrapOnly RO",
+     "snmp-server host 192.0.2.33 traps version 2c fakeTrapOnly udp-port 162"),
     ("cisco_nxos", "snmp-server community fakeTrapOnly group network-operator",
      "snmp-server host 192.0.2.33 traps version 2c fakeTrapOnly"),
     ("dell_os10", "snmp-server community fakeTrapOnly ro",
@@ -443,6 +454,18 @@ SOURCES: dict[str, tuple[str, str, list[tuple[str, str]]]] = {
         "end\n"
     ), [("192.0.2.41", FIRST), ("192.0.2.42", SECOND),
         ("192.0.2.43", SECOND), ("192.0.2.44", SECOND)]),
+    # Cisco's IOS XR reference, ``snmp-server host``: ``[clear |
+    # encrypted] [traps | informs] [version {1 | 2c | 3 ...}]
+    # <community> [udp-port <port>]``.  A host is read where its line
+    # states port 162, the reference giving 161 as the default.
+    "IOS XR": ("cisco_iosxr", (
+        "hostname r1\n"
+        "snmp-server community fakeFirst RO\n"
+        "snmp-server community fakeSecond RO\n"
+        "snmp-server host 192.0.2.41 traps version 2c fakeFirst udp-port 162\n"
+        "snmp-server host 192.0.2.42 informs version 2c fakeSecond udp-port 162\n"
+        "snmp-server host 192.0.2.43 clear traps version 1 fakeTrapOnly udp-port 162\n"
+    ), [("192.0.2.41", FIRST), ("192.0.2.42", SECOND), ("192.0.2.43", TRAP_ONLY)]),
     "EOS": ("arista_eos", (
         "hostname r1\n"
         "snmp-server community fakeFirst ro\n"

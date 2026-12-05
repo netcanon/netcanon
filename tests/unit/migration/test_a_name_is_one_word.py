@@ -107,7 +107,9 @@ _REST_OF_LINE: dict[str, tuple[tuple[str, str], ...]] = {
         ("", "snmp-server system-contact "),
         ("", "snmp-server system-location "),
     ),
-    "cisco_iosxr": (("interface ", "description "),),
+    # Cisco's IOS XR system management guide (Cisco 8000) configures
+    # ``snmp-server location Building 3/Room 214``.
+    "cisco_iosxr": (("interface ", "description "), ("", "snmp-server location ")),
 }
 
 #: The comment markers of the line grammars.

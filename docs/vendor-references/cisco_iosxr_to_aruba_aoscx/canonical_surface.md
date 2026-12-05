@@ -1,5 +1,8 @@
 # IOS-XR → AOS-CX: measured canonical surface
 
+<!-- iosxr-snmp -->
+> **Update 2026-12-05 — IOS XR reads and writes SNMP.**  This page was measured when the cisco_iosxr parser read no `snmp-server` line, so `intent.snmp` was empty on every cell.  It now reads `snmp-server community <c> [RO | RW]`, the location, the contact and a v1/v2c host whose line states `udp-port 162`; a community restricted to a view or an ACL or printed `encrypted`, a host with no port or another port, and a host sent SNMPv3 notifications are left out and counted in a row, and no SNMPv3 user is read.  One committed IOS XR input states communities the parser reads; on this pair they arrive as they stand.  What the page says below of SNMP describes the codec before that change.
+
 <!-- aoscx-trap-hosts -->
 > **Update 2026-12-05 — AOS-CX reads and writes its trap hosts.**  This page was measured when aruba_aoscx declared `/snmp/trap-host` unsupported: its parser gave every `snmp-server host` line a row, and its renderer wrote no host line.  It now writes a host sent v1 / v2c traps `snmp-server host <address> trap version v2c community <community>`, with the community its source sends it, and a host sent SNMPv3 notifications `snmp-server host <address> trap version v3 user <user>` beside a user whose keys are at the host's level (HPE, AOS-CX SNMP/MIB Guide; the line states no level).  A host it cannot write (no community, not an IP address, another level, past the thirtieth) is a `!` comment line that says why, and the job is `partial`.  No trap host reaches AOS-CX from this source, which emits no SNMP, so no cell of this page moves.  What the page says below of trap hosts describes the codec before that change.
 

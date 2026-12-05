@@ -1,5 +1,8 @@
 # MikroTik RouterOS → Cisco IOS-XR: measured canonical surface
 
+<!-- iosxr-snmp -->
+> **Update 2026-12-05 — IOS XR reads and writes SNMP.**  This page was measured when cisco_iosxr declared SNMP out of its v1 scope: its parser read no `snmp-server` line and its renderer wrote none, so the whole `snmp` object was dropped on this pair.  It now writes each community `RO` or `RW`, the location, the contact and each v1/v2c trap host as `snmp-server host <address> traps version 2c <community> udp-port 162`; a host sent SNMPv3 notifications, one with no community and one whose community is none of the device's are comment lines, and no SNMPv3 user is written.  On this pair's committed cells the communities, location, contact and trap hosts now arrive; the SNMPv3 users do not.  What the page says below of SNMP describes the codec before that change.
+
 <!-- a-record-by-its-security-level -->
 > **Update 2026-12-04 — two of the v3 users counted here were each export's community.**  RouterOS keeps communities and v3 users in one menu, and a record is a v3 user only at the two `security` levels that authenticate.  The parser had taken each committed export's default community, which prints its protocols under `security=none`, for a v3 user with no key, and the `snmp.v3_users` row below counts those two cells as drifted.  The committed RouterOS inputs now hold two v3 users, on one cell (the synthetic kitchen sink's), and neither arrives on IOS-XR.  Each export's community is now read as one, and IOS-XR writes no community, so the two cells hold none on either side.
 

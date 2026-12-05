@@ -49,7 +49,7 @@ meta:
     admin state and IPv4/IPv6 addressing, all static routes, local user
     identity and one of the two LAGs all survive.  What does not is the
     entire campus L2 surface: the VLAN database, VLAN names, VLAN port
-    membership, plus SNMP in its entirety, RADIUS in its entirety and
+    membership, plus SNMPv3 users, RADIUS in its entirety and
     interface type classification.
   certainty: medium
   references:
@@ -358,64 +358,71 @@ per_field_expectation:
       them off the router entirely.
     references: [aoss-iosxr-surface]
 
+  # -- SNMP -----------------------------------------------------------------
+  #
+  # Re-measured when cisco_iosxr began to read and write SNMP: communities,
+  # the location, the contact and v1/v2c trap hosts.  It still reads and
+  # writes no SNMPv3 user.
+
   "snmp.communities":
-    disposition: unsupported
-    reason: >
-      Total drop, verified by round-trip: `snmp` is populated on 6 of the 7
-      cells and the re-parsed intent has `snmp is None` on every one of them;
-      the render contains zero `snmp-server` lines.  cisco_iosxr declares
-      `/snmp/community` unsupported — "SNMP parse + render is out of the v1
-      XR scope" — and the render agrees.  Recorded `unsupported` rather than
-      `lossy` because the whole record vanishes (#436), and community strings
-      are the field most likely to be assumed present after cutover.
-      (The automated vanish heuristic scores this pair's `snmp` as
-      "partial -> lossy" because the drift string ends in `None` rather than
-      the word "dropped".  The heuristic is wrong here; the round-trip and
-      the target's own declaration both say total.)
+    disposition: good
+    note: >
+      Preserved on all 6 committed cells that populate it; none drifts.
+      Up to 0.8.1 cisco_iosxr wrote no SNMP, and this key recorded the
+      whole `snmp` object dropped on the target.  Written `snmp-server
+      community <c> RO` or `RW`, its access kept.  A community the
+      source answers only from listed hosts or networks is not written
+      (the IOS XR codec has no form for that list; matrix
+      `/snmp/community/clients`); no committed cell of this pair has
+      one.
     references: [aoss-iosxr-surface]
 
   "snmp.location":
-    disposition: unsupported
-    reason: >
-      Drifts on the 1 cell that actually sets a location
-      (`kitchen_sink.cfg`); the other 5 SNMP-bearing cells leave it empty, so
-      there is nothing to lose there.  Same single cause as
-      `snmp.communities` — the entire `snmp` record is dropped, not this field
-      individually — so this is not independent corroboration of that key,
-      it is the same event seen through another attribute.  `unsupported`
-      because the record vanishes.
+    disposition: good
+    note: >
+      Preserved on all 2 committed cells that populate it; none drifts.
+      Up to 0.8.1 cisco_iosxr wrote no SNMP, and this key recorded the
+      whole `snmp` object dropped on the target.  Written `snmp-server
+      location <text>` as it stands; Cisco's IOS XR configuration guide
+      prints a location of several words unquoted.
     references: [aoss-iosxr-surface]
 
   "snmp.contact":
-    disposition: unsupported
-    reason: >
-      Drifts on the 3 cells that set a contact and is trivially empty
-      elsewhere.  Same single cause as `snmp.communities`: the whole SNMP
-      record is dropped by the render, not this attribute in isolation.
-      `unsupported` rather than `lossy` for the same #436 reason.
+    disposition: good
+    note: >
+      Preserved on all 3 committed cells that populate it; none drifts.
+      Up to 0.8.1 cisco_iosxr wrote no SNMP, and this key recorded the
+      whole `snmp` object dropped on the target.  Written `snmp-server
+      contact <text>`; a contact that holds white space is written as it
+      stands under a comment line that asks for a check on the device,
+      since no IOS XR page found shows one of more than one word.  The
+      value re-parses unchanged.
     references: [aoss-iosxr-surface]
 
   "snmp.trap_hosts":
-    disposition: unsupported
-    reason: >
-      Drifts on the 2 cells that configure trap destinations.  Same cause as
-      `snmp.communities` — the record vanishes wholesale.  Worth calling out
-      separately in a cutover plan even so: losing trap hosts is silent, the
-      device simply stops reporting, and nothing in the rendered config hints
-      that a destination used to exist.
+    disposition: good
+    note: >
+      Preserved on all 2 committed cells that populate it; none drifts.
+      Up to 0.8.1 cisco_iosxr wrote no SNMP, and this key recorded the
+      whole `snmp` object dropped on the target.  Written `snmp-server
+      host <address> traps version 2c <community> udp-port 162`, the
+      port stated so that the line does not rest on IOS XR's default of
+      161.  A host sent SNMPv3 notifications, one with no community, and
+      one whose community is none of the device's communities are
+      comment lines that say why (it is not established whether IOS XR,
+      as Cisco documents of IOS, makes a host line's community that is
+      no `snmp-server community` a community of its own).
     references: [aoss-iosxr-surface]
 
   "snmp.v3_users":
     disposition: unsupported
     reason: >
-      Drifts on the 1 cell that defines SNMPv3 users.  Same cause as
-      `snmp.communities` — the record vanishes.  cisco_iosxr additionally
-      declares `/snmp/v3-user/auth-protocol`, `priv-protocol`,
-      `priv-passphrase` and `group` unsupported in their own right, and
-      aruba_aoss declares `engine-id`, `auth-protocol` and `priv-protocol`
-      lossy on the source side, so even a target that grew SNMP rendering
-      would not carry v3 credential material intact.  SNMPv3 users must be
-      re-created on the target; they cannot be migrated.
+      Drifted on 1 committed cell that populates it.  cisco_iosxr reads
+      and writes no SNMPv3 user (its matrix declares `/snmp/v3-user`
+      unsupported), so a user does not reach the router, and a trap host
+      sent SNMPv3 notifications is a comment line.  Re-create SNMPv3
+      users on the target by hand.  The communities, location, contact
+      and v1/v2c trap hosts of this pair do migrate (the keys above).
     references: [aoss-iosxr-surface]
 
   # -- LAGs ------------------------------------------------------------------

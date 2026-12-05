@@ -327,53 +327,73 @@ per_field_expectation:
       IOS-XR PE normally relays rather than serves.
     references: [iosxr-arista-surface]
 
-  # -- SNMP -- absent on the source side entirely ----------------------------
+  # -- SNMP -----------------------------------------------------------------
   #
-  # The cisco_iosxr parser produced NO SNMP block on any of the 12 fixtures —
-  # `intent.snmp` is None on every cell.  All five keys below are therefore
-  # source-side gaps, and each says which side the re-authoring belongs on.
+  # Re-measured when cisco_iosxr began to read and write SNMP.  One of the
+  # committed IOS XR inputs states communities the parser reads; none sets
+  # a location, a contact or a host it reads, so those keys rest on a
+  # hand-built config.  No SNMPv3 user is read.
 
   "snmp.communities":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap, declared and measured: cisco_iosxr declares
-      `/snmp/community` unsupported and emits no SNMP block on any cell.
-      arista_eos declares `/snmp/community` supported, so communities
-      re-authored on the target will stick.
+      Preserved on the one committed IOS XR input that states
+      communities the parser reads (1 of 12 cells; none drifts).  Up to
+      0.8.1 the cisco_iosxr parser read no `snmp-server` line, and this
+      key recorded a source-side gap.  The parser reads `snmp-server
+      community <c> [RO | RW]` (`RO` where no access is stated); a
+      community restricted to a view or an ACL, or printed `encrypted`,
+      is left out and counted in a row that shows no value.
     references: [iosxr-arista-surface]
 
   "snmp.location":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap: cisco_iosxr declares nothing under `/snmp/location`
-      and produces no SNMP block at all on this corpus.  arista_eos declares
-      `/snmp/location` supported — re-author it on the target.
+      No committed IOS XR input sets this field, so the disposition
+      rests on a hand-built config sent through the pair and scored by
+      the reconciler's own comparison.  `snmp-server location` of
+      several words is read to the end of the line and re-parses
+      unchanged on EOS.  A location that holds white space is written as
+      it stands under a comment line that asks for a check on the
+      device, since no EOS page found says this place reads to the end
+      of the line.  Up to 0.8.1 the cisco_iosxr parser read no
+      `snmp-server` line, and this key recorded a source-side gap.
     references: [iosxr-arista-surface]
 
   "snmp.contact":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap, same shape as `snmp.location`: nothing declared and
-      nothing emitted on the IOS-XR side; `/snmp/contact` is supported on
-      arista_eos.
+      No committed IOS XR input sets this field, so the disposition
+      rests on a hand-built config sent through the pair and scored by
+      the reconciler's own comparison.  `snmp-server contact` of several
+      words is read to the end of the line and re-parses unchanged on
+      EOS.  Up to 0.8.1 the cisco_iosxr parser read no `snmp-server`
+      line, and this key recorded a source-side gap.
     references: [iosxr-arista-surface]
 
   "snmp.trap_hosts":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap: no `/snmp/trap-host` declaration on cisco_iosxr and no
-      SNMP block on any cell.  arista_eos declares `/snmp/trap-host`
-      supported, so trap destinations must be re-entered on the target.
+      No committed IOS XR input sets this field, so the disposition
+      rests on a hand-built config sent through the pair and scored by
+      the reconciler's own comparison.  A v2c host to port 162 re-parses
+      unchanged on EOS, whether or not its community is one of the
+      device's read communities.  The parser reads a v1/v2c `snmp-server
+      host` line only where it states `udp-port 162`: Cisco's IOS XR
+      reference gives 161 as the default port, and the tree holds no
+      port, so a host line with no port, or another port, is left out
+      and counted in a row.  Up to 0.8.1 the cisco_iosxr parser read no
+      `snmp-server` line, and this key recorded a source-side gap.
     references: [iosxr-arista-surface]
 
   "snmp.v3_users":
     disposition: not_applicable
     note: >
-      Source-side gap, and the most explicit one: cisco_iosxr declares
-      `/snmp/v3-user/auth-protocol`, `/priv-protocol`, `/priv-passphrase`
-      and `/group` all unsupported, so USM material never enters the
-      canonical tree.  SNMPv3 users must be re-created on the target
-      regardless — credentials do not migrate.
+      cisco_iosxr reads no SNMPv3 user: its `snmp-server user` and
+      `group` lines are counted in a row of the parse, and a host sent
+      SNMPv3 notifications is left out the same way, so the canonical
+      list is empty from this source.  Re-create SNMPv3 users on the
+      target.
     references: [iosxr-arista-surface]
 
   # -- LAGs -- the concept the target does not express -----------------------

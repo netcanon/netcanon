@@ -16,8 +16,9 @@ its vendor says it, or no page found does:
   two entries for the same management station (HPE, ArubaOS-Switch
   16.05 Management and Configuration Guide, "SNMP Trap Receivers").
   Both are written.
-* EOS, NX-OS, OS10, AOS-CX: no vendor page found says whether a second host line
-  for one address adds a receiver or replaces the first.  Both are
+* EOS, NX-OS, OS10, AOS-CX, IOS XR: no vendor page found says whether
+  a second host line for one address adds a receiver or replaces the
+  first.  Both are
   written, as the source holds them, under a doubt line that asks for a
   check on the device; it makes no warning.
 * FortiOS, Junos: a host is a record of its community (a community
@@ -25,7 +26,7 @@ its vendor says it, or no page found does:
 * RouterOS, OPNsense, VyOS: one community for every host, or one for a
   trap target: the first is written and the rest said (these were said
   before this module).
-* IOS XR, IOS-XE NETCONF write no trap host.
+* IOS-XE NETCONF writes no trap host.
 
 Each output is read twice: as TEXT, by a reader written here for each
 target's grammar, and with the target's own parser.  Each check is
@@ -57,6 +58,13 @@ SOURCES = {
         f"snmp-server host {ADDRESS} version 2c {FIRST}\n"
         f"snmp-server host {ADDRESS} version 2c {SECOND}\n"
     ),
+    "cisco_iosxr": (
+        "hostname zq\n"
+        f"snmp-server community {FIRST} RO\n"
+        f"snmp-server community {SECOND} RO\n"
+        f"snmp-server host {ADDRESS} traps version 2c {FIRST} udp-port 162\n"
+        f"snmp-server host {ADDRESS} traps version 2c {SECOND} udp-port 162\n"
+    ),
     "juniper_junos": (
         "set system host-name zq\n"
         f"set snmp community {FIRST} authorization read-only\n"
@@ -78,6 +86,7 @@ WRITES: dict[str, tuple[list[str], str | None]] = {
     "cisco_nxos": (BOTH, "doubt"),
     "dell_os10": (BOTH, "doubt"),
     "aruba_aoscx": (BOTH, "doubt"),
+    "cisco_iosxr": (BOTH, "doubt"),
     "aruba_aoss": (BOTH, None),
     "fortigate_cli": (BOTH, None),
     "juniper_junos": (BOTH, None),
@@ -85,13 +94,15 @@ WRITES: dict[str, tuple[list[str], str | None]] = {
     "mikrotik_routeros": ([FIRST], "said"),
     "opnsense": ([FIRST], "said"),
     "vyos": ([FIRST], "said"),
-    "cisco_iosxr": ([], None),
     "cisco_iosxe": ([], None),
 }
 
 _COMMENT = ("!", "#", ";", "<!--", "/*")
 _A = re.escape(ADDRESS)
 _CISCO = re.compile(rf"snmp-server host {_A} (?:traps )?version 2c (\S+)")
+#: IOS XR: the port is stated, Cisco's IOS XR reference giving 161 as
+#: the default.
+_IOSXR = re.compile(rf"snmp-server host {_A} traps version 2c (\S+) udp-port 162")
 
 
 def _sent(target: str, text: str) -> list[str]:
@@ -105,6 +116,8 @@ def _sent(target: str, text: str) -> list[str]:
     found: list[str] = []
     if target in ("arista_eos", "cisco_iosxe_cli", "cisco_nxos", "dell_os10"):
         found = [m.group(1) for line in lines if (m := _CISCO.fullmatch(line))]
+    elif target == "cisco_iosxr":
+        found = [m.group(1) for line in lines if (m := _IOSXR.fullmatch(line))]
     elif target == "aruba_aoscx":
         host = re.compile(rf"snmp-server host {_A} trap version v2c community (\S+)")
         found = [m.group(1) for line in lines if (m := host.fullmatch(line))]

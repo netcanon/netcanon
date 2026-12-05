@@ -370,59 +370,75 @@ per_field_expectation:
       box will normally serve DHCP; that has to be authored on the target.
     references: [iosxr-opnsense-surface]
 
-  # -- SNMP -- entirely a source-side gap ------------------------------------
+  # -- SNMP -----------------------------------------------------------------
   #
-  # cisco_iosxr populates NO SNMP on any of the 12 cells (`intent.snmp` is
-  # None on every one).  Four of the five keys below are therefore
-  # `not_applicable`; only `snmp.v3_users` is a symmetric declared gap.
+  # Re-measured when cisco_iosxr began to read and write SNMP.  One of the
+  # committed IOS XR inputs states communities the parser reads; none sets
+  # a location, a contact or a host it reads, so those keys rest on a
+  # hand-built config.  No SNMPv3 user is read.
 
   "snmp.communities":
-    disposition: not_applicable
-    note: >
-      Source-side gap: cisco_iosxr declares `/snmp/community` UNSUPPORTED and
-      populates no SNMP at all on any cell.  opnsense declares the same path
-      SUPPORTED, so community strings authored on the firewall will stick —
-      worth doing by hand as part of the cutover, and worth saying in the
-      migration report rather than implying the target cannot hold them.
+    disposition: lossy
+    reason: >
+      Drifted on the one committed IOS XR input that states communities
+      the parser reads: OPNsense's snmpd takes one community, its read
+      community, so the first is written read-only (it was `RW`) and the
+      other is not written, each under a comment line that says so.  Up
+      to 0.8.1 the cisco_iosxr parser read no `snmp-server` line, and
+      this key recorded a source-side gap.  The parser reads
+      `snmp-server community <c> [RO | RW]` (`RO` where no access is
+      stated); a community restricted to a view or an ACL, or printed
+      `encrypted`, is left out and counted in a row that shows no value.
     references: [iosxr-opnsense-surface]
 
   "snmp.location":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap: cisco_iosxr declares nothing for `/snmp/location` and
-      emits no SNMP block on any of the 12 cells, so nothing reaches the
-      target.  opnsense declares `/snmp/location` SUPPORTED — re-author it on
-      the firewall.
+      No committed IOS XR input sets this field, so the disposition
+      rests on a hand-built config sent through the pair and scored by
+      the reconciler's own comparison.  `snmp-server location` of
+      several words is read to the end of the line and re-parses
+      unchanged on OPNsense.  Up to 0.8.1 the cisco_iosxr parser read no
+      `snmp-server` line, and this key recorded a source-side gap.
     references: [iosxr-opnsense-surface]
 
   "snmp.contact":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap, same shape as `snmp.location`: no declaration on the
-      cisco_iosxr side and no populated cell.  opnsense declares
-      `/snmp/contact` SUPPORTED.
+      No committed IOS XR input sets this field, so the disposition
+      rests on a hand-built config sent through the pair and scored by
+      the reconciler's own comparison.  `snmp-server contact` of several
+      words is read to the end of the line and re-parses unchanged on
+      OPNsense.  Up to 0.8.1 the cisco_iosxr parser read no
+      `snmp-server` line, and this key recorded a source-side gap.
     references: [iosxr-opnsense-surface]
 
   "snmp.trap_hosts":
-    disposition: not_applicable
-    note: >
-      Source-side gap, same shape as `snmp.location`: nothing is emitted from
-      the IOS-XR side on any cell.  opnsense declares `/snmp/trap-host`
-      SUPPORTED, so trap destinations re-authored on the firewall will stick.
+    disposition: lossy
+    reason: >
+      No committed IOS XR input sets this field, so the disposition
+      rests on a hand-built config sent through the pair and scored by
+      the reconciler's own comparison.  A v2c host whose community is a
+      read community re-parses unchanged; a host sent a community that
+      is none of the device's communities (on IOS XR the host line names
+      the community it sends) is not written on OPNsense: the snmpd
+      element of an OPNsense config holds one community, its read
+      community, so a host sent another is not written; it is a comment
+      line that says why.  The parser reads a v1/v2c `snmp-server host`
+      line only where it states `udp-port 162`: Cisco's IOS XR reference
+      gives 161 as the default port, and the tree holds no port, so a
+      host line with no port, or another port, is left out and counted
+      in a row.  Up to 0.8.1 the cisco_iosxr parser read no
+      `snmp-server` line, and this key recorded a source-side gap.
     references: [iosxr-opnsense-surface]
 
   "snmp.v3_users":
-    disposition: unsupported
-    reason: >
-      A symmetric declared gap rather than an OPNsense limitation.
-      cisco_iosxr declares `/snmp/v3-user/auth-protocol`, `/priv-protocol`,
-      `/priv-passphrase` and `/group` UNSUPPORTED; opnsense declares
-      `/snmp/v3-user` itself UNSUPPORTED plus the same four children, because
-      its SNMPv3 user store lives in the bsnmpd / net-snmp plugin's own
-      configuration file rather than in the `config.xml` this codec reads and
-      writes.  No committed cell populates the field, so nothing was measured
-      — both declarations are the whole basis.  SNMPv3 users cannot be
-      migrated by either side of this pair and must be re-created on the
+    disposition: not_applicable
+    note: >
+      cisco_iosxr reads no SNMPv3 user: its `snmp-server user` and
+      `group` lines are counted in a row of the parse, and a host sent
+      SNMPv3 notifications is left out the same way, so the canonical
+      list is empty from this source.  Re-create SNMPv3 users on the
       target.
     references: [iosxr-opnsense-surface]
 

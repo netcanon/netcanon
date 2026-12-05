@@ -20,10 +20,9 @@
 # measurement, and every interface sub-field that survives is `good` on merit
 # rather than dragged down by a vanishing parent.
 #
-# Exactly THREE structural changes happen on this pair, and each is claimed
+# Exactly TWO structural changes happen on this pair, and each is claimed
 # once, on the identity key of its list:
 #   * `vxlan_vnis`  — 1 record on each of 3 cells drops to 0   -> unsupported
-#   * `snmp`        — the whole block drops to None on 4 cells -> unsupported
 #   * `vlans`       — the target GAINS 2 records on 1 cell     -> lossy
 # Everything else that drifts is a per-attribute drift: the fabricated
 # `interface_type` hint and the `bond0` -> `Bundle-Ether0` LAG rename (ONE
@@ -51,8 +50,9 @@ meta:
     inventory with its descriptions, admin state, MTU and IPv4/IPv6
     addressing, static routes, the VRF and every local-user account that
     holds a password, with its role and password hash, all survive (one
-    that holds none is a review comment).  What does not is the whole SNMP
-    block (dropped outright, communities and SNMPv3 USM users with it), the
+    that holds none is a review comment), and so do the SNMP communities,
+    location and contact.  What does not is SNMPv3 users (dropped
+    outright), the
     VXLAN overlay (dropped outright), the DHCP-client addressing method on
     WAN ports, and the identity of the LAG — which arrives renamed
     `Bundle-Ether0` while the interface holding its addressing is still
@@ -399,97 +399,73 @@ per_field_expectation:
       separate host.
     references: [vyos-iosxr-surface]
 
-  # -- SNMP -- a total block drop on the target side -------------------------
+  # -- SNMP -----------------------------------------------------------------
   #
-  # 4 of 13 cells populate SNMP (kitchen_sink, metasploit-vyos-config,
-  # scottlaird-vyos-parser, vyos_forum_snmpv3_user_eq13).  On every one the
-  # rendered IOS-XR config contains ZERO lines matching `snmp` and the
-  # re-parsed `intent.snmp` is None.  The block does not degrade — it vanishes,
-  # which is why the four populated keys below are `unsupported` and not
-  # `lossy` (#436).  vyos is the well-declared side here: it declares
-  # `/snmp/community`, `/snmp/location`, `/snmp/contact`, `/snmp/trap-host`
-  # and `/snmp/v3-user` supported, and only the v3 USM secret material lossy.
+  # Re-measured when cisco_iosxr began to read and write SNMP: communities,
+  # the location, the contact and v1/v2c trap hosts.  It still reads and
+  # writes no SNMPv3 user.
 
   "snmp.communities":
-    disposition: unsupported
-    reason: >
-      Drops with the whole SNMP block on all 3 cells that set a community
-      (`kitchen_sink.conf`, `metasploit-vyos-config.conf`,
-      `scottlaird-vyos-parser.conf`).  Verified on the rendered config, not
-      inferred: the IOS-XR render emits no `snmp-server` line anywhere and
-      the re-parse yields `intent.snmp is None`.
-      cisco_iosxr declares `/snmp/community` unsupported with the reason
-      "SNMP parse + render is out of the v1 XR scope", and anchors the rest
-      of its SNMP declarations to this path.  Recorded `unsupported` rather
-      than `lossy` because a vanished record is not lossy — `lossy` warns and
-      stays compatible, which would understate losing the entire management
-      plane on a device that is monitored.
-      This key carries the concept-level drop for the whole `snmp` block; the
-      sibling keys record their own measurement and do not re-claim it.
-      Community strings must be re-entered on the target.  Their values are
-      deliberately not reproduced in this file or its reference doc.
+    disposition: good
+    note: >
+      Preserved on all 3 committed cells that populate it; none drifts.
+      Up to 0.8.1 cisco_iosxr wrote no SNMP, and this key recorded the
+      whole `snmp` object dropped on the target.  Written `snmp-server
+      community <c> RO` or `RW`, its access kept.  A community the
+      source answers only from listed hosts or networks is not written
+      (the IOS XR codec has no form for that list; matrix
+      `/snmp/community/clients`); no committed cell of this pair has
+      one.
     references: [vyos-iosxr-surface]
 
   "snmp.location":
-    disposition: unsupported
-    reason: >
-      Drops with the whole SNMP block on both cells that set it
-      (`kitchen_sink.conf`, `vyos_forum_snmpv3_user_eq13.conf`); measured, not
-      assumed — the render contains no SNMP stanza at all.
-      Worth being precise about the declaration: cisco_iosxr carries NO path
-      of its own for `/snmp/location`.  It rides the whole-block v1-scope gap
-      anchored at `/snmp/community`, so this disposition rests on the
-      measurement plus that scope statement rather than on a per-path
-      declaration.  vyos declares `/snmp/location` supported, so the source
-      side is not the problem.  Re-author it on the target.
+    disposition: good
+    note: >
+      Preserved on all 2 committed cells that populate it; none drifts.
+      Up to 0.8.1 cisco_iosxr wrote no SNMP, and this key recorded the
+      whole `snmp` object dropped on the target.  Written `snmp-server
+      location <text>` as it stands; Cisco's IOS XR configuration guide
+      prints a location of several words unquoted.
     references: [vyos-iosxr-surface]
 
   "snmp.contact":
-    disposition: unsupported
-    reason: >
-      Same mechanism and same measurement as `snmp.location`: set on 2 cells
-      (`kitchen_sink.conf`, `vyos_forum_snmpv3_user_eq13.conf`), gone on both
-      because the entire SNMP block is dropped on render.  cisco_iosxr
-      declares no `/snmp/contact` path of its own and rides the v1-scope gap
-      anchored at `/snmp/community`; vyos declares it supported.  Re-author it
-      on the target.
+    disposition: good
+    note: >
+      Preserved on all 2 committed cells that populate it; none drifts.
+      Up to 0.8.1 cisco_iosxr wrote no SNMP, and this key recorded the
+      whole `snmp` object dropped on the target.  Written `snmp-server
+      contact <text>`; a contact that holds white space is written as it
+      stands under a comment line that asks for a check on the device,
+      since no IOS XR page found shows one of more than one word.  The
+      value re-parses unchanged.
     references: [vyos-iosxr-surface]
 
   "snmp.trap_hosts":
     disposition: good
     note: >
-      Recorded `good` on the measurement, and the measurement needs its
-      caveat stated rather than implied: NO committed cell populates trap
-      hosts.  On all 4 SNMP-carrying cells the source list is empty, which
-      matches the absent target block, so the comparator sees zero drift on 4
-      of 4.  That is an empty-to-empty match — it is NOT evidence that trap
-      destinations survive.  A source that carried them would lose them with
-      the block, and that concept-level drop is claimed exactly once, under
-      `snmp.communities`.  Recording a second loss here would double-count one
-      event on evidence that does not exist.
-      vyos declares `/snmp/trap-host` supported (it reads a `trap-target
-      <address>` by its address); cisco_iosxr declares it unsupported with
-      the rest of its SNMP surface.  So this key has no round-trip behind
-      it — only the absence of data.
+      Empty on both sides of every committed cell: no committed VyOS
+      input states a trap host the parser reads, so this `good` records
+      that nothing was lost.  Up to 0.8.1 cisco_iosxr wrote no SNMP, and
+      this key recorded the whole `snmp` object dropped on the target.
+      Written `snmp-server host <address> traps version 2c <community>
+      udp-port 162`, the port stated so that the line does not rest on
+      IOS XR's default of 161.  A host sent SNMPv3 notifications, one
+      with no community, and one whose community is none of the device's
+      communities are comment lines that say why (it is not established
+      whether IOS XR, as Cisco documents of IOS, makes a host line's
+      community that is no `snmp-server community` a community of its
+      own).
     references: [vyos-iosxr-surface]
 
   "snmp.v3_users":
     disposition: unsupported
     reason: >
-      Drops with the whole SNMP block on both cells that define a USM user
-      (`kitchen_sink.conf`, `vyos_forum_snmpv3_user_eq13.conf`).  Both source
-      records carry a group, an auth protocol with passphrase, a privacy
-      protocol with passphrase and an engine-ID; none of it reaches the
-      target, because the render emits no SNMP stanza at all.
-      cisco_iosxr declares `/snmp/v3-user/auth-protocol`, `/priv-protocol`,
-      `/priv-passphrase` and `/group` all unsupported, each anchored to
-      `/snmp/community` ("SNMP is out of the v1 XR scope").  vyos declares the
-      users supported and only their secret material lossy, so again the
-      source side is not the problem.
-      SNMPv3 users must be re-created on the target regardless — credentials
-      do not migrate.  No passphrase, engine-ID body or other secret value is
-      reproduced in this file or its reference doc; only the shape of the
-      records and where they stop.
+      Drifted on 2 committed cells that populate it.  cisco_iosxr reads
+      and writes no SNMPv3 user (its matrix declares `/snmp/v3-user`
+      unsupported), so a user does not reach the router, and a trap host
+      sent SNMPv3 notifications is a comment line.  Re-create SNMPv3
+      users on the target by hand.  The communities, location, contact
+      and v1/v2c trap hosts of this pair do migrate (the keys above).
     references: [vyos-iosxr-surface]
 
   # -- LAGs -- renamed, not lost --------------------------------------------

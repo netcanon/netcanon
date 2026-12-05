@@ -1,5 +1,8 @@
 # IOS-XR → VyOS: measured canonical surface
 
+<!-- iosxr-snmp -->
+> **Update 2026-12-05 — IOS XR reads and writes SNMP.**  This page was measured when the cisco_iosxr parser read no `snmp-server` line, so `intent.snmp` was empty on every cell.  It now reads `snmp-server community <c> [RO | RW]`, the location, the contact and a v1/v2c host whose line states `udp-port 162`; a community restricted to a view or an ACL or printed `encrypted`, a host with no port or another port, and a host sent SNMPv3 notifications are left out and counted in a row, and no SNMPv3 user is read.  One committed IOS XR input states communities the parser reads; on this pair they arrive as they stand.  What the page says below of SNMP describes the codec before that change.
+
 <!-- a-vyos-route-out-an-interface -->
 > **Update 2026-11-12 — a route out an interface is written `interface <name>`, a route to `Null0` `blackhole`, and both are read back.**  The VyOS render wrote every next hop as `next-hop <token>` and no interface beside a gateway, and its parser read `next-hop <address>` only, so the egress-interface losses below (4 routes with the interface moved onto the gateway, 2 with it dropped) were made by the target.  A route out an interface is now `interface <name>`, a gateway's interface `next-hop <address> { interface <name> }`, and a route to `Null0` `blackhole`, which VyOS reads back as a route to `Null0`; the harness finds all 20 routes whole, and the expectation is `good`.  The body below is the measurement as it was made.
 

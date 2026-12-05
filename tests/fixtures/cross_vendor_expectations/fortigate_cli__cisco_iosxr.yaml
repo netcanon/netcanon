@@ -17,9 +17,10 @@
 # mtu / ipv4 / ipv6 drift on zero of them.  That is measured, not assumed.
 #
 # What is lost is what makes a FortiGate a firewall rather than a router:
-# DHCP service, SNMP, RADIUS and most LAG membership.  And the
-# target's own strength — VRFs — receives nothing, because fortigate_cli
-# models no routing instances at all (VDOMs are not mapped).
+# DHCP service, SNMP communities and their trap hosts, RADIUS and most LAG
+# membership.  And the target's own strength — VRFs — receives nothing,
+# because fortigate_cli models no routing instances at all (VDOMs are not
+# mapped).
 #
 # The VLAN surface changes shape on this pair rather than vanishing.  The
 # FortiGate parser reads a VLAN interface on a port or an aggregate (every
@@ -55,7 +56,7 @@ meta:
     descriptions, admin state and MTU, static routes with gateway /
     outgoing interface / metric, and local-user names and roles all
     survive.  What does not is the firewall-side service surface — DHCP
-    pools, SNMP, RADIUS — plus LAG membership whose FortiGate name is not
+    pools, SNMP communities and trap hosts, RADIUS — plus LAG membership whose FortiGate name is not
     digit-suffixed, and the admin password material.
   certainty: medium
   references:
@@ -365,61 +366,70 @@ per_field_expectation:
       because the records vanish (#436).
     references: [fortigate-iosxr-surface]
 
+  # -- SNMP -----------------------------------------------------------------
+  #
+  # Re-measured when cisco_iosxr began to read and write SNMP: communities,
+  # the location, the contact and v1/v2c trap hosts.  It still reads and
+  # writes no SNMPv3 user.
+
   "snmp.communities":
     disposition: unsupported
     reason: >
-      The ENTIRE snmp object is dropped, not this field individually: on both
-      cells that populate SNMP the re-parse yields `snmp = None` and the
-      render contains zero snmp lines.  cisco_iosxr declares `/snmp/community`
-      unsupported — "SNMP parse + render is out of the v1 XR scope".  Noted
-      because the two in-repo signals disagreed: the wave's drift-shape probe
-      classified this as a partial degradation, because the drift is recorded
-      as `snmp: {...} -> None` rather than the "all N dropped" phrasing it
-      looks for.  The round-trip settles it as a total drop.  The four
-      `snmp.*` keys below drift for this ONE reason and do not corroborate
-      each other.  Re-author SNMP on the target.
+      Drifted on 2 of 2 committed cells that populate it, and the
+      records vanish (#436).  A FortiOS community record answers queries
+      only from the hosts it lists, which the fortigate_cli parser reads
+      as the community's clients, and the IOS XR codec has no form for
+      that list (matrix `/snmp/community/clients`): written
+      unrestricted, the community would answer queries the source did
+      not, so it is not written.  Re-create each community on the router
+      with an ACL that restricts it to those hosts.  Up to 0.8.1
+      cisco_iosxr wrote no SNMP, and this key recorded the whole `snmp`
+      object dropped on the target.
     references: [fortigate-iosxr-surface]
 
   "snmp.location":
-    disposition: unsupported
-    reason: >
-      Carried away by the whole-object drop described under
-      `snmp.communities` — the location string is not separately degraded, it
-      simply has no object left to live on.  Cited as one mechanism rather
-      than as independent evidence.
+    disposition: good
+    note: >
+      Preserved on all 2 committed cells that populate it; none drifts.
+      Up to 0.8.1 cisco_iosxr wrote no SNMP, and this key recorded the
+      whole `snmp` object dropped on the target.  Written `snmp-server
+      location <text>` as it stands; Cisco's IOS XR configuration guide
+      prints a location of several words unquoted.
     references: [fortigate-iosxr-surface]
 
   "snmp.contact":
-    disposition: unsupported
-    reason: >
-      Same single mechanism as `snmp.communities`: the snmp object is dropped
-      whole, so the contact string goes with it.  Not independent evidence of
-      a second loss.
+    disposition: good
+    note: >
+      Preserved on all 2 committed cells that populate it; none drifts.
+      Up to 0.8.1 cisco_iosxr wrote no SNMP, and this key recorded the
+      whole `snmp` object dropped on the target.  Written `snmp-server
+      contact <text>`; a contact that holds white space is written as it
+      stands under a comment line that asks for a check on the device,
+      since no IOS XR page found shows one of more than one word.  The
+      value re-parses unchanged.
     references: [fortigate-iosxr-surface]
 
   "snmp.trap_hosts":
     disposition: unsupported
     reason: >
-      Same single mechanism as `snmp.communities`.  Called out separately only
-      because the operational consequence is the quietest one on this pair: a
-      migrated router with no trap destinations does not fail, it simply
-      stops telling anyone.  Re-author trap hosts explicitly and verify a
-      test trap after cutover.
+      Drifted on 2 of 2 committed cells that populate it.  A FortiOS
+      trap host is a host of a community record, and that community is
+      not written on IOS XR (see `snmp.communities`), so each host's
+      community is none of the device's and the host is a comment line
+      that says why.  Re-create the trap hosts with the communities.  Up
+      to 0.8.1 cisco_iosxr wrote no SNMP, and this key recorded the
+      whole `snmp` object dropped on the target.
     references: [fortigate-iosxr-surface]
 
   "snmp.v3_users":
     disposition: unsupported
     reason: >
-      Goes with the whole-object drop (`snmp.communities`), and is additionally
-      unsupported on its own terms: cisco_iosxr declares
-      `/snmp/v3-user/auth-protocol`, `/priv-protocol`, `/priv-passphrase` and
-      `/group` unsupported, so even a target that grew an SNMP renderer would
-      not carry v3 credential material.  One corpus cell carries two v3
-      users, each with an auth passphrase and a privacy passphrase; the other
-      SNMP cell has an empty v3 list, which is why this key drifts on one
-      cell where its siblings drift on two.  These are credentials: they must
-      be re-created on the target, they cannot be migrated, and their values
-      are deliberately described by shape only and never quoted.
+      Drifted on 1 committed cell that populates it.  cisco_iosxr reads
+      and writes no SNMPv3 user (its matrix declares `/snmp/v3-user`
+      unsupported), so a user does not reach the router, and a trap host
+      sent SNMPv3 notifications is a comment line.  Re-create SNMPv3
+      users on the target by hand.  The communities, location, contact
+      and v1/v2c trap hosts of this pair do migrate (the keys above).
     references: [fortigate-iosxr-surface]
 
   # -- LAGs -----------------------------------------------------------------

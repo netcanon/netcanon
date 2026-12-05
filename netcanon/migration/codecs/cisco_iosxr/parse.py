@@ -183,6 +183,7 @@ from .._input_shape import detect_input_shape
 from .._scanner import Body, first_flat_stanza, scan_stanzas, without_text_bodies
 from ..base import ParseError
 from . import port_names as _port_names
+from . import snmp as _snmp
 
 logger = logging.getLogger(__name__)
 
@@ -944,6 +945,7 @@ _TOP_LEVEL_READERS: tuple[Callable[[str], object], ...] = (
     _NTP_ONE_LINE_RE.match,
     _NAMESERVER_RE.match,
     _a_syslog_line,
+    _snmp.is_read,
 )
 
 #: The readers that read the first line of their kind and no other,
@@ -1224,6 +1226,11 @@ def parse_intent(raw: str) -> CanonicalIntent:
     # Bundle-Ether LAGs + local users (Phase 2).
     intent.lags = _parse_lags(raw)
     intent.local_users = _parse_local_users(raw)
+    # SNMP: the communities, the location, the contact and the v1/v2c
+    # hosts sent to port 162; what is left out is counted in rows
+    # (:mod:`.snmp`).
+    intent.snmp, snmp_rows = _snmp.read_snmp(raw)
+    intent.dropped_tier3_sections.extend(snmp_rows)
 
     intent.dropped_tier3_sections.extend(top_level)
 

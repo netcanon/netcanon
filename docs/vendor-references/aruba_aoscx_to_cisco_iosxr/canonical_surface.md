@@ -1,5 +1,8 @@
 # AOS-CX → Cisco IOS-XR: measured canonical surface
 
+<!-- iosxr-snmp -->
+> **Update 2026-12-05 — IOS XR reads and writes SNMP.**  This page was measured when cisco_iosxr declared SNMP out of its v1 scope: its parser read no `snmp-server` line and its renderer wrote none, so the whole `snmp` object was dropped on this pair.  It now writes each community `RO` or `RW`, the location, the contact and each v1/v2c trap host as `snmp-server host <address> traps version 2c <community> udp-port 162`; a host sent SNMPv3 notifications, one with no community and one whose community is none of the device's are comment lines, and no SNMPv3 user is written.  On this pair's committed cells the communities, location and contact now arrive (no committed AOS-CX input states a trap host); the SNMPv3 users do not.  What the page says below of SNMP describes the codec before that change.
+
 <!-- aoscx-trap-hosts -->
 > **Update 2026-12-05 — AOS-CX reads and writes its trap hosts.**  This page was measured when aruba_aoscx declared `/snmp/trap-host` unsupported: its parser gave every `snmp-server host` line a row, and its renderer wrote no host line.  It now reads a host sent v1 / v2c traps with the community its line names, and one sent SNMPv3 notifications as a user at the level of the user's keys (HPE, AOS-CX SNMP/MIB Guide); a line that names a port or a VRF is still a row, as the tree holds neither.  No committed AOS-CX input states a trap host, so no cell of this page moves.  What the page says below of trap hosts describes the codec before that change.
 

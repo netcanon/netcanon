@@ -263,9 +263,9 @@ lossy where vendors disagree on representation.
   switch sends at the level of the user's keys), so only beside a
   user the output writes at the host's level, on the same terms.
   OPNsense writes such a host as a `review:` line
-  (`/snmp/trap-host/v3-user` is unsupported there), and IOS-XE
-  NETCONF and IOS XR write no trap host at all, as their matrices
-  say.  A rename
+  (`/snmp/trap-host/v3-user` is unsupported there), IOS XR writes it
+  as a comment line (no SNMPv3 user is written there), and IOS-XE
+  NETCONF writes no trap host at all, as its matrix says.  A rename
   of the user takes its hosts with it, and a user dropped drops
   them, with a warning.  A `version 3` host line with no level is
   not read (a row), nor are RouterOS's trap hosts under
@@ -968,7 +968,8 @@ banner is text").  The lossy / unsupported exceptions:
 | `/interfaces/interface/config/type` | Lossy | Type inferred from the name prefix (GigabitEthernet → ethernetCsmacd, Loopback → softwareLoopback, Bundle-Ether → ieee8023adLag, MgmtEth → ethernetCsmacd, tunnel-ip/te → tunnel); sub-interfaces with vendor-specific encapsulation classify as `other`. |
 | `/interfaces/interface/4th-port-segment` | Lossy | IOS-XR port names use 4 segments (rack/slot/module/port); the cross-vendor `PortIdentity` supports 3.  The rack round-trips same-vendor via `PortIdentity.meta['iosxr_rack']` and is not carried cross-vendor (it is 0 on every non-clustered system).  Slot, module and port are carried onto IOS-XE, NX-OS and Junos; on every other target ports of two cards can share one name, and a target that counts ports from 1 (EOS, AOS-CX, OS10, AOS-S, FortiOS, RouterOS) writes port 0 and port 1 of a card as one port — the job is `partial` and lists them in `fused_ports`, a sub-interface with its port whether or not the config has a line for the port.  Verify via the rename modal. |
 | `/routing-instances/instance` | Lossy | `vrf <name>` + `address-family ipv4 unicast` / `import\|export route-target` + per-interface `vrf <name>` membership round-trip, but `route_distinguisher` must be read from / rendered to the BGP block (`router bgp <asn> / vrf <name> / rd <rd>`).  A minimal BGP-RD carrier is synthesised on render with ASN derived from the RD administrator field; a config whose BGP ASN differs re-emits the normalised ASN (cosmetic — the RD round-trips).  No `router bgp` ⇒ `route_distinguisher=''`.  `l3_vni` (EVPN Type-5) is not modelled. |
-| `/snmp/{community,location,contact,trap-host,v3-user}` (and every field of a v3 user and of a trap host) | Unsupported | SNMP parse + render is out of the v1 XR scope: no location, contact, trap host or SNMPv3 user reaches the output.  ⚠️ Up to 0.7.7 only the community was declared. |
+| `/snmp/v3-user` (and every field of a v3 user), `/snmp/trap-host/v3-user` | Unsupported | No SNMPv3 user is read or written, so neither is a host sent SNMPv3 notifications: a row of the parse, a comment line of the output.  The communities, location, contact and v1/v2c hosts are read and written (see [`vendors/cisco_iosxr.md`](vendors/cisco_iosxr.md)); a host is read only where its line states `udp-port 162`, since Cisco's IOS XR reference gives 161 as the default port.  Up to 0.8.1 the codec neither read nor wrote SNMP. |
+| `/snmp/trap-host/trap-only-community` | Unsupported | A trap host whose community is none of the device's is a comment line: whether IOS XR, as Cisco documents of IOS, makes a host line's community that is no `snmp-server community` a community of its own is not established. |
 | `/vlans/vlan/{id,name,description,tagged-ports,untagged-ports}` | Lossy (warn) | IOS-XR has no VLAN database: a VLAN is written only as the `encapsulation dot1q` tag of a sub-interface that carries it.  A VLAN no sub-interface carries is not written, and no VLAN's name, description or port lists are.  From IOS XR the parser makes a VLAN record, with a name, of each sub-interface's tag. |
 | `/interfaces/interface/{dhcp-client,dhcp-client-v6}` | Lossy (warn) | The codec reads and writes no DHCP client, IPv4 or IPv6: the interface is written without one. |
 | Fields of records the codec does not write: `/dhcp-servers/pool/*`, `/interfaces/interface/vrrp-groups/group/*`, `/vxlan-vnis/{vlan-id,mcast-group,flood-list}`, `…/{ipv4,ipv6}/address/virtual-gateway-mac` | Unsupported | No DHCP pool, VRRP group, VNI or virtual gateway is written, so no field of one is.  Each field is declared on its own (`_NOT_RENDERED`). |
@@ -1304,7 +1305,7 @@ and true of the same sentence — they are not in the output:
   `vlan` line of a list, a range or an id no switch has, a second
   `hostname` line, a second line of a
   local user's name and the like.  On IOS XR: `snmp-server
-  community`, `ssh server`, `line default`, `telemetry
+  traps`, `ssh server`, `line default`, `telemetry
   model-driven`, `group` and `apply-group`, `segment-routing`,
   `lldp`, `router hsrp`, a `logging` line that names no host
   address (its row is the word alone: IOS XR takes a host's name

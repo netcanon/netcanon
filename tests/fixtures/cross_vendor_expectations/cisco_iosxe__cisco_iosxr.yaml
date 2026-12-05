@@ -396,61 +396,59 @@ per_field_expectation:
       the field is empty on the one cell.
     references: [iosxe-iosxr-surface]
 
+  # -- SNMP -----------------------------------------------------------------
+  #
+  # Re-measured when cisco_iosxr began to read and write SNMP: communities,
+  # the location, the contact and v1/v2c trap hosts.  It still reads and
+  # writes no SNMPv3 user.
+
   "snmp.communities":
-    disposition: unsupported
-    reason: >
-      Symmetric gap: both matrices declare `/snmp/community` unsupported.  The
-      target's reason is categorical — "SNMP parse + render is out of the v1
-      XR scope" — so community strings cannot be carried and cannot be
-      re-authored through this codec either.  Recorded `unsupported` rather
-      than `lossy` because there is no degraded form to warn about; the whole
-      surface is absent.  Declaration-based — the source parses no SNMP at all
-      (`intent.snmp is None` on the one cell).
+    disposition: not_applicable
+    note: >
+      Source-side gap: the cisco_iosxe (NETCONF / OpenConfig) parser
+      reads only the interfaces subtree and sets no SNMP, so the
+      canonical field is empty from this source.  The IOS XR side now
+      writes communities, the location, the contact and v1/v2c trap
+      hosts; re-author them there by hand.
     references: [iosxe-iosxr-surface]
 
   "snmp.location":
     disposition: not_applicable
     note: >
-      Source-side gap: cisco_iosxe declares `/snmp/location` unsupported along
-      with the whole-field `/snmp`, and the parsed intent's `snmp` is None, so
-      nothing reaches the target.  Recorded `not_applicable` rather than
-      `unsupported` because cisco_iosxr declares NO path for location — but
-      read that absence carefully: it is a matrix gap, not latent capability.
-      The target's own reason for `/snmp/community` puts all of SNMP out of
-      the v1 XR scope, so re-authoring `snmp-server location` on the target
-      will not round-trip through this codec.
+      Source-side gap: the cisco_iosxe (NETCONF / OpenConfig) parser
+      reads only the interfaces subtree and sets no SNMP, so the
+      canonical field is empty from this source.  The IOS XR side now
+      writes communities, the location, the contact and v1/v2c trap
+      hosts; re-author them there by hand.
     references: [iosxe-iosxr-surface]
 
   "snmp.contact":
     disposition: not_applicable
     note: >
-      Same shape as `snmp.location`: cisco_iosxe declares `/snmp/contact`
-      unsupported and emits no SNMP block; cisco_iosxr declares no path for
-      contact, but has all of SNMP out of v1 scope.  A source-side gap that
-      the target cannot pick up either.
+      Source-side gap: the cisco_iosxe (NETCONF / OpenConfig) parser
+      reads only the interfaces subtree and sets no SNMP, so the
+      canonical field is empty from this source.  The IOS XR side now
+      writes communities, the location, the contact and v1/v2c trap
+      hosts; re-author them there by hand.
     references: [iosxe-iosxr-surface]
 
   "snmp.trap_hosts":
     disposition: not_applicable
     note: >
-      Same shape as `snmp.location` and `snmp.contact`: cisco_iosxe declares
-      `/snmp/trap-host` unsupported and emits no SNMP block, and cisco_iosxr
-      declares no trap-host path while having all of SNMP out of v1 scope.
-      Trap receivers must be configured on the target outside this migration.
+      Source-side gap: the cisco_iosxe (NETCONF / OpenConfig) parser
+      reads only the interfaces subtree and sets no SNMP, so the
+      canonical field is empty from this source.  The IOS XR side now
+      writes communities, the location, the contact and v1/v2c trap
+      hosts; re-author them there by hand.
     references: [iosxe-iosxr-surface]
 
   "snmp.v3_users":
-    disposition: unsupported
-    reason: >
-      Symmetric gap on the credential-bearing surface: cisco_iosxe declares
-      `/snmp/v3-user` and its auth-protocol, priv-protocol, priv-passphrase
-      and group children unsupported, and cisco_iosxr declares those same four
-      children unsupported ("SNMP is out of the v1 XR scope ... the SNMPv3
-      privacy key is dropped on migration").  Neither side can hold a v3 USM
-      user, so `unsupported` rather than `lossy` — there is no degraded form,
-      the user simply cannot exist.  SNMPv3 users must be re-created on the
-      target from the original config; no key material passes through this
-      pair in either direction.  Declaration-based — the source emits no SNMP.
+    disposition: not_applicable
+    note: >
+      Source-side gap: the cisco_iosxe (NETCONF / OpenConfig) parser
+      reads only the interfaces subtree and sets no SNMP, so the
+      canonical field is empty from this source.  IOS XR writes no
+      SNMPv3 user either.
     references: [iosxe-iosxr-surface]
 
   # -- LAGs -----------------------------------------------------------------

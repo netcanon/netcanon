@@ -317,8 +317,8 @@ def test_a_target_that_writes_no_host_still_has_none(target: str) -> None:
         _check_the_hosts_reach(job, target)
 
 
-def test_the_targets_that_write_no_host_are_the_two_named() -> None:
-    assert WRITE_NONE == ["cisco_iosxe", "cisco_iosxr"]
+def test_the_target_that_writes_no_host_is_the_one_named() -> None:
+    assert WRITE_NONE == ["cisco_iosxe"]
 
 
 def test_the_check_fails_on_an_output_with_no_host() -> None:

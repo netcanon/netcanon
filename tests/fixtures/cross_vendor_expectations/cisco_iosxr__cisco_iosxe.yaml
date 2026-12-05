@@ -366,56 +366,69 @@ per_field_expectation:
       round-trip.  Neither direction of this pair would migrate a pool.
     references: [iosxr-iosxe-surface]
 
+  # -- SNMP -----------------------------------------------------------------
+  #
+  # Re-measured when cisco_iosxr began to read and write SNMP.  One of the
+  # committed IOS XR inputs states communities the parser reads; none sets
+  # a location, a contact or a host it reads, so those keys rest on a
+  # hand-built config.  No SNMPv3 user is read.
+
   "snmp.communities":
     disposition: unsupported
     reason: >
-      Both ends are shut.  cisco_iosxr declares `/snmp/community` unsupported
-      ("SNMP is out of the v1 XR scope") and declares no supported `/snmp` path
-      at all; cisco_iosxe declares the entire `/snmp` subtree unsupported
-      because the stub render does not walk `intent.snmp`.
-      Verified on the one fixture that would exercise it:
-      `iosxr_design_cst_pa3_xr752.cfg` carries three `snmp-server` lines and
-      parses to `CanonicalIntent.snmp = None`, so the data never enters the
-      canonical model — which is why this field measures as trivially empty on
-      all 12 cells rather than as drift.  `unsupported` rather than
-      `not_applicable`: re-authoring SNMP on the target would not survive its
-      render either.
+      Drifted on the one committed IOS XR input that states communities
+      the parser reads.  The cisco_iosxe (NETCONF / OpenConfig) render
+      writes no SNMP subtree (its matrix declares `/snmp/community`,
+      `/snmp/location`, `/snmp/contact` and `/snmp/trap-host`
+      unsupported), so what the IOS XR source states does not reach the
+      target.  Up to 0.8.1 the cisco_iosxr parser read no `snmp-server`
+      line, and this key recorded a source-side gap.
     references: [iosxr-iosxe-surface]
 
   "snmp.location":
     disposition: unsupported
     reason: >
-      cisco_iosxe declares `/snmp/location` unsupported (same render-side gap
-      as `/snmp/community`), and the source never populates `intent.snmp` at
-      all — see `snmp.communities` for the parse-side verification.  Rests on the
-      declarations plus that parse observation, not on a round-trip.
+      No committed IOS XR input sets this field, so the disposition
+      rests on a hand-built config sent through the pair and scored by
+      the reconciler's own comparison.  The cisco_iosxe (NETCONF /
+      OpenConfig) render writes no SNMP subtree (its matrix declares
+      `/snmp/community`, `/snmp/location`, `/snmp/contact` and
+      `/snmp/trap-host` unsupported), so what the IOS XR source states
+      does not reach the target.
     references: [iosxr-iosxe-surface]
 
   "snmp.contact":
     disposition: unsupported
     reason: >
-      cisco_iosxe declares `/snmp/contact` unsupported; the source never
-      populates `intent.snmp`.  Same shape as `snmp.location`.
+      No committed IOS XR input sets this field, so the disposition
+      rests on a hand-built config sent through the pair and scored by
+      the reconciler's own comparison.  The cisco_iosxe (NETCONF /
+      OpenConfig) render writes no SNMP subtree (its matrix declares
+      `/snmp/community`, `/snmp/location`, `/snmp/contact` and
+      `/snmp/trap-host` unsupported), so what the IOS XR source states
+      does not reach the target.
     references: [iosxr-iosxe-surface]
 
   "snmp.trap_hosts":
     disposition: unsupported
     reason: >
-      cisco_iosxe declares `/snmp/trap-host` unsupported; the source never
-      populates `intent.snmp`.  Trap destinations must be re-authored on the
-      target.
+      No committed IOS XR input sets this field, so the disposition
+      rests on a hand-built config sent through the pair and scored by
+      the reconciler's own comparison.  The cisco_iosxe (NETCONF /
+      OpenConfig) render writes no SNMP subtree (its matrix declares
+      `/snmp/community`, `/snmp/location`, `/snmp/contact` and
+      `/snmp/trap-host` unsupported), so what the IOS XR source states
+      does not reach the target.
     references: [iosxr-iosxe-surface]
 
   "snmp.v3_users":
-    disposition: unsupported
-    reason: >
-      Doubly unsupported.  cisco_iosxr declares `/snmp/v3-user/auth-protocol`,
-      `/priv-protocol`, `/priv-passphrase` and `/group` unsupported as a
-      source; cisco_iosxe declares `/snmp/v3-user` and all four children
-      unsupported as a target, noting that USM wire-up needs the
-      Cisco-IOS-XE-snmp native YANG module.  SNMPv3 users cannot be migrated on
-      this pair in either direction and must be re-created on the target.  No
-      committed cell populates them, so this rests on the declarations.
+    disposition: not_applicable
+    note: >
+      cisco_iosxr reads no SNMPv3 user: its `snmp-server user` and
+      `group` lines are counted in a row of the parse, and a host sent
+      SNMPv3 notifications is left out the same way, so the canonical
+      list is empty from this source.  Re-create SNMPv3 users on the
+      target.
     references: [iosxr-iosxe-surface]
 
   # -- LAGs -----------------------------------------------------------------

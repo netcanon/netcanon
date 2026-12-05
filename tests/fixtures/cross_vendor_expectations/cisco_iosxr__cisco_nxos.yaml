@@ -56,8 +56,8 @@ meta:
     `port-channel<N>`, and a bundle with no members loses its LAG record
     entirely.  Two things the codecs model but this corpus never exercises are
     worth planning for anyway: the VRF route-distinguisher does not travel
-    (IOS-XR derives it from the Tier-3 `router bgp` stanza), and SNMP is out
-    of the IOS-XR v1 scope, so it must be re-authored on the Nexus.
+    (IOS-XR derives it from the Tier-3 `router bgp` stanza), and no SNMPv3
+    user is read from IOS-XR, so users must be re-authored on the Nexus.
   certainty: medium
   references:
     - id: iosxr-nxos-surface
@@ -360,54 +360,73 @@ per_field_expectation:
       cells).  Re-author any DHCP scope on the target by hand.
     references: [iosxr-nxos-surface]
 
+  # -- SNMP -----------------------------------------------------------------
+  #
+  # Re-measured when cisco_iosxr began to read and write SNMP.  One of the
+  # committed IOS XR inputs states communities the parser reads; none sets
+  # a location, a contact or a host it reads, so those keys rest on a
+  # hand-built config.  No SNMPv3 user is read.
+
   "snmp.communities":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap: cisco_iosxr declares `/snmp/community` unsupported —
-      "SNMP parse + render is out of the v1 XR scope" — so the source never
-      emits a community and no committed cell populates SNMP at all
-      (verified: `intent.snmp` empty on all 12 cells).  cisco_nxos declares
-      `/snmp/community` SUPPORTED, so re-authoring communities on the Nexus
-      will stick.  Recorded `not_applicable`, not `unsupported`: the target
-      is not the constraint.
+      Preserved on the one committed IOS XR input that states
+      communities the parser reads (1 of 12 cells; none drifts).  Up to
+      0.8.1 the cisco_iosxr parser read no `snmp-server` line, and this
+      key recorded a source-side gap.  The parser reads `snmp-server
+      community <c> [RO | RW]` (`RO` where no access is stated); a
+      community restricted to a view or an ACL, or printed `encrypted`,
+      is left out and counted in a row that shows no value.
     references: [iosxr-nxos-surface]
 
   "snmp.location":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap under the same umbrella as `snmp.communities` — SNMP is
-      out of the v1 IOS-XR scope, so the source emits no `snmp-server
-      location` and the field is empty on all 12 cells.  cisco_nxos declares
-      `/snmp/location` supported; re-author it on the target.
+      No committed IOS XR input sets this field, so the disposition
+      rests on a hand-built config sent through the pair and scored by
+      the reconciler's own comparison.  `snmp-server location` of
+      several words is read to the end of the line and re-parses
+      unchanged on NX-OS.  Up to 0.8.1 the cisco_iosxr parser read no
+      `snmp-server` line, and this key recorded a source-side gap.
     references: [iosxr-nxos-surface]
 
   "snmp.contact":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap, same umbrella as `snmp.communities`.  Empty on all 12
-      cells; cisco_nxos declares `/snmp/contact` supported, so the target
-      will hold it once re-authored.
+      No committed IOS XR input sets this field, so the disposition
+      rests on a hand-built config sent through the pair and scored by
+      the reconciler's own comparison.  `snmp-server contact` of several
+      words is read to the end of the line and re-parses unchanged on
+      NX-OS.  A contact that holds white space is written as it stands
+      under a comment line that asks for a check on the device, since no
+      NX-OS page found says this place reads to the end of the line.  Up
+      to 0.8.1 the cisco_iosxr parser read no `snmp-server` line, and
+      this key recorded a source-side gap.
     references: [iosxr-nxos-surface]
 
   "snmp.trap_hosts":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap, same umbrella as `snmp.communities`.  Empty on all 12
-      cells; cisco_nxos declares `/snmp/trap-host` supported.
+      No committed IOS XR input sets this field, so the disposition
+      rests on a hand-built config sent through the pair and scored by
+      the reconciler's own comparison.  A v2c host to port 162 re-parses
+      unchanged on NX-OS, whether or not its community is one of the
+      device's read communities.  The parser reads a v1/v2c `snmp-server
+      host` line only where it states `udp-port 162`: Cisco's IOS XR
+      reference gives 161 as the default port, and the tree holds no
+      port, so a host line with no port, or another port, is left out
+      and counted in a row.  Up to 0.8.1 the cisco_iosxr parser read no
+      `snmp-server` line, and this key recorded a source-side gap.
     references: [iosxr-nxos-surface]
 
   "snmp.v3_users":
     disposition: not_applicable
     note: >
-      Source-side gap, and the most explicitly declared of the five:
-      cisco_iosxr declares `/snmp/v3-user/auth-protocol`, `/priv-protocol`,
-      `/priv-passphrase` and `/group` all unsupported.  No v3 user reaches
-      the target on any cell.  Re-creating SNMPv3 users on the Nexus is
-      unavoidable regardless — cisco_nxos declares the auth and privacy
-      passphrases lossy because NX-OS normalises them to the older
-      `localizedkey` digest form, so v3 credentials cannot be migrated
-      between platforms even when a source does emit them.  No key material
-      is reproduced here.
+      cisco_iosxr reads no SNMPv3 user: its `snmp-server user` and
+      `group` lines are counted in a row of the parse, and a host sent
+      SNMPv3 notifications is left out the same way, so the canonical
+      list is empty from this source.  Re-create SNMPv3 users on the
+      target.
     references: [iosxr-nxos-surface]
 
   # -- LAGs -----------------------------------------------------------------

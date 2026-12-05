@@ -214,7 +214,7 @@ def test_nothing_the_agent_answers_or_sends_is_in_an_output(target: str) -> None
 
 
 #: The targets that write no trap host at all.
-WRITE_NO_HOST = frozenset({"cisco_iosxe", "cisco_iosxr"})
+WRITE_NO_HOST = frozenset({"cisco_iosxe"})
 
 
 @pytest.mark.parametrize("target", sorted(set(PUBLIC) - WRITE_NO_HOST))

@@ -555,13 +555,17 @@ class TestCapabilityMatrix:
             "/interfaces/interface/ipv4/address/ip",
             "/interfaces/interface/ipv6/address/ip",
             "/routing/static-route",
+            "/snmp/community",
+            "/snmp/location",
+            "/snmp/contact",
+            "/snmp/trap-host",
         ]:
             assert path in sup, path
 
     def test_deferred_paths_unsupported(self, codec):
         caps = codec.capabilities
         for path in [
-            "/snmp/community",                   # out of XR v1 scope
+            "/snmp/v3-user",                     # no SNMPv3 user yet
             "/routing/bgp",                      # Tier-3 (RD-only harvest)
             "/routing/ospf",                     # Tier-3
             "/mpls",                             # Tier-3

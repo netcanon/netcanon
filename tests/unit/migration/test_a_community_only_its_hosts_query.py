@@ -134,7 +134,7 @@ STATES: dict[str, list[str]] = {
     "aruba_aoss": [OPEN],
     "cisco_iosxe": [],
     "cisco_iosxe_cli": [OPEN],
-    "cisco_iosxr": [],
+    "cisco_iosxr": [OPEN],
     "cisco_nxos": [OPEN],
     "dell_os10": [OPEN],
     "fortigate_cli": [OPEN, LISTED, NONE, ONE],
@@ -203,7 +203,7 @@ JUNOS_CLIENTS: list[tuple[str, list[tuple[str, str]]]] = [
 
 _COMMENT = ("!", "#", "//", "<!--", "/*")
 _CISCO_STYLE = {
-    "arista_eos", "aruba_aoscx", "cisco_iosxe_cli", "cisco_nxos", "dell_os10",
+    "arista_eos", "aruba_aoscx", "cisco_iosxe_cli", "cisco_iosxr", "cisco_nxos", "dell_os10",
 }
 
 

@@ -44,12 +44,37 @@ translatable with caveats:
   interface and not as a LAG of its own
 - Local users — `username` block (group → role + secret hash),
   form-preserving
+- SNMP — `snmp-server community <c> [RO | RW]` (read-only where no
+  access is stated, as Cisco says), `snmp-server location`,
+  `snmp-server contact`, and a v1/v2c trap host.  A community
+  restricted to a view or an ACL, or printed `encrypted` (the value
+  is the router's encryption of the community, not the community),
+  is not read.  A host is read only where its line states `udp-port
+  162`: Cisco's IOS XR command reference gives 161 as the default
+  port of `snmp-server host`, the tree holds no host's port, and
+  every output writes a host to port 162, so a host whose line names
+  no port is not read rather than sent where its line may not send
+  it.  Nor is a host sent to another port, one whose community is
+  printed `encrypted`, or one sent SNMPv3 notifications.  A row of
+  the job counts each, and shows no value; the hosts of a `snmp-server
+  vrf` stanza are said by the stanza's row.  As a target each host
+  is written `snmp-server host <address> traps version 2c <community>
+  udp-port 162`, the port stated so that the line does not rest on
+  the default.  Whether IOS XR, as Cisco documents of IOS, makes a
+  host line's community that is no `snmp-server community` a
+  community of its own is not established, and a host whose
+  community is none of the device's is a comment line.  Nor does
+  the reference say whether a second host line for one address
+  adds a receiver or replaces the first: a second host of one
+  address sent another community is written as the source holds
+  it, under a line that asks for a check on the device.  Up to
+  0.8.1 the codec neither read nor wrote SNMP
 
 > **Management-plane caveat.**  When IOS-XR is the **target**, the codec
 > now renders `domain name-server` / `ntp` / `logging <ip>` (promotion
 > #13 — DNS / NTP / syslog round-trip, alongside the pre-existing
 > `domain name`), but still emits no `clock timezone` / `dhcp` /
-> `radius-server` / SNMP config — those surfaces stay declared
+> `radius-server` config or SNMPv3 user — those surfaces stay declared
 > `unsupported` (the live validation report flags the loss rather than
 > reporting `severity: ok`).  See [What we don't do](#what-we-dont-do).
 
@@ -137,8 +162,9 @@ is visible, not silent):
 - **Management plane** — `timezone`, DHCP server pools, RADIUS servers
   (host + secret).  (DNS / NTP / syslog servers now round-trip —
   promotion #13.)
-- **SNMP** — parse + render is out of the v1 XR scope: no community,
-  location, contact, trap host or SNMPv3 user reaches the output
+- **SNMPv3** — no SNMPv3 user is read or written, so neither is a
+  host sent SNMPv3 notifications (a row of the parse; a comment line
+  of the output)
 - **First-hop redundancy** — no VRRP group is written, so neither are
   its virtual IPs, its tracked interfaces or its virtual MAC; nor is
   an IPv4 or IPv6 virtual gateway address, or the MAC that goes with
@@ -162,7 +188,7 @@ Deliberately deferred to [Tier
 Every line in column 0 that no reader of the parser takes and no
 Tier-3 pattern names is a row of the job's Tier-3 list: its command
 word, and the word after it where that says which command it is
-(`snmp-server community`, `ssh server`, `line default`,
+(`snmp-server traps`, `ssh server`, `line default`,
 `telemetry model-driven`, `group`, `apply-group`,
 `segment-routing`, `lldp`, `router hsrp`), never a value; one row a
 kind, however many lines it has.  That includes the forms of a

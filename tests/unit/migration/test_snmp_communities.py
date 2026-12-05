@@ -56,6 +56,19 @@ SOURCES: dict[str, tuple[str, list[tuple[str, bool]], list[str]]] = {
         [("fakeRO", False), ("fakeRW", True)],
         ["restricted"],
     ),
+    # IOS XR: RO / RW, none is RO, an owner is no restriction; a view
+    # or an access list restricts, and a community printed
+    # ``encrypted`` is the router's encryption of it.
+    "cisco_iosxr": (
+        "hostname r1\n"
+        "snmp-server community fakeRO\n"
+        "snmp-server community fakeRW RW SystemOwner\n"
+        "snmp-server community fakeView view v1 RO\n"
+        "snmp-server community fakeACL RO fakeAclName\n"
+        "snmp-server community encrypted fakeBare RO\n",
+        [("fakeRO", False), ("fakeRW", True)],
+        ["restricted", "encrypted"],
+    ),
     # EOS: ro / rw; a view restricts.
     "arista_eos": (
         "hostname r1\n"
@@ -189,7 +202,7 @@ CARRIES = {
     "aruba_aoss": "both",
     "cisco_iosxe": "none",
     "cisco_iosxe_cli": "both",
-    "cisco_iosxr": "none",
+    "cisco_iosxr": "both",
     "cisco_nxos": "both",
     "dell_os10": "both",
     "fortigate_cli": "read-only",

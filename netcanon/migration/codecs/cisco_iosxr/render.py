@@ -52,6 +52,7 @@ from ..._user_secrets import (
 from ...canonical.intent import CanonicalIntent, CanonicalRoutingInstance
 from .._helpers import _prefix_to_mask, ip_mtu_written, mtu_written, same_vendor_version
 from . import port_names as _port_names
+from .snmp import snmp_lines
 
 #: Canonical algorithm token -> the IOS-XR keyword + type that consumes it.
 #: Keys mirror ``_TARGET_ACCEPTS["cisco_iosxr"]`` exactly (guarded).
@@ -130,7 +131,10 @@ def render_intent(tree: CanonicalIntent) -> str:
             "domain", "ntp_servers", "syslog_servers", "dns_servers",
             "static_routes[].gateway",
         ),
-        unread_text=("routing_instances[].description",),
+        # Cisco's IOS XR guide prints a location of several words
+        # unquoted (``snmp-server location Building 3/Room 214``); no
+        # page found shows a contact of more than one word.
+        unread_text=("routing_instances[].description", "snmp.contact"),
     )
     hostname = tree.hostname or "Router"
     lines: list[str] = []
@@ -145,6 +149,11 @@ def render_intent(tree: CanonicalIntent) -> str:
     lines.extend(f"domain name-server {srv}" for srv in tree.dns_servers)
     lines.append("!")
     lines.extend(_render_ntp_syslog(tree))
+    if tree.snmp is not None:
+        snmp = snmp_lines(tree.snmp)
+        if snmp:
+            lines.extend(snmp)
+            lines.append("!")
 
     # ── Local users (Phase 2) ──
     for user in tree.local_users:
