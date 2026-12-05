@@ -913,6 +913,16 @@ the policy locally:
   convert any run of digits its patterns take, and a renderer any run
   in a name it is handed.
 
+* **`netcanon/migration/_vlan_parents.py`** — a VLAN interface whose
+  parent the target has no form for.  Public API:
+  `vlan_parents_lost(tree, target)`, which `run_plan` calls.  A codec
+  whose renderer writes a VLAN interface on the interface it rides on
+  sets `writes_vlan_parent = True` in its class body (RouterOS,
+  FortiOS, OPNsense) and calls nothing; on every other target, each
+  parent of a VLAN interface whose VLAN no port of the tree carries is
+  said in a warning.  `test_a_vlan_parent_lost_is_said.py` holds the
+  flag to what the renderer's output gives back to its own parser.
+
 * **`netcanon/migration/_vlan_labels.py`** — a VLAN's label as its
   name.  Public API: `vlan_labels_as_names(tree, interface_names=None)`,
   `label_is_its_name(vlan, interface_names)`, `vlan_labels(tree)`,

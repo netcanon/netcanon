@@ -16,7 +16,7 @@ So a VLAN whose name is empty or only the name of an interface of the
 config is written with its description AS its name, on a target that
 says its VLAN has only a name (``CodecBase.vlans_have_only_a_name``),
 by one shared rule (``netcanon/migration/_vlan_labels.py``) applied in
-``run_plan`` before the port translator and at the render boundary.
+``run_plan`` after the transforms and at the render boundary.
 A name of the VLAN's own (an AOS-CX ``name``) is kept, and its
 description stays the loss the matrix declares, save on Junos, which
 writes it beside the name.  On OS10 an SVI of

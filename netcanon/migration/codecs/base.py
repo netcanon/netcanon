@@ -426,13 +426,26 @@ class CodecBase(ABC):
     #: interface of the config, or empty, and it has a description, the
     #: description is written as its name
     #: (:mod:`netcanon.migration._vlan_labels`): applied by
-    #: ``run_plan`` before the port translator, and by the render
-    #: boundary below.  ``False`` where the VLAN has a label of its own
-    #: (OPNsense, AOS-CX), where its name is an interface name other
+    #: ``run_plan`` after the transforms, judged by the interfaces of
+    #: the tree as it was parsed, and by the render boundary below.
+    #: ``False`` where the VLAN has a label of its own (OPNsense,
+    #: AOS-CX), where its name is an interface name other
     #: lines refer to (FortiOS, RouterOS), or where no VLAN name is
     #: written; ``test_a_vlan_label_is_its_name.py`` names each codec
     #: that leaves it ``False`` and why.
     vlans_have_only_a_name: ClassVar[bool] = False
+
+    #: This platform writes a VLAN interface on the interface it rides
+    #: on (``CanonicalInterface.vlan_parent``): RouterOS ``interface=``
+    #: under ``/interface vlan``, FortiOS ``set interface``, OPNsense a
+    #: ``<vlan>``'s ``<if>``.  Where ``False``, a VLAN interface on a
+    #: bridge, a zone or another VLAN interface is written on no parent,
+    #: and where no port of the tree carries its VLAN either, the job
+    #: says so and is ``partial``
+    #: (:mod:`netcanon.migration._vlan_parents`).
+    #: ``test_a_vlan_parent_lost_is_said.py`` holds the flag to what
+    #: each renderer's output gives back to its own parser.
+    writes_vlan_parent: ClassVar[bool] = False
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Wrap each subclass's ``parse`` at the class boundary so a pydantic

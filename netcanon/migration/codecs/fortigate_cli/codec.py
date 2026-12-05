@@ -167,6 +167,8 @@ class FortiGateCLICodec(CodecBase):
     name: ClassVar[str] = "fortigate_cli"
     #: See ``CodecBase.local_user_target_label``.
     local_user_target_label: ClassVar[str | None] = "FortiOS"
+    #: See ``CodecBase.writes_vlan_parent``.
+    writes_vlan_parent: ClassVar[bool] = True
     #: See ``CodecBase.writes_radius_servers``.
     writes_radius_servers: ClassVar[bool] = True
 

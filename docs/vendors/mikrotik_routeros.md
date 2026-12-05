@@ -54,7 +54,13 @@ export's hostname and users were in no output.
   `/interface ethernet` line names, or one whose name says it is a
   port) or on a bond: onto another vendor it goes where its port
   goes, named by its tag whatever you named it (`gn-mgmt` on
-  `ether3`, VLAN 11, is EOS `Ethernet3.11`).  A VLAN interface on
+  `ether3`, VLAN 11, is EOS `Ethernet3.11`).  One on a bridge is a
+  VLAN interface onto another vendor, on no parent (only FortiOS and
+  OPNsense write one): the bridge's ports and VLAN table are not
+  read, so no port of the output carries its VLAN, and the job says
+  so for each bridge and is `partial`.  ⚠️ Up to 0.8.1 the job
+  named only the bridge, as a name it could not translate.  A VLAN
+  interface on
   such a sub-interface is a second tag: a sub-interface of the port
   with two 802.1Q tags, which reaches IOS-XE, IOS XR, EOS, Junos,
   OPNsense and FortiOS named by its inner tag.  ⚠️ Up to 0.7.7 it was read as a VLAN

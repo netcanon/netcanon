@@ -171,6 +171,27 @@ timestamp if your timezone matters for an audit.
   `vlan0.10` of tag 10 on every target, and reads every output for a
   VLAN interface of VLAN 5 by a pattern of its own.
 
+- **A VLAN interface's parent that the target has no form for is
+  said.**  RouterOS, FortiOS and OPNsense state the interface a VLAN
+  interface rides on.  On a port it is a sub-interface, whose name
+  carries the port; on a bridge, a FortiGate hardware switch, a zone
+  or another VLAN interface no other renderer writes its parent, and
+  where no port of the tree carries its VLAN either, the output has
+  the VLAN interface on no port at all.  On the plan endpoints such a
+  job was `partial` only for the parent's NAME, which the port-name
+  translator could not read or place, and nothing said that the VLAN
+  reached no port; through `run_plan` alone, which runs no translator,
+  it said `completed`.  The job now says each such parent in a
+  warning, naming a few of the VLAN interfaces on it, and is `partial`
+  (`netcanon/migration/_vlan_parents.py`,
+  `CodecBase.writes_vlan_parent`).  Where the translator drops the
+  parent because the target has no name for it (a bridge onto Junos
+  or IOS XR), the parent is listed as such and the warning is not
+  repeated.  Guarded by
+  `tests/unit/migration/test_a_vlan_parent_lost_is_said.py`, which
+  reads each output back with the target's own parser for a port that
+  carries the VLAN and for a parent the flag says it keeps.
+
 - **An SNMPv3 user whose group restricts it is left out, and said.**
   The tree holds an SNMPv3 user's group by its name and nothing of the
   group.  On IOS-XE, EOS and OS10 a group states the views its users
@@ -11014,10 +11035,13 @@ timestamp if your timezone matters for an audit.
   `"vlan5"`, the port becomes VLAN 5 of the other port.  Give the
   port another name.
 - **The interface a VLAN rides on is carried between RouterOS,
-  FortiOS and OPNsense only**, and its loss onto another vendor is not
-  reported: no other codec writes a VLAN interface on a parent the
-  config names.  From another vendor, a VLAN interface of a RouterOS,
-  FortiOS or OPNsense output is on a parent the renderer chooses.
+  FortiOS and OPNsense only**: no other codec writes a VLAN interface
+  on a parent the config names.  Its loss is said where no port of
+  the tree carries the VLAN (Fixed, above); where a port does, the
+  output's membership lines say where the VLAN goes, and the parent
+  itself (a bridge, a hardware switch) is not said.  From another
+  vendor, a VLAN interface of a RouterOS, FortiOS or OPNsense output
+  is on a parent the renderer chooses.
 - **An OPNsense 802.1ad (QinQ) device is not translated.**  It is left
   out with its zone and what rides on it, and said in a row: the
   canonical tree holds no 802.1ad tag.

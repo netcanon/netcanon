@@ -157,6 +157,7 @@ from ..migration._said import said_while_rendering
 from ..migration._snmp_clients import restricted_communities_said
 from ..migration._tier3_detection import is_left_out_row, is_no_command_row
 from ..migration._vlan_labels import vlan_labels_as_names
+from ..migration._vlan_parents import vlan_parents_lost
 from ..migration.codecs.base import CodecBase, ParseError, RenderError
 from ..migration.limits import LimitExceeded
 from ..models.migration import (
@@ -434,10 +435,13 @@ def run_plan(
         # And each SNMP community the target leaves out because the
         # source lets only the hosts it lists query it
         # (`netcanon.migration._snmp_clients`), whatever the codec's own
-        # warnings ask.
+        # warnings ask.  And each parent of a VLAN interface the target
+        # has no form for, where no port carries the VLAN either
+        # (`netcanon.migration._vlan_parents`).
         target_said = [
             *target.render_warnings(tree),
             *restricted_communities_said(tree, target.writes_snmp_clients_of),
+            *vlan_parents_lost(tree, target),
         ]
         job.warnings.extend(target_said)
         # And what the renderer decides line by line -- a value the

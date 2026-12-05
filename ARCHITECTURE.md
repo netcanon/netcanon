@@ -1063,6 +1063,21 @@ naming the line), and `CodecBase.render` a tree whose value holds one
 into the tree too.  A codec needs to do nothing: under either, every
 run of digits it reads is one Python converts.
 
+**A VLAN interface's parent** (`netcanon/migration/_vlan_parents.py`).
+RouterOS, FortiOS and OPNsense state the interface a VLAN interface
+rides on (`CanonicalInterface.vlan_parent`) and say that their
+renderers write it (`CodecBase.writes_vlan_parent`).  On a port such
+an interface is a sub-interface, and its name carries the port.  On a
+bridge, a hardware switch, a zone or another VLAN interface, a target
+with no form for the parent writes the VLAN interface on none, and
+where no port of the tree carries its VLAN either, nothing in the
+output says where the VLAN goes: `run_plan` says each such parent in a
+warning, and the job is `partial`.  A parent the port-name translator
+has no name for on the target is dropped from the tree by it and
+listed (`unresolved_ports`), and is not said twice.  The flag is held
+to what each renderer's output gives back to its own parser by
+`tests/unit/migration/test_a_vlan_parent_lost_is_said.py`.
+
 **A VLAN's label as its name** (`netcanon/migration/_vlan_labels.py`).
 OPNsense and RouterOS have no name for a VLAN of its own: the tree
 names it after its interface (`vlan0.10`, `vlan10`) and holds the

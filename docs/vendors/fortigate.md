@@ -128,7 +128,12 @@ firewall translation is your primary need, see
   ⚠️ Up to 0.7.7 every VLAN interface was a VLAN interface and a
   VLAN: onto IOS-XE, NX-OS, EOS or Junos one on an aggregate came
   out as `interface Vlan100` or `irb.100`, which nothing on the
-  aggregate carries.
+  aggregate carries.  One on a hardware switch or another interface
+  that is not a port is a VLAN interface onto another vendor, on no
+  parent (only RouterOS and OPNsense write one): where no port
+  carries its VLAN, the job says so for each parent and is
+  `partial`.  ⚠️ Up to 0.8.1 the job named at most the parent, as
+  a name it could not translate.
 - **Another platform's VLAN is a VLAN interface, and comes back as a
   VLAN where it rides on a switch interface.**  FortiOS has no VLAN
   apart from a VLAN interface on one parent, so the renderer writes a

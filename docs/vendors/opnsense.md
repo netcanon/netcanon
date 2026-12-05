@@ -599,11 +599,17 @@ Provenance in
   Onto another vendor, a device on a bridge or a zone's key is the
   VLAN interface of its `<tag>`, whatever its name (`vlan0.5` of tag
   10 is VLAN 10's; up to 0.8.1 it was VLAN 5's); on a port it is a
-  sub-interface named by its tag.
+  sub-interface named by its tag.  The bridge or the zone itself is
+  written by RouterOS and FortiOS alone: onto any other vendor the
+  VLAN interface is on no parent, and where no port carries its VLAN
+  (a bridge's members are not read as members of the VLAN) the job
+  says so for each parent and is `partial`.  ⚠️ Up to 0.8.1 the job
+  named only the parent, as a name it could not translate.
   Guarded by
   `tests/unit/migration/codecs/opnsense/test_a_vlan_device_is_defined.py`,
-  `test_a_vlan_on_a_vlan_is_two_tags.py` and
-  `test_a_vlan_device_is_its_tag.py`.
+  `test_a_vlan_on_a_vlan_is_two_tags.py`,
+  `test_a_vlan_device_is_its_tag.py` and
+  `tests/unit/migration/test_a_vlan_parent_lost_is_said.py`.
 - **Backup-side**: requires `paramiko_shell` collector strategy
   in the device-definition YAML (`opnsense_shell_menu: true`).
 
