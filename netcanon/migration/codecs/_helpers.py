@@ -2720,28 +2720,17 @@ def v3_trap_user_why(user: str) -> str:
     )
 
 
-def v3_trap_host_said(line: str, user: str, level: str, vendor: str) -> str:
+def v3_trap_host_why(user: str, level: str, vendor: str) -> str:
     """What a target that is not written an SNMPv3 trap host says for
-    one, with no comment marker: the host is sent SNMPv3 notifications
-    as *user* at *level*, and the renderer has no form for it.
-
-    Up to 0.8.1 such a host was a row of the parse and no host; read as
-    a v2c host before that, it was sent the first community.  On a
-    target this codec writes no v3 host for, it is this line, said in
-    the job's warnings.
+    one after ``review:``: the host is sent SNMPv3 notifications as
+    *user* at *level*, and the renderer has no form for it.  For a
+    target whose comment cannot hold ``--`` (an XML comment).
 
     Args:
-        line: The target's words for the host.
         user: The user, by name.
         level: Its security level (``noauth``, ``auth`` or ``priv``).
         vendor: The target's name, as its pages give it.
     """
-    return review_line(line, v3_trap_host_why(user, level, vendor))
-
-
-def v3_trap_host_why(user: str, level: str, vendor: str) -> str:
-    """The words :func:`v3_trap_host_said` says after ``review:``, for a
-    target whose comment cannot hold ``--`` (an XML comment)."""
     return (
         f"this trap host is sent SNMPv3 notifications as the user {user} "
         f"({level}), and no {vendor} form for an SNMPv3 trap host is "

@@ -49,7 +49,8 @@ servers the switch polls) and syslog, read by
 :mod:`.management_plane`, SNMP (community /
 location / contact / trap-host / v3 USM users with separate
 ``snmpv3 user`` and ``snmpv3 group`` lines, of a switch that runs
-SNMPv3: ``snmpv3 enable``), local users, RADIUS
+SNMPv3: ``snmpv3 enable``; a host sent SNMPv3 notifications, from its
+``snmpv3 notify``, ``targetaddress`` and ``params`` lines), local users, RADIUS
 servers, VLANs (with absorbed SVI L3), physical interfaces
 (IPv4 + IPv6 with global / link-local scope discriminator; a port
 that only a VLAN's list or a ``trunk`` line names has a record like
@@ -218,6 +219,39 @@ _SNMPV3_GROUP_BIND_RE = re.compile(
 # that has no such line is one it holds and answers no one as: left
 # out, and said (:func:`parse_intent`).
 _SNMPV3_ENABLE_RE = re.compile(r'^(no\s+)?snmpv3\s+enable\s*$', re.IGNORECASE)
+# A host the switch sends SNMPv3 notifications to is three lines, each
+# naming the next (HP ProCurve Management and Configuration Guide,
+# "Configuring SNMPv3 notification"; Aruba 2530 Management and
+# Configuration Guide, "Configuring SNMPv3 notifications (CLI)"):
+#
+#   snmpv3 notify "<name>" tagvalue "<tag>" [type trap|inform]
+#   snmpv3 targetaddress "<name>" params "<params>" <address> taglist "<tag>"
+#   snmpv3 params "<params>" user "<user>" sec-model ver3
+#       message-processing ver3 noauth|auth|priv
+#
+# A target address is sent notifications where a notify entry's tag is
+# on its list, as the user and at the level its parameters name.  Only
+# these forms are read: a target address with more on its line (a
+# filter, a port, another tag) and parameters of another model are
+# lines no reader takes, and say so.  The guides print
+# ``msg-processing`` in the syntax and a switch's printout
+# ``message-processing``: both are read.
+_SNMPV3_NOTIFY_RE = re.compile(
+    r'^snmpv3[ \t]+notify[ \t]+"?([^"\s]+)"?[ \t]+tagvalue[ \t]+"?([^"\s]+)"?'
+    r'(?:[ \t]+type[ \t]+(?:trap|inform))?[ \t]*$',
+    re.IGNORECASE,
+)
+_SNMPV3_TARGET_RE = re.compile(
+    r'^snmpv3[ \t]+targetaddress[ \t]+"?([^"\s]+)"?[ \t]+params[ \t]+"?([^"\s]+)"?'
+    r'[ \t]+(\d{1,3}(?:\.\d{1,3}){3})[ \t]+taglist[ \t]+"?([^"\s]+)"?[ \t]*$',
+    re.IGNORECASE,
+)
+_SNMPV3_PARAMS_RE = re.compile(
+    r'^snmpv3[ \t]+params[ \t]+"?([^"\s]+)"?[ \t]+user[ \t]+"?([^"\s]+)"?'
+    r'[ \t]+sec-model[ \t]+ver3[ \t]+(?:message|msg)-processing[ \t]+ver3'
+    r'[ \t]+(noauth|auth|priv)[ \t]*$',
+    re.IGNORECASE,
+)
 # ``snmp-server host <address> [community] <community> [trap-level
 # <level>] [inform ...]``: the community the host's traps are sent
 # with is on its line, quoted or not, after the word ``community``
@@ -689,6 +723,9 @@ _TOP_LEVEL_LINES: tuple[re.Pattern[str], ...] = (
     _SNMPV3_ENABLE_RE,
     _SNMPV3_USER_RE,
     _SNMPV3_GROUP_BIND_RE,
+    _SNMPV3_NOTIFY_RE,
+    _SNMPV3_TARGET_RE,
+    _SNMPV3_PARAMS_RE,
     _MANAGEMENT_LINE_RE,
     _DEFAULT_GW_RE,
     _IPV6_ROUTE_RE,
@@ -2521,6 +2558,13 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # Whether the switch runs SNMPv3 (``[no] snmpv3 enable``, the later
     # line); with no such line it does not.
     snmpv3_enabled = False
+    # The lines of the hosts sent SNMPv3 notifications, by name, joined
+    # after the last line: each notify entry's tag; each target
+    # address's address, parameters and tag; each set of parameters'
+    # user and level.  A later line of a name is what the switch holds.
+    v3_notify: dict[str, str] = {}
+    v3_targets: dict[str, tuple[str, str, str]] = {}
+    v3_params: dict[str, tuple[str, str]] = {}
     radius_by_host = GrowingIndex(lambda: intent.radius_servers, lambda server: server.host)
     # The dict a trunk line used to build from every interface: of two
     # records of one name the later one answered.  (Two ``interface``
@@ -2673,6 +2717,24 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                     name=user_name,
                     group=group_name,
                 ))
+            i += 1
+            continue
+
+        # The three lines of a host sent SNMPv3 notifications, joined
+        # after the last line (:data:`_SNMPV3_NOTIFY_RE`).
+        v3n = _SNMPV3_NOTIFY_RE.match(stripped_line)
+        if v3n:
+            v3_notify[v3n.group(1)] = v3n.group(2)
+            i += 1
+            continue
+        v3t = _SNMPV3_TARGET_RE.match(stripped_line)
+        if v3t:
+            v3_targets[v3t.group(1)] = (v3t.group(3), v3t.group(2), v3t.group(4))
+            i += 1
+            continue
+        v3p = _SNMPV3_PARAMS_RE.match(stripped_line)
+        if v3p:
+            v3_params[v3p.group(1)] = (v3p.group(2), v3p.group(3).lower())
             i += 1
             continue
 
@@ -3075,6 +3137,28 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         if intent.snmp is None:
             intent.snmp = CanonicalSNMP()
         intent.snmp.communities = read_communities
+    # The hosts sent SNMPv3 notifications: a target address that a
+    # notify entry's tag selects, sent as the user and at the level its
+    # parameters name.  One that no tag selects, or whose parameters
+    # are not stated in a form read, is counted in a row that names
+    # none of them.
+    v3_tags = set(v3_notify.values())
+    v3_hosts_unread = 0
+    for address, params_name, tag in ticked(v3_targets.values()):
+        sent = v3_params.get(params_name)
+        if sent is None or tag not in v3_tags:
+            v3_hosts_unread += 1
+            continue
+        if intent.snmp is None:
+            intent.snmp = CanonicalSNMP()
+        intent.snmp.trap_hosts.append(CanonicalSNMPTrapHost(
+            address=address, v3_user=sent[0], security_level=sent[1],
+        ))
+    v3_host_rows = [
+        f"snmpv3 targetaddress ({v3_hosts_unread} target address(es) that "
+        f"no notify entry's tag selects, or whose params are not stated in "
+        f"a form this parser reads; not translated)"
+    ] if v3_hosts_unread else []
     # An SNMPv3 user of a switch that does not run SNMPv3 is a statement
     # the switch holds and answers no one as: left out, and said after
     # the time servers.  Written for a target that runs SNMPv3, it would
@@ -3092,6 +3176,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             [*dhcp_left_out, *plane_read.left_out, *snmpv3_left_out], rest="disabled",
         ),
         *communities.rows("snmp-server community"),
+        *v3_host_rows,
         *_rows_for_what_no_reader_takes(lines, unread),
     ]
 

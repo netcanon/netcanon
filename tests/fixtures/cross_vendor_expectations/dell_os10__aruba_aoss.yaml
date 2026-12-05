@@ -356,15 +356,17 @@ per_field_expectation:
     references: [os10-aoss-surface]
 
   snmp.trap_hosts:
-    disposition: lossy
-    reason: >
+    disposition: good
+    note: >
       The trap hosts of the OS10 inputs are sent SNMPv3 notifications as
       a user (`traps version 3 priv <user>`), which the tree holds as
-      the host's `v3_user` and level.  AOS-S has no form this codec
-      writes for such a host: each is a `; review:` comment line naming
-      the host and the user, and the job is `partial` (aruba_aoss
-      declares `/snmp/trap-host/v3-user` unsupported).  A v1 / v2c host
-      is written as before.
+      the host's `v3_user` and level.  AOS-S writes each as a `snmpv3
+      targetaddress` and the `snmpv3 params` it names, selected by one
+      `snmpv3 notify` entry, beside the user written with both keys, and
+      its parser reads it back: preserved on every cell.  Up to 0.8.1
+      each was a `; review:` comment line (aruba_aoss declared
+      `/snmp/trap-host/v3-user` unsupported) and the job `partial`.  A
+      v1 / v2c host is written as before.
     references: [os10-aoss-surface]
 
   snmp.v3_users:

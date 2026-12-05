@@ -560,6 +560,26 @@ def _v3_trap_hosts_beside_v2c_ones() -> CanonicalIntent:
     )
 
 
+def _a_v3_trap_host_above_its_users_level() -> CanonicalIntent:
+    """A trap host sent SNMPv3 notifications at ``priv`` as a user of
+    authentication alone: a target that writes the host's level beside
+    the user (AOS-S) says it; no committed input holds one."""
+    return CanonicalIntent(
+        hostname="s12",
+        snmp=CanonicalSNMP(
+            v3_users=[CanonicalSNMPv3User(
+                name="fakeNoPriv",
+                auth_protocol="sha", auth_passphrase="fakeAuthPass", auth_kind="plaintext",
+            )],
+            trap_hosts=[
+                CanonicalSNMPTrapHost(
+                    address="192.0.2.34", v3_user="fakeNoPriv", security_level="priv",
+                ),
+            ],
+        ),
+    )
+
+
 def _a_route_that_discards_beside_a_next_hop() -> CanonicalIntent:
     """A route that discards beside a next hop of the same destination,
     which Junos leaves out under a review line; no committed input holds
@@ -598,6 +618,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "v3 trap hosts": _v3_trap_hosts,
     "v3 trap hosts of two users": _v3_trap_hosts_of_two_users,
     "v3 trap hosts beside v2c ones": _v3_trap_hosts_beside_v2c_ones,
+    "a v3 trap host above its user's level": _a_v3_trap_host_above_its_users_level,
     "a route that discards beside a next hop": _a_route_that_discards_beside_a_next_hop,
     "a second route by one next hop": _a_second_route_by_one_next_hop,
 }

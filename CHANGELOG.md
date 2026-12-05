@@ -518,6 +518,31 @@ timestamp if your timezone matters for an audit.
   `tests/unit/migration/codecs/mikrotik_routeros/test_a_v3_trap_community.py`,
   which types each form by hand with what it states.
 
+- **AOS-S reads and writes a trap host sent SNMPv3 notifications.**
+  AOS-S states such a host in three lines, each naming the next (HP
+  ProCurve Management and Configuration Guide, "Configuring SNMPv3
+  notification"): a `snmpv3 notify` entry whose tag selects the host,
+  a `snmpv3 targetaddress` naming its address, its tag and its
+  parameters, and `snmpv3 params`, naming the user and the level.  Up
+  to 0.8.1 the parser gave each of the three lines a row, so a host of
+  an AOS-S config was in no output, and as a target such a host was a
+  `;` comment line with `review:` (`/snmp/trap-host/v3-user`
+  unsupported).  Now the parser joins the three where a notify
+  entry's tag is the target address's one tag and its parameters are
+  `sec-model ver3` and `message-processing ver3` (or `msg-processing`,
+  as the guides print the syntax), at an IPv4 address; a target
+  address the three do not join is counted in one row that names
+  none, and a line in another form is a row of its own.  The renderer
+  writes one notify entry and, for each host, a target address and
+  parameters of its own, after the users, beside a user the output
+  writes, at a level that user's protocols reach, at an IPv4 address;
+  any other host is a `;` comment line with `review:` naming the host
+  and the user, and the job is `partial`.  Guarded by
+  `tests/unit/migration/test_a_v3_trap_host_names_its_user.py`, now
+  with AOS-S among the targets that write the host, and by
+  `tests/unit/migration/codecs/aruba_aoss/test_a_v3_trap_host.py`,
+  which types each form by hand with what it states.
+
 - **An SNMPv3 user written for AOS-S is put only in a group the
   switch has.**  AOS-S has eight predefined groups, four of them for
   SNMPv3 users (`managerpriv`, `managerauth`, `operatorauth`,

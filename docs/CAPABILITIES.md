@@ -250,9 +250,16 @@ lossy where vendors disagree on representation.
   `trap-community` names, where that record is an SNMPv3 user: as a
   target only where every trap host of the tree is one of a single
   user, at that user's own level (RouterOS sends every trap target
-  one version, as one record), on the same terms.  Every other target
-  writes such a host as a `review:` line (`/snmp/trap-host/v3-user` is
-  unsupported there).  A rename
+  one version, as one record), on the same terms.  AOS-S reads and
+  writes it as the three lines it sends one through (a `snmpv3
+  notify` entry whose tag selects the host, a `snmpv3 targetaddress`
+  and the `snmpv3 params` it names), at an IPv4 address and a level
+  the user's protocols reach, on the same terms; a target address no
+  notify entry selects, or whose parameters are not read, is counted
+  in a row.  OPNsense writes such a host as a `review:` line
+  (`/snmp/trap-host/v3-user` is unsupported there), and AOS-CX,
+  IOS-XE NETCONF and IOS XR write no trap host at all, as their
+  matrices say.  A rename
   of the user takes its hosts with it, and a user dropped drops
   them, with a warning.  A `version 3` host line with no level is
   not read (a row), nor are RouterOS's trap hosts under
@@ -583,7 +590,7 @@ text").
 | `/snmp/v3-user/auth-protocol` | Lossy | AOS-S's `snmpv3 user` names `auth md5` and `auth sha` (SHA-1) and no SHA-2 (Aruba, AOS-S Management and Configuration Guide; the grammar the parser was written from, observed on 2930F and 3810M).  A user of a SHA-2 is a `;` comment line with `review:` in place of the user and of its `snmpv3 group` line, and the job is `partial`.  ⚠️ Up to 0.8.1 the protocol was written as the source named it (`auth sha256` and the like), a keyword the syntax does not name. |
 | `/snmp/v3-user/priv-protocol` | Lossy | AOS-S's `snmpv3 user` names `priv des` and `priv aes` (AES-128).  The guide says that non-standard algorithms such as 3-DES are not supported, and names no AES-192; AES-256 is listed for SNMPv3 from 16.10.0011, but the syntax gives no keyword for it.  A user of any of the three is a `;` comment line with `review:` in place of the user and of its `snmpv3 group` line, and the job is `partial`.  ⚠️ Up to 0.8.1 the protocol was written as the source named it (`priv 3des`, `priv aes192`, `priv aes256`). |
 | `/snmp/v3-user/group` | Lossy | AOS-S has four SNMPv3 groups, `managerpriv`, `managerauth`, `operatorauth` and `operatornoauth`, and no way to add one (AOS-S Management and Configuration Guide, "Group access levels").  A user's group from AOS-S is written as it was; from any other platform, whose group of any name is the operator's and reads what that platform gives it, the user is written in no group, with a `;` comment line with `review:` naming the four, and the job is `partial`.  ⚠️ Up to 0.8.1 the source's group was written by its name, a group the switch does not have. |
-| `/snmp/trap-host/v3-user` | Unsupported | A trap host sent SNMPv3 notifications as a user is a `; review:` comment line naming the host and the user, not a host line: the codec writes no form for one.  The job is `partial`. |
+| `/snmp/trap-host/v3-user` | Lossy | A trap host sent SNMPv3 notifications as a user is three lines, each naming the next (HP ProCurve Management and Configuration Guide, "Configuring SNMPv3 notification"): `snmpv3 notify "v3-traps" tagvalue "v3-traps"`, once, then for each host `snmpv3 targetaddress "v3-trap-<n>" params "v3-trap-<n>" <address> taglist "v3-traps"` and `snmpv3 params "v3-trap-<n>" user "<user>" sec-model ver3 message-processing ver3 {noauth \| auth \| priv}`, after the users, read back with its user and level.  It is written beside a user the output writes, at a level the user's protocols reach (`auth` needs an authentication protocol, `priv` a privacy protocol as well), at an IPv4 address; any other host is a `; review:` comment line naming the host and the user, and the job is `partial`.  Up to 0.8.1 every such host was that comment. |
 | `/vxlan-vnis/{vni,source-interface,source-address,udp-port}` | Unsupported | VXLAN not modelled — AOS-S is a campus L2/L3 codec. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  AOS-S has two accounts, `manager` and `operator`, and chooses between them by the privilege level (15 is `manager`) from any source; a role the source names is not carried. |
 

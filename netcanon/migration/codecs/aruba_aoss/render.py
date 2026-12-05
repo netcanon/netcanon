@@ -75,7 +75,7 @@ from ..._radius_secrets import (
 )
 from ..._said import review, review_line
 from ..._usm_keys import protocols_lacked, unstated_cipher, user_usm_is_migratable, user_usm_kind
-from ...canonical.intent import CanonicalIntent, is_discard_hop
+from ...canonical.intent import CanonicalIntent, CanonicalSNMPv3User, is_discard_hop
 from ...canonical.transforms import (
     _natural_port_sort_key,
     synthesize_svis_from_vlan_l3,
@@ -83,13 +83,14 @@ from ...canonical.transforms import (
 )
 from ...limits import ticked
 from .._dhcp_pools import OwnAddresses
-from .._helpers import no_trap_community, v3_trap_host_said
+from .._helpers import no_trap_community
 from ..base import RenderError
 from .accounts import account_lines
 from .dhcp_pools import Rendered, Stanza, render_pools
 from .management_plane import management_lines
 from .parse import _lists_read_from, _members_read_from
 from .port_names import one_spelling, trunk_number
+from .snmp_v3_traps import v3_trap_lines
 from .vlan_interfaces import prepare as prepare_vlan_interfaces
 from .vlan_interfaces import vlan_id_of_name
 
@@ -859,13 +860,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         if tree.snmp.contact:
             lines.append(f'snmp-server contact "{tree.snmp.contact}"')
         for host in tree.snmp.trap_hosts:
-            # A host sent SNMPv3 notifications is not written as a v2c
-            # host (`v3_trap_host_said`).
+            # A host sent SNMPv3 notifications is not a v2c host: it is
+            # written after the users (`v3_trap_lines`).
             if host.v3_user:
-                lines.append("; " + v3_trap_host_said(
-                    f"snmp-server host {host.address}", host.v3_user,
-                    host.security_level, "AOS-S",
-                ))
                 continue
             community = tree.snmp.community_of(host)
             if breaks_its_quotes(community):
@@ -893,6 +890,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # switch answers SNMPv3 only after ``snmpv3 enable``, written
         # once, ahead of the first user written.
         snmpv3_enabled = False
+        users_written: dict[str, CanonicalSNMPv3User] = {}
         for u in tree.snmp.v3_users:
             # ⚠️ This slot takes the operator's PASSPHRASE -- AOS-S derives
             # the localised USM key from it when the user is created.  A value
@@ -950,6 +948,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 lines.append("snmpv3 enable")
                 snmpv3_enabled = True
             lines.append(" ".join(parts))
+            users_written[u.name] = u
             # A group of the switch's own, from AOS-S, is bound; any other
             # user is in no group of the switch, and is said
             # (:func:`snmpv3_group_said`).
@@ -961,6 +960,12 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             said = snmpv3_group_said(u, tree.source_vendor)
             if said:
                 lines.append("; " + said)
+        # The hosts sent SNMPv3 notifications, after the users they name
+        # (:mod:`.snmp_v3_traps`).
+        lines.extend(v3_trap_lines(
+            (host for host in tree.snmp.trap_hosts if host.v3_user),
+            users_written,
+        ))
 
     # RADIUS servers (Tier 2).  Emit one ``radius-server host``
     # line per server, with the inline key form (keeps each

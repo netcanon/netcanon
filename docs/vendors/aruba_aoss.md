@@ -82,9 +82,33 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
   ten receivers).  Up to 0.7.7
   such a host was written `community "public"`, with nothing to say
   so, and up to 0.8.1 every host was written with the tree's first
-  community.  A host another platform sends SNMPv3 notifications
-  as a user is a `review:` line naming the host and the user, not
-  a host line, and the job is `partial`.
+  community.
+  A host sent SNMPv3 notifications as a user is three lines, each
+  naming the next (HP ProCurve Management and Configuration Guide,
+  "Configuring SNMPv3 notification"; Aruba 2530 Management and
+  Configuration Guide, "Configuring SNMPv3 notifications (CLI)"): a
+  `snmpv3 notify` entry whose tag selects the host, a `snmpv3
+  targetaddress` naming the host's address, the tag and its
+  parameters, and `snmpv3 params` naming the user, `sec-model ver3`,
+  `message-processing ver3` and the level (`noauth`, `auth` or
+  `priv`).  The parser reads a host from the three where a notify
+  entry's tag is the one tag of the target address and the parameters
+  it names are stated in that form (the guides print the syntax with
+  `msg-processing`, a switch's printout `message-processing`; both
+  are read), at an IPv4 address.  A notify entry of `type inform` is
+  read as one of `type trap`, as an `inform` host line is.  A target
+  address that no notify entry's tag selects, or whose parameters are
+  not read, is counted in one row that names none of them, and a line
+  in any other form is a row of its own.  Written for AOS-S, a host
+  comes after the users, as one notify entry, `v3-traps`, and for
+  each host a target address and parameters `v3-trap-<n>`, beside a
+  user the output writes, at a level the user's protocols reach, at an
+  IPv4 address; any other host is a `review:` line naming the host and
+  the user, and the job is `partial`.  With SNMPv3 off the users are
+  left out (below), and a host keeps its user's name: a target says
+  that its user is not written.  Up to 0.8.1 each of the three lines
+  was a row on reading, and a host from another platform was a
+  `review:` line, so a host of an AOS-S config was in no output.
   A v3 user's protocols are written as the `snmpv3 user` syntax names
   them: `auth md5` or `auth sha` (SHA-1), and `priv des` or `priv
   aes` (AES-128) (AOS-S Management and Configuration Guide; the

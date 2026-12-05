@@ -75,7 +75,7 @@ MARKER = {
 WRITTEN = {
     "arista_eos": "in force",
     "aruba_aoscx": "none",
-    "aruba_aoss": "comment",
+    "aruba_aoss": "in force",
     "cisco_iosxe": "none",
     "cisco_iosxe_cli": "in force",
     "cisco_iosxr": "none",
@@ -94,6 +94,10 @@ WRITTEN = {
 #: one that names the address.
 LINE = {
     "arista_eos": f"snmp-server host {HOST} version 3 priv fakeV3User",
+    "aruba_aoss": (
+        f'snmpv3 targetaddress "v3-trap-1" params "v3-trap-1" {HOST} '
+        f'taglist "v3-traps"'
+    ),
     "cisco_iosxe_cli": f"snmp-server host {HOST} version 3 priv fakeV3User",
     "cisco_nxos": f"snmp-server host {HOST} traps version 3 priv fakeV3User",
     "dell_os10": f"snmp-server host {HOST} traps version 3 priv fakeV3User",
@@ -176,7 +180,20 @@ FORTIOS_HOST = [
     "end",
 ]
 
+#: Every statement of the host on AOS-S, typed by hand from HP's
+#: "Configuring SNMPv3 notification" and the order a switch prints them
+#: in: a notify entry whose tag selects the host, the host's target
+#: address with that tag on its list, and the parameters it names, the
+#: user and the level.  The type of a notify entry that names none is
+#: ``trap``.
+AOSS_HOST = [
+    'snmpv3 notify "v3-traps" tagvalue "v3-traps"',
+    LINE["aruba_aoss"],
+    'snmpv3 params "v3-trap-1" user "fakeV3User" sec-model ver3 message-processing ver3 priv',
+]
+
 HOST_TEXT = {name: LINE[name] for name in LINE} | {
+    "aruba_aoss": "\n".join(AOSS_HOST),
     "fortigate_cli": "\n".join(FORTIOS_HOST),
     "juniper_junos": "\n".join(JUNOS_HOST),
     "mikrotik_routeros": "/snmp\n" + LINE["mikrotik_routeros"],
@@ -185,6 +202,7 @@ HOST_TEXT = {name: LINE[name] for name in LINE} | {
 
 #: The first line of a text in each grammar.
 HEAD = {
+    "aruba_aoss": 'hostname "r1"',
     "fortigate_cli": 'config system global\n    set hostname "r1"\nend',
     "juniper_junos": "set system host-name r1",
     "mikrotik_routeros": "/system identity\nset name=r1",
@@ -198,6 +216,7 @@ HEAD = {
 #: with no groups (FortiOS, RouterOS) is written with none, and its host
 #: is a comment line.
 USER_WRITTEN = {
+    "aruba_aoss": 'snmpv3 user "fakeV3User" ',
     "fortigate_cli": 'edit "fakeV3User"',
     "juniper_junos": (
         "set snmp v3 vacm security-to-group security-model usm "
@@ -213,6 +232,13 @@ USER_LINE = {
     "arista_eos": (
         "snmp-server user fakeV3User fakeGroup v3 auth sha fakeAuthPass "
         "priv aes fakePrivPass"
+    ),
+    # A switch answers SNMPv3 after ``snmpv3 enable``, and its user is
+    # in one of the switch's own groups.
+    "aruba_aoss": (
+        'snmpv3 enable\n'
+        'snmpv3 user "fakeV3User" auth sha "fakeAuthPass" priv aes "fakePrivPass"\n'
+        'snmpv3 group "managerpriv" user "fakeV3User" sec-model ver3'
     ),
     "cisco_iosxe_cli": (
         "snmp-server user fakeV3User fakeGroup v3 auth sha fakeAuthPass "
@@ -473,6 +499,100 @@ def test_routeros_writes_one_users_hosts_on_one_line_once_each() -> None:
     ]
 
 
+def test_aoss_writes_every_statement_of_the_host_together() -> None:
+    lines = get_codec("aruba_aoss").render(_tree()).splitlines()
+    at = lines.index(AOSS_HOST[0])
+    assert lines[at:at + len(AOSS_HOST)] == AOSS_HOST
+
+
+def _aoss_users() -> list[CanonicalSNMPv3User]:
+    """A user of both protocols, one of authentication alone and one of
+    neither."""
+    return [
+        _user(),
+        CanonicalSNMPv3User(
+            name="fakeNoPriv", group="fakeGroup", auth_protocol="sha",
+            auth_passphrase="fakeAuthPass", auth_kind="plaintext",
+        ),
+        CanonicalSNMPv3User(name="fakeNoAuth", group="fakeGroup"),
+    ]
+
+
+#: Hosts AOS-S writes as a review line in place of a target address,
+#: though the output writes their user, typed by hand: a host sent at a
+#: level its user's protocols do not reach (``auth`` is sent with an
+#: authentication key, ``priv`` with a privacy key as well), and one
+#: whose address is not IPv4 (the codec writes a target address of one).
+AOSS_SAID = [
+    (CanonicalSNMPTrapHost(address=HOST, v3_user="fakeNoPriv", security_level="priv"),
+     "written without a privacy protocol"),
+    (CanonicalSNMPTrapHost(address=HOST, v3_user="fakeNoAuth", security_level="auth"),
+     "written without an authentication protocol"),
+    (CanonicalSNMPTrapHost(address=HOST, v3_user="fakeNoAuth", security_level="priv"),
+     "written without an authentication protocol"),
+    (CanonicalSNMPTrapHost(address="2001:db8::40", v3_user="fakeV3User",
+                           security_level="priv"),
+     "is not an IPv4 address"),
+    (CanonicalSNMPTrapHost(address="nms.example.net", v3_user="fakeV3User",
+                           security_level="priv"),
+     "is not an IPv4 address"),
+]
+
+
+@pytest.mark.parametrize(("host", "why"), AOSS_SAID)
+def test_aoss_says_the_hosts_it_cannot_write(
+    host: CanonicalSNMPTrapHost, why: str,
+) -> None:
+    out = get_codec("aruba_aoss").render(_tree(users=_aoss_users(), hosts=[host]))
+    said = [ln.strip() for ln in out.splitlines() if " review: " in ln and why in ln]
+    assert len(said) == 1, said
+    assert said[0].startswith(f"; snmpv3 targetaddress {host.address} ")
+    assert host.v3_user in said[0]
+    assert not [ln for ln in out.splitlines() if ln.startswith(("snmpv3 notify", "snmpv3 targetaddress"))]
+    assert f'snmpv3 user "{host.v3_user}"' in out
+
+
+def test_aoss_writes_each_level_once_and_reads_it_back() -> None:
+    """A host at each level its user reaches is a target address and
+    parameters of its own, after one notify entry; the same host twice
+    is written once; and the parser reads each back as sent as its user
+    at its level."""
+    hosts = [
+        CanonicalSNMPTrapHost(address=address, v3_user=user, security_level=level)
+        for address, user, level in (
+            (HOST, "fakeV3User", "priv"),
+            ("192.0.2.41", "fakeNoPriv", "auth"),
+            ("192.0.2.42", "fakeNoAuth", "noauth"),
+            (HOST, "fakeV3User", "priv"),
+            (HOST, "fakeV3User", "noauth"),
+        )
+    ]
+    codec = get_codec("aruba_aoss")
+    out = codec.render(_tree(users=_aoss_users(), hosts=hosts))
+    assert [
+        ln for ln in out.splitlines()
+        if ln.startswith(("snmpv3 notify", "snmpv3 targetaddress", "snmpv3 params"))
+    ] == [
+        'snmpv3 notify "v3-traps" tagvalue "v3-traps"',
+        f'snmpv3 targetaddress "v3-trap-1" params "v3-trap-1" {HOST} taglist "v3-traps"',
+        'snmpv3 params "v3-trap-1" user "fakeV3User" sec-model ver3 message-processing ver3 priv',
+        'snmpv3 targetaddress "v3-trap-2" params "v3-trap-2" 192.0.2.41 taglist "v3-traps"',
+        'snmpv3 params "v3-trap-2" user "fakeNoPriv" sec-model ver3 message-processing ver3 auth',
+        'snmpv3 targetaddress "v3-trap-3" params "v3-trap-3" 192.0.2.42 taglist "v3-traps"',
+        'snmpv3 params "v3-trap-3" user "fakeNoAuth" sec-model ver3 message-processing ver3 noauth',
+        f'snmpv3 targetaddress "v3-trap-4" params "v3-trap-4" {HOST} taglist "v3-traps"',
+        'snmpv3 params "v3-trap-4" user "fakeV3User" sec-model ver3 message-processing ver3 noauth',
+    ]
+    back = codec.parse(out).snmp
+    assert back is not None
+    assert [(h.address, h.v3_user, h.security_level) for h in back.trap_hosts] == [
+        (HOST, "fakeV3User", "priv"),
+        ("192.0.2.41", "fakeNoPriv", "auth"),
+        ("192.0.2.42", "fakeNoAuth", "noauth"),
+        (HOST, "fakeV3User", "noauth"),
+    ]
+
+
 @pytest.mark.parametrize("name", sorted(n for n, w in WRITTEN.items() if w == "comment"))
 def test_the_comment_line_names_the_user(name: str) -> None:
     lines = _naming(get_codec(name).render(_tree()), HOST)
@@ -514,8 +634,11 @@ def test_a_host_whose_user_is_refused_is_in_force_nowhere(name: str) -> None:
 #: host of a community record and an address of a user's
 #: ``notify-hosts``.  RouterOS sends every trap target one
 #: ``trap-version``: the v2c host is written and the v3 host said.
+#: AOS-S writes both with nothing to check: an ``snmp-server host`` and
+#: an ``snmpv3 targetaddress`` are two tables of the switch.
 TWO_WAYS = {
     "arista_eos": (2, True),
+    "aruba_aoss": (2, False),
     "cisco_iosxe_cli": (1, True),
     "cisco_nxos": (2, True),
     "dell_os10": (2, True),

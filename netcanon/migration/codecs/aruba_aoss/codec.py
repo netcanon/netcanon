@@ -121,11 +121,6 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
         "No EVPN Type-5 route is written: the codec has no form for one.",
         ("/evpn-type5-routes/route",),
     ),
-    (
-        "A trap host sent SNMPv3 notifications as a user is a comment "
-        "line, not a host: the codec writes no form for one.",
-        ("/snmp/trap-host/v3-user",),
-    ),
 )
 
 
@@ -489,6 +484,20 @@ class ArubaAOSSCodec(CodecBase):
                     "the four, and the job is `partial`.  Up to 0.8.1 the "
                     "source's group was written by its name, a group the "
                     "switch does not have."
+                ),
+                severity="warn",
+            ),
+            LossyPath(
+                path="/snmp/trap-host/v3-user",
+                reason=(
+                    "AOS-S sends a host SNMPv3 notifications through a "
+                    "`snmpv3 notify` entry, a `snmpv3 targetaddress` and its "
+                    "`snmpv3 params`, which name the user and the level "
+                    "(`snmp_v3_traps`).  A host is written so beside a user "
+                    "the output writes, at a level the user's protocols "
+                    "allow, at an IPv4 address; each other host is a `;` "
+                    "comment line with `review:` naming the host and the "
+                    "user, and the job is `partial`."
                 ),
                 severity="warn",
             ),

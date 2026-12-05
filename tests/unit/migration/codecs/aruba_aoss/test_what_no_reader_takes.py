@@ -100,6 +100,39 @@ def _snmpv3_user(words: list[str]) -> bool:
     return not rest
 
 
+def _named(word: str) -> bool:
+    """Whether *word* is a name, quoted or not, with no space in it."""
+    return word.strip('"') != "" and '"' not in word.strip('"')
+
+
+def _snmpv3_notification(words: list[str]) -> bool:
+    """The three lines of a host sent SNMPv3 notifications, and nothing
+    else: ``snmpv3 notify <name> tagvalue <tag> [type trap|inform]``,
+    ``snmpv3 targetaddress <name> params <params> <IPv4 address> taglist
+    <tag>`` and ``snmpv3 params <name> user <user> sec-model ver3
+    message-processing|msg-processing ver3 noauth|auth|priv``."""
+    if len(words) < 3 or not _named(words[2]):
+        return False
+    kind, rest = words[1], words[3:]
+    if kind == "notify":
+        return (
+            len(rest) in (2, 4) and rest[0] == "tagvalue" and _named(rest[1])
+            and (len(rest) == 2 or (rest[2] == "type" and rest[3] in ("trap", "inform")))
+        )
+    if kind == "targetaddress":
+        return (
+            len(rest) == 5 and rest[0] == "params" and _named(rest[1])
+            and _IPV4.fullmatch(rest[2]) is not None and rest[3] == "taglist"
+            and _named(rest[4])
+        )
+    return (
+        len(rest) == 7 and rest[0] == "user" and _named(rest[1])
+        and rest[2:4] == ["sec-model", "ver3"]
+        and rest[4] in ("message-processing", "msg-processing") and rest[5] == "ver3"
+        and rest[6] in ("noauth", "auth", "priv")
+    )
+
+
 def _a_port_vlan_line(words: list[str]) -> bool:
     """``interface <ports> tagged|untagged vlan <ids>``."""
     return len(words) == 5 and words[2] in ("tagged", "untagged") and words[3] == "vlan"
@@ -117,7 +150,9 @@ def _a_line_of_the_top(words: list[str]) -> bool:
       ``snmp-server host <IPv4 address> ...``.
     * ``[no] snmpv3 enable``; ``snmpv3 user <name> [auth <algorithm> <key>]
       [priv <algorithm> <key>]``; ``snmpv3 group <group> user <name>
-      sec-model ver3``.
+      sec-model ver3``; the lines of a host sent SNMPv3 notifications
+      (:func:`_snmpv3_notification`; one the three do not join is in a
+      row of its own count).
     * The management plane: ``ip dns domain-name|server-address ...``,
       ``timesync``, ``sntp``, ``ntp``, ``logging``, ``time``.
     * ``ip default-gateway <IPv4 address>``; ``ip route ...`` and ``ipv6
@@ -147,6 +182,8 @@ def _a_line_of_the_top(words: list[str]) -> bool:
         return n >= 3 and _snmpv3_user(words)
     if pair == ["snmpv3", "group"]:
         return n == 7 and words[3] == "user" and words[5:] == ["sec-model", "ver3"]
+    if pair in (["snmpv3", "notify"], ["snmpv3", "targetaddress"], ["snmpv3", "params"]):
+        return _snmpv3_notification(words)
     if first in PLANE or words[:3] in (["ip", "dns", "domain-name"], ["ip", "dns", "server-address"]):
         return True
     if pair == ["ip", "default-gateway"]:
