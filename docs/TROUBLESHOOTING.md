@@ -962,7 +962,11 @@ one-number ports of a virtual router), an OPNsense `igc0`, a
 RouterOS interface with a name of your own, the `VlanN` interface an
 AOS-S VLAN's address is carried on.  Whatever the output has of that
 interface is under the source vendor's name — `set interfaces igc0
-...` in a Junos config.
+...` in a Junos config.  A name the config only refers to is listed
+the same way: `ip route ... Serial0/1:2`, out of an interface the
+config has no stanza for, is a route out of `Serial0/1:2` on EOS
+until an entry gives it a name (up to 0.8.1 such a job could say
+`completed`).
 
 Not every name with that warning is listed.  One that is no foreign
 name where it lands holds nothing: any name between the two IOS-XE

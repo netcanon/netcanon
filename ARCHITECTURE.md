@@ -356,7 +356,10 @@ to `job.error` after any the job already has.
    translator's own: it says as data which names it left
    (`PortRenameResult.untranslated`), and keeps apart a name the
    config only refers to — a route out of a name the config has no
-   stanza for, a VXLAN source address — which holds no job.  (A
+   stanza for (`.untranslated_references`) — which holds the job all
+   the same.  (Up to 0.8.1 it held none, while such a place could
+   hold a word that names no interface: the keyword `dhcp`, a track
+   object's number, a VTEP's source address.  A
    route to `Null0` is the route that discards; its `Null0` names no
    interface, and the translator is not handed it.)  Of the names it left, the job
    lists those that are a FOREIGN name on the target.  A name is

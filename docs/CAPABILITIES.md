@@ -2242,7 +2242,14 @@ are on the job as data:
   entry of your `port_rename_map` names (`source_ports` says which
   of them are hardware ports);
 * **`untranslated_ports`** — the names left as the source has them
-  that are a foreign name on the target and that no entry names;
+  that are a foreign name on the target and that no entry names:
+  names the config configures something under, and names it only
+  refers to — a route out of an interface it has no stanza for, a
+  DHCP pool's interface, a tracked interface, a VXLAN source.  (Up to
+  0.8.1 a name it only refers to was listed nowhere, and the job
+  could say `completed`.  A route to `Null0` is not one: it is the
+  route that discards, which each target writes in its own form,
+  `blackhole` on RouterOS.)
 * **`untagged_units`** — each sub-interface sent with its port with
   no tag that no entry names, with the name it has in the output.
 
@@ -2389,17 +2396,6 @@ What is not counted:
 
 What still says `completed`, and is yours to check:
 
-* **A name the config only refers to.**  A name in a static route, a
-  DHCP pool, a tracking entry or a VXLAN source that the translator
-  cannot read is left as it is, with the same `could not classify`
-  warning, and holds no job: what those places hold is not always
-  an interface (a route out of a name the config has no stanza for,
-  a source address).  Read a finished job's warnings for that line.
-  A route to `Null0` is not one of these: it is the route that
-  discards, which each target writes in its own form (`blackhole` on
-  RouterOS; up to 0.8.1 it was `gateway=Null0` there, in a job that
-  could be `completed`), and the translator does not take its
-  `Null0` for a name (up to 0.8.1 it warned of it here).
 * **A LAG under a name the target does not read as a LAG.**  A
   FortiGate aggregate keeps its own name (`agg1`) where the
   translator cannot read it, and EOS, OS10 and VyOS then write an

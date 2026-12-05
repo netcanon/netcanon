@@ -401,15 +401,23 @@ class PortRenameResult(BaseModel):
     untranslated_references: list[str] = Field(default_factory=list)
     """As :attr:`untranslated`, for a name the tree holds only where
     it REFERS to an interface: a static route's or a DHCP pool's
-    interface, a VRRP track entry, a VXLAN source.  What those
-    places hold is not always an interface -- a route out of a name
-    the config has no stanza for, a pool keyed by a zone name, a
-    track object number, a source ADDRESS -- and nothing says such a
-    name is one: the classifier, which alone could, did not read it.
-    Kept apart so that a caller can hold a job for a port left under
-    another vendor's name without holding one for every such
-    reference.  (The route that discards is not one: its ``Null0``
-    names no interface, and the sweep does not visit it.)"""
+    interface, a VRRP track entry, a VXLAN source, the parent a VLAN
+    interface rides on, the interface a tunnel leaves from.  Kept
+    apart because the output has no interface of its own under such
+    a name, only a line that names it -- so a unit of it is never
+    said to have gone with no tag (:attr:`untagged`).
+
+    A caller holds a job for these as for :attr:`untranslated`
+    (:func:`~netcanon.services.migration_pipeline.run_plan_with_checked_names`):
+    ``ip route ... Serial5/0:2`` from IOS-XE is a route out of
+    ``Serial5/0:2`` on EOS, which has no such interface.  Up to
+    0.8.1 it held none, because what those places held was not
+    always an interface: a route to ``Null0``, the keyword ``dhcp``,
+    a track object's number, a VTEP's source address, a DHCP pool
+    keyed by a zone.  Each of those is now read as what it is, and
+    over the committed fixtures none of them is here.  (The route
+    that discards is not one: its ``Null0`` names no interface, and
+    the sweep does not visit it.)"""
 
     untagged: dict[str, str] = Field(default_factory=dict)
     """Sub-interfaces sent after their port across vendors although
@@ -1274,6 +1282,7 @@ def translate_port_names(  # noqa: C901
            says so as data: ``untranslated`` where the config
            configures something under the name, and
            ``untranslated_references`` where it only refers to it.
+           A caller holds a job for either.
         6. If the auto-path returns ``None`` (target has no equivalent
            for this kind — e.g. Aruba AOS-S can't express
            ``Loopback0``) the behaviour depends on *strip_unmappable*:

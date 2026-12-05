@@ -174,7 +174,7 @@ mapping below is concrete; audit every applicable row before you run
 | A new handler that takes config text (a `raw_text` body field, an upload) | Open the SERVER's scope with the server's setting and the request's answer (`with server_scope(request_limits(request), answer=request_answer(request)):`) -- it takes the request's turn where the limits say how many work at once -- and answer a `LimitExceeded` in words, the one raised where the scope is opened included (the request did not get a turn: `refusal_as_http`, or the job `run_translation` makes); add the path to `READS_CONFIG_TEXT` in `_migration_helpers.py` -- a request is counted by its method and path when its headers arrive, before its body is read, and a handler that is not there has every body read first -- and to `TAKES_CONFIG_TEXT` in `tests/integration/test_config_limits_api.py`, which finds such handlers by what they take and fails until the new one is there, is counted at its arrival, takes its turn and answers "busy" in words.  A handler that returns a job returns `job_answer(job, response)`, never the job |
 | A new job-running migration handler in `netcanon/api/routes/migration.py` | Dispatch through `_migration_helpers.run_translation`, never the pipeline directly, and add the path to the parametrised endpoint tests in `tests/integration/test_migration_models_api.py` (`test_every_plan_endpoint_renders_the_same_port_names`, `test_the_operators_port_map_applies_on_every_plan_endpoint`, `test_acknowledged_drops_clear_partial_on_every_plan_endpoint`, and — by adding it to `_PLAN_PATHS` — the tests of a request that declares no devices: `TestPortNamesWithNoDevices`, `TestABlankTarget`, `TestForceOnEveryPlanEndpoint`) — otherwise the same request body renders different port names, or stays `partial` after the operator has decided every port, depending on which endpoint it is posted to.  The first of those alone cannot see it: it posts no port map.  A handler passes its own category map and nothing for ports: `run_translation` takes the port map from the body on every endpoint, since an entry there is what settles a job that is `partial` for its port names.  A blank target in that map is refused where the request is read (`MigrationPlanRequest`), so a new endpoint that takes another body has to refuse it too |
 | A target-profile gains `modules:` (migrates to module-variant shape) | Add its `{vendor}/{model}` key to the canonical allowlist at `tests/fixtures/module_variants.py`.  Both the unit-tier and integration-tier tests import from there; a CI-guard (`test_module_variant_allowlist_shared_with_integration_tier`) enforces the single-source invariant so no manual sync is required. |
-| A new canonical field on `CanonicalIntent` / `CanonicalInterface` / etc. | `docs/adding-a-canonical-field.md` — the MTU wire-through is the reference worked example.  A field that holds a PORT NAME also goes in `_swept_names` (see the Hard Rule on port names), and — where the config only REFERS to an interface there, as a route does — in `_only_referred_to` in `netcanon/migration/canonical/port_names.py`: left out, a name the translator cannot read in that field holds the job, which is the safe side.  And a field the walker yields needs a probe in `PROBES` in `tests/unit/migration/test_a_supported_path_is_written.py` (`test_the_probes_hold_every_walkable_path` fails until it has one), its record in that module's `OWNER`, and — on every codec whose render does not write it — a line in that codec's `_NOT_RENDERED` or `_DROPPED` (see the Hard Rule on what a matrix calls supported) |
+| A new canonical field on `CanonicalIntent` / `CanonicalInterface` / etc. | `docs/adding-a-canonical-field.md` — the MTU wire-through is the reference worked example.  A field that holds a PORT NAME also goes in `_swept_names` (see the Hard Rule on port names), and — where the config only REFERS to an interface there, as a route does — in `_only_referred_to` in `netcanon/migration/canonical/port_names.py`.  A name the translator cannot read holds the job in either place; left out of that function, the field's names are taken for names the config configures, and a unit of one sent with no tag is listed as well, which is the side that says more.  And a field the walker yields needs a probe in `PROBES` in `tests/unit/migration/test_a_supported_path_is_written.py` (`test_the_probes_hold_every_walkable_path` fails until it has one), its record in that module's `OWNER`, and — on every codec whose render does not write it — a line in that codec's `_NOT_RENDERED` or `_DROPPED` (see the Hard Rule on what a matrix calls supported) |
 | A new route, endpoint, or public function in a module whose top-of-file docstring enumerates contents (e.g. `netcanon/api/routes/migration.py`, `netcanon/services/migration_pipeline.py`) | The module docstring itself — if it lists endpoints / phases / public surface, your addition changes that list.  "Phase 2 *will* add …" comments become lies the instant Phase 2 lands.  Module docstrings that describe *intent* rather than *inventory* are unaffected. |
 | A new hard rule / cross-cutting invariant surfaced by a bug | This file (`AGENTS.md`) — add to the "Hard Rules (Never Break)" section with a one-line rationale pointing at the failure mode |
 | A codec is promoted to `best_effort` or `certified` | `tests/fixtures/real/RESULTS.md` — update the coverage matrix and certification decision; ARCHITECTURE.md's cert paragraph intentionally defers to RESULTS.md as source of truth |
@@ -1095,16 +1095,20 @@ tests use these exclusively — never CSS classes or element structure.  See
   interface that has an address.  **And what the translator does not
   say as data, nothing can hold a job for**: a name it could not
   classify stayed in the tree under its source name with a warning
-  line and nothing else.  `PortRenameResult.untranslated` says it —
-  for a name the config CONFIGURES something under; one it only
-  refers to (a route out of a name with no stanza, a VXLAN source
-  address) is listed
-  apart, since what those places hold is not always an interface,
-  and a job is not held for every route to nowhere.  A canonical
-  field that holds a port name is a place the config configures one
-  unless `_only_referred_to` is told otherwise: the reading that
-  reports more.  An entry decides such a name: another name, `None`,
-  or the name ITSELF.  **And "left as it was" is not "under a
+  line and nothing else.  `PortRenameResult.untranslated` says it
+  for a name the config CONFIGURES something under, and
+  `untranslated_references` for one it only refers to (a route out
+  of a name with no stanza), and a job is held for either.  The
+  second held none at first, since what those places held was not
+  always an interface -- a route to `Null0`, the keyword `dhcp`, a
+  track object's number, a VTEP's source address -- and a job is not
+  to be held for every route to nowhere; so `ip route ...
+  Serial5/0:2` was a route out of an interface EOS does not have, in
+  jobs that said `completed`.  The mend was to read each of those
+  words as what it is (the rule on a word where a name goes), not to
+  look away from the place: a status that makes up for a parser's
+  defect hides the next name that is no word.  An entry decides such
+  a name: another name, `None`, or the name ITSELF.  **And "left as it was" is not "under a
   foreign name"**: listing every name the classifier could not read
   made every AOS-S config with a VLAN address `partial` on every
   target — the three whose own name for that interface is exactly

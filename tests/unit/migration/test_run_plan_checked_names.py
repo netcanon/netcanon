@@ -151,9 +151,8 @@ def _configured(tree) -> set[str]:
     """The names *tree* configures something under: an interface, a
     LAG, a member of a LAG, a port in a VLAN's lists.  Written out
     here so that the oracle does not take the translator's word for
-    which names those are.  A name the config only refers to (a
-    route's interface, a DHCP pool's, a track entry, a VXLAN source)
-    is not one."""
+    which names those are.  A name the config only refers to is
+    :func:`_referred_to`."""
     names: set[str] = set()
     for iface in tree.interfaces:
         names.add(iface.name)
@@ -165,6 +164,35 @@ def _configured(tree) -> set[str]:
     for lag in tree.lags:
         names.add(lag.name)
         names.update(lag.members)
+    return names
+
+
+def _referred_to(tree) -> set[str]:
+    """The names *tree* REFERS to an interface by: a static route's
+    interface (a route that discards names none), a DHCP pool's, a
+    VRRP group's tracked interfaces, a VTEP's source, the parent a
+    VLAN interface rides on, the interface a tunnel leaves from.
+    Written out here, as :func:`_configured` is.  Up to 0.8.1 a name
+    in one of these places that the translator could not read held
+    no job: ``ip route ... Serial5/0:2`` from IOS-XE was a route out
+    of ``Serial5/0:2`` on EOS, in a job that said ``completed``."""
+    names: set[str] = set()
+    for route in tree.static_routes:
+        if route.interface and not route.discards:
+            names.add(route.interface)
+    for pool in tree.dhcp_servers:
+        if pool.interface:
+            names.add(pool.interface)
+    for iface in tree.interfaces:
+        for group in iface.vrrp_groups:
+            names.update(group.track_interfaces)
+        if iface.vlan_parent:
+            names.add(iface.vlan_parent)
+        if iface.tunnel_source_interface:
+            names.add(iface.tunnel_source_interface)
+    for vtep in tree.vxlan_vnis:
+        if vtep.source_interface:
+            names.add(vtep.source_interface)
     return names
 
 
@@ -213,9 +241,10 @@ _OPENS_A_VLAN_INTERFACE = {
 
 
 def _left_by_the_translator(tree, job: MigrationJob) -> list[str]:
-    """The names *tree* configures something under that the
-    translator's own warning says it could not classify and left as
-    they were, sorted -- and each sub-interface of such a name (a
+    """The names *tree* configures something under, or refers to an
+    interface by, that the translator's own warning says it could not
+    classify and left as they were, sorted -- and each sub-interface
+    of such a name (a
     tag and the port it rides on, typed as a port or a LAG is, not
     as a VLAN interface): it goes where its port goes, which is
     nowhere, and the warning names the port alone."""
@@ -225,7 +254,7 @@ def _left_by_the_translator(tree, job: MigrationJob) -> list[str]:
             for line in job.warnings
         )
 
-    left = {name for name in _configured(tree) if warned(name)}
+    left = {name for name in _configured(tree) | _referred_to(tree) if warned(name)}
     for iface in tree.interfaces:
         if (
             iface.dot1q_vlan is not None and iface.vlan_parent
@@ -284,9 +313,10 @@ def read_back(
       switch: any -- unless the job lists it in ``port_drops`` and an
       entry of *port_map* decided it (its own, or one that dropped
       the port it is a unit of).
-    * A name the source config configures something under that the
-      translator's own warning says it could not classify and left
-      as it was -- unless the name is the target's own as it stands
+    * A name the source config configures something under, or
+      refers to an interface by, that the translator's own warning
+      says it could not classify and left as it was -- unless the
+      name is the target's own as it stands
       (:func:`_right_as_it_stands`).  (The warning is there only
       while no entry decided the name: one that has an entry is
       never classified.)
@@ -1374,24 +1404,57 @@ class TestANameLeftAsItWas:
         ]
         assert job.untranslated_ports != sorted(job.untranslated_ports)
 
-    def test_a_reference_is_not_listed(self) -> None:
+    _ROUTE_OUT_OF_AN_UNREAD_NAME = _IOS_UNREAD.replace(
+        "interface GigabitEthernet1\n ip address 10.2.0.1 255.255.255.0\n!\n", "",
+    ).replace(
+        "ip route 10.50.0.0 255.255.0.0 Null0\n",
+        "ip route 10.50.0.0 255.255.0.0 Null0\nip route 10.60.0.0 255.255.0.0 GigabitEthernet1\n",
+    )
+
+    def test_a_reference_is_listed(self) -> None:
         """A route out of ``GigabitEthernet1``, which the config has no
         stanza for.  The translator cannot read the name and leaves it,
-        but nothing says it is an interface of the config: what a
-        route names is not always one, and a job is not held for every
-        route to a name the config does not configure."""
-        text = _IOS_UNREAD.replace(
-            "interface GigabitEthernet1\n ip address 10.2.0.1 255.255.255.0\n!\n", "",
-        ).replace(
-            "ip route 10.50.0.0 255.255.0.0 Null0\n",
-            "ip route 10.50.0.0 255.255.0.0 Null0\nip route 10.60.0.0 255.255.0.0 GigabitEthernet1\n",
-        )
+        and EOS is given a route out of an interface it does not have.
+        Up to 0.8.1 the job said ``completed``: a name the config only
+        refers to held no job, because what such a place held was not
+        always an interface (``Null0``, the keyword ``dhcp``, a track
+        object's number, a VTEP's address), and each of those is read
+        as what it is now."""
+        text = self._ROUTE_OUT_OF_AN_UNREAD_NAME
         job = _checked("cisco_iosxe_cli", "arista_eos", text)
         assert (
             "cisco_iosxe_cli: could not classify port name 'GigabitEthernet1'; left verbatim"
         ) in job.warnings
         assert "ip route 10.60.0.0/16 GigabitEthernet1" in job.rendered
-        assert (job.status, job.untranslated_ports, job.error) == (COMPLETED, [], None)
+        assert (job.status, job.untranslated_ports) == (PARTIAL, ["GigabitEthernet1"])
+        assert job.error.startswith(NOT_SETTLED)
+        assert "1 name(s) could not be read as any kind of port" in job.error
+
+    @pytest.mark.parametrize(
+        ("entry", "line"),
+        [
+            # The name is right on the target as it stands.
+            ("GigabitEthernet1", "ip route 10.60.0.0/16 GigabitEthernet1"),
+            # Another name.
+            ("Ethernet7", "ip route 10.60.0.0/16 Ethernet7"),
+            # It is to go, and the route with it.
+            (None, None),
+        ],
+    )
+    def test_an_entry_settles_a_reference(self, entry: str | None, line: str | None) -> None:
+        text = self._ROUTE_OUT_OF_AN_UNREAD_NAME
+        job = _checked("cisco_iosxe_cli", "arista_eos", text, {"GigabitEthernet1": entry})
+        assert (job.status, job.untranslated_ports) == (COMPLETED, [])
+        routes = [row.strip() for row in job.rendered.splitlines() if "10.60.0.0" in row]
+        assert routes == ([line] if line else [])
+
+    def test_a_reference_between_two_codecs_of_one_platform(self) -> None:
+        """IOS-XE as CLI text and over NETCONF: the name is the
+        platform's own, and is not listed."""
+        text = self._ROUTE_OUT_OF_AN_UNREAD_NAME
+        job = _checked("cisco_iosxe_cli", "cisco_iosxe", text)
+        assert job.untranslated_ports == []
+        assert NOT_SETTLED not in (job.error or "")
 
     @pytest.mark.parametrize("target", list_public_codecs())
     def test_the_route_that_discards_is_no_name(self, target: str) -> None:
@@ -2390,7 +2453,14 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int]] = {
     # with no unit, and the batfish interface capture's member that
     # holds an address is a review line, so the job is `partial` for it
     # before a name is checked (-1 several).
-    "cisco_iosxe_cli": (7, 0, 0, 0, 3, 5),
+    # And from (7, 0, 0, 0, 3, 5): a name the config only refers to,
+    # left as the source has it, is listed as a name it configures is.
+    # The batfish route capture's routes out `Serial5/0:2`,
+    # `POS5/3:10`, `Dialer2` and the rest, which it has no stanza
+    # for, were written as they stand onto EOS, AOS-CX, IOS XR, NX-OS,
+    # OS10, FortiOS, RouterOS and VyOS (+8 a name left as the source
+    # has it).
+    "cisco_iosxe_cli": (7, 0, 0, 0, 11, 5),
     # From (4, 0, 13, 0, 1, 2): batfish_ibgp_rr has two loopbacks in
     # the global table; onto Junos `Loopback123` was `lo123` (+1).
     # And onto RouterOS a sub-interface is a VLAN interface on its
@@ -2664,7 +2734,12 @@ _STANDS: dict[str, dict[str, int]] = {
     # `interface Null0` stanza, was `<name>Null0</name>` in the
     # NETCONF output.  The null interface is no interface of the tree
     # now, and the device has it whatever its config says.
-    "cisco_iosxe_cli": {"cisco_iosxe": 17},
+    # 23, from 17: the six names the batfish route capture's routes go
+    # out of, which it has no stanza for, are read now that a name the
+    # config only refers to is.  Between the two codecs of IOS-XE each
+    # is the platform's own; the NETCONF output has no line with any of
+    # them, that codec rendering no static route.
+    "cisco_iosxe_cli": {"cisco_iosxe": 23},
 }
 
 
@@ -2722,9 +2797,9 @@ class TestEveryCommittedCapture:
     def test_the_totals(self) -> None:
         """What the documents say moved, kept true by the table."""
         by_reason = [sum(row[i] for row in _MOVES.values()) for i in range(6)]
-        assert by_reason == [44, 0, 36, 2, 26, 14]
-        assert sum(by_reason) == 122
-        assert sum(sum(row.values()) for row in _STANDS.values()) == 93
+        assert by_reason == [44, 0, 36, 2, 34, 14]
+        assert sum(by_reason) == 130
+        assert sum(sum(row.values()) for row in _STANDS.values()) == 99
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))
     def test_what_moves_and_what_is_read_back(self, codec_name: str) -> None:

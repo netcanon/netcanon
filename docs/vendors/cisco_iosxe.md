@@ -52,9 +52,11 @@ Two codecs ship for the IOS-XE family:
   > one.  And a port whose name the codec does not read — the
   > one-number ports of a virtual router, `GigabitEthernet1` — is left
   > under that name on every target and listed in `untranslated_ports`:
-  > give it the name it is to have.  (Not between the CLI codec and
-  > the NETCONF one: they are one platform, and the name is IOS-XE's
-  > own on both.)
+  > give it the name it is to have.  So is a name a route goes out of
+  > that the config has no stanza for and the codec does not read
+  > (`Serial0/1:2`, `POS2/0/1`, `Dialer1`); up to 0.8.1 such a job
+  > could say `completed`.  (Not between the CLI codec and the NETCONF
+  > one: they are one platform, and the name is IOS-XE's own on both.)
 
 For 95% of operators wanting to translate IOS-XE configs to other
 vendors (or vice versa), use `cisco_iosxe_cli`.

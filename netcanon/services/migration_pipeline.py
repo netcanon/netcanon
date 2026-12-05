@@ -919,7 +919,13 @@ def run_plan_with_overrides(  # noqa: C901
             job.port_drops = list(rename_result.dropped)
         # Not a field of the job: whichever entry reads the finished
         # run decides what a name left as it was means for the status.
-        job._untranslated = list(rename_result.untranslated)
+        # A name the config only refers to (a route's interface, a
+        # pool's) is one as much as a name it configures: either way
+        # the output has it under the source's name.
+        job._untranslated = [
+            *rename_result.untranslated,
+            *rename_result.untranslated_references,
+        ]
         # Nor are the units it sent after their port with no tag.
         job._untagged = dict(rename_result.untagged)
         # Nor is what went with the names dropped: the plan says it
@@ -1923,9 +1929,14 @@ def run_plan_with_checked_names(
       form for (:func:`_undecided_drops`); or
     * **a name the translator could not read**, and so left under
       the name the source config has for it
-      (``PortRenameResult.untranslated``).  Nobody chose that name
-      for the target, and whatever the output has of it is under a
-      name of the source vendor.  No entry names such a name: one
+      (``PortRenameResult.untranslated``) -- or under which it only
+      REFERS to an interface: a static route's or a DHCP pool's
+      interface, a VRRP track entry, a VXLAN source
+      (``PortRenameResult.untranslated_references``).  Nobody chose
+      that name for the target, and whatever the output has of it is
+      under a name of the source vendor: ``ip route ... Serial5/0:2``
+      from IOS-XE is a route out of ``Serial5/0:2`` on EOS, which has
+      no such interface.  No entry names such a name: one
       that has an entry never reaches the classifier.  Not every
       name the translator left is one of these
       (:func:`_left_under_a_source_name`): between two codecs of

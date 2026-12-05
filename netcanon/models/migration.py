@@ -982,7 +982,8 @@ class MigrationJob(BaseModel):
     )
 
     #: What the port translator reported leaving under its source
-    #: name (``PortRenameResult.untranslated``), handed from
+    #: name (``PortRenameResult.untranslated``, then
+    #: ``.untranslated_references``), handed from
     #: :func:`run_plan_with_overrides` to whichever entry reads the
     #: finished run.  Not a field: it is not serialised and not in
     #: the schema.  :attr:`untranslated_ports` is what a client reads.

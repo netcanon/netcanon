@@ -40,6 +40,12 @@ would take as meant:
   distance 12, and with an address before the keyword the address was
   in the name too (section 3).
 
+And once each of those places holds a name and nothing else, a name
+there that no classifier reads is a name like any other.  Up to 0.8.1
+it held no job: IOS-XE ``ip route ... Serial5/0:2``, out of an
+interface the config has no stanza for, was a route out of
+``Serial5/0:2`` on EOS, in a job that said ``completed`` (section 8).
+
 Each is read here from the OUTPUT, not from the tree alone: a small
 config goes through the plan path the API uses
 (``run_plan_with_checked_names`` with an empty port map) onto every
@@ -2315,3 +2321,143 @@ class TestJunosNamesTheLoopbacksUnit:
         assert old != made, source
         read_back = (source, "juniper_junos") not in _NO_VNI_READ_BACK
         assert _junos_names_the_unit(old, read_back=read_back) != [], source
+
+
+# ---------------------------------------------------------------------------
+# 8. A route out of a name no classifier reads
+# ---------------------------------------------------------------------------
+
+_XE_UNREAD_ROUTES = """hostname xe1
+!
+interface GigabitEthernet1/0/1
+ ip address 10.1.0.1 255.255.255.0
+!
+ip route 198.51.100.0 255.255.255.0 Serial0/1:2
+ip route 203.0.113.0 255.255.255.0 POS2/0/1 10.1.0.2
+ip route 0.0.0.0 0.0.0.0 Dialer1 250
+!
+end
+"""
+
+#: The names those routes go out of, which the IOS-XE classifier does
+#: not read and the config has no stanza for.
+_UNREAD = ("Serial0/1:2", "POS2/0/1", "Dialer1")
+
+#: The same in the committed input: `dialer 1` is read as one name.
+_UNREAD_IN_THE_CAPTURE = (
+    "GigabitEthernet3/0/0.212", "Serial5/0:2", "Serial5/1:5", "POS5/3:10",
+    "dialer1", "Dialer2",
+)
+
+#: The other codec of the platform, on which such a name is its own.
+_ONE_PLATFORM_WITH_IOSXE = {"cisco_iosxe_cli", "cisco_iosxe"}
+
+
+def _routes_out_of_unread_names(text: str, names: tuple[str, ...], plan=None) -> list[str]:
+    """What is wrong with each job of *text* onto every public codec,
+    for the routes out of *names*: on a codec of another platform each
+    name is listed in ``untranslated_ports`` and the job is not
+    ``completed`` -- in particular where the OUTPUT names it -- and on
+    the platform's own codecs none is listed.  *plan* runs a job (the
+    plan path by default)."""
+    run = plan or (lambda target: _plan("cisco_iosxe_cli", text, target))
+    wrong: list[str] = []
+    written = 0
+    for target in PUBLIC:
+        job = run(target)
+        listed = [name for name in names if name in job.untranslated_ports]
+        if target in _ONE_PLATFORM_WITH_IOSXE:
+            if listed:
+                wrong.append(f"{target}: lists {listed}, its platform's own")
+            continue
+        in_output = [name for name in names if _lines_with(job.rendered or "", name)]
+        written += bool(in_output)
+        if listed != list(names):
+            wrong.append(f"{target}: lists {listed} of {list(names)}")
+        if job.status == MigrationJobStatus.completed:
+            wrong.append(f"{target}: completed, with {in_output or list(names)} in it")
+    # A check that read no output naming one would pass every line above.
+    if not written:
+        wrong.append("no output names any of them")
+    return wrong
+
+
+def _as_in_0_8_1(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The pipeline as it was up to 0.8.1: a name the config only
+    refers to holds no job."""
+    from netcanon.migration.canonical.port_names import _only_referred_to
+    from netcanon.services import migration_pipeline
+
+    whole = migration_pipeline.run_plan_with_overrides
+
+    def run_plan_with_overrides(*args, **kwargs):
+        job = whole(*args, **kwargs)
+        source = kwargs.get("source") or args[0]
+        text = kwargs.get("raw_text") or args[2]
+        referred = _only_referred_to(source.parse(text))
+        job._untranslated = [name for name in job._untranslated if name not in referred]
+        return job
+
+    monkeypatch.setattr(migration_pipeline, "run_plan_with_overrides", run_plan_with_overrides)
+
+
+class TestARouteOutOfANameNoClassifierReads:
+    """A route out of an interface the config has no stanza for, under
+    a name the translator cannot read.  It is left as it stands, and
+    the job lists it as it lists a name the config configures: an
+    entry settles it (the name itself, where it is right on the target,
+    another, or ``None``, which takes the route with it).  Up to 0.8.1
+    such a name held no job, since what those places held was not
+    always an interface; section 3 and the others above read each of
+    those as what it is."""
+
+    def test_each_name_is_left(self) -> None:
+        tree = get_codec("cisco_iosxe_cli").parse(_XE_UNREAD_ROUTES)
+        assert [route.interface for route in tree.static_routes] == list(_UNREAD)
+        assert sorted(iface.name for iface in tree.interfaces) == ["GigabitEthernet1/0/1"]
+        job = _job("cisco_iosxe_cli", _XE_UNREAD_ROUTES, "arista_eos")
+        for name in _UNREAD:
+            assert (
+                f"cisco_iosxe_cli: could not classify port name {name!r}; left verbatim"
+            ) in job.warnings
+
+    def test_every_target(self) -> None:
+        assert _routes_out_of_unread_names(_XE_UNREAD_ROUTES, _UNREAD) == []
+
+    def test_the_capture_that_has_them(self) -> None:
+        text = _capture(_ROUTES)
+        tree = get_codec("cisco_iosxe_cli").parse(text)
+        have = {iface.name for iface in tree.interfaces}
+        out = {route.interface for route in tree.static_routes}
+        assert set(_UNREAD_IN_THE_CAPTURE) <= out - have
+        assert _routes_out_of_unread_names(text, _UNREAD_IN_THE_CAPTURE) == []
+
+    def test_an_entry_settles_each(self) -> None:
+        entries: dict[str, str | None] = {
+            "Serial0/1:2": "Serial0/1:2", "POS2/0/1": "Ethernet9", "Dialer1": None,
+        }
+        job = run_plan_with_checked_names(
+            get_codec("cisco_iosxe_cli"), get_codec("arista_eos"), _XE_UNREAD_ROUTES,
+            port_rename_map=entries,
+        )
+        assert (job.status, job.untranslated_ports) == (MigrationJobStatus.completed, [])
+        routes = sorted(line for line in job.rendered.splitlines() if line.startswith("ip route"))
+        assert routes == [
+            "ip route 198.51.100.0/24 Serial0/1:2",
+            "ip route 203.0.113.0/24 Ethernet9 10.1.0.2",
+        ]
+
+    def test_the_check_fails_as_the_pipeline_was(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Put back as it was up to 0.8.1, the pipeline lists none of
+        them, and onto EOS the job is ``completed``."""
+        _as_in_0_8_1(monkeypatch)
+
+        def plan(target: str) -> MigrationJob:
+            return run_plan_with_checked_names(
+                get_codec("cisco_iosxe_cli"), get_codec(target), _XE_UNREAD_ROUTES,
+                port_rename_map={},
+            )
+
+        wrong = _routes_out_of_unread_names(_XE_UNREAD_ROUTES, _UNREAD, plan)
+        assert "arista_eos: lists [] of ['Serial0/1:2', 'POS2/0/1', 'Dialer1']" in wrong
+        assert any(line.startswith("arista_eos: completed") for line in wrong)

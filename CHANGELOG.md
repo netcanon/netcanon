@@ -1921,6 +1921,33 @@ timestamp if your timezone matters for an audit.
   (`tests/unit/migration/test_limits.py`).  If you translated a
   config that states one trunk's list in two stanzas, look in the
   output for the first list.
+- **A route out of a name no classifier reads holds the job.**  A
+  name the config only refers to -- a static route's or a DHCP pool's
+  interface, a VRRP track entry, a VXLAN source -- that the translator
+  could not read was left as the source has it, with the same `could
+  not classify port name ...; left verbatim` warning as any other, and
+  held no job.  Up to 0.8.1 such a place could hold a word that names
+  no interface (a route to `Null0`, the keyword `dhcp`, a track
+  object's number, a VTEP's source address); each of those is read as
+  what it is now, and the status looked away from the place for
+  nothing.  So `ip route 1.2.39.17 255.255.255.255 Serial5/0:2`, out of
+  an interface the config has no stanza for, was a route out of
+  `Serial5/0:2` on EOS, `gateway=Serial5/0:2` on RouterOS and `set
+  device "Serial5/0:2"` on FortiOS, in jobs that said `completed`: 8
+  jobs of one committed input, onto EOS, AOS-CX, IOS XR, NX-OS, OS10,
+  FortiOS, RouterOS and VyOS.  Such a name is now listed in
+  `untranslated_ports`, and the job is `partial`, as for a name the
+  config configures; an entry of `port_rename_map` settles it (the
+  name itself where it is right on the target, another name, or
+  `null`, which takes the route with it).  Between the two IOS-XE
+  codecs it is the platform's own, and is not listed.  Tests in
+  `tests/unit/migration/test_a_word_is_not_a_name.py` send such routes
+  onto every public codec and read each output, and fail with the old
+  rule put back; the read-back of every committed input onto every
+  codec (`tests/unit/migration/test_run_plan_checked_names.py`) reads
+  the names a config refers to as well as the names it configures.
+  If you translated a config with a route out of an interface it does
+  not configure, look for that name in the output.
 
 ### Security
 
@@ -10736,11 +10763,12 @@ timestamp if your timezone matters for an audit.
   `gateway=Null0`; onto EOS it is right as it stands.  Over the
   committed captures 25 of the 385 jobs that are still `completed`
   have such a name.  Read a finished job's warnings for that line.
-  (Mended after 0.8.1 for the keyword `dhcp`: such a route is left
-  out and a row says how many; and for a route to `Null0`, the tree's
+  (Mended after 0.8.1: for the keyword `dhcp`, such a route is left
+  out and a row says how many; for a route to `Null0`, the tree's
   route that discards, which each target writes in its own form --
-  `blackhole` on RouterOS -- though the warning still names `Null0`.
-  See `[Unreleased]`, Fixed.)
+  `blackhole` on RouterOS; and then for every such name, which is
+  listed in `untranslated_ports` in a job that is `partial`.  See
+  `[Unreleased]`, Fixed.)
 - **A FortiGate aggregate under a name the translator cannot read
   is no LAG on EOS, OS10 and VyOS.**  `agg1` keeps its name, and
   those three write an interface `agg1` that is no LAG, beside its
