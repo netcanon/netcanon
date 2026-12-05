@@ -190,6 +190,17 @@ timestamp if your timezone matters for an audit.
   (`TestNoNetwork`), which reads each output back with the Junos
   parser.
 
+- **A bidirectional control is mended like a control character.**  A
+  right-to-left override, an isolate or a directional mark (the
+  characters Unicode gives the property `Bidi_Control`) a value held
+  was written as it stood, and an editor or a terminal showed the rest
+  of its line reordered: a description could make the line it was on,
+  and the text after it, read otherwise than it is.  Each run of them
+  is now written as a space, the job says where, the render refuses a
+  tree that still holds one, and a secret that holds one is left out
+  with what it composes, as for a control character.  The other format
+  characters (a zero-width space, a joiner) are part of text in
+  several scripts and are still written as they stand.
 - **A VyOS single VXLAN device's VLAN-to-VNI map is said, not dropped.**
   VyOS 1.4 and later map VLANs to VNIs on one VXLAN device (`set
   interfaces vxlan <interface> vlan-to-vni <vlan> vni <vni>`, VyOS's

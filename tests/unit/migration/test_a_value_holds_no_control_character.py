@@ -28,7 +28,12 @@ built as the one-line rule's test builds it
     composes -- never written with a space in its place, which is
     another secret -- and the job is ``partial``;
 (f) the sanitiser renders such a config;
-(g) each check, handed the defect it is for, fails.
+(g) each check, handed the defect it is for, fails;
+(h) a bidirectional control is one of them: the characters Unicode gives
+    the property ``Bidi_Control``, over every code point, each place of
+    the tree and each secret, and the sources onto every public codec.
+    A right-to-left override in a description made an editor show the
+    rest of its line backwards.
 """
 
 from __future__ import annotations
@@ -44,6 +49,7 @@ import pytest
 
 from netcanon.migration import _one_line
 from netcanon.migration._one_line import (
+    BIDI_CONTROLS,
     CONTROL_CHARACTERS,
     LINE_BREAKS,
     SECRETS,
@@ -86,13 +92,28 @@ _ERASE = f"{_ESC}[1A{_ESC}[2K"
 _TARGETS = sorted(list_public_codecs())
 
 
+#: The bidirectional classes Unicode gives only to its explicit
+#: embeddings, overrides and isolates; with the three marks, typed by
+#: name, they are the characters of the property ``Bidi_Control``.
+_EXPLICIT = frozenset({"LRE", "RLE", "LRO", "RLO", "PDF", "LRI", "RLI", "FSI", "PDI"})
+_MARKS = frozenset(
+    unicodedata.lookup(name)
+    for name in ("LEFT-TO-RIGHT MARK", "RIGHT-TO-LEFT MARK", "ARABIC LETTER MARK")
+)
+
+
+def _a_bidi_control(char: str) -> bool:
+    return char in _MARKS or unicodedata.bidirectional(char) in _EXPLICIT
+
+
 def _controls(text: str) -> list[str]:
-    """The control characters *text* holds, by code point: read with
-    ``unicodedata``, not with the module's own list."""
+    """The control characters *text* holds, a bidirectional control
+    among them, by code point: read with ``unicodedata``, not with the
+    module's own list."""
     return sorted({
         f"U+{ord(char):04X}" for char in text
-        if unicodedata.category(char) == "Cc"
-        and char not in "\t\n\r"
+        if (unicodedata.category(char) == "Cc" and char not in "\t\n\r")
+        or _a_bidi_control(char)
     })
 
 
@@ -114,10 +135,26 @@ class TestTheCharacters:
         assert set(CONTROL_CHARACTERS) == controls - {"\t"} - set(LINE_BREAKS)
         assert len(CONTROL_CHARACTERS) == len(set(CONTROL_CHARACTERS))
 
+    def test_the_bidirectional_controls_are_unicodes(self) -> None:
+        controls = {char for char in _every_point() if _a_bidi_control(char)}
+        assert set(BIDI_CONTROLS) == controls
+        assert len(BIDI_CONTROLS) == len(set(BIDI_CONTROLS))
+        assert {unicodedata.category(char) for char in BIDI_CONTROLS} == {"Cf"}
+
     def test_the_pattern_finds_each_and_nothing_else(self) -> None:
         for char in _every_point():
             found = _one_line._A_CONTROL_RUN.search("a" + char + "b") is not None
-            assert found == (char in CONTROL_CHARACTERS), hex(ord(char))
+            wanted = char in CONTROL_CHARACTERS or char in BIDI_CONTROLS
+            assert found == wanted, hex(ord(char))
+
+    def test_another_format_character_is_left_as_it_is(self) -> None:
+        """A zero-width joiner is part of text in several scripts."""
+        text = "a" + chr(0x200D) + "b" + chr(0x200B) + "c"
+        tree = CanonicalIntent(hostname="r1", interfaces=[
+            CanonicalInterface(name="x", description=text),
+        ])
+        assert text_only_each(tree) == []
+        assert tree.interfaces[0].description == text
 
     def test_a_run_is_one_space(self) -> None:
         tree = CanonicalIntent(hostname="r1", interfaces=[
@@ -325,9 +362,13 @@ class TestASecretIsLeftOut:
     def test_the_table_is_the_schemas_secrets(self) -> None:
         assert sorted(SECRETS) == sorted(p for p in _PLACES if _A_SECRETS_NAME.search(p))
 
-    @pytest.mark.parametrize("slots", [_Slots, _BrokenSlots], ids=["control", "break"])
+    @pytest.mark.parametrize(
+        "slots", [_Slots, _BrokenSlots, "_BidiSlots"], ids=["control", "break", "bidi"],
+    )
     @pytest.mark.parametrize("place", SECRETS)
-    def test_each_secret_is_left_out(self, place: str, slots: type) -> None:
+    def test_each_secret_is_left_out(self, place: str, slots: type | str) -> None:
+        if isinstance(slots, str):
+            slots = globals()[slots]
         tree = _record(CanonicalIntent, "", slots(_PLACES.index(place)))
         said = secrets_left_out(tree)
         assert len(said) == 1
@@ -513,3 +554,99 @@ class TestTheChecksCanFail:
             tree = get_codec("mikrotik_routeros").parse(_routeros())
         (port,) = [iface for iface in tree.interfaces if iface.name == "ether2"]
         assert _controls(port.description or "") == []
+
+
+# ---------------------------------------------------------------------------
+# (h) A bidirectional control
+# ---------------------------------------------------------------------------
+
+#: A right-to-left override: what follows it on its line is shown
+#: backwards, up to a pop or the end of the line.
+_RLO = chr(0x202E)
+
+
+class _BidiSlots(_BrokenSlots):
+    """The one-line test's slots, holding a right-to-left override where
+    they held a break."""
+
+    def text(self, path: str) -> str:
+        number = len(self.paths)
+        self.paths.append(path)
+        if self.broken is None or self.broken == number:
+            return f"v{number}{_RLO}x"
+        return f"v{number}"
+
+
+class TestABidirectionalControl:
+    def test_every_place_is_found_and_mended(self) -> None:
+        slots = _BidiSlots(None)
+        tree = _record(CanonicalIntent, "", slots)
+        places = text_only_each(tree)
+        assert sorted(_field(place) for place in places) == sorted(slots.paths)
+        assert [text for text in _held(tree) if _controls(text)] == []
+        assert first_control_character(tree) is None
+
+    def test_the_render_check_finds_each_place_on_its_own(self) -> None:
+        missed = []
+        for number, path in enumerate(_PLACES):
+            tree = _record(CanonicalIntent, "", _BidiSlots(number))
+            where = first_control_character(tree)
+            if where is None or _field(where) != path:
+                missed.append((path, where))
+        assert missed == []
+
+
+def _ios_bidi() -> str:
+    raw = (_FIXTURES / "cisco_iosxe_cli" / "kitchen_sink.txt").read_text(encoding="utf-8")
+    old = " description Uplink to core (LACP)"
+    assert raw.count(old) == 1
+    return raw.replace(old, " description Uplink " + _RLO + "eroc ot")
+
+
+def _fortigate_bidi() -> str:
+    raw = (_FIXTURES / "fortigate_cli" / "kitchen_sink.conf").read_text(encoding="utf-8")
+    old = 'set alias "WAN-uplink"'
+    assert raw.count(old) == 1
+    return raw.replace(old, 'set alias "WAN-' + _RLO + 'knilpu"')
+
+
+def _opnsense_bidi() -> str:
+    """XML holds a bidirectional control, as a reference too."""
+    raw = (_FIXTURES / "opnsense" / "kitchen_sink.xml").read_text(encoding="utf-8")
+    old = "<descr>WAN uplink to upstream carrier</descr>"
+    assert raw.count(old) == 1
+    return raw.replace(old, "<descr>WAN uplink &#x202E;reirrac</descr>")
+
+
+_BIDI_SOURCES = {
+    "cisco_iosxe_cli": (_ios_bidi, "Port-channel1"),
+    "fortigate_cli": (_fortigate_bidi, "port1"),
+    "opnsense": (_opnsense_bidi, "em0"),
+}
+
+
+@pytest.mark.parametrize("source", sorted(_BIDI_SOURCES))
+def test_the_parse_holds_a_bidirectional_control(source: str) -> None:
+    text, name = _BIDI_SOURCES[source]
+    tree = get_codec(source).parse(text())
+    (port,) = [iface for iface in tree.interfaces if iface.name == name]
+    assert _controls(port.description or "") == ["U+202E"]
+
+
+@pytest.mark.parametrize("target", _TARGETS)
+@pytest.mark.parametrize("source", sorted(_BIDI_SOURCES))
+def test_no_output_holds_a_bidirectional_control(source: str, target: str) -> None:
+    text, name = _BIDI_SOURCES[source]
+    job = run_plan(get_codec(source), get_codec(target), text())
+    assert job.status is not MigrationJobStatus.failed, job.error
+    assert _controls(job.rendered or "") == []
+    assert said_of_a_control_character(f"interfaces[{name}].description") in job.warnings
+
+
+@pytest.mark.parametrize("codec_name", _TARGETS)
+def test_the_render_refuses_a_bidirectional_control(codec_name: str) -> None:
+    tree = CanonicalIntent(hostname="r1", interfaces=[
+        CanonicalInterface(name="port1", description="uplink" + _RLO + "x"),
+    ])
+    with pytest.raises(RenderError, match=r"interfaces\[\]\.description\) holds a control"):
+        get_codec(codec_name).render(tree)

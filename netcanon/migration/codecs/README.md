@@ -860,7 +860,7 @@ the policy locally:
   parsers) keeps it as it is; the layout is lost on the way out, and
   the job says where.  The same module keeps every control character
   out (`CONTROL_CHARACTERS`: Unicode's `Cc` but a tab and the
-  breaks): `text_only_each(tree)` and `first_control_character(tree)`
+  breaks; and `BIDI_CONTROLS`, Unicode's `Bidi_Control`): `text_only_each(tree)` and `first_control_character(tree)`
   are the same two halves, and a parser that decodes an escape
   (RouterOS `\1B`) reads it as the character and leaves the rest to
   the pipeline.  A secret (`SECRETS`) that holds a break or a control

@@ -1912,7 +1912,8 @@ meant to show on two lines), set it on the target by hand.  See
 ### The job warns "... held a control character: each run of them is written as a space"
 
 A value of the config held a control character -- an escape, a bell,
-a backspace, a C1 control -- and each run of them was written as a
+a backspace, a C1 control, or a bidirectional control such as a
+right-to-left override -- and each run of them was written as a
 space.  A terminal acts on such a character rather than showing it
 (`ESC [1A ESC [2K` erases the line above), so no target is given one.
 A parser that reads its config as text keeps one a value holds, and

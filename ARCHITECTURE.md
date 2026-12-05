@@ -1005,7 +1005,10 @@ reads text keeps a control character a value holds -- an escape, a
 backspace, a C1 control -- and a terminal acts on one rather than
 showing it, so an output reviewed there can show less than it holds.
 Every character Unicode calls a control character, but a tab and the
-line breaks (`CONTROL_CHARACTERS`), is mended the same way: each run a
+line breaks (`CONTROL_CHARACTERS`), and every bidirectional control
+(`BIDI_CONTROLS`, Unicode's `Bidi_Control`: an editor reorders what
+follows one, so a line can read otherwise than it is), is mended the
+same way: each run a
 space, after the transforms, said in the job's warnings
 (`text_only_each`), and refused by `CodecBase.render`
 (`first_control_character`).  A secret is mended neither way: with a

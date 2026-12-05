@@ -2114,7 +2114,9 @@ not mended (C3).
 
 Nor is any target given a control character: every character Unicode
 calls one, but a tab and the line breaks (an escape, a backspace, a
-bell, a C1 control such as U+009B).  A terminal acts on one rather
+bell, a C1 control such as U+009B), and every bidirectional control
+(a right-to-left override, an isolate, a directional mark), which
+makes an editor or a terminal reorder what follows it.  A terminal acts on one rather
 than showing it -- `ESC [1A ESC [2K` erases the line above -- so an
 output that held one could show less than it holds.  Each run is
 written as one space, and the job says where:
@@ -2123,9 +2125,9 @@ written as one space, and the job says where:
     each run of them is written as a space, because no target is given
     a character a terminal acts on rather than shows
 
-The job's status is not changed.  A secret is not mended (C3).  A
-format character (a zero-width space, a bidirectional override) is
-written as it stands.
+The job's status is not changed.  A secret is not mended (C3).  The
+other format characters (a zero-width space, a joiner) are part of
+text in several scripts and are written as they stand.
 
 ### C3. A secret that held a line break or a control character (`partial`)
 

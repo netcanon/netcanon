@@ -39,7 +39,10 @@ renderer writes it as it stands, so an IOS-XE description holding
 ``ESC [1A ESC [2K`` -- up a line, and erase it -- was written into every
 target's output, and an operator who read that output on a terminal saw
 the line above it gone: an account written there from another part of
-the config, say.  The same two halves: :func:`text_only_each` writes
+the config, say.  A bidirectional control (:data:`BIDI_CONTROLS`) is
+one of them here: an editor or a terminal reorders what follows it, so
+that a right-to-left override in a description showed the rest of its
+line backwards.  The same two halves: :func:`text_only_each` writes
 each run of them as one space and returns where, and the pipeline says
 so; :func:`first_control_character` is the render's check.  A space and
 not nothing, so that the words on either side of it stay two.
@@ -85,8 +88,23 @@ CONTROL_CHARACTERS = (
     + "".join(map(chr, range(0x86, 0xA0)))
 )
 
-#: A run of them; the same characters, as a test holds.
-_A_CONTROL_RUN = re.compile(r"[\x00-\x08\x0e-\x1b\x1f\x7f-\x84\x86-\x9f]+")
+#: The code points Unicode gives the property ``Bidi_Control``: the
+#: marks, embeddings, overrides and isolates that reorder what an editor
+#: or a terminal shows, so that a line reads otherwise than it is.  The
+#: other format characters (a zero-width space, a joiner) are part of
+#: text in several scripts and are left as they are.  A test holds this
+#: to ``unicodedata`` over every code point.
+BIDI_CONTROLS = (
+    "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e"
+    "\u2066\u2067\u2068\u2069"
+)
+
+#: A run of them, or of :data:`BIDI_CONTROLS`; the same characters, as a
+#: test holds.
+_A_CONTROL_RUN = re.compile(
+    r"[\x00-\x08\x0e-\x1b\x1f\x7f-\x84\x86-\x9f"
+    r"\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]+"
+)
 
 #: The field that names a record in a place, first present first:
 #: ``interfaces[Gi1].description``, ``vlans[10].name``,
@@ -256,8 +274,9 @@ def said(where: str) -> str:
 
 
 def text_only_each(tree: Any) -> list[str]:
-    """Write each run of :data:`CONTROL_CHARACTERS` in every text value
-    of *tree* as one space, in place.
+    """Write each run of :data:`CONTROL_CHARACTERS` and
+    :data:`BIDI_CONTROLS` in every text value of *tree* as one space, in
+    place.
 
     Returns:
         Where a value held one, as :func:`one_line_each` returns it.
@@ -270,7 +289,7 @@ def text_only_each(tree: Any) -> list[str]:
 
 def first_control_character(tree: Any) -> str | None:
     """The first place in *tree* whose value holds one of the
-    :data:`CONTROL_CHARACTERS`, by field, as :func:`first_line_break`
+    :data:`CONTROL_CHARACTERS` or :data:`BIDI_CONTROLS`, by field, as :func:`first_line_break`
     names it; or ``None``."""
     walk = _Walk(mend=False, named=False, first=True, pattern=_A_CONTROL_RUN)
     walk.value(tree, "")

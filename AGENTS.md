@@ -1833,7 +1833,8 @@ tests use these exclusively — never CSS classes or element structure.  See
   a reader of its own, a character at a time.
   **And a value is written as text, not as what a terminal does with
   it.**  A control character a value holds -- every one Unicode names,
-  but a tab and the breaks -- was written as it stood: an IOS-XE
+  but a tab and the breaks, and every bidirectional control, which
+  reorders what an editor shows -- was written as it stood: an IOS-XE
   description holding `ESC [1A ESC [2K` erased the line above it on
   the terminal an operator reviewed the output on.  The same two
   halves (`text_only_each`, `first_control_character`), and a run is a
