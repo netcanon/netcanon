@@ -655,6 +655,30 @@ timestamp if your timezone matters for an audit.
   with each rule taken out; and by
   `tests/unit/migration/codecs/fortigate_cli/test_a_users_notify_hosts.py`.
 
+- **A VyOS SNMP agent bound to a VRF is not written as one in the
+  global table.**  `service snmp vrf <name>` binds the whole SNMP service:
+  vyos-1x starts snmpd under `ip vrf exec <name>`
+  (`data/templates/snmp/override.conf.j2`), so every community and
+  SNMPv3 user is answered, and every trap target sent, in that VRF
+  only.  The tree holds no VRF for the SNMP service, and every
+  renderer answers a community or a user, and sends a trap, in the
+  target's global table.  Up to 0.8.1 the parser passed over the binding with nothing
+  said, so each was written onto every target where the source
+  answers and sends nothing, in a job that said `completed`.  Now,
+  under a binding to a VRF other than `default` (which vyos-1x's
+  `verify_vrf` passes over as the default VRF), no community, SNMPv3
+  user or trap target is read, and a row counts each (`service snmp
+  community`, `service snmp vrf`), never a name, an address or the
+  VRF; the location and contact are read as before.  A community
+  already left out for another reason keeps that reason.  No committed
+  VyOS input binds its SNMP service to a VRF.  Guarded by
+  `tests/unit/migration/codecs/vyos/test_snmp_in_a_vrf.py`, which
+  types each binding by hand, in the set form and in braces, with what
+  it states, sends a bound config onto every public codec and looks
+  for the host, the community and the user in the output as text,
+  with the same config bound to `default` as the control, and is
+  handed the parser with the rule taken out.
+
 - **An SNMPv3 user written for AOS-S is put only in a group the
   switch has.**  AOS-S has eight predefined groups, four of them for
   SNMPv3 users (`managerpriv`, `managerauth`, `operatorauth`,

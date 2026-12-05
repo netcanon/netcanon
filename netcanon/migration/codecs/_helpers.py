@@ -3062,6 +3062,14 @@ class Communities:
         if not isinstance(clients, _ClientsNotStated):
             self._clients[community] = clients
 
+    def set_aside(self, why: str) -> None:
+        """Leave out every community stated so far, for *why*: a
+        statement of the whole agent that restricts each of them (VyOS
+        ``service snmp vrf``).  A community left out already keeps the
+        reason it was first left out for."""
+        for community in self._access:
+            self._why.setdefault(community, why)
+
     def read(self) -> list[CanonicalSNMPCommunity]:
         """The communities that are read, in the order the config first
         states them."""

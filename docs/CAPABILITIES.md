@@ -290,7 +290,12 @@ lossy where vendors disagree on representation.
   FortiOS community with a `mib-view` is left out, as one restricted
   to a view is on every platform, and one that answers no query on
   port 161 is read as one no host may query; a row counts each (up
-  to 0.8.1 none of those statements was read).  In 0.8.0 and 0.8.1
+  to 0.8.1 none of those statements was read).  Nor is anything a
+  VyOS agent bound to a VRF answers or sends (`service snmp vrf
+  <name>`, other than `default`): the agent runs in that VRF, so
+  none of its communities, SNMPv3 users and trap targets is read, a
+  row counts each, and the location and contact are (up to 0.8.1
+  the binding was passed over).  In 0.8.0 and 0.8.1
   every host line that sends SNMPv3 notifications was a row, and
   before 0.8.0 it was read as a v2c host.  Up to 0.8.1 the
   tree held one community: a second was in no output and a

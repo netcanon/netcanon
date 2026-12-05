@@ -120,6 +120,15 @@ route through the gateway DHCP gives an interface
 <N>``, which policy routing uses) and a route through SRv6
 ``segments``.  Up to 0.7.7 each of them was dropped with nothing
 said, and so was every interface route and ``blackhole``.
+
+An SNMP agent bound to a VRF (``service snmp vrf <name>``, other than
+``default``) runs in it: vyos-1x starts snmpd under ``ip vrf exec
+<name>`` (``data/templates/snmp/override.conf.j2``).  The tree holds
+no agent's VRF, and every output answers a community or a user, and
+sends a trap, in the global table.  So under such a binding no
+community, SNMPv3 user or trap target is read, and a row counts each;
+the location and contact are.  Up to 0.8.1 the binding was passed
+over with nothing said.
 """
 
 from __future__ import annotations
@@ -399,6 +408,50 @@ def _split_header(header: str) -> tuple[str, str]:
     if not parts:
         return ("", "")
     return (parts[0], _unquote(parts[1]) if len(parts) > 1 else "")
+
+
+#: Why a community of an agent bound to a VRF is not read, as its row
+#: of ``service snmp community`` says it.
+_ANSWERED_IN_A_VRF = (
+    "answered only in the VRF the SNMP agent runs in (service snmp vrf "
+    "<name>): the tree holds no agent's VRF, and every output answers a "
+    "community in the global table"
+)
+
+
+def _agent_elsewhere(vrf: str) -> bool:
+    """Whether an SNMP agent bound to *vrf* (``service snmp vrf``,
+    ``""`` where none is stated) runs outside the global table.
+    ``default`` is the global table, as it is for NTP: vyos-1x's
+    ``verify_vrf`` passes it over as the default VRF, where any other
+    name must be a VRF of the device."""
+    return vrf not in ("", "default")
+
+
+def _agent_in_a_vrf_rows(hosts: int, users: int) -> list[str]:
+    """The row for the trap targets and SNMPv3 users of an agent bound to
+    a VRF other than ``default`` (``service snmp vrf <name>``).
+
+    vyos-1x starts snmpd under ``ip vrf exec <name>``
+    (``data/templates/snmp/override.conf.j2``), so the agent answers a
+    user and sends a trap only in that VRF.  The tree holds no agent's
+    VRF, and every output answers a user and sends a trap in the global
+    table: read, each would be written where the source answers and
+    sends nothing.  The row counts them, and never names the VRF.  The
+    agent is in force on the source, so the row is a section.
+
+    Args:
+        hosts: How many trap targets (v1/v2c and SNMPv3) are not read.
+        users: How many SNMPv3 users are not read.
+    """
+    if not (hosts or users):
+        return []
+    return [
+        f"service snmp vrf: {hosts} trap target(s) and {users} SNMPv3 "
+        "user(s) of an SNMP agent that runs in a VRF (vrf <name>): the tree "
+        "holds no agent's VRF, and every output answers a user and sends a "
+        "trap in the global table; not translated"
+    ]
 
 
 def _in_v3_target(stack: list[tuple[str, str]]) -> bool:
@@ -718,6 +771,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # The ``port`` each ``trap-target`` states, by its address; a host
     # sent to a port other than 162 is left out after the last line.
     trap_ports: dict[str, str] = {}
+    # The VRF the SNMP agent runs in (``service snmp vrf <name>``), or
+    # ``""``; read after the last line, since it may follow what it binds.
+    snmp_vrf = ""
     # Each SNMPv3 ``v3 trap-target``, read after the last line, when
     # every user is known (:mod:`.snmp_targets`).
     v3_targets = V3TrapTargets()
@@ -1391,6 +1447,17 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                 snmp_contact = value
             continue
 
+        # The VRF the SNMP agent runs in (service / snmp / vrf <name>,
+        # "VRF instance name": vyos-1x ``service_snmp.xml.in``), which
+        # every community, user and trap target of the agent is in.
+        if (
+            key == "vrf" and value
+            and len(stack) == 2
+            and stack[0][0] == "service" and stack[1][0] == "snmp"
+        ):
+            snmp_vrf = value
+            continue
+
         # A ``trap-target <address>`` with nothing under it (VyOS's own
         # guide shows ``set service snmp trap-target 203.0.113.10``).
         if (
@@ -1596,33 +1663,43 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         address for address, port in ticked(trap_ports.items())
         if port != TRAP_PORT and address in trap_hosts
     }
+    snmp_hosts = [
+        *(
+            CanonicalSNMPTrapHost(address=address, community=community)
+            for address, community in ticked(trap_hosts.items())
+            if address not in sent_elsewhere
+        ),
+        *v3_hosts,
+    ]
+    snmp_users = [
+        CanonicalSNMPv3User(
+            name=name,
+            group=v3_users[name]["group"],
+            auth_protocol=v3_users[name]["auth_proto"],
+            auth_passphrase=v3_users[name]["auth_pass"],
+            auth_kind=v3_users[name]["auth_kind"],
+            priv_protocol=v3_users[name]["priv_proto"],
+            priv_passphrase=v3_users[name]["priv_pass"],
+            priv_kind=v3_users[name]["priv_kind"],
+            engine_id=snmp_engine_id,
+        )
+        for name in v3_user_order
+    ]
+    # An agent bound to a VRF other than ``default`` (the global table)
+    # answers and sends only in it: no community, user or trap target of
+    # it is read (:func:`_agent_elsewhere`, :func:`_agent_in_a_vrf_rows`).
+    agent_rows: list[str] = []
+    if _agent_elsewhere(snmp_vrf):
+        communities.set_aside(_ANSWERED_IN_A_VRF)
+        agent_rows = _agent_in_a_vrf_rows(len(snmp_hosts), len(snmp_users))
+        snmp_hosts, snmp_users = [], []
     if snmp_seen:
         intent.snmp = CanonicalSNMP(
             communities=communities.read(),
             location=snmp_location,
             contact=snmp_contact,
-            trap_hosts=[
-                *(
-                    CanonicalSNMPTrapHost(address=address, community=community)
-                    for address, community in ticked(trap_hosts.items())
-                    if address not in sent_elsewhere
-                ),
-                *v3_hosts,
-            ],
-            v3_users=[
-                CanonicalSNMPv3User(
-                    name=name,
-                    group=v3_users[name]["group"],
-                    auth_protocol=v3_users[name]["auth_proto"],
-                    auth_passphrase=v3_users[name]["auth_pass"],
-                    auth_kind=v3_users[name]["auth_kind"],
-                    priv_protocol=v3_users[name]["priv_proto"],
-                    priv_passphrase=v3_users[name]["priv_pass"],
-                    priv_kind=v3_users[name]["priv_kind"],
-                    engine_id=snmp_engine_id,
-                )
-                for name in v3_user_order
-            ],
+            trap_hosts=snmp_hosts,
+            v3_users=snmp_users,
         )
     intent.routing_instances = [
         CanonicalRoutingInstance(name=name) for name in vrf_order
@@ -1684,6 +1761,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             "host's port, and every output writes a host to port 162; not "
             "translated"
         ] if sent_elsewhere else []),
+        *agent_rows,
         *([_V3_TARGET_ROW] if v3_target_unread else []),
         *unread_node_rows(
             unread_paths, in_no_node=in_no_node, first_in_no_node=first_in_no_node,

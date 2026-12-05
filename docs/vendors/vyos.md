@@ -91,7 +91,15 @@ translatable with caveats:
   other than 162 (the default) is not read, and the row `service
   snmp trap-target` counts it: the tree holds no host's port, and
   every output writes a host to port 162 (up to 0.8.1 it was read
-  as a host on 162).  As a
+  as a host on 162).  An agent bound to a VRF (`service snmp vrf
+  <name>`, other than `default`) runs in it: vyos-1x starts snmpd
+  under `ip vrf exec <name>`, so it answers its communities and
+  users, and sends its traps, in that VRF only.  The tree holds no
+  agent's VRF, and every output answers and sends in the global
+  table, so under such a binding no community, SNMPv3 user or trap
+  target is read: the rows `service snmp community` and `service
+  snmp vrf` count them, and the location and contact are read (up
+  to 0.8.1 the binding was passed over with nothing said).  As a
   target, a trap target is sent the community its source sends it
   (the tree's first, where the source names none for it).  VyOS
   takes an address for a trap target and refuses one with no
