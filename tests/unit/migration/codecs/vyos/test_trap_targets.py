@@ -43,7 +43,7 @@ service {
         }
         trap-target 2001:db8::20 {
             community fakeCommA
-            port 1162
+            port 162
         }
     }
 }
@@ -59,7 +59,7 @@ set system host-name v1
 set service snmp community fakeCommA authorization ro
 set service snmp trap-target 192.0.2.20 community fakeCommA
 set service snmp trap-target 2001:db8::20 community fakeCommA
-set service snmp trap-target 2001:db8::20 port 1162
+set service snmp trap-target 2001:db8::20 port 162
 set service snmp v3 trap-target 192.0.2.30 user fakeUser
 """
 

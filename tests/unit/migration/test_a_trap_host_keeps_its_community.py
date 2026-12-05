@@ -502,7 +502,7 @@ SOURCES: dict[str, tuple[str, str, list[tuple[str, str]]]] = {
         "set service snmp trap-target 192.0.2.41\n"
         "set service snmp trap-target 192.0.2.42 community 'fakeSecond'\n"
         "set service snmp trap-target 192.0.2.43 community 'fakeTrapOnly'\n"
-        "set service snmp trap-target 192.0.2.43 port '1162'\n"
+        "set service snmp trap-target 192.0.2.43 port '162'\n"
     ), [("192.0.2.41", FIRST), ("192.0.2.42", SECOND), ("192.0.2.43", TRAP_ONLY)]),
     "VyOS braces": ("vyos", (
         "service {\n"
@@ -520,7 +520,7 @@ SOURCES: dict[str, tuple[str, str, list[tuple[str, str]]]] = {
         "        }\n"
         "        trap-target 192.0.2.43 {\n"
         "            community fakeTrapOnly\n"
-        "            port 1162\n"
+        "            port 162\n"
         "        }\n"
         "    }\n"
         "}\n"

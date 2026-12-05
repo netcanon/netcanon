@@ -278,7 +278,12 @@ lossy where vendors disagree on representation.
   or port, and every output writes a host in the global table, to
   port 162.  On NX-OS, which prints `use-vrf` and `filter-vrf` on
   lines of their own, the host's other lines are not read either.
-  Up to 0.8.1 such a host was read as one in the global table.  In 0.8.0 and 0.8.1
+  Up to 0.8.1 such a host was read as one in the global table.  So
+  is a Junos trap group's: its hosts are left out where the group
+  states a `destination-port` other than 162, a `routing-instance`
+  or a `logical-system`, and a VyOS `trap-target` that states a
+  `port` other than 162 is no host; a row counts each (up to 0.8.1
+  each was read as a host in the global table).  In 0.8.0 and 0.8.1
   every host line that sends SNMPv3 notifications was a row, and
   before 0.8.0 it was read as a v2c host.  Up to 0.8.1 the
   tree held one community: a second was in no output and a

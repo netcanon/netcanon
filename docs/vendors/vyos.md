@@ -87,7 +87,11 @@ translatable with caveats:
   or `rw`) + v3 USM (community,
   location, contact, v3 users) + v1/v2c trap targets
   (`trap-target <address> { community <c> }`).  A trap target is
-  read by its address, with its community; its `port` is not.  As a
+  read by its address, with its community.  One that states a `port`
+  other than 162 (the default) is not read, and the row `service
+  snmp trap-target` counts it: the tree holds no host's port, and
+  every output writes a host to port 162 (up to 0.8.1 it was read
+  as a host on 162).  As a
   target, a trap target is sent the community its source sends it
   (the tree's first, where the source names none for it).  VyOS
   takes an address for a trap target and refuses one with no

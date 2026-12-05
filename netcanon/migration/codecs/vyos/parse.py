@@ -154,6 +154,7 @@ from ...canonical.intent import (
 from ...limits import charge, ticked
 from .._helpers import (
     RESTRICTED,
+    TRAP_PORT,
     Communities,
     Uniques,
     _is_link_local_v6,
@@ -714,6 +715,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # Each v1/v2c ``trap-target`` address, once, in the order met, with
     # the community its block names (``""`` where it names none).
     trap_hosts: dict[str, str] = {}
+    # The ``port`` each ``trap-target`` states, by its address; a host
+    # sent to a port other than 162 is left out after the last line.
+    trap_ports: dict[str, str] = {}
     # Each SNMPv3 ``v3 trap-target``, read after the last line, when
     # every user is known (:mod:`.snmp_targets`).
     v3_targets = V3TrapTargets()
@@ -1085,9 +1089,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                     _community_entry(stack[2][1], stack[3][0], _unquote(node[0]))
             # ``snmp { trap-target <address> { community <c> } }``: a
             # host sent v1/v2c traps, with its own community (read below:
-            # a leaf in the brace form, a node in the set form), not its
-            # ``port``.  ``v3 { trap-target }`` is a level deeper, and is
-            # not this.
+            # a leaf in the brace form, a node in the set form), and no
+            # host where its ``port`` (a leaf, read below) is not 162.
+            # ``v3 { trap-target }`` is a level deeper, and is not this.
             elif (
                 node[0] == "trap-target" and node[1]
                 and len(stack) == 3
@@ -1409,6 +1413,20 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             trap_hosts[stack[2][1]] = value
             continue
 
+        # ``trap-target <address> { port <n> }``: the port the host's
+        # traps are sent to (vyos-1x ``service_snmp.xml.in``, default
+        # 162).  The tree holds no host's port, and every output writes
+        # a host to port 162, so a host sent to another is left out after
+        # the last line, and a row counts it.
+        if (
+            key == "port" and value
+            and len(stack) == 3
+            and stack[0][0] == "service" and stack[1][0] == "snmp"
+            and stack[2][0] == "trap-target" and stack[2][1]
+        ):
+            trap_ports[stack[2][1]] = value
+            continue
+
         # ── Phase 3: SNMP v3 config-wide engineID
         # (service / snmp / v3 / engineid <hex>) ──
         if (
@@ -1572,6 +1590,12 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # The v3 trap targets: a host each where it states only what it and
     # its user hold; the others are the row of :mod:`.snmp_targets`.
     v3_hosts, v3_target_unread = v3_targets.resolve(v3_users)
+    # The v1/v2c trap targets sent to a port other than 162: no host of
+    # the tree (``trap_ports``), and a row.
+    sent_elsewhere = {
+        address for address, port in ticked(trap_ports.items())
+        if port != TRAP_PORT and address in trap_hosts
+    }
     if snmp_seen:
         intent.snmp = CanonicalSNMP(
             communities=communities.read(),
@@ -1581,6 +1605,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                 *(
                     CanonicalSNMPTrapHost(address=address, community=community)
                     for address, community in ticked(trap_hosts.items())
+                    if address not in sent_elsewhere
                 ),
                 *v3_hosts,
             ],
@@ -1653,6 +1678,12 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             "system time-zone", "not a name of the tz database",
         )] if zone_unread else []),
         *communities.rows("service snmp community"),
+        *([
+            f"service snmp trap-target: {len(sent_elsewhere)} trap target(s) "
+            "sent to a port other than 162 (port <n>): the tree holds no "
+            "host's port, and every output writes a host to port 162; not "
+            "translated"
+        ] if sent_elsewhere else []),
         *([_V3_TARGET_ROW] if v3_target_unread else []),
         *unread_node_rows(
             unread_paths, in_no_node=in_no_node, first_in_no_node=first_in_no_node,

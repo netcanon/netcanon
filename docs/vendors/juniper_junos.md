@@ -108,7 +108,13 @@ output is the EX / QFX form: a bundle's members are written under
   host went into a group called `targets`, a community nobody
   wrote, and up to 0.8.1 a source group's name was not read: its
   hosts were sent the tree's first community.  A group's
-  `categories` are not carried.
+  `categories` are not carried.  A group that states a
+  `destination-port` other than 162, a `routing-instance` or a
+  `logical-system` sends its targets where the tree has no form
+  for (every output writes a host in the global table, to port
+  162): its hosts are left out, and the row `snmp trap-group`
+  counts them.  Up to 0.8.1 they were read as hosts of the global
+  table.
   A host sent SNMPv3 notifications as a user is never a trap group,
   whose name is a v1 / v2c community.  Junos sends such a host
   notifications through four statements together

@@ -160,6 +160,7 @@ from ...canonical.port_names import HARDWARE_PORT_KINDS
 from ...limits import LimitExceeded, charge, tick, ticked
 from .._helpers import (
     RESTRICTED,
+    TRAP_PORT,
     Communities,
     GrowingIndex,
     Tags,
@@ -1526,6 +1527,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     intent.ntp_servers = list(dict.fromkeys(intent.ntp_servers))
     intent.syslog_servers = list(dict.fromkeys(intent.syslog_servers))
     server_rows = _servers_of_the_global_table(intent, found)
+    trap_rows = _trap_hosts_of_the_global_table(intent, found)
     if intent.snmp is not None:
         for community in ticked(found.community_granted.keys() | found.community_closed):
             why, clients = _community_clients(
@@ -1570,6 +1572,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         *_routes_of_other_tables_row(found.routes_of_other_tables),
         *server_rows,
         *found.communities.rows("snmp community"),
+        *trap_rows,
         *([unread_zone_row(
             "system time-zone",
             "not a name of the tz database, nor GMT and an offset Junos takes",
@@ -2578,6 +2581,13 @@ class _Found:
         # after the last line (:func:`_community_clients`).
         self.community_granted: dict[str, set[_Network]] = {}
         self.community_closed: set[str] = set()
+        # The v1 / v2c trap hosts of each trap group, by the group's
+        # name, and the groups that send their traps to a port other
+        # than 162, in a routing instance or for a logical system; a
+        # group's lines come in any order, so its hosts are left out
+        # after the last line (:func:`_trap_hosts_of_the_global_table`).
+        self.trap_group_hosts: dict[str, list[CanonicalSNMPTrapHost]] = {}
+        self.trap_groups_elsewhere: set[str] = set()
         # A VLAN's description, by the VLAN's name: a set-form config
         # may state it ahead of ``vlan-id``, so the record it belongs
         # to may not be made yet when the line is read.
@@ -4995,6 +5005,45 @@ def _servers_of_the_global_table(intent: CanonicalIntent, found: _Found) -> list
     ]
 
 
+def _trap_hosts_of_the_global_table(intent: CanonicalIntent, found: _Found) -> list[str]:
+    """Leave out of *intent* the v1 / v2c trap hosts of a trap group
+    that sends its traps elsewhere, and give the row that counts them.
+
+    A trap group's ``destination-port``, ``routing-instance`` and
+    ``logical-system`` say where its targets are sent (the
+    ``junos-conf-snmp`` YANG module).  A canonical trap host is an
+    address and a community, written in the target's global table, to
+    port 162, so a host sent to another port, in a routing instance or
+    for a logical system is one the tree has no form for: read past
+    them, such a host was written on every target where its traps
+    reach nothing, in a job that said nothing.  Its hosts are left
+    out, and one row says how many, never an address or a group's
+    name.  The group is in force on the device, so the row is a
+    section.  (A host sent SNMPv3 notifications through such a
+    statement is a row of :mod:`.snmp_notify`.)
+    """
+    if intent.snmp is None or not found.trap_groups_elsewhere:
+        return []
+    moved = {
+        id(host)
+        for group in ticked(found.trap_groups_elsewhere)
+        for host in found.trap_group_hosts.get(group, ())
+    }
+    if not moved:
+        return []
+    intent.snmp.trap_hosts = [
+        host for host in intent.snmp.trap_hosts if id(host) not in moved
+    ]
+    return [
+        f"snmp trap-group: {len(moved)} trap host(s) of a group that sends "
+        "its traps to a port other than 162, in a routing instance or for "
+        "a logical system (destination-port <n>, routing-instance <name>, "
+        "logical-system <name>): the tree holds no host's port or "
+        "instance, and every output writes a host in the global table, to "
+        "port 162; not translated"
+    ]
+
+
 def _routes_of_other_tables_row(routes: set[tuple[str, str, str]]) -> list[str]:
     """The row of ``dropped_tier3_sections`` for the static routes of
     a table other than the main ones (:func:`_apply_rib_static_route`):
@@ -5172,9 +5221,24 @@ def _apply_snmp(
         # ``set snmp trap-group <name> targets <ip>``: the group's name
         # is the community its v1 / v2c traps are sent with (Juniper,
         # "SNMP Traps").
-        intent.snmp.trap_hosts.append(CanonicalSNMPTrapHost(
-            address=tokens[3], community=tokens[1],
-        ))
+        host = CanonicalSNMPTrapHost(address=tokens[3], community=tokens[1])
+        intent.snmp.trap_hosts.append(host)
+        (found or _Found(intent)).trap_group_hosts.setdefault(tokens[1], []).append(host)
+    elif (
+        head == "trap-group"
+        and len(tokens) >= 4
+        and (
+            tokens[2] in ("routing-instance", "logical-system")
+            or (tokens[2] == "destination-port" and tokens[3] != TRAP_PORT)
+        )
+    ):
+        # ``destination-port <n>``, ``routing-instance <name>``,
+        # ``logical-system <name>``: where the group's traps go (the
+        # ``junos-conf-snmp`` YANG module: "SNMP trap receiver port
+        # number", "Routing instance for trap destination"), which the
+        # tree does not hold.  The group's hosts are left out after the
+        # last line, and a row counts them.
+        (found or _Found(intent)).trap_groups_elsewhere.add(tokens[1])
     elif head == "view":
         # ``set snmp view <name> oid <oid> include``: read with the
         # notify view that names it (:mod:`.snmp_notify`).

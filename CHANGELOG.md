@@ -602,6 +602,28 @@ timestamp if your timezone matters for an audit.
   text, and by each of the four parsers' hand readers of the lines it
   leaves to a row.
 
+- **A Junos trap group or a VyOS trap target that sends its traps
+  elsewhere is no host of the global table.**  A Junos trap group's
+  `destination-port`, `routing-instance` and `logical-system` say where
+  its targets are sent (the `junos-conf-snmp` YANG module: "SNMP trap
+  receiver port number", "Routing instance for trap destination"), and
+  a VyOS `trap-target` states a `port`, 162 by default (vyos-1x
+  `service_snmp.xml.in`).  The tree holds neither a host's port nor its
+  instance, and every renderer writes a host in the target's global
+  table, to port 162.  Up to 0.8.1 both parsers read past those
+  statements, so such a host was written onto every target where its
+  traps reach nothing, in a job that said `completed`.  Now its hosts
+  are left out, and a row counts them (`snmp trap-group`, `service snmp
+  trap-target`), never an address or a group's name; a Junos group's
+  statements come in any order, so the parser decides after the last
+  line.  A port of 162, a group's `version` or its `categories` leave
+  its hosts as they were.  No committed Junos or VyOS input has a trap
+  host.  Guarded by
+  `tests/unit/migration/test_a_trap_group_sent_elsewhere.py`, which
+  types each form by hand with the hosts it states, sends a config of
+  each grammar onto every public codec and looks for each host in the
+  output as text, and is handed each parser with its rule taken out.
+
 - **An SNMPv3 user written for AOS-S is put only in a group the
   switch has.**  AOS-S has eight predefined groups, four of them for
   SNMPv3 users (`managerpriv`, `managerauth`, `operatorauth`,
