@@ -10535,18 +10535,18 @@ timestamp if your timezone matters for an audit.
   a job that says nothing else of it.  The banner's row counts its
   lines.  Nor is the value of `crypto key generate rsa ... pubkey`
   passed over: no source shows how it is printed.  (FortiOS reads a
-  quoted value of several lines whole; Junos, VyOS and RouterOS are
-  the next bullet.)  (Mended after 0.8.1 where the text begins with
+  quoted value of several lines whole; Junos and VyOS are the next
+  bullet.)  (Mended after 0.8.1 where the text begins with
   `!` or with a letter or a digit and more of its line: such a banner
   whose end comes after text is refused in words; see `[Unreleased]`,
   Fixed.  A text that begins with another character still runs on.)
 - **The Junos and VyOS parsers read a set-form text a line at a
   time**: a line after a quote that no later quote on its line ends is
   read as a statement of its own.  Whether either device prints a
-  value of several lines so is not established.  RouterOS prints a
-  line break in a quoted value as `\n`, and its parser reads that as
-  the letter `n`: the value is written with an `n` where the break
-  was.
+  value of several lines so is not established.  (RouterOS prints a
+  line break in a quoted value as `\n`, which its parser reads as a
+  line break: see "A RouterOS string is read by MikroTik's table of
+  escapes", Fixed, above.)
 - **A value of several lines loses its layout on every target**, the
   ones that could hold it included (OPNsense and IOS-XE over NETCONF,
   in an element's text, and FortiOS between its quotes): it is written
