@@ -74,8 +74,8 @@ Real configs from carriers, Batfish parser tests, and vendor-published examples.
 | cisco_nxos/nautobot_gc_nxos_snmp_spine01_nxos933.txt | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 19/21 | OK 21/21 | WARN 19/21 | WARN 17/21 | WARN 18/21 | WARN 16/21 | WARN 16/21 | WARN 17/21 |
 | cisco_nxos/networklessons_clab_dag_symmetric_irb_leaf1_nxos1027.cfg | WARN 17/21 | WARN 16/21 | WARN 16/21 | WARN 19/21 | WARN 17/21 | WARN 16/21 | OK 21/21 | WARN 15/21 | WARN 16/21 | WARN 15/21 | WARN 16/21 | WARN 16/21 | WARN 14/21 |
 | cisco_nxos/networklessons_clab_vxlan_mcast_leaf2_nxos.cfg | WARN 20/21 | WARN 19/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 19/21 | OK 21/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 |
-| dell_os10/azlocal_tor1.txt | WARN 17/21 | WARN 17/21 | WARN 17/21 | WARN 20/21 | WARN 17/21 | WARN 18/21 | WARN 18/21 | OK 21/21 | WARN 15/21 | WARN 17/21 | WARN 15/21 | WARN 15/21 | WARN 16/21 |
-| dell_os10/azlocal_tor2.txt | WARN 17/21 | WARN 17/21 | WARN 17/21 | WARN 20/21 | WARN 17/21 | WARN 18/21 | WARN 18/21 | OK 21/21 | WARN 15/21 | WARN 17/21 | WARN 15/21 | WARN 15/21 | WARN 16/21 |
+| dell_os10/azlocal_tor1.txt | WARN 17/21 | WARN 17/21 | WARN 17/21 | WARN 20/21 | WARN 17/21 | WARN 18/21 | WARN 18/21 | OK 21/21 | WARN 15/21 | WARN 17/21 | WARN 15/21 | WARN 15/21 | WARN 17/21 |
+| dell_os10/azlocal_tor2.txt | WARN 17/21 | WARN 17/21 | WARN 17/21 | WARN 20/21 | WARN 17/21 | WARN 18/21 | WARN 18/21 | OK 21/21 | WARN 15/21 | WARN 17/21 | WARN 15/21 | WARN 15/21 | WARN 17/21 |
 | dell_os10/azsupport_TOR1_Sample.cfg | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | OK 21/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 | WARN 18/21 |
 | dell_os10/azsupport_TOR2_Sample.cfg | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | OK 21/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 | WARN 18/21 |
 | dell_os10/canu_sw-leaf-bmc-001.cfg | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | OK 21/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 |
@@ -5760,14 +5760,13 @@ One section per non-OK real-capture cell (1155 total).  Sections are ordered by 
 | snmp | DRIFT | {"communities": [], "location": "IIC Azure Local Rack 1", "contact": "IIC Infrastructure Team", "trap_hosts": [{"address": "10.0.0.20", "community": "", "v3_user": "iicsnmp", "security_level": "pri... | {"communities": [], "location": "IIC Azure Local Rack 1", "contact": "IIC Infrastructure Team", "trap_hosts": [], "v3_users": []} | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["trap_hosts", "v3_users"]} |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<ADMIN_PASSWORD>", "role": "sysadmin"}, {"name": "iicadmin", "privilege_level": 15, "hashed_password": "<ADMIN_PASSWORD>", "role": "sys... | [] | all 2 local_users dropped |
 
-### dell_os10/azlocal_tor1.txt → vyos  (WARN 16/21)
+### dell_os10/azlocal_tor1.txt → vyos  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | syslog_servers | DRIFT | ["10.0.0.20"] | [] | all 1 syslog_servers dropped |
 | interfaces | DRIFT | [{"name": "ethernet1/1/1", "default_name": "", "description": "CUSTOMER.UPLINK", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9194, "ip_mtu": null, "ipv4_addresses": [], "ipv... | [{"name": "ethernet1/1/1", "default_name": "", "description": "CUSTOMER.UPLINK", "enabled": true, "interface_type": "", "mtu": 9194, "ip_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "swi... | {"interfaces[0] {'name': 'ethernet1/1/1'}": {"interface_type": {"source": "ianaift:ethernetCsmacd", "target": ""}, "switchport_mode": {"source": "trunk", "target": null}, "trunk_allowed_vlans": {"s... |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["ethernet1/1/1"], "ipv4_addresses": []}, {"id": 700, "name": "oob-mgmt 10.0.0.0/24", "description": "", "tagged_port... | [] | all 13 vlans dropped |
-| snmp | DRIFT | {"communities": [], "location": "IIC Azure Local Rack 1", "contact": "IIC Infrastructure Team", "trap_hosts": [{"address": "10.0.0.20", "community": "", "v3_user": "iicsnmp", "security_level": "pri... | {"communities": [], "location": "IIC Azure Local Rack 1", "contact": "IIC Infrastructure Team", "trap_hosts": [], "v3_users": [{"name": "iicsnmp", "group": "iicsnmp", "auth_protocol": "sha", "auth_... | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["trap_hosts"]} |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<ADMIN_PASSWORD>", "role": "sysadmin"}, {"name": "iicadmin", "privilege_level": 15, "hashed_password": "<ADMIN_PASSWORD>", "role": "sys... | [{"name": "admin", "privilege_level": 15, "hashed_password": "<ADMIN_PASSWORD>", "role": ""}, {"name": "iicadmin", "privilege_level": 15, "hashed_password": "<ADMIN_PASSWORD>", "role": ""}] | {"local_users[0] {'name': 'admin'}": {"role": {"source": "sysadmin", "target": ""}}, "local_users[1] {'name': 'iicadmin'}": {"role": {"source": "sysadmin", "target": ""}}} |
 
 ### dell_os10/azlocal_tor2.txt → arista_eos  (WARN 17/21)
@@ -5879,14 +5878,13 @@ One section per non-OK real-capture cell (1155 total).  Sections are ordered by 
 | snmp | DRIFT | {"communities": [], "location": "IIC Azure Local Rack 1", "contact": "IIC Infrastructure Team", "trap_hosts": [{"address": "10.0.0.20", "community": "", "v3_user": "iicsnmp", "security_level": "pri... | {"communities": [], "location": "IIC Azure Local Rack 1", "contact": "IIC Infrastructure Team", "trap_hosts": [], "v3_users": []} | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["trap_hosts", "v3_users"]} |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<ADMIN_PASSWORD>", "role": "sysadmin"}, {"name": "iicadmin", "privilege_level": 15, "hashed_password": "<ADMIN_PASSWORD>", "role": "sys... | [] | all 2 local_users dropped |
 
-### dell_os10/azlocal_tor2.txt → vyos  (WARN 16/21)
+### dell_os10/azlocal_tor2.txt → vyos  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | syslog_servers | DRIFT | ["10.0.0.20"] | [] | all 1 syslog_servers dropped |
 | interfaces | DRIFT | [{"name": "ethernet1/1/1", "default_name": "", "description": "CUSTOMER.UPLINK", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9194, "ip_mtu": null, "ipv4_addresses": [], "ipv... | [{"name": "ethernet1/1/1", "default_name": "", "description": "CUSTOMER.UPLINK", "enabled": true, "interface_type": "", "mtu": 9194, "ip_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "swi... | {"interfaces[0] {'name': 'ethernet1/1/1'}": {"interface_type": {"source": "ianaift:ethernetCsmacd", "target": ""}, "switchport_mode": {"source": "trunk", "target": null}, "trunk_allowed_vlans": {"s... |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["ethernet1/1/1"], "ipv4_addresses": []}, {"id": 700, "name": "oob-mgmt 10.0.0.0/24", "description": "", "tagged_port... | [] | all 13 vlans dropped |
-| snmp | DRIFT | {"communities": [], "location": "IIC Azure Local Rack 1", "contact": "IIC Infrastructure Team", "trap_hosts": [{"address": "10.0.0.20", "community": "", "v3_user": "iicsnmp", "security_level": "pri... | {"communities": [], "location": "IIC Azure Local Rack 1", "contact": "IIC Infrastructure Team", "trap_hosts": [], "v3_users": [{"name": "iicsnmp", "group": "iicsnmp", "auth_protocol": "sha", "auth_... | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["trap_hosts"]} |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<ADMIN_PASSWORD>", "role": "sysadmin"}, {"name": "iicadmin", "privilege_level": 15, "hashed_password": "<ADMIN_PASSWORD>", "role": "sys... | [{"name": "admin", "privilege_level": 15, "hashed_password": "<ADMIN_PASSWORD>", "role": ""}, {"name": "iicadmin", "privilege_level": 15, "hashed_password": "<ADMIN_PASSWORD>", "role": ""}] | {"local_users[0] {'name': 'admin'}": {"role": {"source": "sysadmin", "target": ""}}, "local_users[1] {'name': 'iicadmin'}": {"role": {"source": "sysadmin", "target": ""}}} |
 
 ### dell_os10/azsupport_TOR1_Sample.cfg → arista_eos  (WARN 19/21)
