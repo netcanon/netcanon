@@ -225,7 +225,14 @@ output is the EX / QFX form: a bundle's members are written under
   a pool's network, and does not say what a pool with none does), or,
   where no such address is in the output, is a `# review:` line in
   place of its lines.  ⚠️ Up to 0.8.1 it was written with no `network`,
-  and nothing said
+  and nothing said.  A lease that does not end (an IOS-XE, EOS or
+  AOS-S `lease infinite`, a FortiOS `lease-time 0`) is written
+  `maximum-lease-time 4294967295`, the top of the range
+  [Juniper's reference](https://www.juniper.net/documentation/en_US/junos13.2/topics/reference/configuration-statement/maximum-lease-time-edit-access.html)
+  gives the statement (Junos 12.3 and 13.2; the current page is not
+  found), which it calls the equivalent of DHCP option 51:
+  [RFC 2131 §3.3](https://www.rfc-editor.org/rfc/rfc2131#section-3.3)
+  reserves that value for infinity
 - Local users with hashed passwords — `$1$` / `$5$` / `$6$` / `$9$`
   form-preserving migration.  A user with no `authentication` (a
   `remote` template for RADIUS or TACACS+ login) is a `review:` line

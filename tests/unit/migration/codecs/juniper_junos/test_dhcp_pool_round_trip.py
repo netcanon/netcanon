@@ -321,6 +321,20 @@ ip dhcp pool USERS
         # Cisco "lease 1" = 1 day = 86400 seconds.
         assert "dhcp-attributes maximum-lease-time 86400" in out
 
+    def test_a_lease_that_does_not_end(self) -> None:
+        """Juniper's reference gives ``maximum-lease-time`` a range of
+        30 through 4,294,967,295 seconds and calls it DHCP option 51,
+        whose 0xffffffff RFC 2131 reserves for infinity."""
+        raw = """\
+ip dhcp pool USERS
+ network 10.0.0.0 255.255.255.0
+ lease infinite
+!
+"""
+        out = JunosCodec().render(CiscoIOSXECLICodec().parse(raw))
+        assert "dhcp-attributes maximum-lease-time 4294967295" in out
+        assert [p.lease_time for p in parse_intent(out).dhcp_servers] == [0xFFFFFFFF]
+
     def test_cross_vendor_round_trip_preserves_pool(self) -> None:
         """cisco -> junos render -> junos parse: every CanonicalDHCPPool
         field that the cisco parser populated survives into the junos

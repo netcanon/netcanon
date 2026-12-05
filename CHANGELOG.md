@@ -10340,13 +10340,16 @@ timestamp if your timezone matters for an audit.
   `operator` group may not exist on the newest Cisco 8000 releases.
   IOS-XE NETCONF writes no local users, and a job onto it with local
   users is `partial` and lists them (see "Fixed").
-- **A DHCP lease that does not end is not established onto Junos or
+- **A DHCP lease that does not end is not established onto
   OPNsense.**  The tree holds such a lease as 4294967295 seconds.
-  IOS-XE and EOS write `lease infinite` and FortiOS `set lease-time
-  0`, but Junos writes `maximum-lease-time 4294967295` and OPNsense
-  `<defaultleasetime>4294967295</defaultleasetime>`, numbers neither
-  has been shown to take.  An IOS-XE, EOS or AOS-S `lease infinite`
-  reached them so before, and a FortiOS `lease-time 0` reaches them
+  IOS-XE and EOS write `lease infinite`, FortiOS `set lease-time 0`,
+  and Junos `maximum-lease-time 4294967295`: the top of the range
+  Juniper's reference gives the statement, which it calls the
+  equivalent of DHCP option 51, a value of which RFC 2131 reserves
+  for infinity.  OPNsense writes
+  `<defaultleasetime>4294967295</defaultleasetime>`, a number it has
+  not been shown to take.  An IOS-XE, EOS or AOS-S `lease infinite`
+  reached it so before, and a FortiOS `lease-time 0` reaches it
   so now (see "Fixed"), where it was written as no lease and the
   target's default applied.  RouterOS writes its server with no
   `lease-time=`, under a `review:` line.
