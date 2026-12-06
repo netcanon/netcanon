@@ -148,6 +148,30 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A Junos group's wildcard is given to the names it matches, never
+  read as a name.**  A group names what it configures by a pattern in
+  angle brackets (`set groups G interfaces <ge-*> mtu 9014`), and the
+  parser read the pattern as a name: `<ge-*>` was an interface of that
+  name, written onto every target, and what the group gave went to no
+  port, in jobs that said `completed`.  A pattern is now matched
+  against the names the config states at the top level, under the same
+  path, and each name it matches is given what the pattern's
+  statements hold -- an interface, a unit under one (`interfaces <*>
+  unit <*>`), in either form the device prints.  Where two items of a
+  level give one name a value, the one the group names first wins, as
+  Juniper's own example has it; a value the top level states wins over
+  both, as before.  A pattern that matches nothing gives nothing, as on
+  the device.  What is not established is a row, and gives nothing: a
+  pattern that would match a name only a group states, and a pattern
+  not read -- a class that is not closed, or past one of the bounds
+  that keep the work a pattern makes within a few times the config's
+  own words (its length, its depth, the length of its statement, the
+  number of patterns).  What the patterns give is counted before it is
+  made (`copies`).  No committed input has a group wildcard, and the
+  reconciliation counts do not move.  Guarded by
+  `tests/unit/migration/codecs/juniper_junos/test_a_group_wildcard_is_no_name.py`,
+  which types what each port is given by hand and reads every target's
+  output for the pattern.
 - **An IPv6 MTU of its own was lost, or written for IPv4 too.**
   IOS-XE and IOS XR `ipv6 mtu` and Junos `family inet6 mtu` state the
   largest IPv6 packet apart from the interface MTU, and the tree had
@@ -1771,9 +1795,9 @@ timestamp if your timezone matters for an audit.
   path, and the group it names is not called unapplied.  An
   `apply-groups-except` keeps its level from a group applied at the
   top.  Two committed Junos inputs each gain one `unapplied:` row; the
-  others give the rows they gave.  Not reached: a group's wildcard
-  (`<*>`) is still an interface of that name; what an `apply-groups`
-  below the top gives its level is not applied; `${node}` writes no
+  others give the rows they gave.  Not reached: what an
+  `apply-groups` below the top gives its level is not applied;
+  `${node}` writes no
   `node0` / `node1` body onto a Junos target; and `rename`, `copy`,
   `replace pattern` and `insert` are counted as lines in no hierarchy
   level.

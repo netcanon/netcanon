@@ -180,6 +180,7 @@ from .._helpers import (
 from .._input_shape import detect_input_shape
 from ..base import ParseError
 from .dhcp_pools import exclusion_rows, own_addresses_of, pool_reading, pool_rows
+from .group_wildcards import GroupWildcards
 from .port_names import (
     TAGGING_STATEMENT_TAGS,
     classify_port_name,
@@ -567,6 +568,9 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     named_inactive: set[str] = set()
     excepted: dict[str, list[tuple[str, ...]]] = {}
     group_at: dict[str, int] = {}
+    # The number of the line of each of a group's statements, beside
+    # ``group_lines``: a row for a group's wildcard names its line.
+    group_numbers: dict[str, list[int]] = {}
     for number, tokens in _set_statements(lines):
         head = tokens[0]
         in_group = head == "groups" and len(tokens) >= 3
@@ -614,6 +618,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
             gname = tokens[1]
             group_at.setdefault(gname, number)
             group_lines.setdefault(gname, []).append(tokens[2:])
+            group_numbers.setdefault(gname, []).append(number)
             rows, counted = unread_in_groups.setdefault(gname, ({}, [0, 0]))
             no_reader_takes(tokens[2:], None, number, rows, counted)
             continue
@@ -672,12 +677,29 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     # List-shaped fields (static_routes, users) accumulate from
     # all groups regardless of order.  Any group that wasn't
     # apply-grouped silently drops.
+    #
+    # A group's wildcard (``interfaces <ge-*> mtu 9000``) is given to
+    # the names the top level states that it matches, never read as a
+    # name: ``<*>`` was an interface of that name on every target
+    # (:mod:`.group_wildcards`).
+    wildcards = GroupWildcards(top_level_lines, group_lines, applied_groups)
     for gname in ticked(reversed(applied_groups)):
         # ``apply-groups-except <gname>`` at a path keeps that level,
         # and every level under it, from inheriting the group.
         kept_from = _Paths(excepted.get(gname, ()))
-        for tokens in ticked(group_lines.get(gname, [])):
+        statements = group_lines.get(gname, [])
+        if wildcards:
+            statements, not_given = wildcards.given(gname, statements)
+            for label, index in ticked(not_given):
+                shown = at(group_numbers[gname][index])
+                if shown < unread_at.get(label, shown + 1):
+                    unread_at[label] = shown
+        for tokens in ticked(statements):
             if kept_from and kept_from.over(tokens) is not None:
+                continue
+            if inactive and inactive.over(tokens) is not None:
+                # Given by a wildcard to a path the top level
+                # deactivates: not in force there.
                 continue
             _dispatch_set(
                 tokens, intent, iface_state, range_state,

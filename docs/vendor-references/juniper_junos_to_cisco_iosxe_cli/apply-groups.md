@@ -7,6 +7,7 @@ shape so cross-vendor migration's behaviour is understood.
 Sources:
 - Juniper: https://www.juniper.net/documentation/us/en/software/junos/cli-reference/topics/ref/statement/groups-edit.html (retrieved 2026-04-30)
 - Juniper: https://www.juniper.net/documentation/us/en/software/junos/cli/topics/topic-map/junos-config-groups-overview.html (retrieved 2026-04-30)
+- Juniper, "Using Wildcards with Configuration Groups" (Junos 13.1): https://networkingdocs.hpe.com/documentation/en_US/junos13.1/topics/concept/junos-cli-wildcard-characters-configuration-groups-usage.html (retrieved 2026-12-06; the juniper.net address now redirects there)
 
 Citation ids: `junos-groups-statement`, `junos-config-groups-overview`.
 
@@ -24,7 +25,10 @@ The `groups GLOBAL` block defines a templated set of
 configuration; the `apply-groups GLOBAL` directive at the top
 level imports the group's content into the active configuration.
 Wildcard interface match (`<ge-*>`) is a key feature — one group
-can apply MTU 9000 to every Gigabit Ethernet interface.
+can apply MTU 9000 to every Gigabit Ethernet interface.  Juniper: a
+wildcard expression matches "existing statements in the
+configuration", and "the first item encountered in the configuration
+that matches is used".
 
 ## Cisco IOS-XE form
 
@@ -49,7 +53,10 @@ NSO) rather than through device-side inheritance.
   parser (GAP 9b) and are always empty for Cisco source.
 - **Two-pass parse.** Junos's parser does a two-pass parse:
   first pass flattens apply-groups inheritance into the canonical
-  tree (so MTU 9000 appears on every matching interface); second
+  tree (so MTU 9000 appears on every matching interface the config
+  states at the top level; a pattern that would match a name only a
+  group states is a row, since whether the device matches one is not
+  established -- `netcanon/migration/codecs/juniper_junos/group_wildcards.py`); second
   pass preserves the original group-scoped lines so
   same-vendor render emits the original `set groups`/`apply-
   groups` structure.

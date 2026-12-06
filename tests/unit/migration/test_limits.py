@@ -668,6 +668,23 @@ class TestEveryExpanderCountsFirst:
             tree = get_codec("juniper_junos").parse(junos_range(20, 20))
         assert sum(len(port.ipv4_addresses) for port in tree.interfaces) == 400
 
+    def test_a_group_wildcard_is_counted_first(self) -> None:
+        """A Junos group's pattern is given to every name it matches: one
+        line of the group and a config of many interfaces multiply, and
+        what it gives is counted before it is made."""
+        def text(ports: int) -> str:
+            return "set system host-name r1\nset groups G interfaces <*> mtu 9014\n" \
+                "set apply-groups G\n" + "".join(
+                    f"set interfaces ge-0/{n // 100}/{n % 100} description p\n"
+                    for n in range(ports)
+                )
+        exc = _refused("juniper_junos", text(600), TINY)
+        assert (exc.kind, exc.asked) == ("copies", 600)
+        assert "(at: set groups G interfaces <*>)" in str(exc)
+        with L.limits_scope(TINY):
+            tree = get_codec("juniper_junos").parse(text(400))
+        assert [port.mtu for port in tree.interfaces] == [9000] * 400
+
     def test_an_os10_interface_range_is_counted_first(self) -> None:
         """An OS10 ``interface range`` of Ethernet ports is written out
         as a stanza for each port: one header line of 43 bytes names a
@@ -2142,6 +2159,8 @@ RUNS_OF_ENTRIES: dict[tuple[str, str, str], str] = {
     ("aruba_aoscx/parse.py", "_on_line", "vlan_id_run(1, 4094)"): "charged",
     ("aruba_aoss/parse.py", "_expand_port_range", "range(num_lo, num_hi + 1)"): "charged",
     ("dell_os10/parse.py", "_range_ports", "range(first, last + 1)"): "charged",
+    ("juniper_junos/group_wildcards.py", "__init__", "range(len(statements))"):
+        "walks a list that exists",
     ("juniper_junos/parse.py", "_resolve_vlan_member_to_vids", "vlan_id_run(lo, hi)"): "charged",
     ("juniper_junos/parse.py", "read_intent", "vlan_id_run(1, 4094)"): "charged",
     ("juniper_junos/render.py", "<module>", "range(1, 4095)"): "a set of every VLAN id, made once",

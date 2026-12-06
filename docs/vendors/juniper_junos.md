@@ -1004,11 +1004,23 @@ EVPN-Type-5 and MPLS L3VPN snapshots).
   the value, as `display set` prints it.  (Left out as a comment,
   it made a user with no credential at all.)
 
+  **A group's wildcard** (`set groups G interfaces <ge-*> mtu
+  9014`) is given to the names the config states at the top level
+  that it matches, under the same path -- an interface, or a unit
+  under one (`interfaces <*> unit <*>`).  Where two items of a level
+  give one name a value, the item the group names first wins; a
+  value the top level states wins over both.  A pattern that matches
+  nothing gives nothing.  A row, giving nothing: a pattern that would
+  match a name only a group states (whether the device matches one is
+  not established), and a pattern not read -- a class that is not
+  closed, more than 64 characters, eight words or more into its
+  statement, in a statement of more than 64 words, or met after 64
+  other patterns.  A name is matched whole and in its case.
+
   **Not read:** the wildcards of an interface-range `member`
-  (`ge-0/0/*`) and of a group (`<*>`) are not expanded — each
-  becomes an interface of that name, and what the range or the
-  group holds is not given to the ports it means; a `member-range`
-  is not read at all, so nothing is made of it;
+  (`ge-0/0/*`) are not expanded — each becomes an interface of that
+  name, and what the range holds is not given to the ports it means;
+  a `member-range` is not read at all, so nothing is made of it;
   `apply-groups "${node}"` (an SRX cluster) is not resolved, so
   what is under `node0` / `node1` is not read: each is a row, `set
   groups node0` and `set groups node1`, and neither is called a
