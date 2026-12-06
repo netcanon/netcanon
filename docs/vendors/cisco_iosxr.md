@@ -112,9 +112,10 @@ translatable with caveats:
   it comes out with the RD's number, and one whose RDs are all
   IP-based (`10.254.1.1:65102`, as on the batfish PEs) comes out as
   `router bgp 65000` — a placeholder, from IOS XR onto IOS XR as
-  well, with no comment line to say so.  Replace it with the router's
-  own AS before the config is loaded.  The RD values themselves
-  round-trip.  An XR
+  well, under a `! review:` line that says so, and the job is
+  `partial` (⚠️ up to 0.8.1 nothing said so, and the job was
+  `completed`).  Replace it with the router's own AS before the
+  config is loaded.  The RD values themselves round-trip.  An XR
   source with no `router bgp` stanza keeps `route_distinguisher=""`.
   `l3_vni` (EVPN Type-5) is not modelled — IOS-XR EVPN is a Tier-3
   `l2vpn` / `evpn` surface.

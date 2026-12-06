@@ -159,6 +159,16 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A BGP AS the IOS XR renderer makes up is said.**  IOS XR keeps a
+  VRF's route distinguisher under `router bgp <asn> / vrf <name>`, so
+  the renderer writes a `router bgp` block to carry it, and the tree
+  holds no BGP AS number: the block's AS is the first RD
+  administrator that is an AS number.  Where every RD is IP-based
+  (the committed vpnv4 PEs) it was `router bgp 65000`, a number the
+  source never stated, in a job that said `completed`, from IOS XR
+  onto IOS XR as well.  A `! review:` line ahead of the block now
+  says the AS is a placeholder to replace with the router's own, and
+  the job is `partial`.
 - **A Junos tunnel's two ends are read and written.**  The Junos
   parser read no `tunnel` statement of a unit and said nothing: a
   `gr-` or `ip-` tunnel came out with no ends on every target, Junos

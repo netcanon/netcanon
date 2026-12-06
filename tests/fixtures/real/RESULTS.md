@@ -217,9 +217,11 @@ subinterface → synthesised VLAN.
   rd`; harvested + round-tripped onto `CanonicalRoutingInstance.
   route_distinguisher`.  (The re-rendered `router bgp` RD-carrier's
   ASN falls back to the placeholder `65000` for IP-based RDs since no
-  ASN administrator is present — to be replaced by hand, as the vendor
-  page says; the RD value itself round-trips, and `dropped_tier3_sections` is excluded from the
-  round-trip comparison.)
+  ASN administrator is present — under a `! review:` line that says
+  so, which makes the job `partial`, and to be replaced by hand, as
+  the vendor page says; the RD value itself round-trips, and
+  `dropped_tier3_sections` is excluded from the round-trip
+  comparison.)
 - **No silent SP-routing drop** — every fixture surfaces its routing
   / policy stanzas on the migrate banner.
 

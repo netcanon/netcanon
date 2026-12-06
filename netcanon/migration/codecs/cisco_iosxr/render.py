@@ -269,18 +269,18 @@ def _derive_bgp_asn(instances: list[CanonicalRoutingInstance]) -> str:
 
     Uses the first route-distinguisher whose administrator field is a
     plain integer (the ``<asn>:<nn>`` convention, where the administrator
-    equals the BGP ASN in virtually every real deployment).  Falls back
-    to :data:`_FALLBACK_BGP_ASN` when every RD is IP-based
-    (``<ip>:<nn>``).  Deriving rather than storing keeps the BGP ASN out
-    of the canonical schema while letting a same-vendor round-trip
-    reproduce the ``router bgp <asn>`` header.
+    equals the BGP ASN in virtually every real deployment).  Returns
+    ``""`` when every RD is IP-based (``<ip>:<nn>``): the caller writes
+    :data:`_FALLBACK_BGP_ASN` and says so.  Deriving rather than storing
+    keeps the BGP ASN out of the canonical schema while letting a
+    same-vendor round-trip reproduce the ``router bgp <asn>`` header.
     """
     for ri in instances:
         if ri.route_distinguisher:
             admin = ri.route_distinguisher.split(":")[0]
             if admin.isdigit():
                 return admin
-    return _FALLBACK_BGP_ASN
+    return ""
 
 
 def _render_bgp_rd(instances: list[CanonicalRoutingInstance]) -> list[str]:
@@ -292,12 +292,27 @@ def _render_bgp_rd(instances: list[CanonicalRoutingInstance]) -> list[str]:
     no routing-instance carries an RD (an XR source with no ``router
     bgp`` keeps ``route_distinguisher=''``; declared lossy in the matrix).
     Instances are emitted in tree order to keep the round-trip stable.
+
+    Where no RD names an AS number the block's AS is
+    :data:`_FALLBACK_BGP_ASN`, a number the source never stated, and a
+    review line ahead of the block says it is a placeholder.  Up to
+    0.8.1 nothing said so, and the job was ``completed``, from IOS XR
+    onto IOS XR as well.
     """
     with_rd = [ri for ri in instances if ri.route_distinguisher]
     if not with_rd:
         return []
     asn = _derive_bgp_asn(with_rd)
-    block = [f"router bgp {asn}"]
+    block = []
+    if not asn:
+        asn = _FALLBACK_BGP_ASN
+        block.append("! review: " + review(
+            f"no route distinguisher names an AS number, and the tree holds "
+            f"none: the AS of router bgp {asn} is a placeholder, to be "
+            f"replaced with the router's own",
+            "router bgp",
+        ))
+    block.append(f"router bgp {asn}")
     for ri in with_rd:
         block.append(f" vrf {ri.name}")
         block.append(f"  rd {ri.route_distinguisher}")
