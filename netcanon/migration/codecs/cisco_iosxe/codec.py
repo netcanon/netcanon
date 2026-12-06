@@ -436,12 +436,25 @@ class CiscoIOSXECodec(CodecBase):
             "/snmp/trap-host/community",
             # VRRP (openconfig-if-ip ``address/vrrp/vrrp-group``): a group
             # is written under the address that serves it and read back.
-            "/interfaces/interface/vrrp-groups/group",
+            # The group itself is lossy (below): a group of another
+            # protocol, or out of OpenConfig's ranges, is not written.
             "/interfaces/interface/vrrp-groups/group/preempt",
             "/interfaces/interface/vrrp-groups/group/virtual-ips",
             "/interfaces/interface/vrrp-groups/group/virtual-ipv6s",
         ],
         lossy=[
+            LossyPath(
+                path="/interfaces/interface/vrrp-groups/group",
+                reason=(
+                    "OpenConfig models VRRP only, in its own ranges: an HSRP "
+                    "or CARP group, or a VRRP group OpenConfig cannot be told "
+                    "(an id outside 1-255, no virtual address, a family the "
+                    "interface has no address of), is not written, under a "
+                    "review comment, and the redundancy has to be made again "
+                    "on the target."
+                ),
+                severity="warn",
+            ),
             LossyPath(
                 path="/interfaces/interface/vrrp-groups/group/mode",
                 reason=(

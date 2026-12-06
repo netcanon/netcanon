@@ -362,10 +362,12 @@ class TestShipBeforeWireUnsupportedDeclarations:
             # GAP 7 — routed sub-interface `encapsulation dot1Q N`.
             "/interfaces/interface/dot1q-vlan",
         },
-        # NETCONF stub — every path still ``unsupported`` (the
-        # codec's matrix declares every canonical surface unsupported
-        # per its Phase-0.5 stub policy).
-        "cisco_iosxe": set(),
+        # NETCONF: VRRP groups (openconfig-if-ip ``vrrp-group``) are
+        # read and written, ``lossy`` since an HSRP or CARP group is
+        # not; anycast has no OpenConfig leaf and stays ``unsupported``.
+        "cisco_iosxe": {
+            "/interfaces/interface/vrrp-groups/group",
+        },
         # Wave B + C — see commit feat(junos): wire VRRP groups +
         # anycast-gateway.  Per-VRF static route flipped to ``lossy``
         # (parses but routing-instances dispatcher doesn't yet

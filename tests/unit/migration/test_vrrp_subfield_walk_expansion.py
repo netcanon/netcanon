@@ -28,8 +28,8 @@ _SUBPATHS = [
     )
 ]
 
-# The four codecs that render no FHRP at all -> every sub-path is unsupported.
-_NO_FHRP = ("aruba_aoscx", "cisco_iosxe", "cisco_iosxr", "vyos")
+# The three codecs that render no FHRP at all -> every sub-path is unsupported.
+_NO_FHRP = ("aruba_aoscx", "cisco_iosxr", "vyos")
 
 # Verified disposition matrix (PR-2b).  A codec ABSENT from a leaf's dict
 # relies on the classify() supported default BECAUSE it renders the field
@@ -43,20 +43,25 @@ _EXPECTED: dict[str, dict[str, str]] = {
     # rows.  It IS listed wherever the v1 VRRP model carries no OS10 form.
     _BASE + "mode": dict.fromkeys(_NO_FHRP, "unsupported") | dict.fromkeys(
         (
-            "arista_eos", "aruba_aoss", "cisco_iosxe_cli", "cisco_nxos",
-            "dell_os10",
+            "arista_eos", "aruba_aoss", "cisco_iosxe", "cisco_iosxe_cli",
+            "cisco_nxos", "dell_os10",
             "fortigate_cli", "juniper_junos", "mikrotik_routeros", "opnsense",
         ),
         "lossy",
     ),
-    _BASE + "priority": dict.fromkeys(_NO_FHRP, "unsupported"),
+    # IOS-XE NETCONF: OpenConfig's priority is 1-254, its interval
+    # centiseconds up to 40.95 seconds; it has no leaf for a key or a
+    # description.
+    _BASE + "priority": dict.fromkeys(_NO_FHRP, "unsupported") | {"cisco_iosxe": "lossy"},
     _BASE + "preempt": dict.fromkeys(_NO_FHRP, "unsupported") | {"opnsense": "lossy"},
     _BASE + "advertisement-interval": dict.fromkeys(_NO_FHRP, "unsupported") | {
-        "aruba_aoss": "lossy", "cisco_nxos": "lossy", "dell_os10": "lossy",
+        "aruba_aoss": "lossy", "cisco_iosxe": "lossy", "cisco_nxos": "lossy",
+        "dell_os10": "lossy",
     },
     # OPNsense writes a CARP group with no `<password>`.
     _BASE + "authentication": dict.fromkeys(_NO_FHRP, "unsupported") | {
-        "aruba_aoss": "lossy", "dell_os10": "lossy", "opnsense": "lossy",
+        "aruba_aoss": "lossy", "cisco_iosxe": "unsupported", "dell_os10": "lossy",
+        "opnsense": "lossy",
     },
     # FortiOS and Junos write an IPv6 virtual IP where the device does not
     # take one (`test_a_supported_path_is_written.py`); OPNsense writes one
@@ -66,7 +71,7 @@ _EXPECTED: dict[str, dict[str, str]] = {
         "fortigate_cli": "lossy", "juniper_junos": "lossy", "opnsense": "lossy",
     },
     _BASE + "description": dict.fromkeys(_NO_FHRP, "unsupported") | {
-        "aruba_aoss": "lossy", "cisco_nxos": "lossy", "dell_os10": "lossy",
+        "aruba_aoss": "lossy", "cisco_iosxe": "unsupported", "cisco_nxos": "lossy", "dell_os10": "lossy",
         "fortigate_cli": "lossy", "mikrotik_routeros": "lossy",
     },
 }
