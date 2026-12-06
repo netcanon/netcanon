@@ -198,6 +198,16 @@ capture that was cut off.  If
 the text begins with anything else that is not configuration, take
 it off, or use `show configuration | display set`.
 
+**"line N opens a quoted value that does not close on that line"
+(a Junos or VyOS set form).**  The set form is read a statement a
+line, and that line's quote never closes, so the parser cannot
+tell which lines after it are the value's text and which are
+statements.  The text was usually cut or rewrapped on its way:
+paste it again as the device prints it (`show configuration |
+display set` on Junos, `show configuration commands` on VyOS),
+each statement on a line of its own, or paste the hierarchical
+form.
+
 ### B. The unsupported-paths panel
 
 > "Field /routing-instances/instance is declared `unsupported` for

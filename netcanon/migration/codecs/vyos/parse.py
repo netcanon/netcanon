@@ -359,6 +359,44 @@ def _set_lines_in_no_node(raw: str) -> tuple[int, int]:
     return count, first
 
 
+OPEN_QUOTE_MESSAGE = (
+    "vyos: line {line} opens a quoted value that does not close on "
+    "that line.  This parser reads the set form a statement a line, "
+    "so it cannot tell where the value ends, and it does not read the "
+    "text.  Paste the output of `show configuration commands`, each "
+    "statement on a line of its own, or the contents of "
+    "/config/config.boot."
+)
+
+
+def _first_open_quote(raw: str) -> int:
+    """The number of the first ``set`` line of a set-form text that
+    opens a quoted value and does not close it, or 0 where none does.
+
+    The set form is read a statement a line
+    (:func:`_setform_to_brace`).  Read on, the lines after such a
+    line were statements of their own, and text of the value shaped
+    like a statement was configuration: an account, say.  A value
+    opened by a word that begins with ``'`` or ``"`` is closed by a
+    word that ends with that quote, as :func:`_unquote` reads one,
+    so that ``'Bob's link'`` is one value.
+    """
+    for number, line in ticked(enumerate(raw.splitlines(), start=1)):
+        s = line.strip()
+        if not s.startswith("set ") or ("'" not in s and '"' not in s):
+            continue
+        quote = ""
+        for word in s[4:].split():
+            if quote:
+                if word.endswith(quote):
+                    quote = ""
+            elif word[0] in "'\"" and not (len(word) > 1 and word.endswith(word[0])):
+                quote = word[0]
+        if quote:
+            return number
+    return 0
+
+
 def _unquote(value: str) -> str:
     """Strip a single surrounding pair of matching ``'`` or ``"`` quotes.
 
@@ -811,7 +849,15 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
 
     # A set form's lines in no node are counted from the lines as they
     # were written, before it is converted (:func:`_set_lines_in_no_node`).
-    in_set_lines = _set_lines_in_no_node(raw) if _looks_like_setform(raw) else None
+    in_set_lines = None
+    if _looks_like_setform(raw):
+        opened = _first_open_quote(raw)
+        if opened:
+            raise ParseError(
+                OPEN_QUOTE_MESSAGE.format(line=opened),
+                path=f"line {opened}", snippet="",
+            )
+        in_set_lines = _set_lines_in_no_node(raw)
 
     # Accept set-form (`show configuration commands`) by converting it to
     # the equivalent curly-brace text up front; idempotent on brace input.

@@ -1817,7 +1817,11 @@ tests use these exclusively — never CSS classes or element structure.  See
   the rule on a body that runs to its own end, above: a FortiOS quoted
   value is read whole, up to the line whose quote no backslash escapes,
   and the Tier-3 rows and the release are read from the text with its
-  lines emptied (`without_quoted_values`).  **The blind spot that hid
+  lines emptied (`without_quoted_values`); and a Junos or VyOS
+  set-form line whose quote does not close on it is refused in words,
+  the set form being read a statement a line
+  (`tests/unit/migration/test_a_quote_closes_on_its_line.py`).
+  **The blind spot that hid
   it:** every check read a capture, no committed capture's tree holds a
   value of several lines, and a codec's round trip to itself writes
   the break and reads the same value back.  `raw_sections`, the one

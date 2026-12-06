@@ -1216,6 +1216,18 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   sentence naming the line and the command.  (Up to 0.8.1 each was
   counted in the row of lines in no hierarchy level, and the lines
   were translated as if it were not there.)
+- **A set-form line whose `"` does not close on it is refused.**
+  The set form is read a statement a line, so the lines after such
+  a line would be read as statements of their own, and text of the
+  value shaped like one as configuration.  Where the value ends
+  cannot be told, so the text is refused in words, naming the line
+  and quoting nothing of it; paste `show configuration | display
+  set`, each statement on a line of its own.  A `'` that does not
+  close is read as a character of its word, and a `"` after one is
+  still found: whether Junos takes `'` for a quote is not
+  established, so a `"` between two `'` is refused as well.  (Up to
+  0.8.1 such a line was read as far as it went, and the lines after
+  it as statements.)
 - **Groups applied nowhere, and `apply-groups` below the top.**  A
   group no `apply-groups` names is in force nowhere: nothing of it is
   translated, and it is one row, `unapplied: groups <name>`, which

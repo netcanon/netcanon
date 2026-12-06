@@ -538,7 +538,13 @@ real set-form) capture are welcomed via
   (curly-brace) is the native form; `show configuration commands`
   (set-form) is converted up front, and a set form, as VyOS prints it
   or with every value bare, is read as the same tree as its braces.
-  A quoted name is the name without its quotes in either form.
+  A quoted name is the name without its quotes in either form.  A
+  set-form line that opens a quoted value and does not close it is
+  refused in words, naming the line and quoting nothing of it: the
+  set form is read a statement a line, so the lines after it would
+  be read as statements of their own (up to 0.8.1 they were).  A
+  word that ends with the quote a value opened with closes it, so
+  `'Bob's link'` is one value.
   Distinct from the `juniper_junos` codec, which owns the Junos
   set-form.  ⚠️ Up to 0.7.7 a set form's `system name-server` and
   `system domain-name` were lost, and a tag value the line ends at --

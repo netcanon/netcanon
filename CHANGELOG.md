@@ -172,6 +172,22 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A Junos or VyOS set-form line whose quoted value does not close
+  on it is refused in words.**  Both parsers read the set form a
+  statement a line.  Up to 0.8.1 a line that opened a quote and did
+  not close it was read as far as it went, and the lines after it
+  were read as statements of their own: text of the value shaped
+  like a statement (an account with super-user rights, say) was
+  configuration on every target, in a job that said nothing of it.
+  Where the value ends cannot be told from the text, so the text is
+  refused, the sentence naming the line and quoting nothing of it.  A
+  value quoted and closed on its line is read as before (on VyOS a
+  word that ends with the quote a value opened with closes it, so
+  `'Bob's link'` is one value), and so is a Junos `'` that does not
+  close: whether Junos takes it for a quote is not established, so a
+  `"` after one is still found, and one between two `'` is refused.
+  The hierarchical forms are not refused.
+
 - **An AOS-S VRRP group says what it states and the tree does not
   hold, and a disabled one is left out.**  The AOS-S parser reads a
   `vrrp vrid` group's virtual address, priority, `owner` / `backup`,
@@ -11198,7 +11214,9 @@ timestamp if your timezone matters for an audit.
   value of several lines so is not established.  (RouterOS prints a
   line break in a quoted value as `\n`, which its parser reads as a
   line break: see "A RouterOS string is read by MikroTik's table of
-  escapes", Fixed, above.)
+  escapes", Fixed, above.)  (Mended after 0.8.1 for a `"` on Junos
+  and for either quote on VyOS: such a line is refused in words; see
+  `[Unreleased]`, Fixed.  A Junos `'` is still read as a character.)
 - **A value of several lines loses its layout on every target**, the
   ones that could hold it included (OPNsense and IOS-XE over NETCONF,
   in an element's text, and FortiOS between its quotes): it is written

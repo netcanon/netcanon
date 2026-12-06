@@ -517,6 +517,13 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     deletes = _Deletes()
     for number, raw_line in enumerate(ticked(lines)):
         line = raw_line.strip()
+        if line_numbers is None and _opens_a_quote(line):
+            # Set form only: the lines of a hierarchical text are
+            # the converter's (:func:`_blockform_convert`).
+            raise ParseError(
+                OPEN_QUOTE_MESSAGE.format(line=at(number)),
+                path=f"line {at(number)}", snippet="",
+            )
         if line.startswith("deactivate "):
             inactive_paths[tuple(_tokenise_set(line[11:]))] = number
         elif line.startswith("activate "):
@@ -1944,6 +1951,39 @@ def _tokenise_set(payload: str) -> list[str]:
         return payload.split()
 
 
+#: The commands of the set form whose words are read: ``set``, and
+#: the three :func:`read_intent` reads before it.
+_READ_AS_WORDS = ("set ", "deactivate ", "activate ", "delete ")
+
+
+#: A ``"..."`` that closes, or a backslash and the character it
+#: escapes: what is left of a line without them holds a ``"`` only
+#: where one is not closed.
+_CLOSED_QUOTE_OR_ESCAPE_RE = re.compile(r'"(?:[^"\\]|\\.)*"|\\.', re.DOTALL)
+
+
+def _opens_a_quote(line: str) -> bool:
+    """Whether *line*, a line of a set-form text with its white space
+    stripped, is a statement whose ``"`` does not close on it.
+
+    The set form is read a statement a line.  Read on, the lines
+    after such a line were statements of their own, and text of the
+    value shaped like a statement was configuration: an account with
+    no password, say.  Where the value ends cannot be told from the
+    text, so :func:`read_intent` refuses it.
+
+    A ``'`` is a character here.  Whether the device takes it for a
+    quote is not established, and no committed input has one; read
+    as a quote (as :func:`_split_words` reads one), a ``'`` before
+    the ``"`` hid it, and the lines after were read as statements
+    again.  Where the two readings differ (a ``"`` between two
+    ``'``), the text is refused rather than read.
+    """
+    if '"' not in line or not line.startswith(_READ_AS_WORDS):
+        return False
+    return '"' in _CLOSED_QUOTE_OR_ESCAPE_RE.sub("", line)
+
+
 #: Junos release string.  Present in BOTH forms as a top-level statement:
 #: set-form ``set version 25.4R1.12`` (``display set``) and block-form
 #: ``version 25.4R1.12;`` — the optional ``set`` prefix + optional trailing
@@ -2201,6 +2241,15 @@ CHANGES_MESSAGE = (
     "is committed, and it does not read the text.  Paste the "
     "configuration as the device prints it once the command is "
     "committed (`show configuration | display set`)."
+)
+
+OPEN_QUOTE_MESSAGE = (
+    "juniper_junos: line {line} opens a quoted value that does not "
+    "close on that line.  This parser reads the set form a statement "
+    "a line, so it cannot tell where the value ends, and it does not "
+    "read the text.  Paste the configuration as the device prints it "
+    "(`show configuration | display set`), each statement on a line "
+    "of its own."
 )
 
 WILDCARD_MESSAGE = (
