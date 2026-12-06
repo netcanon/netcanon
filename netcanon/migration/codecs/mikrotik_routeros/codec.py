@@ -98,14 +98,10 @@ __all__ = ["MikroTikRouterOSCodec"]
 #: test_a_supported_path_is_written.py`` holds the matrix to the render.
 _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
-        "A tunnel is written with a placeholder `remote-address=0.0.0.0` "
-        "and no `local-address`: its source and its destination are not "
-        "written.",
-        (
-            "/interfaces/interface/tunnel-source-address",
-            "/interfaces/interface/tunnel-source-interface",
-            "/interfaces/interface/tunnel-destination",
-        ),
+        "RouterOS states a tunnel's local end as an address "
+        "(`local-address=`): a source that is an interface is not "
+        "written, and a `# review:` line says so.",
+        ("/interfaces/interface/tunnel-source-interface",),
     ),
     (
         "No IPv4 virtual gateway is written "
@@ -269,6 +265,10 @@ class MikroTikRouterOSCodec(CodecBase):
             "/interfaces/interface/ipv6/address/ip",         # GAP-EVPN-3
             "/interfaces/interface/ipv6/address/prefix-length",  # GAP-EVPN-3
             "/interfaces/interface/tunnel-type",             # /interface gre vs eoip vs ipip discriminator
+            # A tunnel's ends: `local-address=` / `remote-address=`, an
+            # IPv4 address each (any other is a `# review:` line).
+            "/interfaces/interface/tunnel-source-address",
+            "/interfaces/interface/tunnel-destination",
             # A routed sub-interface is a VLAN interface on its port
             # (`/interface vlan add interface=ether2 name=ether2.10
             # vlan-id=10`), which the parser reads back as a

@@ -290,6 +290,69 @@ def _render_ntp_client(tree: Any) -> list[str]:
     return lines
 
 
+#: The ``remote-address`` of a tunnel written with no destination: the
+#: line takes one, and the unspecified address is an obvious sentinel.
+_PLACEHOLDER_END = "remote-address=0.0.0.0"
+
+
+def _an_ipv4_end(value: str) -> bool:
+    """Whether *value* is an IPv4 address, the end a tunnel's line
+    is written with."""
+    try:
+        ipaddress.IPv4Address(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _tunnel_ends(iface: Any) -> tuple[list[str], list[str]]:
+    """The ends of a tunnel's ``add`` line, and a review line for each
+    end the line is written without.
+
+    MikroTik's GRE, EoIP and IPIP pages type ``local-address`` and
+    ``remote-address`` as an IP address, and every example there is an
+    IPv4 one: this codec writes an IPv4 end.  A source that is an
+    interface (the line takes an address), and an IPv6 end or a host
+    name, are a review line each, and the tunnel is written without
+    that end.  A tunnel written with no destination has the placeholder
+    :data:`_PLACEHOLDER_END`.  Up to 0.8.1 no end was written.
+
+    Args:
+        iface: A tunnel interface of the tree.
+
+    Returns:
+        The ``key=value`` parts of the line, and the review lines to
+        write before it.
+    """
+    parts: list[str] = []
+    notes: list[str] = []
+    where = f"interface {iface.name}"
+    source = iface.tunnel_source_interface or iface.tunnel_source_address
+    if source:
+        if not iface.tunnel_source_interface and _an_ipv4_end(source):
+            parts.append(f"local-address={source}")
+        else:
+            notes.append("# review: " + review(
+                f"the tunnel's source is {source}, and this codec writes "
+                f"an IPv4 local address only: the tunnel is written "
+                f"without it",
+                where,
+            ))
+    destination = iface.tunnel_destination
+    if destination and _an_ipv4_end(destination):
+        parts.append(f"remote-address={destination}")
+    else:
+        if destination:
+            notes.append("# review: " + review(
+                f"the tunnel's destination is {destination}, and this "
+                f"codec writes an IPv4 remote address only: the tunnel is "
+                f"written with the placeholder 0.0.0.0",
+                where,
+            ))
+        parts.append(_PLACEHOLDER_END)
+    return parts, notes
+
+
 def render_intent(tree: Any) -> str:  # noqa: C901
     """Render a :class:`CanonicalIntent` to RouterOS ``/export`` text.
 
@@ -664,12 +727,15 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         for kind in seen_kinds:
             lines.append(f"/interface {kind}")
             for iface in ifaces_by_kind[kind]:
+                ends, notes = _tunnel_ends(iface)
+                lines.extend(notes)
                 parts = ["add"]
-                # Carry source description; otherwise emit a default
-                # review note so operators see the placeholder warning.
+                # Carry source description; otherwise, where no
+                # destination is written, a review note so operators
+                # see the placeholder.
                 if iface.description:
                     parts.append(f'comment="{_escape(iface.description)}"')
-                else:
+                elif _PLACEHOLDER_END in ends:
                     parts.append(
                         'comment="review: tunnel endpoint placeholder -- set local-address/remote-address"'
                     )
@@ -680,11 +746,10 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 mtu = one_mtu_written(iface)
                 if mtu is not None:
                     parts.append(f"mtu={mtu}")
-                # Placeholder endpoint -- canonical model in v1 carries
-                # no tunnel local/remote address pair.  Without
-                # ``remote-address`` RouterOS rejects the add line; we
-                # pick 0.0.0.0 as an obvious sentinel.
-                parts.append("remote-address=0.0.0.0")
+                # The tunnel's ends (:func:`_tunnel_ends`): the
+                # placeholder ``remote-address=0.0.0.0`` where no
+                # destination is written.
+                parts.extend(ends)
                 # A tunnel that is shut is written so, as every other
                 # section here writes one: the parser reads
                 # ``disabled=`` on these lines, and an ``add`` without

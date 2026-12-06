@@ -147,7 +147,8 @@ _SAID_ELSEWHERE = (
     # A name two source names share.
     "collides — kept first occurrence",
     "duplicate dropped -- review source names for unique mapping",
-    # A RouterOS tunnel's ends, which no parser reads.
+    # A RouterOS tunnel written with no destination: one the tree
+    # states that the line cannot hold is a review line of its own.
     "tunnel endpoint placeholder",
 )
 
@@ -691,6 +692,7 @@ def _a_tunnel_to_a_host_name() -> CanonicalIntent:
         interfaces=[
             CanonicalInterface(
                 name="Tunnel1", tunnel_type="gre",
+                interface_type="ianaift:tunnel",
                 tunnel_source_address="192.0.2.150",
                 tunnel_destination="vpn.example.test",
                 ipv4_addresses=[_address("192.0.2.153", 30)],
@@ -708,6 +710,7 @@ def _a_tunnel_from_an_ipv6_address() -> CanonicalIntent:
         interfaces=[
             CanonicalInterface(
                 name="Tunnel2", tunnel_type="gre",
+                interface_type="ianaift:tunnel",
                 tunnel_source_address="2001:db8::150",
                 tunnel_destination="198.51.100.150",
                 ipv4_addresses=[_address("192.0.2.157", 30)],
@@ -725,6 +728,7 @@ def _a_tunnel_to_an_ipv6_address() -> CanonicalIntent:
         interfaces=[
             CanonicalInterface(
                 name="Tunnel3", tunnel_type="gre",
+                interface_type="ianaift:tunnel",
                 tunnel_source_address="192.0.2.160",
                 tunnel_destination="2001:db8::161",
                 ipv4_addresses=[_address("192.0.2.165", 30)],

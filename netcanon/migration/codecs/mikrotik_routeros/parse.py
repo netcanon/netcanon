@@ -163,6 +163,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # the cross-reference robust against hand-edited / reordered
     # exports where ``/ip address`` precedes ``/interface vrrp``.
     vrrp_scratch: dict[str, dict[str, Any]] = {}
+    # The keys of a tunnel's ``add`` line the parser does not read, by
+    # menu and tunnel: a row each menu (:func:`_tunnel_rows`).
+    tunnel_unread: dict[str, dict[str, set[str]]] = {}
     # The addresses the source holds disabled (``disabled=yes``): left
     # out, a row each (:func:`left_out_rows`).
     addresses_held_disabled: list[tuple[str, list[str]]] = []
@@ -202,11 +205,11 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         elif section == "/interface bonding":
             _parse_interface_bonding(lines, iface_by_name, intent)
         elif section == "/interface gre":
-            _parse_interface_tunnel(lines, iface_by_name, "gre")
+            _parse_interface_tunnel(lines, iface_by_name, "gre", tunnel_unread)
         elif section == "/interface eoip":
-            _parse_interface_tunnel(lines, iface_by_name, "eoip")
+            _parse_interface_tunnel(lines, iface_by_name, "eoip", tunnel_unread)
         elif section == "/interface ipip":
-            _parse_interface_tunnel(lines, iface_by_name, "ipip")
+            _parse_interface_tunnel(lines, iface_by_name, "ipip", tunnel_unread)
         elif section == "/interface vrrp":
             # Already handled in the pre-walk above.  The branch stays
             # in the dispatch so unknown ``/interface ...`` sections
@@ -270,6 +273,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         rest="disabled-address",
     ))
     intent.dropped_tier3_sections.extend(_vrrp_script_rows(vrrp_scratch))
+    intent.dropped_tier3_sections.extend(_tunnel_rows(tunnel_unread))
     _a_vlan_on_a_port_is_a_sub_interface(
         vlan_ifaces, iface_by_name, ethernet_names, intent,
     )
@@ -1304,10 +1308,11 @@ def _parse_interface_tunnel(
     lines: list[str],
     iface_by_name: dict[str, CanonicalInterface],
     tunnel_kind: str,
+    unread: dict[str, dict[str, set[str]]],
 ) -> None:
     """Parse ``/interface gre`` / ``/interface eoip`` / ``/interface ipip``
     sections into :class:`CanonicalInterface` records carrying the
-    canonical ``tunnel_type`` discriminator.
+    canonical ``tunnel_type`` discriminator and the tunnel's two ends.
 
     Expected shape (RouterOS)::
 
@@ -1316,11 +1321,21 @@ def _parse_interface_tunnel(
 
     Populates ``iface.interface_type='ianaift:tunnel'`` plus
     ``iface.tunnel_type=<tunnel_kind>`` so the cross-vendor render
-    path can pick the matching emit form.  Endpoint addresses are NOT
-    canonicalised in v1 (the schema has no local/remote pair); the
-    name + tunnel_type round-trip is what the renderer needs to emit
-    the right ``/interface <encap>`` section.
+    path can pick the matching emit form, and the ends:
+    ``local-address`` into ``tunnel_source_address`` and
+    ``remote-address`` into ``tunnel_destination`` (MikroTik's GRE,
+    EoIP and IPIP pages type both as an IP address).  The unspecified
+    address (GRE's default ``local-address=0.0.0.0``, and the
+    placeholder this codec writes for a tunnel with no destination)
+    states no end.  Up to 0.8.1 neither end was read.
+
+    Any other key of the line (EoIP's ``tunnel-id``, ``ipsec-secret``,
+    ``keepalive`` and the rest), and an end that is not an address, is
+    noted in *unread* by menu and tunnel, unless its value is empty or
+    the default those pages give it (:data:`_TUNNEL_DEFAULTS`): a row
+    names the keys and never their values (:func:`_tunnel_rows`).
     """
+    menu = f"/interface {tunnel_kind}"
     for line in ticked(lines):
         if not line.startswith("add"):
             continue
@@ -1328,6 +1343,12 @@ def _parse_interface_tunnel(
         name = kv.get("name")
         if not name:
             continue
+        not_read = {
+            key for key, value in kv.items()
+            if key not in _TUNNEL_KEYS_READ
+            and value
+            and _TUNNEL_DEFAULTS.get(key) != value
+        }
         iface = iface_by_name.setdefault(
             name,
             CanonicalInterface(
@@ -1339,6 +1360,17 @@ def _parse_interface_tunnel(
         # iface with a different / empty type.
         iface.interface_type = "ianaift:tunnel"
         iface.tunnel_type = tunnel_kind
+        for key, field in (
+            ("local-address", "tunnel_source_address"),
+            ("remote-address", "tunnel_destination"),
+        ):
+            end = _a_tunnel_end(kv.get(key, ""))
+            if end is None:
+                not_read.add(key)
+            elif end:
+                setattr(iface, field, end)
+        if not_read:
+            unread.setdefault(menu, {}).setdefault(name, set()).update(not_read)
         if "comment" in kv:
             iface.description = kv["comment"]
         if "disabled" in kv:
@@ -1522,6 +1554,60 @@ def _vrrp_held_disabled(
         for name, scratch in vrrp_scratch.items()
         if scratch["disabled"]
     ]
+
+
+#: The keys of a tunnel's ``add`` line :func:`_parse_interface_tunnel`
+#: reads.
+_TUNNEL_KEYS_READ = frozenset({
+    "name", "comment", "disabled", "mtu", "local-address", "remote-address",
+})
+#: A key of a tunnel's ``add`` line at the default MikroTik's GRE, EoIP
+#: and IPIP pages give it states nothing the tree lacks, and a verbose
+#: export prints it: it is not named in a row.
+_TUNNEL_DEFAULTS = {
+    "allow-fast-path": "yes",
+    "clamp-tcp-mss": "yes",
+    "dont-fragment": "no",
+    "keepalive": "10s,10",
+    "l2mtu": "65535",
+    "arp": "enabled",
+    "arp-timeout": "auto",
+}
+
+
+def _a_tunnel_end(value: str) -> str | None:
+    """*value* of ``local-address`` or ``remote-address`` as an end:
+    the address, ``""`` where it states none (empty, or the unspecified
+    address), and ``None`` where it is not an address."""
+    if not value:
+        return ""
+    try:
+        address = ipaddress.ip_address(value)
+    except ValueError:
+        return None
+    return "" if address.is_unspecified else str(address)
+
+
+def _few(items: list[str], shown: int = 6) -> str:
+    """*items* joined, the first *shown* of them and how many more."""
+    head = ", ".join(items[:shown])
+    rest = len(items) - shown
+    return f"{head} and {rest} more" if rest > 0 else head
+
+
+def _tunnel_rows(unread: dict[str, dict[str, set[str]]]) -> list[str]:
+    """One row a tunnel menu whose ``add`` lines state what the parser
+    does not read (:func:`_parse_interface_tunnel`), by the keys and
+    never the values -- ``ipsec-secret`` is a secret: the tunnels are
+    translated without them."""
+    rows = []
+    for menu, by_name in unread.items():
+        keys = sorted({key for held in by_name.values() for key in held})
+        rows.append(
+            f"{menu}: {_few(keys)} of {len(by_name)} tunnel(s) "
+            f"({_few(list(by_name))}) not read; not translated"
+        )
+    return rows
 
 
 def _vrrp_script_rows(vrrp_scratch: dict[str, dict[str, Any]]) -> list[str]:

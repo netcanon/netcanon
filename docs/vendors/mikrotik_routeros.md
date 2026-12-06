@@ -413,13 +413,24 @@ can appear BEFORE `/interface vrrp` in the source.
   RouterOS to RouterOS included: it is a row of the banner, and the
   group has to be made again on the target.
 - **Tunnels** — `/interface gre`, `/interface eoip`,
-  `/interface ipip`.  The parser reads no tunnel end and the
-  renderer writes none (the three paths of a tunnel's ends are
-  declared unsupported: a job whose source states one, as an IOS-XE
-  config can, is `partial` and lists them), so a tunnel is written
-  with a placeholder `remote-address=0.0.0.0`
-  (with a `review:` comment when it has no description of its own);
-  set `local-address` / `remote-address` before it carries anything.
+  `/interface ipip`.  A tunnel's two ends are read and written,
+  `local-address=` and `remote-address=`, an IPv4 address each:
+  MikroTik's [GRE](https://help.mikrotik.com/docs/display/ROS/GRE),
+  [EoIP](https://help.mikrotik.com/docs/spaces/ROS/pages/24805521/EoIP)
+  and [IPIP](https://help.mikrotik.com/docs/display/ROS/IPIP) pages
+  type both as an IP address, and every example there is IPv4.  An
+  IPv6 end, a host name, or a source that is an interface (as IOS-XE
+  can state one) is a `# review:` line, and the job is `partial`; a
+  tunnel written with no destination has the placeholder
+  `remote-address=0.0.0.0` (with a `review:` comment when it has no
+  description of its own).  Any other key of a tunnel's line is not
+  read -- EoIP's `tunnel-id` (which "must match other side of the
+  tunnel", says the EoIP page), `ipsec-secret`, `keepalive` and the
+  rest: one row a menu names the keys, never their values, and the
+  tunnels, leaving out a key at the default those pages give it.
+  ⚠️ Up to 0.8.1 no end was read or written, so RouterOS to RouterOS
+  wrote a tunnel to `0.0.0.0` in a job that said `completed`, and no
+  row named the keys not read.
   A tunnel that is shut on the source is written `disabled=yes`
   (MikroTik's GRE and EoIP pages list the property; for IPIP it is
   inferred from the `X - disabled` flag that page prints).

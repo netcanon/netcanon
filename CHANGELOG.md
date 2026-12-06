@@ -351,6 +351,19 @@ timestamp if your timezone matters for an audit.
   lossy, as though a tunnel of another vendor were written onto
   AOS-CX as a plain interface; it is not written at all (the job says
   so and is `partial`), and the type is now declared unsupported.
+- **A RouterOS tunnel's two ends are read and written.**  The
+  RouterOS parser read `/interface gre`, `eoip` and `ipip` for the
+  name, type, comment, MTU and state, and read neither
+  `local-address` nor `remote-address`; the renderer wrote
+  `remote-address=0.0.0.0`.  RouterOS to RouterOS gave a tunnel to a
+  real far end as one to `0.0.0.0`, in a job that said `completed`,
+  and no row named the line's other keys (EoIP's `tunnel-id`,
+  `ipsec-secret`).  Both ends are now read, and written as an IPv4
+  address each, from RouterOS and from every source that states them;
+  an IPv6 end, a host name or a source that is an interface is a
+  `# review:` line, and the job is `partial`.  Any other key of a
+  tunnel's line is named in a row, never with its value, unless it
+  is at its default.
 - **A RouterOS address or VRRP instance held disabled is not
   translated, and is said.**  RouterOS holds an entry of
   `disabled=yes` and does not run it, and the parser did not read the

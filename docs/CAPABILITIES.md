@@ -871,6 +871,8 @@ made (`routes`, § H).
 | `/interfaces/interface/dhcp-client` | Lossy (warn) | RouterOS keeps a DHCP client in `/ip dhcp-client`, which the codec neither reads nor writes: the interface is written without one. |
 | `/interfaces/interface/config/vrf` + `/routing-instances/instance/*` | Unsupported | No VRF is written (`/routing-instances/instance` is unsupported), so no field of one is, and no interface is placed in one.  ⚠️ Up to 0.7.7 each interface's VRF and each field of a VRF were declared supported. |
 | Fields of records the codec does not write: `/vxlan-vnis/{vlan-id,mcast-group,flood-list}`, `…/{ipv4,ipv6}/address/virtual-gateway-mac`, `/evpn-type5-routes/route` | Unsupported | No VNI, virtual gateway or EVPN route is written, so no field of one is.  Each field is declared on its own (`_NOT_RENDERED`). |
+| `/interfaces/interface/{tunnel-source-address,tunnel-destination}` | Supported | `local-address=` and `remote-address=` on a tunnel's `add` line, an IPv4 address each; an IPv6 end or a host name is a `# review:` line, and the job is `partial`.  Any other key of the line is not read and is named in a row, never with its value.  ⚠️ Up to 0.8.1 neither end was read or written, and a tunnel was written to `remote-address=0.0.0.0`. |
+| `/interfaces/interface/tunnel-source-interface` | Unsupported | RouterOS states a tunnel's local end as an address: a source that is an interface is not written, and a `# review:` line says so. |
 | `/interfaces/interface/ipv4/address/virtual-gateway-address` | Unsupported | RouterOS has no anycast-gateway grammar. |
 | `/interfaces/interface/ipv6/address/virtual-gateway-address` | Unsupported | Same as IPv4 — no native anycast grammar. |
 | `/anycast-gateway-mac` | Unsupported | No chassis-wide anycast MAC concept. |
@@ -2095,9 +2097,10 @@ in rendered output find every such site.
   The line names the place and never holds the value.  RouterOS is not
   yet under this rule.
 
-* **MikroTik IPsec tunnel placeholders**.  When the canonical
-  carries an IPsec peer with an empty/placeholder address, the
-  renderer emits the line plus `comment="review: tunnel endpoint
+* **MikroTik tunnel placeholders**.  When a tunnel's tree states
+  no destination RouterOS can hold (none, an IPv6 address or a host
+  name), the renderer writes `remote-address=0.0.0.0` and, where the
+  tunnel has no description, `comment="review: tunnel endpoint
   placeholder -- set local-address/remote-address"`.
 
 * **Junos `apply-groups` round-trip**.  Group bodies are emitted

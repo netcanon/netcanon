@@ -28,8 +28,8 @@ These tests pin:
    ``test_the_system_loopback.py``).
 2. GRE / tunnel iface emits a dedicated ``/interface gre add
    name=<name> remote-address=0.0.0.0`` declaration with a review
-   comment about the placeholder endpoint (canonical model has no
-   tunnel local/remote address pair).
+   comment about the placeholder endpoint, where the tree states no
+   destination (the ends are ``test_a_tunnels_two_ends.py``'s).
 3. Loopback / tunnel ifaces are EXCLUDED from the
    ``/interface ethernet`` block.
 4. Plain ethernet / vlan ifaces with no loopback/tunnel marker
