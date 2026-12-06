@@ -91,7 +91,7 @@ Real configs from carriers, Batfish parser tests, and vendor-published examples.
 | junos/buraglio_netlab_junos184.set | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 |
 | junos/jnprautomate_mnha_vsrx_a_junos.set | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 18/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | OK 21/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 |
 | junos/ksator_labmgmt_ex4550_junos151.set | WARN 16/21 | WARN 15/21 | WARN 16/21 | WARN 18/21 | WARN 16/21 | WARN 15/21 | WARN 16/21 | WARN 16/21 | WARN 15/21 | OK 21/21 | WARN 15/21 | WARN 15/21 | WARN 15/21 |
-| junos/ksator_labmgmt_qfx10k2_junos173.set | WARN 16/21 | WARN 13/21 | WARN 15/21 | WARN 18/21 | WARN 16/21 | WARN 14/21 | WARN 16/21 | WARN 15/21 | WARN 15/21 | OK 21/21 | WARN 15/21 | WARN 15/21 | WARN 12/21 |
+| junos/ksator_labmgmt_qfx10k2_junos173.set | WARN 16/21 | WARN 12/21 | WARN 15/21 | WARN 18/21 | WARN 16/21 | WARN 14/21 | WARN 16/21 | WARN 15/21 | WARN 15/21 | OK 21/21 | WARN 15/21 | WARN 15/21 | WARN 12/21 |
 | junos/ksator_labmgmt_qfx5100_junos173.set | WARN 16/21 | WARN 15/21 | WARN 15/21 | WARN 18/21 | WARN 16/21 | WARN 15/21 | WARN 16/21 | WARN 16/21 | WARN 15/21 | OK 21/21 | WARN 15/21 | WARN 15/21 | WARN 14/21 |
 | junos/ksator_labmgmt_qfx5110_junos173.set | WARN 16/21 | WARN 15/21 | WARN 15/21 | WARN 18/21 | WARN 16/21 | WARN 15/21 | WARN 16/21 | WARN 16/21 | WARN 15/21 | OK 21/21 | WARN 15/21 | WARN 15/21 | WARN 14/21 |
 | junos/saidvandeklundert_snmpv3_junos172.set | WARN 16/21 | WARN 14/21 | WARN 14/21 | WARN 19/21 | WARN 16/21 | WARN 15/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | OK 21/21 | WARN 15/21 | WARN 16/21 | WARN 15/21 |
@@ -151,9 +151,9 @@ Combined across both matrices.  Sums every WARN cell's ``fields_drifted`` count 
 | 3 | cisco_nxos | juniper_junos | 64 |
 | 4 | juniper_junos | vyos | 63 |
 | 5 | cisco_nxos | mikrotik_routeros | 60 |
-| 6 | cisco_nxos | fortigate_cli | 58 |
-| 7 | cisco_nxos | opnsense | 58 |
-| 8 | juniper_junos | aruba_aoscx | 58 |
+| 6 | juniper_junos | aruba_aoscx | 59 |
+| 7 | cisco_nxos | fortigate_cli | 58 |
+| 8 | cisco_nxos | opnsense | 58 |
 | 9 | juniper_junos | cisco_iosxr | 57 |
 | 10 | cisco_nxos | aruba_aoscx | 56 |
 
@@ -7309,7 +7309,7 @@ One section per non-OK real-capture cell (1149 total).  Sections are ordered by 
 | apply_groups | DRIFT | ["POC_Lab"] | [] | all 1 apply_groups dropped |
 | group_content | DRIFT | {"POC_Lab": [["system", "host-name", "QFX10K2-182"], ["system", "backup-router", "172.25.90.1"], ["system", "authentication-order", "radius"], ["system", "authentication-order", "password"], ["syst... | {} | {"only_in_source": ["POC_Lab"], "only_in_target": [], "value_drift_keys": []} |
 
-### junos/ksator_labmgmt_qfx10k2_junos173.set → aruba_aoscx  (WARN 13/21)
+### junos/ksator_labmgmt_qfx10k2_junos173.set → aruba_aoscx  (WARN 12/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
@@ -7321,6 +7321,7 @@ One section per non-OK real-capture cell (1149 total).  Sections are ordered by 
 | routing_instances | DRIFT | [{"name": "APP3", "instance_type": "vrf", "route_distinguisher": "191.168.100.1:2", "rt_imports": ["65100:100"], "rt_exports": ["65100:100"], "description": "", "l3_vni": 20004}, {"name": "DCI-VRF"... | [{"name": "APP3", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "DCI-VRF", "instance_type": "vrf", "route_disti... | {"routing_instances[0] {'name': 'APP3'}": {"l3_vni": {"source": 20004, "target": null}, "route_distinguisher": {"source": "191.168.100.1:2", "target": ""}, "rt_exports": {"source": ["65100:100"], "... |
 | apply_groups | DRIFT | ["POC_Lab"] | [] | all 1 apply_groups dropped |
 | group_content | DRIFT | {"POC_Lab": [["system", "host-name", "QFX10K2-182"], ["system", "backup-router", "172.25.90.1"], ["system", "authentication-order", "radius"], ["system", "authentication-order", "password"], ["syst... | {} | {"only_in_source": ["POC_Lab"], "only_in_target": [], "value_drift_keys": []} |
+| anycast_gateway_mac | DRIFT |  | 02:00:21:00:00:01 | anycast_gateway_mac: '' → '02:00:21:00:00:01' |
 
 ### junos/ksator_labmgmt_qfx10k2_junos173.set → aruba_aoss  (WARN 15/21)
 

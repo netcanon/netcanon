@@ -281,27 +281,77 @@ def _is_ipv4(value: str) -> bool:
 
 def _address_lines(iface, anycast_mac: str) -> list[str]:
     """The ``ip address`` and ``ipv6 address`` lines of a routed
-    interface, each address with its active gateway."""
+    interface, each address with its active gateway
+    (:func:`_gateway_lines`)."""
     lines: list[str] = []
+    # The active-gateway MAC written on this interface, a family.
+    held: dict[str, str] = {}
     for addr in iface.ipv4_addresses:
         line = f"    ip address {addr.ip}/{addr.prefix_length}"
         if addr.is_secondary:
             line += " secondary"
         lines.append(line)
-        # ── Active-gateway anycast (Phase 3) ── the per-SVI VIP +
-        # the chassis-wide MAC; AOS-CX emits both under the SVI.
         if addr.virtual_gateway_address:
-            if anycast_mac:
-                lines.append(f"    active-gateway ip mac {anycast_mac}")
-            lines.append(f"    active-gateway ip {addr.virtual_gateway_address}")
+            lines.extend(_gateway_lines(iface, "ip", addr, anycast_mac, held))
     for addr in iface.ipv6_addresses:
         lines.append(f"    ipv6 address {addr.ip}/{addr.prefix_length}")
-        # The IPv6 active gateway, with the same chassis-wide MAC
-        # (``active-gateway ipv6 mac``), as the switch prints it.
         if addr.virtual_gateway_address:
-            if anycast_mac:
-                lines.append(f"    active-gateway ipv6 mac {anycast_mac}")
-            lines.append(f"    active-gateway ipv6 {addr.virtual_gateway_address}")
+            lines.extend(_gateway_lines(iface, "ipv6", addr, anycast_mac, held))
+    return lines
+
+
+def _gateway_lines(
+    iface, family: str, addr, anycast_mac: str, held: dict[str, str],
+) -> list[str]:
+    """The ``active-gateway`` lines of *addr*'s virtual gateway: its MAC
+    (``active-gateway ip mac`` / ``active-gateway ipv6 mac``), then its
+    address.
+
+    The MAC is the address's own (``virtual_gateway_mac``: a Junos unit
+    states one a family), else the switch's (``anycast_gateway_mac``),
+    as the tree's convention has it.  AOS-CX states the MAC under the
+    interface, one a family, so a second MAC on one interface and
+    family is not written: the first is, and a review line says so.  A
+    gateway with no MAC at all is written under a review line: HPE's
+    examples set the MAC beside each address, and whether the switch
+    takes an address with none is not established.  Up to 0.8.1 a
+    per-address MAC was not written, and a gateway with no switch MAC
+    was written with no MAC line and nothing said.
+
+    Args:
+        iface: The interface the address is on.
+        family: ``"ip"`` or ``"ipv6"``, the word after
+            ``active-gateway``.
+        addr: An address of *iface* with a virtual gateway.
+        anycast_mac: The switch's MAC, ``""`` where the tree has none.
+        held: The MAC written on *iface*, by family; this call adds
+            the first.
+
+    Returns:
+        The lines, indented for the interface's stanza.
+    """
+    where = f"interface {iface.name}"
+    vip = addr.virtual_gateway_address
+    mac = addr.virtual_gateway_mac or anycast_mac
+    lines: list[str] = []
+    if not mac:
+        lines.append("    ! review: " + review(
+            f"the source states no MAC for the active gateway {vip}; "
+            f"HPE's examples set one (`active-gateway {family} mac`), "
+            f"and whether the switch takes a gateway with none is not "
+            f"established: it is written with none",
+            where,
+        ))
+    elif held.setdefault(family, mac) != mac:
+        lines.append("    ! review: " + review(
+            f"the active gateway {vip} has the MAC {mac}, and AOS-CX "
+            f"holds one `active-gateway {family} mac` an interface: it "
+            f"is written with {held[family]}",
+            where,
+        ))
+    else:
+        lines.append(f"    active-gateway {family} mac {mac}")
+    lines.append(f"    active-gateway {family} {vip}")
     return lines
 
 

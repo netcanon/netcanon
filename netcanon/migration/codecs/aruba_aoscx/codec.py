@@ -361,23 +361,28 @@ class ArubaAOSCXCodec(CodecBase):
             LossyPath(
                 path="/interfaces/interface/ipv6/address/virtual-gateway-mac",
                 reason=(
-                    "Mirror of the IPv4 case: render writes the IPv6 "
-                    "active gateway with the switch-wide MAC "
-                    "(`active-gateway ipv6 mac <mac>`, canonical "
-                    "anycast_gateway_mac), so a per-address MAC drops."
+                    "Mirror of the IPv4 case: an IPv6 active gateway is "
+                    "written with its address's own MAC, else the "
+                    "switch-wide one (`active-gateway ipv6 mac <mac>`); "
+                    "AOS-CX holds one such MAC an interface, so a second "
+                    "on one interface is a `! review:` line, and the "
+                    "parser reads one MAC a device back."
                 ),
                 severity="warn",
             ),
             LossyPath(
                 path="/interfaces/interface/ipv4/address/virtual-gateway-mac",
                 reason=(
-                    "Render emits the per-address active-gateway VIP "
-                    "(`active-gateway ip <vip>`) and hoists the anycast MAC "
-                    "to the switch-wide `active-gateway ip mac <mac>` "
-                    "(canonical anycast_gateway_mac), but the per-address "
-                    "virtual_gateway_mac is not emitted, so per-address MAC "
-                    "granularity drops while the VIP + switch-wide MAC "
-                    "survive (silent-loss guard, Bucket-C stage 3)."
+                    "An active gateway is written with its address's own "
+                    "MAC (a Junos unit states one), else the switch-wide "
+                    "one (canonical anycast_gateway_mac), as "
+                    "`active-gateway ip mac <mac>` under the interface.  "
+                    "AOS-CX holds one such MAC an interface: a second "
+                    "MAC on one interface is not written, and a "
+                    "`! review:` line says so.  The parser reads one MAC "
+                    "a device (anycast_gateway_mac) and names in a row an "
+                    "interface whose MAC is not the device's, so a "
+                    "per-address MAC is not read back."
                 ),
                 severity="warn",
             ),

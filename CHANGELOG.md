@@ -364,6 +364,16 @@ timestamp if your timezone matters for an audit.
   `# review:` line, and the job is `partial`.  Any other key of a
   tunnel's line is named in a row, never with its value, unless it
   is at its default.
+- **An AOS-CX active gateway is written with its own MAC, and one
+  with none is said.**  The AOS-CX renderer wrote the switch's MAC
+  beside each active gateway and never the address's own, so a Junos
+  config, which states a MAC a unit and none for the switch, came out
+  with no `active-gateway ip mac` line on any gateway (the qfx10k2
+  committed input: twelve MACs), and a gateway the source gave no
+  MAC was written so as well, with nothing said.  Each gateway is now
+  written with its address's MAC, else the switch's; a second MAC on
+  one interface (AOS-CX holds one a family) and a gateway with no MAC
+  are each a `! review:` line, and the job is `partial`.
 - **A RouterOS address or VRRP instance held disabled is not
   translated, and is said.**  RouterOS holds an entry of
   `disabled=yes` and does not run it, and the parser did not read the

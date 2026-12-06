@@ -806,6 +806,32 @@ def _zone_keys_opnsense_cannot_keep() -> CanonicalIntent:
     )
 
 
+def _two_gateway_macs_on_one_interface() -> CanonicalIntent:
+    """Two virtual gateways on one interface, each with a MAC of its
+    own: AOS-CX holds one active-gateway MAC an interface, so the
+    second is a review line; no committed input holds two."""
+    return CanonicalIntent(
+        hostname="s20",
+        interfaces=[
+            CanonicalInterface(
+                name="Vlan10",
+                ipv4_addresses=[
+                    CanonicalIPv4Address(
+                        ip="192.0.2.2", prefix_length=24,
+                        virtual_gateway_address="192.0.2.1",
+                        virtual_gateway_mac="02:00:00:00:00:0a",
+                    ),
+                    CanonicalIPv4Address(
+                        ip="198.51.100.2", prefix_length=24, is_secondary=True,
+                        virtual_gateway_address="198.51.100.1",
+                        virtual_gateway_mac="02:00:00:00:00:0b",
+                    ),
+                ],
+            ),
+        ],
+    )
+
+
 _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "each kind": _each_kind,
     "a VLAN alone": _a_vlan_alone,
@@ -835,6 +861,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
         _ipv6_vrrp_groups_junos_cannot_write_whole
     ),
     "zone keys OPNsense cannot keep": _zone_keys_opnsense_cannot_keep,
+    "two gateway MACs on one interface": _two_gateway_macs_on_one_interface,
 }
 
 

@@ -145,8 +145,18 @@ Canonical mapping:
 - `active-gateway ip mac <mac>` lands on
   `CanonicalIntent.anycast_gateway_mac`, the one MAC the tree holds
   for every virtual gateway of a device; where no interface states
-  one, the first `active-gateway ipv6 mac <mac>` does.  It is written
-  beside each gateway, IPv4 and IPv6 alike.
+  one, the first `active-gateway ipv6 mac <mac>` does.
+- A gateway is written with its address's own MAC where the tree
+  holds one (a Junos unit states one a family), else the switch's,
+  IPv4 and IPv6 alike.  AOS-CX states the MAC under the interface,
+  one a family, so a second MAC on one interface is not written: the
+  first is, and a `! review:` line says so.  A gateway the source
+  gives no MAC is written under a `! review:` line, and the job is
+  `partial`: HPE's [`active-gateway`](https://arubanetworking.hpe.com/techdocs/AOS-CX/10.17/HTML/vsx/Content/VSX_cmds/act-gat-10.htm) examples set the MAC
+  beside each address, and whether the switch takes a gateway with
+  none is not established.  ⚠️ Up to 0.8.1 the per-address MAC was
+  not written, so every gateway from Junos was written with no MAC
+  line, and nothing was said.
 
 An IPv6 gateway that no global address of its interface holds (a
 link-local one included), a second IPv6 gateway on one interface, a

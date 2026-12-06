@@ -1,5 +1,8 @@
 # Junos → AOS-CX: measured canonical surface
 
+<!-- aoscx-gateway-mac -->
+> **Update 2026-12-06 — AOS-CX writes each active gateway's own MAC.**  This page was measured when the AOS-CX renderer wrote only the switch's MAC (`anycast_gateway_mac`), which no Junos cell holds, so the per-unit MAC of the 6 `irb` records below was not written at all.  Each gateway is now written with its unit's MAC (`active-gateway ip mac` / `active-gateway ipv6 mac` under the interface).  The aruba_aoscx parser reads one MAC a device back, the first, so `anycast_gateway_mac` now drifts on the qfx10k2 cell (from empty) and the per-address MAC is still blank on the target's side.  A gateway with no MAC (the batfish EVPN cell) is written under a `! review:` line.  The rows below keep the measurement of their date; `tests/fixtures/cross_vendor_expectations/juniper_junos__aruba_aoscx.yaml` holds the current one.
+
 <!-- aoscx-ipv6-active-gateway -->
 > **Update 2026-12-06 — AOS-CX reads and writes its IPv6 active gateway.**  This page was measured when aruba_aoscx declared `/interfaces/interface/ipv6/address/virtual-gateway-address` unsupported, so the IPv6 anycast gateway of the 6 `irb` records below was blanked.  It is now written (`active-gateway ipv6 <vip>`, after the address that holds it) and read back; the per-unit MAC still drifts, as on IPv4, since the tree holds one MAC a device.  The `ipv6_addresses` row of the table below keeps the measurement of its date; `tests/fixtures/cross_vendor_expectations/juniper_junos__aruba_aoscx.yaml` holds the current one.
 

@@ -194,15 +194,17 @@ per_field_expectation:
       `irb.<vlan>` records show a narrow, well-understood degradation: on
       every one of those the IP,
       prefix length AND the anycast `virtual_gateway_address` all survive —
-      only the per-address `virtual_gateway_mac` is blanked.  aruba_aoscx
-      declares `/interfaces/interface/ipv4/address/virtual-gateway-mac`
-      lossy because the render emits the per-address VIP but hoists the
-      anycast MAC to the switch-wide `active-gateway ip mac`.  On this pair
-      that hoist has nowhere to land — `anycast_gateway_mac` is empty on
-      both sides of every cell, because juniper_junos declares
-      `/anycast-gateway-mac` unsupported as a source — so the MAC is not
-      relocated, it is gone.  Re-author the switch-wide anycast MAC on the
-      target if the SVIs are meant to share one.  On that cell and the
+      only the per-address `virtual_gateway_mac` is blank on the target's
+      side.  The render writes each gateway with its unit's MAC
+      (`active-gateway ip mac` under the interface); the aruba_aoscx
+      parser reads one MAC a device, the first, into
+      `anycast_gateway_mac` (a drift of its own on this cell, from
+      empty) and names each interface whose MAC differs in an
+      `interface active-gateway mac:` row, so the per-address MAC is
+      not read back.  aruba_aoscx declares
+      `/interfaces/interface/ipv4/address/virtual-gateway-mac` lossy for
+      that, and because it holds one such MAC an interface.  Up to 0.8.1
+      the MAC was not written at all.  On that cell and the
       other, one record each is an interface that has units beside it: HPE gives such
       an interface no address of its own, so the AOS-CX render writes the
       address in a `! review:` line of its stanza instead, and the job is
@@ -217,8 +219,8 @@ per_field_expectation:
       same 6 `irb.<vlan>` records as `interfaces[].ipv4_addresses`, for the
       same reason.  The IPv6 address, its prefix length and its anycast
       `virtual_gateway_address` survive (`active-gateway ipv6 <vip>`); the
-      per-unit MAC is blanked, since the tree holds one MAC a device and the
-      Junos source states one a unit (aruba_aoscx declares
+      per-unit MAC is written (`active-gateway ipv6 mac`) and read back as
+      the IPv4 one is (aruba_aoscx declares
       `/interfaces/interface/ipv6/address/virtual-gateway-mac` lossy).  Up
       to 0.8.1 the gateway address was blanked as well, aruba_aoscx then
       declaring it unsupported, and a dual-stack SVI came up IPv4-redundant
