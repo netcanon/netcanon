@@ -183,10 +183,10 @@ timestamp if your timezone matters for an audit.
   unit is folded only where it states nothing but its IPv4
   addresses and a `vlan-id` that is the VLAN's own, and is kept as
   `irb.<vid>` otherwise.  Read back with each target's parser, the
-  group comes back onto every target whose job is `completed`.
-  Still open, and not this fold's: AOS-S, NX-OS and OS10 write no
-  DHCP client on a VLAN interface, from any source, in jobs that
-  say `completed`.
+  group comes back onto every target whose job is `completed`, and
+  the DHCP client onto every target that does not list it as lost
+  (AOS-CX, AOS-S, NX-OS and OS10 write none on a VLAN interface,
+  from any source, as their capability matrices declare).
 
 - **An AOS-CX VRRP group is read.**  AOS-CX prints a group as a
   block under its interface (`vrrp <VRID> address-family

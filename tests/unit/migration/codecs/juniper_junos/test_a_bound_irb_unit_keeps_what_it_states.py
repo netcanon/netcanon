@@ -9,11 +9,14 @@ included -- in jobs that said ``completed``.
 Held here: the predicate over every field of the schema, with a value
 for each typed by hand; the tree of each form, typed by hand; and every
 public codec as a target, its output read back with its own parser.
-What a target still loses is pinned by name, and each check is handed
-the defect it is for.
+Which targets give the group back is pinned by name; a target that
+does not give the DHCP client back says so in its job.  Each check
+is handed the defect it is for.
 """
 
 from __future__ import annotations
+
+import sys
 
 import pytest
 
@@ -207,10 +210,10 @@ GIVES_THE_GROUP_BACK = {
     "dell_os10", "fortigate_cli", "juniper_junos", "mikrotik_routeros",
 }
 
-#: The targets that write no DHCP client on a VLAN interface, from any
-#: source, in a job that says ``completed``: a loss of their renderers,
-#: not of this fold.  The change that mends one takes it out of here.
-DROP_A_VLAN_INTERFACES_DHCP_CLIENT = {"aruba_aoss", "cisco_nxos", "dell_os10"}
+#: Where a target writes no DHCP client on a VLAN interface (AOS-S,
+#: NX-OS and OS10 in a job that is otherwise ``completed``), its
+#: capability matrix declares the path, and the job lists it.
+_DHCP_CLIENT = "/interfaces/interface/dhcp-client"
 
 
 def _job(target: str):
@@ -233,35 +236,68 @@ def _what_comes_back(target: str, rendered: str) -> tuple[bool, bool]:
     return group, client
 
 
-def _check(target: str) -> None:
+def _said(job, path: str) -> bool:
+    """Whether *job*'s validation lists *path* as lost."""
+    report = job.validation
+    return report is not None and any(
+        entry.path == path for entry in [*report.lossy_paths, *report.unsupported_paths]
+    )
+
+
+def _check_the_group(target: str) -> None:
     job = _job(target)
-    group, client = _what_comes_back(target, job.rendered)
-    completed = job.status.value == "completed"
+    group, _ = _what_comes_back(target, job.rendered)
     assert group == (target in GIVES_THE_GROUP_BACK), target
     if not group:
-        assert not completed, target
-    if not client and completed:
-        assert target in DROP_A_VLAN_INTERFACES_DHCP_CLIENT, target
-    else:
-        assert target not in DROP_A_VLAN_INTERFACES_DHCP_CLIENT, target
+        assert job.status.value != "completed", target
+
+
+def _check_the_client(target: str) -> None:
+    job = _job(target)
+    _, client = _what_comes_back(target, job.rendered)
+    if not client and job.status.value == "completed":
+        assert _said(job, _DHCP_CLIENT), target
 
 
 @pytest.mark.parametrize("target", list_public_codecs())
 def test_no_completed_job_hides_what_the_unit_states(target: str) -> None:
-    _check(target)
+    _check_the_group(target)
+    _check_the_client(target)
 
 
 def test_junos_to_junos_gives_both_back() -> None:
     assert _what_comes_back("juniper_junos", _job("juniper_junos").rendered) == (True, True)
 
 
-def test_the_pins_are_public_codecs() -> None:
+def test_the_pin_is_public_codecs() -> None:
     public = set(list_public_codecs())
     assert public >= GIVES_THE_GROUP_BACK
-    assert public >= DROP_A_VLAN_INTERFACES_DHCP_CLIENT
 
 
 def test_with_the_old_list_a_completed_job_hides_the_group(monkeypatch) -> None:
     monkeypatch.setattr(junos_parse, "_states_more_than_a_vlan_holds", _the_old_list)
     with pytest.raises(AssertionError):
-        _check("cisco_iosxe_cli")
+        _check_the_group("cisco_iosxe_cli")
+
+
+def test_with_the_old_list_a_completed_job_hides_the_client(monkeypatch) -> None:
+    monkeypatch.setattr(junos_parse, "_states_more_than_a_vlan_holds", _the_old_list)
+    with pytest.raises(AssertionError):
+        _check_the_client("arista_eos")
+
+
+def test_a_completed_job_that_does_not_say_it_fails(monkeypatch) -> None:
+    # NX-OS writes no client and says so; with the path taken out of
+    # its report, the check fails.
+    real = _job
+
+    def unsaid(target: str):
+        job = real(target)
+        job.validation.lossy_paths = [
+            entry for entry in job.validation.lossy_paths if entry.path != _DHCP_CLIENT
+        ]
+        return job
+
+    monkeypatch.setattr(sys.modules[__name__], "_job", unsaid)
+    with pytest.raises(AssertionError):
+        _check_the_client("cisco_nxos")
