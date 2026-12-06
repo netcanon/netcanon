@@ -124,11 +124,12 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      Both matrices declare `/system/timezone` unsupported, so this is a
-      symmetric gap in the pair rather than an AOS-CX limitation — neither
-      codec parses nor renders a clock/timezone stanza.  No committed cell
-      populates it, so this rests on the two declarations rather than on an
-      observed round-trip.  Set the timezone on the target by hand.
+      The arista_eos parser reads the zone a config states in `clock
+      timezone`, as a name of the tz database (since 2026-12-06); the
+      aruba_aoscx matrix declares `/system/timezone` unsupported, its
+      renderer writes no zone, and the zone is dropped under the
+      cross-vendor banner.  Measured over 8 cells: drifted on 1, preserved
+      on 0, both sides empty on 7.
     references: [arista-aoscx-surface]
 
   dhcp_servers:

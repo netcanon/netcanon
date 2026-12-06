@@ -20,9 +20,13 @@ captures of one are welcome (see
 [Tier 1](../CAPABILITIES.md#tier-1--auto-translatable-cross-vendor-stable):
 
 - `hostname`, `domain`, DNS / NTP / `syslog_servers` (`logging host
-  <ip>` harvest + render, promotion #11).  `timezone` is declared
-  **unsupported** on this codec — see the capability matrix; it does
-  not round-trip.
+  <ip>` harvest + render, promotion #11), and the time zone: `clock
+  timezone <name>`, a name of the tz database, read from the last such
+  line and written after the hostname.  A value of another shape (an
+  abbreviation such as `PST`) is a row and no zone.  ⚠️ Up to 0.8.1
+  the zone was neither read nor written.  Whether EOS takes every name
+  of the database (`Etc/GMT+5`, say) is not established; such a name
+  is written as it stands.
 - Interfaces — `Ethernet<N>` and QSFP-breakout `Ethernet<N>/<M>`,
   Loopback, Management1; descriptions, IPv4 + IPv6, VRF binding; a
   DHCP client address (`ip address dhcp`).  ⚠️ Up to 0.8.1 `ip

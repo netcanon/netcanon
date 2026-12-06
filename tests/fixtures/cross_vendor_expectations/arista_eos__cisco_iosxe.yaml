@@ -175,11 +175,12 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      Arista parser populates intent.timezone from `clock timezone
-      <name>`.  cisco_iosxe render emits no `<system><clock>` element.
-      Flips to lossy once wired (Arista accepts both abbreviations
-      and Olson IDs while OpenConfig prefers IANA tz database
-      identifiers; canonical preserves source string verbatim).
+      The arista_eos parser reads the zone a config states in `clock
+      timezone`, as a name of the tz database (since 2026-12-06); the
+      cisco_iosxe matrix declares `/system/timezone` unsupported, its
+      renderer writes no zone, and the zone is dropped under the
+      cross-vendor banner.  Measured over 8 cells: drifted on 1, preserved
+      on 0, both sides empty on 7.
     references: [oc-system]
 
   syslog_servers:

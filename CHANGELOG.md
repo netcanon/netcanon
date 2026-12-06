@@ -26,6 +26,25 @@ timestamp if your timezone matters for an audit.
 
 ## [Unreleased]
 
+### Added
+
+- **EOS reads and writes the time zone.**  An EOS config's `clock
+  timezone` line was a row and nothing more, and a zone from any other
+  platform was in no EOS output: the matrix declared `/system/timezone`
+  unsupported.  EOS takes a zone by its name in the tz database
+  (`clock timezone US/Pacific`, Arista's "System Clock and Time
+  Protocols", kept in the vendor references), so the parser reads the
+  last `clock timezone` line as such a name, by its shape
+  (`netcanon/migration/_time_zones.py`), and the renderer writes `clock
+  timezone <name>` after the hostname; the path is declared supported.
+  A value of another shape (an abbreviation such as `PST`) is a row
+  that names the command and not the value, and the tree holds no zone.
+  Whether EOS takes every name of the database (an `Etc/GMT+5`, say)
+  is not established; such a name is written as it stands.  The
+  expectation YAMLs of every pair with EOS are re-authored for
+  `timezone` from the measurement, and the EOS kitchen sink states a
+  zone.  Guarded by `tests/unit/migration/test_time_zones.py`.
+
 ### Changed
 
 - **Every pull request runs the release gate's secret scan.**  The

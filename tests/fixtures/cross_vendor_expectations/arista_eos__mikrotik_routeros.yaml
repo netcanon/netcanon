@@ -221,13 +221,13 @@ per_field_expectation:
     references: [arista_system_services, mikrotik_ntp]
 
   timezone:
-    disposition: unsupported
-    reason: >
-      The arista_eos matrix declares `/system/timezone` unsupported: its
-      parser reads no zone, so nothing reaches the mikrotik_routeros
-      renderer writes it in `/system clock` `time-zone-name=`, read back
-      by its parser (since 2026-11-20).  Measured over 8 cells: drifted
-      on 0, preserved on 0, both sides empty on 8.
+    disposition: good
+    note: >
+      The arista_eos parser reads the zone a config states in `clock
+      timezone`, as a name of the tz database (since 2026-12-06), and the
+      mikrotik_routeros renderer writes it in `/system clock`
+      `time-zone-name=`, read back by its parser.  Measured over 8 cells:
+      drifted on 0, preserved on 1, both sides empty on 7.
     references: [arista_system_services, mikrotik_clock]
 
   syslog_servers:

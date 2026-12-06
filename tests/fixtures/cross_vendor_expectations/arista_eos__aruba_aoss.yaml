@@ -151,17 +151,14 @@ per_field_expectation:
     references: [system_services]
 
   timezone:
-    disposition: lossy
+    disposition: unsupported
     reason: >
-      Arista emits ``clock timezone <zoneinfo-name>`` (e.g.
-      ``US/Pacific``) with DST implicit in the zoneinfo data.
-      Aruba expects ``time timezone <minute-offset>`` (e.g.
-      ``-480`` for PST) plus a separate
-      ``time daylight-time-rule <region>`` directive.  Canonical
-      stores the operator-typed string verbatim; cross-vendor
-      migration produces a token Aruba's parser will reject
-      (``US/Pacific`` is not a valid Aruba time-timezone value).
-      Operator override required via a curated lookup.
+      The arista_eos parser reads the zone a config states in `clock
+      timezone`, as a name of the tz database (since 2026-12-06); the
+      aruba_aoss matrix declares `/system/timezone` unsupported, its
+      renderer writes no zone, and the zone is dropped under the
+      cross-vendor banner.  Measured over 8 cells: drifted on 1, preserved
+      on 0, both sides empty on 7.
     references: [system_services]
 
   syslog_servers:

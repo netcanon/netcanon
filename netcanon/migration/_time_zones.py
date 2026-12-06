@@ -3,7 +3,7 @@
 The tree holds a zone as the tz database (IANA) names it --
 ``Europe/Berlin``, ``America/Argentina/Buenos_Aires``, ``Etc/GMT+5``,
 ``UTC`` -- in ``CanonicalIntent.timezone``, or ``""`` where the config
-states none, or states one in a form this module does not read.  Five
+states none, or states one in a form this module does not read.  Six
 codecs read and write it, each from its own grammar:
 
 ======================  ==========================================  ===========
@@ -15,6 +15,7 @@ codec                   where the config states it                  UTC as
 ``mikrotik_routeros``   ``/system clock set time-zone-name=<name>`` ``UTC``
 ``fortigate_cli``       ``config system global`` /                  ``UTC``
                         ``set timezone "<name>"``
+``arista_eos``          ``clock timezone <name>``                   ``UTC``
 ======================  ==========================================  ===========
 
 What each of those platforms takes, from its vendor:
@@ -47,6 +48,11 @@ What each of those platforms takes, from its vendor:
   Assigned Numbers Authority (IANA) time zone Datasource" from 7.4.2
   (Fortinet Community, "Technical Tip: Setting the system time").  An
   index is not read.
+* EOS: ``clock timezone <name>``, a zoneinfo name (``clock timezone
+  US/Pacific``; Arista, EOS 4.36.0F "System Clock and Time Protocols",
+  kept in ``docs/vendor-references/arista_eos_to_cisco_iosxe_cli/``).
+  The switch keeps the last such line; a value of another shape is not
+  read.
 
 A name is read by its SHAPE, not looked up: a server need not have the
 tz database (``zoneinfo`` on Windows needs a package this project does
@@ -67,7 +73,7 @@ none, and so the output states none, and the target keeps its own
 default -- UTC on Junos ("The default local time zone on a router or a
 switching device is UTC", the page above), and on the others whatever
 the device had.  What a platform does with a zone that is not stated is a fact
-about the source, and is not read yet.  The eight codecs that do not
+about the source, and is not read yet.  The seven codecs that do not
 read a zone declare ``/system/timezone`` unsupported, so a job onto
 them from a config that states one is ``partial`` and says why.
 """

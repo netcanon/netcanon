@@ -79,7 +79,7 @@ def test_populates_every_expected_canonical_field(codec, raw_text):
     The assertions below mirror the ``supported`` + ``lossy`` lists in
     :class:`AristaEOSCodec._CAPS`.  Fields the codec lists as
     ``unsupported`` (BGP / OSPF) or that aren't applicable to Arista
-    (apply_groups, syslog_servers, timezone, dhcp_servers,
+    (apply_groups, syslog_servers, dhcp_servers,
     radius_servers — none of which the codec parses) are intentionally
     not asserted.
     """
@@ -87,6 +87,8 @@ def test_populates_every_expected_canonical_field(codec, raw_text):
 
     # /system/hostname
     assert intent.hostname == "ks-leaf-01"
+    # /system/timezone (``clock timezone``)
+    assert intent.timezone == "Europe/Berlin"
 
     # /system/dns-server (+ domain — bonus surface the codec parses)
     assert len(intent.dns_servers) >= 2

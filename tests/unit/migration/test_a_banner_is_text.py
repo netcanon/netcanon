@@ -1328,7 +1328,9 @@ def _digest(codec: str, path: str) -> str:
 #: the OS10 input with ``ip address dhcp`` on its management port,
 #: when that line was read as the interface's DHCP client (on AOS-S
 #: the VLAN's ``Vlan<N>`` interface is made for it), the rest of each
-#: tree as it was (``test_a_dhcp_client_is_read.py``).
+#: tree as it was (``test_a_dhcp_client_is_read.py``); and the EOS
+#: kitchen sink, which was given a ``clock timezone`` line when the
+#: parser read the zone (``test_time_zones.py``).
 BEFORE: dict[str, str] = {
     "real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg": "23e2e2282c7e",
     "real/aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg": "9157d50dcde4",
@@ -1506,7 +1508,7 @@ BEFORE: dict[str, str] = {
     # Moved on purpose: its pools are written in EOS's `dhcp server`
     # grammar, and one is served on `Vlan100` (dhcp_pools.py): was
     # "5f8ca989330b".
-    "synthetic/arista_eos/kitchen_sink.txt": "9c012da4757c",
+    "synthetic/arista_eos/kitchen_sink.txt": "ed0b7291a135",
     "real/cisco_iosxr/batfish_ebgp_border01.txt": "cc14bfa1bb77",
     "real/cisco_iosxr/batfish_ebgp_border02.txt": "18026db9c1da",
     "real/cisco_iosxr/batfish_ibgp_border01.txt": "9cdd850814e4",

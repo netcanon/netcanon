@@ -87,11 +87,11 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      The arista_eos matrix declares `/system/timezone` unsupported -- "Render
-      emits no clock/timezone stanza; intent.timezone is dropped on
-      migration".  The NX-OS matrix carries the identical declaration, so this
-      is a symmetric gap in the pair rather than an Arista limitation.  Re-set
-      the clock timezone on the target by hand.
+      The cisco_nxos matrix declares `/system/timezone` unsupported: its
+      parser reads no zone, so nothing reaches the arista_eos renderer,
+      which writes it in `clock timezone`, read back by its parser (since
+      2026-12-06).  Measured over 13 cells: drifted on 0, preserved on 0,
+      both sides empty on 13.
     references: [nxos-arista-surface]
 
   syslog_servers:

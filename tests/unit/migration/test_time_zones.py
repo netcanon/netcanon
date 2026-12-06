@@ -2,17 +2,17 @@
 
 ``CanonicalIntent.timezone`` was a field no codec read or wrote: every
 codec declared ``/system/timezone`` unsupported, and the zone of every
-committed input that states one was in no output.  Five codecs now read
+committed input that states one was in no output.  Six codecs now read
 the zone their platform states and write it in their own grammar
-(:mod:`netcanon.migration._time_zones`); the other eight still declare
-the path unsupported, so a job onto them from a config that states a
-zone is ``partial`` and says why.
+(:mod:`netcanon.migration._time_zones`; EOS since the other five); the
+other seven still declare the path unsupported, so a job onto them from
+a config that states a zone is ``partial`` and says why.
 
 Each form below is typed by hand with the name the tree holds, and each
 target's line with the text a reader of the test's own finds in the
 output.  Neither side is the oracle for the other: the reader does not
 ask the codec, and the forms do not ask the module.  The zone of every
-committed input of the five is read back from every one of the five.
+committed input of the six is read back from every one of the six.
 """
 from __future__ import annotations
 
@@ -37,7 +37,8 @@ _PATH = "/system/timezone"
 #: The codecs that read and write a zone.  Compared for equality with
 #: what the capability matrices declare.
 WIRED = frozenset({
-    "fortigate_cli", "juniper_junos", "mikrotik_routeros", "opnsense", "vyos",
+    "arista_eos", "fortigate_cli", "juniper_junos", "mikrotik_routeros",
+    "opnsense", "vyos",
 })
 
 
@@ -149,6 +150,7 @@ _FGT = (
     "config system global\n    set hostname \"r1\"\n"
     "    set timezone {}\nend\n"
 )
+_EOS = "hostname r1\n!\nclock timezone {}\n!\n"
 
 #: (codec, the text, the tree's name).
 SOURCES = [
@@ -166,6 +168,9 @@ SOURCES = [
     ("mikrotik_routeros", _ROS.format("UTC"), "UTC"),
     ("fortigate_cli", _FGT.format('"Europe/Berlin"'), "Europe/Berlin"),
     ("fortigate_cli", _FGT.format('"UTC"'), "UTC"),
+    ("arista_eos", _EOS.format("Europe/Berlin"), "Europe/Berlin"),
+    ("arista_eos", _EOS.format("US/Pacific"), "US/Pacific"),
+    ("arista_eos", _EOS.format("UTC"), "UTC"),
 ]
 
 
@@ -198,6 +203,7 @@ UNREAD = [
     ("mikrotik_routeros", _ROS.format("PDT"), "not a name of the tz database"),
     ("fortigate_cli", _FGT.format("04"), "before FortiOS 7.4.2"),
     ("fortigate_cli", _FGT.format('"Mars/Olympus"'), "not a name of the tz database"),
+    ("arista_eos", _EOS.format("PDT"), "not a name of the tz database"),
 ]
 
 
@@ -228,6 +234,11 @@ def test_the_last_line_wins() -> None:
     tree = junos.parse(_JUNOS_SET.format("Europe/Berlin") + "set system time-zone PDT\n")
     assert tree.timezone == "" and len(_zone_rows(tree)) == 1
     tree = junos.parse(_JUNOS_SET.format("PDT") + "set system time-zone Europe/Berlin\n")
+    assert tree.timezone == "Europe/Berlin" and _zone_rows(tree) == []
+    eos = get_codec("arista_eos")
+    tree = eos.parse(_EOS.format("Europe/Berlin") + "clock timezone PDT\n")
+    assert tree.timezone == "" and len(_zone_rows(tree)) == 1
+    tree = eos.parse(_EOS.format("PDT") + "clock timezone Europe/Berlin\n")
     assert tree.timezone == "Europe/Berlin" and _zone_rows(tree) == []
 
 
@@ -289,7 +300,12 @@ def _read_fortios(text: str) -> str | None:
     return _one(r'^    set timezone "([^"]*)"$', block.group(1))
 
 
+def _read_eos(text: str) -> str | None:
+    return _one(r"^clock timezone (\S+)$", text)
+
+
 _READERS = {
+    "arista_eos": _read_eos,
     "juniper_junos": _read_junos,
     "vyos": _read_vyos,
     "opnsense": _read_opnsense,
@@ -312,6 +328,9 @@ WRITTEN = [
     ("fortigate_cli", "Europe/Berlin", "Europe/Berlin"),
     ("fortigate_cli", "UTC", "UTC"),
     ("fortigate_cli", "Etc/GMT+5", "Etc/GMT+5"),
+    ("arista_eos", "Europe/Berlin", "Europe/Berlin"),
+    ("arista_eos", "UTC", "UTC"),
+    ("arista_eos", "Etc/GMT+5", "Etc/GMT+5"),
 ]
 
 
@@ -403,6 +422,7 @@ _STATED = {
     "opnsense": re.compile(r"<timezone>[^<]"),
     "mikrotik_routeros": re.compile(r"time-zone-name=\S"),
     "fortigate_cli": re.compile(r"^[^\S\n]*set timezone \S", re.MULTILINE),
+    "arista_eos": re.compile(r"^clock timezone \S", re.MULTILINE),
 }
 
 

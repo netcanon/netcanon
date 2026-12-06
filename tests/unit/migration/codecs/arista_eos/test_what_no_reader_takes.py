@@ -1,6 +1,6 @@
 """An Arista EOS line in column 0 that nothing translates is a row.
 
-The EOS parser reads a hostname, DNS, NTP and syslog servers,
+The EOS parser reads a hostname, a time zone, DNS, NTP and syslog servers,
 interfaces, VLANs, VRFs, static routes, SNMP, local users, RADIUS
 servers, the DHCP server and the VARP MAC, and the shared IOS-XE
 Tier-3 patterns give a row to ACLs of the IOS form, route maps, QoS
@@ -55,6 +55,8 @@ pytestmark = pytest.mark.unit
 #: lines it reads only in one form are asked by :func:`_read_by_hand`.
 READ_BY_HAND = (
     "hostname ",
+    # A zone, or a row of its own (``test_time_zones.py``).
+    "clock timezone ",
     "dns domain ",
     "ntp server ",
     "ip route ",

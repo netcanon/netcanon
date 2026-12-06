@@ -61,6 +61,7 @@ from ..._tier3_detection import (
     left_out_rows,
     unread_top_level_rows,
 )
+from ..._time_zones import unread_zone_row, zone_name
 from ...canonical.intent import (
     CanonicalIntent,
     CanonicalInterface,
@@ -126,6 +127,13 @@ _LAG_MODE_MAP = {"active": "active", "passive": "passive", "on": "static"}
 # ---------------------------------------------------------------------------
 
 _HOSTNAME_RE = re.compile(r"^hostname[^\S\n]+(\S+)[^\S\n]*$", re.MULTILINE)
+#: ``clock timezone <name>``: EOS takes a zone by its name in the tz
+#: database (``clock timezone US/Pacific``; Arista, "System Clock and
+#: Time Protocols", in ``docs/vendor-references/``).  The value is group
+#: 1, read by :func:`netcanon.migration._time_zones.zone_name`.
+_CLOCK_TIMEZONE_RE = re.compile(
+    r"^clock[^\S\n]+timezone[^\S\n]+(\S+)[^\S\n]*$", re.MULTILINE,
+)
 #: ``ip name-server [vrf <name>] <address>``: the VRF is group 1, the
 #: server group 2.
 _DNS_SERVER_RE = re.compile(
@@ -750,6 +758,7 @@ def _indent(line: str) -> int:
 #: communities a view or an ACL restricts (:func:`_parse_snmp_communities`).
 _TOP_LEVEL_READERS: tuple[Callable[[str], object], ...] = (
     _HOSTNAME_RE.match,
+    _CLOCK_TIMEZONE_RE.match,
     _DNS_SERVER_RE.match,
     _DNS_DOMAIN_RE.match,
     _NTP_SERVER_RE.match,
@@ -970,6 +979,18 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     m = _HOSTNAME_RE.search(raw)
     if m:
         intent.hostname = m.group(1)
+    # The zone is the last ``clock timezone`` line, the one the switch
+    # keeps.  A value that is not a name of the tz database by its
+    # shape is a row that names the command and not the value, and the
+    # tree holds no zone.
+    zones = [z.group(1) for z in _CLOCK_TIMEZONE_RE.finditer(raw)]
+    if zones:
+        zone = zone_name(zones[-1])
+        intent.timezone = zone or ""
+        if zone is None:
+            intent.dropped_tier3_sections.append(unread_zone_row(
+                "clock timezone", "not a name of the tz database",
+            ))
     intent.source_version = _extract_version(raw)
     # A server reached in a VRF other than ``default`` is one the tree
     # has no form for: read past its VRF, a management VRF's server

@@ -131,14 +131,13 @@ per_field_expectation:
     references: [system_services]
 
   timezone:
-    disposition: lossy
+    disposition: unsupported
     reason: >
-      Cisco emits ``clock timezone PST -8 0`` (offset+DST tokens)
-      while Arista emits ``clock timezone US/Pacific`` (zoneinfo
-      name).  Canonical stores an opaque string; cross-vendor
-      migration may produce a token the target accepts syntactically
-      but with different DST behaviour.  Operator-curated mapping
-      table would be needed for full fidelity.
+      The cisco_iosxe_cli matrix declares `/system/timezone` unsupported:
+      its parser reads no zone, so nothing reaches the arista_eos
+      renderer, which writes it in `clock timezone`, read back by its
+      parser (since 2026-12-06).  Measured over 14 cells: drifted on 0,
+      preserved on 0, both sides empty on 14.
     references: [system_services]
 
   syslog_servers:

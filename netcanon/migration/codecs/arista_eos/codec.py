@@ -145,6 +145,8 @@ class AristaEOSCodec(CodecBase):
             "/system/dns-server",
             "/system/ntp-server",
             "/system/syslog-server",   # promotion #11 — `logging host <ip>` harvest + render
+            # ``clock timezone <name>``, a tz name (netcanon/migration/_time_zones.py).
+            "/system/timezone",
             "/interfaces/interface/name",
             "/interfaces/interface/config/description",
             "/interfaces/interface/config/enabled",
@@ -488,10 +490,6 @@ class AristaEOSCodec(CodecBase):
             # ── Tier-1 surfaces this codec drops on render — declared so the
             #    live validation report flags the loss instead of reporting
             #    `severity: ok` (2026-06 adversarial review #9). ──
-            UnsupportedPath(
-                path="/system/timezone",
-                reason="Render emits no clock/timezone stanza; intent.timezone is dropped on migration.",
-            ),
             UnsupportedPath(
                 path="/routing/bgp",
                 reason=(

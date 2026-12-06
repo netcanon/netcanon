@@ -182,14 +182,13 @@ per_field_expectation:
     references: [oc-system]
 
   timezone:
-    disposition: not_applicable
-    note: >
-      Parser doesn't read `<system><clock><config><timezone-name>`.
-      Once wired this flips to lossy: OpenConfig prefers IANA tz
-      database identifiers (`America/Los_Angeles`); Arista accepts
-      both abbreviations (PST/EST) and Olson IDs but the rendered
-      `clock timezone <name>` must match the operator's expectation.
-      Cross-format mapping requires an operator-curated table.
+    disposition: unsupported
+    reason: >
+      The cisco_iosxe matrix declares `/system/timezone` unsupported: its
+      parser reads no zone, so nothing reaches the arista_eos renderer,
+      which writes it in `clock timezone`, read back by its parser (since
+      2026-12-06).  Measured over 1 cells: drifted on 0, preserved on 0,
+      both sides empty on 1.
     references: [oc-system]
 
   syslog_servers:

@@ -115,7 +115,8 @@ names the canonical surface, not a blanket guarantee.
   dropped the management plane, now wire it — promotions #4/#13); plus
   `syslog_servers` and `timezone`, which are wired on only a **subset**
   of codecs: `timezone` on juniper_junos, vyos, opnsense,
-  mikrotik_routeros and fortigate_cli (below); `syslog_servers` on
+  mikrotik_routeros, fortigate_cli and arista_eos (below);
+  `syslog_servers` on
   juniper_junos, cisco_iosxe_cli, arista_eos (`logging host <ip>`,
   promotions #1/#11), cisco_nxos (`logging server <ip>`, #4),
   cisco_iosxr (bare `logging <ip>`, #13), dell_os10 (bare
@@ -139,7 +140,8 @@ names the canonical surface, not a blanket guarantee.
   `<system><timezone>` (UTC as `Etc/UTC`, its default), RouterOS
   `/system clock` `time-zone-name=` (beside `time-zone-autodetect=no`,
   so that the router keeps it), FortiOS `set timezone "<name>"` in
-  `config system global` (the form FortiOS takes from 7.4.2).  UTC
+  `config system global` (the form FortiOS takes from 7.4.2), EOS
+  `clock timezone <name>`.  UTC
   under any of its names is one zone.  A zone stated in a form that is
   not a name of the database — a Junos abbreviation, a FortiOS index
   (before 7.4.2), RouterOS `manual` — is a row (§B) and no zone.  A
@@ -624,6 +626,7 @@ gotchas").
 | `/routing/bgp` | Unsupported | BGP neighbour tables / redistribution / address-families parse-and-ignore in v1. |
 | `/routing/ospf` | Unsupported | OSPF areas / redistribution / per-interface cost tuning parse-and-ignore in v1. |
 | `/access-list/{extended,standard,ipv6}` | Unsupported | Tier 3 — auto-translating ACL semantics across vendors risks shipping subtly-permissive rules. |
+| `/system/timezone` | Supported | `clock timezone <name>`, a name of the tz database (Arista, "System Clock and Time Protocols"); the last such line is the zone.  A value of another shape (`PST`) is a row and no zone.  Whether EOS takes every name of the database is not established; such a name is written as it stands. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  It is written as it stands only from a config of EOS.  From another platform the account is given `role network-admin` at privilege 15 and `role network-operator` below it, chosen from the privilege level; the source's role is not carried. |
 
 #### `aruba_aoss` (bidirectional)
@@ -1690,7 +1693,8 @@ and true of the same sentence — they are not in the output:
 * **`<path>: <what the value is not> -- the time zone is not
   translated`** (`system time-zone` on Junos and VyOS, `system
   timezone` on OPNsense, `system clock time-zone-name` on RouterOS,
-  `system global timezone` on FortiOS) — a zone stated in a form that
+  `system global timezone` on FortiOS, `clock timezone` on EOS) — a
+  zone stated in a form that
   is not a name of the tz database: a Junos abbreviation (`PDT`) or an
   offset outside -14 to +12, a FortiOS index into its own table of
   zones (before FortiOS 7.4.2), RouterOS `manual`, or any other value.

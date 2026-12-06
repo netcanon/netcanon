@@ -357,6 +357,11 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # flagged from the mikrotik_routeros Phase 4b agent.
         out.append(f"hostname {sanitise_hostname(tree.hostname)}")
         out.append("!")
+    if tree.timezone:
+        # A name of the tz database, as EOS takes it (``clock timezone
+        # US/Pacific``); UTC is ``UTC``.
+        out.append(f"clock timezone {tree.timezone}")
+        out.append("!")
 
     if tree.dns_servers:
         for dns in tree.dns_servers:
