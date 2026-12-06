@@ -919,10 +919,16 @@ def compute_field_disposition(
                 # Same TRIVIAL_EMPTY semantics — see Wave 10α.
                 record["trivially_preserved"] = True
             if not preserved:
-                record["source"] = _scalar_summary(src_val)
-                record["target"] = _scalar_summary(tgt_val)
+                # Shown as the dict branch shows it: a v3 user's opaque
+                # passphrases blanked.  Printed as parsed, the committed
+                # table held the passphrase of every v3 user on a source
+                # whose target writes no ``snmp`` at all.
+                src_shown = _strip_cosmetic_snmp(field, src_val)
+                tgt_shown = _strip_cosmetic_snmp(field, tgt_val)
+                record["source"] = _scalar_summary(src_shown)
+                record["target"] = _scalar_summary(tgt_shown)
                 record["drift"] = (
-                    f"{field}: {src_val!r} → {tgt_val!r}"
+                    f"{field}: {src_shown!r} → {tgt_shown!r}"
                 )
 
         out[field] = record

@@ -174,3 +174,29 @@ def test_subfield_drift_in_dict_resolves_to_drifted_for_changed_scalars() -> Non
             field_disposition, f"snmp.{attr}",
         )
         assert actual == "preserved"
+
+
+def test_a_side_the_other_lacks_shows_no_v3_passphrase() -> None:
+    """A target that writes no ``snmp`` at all: the source's dict is
+    shown as the dict branch shows it, each v3 user's opaque passphrases
+    blanked, so the committed table prints none of them."""
+    user = CanonicalSNMPv3User(
+        name="opA",
+        auth_protocol="sha",
+        auth_passphrase="0xfakeAuthDigest",
+        priv_protocol="aes",
+        priv_passphrase="0xfakePrivDigest",
+    )
+    src = _intent_with_snmp(
+        community="public", location="rack-7", contact="noc", v3_users=[user],
+    )
+    tgt = CanonicalIntent(hostname="r1")
+    record = compute_field_disposition(src, tgt)["snmp"]
+    assert record["preserved"] is False
+    shown = record["source"]["v3_users"][0]
+    assert (shown["name"], shown["auth_protocol"], shown["priv_protocol"]) == (
+        "opA", "sha", "aes",
+    )
+    assert (shown["auth_passphrase"], shown["priv_passphrase"]) == ("", "")
+    assert "0xfake" not in repr(record["source"])
+    assert "0xfake" not in record["drift"]
