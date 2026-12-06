@@ -206,6 +206,8 @@ class TestOneRowAKind:
 _FORMS = {
     "interface vrrp: ": re.compile(r"^[ \t]+vrrp[ \t]+\d+[ \t]", re.MULTILINE),
     "interface default-gateway: ": re.compile(r"^[ \t]+default-gateway[ \t]", re.MULTILINE),
+    # A tunnel's stanza (``test_a_tunnel_is_said.py``).
+    "interface tunnel: ": re.compile(r"^interface[ \t]+tunnel[ \t]+\d", re.MULTILINE),
 }
 _INPUTS = sorted(FIXTURES.glob("*.cfg"))
 

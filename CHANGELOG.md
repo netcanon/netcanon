@@ -342,6 +342,15 @@ timestamp if your timezone matters for an audit.
   an interface, a word that is not an IPv6 address and a MAC that is
   not the switch's are each a row.  Onto a target that declares the
   IPv6 gateway unsupported it is still not written.
+- **An AOS-CX tunnel's mode and ends are said.**  The AOS-CX parser
+  reads `interface tunnel <n>` for its address and reads none of its
+  `tunnel mode`, `source ip` and `destination ip` lines, and named
+  them in no row: AOS-CX to AOS-CX wrote a tunnel with no mode or
+  ends in a job that said `completed`.  Each tunnel is now named in
+  an `interface tunnel:` row.  And the codec declared the tunnel type
+  lossy, as though a tunnel of another vendor were written onto
+  AOS-CX as a plain interface; it is not written at all (the job says
+  so and is `partial`), and the type is now declared unsupported.
 - **A RouterOS address or VRRP instance held disabled is not
   translated, and is said.**  RouterOS holds an entry of
   `disabled=yes` and does not run it, and the parser did not read the

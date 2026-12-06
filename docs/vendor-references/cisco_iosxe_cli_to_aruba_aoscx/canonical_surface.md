@@ -49,8 +49,9 @@ The realistic migration is therefore the Catalyst subset: a campus closet or
 small-aggregation Catalyst replaced by an AOS-CX switch carrying the same VLAN
 database, SVI addressing, uplink LAGs, local users and SNMP. Most of the
 router-only surface is not written by this codec:
-`/interfaces/interface/tunnel-type` (GRE / IPsec) is declared **lossy** by
-`aruba_aoscx` and was measured drifting. Routed sub-interfaces
+`/interfaces/interface/tunnel-type` (GRE / IPsec) is declared **unsupported** by
+`aruba_aoscx`: a tunnel interface is not written onto AOS-CX (it was declared
+lossy when this page was measured, and was measured drifting). Routed sub-interfaces
 (`GigabitEthernet2/0/4.223415`-style) are written: AOS-CX has them, HPE's
 `interface 1/1/1.201` with `encapsulation dot1q 10`, and the renderer writes
 each one's tag (up to 0.7.7 it wrote none, and

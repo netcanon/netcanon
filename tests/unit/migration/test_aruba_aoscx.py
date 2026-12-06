@@ -728,6 +728,7 @@ def test_snmpv3_protocol_reasons_say_what_is_written(
     "/routing-instances/instance/l3-vni",
     "/routing-protocols/bgp",
     "/routing-instances/instance/route-distinguisher",
+    "/interfaces/interface/tunnel-type",
 ])
 def test_matrix_unsupported(codec: ArubaAOSCXCodec, path: str) -> None:
     assert codec.capabilities.classify(path) == "unsupported"

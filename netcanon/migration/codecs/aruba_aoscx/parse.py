@@ -342,6 +342,8 @@ _ACTIVE_GW_V6_MAC_TOP_RE = re.compile(
     r"^[^\S\n]+active-gateway[^\S\n]+ipv6[^\S\n]+mac[^\S\n]+(\S+)[^\S\n]*$",
     re.IGNORECASE | re.MULTILINE,
 )
+#: The name an ``interface tunnel <n>`` stanza makes (:func:`_is_a_tunnel`).
+_TUNNEL_NAME_RE = re.compile(r"tunnel[^\S\n]*\d", re.IGNORECASE)
 #: ``active-gateway ipv6 <vip>``: the word after ``ipv6`` is read as an
 #: IPv6 address, or the line is a row.
 _ACTIVE_GW_V6_IP_RE = re.compile(
@@ -378,6 +380,10 @@ _NOT_READ: dict[str, str] = {
     "active-gateway mac": (
         "the active-gateway MAC of {count} interface(s) ({names}) is not the "
         "switch's first and is not translated"
+    ),
+    "tunnel": (
+        "the tunnel mode, source and destination of {count} interface(s) "
+        "({names}) are not translated"
     ),
     "ip static": "the `ip static` address of {count} interface(s) ({names}) is not read",
     "ip dhcp": "the DHCP client (`ip dhcp`) of {count} interface(s) ({names}) is not read",
@@ -1640,12 +1646,15 @@ def _building(
     trunks: TrunksByName, noted: dict[str, dict[str, None]],
 ) -> Callable[[dict], CanonicalInterface]:
     """The build step of :func:`_parse_interfaces`: the interface of
-    a stanza's scratch, its trunk kept by *trunks*, and its IPv6
-    active gateway noted in *noted* where no address of it holds the
-    gateway (:func:`_gateway_of_v6`)."""
+    a stanza's scratch, its trunk kept by *trunks*, its IPv6 active
+    gateway noted in *noted* where no address of it holds the gateway
+    (:func:`_gateway_of_v6`), and a tunnel noted there
+    (:func:`_is_a_tunnel`)."""
 
     def build(scratch: dict) -> CanonicalInterface:
         iface = _build_canonical_interface(scratch)
+        if _is_a_tunnel(scratch["name"]):
+            noted.setdefault("tunnel", {})[scratch["name"]] = None
         if scratch.get("active_gw_ip6") and not any(
             a.virtual_gateway_address for a in iface.ipv6_addresses
         ):
@@ -1653,6 +1662,14 @@ def _building(
         return trunks.made(scratch["trunk_key"], iface)
 
     return build
+
+
+def _is_a_tunnel(name: str) -> bool:
+    """Whether *name* is a tunnel's (``interface tunnel <n>``).  Its
+    address is read; its mode (``tunnel mode ...``) and its ends
+    (``source ip``, ``destination ip``) are not, so the stanza is named
+    in a row."""
+    return bool(_TUNNEL_NAME_RE.match(name))
 
 
 def _on_an_ipv6_gateway(

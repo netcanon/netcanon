@@ -382,17 +382,6 @@ class ArubaAOSCXCodec(CodecBase):
                 severity="warn",
             ),
             LossyPath(
-                path="/interfaces/interface/tunnel-type",
-                reason=(
-                    "AOS-CX Phase 1 does not model generic GRE/IPsec tunnel "
-                    "interfaces; a `Tunnel<N>` interface renders as a "
-                    "generic interface with no tunnel encapsulation, so the "
-                    "canonical tunnel_type drops while the interface name "
-                    "survives (silent-loss guard, Bucket-C stage 3)."
-                ),
-                severity="warn",
-            ),
-            LossyPath(
                 path="/snmp/v3-user/engine-id",
                 reason=(
                     "The SNMPv3 USM user round-trips but a per-user "
@@ -769,6 +758,17 @@ class ArubaAOSCXCodec(CodecBase):
                     "SVI) is a later phase; the `active-gateway` anycast "
                     "surface (the VSX/EVPN distributed gateway) IS "
                     "supported."
+                ),
+            ),
+            UnsupportedPath(
+                path="/interfaces/interface/tunnel-type",
+                reason=(
+                    "AOS-CX's tunnel interface is not modelled.  From an "
+                    "AOS-CX source `interface tunnel <n>` is read for its "
+                    "address, and its mode, source and destination are "
+                    "named in an `interface tunnel:` row; onto AOS-CX a "
+                    "tunnel of another vendor is not written, and the job "
+                    "says so and is partial."
                 ),
             ),
             # ── VXLAN / EVPN — L2 VLAN↔VNI binding IS supported (Phase 4);

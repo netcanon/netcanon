@@ -179,9 +179,6 @@ came out shut.
 - **`/vxlan-vnis/{mcast-group,flood-list,udp-port}`** — the VTEP and
   its VLAN↔VNI bindings are written, but not a VNI's multicast group,
   a static flood list or a UDP port other than 4789.
-- **`/interfaces/interface/tunnel-type`** — a `Tunnel<N>` interface is
-  written as a plain interface: its GRE or IPsec encapsulation, its
-  source and its destination are not.
 - **`/routing/static-route/description`** — render emits destination +
   next-hop only; the static-route name / description drops.
 - **`/interfaces/interface/config/type`** — AOS-CX declares no IANA
@@ -314,6 +311,14 @@ is visible, not silent):
   not read, and is a row (see the anycast section above).  Nor is a
   gateway's own MAC, IPv4 or IPv6, where it is not the switch's one
   MAC (a Junos source states one a unit)
+- **Tunnels** (`interface tunnel <n>`) — not modelled.  From an
+  AOS-CX source the interface is read for its address, and its mode
+  (`tunnel mode ...`), source and destination are named in an
+  `interface tunnel:` row; it is written with its address alone.
+  Onto AOS-CX a tunnel of another vendor is not written, and the job
+  says so and is `partial`.  ⚠️ Up to 0.8.1 the mode and ends were
+  lost from an AOS-CX source with nothing said, and this page said a
+  tunnel of another vendor was written as a plain interface
 - **DHCP server pool fields** — no pool is written, so neither is its
   range, its interface, its gateway, its DNS servers, its domain or
   its lease
