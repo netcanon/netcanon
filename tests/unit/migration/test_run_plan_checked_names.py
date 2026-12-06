@@ -2913,8 +2913,8 @@ class TestEveryCommittedCapture:
     def test_the_totals(self) -> None:
         """What the documents say moved, kept true by the table."""
         by_reason = [sum(row[i] for row in _MOVES.values()) for i in range(7)]
-        assert by_reason == [46, 0, 36, 2, 22, 16, 0]
-        assert sum(by_reason) == 122
+        assert by_reason == [46, 0, 36, 2, 22, 17, 0]
+        assert sum(by_reason) == 123
         assert sum(sum(row.values()) for row in _STANDS.values()) == 23
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))
