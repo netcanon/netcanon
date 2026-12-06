@@ -7947,77 +7947,77 @@ One section per non-OK real-capture cell (1150 total).  Sections are ordered by 
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "eth3_vlan1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.80.90.5", "prefix_... | [{"name": "eth3_vlan1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.80.90.5", "prefix_... | {"interfaces[1] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ""}, "interface_type": {"source": "ianaift:ethernetCsmacd", "target": ""}}} |
+| interfaces | DRIFT | [{"name": "ether2", "default_name": "ether2", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip"... | [{"name": "ether2", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.159.1.159", "prefix_le... | {"interfaces[0] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ""}, "interface_type": {"source": "ianaift:ethernetCsmacd", "target": ""}}} |
 
 ### mikrotik/ntc_ip_address_export.rsc → aruba_aoscx  (WARN 19/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | hostname | DRIFT |  | switch | hostname: '' → 'switch' |
-| interfaces | DRIFT | [{"name": "eth3_vlan1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.80.90.5", "prefix_... | [{"name": "eth3_vlan1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.80.90... | {"interfaces[0] {'name': 'eth3_vlan1'}": {"interface_type": {"source": "", "target": "ianaift:other"}}, "interfaces[1] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ""}, "int... |
+| interfaces | DRIFT | [{"name": "ether2", "default_name": "ether2", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip"... | [{"name": "ether2", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.159.1.159... | {"interfaces[0] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ""}, "interface_type": {"source": "ianaift:ethernetCsmacd", "target": "ianaift:other"}}} |
 
 ### mikrotik/ntc_ip_address_export.rsc → aruba_aoss  (WARN 20/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "eth3_vlan1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.80.90.5", "prefix_... | [{"name": "ether2", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.... | count drift: 2 → 1 (interfaces) |
+| interfaces | DRIFT | [{"name": "ether2", "default_name": "ether2", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip"... | [{"name": "ether2", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.... | {"interfaces[0] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ""}}} |
 
 ### mikrotik/ntc_ip_address_export.rsc → cisco_iosxe  (WARN 20/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "eth3_vlan1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.80.90.5", "prefix_... | [{"name": "eth3_vlan1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.80.90.5", "prefix_... | {"interfaces[1] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ""}}} |
+| interfaces | DRIFT | [{"name": "ether2", "default_name": "ether2", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip"... | [{"name": "ether2", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.... | {"interfaces[0] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ""}}} |
 
 ### mikrotik/ntc_ip_address_export.rsc → cisco_iosxe_cli  (WARN 20/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "eth3_vlan1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.80.90.5", "prefix_... | [{"name": "eth3_vlan1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.80.90... | {"interfaces[0] {'name': 'eth3_vlan1'}": {"interface_type": {"source": "", "target": "ianaift:other"}}, "interfaces[1] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ""}, "int... |
+| interfaces | DRIFT | [{"name": "ether2", "default_name": "ether2", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip"... | [{"name": "ether2", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.159.1.159... | {"interfaces[0] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ""}, "interface_type": {"source": "ianaift:ethernetCsmacd", "target": "ianaift:other"}}} |
 
 ### mikrotik/ntc_ip_address_export.rsc → cisco_iosxr  (WARN 19/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | hostname | DRIFT |  | Router | hostname: '' → 'Router' |
-| interfaces | DRIFT | [{"name": "eth3_vlan1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.80.90.5", "prefix_... | [{"name": "eth3_vlan1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.80.90... | {"interfaces[0] {'name': 'eth3_vlan1'}": {"interface_type": {"source": "", "target": "ianaift:other"}}, "interfaces[1] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ""}, "int... |
+| interfaces | DRIFT | [{"name": "ether2", "default_name": "ether2", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip"... | [{"name": "ether2", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.159.1.159... | {"interfaces[0] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ""}, "interface_type": {"source": "ianaift:ethernetCsmacd", "target": "ianaift:other"}}} |
 
 ### mikrotik/ntc_ip_address_export.rsc → cisco_nxos  (WARN 19/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | hostname | DRIFT |  | switch | hostname: '' → 'switch' |
-| interfaces | DRIFT | [{"name": "eth3_vlan1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.80.90.5", "prefix_... | [{"name": "eth3_vlan1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.80.90... | {"interfaces[0] {'name': 'eth3_vlan1'}": {"interface_type": {"source": "", "target": "ianaift:other"}}, "interfaces[1] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ""}, "int... |
+| interfaces | DRIFT | [{"name": "ether2", "default_name": "ether2", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip"... | [{"name": "ether2", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.159.1.159... | {"interfaces[0] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ""}, "interface_type": {"source": "ianaift:ethernetCsmacd", "target": "ianaift:other"}}} |
 
 ### mikrotik/ntc_ip_address_export.rsc → dell_os10  (WARN 20/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "eth3_vlan1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.80.90.5", "prefix_... | [{"name": "eth3_vlan1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.80.90... | {"interfaces[0] {'name': 'eth3_vlan1'}": {"interface_type": {"source": "", "target": "ianaift:other"}}, "interfaces[1] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ""}, "int... |
+| interfaces | DRIFT | [{"name": "ether2", "default_name": "ether2", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip"... | [{"name": "ether2", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.159.1.159... | {"interfaces[0] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ""}, "interface_type": {"source": "ianaift:ethernetCsmacd", "target": "ianaift:other"}}} |
 
 ### mikrotik/ntc_ip_address_export.rsc → fortigate_cli  (WARN 20/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "eth3_vlan1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.80.90.5", "prefix_... | [{"name": "eth3_vlan1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": ... | {"interfaces[0] {'name': 'eth3_vlan1'}": {"interface_type": {"source": "", "target": "ianaift:ethernetCsmacd"}}, "interfaces[1] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ... |
+| interfaces | DRIFT | [{"name": "ether2", "default_name": "ether2", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip"... | [{"name": "ether2", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.... | {"interfaces[0] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ""}}} |
 
 ### mikrotik/ntc_ip_address_export.rsc → juniper_junos  (WARN 20/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "eth3_vlan1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.80.90.5", "prefix_... | [{"name": "eth3_vlan1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.80.90.5", "prefix_... | {"interfaces[1] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ""}, "interface_type": {"source": "ianaift:ethernetCsmacd", "target": ""}}} |
+| interfaces | DRIFT | [{"name": "ether2", "default_name": "ether2", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip"... | [{"name": "ether2", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.159.1.159", "prefix_le... | {"interfaces[0] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ""}, "interface_type": {"source": "ianaift:ethernetCsmacd", "target": ""}}} |
 
 ### mikrotik/ntc_ip_address_export.rsc → opnsense  (WARN 20/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "eth3_vlan1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.80.90.5", "prefix_... | [{"name": "eth3_vlan1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.80.90.5", "prefix_... | {"interfaces[1] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ""}, "interface_type": {"source": "ianaift:ethernetCsmacd", "target": ""}}} |
+| interfaces | DRIFT | [{"name": "ether2", "default_name": "ether2", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip"... | [{"name": "ether2", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.159.1.159", "prefix_le... | {"interfaces[0] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ""}, "interface_type": {"source": "ianaift:ethernetCsmacd", "target": ""}}} |
 
 ### mikrotik/ntc_ip_address_export.rsc → vyos  (WARN 19/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | hostname | DRIFT |  | vyos | hostname: '' → 'vyos' |
-| interfaces | DRIFT | [{"name": "eth3_vlan1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.80.90.5", "prefix_... | [{"name": "eth3_vlan1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.80.90.5", "prefix_... | {"interfaces[1] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ""}, "interface_type": {"source": "ianaift:ethernetCsmacd", "target": ""}}} |
+| interfaces | DRIFT | [{"name": "ether2", "default_name": "ether2", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip"... | [{"name": "ether2", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.159.1.159", "prefix_le... | {"interfaces[0] {'name': 'ether2'}": {"default_name": {"source": "ether2", "target": ""}, "interface_type": {"source": "ianaift:ethernetCsmacd", "target": ""}}} |
 
 ### mikrotik/routeros_diff_verbose_export.rsc → arista_eos  (WARN 18/21)
 
