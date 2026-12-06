@@ -359,7 +359,8 @@ lossy where vendors disagree on representation.
   IP).  Distinct from VRRP: anycast is an IP-address property, not
   a router-group election.  Wired as `supported` on Junos
   (`virtual-gateway-address`), Arista EOS (VARP `ip address
-  virtual`), and Cisco IOS-XE CLI (SD-Access `fabric forwarding
+  virtual`, and `ip virtual-router address` beside an own
+  address), and Cisco IOS-XE CLI (SD-Access `fabric forwarding
   mode anycast-gateway`, IPv4 only).  IPv6 anycast on IOS-XE
   remains `unsupported` (parses-and-ignores; no fixture coverage
   today).  See

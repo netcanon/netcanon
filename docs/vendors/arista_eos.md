@@ -185,14 +185,18 @@ on the same SVI surface as multiple records.
 
 ### VARP (Virtual ARP) anycast-gateway
 
-DC-fabric anycast — every leaf SVI carries the same virtual IP, no
-per-leaf primary on the wire.  Two surfaces:
+DC-fabric anycast — every leaf SVI carries the same virtual IP.
+Two forms of it, and the system-wide MAC:
 
 ```text
 interface Vlan110
    ip address virtual 10.1.10.1/24
    ip address virtual 10.1.100.1/24 secondary
    ipv6 address virtual fd20:1::1/64
+!
+interface Vlan120
+   ip address 10.1.20.2/24
+   ip virtual-router address 10.1.20.1
 !
 ip virtual-router mac-address 00:1c:73:00:dc:01
 ```
@@ -205,6 +209,19 @@ Canonical mapping:
   via `is_secondary=True`.
 - `ipv6 address virtual X/Y` (EOS 4.30+) mirrors the IPv4 path onto
   `CanonicalIPv6Address.virtual_gateway_address`.
+- The classic form, an own address and `ip virtual-router address
+  X[/Y]` beside it (`ipv6 virtual-router address` the same), puts
+  `X` on the interface's own address whose subnet holds it, as
+  its `virtual_gateway_address` -- the shape a Junos
+  `virtual-gateway-address` is read into.  The lines may come in
+  any order.  A value no address takes (outside every subnet of
+  the interface, a second value for one address, the address
+  itself) is the row `interface ip virtual-router address`, which
+  names a few interfaces and no value.  The renderer writes this
+  form for a gateway beside a different own address, after the
+  interface's addresses (the order Arista's AVD writes).  ⚠️ Up to
+  0.8.1 no such line was read, and nothing said so: the gateway
+  was in no output, EOS included, in a job that said `completed`.
 - Top-level `ip virtual-router mac-address <MAC>` lands on
   `CanonicalIntent.anycast_gateway_mac` (system-wide; one MAC per
   device, cascades to every VARP IP).
@@ -230,14 +247,18 @@ Canonical mapping:
   IS the anycast intent.
 - VARP source-NAT (`ip address virtual source-nat ...`) is Tier-3 and
   not modelled (the row `ip address`).
-- **An interface's own address beside a shared gateway is two
-  lines.**  From a source that has both on one interface (a Junos
-  `virtual-gateway-address`, an AOS-CX `active-gateway`, an NX-OS
-  anycast SVI) the output has `ip address virtual <gateway>` and
-  then `ip address <own>`.  This codec reads those two lines back
-  as two address records, and nothing here establishes that an
-  EOS interface holds the two together: check on the device after
-  loading that it has both.
+- **A gateway that IS the interface's own address is two lines.**
+  From a source whose anycast gateway is the SVI's own address (an
+  NX-OS or IOS-XE anycast SVI) the output has `ip address virtual
+  <gateway>` and then `ip address <gateway>`.  This codec reads
+  those two lines back as two address records, and nothing here
+  establishes that an EOS interface holds the two together: check
+  on the device after loading that it has both.  A gateway beside
+  a DIFFERENT own address (a Junos `virtual-gateway-address`, an
+  AOS-CX `active-gateway`) is written in the classic form, `ip
+  address <own>` and `ip virtual-router address <gateway>`, and
+  read back as one record.  ⚠️ Up to 0.8.1 it was written as the
+  two lines above.
 
 ### Cross-references
 

@@ -23,7 +23,10 @@ line forms; ``ipv4 / priority / preempt / track / timers / description
 / mac-address / authentication-md5 / authentication-text``), and
 **VARP anycast-gateway** (``ip address virtual X/Y [secondary]`` and
 ``ipv6 address virtual``; system-wide ``ip virtual-router
-mac-address`` populates :attr:`CanonicalIntent.anycast_gateway_mac`).
+mac-address`` populates :attr:`CanonicalIntent.anycast_gateway_mac`),
+and the classic VARP gateway beside an interface's own address
+(``ip virtual-router address`` / ``ipv6 virtual-router address``,
+:func:`_bind_virtual_router_addresses`).
 A line in column 0 that none of these readers takes is a row of
 ``dropped_tier3_sections`` (:func:`_rows_for_what_no_reader_takes`):
 ``ip address virtual source-nat ...`` (VRF-leaked traffic) is the row
@@ -1389,6 +1392,10 @@ def _parse_stanzas(raw: str, intent: CanonicalIntent) -> None:
     # says the native VLAN is sent tagged: ``vlan dot1q tag native``
     # for every trunk, ``switchport trunk native vlan tag`` for one.
     trunks = TrunksByName("arista_eos", parse_ids=_expand_vlan_list)
+    # Each ``ip|ipv6 virtual-router address`` line, by interface: bound
+    # to an address of the interface once the scan is over, so that
+    # the order of the lines does not matter.
+    varp: dict[str, list[tuple[str, list[str]]]] = {}
     if tags_every_native_vlan(raw):
         trunks.native_is_tagged()
     # GAP-EVPN-2: switch-level VXLAN settings are captured inside
@@ -1494,7 +1501,7 @@ def _parse_stanzas(raw: str, intent: CanonicalIntent) -> None:
         if current_iface is not None:
             _apply_iface_subcommand(
                 current_iface, stripped, lag_members, lag_modes, intent,
-                vxlan_state, once, trunks,
+                vxlan_state, once, trunks, varp,
             )
         elif current_vlan is not None and stripped.startswith("name "):
             current_vlan.name = stripped.split(None, 1)[1].strip()
@@ -1512,6 +1519,9 @@ def _parse_stanzas(raw: str, intent: CanonicalIntent) -> None:
     for iface in iface_by_name.values():
         trunks.made(iface.name, iface)
     trunks.settle()
+    intent.dropped_tier3_sections.extend(
+        _bind_virtual_router_addresses(iface_by_name, varp)
+    )
 
     # GAP-EVPN-2 post-pass: stamp every CanonicalVxlan record we
     # produced with the switch-level source-interface + udp-port we
@@ -1799,6 +1809,118 @@ def _tags_of(statement: str) -> Tags | None:
     return None
 
 
+#: How many interfaces a row names before it says ``...``.
+_NAMED_IN_A_ROW = 3
+
+
+def _bind_virtual_router_addresses(
+    iface_by_name: dict[str, CanonicalInterface],
+    varp: dict[str, list[tuple[str, list[str]]]],
+) -> list[str]:
+    """Put each ``ip|ipv6 virtual-router address`` on the address it serves.
+
+    The classic EOS VARP form gives an SVI its own address and, on a
+    line of its own, the gateway address its hosts use (``ip address
+    10.0.0.2/24`` then ``ip virtual-router address 10.0.0.1``;
+    Arista's AVD writes one such line a value, after the interface's
+    own addresses).  The tree holds that as the gateway
+    (``virtual_gateway_address``) of the interface's own address
+    whose subnet holds it -- the shape a Junos ``virtual-gateway-
+    address`` is read into.  A value with a length must match the
+    address's.  Up to 0.8.1 no such line was read and nothing said
+    so: the gateway was in no output, EOS included.
+
+    Args:
+        iface_by_name: the interfaces the stanza reader made.
+        varp: each line's family (``ip`` or ``ipv6``) and the words
+            after ``address``, by interface name.
+
+    Returns:
+        A row a family for the lines no address of their interface
+        takes (a value outside its subnets, a second value for one
+        address, a value that is not one address), naming the first
+        few interfaces and counting them all, never a value.
+    """
+    unbound: dict[str, dict[str, None]] = {"ip": {}, "ipv6": {}}
+    for name, lines in ticked(varp.items()):
+        iface = iface_by_name.get(name)
+        free: dict[str, tuple[list[int], dict[tuple[int, str], list[Any]]]] = {}
+        for family, rest in ticked(lines):
+            if iface is None or not _bind_one_gateway(iface, family, rest, free):
+                unbound[family][name] = None
+    rows = []
+    for family, names in unbound.items():
+        if not names:
+            continue
+        listed = list(names)
+        shown = ", ".join(listed[:_NAMED_IN_A_ROW])
+        if len(listed) > _NAMED_IN_A_ROW:
+            shown += ", ..."
+        rows.append(
+            f"interface {family} virtual-router address: a gateway of "
+            f"{len(listed)} interface(s) ({shown}) is on no address of its "
+            "own, and is not read"
+        )
+    return rows
+
+
+def _bind_one_gateway(
+    iface: CanonicalInterface,
+    family: str,
+    rest: list[str],
+    free: dict[str, tuple[list[int], dict[tuple[int, str], list[Any]]]],
+) -> bool:
+    """Bind one gateway value to a free address of *iface*; say whether.
+
+    *free* indexes the interface's own addresses that have no gateway
+    yet by (length, network), the first address of a network last,
+    with the lengths there are, made once a family: a line costs one
+    look-up a length (at most 129), however many lines the stanza
+    has.  The gateway goes on the first free address of its network;
+    a gateway equal to that address is not bound (EOS gives an
+    interface no virtual address that is its own).
+    """
+    if len(rest) != 1:
+        return False
+    value, _, length = rest[0].partition("/")
+    version = 4 if family == "ip" else 6
+    try:
+        gateway = ipaddress.ip_address(value)
+        wanted = int(length) if length else None
+    except ValueError:
+        return False
+    if gateway.version != version:
+        return False
+    if family not in free:
+        index: dict[tuple[int, str], list[Any]] = {}
+        held = iface.ipv4_addresses if version == 4 else iface.ipv6_addresses
+        for addr in held:
+            if not addr.ip or addr.virtual_gateway_address:
+                continue
+            if getattr(addr, "scope", "global") == "link-local":
+                continue
+            try:
+                net = ipaddress.ip_network(f"{addr.ip}/{addr.prefix_length}", strict=False)
+            except ValueError:
+                continue
+            index.setdefault((addr.prefix_length, str(net)), []).append(addr)
+        for bucket in index.values():
+            bucket.reverse()
+        free[family] = (sorted({n for n, _ in index}, reverse=True), index)
+    lengths, index = free[family]
+    for n in lengths if wanted is None else [wanted]:
+        if not 0 <= n <= gateway.max_prefixlen:
+            return False
+        bucket = index.get((n, str(ipaddress.ip_network(f"{gateway}/{n}", strict=False))))
+        if not bucket:
+            continue
+        if bucket[-1].ip == str(gateway):
+            return False
+        bucket.pop().virtual_gateway_address = str(gateway)
+        return True
+    return False
+
+
 def _apply_iface_subcommand(  # noqa: C901
     iface: CanonicalInterface,
     line: str,
@@ -1808,6 +1930,7 @@ def _apply_iface_subcommand(  # noqa: C901
     vxlan_state: dict[str, Any] | None = None,
     once: Uniques | None = None,
     trunks: TrunksByName | None = None,
+    varp: dict[str, list[tuple[str, list[str]]]] | None = None,
 ) -> None:
     """Apply one indented sub-command to *iface*.
 
@@ -1824,7 +1947,22 @@ def _apply_iface_subcommand(  # noqa: C901
     port a trunk: a trunk line on a port that states no mode is kept
     and not acted on, as EOS does.  A caller that has none may
     leave it out; the interface's list is then taken as stated.
+
+    ``varp`` is given each ``ip virtual-router address`` and ``ipv6
+    virtual-router address`` line, by interface, for
+    :func:`_bind_virtual_router_addresses`.  A caller that has none
+    may leave it out; such a line is then not read.
     """
+    words = line.split()
+    if (
+        len(words) >= 3
+        and words[0].lower() in ("ip", "ipv6")
+        and words[1].lower() == "virtual-router"
+        and words[2].lower() == "address"
+    ):
+        if varp is not None:
+            varp.setdefault(iface.name, []).append((words[0].lower(), words[3:]))
+        return
     if line == "shutdown":
         iface.enabled = False
         return

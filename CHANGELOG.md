@@ -159,6 +159,17 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An EOS gateway beside an interface's own address is read and
+  written.**  The classic EOS VARP form gives an SVI its own
+  address and, on a line of its own, `ip virtual-router address
+  <gateway>` (Arista's AVD writes it).  The parser read no such
+  line and said nothing, so the gateway was in no output, EOS to
+  EOS included, in jobs that said `completed`.  It is now the
+  gateway of the own address whose subnet holds it (IPv6 the
+  same), and a value no address takes is a row.  And onto EOS a
+  gateway beside a different own address (from Junos or AOS-CX)
+  is written in that form; it was `ip address virtual <gateway>`
+  and then `ip address <own>`, which reads back as two addresses.
 - **The AOS-CX management port's `ip dhcp` is read and written.**
   Four committed inputs state `ip dhcp` under `interface mgmt`: the
   port takes its address from DHCP, the form HPE's hardening guide

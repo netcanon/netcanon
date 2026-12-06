@@ -418,9 +418,10 @@ Canonical mapping:
   `irb` unit, which the parser puts on its VLAN) no line of the
   output says so: the job lists
   `/vlans/vlan/ipv4/address/virtual-gateway-address` among its lossy
-  paths (severity `warn`; the job stays `completed`).  Arista's
-  per-interface `ip virtual-router address` is not read by the EOS
-  parser, so from EOS that gateway is lost before IOS-XE sees it.
+  paths (severity `warn`; the job stays `completed`).  From EOS
+  (`ip virtual-router address` beside the SVI's own address) the
+  gateway is on the interface record, so the `! review:` line says
+  so.
 
 ### Cross-references
 

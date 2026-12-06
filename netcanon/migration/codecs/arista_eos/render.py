@@ -849,17 +849,31 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 iface.trunk_allowed_vlans, iface.trunk_native_vlan,
                 indent="   ", coalesce=False,
             ))
+        # The classic VARP form: a gateway beside the interface's own
+        # address is ``ip virtual-router address``, written after the
+        # interface's addresses (Arista's AVD writes it there, one
+        # line a value).  Up to 0.8.1 it was written ``ip address
+        # virtual`` beside the own address, which reads back as two
+        # addresses.
+        gateways: list[str] = []
         for addr in iface.ipv4_addresses:
+            if (
+                addr.ip and addr.virtual_gateway_address
+                and addr.virtual_gateway_address != addr.ip
+            ):
+                line = f"   ip address {addr.ip}/{addr.prefix_length}"
+                out.append(line + (" secondary" if addr.is_secondary else ""))
+                gateways.append(f"   ip virtual-router address {addr.virtual_gateway_address}")
+                continue
             # Wave C VARP: addresses with a populated
             # ``virtual_gateway_address`` emit as ``ip address virtual
             # <vip>/<prefix>``.  EOS VARP has no per-leaf primary so
             # ``addr.ip`` is empty on canonical records sourced from
-            # ``ip address virtual`` lines.  Cross-vendor renders from
-            # Junos (where the leaf has a distinct primary AND a
-            # virtual companion) preserve the primary alongside the
-            # VARP — both lines emit, in canonical-order: primary IP
-            # first (matches Arista CLI conventions where the operator
-            # may set both, though VARP-only is the typical EOS shape).
+            # ``ip address virtual`` lines.  A gateway that IS the
+            # interface's own address (an NX-OS or IOS-XE anycast SVI)
+            # keeps that address beside it: both lines are written.
+            # A gateway beside a DIFFERENT own address is the classic
+            # form above.
             #
             # The ``secondary`` trailer survives the round-trip — the
             # parse path sets ``is_secondary`` on second-and-later
@@ -873,9 +887,8 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 if addr.is_secondary:
                     line += " secondary"
                 out.append(line)
-                # When canonical also carries a real per-leaf primary
-                # (cross-vendor render from a Junos source), emit it
-                # too so the leaf retains its own routable IP.
+                # The interface's own address, where the tree has one
+                # (here the gateway's own value), is written too.
                 if addr.ip:
                     primary_line = (
                         f"   ip address {addr.ip}/{addr.prefix_length}"
@@ -899,6 +912,14 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # mirrors the v4 shape — ``virtual_gateway_address``-bearing
         # records emit ``ipv6 address virtual``.
         for v6 in iface.ipv6_addresses:
+            if (
+                v6.ip and v6.virtual_gateway_address
+                and v6.virtual_gateway_address != v6.ip
+                and v6.scope != "link-local"
+            ):
+                out.append(f"   ipv6 address {v6.ip}/{v6.prefix_length}")
+                gateways.append(f"   ipv6 virtual-router address {v6.virtual_gateway_address}")
+                continue
             if v6.virtual_gateway_address:
                 line = (
                     f"   ipv6 address virtual "
@@ -922,6 +943,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 out.append(
                     f"   ipv6 address {v6.ip}/{v6.prefix_length}"
                 )
+        out.extend(sorted(gateways, key=lambda g: g.startswith("   ipv6")))
         # --- Classic VRRP (Wave B) ---------------------------------
         # Multi-line emission, one ``vrrp <gid> <subcommand>`` line per
         # canonical attribute.  The per-group ``mode`` is honoured —
