@@ -205,6 +205,11 @@ class JunosCodec(CodecBase):
             "/interfaces/interface/ipv6/address/ip",         # GAP-EVPN-3
             "/interfaces/interface/ipv6/address/prefix-length",  # GAP-EVPN-3
             "/interfaces/interface/dhcp-client-v6",          # IPv6 dhcpv6-client (no SLAAC keyword on Junos)
+            # `unit N tunnel source|destination <address>` under a gr- or
+            # ip- device: read and written.  A host-name destination,
+            # or a tunnel under another name, is a review line.
+            "/interfaces/interface/tunnel-source-address",
+            "/interfaces/interface/tunnel-destination",
             # /interfaces/interface/tunnel-type: written only in some cases, see _DROPPED.
             "/interfaces/interface/config/vrf",   # GAP 6
             # GAP 7: routed sub-interface 802.1Q tag (`unit N vlan-id`).
@@ -457,27 +462,14 @@ class JunosCodec(CodecBase):
         ],
         unsupported=[
             UnsupportedPath(
-                path="/interfaces/interface/tunnel-source-address",
-                reason=(
-                    "The codec writes no `tunnel source` or `tunnel "
-                    "destination` under a unit: a tunnel interface is "
-                    "written without its ends."
-                ),
-            ),
-            UnsupportedPath(
                 path="/interfaces/interface/tunnel-source-interface",
                 reason=(
-                    "The codec writes no `tunnel source` or `tunnel "
-                    "destination` under a unit: a tunnel interface is "
-                    "written without its ends."
-                ),
-            ),
-            UnsupportedPath(
-                path="/interfaces/interface/tunnel-destination",
-                reason=(
-                    "The codec writes no `tunnel source` or `tunnel "
-                    "destination` under a unit: a tunnel interface is "
-                    "written without its ends."
+                    "Juniper's `tunnel (Interfaces)` statement page says "
+                    "an interface name may stand for the source address, "
+                    "and shows no such line, so the codec writes a source "
+                    "address only: a tunnel whose source is an interface "
+                    "(IOS-XE `tunnel source Loopback0`) is written without "
+                    "it, under a review line."
                 ),
             ),
             UnsupportedPath(

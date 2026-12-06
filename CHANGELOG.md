@@ -159,6 +159,22 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A Junos tunnel's two ends are read and written.**  The Junos
+  parser read no `tunnel` statement of a unit and said nothing: a
+  `gr-` or `ip-` tunnel came out with no ends on every target, Junos
+  included, in jobs that said `completed`; the renderer wrote
+  neither, and the matrix listed the three paths unsupported.  `tunnel
+  source <address>` and `tunnel destination <address>` are read now,
+  IPv4 or IPv6 (Juniper's `tunnel (Interfaces)` statement page, and
+  its GRE page for IPv6 on MX routers), and written under a `gr-` or
+  `ip-` unit, so a tunnel from IOS-XE, EOS, IOS XR or NX-OS that an
+  entry maps onto a Junos tunnel device keeps its ends.  A source
+  that is an interface, a destination that is a host name, and a
+  tunnel under a name that is not a tunnel device's are a `# review:`
+  line onto Junos, and the job is `partial`.  Any other statement of
+  the block (`key`, `ttl`, the destination's `routing-instance`, an
+  end that is not an address) is a row that names the statement and
+  a few tunnels, and no value.
 - **An NX-OS tunnel's two ends are read and written.**  The NX-OS
   parser read a tunnel's mode and neither `tunnel source` nor
   `tunnel destination`, and said nothing: a tunnel came out with no

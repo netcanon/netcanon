@@ -350,11 +350,16 @@ lossy where vendors disagree on representation.
   <address>`; IOS XR `tunnel source {interface | IPv4 address}`,
   `tunnel destination <IPv4 address>`; NX-OS `tunnel source
   {interface | IPv4 address}`, `tunnel destination {IPv4 address |
-  host name}`).  Read and written by `cisco_iosxe_cli`,
-  `arista_eos`, `cisco_iosxr` and `cisco_nxos` (onto EOS a
-  destination that is a host name, onto IOS XR an end that is not an
-  IPv4 address, and onto NX-OS an end that is an IPv6 address, is a
-  `! review:` line, and the job is `partial`): every other codec
+  host name}`; Junos `tunnel source <address>`, `tunnel destination
+  <address>` under a `gr-` or `ip-` unit).  Read and written by
+  `cisco_iosxe_cli`, `arista_eos`, `cisco_iosxr`, `cisco_nxos` and
+  `juniper_junos` (onto EOS a destination that is a host name, onto
+  IOS XR an end that is not an IPv4 address, onto NX-OS an end that
+  is an IPv6 address, and onto Junos a source that is an interface, a
+  destination that is a host name or a tunnel under a name that is
+  not a `gr-` or `ip-` device, is a review line, and the job is
+  `partial`; Junos does not read a source that is an interface, and
+  declares that path `unsupported`): every other codec
   declares the three paths
   `unsupported`, so a job onto it that holds one is `partial` and
   lists them, where it does not drop the tunnel itself.  `tunnel
@@ -704,6 +709,8 @@ second next hop of the same preference.
 | `/interfaces/interface/vrrp-groups/group` | Lossy (warn) | Parses + renders `set interfaces irb unit N family inet address X vrrp-group <N> { virtual-address Y, priority, preempt }`.  IETF VRRP only: a group of another protocol (HSRP, CARP) is not written, and nothing in the output stands in its place.  A group is written under an IPv4 address, so a group with no IPv4 virtual IP is not written either.  Each group is written under ONE address of its unit: the first whose subnet holds one of its virtual IPs, else the unit's first address, with a `# review:` line and a warning where the unit has another address (the tree does not keep which address a group was under).  No virtual MAC is written (`…/group/virtual-mac`, lossy).  ⚠️ Up to 0.7.7 every group was written under every address of its unit.  ⚠️ Up to 0.7.7 the group was declared supported, and this row said IPv6 (`vrrp-inet6-group`) was wired: it is not (next row). |
 | `/interfaces/interface/vrrp-groups/group/virtual-ipv6s` | Lossy (warn) | An IPv6 virtual IP is written as `virtual-inet6-address` in the group under the interface's IPv4 address.  Juniper documents IPv6 VRRP as a `vrrp-inet6-group` under a `family inet6 address`, with a `virtual-link-local-address` it requires, so that line is not one the device takes.  The codec's own parser reads the line back, so the round trip does not show it. |
 | `/interfaces/interface/tunnel-type` | Lossy (warn) | Junos states a tunnel's type by the name of its interface (`gr-` GRE, `ip-` IP-in-IP, `st0` IPsec) and writes no type otherwise: a tunnel whose name does not have that form is written without its type. |
+| `/interfaces/interface/{tunnel-source-address,tunnel-destination}` | Supported | `tunnel source <address>` and `tunnel destination <address>` under a `gr-` or `ip-` unit, IPv4 or IPv6 (IPv6 ends on MX routers from 17.3R1; QFX and EX take an IPv4 outer address only).  A destination that is a host name, or a tunnel under a name that is not a `gr-` or `ip-` device, is a `# review:` line.  Any other statement of the block is a row.  ⚠️ Up to 0.8.1 neither end was read or written, and no row said so. |
+| `/interfaces/interface/tunnel-source-interface` | Unsupported | Juniper's `tunnel (Interfaces)` statement page says an interface name may stand for the source address, and shows no such line: such a source is a row, and from another platform a `# review:` line. |
 | `/interfaces/interface/ipv4/address/virtual-gateway-address` | Supported (Wave C) | One-line `set interfaces irb unit N family inet address X virtual-gateway-address Y` stores both pieces on the same `CanonicalIPv4Address` record. |
 | `/interfaces/interface/ipv4/address/virtual-gateway-mac` | Supported (Wave C) | Per-IRB-unit `virtual-gateway-v4-mac M` populates the per-address MAC override. |
 | `/interfaces/interface/ipv6/address/virtual-gateway-address` | Supported (Wave C) | IPv6 form: `family inet6 address X virtual-gateway-address Y`. |

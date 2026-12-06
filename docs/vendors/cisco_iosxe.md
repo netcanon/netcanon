@@ -84,11 +84,13 @@ vendors (or vice versa), use `cisco_iosxe_cli`.
   its type and number together or apart) and `tunnel destination` (an
   address or a host name) -- ⚠️ not read up to 0.7.7, so a tunnel was
   written with no ends, onto IOS-XE itself as well.  IOS-XE CLI,
-  EOS, IOS XR and NX-OS write them (as the destination EOS an
-  address, IOS XR an IPv4 address and NX-OS an IPv4 address or a host
-  name; as the source IOS XR and NX-OS an interface or an IPv4
-  address: any other is a `! review:` line there, and the job is
-  `partial`); onto any other
+  EOS, IOS XR, NX-OS and Junos write them (as the destination EOS an
+  address, IOS XR an IPv4 address, NX-OS an IPv4 address or a host
+  name and Junos an address; as the source IOS XR and NX-OS an
+  interface or an IPv4 address, and Junos an address: any other is a
+  review line there, and the job is `partial`; Junos writes the ends
+  only under a `gr-` or `ip-` device, so map a tunnel to one); onto
+  any other
   target the three paths are listed unsupported and the job is
   `partial`.  `tunnel source
   dynamic` (or `destination`) is not read, and is a row of the sections

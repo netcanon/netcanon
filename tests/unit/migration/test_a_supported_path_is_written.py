@@ -265,10 +265,18 @@ def tunnel(at):
     return _tree(at, interfaces=[_routed(at, "Tunnel0", tunnel_type="gre", interface_type="ianaift:tunnel")])
 
 
+def _tunnel(at: _At) -> str:
+    """Junos states a tunnel's ends under a ``gr-`` device only, and
+    the port translator gives ``Tunnel0`` no name there (the job is
+    ``partial`` for it, and a comment line says the ends are not
+    written); every other target takes the probe's own name."""
+    return "gr-0/0/0" if at.target == "juniper_junos" else "Tunnel0"
+
+
 @_probe(f"{_I}/tunnel-source-address", f"{_I}/tunnel-destination")
 def tunnel_ends(at):
     return _tree(at, interfaces=[_routed(
-        at, "Tunnel0", tunnel_type="gre", interface_type="ianaift:tunnel",
+        at, _tunnel(at), tunnel_type="gre", interface_type="ianaift:tunnel",
         tunnel_source_address="192.0.2.1", tunnel_destination="198.51.100.7",
     )])
 

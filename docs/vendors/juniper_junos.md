@@ -33,6 +33,22 @@ output is the EX / QFX form: a bundle's members are written under
   output none, and Junos keeps its default, UTC
 - Interfaces — `set interfaces <name> unit <N> family inet address`
   CIDR form; IPv4 + IPv6; per-unit and bare-interface forms
+- A GRE (`gr-`) or IP-IP (`ip-`) tunnel's two ends, `tunnel source
+  <address>` and `tunnel destination <address>` under its unit, IPv4
+  or IPv6.  Juniper's GRE page puts IPv6 ends on MX routers from
+  17.3R1; on QFX and EX switches the outer address must be IPv4, so
+  an IPv6 end written for one of those is not one it takes.  ⚠️ Up to
+  0.8.1 neither end was read or written, and no row said so: a GRE
+  tunnel came out with no ends, in a job that said `completed`.  Any
+  other statement of the block (`key`, `ttl`, the destination's
+  `routing-instance`, a source or a destination that is not an
+  address) is a row that names the statement and a few tunnels, and
+  no value.  Onto Junos a source that is an interface, a destination
+  that is a host name, and a tunnel under a name that is not a `gr-`
+  or `ip-` device are each a `# review:` line, and the job is
+  `partial`.  The port translator gives an IOS-XE, EOS or NX-OS
+  `Tunnel0` no Junos name: map it to one (`gr-0/0/0`) and its ends
+  are written
 - VLANs (`set vlans <name> vlan-id <id>`, and its `description`) with
   VLAN-centric membership projection
 - Static routes (`set routing-options static route <destination>
@@ -454,10 +470,12 @@ Every lossy path is severity `warn`.
   job's validation report lists a server the source has.
 - **Voice VLAN** — `set switch-options voip` is a row, and a voice
   VLAN from another platform is not written.
-- **A tunnel's two ends** — `tunnel source` and `tunnel destination`
-  under a `gr-` or `ip-` unit are not read, and ⚠️ no row says so: a
-  GRE tunnel comes out with no ends, in a job that says nothing of
-  them.  None is written onto Junos either.
+- **A tunnel's source as an interface**
+  (`/interfaces/interface/tunnel-source-interface`) — Juniper's
+  `tunnel (Interfaces)` statement page says an interface name may
+  stand for the source address, and shows no such line.  Read as a
+  row; from another platform (IOS-XE `tunnel source Loopback0`) a
+  `# review:` line, and the tunnel is written without its source.
 - **A static route out of an interface with no next-hop address**
   (`/routing/static-route/interface`) — from another platform such a
   route is not written.

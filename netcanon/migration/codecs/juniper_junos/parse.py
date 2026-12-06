@@ -1086,6 +1086,8 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
             # (``gr-`` → gre, ``ip-`` → ipip, ``st0`` → ipsec).  Any
             # explicit override stashed by the parser walk wins.
             tunnel_type=state.get("tunnel_type") or _infer_tunnel_type(name),
+            tunnel_source_address=state.get("tunnel_source_address", ""),
+            tunnel_destination=state.get("tunnel_destination", ""),
         )
         # Wave B/C: per-address anycast-gateway companions + per-unit
         # MAC overrides.  Junos's ``virtual-gateway-v4-mac`` is per-
@@ -1684,6 +1686,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         *_units_not_held_row(units_not_held),
         *_encapsulation_row(encapsulated),
         *_bundle_rows(found),
+        *_tunnel_rows(found),
         *_in_several_vlans_row(in_several),
         *_no_native_unit_row(no_native_unit),
         *_older_native_rows(older_native),
@@ -2720,6 +2723,10 @@ class _Found:
         self.bundle_options: dict[str, None] = {}
         self.redundant_parent: dict[str, None] = {}
         self.redundant_ether: dict[str, None] = {}
+        # Each ``tunnel`` statement of a unit the tree has no form for,
+        # by what it is, with the interfaces that state it, in the
+        # order read (:func:`_tunnel_rows`).
+        self.tunnel_unread: dict[str, dict[str, None]] = {}
         # The SNMP communities, with what each statement of each says
         # (:func:`_apply_snmp`); read after the last line.
         self.communities = Communities(default=False)
@@ -3436,6 +3443,14 @@ def _apply_interfaces(  # noqa: C901
             target_state = iface_state.setdefault(sub_name, {})
             stated.add(sub_name)
         if len(tokens) < 4:
+            return
+        # ``unit <N> tunnel source|destination <address>``: the two
+        # ends of a ``gr-`` or ``ip-`` tunnel.
+        if tokens[3] == "tunnel":
+            _read_tunnel_statement(
+                target_state, tokens[4:],
+                name if unit_num == 0 else f"{name}.{unit_num}", found,
+            )
             return
         # ``unit <N> family <F>`` and ``unit <N> encapsulation <type>``:
         # what the unit carries, which decides whether the tree has a
@@ -4218,6 +4233,82 @@ def _is_a_bundles_name(word: str) -> bool:
     """Whether *word* names an aggregated Ethernet bundle: an
     ``ae<N>`` with no unit, by the port classifier."""
     return "." not in word and classify_port_name(word).kind == "lag"
+
+
+#: The statements of a unit's ``tunnel`` block that the tree has no
+#: form for, as Juniper's ``tunnel (Interfaces)`` statement and its GRE
+#: pages name them.  Each is a row by its name; a word not listed is a
+#: row that shows none of it.
+_TUNNEL_STATEMENTS = frozenset({
+    "allow-fragmentation", "backup-destination", "copy-tos-to-outer-ip-header",
+    "do-not-fragment", "encapsulation", "flow-label", "key",
+    "path-mtu-discovery", "routing-instance", "traffic-class", "ttl",
+})
+
+
+def _an_address(word: str) -> bool:
+    """Whether *word* is an IPv4 or IPv6 address, and nothing else."""
+    try:
+        ipaddress.ip_address(word)
+    except ValueError:
+        return False
+    return True
+
+
+def _read_tunnel_statement(
+    state: dict[str, Any], words: list[str], where: str, found: _Found | None,
+) -> None:
+    """Read one statement of a unit's ``tunnel`` block into *state*.
+
+    Juniper's statement page: "The source and destination options
+    support IPv4 addresses", and its GRE page puts IPv6 ones at the same
+    level on MX routers from 17.3R1.  So ``source <address>`` and
+    ``destination <address>`` are the tunnel's ends.  The page also
+    says an interface name may stand for the source address, and shows
+    no such line: a source that is not an address is a row, and so is
+    a destination that is not one.  Every other statement of the block
+    (a key, a TTL, the routing instance of the destination, ...) is a
+    row by its name, a few interfaces named, and the tunnel is
+    translated without it.  Up to 0.8.1 no ``tunnel`` line was read and
+    no row said so: a GRE tunnel came out with no ends, in a job that
+    said ``completed``.
+    """
+    if len(words) == 2 and words[0] in ("source", "destination"):
+        if _an_address(words[1]):
+            key = (
+                "tunnel_source_address" if words[0] == "source"
+                else "tunnel_destination"
+            )
+            state[key] = words[1]
+            return
+        label = (
+            f"tunnel {words[0]} that is not an address -- the parser reads "
+            f"an address there"
+        )
+    elif words and words[0] in _TUNNEL_STATEMENTS:
+        label = f"tunnel {words[0]} -- the tree has no form for it"
+    else:
+        label = "a tunnel statement of another kind -- not read"
+    if found is not None:
+        found.tunnel_unread.setdefault(label, {})[where] = None
+
+
+def _tunnel_rows(found: _Found) -> list[str]:
+    """A row of ``dropped_tier3_sections`` for each kind of ``tunnel``
+    statement not read (:func:`_read_tunnel_statement`): a few
+    interfaces named, the rest counted, and no value."""
+    rows = []
+    for label, names in found.tunnel_unread.items():
+        listed = list(names)
+        shown = ", ".join(listed[:IN_SEVERAL_SHOWN])
+        rest = len(listed) - IN_SEVERAL_SHOWN
+        if rest > 0:
+            shown += f" and {rest} more"
+        rows.append(
+            f"interfaces {shown}: {label}, so the tunnel is translated "
+            f"without it"
+        )
+    return rows
 
 
 def _bundle_rows(found: _Found) -> list[str]:

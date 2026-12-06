@@ -651,6 +651,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     f"dhcp_client_v6={iface.dhcp_client_v6} has no Junos "
                     f"equivalent on {parent}.{unit_num}"
                 ))
+            out.extend(_tunnel_end_lines(parent, unit_num, iface))
             if not sub_has_renderable:
                 if iface_is_vrf_bound.get(name, False):
                     out.append(
@@ -781,6 +782,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 f"dhcp_client_v6={iface.dhcp_client_v6} has no Junos "
                 f"equivalent on {name}"
             ))
+        out.extend(_tunnel_end_lines(name, 0, iface))
 
         # --- L2 switchport emission (Phase 4 rank-4) ---
         #
@@ -2300,6 +2302,69 @@ def _logical_unit(name: str) -> str:
         The name of the unit to write.
     """
     return name if "." in name else f"{name}.0"
+
+
+def _tunnel_end_lines(device: str, unit: int, iface) -> list[str]:
+    """The lines of a tunnel's two ends, under its unit, and a review
+    line for an end that is not written.
+
+    Juniper's statement page: "The source and destination options
+    support IPv4 addresses"; its GRE page puts IPv6 ones at the same
+    level on MX routers from 17.3R1 (and on QFX and EX switches the
+    outer address must be IPv4).  The block is a ``gr-`` or ``ip-``
+    device's, so a tunnel written under another name has its ends in a
+    review line.  A source that is an interface, and a destination that
+    is a host name, have no form the page shows, and are a review line
+    each.  Up to 0.8.1 neither end was written, and the matrix listed
+    the three paths unsupported.
+    """
+    source = iface.tunnel_source_address
+    destination = iface.tunnel_destination
+    if not (source or destination or iface.tunnel_source_interface):
+        return []
+    where = f"interface {device} unit {unit}"
+    if not device.startswith(("gr-", "ip-")):
+        return ["# review: " + review(
+            f"{device} unit {unit} is a tunnel, and Junos states a tunnel's "
+            f"ends under a gr- or ip- interface only: its ends are not "
+            f"written",
+            where,
+        )]
+    lines: list[str] = []
+    if source and not iface.tunnel_source_interface and _an_address(source):
+        lines.append(
+            f"set interfaces {device} unit {unit} tunnel source {source}"
+        )
+    elif iface.tunnel_source_interface or source:
+        lines.append("# review: " + review(
+            f"the tunnel's source is "
+            f"{iface.tunnel_source_interface or source}, and this codec "
+            f"writes a source address only: the tunnel is written without "
+            f"it",
+            where,
+        ))
+    if destination:
+        if _an_address(destination):
+            lines.append(
+                f"set interfaces {device} unit {unit} tunnel destination "
+                f"{destination}"
+            )
+        else:
+            lines.append("# review: " + review(
+                f"the tunnel's destination is {destination}, and Junos takes "
+                f"an address: the tunnel is written without it",
+                where,
+            ))
+    return lines
+
+
+def _an_address(word: str) -> bool:
+    """Whether *word* is an IPv4 or IPv6 address, and nothing else."""
+    try:
+        ipaddress.ip_address(word)
+    except ValueError:
+        return False
+    return True
 
 
 def _split_subiface_name(name: str) -> tuple[str | None, int | None]:

@@ -732,6 +732,24 @@ def _a_tunnel_to_an_ipv6_address() -> CanonicalIntent:
     )
 
 
+def _a_junos_tunnel_from_an_interface_to_a_host_name() -> CanonicalIntent:
+    """A GRE tunnel named as Junos names one, whose source is an
+    interface and whose destination a host name: Junos is written
+    neither (it writes a source address and a destination address),
+    each under a review line; no committed input holds one."""
+    return CanonicalIntent(
+        hostname="s17",
+        interfaces=[
+            CanonicalInterface(
+                name="gr-0/0/0", tunnel_type="gre",
+                tunnel_source_interface="lo0",
+                tunnel_destination="vpn.example.test",
+                ipv4_addresses=[_address("192.0.2.169", 30)],
+            ),
+        ],
+    )
+
+
 _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "each kind": _each_kind,
     "a VLAN alone": _a_vlan_alone,
@@ -754,6 +772,9 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "a tunnel to a host name": _a_tunnel_to_a_host_name,
     "a tunnel from an IPv6 address": _a_tunnel_from_an_ipv6_address,
     "a tunnel to an IPv6 address": _a_tunnel_to_an_ipv6_address,
+    "a Junos tunnel from an interface to a host name": (
+        _a_junos_tunnel_from_an_interface_to_a_host_name
+    ),
 }
 
 

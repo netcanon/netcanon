@@ -8,10 +8,11 @@ into three fields of the tree -- an address or an interface for the
 source, an address or a host name for the destination -- and the IOS-XE
 CLI renderer writes them back.  The EOS codec reads and writes them too
 (``tests/unit/migration/codecs/arista_eos/
-test_a_tunnels_ends_and_a_dhcp_address.py``), and so do the IOS XR
-and NX-OS codecs, the forms each has (``tests/unit/migration/codecs/
+test_a_tunnels_ends_and_a_dhcp_address.py``), and so do the IOS XR,
+NX-OS and Junos codecs, the forms each has (``tests/unit/migration/codecs/
 cisco_iosxr/test_a_tunnels_mode_and_ends.py``, ``tests/unit/migration/
-codecs/cisco_nxos/test_a_tunnels_two_ends.py``).  Every other public codec
+codecs/cisco_nxos/test_a_tunnels_two_ends.py``, ``tests/unit/migration/
+codecs/juniper_junos/test_a_tunnels_two_ends.py``).  Every other public codec
 declares the three paths unsupported, so that a job onto it that holds a
 tunnel's end is ``partial`` and lists the path, where it does not drop
 the tunnel itself and list that.
@@ -254,9 +255,9 @@ def _unsaid(job: MigrationJob, tunnels: dict[str, tuple[str, str, str]]) -> list
 #: every target and its ends are the target's to write or not.
 _KEEP = {name: name for name in _STATED}
 
-#: The public codecs that write a tunnel's ends: this one, EOS, IOS XR
-#: and NX-OS.
-_WRITERS = (IOS, "arista_eos", "cisco_iosxr", "cisco_nxos")
+#: The public codecs that write a tunnel's ends: this one, EOS, IOS XR,
+#: NX-OS and Junos.
+_WRITERS = (IOS, "arista_eos", "cisco_iosxr", "cisco_nxos", "juniper_junos")
 
 _OTHERS = [name for name in list_public_codecs() if name not in _WRITERS]
 
