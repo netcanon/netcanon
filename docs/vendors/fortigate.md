@@ -449,6 +449,8 @@ parse.
   written without it, under a `# review:` line.  Declared
   `unsupported` (`track-interfaces`).  ⚠️ Up to 0.8.1 the first
   tracked interface was written as `set vrdst <interface>`.
+- **A group's description is dropped.**  A FortiOS `config vrrp`
+  entry has no description.  Declared `lossy` (`description`).
 - **`vrgrp`, `vrdst-priority`, `start-time`**, and other FortiOS-
   specific knobs (group-of-groups synchronisation, alternate-
   priority for destination unreachable, startup-delay) are not in
@@ -491,8 +493,44 @@ parse.
   `partial` for its VRF.  ⚠️ Up to 0.7.7 it was written into the
   global table, where it routed traffic the source routed in
   another.
-- See per-codec `CapabilityMatrix.lossy` declarations for the
-  full list.
+- **`/interfaces/interface/config/description`** — an alias holds
+  25 characters, so a longer description of another vendor is cut at
+  the 25th.
+- **`/interfaces/interface/config/type`** — read from `set type`
+  (physical, vlan, aggregate, redundant, loopback, tunnel) or a
+  `set vlanid`, and otherwise taken from the name's shape.
+- **`/interfaces/interface/config/{ip-mtu,ipv6-mtu}-beside-mtu`** —
+  FortiOS has one MTU for the payload and the IP packet of either
+  family.  An interface whose source states an IP or IPv6 MTU apart
+  from its MTU (IOS-XE or AOS-CX `ip mtu`, IOS XR `ipv4 mtu`, Junos
+  `family inet mtu`, `ipv6 mtu`, `family inet6 mtu`) is written with
+  the MTU alone, and IP packets up to it are sent.
+- **`/interfaces/interface/ipv6/address/scope`** — the address is
+  written, and read back as global: a link-local address is not told
+  apart.
+- **`/interfaces/interface/tunnel-type`** — FortiOS makes a tunnel
+  from a `config system gre-tunnel` or IPsec phase-1 entry, which the
+  output has none of, so a tunnel is `set type tunnel` under a `#
+  review:` line (see the interfaces above) and its encapsulation is
+  not written.
+- **VRRP** — a group of another protocol, a second virtual IP, an
+  IPv6 virtual IP, a virtual MAC and a description: see the VRRP
+  limitations above.
+- **`/vlans/vlan/{id,name,description}`** — FortiOS has no VLAN apart
+  from a VLAN interface on a parent, and one label for it, the
+  interface's alias: see the VLANs above.  A VLAN another platform
+  carries on a port or a LAG is written as a VLAN interface on it,
+  and read back as a routed sub-interface of the port with no VLAN
+  record.
+- **SNMP** — a read-write community is written read-only; an SNMPv3
+  user's group and what it grants are not written, nor its engine ID
+  (engine IDs are the device's own); a user of AES-192 or 3DES is a
+  comment line (see the SNMP paragraphs above).  An `auth-pwd` or
+  `priv-pwd` written `ENC` claims a value this device encrypted, so a
+  key localised to another agent is refused with its user, a
+  `review:` comment line in place of the `edit` block, and a
+  portable passphrase is written without `ENC` for FortiOS to
+  encrypt.
 
 ## What we don't do
 
@@ -515,6 +553,33 @@ These are the FortiGate flagship surfaces deliberately deferred to
 - **FortiGuard categories** — license-bound URL category lists
 - **Routing protocols** — BGP / OSPF stanzas (informational only)
 - **Certificates / PKI**
+
+Declared `unsupported` as a target, so a job onto FortiOS that holds
+one is `partial` and lists it:
+
+- **Switching**: a port's switchport mode, access VLAN, trunk list,
+  native VLAN and voice VLAN, and a VLAN's tagged and untagged port
+  lists.  Every FortiOS port is routed, and a VLAN is an interface
+  on one parent (see the VLANs above).
+- **VRFs** (`/routing-instances/instance` and its fields, an
+  interface's VRF, a route's VRF) -- no VRF is written; see the
+  interfaces and the static routes above.
+- **VXLAN** (`/vxlan-vnis/vni` and every field of a VNI) and **EVPN
+  Type-5 routes**.
+- **A tunnel's two ends** (see `tunnel-type` above).
+- **The routed sub-interface that takes its port's untagged frames**
+  (`dot1q-native`): the sub-interface is written for its tag alone.
+- **A secondary IPv6 address**, and **a VLAN interface's secondary
+  IPv4 address**: one address of each is written.
+- **A tracked interface of a VRRP group, and every virtual gateway
+  and its MAC** (see the VRRP limitations above).
+- **Syslog servers** (see the top of this page).
+- **An SNMP community the source answers from an IPv6 network**
+  (`config hosts6` is not written, so the community is left out
+  rather than answered from fewer hosts), and **a trap host sent a
+  community the device does not hold** (a `review:` line: a record
+  made for it would answer queries).
+- **Firewall policy and NAT rules** (Tier 3, above).
 
 ## Real-world fixtures we've validated against
 

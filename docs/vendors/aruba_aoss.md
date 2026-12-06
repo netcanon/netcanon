@@ -66,8 +66,9 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
 
 [Tier 2](../CAPABILITIES.md#tier-2--translatable-with-caveats):
 
-- SNMP v1/v2c/v3 — `snmpv3 user` + `snmpv3 group` mappings; engine
-  ID; trap-host with `trap-level` filtering.  Every
+- SNMP v1/v2c/v3 — `snmpv3 user` + `snmpv3 group` mappings (a
+  user's engine ID is not written: engine IDs are the device's own);
+  trap-host with `trap-level` filtering.  Every
   `snmp-server community` is read: `unrestricted` writes, and
   `restricted` (the default) reads; `operator` and `manager` name
   the MIB view a community reads, which is not carried.  A trap
@@ -255,6 +256,13 @@ multiple `CanonicalVRRPGroup` records on the SVI.
   written, and nothing in the output says so.  No tracked interface
   and no virtual MAC is written for a group.  The capability matrix
   declares all three `lossy` (severity `warn`), so the job says so.
+- **What a group's stanza has no line for.**  No advertisement
+  interval (the group uses AOS-S's default of one second), no
+  description, and no IPv6 virtual address (the grammar takes an IPv4
+  `virtual-ip-address`): each is dropped.  Only a plaintext password
+  is written as the group's authentication; an MD5 or CARP key is a
+  `; review:` line, never the secret.  Each is declared `lossy`
+  (severity `warn`).
 - **AOS-S vendor default is `preempt=False`**, opposite to most
   other vendors — the parser overrides the canonical default (True)
   when the `preempt` token is absent from the source.
@@ -577,14 +585,56 @@ surface.
 - **`/interfaces/interface/dhcp-client`** — AOS-S spells a DHCP
   client `ip address dhcp-bootp` in a VLAN, which the codec neither
   reads nor writes: the interface is written without one.
+- **`/interfaces/interface/dhcp-client-v6`** — AOS-S has no DHCPv6 or
+  SLAAC client on a routed interface: the interface is written
+  without one.
+- **`/interfaces/interface/config/type`** — AOS-S declares no
+  interface type; it is taken from the name's shape (a bare number is
+  a port, `Trk` a LAG, `Vlan` a VLAN interface, `loopback<N>` a
+  loopback).
+- **`/interfaces/interface/tunnel-type`** — AOS-S has no GRE or
+  IP-in-IP tunnel grammar here: a tunnel of another vendor is written
+  as `interface <name>` with its address, and no mode.  Its two ends
+  are declared `unsupported`, so a job with one is `partial`.
+- **`/interfaces/interface/address-beside-sub-interfaces`** — a port's
+  own address is written on the port and its sub-interfaces as VLANs
+  of the switch (below), so nothing is beside it.
+- **`/lags/lag/mode`** — a LAG with LACP is written `trunk <ports>
+  trk<N> lacp` whether its source was active or passive, so a passive
+  bundle comes back active.
+- **`/routing/static-route/description`** — a route is written with
+  its destination, next hop and distance; its name or description is
+  dropped.
+- **`/routing/static-route/interface`** — a route out an interface
+  AOS-S cannot name as a next hop is left out under a `; review:`
+  line (see the static routes above).
+- **`/vlans/vlan/description`** — a VLAN is written with its name and
+  no description line.  Where its name is only the name of an
+  interface of the config, or empty, its description is written as
+  its name (an OPNsense `<descr>`, a RouterOS comment, a FortiOS
+  alias); any other description is dropped.
+- **`/vlans/vlan/ipv4/address/secondary-ip`** — a VLAN's addresses are
+  written as `ip address` lines of equal standing, since AOS-S has no
+  `secondary` form: the addresses are kept and which was secondary is
+  not.
+- **SNMPv3** — `engine-id` is not written (above).  An `auth` or
+  `priv` value is written only where it is a passphrase AOS-S can
+  derive a key from, or came from AOS-S itself: a key localised to
+  another agent is refused, with its user and its `snmpv3 group`
+  line, a `review:` comment line in their place, and the job is
+  `partial` -- re-key the user on the switch.  The protocols, the
+  group, what the group grants and a host sent notifications as a
+  user are described in the SNMP paragraphs above.
 - **`/interfaces/interface/dot1q-vlan`** — a routed sub-interface is
   written as the VLAN of its tag, tagged on its port; its name and
   description are not, and a VLAN of AOS-S is the switch's, not the
   port's.  See [A sub-interface is the VLAN of its tag](#a-sub-interface-is-the-vlan-of-its-tag).
 
-Each but `/interfaces/interface/dot1q-vlan` is severity `warn`: the
-job says so and stays `completed`.  `dot1q-vlan` is severity
-`error`, so a job with a routed sub-interface is `partial`.  A field
+Each but `/interfaces/interface/dot1q-vlan` and
+`/routing/static-route/interface` is severity `warn`: the job says so
+and stays `completed`, unless a `review:` line it writes holds it.
+Those two are severity `error`, so a job with a routed sub-interface
+or a route out an interface AOS-S cannot name is `partial`.  A field
 of a record AOS-S does not write (a VRF, a VXLAN VNI, a virtual
 gateway's MAC) is declared `unsupported` with its record.
 
@@ -603,6 +653,36 @@ gateway's MAC) is declared `unsupported` with its record.
 - **The stack and the OOBM port** — the `stacking`, `vsf` and `oobm`
   stanzas, each listed among the sections not translated by its word
   alone (a member's lines carry its MAC address)
+
+Declared `unsupported`, so a job onto AOS-S that holds one is
+`partial` and lists it:
+
+- **VRFs** (`/routing-instances/instance`, with its name,
+  description, route distinguisher, route targets, L3 VNI and
+  instance type) -- AOS-S has no VRF.  None is written; an
+  interface in one is written without it (the OOBM port aside, see
+  `config/vrf` above), and a route in one is left out under a `;
+  review:` line.
+- **VXLAN** (`/vxlan-vnis/vni` and every field of a VNI) and **EVPN
+  Type-5 routes**.
+- **An interface's IP or IPv6 MTU** (`config/ip-mtu`, `ipv6-mtu`, and
+  either beside an MTU): AOS-S has no per-interface MTU of any kind,
+  and its IP MTU is the switch's `jumbo ip-mtu`.
+- **A tunnel's two ends** (see `tunnel-type` above).
+- **A per-port voice VLAN**: AOS-S gives voice its VLAN through
+  LLDP-MED device profiles, which the codec does not write.
+- **Every virtual gateway and its MAC**, on an interface, a VLAN or
+  the whole switch (see the VRRP section).
+- **The routed sub-interface that takes its port's untagged frames,
+  and the inner tag of a Q-in-Q one** (see [A sub-interface is the
+  VLAN of its tag](#a-sub-interface-is-the-vlan-of-its-tag)).
+- **An SNMP community the source answers only from the hosts or
+  networks it lists** (a FortiOS community's hosts, a RouterOS
+  community's `addresses`, a VyOS community's `network` and
+  `client`), or from none: the renderer has no form for the list, so
+  the community is left out rather than written open to every host.
+- **The time zone and its DST rule** (see the management plane
+  above).
 
 ## Real-world fixtures we've validated against
 

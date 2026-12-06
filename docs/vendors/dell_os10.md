@@ -318,6 +318,28 @@ the stanza's reader does not take has no row.
   read: it is a row, `ntp server` and the like.  `ntp enable vrf
   <name>` and `ip domain-list` are rows as well.
 
+Declared `unsupported` as a target, so a job onto OS10 that holds one
+is `partial` and lists it:
+
+- **A routed sub-interface** (`dot1q-vlan`, and with it the one that
+  takes its port's untagged frames and the inner tag of a Q-in-Q one)
+  -- see "A routed sub-interface is read, and not written back"
+  below.
+- **A tunnel's two ends** -- no tunnel encapsulation is written (see
+  `tunnel-type` below), and no source or destination either.
+- **An interface's IPv6 MTU of its own** (IOS-XE or IOS XR `ipv6 mtu`,
+  Junos `family inet6 mtu`): how an OS10 config states one is not
+  established, so none is written.
+- **A per-port voice VLAN.**
+- **A chassis-wide anycast-gateway MAC** (OS10's first-hop redundancy
+  is real VRRP) and **EVPN Type-5 routes** (BGP and EVPN are Tier 3
+  here).
+- **An SNMP community the source answers only from the hosts or
+  networks it lists** (a FortiOS community's hosts, a RouterOS
+  community's `addresses`, a VyOS community's `network` and
+  `client`), or from none: the renderer has no form for the list, so
+  the community is left out rather than written open to every host.
+
 ## Lossy paths
 
 Declared `lossy` means: translated, but something measurable is left
@@ -380,6 +402,12 @@ distributed-anycast-gateway concept at all:
 
 - **`/interfaces/interface/config/type`** — inferred from the name
   prefix on render rather than carried explicitly.
+- **`/interfaces/interface/config/{ip-mtu,ip-mtu-beside-mtu}`** —
+  OS10's IP MTU is a setting apart from its link MTU (Dell prints
+  `MTU 9216 bytes, IP MTU 1500 bytes`), and how a config sets it is
+  not established, so none is written: an interface's IP MTU of its
+  own (IOS-XE or AOS-CX `ip mtu`, IOS XR `ipv4 mtu`, Junos `family
+  inet mtu`) is not in the output.
 - **`/interfaces/interface/tunnel-type`** — the port survives as an
   `interface <name>` stanza; its encapsulation does not.
 - **`dhcp-client`** / **`dhcp-client-v6`** — OS10 spells these
