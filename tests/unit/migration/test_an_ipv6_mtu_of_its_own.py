@@ -38,7 +38,7 @@ def _stanza_with(text: str, address: str) -> list[str]:
     """The ``interface`` stanza -- a line in column 0 and the indented
     lines after it -- one of whose lines holds *address* and a ``/``."""
     stanza: list[str] = []
-    for line in text.splitlines() + ["!"]:
+    for line in [*text.splitlines(), "!"]:
         if line and not line[0].isspace():
             if stanza[:1] and stanza[0].startswith("interface ") and any(
                 f"{address}/" in ln for ln in stanza
