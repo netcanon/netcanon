@@ -374,6 +374,16 @@ timestamp if your timezone matters for an audit.
   written with its address's MAC, else the switch's; a second MAC on
   one interface (AOS-CX holds one a family) and a gateway with no MAC
   are each a `! review:` line, and the job is `partial`.
+- **A VRRP, HSRP or CARP group a renderer leaves out is said.**  Five
+  renderers wrote nothing where a group or some of its virtual
+  addresses had no form on the target: Junos an HSRP or CARP group,
+  and a VRRP group on a unit with no IPv4 address; AOS-S a group of an
+  interface that is not a VLAN's, and a group's IPv6 virtual
+  addresses; NX-OS and OS10 a group's IPv6 virtual addresses; OPNsense
+  a VRRP or HSRP group, and each virtual address of a CARP group after
+  the one its entry holds.  The validation report listed such a group
+  as lossy at most, so a job whose only loss was one said
+  `completed`.  Each is now a review line, and the job is `partial`.
 - **A RouterOS address or VRRP instance held disabled is not
   translated, and is said.**  RouterOS holds an entry of
   `disabled=yes` and does not run it, and the parser did not read the

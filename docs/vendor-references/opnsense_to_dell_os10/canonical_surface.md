@@ -152,7 +152,7 @@ Drifted on 2 of 8 cells (preserved on 0, both sides empty on 6).
 
 Drifted on 4 of 8 cells (preserved on 0, both sides empty on 4).
 
-> OPNsense's <virtualip> hosts CARP-only HA groups in the v1 wire-up.  CanonicalVRRPGroup records with mode='vrrp' or mode='hsrp' are SKIPPED on render — OPNsense has no native HSRP wire protocol, and its pure-VRRP mode under <virtualip> is rarely deployed and not yet emitted by this codec.  Only mode='carp' round-trips.  Additionally, the advskew↔priority mapping (priority = 254 - advskew) preserves relative HA-pair ordering but not exact election timing — VRRP priorities are advisory weights, CARP advskews are advertisement-interval offsets, so cross-protocol migration loses the timing semantics.
+> OPNsense's <virtualip> hosts CARP-only HA groups in the v1 wire-up.  CanonicalVRRPGroup records with mode='vrrp' or mode='hsrp' are not written on render, and a review comment under <virtualip> says so — OPNsense has no native HSRP wire protocol, and its pure-VRRP mode under <virtualip> is rarely deployed and not yet emitted by this codec.  Only mode='carp' round-trips.  Additionally, the advskew↔priority mapping (priority = 254 - advskew) preserves relative HA-pair ordering but not exact election timing — VRRP priorities are advisory weights, CARP advskews are advertisement-interval offsets, so cross-protocol migration loses the timing semantics.
 
 ### `lags` — lossy
 

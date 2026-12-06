@@ -554,7 +554,8 @@ class DellOS10Codec(CodecBase):
                 reason=(
                     "OS10 expresses IPv6 VRRP through a SEPARATE "
                     "`vrrp-ipv6-group` stanza, which v1 does not render, so "
-                    "IPv6 virtual addresses drop while the IPv4 group "
+                    "IPv6 virtual addresses are not written, under a "
+                    "`! review:` line in the group, while the IPv4 group "
                     "survives."
                 ),
                 severity="warn",

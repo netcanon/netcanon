@@ -217,7 +217,8 @@ per_field_expectation:
       The anchor renders but the value does not survive the round
       trip. OPNsense's <virtualip> hosts CARP-only HA groups in the v1
       wire-up. CanonicalVRRPGroup records with mode='vrrp' or
-      mode='hsrp' are SKIPPED on render — OPNsense has no native HSRP
+      mode='hsrp' are not written on render, and a review comment
+      under <virtualip> says so — OPNsense has no native HSRP
       wire protocol, and its pure-VRRP mode under <virtualip> is
       rarely deployed and not yet emitted by this codec. Only
       mode='carp' round-trips. Additionally, the advskew↔priority

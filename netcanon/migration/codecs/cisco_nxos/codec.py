@@ -368,8 +368,10 @@ class CiscoNXOSCodec(CodecBase):
             LossyPath(
                 path="/interfaces/interface/vrrp-groups/group/virtual-ipv6s",
                 reason=(
-                    "The NX-OS HSRP codec models only IPv4 virtual IPs; IPv6 "
-                    "virtual addresses are dropped on render."
+                    "The NX-OS HSRP codec writes IPv4 virtual IPs only: "
+                    "IPv6 virtual addresses, which NX-OS states in an "
+                    "`hsrp <group> ipv6` group, are not written, and a "
+                    "`! review:` line in the group says so."
                 ),
                 severity="warn",
             ),

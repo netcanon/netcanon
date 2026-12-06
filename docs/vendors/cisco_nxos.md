@@ -224,7 +224,9 @@ identical IPv6-anycast deferral).
 - **`/interfaces/interface/vrrp-groups/group/{mode,advertisement-interval,virtual-ipv6s,description}`**
   — each is lossy on its own as well: a VRRP or CARP group is written
   as HSRP, with HSRP's default timers, its IPv6 virtual addresses
-  dropped (the codec writes IPv4 ones only), and no description
+  not written (the codec writes IPv4 ones only; NX-OS states them in
+  an `hsrp <group> ipv6` group), under a `! review:` line in the group
+  that holds the job `partial`, and no description
   (HSRP's group has none).
 - **`/interfaces/interface/ipv4/address/virtual-gateway-address`** —
   a Distributed Anycast Gateway, the gateway that is the interface's

@@ -157,12 +157,14 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
 _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
         "A CARP group is written with one virtual IP (`<subnet>`): its "
-        "other virtual IPs are dropped.",
+        "other virtual IPs are not written, and a review comment names "
+        "them.",
         ("/interfaces/interface/vrrp-groups/group/virtual-ips",),
     ),
     (
         "A CARP group is written with an IPv4 virtual IP only: an IPv6 "
-        "virtual IP is dropped.",
+        "virtual IP beside one is not written, and a review comment names "
+        "it.",
         ("/interfaces/interface/vrrp-groups/group/virtual-ipv6s",),
     ),
     (
@@ -517,7 +519,8 @@ class OPNsenseCodec(CodecBase):
                 reason=(
                     "OPNsense's <virtualip> hosts CARP-only HA groups in "
                     "the v1 wire-up.  CanonicalVRRPGroup records with "
-                    "mode='vrrp' or mode='hsrp' are SKIPPED on render — "
+                    "mode='vrrp' or mode='hsrp' are not written on render, "
+                    "and a review comment under <virtualip> says so — "
                     "OPNsense has no native HSRP wire protocol, and its "
                     "pure-VRRP mode under <virtualip> is rarely deployed "
                     "and not yet emitted by this codec.  Only mode='carp' "

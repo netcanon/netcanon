@@ -164,6 +164,11 @@ This matters in both directions:
   `/interfaces/interface/vrrp-groups/group/mode` is declared `lossy`
   rather than quietly reported as a faithful translation.  Same-vendor
   VRRP round-trips losslessly.
+- **IPv6 virtual addresses.**  OS10 states them in a separate
+  `vrrp-ipv6-group`, which the renderer does not write: a group's IPv6
+  virtual addresses are not written, and a `! review:` line in the
+  group says so, which holds the job `partial`.  ⚠️ Up to 0.8.1
+  nothing said so.
 - **OS10 as source.** `priority`, `preempt` and the virtual addresses
   round-trip to any target that models VRRP.
 
@@ -363,7 +368,8 @@ behind.  Never silent — each one is reported in the migration diff.
   group renders without them and the target applies its defaults.
 - **`…/virtual-ipv6s`** — OS10 expresses IPv6 VRRP through a separate
   `vrrp-ipv6-group` stanza that v1 does not render, so IPv6 virtual
-  addresses drop while the IPv4 group survives.
+  addresses are not written, under a `! review:` line in the group
+  that holds the job `partial`, while the IPv4 group survives.
 - **`…/track-interfaces`** — OS10 tracks a track-*object* id, not an
   interface name, so a canonical track list has no faithful OS10 form.
 

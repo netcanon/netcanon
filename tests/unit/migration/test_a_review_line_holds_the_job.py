@@ -832,6 +832,50 @@ def _two_gateway_macs_on_one_interface() -> CanonicalIntent:
     )
 
 
+def _fhrp_groups_a_target_writes_no_line_for() -> CanonicalIntent:
+    """VRRP, HSRP and CARP groups that some targets write no line for:
+    a group of each mode on a routed port, with IPv6 virtual addresses
+    and a CARP group of three, a VRRP group with an IPv6 virtual
+    address on a VLAN interface, and one on a port with no IPv4
+    address; no committed input holds each."""
+    return CanonicalIntent(
+        hostname="s21",
+        interfaces=[
+            CanonicalInterface(
+                name="GigabitEthernet5",
+                ipv4_addresses=[_address("192.0.2.5", 24)],
+                ipv6_addresses=[CanonicalIPv6Address(ip="2001:db8:5::2", prefix_length=64)],
+                vrrp_groups=[
+                    CanonicalVRRPGroup(
+                        group_id=5, virtual_ips=["192.0.2.1"],
+                        virtual_ipv6s=["2001:db8:5::1"],
+                    ),
+                    CanonicalVRRPGroup(group_id=6, mode="hsrp", virtual_ips=["192.0.2.6"]),
+                    CanonicalVRRPGroup(
+                        group_id=7, mode="carp", virtual_ips=["192.0.2.7", "192.0.2.8"],
+                        virtual_ipv6s=["2001:db8:5::7"],
+                    ),
+                ],
+            ),
+            CanonicalInterface(
+                name="Vlan10",
+                ipv4_addresses=[_address("198.51.100.2", 24)],
+                ipv6_addresses=[CanonicalIPv6Address(ip="2001:db8:10::2", prefix_length=64)],
+                vrrp_groups=[CanonicalVRRPGroup(
+                    group_id=10, virtual_ips=["198.51.100.1"],
+                    virtual_ipv6s=["2001:db8:10::1"],
+                )],
+            ),
+            CanonicalInterface(
+                name="GigabitEthernet6",
+                ipv6_addresses=[CanonicalIPv6Address(ip="2001:db8:6::2", prefix_length=64)],
+                vrrp_groups=[CanonicalVRRPGroup(group_id=8, virtual_ips=["192.0.2.9"])],
+            ),
+        ],
+        vlans=[CanonicalVlan(id=10, name="users")],
+    )
+
+
 _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "each kind": _each_kind,
     "a VLAN alone": _a_vlan_alone,
@@ -862,6 +906,9 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     ),
     "zone keys OPNsense cannot keep": _zone_keys_opnsense_cannot_keep,
     "two gateway MACs on one interface": _two_gateway_macs_on_one_interface,
+    "FHRP groups a target writes no line for": (
+        _fhrp_groups_a_target_writes_no_line_for
+    ),
 }
 
 

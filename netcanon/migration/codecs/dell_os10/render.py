@@ -946,6 +946,15 @@ def _render_interface(
             block.append(f"  priority {group.priority}")
         if not group.preempt:
             block.append("  no preempt")
+        if group.virtual_ipv6s:
+            # OS10 states an IPv6 virtual address in a group of its
+            # own (``vrrp-ipv6-group``), which is not written.
+            block.append("  ! review: " + review(
+                f"the IPv6 virtual addresses of VRRP group "
+                f"{group.group_id} are not written: OS10 states them in a "
+                f"vrrp-ipv6-group, which the renderer does not write",
+                f"interface {iface.name}, vrrp-group {group.group_id}",
+            ))
     return block
 
 

@@ -611,6 +611,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     out, parent, unit_num, v6, groups6,
                 )
             _say_vrrp6_unplaced(out, parent, unit_num, unplaced6)
+            _say_fhrp_left_out(out, parent, unit_num, iface)
             # Wave C: per-unit virtual-gateway-v4-mac / v6-mac.  The
             # Junos grammar is one MAC per family per unit; we pick
             # the first non-empty MAC across the unit's address
@@ -753,6 +754,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             # The IPv6 groups this address is the anchor of.
             _emit_vrrp6_groups_for_address(out, name, 0, v6, groups6)
         _say_vrrp6_unplaced(out, name, 0, unplaced6)
+        _say_fhrp_left_out(out, name, 0, iface)
         # Wave C: per-unit MAC overrides for the parent interface
         # (unit 0).  Pick the first non-empty MAC across the IPv4 /
         # IPv6 address records — the parser stamps every record with
@@ -1561,10 +1563,10 @@ def _vrrp_placement(
     page asks a virtual address to share the interface's subnet for
     an IPv6 link-local one only.
 
-    A group with ``mode != "vrrp"`` (HSRP, CARP) is not written,
-    and no line stands in its place: Junos has no native HSRP or
-    CARP.  The capability matrix declares it (``_DROPPED`` in
-    ``codec.py``).  A group's IPv6 virtual addresses are not written
+    A group with ``mode != "vrrp"`` (HSRP, CARP) is not written:
+    Junos has no native HSRP or CARP.  A review line stands in its
+    place (:func:`_say_fhrp_left_out`), and the capability matrix
+    declares it (``_DROPPED`` in ``codec.py``).  A group's IPv6 virtual addresses are not written
     here: Junos states IPv6 VRRP as a ``vrrp-inet6-group`` under a
     ``family inet6`` address (:func:`_vrrp6_placement`), so a group
     with no IPv4 virtual address has no place under an IPv4 one.
@@ -1883,6 +1885,32 @@ def _say_vrrp6_unplaced(
             f"IPv6 address of the unit, and the unit has none",
             f"interfaces {parent} unit {unit_num}",
         ))
+
+
+def _say_fhrp_left_out(
+    out: list[str], parent: str, unit_num: int, iface: Any,
+) -> None:
+    """A review line, which holds the job, for each group of *iface*
+    that no line of the unit writes: an HSRP or CARP group, which
+    Junos has no form for (:func:`_vrrp_placement`), and a VRRP group
+    whose IPv4 virtual addresses have no IPv4 address of the unit to
+    be written under.  The IPv6 virtual addresses of a VRRP group with
+    nowhere to go are :func:`_say_vrrp6_unplaced`'s."""
+    for group in iface.vrrp_groups:
+        if group.mode != "vrrp":
+            out.append("# review: " + review(
+                f"{group.mode.upper()} group {group.group_id} is not "
+                f"written: Junos has no {group.mode.upper()}",
+                f"interfaces {parent} unit {unit_num}",
+            ))
+        elif group.virtual_ips and not iface.ipv4_addresses:
+            out.append("# review: " + review(
+                f"the IPv4 virtual addresses of VRRP group "
+                f"{group.group_id} are not written: Junos states them in "
+                f"a vrrp-group under an IPv4 address of the unit, and the "
+                f"unit has none",
+                f"interfaces {parent} unit {unit_num}",
+            ))
 
 
 #: The ids that are VLAN ids.  (Whether a list of them is every VLAN,

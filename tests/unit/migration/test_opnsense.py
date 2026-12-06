@@ -848,8 +848,8 @@ class TestCARPGroups:
     def test_render_skips_non_carp_modes(self):
         """A CanonicalVRRPGroup with mode='vrrp' (or hsrp) must NOT
         emit a <vip> entry.  OPNsense has no native VRRP/HSRP under
-        <virtualip>; the Lossy declaration in the capability matrix
-        warns the operator the group will be dropped."""
+        <virtualip>, so the group is not written, and a review comment
+        under <virtualip> says so."""
         from netcanon.migration.canonical.intent import (
             CanonicalIntent,
             CanonicalInterface,
@@ -874,10 +874,14 @@ class TestCARPGroups:
         ))
         intent.interfaces.append(iface)
         out = OPNsenseCodec().render(intent)
-        # No <virtualip> envelope at all (no CARP groups, so block omitted).
-        assert "<virtualip>" not in out
+        # No <vip> entry: the envelope holds the comment alone.
+        assert "<vip>" not in out
         assert "<mode>vrrp</mode>" not in out
         assert "<vhid>" not in out
+        assert (
+            "<!-- review: VRRP group 10 is not written: the renderer "
+            "writes CARP only -->"
+        ) in out
 
     def test_render_hsrp_mode_also_skipped(self):
         """mode='hsrp' (Cisco proprietary) is equally non-emittable
@@ -896,7 +900,8 @@ class TestCARPGroups:
         ))
         intent.interfaces.append(iface)
         out = OPNsenseCodec().render(intent)
-        assert "<virtualip>" not in out
+        assert "<vip>" not in out
+        assert "review: HSRP group 1 is not written" in out
 
     def test_render_advskew_round_trip(self):
         """priority=154 → advskew=100 on render (inverse of parse)."""

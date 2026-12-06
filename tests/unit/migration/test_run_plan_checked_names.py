@@ -2467,7 +2467,11 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # for the ends it listed unsupported; it is `partial` for
     # `GigabitEthernet1`, the source of its tunnels, which the
     # translator leaves as the source has it (+1 a name left).
-    "cisco_iosxe_cli": (7, 0, 0, 0, 12, 5, 0),
+    # And from (7, 0, 0, 0, 12, 5, 0): AOS-S says a VRRP group on an
+    # interface that is not a VLAN's, so the batfish VRRP capture's job
+    # onto AOS-S is `partial` for that before a name is checked (-1 a
+    # name shared with a hardware port).
+    "cisco_iosxe_cli": (6, 0, 0, 0, 12, 5, 0),
     # From (4, 0, 13, 0, 1, 2): batfish_ibgp_rr has two loopbacks in
     # the global table; onto Junos `Loopback123` was `lo123` (+1).
     # And onto RouterOS a sub-interface is a VLAN interface on its
@@ -2806,8 +2810,8 @@ class TestEveryCommittedCapture:
     def test_the_totals(self) -> None:
         """What the documents say moved, kept true by the table."""
         by_reason = [sum(row[i] for row in _MOVES.values()) for i in range(7)]
-        assert by_reason == [44, 0, 36, 2, 23, 14, 0]
-        assert sum(by_reason) == 119
+        assert by_reason == [43, 0, 36, 2, 23, 14, 0]
+        assert sum(by_reason) == 118
         assert sum(sum(row.values()) for row in _STANDS.values()) == 99
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))

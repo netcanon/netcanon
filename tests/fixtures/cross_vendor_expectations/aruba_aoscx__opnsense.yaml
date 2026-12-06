@@ -289,7 +289,7 @@ per_field_expectation:
       Stated so the gap is not mistaken for target capability: opnsense
       declares `/interfaces/interface/vrrp-groups/group` LOSSY, meaning it
       renders BSD CARP only and "CanonicalVRRPGroup records with mode='vrrp' or
-      mode='hsrp' are SKIPPED on render", and `.../preempt` lossy because the
+      mode='hsrp' are not written on render", and `.../preempt` lossy because the
       CARP `<vip>` grammar has no preempt element.  A source that did emit VRRP
       would hit those limits; this one never gets that far.
     references: [aoscx-opnsense-surface]

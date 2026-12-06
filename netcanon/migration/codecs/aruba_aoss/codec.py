@@ -165,7 +165,8 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
         "AOS-S writes IETF VRRP only, and only in a VLAN: a group of "
         "another protocol (HSRP, CARP) is not written, and a `; review:` "
         "line in the VLAN says so; a group on an interface that is not a "
-        "VLAN's is not written, and nothing says so.",
+        "VLAN's is not written, and a `; review:` line in the interface's "
+        "stanza says so.",
         ("/interfaces/interface/vrrp-groups/group",),
     ),
     (
@@ -377,8 +378,9 @@ class ArubaAOSSCodec(CodecBase):
             LossyPath(
                 path="/interfaces/interface/vrrp-groups/group/virtual-ipv6s",
                 reason=(
-                    "AOS-S VRRP has only an IPv4 virtual-ip-address grammar; "
-                    "IPv6 virtual addresses (VRRPv3) are dropped on render."
+                    "The renderer writes the IPv4 virtual-ip-address of a "
+                    "vrid only: IPv6 virtual addresses are not written, and "
+                    "a `; review:` line in the VLAN says so."
                 ),
                 severity="warn",
             ),

@@ -253,13 +253,16 @@ multiple `CanonicalVRRPGroup` records on the SVI.
   so.
 - **A group is written only in a VLAN.**  A group on an interface
   that is not a VLAN's (a routed port of another vendor) is not
-  written, and nothing in the output says so.  No tracked interface
+  written, and a `; review:` line in the interface's stanza says so,
+  which holds the job `partial`.  ⚠️ Up to 0.8.1 nothing in the
+  output said so, and the job could say `completed`.  No tracked interface
   and no virtual MAC is written for a group.  The capability matrix
   declares all three `lossy` (severity `warn`), so the job says so.
 - **What a group's stanza has no line for.**  No advertisement
-  interval (the group uses AOS-S's default of one second), no
-  description, and no IPv6 virtual address (the grammar takes an IPv4
-  `virtual-ip-address`): each is dropped.  Only a plaintext password
+  interval (the group uses AOS-S's default of one second) and no
+  description: each is dropped.  An IPv6 virtual address is not
+  written either (the renderer writes an IPv4 `virtual-ip-address`),
+  and a `; review:` line in the VLAN says so.  Only a plaintext password
   is written as the group's authentication; an MD5 or CARP key is a
   `; review:` line, never the secret.  Each is declared `lossy`
   (severity `warn`).

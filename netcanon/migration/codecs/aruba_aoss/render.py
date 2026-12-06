@@ -1249,6 +1249,13 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                             f"per vrid; secondary {extra} dropped",
                             f"vlan {vlan.id}, vrrp vrid {group.group_id}",
                         ))
+                if group.virtual_ipv6s:
+                    lines.append("      ; review: " + review(
+                        f"the IPv6 virtual addresses of VRRP group "
+                        f"{group.group_id} are not written: the renderer "
+                        f"writes the IPv4 address of a vrid only",
+                        f"vlan {vlan.id}, vrrp vrid {group.group_id}",
+                    ))
                 if group.priority == 255:
                     # AOS-S has no ``priority 255`` line — priority 255 IS
                     # the RFC 5798 address-owner role, expressed via the
@@ -1482,6 +1489,16 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     lines.append(
                         f"   ipv6 address {v6.ip}/{v6.prefix_length}"
                     )
+        # A group of an interface that is not a VLAN's has no place:
+        # AOS-S configures VRRP in a VLAN context (the vlan stanza
+        # above), so each is said here, and the job is held.
+        for group in iface.vrrp_groups:
+            lines.append("   ; review: " + review(
+                f"{group.mode.upper()} group {group.group_id} is not "
+                f"written: AOS-S configures VRRP in a VLAN context, and "
+                f"this interface is not a VLAN",
+                f"interface {_stanza_name(iface.name)}",
+            ))
         lines.append("   exit")
 
     # Static routes: a line the device takes, or a review line that

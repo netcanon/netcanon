@@ -89,11 +89,12 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
     ),
     (
         "Junos writes IETF VRRP only: a group of another protocol (HSRP, "
-        "CARP) is not written, nothing in the output stands in its place, "
+        "CARP) is not written, a `# review:` line in its unit says so, "
         "and the redundancy has to be made again on the target.  A group's "
         "IPv4 virtual IPs are written under an IPv4 address of its "
         "interface and its IPv6 ones under an IPv6 address, so a family the "
-        "interface has no address of is not written.",
+        "interface has no address of is not written, under a review line "
+        "as well.",
         ("/interfaces/interface/vrrp-groups/group",),
     ),
     (

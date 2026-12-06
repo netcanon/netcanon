@@ -639,19 +639,37 @@ def _render_virtualip_block(
     # (vrrp / hsrp / future) get dropped here — Lossy declaration
     # in CapabilityMatrix surfaces the drop at validation time.
     pairs: list[tuple[Any, Any]] = []
+    # What is not written, said in a review line each, which holds the
+    # job: a group of another mode, and each virtual address of a CARP
+    # group after the one its entry holds.
+    left_out: list[str] = []
     for iface in intent.interfaces:
+        where = f"interface {iface.name}"
         for group in iface.vrrp_groups:
             if group.mode != "carp":
                 # HSRP / pure-VRRP / future modes do NOT round-trip
-                # through OPNsense's <virtualip>.  Lossy declaration
-                # in CapabilityMatrix surfaces the drop to the
-                # operator at validation time.
+                # through OPNsense's <virtualip>.
+                left_out.append(review(
+                    f"{group.mode.upper()} group {group.group_id} is not "
+                    f"written: the renderer writes CARP only",
+                    where,
+                ))
                 continue
             pairs.append((iface, group))
-    if not pairs:
+            rest = (group.virtual_ips + group.virtual_ipv6s)[1:]
+            if rest:
+                left_out.append(review(
+                    f"the virtual addresses {', '.join(rest)} of CARP group "
+                    f"{group.group_id} are not written: the renderer writes "
+                    f"one entry a group, which holds one address",
+                    where,
+                ))
+    if not pairs and not left_out:
         return
 
     vip_root = ET.SubElement(root, "virtualip")
+    for said in left_out:
+        vip_root.append(ET.Comment(_comment_text("review: " + said)))
     for iface, group in pairs:
         vip_el = ET.SubElement(vip_root, "vip")
         ET.SubElement(vip_el, "mode").text = "carp"

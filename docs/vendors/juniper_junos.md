@@ -367,9 +367,11 @@ Canonical mapping:
   `advertisement_interval=1` (lossy).
 - **Only IETF VRRP is written.**  A group of another protocol (HSRP
   from IOS-XE or NX-OS, CARP from OPNsense) is not written as Junos,
-  and no line of the output stands in its place: the redundancy has
-  to be made again on the target.  The capability matrix declares the
-  group `lossy` (severity `warn`), so the job says so.
+  and a `# review:` line in its unit says so, which holds the job
+  `partial`: the redundancy has to be made again on the target.  So
+  does a VRRP group whose IPv4 virtual IPs have no IPv4 address of the
+  unit to be written under.  ⚠️ Up to 0.8.1 no line stood in its
+  place, and a job whose only loss was such a group said `completed`.
 - **An IPv6 VRRP group is a `vrrp-inet6-group`.**  Juniper documents
   IPv6 VRRP as a `vrrp-inet6-group` under a `family inet6 address`
   ([Configuring VRRP](https://www.juniper.net/documentation/us/en/software/junos/high-availability/topics/topic-map/vrrp-configuring.html)).

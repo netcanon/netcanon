@@ -146,18 +146,20 @@ XML element mapping:
   migration to / from VRRP devices loses the timing semantics —
   declared lossy on the codec capability matrix.
 - **CARP-only on render.**  Canonical records with `mode="vrrp"`
-  or `mode="hsrp"` are SKIPPED on OPNsense render — the codec
-  doesn't emit pure-VRRP `<virtualip>` envelopes in v0.2.0 (rare in
-  practice).  Only `mode="carp"` round-trips.
+  or `mode="hsrp"` are not written on OPNsense render — the codec
+  doesn't emit pure-VRRP `<virtualip>` envelopes (rare in practice) —
+  and a `review:` comment under `<virtualip>` says so, which holds the
+  job `partial`.  Only `mode="carp"` round-trips.  ⚠️ Up to 0.8.1
+  nothing said so, and the job could say `completed`.
 - **A CARP group is not written as VRRP onto another vendor.**  Onto
   EOS, IOS-XE (CLI and NETCONF), FortiOS and RouterOS, and onto
   AOS-S for a group in a VLAN, a `review:` line says CARP has no
   equivalent there, a warning says so, and the job is `partial`.  Onto AOS-CX, IOS-XR and VyOS nothing stands in
   its place, and the job is `partial`, its validation report listing
   the group as unsupported.  Onto Junos, and onto AOS-S for a group
-  on an interface that is not a VLAN's, nothing stands in its place
-  and the job can say `completed`: only its validation report lists
-  the group, as lossy.  NX-OS writes it as an HSRP group, its
+  on an interface that is not a VLAN's, a `review:` line says so as
+  well, and the job is `partial` (⚠️ up to 0.8.1 nothing stood in its
+  place there, and the job could say `completed`).  NX-OS writes it as an HSRP group, its
   authentication a `review:` line, and OS10 as a VRRP group with no
   authentication.  Make the redundancy again on the target.
 - **One VIP per VHID.**  Each `<vip>` carries one `<subnet>`.
@@ -166,7 +168,9 @@ XML element mapping:
   constraint as Aruba AOS-S — so the render writes the first IPv4
   virtual IP and drops the others, and any IPv6 virtual IP with
   them; a group with IPv6 virtual IPs only is written with the
-  first of them.  Declared `lossy` (`virtual-ips`, `virtual-ipv6s`).
+  first of them.  Each address not written is named in a `review:`
+  comment, which holds the job `partial`.  Declared `lossy`
+  (`virtual-ips`, `virtual-ipv6s`).
 - **The password is carried between OPNsense configs only.**  A
   group's `<password>` is written back as it was.  A group from
   another vendor is written with no `<password>`, since its

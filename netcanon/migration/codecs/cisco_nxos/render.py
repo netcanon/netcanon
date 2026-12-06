@@ -50,7 +50,11 @@ from ..._usm_keys import (
     user_usm_is_migratable,
     user_usm_kind,
 )
-from ...canonical.intent import CanonicalIntent, CanonicalRoutingInstance
+from ...canonical.intent import (
+    CanonicalIntent,
+    CanonicalRoutingInstance,
+    CanonicalVRRPGroup,
+)
 from ...canonical.transforms import synthesize_svis_from_vlan_l3
 from .._helpers import (
     _coalesce_vlan_ids,
@@ -936,6 +940,7 @@ def _render_interface(iface, lag_mode_by_name: dict, may_review: bool = False) -
                         f"authentication",
                     )
                 )
+        block.extend(_ipv6_virtual_addresses_left_out(iface.name, group))
 
     if iface.lag_member_of:
         m = re.search(r"(?<!\d)(\d+)\s*$", iface.lag_member_of)
@@ -948,6 +953,22 @@ def _render_interface(iface, lag_mode_by_name: dict, may_review: bool = False) -
                     f"  ! {active_backup_review(f'port-channel{m.group(1)}')}"
                 )
     return block
+
+
+def _ipv6_virtual_addresses_left_out(
+    name: str, group: CanonicalVRRPGroup,
+) -> list[str]:
+    """A review line, which holds the job, where HSRP group *group* of
+    interface *name* has IPv6 virtual addresses: NX-OS states them in
+    a group of its own (``hsrp <group> ipv6``), which is not written."""
+    if not group.virtual_ipv6s:
+        return []
+    return ["    ! review: " + review(
+        f"the IPv6 virtual addresses of group {group.group_id} are not "
+        f"written: NX-OS states them in an hsrp ipv6 group, which the "
+        f"renderer does not write",
+        f"interface {name}, hsrp {group.group_id}",
+    )]
 
 
 def _is_ipv4(value: str) -> bool:
