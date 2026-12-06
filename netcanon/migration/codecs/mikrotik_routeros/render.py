@@ -84,6 +84,7 @@ from .._helpers import (
     one_mtu_written,
     same_vendor_version,
     trap_only_community,
+    tunnel_written_as_gre,
 )
 from ..base import RenderError
 from .dhcp_pools import render_pools
@@ -728,6 +729,14 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             lines.append(f"/interface {kind}")
             for iface in ifaces_by_kind[kind]:
                 ends, notes = _tunnel_ends(iface)
+                # A tunnel the tree does not hold as GRE, written as
+                # one by the fallback above, is said.
+                stated = (iface.tunnel_type or "").lower()
+                if stated != kind:
+                    lines.append("# review: " + review(
+                        tunnel_written_as_gre(stated, ""),
+                        f"interface {iface.name}",
+                    ))
                 lines.extend(notes)
                 parts = ["add"]
                 # Carry source description; otherwise, where no

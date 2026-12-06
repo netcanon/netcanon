@@ -494,6 +494,43 @@ def trunk_list_written(
     return [vid for vid in allowed if vid != native]
 
 
+def is_a_numbered_tunnel(name: str) -> bool:
+    """Whether *name* is ``Tunnel`` and its number, the name IOS and
+    NX-OS give a tunnel interface -- the one a stanza with no mode line
+    makes a GRE tunnel of.  A name that only begins with the letters
+    (``tunnel-ip6``, ``tunnel-te1``) is no such interface."""
+    return re.fullmatch(r"tunnel\d+", name, re.IGNORECASE) is not None
+
+
+def tunnel_written_as_gre(kind: str, platform: str) -> str:
+    """Why a review line stands beside a tunnel that is written as
+    GRE and is not GRE in the tree.
+
+    Args:
+        kind: The tree's ``tunnel_type``, lower case; ``""`` where the
+            tree holds no kind (a mode its source parser does not
+            read, or a source whose form states none).
+        platform: The platform that takes a tunnel with no mode line
+            for GRE (``"IOS"``, ``"NX-OS"``); ``""`` where the
+            renderer itself writes the tunnel as GRE.
+
+    Returns:
+        The words of the line, naming the kind and never another
+        value.
+    """
+    held = (
+        f"the tunnel's kind is {kind}, which this codec does not write"
+        if kind
+        else "the tunnel's kind is not in the tree"
+    )
+    if platform:
+        return (
+            f"{held}: it is written with no mode line, which {platform} "
+            "takes for GRE"
+        )
+    return f"{held}: it is written as a GRE tunnel"
+
+
 def unstated_trunk_list(codec: str, where: str = "") -> list[int]:
     """The allowed list of a trunk of *codec* that states none.
 

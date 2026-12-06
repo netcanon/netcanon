@@ -128,18 +128,15 @@ _KNOWN_ROUNDTRIP_GAPS: dict[str, str] = {
     "cisco_iosxe/batfish_cisco_snmp.txt": (
         "trap hosts whose every community is restricted are comment lines"
     ),
-    # Its `tunnel0` states `tunnel mode gre multipoint`, a mode the
-    # tree does not hold.  The parse says so in a row, and the tunnel
-    # is written with no mode line, which IOS reads as GRE to one
-    # destination: the re-parse has a kind the first did not
-    # (codecs/cisco_iosxe_cli/test_a_tunnels_mode_is_read.py).  A
-    # comment line in the stanza waits for the parsers of the other
-    # platforms whose tunnel with no mode line is GRE to say GRE: until
-    # then such a line would stand beside every one of their tunnels.
-    "cisco_iosxe/batfish_cisco_interface.txt": (
-        "a tunnel of a mode the tree does not hold is written with no mode line"
-    ),
 }
+
+#: The words of the review line a renderer writes beside a tunnel the
+#: tree holds no kind for, written with no mode line, which its device
+#: takes for GRE (``tunnel_written_as_gre`` in
+#: ``netcanon/migration/codecs/_helpers.py``).
+_NO_KIND_WRITTEN_AS_GRE = (
+    "the tunnel's kind is not in the tree: it is written with no mode line"
+)
 
 
 def _discover_fixtures() -> list[tuple[str, Path]]:
@@ -454,6 +451,24 @@ def test_real_capture_round_trips_stable(
                     iface["trunk_allowed_vlans"]
                 )
         return d
+
+    # A tunnel the first parse holds no kind for (a mode its parser
+    # does not read, and the parse says so in a row) is written with
+    # no mode line, which the device takes for GRE, and the re-parse
+    # reads GRE.  The output says so beside it, in a review line that
+    # holds the job.  The kind is set aside for such a tunnel only,
+    # and only where the output has that line once for each.
+    kindless = {
+        i.name for i in first.interfaces
+        if i.interface_type == "ianaift:tunnel" and not i.tunnel_type
+    }
+    regained = [
+        i for i in second.interfaces
+        if i.name in kindless and i.tunnel_type == "gre"
+    ]
+    if regained and rendered.count(_NO_KIND_WRITTEN_AS_GRE) == len(regained):
+        for iface in regained:
+            iface.tunnel_type = ""
 
     # A known gap is set aside only while it is one: a fixture of the
     # table that round-trips now fails, so that the change that closes

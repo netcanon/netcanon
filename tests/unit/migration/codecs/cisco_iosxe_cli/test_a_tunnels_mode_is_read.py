@@ -28,11 +28,14 @@ Cisco's Interface and Hardware Component Command Reference, of
   name is said as "another setting", so that no row quotes a word the
   config made up.
 
-What the target then writes for a tunnel of no kind is the target's:
-onto IOS-XE it is a tunnel with no mode line, which IOS takes for GRE,
-and the row is what says so.  The NX-OS and EOS side, read the same
-way, is pinned in ``cisco_nxos/test_a_tunnels_two_ends.py`` and
-``arista_eos/test_a_tunnels_ends_and_a_dhcp_address.py``.
+What the target then writes for a tunnel of no kind is the target's.
+Onto IOS-XE and NX-OS it is a tunnel with no mode line, which each
+takes for GRE, and onto RouterOS a GRE tunnel; each writes a review
+line beside it that says so (the same for a kind the target has no
+line for), and the job is ``partial``.  Onto VyOS it is a tunnel with
+no encapsulation, under a comment line.  The NX-OS and EOS parsers,
+read the same way, are pinned in ``cisco_nxos/test_a_tunnels_two_ends.py``
+and ``arista_eos/test_a_tunnels_ends_and_a_dhcp_address.py``.
 """
 
 from __future__ import annotations
@@ -217,6 +220,15 @@ def _job(target: str, *lines: str):
     )
 
 
+def _kept(target: str, *lines: str):
+    # The name is kept by an entry: with none, the port translator
+    # gives NX-OS no name for an IOS-XE tunnel, and drops it.
+    return run_plan_with_checked_names(
+        get_codec(IOS), get_codec(target), _one_tunnel(*lines),
+        port_rename_map={"Tunnel0": "Tunnel0"},
+    )
+
+
 def _stripped(rendered: str) -> list[str]:
     return [line.strip() for line in rendered.splitlines()]
 
@@ -238,6 +250,68 @@ class TestTheJob:
         lines = _stripped(job.rendered)
         assert "encapsulation gre" in lines
         assert not [line for line in lines if "no kind for this tunnel" in line]
+
+    @pytest.mark.parametrize(("target", "line"), [
+        (IOS, "! review: the tunnel's kind is not in the tree: it is written "
+              "with no mode line, which IOS takes for GRE"),
+        ("cisco_nxos", "! review: the tunnel's kind is not in the tree: it is "
+                       "written with no mode line, which NX-OS takes for GRE"),
+        ("mikrotik_routeros", "# review: the tunnel's kind is not in the tree: "
+                              "it is written as a GRE tunnel"),
+    ])
+    def test_a_multipoint_tunnel_written_as_gre_is_said(
+        self, target: str, line: str,
+    ) -> None:
+        job = _kept(
+            target, " tunnel source 192.0.2.1", " tunnel destination 198.51.100.7",
+            " tunnel mode gre multipoint",
+        )
+        assert _stripped(job.rendered).count(line) == 1
+        assert job.status.value == "partial"
+        assert [w for w in job.warnings if "the tunnel's kind is not in the tree" in w]
+
+    @pytest.mark.parametrize("target", [IOS, "cisco_nxos", "mikrotik_routeros"])
+    def test_a_gre_tunnel_has_no_such_line(self, target: str) -> None:
+        job = _kept(
+            target, " tunnel source 192.0.2.1", " tunnel destination 198.51.100.7",
+        )
+        assert "interface Tunnel0" in job.rendered or "name=Tunnel0" in job.rendered
+        assert "the tunnel's kind" not in job.rendered
+
+    @pytest.mark.parametrize("target", [IOS, "cisco_nxos"])
+    def test_a_name_that_is_no_tunnel_has_no_such_line(self, target: str) -> None:
+        # ``tunnel-ip6`` is no tunnel either platform has: a stanza
+        # with no mode line under it is not made a GRE tunnel, and
+        # nothing says it is.
+        text = "hostname sw\n!\ninterface tunnel-ip6\n description x\n!\nend\n"
+        job = run_plan_with_checked_names(
+            get_codec(IOS), get_codec(target), text,
+            port_rename_map={"tunnel-ip6": "tunnel-ip6"},
+        )
+        assert "interface tunnel-ip6" in job.rendered
+        assert "the tunnel's kind" not in job.rendered
+
+    def test_an_ipsec_tunnel_onto_nxos_is_said(self) -> None:
+        # NX-OS writes no IPsec mode line, and a tunnel with none is GRE.
+        job = _kept(
+            "cisco_nxos", " tunnel source 192.0.2.1",
+            " tunnel destination 198.51.100.7", " tunnel mode ipsec ipv4",
+        )
+        assert _stripped(job.rendered).count(
+            "! review: the tunnel's kind is ipsec, which this codec does not "
+            "write: it is written with no mode line, which NX-OS takes for GRE"
+        ) == 1
+        assert job.status.value == "partial"
+
+    def test_an_ipsec_tunnel_onto_routeros_is_said(self) -> None:
+        job = _kept(
+            "mikrotik_routeros", " tunnel source 192.0.2.1",
+            " tunnel destination 198.51.100.7", " tunnel mode ipsec ipv4",
+        )
+        assert _stripped(job.rendered).count(
+            "# review: the tunnel's kind is ipsec, which this codec does not "
+            "write: it is written as a GRE tunnel"
+        ) == 1
 
     def test_a_multipoint_tunnel_onto_vyos_is_said(self) -> None:
         job = _job(

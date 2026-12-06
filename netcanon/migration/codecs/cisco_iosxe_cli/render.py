@@ -101,6 +101,7 @@ from .._helpers import (
     charge_id_lines,
     every_native_vlan_tagged,
     ip_mtu_written,
+    is_a_numbered_tunnel,
     native_vlan_stated,
     no_trap_community,
     no_vtep_source,
@@ -109,6 +110,7 @@ from .._helpers import (
     switchport_trunk_native_value,
     trap_only_community,
     trunk_list_says,
+    tunnel_written_as_gre,
     v3_group_lines,
     v3_group_not_declared,
     v3_groups_declared,
@@ -650,11 +652,15 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         if iface.tunnel_destination:
             body.append(f" tunnel destination {iface.tunnel_destination}")
         # Tunnel-mode discriminator on Tunnel<N> stanzas.  The
-        # canonical ``tunnel_type`` field disambiguates between GRE
-        # (the IOS-XE default), IPIP, IPSEC, and VXLAN encap.  Empty
-        # string falls through to the IOS-XE platform default (GRE)
-        # so we don't emit a redundant ``tunnel mode gre ip`` line.
-        if iface.tunnel_type and iface.interface_type == "ianaift:tunnel":
+        # canonical ``tunnel_type`` field disambiguates between GRE,
+        # IPIP, IPSEC, and VXLAN encap.  A tunnel written with no mode
+        # line is GRE on the device (Cisco: "The default is GRE
+        # tunneling."), so one whose kind the tree does not hold -- a
+        # mode its source parser does not read, or a source whose form
+        # states none (OpenConfig has no tunnel mode) -- or holds as a
+        # kind no line here writes is GRE on the device: a review line
+        # says so.
+        if iface.interface_type == "ianaift:tunnel":
             tt = iface.tunnel_type.lower()
             if tt == "gre":
                 body.append(" tunnel mode gre ip")
@@ -670,6 +676,11 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 body.append(" ! review: " + review(
                     "tunnel_type=eoip has no IOS-XE equivalent "
                     "(MikroTik-only)",
+                    f"interface {iface.name}",
+                ))
+            elif tt or is_a_numbered_tunnel(iface.name):
+                body.append(" ! review: " + review(
+                    tunnel_written_as_gre(tt, "IOS"),
                     f"interface {iface.name}",
                 ))
         # Switchport — emit the mode FIRST (operator-natural

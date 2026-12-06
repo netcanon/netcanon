@@ -431,6 +431,10 @@ can appear BEFORE `/interface vrrp` in the source.
   ⚠️ Up to 0.8.1 no end was read or written, so RouterOS to RouterOS
   wrote a tunnel to `0.0.0.0` in a job that said `completed`, and no
   row named the keys not read.
+  A tunnel the tree holds as neither GRE, EoIP nor IP-in-IP -- of no
+  kind, IPsec or VXLAN -- is written under `/interface gre` with a
+  `# review:` line that says so, and the job is `partial` (up to
+  0.8.1 nothing said it).
   A tunnel that is shut on the source is written `disabled=yes`
   (MikroTik's GRE and EoIP pages list the property; for IPIP it is
   inferred from the `X - disabled` flag that page prints).

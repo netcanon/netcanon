@@ -138,8 +138,10 @@ vendors (or vice versa), use `cisco_iosxe_cli`.
   decapsulate-any`, ...) leaves the tunnel with no kind, and is a row
   of the sections not translated; so is a `tunnel` setting the tree
   does not hold (`tunnel key`, `tunnel protection`, `tunnel vrf`,
-  ...).  Onto IOS-XE a tunnel of no kind is written with no mode
-  line, which IOS reads as GRE, and the row is what says so.
+  ...).  Onto IOS-XE a tunnel of no kind, or of a kind the renderer
+  writes no line for, is written with no mode line, which IOS reads
+  as GRE, under a `! review:` line that says so, and the job is
+  `partial`.  ⚠️ Up to 0.8.1 nothing in the stanza said so.
   ⚠️ Up to 0.8.1 a mode was read by its first word, so a multipoint
   tunnel was written as `tunnel mode gre ip` and an `ipv6ip` tunnel
   as IP-in-IP, a tunnel with no mode line had no kind, and the

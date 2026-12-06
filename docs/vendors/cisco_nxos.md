@@ -49,6 +49,10 @@ IPv4 Distributed Anycast Gateway.
   `tunnel mode gre ip`, where its name is `Tunnel` and a number (a
   name that only begins with those letters is given no kind); one
   whose mode is not read has no kind.
+  Onto NX-OS a tunnel the tree holds as neither GRE nor IP-in-IP --
+  of no kind, IPsec, VXLAN or EoIP -- is written with no mode line,
+  which the switch takes for GRE, under a `! review:` line that says
+  so, and the job is `partial` (up to 0.8.1 nothing said it).
   ⚠️ Up to 0.8.1 a tunnel with no mode line had no kind, and
   `tunnel mode ipv6ip` (IPv6 over IPv4) was read as `ipip`; it is a
   row now.

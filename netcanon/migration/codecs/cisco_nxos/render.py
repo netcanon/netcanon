@@ -60,6 +60,7 @@ from .._helpers import (
     _coalesce_vlan_ids,
     every_native_vlan_tagged,
     is_a_host_name,
+    is_a_numbered_tunnel,
     kept_access_line,
     kept_trunk_lines,
     native_vlan_stated,
@@ -70,6 +71,7 @@ from .._helpers import (
     second_host_line_doubted,
     switchport_trunk_allowed_value,
     switchport_trunk_native_value,
+    tunnel_written_as_gre,
     two_tags_left_out,
     v3_group_not_declared,
     v3_trap_host_words,
@@ -903,16 +905,7 @@ def _render_interface(
     if mtu is not None:
         block.append(f"  mtu {mtu}")
 
-    # Tunnel encapsulation mode.  NX-OS spells GRE ``tunnel mode gre ip``
-    # and IP-in-IP ``tunnel mode ipip``.  Only gre/ipip have a clean NX-OS
-    # interface-encap equivalent; ipsec/vxlan/eoip carry no such line and
-    # stay dropped (declared lossy on /interfaces/interface/tunnel-type).
-    if iface.tunnel_type and iface.interface_type == "ianaift:tunnel":
-        _tt = iface.tunnel_type.lower()
-        if _tt == "gre":
-            block.append("  tunnel mode gre ip")
-        elif _tt == "ipip":
-            block.append("  tunnel mode ipip")
+    block.extend(_tunnel_mode_lines(iface))
 
     block.extend(_render_switchport_lines(iface, may_review))
 
@@ -1018,6 +1011,36 @@ def _dhcp_clients_past_the_limit(interfaces: list) -> set[str]:
         if i.dhcp_client and not i.ipv4_addresses and _takes_a_dhcp_client(i)
     ]
     return set(written[_DHCP_CLIENTS_A_SWITCH_TAKES:])
+
+
+def _tunnel_mode_lines(iface) -> list[str]:
+    """A tunnel's mode line, or the review line that stands for it.
+
+    NX-OS spells GRE ``tunnel mode gre ip`` and IP-in-IP ``tunnel mode
+    ipip``.  Only gre/ipip have a clean NX-OS interface-encap
+    equivalent; ipsec/vxlan/eoip carry no such line (declared lossy on
+    /interfaces/interface/tunnel-type).  A tunnel written with no mode
+    line is GRE on the switch ("GRE mode is the default tunnel
+    mode."), so one of such a kind, or of no kind in the tree, is GRE
+    there: a review line says so.  An ``nve`` interface is a tunnel of
+    another sort, and has none.
+
+    Returns:
+        The lines of the stanza, none for an interface that is not a
+        tunnel.
+    """
+    if iface.interface_type != "ianaift:tunnel":
+        return []
+    kind = iface.tunnel_type.lower()
+    if kind == "gre":
+        return ["  tunnel mode gre ip"]
+    if kind == "ipip":
+        return ["  tunnel mode ipip"]
+    if not is_a_numbered_tunnel(iface.name):
+        return []
+    return ["  ! review: " + review(
+        tunnel_written_as_gre(kind, "NX-OS"), f"interface {iface.name}",
+    )]
 
 
 def _dhcp_client_lines(iface, room: bool) -> list[str]:

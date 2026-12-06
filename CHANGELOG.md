@@ -195,11 +195,21 @@ timestamp if your timezone matters for an audit.
   which names the interface
   and quotes nothing of the mode; so is a `tunnel` setting the tree
   does not hold (`key`, `protection`, `vrf`, `path-mtu-discovery`,
-  ...), which was left out with nothing said.  Still open: onto
-  IOS-XE a tunnel of no kind is written with no mode line, which IOS
-  reads as GRE, and only the row says so -- a comment line in the
-  stanza waits for the EOS and IOS-XE NETCONF parsers to give a
-  tunnel with no mode line their platform's kind.
+  ...), which was left out with nothing said.
+
+- **A tunnel written as GRE that the tree does not hold as GRE is
+  said.**  Onto IOS-XE and NX-OS a tunnel whose kind the tree does
+  not hold -- a mode its source parser does not read, or a source
+  whose form states none (OpenConfig has no tunnel mode) -- or holds
+  as a kind no line of the target writes (IPsec or VXLAN onto
+  NX-OS) was written with no mode line, which each platform takes
+  for GRE (Cisco: "The default is GRE tunneling."; the Nexus 9000
+  guide: "GRE mode is the default tunnel mode."), and RouterOS
+  wrote such a tunnel under `/interface gre`, in jobs that said
+  `completed`.  Each now writes a `review:` line beside it that says
+  so, and the job is `partial`.  Still open: what EOS and IOS XR
+  take for a tunnel with no mode line is not established, and onto
+  them such a tunnel is written with none and nothing said.
 
 - **NX-OS and EOS read a tunnel's mode by its words, and an NX-OS
   tunnel with no mode line is GRE.**  Both parsers read `tunnel mode

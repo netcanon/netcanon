@@ -299,7 +299,9 @@ def _each_kind() -> CanonicalIntent:
     them a name of two words, which no IOS-XE track object takes) and an
     authentication that names no scheme; HSRP groups (one with a key no
     target takes as typed and a description, one with nothing at all);
-    an EoIP tunnel; a DHCPv6 client of OPNsense's own (``track6``) on a
+    an EoIP tunnel and a tunnel of no kind, which a target that takes
+    a tunnel with no mode line for GRE, or writes one as GRE, says;
+    a DHCPv6 client of OPNsense's own (``track6``) on a
     port and on a unit; a trunk that allows no VLAN; ports a VLAN names
     (one routed); routed sub-interfaces whose names give no port, one
     of them riding on a port the output does not have, and one whose
@@ -333,6 +335,10 @@ def _each_kind() -> CanonicalIntent:
             CanonicalInterface(
                 name="Tunnel1", tunnel_type="eoip", interface_type="ianaift:tunnel",
                 ipv4_addresses=[_address("192.0.2.129", 30)],
+            ),
+            CanonicalInterface(
+                name="Tunnel2", interface_type="ianaift:tunnel",
+                ipv4_addresses=[_address("192.0.2.137", 30)],
             ),
             CanonicalInterface(name="Ethernet5", switchport_mode="trunk", trunk_allowed_vlans=[]),
             CanonicalInterface(name="1/1/5", switchport_mode="trunk", trunk_allowed_vlans=[]),
