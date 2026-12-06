@@ -172,6 +172,23 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A VRRP group's tracking decrement is said by the IOS-XE CLI and
+  Junos parsers.**  A group that tracks an interface lowers its
+  priority by an amount when the interface goes down (`vrrp <id> track
+  <object> decrement <n>` on IOS-XE; `track interface <name>
+  priority-cost <n>` under a Junos `vrrp-group` or
+  `vrrp-inet6-group`), and the amount can decide which router is
+  master.  The tree records which interface a group tracks and not by
+  how much, so a target that writes the tracking does so with its own
+  default.
+  The EOS parser named such groups in a row; up to 0.8.1 the IOS-XE
+  CLI and Junos parsers read the interface and dropped the amount with
+  nothing said.  Each now names the groups in a row of the job (a few
+  named, the rest counted, no amount quoted); a decrement on an
+  IOS-XE object that tracks no interface is not named again, since
+  the row for that object already says the tracking is not
+  translated.  A place in the tree for the amount is still to come.
+
 - **IOS-XE over NETCONF says what it does not read, and a
   sub-interface is an interface of its own.**  Up to 0.8.1 the NETCONF
   parser (`cisco_iosxe`) said nothing of what a document stated and it

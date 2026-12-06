@@ -1471,7 +1471,8 @@ class TestVRRPGroups:
         """`vrrp N track <obj> decrement <D>` names an OBJECT, and an
         object that tracks an interface's line protocol stands for that
         interface: the tree holds the interface, and the render gives it
-        an object of its own.  The decrement is not held."""
+        an object of its own.  The decrement is not held, and a row
+        says so."""
         codec = CiscoIOSXECLICodec()
         tree = codec.parse(
             "track 100 interface GigabitEthernet0/3 line-protocol\n!\n"
@@ -1481,7 +1482,11 @@ class TestVRRPGroups:
             tree.interfaces[0].vrrp_groups[0].track_interfaces
             == ["GigabitEthernet0/3"]
         )
-        assert not any("vrrp track" in row for row in tree.dropped_tier3_sections)
+        assert [row for row in tree.dropped_tier3_sections if "vrrp track" in row] == [
+            "interface vrrp track ... decrement: 1 group(s) (GigabitEthernet0/2 "
+            "vrrp 12) track by a decrement the tree does not hold: what is "
+            "tracked is translated, the decrement is not",
+        ]
         rendered = codec.render(tree)
         assert "track 1 interface GigabitEthernet0/3 line-protocol" in rendered
         assert " vrrp 12 track 1" in rendered.splitlines()

@@ -2732,9 +2732,10 @@ class _Found:
         # by what it is, with the interfaces that state it, in the
         # order read (:func:`_tunnel_rows`).
         self.tunnel_unread: dict[str, dict[str, None]] = {}
-        # Each kind of ``vrrp-inet6-group`` statement not read, with
-        # the groups that state it, in the order read
-        # (:func:`_vrrp6_rows`).
+        # Each kind of ``vrrp-inet6-group`` statement not read, and
+        # the ``priority-cost`` of a ``vrrp-group`` or
+        # ``vrrp-inet6-group`` that tracks an interface, with the
+        # groups that state it, in the order read (:func:`_vrrp6_rows`).
         self.vrrp6_unread: dict[str, dict[str, None]] = {}
         # The SNMP communities, with what each statement of each says
         # (:func:`_apply_snmp`); read after the last line.
@@ -3538,6 +3539,11 @@ def _apply_interfaces(  # noqa: C901
                                 tokens[9:],
                                 addr_anchor=pair, once=once,
                             )
+                            _say_a_priority_cost(
+                                tokens[9:], found,
+                                (name if unit_num == 0 else f"{name}.{unit_num}")
+                                + f" vrrp-group {gid}",
+                            )
                 except ValueError:
                     pass
         # ``unit <N> family inet dhcp`` — parser symmetry for the
@@ -3745,6 +3751,10 @@ def _apply_interfaces(  # noqa: C901
                                 entry, gid, "vrrp",
                                 tokens[9:],
                                 addr_anchor=pair, once=once,
+                            )
+                            _say_a_priority_cost(
+                                tokens[9:], found,
+                                f"irb.{unit_num} vrrp-group {gid}",
                             )
                 except ValueError:
                     pass
@@ -5971,6 +5981,7 @@ def _apply_vrrp6_group_sub(
         and (len(rest) == 3 or rest[3] == "priority-cost")
     ):
         read(rest[:3])
+        _say_a_priority_cost(rest, found, at)
         return
     if (
         len(rest) == 2 and sub == "inet6-advertise-interval"
@@ -6031,11 +6042,40 @@ def _vrrp_group_of_both(
     return group
 
 
+#: The row of a VRRP group that tracks an interface by a
+#: ``priority-cost``: the tree records what a group tracks and not by
+#: how much, so a target lowers the group's priority by its own
+#: default, which can decide which router is master.
+_VRRP_PRIORITY_COST = (
+    "a track interface priority-cost -- the tree holds what a group "
+    "tracks and not by how much, so the interface is tracked and the "
+    "cost is not translated"
+)
+
+
+def _say_a_priority_cost(
+    words: list[str], found: _Found | None, where: str,
+) -> None:
+    """Say, in a row of *found* (:func:`_vrrp6_rows`), the group
+    *where* when *words*, the words after its id, are ``track interface
+    <name> priority-cost <cost>``.  Up to 0.8.1 the interface was read
+    and the cost was dropped with nothing said."""
+    if (
+        found is not None
+        and len(words) == 5
+        and words[0] == "track"
+        and words[1] == "interface"
+        and words[3] == "priority-cost"
+    ):
+        found.vrrp6_unread.setdefault(_VRRP_PRIORITY_COST, {})[where] = None
+
+
 def _vrrp6_rows(found: _Found) -> list[str]:
     """A row of ``dropped_tier3_sections`` for each kind of
     ``vrrp-inet6-group`` statement not read (:func:`_apply_vrrp6_group_sub`,
-    :func:`_vrrp_group_of_both`): a few groups named, the rest counted,
-    and no value."""
+    :func:`_vrrp_group_of_both`), and for a ``priority-cost``
+    (:func:`_say_a_priority_cost`): a few groups named, the rest
+    counted, and no value."""
     rows = []
     for label, groups in found.vrrp6_unread.items():
         listed = list(groups)

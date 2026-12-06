@@ -85,19 +85,29 @@ def _groups(tree: CanonicalIntent) -> list[tuple]:
     ]
 
 
-def _check_read(text: str) -> None:
+def _check_read(text: str, rows: tuple[str, ...] = ()) -> None:
     tree = get_codec(JUNOS).parse(text)
     assert _groups(tree) == _READ
-    assert [r for r in tree.dropped_tier3_sections if "vrrp" in r] == []
+    assert [r for r in tree.dropped_tier3_sections if "vrrp" in r] == list(rows)
 
 
 def _check_written(rendered: str) -> None:
     assert [line for line in rendered.splitlines() if "vrrp" in line] == _WRITTEN
 
 
+#: The row of the group's ``priority-cost``, which the tree does not
+#: hold.  The output writes the tracked interface with no cost, so it
+#: has no such row.
+_COST = (
+    "interfaces ge-0/0/1 vrrp-inet6-group 7: a track interface "
+    "priority-cost -- the tree holds what a group tracks and not by how "
+    "much, so the interface is tracked and the cost is not translated"
+)
+
+
 class TestRead:
     def test_each_statement_is_read_into_the_group_of_its_id(self) -> None:
-        _check_read(_config(*_GROUPS))
+        _check_read(_config(*_GROUPS), (_COST,))
 
 
 #: A row of each kind, for the group of the line it is from.

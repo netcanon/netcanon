@@ -1094,9 +1094,12 @@ def parse_intent(raw: str) -> CanonicalIntent:
     # So is a tunnel's end that is not read.
     standby_unread = Unread("standby")
     unread_ends: dict[str, list[str]] = {}
-    intent.interfaces = _parse_interfaces(raw, standby_unread, unread_ends)
+    decremented: dict[tuple[str, int], set[str]] = {}
+    intent.interfaces = _parse_interfaces(
+        raw, standby_unread, unread_ends, decremented,
+    )
     intent.dropped_tier3_sections.extend(
-        _tracked_objects_resolved(raw, intent.interfaces),
+        _tracked_objects_resolved(raw, intent.interfaces, decremented),
     )
     intent.dropped_tier3_sections.extend(_one_native_per_port(intent.interfaces))
     intent.dropped_tier3_sections.extend(standby_unread.rows())
@@ -1489,6 +1492,7 @@ def _parse_interfaces(  # noqa: C901
     raw: str,
     standby_unread: Unread | None = None,
     unread_ends: dict[str, list[str]] | None = None,
+    decremented: dict[tuple[str, int], set[str]] | None = None,
 ) -> list[CanonicalInterface]:
     """Extract interface stanzas from IOS config text.
 
@@ -1500,6 +1504,9 @@ def _parse_interfaces(  # noqa: C901
             ``tunnel destination``), the interfaces whose tunnel states
             an end that is not read, for the rows the caller makes of
             it (:func:`_unread_end_rows`).
+        decremented: Given, by interface and VRRP group, the objects
+            the group tracks by a decrement it states, for the row
+            :func:`_tracked_objects_resolved` makes of it.
     """
     if unread_ends is None:
         unread_ends = {}
@@ -1808,6 +1815,10 @@ def _parse_interfaces(  # noqa: C901
     def _build(scratch: dict[str, Any]) -> CanonicalInterface:
         if standby_unread is not None:
             standby_unread.add(scratch["name"], scratch["hsrp"])
+        if decremented is not None:
+            for gid, group in scratch["vrrp_groups"].items():
+                for number in group.get("decremented", ()):
+                    decremented.setdefault((scratch["name"], gid), set()).add(number)
         return trunks.made(scratch["trunk_key"], _build_canonical_interface(scratch))
 
     interfaces = scan_stanzas(
@@ -2002,8 +2013,10 @@ def _dispatch_vrrp_line(line: str, current: dict[str, Any]) -> bool:
         # The OBJECT's number, which _tracked_objects_resolved turns
         # into the interface it tracks once the whole config is read.
         # The decrement (group 'dec') is not held: the tree records
-        # what is tracked, not by how much.
+        # what is tracked, not by how much, and a row says so.
         g["track_interfaces"].append(m.group("object"))
+        if m.group("dec") is not None:
+            g.setdefault("decremented", []).append(m.group("object"))
         return True
     m = _VRRP_TIMERS_RE.match(line)
     if m:
@@ -2068,7 +2081,9 @@ def _standby_line(line: str, hsrp: Groups) -> bool:
 
 
 def _tracked_objects_resolved(
-    raw: str, interfaces: list[CanonicalInterface],
+    raw: str,
+    interfaces: list[CanonicalInterface],
+    decremented: dict[tuple[str, int], set[str]] | None = None,
 ) -> list[str]:
     """Give each VRRP group the interfaces it tracks, in place, from the
     objects it names; return the rows of ``dropped_tier3_sections`` for
@@ -2093,14 +2108,24 @@ def _tracked_objects_resolved(
     Where the config defines an object twice, the later line is the
     object, as it is on the device.
 
+    A group that tracks such an object by a decrement it states
+    (``decrement 20``) tracks the interface in the tree, and a row says
+    the decrement is not translated: the tree records what a group
+    tracks and not by how much, so a target lowers the group's
+    priority by its own default when the interface goes down, which
+    can decide which router is master.  Up to 0.8.1 nothing said so.
+
     Args:
         raw: The configuration text.
         interfaces: The interfaces read from it; their groups hold the
             object numbers :func:`_dispatch_vrrp_line` read.
+        decremented: By interface and group, the objects the group
+            tracks by a decrement it states.
 
     Returns:
-        The rows: at most one for objects that stand for no interface
-        and one for objects whose own lines are not translated.
+        The rows: at most one for objects that stand for no interface,
+        one for objects whose own lines are not translated, and one for
+        decrements.
     """
     objects: dict[str, str] = {}
     with_lines: dict[str, bool] = {}
@@ -2111,9 +2136,11 @@ def _tracked_objects_resolved(
         )
     left: list[str] = []
     used: dict[str, None] = {}
+    by_decrement: dict[str, None] = {}
     for iface in ticked(interfaces):
         for group in iface.vrrp_groups:
             names: list[str] = []
+            stated = (decremented or {}).get((iface.name, group.group_id), set())
             for number in group.track_interfaces:
                 name = objects.get(number)
                 if name is None:
@@ -2121,6 +2148,8 @@ def _tracked_objects_resolved(
                     continue
                 used[number] = None
                 names.append(name)
+                if number in stated:
+                    by_decrement[f"{iface.name} vrrp {group.group_id}"] = None
             group.track_interfaces = list(dict.fromkeys(names))
     rows: list[str] = []
     if left:
@@ -2136,6 +2165,14 @@ def _tracked_objects_resolved(
             f"{a_few_named(delayed)}: the lines under the object (a delay) "
             "are not translated; a VRRP group that tracks it tracks the "
             "interface"
+        )
+    if by_decrement:
+        # The words of the EOS parser's row for the same statement.
+        rows.append(
+            f"interface vrrp track ... decrement: {len(by_decrement)} "
+            f"group(s) ({a_few_named(list(by_decrement))}) track by a "
+            "decrement the tree does not hold: what is tracked is "
+            "translated, the decrement is not"
         )
     return rows
 

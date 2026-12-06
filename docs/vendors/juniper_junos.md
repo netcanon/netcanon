@@ -312,7 +312,8 @@ Sub-commands handled: `virtual-address`, `priority`, `preempt` /
 `no-preempt`, `description`, `authentication-type` +
 `authentication-key` (merged into the canonical
 `<scheme>:<value>` form), `track interface` (per-iface `priority-cost`
-decrement is lossy), `fast-interval` (sub-second; drops to lossy as
+decrement is lossy, and a row of the job names the groups),
+`fast-interval` (sub-second; drops to lossy as
 canonical `advertisement_interval` is integer-seconds).  Multiple
 groups can attach to the same address.
 
@@ -363,6 +364,10 @@ Canonical mapping:
   such a group is not established.
 - **Track priority-cost decrement is lossy** (mirror of IOS-XE
   decrement / Arista decrement — only the interface name survives).
+  A row of the job names each `vrrp-group` and `vrrp-inet6-group`
+  that states one; up to 0.8.1 nothing said so.  The output writes
+  `track interface <name>` with no `priority-cost`: whether Junos
+  commits that is not established.
 - **Sub-second `fast-interval`** drops to canonical
   `advertisement_interval=1` (lossy).
 - **Only IETF VRRP is written.**  A group of another protocol (HSRP

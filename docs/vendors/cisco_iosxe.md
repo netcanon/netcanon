@@ -360,7 +360,8 @@ from 1, before the interfaces.  An object that tracks anything
 else (an IP SLA, a route, an interface's IP routing, a list), or
 that the config does not define, is left out and a row names the
 groups; the decrement and the lines under an object (a delay) are
-not held.  ⚠️ Up to 0.8.1 the object's NUMBER was read as an
+not held, and a row of the job names the groups that state a
+decrement.  ⚠️ Up to 0.8.1 the object's NUMBER was read as an
 interface's name, and written as one onto every target (`track
 interface 100` on Junos).
 Multiple VRIDs on the same interface produce multiple records.
@@ -415,7 +416,8 @@ Canonical mapping:
 - **Track decrement value drops.**  `vrrp N track 100 decrement 20`
   keeps only the interface the object tracks, on the canonical
   `track_interfaces` field; the priority-decrement value is lossy
-  across every codec that supports it.
+  across every codec that supports it, and a row of the job names the
+  groups (up to 0.8.1 nothing said so).
 - **IPv6 SD-Access anycast is unsupported.**  IPv4 SD-Access anycast
   is fully wired; IPv6 (`fabric forwarding ipv6 mode
   anycast-gateway`) is rare in production captures and stays
