@@ -152,7 +152,7 @@ end
 #: Targets that have no form for a sub-interface's tag (its
 #: ``/interfaces/interface/dot1q-vlan`` is unsupported there).  Typed
 #: by hand, and compared with what the jobs report.
-_NO_FORM_FOR_THE_TAG = {"cisco_iosxe", "dell_os10"}
+_NO_FORM_FOR_THE_TAG = {"dell_os10"}
 
 #: Targets that route on a VLAN and have no sub-interface: each is
 #: written as the VLAN of its tag, tagged on its port, and the job is

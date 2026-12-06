@@ -229,16 +229,27 @@ per_field_expectation:
       group is now preserved.  The lossy classification
       reflects per-field drift listed below: switchport / VLAN / LAG /
       VRF / DHCP-client fields are unsupported (NETCONF codec wire-up
-      gap), and MTU / interface_type are lossy due to OpenConfig
-      versus CLI model divergence.
+      gap), and interface_type is lossy due to OpenConfig versus
+      CLI model divergence.
     references: [oc-interfaces, iosxe-interface-cg]
 
   "interfaces[].name":
-    disposition: good
-    note: >
-      Verbatim same-vendor name (`GigabitEthernet1/0/1`,
-      `Loopback0`, `Vlan100`).  No rename mesh involvement; the
-      port-name convention is identical on both wire formats.
+    disposition: lossy
+    reason: >
+      Verbatim same-vendor name (`GigabitEthernet1/0/1`, `Loopback0`,
+      `Vlan100`): the port-name convention is identical on both wire
+      formats, and every record but six arrives.  The six are the whole
+      interface list of one committed input, each a sub-interface of two
+      802.1Q tags (`encapsulation dot1Q <outer> second-dot1q <inner>`).
+      OpenConfig's sub-interface takes one `<vlan-id>`, and written with
+      its outer tag alone such a unit would take that VLAN's
+      single-tagged frames, which the source never carried.  Re-measured
+      after 0.8.1, each is left out on purpose under a `review:` comment
+      on its port, said in the job's warnings, which hold the job
+      `partial` -- as the NX-OS and AOS-CX renderers leave it out.  (Up
+      to 0.8.1 it was written as an interface of its own name with no
+      tag.)  Before cutover, build each such unit by hand on a platform
+      that takes two tags.
     references: [oc-interfaces]
 
   "interfaces[].description":
@@ -268,14 +279,17 @@ per_field_expectation:
     references: [oc-interfaces]
 
   "interfaces[].mtu":
-    disposition: lossy
-    reason: >
-      IOS-XE native CLI distinguishes `mtu N` (link-MTU), `ip mtu N`
-      (IPv4 MTU), `ipv6 mtu N` (IPv6 MTU), and `mpls mtu N`.
-      OpenConfig models a single `mtu` leaf at the interface level;
-      cross-format round-trip collapses to `mtu N` (link).  Documented
-      in `cisco_iosxe` codec capability matrix as
-      `LossyPath(/interfaces/interface/config/mtu)`.
+    disposition: good
+    note: >
+      Re-measured after 0.8.1: the cisco_iosxe renderer writes an
+      interface's MTU as OpenConfig's `<config><mtu>`, the payload, as
+      IOS-XE's own `mtu` counts it, and its parser reads it back; the
+      matrix declares `/interfaces/interface/config/mtu` supported.
+      Preserved on every interface that arrives.  The carrier input's six
+      units of two tags state an MTU each and are left out whole, a loss
+      `interfaces[].name` declares, so that cell's MTU drift is
+      structural.  (Up to 0.8.1 the render wrote no `<mtu>` at all, and
+      every MTU was lost.)
     references: [oc-interfaces]
 
   "interfaces[].ipv4_addresses":
@@ -378,10 +392,10 @@ per_field_expectation:
     disposition: unsupported
     reason: >
       The cisco_iosxe matrix declares `/interfaces/interface/dot1q-inner-vlan`
-      unsupported: the inner tag has no form in the NETCONF codec, whose
-      routed sub-interface tag is itself not wired.  The carrier capture's six
-      Q-in-Q units lose their inner tags; the job is `partial`, the validation
-      report listing the path.
+      unsupported: OpenConfig's sub-interface takes one `<vlan-id>`.
+      Re-measured after 0.8.1, the carrier input's six Q-in-Q units are left
+      out whole (see `interfaces[].name`), each under a `review:` comment;
+      the job is `partial`, the validation report listing the path.
     references: [oc-interfaces, iosxe-interface-cg]
 
   vlans:

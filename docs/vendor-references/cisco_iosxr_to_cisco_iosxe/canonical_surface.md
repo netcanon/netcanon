@@ -108,7 +108,9 @@ here instead:
 - **routed sub-interface 802.1Q tag**: 4 records carry a `dot1q_vlan`, all 4
   arrive `null`. The target declares `/interfaces/interface/dot1q-vlan`
   unsupported (ship-before-wire, GAP 7), so this one is at least honestly
-  declared — it simply has no YAML key of its own.
+  declared — it simply has no YAML key of its own.  (Since then the NETCONF
+  codec writes a sub-interface under its port with its tag, reads it back,
+  and declares the path supported.)
 
 Neither is cited in the YAML as corroboration for any other field. They are
 independent observations on records that otherwise survive.

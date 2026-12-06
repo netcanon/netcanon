@@ -116,7 +116,7 @@ from ....models.migration import (
 )
 from ..._snmp_clients import CLIENTS_NOT_WRITTEN
 from ...limits import ticked
-from .._helpers import Uniques, address_key
+from .._helpers import Uniques, address_key, mtu_read, mtu_written
 from ..base import CodecBase, ParseError, RenderError
 from ..cisco_iosxe_cli import port_names as _cli_port_names
 from ..registry import register
@@ -139,6 +139,9 @@ logger = logging.getLogger(__name__)
 # without having to track which exact prefix the device used.
 _NS_IF = "http://openconfig.net/yang/interfaces"
 _NS_IP = "http://openconfig.net/yang/interfaces/ip"
+#: ``openconfig-vlan``, whose ``<vlan><config><vlan-id>`` under a
+#: sub-interface is its 802.1Q tag.
+_NS_VLAN = "http://openconfig.net/yang/vlan"
 #: The NETCONF base namespace, of the ``<config>`` element the render
 #: writes (RFC 6241).
 _NS_NC = "urn:ietf:params:xml:ns:netconf:base:1.0"
@@ -422,6 +425,14 @@ class CiscoIOSXECodec(CodecBase):
             "/interfaces/interface/config/description",
             "/interfaces/interface/config/enabled",
             "/interfaces/interface/config/type",
+            # An interface's payload MTU, as OpenConfig ``config/mtu``.
+            # A sub-interface has no MTU leaf in OpenConfig: its MTU is
+            # a comment line, and the job says it.
+            "/interfaces/interface/config/mtu",
+            # A sub-interface ``<port>.<index>`` is written under its
+            # port's ``<subinterfaces>``, its tag as openconfig-vlan
+            # ``<vlan><config><vlan-id>``, and read back.
+            "/interfaces/interface/dot1q-vlan",
             "/interfaces/interface/ipv4/address/ip",
             "/interfaces/interface/ipv4/address/prefix-length",
             "/interfaces/interface/ipv6/address/ip",         # GAP-EVPN-3
@@ -521,15 +532,6 @@ class CiscoIOSXECodec(CodecBase):
                 ),
                 severity="warn",
             ),
-            LossyPath(
-                path="/interfaces/interface/config/mtu",
-                reason=(
-                    "The OpenConfig render writes an interface's name, "
-                    "description, enabled, type and addresses only: its "
-                    "MTU is dropped while the interface survives."
-                ),
-                severity="warn",
-            ),
         ],
         unsupported=[
             UnsupportedPath(
@@ -580,26 +582,15 @@ class CiscoIOSXECodec(CodecBase):
                 ),
             ),
             UnsupportedPath(
-                path="/interfaces/interface/dot1q-vlan",
-                reason=(
-                    "Routed sub-interface 802.1Q tag (Cisco "
-                    "`encapsulation dot1Q N` / Junos `unit N vlan-id`): the "
-                    "parser reads it (`<subinterface><vlan><config>"
-                    "<vlan-id>`), and the renderer writes no routed "
-                    "sub-interface's tag.  Declared unsupported so a routed "
-                    "sub-interface tag is flagged as a drop, not silently "
-                    "mis-rendered as an L2 access-mode VLAN."
-                ),
-            ),
-            UnsupportedPath(
                 path="/interfaces/interface/dot1q-native",
                 reason=(
                     "Which routed sub-interface takes the untagged frames of "
                     "its port (IOS-XE `encapsulation dot1Q N native`, Junos "
-                    "`native-vlan-id N` with the unit of that `vlan-id`): this "
-                    "codec writes no routed sub-interface (see "
-                    "`/interfaces/interface/dot1q-vlan`), so it has no form "
-                    "here either.  Declared so that it is reported as a drop."
+                    "`native-vlan-id N` with the unit of that `vlan-id`): "
+                    "OpenConfig's `<vlan><config><vlan-id>` has no form for "
+                    "it, so the sub-interface is written with its tag and "
+                    "not as the one that takes untagged frames.  Declared "
+                    "so that it is reported as a drop."
                 ),
             ),
             UnsupportedPath(
@@ -607,9 +598,10 @@ class CiscoIOSXECodec(CodecBase):
                 reason=(
                     "The inner 802.1Q tag of a Q-in-Q sub-interface (Cisco "
                     "`encapsulation dot1Q N second-dot1q M`, Junos `vlan-tags "
-                    "outer N inner M`) has no form in this codec, whose "
-                    "routed sub-interface tag is itself not wired: declared "
-                    "so that it is reported as a drop."
+                    "outer N inner M`): OpenConfig's one `<vlan-id>` would "
+                    "take the outer VLAN's frames alone, so such a "
+                    "sub-interface is not written, and a comment line says "
+                    "it.  Declared so that it is reported as a drop."
                 ),
             ),
             UnsupportedPath(
@@ -1195,49 +1187,36 @@ class CiscoIOSXECodec(CodecBase):
     def _render_canonical(self, intent) -> str:
         """Render a CanonicalIntent to OpenConfig NETCONF XML."""
         root = ET.Element(f"{{{_NS_IF}}}interfaces")
+        # A sub-interface of a port (``<port>.<index>``) is written
+        # under its port's ``<subinterfaces>`` once every port has its
+        # element: OpenConfig has no interface of that name.
+        ports: dict[str, ET.Element] = {}
+        units: list[tuple[str, int, Any]] = []
         for iface in intent.interfaces:
-            iface_el = ET.SubElement(root, f"{{{_NS_IF}}}interface")
-            ET.SubElement(iface_el, f"{{{_NS_IF}}}name").text = iface.name
-            cfg_el = ET.SubElement(iface_el, f"{{{_NS_IF}}}config")
-            ET.SubElement(cfg_el, f"{{{_NS_IF}}}name").text = iface.name
-            if iface.description:
-                ET.SubElement(cfg_el, f"{{{_NS_IF}}}description").text = iface.description
-            ET.SubElement(cfg_el, f"{{{_NS_IF}}}enabled").text = (
-                "true" if iface.enabled else "false"
-            )
-            if iface.interface_type:
-                ET.SubElement(cfg_el, f"{{{_NS_IF}}}type").text = iface.interface_type
-            v4_els: list[tuple[Any, ET.Element]] = []
-            v6_els: list[tuple[Any, ET.Element]] = []
-            if iface.ipv4_addresses or iface.ipv6_addresses:
-                subs_el = ET.SubElement(iface_el, f"{{{_NS_IF}}}subinterfaces")
-                si_el = ET.SubElement(subs_el, f"{{{_NS_IF}}}subinterface")
-                ET.SubElement(si_el, f"{{{_NS_IF}}}index").text = "0"
-                if iface.ipv4_addresses:
-                    ipv4_el = ET.SubElement(si_el, f"{{{_NS_IP}}}ipv4")
-                    addrs_el = ET.SubElement(ipv4_el, f"{{{_NS_IP}}}addresses")
-                    for addr in iface.ipv4_addresses:
-                        a_el = ET.SubElement(addrs_el, f"{{{_NS_IP}}}address")
-                        v4_els.append((addr, a_el))
-                        ET.SubElement(a_el, f"{{{_NS_IP}}}ip").text = addr.ip
-                        ac_el = ET.SubElement(a_el, f"{{{_NS_IP}}}config")
-                        ET.SubElement(ac_el, f"{{{_NS_IP}}}ip").text = addr.ip
-                        ET.SubElement(ac_el, f"{{{_NS_IP}}}prefix-length").text = str(addr.prefix_length)
-                # GAP-EVPN-3: IPv6 sibling under same subinterface.
-                if iface.ipv6_addresses:
-                    ipv6_el = ET.SubElement(si_el, f"{{{_NS_IP}}}ipv6")
-                    v6_addrs_el = ET.SubElement(ipv6_el, f"{{{_NS_IP}}}addresses")
-                    for v6 in iface.ipv6_addresses:
-                        a_el = ET.SubElement(v6_addrs_el, f"{{{_NS_IP}}}address")
-                        v6_els.append((v6, a_el))
-                        ET.SubElement(a_el, f"{{{_NS_IP}}}ip").text = v6.ip
-                        ac_el = ET.SubElement(a_el, f"{{{_NS_IP}}}config")
-                        ET.SubElement(ac_el, f"{{{_NS_IP}}}ip").text = v6.ip
-                        ET.SubElement(ac_el, f"{{{_NS_IP}}}prefix-length").text = str(v6.prefix_length)
-            if iface.vrrp_groups:
-                _render_vrrp(iface, iface_el, v4_els, v6_els)
+            unit = _unit_of(iface.name)
+            if unit is not None:
+                units.append((*unit, iface))
+                continue
+            self._render_interface(root, ports, iface, _NO_PLACE_FOR_A_TAG)
+        for port, index, iface in units:
+            port_el = ports.get(port)
+            if port_el is None:
+                if not _A_PORT_THE_DEVICE_HAS.match(port):
+                    # An element for the port would be an interface the
+                    # config configures nothing under (a tunnel, an
+                    # ``irb``): the unit is written under its own name,
+                    # as the CLI codec writes ``interface st0.1``.
+                    self._render_interface(
+                        root, ports, iface,
+                        f"OpenConfig writes a sub-interface under its interface, "
+                        f"and {port} is neither an interface of this config nor a port",
+                    )
+                    continue
+                port_el = ports[port] = _interface_element(root, port)
+            _render_unit(port_el, index, iface)
         ET.register_namespace("", _NS_IF)
         ET.register_namespace("oc-ip", _NS_IP)
+        ET.register_namespace("oc-vlan", _NS_VLAN)
         # One ``<config>`` element, as an ``<edit-config>`` carries it:
         # the OpenConfig interfaces, then the native SNMP (:mod:`.snmp`),
         # each subtree with its own default namespace.
@@ -1253,6 +1232,43 @@ class CiscoIOSXECodec(CodecBase):
         if lines and lines[0].startswith("<?xml"):
             lines = lines[1:]
         return "\n".join(line for line in lines if line.strip()) + "\n"
+
+    @staticmethod
+    def _render_interface(
+        root: ET.Element, ports: dict[str, ET.Element], iface: Any, no_tag_why: str,
+    ) -> None:
+        """Write *iface* as an interface of its own name, under *root*,
+        and keep its element in *ports*.  A tag it has is said, with
+        *no_tag_why*: an interface of OpenConfig has no place for one."""
+        iface_el = ports.get(iface.name)
+        if iface_el is None:
+            iface_el = ports[iface.name] = _interface_element(root, iface.name)
+        cfg_el = iface_el.find(_q("config"))
+        if iface.description:
+            ET.SubElement(cfg_el, f"{{{_NS_IF}}}description").text = iface.description
+        ET.SubElement(cfg_el, f"{{{_NS_IF}}}enabled").text = (
+            "true" if iface.enabled else "false"
+        )
+        if iface.interface_type:
+            ET.SubElement(cfg_el, f"{{{_NS_IF}}}type").text = iface.interface_type
+        if iface.mtu is not None:
+            ET.SubElement(cfg_el, f"{{{_NS_IF}}}mtu").text = str(
+                mtu_written("cisco_iosxe", iface.mtu)
+            )
+        v4_els: list[tuple[Any, ET.Element]] = []
+        v6_els: list[tuple[Any, ET.Element]] = []
+        if iface.ipv4_addresses or iface.ipv6_addresses:
+            si_el = ET.SubElement(_subinterfaces(iface_el), f"{{{_NS_IF}}}subinterface")
+            ET.SubElement(si_el, f"{{{_NS_IF}}}index").text = "0"
+            v4_els, v6_els = _write_addresses(si_el, iface)
+        if iface.vrrp_groups:
+            _render_vrrp(iface, iface_el, v4_els, v6_els)
+        if iface.dot1q_vlan is not None:
+            _said(
+                iface_el,
+                f"its 802.1Q tag {iface.dot1q_vlan} is not written: {no_tag_why}",
+                iface.name,
+            )
 
     # -----------------------------------------------------------------
     # iter_xpaths — schema paths, no list-key predicates
@@ -1455,14 +1471,17 @@ def _parse_config(el: ET.Element, iface_idx: int = 0) -> dict[str, Any]:
         elif tag == "type":
             out["type"] = (child.text or "").strip()
         elif tag == "mtu":
-            try:
-                out["mtu"] = int((child.text or "0").strip())
-            except ValueError as e:
+            # OpenConfig's ``mtu`` is a uint16; IOS-XE has no MTU of 0.
+            text = (child.text or "").strip()
+            if not (text.isascii() and text.isdigit() and len(text) <= 5
+                    and 1 <= int(text) <= 65535):
                 raise ParseError(
-                    f"cisco_iosxe: non-integer mtu {child.text!r}",
+                    "cisco_iosxe: an interface <mtu> is not a number from "
+                    "1 to 65535",
                     path=f"/interfaces/interface[{iface_idx}]/config/mtu",
-                    snippet=(child.text or "")[:120],
-                ) from e
+                    snippet=text[:120],
+                )
+            out["mtu"] = int(text)
     return out
 
 
@@ -1482,6 +1501,33 @@ def _parse_subinterface(el: ET.Element, iface_idx: int = 0) -> dict[str, Any]:
                 ),
                 snippet=(idx_el.text or "")[:120],
             ) from e
+
+    # <config>: the sub-interface's description and ``enabled``
+    # (its ``index`` is the key's, above).
+    cfg_el = el.find(_q("config"))
+    if cfg_el is not None:
+        sub_cfg: dict[str, Any] = {}
+        for child in cfg_el:
+            tag = _strip_ns(child.tag)
+            if tag == "description":
+                sub_cfg["description"] = child.text or ""
+            elif tag == "enabled":
+                raw = (child.text or "").strip().lower()
+                if raw in _YANG_TRUE:
+                    sub_cfg["enabled"] = True
+                elif raw in _YANG_FALSE:
+                    sub_cfg["enabled"] = False
+                else:
+                    raise ParseError(
+                        "cisco_iosxe: a subinterface <enabled> must be YANG "
+                        "boolean 'true' or 'false'",
+                        path=(
+                            f"/interfaces/interface[{iface_idx}]"
+                            "/subinterfaces/subinterface/config/enabled"
+                        ),
+                        snippet=(child.text or "")[:120],
+                    )
+        out["config"] = sub_cfg
 
     # <vlan><config><vlan-id>: the 802.1Q tag of a routed sub-interface
     # (openconfig-vlan), IOS-XE ``encapsulation dot1Q <tag>``.
@@ -1657,6 +1703,147 @@ def _first_child_by_tag(el: ET.Element, local_tag: str) -> ET.Element | None:
 # ---------------------------------------------------------------------------
 
 
+#: The largest sub-interface index OpenConfig holds (a uint32).
+_INDEX_MAX = 4_294_967_295
+
+
+#: Why a tag on an interface that is no sub-interface is not written.
+_NO_PLACE_FOR_A_TAG = (
+    "only a sub-interface of a port, named <port>.<index> with an index "
+    "from 1, has a place for one"
+)
+
+#: The names of a unit's port that the port is written for where the
+#: tree has no record of it: a port of one of IOS-XE's Ethernet types,
+#: which the device has whatever the config says -- a router's
+#: ``GigabitEthernet3`` as well as a switch's ``GigabitEthernet1/0/1``,
+#: and the first of these the port classifier does not read -- and a
+#: port channel, as the Junos parser keeps a record of a LAG.  Any other
+#: port (a Junos ``st0``, an ``irb``) would be an interface made for its
+#: unit, which the config configures nothing under.
+_A_PORT_THE_DEVICE_HAS = re.compile(
+    r"^(?:FastEthernet|GigabitEthernet|TwoGigabitEthernet|FiveGigabitEthernet|"
+    r"TenGigabitEthernet|TwentyFiveGigE|FortyGigabitEthernet|HundredGigE|"
+    r"FourHundredGigE|Ethernet)\d+(?:/\d+){0,3}$"
+    r"|^Port-channel\d+$",
+    re.IGNORECASE,
+)
+
+
+def _unit_of(name: str) -> tuple[str, int] | None:
+    """The port and the index of a sub-interface named ``<port>.<index>``,
+    as the parser names one (:func:`_units_to_canonical`), or ``None``
+    for any other name.
+
+    An index is 1 to :data:`_INDEX_MAX`, written in ten digits at most
+    (``UNIT_MAX_DIGITS``): index 0 is the port's own addressing, and a
+    name that ends in ``.0`` stays an interface of its own.
+    """
+    port, dot, digits = name.rpartition(".")
+    if not (dot and port and digits.isascii() and digits.isdigit() and len(digits) <= 10):
+        return None
+    index = int(digits)
+    if not 1 <= index <= _INDEX_MAX:
+        return None
+    return port, index
+
+
+def _interface_element(root: ET.Element, name: str) -> ET.Element:
+    """A new ``<interface>`` under *root*, with its name and a
+    ``<config>`` that holds the name."""
+    iface_el = ET.SubElement(root, f"{{{_NS_IF}}}interface")
+    ET.SubElement(iface_el, f"{{{_NS_IF}}}name").text = name
+    cfg_el = ET.SubElement(iface_el, f"{{{_NS_IF}}}config")
+    ET.SubElement(cfg_el, f"{{{_NS_IF}}}name").text = name
+    return iface_el
+
+
+def _subinterfaces(iface_el: ET.Element) -> ET.Element:
+    """The ``<subinterfaces>`` of *iface_el*, made the first time."""
+    subs_el = iface_el.find(_q("subinterfaces"))
+    if subs_el is None:
+        subs_el = ET.SubElement(iface_el, f"{{{_NS_IF}}}subinterfaces")
+    return subs_el
+
+
+def _write_addresses(
+    si_el: ET.Element, iface: Any,
+) -> tuple[list[tuple[Any, ET.Element]], list[tuple[Any, ET.Element]]]:
+    """Write *iface*'s IPv4 and IPv6 addresses under the sub-interface
+    *si_el*, and give each address with its element, by family."""
+    v4_els: list[tuple[Any, ET.Element]] = []
+    v6_els: list[tuple[Any, ET.Element]] = []
+    if iface.ipv4_addresses:
+        ipv4_el = ET.SubElement(si_el, f"{{{_NS_IP}}}ipv4")
+        addrs_el = ET.SubElement(ipv4_el, f"{{{_NS_IP}}}addresses")
+        for addr in iface.ipv4_addresses:
+            a_el = ET.SubElement(addrs_el, f"{{{_NS_IP}}}address")
+            v4_els.append((addr, a_el))
+            ET.SubElement(a_el, f"{{{_NS_IP}}}ip").text = addr.ip
+            ac_el = ET.SubElement(a_el, f"{{{_NS_IP}}}config")
+            ET.SubElement(ac_el, f"{{{_NS_IP}}}ip").text = addr.ip
+            ET.SubElement(ac_el, f"{{{_NS_IP}}}prefix-length").text = str(addr.prefix_length)
+    # GAP-EVPN-3: IPv6 sibling under same subinterface.
+    if iface.ipv6_addresses:
+        ipv6_el = ET.SubElement(si_el, f"{{{_NS_IP}}}ipv6")
+        v6_addrs_el = ET.SubElement(ipv6_el, f"{{{_NS_IP}}}addresses")
+        for v6 in iface.ipv6_addresses:
+            a_el = ET.SubElement(v6_addrs_el, f"{{{_NS_IP}}}address")
+            v6_els.append((v6, a_el))
+            ET.SubElement(a_el, f"{{{_NS_IP}}}ip").text = v6.ip
+            ac_el = ET.SubElement(a_el, f"{{{_NS_IP}}}config")
+            ET.SubElement(ac_el, f"{{{_NS_IP}}}ip").text = v6.ip
+            ET.SubElement(ac_el, f"{{{_NS_IP}}}prefix-length").text = str(v6.prefix_length)
+    return v4_els, v6_els
+
+
+def _render_unit(port_el: ET.Element, index: int, iface: Any) -> None:
+    """Write the sub-interface *iface*, index *index*, under its port's
+    element *port_el*: its description and ``enabled``, its 802.1Q tag
+    (``openconfig-vlan`` ``<vlan><config><vlan-id>``), its addresses and
+    its VRRP groups.
+
+    Said and not written: a sub-interface of two tags (Q-in-Q), which
+    OpenConfig's one ``<vlan-id>`` would make a sub-interface of the
+    outer VLAN's frames alone -- the unit is left out, as the AOS-CX and
+    NX-OS renderers leave it out; and a payload MTU, which OpenConfig
+    holds for an interface and not for a sub-interface.
+    """
+    if iface.dot1q_inner_vlan is not None:
+        _said(
+            port_el,
+            f"the source config matches two 802.1Q tags here "
+            f"({iface.dot1q_vlan}, then {iface.dot1q_inner_vlan}) and this codec "
+            f"writes no form for two; as a sub-interface of one tag it would "
+            f"take the frames of VLAN {iface.dot1q_vlan} alone, so it is not written",
+            iface.name,
+        )
+        return
+    si_el = ET.SubElement(_subinterfaces(port_el), f"{{{_NS_IF}}}subinterface")
+    ET.SubElement(si_el, f"{{{_NS_IF}}}index").text = str(index)
+    cfg_el = ET.SubElement(si_el, f"{{{_NS_IF}}}config")
+    ET.SubElement(cfg_el, f"{{{_NS_IF}}}index").text = str(index)
+    if iface.description:
+        ET.SubElement(cfg_el, f"{{{_NS_IF}}}description").text = iface.description
+    ET.SubElement(cfg_el, f"{{{_NS_IF}}}enabled").text = (
+        "true" if iface.enabled else "false"
+    )
+    if iface.dot1q_vlan is not None:
+        vlan_el = ET.SubElement(si_el, f"{{{_NS_VLAN}}}vlan")
+        vlan_cfg = ET.SubElement(vlan_el, f"{{{_NS_VLAN}}}config")
+        ET.SubElement(vlan_cfg, f"{{{_NS_VLAN}}}vlan-id").text = str(iface.dot1q_vlan)
+    if iface.mtu is not None:
+        _said(
+            si_el,
+            f"its MTU {iface.mtu} is not written: OpenConfig holds an MTU "
+            "for an interface and not for a sub-interface",
+            iface.name,
+        )
+    v4_els, v6_els = _write_addresses(si_el, iface)
+    if iface.vrrp_groups:
+        _render_vrrp(iface, si_el, v4_els, v6_els)
+
+
 def _render_interface(iface: dict[str, Any], parent: ET.Element) -> None:
     iface_el = ET.SubElement(parent, f"{{{_NS_IF}}}interface")
     name = iface.get("name")
@@ -1746,16 +1933,23 @@ def _iface_dict_to_canonical(raw: dict[str, Any]) -> CanonicalInterface:
     from ...canonical.intent import CanonicalInterface
 
     cfg = raw.get("config", {})
-    iface = CanonicalInterface(
-        name=raw.get("name", ""),
-        description=cfg.get("description", ""),
-        enabled=bool(cfg.get("enabled", True)),
-        interface_type=cfg.get("type", ""),
-    )
-    _put_addresses(iface, [
+    own = [
         subif for subif in raw.get("subinterfaces", {}).get("subinterface", [])
         if subif.get("index", 0) == 0
-    ])
+    ]
+    # Sub-interface 0 is the port itself on IOS-XE: a description or an
+    # ``enabled`` its ``<config>`` states is the port's, the port's own
+    # leaf first.
+    sub_cfg = next((subif["config"] for subif in own if "config" in subif), {})
+    iface = CanonicalInterface(
+        name=raw.get("name", ""),
+        description=cfg.get("description") or sub_cfg.get("description", ""),
+        enabled=bool(cfg.get("enabled", True)) and bool(sub_cfg.get("enabled", True)),
+        interface_type=cfg.get("type", ""),
+    )
+    if "mtu" in cfg:
+        iface.mtu = mtu_read("cisco_iosxe", cfg["mtu"])
+    _put_addresses(iface, own)
     return iface
 
 
@@ -1769,7 +1963,10 @@ def _units_to_canonical(raw: dict[str, Any]) -> list[CanonicalInterface]:
     port itself, beside the port's own, and the tag was not read.
     Sub-interface 0 is the port's own addressing (OpenConfig), and stays
     on the port (:func:`_iface_dict_to_canonical`).  Two sub-interfaces
-    of one index are one interface.
+    of one index are one interface.  A sub-interface's type is its
+    port's: OpenConfig holds a type for an interface and not for a
+    sub-interface, and the CLI parsers give a sub-interface the type of
+    its port's name.
     """
     from ...canonical.intent import CanonicalInterface
 
@@ -1780,7 +1977,13 @@ def _units_to_canonical(raw: dict[str, Any]) -> list[CanonicalInterface]:
             by_index.setdefault(index, []).append(subif)
     units: list[CanonicalInterface] = []
     for index, subifs in by_index.items():
-        unit = CanonicalInterface(name=f"{raw.get('name', '')}.{index}")
+        unit = CanonicalInterface(
+            name=f"{raw.get('name', '')}.{index}",
+            interface_type=raw.get("config", {}).get("type", ""),
+        )
+        sub_cfg = next((subif["config"] for subif in subifs if "config" in subif), {})
+        unit.description = sub_cfg.get("description", "")
+        unit.enabled = bool(sub_cfg.get("enabled", True))
         unit.dot1q_vlan = next(
             (
                 subif["vlan"]["config"]["vlan-id"]

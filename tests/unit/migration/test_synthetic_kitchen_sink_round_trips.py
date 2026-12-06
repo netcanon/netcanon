@@ -100,12 +100,6 @@ _FIXTURE_EXTENSIONS = {".txt", ".cfg", ".xml", ".conf", ".rsc", ".set"}
 # diff equals this set precisely — a WIDER diff is a new regression, a NARROWER
 # one means the gap was fixed and this entry must be deleted (rot detection).
 _KNOWN_ROUNDTRIP_GAPS: dict[str, tuple[str, frozenset[str]]] = {
-    "cisco_iosxe::kitchen_sink.xml": (
-        "the parser reads a routed sub-interface's 802.1Q tag and the "
-        "renderer writes none (/interfaces/interface/dot1q-vlan is declared "
-        "unsupported in the codec's matrix)",
-        frozenset({"interfaces[4].dot1q_vlan"}),
-    ),
     # NB: mikrotik_routeros::kitchen_sink.rsc bond-``description`` gap was
     # CLOSED in HEAD-review Fid-F3 — the render ``/interface bonding`` block
     # now re-emits ``comment=`` so bond1/bond2 descriptions round-trip; the

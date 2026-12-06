@@ -187,8 +187,8 @@ timestamp if your timezone matters for an audit.
   is now an interface of its own, `<port>.<index>`, with its addresses,
   its VRRP groups and the 802.1Q tag the document states
   (`<vlan><config><vlan-id>`); a tag that is not a VLAN id from 1 to
-  4094 is refused in words.  The renderer still writes no
-  sub-interface's tag, as the codec's matrix declares.  A document the
+  4094 is refused in words.  (The renderer writes the tag now: the
+  next entry.)  A document the
   parser does not know is given no row, so its job still says the input
   was not recognised.  Guarded by
   `tests/unit/migration/codecs/cisco_iosxe/test_what_netconf_does_not_read.py`,
@@ -199,6 +199,34 @@ timestamp if your timezone matters for an audit.
   (`tools/run_full_mesh.py`): a VLAN the target lost was compared with
   a VLAN of another id the target held, and drifted in its name and
   addresses.
+
+- **IOS-XE over NETCONF writes a sub-interface under its port, with
+  its tag, and carries an interface's MTU.**  Up to 0.8.1 the NETCONF
+  renderer (`cisco_iosxe`) wrote a routed sub-interface from any source
+  (`GigabitEthernet2.10`, a Junos `unit 10`) as a top-level
+  `<interface>` of that name, which no IOS-XE device has, with no
+  802.1Q tag; and an interface's MTU was in no output.  A sub-interface
+  `<port>.<index>` is now written under its port's `<subinterfaces>`
+  (the port is written for it if the tree has no record of it and it
+  is an Ethernet port or a port channel), with its index,
+  description, `enabled`, its tag (`openconfig-vlan`
+  `<vlan><config><vlan-id>`), its addresses and its VRRP groups, and
+  read back with its port's type.  An interface's MTU is OpenConfig's `<config><mtu>`, the
+  payload, as IOS-XE's own `mtu` counts it -- inferred: Cisco's
+  OpenConfig reference shows the leaf on NX-OS, and no Cisco page says
+  the same of IOS-XE.  What OpenConfig has no form for is a `review:`
+  comment and holds the job `partial`: a sub-interface of two tags is
+  left out (one `<vlan-id>` would take the outer VLAN's frames alone,
+  as on AOS-CX and NX-OS), and a sub-interface's own MTU is not
+  written.  A unit whose port is neither an interface of the tree nor
+  a port (a Junos `st0.1`) is written under its own name, as the CLI
+  codec writes it, so that no interface is made for it.
+  Sub-interface 0 is the port: its description (where the port states
+  none) and `enabled` are read onto the port, and a second description
+  beside the port's own is a row.  Both matrix rows say `supported`.  Guarded by
+  `tests/unit/migration/codecs/cisco_iosxe/test_a_sub_interface_is_written_under_its_port.py`,
+  which reads the output with paths of its own as well as with the
+  parser, and by the MTU table's row for the codec.
 
 - **An OPNsense zone keeps its key between two OPNsense configs.**
   The parser names an interface by its device (`<if>`) and kept no

@@ -76,7 +76,17 @@ add address=10.3.0.1/24 interface=ether3
 #: Targets that have no form for a sub-interface's tag (its
 #: ``/interfaces/interface/dot1q-vlan`` is unsupported there).  Typed
 #: by hand, and compared with what the jobs report.
-_NO_FORM_FOR_THE_TAG = {"cisco_iosxe", "dell_os10"}
+_NO_FORM_FOR_THE_TAG = {"dell_os10"}
+
+#: Targets that write each sub-interface with its tag, and are held for
+#: what else they have no form for, typed by hand: the IOS-XE NETCONF
+#: codec writes no LAG.
+_HELD_FOR_ELSE: dict[str, set[str]] = {
+    "cisco_iosxe": {
+        "/interfaces/interface/lag-member-of", "/lags/lag/members",
+        "/lags/lag/mode", "/lags/lag/name",
+    },
+}
 
 #: Targets that route on a VLAN and have no sub-interface: each is
 #: written as the VLAN of its tag, tagged on its port, and the job is
@@ -193,7 +203,12 @@ class TestOntoAnotherVendor:
         )
         for target in others:
             job = _job(target)
-            assert job.status == MigrationJobStatus.completed, (target, job.error)
+            if target in _HELD_FOR_ELSE:
+                held = {u.path for u in job.validation.unsupported_paths}
+                assert held == _HELD_FOR_ELSE[target], target
+                assert not job.warnings, target
+            else:
+                assert job.status == MigrationJobStatus.completed, (target, job.error)
             assert job.untranslated_ports == [], target
 
     def test_aoss_writes_each_as_the_vlan_of_its_tag(self) -> None:

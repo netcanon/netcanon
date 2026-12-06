@@ -60,8 +60,9 @@ meta:
     The interface plane migrates intact — names, descriptions, admin state,
     interface type and both IPv4 and IPv6 addressing.  Nothing else does.
     Hostname, domain, NTP, VRF definitions and their interface bindings, the
-    static routing table, LAG bundles and their membership, local accounts and
-    jumbo MTU are all dropped by the target's Phase-0.5 render, so this pair is
+    static routing table, LAG bundles and their membership and local accounts
+    are all dropped by the target's Phase-0.5 render (jumbo MTU was too, up
+    to 0.8.1), so this pair is
     an interface-plane migration and must be planned as one.
   certainty: medium
   references:
@@ -187,26 +188,14 @@ per_field_expectation:
     references: [iosxr-iosxe-surface]
 
   "interfaces[].mtu":
-    disposition: unsupported
-    reason: >
-      Drops on the 4 cells that populate it: 11 MTU-bearing records across the
-      corpus, 0 survivors, every one re-parsing as null.  The string `mtu` does
-      not appear anywhere in the rendered XML for a source carrying `mtu 9216`.
-      On an SP core this is the field most likely to break forwarding quietly —
-      a jumbo-MTU bundle arrives at the target's default and MPLS/VPN payloads
-      start fragmenting or dropping.  Re-apply MTU on every core-facing
-      interface before turning traffic up.
-      Recorded `unsupported` against the target's own matrix, which declares
-      `/interfaces/interface/config/mtu` LOSSY.  That declaration is an
-      under-declaration on the canonical render path and is stated here rather
-      than quietly followed: `_render_canonical` emits only name, description,
-      enabled and type into `<config>` plus the address subtree, and no `mtu`
-      element at all.  (The legacy dict render path DOES emit `mtu`, which is
-      what the `lossy` reason appears to describe; the migration pipeline does
-      not use that path.)  Per the project rule — empty on the far side means
-      `unsupported`, present but degraded means `lossy` — this is a total drop.
-      A target-codec fact, not a pair-specific one; left for a codec change
-      rather than fixed here.
+    disposition: good
+    note: >
+      Re-measured after 0.8.1: the cisco_iosxe renderer writes an
+      interface's MTU as OpenConfig's `<config><mtu>`, the payload, as
+      IOS-XE's own `mtu` counts it, and its parser reads it back; the
+      matrix declares `/interfaces/interface/config/mtu` supported.
+      Preserved on every cell that states one.  (Up to 0.8.1 the render
+      wrote no `<mtu>` at all, and every MTU was lost.)
     references: [iosxr-iosxe-surface]
 
   "interfaces[].ipv6_addresses":

@@ -518,9 +518,10 @@ place for is a row of the sections not translated (see
 
 This codec is an experimental stub — its `_render_canonical()`
 emits **the `openconfig-interfaces` subtree**, and of an
-interface only its name, description, enabled state, type,
-addresses and VRRP groups, and **the v1/v2c SNMP of Cisco's native
-model**
+interface only its name, description, enabled state, type, MTU,
+addresses, VRRP groups and sub-interfaces (each under its port's
+`<subinterfaces>`, with its 802.1Q tag), and **the v1/v2c SNMP of
+Cisco's native model**
 (`<native><snmp-server>`: communities, location, contact and trap
 hosts; see [`vendors/cisco_iosxe.md`](vendors/cisco_iosxe.md)),
 inside the `<config>` element an `<edit-config>` carries.  Every
@@ -530,8 +531,9 @@ drift.
 
 | Path (granular) | Class |
 |---|---|
-| `/interfaces/interface/config/mtu` | Lossy (the interface is written; its MTU is not) |
-| `/interfaces/interface/dot1q-vlan` | Unsupported (the parser reads a sub-interface's `<vlan><config><vlan-id>`; the renderer writes no sub-interface's tag) |
+| `/interfaces/interface/config/mtu` | Supported (`<config><mtu>`, the payload, as IOS-XE's own `mtu` -- inferred; a sub-interface's MTU has no OpenConfig leaf and is a `review:` comment; up to 0.8.1 lossy) |
+| `/interfaces/interface/dot1q-vlan` | Supported (a sub-interface `<port>.<index>` is written under its port's `<subinterfaces>` with `openconfig-vlan` `<vlan><config><vlan-id>`, and read back; up to 0.8.1 unsupported, and the sub-interface was a top-level interface of its own name) |
+| `/interfaces/interface/{dot1q-native,dot1q-inner-vlan}` | Unsupported (OpenConfig's one `<vlan-id>` has no form for the sub-interface that takes the untagged frames, nor for two tags: a sub-interface of two tags is left out, under a `review:` comment) |
 | `/interfaces/interface/config/ip-mtu` | Unsupported (no IP MTU is carried between OpenConfig and the tree) |
 | `/interfaces/interface/config/ipv6-mtu` | Unsupported (no IPv6 MTU is carried between OpenConfig and the tree) |
 | `/interfaces/interface/{config/vrf,dhcp-client,dhcp-client-v6,lag-member-of}` | Unsupported (the interface is written without them, as without its switchport fields) |
@@ -3853,8 +3855,9 @@ matter; the matrix is honest about both.
 ## Cross-paradigm exceptions
 
 * **`cisco_iosxe` (NETCONF) is a Phase 0.5 stub.**  The render path
-  emits `openconfig-interfaces` (with each interface's VRRP groups)
-  and the v1/v2c SNMP of the native model only.  Its capability matrix declares the gap — every other
+  emits `openconfig-interfaces` (with each interface's MTU,
+  sub-interfaces and VRRP groups) and the v1/v2c SNMP of the native
+  model only.  Its capability matrix declares the gap — every other
   canonical surface is `unsupported`.  Operators who need full NETCONF output should use
   the CLI sibling (`cisco_iosxe_cli`) which renders complete config
   text.

@@ -39,6 +39,7 @@ from netcanon.services.migration_pipeline import run_plan_with_checked_names
 _BY_HAND: dict[str, tuple[int, int]] = {
     "arista_eos": (0, 0),
     "aruba_aoscx": (0, 0),
+    "cisco_iosxe": (0, 0),
     "cisco_iosxe_cli": (0, 0),
     "cisco_iosxr": (14, 4),
     "cisco_nxos": (0, 0),
@@ -53,7 +54,6 @@ _BY_HAND: dict[str, tuple[int, int]] = {
 #: The codecs that read and write no interface MTU, with the reason.
 NO_INTERFACE_MTU: dict[str, str] = {
     "aruba_aoss": "no per-interface MTU: the frame size and the IP MTU are global `jumbo` settings",
-    "cisco_iosxe": "OpenConfig's config/mtu is read into the codec's own record and not carried to the tree",
 }
 
 #: Each target's ``mtu`` lines, as its grammar writes them: one group,
@@ -61,6 +61,9 @@ NO_INTERFACE_MTU: dict[str, str] = {
 _MTU_LINE: dict[str, re.Pattern[str]] = {
     "arista_eos": re.compile(r"^[ \t]+mtu[ \t]+(\d+)[ \t]*$", re.MULTILINE),
     "aruba_aoscx": re.compile(r"^[ \t]+mtu[ \t]+(\d+)[ \t]*$", re.MULTILINE),
+    # OpenConfig's interface ``config/mtu``: no other element of the
+    # output is named ``mtu``.
+    "cisco_iosxe": re.compile(r"<mtu>(\d+)</mtu>"),
     "cisco_iosxe_cli": re.compile(r"^[ \t]+mtu[ \t]+(\d+)[ \t]*$", re.MULTILINE),
     "cisco_iosxr": re.compile(r"^[ \t]+mtu[ \t]+(\d+)[ \t]*$", re.MULTILINE),
     "cisco_nxos": re.compile(r"^[ \t]+mtu[ \t]+(\d+)[ \t]*$", re.MULTILINE),
@@ -267,6 +270,15 @@ _SOURCES = [
         "!\n",
         9000,
         id="os10-port",
+    ),
+    pytest.param(
+        "cisco_iosxe",
+        '<interfaces xmlns="http://openconfig.net/yang/interfaces">'
+        "<interface><name>GigabitEthernet2</name>"
+        "<config><name>GigabitEthernet2</name><enabled>true</enabled>"
+        "<mtu>9000</mtu></config></interface></interfaces>\n",
+        9000,
+        id="iosxe-netconf-port",
     ),
 ]
 

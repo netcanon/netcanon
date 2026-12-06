@@ -8,8 +8,7 @@ addresses (and VRRP groups) of its sub-interfaces -- and the
 which gives its own rows).  Until these rows, anything else the
 document stated was left out with nothing said: a switchport
 (``<ethernet><switched-vlan>``), a LAG member's ``aggregate-id``, a
-VLAN interface's ``<routed-vlan>`` addresses, an interface's MTU (read
-into the parser's dict, and not into the tree), and every native
+VLAN interface's ``<routed-vlan>`` addresses, and every native
 element but SNMP (the host name, routing, users, VLANs).
 
 Each element no reader takes is one row, by its path of tags and never
@@ -70,18 +69,21 @@ _TAKES: dict[str, dict[str, _Takes]] = {
         "config": _Takes(True, _FIRST, "interface/config"),
         "subinterfaces": _Takes(True, _FIRST, "subinterfaces"),
     },
-    # The MTU is read into the parser's dict and not carried into the
-    # tree (``_iface_dict_to_canonical``): it is not read.
     "interface/config": {
         leaf: _Takes(False, _ALL, None)
-        for leaf in ("name", "description", "enabled", "type")
+        for leaf in ("name", "description", "enabled", "type", "mtu")
     },
     "subinterfaces": {"subinterface": _Takes(True, _ALL, "subinterface")},
     "subinterface": {
         "index": _Takes(True, _FIRST, None),
+        "config": _Takes(True, _FIRST, "subinterface/config"),
         "vlan": _Takes(False, _FIRST, "subinterface/vlan"),
         "ipv4": _Takes(False, _LAST, "family"),
         "ipv6": _Takes(False, _LAST, "family"),
+    },
+    "subinterface/config": {
+        leaf: _Takes(False, _ALL, None)
+        for leaf in ("index", "description", "enabled")
     },
     "subinterface/vlan": {"config": _Takes(False, _FIRST, "subinterface/vlan/config")},
     "subinterface/vlan/config": {"vlan-id": _Takes(False, _FIRST, None)},
@@ -133,6 +135,39 @@ def _states_only_that_the_family_is_on(family: ET.Element, config: ET.Element) -
     )
 
 
+def _text_of(element: ET.Element | None, local: str) -> str | None:
+    """The text of the first child of *element* named *local*, or
+    ``None`` where there is none."""
+    if element is None:
+        return None
+    for child in element:
+        if _local(child.tag) == local:
+            return child.text or ""
+    return None
+
+
+def _a_second_description(
+    description: ET.Element, port: ET.Element | None, subinterface: ET.Element | None,
+) -> bool:
+    """Whether *description*, of a sub-interface's ``<config>``, is a
+    second description of the port, which the parser does not take:
+    sub-interface 0 is the port itself on IOS-XE, and the port's own
+    description goes first (``_iface_dict_to_canonical``).  The same
+    text twice is one description."""
+    index = _text_of(subinterface, "index")
+    if index is not None and index.strip() != "0":
+        return False
+    own = _text_of(_first(port, "config"), "description")
+    return bool(own) and own != (description.text or "")
+
+
+def _first(element: ET.Element | None, local: str) -> ET.Element | None:
+    """The first child of *element* named *local*, or ``None``."""
+    if element is None:
+        return None
+    return next((child for child in element if _local(child.tag) == local), None)
+
+
 def _taken(element: ET.Element, kind: str) -> dict[int, str | None]:
     """The children of *element*, an element of *kind*, that its reader
     takes, by ``id``, each with the kind it is walked as."""
@@ -155,19 +190,34 @@ def _taken(element: ET.Element, kind: str) -> dict[int, str | None]:
 
 def _walk(
     element: ET.Element, kind: str, path: list[str], labels: dict[str, None],
+    *, port: ET.Element | None = None, subinterface: ET.Element | None = None,
 ) -> None:
     """Put into *labels* the row of each child of *element*, an element
     of *kind* at *path*, that no reader takes, and walk the children a
-    reader walks."""
+    reader walks.  *port* and *subinterface* are the interface and the
+    sub-interface the walk is in, where it is in one."""
     taken = _taken(element, kind)
+    if kind == "interface":
+        port = element
+    elif kind == "subinterface":
+        subinterface = element
     for child in ticked(element):
         local = _local(child.tag)
         if not local or local == "state":
             continue
+        if (
+            kind == "subinterface/config" and local == "description"
+            and _a_second_description(child, port, subinterface)
+        ):
+            labels[_row([*path, local], child)] = None
+            continue
         if id(child) in taken:
             below = taken[id(child)]
             if below is not None:
-                _walk(child, below, [*path, local], labels)
+                _walk(
+                    child, below, [*path, local], labels,
+                    port=port, subinterface=subinterface,
+                )
             continue
         if kind == "family" and local == "config" and _states_only_that_the_family_is_on(
             element, child,

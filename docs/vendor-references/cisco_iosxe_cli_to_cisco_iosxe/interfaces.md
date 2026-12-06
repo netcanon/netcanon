@@ -122,3 +122,6 @@ its capability matrix:
 
 > `"YANG-only round-trip loses the distinction"` — `cisco_iosxe`
 > `CapabilityMatrix.lossy[/interfaces/interface/config/mtu]`.
+
+(Since then the NETCONF codec writes `<config><mtu>`, the payload, and
+declares the leaf `supported`.)

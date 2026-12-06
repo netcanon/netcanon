@@ -203,16 +203,14 @@ per_field_expectation:
     references: [nxos-iosxe-surface]
 
   "interfaces[].mtu":
-    disposition: lossy
-    reason: >
-      Drifts on 6 of 13 cells and the measurement is blunter than the
-      declaration: a jumbo `mtu 9216` comes back as `null`, not as a
-      degraded value.  The stub render never emits `<config><mtu>`.  Kept
-      `lossy` to stay in step with the target matrix, which declares
-      `/interfaces/interface/config/mtu` lossy for a narrower reason
-      (OpenConfig's single mtu leaf cannot distinguish link-MTU from
-      ip-MTU).  Practically: re-apply jumbo MTU on every fabric uplink and
-      SVI, or the VXLAN underlay will black-hole full-size frames.
+    disposition: good
+    note: >
+      Re-measured after 0.8.1: the cisco_iosxe renderer writes an
+      interface's MTU as OpenConfig's `<config><mtu>`, the payload, as
+      IOS-XE's own `mtu` counts it, and its parser reads it back; the
+      matrix declares `/interfaces/interface/config/mtu` supported.
+      Preserved on every cell that states one.  (Up to 0.8.1 the render
+      wrote no `<mtu>` at all, and every MTU was lost.)
     references: [nxos-iosxe-surface]
 
   "interfaces[].vrf":

@@ -29,6 +29,7 @@ suite's assertions.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -278,23 +279,17 @@ class TestPopulatesEveryExpectedCanonicalField:
 
     # ── Negative surface: fields the codec does NOT populate ──
 
-    def test_mtu_is_dropped_at_canonical_bridge(
-        self, parsed: CanonicalIntent
+    def test_each_mtu_is_carried_as_the_payload(
+        self, raw_xml: str, parsed: CanonicalIntent
     ) -> None:
-        """``<mtu>`` is parsed into the intermediate dict but the canonical
-        bridge does NOT carry it through — declared lossy in the
-        capability matrix.  The CLI sibling (cisco_iosxe_cli) populates
-        ``CanonicalInterface.mtu``; this NETCONF stub leaves it ``None``.
-
-        Pinning this here makes a future MTU wire-up flip the assertion
-        visibly instead of silently changing semantics on real fixtures.
-        """
-        for iface in parsed.interfaces:
-            assert iface.mtu is None, (
-                f"{iface.name}: MTU unexpectedly carried through "
-                f"(got {iface.mtu!r}); did the canonical bridge gain "
-                f"MTU support?  Update this fixture's assertions."
-            )
+        """Each interface ``<config><mtu>`` of the fixture is the
+        interface's ``mtu`` in the tree, as it stands: OpenConfig's
+        leaf counts what IOS-XE's ``mtu`` counts, the payload
+        (``MTU_BEYOND_THE_PAYLOAD``).  The fixture's numbers are found
+        in its text, not asked of the parser."""
+        stated = sorted(int(n) for n in re.findall(r"<mtu>(\d+)</mtu>", raw_xml))
+        assert stated, "the fixture states no MTU"
+        assert sorted(i.mtu for i in parsed.interfaces if i.mtu is not None) == stated
 
     def test_switchport_state_not_populated(
         self, parsed: CanonicalIntent
@@ -467,19 +462,17 @@ def test_round_trip_stable(raw_xml: str) -> None:
     survives the parse must come back identically.  The rows of what
     the first parse left out (an SNMP community restricted to a view, a
     host in a VRF) are of the source; what they count is not in the
-    output, so the second parse has none.  And a routed sub-interface's
-    802.1Q tag is read and not written (``/interfaces/interface/dot1q-vlan``
-    is declared unsupported in the codec's matrix), so the second parse
-    has none either -- and nothing else is lost with it.
+    output, so the second parse has none.  A routed sub-interface is
+    written under its port with its 802.1Q tag, and comes back with it,
+    and so does each MTU.
     """
     codec = CiscoIOSXECodec()
     first_parse = codec.parse(raw_xml)
     assert first_parse.dropped_tier3_sections
     assert any(iface.dot1q_vlan for iface in first_parse.interfaces)
+    assert any(iface.mtu for iface in first_parse.interfaces)
     rendered = codec.render(first_parse)
     second_parse = codec.parse(rendered)
     assert second_parse.dropped_tier3_sections == []
     expected = first_parse.model_copy(update={"dropped_tier3_sections": []}, deep=True)
-    for iface in expected.interfaces:
-        iface.dot1q_vlan = None
     assert second_parse == expected

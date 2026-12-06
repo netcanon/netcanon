@@ -235,6 +235,7 @@ patched here:
   in CLI". The measured behaviour is broader: **no** MTU survives, not just the
   IP-vs-link distinction. `lossy` remains the right severity — the interface
   record is intact — but the stated reason understates the scope.
+  (Since then the codec carries the MTU, and the leaf is `supported`.)
 
 ## Where a source-side declaration does *not* fire
 

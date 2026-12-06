@@ -126,11 +126,13 @@ _DOCUMENT = """<?xml version="1.0" encoding="UTF-8"?>
 #: The rows the document has, in document order, typed by hand: a path
 #: of tags, the last written ``<tag/>`` where the element holds nothing.
 _ROWS = [
-    "<rpc-reply><data><interfaces><interface><config><mtu>",
     "<rpc-reply><data><interfaces><interface><config><loopback-mode>",
     "<rpc-reply><data><interfaces><interface><ethernet>",
     "<rpc-reply><data><interfaces><interface><routed-vlan>",
-    "<rpc-reply><data><interfaces><interface><subinterfaces><subinterface><config>",
+    # Sub-interface 0's description is a second one of the port, which
+    # has its own.
+    "<rpc-reply><data><interfaces><interface><subinterfaces><subinterface><config>"
+    "<description>",
     "<rpc-reply><data><interfaces><interface><subinterfaces><subinterface><ipv6>"
     "<config>",
     "<rpc-reply><data><native><hostname>",
@@ -151,6 +153,12 @@ _READ_AND_STATED_TWICE = {
     # Index 0 is what a sub-interface with no index is taken for.
     "rpc-reply/data/interfaces/interface/subinterfaces/subinterface/index":
         "0 is the index a sub-interface without one is given",
+    "rpc-reply/data/interfaces/interface/subinterfaces/subinterface/config/index":
+        "the key states it",
+    # Sub-interface 0's config: its index is the key's, and its
+    # description, a second one of the port, is a row of its own.
+    "rpc-reply/data/interfaces/interface/subinterfaces/subinterface/config":
+        "the key states its index; its description has a row",
     # The family's config says the family is on, beside an address of it.
     "rpc-reply/data/interfaces/interface/subinterfaces/subinterface/ipv4/config":
         "an address of the family says it is on",
@@ -311,11 +319,7 @@ def test_of_two_elements_where_one_is_read_the_other_has_the_row() -> None:
     ("name", "expected"),
     [
         ("tests/fixtures/iosxe/get_config_simple.xml", []),
-        # Its two MTUs are not carried into the tree.
-        (
-            "tests/fixtures/synthetic/cisco_iosxe/kitchen_sink.xml",
-            ["<rpc-reply><data><interfaces><interface><config><mtu>"],
-        ),
+        ("tests/fixtures/synthetic/cisco_iosxe/kitchen_sink.xml", []),
     ],
 )
 def test_the_committed_documents(name: str, expected: list[str]) -> None:

@@ -255,6 +255,10 @@ sets it, and declares it lossy for its own render) — so it
 is not a `cisco_iosxe` regression; it is a canonical-surface gap that the
 `cisco_iosxe_cli` sibling closes (that codec declares the path supported).
 
+(Since then the NETCONF codec writes a sub-interface under its port with its
+tag, `openconfig-vlan` `<vlan><config><vlan-id>`, reads it back, and declares
+`/interfaces/interface/dot1q-vlan` supported.)
+
 Three further interface sub-fields drift with no expectation key of their own,
 listed here for completeness rather than folded into any key above:
 

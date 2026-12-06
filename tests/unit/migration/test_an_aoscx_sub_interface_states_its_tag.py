@@ -70,6 +70,7 @@ SOURCE = (
 WRITES_THE_TAG: dict[str, tuple[str, str]] = {
     "arista_eos": ("   encapsulation dot1q vlan 10\n", "encapsulation dot1q vlan 201"),
     "aruba_aoscx": ("    encapsulation dot1q 10\n", "encapsulation dot1q 201"),
+    "cisco_iosxe": ("<oc-vlan:vlan-id>10</oc-vlan:vlan-id>", "<oc-vlan:vlan-id>201</oc-vlan:vlan-id>"),
     "cisco_iosxe_cli": (" encapsulation dot1Q 10\n", "encapsulation dot1Q 201"),
     "cisco_iosxr": (" encapsulation dot1q 10\n", "encapsulation dot1q 201"),
     "cisco_nxos": ("  encapsulation dot1q 10\n", "encapsulation dot1q 201"),
@@ -87,7 +88,16 @@ WRITES_THE_TAG: dict[str, tuple[str, str]] = {
 #: port without a map and is held for that, before any tag; its own
 #: tests send a sub-interface after a mapped port
 #: (``tests/unit/migration/codecs/aruba_aoss/test_an_interface_that_stands_for_a_vlan.py``).
-HOLDS_THE_JOB = {"cisco_iosxe", "dell_os10"}
+HOLDS_THE_JOB = {"dell_os10"}
+
+#: What else a job onto a target that writes the tag is held for, typed
+#: by hand: the IOS-XE NETCONF codec writes no hostname and no LAG.
+HELD_FOR_ELSE: dict[str, set[str]] = {
+    "cisco_iosxe": {
+        "/system/hostname", "/interfaces/interface/lag-member-of",
+        "/lags/lag/name", "/lags/lag/members", "/lags/lag/mode",
+    },
+}
 
 #: The warning a unit that went after its port with no tag is given.
 NO_TAG = "with no 802.1Q tag"
@@ -123,7 +133,12 @@ def output_problems(target: str, job: MigrationJob) -> list[str]:
     out = job.rendered or ""
     line, number_as_tag = WRITES_THE_TAG[target]
     problems = []
-    if job.status != MigrationJobStatus.completed:
+    held = {u.path for u in job.validation.unsupported_paths}
+    held_for_else = (
+        held and held <= HELD_FOR_ELSE.get(target, set())
+        and not job.warnings and not job.untranslated_ports and not job.unresolved_ports
+    )
+    if job.status != MigrationJobStatus.completed and not held_for_else:
         problems.append(f"the job is {job.status.value}: {job.error}")
     if line not in out:
         problems.append(f"no {line.strip()!r} in the output")

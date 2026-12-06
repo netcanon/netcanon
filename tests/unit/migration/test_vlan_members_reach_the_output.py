@@ -269,7 +269,7 @@ SUB_INTERFACE_AS_ITS_VLAN = frozenset({"aruba_aoss"})
 #: onto those targets.  Compared for EQUALITY with what is measured:
 #: a sub-interface that is newly written, or newly refused, moves it.
 AS_THE_VLAN_OF_ITS_TAG: dict[str, int] = {
-    "cisco_iosxr": 4, "fortigate_cli": 4, "juniper_junos": 5,
+    "cisco_iosxe": 1, "cisco_iosxr": 4, "fortigate_cli": 4, "juniper_junos": 5,
     "mikrotik_routeros": 1, "opnsense": 10, "vyos": 1,
 }
 _AS_ITS_VLAN = "a sub-interface, as the VLAN of its tag"

@@ -94,6 +94,9 @@ matrix already declares `/interfaces/interface/config/mtu` as
 link-MTU / IP-MTU / IPv6-MTU / MPLS-MTU distinction the CLI carries
 separately).  In practice on this codec pair the loss is total
 rather than per-form: the leaf is simply absent in the output XML.
+(Since then the codec writes `<config><mtu>`, the payload, and the
+leaf is `supported`: see
+[`../cisco_iosxe_cli_to_juniper_junos/mtu.md`](../cisco_iosxe_cli_to_juniper_junos/mtu.md).)
 
 ## Disposition summary
 

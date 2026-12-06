@@ -204,14 +204,15 @@ class TestListMigrationAdapters:
 
     def test_cisco_iosxe_capabilities_endpoint(self, client):
         """The detail endpoint returns the full iosxe matrix including
-        lossy MTU and (post-GAP-EVPN-3) supported IPv6 declarations."""
+        supported MTU and (post-GAP-EVPN-3) supported IPv6 declarations."""
         caps = client.get(
             "/api/v1/migration/adapters/cisco_iosxe/capabilities"
         ).json()
         assert caps["adapter"] == "cisco_iosxe"
         lossy_paths = [lp["path"] for lp in caps["lossy"]]
-        assert "/interfaces/interface/config/mtu" in lossy_paths
+        assert "/interfaces/interface/config/mtu" not in lossy_paths
         supp_paths = caps["supported"]
+        assert "/interfaces/interface/config/mtu" in supp_paths
         assert "/interfaces/interface/ipv6/address/ip" in supp_paths
 
     def test_summary_counts_match_capability_detail(self, client):

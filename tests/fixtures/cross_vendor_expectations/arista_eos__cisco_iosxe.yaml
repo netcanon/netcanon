@@ -256,14 +256,14 @@ per_field_expectation:
   "interfaces[].mtu":
     disposition: lossy
     reason: >
-      Arista parses `mtu N` from interface stanzas into
-      CanonicalInterface.mtu.  The cisco_iosxe codec's
-      _render_canonical() body does not emit `<config><mtu>` — the
-      render path skips the leaf entirely.  Doubly-deferred: even
-      with the render wired, the cisco_iosxe matrix declares
-      /interfaces/interface/config/mtu `lossy` because OpenConfig's
-      single mtu leaf doesn't distinguish link-MTU from ip-MTU /
-      ipv6-MTU / mpls-MTU.
+      Re-measured after 0.8.1: the cisco_iosxe renderer writes an
+      interface's MTU as OpenConfig's `<config><mtu>`, the payload, and
+      reads it back, so the MTU of a port or a routed interface survives.
+      A sub-interface's own MTU does not: OpenConfig holds an MTU for an
+      interface and not for a sub-interface, so it is written as a
+      `review:` comment that holds the job `partial`, and a committed
+      input whose sub-interfaces state an MTU drifts on each of them.
+      Before cutover, set each such MTU by hand.
     references: [oc-interfaces]
 
   "interfaces[].ipv4_addresses":

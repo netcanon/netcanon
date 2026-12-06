@@ -457,11 +457,12 @@ class TestCapabilities:
         assert DeviceClass.router in classes
         assert DeviceClass.switch in classes
 
-    def test_declares_mtu_as_lossy(self):
-        """MTU is in the lossy list because the YANG model can't round-trip
-        every platform-specific MTU tweak."""
-        lossy_paths = [lp.path for lp in CiscoIOSXECodec().capabilities.lossy]
-        assert "/interfaces/interface/config/mtu" in lossy_paths
+    def test_declares_mtu_as_supported(self):
+        """An interface's MTU is OpenConfig's ``<config><mtu>``, read and
+        written as the payload."""
+        caps = CiscoIOSXECodec().capabilities
+        assert "/interfaces/interface/config/mtu" in list(caps.supported)
+        assert "/interfaces/interface/config/mtu" not in [lp.path for lp in caps.lossy]
 
     def test_declares_ipv6_as_supported(self):
         """GAP-EVPN-3: IPv6 addresses are now wired through every

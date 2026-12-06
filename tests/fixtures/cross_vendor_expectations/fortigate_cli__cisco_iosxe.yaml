@@ -269,18 +269,14 @@ per_field_expectation:
     references: [interface_fields]
 
   "interfaces[].mtu":
-    disposition: lossy
-    reason: >
-      FortiGate parses `set mtu <N>` into `CanonicalInterface.mtu`
-      (gated on `set mtu-override enable` on render — see
-      fortigate_cli/codec.py `supported` + test_mtu_wire_through.py).
-      The `cisco_iosxe` NETCONF target is a Phase-0.5 stub whose
-      `_render_canonical()` emits only `openconfig-interfaces` and
-      does not emit `<config><mtu>`, so the MTU drops on THIS
-      direction.  Even with a full NETCONF render, the cisco_iosxe
-      matrix declares `/interfaces/interface/config/mtu` `lossy`
-      because OpenConfig's single mtu leaf doesn't distinguish
-      link-MTU from `ip mtu` / `ipv6 mtu` / `mpls mtu`.
+    disposition: good
+    note: >
+      Re-measured after 0.8.1: the cisco_iosxe renderer writes an
+      interface's MTU as OpenConfig's `<config><mtu>`, the payload, as
+      IOS-XE's own `mtu` counts it, and its parser reads it back; the
+      matrix declares `/interfaces/interface/config/mtu` supported.
+      Preserved on every cell that states one.  (Up to 0.8.1 the render
+      wrote no `<mtu>` at all, and every MTU was lost.)
     references: [interface_fields]
 
   "interfaces[].ipv4_addresses":
@@ -631,8 +627,8 @@ per_field_expectation:
 #     is real on the wire — the gap is on the codec side.
 #
 #   * The interface canonical-core dispositions (good for name /
-#     description / enabled / ipv4; lossy for type / mtu / v6
-#     link-local) are confidence-high — the cisco_iosxe matrix and
+#     description / enabled / ipv4; lossy for type / v6
+#     link-local; mtu good since 0.8.1) are confidence-high — the cisco_iosxe matrix and
 #     the fortigate_cli matrix both agree on the same surface.
 #
 #   * The non-interface unsupported dispositions are confidence-
@@ -655,10 +651,9 @@ per_field_expectation:
 #   * timezone — fortigate_cli parse-side gap (`set timezone <NN>`
 #     not surfaced as canonical scalar).
 #
-#   * mtu — cisco_iosxe target-side gap.  FortiGate parses `set mtu
-#     <N>` into canonical (supported); the cisco_iosxe NETCONF stub
-#     renders no `<config><mtu>`, and even a full render is lossy
-#     (OpenConfig's single mtu leaf can't split link/ip/ipv6/mpls MTU).
+#   * mtu — closed after 0.8.1.  FortiGate parses `set mtu <N>` into
+#     canonical; the cisco_iosxe renderer now writes `<config><mtu>`,
+#     the payload, and reads it back.
 #
 # Surprises uncovered authoring this pair:
 #

@@ -365,8 +365,11 @@ class TestShipBeforeWireUnsupportedDeclarations:
         # NETCONF: VRRP groups (openconfig-if-ip ``vrrp-group``) are
         # read and written, ``lossy`` since an HSRP or CARP group is
         # not; anycast has no OpenConfig leaf and stays ``unsupported``.
+        # A sub-interface's tag is ``openconfig-vlan``
+        # ``<vlan><config><vlan-id>`` under its port's sub-interface.
         "cisco_iosxe": {
             "/interfaces/interface/vrrp-groups/group",
+            "/interfaces/interface/dot1q-vlan",
         },
         # Wave B + C — see commit feat(junos): wire VRRP groups +
         # anycast-gateway.  Per-VRF static route flipped to ``lossy``

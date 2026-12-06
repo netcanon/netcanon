@@ -16,6 +16,7 @@ codec that reads an interface MTU.  Retrieved 2026-10-20.
 | Cisco IOS XR | the 14-byte Ethernet header, and 4 bytes per tag; not the FCS | 1514 (1518 with one tag) | vendor sentence | X1, X2, X3 |
 | Dell OS10 (link MTU) | a frame: 22 bytes for a tagged member | 9216 since 10.5.4.4 (1532 before) | "frame size": vendor sentence; 22 bytes: from the vendor's tagged example | D1, D2 |
 | Cisco IOS-XE | nothing: the payload | 1500 | vendor sentence | C1, C2 |
+| Cisco IOS-XE over NETCONF (OpenConfig `config/mtu`) | nothing: the payload, as IOS-XE's own `mtu` | 1500 | inferred: the vendor's OpenConfig reference shows the leaf on NX-OS only | C3, N1 |
 | Cisco NX-OS | nothing: the payload | 1500 | vendor sentence, in an APIC guide that names NX-OS | N1, N2 |
 | Arista EOS | nothing: the IP MTU | 1500 | vendor sentence | A1 |
 | Aruba AOS-CX | nothing: the Ethernet payload | 1500 | vendor sentence (VSG) | H1, H2 |
@@ -90,6 +91,11 @@ fragments, "..." joins two fragments of one passage.
   <https://www.cisco.com/c/en/us/td/docs/routers/asr920/configuration/guide/chassis/17-1-1/b-Chassis-Guide-xe-17-1-asr920/m-eth_im_config-asr920.html>.
   "The interface automatically adds an additional 22 bytes to the
   configured MTU size."
+- **C3** -- Cisco DevNet, *OpenConfig YANG*, `oc-interfaces`:
+  <https://developer.cisco.com/docs/openconfig-yang/latest/oc-interfaces>.
+  Its example sets the interface leaf `config/mtu` to 9216 and shows
+  NX-OS's `mtu 9216` for it, and gives 1500 for a port that states
+  none.  The page shows NX-OS only.
 - **N1** -- Cisco, *APIC Basic Configuration Guide 3.x*, Basic User
   Tenant Configuration:
   <https://www.cisco.com/c/en/us/td/docs/switches/datacenter/aci/apic/sw/3-x/basic_config/b_APIC_Basic_Config_Guide_3_x/b_APIC_Basic_Config_Guide_3_x_chapter_0101.pdf>.
@@ -175,8 +181,11 @@ fragments, "..." joins two fragments of one passage.
   neither example meets.
 - **FortiOS, VyOS, OPNsense**: no sentence says what the number counts.
 - **AOS-S**: a sentence that says there is no per-interface MTU.
-- **The IOS-XE NETCONF codec** reads OpenConfig's `config/mtu` into
-  its own record and does not carry it into the tree, so it has no row.
+- **IOS-XE over NETCONF**: no Cisco page found says what OpenConfig's
+  `config/mtu` counts on IOS-XE.  C3 shows the leaf as NX-OS's own
+  `mtu`, which counts the payload (N1), and the codec takes IOS-XE's
+  leaf to be IOS-XE's own `mtu` the same way.  A sub-interface has no
+  MTU leaf in OpenConfig: its MTU is a `review:` comment.
 
 ### Mapping notes
 

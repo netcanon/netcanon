@@ -1,7 +1,7 @@
 {
-  "started_utc": "2026-12-06T11:03:24+00:00",
-  "mesh_json": "tests/fixtures/real/_cross_mesh_runs/20261206T110322Z.json",
-  "mesh_run_started_utc": "2026-12-06T11:03:08+00:00",
+  "started_utc": "2026-12-06T12:03:19+00:00",
+  "mesh_json": "tests/fixtures/real/_cross_mesh_runs/20261206T120006Z.json",
+  "mesh_run_started_utc": "2026-12-06T11:59:52+00:00",
   "cells_total": 1469,
   "expectation_yamls_loaded": 156,
   "covered_codecs": [
@@ -603,19 +603,19 @@
   ],
   "cells_without_expectation_yaml": [],
   "aggregate": {
-    "ALIGNED": 8763,
+    "ALIGNED": 8792,
     "CODEC_BUG": 4,
-    "EXPECTED_LOSSY": 4178,
-    "EXPECTED_UNSUPPORTED": 2387,
-    "METHODOLOGY_ISSUE_under": 1708,
+    "EXPECTED_LOSSY": 4144,
+    "EXPECTED_UNSUPPORTED": 2376,
+    "METHODOLOGY_ISSUE_under": 1722,
     "METHODOLOGY_ISSUE_over": 17,
-    "STRUCTURAL_ONLY": 5879,
-    "TRIVIAL_EMPTY": 35731,
+    "STRUCTURAL_ONLY": 5894,
+    "TRIVIAL_EMPTY": 35718,
     "fields_total": 58667,
     "severity_high": 4,
-    "severity_medium": 51,
-    "severity_low": 7553,
-    "severity_ok": 51059
+    "severity_medium": 50,
+    "severity_low": 7583,
+    "severity_ok": 51030
   },
   "severity_matrix": {
     "arista_eos": {
@@ -664,7 +664,7 @@
     {
       "source_codec": "cisco_iosxe",
       "target_codec": "cisco_iosxe",
-      "drifted_total": 1
+      "drifted_total": 0
     },
     {
       "source_codec": "cisco_iosxe_cli",
@@ -3469,7 +3469,7 @@
                 "description": "WAN uplink to upstream carrier",
                 "enabled": true,
                 "interface_type": "ianaift:ethernetCsmacd",
-                "mtu": null,
+                "mtu": 1500,
                 "ip_mtu": null,
                 "ipv6_mtu": null,
                 "ipv4_addresses": [
@@ -3515,7 +3515,7 @@
                 "description": "LAN downlink (campus distribution)",
                 "enabled": true,
                 "interface_type": "ianaift:ethernetCsmacd",
-                "mtu": null,
+                "mtu": 9000,
                 "ip_mtu": null,
                 "ipv6_mtu": null,
                 "ipv4_addresses": [
@@ -3599,7 +3599,7 @@
                 "description": "WAN uplink to upstream carrier",
                 "enabled": true,
                 "interface_type": "ianaift:ethernetCsmacd",
-                "mtu": null,
+                "mtu": 1500,
                 "ip_mtu": null,
                 "ipv6_mtu": null,
                 "ipv4_addresses": [
@@ -3645,7 +3645,7 @@
                 "description": "LAN downlink (campus distribution)",
                 "enabled": true,
                 "interface_type": "ianaift:ethernetCsmacd",
-                "mtu": null,
+                "mtu": 9000,
                 "ip_mtu": null,
                 "ipv6_mtu": null,
                 "ipv4_addresses": [
@@ -3773,12 +3773,6 @@
                   ]
                 }
               },
-              "interfaces[4] {'name': 'GigabitEthernet0/0/3.100'}": {
-                "interface_type": {
-                  "source": "",
-                  "target": "ianaift:ethernetCsmacd"
-                }
-              },
               "interfaces[10] {'name': 'Vlan10'}": {
                 "interface_type": {
                   "source": "ianaift:l2vlan",
@@ -3816,10 +3810,6 @@
           "drift_detail": {
             "subfield": "interface_type",
             "per_record": {
-              "interfaces[4] {'name': 'GigabitEthernet0/0/3.100'}": {
-                "source": "",
-                "target": "ianaift:ethernetCsmacd"
-              },
               "interfaces[10] {'name': 'Vlan10'}": {
                 "source": "ianaift:l2vlan",
                 "target": "ianaift:l3ipvlan"
@@ -3828,10 +3818,10 @@
           }
         },
         "interfaces[].mtu": {
-          "actual": "trivially_preserved",
+          "actual": "preserved",
           "expected": "lossy",
-          "variance": "TRIVIAL_EMPTY",
-          "severity": "ok"
+          "variance": "METHODOLOGY_ISSUE_under",
+          "severity": "low"
         },
         "interfaces[].ipv4_addresses": {
           "actual": "drifted",
@@ -4139,16 +4129,16 @@
         "CODEC_BUG": 1,
         "EXPECTED_LOSSY": 3,
         "EXPECTED_UNSUPPORTED": 0,
-        "METHODOLOGY_ISSUE_under": 3,
+        "METHODOLOGY_ISSUE_under": 4,
         "METHODOLOGY_ISSUE_over": 1,
         "STRUCTURAL_ONLY": 0,
-        "TRIVIAL_EMPTY": 25,
+        "TRIVIAL_EMPTY": 24,
         "fields_total": 40,
         "missing_in_phase1": 3,
         "severity_high": 1,
         "severity_medium": 0,
-        "severity_low": 4,
-        "severity_ok": 35
+        "severity_low": 5,
+        "severity_ok": 34
       }
     }
   ],

@@ -251,8 +251,8 @@ per_field_expectation:
       produces CanonicalInterface records and the cisco_iosxe
       render walks them.  Per-field drift is itemised below —
       name, description, enabled, ipv4_addresses are good;
-      interface_type, mtu, and ipv6_addresses (link-local scope)
-      are lossy; switchport / VLAN / LAG / VRF / DHCP-client
+      interface_type and ipv6_addresses (link-local scope) are
+      lossy (mtu, since 0.8.1, is good); switchport / VLAN / LAG / VRF / DHCP-client
       fields are unsupported because the cisco_iosxe render path
       doesn't emit the corresponding OpenConfig subtrees.
     references: [oc-interfaces]
@@ -303,16 +303,14 @@ per_field_expectation:
     references: [oc-interfaces, junos-iface-fundamentals]
 
   "interfaces[].mtu":
-    disposition: unsupported
-    reason: >
-      Junos source populates intent.interfaces[].mtu from
-      `set interfaces X mtu N`.  cisco_iosxe render does NOT emit
-      `<config><mtu>` even when present on the canonical record
-      (render-side gap).  The matrix declares
-      /interfaces/interface/config/mtu `lossy` ("YANG-only round-
-      trip loses the link/IP-MTU distinction") — but the
-      operational truth is that the render doesn't emit at all,
-      not that it loses the distinction.
+    disposition: good
+    note: >
+      Re-measured after 0.8.1: the cisco_iosxe renderer writes an
+      interface's MTU as OpenConfig's `<config><mtu>`, the payload, as
+      IOS-XE's own `mtu` counts it, and its parser reads it back; the
+      matrix declares `/interfaces/interface/config/mtu` supported.
+      Preserved on every cell that states one.  (Up to 0.8.1 the render
+      wrote no `<mtu>` at all, and every MTU was lost.)
     references: [oc-interfaces]
 
   "interfaces[].ipv4_addresses":
@@ -778,7 +776,7 @@ per_field_expectation:
 #
 #   * The interface canonical-core dispositions (good for name /
 #     description / enabled / ipv4 / ipv6 modulo link-local; lossy
-#     for type / mtu / v6 link-local) are confidence-high — the
+#     for type / v6 link-local; mtu good since 0.8.1) are confidence-high — the
 #     juniper_junos codec is full-featured on the source side, and
 #     the cisco_iosxe matrix's interface coverage matches the
 #     render path.

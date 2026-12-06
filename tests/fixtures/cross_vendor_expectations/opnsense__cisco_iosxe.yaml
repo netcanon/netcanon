@@ -213,8 +213,8 @@ per_field_expectation:
       zone-keyed `<interfaces>/<wan|lan|optN>` blocks; cisco_iosxe
       target render emits `<interfaces>/<interface>`.  Per-field
       drift listed below — name / description / enabled /
-      ipv4_addresses are good; mtu / lag_member_of / IPv6 link-
-      local are lossy or unsupported; switchport / VRF /
+      ipv4_addresses and (since 0.8.1) mtu are good; lag_member_of /
+      IPv6 link-local are lossy or unsupported; switchport / VRF /
       dhcp_client / interface_type are not_applicable because the
       OPNsense source never populates them.
     references: [oc-interfaces, opnsense-interfaces]
@@ -257,14 +257,14 @@ per_field_expectation:
     references: [oc-interfaces]
 
   "interfaces[].mtu":
-    disposition: lossy
-    reason: >
-      OPNsense source DOES populate intent.interfaces[].mtu from
-      `<mtu>`.  cisco_iosxe target codec lists
-      `/interfaces/interface/config/mtu` under `lossy` in its
-      capability matrix and `_render_canonical()` does NOT emit
-      `<config>/<mtu>` even when the canonical record carries it.
-      Render-side wire-up gap; the MTU value drops on render.
+    disposition: good
+    note: >
+      Re-measured after 0.8.1: the cisco_iosxe renderer writes an
+      interface's MTU as OpenConfig's `<config><mtu>`, the payload, as
+      IOS-XE's own `mtu` counts it, and its parser reads it back; the
+      matrix declares `/interfaces/interface/config/mtu` supported.
+      Preserved on every cell that states one.  (Up to 0.8.1 the render
+      wrote no `<mtu>` at all, and every MTU was lost.)
     references: [oc-interfaces]
 
   "interfaces[].ipv4_addresses":
@@ -634,7 +634,7 @@ per_field_expectation:
 #
 #   * The unsupported-on-render dispositions (hostname / domain /
 #     vlans / snmp / lags / local_users / radius_servers /
-#     dhcp_servers / lag_member_of / mtu) are honest about today's
+#     dhcp_servers / lag_member_of) are honest about today's
 #     codec state and would flip to good / lossy when render-side
 #     wire-up lands.
 #

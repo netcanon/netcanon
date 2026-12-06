@@ -38,9 +38,27 @@ Two codecs ship for the IOS-XE family:
   > Each element no reader takes is a row now, by its path of tags
   > (never a value), and a sub-interface whose index is not 0 is an
   > interface of its own, `<port>.<index>`, with the 802.1Q tag the
-  > document states (`<vlan><config><vlan-id>`).  The renderer writes no
-  > sub-interface's tag.  If you translated a NETCONF document before,
-  > re-run it and read the rows.
+  > document states (`<vlan><config><vlan-id>`).  If you translated a
+  > NETCONF document before, re-run it and read the rows.
+
+  > ⚠️ **Up to 0.8.1 the NETCONF renderer wrote a sub-interface as an
+  > interface of its own name, with no tag, and wrote no MTU.**  A
+  > routed sub-interface from any source (`GigabitEthernet2.10`, a
+  > Junos `unit 10`) came out as a top-level `<interface>` no IOS-XE
+  > device has.  It is written under its port's `<subinterfaces>` now,
+  > with its index, description, `enabled`, tag (`openconfig-vlan`
+  > `<vlan><config><vlan-id>`), addresses and VRRP groups; and an
+  > interface's MTU is `<config><mtu>`, the payload, as IOS-XE's own
+  > `mtu` counts it (inferred from Cisco's OpenConfig reference, which
+  > shows the leaf on NX-OS).  A sub-interface of two tags is left out
+  > (one `<vlan-id>` would take the outer VLAN's frames alone), and a
+  > sub-interface's own MTU is not written (OpenConfig has no leaf for
+  > it): each is a `review:` comment and holds the job `partial`.  A
+  > unit whose port is neither an interface of the config nor a port (a
+  > Junos `st0.1`) is written under its own name, as the CLI codec
+  > writes it.  Sub-interface 0 is the port: its description, where
+  > the port states none, and its `enabled` are the port's.  If you sent
+  > a sub-interface to NETCONF before, re-run the job.
 
   > **Fixed in #482 — re-check any NETCONF output produced before it.**
   > Used as a migration **target**, this codec previously dropped

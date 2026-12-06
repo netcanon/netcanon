@@ -253,15 +253,14 @@ per_field_expectation:
     references: [oc-interfaces, interface-fields]
 
   "interfaces[].mtu":
-    disposition: lossy
-    reason: >
-      AOS-S has an `mtu` directive but the aruba_aoss parser does
-      NOT extract it (parse-side codec gap; deferred).
-      intent.interfaces[].mtu is None on parse; cisco_iosxe render
-      emits no `<config><mtu>` line.  Doubly-deferred: even if
-      AOS-S parse were wired, the cisco_iosxe matrix declares
-      /interfaces/interface/config/mtu `lossy` because OpenConfig's
-      single mtu leaf doesn't distinguish link-MTU from ip-MTU.
+    disposition: not_applicable
+    note: >
+      Source-side: AOS-S has no per-interface MTU -- the frame size and
+      the IP MTU are global `jumbo` settings -- so the source tree holds
+      none and no cell populates the field.  The target is not a gap
+      here: re-measured after 0.8.1, the cisco_iosxe renderer writes an
+      interface's MTU as OpenConfig's `<config><mtu>` and declares the
+      leaf supported.
     references: [oc-interfaces]
 
   "interfaces[].ipv4_addresses":
@@ -583,8 +582,8 @@ per_field_expectation:
 #     only is verifiable by code inspection.
 #
 #   * The interface canonical-core dispositions (good for name /
-#     description / enabled / ipv4 / ipv6; lossy for type / mtu /
-#     v6 link-local) are confidence-high — the cisco_iosxe matrix
+#     description / enabled / ipv4 / ipv6; lossy for type /
+#     v6 link-local; mtu not applicable) are confidence-high — the cisco_iosxe matrix
 #     and the aruba_aoss matrix both agree on the same surface.
 #
 #   * The non-interface unsupported dispositions are confidence-
@@ -606,8 +605,8 @@ per_field_expectation:
 #   * timezone — aruba_aoss parse-side gap (`time timezone
 #     <minute-offset>` not extracted).
 #
-#   * mtu — aruba_aoss parse-side gap (mtu directive not
-#     extracted).
+#   * mtu — not a gap: AOS-S has no per-interface MTU (the frame
+#     size and the IP MTU are global `jumbo` settings).
 #
 # Surprises uncovered authoring this pair:
 #

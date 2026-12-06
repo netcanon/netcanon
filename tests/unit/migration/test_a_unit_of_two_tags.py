@@ -125,10 +125,12 @@ _KEEPS_BOTH = {
 #: The targets that leave it out with the shared line, which up to
 #: 0.8.1 wrote it under its outer tag alone; and VyOS, and AOS-S.
 _SHARED_LINE = {"aruba_aoscx", "cisco_nxos"}
-_LEAVES_IT_OUT = {"aruba_aoss", "vyos", *_SHARED_LINE}
-#: Their parsers read no tag back on any unit, of one tag or two, so
-#: the output says nothing here either way.
-_NO_TAG_READ_BACK = {"cisco_iosxe", "dell_os10"}
+#: The IOS-XE NETCONF renderer leaves it out with the same words; up to
+#: 0.8.1 it wrote every unit under its own name, with no tag.
+_LEAVES_IT_OUT = {"aruba_aoss", "cisco_iosxe", "vyos", *_SHARED_LINE}
+#: Its parser reads no tag back on any unit, of one tag or two, so the
+#: output says nothing here either way.
+_NO_TAG_READ_BACK = {"dell_os10"}
 
 
 @functools.cache

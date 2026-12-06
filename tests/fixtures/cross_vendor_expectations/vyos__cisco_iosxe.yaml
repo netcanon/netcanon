@@ -14,7 +14,7 @@
 # the rendered document rather than taken from the declaration: the output XML
 # for `kitchen_sink.conf` contains ZERO occurrences of `system`, `hostname`,
 # `username`, `snmp`, `static`, `network-instance`, `channel`, `aggregat` or
-# `mtu`.
+# `mtu` (it writes `<mtu>` since 0.8.1).
 #
 # So this file does NOT say "Cisco IOS-XE cannot hold a hostname".  It says the
 # NETCONF codec cannot render one yet.  The sibling `cisco_iosxe_cli` codec
@@ -179,8 +179,9 @@ per_field_expectation:
     note: >
       Preserved on 13 of 13 cells: 56 source interface records, 56 after
       parse -> render -> re-parse, identical name sets on every cell.  The
-      OpenConfig render does not collapse VyOS dot1q sub-interfaces
-      (`eth1.100`, `eth1.200`), does not drop the loopback or the dummy
+      OpenConfig render writes VyOS dot1q sub-interfaces (`eth1.100`,
+      `eth1.200`) under their port, with their tag, and reads them back by
+      the same names; it does not drop the loopback or the dummy
       interface, and emits `bond0` as an ordinary interface.  Both matrices
       declare `/interfaces/interface/name` supported.
     references: [vyos-iosxe-surface]
@@ -209,25 +210,14 @@ per_field_expectation:
     references: [vyos-iosxe-surface]
 
   "interfaces[].mtu":
-    disposition: lossy
-    reason: >
-      Drops to null on the single record in the whole corpus that populates it:
-      `kitchen_sink.conf` / `eth0`, `1500 -> null`.  The rendered document
-      contains zero `mtu` elements.
-      Recorded `lossy` and NOT `unsupported`, deliberately, and the reasoning
-      matters because the observed behaviour is a total attribute drop.  #436
-      forces `unsupported` where a RECORD vanishes and the target has no
-      grammar for it; here the interface record survives intact and the target
-      claims the grammar itself — cisco_iosxe declares
-      `/interfaces/interface/config/mtu` LOSSY, not unsupported, on the grounds
-      that the OpenConfig model does track MTU and only the platform-specific
-      IP-vs-link distinction is unrepresentable.  vyos declares the path
-      supported.
-      State the exposure honestly: coverage is ONE record, and its value
-      happens to be 1500, which is the platform default anyway.  A jumbo-frame
-      port would silently arrive at default MTU behind nothing louder than a
-      `lossy` flag.  Re-apply MTU by hand on any port that had a non-default
-      value.
+    disposition: good
+    note: >
+      Re-measured after 0.8.1: the cisco_iosxe renderer writes an
+      interface's MTU as OpenConfig's `<config><mtu>`, the payload, as
+      IOS-XE's own `mtu` counts it, and its parser reads it back; the
+      matrix declares `/interfaces/interface/config/mtu` supported.
+      Preserved on every cell that states one.  (Up to 0.8.1 the render
+      wrote no `<mtu>` at all, and every MTU was lost.)
     references: [vyos-iosxe-surface]
 
   "interfaces[].ipv6_addresses":
@@ -388,9 +378,9 @@ per_field_expectation:
       Same source-side gap as `vlans[].untagged_ports`, same measurement: empty
       on all 13 cells with no VLAN record to attach to.  VyOS expresses tagging
       as a dot1q sub-interface, which lands in `interfaces[]` and survives as
-      an interface record — though NOT with its tag; see the reference doc's
-      note on `dot1q_vlan` (`100 -> None`), which has no expectation key of its
-      own and is a symmetric declared gap on both codecs.
+      an interface record.  Up to 0.8.1 it lost its tag (`100 -> None`, the
+      reference doc's note on `dot1q_vlan`); re-measured after 0.8.1, the
+      cisco_iosxe renderer writes it under its port with its tag.
     references: [vyos-iosxe-surface]
 
   "vlans[].description":

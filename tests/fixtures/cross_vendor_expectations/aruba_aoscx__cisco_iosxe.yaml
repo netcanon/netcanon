@@ -26,8 +26,9 @@
 # a vanished record is not lossy (#436), and `lossy` warns while staying
 # compatible, which would badly understate a field that never arrives.
 #
-# Only TWO keys degrade inside a record that survives — `interfaces[].mtu` and
-# `interfaces[].ipv4_addresses` — and those are the only `lossy` entries here.
+# Only ONE key degrades inside a record that survives —
+# `interfaces[].ipv4_addresses` — and it is the only `lossy` entry here.  Up
+# to 0.8.1 `interfaces[].mtu` was the other; the render writes it since.
 #
 # Dispositions are grounded in the codecs' `CapabilityMatrix` declarations, a
 # full `run_full_mesh.py` pass over the committed corpus (7 fixture cells, 0
@@ -178,21 +179,14 @@ per_field_expectation:
     references: [aoscx-iosxe-surface]
 
   "interfaces[].mtu":
-    disposition: lossy
-    reason: >
-      One of only two genuine partial losses on this pair.  50 interface
-      records across the corpus carry an MTU and 0 keep it: the `<config>`
-      element the stub emits has no `<mtu>` child at all, so a 9198-byte jumbo
-      uplink arrives as an interface with no MTU statement and the target
-      falls back to its default.  Recorded `lossy` rather than `unsupported`
-      because the interface record itself is intact — only the attribute is
-      gone, so the pair stays compatible.
-      Worth flagging: cisco_iosxe declares `/interfaces/interface/config/mtu`
-      lossy with the reason "some platform-specific MTU tweaks (IP vs link) are
-      only representable in CLI".  The measured behaviour is broader — NO MTU
-      survives, not just the IP-vs-link distinction.  That is a matrix
-      reason-text under-statement, left for a codec change rather than fixed
-      here.  Re-apply jumbo MTU on every uplink after the fact.
+    disposition: good
+    note: >
+      Re-measured after 0.8.1: the cisco_iosxe renderer writes an
+      interface's MTU as OpenConfig's `<config><mtu>`, the payload, as
+      IOS-XE's own `mtu` counts it, and its parser reads it back; the
+      matrix declares `/interfaces/interface/config/mtu` supported.
+      Preserved on every cell that states one.  (Up to 0.8.1 the render
+      wrote no `<mtu>` at all, and every MTU was lost.)
     references: [aoscx-iosxe-surface]
 
   "interfaces[].ipv4_addresses":

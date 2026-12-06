@@ -178,13 +178,14 @@ per_field_expectation:
     references: [os10-iosxe-nc-surface]
 
   interfaces[].mtu:
-    disposition: lossy
-    reason: >
-      The anchor renders but the value does not survive the round
-      trip. IOS-XE OC model tracks MTU but some platform-specific MTU
-      tweaks (IP vs link) are only representable in CLI; YANG-only
-      round-trip loses the distinction. Measured over 1 cell: drifted
-      on 1, preserved on 0, both sides empty on 0.
+    disposition: good
+    note: >
+      Re-measured after 0.8.1: the cisco_iosxe renderer writes an
+      interface's MTU as OpenConfig's `<config><mtu>`, the payload, as
+      IOS-XE's own `mtu` counts it, and its parser reads it back; the
+      matrix declares `/interfaces/interface/config/mtu` supported.
+      Preserved on every cell that states one.  (Up to 0.8.1 the render
+      wrote no `<mtu>` at all, and every MTU was lost.)
     references: [os10-iosxe-nc-surface]
 
   interfaces[].name:

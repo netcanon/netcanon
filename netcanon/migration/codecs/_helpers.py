@@ -1030,7 +1030,11 @@ class MtuCounts(NamedTuple):
 #:   (Cisco's APIC guide, which names NX-OS).  EOS: ``mtu``
 #:   "configures the IPv4 and IPv6 Maximum Transmission Unit".
 #:   AOS-CX: "the maximum Ethernet payload, which represents the same
-#:   bytes as the Layer 3 MTU" (HPE's VSG).  RouterOS: "Layer3
+#:   bytes as the Layer 3 MTU" (HPE's VSG).  IOS-XE over NETCONF:
+#:   OpenConfig's ``config/mtu``, as IOS-XE's own ``mtu`` -- inferred:
+#:   Cisco's OpenConfig reference shows NX-OS writing the leaf's 9216
+#:   as ``mtu 9216`` and a default Ethernet port as 1500, and no
+#:   Cisco page says the same of IOS-XE.  RouterOS: "Layer3
 #:   Maximum transmission unit" (``l2mtu`` is another setting, not
 #:   read).
 #: * FortiOS, VyOS and OPNsense: the payload, inferred -- each vendor
@@ -1041,13 +1045,12 @@ class MtuCounts(NamedTuple):
 #: ``docs/vendor-references/cisco_iosxe_cli_to_juniper_junos/mtu.md``.  A public codec is here, or it is
 #: named with its reason among the codecs that read no interface MTU in
 #: ``tests/unit/migration/test_an_mtu_counts_the_payload.py`` (AOS-S,
-#: whose frame size and IP MTU are global settings, and the IOS-XE
-#: NETCONF codec, which carries no MTU between OpenConfig's
-#: ``config/mtu`` and the tree); the test fails for one that is in
-#: neither.
+#: whose frame size and IP MTU are global settings); the test fails
+#: for one that is in neither.
 MTU_BEYOND_THE_PAYLOAD: dict[str, MtuCounts] = {
     "arista_eos": MtuCounts(0),
     "aruba_aoscx": MtuCounts(0),
+    "cisco_iosxe": MtuCounts(0),
     "cisco_iosxe_cli": MtuCounts(0),
     "cisco_iosxr": MtuCounts(14, per_tag=4),
     "cisco_nxos": MtuCounts(0),

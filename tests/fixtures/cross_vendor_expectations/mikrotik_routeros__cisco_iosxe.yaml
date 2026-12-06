@@ -204,8 +204,8 @@ per_field_expectation:
       The interface list itself round-trips: the MikroTik parser
       produces CanonicalInterface records and the cisco_iosxe render
       walks them.  Per-field drift is itemised below — name,
-      description, enabled, ipv4_addresses are good; interface_type,
-      mtu, ipv6_addresses (link-local scope) are lossy; switchport /
+      description, enabled, ipv4_addresses and (since 0.8.1) mtu are
+      good; interface_type, ipv6_addresses (link-local scope) are lossy; switchport /
       VLAN / LAG / VRF / DHCP-client fields are unsupported because
       the cisco_iosxe render path doesn't emit the corresponding
       OpenConfig subtrees.
@@ -257,15 +257,14 @@ per_field_expectation:
     references: [oc-interfaces, interface-fields]
 
   "interfaces[].mtu":
-    disposition: lossy
-    reason: >
-      MikroTik parser extracts mtu= from /interface ethernet records.
-      cisco_iosxe render does NOT walk intent.interfaces[].mtu — the
-      canonical-bridge wire-through is not yet implemented.  This is
-      documented as LossyPath("/interfaces/interface/config/mtu") in
-      the matrix.  Even when wire-up lands, OpenConfig's single mtu
-      leaf does not distinguish link-MTU from ip-MTU, so the matrix
-      classification stays lossy.
+    disposition: good
+    note: >
+      Re-measured after 0.8.1: the cisco_iosxe renderer writes an
+      interface's MTU as OpenConfig's `<config><mtu>`, the payload, as
+      IOS-XE's own `mtu` counts it, and its parser reads it back; the
+      matrix declares `/interfaces/interface/config/mtu` supported.
+      Preserved on every cell that states one.  (Up to 0.8.1 the render
+      wrote no `<mtu>` at all, and every MTU was lost.)
     references: [oc-interfaces, scope-summary]
 
   "interfaces[].ipv4_addresses":
@@ -619,8 +618,8 @@ per_field_expectation:
 #     only is verifiable by code inspection.
 #
 #   * The interface canonical-core dispositions (good for name /
-#     description / enabled / ipv4 / ipv6; lossy for type / mtu / v6
-#     link-local) are confidence-high — the cisco_iosxe matrix and
+#     description / enabled / ipv4 / ipv6; lossy for type / v6
+#     link-local; mtu good since 0.8.1) are confidence-high — the cisco_iosxe matrix and
 #     the mikrotik_routeros matrix both agree on the same surface.
 #
 #   * The non-interface unsupported dispositions are confidence-
