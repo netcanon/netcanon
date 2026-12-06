@@ -8,6 +8,7 @@ Sources:
 - Juniper: https://www.juniper.net/documentation/us/en/software/junos/cli-reference/topics/ref/statement/groups-edit.html (retrieved 2026-04-30)
 - Juniper: https://www.juniper.net/documentation/us/en/software/junos/cli/topics/topic-map/junos-config-groups-overview.html (retrieved 2026-04-30)
 - Juniper, "Using Wildcards with Configuration Groups" (Junos 13.1): https://networkingdocs.hpe.com/documentation/en_US/junos13.1/topics/concept/junos-cli-wildcard-characters-configuration-groups-usage.html (retrieved 2026-12-06; the juniper.net address now redirects there)
+- Juniper, "Applying a Junos Configuration Group" (Junos 13.1): https://networkingdocs.hpe.com/documentation/en_US/junos13.1/topics/task/configuration/junos-software-configuration-groups-applying.html (retrieved 2026-12-06)
 
 Citation ids: `junos-groups-statement`, `junos-config-groups-overview`.
 
@@ -60,6 +61,12 @@ NSO) rather than through device-side inheritance.
   pass preserves the original group-scoped lines so
   same-vendor render emits the original `set groups`/`apply-
   groups` structure.
+- **Below the top.**  An `apply-groups` at a level below the top
+  (`set interfaces ge-0/0/1 apply-groups GLOBAL`) gives that level
+  what the group holds under the level's path, after the groups of
+  the top and of any outer level; the level's own values win.  Such a
+  group is not kept in `group_content`, so a Junos target is written
+  the values it gave, at the level, rather than the group.
 - **Junos -> Cisco render.** The flattened canonical content is
   emitted as Cisco config; the apply-groups structure is dropped
   (Cisco has no analogue).  A validation banner notes the loss.

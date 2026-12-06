@@ -1463,14 +1463,21 @@ and true of the same sentence — they are not in the output:
   <name>`), in an applied group as well; one row a path, and past the
   bound one row counts the paths not listed.  A group that is not
   applied is not in force, and gives none of these rows: it is one
-  `unapplied: groups <name>` row (above).  An `apply-groups` or
-  `apply-groups-except` below the top level is a row of this kind,
-  its path with the word (`set interfaces ge-0/0/1 apply-groups`):
-  the groups it names are not applied there, and nothing is made of
-  the word -- up to 0.8.1 `set interfaces apply-groups G` was an
-  interface called `apply-groups` on every target.  An
-  `apply-groups-except` keeps its level from a group applied at the
-  top: the group's statements under it are not given to it.  A line in no hierarchy
+  `unapplied: groups <name>` row (above).  An `apply-groups` below
+  the top level gives that level what the group holds under the
+  level's path -- written out, or under a pattern that matches the
+  level's word -- after the groups of the top and of any outer level,
+  and a value the level states itself wins over all of them; what no
+  reader takes of it is a row as above.  One that names a group
+  holding nothing, or a level deeper than a group's pattern is
+  followed, is a row of this kind, its path with the word (`set
+  interfaces ge-0/0/1 apply-groups`), and gives nothing.  Nothing is
+  made of the word itself -- up to 0.8.1 `set interfaces apply-groups
+  G` was an interface called `apply-groups` on every target, and the
+  group gave its level nothing.  An `apply-groups-except` below the
+  top level is a row of this kind, and keeps its level from a group
+  applied above it: the group's statements under it are not given to
+  it.  A line in no hierarchy
   level -- a line that is no statement (not a `set`, `delete`,
   `protect`, `unprotect`, `activate` or `deactivate` line, nor a
   comment), or a statement whose first word is no top-level statement
@@ -3648,7 +3655,7 @@ a job too, since there is no job to make of a request nobody read:
 | `ports` | different ports that port ranges name; ports that only a VLAN's or a LAG's list names | 2,048 | 8,192 | 32,768 |
 | `interfaces` | interface records, wherever one is made | 2,500 | 50,000 | 200,000 |
 | `routes` | static routes, wherever one is made; a RouterOS route with a list of gateways is one for each gateway | 50,000 | 500,000 | 2,000,000 |
-| `copies` | entries a Junos `interface-range` copies onto its members; statements a Junos group's wildcard gives to each name it matches; lines an OS10 `interface range` of Ethernet ports is written out as, for each of its ports | 10,000 | 100,000 | 400,000 |
+| `copies` | entries a Junos `interface-range` copies onto its members; statements a Junos group's wildcard gives to each name it matches, and a Junos group applied below the top level to each level that names it; lines an OS10 `interface range` of Ethernet ports is written out as, for each of its ports | 10,000 | 100,000 | 400,000 |
 | `words` | words of set commands written out from block-form Junos, or from a Junos set line's bracket list | 250,000 | 4,000,000 | 16,000,000 |
 | `text` | characters of an output; of the nested blocks VyOS set lines are written out as | 8,000,000 | 64,000,000 | 256,000,000 |
 | `seconds` | the time one request may take | 20 | 120 | 600 |

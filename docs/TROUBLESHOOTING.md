@@ -57,9 +57,12 @@ device applies it nowhere, so nothing in it was in force, and it is
 not translated.  **Action:** none, unless the group was meant to be
 applied — then write what it holds on the target by hand.  A group
 named only by an `apply-groups` below the top level is not called
-unapplied: that statement is a row of its own (`set interfaces
-ge-0/0/1 apply-groups`), and what it gives that level is not
-translated either.  A `delete` line in a typed set-form script is
+unapplied: it gives that level what it holds there, which is
+translated.  Such a statement is a row of its own (`set interfaces
+ge-0/0/1 apply-groups`) only where it gives nothing: the group it
+names holds nothing, or the level is deeper than the parser follows a
+group's pattern.  **Action:** write on the target by hand what the
+group was meant to give that level.  A `delete` line in a typed set-form script is
 applied, and makes no row: what it deleted is simply not in the
 output.
 

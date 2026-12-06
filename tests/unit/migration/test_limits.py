@@ -685,6 +685,21 @@ class TestEveryExpanderCountsFirst:
             tree = get_codec("juniper_junos").parse(text(400))
         assert [port.mtu for port in tree.interfaces] == [9000] * 400
 
+    def test_a_group_applied_below_the_top_is_counted_first(self) -> None:
+        """A group applied at each of many levels is given to each: what
+        the applications give is one count, made before each is given."""
+        def text(ports: int) -> str:
+            return "set system host-name r1\nset groups G interfaces <*> mtu 9014\n" + "".join(
+                f"set interfaces ge-0/{n // 100}/{n % 100} apply-groups G\n"
+                for n in range(ports)
+            )
+        exc = _refused("juniper_junos", text(600), TINY)
+        assert exc.kind == "copies"
+        assert "apply-groups below the top" in str(exc)
+        with L.limits_scope(TINY):
+            tree = get_codec("juniper_junos").parse(text(400))
+        assert [port.mtu for port in tree.interfaces] == [9000] * 400
+
     def test_an_os10_interface_range_is_counted_first(self) -> None:
         """An OS10 ``interface range`` of Ethernet ports is written out
         as a stanza for each port: one header line of 43 bytes names a

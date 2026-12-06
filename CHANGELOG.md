@@ -172,6 +172,24 @@ timestamp if your timezone matters for an audit.
   `tests/unit/migration/codecs/juniper_junos/test_a_group_wildcard_is_no_name.py`,
   which types what each port is given by hand and reads every target's
   output for the pattern.
+- **A Junos group applied below the top level gives that level what it
+  holds.**  `set interfaces ge-0/0/1 apply-groups G` was a row, and `G`
+  gave the port nothing, so what the device inherits there -- an MTU, a
+  description, a unit's address -- was in no target's output.  Such a
+  group now gives the level what it holds under the level's path,
+  written out or under a pattern that matches the level's word
+  (`interfaces <*>`), and nothing else.  The order is Juniper's: the
+  groups of the top first, then an outer level's, an inner level's over
+  both, in one list the first group over the rest, and a value the level
+  states itself over every group.  An `apply-groups` that is deactivated
+  or deleted gives nothing; one that names a group holding nothing, or a
+  level deeper than a group's pattern is followed, is still a row and
+  gives nothing.  What the groups give is counted before it is made
+  (`copies`).  No committed input applies a group below the top, and the
+  reconciliation counts do not move.  Guarded by
+  `tests/unit/migration/codecs/juniper_junos/test_a_group_applied_below_the_top.py`,
+  which types what each port is given by hand and reads every target's
+  output for what the group gave.
 - **An IPv6 MTU of its own was lost, or written for IPv4 too.**
   IOS-XE and IOS XR `ipv6 mtu` and Junos `family inet6 mtu` state the
   largest IPv6 packet apart from the interface MTU, and the tree had
@@ -1791,13 +1809,14 @@ timestamp if your timezone matters for an audit.
   says what such a row is.  An `apply-groups` below the top level was
   read as a statement of that level, so `set interfaces apply-groups
   G` was an interface called `apply-groups` on every target, and
-  `set system apply-groups G` set nothing; it is now a row naming its
-  path, and the group it names is not called unapplied.  An
+  `set system apply-groups G` set nothing; it is no longer read as a
+  statement of its level, and the group it names is not called
+  unapplied (what the group gives that level is applied now: see "A
+  Junos group applied below the top level gives that level what it
+  holds").  An
   `apply-groups-except` keeps its level from a group applied at the
   top.  Two committed Junos inputs each gain one `unapplied:` row; the
-  others give the rows they gave.  Not reached: what an
-  `apply-groups` below the top gives its level is not applied;
-  `${node}` writes no
+  others give the rows they gave.  Not reached: `${node}` writes no
   `node0` / `node1` body onto a Junos target; and `rename`, `copy`,
   `replace pattern` and `insert` are counted as lines in no hierarchy
   level.

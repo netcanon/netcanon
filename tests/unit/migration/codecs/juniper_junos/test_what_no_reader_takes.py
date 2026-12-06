@@ -41,8 +41,7 @@ uncounted, and has to fail.
 Not reached: a statement under a level a reader takes that the reader
 then does not take (``set interfaces ge-0/0/0 unit 0 family
 ethernet-switching storm-control ...``); a ``delete`` line, which the
-parser does not read at all (pinned below); a group applied below the
-top (``set interfaces apply-groups ...``); and a job onto Junos with no
+parser does not read at all (pinned below); and a job onto Junos with no
 name moved, which writes an applied group's body as it was and still
 has its rows (pinned below).
 """

@@ -402,7 +402,9 @@ Canonical mapping:
   autonomous-system`, `set snmp view`, `set poe interface`.  A group
   that is not applied gives none of these, and is one row of its
   own, `unapplied: groups <name>`.  An `apply-groups` below the top
-  level is a row, `set <path> apply-groups` (see "Common gotchas").
+  level gives its level what the group holds there; it is a row, `set
+  <path> apply-groups`, only where it gives nothing (see "Common
+  gotchas").
   A line in no hierarchy level
   this parser knows (a line that is no statement, or a statement
   whose first word is no top-level statement) is counted in one row
@@ -1086,12 +1088,23 @@ EVPN-Type-5 and MPLS L3VPN snapshots).
   has none).  A group that a deactivated `apply-groups` names has
   that statement's `inactive:` row instead.  An `apply-groups` at a
   level below the top (`set interfaces ge-0/0/1 apply-groups G`)
-  applies its groups to that level only.  What that gives is not
-  stated by a Juniper page for every level, so it is not applied
-  here: the statement is a row, `set interfaces ge-0/0/1
-  apply-groups`, and `G` is not called a group applied nowhere.  (Up
-  to 0.8.1 `set interfaces apply-groups G` was read as an interface
-  called `apply-groups`, written onto every target.)  An
+  applies its groups to that level only: `ge-0/0/1` is given what
+  `G` holds under `interfaces ge-0/0/1`, written out or under a
+  pattern that matches it (`interfaces <*>`), and nothing else.  The
+  order is Juniper's: "Groups listed in nested apply-groups
+  statements take priority over groups in outer statements", in one
+  list the first group wins, and a value the level states itself wins
+  over every group.  Juniper's one example of this writes the level's
+  whole path in the group; that a group gives a level only what it
+  holds under the level's path is read from that example, not stated.
+  The statement is a row, `set interfaces ge-0/0/1 apply-groups`,
+  only where it gives nothing -- the group holds nothing, or the
+  level is deeper than a group's pattern is followed -- and `G` is
+  not called a group applied nowhere.  On a Junos target what the
+  group gave is written at the level itself, not as a group.  (Up to
+  0.8.1 `set interfaces apply-groups G` was read as an interface
+  called `apply-groups`, written onto every target, and the group
+  gave the level nothing.)  An
   `apply-groups-except G` keeps its level from a group applied at the
   top: `G`'s statements under that level are not given to it, and
   the statement is a row as well.  **Not handled:** an

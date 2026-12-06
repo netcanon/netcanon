@@ -329,7 +329,8 @@ def test_a_group_applied_below_the_top_is_not_called_unapplied() -> None:
     tree = _parse(
         "set groups G interfaces ge-0/0/2 mtu 9000", TWO, "set interfaces ge-0/0/2 apply-groups G",
     )
-    assert tree.dropped_tier3_sections == ["set interfaces ge-0/0/2 apply-groups"]
+    assert tree.dropped_tier3_sections == []
+    assert _port(tree, "ge-0/0/2").mtu is not None
 
 
 @pytest.mark.parametrize(
@@ -403,26 +404,40 @@ def test_the_committed_inputs() -> None:
 # apply-groups below the top
 # ---------------------------------------------------------------------------
 
-#: Each statement, and the row it is given.
-BELOW: dict[str, str] = {
-    "set interfaces apply-groups G": "set interfaces apply-groups",
-    "set interfaces ge-0/0/2 apply-groups G": "set interfaces ge-0/0/2 apply-groups",
-    "set interfaces ge-0/0/2 unit 0 apply-groups G": "set interfaces ge-0/0/2 unit 0 apply-groups",
-    "set interfaces ge-0/0/2 apply-groups [ G H ]": "set interfaces ge-0/0/2 apply-groups",
-    "set vlans apply-groups G": "set vlans apply-groups",
-    "set routing-instances apply-groups G": "set routing-instances apply-groups",
-    "set system apply-groups G": "set system apply-groups",
-    "set interfaces ge-0/0/2 apply-groups-except G": "set interfaces ge-0/0/2 apply-groups-except",
+#: Each statement below the top, and what the group it names gives
+#: there -- ``G`` holds ``interfaces ge-0/0/3 mtu 9000``, ``H``
+#: ``system host-name r2``: the tree's interfaces and its host name.  A
+#: group gives a level what it holds under the level's path, and
+#: nothing else.
+BELOW: dict[str, tuple[list[str], str]] = {
+    "set interfaces apply-groups G": (["ge-0/0/2", "ge-0/0/3"], ""),
+    "set interfaces ge-0/0/2 apply-groups G": (["ge-0/0/2"], ""),
+    "set interfaces ge-0/0/2 unit 0 apply-groups G": (["ge-0/0/2"], ""),
+    "set interfaces ge-0/0/2 apply-groups [ G H ]": (["ge-0/0/2"], ""),
+    "set vlans apply-groups G": (["ge-0/0/2"], ""),
+    "set routing-instances apply-groups G": (["ge-0/0/2"], ""),
+    "set system apply-groups G": (["ge-0/0/2"], ""),
+    "set system apply-groups H": (["ge-0/0/2"], "r2"),
 }
 
 
 @pytest.mark.parametrize("line", sorted(BELOW))
-def test_apply_groups_below_the_top_is_a_row_and_makes_nothing(line: str) -> None:
+def test_apply_groups_below_the_top_gives_its_level_and_no_row(line: str) -> None:
     tree = _parse("set groups G interfaces ge-0/0/3 mtu 9000", "set groups H system host-name r2", TWO, line)
-    assert BELOW[line] in tree.dropped_tier3_sections
-    assert [iface.name for iface in tree.interfaces] == ["ge-0/0/2"]
+    names, hostname = BELOW[line]
+    assert sorted(iface.name for iface in tree.interfaces) == names
     assert tree.vlans == [] and tree.routing_instances == []
-    assert tree.hostname == ""
+    assert tree.hostname == hostname
+    # The group the statement does not name is applied nowhere.
+    assert [r for r in tree.dropped_tier3_sections if not r.startswith("unapplied: ")] == []
+
+
+def test_apply_groups_except_below_the_top_is_a_row() -> None:
+    tree = _parse(
+        "set groups G interfaces ge-0/0/3 mtu 9000", TWO, "set interfaces ge-0/0/2 apply-groups-except G",
+    )
+    assert "set interfaces ge-0/0/2 apply-groups-except" in tree.dropped_tier3_sections
+    assert [iface.name for iface in tree.interfaces] == ["ge-0/0/2"]
 
 
 def test_in_a_groups_body_as_well() -> None:

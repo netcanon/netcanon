@@ -44,12 +44,24 @@ What is read here, and what is not established:
 
 What the patterns give is counted before it is made (``copies``): a
 group of a few lines and a config of many interfaces multiply.
+
+A group applied below the top (``set interfaces ge-0/0/1 apply-groups
+G``) gives the statements it holds under that level's path, a pattern
+there matching the level's own word (:class:`Levels`).  Juniper, on
+applying groups: "Groups listed in nested apply-groups statements take
+priority over groups in outer statements", and "Values specified at
+the specific hierarchy level override values inherited from the
+configuration group".  Juniper's one example of a group applied below
+the top writes the level's whole path in the group (``groups one
+protocols bgp group <*a*>``, applied at ``protocols bgp group abcd``):
+that a group gives a level only what it holds under the level's path
+is read from that example, not from a sentence.
 """
 
 from __future__ import annotations
 
 from bisect import bisect_left, bisect_right
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
 from ...limits import charge, ticked
 
@@ -79,6 +91,9 @@ NOT_A_NAME = frozenset({
 
 #: The words of a refusal, beside the kind ``copies``.
 _COPIES = "statements of a group given to each name its wildcard matches"
+
+#: What a group applied below the top gives, in words, for a refusal.
+COPIES_BELOW = "statements of a group given to each level an apply-groups below the top names"
 
 _STAR = object()
 _ONE = object()
@@ -245,6 +260,94 @@ class _Names:
         return names
 
 
+#: Of a group applied below the top: the different paths with a
+#: pattern in them, of one length, that are matched against a level.
+#: A statement under a path past this is a row.
+MOST_PATHS = 64
+
+
+class Levels:
+    """A group's statements by the first words of their paths, for a
+    group applied below the top.
+
+    The statements whose path begins with a level's words are looked up
+    once a level: those that write the words out by a key, and those
+    with a pattern among them (at most :data:`MOST_PATHS` different
+    paths a length) one path at a time.  An index is made for a length
+    when a level of that length first asks.
+    """
+
+    def __init__(self, statements: list[list[str]]) -> None:
+        self._statements = statements
+        self._at: dict[
+            int,
+            tuple[dict[tuple[str, ...], list[int]], list[tuple[tuple[str, ...], list[int]]]],
+        ] = {}
+        # The paths with a pattern already said to be a row.
+        self._said: set[tuple[str, ...]] = set()
+
+    def _index(
+        self, k: int,
+    ) -> tuple[
+        dict[tuple[str, ...], list[int]],
+        list[tuple[tuple[str, ...], list[int]]],
+        list[int],
+    ]:
+        if k in self._at:
+            literal, patterned = self._at[k]
+            return literal, patterned, []
+        literal: dict[tuple[str, ...], list[int]] = {}
+        with_a_pattern: dict[tuple[str, ...], list[int]] = {}
+        for index, tokens in enumerate(ticked(self._statements)):
+            if len(tokens) <= k:
+                continue
+            prefix = tuple(tokens[:k])
+            if any(is_wildcard(word) for word in prefix):
+                with_a_pattern.setdefault(prefix, []).append(index)
+            else:
+                literal.setdefault(prefix, []).append(index)
+        paths = list(with_a_pattern.items())
+        self._at[k] = (literal, paths[:MOST_PATHS])
+        return literal, paths[:MOST_PATHS], [
+            index for _, indices in paths[MOST_PATHS:] for index in indices
+        ]
+
+    def under(
+        self, path: tuple[str, ...], pattern_of: Callable[[str], Pattern | None],
+    ) -> tuple[list[int], list[int]]:
+        """The statements a level *path* is given.
+
+        Args:
+            path: The level's words, from the top.
+            pattern_of: The pattern of a word, or None for one not read.
+
+        Returns:
+            ``(found, rows)``: the indices of the statements whose path
+            begins with *path* -- each word written out, or a pattern
+            that matches it -- in the group's order; and the indices of
+            those not read (a pattern not read, or past
+            :data:`MOST_PATHS`), each said once.
+        """
+        literal, patterned, rows = self._index(len(path))
+        found = list(literal.get(path, ()))
+        for prefix, indices in ticked(patterned):
+            for word, name in zip(prefix, path, strict=True):
+                if word == name:
+                    continue
+                pattern = pattern_of(word) if is_wildcard(word) else None
+                if pattern is None:
+                    if is_wildcard(word) and prefix not in self._said:
+                        self._said.add(prefix)
+                        rows.extend(indices)
+                    break
+                if not pattern.matches(name):
+                    break
+            else:
+                found.extend(indices)
+        found.sort()
+        return found, rows
+
+
 class GroupWildcards:
     """What the applied groups' patterns give, built once over the
     statements of the top level.
@@ -290,14 +393,24 @@ class GroupWildcards:
     def __bool__(self) -> bool:
         return bool(self._patterns)
 
+    def pattern(self, word: str) -> Pattern | None:
+        """The pattern of *word*, a pattern of an applied group, or None
+        for one not read."""
+        return self._patterns.get(word)
+
     def given(
         self, gname: str, statements: list[list[str]],
+        outer: list[tuple[int, ...]] | None = None,
     ) -> tuple[list[list[str]], list[tuple[str, int]]]:
         """What the group *gname* gives the config.
 
         Args:
             gname: The group's name.
             statements: Its statements, as words, after its name.
+            outer: For a group applied below the top, the order of each
+                statement's items at the levels above the one it was
+                applied at, which comes first: an earlier item there
+                wins whatever the items below it.
 
         Returns:
             ``(statements, rows)``: the group's statements with each
@@ -314,7 +427,13 @@ class GroupWildcards:
             for tokens in ticked(statements)
         ]
         if not any(at_all):
+            if outer is not None:
+                order = sorted(
+                    enumerate(statements), key=lambda item: outer[item[0]], reverse=True,
+                )
+                return [tokens for _, tokens in order], []
             return statements, []
+        first: list[tuple[int, ...]] = outer if outer is not None else [()] * len(statements)
         depths = self._depths
         # Each item at each written path a pattern of the group stands
         # at, to the order in which its statements first name it.  Where
@@ -365,7 +484,7 @@ class GroupWildcards:
         for index, tokens in enumerate(ticked(statements)):
             at = at_all[index]
             if not at:
-                given.append((ranks(tokens), tokens))
+                given.append((first[index] + ranks(tokens), tokens))
                 continue
             current = [tokens]
             for k in at:
@@ -388,7 +507,7 @@ class GroupWildcards:
                     [*made[:k], name, *made[k + 1:]]
                     for made, names in chosen for name in names
                 ]
-            order = ranks(tokens)
+            order = first[index] + ranks(tokens)
             given.extend((order, made) for made in current)
         # A later item's statements ahead of an earlier one's, each
         # item's in the group's order: the first item's value is the

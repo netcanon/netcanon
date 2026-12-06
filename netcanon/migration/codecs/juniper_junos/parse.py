@@ -27,8 +27,10 @@ A ``delete <path>`` line takes out what the lines before it stated at
 that path and under it, as the device does; a ``set`` after it states
 it again (:class:`_Deletes`).  A ``wildcard`` command, which acts on
 the statements a regular expression matches, is refused in words.  An
-``apply-groups`` below the top level is not applied there: it is named
-by its path in a row, and makes no record (read as a statement,
+``apply-groups`` below the top level gives its level what the group
+holds under the level's path (:class:`.group_wildcards.Levels`), after
+the groups of the top; it is named by its path in a row only where it
+gives nothing, and the word makes no record (read as a statement,
 ``set interfaces apply-groups G`` was an interface called
 ``apply-groups``).
 
@@ -180,7 +182,7 @@ from .._helpers import (
 from .._input_shape import detect_input_shape
 from ..base import ParseError
 from .dhcp_pools import exclusion_rows, own_addresses_of, pool_reading, pool_rows
-from .group_wildcards import GroupWildcards
+from .group_wildcards import COPIES_BELOW, DEEPEST, GroupWildcards, Levels
 from .port_names import (
     TAGGING_STATEMENT_TAGS,
     classify_port_name,
@@ -557,11 +559,13 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         inactive_met.setdefault(under, len(lines))
         return True
 
-    # The groups an ``apply-groups`` below the top names, which the
-    # device applies there (and this parser does not: the statement
-    # has a row); the paths an ``apply-groups-except`` keeps each group
-    # from; and the line each group's first statement is on.
+    # The groups an ``apply-groups`` below the top names; each such
+    # statement of the top's own, as ``(level, group, line)``, given
+    # its level once every line is read; the paths an
+    # ``apply-groups-except`` keeps each group from; and the line each
+    # group's first statement is on.
     named_below: set[str] = set()
+    applied_at: list[tuple[tuple[str, ...], str, int]] = []
     # The groups an ``apply-groups`` that is deactivated names: such a
     # group is out of force by that statement, whose row says so, and is
     # not a group no statement names.
@@ -610,6 +614,12 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
             word, gname = below
             if word == "apply-groups":
                 named_below.add(gname)
+                if not in_group:
+                    # Given its level once every line is read (pass
+                    # 2a'); a row there if its group holds nothing.
+                    applied_at.append((tuple(tokens[:-2]), gname, number))
+                    top_level_lines.append(tokens)
+                    continue
             elif not in_group:
                 excepted.setdefault(gname, []).append(tuple(tokens[:-2]))
         if in_group:
@@ -682,18 +692,21 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     # the names the top level states that it matches, never read as a
     # name: ``<*>`` was an interface of that name on every target
     # (:mod:`.group_wildcards`).
-    wildcards = GroupWildcards(top_level_lines, group_lines, applied_groups)
-    for gname in ticked(reversed(applied_groups)):
+    # Each group once: a group applied at many levels is one group.
+    wildcards = GroupWildcards(
+        top_level_lines, group_lines,
+        dict.fromkeys([*applied_groups, *(gname for _, gname, _ in applied_at)]),
+    )
+
+    def row(label: str, number: int) -> None:
+        shown = at(number)
+        if shown < unread_at.get(label, shown + 1):
+            unread_at[label] = shown
+
+    def give(gname: str, statements: list[list[str]]) -> None:
         # ``apply-groups-except <gname>`` at a path keeps that level,
         # and every level under it, from inheriting the group.
         kept_from = _Paths(excepted.get(gname, ()))
-        statements = group_lines.get(gname, [])
-        if wildcards:
-            statements, not_given = wildcards.given(gname, statements)
-            for label, index in ticked(not_given):
-                shown = at(group_numbers[gname][index])
-                if shown < unread_at.get(label, shown + 1):
-                    unread_at[label] = shown
         for tokens in ticked(statements):
             if kept_from and kept_from.over(tokens) is not None:
                 continue
@@ -706,6 +719,65 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
                 lag_state, irb_state, dhcp_pool_state, dhcp_group_iface,
                 vlan_by_id, vlan_by_name, found,
             )
+
+    for gname in ticked(reversed(applied_groups)):
+        statements = group_lines.get(gname, [])
+        if wildcards:
+            statements, not_given = wildcards.given(gname, statements)
+            for label, index in ticked(not_given):
+                row(label, group_numbers[gname][index])
+        give(gname, statements)
+
+    # Pass 2a': a group an ``apply-groups`` below the top names gives
+    # that level what it holds under the level's path (a pattern there
+    # matching the level's own word), after the groups of the top and
+    # an outer level's ahead of an inner one's -- "Groups listed in
+    # nested apply-groups statements take priority over groups in
+    # outer statements" (Juniper) -- and in one list the first
+    # group's last.  Statements the level states itself are read
+    # after all of them (pass 2b), and win.  What no reader takes of
+    # what a group gives is a row of its own; an ``apply-groups``
+    # naming a group that holds nothing, or a level
+    # :data:`.group_wildcards.DEEPEST` words down or more, is a row
+    # and gives nothing.
+    named_at: dict[tuple[str, ...], dict[str, int]] = {}
+    for path, gname, number in ticked(applied_at):
+        named_at.setdefault(path, {}).setdefault(gname, number)
+    levels: dict[str, Levels] = {}
+    for path in ticked(sorted(named_at, key=len)):
+        for gname, number in ticked(reversed(named_at[path].items())):
+            group = group_lines.get(gname)
+            if not group or len(path) >= DEEPEST:
+                row("set " + " ".join(path) + " apply-groups", number)
+                continue
+            if gname not in levels:
+                levels[gname] = Levels(group)
+            chosen, not_read = levels[gname].under(path, wildcards.pattern)
+            for index in ticked(not_read):
+                row(f"set groups {gname} " + " ".join(group[index][:len(path)]), group_numbers[gname][index])
+            label = "set " + " ".join(path) + " apply-groups " + gname
+            charge("copies", len(chosen), label, COPIES_BELOW)
+            k = len(path)
+            # The order of each statement's items at the levels down to
+            # *path*: the first item there wins, as at the top.
+            firsts: list[dict[str, int]] = [{} for _ in path]
+            statements: list[list[str]] = []
+            outer: list[tuple[int, ...]] = []
+            for index in ticked(chosen):
+                tokens = group[index]
+                statements.append([*path, *tokens[k:]])
+                outer.append(tuple(
+                    firsts[j].setdefault(word, len(firsts[j]))
+                    for j, word in enumerate(tokens[:k])
+                ))
+                no_reader_takes(statements[-1], None, group_numbers[gname][index], unread_at, no_level)
+            if wildcards:
+                given, not_given = wildcards.given(gname, statements, outer)
+                for label, index in ticked(not_given):
+                    row(label, group_numbers[gname][chosen[index]])
+            else:
+                given = statements
+            give(gname, given)
     # Pass 2b: apply top-level content.  Scalars set by group
     # content get overwritten; list-shaped fields accumulate
     # (duplicate-add protection lives in each _apply_* function).
