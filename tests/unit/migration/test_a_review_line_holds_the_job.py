@@ -681,6 +681,23 @@ def _a_unit_of_two_tags_alone() -> CanonicalIntent:
     )
 
 
+def _a_tunnel_to_a_host_name() -> CanonicalIntent:
+    """A GRE tunnel whose destination is a host name, which IOS-XE takes
+    and EOS writes no form of, under a review line; no committed input
+    holds one."""
+    return CanonicalIntent(
+        hostname="s14",
+        interfaces=[
+            CanonicalInterface(
+                name="Tunnel1", tunnel_type="gre",
+                tunnel_source_address="192.0.2.150",
+                tunnel_destination="vpn.example.test",
+                ipv4_addresses=[_address("192.0.2.153", 30)],
+            ),
+        ],
+    )
+
+
 _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "each kind": _each_kind,
     "a VLAN alone": _a_vlan_alone,
@@ -700,6 +717,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "a route that discards beside a next hop": _a_route_that_discards_beside_a_next_hop,
     "a second route by one next hop": _a_second_route_by_one_next_hop,
     "a unit of two tags alone": _a_unit_of_two_tags_alone,
+    "a tunnel to a host name": _a_tunnel_to_a_host_name,
 }
 
 
