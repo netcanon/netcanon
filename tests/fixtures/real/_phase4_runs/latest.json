@@ -1,7 +1,7 @@
 {
-  "started_utc": "2026-12-06T03:13:31+00:00",
-  "mesh_json": "tests/fixtures/real/_cross_mesh_runs/20261206T031328Z.json",
-  "mesh_run_started_utc": "2026-12-06T03:13:04+00:00",
+  "started_utc": "2026-12-06T03:29:14+00:00",
+  "mesh_json": "tests/fixtures/real/_cross_mesh_runs/20261206T032911Z.json",
+  "mesh_run_started_utc": "2026-12-06T03:28:49+00:00",
   "cells_total": 1469,
   "expectation_yamls_loaded": 156,
   "covered_codecs": [
@@ -1393,7 +1393,7 @@
               {
                 "name": "admin",
                 "privilege_level": 1,
-                "hashed_password": "arista:sha512:$6$fWzDTNTpVx3TJ6HQ$33r4F7c1zX4bCBDqphtNXc4sxCuRvrVOmbwJt.Hfehd4mZyYET1qsSHSpdv5X4FLBG.Gsdt2MlIa8Rd4p1IEu1",
+                "hashed_password": "<hidden 016397fa>",
                 "role": "network-admin"
               }
             ],
@@ -2402,7 +2402,7 @@
               {
                 "name": "admin",
                 "privilege_level": 1,
-                "hashed_password": "arista:sha512:$6$E6BvvRqMzRBBMQ2T$dZxlhTTkJdV6qW70W.CNEhF4zF6GzJfAbKulJ.tmP7tQ.Z2SkI.gmVbjOarUdsDn4EszUrgUo.K1/dlZuofOe.",
+                "hashed_password": "<hidden bcd53d86>",
                 "role": "network-admin"
               }
             ],
