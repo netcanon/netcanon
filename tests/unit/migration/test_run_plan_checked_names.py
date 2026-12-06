@@ -2547,7 +2547,11 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # interface that is not a VLAN's, so the batfish VRRP capture's job
     # onto AOS-S is `partial` for that before a name is checked (-1 a
     # name shared with a hardware port).
-    "cisco_iosxe_cli": (6, 0, 0, 0, 12, 5, 0),
+    # And from (6, 0, 0, 0, 12, 5, 0): onto EOS a tunnel the tree holds
+    # no kind for is written under a review line, so the batfish
+    # interface capture's job onto EOS is `partial` for its `Tunnel0`
+    # before a name is checked (-1 a name left as the source has it).
+    "cisco_iosxe_cli": (6, 0, 0, 0, 11, 5, 0),
     # From (4, 0, 13, 0, 1, 2): batfish_ibgp_rr has two loopbacks in
     # the global table; onto Junos `Loopback123` was `lo123` (+1).
     # And onto RouterOS a sub-interface is a VLAN interface on its
