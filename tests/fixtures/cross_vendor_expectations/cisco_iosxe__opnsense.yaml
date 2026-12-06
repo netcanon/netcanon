@@ -251,14 +251,11 @@ per_field_expectation:
     references: [oc-interfaces]
 
   "interfaces[].mtu":
-    disposition: not_applicable
+    disposition: good
     note: >
-      The cisco_iosxe parser reads `<config><mtu>` into the
-      intermediate dict but the bridge function
-      _iface_dict_to_canonical does NOT carry it through to the
-      CanonicalInterface.mtu field.  intent.interfaces[].mtu is
-      None after parse.  Once the parser carries through, flips
-      to good (OPNsense `<mtu>` accepts the integer cleanly).
+      The NETCONF parser reads an interface's `<config><mtu>` onto the
+      canonical MTU (1500, 9000 and 9216 in the fixture), and OPNsense
+      writes the interface's `<mtu>`.
     references: [oc-interfaces]
 
   "interfaces[].ipv4_addresses":

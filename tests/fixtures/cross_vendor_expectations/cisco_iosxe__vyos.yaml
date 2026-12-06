@@ -201,21 +201,11 @@ per_field_expectation:
     references: [iosxe-vyos-surface]
 
   "interfaces[].mtu":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap, and a measured one worth spelling out because the
-      obvious reading is wrong.  The fixture carries three `<mtu>` elements
-      on the wire — 1500, 9000 and 9216 — and ZERO of the ten canonical
-      interface records end up with an MTU.  The Phase-0.5 stub parses MTU
-      into its transient nested dict but never carries it through to
-      `CanonicalInterface`; cisco_iosxe additionally declares
-      `/interfaces/interface/config/mtu` LOSSY on its own side, for the
-      related-but-different reason that some platform MTU distinctions are
-      CLI-only.
-      So this is NOT "VyOS lost the MTU".  vyos declares
-      `/interfaces/interface/config/mtu` SUPPORTED and would have rendered
-      it; the value never left the source.  A wider cisco_iosxe corpus would
-      not change the answer — the drop is in `parse()`, not in the fixture.
+      The NETCONF parser reads an interface's `<config><mtu>` onto the
+      canonical MTU (1500, 9000 and 9216 in the fixture), and VyOS
+      writes `mtu <N>`.
     references: [iosxe-vyos-surface]
 
   "interfaces[].ipv6_addresses":

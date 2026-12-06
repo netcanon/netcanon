@@ -254,16 +254,15 @@ per_field_expectation:
     references: [interface_fields]
 
   "interfaces[].mtu":
-    disposition: not_applicable
+    disposition: good
     note: >
-      The cisco_iosxe codec's `_iface_dict_to_canonical()` reads
-      `<config><mtu>` into the raw parser dict but does NOT project
-      it onto `CanonicalInterface.mtu`.  Field is empty on parse;
-      FortiGate render emits no `set mtu` line regardless of source
-      content.  Promotes to lossy once cisco_iosxe parse wires mtu
-      projection (OpenConfig's single mtu leaf doesn't distinguish
-      link-MTU from `ip mtu` / `ipv6 mtu` / `mpls mtu`; FortiOS
-      `set mtu` is a single integer).
+      The NETCONF parser reads an interface's `<config><mtu>` onto the
+      canonical MTU (1500, 9000 and 9216 in the fixture), and FortiOS
+      writes `set mtu-override enable` and `set mtu <N>`.
+      GigabitEthernet0/0/0 and GigabitEthernet0/0/1 land on one name of
+      this target (`port1`), for which the job is `partial`, naming it
+      in `fused_ports`; one of their two MTUs goes with that port, a
+      loss of the interface and not of this field.
     references: [interface_fields]
 
   "interfaces[].ipv4_addresses":

@@ -259,17 +259,14 @@ per_field_expectation:
     references: [oc-interfaces]
 
   "interfaces[].mtu":
-    disposition: not_applicable
-    note: >
-      The cisco_iosxe parser reads `<config><mtu>` into the
-      intermediate dict but the bridge function
-      _iface_dict_to_canonical does NOT carry it through to the
-      CanonicalInterface.mtu field.  intent.interfaces[].mtu is
-      None after parse.  AOS-S parser also doesn't populate MTU
-      (its own parse-side gap), so the field is bidirectionally
-      not_applicable.  Once both codecs wire MTU, this flips to
-      lossy on this direction (OpenConfig single-mtu-leaf vs
-      Cisco-CLI link/ip-MTU distinction is collapsed upstream).
+    disposition: unsupported
+    reason: >
+      The NETCONF parser reads an interface's `<config><mtu>` onto the
+      canonical MTU (1500, 9000 and 9216 in the fixture), and AOS-S sets
+      the frame size of a VLAN (`jumbo`) or of the whole switch, not of
+      a port: aruba_aoss declares `/interfaces/interface/config/mtu`
+      unsupported and writes no MTU. Re-check jumbo frames on the VLANs
+      after cutover.
     references: [oc-interfaces]
 
   "interfaces[].ipv4_addresses":

@@ -256,16 +256,14 @@ per_field_expectation:
     references: [oc-interfaces, interface-fields]
 
   "interfaces[].mtu":
-    disposition: lossy
-    reason: >
-      The cisco_iosxe codec parses <config><mtu> into the intermediate
-      dict but does NOT carry it through to CanonicalInterface.mtu —
-      the canonical-bridge helper drops it on the way through.  This
-      is documented as LossyPath("/interfaces/interface/config/mtu")
-      on the codec's capability matrix.  Even though the MikroTik
-      render accepts MTU on /interface ethernet set mtu=, the source-
-      side wire-through gap means the MTU never reaches the canonical
-      tree.
+    disposition: good
+    note: >
+      The NETCONF parser reads an interface's `<config><mtu>` onto the
+      canonical MTU (1500, 9000 and 9216 in the fixture), and RouterOS
+      writes `mtu=<N>`. GigabitEthernet0/0/0 and GigabitEthernet0/0/1
+      land on one name of this target (`ether1`), for which the job is
+      `partial`, naming it in `fused_ports`; one of their two MTUs goes
+      with that port, a loss of the interface and not of this field.
     references: [oc-interfaces, scope-summary]
 
   "interfaces[].ipv4_addresses":

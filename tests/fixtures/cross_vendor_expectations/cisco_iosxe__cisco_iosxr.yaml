@@ -191,16 +191,11 @@ per_field_expectation:
     references: [iosxe-iosxr-surface]
 
   "interfaces[].mtu":
-    disposition: not_applicable
+    disposition: good
     note: >
-      Source-side gap, with a twist worth reading: cisco_iosxe declares
-      `/interfaces/interface/config/mtu` LOSSY rather than unsupported —
-      "parsed into the intermediate dict but NOT carried through to
-      CanonicalInterface in this codec stub".  The effect is identical to a
-      gap.  The kitchen sink sets `<mtu>1500</mtu>` on `GigabitEthernet0/0/0`
-      and the parsed intent shows `mtu=None` on all ten records, so nothing
-      reaches the target to be lost.  cisco_iosxr declares the same path
-      SUPPORTED, so MTU re-authored on the XR side will stick.
+      The NETCONF parser reads an interface's `<config><mtu>` onto the
+      canonical MTU (1500, 9000 and 9216 in the fixture), and IOS XR
+      writes `mtu <N>`.
     references: [iosxe-iosxr-surface]
 
   "interfaces[].ipv6_addresses":

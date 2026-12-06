@@ -265,15 +265,13 @@ per_field_expectation:
     references: [oc-interfaces]
 
   "interfaces[].mtu":
-    disposition: lossy
-    reason: >
-      OpenConfig's single `mtu` leaf doesn't distinguish link-MTU
-      from `ip mtu` / `ipv6 mtu` / `mpls mtu` (which are separate CLI
-      directives).  The CLI render emits `mtu <N>` (link-MTU); if
-      the original CLI source had used `ip mtu N` instead, that
-      distinction is lost upstream of this codec pair (in the device
-      OpenConfig translation layer) and the CLI render here can't
-      recover it.
+    disposition: good
+    note: >
+      The NETCONF parser reads an interface's `<config><mtu>` onto the
+      canonical MTU (1500, 9000 and 9216 in the fixture), and the CLI
+      writes `mtu <N>`. OpenConfig's one `mtu` leaf is the link MTU: an
+      `ip mtu` the device held apart is not in the source's tree, which
+      no cell can show.
     references: [oc-interfaces]
 
   "interfaces[].ipv4_addresses":

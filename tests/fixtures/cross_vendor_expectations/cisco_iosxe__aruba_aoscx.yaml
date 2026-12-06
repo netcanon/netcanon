@@ -202,18 +202,14 @@ per_field_expectation:
     references: [iosxe-aoscx-surface]
 
   "interfaces[].mtu":
-    disposition: not_applicable
+    disposition: good
     note: >
-      A parse-side bridge gap on the SOURCE, and a genuinely surprising one:
-      the fixture XML DOES carry `<mtu>` on three interfaces (1500, 9000,
-      9216), but `_iface_dict_to_canonical()` never copies it onto
-      `CanonicalInterface.mtu`, so the canonical tree holds `None` on all 10
-      records — measured on both sides of the round-trip.  Nothing reaches the
-      target, so there is nothing for AOS-CX to lose, which is why this is
-      `not_applicable` rather than a loss.  Do not read the clean result as
-      "MTU is safe": aruba_aoscx declares MTU supported and would render it,
-      so re-check jumbo-frame settings on every uplink after cutover — the
-      target will sit at its default and the audit will not flag it.
+      The NETCONF parser reads an interface's `<config><mtu>` onto the
+      canonical MTU (1500, 9000 and 9216 in the fixture), and AOS-CX
+      writes `mtu <N>`. GigabitEthernet0/0/0 and GigabitEthernet0/0/1
+      land on one name of this target (`1/1/1`), for which the job is
+      `partial`, naming it in `fused_ports`; one of their two MTUs goes
+      with that port, a loss of the interface and not of this field.
     references: [iosxe-aoscx-surface]
 
   "interfaces[].ipv4_addresses":

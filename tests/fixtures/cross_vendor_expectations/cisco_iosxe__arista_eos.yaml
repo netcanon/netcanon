@@ -261,15 +261,14 @@ per_field_expectation:
     references: [oc-interfaces]
 
   "interfaces[].mtu":
-    disposition: not_applicable
+    disposition: good
     note: >
-      The cisco_iosxe parser DOES read `<config><mtu>` into its
-      intermediate parsed dict (see `_parse_config()`) but the
-      canonical bridge `_iface_dict_to_canonical()` does NOT copy
-      `mtu` onto CanonicalInterface.mtu.  Result: intent.interfaces[].mtu
-      is always None on this direction; the Arista render never emits
-      `mtu N`.  Disposition is `not_applicable` (parse-side bridge
-      gap; no data ever reaches canonical) rather than `lossy`.
+      The NETCONF parser reads an interface's `<config><mtu>` onto the
+      canonical MTU (1500, 9000 and 9216 in the fixture), and EOS writes
+      `mtu <N>`. GigabitEthernet0/0/0 and GigabitEthernet0/0/1 land on
+      one name of this target (`Ethernet1`), for which the job is
+      `partial`, naming it in `fused_ports`; one of their two MTUs goes
+      with that port, a loss of the interface and not of this field.
     references: [oc-interfaces]
 
   "interfaces[].ipv4_addresses":

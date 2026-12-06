@@ -218,15 +218,11 @@ per_field_expectation:
     references: [iosxe-nxos-surface]
 
   "interfaces[].mtu":
-    disposition: not_applicable
+    disposition: good
     note: >
-      The cisco_iosxe codec declares `/interfaces/interface/config/mtu`
-      lossy on its OWN parse path: `<config><mtu>` is read into the
-      intermediate dict but never copied onto `CanonicalInterface.mtu`, so
-      the value is None on every record before the NX-OS renderer is
-      reached.  NX-OS emits `mtu N` happily when the canonical record
-      carries it, so closing the source-side bridge moves this row to
-      `good`.  Re-declare jumbo-frame MTU on the target by hand meanwhile.
+      The NETCONF parser reads an interface's `<config><mtu>` onto the
+      canonical MTU (1500, 9000 and 9216 in the fixture), and NX-OS
+      writes `mtu <N>`.
     references: [iosxe-nxos-surface]
 
   "interfaces[].tunnel_type":
