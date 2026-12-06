@@ -30,6 +30,21 @@ IPv4 Distributed Anycast Gateway.
   config again
 - Interfaces — name, description, enabled state, MTU, IPv4 + IPv6
   addresses, VRF binding
+- A tunnel's mode and two ends, in the forms Cisco's Nexus 9000 NX-OS
+  Interfaces Configuration Guide gives: `tunnel mode gre ip` or
+  `tunnel mode ipip [ip]`, `tunnel source` (an IPv4 address, or an
+  interface, its type and number together or apart, as in the guide's
+  `tunnel source ethernet 1/2`) and `tunnel destination` (an IPv4
+  address or a host name).  Any other `tunnel` line of an interface
+  -- `tunnel use-vrf`, `tunnel path-mtu-discovery`, an IPv6 end,
+  `tunnel mode ipip decapsulate-any` -- is a row of the sections not
+  translated, which names the statement and the tunnels and no value.
+  Onto NX-OS an end that is an IPv6 address is a `! review:` line in
+  the stanza, and the job is `partial`.  ⚠️ Up to 0.8.1 neither end
+  was read or written: a tunnel came out with no ends on every
+  target, NX-OS included, in jobs that said `completed`, and
+  `decapsulate-any` was read as a plain `ipip`.  Translate such a
+  config again.
 - L2 switchport — access / trunk mode, access-VLAN, trunk allowed-VLAN
   list, trunk native VLAN, port-channel (`channel-group <N> [force]
   [mode <m>]`) membership: a line with no mode is `on` (static), as
@@ -206,6 +221,16 @@ identical IPv6-anycast deferral).
   two fields is declared lossy on its own
   (`vrrp-groups/group/{track-interfaces,virtual-mac}`): the group is
   written tracking no interface, and with HSRP's own MAC.
+- **`/interfaces/interface/vrrp-groups/group/{mode,advertisement-interval,virtual-ipv6s,description}`**
+  — each is lossy on its own as well: a VRRP or CARP group is written
+  as HSRP, with HSRP's default timers, its IPv6 virtual addresses
+  dropped (the codec writes IPv4 ones only), and no description
+  (HSRP's group has none).
+- **`/interfaces/interface/ipv4/address/virtual-gateway-address`** —
+  a Distributed Anycast Gateway, the gateway that is the interface's
+  own address, is written (above); a virtual address of its own beside
+  the interface's (EOS `ip virtual-router address`, Junos
+  `virtual-gateway-address`) has no NX-OS form and is dropped.
 - **`/interfaces/interface/ipv4/address/virtual-gateway-mac`** — the
   MAC of a virtual gateway is written only with the gateway the codec
   writes, a Distributed Anycast Gateway that is the interface's own
@@ -214,6 +239,32 @@ identical IPv6-anycast deferral).
 - **`/interfaces/interface/{dhcp-client,dhcp-client-v6}`** — the codec
   reads and writes no DHCP client, IPv4 or IPv6: the interface is
   written without one.
+- **`/interfaces/interface/config/{ip-mtu-beside-mtu,ipv6-mtu-beside-mtu}`**
+  — NX-OS has one MTU for the payload and the IP packet of either
+  family.  An IP or IPv6 MTU the source states apart from its MTU
+  (IOS-XE `ip mtu` or `ipv6 mtu`, IOS XR `ipv4 mtu`, Junos `family
+  inet mtu`, AOS-CX's default IP MTU of 1500 under a raised `mtu`) is
+  not written: the interface is written with its MTU, and packets up
+  to it are sent.
+- **`/interfaces/interface/tunnel-type`** — `gre` and `ipip` are
+  written (`tunnel mode gre ip`, `tunnel mode ipip`, with `feature
+  tunnel`); an IPsec, VXLAN or EoIP tunnel has no NX-OS
+  interface-encapsulation form, and the tunnel is written with no
+  mode.
+- **`/interfaces/interface/config/type`** — an interface's type is
+  taken from its name's prefix (`Ethernet`, `loopback`, `Vlan`,
+  `port-channel`, `nve`, `mgmt`), which may not catch every IANA type.
+- **`/vlans/vlan/description`** — a VLAN is written with its name and
+  no description line.  Where its name is only the name of an
+  interface of the config, or empty, its description is written as
+  its name (an OPNsense `<descr>`, a RouterOS comment, a FortiOS
+  alias); any other description is dropped.
+- **`/vlans/vlan/ipv4/address/{secondary-ip,virtual-gateway-address,virtual-gateway-mac}`**
+  — an address held on a VLAN record (the address of a Junos `irb`
+  unit a VLAN binds) is written as `interface Vlan<N>` with its
+  address and prefix only: a secondary address is marked so by its
+  place after the first, and a virtual gateway and its MAC are not
+  written.
 - **`/routing/static-route/description`** — render emits destination
   + next-hop + metric only; the static-route name/description drops.
 - **`/routing-instances/instance/route-distinguisher`** — `rd auto`
@@ -227,6 +278,16 @@ identical IPv6-anycast deferral).
   alternate ingress-replication) don't round-trip; the codec emits
   the modern BGP-EVPN head-end-replication shape on every render.
   The VLAN↔VNI binding itself round-trips.
+- **`/vxlan-vnis/udp-port`** — no `vxlan udp-port` line is written,
+  so a VXLAN UDP port other than the IANA 4789 (the older 8472, say)
+  is dropped and reads back as 4789.
+- **`/routing-instances/instance/instance-type`** — a VRF is written
+  as `vrf context <name>`, which has no MAC-VRF form: a Junos
+  `mac-vrf` instance is written as a VRF.
+- **`/evpn-type5-routes/route`** — EVPN Type-5 is modelled as the
+  VRF's L3 VNI (`vrf context X / vni N` with `member vni N
+  associate-vrf`), not as a record a prefix: a source's per-prefix
+  Type-5 routes are not written.
 - **`/local-users/user/privilege-level`** — NX-OS named roles map to
   numeric privilege (network-admin / vdc-admin → 15, else → 1) for
   cross-vendor targets; the named role round-trips losslessly
@@ -236,7 +297,11 @@ identical IPv6-anycast deferral).
   config of NX-OS.  From another platform the account is given `role
   network-admin` at privilege 15 and `role network-operator` below it,
   chosen from the privilege level; the source's role is not carried.
-- **SNMPv3 `auth-passphrase` / `engine-id`** — the 10.x
+- **`/snmp/v3-user/group`** — an NX-OS user's group is a role
+  (above), so the source's group name is not kept; a user whose
+  group's grant the tree does not hold is written in its own group
+  under a `review:` comment line.
+- **SNMPv3 `auth-passphrase` / `priv-passphrase` / `engine-id`** — the 10.x
   `localizedV2key` digest normalises to the older `localizedkey`
   form, and engineIDs are colon-decimal; cross-vendor / cross-version
   migration requires re-keying the v3 user on the target.
@@ -286,6 +351,18 @@ identical IPv6-anycast deferral).
   domain, lease)
 - RADIUS servers (host + shared secret)
 - IPv6 anycast-gateway (and the MAC that goes with one)
+- A per-port voice VLAN
+- An SNMP community the source answers only from the hosts or
+  networks it lists (a FortiOS community's hosts, a RouterOS
+  community's `addresses`, a VyOS community's `network` and
+  `client`), or from none: the renderer has no form for the list, so
+  the community is left out rather than written open to every host
+- The routed sub-interface that takes its port's untagged frames
+  (IOS-XE `encapsulation dot1Q N native`, Junos `native-vlan-id N`):
+  it is written for its tag alone, and nothing in the output sends
+  the port's untagged frames to it
+- The inner tag of a Q-in-Q sub-interface (see "One tag per
+  sub-interface" below)
 
 Deliberately deferred to [Tier
 3](../CAPABILITIES.md#tier-3--opaque-carry--not-auto-rendered):
@@ -329,8 +406,8 @@ only the kinds a pattern named (routing protocols, ACLs, route maps,
 QoS maps, crypto, AAA, SPAN sessions) had a row, and the rest were in
 no output and no row, in jobs that said `completed`.  Not reached: an
 indented line of a stanza the parser reads that the stanza's reader
-does not take has no row, nor has a banner or a scheduler job, whose
-lines are text.
+does not take has no row (an interface's `tunnel` lines excepted,
+above), nor has a banner or a scheduler job, whose lines are text.
 
 If your migration involves these surfaces, plan to hand-translate
 them or pair Netcanon with a complementary tool — see

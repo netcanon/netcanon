@@ -29,6 +29,7 @@ single-VDC NX-OS config even for a cross-vendor source.
 
 from __future__ import annotations
 
+import ipaddress
 import re
 
 from ..._bonds import ACTIVE_BACKUP, active_backup_review
@@ -54,6 +55,7 @@ from ...canonical.transforms import synthesize_svis_from_vlan_l3
 from .._helpers import (
     _coalesce_vlan_ids,
     every_native_vlan_tagged,
+    is_a_host_name,
     kept_access_line,
     kept_trunk_lines,
     native_vlan_stated,
@@ -889,6 +891,7 @@ def _render_interface(iface, lag_mode_by_name: dict, may_review: bool = False) -
         block.append("  fabric forwarding mode anycast-gateway")
     for addr in iface.ipv6_addresses:
         block.append(f"  ipv6 address {addr.ip}/{addr.prefix_length}")
+    block.extend(_tunnel_end_lines(iface))
 
     # ── HSRP groups (Phase 2c) ── every FHRP group normalises to an
     # NX-OS ``hsrp`` block (the mode discriminator is declared lossy).
@@ -945,6 +948,56 @@ def _render_interface(iface, lag_mode_by_name: dict, may_review: bool = False) -
                     f"  ! {active_backup_review(f'port-channel{m.group(1)}')}"
                 )
     return block
+
+
+def _is_ipv4(value: str) -> bool:
+    """Whether *value* is an IPv4 address."""
+    try:
+        ipaddress.IPv4Address(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _tunnel_end_lines(iface) -> list[str]:
+    """The lines of a tunnel's two ends, and a review line for an end
+    that is not written.
+
+    The forms are the ones Cisco's Nexus 9000 NX-OS Interfaces
+    Configuration Guide gives: ``tunnel source {ip-address |
+    interface-name}`` and ``tunnel destination {ip-address |
+    host-name}``.  An end that is an IPv6 address has no form there
+    (the guide names IPv4 as the one passenger protocol and says
+    nothing of an IPv6 end), so the tunnel is written without it, under
+    a review line in the stanza.  Up to 0.8.1 neither end was written,
+    and the matrix listed both unsupported.
+    """
+    lines: list[str] = []
+    where = f"interface {iface.name}"
+    if iface.tunnel_source_interface:
+        lines.append(f"  tunnel source {iface.tunnel_source_interface}")
+    elif iface.tunnel_source_address:
+        if _is_ipv4(iface.tunnel_source_address):
+            lines.append(f"  tunnel source {iface.tunnel_source_address}")
+        else:
+            lines.append("  ! review: " + review(
+                f"the tunnel's source is {iface.tunnel_source_address}, and "
+                "this codec writes an interface or an IPv4 address only: the "
+                "tunnel is written without it",
+                where,
+            ))
+    destination = iface.tunnel_destination
+    if destination:
+        if _is_ipv4(destination) or is_a_host_name(destination):
+            lines.append(f"  tunnel destination {destination}")
+        else:
+            lines.append("  ! review: " + review(
+                f"the tunnel's destination is {destination}, and this codec "
+                "writes an IPv4 address or a host name only: the tunnel is "
+                "written without it",
+                where,
+            ))
+    return lines
 
 
 def _mac_to_dotted_triplet(mac: str) -> str:

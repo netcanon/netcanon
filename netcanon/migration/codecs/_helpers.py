@@ -2046,6 +2046,32 @@ def spaced_port_name(first: str, second: str | None) -> str:
     return first
 
 
+#: The characters a host name is written in (RFC 1123).
+_HOST_NAME_CHARACTERS = frozenset(
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-."
+)
+
+
+def is_a_host_name(word: str) -> bool:
+    """Whether *word* is a DNS host name: labels of letters, digits and
+    hyphens (RFC 1123), none longer than 63 characters or beginning or
+    ending with a hyphen, joined by dots, with a letter somewhere -- so
+    that no address is one, and no word with a colon or a slash.
+
+    Args:
+        word: One word of a config line.
+
+    Returns:
+        Whether it is a host name.
+    """
+    if not word or len(word) > 253 or not set(word) <= _HOST_NAME_CHARACTERS:
+        return False
+    return any(c.isalpha() for c in word) and all(
+        label and len(label) <= 63 and label[0] != "-" and label[-1] != "-"
+        for label in word.split(".")
+    )
+
+
 #: Where the name part of an ``interface`` header names more than one
 #: interface: a list (a comma) or a range (a hyphen between two
 #: numbers).  NX-OS and EOS take either where a name goes (``interface

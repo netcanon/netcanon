@@ -159,6 +159,24 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An NX-OS tunnel's two ends are read and written.**  The NX-OS
+  parser read a tunnel's mode and neither `tunnel source` nor
+  `tunnel destination`, and said nothing: a tunnel came out with no
+  ends on every target, NX-OS included, in jobs that said
+  `completed`; the renderer wrote neither, and the matrix listed both
+  unsupported.  They are read now in the forms Cisco's Nexus 9000
+  NX-OS Interfaces Configuration Guide gives (`tunnel source` an IPv4
+  address, or an interface, its type and number together or apart;
+  `tunnel destination` an IPv4 address or a host name), and written,
+  so the three paths are supported on NX-OS: a tunnel from IOS-XE,
+  EOS or IOS XR keeps its ends there, and an end that is an IPv6
+  address is a `! review:` line in the stanza.  Any other `tunnel`
+  line of an interface (`tunnel use-vrf`, `tunnel
+  path-mtu-discovery`, another form of a mode or an end) is a row
+  that names the statement and the tunnels, and no value; `tunnel
+  mode ipip decapsulate-any`, read as a plain `ipip` before, is one
+  of them.  The NX-OS vendor page now describes every lossy and
+  unsupported path the matrix declares.
 - **An IOS XR tunnel's mode and two ends are read and written.**  The
   IOS XR parser read neither `tunnel mode` nor `tunnel source` nor
   `tunnel destination`, and said nothing: a tunnel came out with no

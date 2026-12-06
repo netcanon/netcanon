@@ -97,6 +97,7 @@ from .._helpers import (
     address_key,
     community_access,
     host_line_trap_host,
+    is_a_host_name,
     keyword_stanza_rows,
     next_hop_elsewhere_rows,
     server_elsewhere_rows,
@@ -198,13 +199,31 @@ _DESC_RE = re.compile(r"^\s+description\s+(.+)", re.IGNORECASE)
 _SHUTDOWN_RE = re.compile(r"^\s+shutdown\s*$", re.IGNORECASE)
 _NO_SHUTDOWN_RE = re.compile(r"^\s+no\s+shutdown\s*$", re.IGNORECASE)
 _MTU_RE = re.compile(r"^\s+mtu\s+(\d+)\s*$", re.IGNORECASE)
-# ``tunnel mode <encap>`` inside an ``interface Tunnel<N>`` stanza.  NX-OS
-# spells GRE ``tunnel mode gre ip`` and IP-in-IP ``tunnel mode ipip``;
-# ``ipv6ip`` (IPv6-over-IPv4) collapses to the canonical ``ipip``.  Ignored
-# on non-tunnel interfaces (the field is only meaningful there).
-_TUNNEL_MODE_RE = re.compile(
-    r"^\s+tunnel\s+mode\s+(gre|ipip|ipsec|vxlan|ipv6ip)\b", re.IGNORECASE,
-)
+#: The modes a ``tunnel mode`` line is read as, by the words after
+#: ``mode``: GRE and IP-in-IP over IPv4, as Cisco's Nexus 9000 NX-OS
+#: Interfaces Configuration Guide gives them (``tunnel mode {gre ip |
+#: ipip [ip]}``), and the one-word forms read before this table
+#: (``ipv6ip`` collapses to the canonical ``ipip``).  Any other words --
+#: ``ipip decapsulate-any``, a tunnel that carries no outbound traffic,
+#: or a carrier other than IPv4 -- are a row (:func:`_read_tunnel_line`).
+_TUNNEL_MODES: dict[tuple[str, ...], str] = {
+    ("gre", "ip"): "gre",
+    ("ipip",): "ipip",
+    ("ipip", "ip"): "ipip",
+    ("ipv6ip",): "ipip",
+    ("ipsec",): "ipsec",
+    ("vxlan",): "vxlan",
+}
+#: The ``tunnel`` statements a row names by their word: the ones the
+#: Nexus 9000 guide gives.  A line of any other is counted as a line of
+#: another kind, so that a row shows no word of the text and the rows
+#: are as few as these.
+_TUNNEL_STATEMENTS = frozenset({
+    "mode", "source", "destination", "use-vrf", "path-mtu-discovery",
+})
+#: How many interfaces a row of tunnel lines not read names; it counts
+#: them all.
+_NAMED_IN_A_TUNNEL_ROW = 3
 #: ``ip address 10.10.10.1/24`` — CIDR form, NEVER dotted mask.  The
 #: optional ``secondary`` trailer is consumed but not modelled in Phase 1.
 _IP_CIDR_RE = re.compile(
@@ -1101,8 +1120,10 @@ def parse_intent(raw: str) -> CanonicalIntent:
     # An HSRP statement the tree does not hold is said, a row for each
     # kind (``hsrp timers``, ``hsrp authentication md5 key-string 7``).
     hsrp_unread = Unread("hsrp")
-    intent.interfaces = _parse_interfaces(raw, hsrp_unread)
+    unread_tunnel: dict[str, dict[str, None]] = {}
+    intent.interfaces = _parse_interfaces(raw, hsrp_unread, unread_tunnel)
     intent.dropped_tier3_sections.extend(hsrp_unread.rows())
+    intent.dropped_tier3_sections.extend(_unread_tunnel_rows(unread_tunnel))
 
     intent.vlans = _parse_vlans(raw)
     # Derive VLAN records from ``interface Vlan<N>`` SVIs that had no
@@ -1402,7 +1423,11 @@ def _new_iface_scratch(name: str) -> dict:
         "description": "",
         "enabled": True,
         "type": _infer_type(name),
+        # A tunnel's mode and two ends (:func:`_read_tunnel_line`).
         "tunnel_type": "",
+        "tunnel_source_address": "",
+        "tunnel_source_interface": "",
+        "tunnel_destination": "",
         "mtu": None,
         "ipv4": [],
         "ipv6": [],
@@ -1471,7 +1496,9 @@ def _hsrp_line(line: str, current: dict) -> bool:
 
 
 def _parse_interfaces(  # noqa: C901
-    raw: str, hsrp_unread: Unread | None = None,
+    raw: str,
+    hsrp_unread: Unread | None = None,
+    unread_tunnel: dict[str, dict[str, None]] | None = None,
 ) -> list[CanonicalInterface]:
     """Extract ``interface <name>`` stanzas from NX-OS config text.
 
@@ -1488,6 +1515,12 @@ def _parse_interfaces(  # noqa: C901
         raw: The config text.
         hsrp_unread: Given what each interface's ``hsrp`` lines did
             not read, for the rows the caller makes of it.
+        unread_tunnel: Given, by statement, each interface with a
+            ``tunnel`` line that is not read, for the rows
+            (:func:`_unread_tunnel_rows`).
+
+    Returns:
+        The interfaces, in the order of their stanzas.
     """
     # What each interface states about its trunk, by the name its
     # header writes: a stanza can be met twice, and the list is the
@@ -1545,10 +1578,15 @@ def _parse_interfaces(  # noqa: C901
                 pass
             return
 
-        tmm = _TUNNEL_MODE_RE.match(line)
-        if tmm:
-            mode = tmm.group(1).lower()
-            current["tunnel_type"] = "ipip" if mode == "ipv6ip" else mode
+        words = line.split()
+        if len(words) >= 2 and words[0].lower() == "tunnel":
+            if not _read_tunnel_line(current, words[1:]) and unread_tunnel is not None:
+                statement = words[1].lower()
+                label = (
+                    f"tunnel {statement}" if statement in _TUNNEL_STATEMENTS
+                    else "a tunnel line of another kind"
+                )
+                unread_tunnel.setdefault(label, {})[current["name"]] = None
             return
 
         im = _IP_CIDR_RE.match(line)
@@ -1711,6 +1749,9 @@ def _build_canonical_interface(raw: dict) -> CanonicalInterface:
         enabled=raw.get("enabled", True),
         interface_type=raw.get("type", ""),
         tunnel_type=raw.get("tunnel_type", ""),
+        tunnel_source_address=raw.get("tunnel_source_address", ""),
+        tunnel_source_interface=raw.get("tunnel_source_interface", ""),
+        tunnel_destination=raw.get("tunnel_destination", ""),
         mtu=raw.get("mtu"),
         ipv4_addresses=[
             CanonicalIPv4Address(
@@ -1744,6 +1785,94 @@ def _build_canonical_interface(raw: dict) -> CanonicalInterface:
         lag_member_of=raw.get("lag_member_of"),
         vrrp_groups=vrrp_groups,
     )
+
+
+def _is_ipv4(word: str) -> bool:
+    """Whether *word* is an IPv4 address."""
+    try:
+        ipaddress.IPv4Address(word)
+    except ValueError:
+        return False
+    return True
+
+
+def _read_tunnel_line(current: dict, words: list[str]) -> bool:
+    """Read a ``tunnel`` line of an interface into its scratch.
+
+    The forms are the ones Cisco's Nexus 9000 NX-OS Interfaces
+    Configuration Guide gives: ``tunnel mode`` (see
+    :data:`_TUNNEL_MODES`), ``tunnel source {ip-address |
+    interface-name}`` and ``tunnel destination {ip-address |
+    host-name}``.  An interface may be written as its type and its
+    number apart (``tunnel source ethernet 1/2``, the guide's own
+    example), and is read as one name.  A source is an interface or an
+    address, so a line of one clears the other; a later line of the
+    same statement replaces an earlier one.  Any other form -- an IPv6
+    address, ``tunnel source direct``, more words -- and any other
+    statement (``tunnel use-vrf``, which names the VRF the destination
+    is reached in, and the tree has no place for) is not read, and the
+    caller says it in a row (:func:`_unread_tunnel_rows`), never leaves
+    it out in silence.  Up to 0.8.1 no source or destination was read,
+    nor said, and a tunnel came out with no ends on every target, NX-OS
+    included, in a job that said ``completed``.
+
+    Args:
+        current: The interface's scratch.
+        words: The line's words after ``tunnel``.
+
+    Returns:
+        Whether the line was read.
+    """
+    statement, rest = words[0].lower(), words[1:]
+    if statement == "mode":
+        mode = _TUNNEL_MODES.get(tuple(word.lower() for word in rest))
+        if mode is None:
+            return False
+        current["tunnel_type"] = mode
+        return True
+    if not rest:
+        return False
+    if statement == "destination":
+        if len(rest) == 1 and (_is_ipv4(rest[0]) or is_a_host_name(rest[0])):
+            current["tunnel_destination"] = rest[0]
+            return True
+        return False
+    if statement != "source":
+        return False
+    if len(rest) == 1 and _is_ipv4(rest[0]):
+        current["tunnel_source_address"] = rest[0]
+        current["tunnel_source_interface"] = ""
+        return True
+    name = spaced_port_name(rest[0], rest[1] if len(rest) > 1 else None)
+    width = 1 if name == rest[0] else 2
+    if (
+        width == len(rest)
+        and name[0].isalpha()
+        and ":" not in name
+        and name.lower() != "direct"
+    ):
+        current["tunnel_source_interface"] = name
+        current["tunnel_source_address"] = ""
+        return True
+    return False
+
+
+def _unread_tunnel_rows(unread: dict[str, dict[str, None]]) -> list[str]:
+    """One row of ``dropped_tier3_sections`` for each kind of ``tunnel``
+    line that is not read: the kind, the first few interfaces and how
+    many there are, never a value."""
+    rows = []
+    for label, names in unread.items():
+        listed = list(names)
+        shown = ", ".join(listed[:_NAMED_IN_A_TUNNEL_ROW])
+        if len(listed) > _NAMED_IN_A_TUNNEL_ROW:
+            shown += ", ..."
+        rows.append(
+            f"interface {label}: {len(listed)} interface(s) ({shown}) state "
+            "it in a form this parser does not read, so the tunnel is "
+            "translated without it"
+        )
+    return rows
 
 
 def _lag_sort_key(name: str) -> tuple[int, int, str]:

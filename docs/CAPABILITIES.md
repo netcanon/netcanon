@@ -348,11 +348,13 @@ lossy where vendors disagree on representation.
   destination {address | host name}`; EOS `tunnel source interface
   <name>` or `tunnel source <address>`, `tunnel destination
   <address>`; IOS XR `tunnel source {interface | IPv4 address}`,
-  `tunnel destination <IPv4 address>`).  Read and written by
-  `cisco_iosxe_cli`, `arista_eos` and `cisco_iosxr` (onto EOS a
-  destination that is a host name, and onto IOS XR an end that is
-  not an IPv4 address, is a `! review:` line, and the job is
-  `partial`): every other codec
+  `tunnel destination <IPv4 address>`; NX-OS `tunnel source
+  {interface | IPv4 address}`, `tunnel destination {IPv4 address |
+  host name}`).  Read and written by `cisco_iosxe_cli`,
+  `arista_eos`, `cisco_iosxr` and `cisco_nxos` (onto EOS a
+  destination that is a host name, onto IOS XR an end that is not an
+  IPv4 address, and onto NX-OS an end that is an IPv6 address, is a
+  `! review:` line, and the job is `partial`): every other codec
   declares the three paths
   `unsupported`, so a job onto it that holds one is `partial` and
   lists them, where it does not drop the tunnel itself.  `tunnel
@@ -975,6 +977,7 @@ text").  The lossy / unsupported exceptions:
 | `/routing-protocols/eigrp` | Unsupported | Tier-3. |
 | `/routing-protocols/isis` | Unsupported | Tier-3. |
 | `/interfaces/interface/dot1q-native` | Unsupported | The sub-interface that takes the untagged frames of its port (IOS-XE `encapsulation dot1Q N native`, Junos `native-vlan-id N`): the codec writes no form for it, so the sub-interface is written for its tag alone and the job is `partial`.  ⚠️ Up to 0.7.7 it was left out with nothing said. |
+| `/interfaces/interface/{tunnel-source-address,tunnel-source-interface,tunnel-destination}` | Supported | `tunnel source <interface \| IPv4 address>` (an interface written as its type and number together or apart) and `tunnel destination <IPv4 address \| host name>`, the forms of Cisco's Nexus 9000 NX-OS Interfaces Configuration Guide.  An end that is an IPv6 address is a `! review:` line in the stanza, and the job is `partial`; any other `tunnel` line of an interface (`tunnel use-vrf`, another form) is a row that names the statement, no value.  Up to 0.8.1 neither end was read or written. |
 | `/interfaces/interface/dot1q-inner-vlan` | Unsupported | The sub-interface statement this codec writes, `encapsulation dot1q <id>`, is one tag: a Q-in-Q sub-interface (IOS-XE `second-dot1q`, EOS `inner`, Junos `vlan-tags`) is left out under a `! interface <name> (inner tag <n>) -- review:` line, which holds the job `partial`.  Up to 0.8.1 it was written with its outer tag alone. |
 | `/access-list/{extended,standard,ipv6}` | Unsupported | ACLs are Tier-3 — auto-translating ACL semantics across vendors risks subtly-permissive rules.  Operator authors firewall policy manually (mirrors cisco_iosxe_cli). |
 | `/firewall` | Unsupported | NX-OS hosts no stateful firewall; declared unsupported for cross-vendor surface consistency. |
