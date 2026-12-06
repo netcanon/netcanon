@@ -527,9 +527,11 @@ _IPV6_ADDR_RE = re.compile(
 _IFACE_NAME_RE = re.compile(r"^name\s+(\S.*)", re.IGNORECASE)
 
 # VRRP grammar — nested inside ``vlan N`` stanzas, with a global
-# ``router vrrp`` enable.
+# ``router vrrp`` context that enables it (:class:`_RouterVrrp`).
 #
 #   router vrrp
+#      ipv4 enable
+#      exit
 #   vlan 100
 #      ip address 10.0.100.1 255.255.255.0
 #      vrrp vrid 10
@@ -578,6 +580,15 @@ _VRRP_AUTH_PLAINTEXT_RE = re.compile(
     r'^authentication\s+mode\s+plaintext-password\s+(\S.*)$',
     re.IGNORECASE,
 )
+
+#: The switch's VRRP context, ``router vrrp``, or one of its statements
+#: given from the top on one line (``router vrrp ipv4 enable``, the form
+#: HPE's AOS-S 16.08 Multicast and Routing Guide types it in).
+_ROUTER_VRRP_RE = re.compile(
+    r"^router[ \t]+vrrp(?:[ \t]+(\S(?:.*\S)?))?$", re.IGNORECASE,
+)
+#: ``ipv4 enable`` in that context: the switch runs VRRP for IPv4.
+_VRRP_IPV4_ENABLE_RE = re.compile(r"^(no[ \t]+)?ipv4[ \t]+enable$", re.IGNORECASE)
 
 # A port's VLANs, stated from the port's side.  In an ``interface``
 # stanza (HPE's examples print it in ``show running-config interface
@@ -749,6 +760,7 @@ _TOP_LEVEL_LINES: tuple[re.Pattern[str], ...] = (
     _TRUNK_LINE_RE,
     _GLOBAL_PORT_VLAN_RE,
     _OOBM_HEADER_RE,
+    _ROUTER_VRRP_RE,
     _DHCP_POOL_HEADER_RE,
     _DHCP_SERVER_LINE_RE,
     _VLAN_HEADER_RE,
@@ -1188,13 +1200,20 @@ class _VrrpBody:
 
     Each group is named ``vlan <id> vrrp vrid <n>``; a row names a few
     and counts the rest, and shows no value.
+
+    Args:
+        on: Whether the switch runs VRRP for IPv4 (:class:`_RouterVrrp`).
+            Where it does not, every group is left out.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, on: bool = True) -> None:
+        self._on = on
         # Each kind of line not read, with the groups that state it.
         self._unread: dict[str, dict[str, None]] = {}
         # The groups whose last ``enable`` / ``disable`` is ``disable``.
         self._disabled: dict[str, None] = {}
+        # The other groups of a switch that does not run VRRP.
+        self._off: dict[str, None] = {}
         # The groups that state neither.
         self._no_word: dict[str, None] = {}
 
@@ -1213,17 +1232,22 @@ class _VrrpBody:
         ``disable``, or empty."""
         if state == "disable":
             self._disabled[where] = None
+        elif not self._on:
+            self._off[where] = None
         elif not state:
             self._no_word[where] = None
 
     def left_out_here(self, where: str) -> bool:
         """Whether the group *where* is left out: the source holds it
-        disabled."""
-        return where in self._disabled
+        disabled, or does not run VRRP."""
+        return where in self._disabled or where in self._off
 
     def left_out(self) -> list[tuple[str, tuple[str, ...]]]:
         """The groups left out, as :func:`left_out_rows` takes them."""
-        return [("disabled-vrrp", tuple(where.split())) for where in self._disabled]
+        return [
+            *(("disabled-vrrp", tuple(where.split())) for where in self._disabled),
+            *(("vrrp-ipv4-off", tuple(where.split())) for where in self._off),
+        ]
 
     def rows(self) -> list[str]:
         """A row for each kind of line not read, and one for the groups
@@ -1243,6 +1267,94 @@ class _VrrpBody:
                 "and each is translated as running"
             )
         return rows
+
+
+class _RouterVrrp:
+    """The switch's VRRP context: whether the switch runs VRRP for IPv4
+    (:attr:`on`), where each ``router vrrp`` line's context ends
+    (:attr:`ends`), and what else it states (:meth:`rows`).
+
+    HPE's AOS-S 16.08 Multicast and Routing Guide enables VRRP on each
+    router with ``router vrrp ipv4 enable`` before a VLAN's ``vrrp
+    vrid`` is configured, a 16.11 printout holds it as the context
+    ``router vrrp`` / ``ipv4 enable`` / ``exit``, and ``router vrrp``
+    alone does not run VRRP (a report from a 15.17 switch on HPE's
+    community).  A group of a switch that does not state it backs up
+    nothing, and is left out (:class:`_VrrpBody`).  The last of ``ipv4
+    enable`` and ``no ipv4 enable`` decides.
+
+    Read before the walk of :func:`parse_intent`, which decides each
+    group as its VLAN's stanza ends: every ``router vrrp`` line in column
+    0, whose context ends where a ``vlan`` stanza's does
+    (:func:`_ends_the_stanza`), so the walk meets the line at the top
+    and goes on from where its context ended.
+
+    Args:
+        lines: The lines the walk is given.
+    """
+
+    def __init__(self, lines: list[str]) -> None:
+        self.on = False
+        #: The index of the line after each ``router vrrp`` line's
+        #: context, by the index of the line.
+        self.ends: dict[int, int] = {}
+        # Each kind of statement of the context that is not read.
+        self._unread: dict[str, None] = {}
+        i = 0
+        while i < len(lines):
+            tick()
+            line = lines[i]
+            header = None if not line or line[0].isspace() else _ROUTER_VRRP_RE.match(line.strip())
+            if header is None:
+                i += 1
+                continue
+            start = i
+            if header.group(1):
+                self._state(header.group(1))
+                i += 1
+            else:
+                i = self._context(lines, i + 1)
+            self.ends[start] = i
+
+    def _context(self, lines: list[str], start: int) -> int:
+        """Read the context whose body starts at *start*; the index of
+        the line after it."""
+        i = start
+        while i < len(lines):
+            tick()
+            line = lines[i]
+            stripped = line.strip()
+            if not stripped or stripped.startswith(";"):
+                i += 1
+                continue
+            if _leaves(stripped):
+                return i + 1
+            if _ends_the_stanza(line, stripped):
+                return i
+            self._state(stripped)
+            i += 1
+        return i
+
+    def _state(self, stripped: str) -> None:
+        enable = _VRRP_IPV4_ENABLE_RE.match(stripped)
+        if enable:
+            self.on = not enable.group(1)
+            return
+        words = stripped.lower().split()
+        kind = words[0] if _VRRP_BODY_WORD_RE.fullmatch(words[0]) else ""
+        if kind == "no" and len(words) > 1 and _VRRP_BODY_WORD_RE.fullmatch(words[1]):
+            kind = f"no {words[1]}"
+        self._unread[kind or "a line"] = None
+
+    def rows(self) -> list[str]:
+        """A row for each kind of statement of the context not read:
+        ``nonstop``, ``ipv6`` (the switch runs VRRP for IPv6, whose
+        groups this parser does not read), and the like."""
+        return [
+            f"router vrrp ... {kind}: a setting of the switch's VRRP that "
+            "the tree does not hold; not translated"
+            for kind in self._unread
+        ]
 
 
 def _parse_vlan_stanza(
@@ -2780,8 +2892,11 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # The VLANs whose interface is a DHCP client (``ip address
     # dhcp-bootp``).
     dhcp_clients: set[int] = set()
-    # What the VRRP groups' bodies state that the tree does not hold.
-    vrrp_body = _VrrpBody()
+    # Whether the switch runs VRRP, read before the VLANs' groups are
+    # decided, and what the VRRP groups' bodies state that the tree does
+    # not hold.
+    router_vrrp = _RouterVrrp(lines)
+    vrrp_body = _VrrpBody(router_vrrp.on)
     # The resolvers, the time client and syslog: which time servers
     # the switch polls is known after the last line.
     plane = ManagementPlane(memberships.say)
@@ -3237,6 +3352,12 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             i = _past_the_oobm_stanza(lines, i + 1)
             continue
 
+        # The switch's VRRP context, read before the walk
+        # (:class:`_RouterVrrp`).
+        if _ROUTER_VRRP_RE.match(stripped_line):
+            i = router_vrrp.ends.get(i, i + 1)
+            continue
+
         # The switch's own DHCP server (:class:`_DhcpServer`): a pool's
         # stanza, a pool's statement given from the top, and the lines
         # that enable the server or set something of it.
@@ -3386,6 +3507,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             rest="disabled",
         ),
         *vrrp_body.rows(),
+        *router_vrrp.rows(),
         *communities.rows("snmp-server community"),
         *v3_host_rows,
         *_rows_for_what_no_reader_takes(lines, unread),

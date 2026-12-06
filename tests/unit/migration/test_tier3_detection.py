@@ -1112,13 +1112,14 @@ class TestRowsForStatementsLeftOut:
     #: run SNMPv3 is answered as by no one, an OPNsense account or
     #: gateway held disabled is used by nothing, a RouterOS address
     #: or VRRP instance held disabled answers on nothing, and so does
-    #: an AOS-CX VRRP group of a switch that does not run VRRP; each
-    #: is said with the same word and a reason of its own.
+    #: an AOS-CX VRRP group of a switch that does not run VRRP, and an
+    #: AOS-S group of a switch that does not run it for IPv4; each is
+    #: said with the same word and a reason of its own.
     _WORD = {
         "disabled-subnet": "disabled", "disabled-route": "disabled", "distance-255": "disabled",
         "unpolled": "disabled", "disabled-user": "disabled", "disabled-gateway": "disabled",
         "snmpv3-off": "disabled", "disabled-address": "disabled", "disabled-vrrp": "disabled",
-        "vrrp-off": "disabled",
+        "vrrp-off": "disabled", "vrrp-ipv4-off": "disabled",
     }
 
     def test_the_kinds(self) -> None:
@@ -1126,7 +1127,7 @@ class TestRowsForStatementsLeftOut:
             "delete", "disabled", "disabled-address", "disabled-gateway", "disabled-route",
             "disabled-subnet", "disabled-user", "disabled-vrrp", "distance-255", "inactive",
             "incomplete", "preconfigure", "shutdown", "snmpv3-off", "unapplied", "unpolled",
-            "untagged", "vrrp-off",
+            "untagged", "vrrp-ipv4-off", "vrrp-off",
         ]
 
     def test_each_kind_gives_its_own_reason(self) -> None:

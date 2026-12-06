@@ -172,6 +172,20 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An AOS-S VRRP group runs only where the switch enables VRRP,
+  and an AOS-S output enables it.**  HPE's AOS-S 16.08 Multicast and
+  Routing Guide enables VRRP on each router with `router vrrp ipv4
+  enable`, a 16.11 printout holds it as the context `router vrrp` /
+  `ipv4 enable` / `exit`, and `router vrrp` alone does not run VRRP.
+  The parser read none of the context, so a group of a switch that
+  runs no VRRP was translated as running onto every target; and the
+  renderer wrote `router vrrp` alone, so no group of an AOS-S output
+  ran.  Both in jobs that said `completed`.  The context is read now
+  (and the one-line form): a group of a switch that does not enable
+  VRRP for IPv4 is left out, and a left-out row names it; another
+  line of the context is a row by its words.  The renderer writes
+  the context with `ipv4 enable`.  No committed input has an AOS-S
+  VRRP group, and the cross-mesh results do not move.
 - **A DHCP client is read on AOS-S, NX-OS and OS10.**  An interface
   that takes its IPv4 address from a DHCP server is `ip address dhcp`
   on NX-OS and OS10, and `ip address dhcp-bootp` in a `vlan` stanza

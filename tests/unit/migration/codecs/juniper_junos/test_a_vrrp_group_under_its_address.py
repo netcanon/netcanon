@@ -135,7 +135,8 @@ SOURCES: dict[str, str] = {
         "   vrrp 2 ipv4 10.2.0.1", "   vrrp 2 priority-level 150", "!", "end", "",
     ]),
     "aruba_aoss": "\n".join([
-        'hostname "r1"', "vlan 10", '   name "v10"',
+        'hostname "r1"', "router vrrp", "   ipv4 enable", "   exit",
+        "vlan 10", '   name "v10"',
         "   ip address 10.1.0.2 255.255.255.0", "   ip address 10.2.0.2 255.255.255.0",
         "   vrrp vrid 1", "      virtual-ip-address 10.1.0.1", "      priority 200",
         "      enable", "      exit",

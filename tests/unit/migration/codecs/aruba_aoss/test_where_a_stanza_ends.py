@@ -218,6 +218,7 @@ SHAPES: dict[str, tuple[str, tuple]] = {
          [("2", False, 0), ("1", True, 0), ("3", True, 0)], [], [], "x"),
     ),
     "a vrrp vrid with no exit takes the VLAN's": (
+        "router vrrp\n   ipv4 enable\n   exit\n"
         "vlan 10\n   ip address 10.0.10.1 255.255.255.0\n   vrrp vrid 1\n"
         "      virtual-ip-address 10.0.10.254\n      enable\n   exit\n"
         "vlan 20\n   untagged 5\n   exit\ninterface 6\n   disable\n   exit\n",
@@ -225,6 +226,7 @@ SHAPES: dict[str, tuple[str, tuple]] = {
          [("Vlan10", True, 1), ("6", False, 0), ("5", True, 0)], [], [], ""),
     ),
     "a vrrp vrid and its VLAN, both closed": (
+        "router vrrp\n   ipv4 enable\n   exit\n"
         "vlan 10\n   ip address 10.0.10.1 255.255.255.0\n   vrrp vrid 1\n"
         "      virtual-ip-address 10.0.10.254\n      exit\n   exit\n"
         "vlan 20\n   untagged 5\n   exit\n",
@@ -282,6 +284,7 @@ SHAPES: dict[str, tuple[str, tuple]] = {
         ([(10, "TEN", ["1"], [], 0)], [("1", True, 0)], ["10.9.0.0/16"], [], ""),
     ),
     "a flat vrrp vrid inside a flat VLAN": (
+        "router vrrp\nipv4 enable\nexit\n"
         "vlan 10\nip address 10.0.10.1 255.255.255.0\nvrrp vrid 1\nvirtual-ip-address 10.0.10.254\n"
         "priority 200\nenable\nexit\nuntagged 3\nexit\nvlan 20\nuntagged 4\nexit\n",
         ([(10, "", ["3"], [], 1), (20, "", ["4"], [], 0)],
@@ -295,6 +298,7 @@ SHAPES: dict[str, tuple[str, tuple]] = {
     # A vrrp vrid with no ``exit`` ends at the next VLAN's header, and so
     # does the VLAN it is in: the next VLAN is read.
     "a vrrp vrid with no exit, then the next VLAN": (
+        "router vrrp\n   ipv4 enable\n   exit\n"
         "vlan 10\n   ip address 10.0.10.1 255.255.255.0\n   vrrp vrid 1\n"
         "      virtual-ip-address 10.0.10.254\nvlan 20\n   untagged 4\n   exit\n",
         ([(10, "", [], [], 1), (20, "", ["4"], [], 0)], [("Vlan10", True, 1), ("4", True, 0)], [], [], ""),
@@ -310,6 +314,7 @@ SHAPES: dict[str, tuple[str, tuple]] = {
         ([(10, "TEN", ["1"], [], 0)], [("1", True, 0)], [], [], ""),
     ),
     "an end in a flat vrrp vrid closes its VLAN too": (
+        "router vrrp\nipv4 enable\nexit\n"
         "vlan 10\nip address 10.0.10.1 255.255.255.0\nvrrp vrid 1\nvirtual-ip-address 10.0.10.254\n"
         "end\nexit\nuntagged 3\nexit\n",
         ([(10, "", [], [], 1)], [("Vlan10", True, 1)], [], [], ""),

@@ -212,11 +212,12 @@ codec's `_svi_absorption.py` pattern).
 
 ```text
 router vrrp
-;
+   ipv4 enable
+   exit
 vlan 100
    name "Mgmt"
    ip address 10.0.100.1/24
-   ip vrrp vrid 10
+   vrrp vrid 10
       virtual-ip-address 10.0.100.254
       priority 110
       preempt
@@ -238,9 +239,24 @@ group with no `enable` does; the renderer writes `enable` for every
 group).  Every other line of a group's body is named in a row of the
 job by its command word, with no value, and is not translated.  ⚠️ Up
 to 0.8.1 those lines were skipped with nothing said, and a `disable`d
-group was translated as running.  The top-level `router vrrp` enabler
-line is mandatory and gets re-emitted any time there are groups in the
-canonical tree.
+group was translated as running.
+
+The switch runs a group only where it enables VRRP for IPv4: HPE's
+AOS-S 16.08 Multicast and Routing Guide does it with `router vrrp
+ipv4 enable` before a VLAN's `vrrp vrid`, a 16.11 printout holds it as
+the context `router vrrp` / `ipv4 enable` / `exit`, and `router vrrp`
+alone does not run VRRP (a report from a 15.17 switch on HPE's
+community).  Both forms are read; the last of `ipv4 enable` and `no
+ipv4 enable` decides.  A group of a switch that does not enable it
+backs up nothing, so it is left out, and a left-out row of the job
+names it (`disabled: vlan <id> vrrp vrid <n>`).  Every other line of
+the context (`nonstop`, `ipv6 enable`, `virtual-ip-ping`) is named in
+a row by its words, and is not translated.  The renderer writes the
+context, with `ipv4 enable`, ahead of the VLANs whenever it writes a
+group.  ⚠️ Up to 0.8.1 the parser read none of the context, so a
+group of a switch that runs no VRRP was translated as running onto
+every target; and the renderer wrote `router vrrp` alone, so no
+group of an AOS-S output ran.  Both in jobs that said `completed`.
 
 Multiple `ip vrrp vrid` blocks in the same `vlan N` stanza produce
 multiple `CanonicalVRRPGroup` records on the SVI.

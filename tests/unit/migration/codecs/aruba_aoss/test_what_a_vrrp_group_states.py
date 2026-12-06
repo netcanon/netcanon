@@ -145,6 +145,9 @@ class TestTheParser:
 
     def test_a_group_of_enable_and_lines_read_says_nothing(self) -> None:
         text = (
+            "router vrrp\n"
+            "   ipv4 enable\n"
+            "   exit\n"
             "vlan 10\n"
             "   ip address 192.0.2.2 255.255.255.0\n"
             "   vrrp vrid 1\n"

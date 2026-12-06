@@ -1190,6 +1190,12 @@ _LEFT_OUT: dict[str, tuple[str, str]] = {
         "a VRRP group of a source that does not run VRRP (no `router "
         "vrrp enable`), so it backs up no address; not translated",
     ),
+    "vrrp-ipv4-off": (
+        "disabled: ",
+        "a VRRP group of a source that does not run VRRP for IPv4 (no "
+        "`ipv4 enable` under `router vrrp`), so it backs up no address; "
+        "not translated",
+    ),
 }
 
 #: A word of a path that names a secret.  What follows it is the
@@ -1266,7 +1272,9 @@ def left_out_row(kind: str, path: Sequence[str]) -> str:
             not run) or ``"snmpv3-off"`` (an AOS-S SNMPv3 user of a
             switch with no ``snmpv3 enable``; the path names no
             user) or ``"vrrp-off"`` (an AOS-CX VRRP family of a
-            switch with no ``router vrrp enable``).
+            switch with no ``router vrrp enable``) or
+            ``"vrrp-ipv4-off"`` (an AOS-S VRRP group of a switch with
+            no ``ipv4 enable`` under ``router vrrp``).
         path: The words of the statement's path, outermost first.
 
     Returns:

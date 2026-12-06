@@ -13,7 +13,7 @@ on the wire so device round-trips diff cleanly: hostname, DNS, SNTP,
 SNMP, RADIUS, local users, LAG trunks,
 VLAN stanzas (with absorbed SVI L3, a ``dhcp-server`` line in a VLAN
 that serves a pool, + nested **VRRP groups** — a
-global ``router vrrp`` enable then ``vrrp vrid N / virtual-ip-address
+global ``router vrrp / ipv4 enable / exit`` then ``vrrp vrid N / virtual-ip-address
 X / owner|priority / preempt / enable / exit`` inside the VLAN stanza),
 physical interface stanzas (none for a port that would say ``enable``
 alone and that a VLAN's list or a ``trunk`` line of the output gives
@@ -1078,16 +1078,20 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     # them: a name that begins ``vlan`` and is none of these is written
     # as any other name of no AOS-S form is, with what it holds.
     stood_for: set[str] = set()
-    # AOS-S requires the global ``router vrrp`` enable BEFORE any VLAN
-    # mounts a ``vrrp vrid`` instance (AOS-S 16.10 "Basic configuration
-    # process": ``router vrrp`` then ``vlan N / vrrp vrid``).  Emit it
-    # once when any interface carries a classic-VRRP group.
+    # AOS-S runs a ``vrrp vrid`` instance only on a switch that enables
+    # VRRP for IPv4 (``router vrrp ipv4 enable`` in HPE's AOS-S 16.08
+    # Multicast and Routing Guide, before any VLAN's ``vrrp vrid``);
+    # a 16.11 printout holds it as the context written here, and
+    # ``router vrrp`` alone does not run VRRP, which the parser reads
+    # (``parse._RouterVrrp``).  Emit it once when any interface
+    # carries a classic-VRRP group.  Up to 0.8.1 the line was
+    # ``router vrrp`` alone, and no group written here ran.
     if any(
         g.mode == "vrrp"
         for iface in tree.interfaces
         for g in iface.vrrp_groups
     ):
-        lines.append("router vrrp")
+        lines.extend(("router vrrp", "   ipv4 enable", "   exit"))
     # The trunks whose native VLAN their list leaves out, by VLAN.
     # Each is taken from here by the first stanza of its VLAN; what is
     # left when the stanzas are written has no stanza to stand in.
@@ -1201,7 +1205,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # addresses, as the switch prints it (:mod:`.dhcp_pools`).
         if index in dhcp.serving:
             lines.append("   dhcp-server")
-        # VRRP groups — emit nested ``ip vrrp vrid N`` sub-blocks
+        # VRRP groups — emit nested ``vrrp vrid N`` sub-blocks
         # (Wave B v0.2.0).  AOS-S only mounts VRRP inside ``vlan N``
         # blocks; the canonical model attaches groups to a sibling
         # ``Vlan<N>`` :class:`CanonicalInterface`.  Source the

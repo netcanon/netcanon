@@ -797,6 +797,8 @@ class TestRegistry:
 _VRRP_BASIC = """\
 hostname "vrrp-test"
 router vrrp
+   ipv4 enable
+   exit
 vlan 100
    name "MGMT"
    ip address 10.0.100.1 255.255.255.0
@@ -816,6 +818,8 @@ vlan 100
 _VRRP_MULTI = """\
 hostname "vrrp-multi"
 router vrrp
+   ipv4 enable
+   exit
 vlan 200
    name "USERS"
    ip address 10.0.200.1/24
@@ -858,6 +862,9 @@ class TestVRRPGroups:
         ``preempt`` token to opt in).  Differs from the canonical
         default which is True — parse must override."""
         raw = (
+            'router vrrp\n'
+            '   ipv4 enable\n'
+            '   exit\n'
             'vlan 50\n'
             '   ip address 10.0.50.1/24\n'
             '   vrrp vrid 5\n'
@@ -888,6 +895,9 @@ class TestVRRPGroups:
         """``authentication mode plaintext-password "X"`` lands as
         ``"plain:X"`` on the canonical authentication field."""
         raw = (
+            'router vrrp\n'
+            '   ipv4 enable\n'
+            '   exit\n'
             'vlan 30\n'
             '   ip address 10.0.30.1/24\n'
             '   vrrp vrid 3\n'
@@ -904,6 +914,9 @@ class TestVRRPGroups:
     def test_parse_default_priority_when_omitted(self):
         """Omitting ``priority`` keeps the canonical default of 100."""
         raw = (
+            'router vrrp\n'
+            '   ipv4 enable\n'
+            '   exit\n'
             'vlan 70\n'
             '   ip address 10.0.70.1/24\n'
             '   vrrp vrid 7\n'
@@ -953,8 +966,10 @@ class TestVRRPGroups:
             )],
         )
         out = ArubaAOSSCodec().render(tree)
-        # The global enable must precede the VLAN-mounted instance.
-        assert "router vrrp" in out
+        # The global enable must precede the VLAN-mounted instance:
+        # the context with ``ipv4 enable``, without which the switch
+        # runs no group.
+        assert "router vrrp\n   ipv4 enable\n   exit\n" in out
         assert out.index("router vrrp") < out.index("vlan 100")
         # The block must sit INSIDE the vlan stanza.
         assert "vlan 100" in out
@@ -1116,6 +1131,9 @@ class TestVRRPGroups:
         ``plain:`` opaque-token convention."""
         codec = ArubaAOSSCodec()
         raw = (
+            'router vrrp\n'
+            '   ipv4 enable\n'
+            '   exit\n'
             'vlan 30\n'
             '   ip address 10.0.30.1/24\n'
             '   vrrp vrid 3\n'
@@ -1133,12 +1151,14 @@ class TestVRRPGroups:
     # ------------------- Real-grammar regressions (gap-hunt) -------------------
 
     def test_parse_real_grammar_vrrp_vrid_no_ip_prefix(self):
-        """Real AOS-S running-config emits ``router vrrp`` + ``vrrp vrid
-        N`` (NO ``ip`` prefix) — verified against the AOS-S 16.10 CLI
+        """Real AOS-S running-config emits ``router vrrp`` / ``ipv4
+        enable`` + ``vrrp vrid N`` (NO ``ip`` prefix) — verified against the AOS-S 16.10 CLI
         reference + four operator captures.  The pre-gap-hunt parser
         required ``ip vrrp vrid`` and dropped every real VRRP block."""
         raw = (
             "router vrrp\n"
+            "   ipv4 enable\n"
+            "   exit\n"
             "vlan 1\n"
             "   ip address 10.40.0.2 255.255.255.0\n"
             "   vrrp vrid 1\n"
@@ -1164,6 +1184,9 @@ class TestVRRPGroups:
         form (what the codec itself emitted through v0.1.8) still
         parses, so existing stored configs don't regress."""
         raw = (
+            "router vrrp\n"
+            "   ipv4 enable\n"
+            "   exit\n"
             "vlan 9\n"
             "   ip address 10.0.9.1/24\n"
             "   ip vrrp vrid 9\n"
@@ -1184,6 +1207,8 @@ class TestVRRPGroups:
         unrepresentable."""
         raw = (
             "router vrrp\n"
+            "   ipv4 enable\n"
+            "   exit\n"
             "vlan 7\n"
             "   ip address 10.0.7.1/24\n"
             "   vrrp vrid 7\n"
