@@ -85,8 +85,9 @@ FGT = (
 
 #: The targets whose output, read back with their own parser, tracks an
 #: interface.  Typed by hand: the rest write no tracking (and declare
-#: it), or write no VRRP group at all.
-TRACKS_BACK = frozenset({"arista_eos", "cisco_iosxe_cli", "juniper_junos"})
+#: it), or write no VRRP group at all.  The IOS-XE NETCONF codec writes
+#: OpenConfig's ``interface-tracking`` with no decrement (``lossy``).
+TRACKS_BACK = frozenset({"arista_eos", "cisco_iosxe", "cisco_iosxe_cli", "juniper_junos"})
 
 
 @functools.cache
