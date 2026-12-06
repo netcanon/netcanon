@@ -365,19 +365,36 @@ Canonical mapping:
   decrement / Arista decrement — only the interface name survives).
 - **Sub-second `fast-interval`** drops to canonical
   `advertisement_interval=1` (lossy).
-- **Only IETF VRRP is written, and only under an IPv4 address.**  A
-  group of another protocol (HSRP from IOS-XE or NX-OS, CARP from
-  OPNsense) is not written as Junos, and no line of the output stands
-  in its place: the redundancy has to be made again on the target.
-  A group with no IPv4 virtual IP is not written either.  The
-  capability matrix declares the group `lossy` (severity `warn`), so
-  the job says so.
-- **An IPv6 virtual IP is not written where Junos takes one.**  The
-  renderer puts it in the group under the IPv4 address, as
-  `virtual-inet6-address`.  Juniper documents IPv6 VRRP as a
-  `vrrp-inet6-group` under a `family inet6 address`, with a
-  `virtual-link-local-address` it requires, so that line is not one
-  the device takes.  Declared `lossy` (`virtual-ipv6s`).
+- **Only IETF VRRP is written.**  A group of another protocol (HSRP
+  from IOS-XE or NX-OS, CARP from OPNsense) is not written as Junos,
+  and no line of the output stands in its place: the redundancy has
+  to be made again on the target.  The capability matrix declares the
+  group `lossy` (severity `warn`), so the job says so.
+- **An IPv6 VRRP group is a `vrrp-inet6-group`.**  Juniper documents
+  IPv6 VRRP as a `vrrp-inet6-group` under a `family inet6 address`
+  ([Configuring VRRP](https://www.juniper.net/documentation/us/en/software/junos/high-availability/topics/topic-map/vrrp-configuring.html)).
+  The parser reads one: its `virtual-inet6-address` and
+  `virtual-link-local-address` as the group's IPv6 virtual IPs, its
+  `priority`, `preempt` / `no-preempt`, `track interface` (without the
+  `priority-cost`, as for IPv4) and `inet6-advertise-interval` in whole
+  seconds.  A group of one id under both families is one group of the
+  tree; where the IPv6 group states another priority, preemption,
+  interval or tracking, a row of the job says so and the IPv4 group's
+  is kept.  Any other statement of the group, an interval that is not
+  whole seconds and an id outside 0 to 255 are rows as well.  The
+  renderer writes a group's IPv6 virtual IPs that way, under the first
+  IPv6 address of the interface whose subnet holds one, a link-local
+  one as the `virtual-link-local-address`.  Juniper's pages disagree on
+  whether that address is required (the statement's page says current
+  releases make one; the configuring guide says a commit fails
+  without it), so one is written only where the source states one.  A
+  review line holds the job where the interface has no IPv6 address,
+  for a second link-local virtual IP, for an interval past the 40
+  seconds Junos takes, and for an authentication, which Juniper
+  documents for IPv4 groups only.  ⚠️ Up to 0.8.1 the parser read no
+  `vrrp-inet6-group` and nothing said so, and the renderer wrote an
+  IPv6 virtual IP as `virtual-inet6-address` in the IPv4 group, a line
+  Juniper documents nowhere.
 - **No virtual MAC is written** for a VRRP group: a MAC the source
   set is dropped, and the group uses Junos's own (`lossy`).
 

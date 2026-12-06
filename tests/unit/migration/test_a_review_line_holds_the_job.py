@@ -58,6 +58,7 @@ from netcanon.migration.canonical.intent import (
     CanonicalIntent,
     CanonicalInterface,
     CanonicalIPv4Address,
+    CanonicalIPv6Address,
     CanonicalSNMP,
     CanonicalSNMPCommunity,
     CanonicalSNMPTrapHost,
@@ -750,6 +751,34 @@ def _a_junos_tunnel_from_an_interface_to_a_host_name() -> CanonicalIntent:
     )
 
 
+def _ipv6_vrrp_groups_junos_cannot_write_whole() -> CanonicalIntent:
+    """IPv6 VRRP groups, which Junos writes as a ``vrrp-inet6-group``
+    less what such a group does not hold (a second link-local virtual
+    address, an interval past 40 seconds, an authentication), and a
+    group on an interface with no IPv6 address; no committed input
+    holds one."""
+    return CanonicalIntent(
+        hostname="s18",
+        interfaces=[
+            CanonicalInterface(
+                name="GigabitEthernet3",
+                ipv6_addresses=[CanonicalIPv6Address(ip="2001:db8:3::2", prefix_length=64)],
+                vrrp_groups=[CanonicalVRRPGroup(
+                    group_id=3, virtual_ipv6s=["2001:db8:3::1", "fe80::3", "fe80::4"],
+                    advertisement_interval=60, authentication="md5:fakeKey",
+                )],
+            ),
+            CanonicalInterface(
+                name="GigabitEthernet4",
+                ipv4_addresses=[_address("192.0.2.4", 24)],
+                vrrp_groups=[CanonicalVRRPGroup(
+                    group_id=4, virtual_ips=["192.0.2.1"], virtual_ipv6s=["2001:db8:4::1"],
+                )],
+            ),
+        ],
+    )
+
+
 _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "each kind": _each_kind,
     "a VLAN alone": _a_vlan_alone,
@@ -774,6 +803,9 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "a tunnel to an IPv6 address": _a_tunnel_to_an_ipv6_address,
     "a Junos tunnel from an interface to a host name": (
         _a_junos_tunnel_from_an_interface_to_a_host_name
+    ),
+    "IPv6 VRRP groups Junos cannot write whole": (
+        _ipv6_vrrp_groups_junos_cannot_write_whole
     ),
 }
 

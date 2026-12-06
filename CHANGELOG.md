@@ -159,6 +159,19 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A Junos IPv6 VRRP group is read, and written where Junos takes
+  one.**  Juniper documents IPv6 VRRP as a `vrrp-inet6-group` under a
+  `family inet6 address`.  The parser read none of it: the group was in
+  no tree, no row named it, and every job said `completed`, Junos to
+  Junos included.  The renderer wrote an IPv6 virtual IP as
+  `virtual-inet6-address` in the group under the IPv4 address, a line
+  Juniper documents nowhere, and a group with no IPv4 virtual IP not at
+  all.  Now the group is read into the group of its id, with its
+  virtual IPs (the link-local one included), priority, preemption,
+  tracking and whole-second interval, and what is not read is named in
+  a row.  The renderer writes it as a `vrrp-inet6-group` under an IPv6
+  address of the interface, and a review line holds the job for what
+  such a group cannot carry or where the interface has no IPv6 address.
 - **What an EOS VRRP group tracks is read, and what is not is said.**
   The EOS parser read `vrrp <id> track <interface>` only.  The
   decrement was dropped, a `vrrp <id> tracked-object <object>` line --

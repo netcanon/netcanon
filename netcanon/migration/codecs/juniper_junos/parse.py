@@ -92,7 +92,9 @@ emits these lines in arbitrary order relative to the per-VLAN
 Wave B + C: also handles **VRRP groups** nested under
 ``family inet address X vrrp-group N <sub>`` (priority / preempt /
 no-preempt / advertise-interval / track interface /
-authentication-type+key / description / accept-data) and
+authentication-type+key / description / accept-data), and IPv6
+VRRP groups under ``family inet6 address X vrrp-inet6-group N <sub>``
+(:func:`_apply_vrrp6_group_sub`; what it does not read is a row), and
 **anycast-gateway** (``family inet address X/M virtual-gateway-
 address Y``, ``family inet6 address X/M virtual-gateway-address Y``,
 per-unit ``virtual-gateway-v4-mac`` / ``virtual-gateway-v6-mac``).
@@ -1142,9 +1144,11 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         # in ``state["vrrp_groups"]`` (keyed by gid) during dispatch
         # and materialise here in deterministic group-id order.
         vrrp_scratch = state.get("vrrp_groups", {})
-        for gid in sorted(vrrp_scratch.keys()):
-            g = vrrp_scratch[gid]
-            iface.vrrp_groups.append(_materialise_vrrp_group(gid, g))
+        six_scratch = state.get(_VRRP6, {}).get("vrrp_groups", {})
+        for gid in sorted(vrrp_scratch.keys() | six_scratch.keys()):
+            iface.vrrp_groups.append(_vrrp_group_of_both(
+                name, gid, vrrp_scratch.get(gid), six_scratch.get(gid), found,
+            ))
         intent.interfaces.append(iface)
 
     # GAP 6: resolve pending ``routing-instances <name> interface
@@ -1687,6 +1691,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         *_encapsulation_row(encapsulated),
         *_bundle_rows(found),
         *_tunnel_rows(found),
+        *_vrrp6_rows(found),
         *_in_several_vlans_row(in_several),
         *_no_native_unit_row(no_native_unit),
         *_older_native_rows(older_native),
@@ -2727,6 +2732,10 @@ class _Found:
         # by what it is, with the interfaces that state it, in the
         # order read (:func:`_tunnel_rows`).
         self.tunnel_unread: dict[str, dict[str, None]] = {}
+        # Each kind of ``vrrp-inet6-group`` statement not read, with
+        # the groups that state it, in the order read
+        # (:func:`_vrrp6_rows`).
+        self.vrrp6_unread: dict[str, dict[str, None]] = {}
         # The SNMP communities, with what each statement of each says
         # (:func:`_apply_snmp`); read after the last line.
         self.communities = Communities(default=False)
@@ -3587,6 +3596,18 @@ def _apply_interfaces(  # noqa: C901
                         target_state.setdefault(
                             "ipv6_anycast", {},
                         )[pair] = tokens[8]
+                    # ``family inet6 address <ip>/<prefix>
+                    # vrrp-inet6-group <gid> <sub> <args...>``: an IPv6
+                    # VRRP group, the form Juniper documents for one.
+                    if (
+                        len(tokens) >= 9
+                        and tokens[7] == "vrrp-inet6-group"
+                    ):
+                        _apply_vrrp6_group_sub(
+                            target_state, tokens[8], tokens[9:], pair,
+                            name if unit_num == 0 else f"{name}.{unit_num}",
+                            once, found,
+                        )
                 except ValueError:
                     pass
         # ``unit <N> description "<desc>"`` — some configs place it here.
@@ -5844,6 +5865,186 @@ def _apply_vrrp_group_sub(
     if sub == "description" and len(rest_tokens) >= 2:
         g["description"] = rest_tokens[1]
         return
+
+
+#: Where a unit's IPv6 VRRP groups are gathered: a state of their own,
+#: in the shape :func:`_apply_vrrp_group_sub` makes, so that a
+#: ``vrrp-inet6-group`` and a ``vrrp-group`` of one id stay apart until
+#: the unit is made (:func:`_vrrp_group_of_both`).
+_VRRP6 = "vrrp6"
+
+#: A group id or a priority of a ``vrrp-inet6-group``: Juniper's range
+#: for each is within 0 through 255, in ASCII digits.
+_VRRP6_BYTE_RE = re.compile(r"[0-9]{1,3}")
+
+#: An ``inet6-advertise-interval``, in milliseconds (Juniper: 100
+#: through 40,000).
+_VRRP6_MS_RE = re.compile(r"[0-9]{1,5}")
+
+#: The rows of :func:`_vrrp6_rows`, by what each says of the groups it
+#: names.
+_VRRP6_NO_ID = (
+    "an id that is not one of 0 through 255 -- the group is not read"
+)
+_VRRP6_UNREAD = (
+    "a statement of another kind -- not read, so the group is translated "
+    "without it"
+)
+_VRRP6_INTERVAL = (
+    "an inet6-advertise-interval that is not whole seconds -- the tree "
+    "holds seconds, so the group is translated without it"
+)
+_VRRP6_DIFFERS = (
+    "a priority, preemption, interval or tracking other than the "
+    "vrrp-group of the same id states -- the tree holds one group for "
+    "both, translated with the vrrp-group's"
+)
+
+
+def _apply_vrrp6_group_sub(
+    target_state: dict[str, Any],
+    gid_word: str,
+    rest: list[str],
+    anchor: tuple[str, int],
+    where: str,
+    once: Uniques | None,
+    found: _Found | None,
+) -> None:
+    """Read one ``vrrp-inet6-group <gid> <sub> <args...>`` line of the
+    unit *where* into the unit's IPv6 groups (:data:`_VRRP6`).
+
+    Juniper documents IPv6 VRRP as a ``vrrp-inet6-group`` under a
+    ``family inet6 address``, with a range of 0 through 255 for its id.
+    Read: ``virtual-inet6-address`` and ``virtual-link-local-address``
+    (each an IPv6 virtual address of the group, the link-local one in
+    ``fe80::/10``), ``priority``, ``preempt`` / ``no-preempt``,
+    ``accept-data`` (no canonical form, as for IPv4), ``track interface
+    <name>`` (its ``priority-cost`` is not held, as for IPv4), and
+    ``inet6-advertise-interval`` in whole seconds.  Up to 0.8.1 no line
+    of the group was read and no row said so: the group was in no tree,
+    in a job that said ``completed``.  Anything else is named in a row
+    (:func:`_vrrp6_rows`), and the group is read without it.
+
+    Args:
+        target_state: The unit's parse state.
+        gid_word: The word after ``vrrp-inet6-group``.
+        rest: The words after the group id.
+        anchor: The ``(ip, prefix)`` of the address the line is under.
+        where: The unit's name, for a row.
+        once: The parse's :class:`.._helpers.Uniques`.
+        found: Where a row is said; ``None`` says nothing.
+    """
+    def say(label: str, at: str) -> None:
+        if found is not None:
+            found.vrrp6_unread.setdefault(label, {})[at] = None
+
+    if not (_VRRP6_BYTE_RE.fullmatch(gid_word) and int(gid_word) <= 255):
+        say(_VRRP6_NO_ID, f"{where} vrrp-inet6-group")
+        return
+    gid = int(gid_word)
+    at = f"{where} vrrp-inet6-group {gid}"
+    six = target_state.setdefault(_VRRP6, {})
+
+    def read(words: list[str]) -> None:
+        _apply_vrrp_group_sub(
+            six, gid, "vrrp", words, addr_anchor=anchor, once=once,
+        )
+
+    sub = rest[0] if rest else ""
+    if not rest or rest in (["preempt"], ["no-preempt"], ["accept-data"]):
+        read(rest)
+        return
+    if len(rest) == 2 and sub == "virtual-inet6-address":
+        read(rest)
+        return
+    if len(rest) == 2 and sub == "virtual-link-local-address":
+        read(["virtual-inet6-address", rest[1]])
+        return
+    if (
+        len(rest) == 2 and sub == "priority"
+        and _VRRP6_BYTE_RE.fullmatch(rest[1]) and int(rest[1]) <= 255
+    ):
+        read(rest)
+        return
+    if (
+        sub == "track" and len(rest) in (3, 5) and rest[1] == "interface"
+        and (len(rest) == 3 or rest[3] == "priority-cost")
+    ):
+        read(rest[:3])
+        return
+    if (
+        len(rest) == 2 and sub == "inet6-advertise-interval"
+        and _VRRP6_MS_RE.fullmatch(rest[1])
+    ):
+        milliseconds = int(rest[1])
+        if milliseconds and milliseconds % 1000 == 0:
+            read(["advertise-interval", str(milliseconds // 1000)])
+            return
+        read([])
+        say(_VRRP6_INTERVAL, at)
+        return
+    read([])
+    say(_VRRP6_UNREAD, at)
+
+
+def _vrrp_group_of_both(
+    name: str,
+    gid: int,
+    four: dict[str, Any] | None,
+    six: dict[str, Any] | None,
+    found: _Found | None,
+) -> CanonicalVRRPGroup:
+    """The group *gid* of the interface *name*, from its ``vrrp-group``
+    (*four*) and its ``vrrp-inet6-group`` (*six*), either of which may
+    be absent.
+
+    The tree holds one group for an id, with its IPv4 and its IPv6
+    virtual addresses, as the other parsers make it (EOS ``vrrp <id>
+    ipv6``, IOS-XE ``vrrp <id> ipv6``).  Where Junos states both, the
+    IPv6 group's addresses are added to the IPv4 group; a priority,
+    preemption, interval or tracking the two state otherwise is named
+    in a row, and the IPv4 group's is kept.
+    """
+    if four is None:
+        assert six is not None
+        return _materialise_vrrp_group(gid, six)
+    group = _materialise_vrrp_group(gid, four)
+    if six is None:
+        return group
+    other = _materialise_vrrp_group(gid, six)
+    held = set(group.virtual_ipv6s)
+    for vip in other.virtual_ipv6s:
+        if vip not in held:
+            held.add(vip)
+            group.virtual_ipv6s.append(vip)
+    settings = (
+        group.priority, group.preempt, group.advertisement_interval,
+        group.track_interfaces,
+    )
+    if settings != (
+        other.priority, other.preempt, other.advertisement_interval,
+        other.track_interfaces,
+    ) and found is not None:
+        found.vrrp6_unread.setdefault(_VRRP6_DIFFERS, {})[
+            f"{name} vrrp-inet6-group {gid}"
+        ] = None
+    return group
+
+
+def _vrrp6_rows(found: _Found) -> list[str]:
+    """A row of ``dropped_tier3_sections`` for each kind of
+    ``vrrp-inet6-group`` statement not read (:func:`_apply_vrrp6_group_sub`,
+    :func:`_vrrp_group_of_both`): a few groups named, the rest counted,
+    and no value."""
+    rows = []
+    for label, groups in found.vrrp6_unread.items():
+        listed = list(groups)
+        shown = ", ".join(listed[:IN_SEVERAL_SHOWN])
+        rest = len(listed) - IN_SEVERAL_SHOWN
+        if rest > 0:
+            shown += f" and {rest} more"
+        rows.append(f"interfaces {shown}: {label}")
+    return rows
 
 
 def _materialise_vrrp_group(

@@ -592,7 +592,10 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             # Junos emits scope-uniformly under family inet6 —
             # the canonical scope discriminator is informational
             # only on this codec.
-            for v6 in iface.ipv6_addresses:
+            placed6, unplaced6 = _vrrp6_placement(
+                iface.ipv6_addresses, iface.vrrp_groups,
+            )
+            for v6, groups6 in zip(iface.ipv6_addresses, placed6, strict=True):
                 line = (
                     f"set interfaces {parent} unit {unit_num} "
                     f"family inet6 address "
@@ -604,6 +607,10 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                         f"{v6.virtual_gateway_address}"
                     )
                 out.append(line)
+                _emit_vrrp6_groups_for_address(
+                    out, parent, unit_num, v6, groups6,
+                )
+            _say_vrrp6_unplaced(out, parent, unit_num, unplaced6)
             # Wave C: per-unit virtual-gateway-v4-mac / v6-mac.  The
             # Junos grammar is one MAC per family per unit; we pick
             # the first non-empty MAC across the unit's address
@@ -729,7 +736,10 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 out, name, 0, addr, groups,
             )
         # GAP-EVPN-3: IPv6 addresses also emit under unit 0.
-        for v6 in iface.ipv6_addresses:
+        placed6, unplaced6 = _vrrp6_placement(
+            iface.ipv6_addresses, iface.vrrp_groups,
+        )
+        for v6, groups6 in zip(iface.ipv6_addresses, placed6, strict=True):
             line = (
                 f"set interfaces {name} unit 0 family inet6 "
                 f"address {v6.ip}/{v6.prefix_length}"
@@ -740,6 +750,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     f"{v6.virtual_gateway_address}"
                 )
             out.append(line)
+            # The IPv6 groups this address is the anchor of.
+            _emit_vrrp6_groups_for_address(out, name, 0, v6, groups6)
+        _say_vrrp6_unplaced(out, name, 0, unplaced6)
         # Wave C: per-unit MAC overrides for the parent interface
         # (unit 0).  Pick the first non-empty MAC across the IPv4 /
         # IPv6 address records — the parser stamps every record with
@@ -1550,10 +1563,11 @@ def _vrrp_placement(
 
     A group with ``mode != "vrrp"`` (HSRP, CARP) is not written,
     and no line stands in its place: Junos has no native HSRP or
-    CARP.  Nor is a group with no IPv4 virtual address (IPv6-only
-    VRRP, which Junos states as a ``vrrp-inet6-group`` under a
-    ``family inet6`` address).  The capability matrix declares both
-    (``_DROPPED`` in ``codec.py``).
+    CARP.  The capability matrix declares it (``_DROPPED`` in
+    ``codec.py``).  A group's IPv6 virtual addresses are not written
+    here: Junos states IPv6 VRRP as a ``vrrp-inet6-group`` under a
+    ``family inet6`` address (:func:`_vrrp6_placement`), so a group
+    with no IPv4 virtual address has no place under an IPv4 one.
 
     Each virtual address is looked up once for each prefix length
     the unit's addresses have (a key of the subnet, never a pass
@@ -1668,11 +1682,6 @@ def _emit_vrrp_groups_for_address(
                 f"{prefix} vrrp-group {group.group_id} "
                 f"virtual-address {vip}"
             )
-        for vip6 in group.virtual_ipv6s:
-            out.append(
-                f"{prefix} vrrp-group {group.group_id} "
-                f"virtual-inet6-address {vip6}"
-            )
         if group.priority != 100:
             out.append(
                 f"{prefix} vrrp-group {group.group_id} "
@@ -1713,6 +1722,167 @@ def _emit_vrrp_groups_for_address(
                 f"{prefix} vrrp-group {group.group_id} "
                 f"description {_quote_always(group.description)}"
             )
+
+
+#: The IPv6 link-local addresses, which a ``vrrp-inet6-group`` states as
+#: its ``virtual-link-local-address``.
+_LINK_LOCAL = ipaddress.IPv6Network("fe80::/10")
+
+#: The longest IPv6 advertisement interval Junos takes, in seconds
+#: (Juniper's ``inet6-advertise-interval``: 100 through 40,000
+#: milliseconds).
+_LONGEST_INET6_INTERVAL = 40
+
+
+def _ipv6_int(text: str) -> int | None:
+    """The address *text* as an integer, or ``None`` where it is not
+    an IPv6 address."""
+    try:
+        return int(ipaddress.IPv6Address(text))
+    except ValueError:
+        return None
+
+
+def _mask6(length: int) -> int:
+    """The IPv6 netmask of *length* bits, as an integer."""
+    return ((1 << 128) - 1) ^ ((1 << (128 - length)) - 1)
+
+
+def _link_local(text: str) -> bool:
+    """Whether *text* is an IPv6 link-local address."""
+    value = _ipv6_int(text)
+    return value is not None and ipaddress.IPv6Address(value) in _LINK_LOCAL
+
+
+def _vrrp6_placement(
+    addresses: list[Any], vrrp_groups: list[Any],
+) -> tuple[list[list[Any]], list[Any]]:
+    """The VRRP groups whose IPv6 virtual addresses are written under
+    each IPv6 address of a unit, one list for each address in the
+    order of *addresses*; and the groups that have IPv6 virtual
+    addresses and no IPv6 address of the unit to be written under.
+
+    Juniper documents IPv6 VRRP as a ``vrrp-inet6-group`` under a
+    ``family inet6 address``.  A group is written once: under the first
+    address whose subnet holds one of its virtual addresses that is not
+    link-local, else under the first address of the unit that is not
+    link-local, else under its first.  Each virtual address is looked
+    up once for each prefix length the unit's addresses have, as
+    :func:`_vrrp_placement` does.  A group of another protocol is left
+    out here as there.
+    """
+    placed: list[list[Any]] = [[] for _ in addresses]
+    unplaced: list[Any] = []
+    first_of: dict[tuple[int, int], int] = {}
+    primary: int | None = None
+    for at, addr in enumerate(addresses):
+        value = _ipv6_int(addr.ip)
+        length = addr.prefix_length
+        if value is None or not 0 <= length <= 128:
+            continue
+        if primary is None and ipaddress.IPv6Address(value) not in _LINK_LOCAL:
+            primary = at
+        first_of.setdefault((length, value & _mask6(length)), at)
+    lengths = sorted({key[0] for key in first_of})
+    for group in vrrp_groups:
+        if group.mode != "vrrp" or not group.virtual_ipv6s:
+            continue
+        if not addresses:
+            unplaced.append(group)
+            continue
+        at = next(
+            (
+                first_of[(length, value & _mask6(length))]
+                for vip in group.virtual_ipv6s
+                if (value := _ipv6_int(vip)) is not None
+                and ipaddress.IPv6Address(value) not in _LINK_LOCAL
+                for length in lengths
+                if (length, value & _mask6(length)) in first_of
+            ),
+            primary if primary is not None else 0,
+        )
+        placed[at].append(group)
+    return placed, unplaced
+
+
+def _emit_vrrp6_groups_for_address(
+    out: list[str], parent: str, unit_num: int, addr: Any, groups: list[Any],
+) -> None:
+    """Emit the ``vrrp-inet6-group`` set-lines of the groups
+    :func:`_vrrp6_placement` put under the IPv6 address *addr*.
+
+    A virtual address in ``fe80::/10`` is the group's
+    ``virtual-link-local-address``, which takes one; any other is a
+    ``virtual-inet6-address``.  The interval is Juniper's
+    ``inet6-advertise-interval``, in milliseconds.  Juniper documents
+    VRRP authentication for IPv4 only, so a group's authentication is
+    written in its ``vrrp-group`` alone.  What the IPv6 group cannot
+    hold is said in a review line that holds the job.
+    """
+    if not groups:
+        return
+    prefix = (
+        f"set interfaces {parent} unit {unit_num} family inet6 address "
+        f"{addr.ip}/{addr.prefix_length} vrrp-inet6-group"
+    )
+    where = f"interfaces {parent} unit {unit_num}"
+    for group in groups:
+        gid = group.group_id
+        own = [vip for vip in group.virtual_ipv6s if not _link_local(vip)]
+        link_local = [vip for vip in group.virtual_ipv6s if _link_local(vip)]
+        out.extend(f"{prefix} {gid} virtual-inet6-address {vip}" for vip in own)
+        if link_local:
+            out.append(f"{prefix} {gid} virtual-link-local-address {link_local[0]}")
+        if len(link_local) > 1:
+            out.append("# review: " + review(
+                f"vrrp-inet6-group {gid} takes one virtual link-local "
+                f"address, so {', '.join(link_local[1:])} is not written",
+                where,
+            ))
+        if group.priority != 100:
+            out.append(f"{prefix} {gid} priority {group.priority}")
+        out.append(f"{prefix} {gid} {'preempt' if group.preempt else 'no-preempt'}")
+        interval = group.advertisement_interval
+        if 1 < interval <= _LONGEST_INET6_INTERVAL:
+            out.append(f"{prefix} {gid} inet6-advertise-interval {interval * 1000}")
+        elif interval > _LONGEST_INET6_INTERVAL:
+            out.append("# review: " + review(
+                f"vrrp-inet6-group {gid} is written without its advertisement "
+                f"interval of {interval} seconds: Junos takes at most "
+                f"{_LONGEST_INET6_INTERVAL} for an IPv6 group",
+                where,
+            ))
+        out.extend(
+            f"{prefix} {gid} track interface {tracked}"
+            for tracked in group.track_interfaces
+        )
+        if group.authentication:
+            out.append("# review: " + review(
+                f"vrrp-inet6-group {gid} is written without its "
+                f"authentication: Juniper documents VRRP authentication for "
+                f"IPv4 groups only",
+                where,
+            ))
+        if group.description:
+            out.append(
+                f"{prefix} {gid} description {_quote_always(group.description)}"
+            )
+
+
+def _say_vrrp6_unplaced(
+    out: list[str], parent: str, unit_num: int, groups: list[Any],
+) -> None:
+    """A review line, which holds the job, for each group whose IPv6
+    virtual addresses are not written because the unit has no IPv6
+    address for a ``vrrp-inet6-group`` to be under
+    (:func:`_vrrp6_placement`)."""
+    for group in groups:
+        out.append("# review: " + review(
+            f"the IPv6 virtual addresses of VRRP group {group.group_id} are "
+            f"not written: Junos states them in a vrrp-inet6-group under an "
+            f"IPv6 address of the unit, and the unit has none",
+            f"interfaces {parent} unit {unit_num}",
+        ))
 
 
 #: The ids that are VLAN ids.  (Whether a list of them is every VLAN,

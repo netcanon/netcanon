@@ -45,7 +45,8 @@ vendors' documentation, not by this test: FortiOS ``set vrip6`` in the
 interface's ``config vrrp`` (Fortinet documents IPv6 VRRP in ``config
 ipv6`` / ``config vrrp6``), and Junos ``virtual-inet6-address`` in a
 group under an IPv4 address (Juniper documents a ``vrrp-inet6-group``
-under a ``family inet6`` address).  Both are declared lossy.  The other
+under a ``family inet6`` address, which the Junos renderer now writes).
+Both are declared lossy.  The other
 way, a line the parser does not read back fails here though it may be
 right; those are pinned in ``KNOWN_OPEN`` with what is wrong, and the
 change that mends one empties its pin.  Not reached: a tree no probe

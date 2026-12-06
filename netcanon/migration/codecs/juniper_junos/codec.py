@@ -90,9 +90,10 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
         "Junos writes IETF VRRP only: a group of another protocol (HSRP, "
         "CARP) is not written, nothing in the output stands in its place, "
-        "and the redundancy has to be made again on the target.  A group "
-        "is written under an IPv4 address, so a group with no IPv4 virtual "
-        "IP is not written either.",
+        "and the redundancy has to be made again on the target.  A group's "
+        "IPv4 virtual IPs are written under an IPv4 address of its "
+        "interface and its IPv6 ones under an IPv6 address, so a family the "
+        "interface has no address of is not written.",
         ("/interfaces/interface/vrrp-groups/group",),
     ),
     (
@@ -101,12 +102,13 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
         ("/interfaces/interface/vrrp-groups/group/virtual-mac",),
     ),
     (
-        "An IPv6 virtual IP is written as `virtual-inet6-address` in the "
-        "group under the interface's IPv4 address.  Juniper documents IPv6 "
-        "VRRP as a `vrrp-inet6-group` under a `family inet6 address`, with "
-        "a `virtual-link-local-address` it requires, so the line is not "
-        "one the device takes; and a group with no IPv4 virtual IP is not "
-        "written at all.",
+        "An IPv6 virtual IP is written in a `vrrp-inet6-group` under an "
+        "IPv6 address of the interface, as Juniper documents IPv6 VRRP, a "
+        "link-local one as its `virtual-link-local-address`.  Where the "
+        "interface has no IPv6 address the group's IPv6 virtual IPs are "
+        "not written, and a review line says so; so does one for a second "
+        "link-local virtual IP, an interval past 40 seconds, and an "
+        "authentication, which Juniper documents for IPv4 groups only.",
         ("/interfaces/interface/vrrp-groups/group/virtual-ipv6s",),
     ),
 )
