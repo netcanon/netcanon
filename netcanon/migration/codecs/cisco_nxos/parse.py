@@ -230,6 +230,14 @@ _IP_CIDR_RE = re.compile(
     r"^\s+ip\s+address\s+(\d+\.\d+\.\d+\.\d+)/(\d+)(?:\s+(secondary))?",
     re.IGNORECASE,
 )
+#: ``ip address dhcp [<options>]``: the interface takes its IPv4
+#: address from a DHCP server (``CanonicalInterface.dhcp_client``).
+#: Options name nothing the tree holds, and are not read.  Up to
+#: 0.8.1 the line was not read at all, and the interface came out with
+#: no address in a job that said nothing.
+_IP_DHCP_RE = re.compile(
+    r"^[^\S\n]+ip[^\S\n]+address[^\S\n]+dhcp(?:[^\S\n]|$)", re.IGNORECASE,
+)
 #: ``ipv6 address 2001:db8::1/64`` — CIDR form.  Optional ``link-local``
 #: trailer tags scope explicitly; fe80::/10 prefix infers it otherwise.
 _IPV6_CIDR_RE = re.compile(
@@ -1589,6 +1597,10 @@ def _parse_interfaces(  # noqa: C901
                 unread_tunnel.setdefault(label, {})[current["name"]] = None
             return
 
+        if _IP_DHCP_RE.match(line):
+            current["dhcp_client"] = True
+            return
+
         im = _IP_CIDR_RE.match(line)
         if im:
             try:
@@ -1776,6 +1788,7 @@ def _build_canonical_interface(raw: dict) -> CanonicalInterface:
             )
             for a in raw.get("ipv6", [])
         ],
+        dhcp_client=raw.get("dhcp_client", False),
         vrf=vrf,
         kind=kind,
         switchport_mode=raw.get("switchport_mode"),

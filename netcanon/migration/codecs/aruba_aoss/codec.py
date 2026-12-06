@@ -150,8 +150,8 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
     ),
     (
         "AOS-S spells a DHCP client `ip address dhcp-bootp` in a VLAN, "
-        "which this codec neither reads nor writes: the interface is "
-        "written without a DHCP client.",
+        "which this codec reads (the VLAN's interface is a DHCP client) "
+        "and does not write: the interface is written without one.",
         ("/interfaces/interface/dhcp-client",),
     ),
     (

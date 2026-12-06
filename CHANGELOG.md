@@ -172,6 +172,24 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A DHCP client is read on AOS-S, NX-OS and OS10.**  An interface
+  that takes its IPv4 address from a DHCP server is `ip address dhcp`
+  on NX-OS and OS10, and `ip address dhcp-bootp` in a `vlan` stanza
+  on AOS-S -- a switch's factory configuration has it in VLAN 1.
+  None of the three parsers read the line: the interface came out
+  with no address, and from AOS-S no interface was made at all, in
+  jobs that said `completed` and nothing more, onto the platform
+  itself included.  The line is read now as the interface's DHCP
+  client (on AOS-S the VLAN's `Vlan<N>` interface is made for it;
+  NX-OS options after `dhcp` name nothing the tree holds and are not
+  read), and a target that writes a client writes it (EOS, IOS-XE
+  CLI, FortiOS, Junos, OPNsense, VyOS).  The three still write none,
+  as their capability matrices declare, so a job onto one of them
+  lists `/interfaces/interface/dhcp-client` as lost.  On the committed
+  inputs, three VLANs of the 2930M fixture and the management port of
+  an OS10 leaf are clients; the AOS-S to NX-OS expectation row is
+  `lossy` now, and AOS-S to OPNsense `good`.
+
 - **A Junos IRB unit bound to a VLAN keeps its VRRP group and its
   DHCP client.**  An IRB unit that a VLAN names (`l3-interface
   irb.<vid>`) is folded onto the VLAN record where it states

@@ -101,8 +101,8 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
 #: test_a_supported_path_is_written.py`` holds the matrix to the render.
 _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
-        "The codec reads and writes no DHCP client, IPv4 or IPv6: the "
-        "interface is written without one.",
+        "The codec writes no DHCP client, IPv4 or IPv6: the interface is "
+        "written without one.  It reads the IPv4 one (`ip address dhcp`).",
         (
             "/interfaces/interface/dhcp-client",
             "/interfaces/interface/dhcp-client-v6",

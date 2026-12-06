@@ -508,6 +508,13 @@ _IP_ADDR_MASK_RE = re.compile(
     r"^ip\s+address\s+(\d+\.\d+\.\d+\.\d+)\s+(\d+\.\d+\.\d+\.\d+)$",
     re.IGNORECASE,
 )
+#: ``ip address dhcp-bootp`` in a ``vlan`` stanza: the VLAN's
+#: interface takes its address from a DHCP (or BOOTP) server -- a
+#: switch's factory configuration has it in VLAN 1.  The VLAN's
+#: ``Vlan<N>`` interface is made for it, a DHCP client
+#: (``CanonicalInterface.dhcp_client``).  Up to 0.8.1 the line was not
+#: read, and no interface was made, in a job that said nothing.
+_IP_ADDR_DHCP_RE = re.compile(r"^ip[ \t]+address[ \t]+dhcp-bootp$", re.IGNORECASE)
 # GAP-EVPN-3: AOS-S `ipv6 address <addr>/<prefix> [link-local]`.
 # Real-capture corpus also carries `ipv6 address dhcp full`
 # (stateless DHCPv6) which has no static address and is parse-
@@ -1244,6 +1251,7 @@ def _parse_vlan_stanza(
     vlan_id: int,
     dhcp_vlans: set[int] | None = None,
     vrrp_body: _VrrpBody | None = None,
+    clients: set[int] | None = None,
 ) -> tuple[
     CanonicalVlan, list[CanonicalVRRPGroup], list[CanonicalIPv6Address], int
 ]:
@@ -1271,6 +1279,8 @@ def _parse_vlan_stanza(
         vrrp_body: Given what each VRRP group's body states that the
             tree does not hold (:class:`_VrrpBody`); a group the body
             leaves disabled is then not among the groups returned.
+        clients: Given *vlan_id* if the stanza has an ``ip address
+            dhcp-bootp`` line (the VLAN's interface is a DHCP client).
     """
     vlan = CanonicalVlan(id=vlan_id)
     # ``no untagged`` takes a port out of everything stated above it.
@@ -1342,6 +1352,11 @@ def _parse_vlan_stanza(
                 ip=ip_mask.group(1),
                 prefix_length=_mask_to_prefix(ip_mask.group(2), vendor="aruba_aoss"),
             ))
+            i += 1
+            continue
+
+        if clients is not None and _IP_ADDR_DHCP_RE.match(stripped):
+            clients.add(vlan_id)
             i += 1
             continue
 
@@ -2762,6 +2777,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     memberships = _Memberships(intent)
     # The DHCP server's lines: what is in force is known after the last.
     dhcp = _DhcpServer()
+    # The VLANs whose interface is a DHCP client (``ip address
+    # dhcp-bootp``).
+    dhcp_clients: set[int] = set()
     # What the VRRP groups' bodies state that the tree does not hold.
     vrrp_body = _VrrpBody()
     # The resolvers, the time client and syslog: which time servers
@@ -3147,6 +3165,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             vlan_id = int(vm.group(1))
             vlan, vrrp_groups, svi_ipv6, next_i = _parse_vlan_stanza(
                 lines, i + 1, vlan_id, dhcp_vlans=dhcp.vlans, vrrp_body=vrrp_body,
+                clients=dhcp_clients,
             )
             # Aruba AOS-S VLAN reassignment semantic: when a port
             # is added to a later VLAN's ``untagged`` list, it is
@@ -3185,12 +3204,15 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             # implies an SVI), we still synthesise the Vlan<N>
             # interface so the groups have somewhere to attach.
             # Render path is robust to either input shape.
-            if vlan.ipv4_addresses or vrrp_groups or svi_ipv6:
+            # A VLAN whose interface is a DHCP client is given one too.
+            client = vlan_id in dhcp_clients
+            if vlan.ipv4_addresses or vrrp_groups or svi_ipv6 or client:
                 intent.interfaces.append(CanonicalInterface(
                     name=f"Vlan{vlan_id}",
                     description=vlan.name,
                     enabled=True,
                     interface_type="ianaift:l3ipvlan",
+                    dhcp_client=client,
                     ipv4_addresses=list(vlan.ipv4_addresses),
                     ipv6_addresses=list(svi_ipv6),
                     vrrp_groups=list(vrrp_groups),

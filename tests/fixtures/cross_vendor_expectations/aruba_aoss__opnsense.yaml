@@ -372,12 +372,14 @@ per_field_expectation:
     references: [opnsense-laggs, aruba-lags]
 
   interfaces[].dhcp_client:
-    disposition: lossy
-    reason: >
-      Aruba ``ip address dhcp`` ↔ OPNsense
-      ``<ipaddr>dhcp</ipaddr>``.  Neither codec currently wires
-      this into ``CanonicalInterface.dhcp_client``; cross-pair
-      drops pending wire-up.
+    disposition: good
+    note: >
+      Aruba ``ip address dhcp-bootp`` in a VLAN ↔ OPNsense
+      ``<ipaddr>dhcp</ipaddr>``.  The AOS-S parser reads it since
+      2026-12-06 (this row said lossy when neither side carried
+      the flag), and the OPNsense render writes it: the 2930M
+      fixture's three clients come back.  Where the interface list
+      drifts, it is by name (see ``interfaces[].name``).
     references: [opnsense-interfaces, aruba-interfaces]
 
   interfaces[].vrf:

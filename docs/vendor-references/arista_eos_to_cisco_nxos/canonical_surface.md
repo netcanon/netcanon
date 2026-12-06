@@ -3,7 +3,7 @@
 > **Update 2026-12-06 — an EOS DHCP client is read, and NX-OS writes
 > none.**  The EOS parser reads `ip address dhcp` now; this page was
 > measured when it did not, so no record held a DHCP client.  The NX-OS
-> codec reads and writes none, and declares
+> codec writes none, and declares
 > `/interfaces/interface/dhcp-client` lossy: the 7060CX-32S fixture's
 > `Management1` comes out as `mgmt0` with no address, and the job lists
 > the path as lossy.  The pair's `interfaces[].dhcp_client` row is lossy.

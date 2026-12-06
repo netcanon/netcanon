@@ -1323,7 +1323,12 @@ def _digest(codec: str, path: str) -> str:
 #: the port's DHCP client, the rest of each tree as it was (the same
 #: module); and the AOS-CX input with an IPv6 active gateway, when
 #: that gateway was read and its row went, the rest of its tree as it
-#: was (``codecs/aruba_aoscx/test_an_ipv6_active_gateway.py``).
+#: was (``codecs/aruba_aoscx/test_an_ipv6_active_gateway.py``); and
+#: the AOS-S input with ``ip address dhcp-bootp`` in three VLANs and
+#: the OS10 input with ``ip address dhcp`` on its management port,
+#: when that line was read as the interface's DHCP client (on AOS-S
+#: the VLAN's ``Vlan<N>`` interface is made for it), the rest of each
+#: tree as it was (``test_a_dhcp_client_is_read.py``).
 BEFORE: dict[str, str] = {
     "real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg": "23e2e2282c7e",
     "real/aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg": "9157d50dcde4",
@@ -1354,7 +1359,7 @@ BEFORE: dict[str, str] = {
     # `stacking` stanzas are listed among the sections not translated
     # (TestArubaAOSSStack): were "a4e275c2c670" and "fa27e0f87457".
     "real/aruba_aoss/hpe_community_5406rzl2_kb1515.cfg": "d7586dbd6f65",
-    "real/aruba_aoss/user_contrib_2930m_wc1611.cfg": "53d8fd9bf5f1",
+    "real/aruba_aoss/user_contrib_2930m_wc1611.cfg": "518a294b351d",
     "synthetic/aruba_aoss/kitchen_sink.cfg": "ff31e3d3fd46",
     "aruba_aoss/show_run_simple.txt": "3f86d912a75c",
     "real/cisco_iosxe/batfish_cisco_aaa.txt": "efa50219e6d1",
@@ -1451,7 +1456,7 @@ BEFORE: dict[str, str] = {
     "real/dell_os10/azlocal_tor2.txt": "16276527c70e",
     "real/dell_os10/azsupport_TOR1_Sample.cfg": "4751d5837437",
     "real/dell_os10/azsupport_TOR2_Sample.cfg": "c67c68101040",
-    "real/dell_os10/canu_sw-leaf-bmc-001.cfg": "f56a5b1e7f3a",
+    "real/dell_os10/canu_sw-leaf-bmc-001.cfg": "d90df897bc10",
     # Moved on purpose, by its `interface range` rows and nothing else: each
     # such stanza is listed among the sections not translated
     # (test_a_header_names_one_interface.py): was "34857fa6db7b".  And

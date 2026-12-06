@@ -218,9 +218,10 @@ per_field_expectation:
       AOS-S handles voice VLANs via LLDP-MED policy; the
       aruba_aoss codec does not currently parse voice_vlan and
       FortiGate has no L2 surface to render it), lag_member_of
-      (good — see lags), dhcp_client (lossy — FortiGate render
-      does not yet emit ``set mode dhcp``; Aruba source rarely
-      uses DHCP-client on routed ports), vrf (not_applicable —
+      (good — see lags), dhcp_client (lossy when written; the
+      AOS-S parser reads ``ip address dhcp-bootp`` in a VLAN since
+      2026-12-06, and the FortiGate render writes ``set mode dhcp``
+      for it), vrf (not_applicable —
       Aruba has no VRF concept; see routing_instances), mtu
       (lossy — aruba_aoss codec does not currently parse MTU,
       so the canonical field is empty on parse and FortiOS

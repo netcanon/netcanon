@@ -348,9 +348,8 @@ class DellOS10Codec(CodecBase):
             LossyPath(
                 path="/interfaces/interface/dhcp-client",
                 reason=(
-                    "OS10 spells this `ip address dhcp`, which Phase 1/2 "
-                    "neither parse nor render (real captures carry the "
-                    "negated `no ip address dhcp` on the mgmt port).  The "
+                    "OS10 spells this `ip address dhcp`, which the parser "
+                    "reads and the renderer does not write.  The "
                     "interface renders; the DHCP-client flag is dropped."
                 ),
                 severity="warn",

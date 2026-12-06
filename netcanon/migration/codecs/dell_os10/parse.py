@@ -116,7 +116,8 @@ they carry real password hashes), not inferred from another vendor:
 * ``ipv6 address autoconfig`` (×10) and ``no ip address`` / ``no ip
   address dhcp`` are negations and stateless-autoconfig markers, not
   addresses.  The address regexes require a literal ``/<prefix>`` so
-  none of them match.
+  none of them match.  ``ip address dhcp`` is the interface's DHCP
+  client (``dhcp_client``).
 
 * **A sub-interface's tag is read where the text states one.**  Dell's
   OS10 user guides document no sub-interface (the interface types they
@@ -253,6 +254,14 @@ _MTU_RE = re.compile(r"^\s+mtu\s+(\d+)\s*$", re.IGNORECASE)
 _IP_CIDR_RE = re.compile(
     r"^\s+ip\s+address\s+(\d+\.\d+\.\d+\.\d+)/(\d+)(?:\s+(secondary))?\s*$",
     re.IGNORECASE,
+)
+#: ``ip address dhcp``: the interface takes its IPv4 address from a
+#: DHCP server (``CanonicalInterface.dhcp_client``; Dell's OS10 guide
+#: gives it in INTERFACE mode, from 10.3.0E).  Up to 0.8.1 the line
+#: was not read, and the interface came out with no address in a job
+#: that said nothing.  ``no ip address dhcp`` begins with ``no``.
+_IP_DHCP_RE = re.compile(
+    r"^[^\S\n]+ip[^\S\n]+address[^\S\n]+dhcp[^\S\n]*$", re.IGNORECASE,
 )
 #: ``ipv6 address 2001:db8::1/64``.  The mandatory ``/<len>`` excludes
 #: ``ipv6 address autoconfig``.
@@ -1539,6 +1548,10 @@ def _parse_interfaces(raw: str) -> list[CanonicalInterface]:
             current["mtu"] = int(mm.group(1))
             return
 
+        if _IP_DHCP_RE.match(line):
+            current["dhcp_client"] = True
+            return
+
         im = _IP_CIDR_RE.match(line)
         if im:
             current["ipv4"].append({
@@ -1706,6 +1719,7 @@ def _build_canonical_interface(raw: dict) -> CanonicalInterface:
             )
             for a in raw.get("ipv6", [])
         ],
+        dhcp_client=raw.get("dhcp_client", False),
         vrf=raw.get("vrf", ""),
         switchport_mode=mode,
         access_vlan=access_vlan,

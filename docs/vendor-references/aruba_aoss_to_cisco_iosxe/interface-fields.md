@@ -30,7 +30,7 @@ detailed and the highest-confidence.
 | `interfaces[].trunk_native_vlan` | parsed | not emitted | unsupported |
 | `interfaces[].voice_vlan` | not parsed (codec gap) | not emitted | unsupported |
 | `interfaces[].lag_member_of` | parsed (Trk number assignments) | not emitted | unsupported |
-| `interfaces[].dhcp_client` | not parsed (codec gap) | not emitted | unsupported |
+| `interfaces[].dhcp_client` | `ip address dhcp-bootp` in a VLAN (read since 2026-12-06; not before) | not emitted | unsupported |
 | `interfaces[].vrf` | always empty (no AOS-S VRF concept) | not emitted | not_applicable |
 
 ## Interface type inference

@@ -417,7 +417,9 @@ distributed-anycast-gateway concept at all:
 - **`/interfaces/interface/tunnel-type`** — the port survives as an
   `interface <name>` stanza; its encapsulation does not.
 - **`dhcp-client`** / **`dhcp-client-v6`** — OS10 spells these
-  `ip address dhcp` / `ipv6 address autoconfig`; v1 models no value.
+  `ip address dhcp` / `ipv6 address autoconfig`.  The parser reads
+  `ip address dhcp` (up to 0.8.1 it was not read and nothing said
+  so); neither is written.
 - **`/interfaces/…/ipv6/address/secondary-ip`** — the IPv4 render
   re-emits `secondary`, the IPv6 form does not.
 - **`/vlans/vlan/description`** — OS10 carries exactly one human label

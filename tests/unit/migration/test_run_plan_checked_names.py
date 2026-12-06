@@ -2733,8 +2733,13 @@ _STANDS: dict[str, dict[str, int]] = {
     # addresses of the KB.15.15 capture (`Vlan2`, `Vlan3`) and of the
     # template render (`Vlan1`, `Vlan20`, `Vlan30`) are read.  Each is
     # `interface Vlan<N>` in the output of the four.
+    # 22, from 19: `ip address dhcp-bootp` is read, and the three
+    # VLANs of the 2930M capture that state it (`Vlan1`, `Vlan2`,
+    # `Vlan10`) are given their interface, a DHCP client: `interface
+    # Vlan<N>` in the output of the four (with `ip address dhcp` on
+    # EOS and IOS-XE CLI; NX-OS and NETCONF write none, and say so).
     "aruba_aoss": {
-        "arista_eos": 19, "cisco_iosxe": 19, "cisco_iosxe_cli": 19, "cisco_nxos": 19,
+        "arista_eos": 22, "cisco_iosxe": 22, "cisco_iosxe_cli": 22, "cisco_nxos": 22,
     },
     # 18, from 19: `ethernet` of batfish_cisco_interface.txt was one
     # of them while `interface ethernet 1/11` was read as that word.
@@ -2812,7 +2817,7 @@ class TestEveryCommittedCapture:
         by_reason = [sum(row[i] for row in _MOVES.values()) for i in range(7)]
         assert by_reason == [43, 0, 36, 2, 23, 14, 0]
         assert sum(by_reason) == 118
-        assert sum(sum(row.values()) for row in _STANDS.values()) == 99
+        assert sum(sum(row.values()) for row in _STANDS.values()) == 111
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))
     def test_what_moves_and_what_is_read_back(self, codec_name: str) -> None:

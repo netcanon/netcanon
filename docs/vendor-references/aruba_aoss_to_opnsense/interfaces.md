@@ -144,9 +144,10 @@ Aruba -> OPNsense:
   `Trk1`.  OPNsense `<laggs>/<lagg>/<members>` lists members in a
   comma-separated string under a `lagg<N>` parent.  Both round-trip
   the back-pointer but the LAG name itself differs.
-- `dhcp_client`: **lossy** — Aruba `ip address dhcp` is rare in
-  campus deployments; canonical field would map to OPNsense
-  `<ipaddr>dhcp</ipaddr>` but neither codec currently wires
-  `dhcp_client` through.
+- `dhcp_client`: **lossy** when this page was written, with neither
+  codec carrying the flag.  Since 2026-12-06 the AOS-S parser reads
+  a VLAN's `ip address dhcp-bootp` (a switch's factory VLAN 1 has
+  it), and OPNsense writes it `<ipaddr>dhcp</ipaddr>`: the client
+  comes back, and the pair's row is `good`.
 - `vrf`: **unsupported** — Aruba has no VRF, OPNsense has no VRF;
   field always empty.

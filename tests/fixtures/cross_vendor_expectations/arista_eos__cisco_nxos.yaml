@@ -211,7 +211,7 @@ per_field_expectation:
     reason: >
       The EOS parser reads `ip address dhcp` (it did not before 2026-12-06,
       when this row said good because no record held a DHCP client).  The
-      NX-OS codec reads and writes no DHCP client and its matrix declares
+      NX-OS codec writes no DHCP client and its matrix declares
       `/interfaces/interface/dhcp-client` lossy (severity warn): the
       interface is written without one.  Measured on the 7060CX-32S
       fixture, whose `Management1` takes its address by DHCP and comes

@@ -335,10 +335,11 @@ per_field_expectation:
   "interfaces[].dhcp_client":
     disposition: unsupported
     reason: >
-      AOS-S parser doesn't populate dhcp_client (parse-side gap;
-      AOS-S has `ip address dhcp` but the codec doesn't extract
-      it).  cisco_iosxe render also doesn't walk the OpenConfig
-      DHCP-client augment.
+      The AOS-S parser reads `ip address dhcp-bootp` in a VLAN
+      (since 2026-12-06; before, the field was empty on every
+      record).  The cisco_iosxe render doesn't walk the OpenConfig
+      DHCP-client augment, and its matrix declares the path: the
+      2930M fixture's three clients are dropped, and the job says so.
     references: [oc-interfaces]
 
   "interfaces[].vrf":

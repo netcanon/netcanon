@@ -239,7 +239,15 @@ per_field_expectation:
     references: [aoss-nxos-surface]
 
   "interfaces[].dhcp_client":
-    disposition: good
+    disposition: lossy
+    reason: >
+      The AOS-S parser reads `ip address dhcp-bootp` in a VLAN (it did
+      not before 2026-12-06, when this row said good because no record
+      held a DHCP client).  The NX-OS codec writes no DHCP client and
+      its matrix declares `/interfaces/interface/dhcp-client` lossy
+      (severity warn): the interface is written without one.  Measured
+      on the 2930M fixture, whose VLANs 1, 2 and 10 take their address
+      by DHCP and come out as `interface Vlan<N>` with no address.
     references: [aoss-nxos-surface]
 
   "interfaces[].vrf":

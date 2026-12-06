@@ -390,15 +390,13 @@ per_field_expectation:
   interfaces[].dhcp_client:
     disposition: good
     note: >
-      Nothing is lost because nothing is carried: the aruba_aoss
-      parser sets ``dhcp_client`` on no interface of any committed
-      capture (a VLAN's ``ip address dhcp-bootp`` is not read into
-      it), so the flag is false on every record on both sides.
-      Preserved on 6 of the 7 cells, each of which populates
-      interfaces; on the seventh the whole list drifts (see
-      ``interfaces[].name``).  A
-      source that did set it would be written
-      ``set interfaces <name> unit 0 family inet dhcp``; DHCP-client
+      The aruba_aoss parser reads a VLAN's ``ip address dhcp-bootp``
+      (since 2026-12-06; before, the flag was false on every record),
+      and the Junos render writes it
+      ``set interfaces <name> unit 0 family inet dhcp``: the 2930M
+      fixture's three clients come back.  Preserved on 6 of the 7
+      cells, each of which populates interfaces; on the seventh the
+      whole list drifts (see ``interfaces[].name``).  DHCP-client
       options (lease length, hostname option) are in no canonical
       field on any pair.
 

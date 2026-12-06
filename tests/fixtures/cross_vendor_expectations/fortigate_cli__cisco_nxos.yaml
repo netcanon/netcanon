@@ -269,7 +269,7 @@ per_field_expectation:
     disposition: lossy
     reason: >
       Drifts on the 2 cells with a port that takes its address from a DHCP
-      server (FortiOS `set mode dhcp`).  The NX-OS codec reads and writes no
+      server (FortiOS `set mode dhcp`).  The NX-OS codec writes no
       DHCP client -- its matrix declares `/interfaces/interface/dhcp-client`
       lossy, and the job's report lists it -- so the interface comes out with
       no address and has to be given one on the Nexus (`ip address dhcp`, or

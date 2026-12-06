@@ -239,8 +239,9 @@ identical IPv6-anycast deferral).
   address (above).  The MAC of any other virtual gateway is dropped
   with it.
 - **`/interfaces/interface/{dhcp-client,dhcp-client-v6}`** — the codec
-  reads and writes no DHCP client, IPv4 or IPv6: the interface is
-  written without one.
+  writes no DHCP client, IPv4 or IPv6: the interface is written
+  without one.  It reads the IPv4 one, `ip address dhcp` (up to 0.8.1
+  the line was not read and nothing said so).
 - **`/interfaces/interface/config/{ip-mtu-beside-mtu,ipv6-mtu-beside-mtu}`**
   — NX-OS has one MTU for the payload and the IP packet of either
   family.  An IP or IPv6 MTU the source states apart from its MTU

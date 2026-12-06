@@ -343,10 +343,10 @@ per_field_expectation:
   "interfaces[].dhcp_client":
     disposition: unsupported
     reason: >
-      Arista parser doesn't populate dhcp_client today (parse-side
-      codec gap; Arista has `ip address dhcp` but the parser doesn't
-      extract it).  cisco_iosxe render also doesn't walk the
-      OpenConfig DHCP-client augment.  Doubly unsupported.
+      The Arista parser reads `ip address dhcp` (since 2026-12-06;
+      before, the field was empty on every record).  The cisco_iosxe
+      render doesn't walk the OpenConfig DHCP-client augment, and
+      its matrix declares the path.
     references: [oc-interfaces]
 
   "interfaces[].vrf":
