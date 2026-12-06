@@ -22,6 +22,8 @@ import ipaddress
 import re
 from bisect import bisect_left
 from collections.abc import Callable, Collection, Hashable, Iterable, Sequence
+from itertools import compress, islice
+from operator import eq, ne
 from typing import TYPE_CHECKING, Any, Generic, NamedTuple, TypeVar
 
 from .._said import review, review_line
@@ -1978,24 +1980,44 @@ class TrunksByName:
                 )
 
 
-def joined_ids_length(ids: list[int]) -> int:
-    """How long ``",".join(str(vid) for vid in ids)`` is, without
-    writing it: a digit count and the commas.
-
-    Exact for ids from 0 to 9999, which is every VLAN id; an id with
-    more digits is counted as four, so the answer is never more than
-    the text.  One sort of the list in C and three lookups: nothing
-    is made for an id.
-    """
-    count = len(ids)
-    if not count:
-        return 0
-    ordered = sorted(ids)
-    shorter = (
+def _digits_of(ordered: list[int]) -> int:
+    """How many digits the ids of *ordered* (sorted) are written with:
+    exact from 0 to 9999, and four for an id with more."""
+    return 4 * len(ordered) - (
         bisect_left(ordered, 10) + bisect_left(ordered, 100)
         + bisect_left(ordered, 1000)
     )
-    return 4 * count - shorter + count - 1
+
+
+def coalesced_ids_length(ids: Sequence[int]) -> int:
+    """How long ``_coalesce_vlan_ids(sorted(set(ids)))`` is, without
+    writing it: each run of consecutive ids is its first id, or its
+    first and last id and one character between them (``10-12``,
+    ``10,11``), and the runs are joined by commas.
+
+    Exact for ids from 0 to 9999, which is every VLAN id; an id with
+    more digits is counted as four, so the answer is never more than
+    the text.  The work is a sort and a few passes in C: no Python
+    code runs for an id, and no text is made.
+    """
+    ordered = sorted(ids)
+    if any(map(eq, ordered, islice(ordered, 1, None))):
+        ordered = sorted(set(ordered))
+    if not ordered:
+        return 0
+
+    def ends_a_run():
+        # True at i where the id after ordered[i] is not ordered[i] + 1.
+        return map(ne, islice(ordered, 1, None), map((1).__add__, ordered))
+
+    starts = [ordered[0], *compress(islice(ordered, 1, None), ends_a_run())]
+    ends = [*compress(ordered, ends_a_run()), ordered[-1]]
+    # The last id of each run of more than one.
+    longer = list(compress(ends, map(ne, ends, starts)))
+    return (
+        _digits_of(starts) + _digits_of(longer) + len(longer)
+        + len(starts) - 1
+    )
 
 
 def charge_id_lines(
@@ -2005,12 +2027,16 @@ def charge_id_lines(
     """Count the lines that carry a port's allowed-VLAN list, BEFORE a
     renderer writes any of them.
 
-    IOS-XE and EOS take the list as ``lead`` and every id, so a tree
-    whose lists hold four million ids is nineteen megabytes of those
-    lines.  The lists' lengths say so before the first character: a
+    IOS-XE and EOS take the list as ``lead`` and its ids as ranges
+    (:func:`_coalesce_vlan_ids`).  A run of ids is short, but a list
+    whose ids do not run -- every other id -- is written id by id, and
+    a tree of such lists is megabytes of those lines.  The lists say
+    so before the first character (:func:`coalesced_ids_length`): a
     renderer calls this once, ahead of its output.  What is charged is
     the length of those lines and nothing else, so it is never more
-    than the output is.
+    than the output is.  (Up to 0.8.1 both wrote every list id by id:
+    a trunk of ``1-99,101-4094`` was one line of some 19,000
+    characters.)
 
     A list means what it says, and the count follows what is then
     written (:func:`switchport_trunk_allowed_value`).  On a TRUNK the
@@ -2043,17 +2069,17 @@ def charge_id_lines(
             says = trunk_list_says(ids)
             if says == unwritten:
                 continue
-            value = len("none") if says == TRUNK_NONE else joined_ids_length(ids)
+            value = len("none") if says == TRUNK_NONE else coalesced_ids_length(ids)
         elif not ids or not kept(iface):
             continue
         else:
-            value = len("all") if is_every_vlan(ids) else joined_ids_length(ids)
+            value = len("all") if is_every_vlan(ids) else coalesced_ids_length(ids)
         total += len(lead) + value + 1
         ports += 1
     if ports:
         charge(
             "text", total,
-            f"the allowed-VLAN lists of {ports:,} ports, written id by id",
+            f"the allowed-VLAN lists of {ports:,} ports, as written",
         )
 
 

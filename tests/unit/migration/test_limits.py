@@ -58,7 +58,8 @@ from netcanon.migration.canonical.transforms import project_switchport_to_vlan, 
 from netcanon.migration.codecs._helpers import (
     TRUNK_ALL,
     TRUNK_THAT_STATES_NO_LIST,
-    joined_ids_length,
+    _coalesce_vlan_ids,
+    coalesced_ids_length,
     unstated_trunk_list,
 )
 from netcanon.migration.codecs.aruba_aoss import parse as aoss_parse
@@ -1389,11 +1390,14 @@ class TestTheRenderersCountFirst:
     def test_the_length_of_an_id_list_unwritten(self) -> None:
         rng = random.Random(4094)
         lists = [[], [7], [1, 10, 100, 1000, 9999], list(range(1, 4095)), [4094, 3, 3, 12, 999, 1000]]
+        # Runs of two, of three and more, across a digit, and none at all.
+        lists += [[10, 11], [11, 10, 12], [1, 2, 4, 5, 6, 8], [9, 10, 11, 99, 100, 101], list(range(1, 4094, 2))]
         lists += [[rng.randrange(0, 10_000) for _ in range(rng.randrange(1, 60))] for _ in range(300)]
+        lists += [rng.sample(range(1, 200), rng.randrange(1, 150)) for _ in range(300)]
         for ids in lists:
-            assert joined_ids_length(ids) == len(",".join(str(vid) for vid in ids)), ids
+            assert coalesced_ids_length(ids) == len(_coalesce_vlan_ids(sorted(set(ids)))), ids
         # More digits than a VLAN id has: counted as four, never as more than is written.
-        assert joined_ids_length([123456, 5]) == 4 + 1 + 1 < len("123456,5")
+        assert coalesced_ids_length([123456, 5]) == 1 + 1 + 4 < len("5,123456")
 
     @pytest.mark.parametrize("target", sorted(_ID_LINE))
     def test_what_is_counted_is_what_is_then_written(self, target: str) -> None:
@@ -1402,6 +1406,8 @@ class TestTheRenderersCountFirst:
         length of the lines that carry a list -- and so never more
         than the output."""
         texts = [("built", "cisco_nxos", nxos_trunks(30, "2-4000", 4)), ("built", "arista_eos", eos_trunks(9, "all"))]
+        # A list is written as ranges (up to 0.8.1 IOS-XE and EOS wrote it id by id).
+        texts += [("runs", "cisco_nxos", nxos_trunks(3, "2,4,6-9,11,12,100-4000", 4))]
         # A list means what it says: a trunk of every VLAN is no line, a
         # trunk of no VLAN the word for it, and on a port that is not a
         # trunk the list is kept, every id as its word (EOS kept none
@@ -1443,16 +1449,19 @@ class TestTheRenderersCountFirst:
         # The built texts wrote what they were built to write.
         assert words["every"] == [] and words["none"] == ["none"] * 5
         assert words["not a trunk"] == ["all", "10,20"]
+        assert words["runs"] == ["2,4,6-9,11,12,100-4000"] * 3
         assert words["routed"] == ([] if target == "arista_eos" else ["30"])
 
     @pytest.mark.parametrize("target", sorted(_ID_LINE))
     def test_wide_lists_are_refused_before_a_character(self, target: str) -> None:
-        """Thirty trunks of 3,999 ids are 570,000 characters of lists.
-        Written and then measured that is megabytes held; counted from
-        the lengths of the lists it is nothing."""
+        """Eighty trunks of every other id from 2 to 4000 are 760,000
+        characters of lists: no id runs into the next, so no range
+        shortens them.  Written and then measured that is megabytes
+        held; counted from the lists it is nothing."""
         limits = replace(TINY, vlan_ids=None, text=400_000)
+        every_other = ",".join(str(vid) for vid in range(2, 4001, 2))
         with L.limits_scope(UNCOUNTED):
-            tree = get_codec("cisco_nxos").parse(nxos_trunks(30, "2-4000", 4))
+            tree = get_codec("cisco_nxos").parse(nxos_trunks(80, every_other, 4))
         caught: list[L.LimitExceeded] = []
 
         def render() -> None:
@@ -1463,7 +1472,7 @@ class TestTheRenderersCountFirst:
         held = _peak(render)
         exc = caught[0]
         assert (exc.kind, exc.stage, exc.codec, exc.exact) == ("text", "render", target, False)
-        assert "(at: the allowed-VLAN lists of 30 ports, written id by id)" in str(exc)
+        assert "(at: the allowed-VLAN lists of 80 ports, as written)" in str(exc)
         assert held < 200_000, f"{held:,} bytes were held on the way to a refusal"
         with L.limits_scope(UNCOUNTED):
             written = _peak(lambda: get_codec(target).render(tree))
@@ -1627,10 +1636,10 @@ class TestTheTextsThatWereMeasured:
     def test_a_thousand_arista_trunks_of_2_to_4000(self) -> None:
         """Ninety kilobytes, four million ids: gigabytes, once.  The
         demo's limits refuse it at the 263rd trunk.  The standard
-        ones read it (32 MB of list slots); written id by id it is
-        nineteen megabytes, which a limit on the output refuses before
-        a character is written -- and Junos and NX-OS write it as a
-        range."""
+        ones read it (32 MB of list slots), and every target writes it
+        as a range.  (Up to 0.8.1 IOS-XE and EOS wrote it id by id:
+        nineteen megabytes, which a limit on the output refused before
+        a character was written.)"""
         text = eos_trunks(1000)
         assert len(text) < 100_000
         caught: list[L.LimitExceeded] = []
@@ -1641,21 +1650,10 @@ class TestTheTextsThatWereMeasured:
             tree = get_codec("arista_eos").parse(text)
         assert sum(len(port.trunk_allowed_vlans) for port in tree.interfaces) == 3_999_000
         tight = replace(L.STANDARD, name="tight", text=L.SMALL.text)
-        for target in ("cisco_iosxe_cli", "arista_eos"):
-            refusals: list[L.LimitExceeded] = []
-
-            def render(target: str = target, refusals: list[L.LimitExceeded] = refusals) -> None:
-                with L.limits_scope(tight), pytest.raises(L.LimitExceeded) as raised:
-                    get_codec(target).render(tree)
-                refusals.append(raised.value)
-
-            held = _peak(render)
-            assert (refusals[0].kind, refusals[0].exact, refusals[0].stage) == ("text", False, "render")
-            assert refusals[0].asked > 18_000_000
-            assert held < 1_000_000, f"{target}: {held:,} bytes were held on the way to the refusal"
         with L.limits_scope(tight):
-            assert len(get_codec("juniper_junos").render(tree)) < 300_000
-            assert len(get_codec("cisco_nxos").render(tree)) < 300_000
+            for target in ("cisco_iosxe_cli", "arista_eos", "juniper_junos", "cisco_nxos"):
+                written = get_codec(target).render(tree)
+                assert len(written) < 300_000 and " 2-4000" in written, target
 
     def test_a_thousand_trunks_times_a_thousand_vlans(self) -> None:
         """118 KB with no range in it; a million memberships.  That

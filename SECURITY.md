@@ -768,9 +768,12 @@ What the texts measured above do now:
   range, in a hundredth of a second and under two megabytes.  It was 295 MB
   to parse.
 * 1,000 Arista trunks that each allow VLANs 2-4000 (89 KB): read under
-  `standard` (32 MB of ids); written id by id it is 19 MB of output, which
-  is counted from the lengths of the lists before a character of it is
-  written.  Under `small` it is refused at the 263rd trunk.
+  `standard` (32 MB of ids), and written by every target as a range, a
+  short line a trunk.  Up to 0.8.1 IOS-XE and EOS wrote a list id by id,
+  and it was 19 MB of output; a list whose ids do not run (every other
+  id) is still written id by id, and the lines that carry such lists are
+  counted from the lists before a character of them is written.  Under
+  `small` it is refused at the 263rd trunk.
 * 1,000 trunks that allow every VLAN and 998 declared VLANs (118 KB): a
   million memberships, which is the `standard` limit exactly.  One trunk
   more is refused before the first membership is stamped: the product is

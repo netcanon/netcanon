@@ -335,7 +335,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     # same-vendor renders (the Vlan<N> interface is already present).
     synth_svis = synthesize_svis_from_vlan_l3(tree)
 
-    # A trunk's allowed list is written out below id by id (every
+    # A trunk's allowed list is written out below as ranges (every
     # VLAN is no line, and no VLAN the word), and so is the list a port
     # that is not a trunk keeps, unless it is written as a routed port:
     # the lines are counted here, before the first character.
@@ -870,9 +870,11 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             # The list means what it says.  No VLAN is ``none``.
             # Every VLAN is no line at all: it is the default, and
             # EOS's own form for it is the absence of the statement.
-            # Any other list is written as it stands.
+            # Any other list is written as ranges, as EOS prints it
+            # (``2-4094``): id by id, as it was up to 0.8.1, a list of
+            # thousands of ids was one line of some 19,000 characters.
             vlist = switchport_trunk_allowed_value(
-                "arista_eos", iface.trunk_allowed_vlans, coalesce=False,
+                "arista_eos", iface.trunk_allowed_vlans, coalesce=True,
             )
             if vlist is not None:
                 out.append(f"{_ALLOWED_VLAN_LEAD}{vlist}")
@@ -884,7 +886,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             # them without acting on them, and so does the output.
             out.extend(kept_trunk_lines(
                 iface.trunk_allowed_vlans, iface.trunk_native_vlan,
-                indent="   ", coalesce=False,
+                indent="   ", coalesce=True,
             ))
         # ``ip address dhcp``: the interface takes its address from a
         # DHCP server (Arista's AVD writes it as the interface's ``ip

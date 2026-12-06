@@ -623,7 +623,12 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
   written as
   a trunk with no allowed line (never the ids, which are one line of
   some 19,000 characters); no VLAN is `switchport trunk allowed vlan
-  none`; any other list is written as it stands.  Release 0.7.7 and
+  none`; any other list is written as ranges, in ascending order
+  (`1-99,101-4094`; two ids in a row as `10,11`), and so is a list
+  kept on a port that is
+  not a trunk.  ⚠️ Up to 0.8.1 a list was written id by id, so a
+  list of thousands of ids, such as `2-4094`, was one line of some
+  19,000 characters.  Release 0.7.7 and
   earlier had one value, an empty list, for a trunk that allows no
   VLAN and for one that states no list: a `none` trunk came out here
   as a trunk of every VLAN, and a trunk with no list reached Junos,

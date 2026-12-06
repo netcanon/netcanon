@@ -177,6 +177,27 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **Onto IOS-XE and EOS an allowed-VLAN list is written as ranges.**
+  Both renderers wrote a list id by id: a trunk of `1-99,101-4094` --
+  a line whose whole point is VLAN 100 -- came out as one line of
+  some 19,000 characters, from every source and between two configs
+  of the platform itself (the committed EOS peer links of `2-4094`
+  among them), though both devices print a list as ranges.  Each now
+  writes what NX-OS, OS10 and AOS-CX already wrote: a run of three
+  ids or more as `lo-hi`, two in a row as `lo,hi`, the ids in order.
+  The same goes for a list kept on a port that is not a trunk.  What
+  the renderers count against the output limit before they write is
+  the length of those lines as written, so a list whose ids run is
+  no longer refused for the length it would have had id by id; a
+  list whose ids do not run (every other id) is still written as its
+  ids, and still counted first.  The ids are written in ascending
+  order, as the devices print them, so a list a Junos config states
+  out of order comes back sorted -- the same set, as onto NX-OS.  The
+  cross-mesh baseline moves by that one record (Junos onto IOS-XE,
+  whose expectation for the allowed list is now `lossy`, order only,
+  with the reason NX-OS's gives); CODEC_BUG is unchanged.  Guarded by
+  `tests/unit/migration/test_a_trunk_list_is_written_as_ranges.py`.
+
 - **An NX-OS port profile and an IOS-XE interface template are the
   lines of each interface that takes one.**  An interface takes a
   profile's lines by one line of its own -- `inherit port-profile

@@ -968,8 +968,13 @@ translate it again from `show running-config` as the device prints it.
   every VLAN is written as a trunk with no allowed line, which is
   what the device prints for its default (never the ids, which are
   one line of some 19,000 characters); no VLAN is `switchport trunk
-  allowed vlan none`; any other list is written as it stands.  A list
-  kept on a port that is not a trunk comes back as it was, `all` for
+  allowed vlan none`; any other list is written as ranges, in
+  ascending order, as IOS prints it (`1-99,101-4094`; two ids in a row
+  as `10,11`), so a list a Junos config states out of order comes back
+  sorted -- the same set, so compare such lists as sets.  ⚠️ Up to
+  0.8.1 a list was written id by id, so a list of thousands of ids
+  was one line of some 19,000 characters.  A list kept on a port that
+  is not a trunk comes back as the same ids, as ranges, `all` for
   every id — but **`none` on such a port is dropped**: there an empty
   list and no list are one value, and no line is written.  A port in
   a dynamic mode that states `switchport trunk allowed vlan none`
