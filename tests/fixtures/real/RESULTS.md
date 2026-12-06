@@ -721,18 +721,25 @@ Nice-to-have follow-ups (not gating):
 ## juniper_junos
 
 **Codec:** `netcanon.migration.codecs.juniper_junos.JunosCodec`
-**Direction:** `bidirectional` *(v2a — flat set-form render, no apply-groups; v2b apply-groups collapse + block-form parse deferred)*
-**Certainty:** `certified` ✅ — five real captures across four Junos majors (15.1 + 17.3 + 18.4 + 25.4), all round-trip stable.  v2a parses set-form only; block-form reserved for v2b.
+**Direction:** `bidirectional` — set-form render; reads `display set` and the hierarchical form `show configuration` prints (see the vendor page)
+**Certainty:** `certified` ✅ — real captures across six Junos majors (15.1 + 17.2 + 17.3 + 18.4 + 23.2 + 25.4) and a vSRX that states no release, all round-trip stable.
 
 ### Coverage matrix
 
+Counts as the parser reads each input at this commit (`snmp`: communities + v3 users).
+
 | Fixture | Lines | hostname | interfaces | vlans | routes | users | snmp | Notes |
-|---|---:|---:|---:|---:|---:|---:|---|
-| `buraglio_netlab_junos184.set` | 28 | 1 | 2 | 0 | 0 | 0 | 0 | Real **Junos 18.4R1-S1.1** set-form from ES.net netlab-ns demo.  em0 + lo0 with IPv4 addresses + IPv6/ISO/MPLS families parse-and-ignore.  Root-authentication parse-and-ignore (not a user declaration).  BGP / IS-IS / MPLS / LLDP / topology-export all exercise the parse-tolerance path. |
-| `ksator_labmgmt_qfx5100_junos173.set` | 106 | 1 | 11 | 16 | 0 | 0 | 0 | Real **Junos 17.3R1.10** set-form from ksator/lab_management (MIT, (c) Juniper Networks 2018).  QFX5100 DC access/leaf switch: `ae0`/`ae1` aggregated-ethernet LAGs, 2× `et-0/0/48-49` 40G uplinks, 16 `set vlans V<N>` declarations, `apply-groups POC_Lab` inheritance pattern (host-name lives under `set groups POC_Lab system host-name` — **populates intent.hostname as of GAP 4**), RADIUS + SSH. |
-| `ksator_labmgmt_ex4550_junos151.set` | 52 | 1 | 3 | 6 | 0 | 0 | 0 | Real **Junos 15.1R6.7** set-form from ksator/lab_management.  EX4550 campus/DC access switch with 3× `xe-0/0/0-2` trunk ports (`unit 0 family ethernet-switching port-mode trunk` + `vlan members`), 6 `set vlans V<N>`, `chassis aggregated-devices ethernet device-count 2`, same apply-groups pattern (hostname `EX4550-190` populates via GAP 4).  Oldest Junos major in the corpus. |
-| `batfish_evpntype5_router1_junos2541.set` | 151 | 1 | 10 | 4 | 0 | 1 | 0 | Real **Junos 25.4R1.12** set-form from Batfish's Junos EVPN Type-5 lab validation.  **Fourth Junos major (25.4 is current LTS)** — biggest version jump in the corpus.  Pure EVPN-VXLAN leaf grammar: `set vlans <name> vxlan vni <vni>` mappings, 4× IRB sub-interfaces with per-unit `family inet address` + VRRP, `set routing-instances <name> instance-type vrf` + RD + vrf-target + per-interface assignment, `set protocols evpn encapsulation vxlan`, `set protocols bgp group EVPN_OVERLAY family evpn signaling`, `policy-options`.  VXLAN + EVPN + routing-instances stanzas currently parse-and-ignore (matches GAP 1 + GAP 5 Unsupported declarations pending GAP 6 codec wire-up) — the fixture IS the target surface for GAP 6. |
-| `batfish_l3vpn_pe1_junos2541.set` | 34 | 1 | 4 | 0 | 1 | 1 | 0 | Real **Junos 25.4R1.12** set-form from Batfish's Junos L3VPN lab validation.  MPLS L3VPN provider-edge: `CUSTOMERS` VRF (`set routing-instances CUSTOMERS instance-type vrf` + `route-distinguisher 10.255.0.1:100` + `vrf-target target:65000:100` + `interface ge-0/0/1.0`), iBGP PE mesh with `family inet-vpn unicast`, LDP + MPLS on core link, single static route.  The classic (pre-EVPN) VRF-over-MPLS path complements the EVPN fixture above — two distinct VRF-carrying planes on the same Junos major. |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| `buraglio_netlab_junos184.set` | 31 | 1 | 2 | 0 | 0 | 0 | 0 | Real **Junos 18.4R1-S1.1** set-form from ES.net netlab-ns demo.  em0 + lo0 with IPv4 addresses + IPv6/ISO/MPLS families parse-and-ignore.  Root-authentication parse-and-ignore (not a user declaration).  BGP / IS-IS / MPLS / LLDP / topology-export all exercise the parse-tolerance path. |
+| `ksator_labmgmt_qfx5100_junos173.set` | 110 | 1 | 12 | 16 | 4 | 1 | 1 | Real **Junos 17.3R1.10** set-form from ksator/lab_management (MIT, (c) Juniper Networks 2018).  QFX5100 DC access/leaf switch: `ae0`/`ae1` aggregated-ethernet LAGs, 2× `et-0/0/48-49` 40G uplinks, 16 `set vlans V<N>` declarations, `apply-groups POC_Lab` inheritance pattern (host-name lives under `set groups POC_Lab system host-name` — **populates intent.hostname as of GAP 4**), RADIUS + SSH. |
+| `ksator_labmgmt_ex4550_junos151.set` | 56 | 1 | 4 | 6 | 1 | 1 | 1 | Real **Junos 15.1R6.7** set-form from ksator/lab_management.  EX4550 campus/DC access switch with 3× `xe-0/0/0-2` trunk ports (`unit 0 family ethernet-switching port-mode trunk` + `vlan members`), 6 `set vlans V<N>`, `chassis aggregated-devices ethernet device-count 2`, same apply-groups pattern (hostname `EX4550-190` populates via GAP 4).  Oldest Junos major in the corpus. |
+| `batfish_evpntype5_router1_junos2541.set` | 154 | 1 | 9 | 4 | 2 | 1 | 0 | Real **Junos 25.4R1.12** set-form from Batfish's Junos EVPN Type-5 lab validation.  **Fourth Junos major (25.4 is current LTS)** — biggest version jump in the corpus.  Pure EVPN-VXLAN leaf grammar: `set vlans <name> vxlan vni <vni>` mappings, 4× IRB sub-interfaces with per-unit `family inet address` + VRRP, `set routing-instances <name> instance-type vrf` + RD + vrf-target + per-interface assignment, `set protocols evpn encapsulation vxlan`, `set protocols bgp group EVPN_OVERLAY family evpn signaling`, `policy-options`.  VXLAN + EVPN + routing-instances stanzas currently parse-and-ignore (matches GAP 1 + GAP 5 Unsupported declarations pending GAP 6 codec wire-up) — the fixture IS the target surface for GAP 6. |
+| `batfish_l3vpn_pe1_junos2541.set` | 37 | 1 | 4 | 0 | 4 | 1 | 0 | Real **Junos 25.4R1.12** set-form from Batfish's Junos L3VPN lab validation.  MPLS L3VPN provider-edge: `CUSTOMERS` VRF (`set routing-instances CUSTOMERS instance-type vrf` + `route-distinguisher 10.255.0.1:100` + `vrf-target target:65000:100` + `interface ge-0/0/1.0`), iBGP PE mesh with `family inet-vpn unicast`, LDP + MPLS on core link, single static route.  The classic (pre-EVPN) VRF-over-MPLS path complements the EVPN fixture above — two distinct VRF-carrying planes on the same Junos major. |
+| `ksator_labmgmt_qfx5110_junos173.set` | 56 | 1 | 6 | 3 | 2 | 1 | 1 | Real **Junos 17.3R1-S2.1** set-form from ksator/lab_management.  QFX5110 DC leaf; complements the QFX5100 row.  Round-trip stable. |
+| `ksator_labmgmt_qfx10k2_junos173.set` | 395 | 1 | 24 | 6 | 4 | 1 | 1 | Real **Junos 17.3R1-S2.1** set-form from ksator/lab_management.  QFX10K2: 7 IRB units with v4 + v6 virtual-gateway addresses and per-unit MAC overrides, 3 routing instances.  Round-trip stable. |
+| `saidvandeklundert_snmpv3_junos172.set` | 992 | 1 | 49 | 87 | 3 | 4 | 2 | Real **Junos 17.2R3.4** set-form lab config (saidvandeklundert/rust, MIT).  SNMPv3 USM users (`authentication-sha`, `privacy-aes128`) + VACM, SNMP location, 802.3ad LAGs, ethernet-switching trunks.  Secrets redacted upstream.  Round-trip stable. |
+| `tsg8139_evpn_leaf_dhcpv6_junos232.set` | 79 | 0 | 8 | 0 | 0 | 0 | 0 | Real **Junos 23.2R1.14** EVPN-VXLAN leaf (TsG8139, MIT).  DHCPv6 client on `fxp0`, 3 routing instances (RD + `vrf-target`), IPv6, tagged units; states no host-name.  Round-trip stable. |
+| `jnprautomate_mnha_vsrx_a_junos.set` | 641 | 1 | 14 | 0 | 3 | 0 | 0 | Real Junos **vSRX MNHA** set-form (JNPRAutomate, MIT); states no `version`.  5 routing instances (`virtual-router` + `vrf`), a 3-address `lo0.10`, `st0` units; IKE / IPsec and the MNHA `apply-groups` are Tier 3 (rows).  Round-trip stable. |
 
 ### Findings
 
@@ -758,7 +765,7 @@ same wave.
 
 **Promotes to `certified` ✅.**  Five real captures from four distinct Junos majors (15.1 + 17.3 + 18.4 + 25.4) all round-trip cleanly.  The two 25.4 batfish captures close the `≥3 real captures from ≥2 OS versions` bar with room to spare — one VXLAN-EVPN leaf, one MPLS L3VPN PE, both on a current LTS major.  1 bug surfaced + fixed on the promotion path (bare-interface render in GAP 3).
 
-Post-cert items (not gating):
+Post-cert items (not gating), since shipped: GAP 5 (routing instances are read and written), GAP 6 (VLAN-to-VNI bindings; the per-prefix Type-5 list stays lossy, see the vendor page), GAP 8 (apply-groups inheritance across system / login / interfaces / protocols / SNMP / routing-options / routing-instances / vlans) and GAP 9 (the hierarchical form is read; a Junos to Junos job that moves no name writes an applied group's body back).  As first written:
   * GAP 6: codec wire-up for VXLAN + EVPN Type-5 — the 25.4 EVPN fixture will exercise the intended semantic path once Junos parses + renders VNI mappings.  Currently declared Unsupported, matches schema-shipped behaviour.
   * GAP 5 canonical VRF schema landed but codec wire-up pending — the 25.4 L3VPN + EVPN fixtures both carry `routing-instances` and will exercise the intended semantic path once Junos populates `CanonicalRoutingInstance` + per-interface `vrf`.
   * GAP 8: richer apply-groups inheritance (interfaces / protocols / SNMP under `set groups`).  Currently only host-name flows through.
@@ -897,14 +904,14 @@ re-parsing with **zero errors**.
 | **fortigate_cli** | **3** | **2** (7.2.13 + 7.6.6) | 2 (implicit VLAN typing; radius-port 0) | **certified** ✅ | — |
 | **aruba_aoss** | **6** (5 real + 1 rendered) | **5** (WC.16.07 + WB.16.08 + WC.16.10 + WC.16.11 + **KB.15.15**) | 2 (port-range slot drop; LAG-member link ordering) | **certified** ✅ | — |
 | **arista_eos** | **7** real | **6** (EOS 4.20.14M + 4.21.1F + 4.22.4M + 4.23.0.1F + 4.26.0.1F + 4.32.1F) | 3 (username regex line-bleed; render hash-delimiter drift; LAG render dropped channel-group lines) | **certified** ✅ | — |
-| **juniper_junos** | **7** real | **4** (Junos 15.1R6 + 17.3R1 + 18.4R1 + 25.4R1) | 1 (render dropped bare interfaces) | **certified** ✅ | — (post-cert: GAP 6/8/9 codec enrichment) |
+| **juniper_junos** | **10** real | **6** (Junos 15.1R6 + 17.2R3 + 17.3R1 + 18.4R1 + 23.2R1 + 25.4R1) + a vSRX that states none | 1 (render dropped bare interfaces) | **certified** ✅ | — |
 | **cisco_nxos** | **6** real | **1** (NX-OS 9.2(3)) | 0 | **certified** ✅ | — (nice-to-have: newer NX-OS 10.x major + a 2nd source) |
 | **cisco_iosxr** | **11** real | **3 sources** (batfish/lab-validation + ios-xr/xrd-tools + ios-xr/design) | 0 | **certified** ✅ | — (nice-to-have: flex-algo / L2VPN bridge-groups / QoS) |
 | **aruba_aoscx** | **4** real | **2** (AOS-CX 10.04 + 10.13) | 0 | **certified** ✅ | — (nice-to-have: non-Aruba-published source; L3VNI / VSX / VRRP) |
 | **vyos** | **10** real | **3** (VyOS 1.3 + 1.4 + 1.5) | 0 | **certified** ✅ | — (VRF round-trip remains synthetic-validated; real `vrf name` capture wanted) |
 | **dell_os10** | **9** real | none stated (no committed capture keeps its `! Version` banner) | — | **best_effort** ⚠️ | a licence-clean capture that states its OS10 release |
 | **cisco_iosxe** (NETCONF) | 0 real (1 synthetic) | — | — | **best_effort** ⚠️ | render is a Phase 0.5 stub; no real `<rpc-reply>` capture (`cisco_iosxe_cli` is the certified IOS-XE codec) |
-| **TOTAL** | **87** | — | **17** | — | — |
+| **TOTAL** | **90** | — | **17** | — | — |
 
 > **Note (2026-05-21 docs-audit):** the per-codec **Coverage matrix
 > tables above** in this file are pending a row-level refresh for 5

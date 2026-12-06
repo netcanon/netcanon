@@ -12,13 +12,11 @@ The codec works against `show configuration | display set` output
 across Junos majors from 15.1 through 25.4, and reads the
 hierarchical output of `show configuration` too — what of it is
 read, and what is not, is under *Common gotchas* below.  Fixtures
-cover QFX,
-EX, and vMX-style platforms; the set-form grammar is consistent
-across Junos platform families, so SRX / MX would parse + render
-through the same pipeline (insofar as the surfaces overlap with
-Tier 1+2; SRX firewall / NAT / VPN are Tier-3 deferred regardless).
-SRX-platform fixtures aren't in the corpus yet — operator captures
-welcome.  Where the grammar is NOT the same across families, the
+cover QFX, EX, vMX-style routers and one vSRX; the set-form grammar
+is consistent across Junos platform families, so other SRX and MX
+configs parse + render through the same pipeline (insofar as the
+surfaces overlap with Tier 1+2; SRX firewall / NAT / VPN are Tier 3
+regardless).  Where the grammar is NOT the same across families, the
 output is the EX / QFX form: a bundle's members are written under
 `ether-options` (below, "LAGs").
 
@@ -201,7 +199,6 @@ output is the EX / QFX form: a bundle's members are written under
   says which Junos uses, so a user from another platform with such
   a pair is written under a `#` comment line that asks for a check
   on the device, and the job is not held.
-- RADIUS — `set system radius-server`
 - DHCP server pools — `access address-assignment pool` and a
   `dhcp-local-server` group that binds the pool's interface; the
   legacy `system services dhcp pool` form is read and never written.
@@ -244,13 +241,21 @@ output is the EX / QFX form: a bundle's members are written under
   found), which it calls the equivalent of DHCP option 51:
   [RFC 2131 §3.3](https://www.rfc-editor.org/rfc/rfc2131#section-3.3)
   reserves that value for infinity
-- Local users with hashed passwords — `$1$` / `$5$` / `$6$` / `$9$`
-  form-preserving migration.  A user with no `authentication` (a
+- Local users with hashed passwords.  Between two Junos configs an
+  `encrypted-password` is written as it was, whatever its form
+  (`$1$`, `$5$`, `$6$`, `$9$`).  From another platform an MD5 crypt
+  (`$1$`) or SHA-512 crypt (`$6$`) hash is written as
+  `encrypted-password`; any other form, a SHA-256 crypt (`$5$`)
+  included, is a `review:` line in place of the user.  A `$9$` secret
+  is Junos's own reversible form, and no other target takes it.  A
+  user with no `authentication` (a
   `remote` template for RADIUS or TACACS+ login) is a `review:` line
   on every target, Junos included: no target writes an account with
   no password
-- **`apply-groups`** + group content — preserved byte-for-byte
-  through round-trip (Junos-specific structural primitive)
+- **`apply-groups`** + group content — between two Junos configs
+  that move no port name and no VLAN, each applied group's body is
+  written back statement for statement (Junos-specific structural
+  primitive); see *Common gotchas*
 - Routing instances + VRFs
 
 ## L3 redundancy: VRRP + virtual-gateway-address anycast
@@ -382,8 +387,48 @@ Canonical mapping:
   routing instance is written as a `vrf definition` whatever its
   type (`virtual-router`, `mac-vrf`), and the type is not carried.
   Its static routes keep their VRF (`ip route vrf <name> ...`).
-- EVPN Type-5 routes — schema shipped, codec wire-up in progress;
-  ship-before-wire path.
+- **`/evpn-type5-routes/route`** — the tree holds EVPN Type-5 as a
+  property of the routing instance: its L3 VNI (`set
+  routing-instances <vrf> protocols evpn ip-prefix-routes vni <N>`)
+  is read, and an interface bound to the instance is what it
+  advertises.  The per-prefix list is filled by no codec (it would
+  need `policy-options` read), so what an export policy selects is
+  not carried.
+- **`/interfaces/interface/subinterfaces/subinterface`** — unit 0 is
+  the interface itself; a unit above 0 is an interface of its own,
+  `<parent>.<unit>`, with its 802.1Q tag (`vlan-id`, or `vlan-tags
+  outer` / `inner`).  A unit whose tag statement matches more than
+  one tag (a range, a list, a TPID other than 0x8100) is left out
+  with a row, and what a unit states beyond its addresses and tags is
+  not modelled.
+- **`/groups`** — what an applied group gives the system, login,
+  interfaces, protocols, SNMP, routing options, routing instances and
+  VLANs is read; what it holds under any other statement (policy
+  options, firewall filters) is not.
+- **`/interfaces/interface/tunnel-type`** — Junos states a tunnel's
+  type by its interface's name (`gr-` GRE, `ip-` IP-in-IP, `st0`
+  IPsec): a tunnel whose name has no such form is written without
+  its type.
+- **VRRP** (`/interfaces/interface/vrrp-groups/group`, its `mode`,
+  `virtual-mac` and `virtual-ipv6s`) — see "L3 redundancy" above:
+  only IETF VRRP is written, with no virtual MAC, and an IPv6 virtual
+  address in a form the device does not take.
+- **`/vlans/vlan/ipv4/address/secondary-ip`** — an `irb` unit's
+  addresses are co-equal, so a VLAN interface's secondary flag is not
+  written; the address is.
+- **SNMPv3** (`/snmp/v3-user/auth-passphrase`, `priv-passphrase`,
+  `priv-protocol`, `engine-id`) — a key localised by another agent is
+  refused with its user; a passphrase is written through
+  `authentication-password` / `privacy-password`, from which Junos
+  derives the key; AES-192 has no statement (see SNMP above); a
+  per-user engine ID is not written.
+- **`/routing/static-route/description`** — a static route's name or
+  description is not written.
+- **`/vxlan-vnis/mcast-group`, `/vxlan-vnis/flood-list`** — a VNI's
+  binding to its VLAN is written; its multicast group and a static
+  flood list are not.
+
+Every lossy path is severity `warn`.
 
 ## What we don't do
 
@@ -403,6 +448,23 @@ Canonical mapping:
   ports, bound to nothing.  ⚠️ Up to 0.8.1 both were read as nothing
   and said nowhere.
 - **PKI / crypto material**
+- **RADIUS** — `set system radius-server` is not read (a row, `set
+  system radius-server`), and no RADIUS server is written onto Junos:
+  the matrix declares its host and its secret unsupported, so the
+  job's validation report lists a server the source has.
+- **Voice VLAN** — `set switch-options voip` is a row, and a voice
+  VLAN from another platform is not written.
+- **A tunnel's two ends** — `tunnel source` and `tunnel destination`
+  under a `gr-` or `ip-` unit are not read, and ⚠️ no row says so: a
+  GRE tunnel comes out with no ends, in a job that says nothing of
+  them.  None is written onto Junos either.
+- **A static route out of an interface with no next-hop address**
+  (`/routing/static-route/interface`) — from another platform such a
+  route is not written.
+- **A system-wide anycast-gateway MAC** (`/anycast-gateway-mac`;
+  Arista `ip virtual-router mac-address`, NX-OS `fabric forwarding
+  anycast-gateway-mac`) — Junos has none, so it is not written; each
+  `irb` unit's own `virtual-gateway-v4-mac` / `-v6-mac` is.
 - **Everything else no reader takes** — each statement, at the top
   or in a group applied there, that the parser does not read is a
   row of the banner: `set` and its path down to the first word no
@@ -456,11 +518,22 @@ Provenance in
   anycast + per-unit v4/v6 MAC overrides.  Wave-C anycast-gateway
   reference fixture; closes the channelized-subinterface render
   bug fix from commit `f52489c`
+- **`saidvandeklundert_snmpv3_junos172.set`** — Junos 17.2R3.4 lab
+  config: SNMPv3 USM users (`authentication-sha`, `privacy-aes128`)
+  and VACM, SNMP location, 802.3ad LAGs, 87 VLANs
+- **`tsg8139_evpn_leaf_dhcpv6_junos232.set`** — Junos 23.2R1.14
+  EVPN-VXLAN leaf: a DHCPv6 client on `fxp0`, three routing instances
+  (route distinguisher + `vrf-target`), IPv6, tagged units
+- **`jnprautomate_mnha_vsrx_a_junos.set`** — a vSRX of a multi-node
+  high-availability pair, which states no release: five routing
+  instances (`virtual-router` and `vrf`), a loopback unit of three
+  addresses, `st0` units; its IKE / IPsec and the MNHA `apply-groups`
+  are Tier 3 (rows)
 
-Seven real captures covering four distinct Junos majors: 15.1, 17.3,
-18.4, 25.4 (the 17.3 captures span EX4550 / QFX5100 / QFX5110 /
-QFX10K2 hardware; the 25.4 captures are two scenario-distinct
-EVPN-Type-5 and MPLS L3VPN snapshots).
+The committed inputs cover Junos majors 15.1, 17.2, 17.3, 18.4, 23.2
+and 25.4, and a vSRX that states no release (the 17.3 captures span
+QFX5100 / QFX5110 / QFX10K2 hardware; the 25.4 captures are two
+scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
 
 ## Common gotchas
 
@@ -957,12 +1030,15 @@ EVPN-Type-5 and MPLS L3VPN snapshots).
   port the name of a port the target has, in the Interface rename
   modal or `port_rename_map`.  See
   [`../CAPABILITIES.md`](../CAPABILITIES.md) § G.
-- **`apply-groups` content** is preserved byte-for-byte but is
-  **opaque to translation** — group content stays in source-vendor
-  syntax; the renaming operation (port / VLAN / user-name etc.)
-  doesn't descend into `set groups ...` content.  When migrating
-  TO Junos from a non-Junos source, configs come out flat (no
-  apply-groups inheritance).
+- **`apply-groups` content** is written back statement for
+  statement between two Junos configs, and is **opaque to
+  translation**: a group's body is kept as the source states it.
+  When a port name or a VLAN moves or is dropped, the bodies and
+  their `apply-groups` lines are left out and the config is written
+  flat -- what each group gave the tree is in it already -- and a
+  warning says so: a body kept would bring the old names back beside
+  the new ones.  When migrating TO Junos from a non-Junos source,
+  configs come out flat (no apply-groups inheritance).
 - **Renaming or dropping the bare `irb` in the rename modal does
   nothing to its units.**  Where a line configures the IRB device
   itself (a description, an MTU), a translation from
