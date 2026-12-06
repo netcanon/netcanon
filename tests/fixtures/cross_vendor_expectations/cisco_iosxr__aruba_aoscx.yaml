@@ -68,8 +68,8 @@ per_field_expectation:
   # aruba_aoscx declares every one of them, plus `/system/domain`, UNSUPPORTED.
   # These are target-side drops, not source-side gaps, so they are `unsupported`
   # rather than `not_applicable`: the source has the data and the target has
-  # nowhere to put it.  `timezone` is the odd one out — both sides declare it
-  # unsupported, a symmetric gap — and the reason says so.
+  # nowhere to put it.  Both codecs read and write `timezone` since
+  # 2026-12-06, measured below.
 
   hostname:
     disposition: good
@@ -105,13 +105,15 @@ per_field_expectation:
     references: [iosxr-aoscx-surface]
 
   timezone:
-    disposition: unsupported
-    reason: >
-      The cisco_iosxr matrix declares `/system/timezone` unsupported: its
-      parser reads no zone, so nothing reaches the aruba_aoscx renderer,
-      which writes it in `clock timezone`, the name in lower case, read
-      back by its parser (since 2026-12-06).  Measured over 12 cells:
-      drifted on 0, preserved on 0, both sides empty on 12.
+    disposition: good
+    note: >
+      The cisco_iosxr parser reads the zone a config states in `clock
+      timezone`, a label and a name, or a fixed offset from UTC with no
+      `clock summer-time` beside it, as a name of the tz database (since
+      2026-12-06), and the aruba_aoscx renderer writes it in `clock
+      timezone`, the name in lower case, read back by its parser.
+      Measured over 12 cells: drifted on 0, preserved on 0, both sides
+      empty on 12.
     references: [iosxr-aoscx-surface]
 
   syslog_servers:

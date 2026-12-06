@@ -106,14 +106,15 @@ per_field_expectation:
     references: [iosxr-junos-surface]
 
   timezone:
-    disposition: unsupported
-    reason: >
-      The cisco_iosxr matrix declares `/system/timezone` unsupported:
-      its parser reads no zone, so nothing reaches the juniper_junos
-      renderer writes it in `set system time-zone`, a name of the tz
-      database or GMT and an offset, read back by its parser (since
-      2026-11-20).  Measured over 12 cells: drifted on 0, preserved on
-      0, both sides empty on 12.
+    disposition: good
+    note: >
+      The cisco_iosxr parser reads the zone a config states in `clock
+      timezone`, a label and a name, or a fixed offset from UTC with no
+      `clock summer-time` beside it, as a name of the tz database (since
+      2026-12-06), and the juniper_junos renderer writes it in `set system
+      time-zone`, a name of the tz database or GMT and an offset, read
+      back by its parser.  Measured over 12 cells: drifted on 0, preserved
+      on 0, both sides empty on 12.
     references: [iosxr-junos-surface]
 
   syslog_servers:

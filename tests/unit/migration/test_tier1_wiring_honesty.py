@@ -53,8 +53,8 @@ def _status(codec_name: str, path: str) -> str:
 # ``set timezone``, EOS, OS10, IOS-XE and NX-OS ``clock timezone``, AOS-CX
 # ``clock timezone`` in lower case, AOS-S ``time timezone``.
 _TIMEZONE_WIRED = {
-    "arista_eos", "aruba_aoscx", "aruba_aoss", "cisco_iosxe_cli", "cisco_nxos",
-    "dell_os10",
+    "arista_eos", "aruba_aoscx", "aruba_aoss", "cisco_iosxe_cli", "cisco_iosxr",
+    "cisco_nxos", "dell_os10",
     "fortigate_cli", "juniper_junos", "mikrotik_routeros", "opnsense",
     "vyos",
 }

@@ -1064,7 +1064,11 @@ and no name at all; and an AOS-S offset in minutes (`time timezone
 -300`) is the same zone, where no `time daylight-time-rule` is
 stated.  An AOS-CX name, which the switch prints in lower case
 (`america/los_angeles`), is given back the database's case by a
-rule that a test holds to every name of the database.  A value of
+rule that a test holds to every name of the database.  An IOS XR
+line states a label and the name (`clock timezone CET
+Europe/Berlin`, the form of IOS XR 7.x), and is written so under a
+label of the renderer's own; the offset form of 32-bit IOS XR is
+read as IOS-XE's.  A value of
 another shape is a row that names the path and never the value.
 What a platform does with a zone it is not given is not read: a
 config that states none gives the output none.

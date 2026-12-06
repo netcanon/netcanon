@@ -150,6 +150,7 @@ from ..._tier3_detection import (
     is_an_iosxr_section_line,
     unread_top_level_rows,
 )
+from ..._time_zones import iosxr_clock_zone
 from ...canonical.intent import (
     CanonicalIntent,
     CanonicalInterface,
@@ -203,6 +204,16 @@ _HOSTNAME_RE = re.compile(r"^hostname[^\S\n]+(\S+)", re.IGNORECASE | re.MULTILIN
 #: ``domain name example.com`` — XR form (IOS-XE prefixes it with ``ip``).
 _DOMAIN_RE = re.compile(
     r"^domain[^\S\n]+name[^\S\n]+(\S+)", re.IGNORECASE | re.MULTILINE,
+)
+#: A ``clock timezone`` line, whatever follows the command, and a
+#: ``clock summer-time`` line (:func:`netcanon.migration._time_zones.
+#: iosxr_clock_zone`).  ``match`` on one line, ``finditer`` and
+#: ``search`` over the text.
+_CLOCK_TIMEZONE_RE = re.compile(
+    r"^clock[^\S\n]+timezone(?=[^\S\n]|$)([^\n]*)$", re.IGNORECASE | re.MULTILINE,
+)
+_CLOCK_SUMMER_TIME_RE = re.compile(
+    r"^clock[^\S\n]+summer-time(?=[^\S\n]|$)", re.IGNORECASE | re.MULTILINE,
 )
 
 # ── Management-plane globals (promotion #13) — XR render-dropped DNS / NTP /
@@ -938,7 +949,8 @@ def _a_syslog_line(line: str) -> bool:
 #: header is a record, a LAG or a row of its own (``interface
 #: preconfigure``, ``range``, a sub-interface whose tag is not read);
 #: ``ntp`` alone is the header of the block whose servers are read;
-#: a ``logging`` line is a syslog host where it names one.  The
+#: a ``logging`` line is a syslog host where it names one; a ``clock
+#: timezone`` line is the time zone, or a row of its own.  The
 #: readers that read one line of a kind are :data:`_READ_ONCE`, and
 #: the local users are read one line a name
 #: (:func:`_rows_for_what_no_reader_takes`).  A reader that is added
@@ -952,6 +964,7 @@ _TOP_LEVEL_READERS: tuple[Callable[[str], object], ...] = (
     _NAMESERVER_RE.match,
     _a_syslog_line,
     _snmp.is_read,
+    _CLOCK_TIMEZONE_RE.match,
 )
 
 #: The readers that read the first line of their kind and no other,
@@ -1213,6 +1226,14 @@ def parse_intent(raw: str) -> CanonicalIntent:
 
     # Management-plane globals (DNS / NTP / syslog) — promotion #13.
     _parse_globals(raw, intent)
+
+    # The time zone: the last ``clock timezone`` line, a name of the
+    # tz database or an offset, and a row where it is not read.
+    intent.timezone, zone_rows = iosxr_clock_zone(
+        [m.group(1) for m in ticked(_CLOCK_TIMEZONE_RE.finditer(raw))],
+        summer_time=_CLOCK_SUMMER_TIME_RE.search(raw) is not None,
+    )
+    intent.dropped_tier3_sections += zone_rows
 
     unread_ends: dict[str, dict[str, None]] = {}
     intent.interfaces = _parse_interfaces(raw, unread_ends)

@@ -136,10 +136,13 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      Symmetric gap: BOTH matrices declare `/system/timezone` unsupported, so
-      neither codec parses nor renders a clock stanza and no cell populates the
-      field.  This one is not a target limitation — it would not migrate in
-      either direction.  Set the timezone on the target by hand.
+      The cisco_iosxr parser reads the zone a config states in `clock
+      timezone`, a label and a name, or a fixed offset from UTC with no
+      `clock summer-time` beside it, as a name of the tz database (since
+      2026-12-06); the cisco_iosxe matrix declares `/system/timezone`
+      unsupported, its renderer writes no zone, and the zone is dropped
+      under the cross-vendor banner.  Measured over 12 cells: drifted on
+      0, preserved on 0, both sides empty on 12.
     references: [iosxr-iosxe-surface]
 
   syslog_servers:

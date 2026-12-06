@@ -1353,7 +1353,7 @@ class CanonicalIntent(BaseModel):
             (``netcanon/migration/_time_zones.py``).  Read and written
             on ``juniper_junos``, ``vyos``, ``opnsense``,
             ``mikrotik_routeros``, ``fortigate_cli``, ``arista_eos``,
-            ``dell_os10`` and ``aruba_aoscx``, and on
+            ``dell_os10``, ``aruba_aoscx`` and ``cisco_iosxr``, and on
             ``cisco_iosxe_cli``,
             ``cisco_nxos`` and ``aruba_aoss`` for UTC and a zone that
             is one offset all year; every other ``CapabilityMatrix``

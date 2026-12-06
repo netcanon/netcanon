@@ -116,14 +116,13 @@ per_field_expectation:
     references: [vyos-iosxr-surface]
 
   timezone:
-    disposition: unsupported
-    reason: >
+    disposition: good
+    note: >
       The vyos parser reads the zone a config states in `system
-      time-zone`, as a name of the tz database (since 2026-11-20); the
-      cisco_iosxr matrix declares `/system/timezone` unsupported, its
-      renderer writes no zone, and the zone is dropped under the
-      cross-vendor banner.  Measured over 13 cells: drifted on 3,
-      preserved on 0, both sides empty on 10.
+      time-zone`, as a name of the tz database (since 2026-11-20), and the
+      cisco_iosxr renderer writes it in `clock timezone`, a label and the
+      name, read back by its parser.  Measured over 13 cells: drifted on
+      0, preserved on 3, both sides empty on 10.
     references: [vyos-iosxr-surface]
 
   syslog_servers:

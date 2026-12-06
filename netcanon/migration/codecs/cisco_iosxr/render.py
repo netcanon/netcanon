@@ -18,6 +18,10 @@ the RD in the BGP process, not the ``vrf`` stanza); per-interface ``vrf
 per-VRF static routes (``router static / vrf <name>``); and
 ``encapsulation dot1q <vid>`` on sub-interfaces.
 
+The time zone is written as IOS XR 7.x states it, ``clock timezone
+<label> <name>`` (:func:`netcanon.migration._time_zones.
+iosxr_clock_timezone_line`).
+
 The render path stays deliberately tolerant of canonical surfaces it
 does NOT emit (anycast-gateway, VXLAN, SP-routing protocols beyond the
 RD carrier) — a cross-vendor source tree carrying those fields renders
@@ -43,6 +47,7 @@ import re
 from ..._one_value import left_out, one_value_tree, splits
 from ..._roles import own_role, same_platform
 from ..._said import review, review_line
+from ..._time_zones import iosxr_clock_timezone_line
 from ..._user_secrets import (
     classify_hash,
     format_empty_hash_comment,
@@ -151,6 +156,8 @@ def render_intent(tree: CanonicalIntent) -> str:
     lines += [f"! {said}" for said in one_value_said]
     lines.append("!")
     lines.append(f"hostname {hostname}")
+    if tree.timezone:
+        lines.append(iosxr_clock_timezone_line(tree.timezone))
     if tree.domain:
         lines.append(f"domain name {tree.domain}")
     lines.extend(f"domain name-server {srv}" for srv in tree.dns_servers)

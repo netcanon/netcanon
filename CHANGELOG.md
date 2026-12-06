@@ -125,6 +125,28 @@ timestamp if your timezone matters for an audit.
   offset and no name, is `lossy`.  The test needs the tz database,
   so `tzdata` joins the `dev` extra; the product does not use it.
   Guarded by `tests/unit/migration/test_time_zones.py`.
+- **IOS XR reads and writes the time zone.**  An IOS XR config's
+  `clock timezone` line was a row and nothing more, and a zone from
+  any other platform was in no IOS XR output.  Cisco documents two
+  forms: on IOS XR 7.x `clock timezone <zone> <region>`, the region a
+  name of the tz database (`clock timezone IST Asia/Calcutta`, the
+  command references for the NCS 5500 and for Cisco 8000), and on
+  32-bit IOS XR an offset in hours and minutes with `clock
+  summer-time` beside it, as on IOS-XE.  The parser reads the last
+  `clock timezone` line in either form: a region as a name, an offset
+  as the IOS-XE parser reads one (the database's fixed zone of that
+  offset, where no `clock summer-time` is stated).  The label is not
+  read.  A region that is not a name of the database, an offset no
+  name holds, and any other form, is a row and no zone.  The
+  renderer writes the 7.x form, under a label of its own: `UTC` and
+  the offset for UTC and a fixed offset (`clock timezone UTC-5
+  Etc/GMT+5`), and the name's last part for any other (`clock
+  timezone Berlin Europe/Berlin`).  What the router shows the label
+  for, and whether it takes every name of the database, is not
+  established.  The path is declared supported, and the expectation
+  YAMLs of every pair with IOS XR are re-authored for `timezone` from
+  the measurement.  Guarded by
+  `tests/unit/migration/test_time_zones.py`.
 
 ### Changed
 
@@ -11436,8 +11458,10 @@ timestamp if your timezone matters for an audit.
   `time daylight-time-rule`) is read as no zone.  AOS-CX is
   written the name in lower case, as its committed inputs print
   it, and whether it takes every name of the database is not
-  established.  IOS XR and the IOS-XE NETCONF codec read and write
-  none (the path is declared unsupported on each).  And the FortiOS
+  established.  IOS XR is written the form of IOS XR 7.x, a label
+  and the name, and whether it takes every name of the database is
+  not established.  The IOS-XE NETCONF codec reads and writes none
+  (the path is declared unsupported).  And the FortiOS
   renderer writes the zone by its name, which FortiOS takes from
   7.4.2: onto an older FortiGate, which takes an index, set the zone
   by hand.

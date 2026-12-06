@@ -37,8 +37,8 @@ _PATH = "/system/timezone"
 #: The codecs that read and write a zone.  Compared for equality with
 #: what the capability matrices declare.
 WIRED = frozenset({
-    "arista_eos", "aruba_aoscx", "aruba_aoss", "cisco_iosxe_cli", "cisco_nxos",
-    "dell_os10",
+    "arista_eos", "aruba_aoscx", "aruba_aoss", "cisco_iosxe_cli", "cisco_iosxr",
+    "cisco_nxos", "dell_os10",
     "fortigate_cli", "juniper_junos", "mikrotik_routeros", "opnsense",
     "vyos",
 })
@@ -309,6 +309,14 @@ SOURCES = [
     ("cisco_iosxe_cli", _IOS.format("NZST 12 0"), "Etc/GMT-12"),
     ("cisco_nxos", _IOS.format("EST -5 0"), "Etc/GMT+5"),
     ("cisco_nxos", _IOS.format("UTC 0 0"), "UTC"),
+    # IOS XR 7.x: a label and a region; 32-bit IOS XR: an offset.
+    ("cisco_iosxr", _IOS.format("CET Europe/Berlin"), "Europe/Berlin"),
+    ("cisco_iosxr", _IOS.format("IST Asia/Calcutta"), "Asia/Calcutta"),
+    ("cisco_iosxr", _IOS.format("PST8PDT PST8PDT"), "PST8PDT"),
+    ("cisco_iosxr", _IOS.format("UTC UTC"), "UTC"),
+    ("cisco_iosxr", _IOS.format("PST -8"), "Etc/GMT+8"),
+    ("cisco_iosxr", _IOS.format("EST -5 0"), "Etc/GMT+5"),
+    ("cisco_iosxr", _IOS.format("UTC 0"), "UTC"),
     ("aruba_aoscx", _AOSCX.format("europe/berlin"), "Europe/Berlin"),
     ("aruba_aoscx", _AOSCX.format("america/los_angeles"), "America/Los_Angeles"),
     ("aruba_aoscx", _AOSCX.format("us/pacific"), "US/Pacific"),
@@ -364,6 +372,10 @@ UNREAD = [
     ("cisco_nxos", _IOS.format("IST 5 30"), "an offset the tz database has no name for"),
     ("cisco_nxos", _IOS.format("EST -5"), "not a form this parser reads"),
     ("cisco_nxos", _IOS.format("EST -5 0") + _SUMMER, "a summer-time rule"),
+    ("cisco_iosxr", _IOS.format("X Mars/Olympus"), "not a name of the tz database"),
+    ("cisco_iosxr", _IOS.format("NST -3 30"), "an offset the tz database has no name for"),
+    ("cisco_iosxr", _IOS.format("PDT"), "not a form this parser reads"),
+    ("cisco_iosxr", _IOS.format("PST -8") + _SUMMER, "a summer-time rule"),
     ("aruba_aoscx", _AOSCX.format("pdt"), "not a name of the tz database"),
     ("aruba_aoscx", _AOSCX.format("mars/olympus"), "not a name of the tz database"),
     ("aruba_aoss", _AOSS.format("330"), "an offset the tz database has no name for"),
@@ -422,12 +434,27 @@ def test_the_last_line_wins() -> None:
     assert tree.timezone == "" and len(_zone_rows(tree)) == 1
     tree = aoss.parse(_AOSS.format("330") + "time timezone 0\n")
     assert tree.timezone == "UTC" and _zone_rows(tree) == []
+    iosxr = get_codec("cisco_iosxr")
+    tree = iosxr.parse(_IOS.format("CET Europe/Berlin") + "clock timezone PDT\n")
+    assert tree.timezone == "" and len(_zone_rows(tree)) == 1
+    tree = iosxr.parse(_IOS.format("PDT") + "clock timezone CET Europe/Berlin\n")
+    assert tree.timezone == "Europe/Berlin" and _zone_rows(tree) == []
     for name in sorted(OFFSETS_ONLY - {"aruba_aoss"}):
         codec = get_codec(name)
         tree = codec.parse(_IOS.format("EST -5 0") + "clock timezone IST 5 30\n")
         assert tree.timezone == "" and len(_zone_rows(tree)) == 1
         tree = codec.parse(_IOS.format("IST 5 30") + "clock timezone UTC 0 0\n")
         assert tree.timezone == "UTC" and _zone_rows(tree) == []
+
+
+def test_iosxr_takes_its_zone_line_and_no_other() -> None:
+    """A ``clock timezone`` line is read, so no row counts it among
+    the lines nothing reads; ``clock summer-time`` is such a line."""
+    iosxr = get_codec("cisco_iosxr")
+    tree = iosxr.parse(_IOS.format("CET Europe/Berlin"))
+    assert not [r for r in tree.dropped_tier3_sections if r.startswith("clock")]
+    tree = iosxr.parse(_IOS.format("PST -8") + _SUMMER)
+    assert [r for r in tree.dropped_tier3_sections if r.startswith("clock summer-time")]
 
 
 def test_routeros_says_detection_is_not_translated() -> None:
@@ -510,6 +537,11 @@ def _read_ios(text: str) -> str | None:
     return _one(r"^clock timezone (\S+ \S+ \S+)$", text)
 
 
+def _read_iosxr(text: str) -> str | None:
+    # The line's label and name, given whole.
+    return _one(r"^clock timezone (\S+ \S+)$", text)
+
+
 def _read_aoss(text: str) -> str | None:
     # The minutes, given whole.
     return _one(r"^time timezone (\S+)$", text)
@@ -520,6 +552,7 @@ _READERS = {
     "aruba_aoscx": _read_aoscx,
     "aruba_aoss": _read_aoss,
     "cisco_iosxe_cli": _read_ios,
+    "cisco_iosxr": _read_iosxr,
     "cisco_nxos": _read_ios,
     "dell_os10": _read_os10,
     "juniper_junos": _read_junos,
@@ -558,6 +591,13 @@ WRITTEN = [
     ("cisco_nxos", "UTC", "UTC 0 0"),
     ("cisco_nxos", "Etc/GMT+5", "UTC-5 -5 0"),
     ("cisco_nxos", "Etc/GMT-12", "UTC+12 12 0"),
+    ("cisco_iosxr", "Europe/Berlin", "Berlin Europe/Berlin"),
+    ("cisco_iosxr", "America/Argentina/Buenos_Aires",
+     "Buenos_Aires America/Argentina/Buenos_Aires"),
+    ("cisco_iosxr", "UTC", "UTC UTC"),
+    ("cisco_iosxr", "Etc/GMT+5", "UTC-5 Etc/GMT+5"),
+    ("cisco_iosxr", "Etc/GMT-14", "UTC+14 Etc/GMT-14"),
+    ("cisco_iosxr", "GMT", "GMT GMT"),
     ("aruba_aoscx", "Europe/Berlin", "europe/berlin"),
     ("aruba_aoscx", "UTC", "utc"),
     ("aruba_aoscx", "Etc/GMT+5", "etc/gmt+5"),
@@ -707,6 +747,7 @@ _STATED = {
     "dell_os10": re.compile(r"^clock timezone \S", re.MULTILINE),
     "cisco_iosxe_cli": re.compile(r"^clock timezone \S", re.MULTILINE),
     "cisco_nxos": re.compile(r"^clock timezone \S", re.MULTILINE),
+    "cisco_iosxr": re.compile(r"^clock timezone \S", re.MULTILINE),
 }
 
 

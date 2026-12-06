@@ -129,13 +129,11 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      Symmetric gap: BOTH matrices declare `/system/timezone` unsupported, so
-      this is a property of the pair rather than an IOS-XR limitation.  The
-      target's own reason reads "Render emits no clock/timezone stanza;
-      intent.timezone is dropped on migration."  Set the timezone on the
-      target by hand; nothing in the migration will carry it.  Rests on the
-      two declarations — the field is empty on the one cell, so no round-trip
-      was observed.
+      The cisco_iosxe matrix declares `/system/timezone` unsupported: its
+      parser reads no zone, so nothing reaches the cisco_iosxr renderer,
+      which writes it in `clock timezone`, a label and the name, read back
+      by its parser (since 2026-12-06).  Measured over 1 cells: drifted on
+      0, preserved on 0, both sides empty on 1.
     references: [iosxe-iosxr-surface]
 
   syslog_servers:

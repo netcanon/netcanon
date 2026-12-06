@@ -75,11 +75,30 @@ translatable with caveats:
   address sent another community is written as the source holds
   it, under a line that asks for a check on the device.  Up to
   0.8.1 the codec neither read nor wrote SNMP
+- Time zone — `clock timezone <zone> <region>`, the form Cisco
+  documents for IOS XR 7.x: the region is a name of the tz database
+  (`clock timezone IST Asia/Calcutta`) and the zone is the name the
+  router shows.  The offset form Cisco documents for 32-bit IOS XR
+  (`clock timezone PST -8`, hours and optional minutes) is read as
+  the IOS-XE parser reads it: the database's fixed zone of an offset
+  in whole hours (`Etc/GMT+8`), where no `clock summer-time` is
+  stated.  The last line is the zone, and its label is not read; any
+  other value is a row and no zone.  As a target IOS XR is written
+  the 7.x form, under a label of the renderer's own: `UTC` and the
+  offset for UTC and a fixed offset (`clock timezone UTC-5
+  Etc/GMT+5`), and the name's last part for any other (`clock
+  timezone Berlin Europe/Berlin`).  A label the source states (`IST`)
+  is not carried.  Cisco's YANG model gives both words as strings
+  with no limit of length; what the router shows the label for, and
+  whether it takes every name of the database, is not established,
+  and no committed input has a `clock timezone` line.  Up to 0.8.1
+  the line was a row, and a zone from another platform was in no IOS
+  XR output
 
 > **Management-plane caveat.**  When IOS-XR is the **target**, the codec
 > now renders `domain name-server` / `ntp` / `logging <ip>` (promotion
 > #13 — DNS / NTP / syslog round-trip, alongside the pre-existing
-> `domain name`), but still emits no `clock timezone` / `dhcp` /
+> `domain name`) and `clock timezone`, but still emits no `dhcp` /
 > `radius-server` config or SNMPv3 user — those surfaces stay declared
 > `unsupported` (the live validation report flags the loss rather than
 > reporting `severity: ok`).  See [What we don't do](#what-we-dont-do).
@@ -180,9 +199,9 @@ is visible, not silent):
 - **L2 switchport** — IOS-XR has no Cisco-style access/trunk model
   (VLANs are dot1q sub-interfaces); switchport mode / access-VLAN /
   trunk allowed-list / native VLAN / voice-VLAN all drop on render
-- **Management plane** — `timezone`, DHCP server pools, RADIUS servers
+- **Management plane** — DHCP server pools, RADIUS servers
   (host + secret).  (DNS / NTP / syslog servers now round-trip —
-  promotion #13.)
+  promotion #13 — and so does the time zone.)
 - **SNMPv3** — no SNMPv3 user is read or written, so neither is a
   host sent SNMPv3 notifications (a row of the parse; a comment line
   of the output)

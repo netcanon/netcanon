@@ -116,7 +116,7 @@ names the canonical surface, not a blanket guarantee.
   `syslog_servers` and `timezone`, which are wired on only a **subset**
   of codecs: `timezone` on juniper_junos, vyos, opnsense,
   mikrotik_routeros, fortigate_cli, arista_eos, dell_os10, aruba_aoscx,
-  cisco_iosxe_cli, cisco_nxos and aruba_aoss (below);
+  cisco_iosxr, cisco_iosxe_cli, cisco_nxos and aruba_aoss (below);
   `syslog_servers` on
   juniper_junos, cisco_iosxe_cli, arista_eos (`logging host <ip>`,
   promotions #1/#11), cisco_nxos (`logging server <ip>`, #4),
@@ -144,7 +144,9 @@ names the canonical surface, not a blanket guarantee.
   `config system global` (the form FortiOS takes from 7.4.2), EOS
   `clock timezone <name>`, AOS-CX `clock timezone <name>` in lower
   case (as its committed inputs print it, and read back in the
-  database's case), OS10 `clock timezone standard-timezone
+  database's case), IOS XR `clock timezone <label> <name>` (the form
+  of IOS XR 7.x, under a label of the renderer's own), OS10 `clock
+  timezone standard-timezone
   <name>` (a fixed offset, UTC included, as `clock timezone <label>
   <hours> <minutes>`, which OS10 reads back as the same offset), and
   IOS-XE and NX-OS `clock timezone <label> <hours> <minutes>` and
@@ -156,7 +158,7 @@ names the canonical surface, not a blanket guarantee.
   (before 7.4.2), RouterOS `manual` — is a row (§B) and no zone; an
   OS10 offset is the database's fixed zone of that offset where there
   is one (`EST -5 0` is `Etc/GMT+5`), and a row where there is none
-  (`IST 5 30`); an IOS-XE, NX-OS or AOS-S offset likewise, and a row
+  (`IST 5 30`); an IOS-XE, IOS XR, NX-OS or AOS-S offset likewise, and a row
   as well where the config states `clock summer-time` (on AOS-S,
   `time daylight-time-rule`) beside it.  A
   config that states no zone states none in the output, and the
@@ -1060,6 +1062,7 @@ banner is text").  The lossy / unsupported exceptions:
 | `/vlans/vlan/{id,name,description,tagged-ports,untagged-ports}` | Lossy (warn) | IOS-XR has no VLAN database: a VLAN is written only as the `encapsulation dot1q` tag of a sub-interface that carries it.  A VLAN no sub-interface carries is not written, and no VLAN's name, description or port lists are.  From IOS XR the parser makes a VLAN record, with a name, of each sub-interface's tag. |
 | `/interfaces/interface/{dhcp-client,dhcp-client-v6}` | Lossy (warn) | The codec reads and writes no DHCP client, IPv4 or IPv6: the interface is written without one. |
 | Fields of records the codec does not write: `/dhcp-servers/pool/*`, `/interfaces/interface/vrrp-groups/group/*`, `/vxlan-vnis/{vlan-id,mcast-group,flood-list}`, `…/{ipv4,ipv6}/address/virtual-gateway-mac` | Unsupported | No DHCP pool, VRRP group, VNI or virtual gateway is written, so no field of one is.  Each field is declared on its own (`_NOT_RENDERED`). |
+| `/system/timezone` | Supported | `clock timezone <zone> <region>`, the form of IOS XR 7.x: the region a name of the tz database (`clock timezone IST Asia/Calcutta`; Cisco, System Management Command Reference for the NCS 5500 and for Cisco 8000) and the zone the name the router shows; and `clock timezone <zone> <hours> [<minutes>]`, which Cisco documents for 32-bit IOS XR with `clock summer-time` beside it.  The last such line is the zone: a region read as a name, an offset as on IOS-XE (the database's fixed zone of an offset in whole hours, -12 to +14, where the config states no `clock summer-time`).  The label is not read.  A region that is not such a name, an offset no name of the database is or one kept with a summer-time rule, and any other form, is a row and no zone.  Written after the hostname in the IOS XR 7.x form, under a label of its own: `UTC` and the offset for UTC and a fixed offset (`clock timezone UTC-5 Etc/GMT+5`), and the name's last part for any other (`clock timezone Berlin Europe/Berlin`).  Not established: what the router shows the label for, and whether it takes every name of the database.  ⚠️ Up to 0.8.1 the line was a row and nothing more, and a zone from another platform was in no IOS XR output. |
 | `/routing/bgp` | Unsupported | `router bgp <asn>` is Tier-3 (a minimal per-VRF RD harvest aside); full BGP modelling stays unsupported. |
 | `/routing/ospf` | Unsupported | `router ospf <pid>` parse-and-ignore (Tier-3). |
 | `/routing/isis` | Unsupported | `router isis <name>` parse-and-ignore (Tier-3). |
@@ -1712,14 +1715,14 @@ and true of the same sentence — they are not in the output:
   translated`** (`system time-zone` on Junos and VyOS, `system
   timezone` on OPNsense, `system clock time-zone-name` on RouterOS,
   `system global timezone` on FortiOS, `clock timezone` on EOS,
-  AOS-CX, OS10, IOS-XE and NX-OS, `time timezone` on AOS-S) — a
+  AOS-CX, OS10, IOS-XE, IOS XR and NX-OS, `time timezone` on AOS-S) — a
   zone stated
   in a form that
   is not a name of the tz database: a Junos abbreviation (`PDT`) or an
   offset outside -14 to +12, a FortiOS index into its own table of
   zones (before FortiOS 7.4.2), RouterOS `manual`, an OS10 offset that
   no name of the database is (`IST 5 30`, or past -12 to +14 hours),
-  the same of IOS-XE, NX-OS and AOS-S (an AOS-S offset in minutes
+  the same of IOS-XE, IOS XR, NX-OS and AOS-S (an AOS-S offset in minutes
   that is no whole number of hours, `330`), an offset of theirs kept
   beside `clock summer-time` or `time daylight-time-rule` (summer
   time is a rule of its own there, and which zone keeps it is not

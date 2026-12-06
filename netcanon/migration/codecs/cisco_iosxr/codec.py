@@ -243,6 +243,9 @@ class CiscoIOSXRCodec(CodecBase):
             "/interfaces/interface/config/ipv6-mtu-beside-mtu",  # `ipv6 mtu` beside the interface MTU
             # System
             "/system/hostname",
+            # `clock timezone <label> <name>` (IOS XR 7.x), and the
+            # offset form of 32-bit IOS XR read as IOS-XE's.
+            "/system/timezone",
             # SNMP (:mod:`.snmp`): `snmp-server community <c> RO|RW`,
             # `location`, `contact`, and a v1/v2c host written with
             # `udp-port 162`, read where its line states that port.
@@ -571,10 +574,6 @@ class CiscoIOSXRCodec(CodecBase):
             # ── Tier-1/2 surfaces this codec drops on render — declared so the
             #    live validation report flags the loss instead of reporting
             #    `severity: ok` (2026-06 adversarial review #9). ──
-            UnsupportedPath(
-                path="/system/timezone",
-                reason="Render emits no clock/timezone stanza; intent.timezone is dropped on migration.",
-            ),
             UnsupportedPath(
                 path="/dhcp-servers/pool",
                 reason="Render emits no DHCP server pool; intent.dhcp_servers are dropped on migration.",

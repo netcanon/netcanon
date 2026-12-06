@@ -4,7 +4,7 @@ The tree holds a zone as the tz database (IANA) names it --
 ``Europe/Berlin``, ``America/Argentina/Buenos_Aires``, ``Etc/GMT+5``,
 ``UTC`` -- in ``CanonicalIntent.timezone``, or ``""`` where the config
 states none, or states one in a form this module does not read.
-Eleven codecs read and write it, each from its own grammar, three of
+Twelve codecs read and write it, each from its own grammar, three of
 them only the zones that are one offset from UTC all year:
 
 ======================  ==========================================  ===========
@@ -23,6 +23,8 @@ codec                   where the config states it                  UTC as
                         ``<name>``
 ``cisco_iosxe_cli``     ``clock timezone <label> <h> [<m>]``        ``UTC 0 0``
 ``cisco_nxos``          ``clock timezone <label> <h> <m>``          ``UTC 0 0``
+``cisco_iosxr``         ``clock timezone <label> <name>``, or       ``UTC UTC``
+                        ``clock timezone <label> <h> [<m>]``
 ``aruba_aoss``          ``time timezone <minutes>``                 ``0``
 ======================  ==========================================  ===========
 
@@ -108,6 +110,25 @@ What each of those platforms takes, from its vendor:
   any other name a review line that holds the job
   (:func:`clock_timezone_lines`): the rule of a named zone is not
   derived here, the tz database not being shipped.
+* IOS XR: ``clock timezone zone region`` on IOS XR 7.x, the zone the
+  name "to be displayed when standard time is in effect" and the
+  region a name of the database (``clock timezone IST
+  Asia/Calcutta``; System Management Command Reference for the NCS
+  5500 and for Cisco 8000).  Cisco's YANG model of it
+  (``Cisco-IOS-XR-infra-infra-clock-linux-cfg``) describes the
+  region as "Area File in zoneinfo package", and both as strings
+  with no limit of length or pattern.  For 32-bit IOS XR Cisco
+  documents ``clock timezone zone hours-offset [minutes-offset]``
+  and ``clock summer-time`` beside it, as on IOS-XE (ASR 9000
+  System Management Command Reference).  :func:`iosxr_clock_zone`
+  reads both forms: a region as :func:`zone_name` reads a name, and
+  an offset as :func:`clock_offset_zone` reads IOS-XE's.  The label
+  is not read.  The renderer writes the first form
+  (:func:`iosxr_clock_timezone_line`), with a label of its own:
+  ``UTC`` and the offset for UTC and the ``Etc/GMT`` names, as
+  :func:`offset_form` labels them, and for any other name its last
+  part (``Berlin``).  What the router shows the label for, and
+  whether it takes every name of the database, is not established.
 * AOS-S: ``time timezone <minutes>``, an offset from UTC in minutes,
   east of UTC positive, and ``time daylight-time-rule <rule>`` for
   summer time, a named rule of its own.  Two committed inputs print
@@ -402,8 +423,13 @@ def offset_form(name: str) -> str | None:
     hours = utc_offset_of(name)
     if hours is None:
         return None
-    label = "UTC" if hours == 0 else f"UTC{hours:+d}"
-    return f"{label} {hours} 0"
+    return f"{_offset_label(hours)} {hours} 0"
+
+
+def _offset_label(hours: int) -> str:
+    """``UTC`` and the offset (``UTC-5``), the label a renderer
+    writes for a zone that is *hours* east of UTC all year."""
+    return "UTC" if hours == 0 else f"UTC{hours:+d}"
 
 
 def clock_timezone_lines(name: str, platform: str) -> list[str]:
@@ -468,6 +494,57 @@ def clock_offset_zone(
     if name is None:
         return "", [unread_zone_row("clock timezone", why)]
     return name, []
+
+
+def iosxr_clock_zone(
+    stated: list[str], *, summer_time: bool,
+) -> tuple[str, list[str]]:
+    """The zone the last ``clock timezone`` line of an IOS XR config
+    states, and a row where it is not read.
+
+    ``<label> <region>``, where the region is not a number, is the
+    form of IOS XR 7.x: the region is the zone, read as
+    :func:`zone_name` reads a name.  Any other form is read as
+    IOS-XE's ``<label> <hours> [<minutes>]``, the form of 32-bit IOS
+    XR (:func:`clock_offset_zone`, ``clock summer-time`` included).
+    The label is not read.  The row names the command and never the
+    value.
+
+    Args:
+        stated: What follows ``clock timezone`` on each such line, in
+            the config's order.
+        summer_time: Whether the config states ``clock summer-time``.
+
+    Returns:
+        The name, or ``""`` and the row.
+    """
+    if not stated:
+        return "", []
+    words = stated[-1].split()
+    if len(words) == 2 and not _OFFSET_HOURS_RE.fullmatch(words[1]):
+        name = zone_name(words[1])
+        if name is None:
+            return "", [unread_zone_row(
+                "clock timezone", "not a name of the tz database",
+            )]
+        return name, []
+    return clock_offset_zone(
+        stated, minutes_optional=True, summer_time=summer_time,
+    )
+
+
+def iosxr_clock_timezone_line(name: str) -> str:
+    """``clock timezone <label> <name>``, the line with which IOS XR
+    7.x is given the tree's zone *name*.
+
+    The label is the name the router shows, which the tree does not
+    hold: for UTC and the ``Etc/GMT`` names the label
+    :func:`offset_form` writes (``UTC``, ``UTC-5``), and for any
+    other name its last part (``Berlin`` for ``Europe/Berlin``).
+    """
+    hours = utc_offset_of(name)
+    label = name.rsplit("/", 1)[-1] if hours is None else _offset_label(hours)
+    return f"clock timezone {label} {name}"
 
 
 def minute_offset_zone(

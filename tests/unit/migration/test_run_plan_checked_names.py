@@ -2752,7 +2752,10 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # And from (0, 0, 0, 0, 5, 5): AOS-CX reads and writes the time
     # zone now, and onto it the same job passes the validation report
     # and lists its names (+1 several).
-    "mikrotik_routeros": (0, 0, 0, 0, 5, 6, 0),
+    # And from (0, 0, 0, 0, 5, 6): IOS XR reads and writes the time
+    # zone now, and onto it the same job passes the validation report
+    # and lists its names (+1 several).
+    "mikrotik_routeros": (0, 0, 0, 0, 5, 7, 0),
     # From (4, 0, 0, 0, 23, 1): a VLAN device on a port is a
     # sub-interface of it, so the supergate capture's five devices on
     # `ixl0` are `TenGigE0/0/0/0.10` and the like onto IOS-XR, and
@@ -2913,8 +2916,8 @@ class TestEveryCommittedCapture:
     def test_the_totals(self) -> None:
         """What the documents say moved, kept true by the table."""
         by_reason = [sum(row[i] for row in _MOVES.values()) for i in range(7)]
-        assert by_reason == [46, 0, 36, 2, 22, 17, 0]
-        assert sum(by_reason) == 123
+        assert by_reason == [46, 0, 36, 2, 22, 18, 0]
+        assert sum(by_reason) == 124
         assert sum(sum(row.values()) for row in _STANDS.values()) == 23
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))

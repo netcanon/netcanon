@@ -96,6 +96,7 @@ def _read_by_hand(words: list[str]) -> bool:
     * ``logging ... <address> ...``: a syslog host.
     * ``snmp-server community|location|contact|host <...>``: read, or
       left out and counted in a row of its own.
+    * ``clock timezone ...``: the time zone, or a row of its own.
     """
     if words[0] == "interface":
         return len(words) >= 2
@@ -107,6 +108,8 @@ def _read_by_hand(words: list[str]) -> bool:
         return len(words) >= 3
     if words[0] == "logging":
         return any(_an_address(word) for word in words[1:])
+    if words[:2] == ["clock", "timezone"]:
+        return True
     if words[0] == "snmp-server":
         return len(words) >= 3 and words[1] in ("community", "location", "contact", "host")
     return False
