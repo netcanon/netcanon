@@ -69,6 +69,7 @@ from ..._radius_secrets import (
     format_review_comment as format_radius_review_comment,
 )
 from ..._said import review, review_line
+from ..._time_zones import clock_timezone_lines
 from ..._user_secrets import (
     classify_hash,
     format_empty_hash_comment,
@@ -299,6 +300,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # wire form is consumable.  Single-token names unchanged;
         # cross-vendor concern flagged by mikrotik_routeros Phase 4b.
         out.append(f"hostname {sanitise_hostname(tree.hostname)}")
+        out.append("!")
+    if tree.timezone:
+        out += clock_timezone_lines(tree.timezone, "IOS-XE")
         out.append("!")
     if tree.domain:
         out.append(f"ip domain name {tree.domain}")

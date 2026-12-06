@@ -219,9 +219,13 @@ def _read_by_hand(words: list[str]) -> bool:
     * ``snmp-server community <string> ...``: every line with a string
       is a community, or counted in the row of the restricted ones
       (:func:`_communities_by_hand`).
+    * ``clock timezone ...``: the zone, or a row of the time zone's own
+      where its form is not read.
     """
     if words[0] == "interface":
         return len(words) >= 2
+    if words[:2] == ["clock", "timezone"]:
+        return True
     if words[:2] in (["vrf", "definition"], ["ip", "vrf"]):
         return len(words) == 3
     if words[0] == "vlan":
@@ -420,7 +424,6 @@ COMMITTED_ROWS = {
     "app-hosting appid",
     "archive",
     "call-home",
-    "clock timezone",
     "control-plane",
     "crypto", "crypto engine", "crypto logging",
     "diagnostic bootup",

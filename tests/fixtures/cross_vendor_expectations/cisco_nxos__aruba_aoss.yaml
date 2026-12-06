@@ -89,13 +89,13 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      The aruba_aoss matrix declares `/system/timezone` unsupported — "Render
-      emits no clock/timezone stanza; intent.timezone is dropped on
-      migration" — and the cisco_nxos matrix carries the identical
-      declaration, so this is a symmetric gap in the pair rather than an AOS-S
-      limitation.  No fixture populates it, so the drop is declared rather
-      than observed.  Set `time timezone` (and the daylight-time rule) on the
-      target by hand; log and certificate timestamps depend on it.
+      The cisco_nxos parser reads the zone a config states in `clock
+      timezone`, a fixed offset from UTC with no `clock summer-time`
+      beside it, as a name of the tz database (since 2026-12-06); the
+      aruba_aoss matrix declares `/system/timezone` unsupported, its
+      renderer writes no zone, and the zone is dropped under the
+      cross-vendor banner.  Measured over 13 cells: drifted on 0,
+      preserved on 0, both sides empty on 13.
     references: [nxos-aoss-surface]
 
   syslog_servers:

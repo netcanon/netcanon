@@ -98,8 +98,15 @@ vendors (or vice versa), use `cisco_iosxe_cli`.
 
 - `hostname`, `domain`, DNS / NTP / `syslog_servers` (`logging host
   <ip>` harvest + render, promotion #1 — applies to `cisco_iosxe_cli`).
-  `timezone` is declared **unsupported** in the capability matrix and
-  does not round-trip; the NETCONF `cisco_iosxe` stub renders interfaces
+  `timezone` (`clock timezone`) is read and written for UTC and a
+  zone that is one offset all year: an offset with no `clock
+  summer-time` beside it is the tz database's fixed zone of that offset
+  (`clock timezone EST -5 0` is `Etc/GMT+5`), and one beside it is a
+  row and no zone.  A zone from another platform that is not one offset
+  all year (`Europe/Berlin`) is written as a comment line that holds
+  the job, IOS-XE taking an offset and a summer-time rule and no name;
+  whether it takes the label `UTC-5` that is written is not
+  established.  The NETCONF `cisco_iosxe` stub renders interfaces
   (with their VRRP groups) and the v1/v2c SNMP only, so the rest of
   this list applies to `cisco_iosxe_cli`.
 - Interfaces — name, description, enabled state, IPv4 + IPv6

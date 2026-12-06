@@ -3,8 +3,9 @@
 The tree holds a zone as the tz database (IANA) names it --
 ``Europe/Berlin``, ``America/Argentina/Buenos_Aires``, ``Etc/GMT+5``,
 ``UTC`` -- in ``CanonicalIntent.timezone``, or ``""`` where the config
-states none, or states one in a form this module does not read.  Seven
-codecs read and write it, each from its own grammar:
+states none, or states one in a form this module does not read.  Nine
+codecs read and write it, each from its own grammar, two of them only
+the zones that are one offset from UTC all year:
 
 ======================  ==========================================  ===========
 codec                   where the config states it                  UTC as
@@ -19,6 +20,8 @@ codec                   where the config states it                  UTC as
 ``dell_os10``           ``clock timezone <label> <h> <m>``, or      ``UTC 0 0``
                         ``clock timezone standard-timezone``
                         ``<name>``
+``cisco_iosxe_cli``     ``clock timezone <label> <h> [<m>]``        ``UTC 0 0``
+``cisco_nxos``          ``clock timezone <label> <h> <m>``          ``UTC 0 0``
 ======================  ==========================================  ===========
 
 What each of those platforms takes, from its vendor:
@@ -65,9 +68,34 @@ What each of those platforms takes, from its vendor:
   standard time zones", so an offset is a fixed offset all year:
   :func:`offset_zone` reads one as the ``Etc`` name of that offset,
   where the database has one (whole hours, -12 to +14), and the label
-  is a display string, not read.  :func:`utc_offset_of` gives the offset
+  is a display string, not read.  :func:`offset_form` gives the line
   the renderer writes for UTC and the ``Etc/GMT`` names; any other name
   is written with ``standard-timezone``.
+* IOS-XE: ``clock timezone zone hours-offset [minutes-offset]``, the
+  hours "from -23 to +23", west of UTC negative (``clock timezone PST
+  -8``), the zone name "limited to 7 characters"; and ``clock
+  summer-time zone recurring ...`` or ``... date ...`` for summer time
+  (Cisco, Catalyst 9300 System Management Configuration Guide, IOS XE
+  17.12.x; Catalyst SD-WAN Qualified Command Reference, 17.2.1v, for
+  the range; IOS Basic System Management Command Reference for the
+  length).  A running configuration prints the minutes (``clock
+  timezone PST -23 0``, Cisco 1100 Configuration Guide, 16.6.x).
+* NX-OS: ``clock timezone zone-name offset-hours offset-minutes``, the
+  minutes "from 0 to 59", the name "3(or more)-character
+  string(Max Size 8)" (Cisco Nexus 9000 NX-OS Fundamentals
+  Configuration Guide, 10.2(x); the 9.3(x) guide says a 3-character
+  string), and a recurring ``clock summer-time`` beside it.  The
+  guides give the hours ranges that do not agree (-14 to 12 in
+  10.2(x), -23 to 23 in 9.3(x)).
+  On both a zone is an offset, and summer time a rule of its own; no
+  name of the database is taken.  So :func:`clock_offset_zone` reads
+  an offset with no ``clock summer-time`` beside it as the ``Etc``
+  name of that offset, as on OS10, and an offset with one is a row:
+  which zone keeps that rule is not read from the rule.  The renderers
+  write UTC and the ``Etc/GMT`` names (:func:`offset_form`), and for
+  any other name a review line that holds the job
+  (:func:`clock_timezone_lines`): the rule of a named zone is not
+  derived here, the tz database not being shipped.
 
 A name is read by its SHAPE, not looked up: a server need not have the
 tz database (``zoneinfo`` on Windows needs a package this project does
@@ -88,7 +116,7 @@ none, and so the output states none, and the target keeps its own
 default -- UTC on Junos ("The default local time zone on a router or a
 switching device is UTC", the page above), and on the others whatever
 the device had.  What a platform does with a zone that is not stated is a fact
-about the source, and is not read yet.  The six codecs that do not
+about the source, and is not read yet.  The four codecs that do not
 read a zone declare ``/system/timezone`` unsupported, so a job onto
 them from a config that states one is ``partial`` and says why.
 """
@@ -96,6 +124,8 @@ them from a config that states one is ``partial`` and says why.
 from __future__ import annotations
 
 import re
+
+from ._said import review_line
 
 #: The tree's name for UTC.
 UTC = "UTC"
@@ -266,6 +296,90 @@ def utc_offset_of(name: str) -> int | None:
     if hours == 0:
         return None
     return -hours if match.group(1) == "+" else hours
+
+
+def offset_form(name: str) -> str | None:
+    """``<label> <hours> 0``, the words after ``clock timezone`` with
+    which a platform that states a zone as an offset (IOS-XE, NX-OS,
+    OS10) writes the tree's zone *name*; ``None`` for a name that is not
+    one offset all year.
+
+    The label is ``UTC`` and the offset (``UTC-5``), which the device
+    shows and does not read as the offset.  It is at most six
+    characters, inside Cisco's limits; whether IOS-XE, NX-OS and OS10
+    take a sign and digits in it is not stated by Cisco or Dell, and not
+    established.  The minutes are written, as a running configuration
+    prints them.
+    """
+    hours = utc_offset_of(name)
+    if hours is None:
+        return None
+    label = "UTC" if hours == 0 else f"UTC{hours:+d}"
+    return f"{label} {hours} 0"
+
+
+def clock_timezone_lines(name: str, platform: str) -> list[str]:
+    """The lines with which IOS-XE or NX-OS is given the tree's zone
+    *name*: ``clock timezone`` for one that is an offset all year
+    (:func:`offset_form`), and for any other a review line that holds the
+    job -- the platform takes no name, and the summer-time rule of a
+    named zone is not derived here.
+
+    Args:
+        name: The zone, a name of the tz database.
+        platform: The platform's name, for the review line.
+
+    Returns:
+        The lines, ``!`` comments included.
+    """
+    form = offset_form(name)
+    if form is not None:
+        return [f"clock timezone {form}"]
+    return ["! " + review_line(
+        "clock timezone",
+        f"the zone {name} is not written: {platform} takes an offset from "
+        f"UTC and a summer-time rule, not a name, and no rule is derived "
+        f"from the name here",
+    )]
+
+
+def clock_offset_zone(
+    stated: list[str], *, minutes_optional: bool, summer_time: bool,
+) -> tuple[str, list[str]]:
+    """The zone the last ``clock timezone <label> <hours> [<minutes>]``
+    line of an IOS-XE or NX-OS config states, and a row where it is not
+    read.
+
+    An offset with no ``clock summer-time`` in the config is the ``Etc``
+    name of that offset (:func:`offset_zone`); its label is not read.
+    With one, the zone is not one offset all year, and which zone keeps
+    that rule is not read from the rule: a row, and no zone.  The row
+    names the command and never the value.
+
+    Args:
+        stated: What follows ``clock timezone`` on each such line, in
+            the config's order.
+        minutes_optional: Whether the platform takes the line without
+            its minutes (IOS-XE does; NX-OS does not).
+        summer_time: Whether the config states ``clock summer-time``.
+
+    Returns:
+        The name, or ``""`` and the row.
+    """
+    if not stated:
+        return "", []
+    words = stated[-1].split()
+    name: str | None = None
+    if summer_time:
+        why = "an offset kept with a summer-time rule, which is no one zone"
+    elif len(words) == 3 or (minutes_optional and len(words) == 2):
+        name = offset_zone(words[1], words[2] if len(words) == 3 else "0")
+        why = "an offset the tz database has no name for"
+    else:
+        why = "not a form this parser reads"
+    if name is None:
+        return "", [unread_zone_row("clock timezone", why)]
+    return name, []
 
 
 def opnsense_written(name: str) -> str:

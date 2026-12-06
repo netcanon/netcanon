@@ -120,13 +120,14 @@ per_field_expectation:
     references: [iosxecli-vyos-surface]
 
   timezone:
-    disposition: unsupported
-    reason: >
-      The cisco_iosxe_cli matrix declares `/system/timezone`
-      unsupported: its parser reads no zone, so nothing reaches the vyos
-      renderer writes it in `system time-zone`, read back by its parser
-      (since 2026-11-20).  Measured over 14 cells: drifted on 0,
-      preserved on 0, both sides empty on 14.
+    disposition: good
+    note: >
+      The cisco_iosxe_cli parser reads the zone a config states in `clock
+      timezone`, a fixed offset from UTC with no `clock summer-time`
+      beside it, as a name of the tz database (since 2026-12-06), and the
+      vyos renderer writes it in `system time-zone`, read back by its
+      parser.  Measured over 14 cells: drifted on 0, preserved on 1, both
+      sides empty on 13.
     references: [iosxecli-vyos-surface]
 
   syslog_servers:

@@ -6,7 +6,7 @@ canonical/README.md, intent.py, several vendor pages) claimed ``timezone`` and
 wired on **none** and ``syslog_servers`` on only ``juniper_junos`` (via a
 fail-open undeclared path).  The docs were corrected to say so.
 
-``timezone`` is now read and written by seven codecs, each from its own
+``timezone`` is now read and written by nine codecs, each from its own
 grammar (``netcanon/migration/_time_zones.py``); the roster is
 :data:`_TIMEZONE_WIRED`, and every other codec still declares the path.
 
@@ -52,8 +52,9 @@ def _status(codec_name: str, path: str) -> str:
 # ``/system clock time-zone-name``, FortiOS ``config system global`` /
 # ``set timezone``, EOS and OS10 ``clock timezone``.
 _TIMEZONE_WIRED = {
-    "arista_eos", "dell_os10", "fortigate_cli", "juniper_junos",
-    "mikrotik_routeros", "opnsense", "vyos",
+    "arista_eos", "cisco_iosxe_cli", "cisco_nxos", "dell_os10",
+    "fortigate_cli", "juniper_junos", "mikrotik_routeros", "opnsense",
+    "vyos",
 }
 
 

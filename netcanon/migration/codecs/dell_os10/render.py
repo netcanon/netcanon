@@ -104,7 +104,7 @@ from ..._bonds import ACTIVE_BACKUP, active_backup_review
 from ..._one_value import left_out, one_value_tree, splits
 from ..._roles import own_role
 from ..._said import review, review_line
-from ..._time_zones import utc_offset_of
+from ..._time_zones import offset_form
 from ..._user_secrets import (
     classify_hash,
     format_empty_hash_comment,
@@ -223,11 +223,10 @@ def _clock_timezone_line(name: str) -> str:
     that keeps summer time (``clock timezone standard-timezone
     Brazil/West``), as it stands.
     """
-    hours = utc_offset_of(name)
-    if hours is None:
+    form = offset_form(name)
+    if form is None:
         return f"clock timezone standard-timezone {name}"
-    label = "UTC" if hours == 0 else f"UTC{hours:+d}"
-    return f"clock timezone {label} {hours} 0"
+    return f"clock timezone {form}"
 
 
 def render_intent(tree: CanonicalIntent) -> str:

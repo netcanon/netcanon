@@ -110,11 +110,12 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      Both matrices declare `/system/timezone` unsupported with the same
-      reason — "Render emits no clock/timezone stanza; intent.timezone is
-      dropped on migration" — so this is a symmetric gap in the pair rather
-      than an NX-OS limitation.  Set the timezone on the target by hand;
-      nothing in the migration will carry it.
+      The cisco_iosxr matrix declares `/system/timezone` unsupported: its
+      parser reads no zone, so nothing reaches the cisco_nxos renderer,
+      which writes UTC and a fixed offset in `clock timezone`, read back
+      by its parser, and any other name as a comment line that holds the
+      job (since 2026-12-06).  Measured over 12 cells: drifted on 0,
+      preserved on 0, both sides empty on 12.
     references: [iosxr-nxos-surface]
 
   syslog_servers:

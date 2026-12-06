@@ -142,15 +142,14 @@ per_field_expectation:
     references: [system_services]
 
   timezone:
-    disposition: lossy
+    disposition: unsupported
     reason: >
-      Aruba emits ``time timezone <minute-offset>`` (e.g. ``-480``
-      for PST) plus separate ``time daylight-time-rule <region>``.
-      Cisco expects ``clock timezone <name> <hours-offset>
-      <minutes-offset>`` plus separate ``clock summer-time``.
-      Canonical stores the operator-typed string verbatim; cross-
-      vendor migration of ``-480`` to Cisco syntax requires
-      operator translation (offset format + DST rule).
+      The aruba_aoss matrix declares `/system/timezone` unsupported: its
+      parser reads no zone, so nothing reaches the cisco_iosxe_cli
+      renderer, which writes UTC and a fixed offset in `clock timezone`,
+      read back by its parser, and any other name as a comment line that
+      holds the job (since 2026-12-06).  Measured over 7 cells: drifted on
+      0, preserved on 0, both sides empty on 7.
     references: [system_services]
 
   syslog_servers:

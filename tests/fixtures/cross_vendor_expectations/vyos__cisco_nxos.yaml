@@ -119,14 +119,16 @@ per_field_expectation:
     references: [vyos-nxos-surface]
 
   timezone:
-    disposition: unsupported
+    disposition: lossy
     reason: >
       The vyos parser reads the zone a config states in `system
-      time-zone`, as a name of the tz database (since 2026-11-20); the
-      cisco_nxos matrix declares `/system/timezone` unsupported, its
-      renderer writes no zone, and the zone is dropped under the
-      cross-vendor banner.  Measured over 13 cells: drifted on 3,
-      preserved on 0, both sides empty on 10.
+      time-zone`, as a name of the tz database (since 2026-11-20), and the
+      cisco_nxos renderer writes UTC and a fixed offset in `clock
+      timezone`, read back by its parser, and any other name as a comment
+      line that holds the job (since 2026-12-06): a named zone is not
+      written, the platform taking an offset and a summer-time rule, and
+      no rule is derived from the name.  Measured over 13 cells: drifted
+      on 1, preserved on 2, both sides empty on 10.
     references: [vyos-nxos-surface]
 
   syslog_servers:

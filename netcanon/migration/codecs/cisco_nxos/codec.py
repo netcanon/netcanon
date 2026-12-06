@@ -204,6 +204,9 @@ class CiscoNXOSCodec(CodecBase):
             "/interfaces/interface/config/ipv6-mtu",  # the one `mtu` where no payload or IP MTU is stated
             # System
             "/system/hostname",
+            # ``clock timezone``: UTC and an offset all year; a named zone is
+            # a review line (netcanon/migration/_time_zones.py).
+            "/system/timezone",
             # Management plane — domain / DNS / NTP / syslog (promotion #4):
             # parse harvest + render (`ip domain-name` / `ip name-server` /
             # `ntp server` / `logging server`), grammar from the codec's own
@@ -723,10 +726,6 @@ class CiscoNXOSCodec(CodecBase):
             # ── Tier-1/2 surfaces this codec drops on render — declared so the
             #    live validation report flags the loss instead of reporting
             #    `severity: ok` (2026-06 adversarial review #9). ──
-            UnsupportedPath(
-                path="/system/timezone",
-                reason="Render emits no clock/timezone stanza; intent.timezone is dropped on migration.",
-            ),
             UnsupportedPath(
                 path="/dhcp-servers/pool",
                 reason="Render emits no DHCP server pool; intent.dhcp_servers are dropped on migration.",

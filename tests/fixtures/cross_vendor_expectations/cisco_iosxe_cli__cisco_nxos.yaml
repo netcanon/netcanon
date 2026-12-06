@@ -93,16 +93,15 @@ per_field_expectation:
     references: [iosxecli-nxos-surface]
 
   timezone:
-    disposition: unsupported
-    reason: >
-      Both matrices declare `/system/timezone` unsupported with the same
-      reason -- "Render emits no clock/timezone stanza; intent.timezone is
-      dropped on migration" -- so the clock timezone leaves the config
-      regardless of fixture coverage (no cell on this pair populates it).
-      Re-apply `clock timezone <name> <offset>` and `clock summer-time` by
-      hand on the Nexus, then re-check anything that reasons in local time:
-      time-range ACLs, scheduled jobs, and log correlation against devices
-      that kept their offset.
+    disposition: good
+    note: >
+      The cisco_iosxe_cli parser reads the zone a config states in `clock
+      timezone`, a fixed offset from UTC with no `clock summer-time`
+      beside it, as a name of the tz database (since 2026-12-06), and the
+      cisco_nxos renderer writes UTC and a fixed offset in `clock
+      timezone`, read back by its parser, and any other name as a comment
+      line that holds the job (since 2026-12-06).  Measured over 14 cells:
+      drifted on 0, preserved on 1, both sides empty on 13.
     references: [iosxecli-nxos-surface]
 
   syslog_servers:

@@ -390,14 +390,15 @@ per_field_expectation:
     references: [nxos-os10-surface]
 
   timezone:
-    disposition: unsupported
-    reason: >
-      The cisco_nxos matrix declares `/system/timezone` unsupported: its
-      parser reads no zone, so nothing reaches the dell_os10 renderer,
-      which writes it in `clock timezone`, a fixed offset from UTC or
-      `standard-timezone` and a name, read back by its parser (since
-      2026-12-06).  Measured over 13 cells: drifted on 0, preserved on 0,
-      both sides empty on 13.
+    disposition: good
+    note: >
+      The cisco_nxos parser reads the zone a config states in `clock
+      timezone`, a fixed offset from UTC with no `clock summer-time`
+      beside it, as a name of the tz database (since 2026-12-06), and the
+      dell_os10 renderer writes it in `clock timezone`, a fixed offset
+      from UTC or `standard-timezone` and a name, read back by its parser.
+      Measured over 13 cells: drifted on 0, preserved on 0, both sides
+      empty on 13.
     references: [nxos-os10-surface]
 
   vlans[].description:

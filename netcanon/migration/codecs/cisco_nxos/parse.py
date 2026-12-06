@@ -69,6 +69,7 @@ import re
 from collections.abc import Callable
 
 from ..._tier3_detection import is_a_nxos_section_line, unread_top_level_rows
+from ..._time_zones import clock_offset_zone
 from ...canonical.intent import (
     CanonicalIntent,
     CanonicalInterface,
@@ -143,6 +144,16 @@ _HOSTNAME_RE = re.compile(
 #: ``version 9.2(3) Bios:version`` / ``version 10.3(9)`` — first token
 #: after ``version`` is the NX-OS release string.
 _VERSION_RE = re.compile(r"^version[^\S\n]+(\S+)", re.IGNORECASE | re.MULTILINE)
+#: A ``clock timezone`` line, whatever follows the command, and a
+#: ``clock summer-time`` line (:func:`netcanon.migration._time_zones.
+#: clock_offset_zone`).  ``match`` on one line, ``finditer`` and
+#: ``search`` over the text.
+_CLOCK_TIMEZONE_RE = re.compile(
+    r"^clock[^\S\n]+timezone(?=[^\S\n]|$)([^\n]*)$", re.MULTILINE,
+)
+_CLOCK_SUMMER_TIME_RE = re.compile(
+    r"^clock[^\S\n]+summer-time(?=[^\S\n]|$)", re.MULTILINE,
+)
 
 # ── Management-plane globals (promotion #4) — NX-OS render-dropped these
 #    until this wire-up.  Grammar attested in the codec's own real fixtures:
@@ -929,6 +940,7 @@ def _port_profile_own_line(line: str) -> bool:
 #: the parse is added to one of them, and the other way round.
 _TOP_LEVEL_READERS: tuple[Callable[[str], object], ...] = (
     _IFACE_RE.match,
+    _CLOCK_TIMEZONE_RE.match,
     _VRF_CONTEXT_RE.match,
     _VLAN_TOP_RE.match,
     tags_every_native_vlan,
@@ -1170,6 +1182,15 @@ def parse_intent(raw: str) -> CanonicalIntent:
 
     intent.hostname = _extract_hostname(raw)
     intent.source_version = _extract_version(raw)
+    # The zone of the last ``clock timezone`` line, the one the device
+    # keeps: an offset all year where no ``clock summer-time`` is
+    # stated, and a row otherwise.
+    intent.timezone, zone_rows = clock_offset_zone(
+        [m.group(1) for m in _CLOCK_TIMEZONE_RE.finditer(raw)],
+        minutes_optional=False,
+        summer_time=_CLOCK_SUMMER_TIME_RE.search(raw) is not None,
+    )
+    intent.dropped_tier3_sections += zone_rows
 
     # Management-plane globals (domain / DNS / NTP / syslog) — promotion #4.
     _parse_globals(raw, intent)

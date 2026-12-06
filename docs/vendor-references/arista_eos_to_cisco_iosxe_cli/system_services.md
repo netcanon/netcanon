@@ -29,7 +29,12 @@ Two notable Arista quirks:
   Both codecs handle the keyword variation.
 - Arista timezone uses zoneinfo names (`US/Pacific`) while Cisco uses
   abbreviated zones (`PST`, with a separate `clock summer-time`
-  declaration for DST).
+  declaration for DST).  The IOS-XE CLI codec reads an offset as
+  the tz database's fixed zone of that offset only where no `clock
+  summer-time` is stated (Cisco, Catalyst 9300 System Management
+  Configuration Guide, IOS XE 17.12.x), and writes UTC and such a
+  zone; any other name onto IOS-XE is a comment line that holds the
+  job.
 - Arista NTP defaults to `iburst` for faster sync; Cisco does not.
 
 ## Cisco IOS-XE
@@ -73,12 +78,13 @@ ntp_servers / syslog_servers.
 
 Timezone is **lossy**: Arista's `clock timezone US/Pacific` and
 Cisco's `clock timezone PST -8 0` carry different information
-(zoneinfo versus offset+DST).  Both codecs store the timezone as an
-opaque string; cross-vendor migration may emit a token the target
-accepts but with different DST behaviour.  Going Arista→Cisco is
-slightly worse than the reverse: Arista's zoneinfo names are not
-recognised tokens for Cisco's `clock timezone` parser, which expects
-a 3-letter zone + offset + DST-offset.
+(zoneinfo versus offset+DST).  The tree holds a name of the tz
+database.  Arista's zoneinfo names are not tokens Cisco's `clock
+timezone` takes, which expects a zone label and an offset: a name
+that is one offset all year (`Etc/GMT+5`, UTC) is written as that
+offset, and any other reaches IOS-XE as a comment line that holds the
+job, never as an offset with other DST behaviour.  An IOS-XE offset
+kept with a summer-time rule is read as no zone (a row).
 
 NTP options (`prefer`, `iburst`, `key`, `source`) are dropped: the
 canonical model stores `ntp_servers: list[str]` as bare addresses

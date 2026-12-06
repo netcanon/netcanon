@@ -371,8 +371,10 @@ across vendors.  Full per-codec matrix is in
   `set system syslog host <ip>`), `cisco_nxos` (`logging server
   <ip>`), `dell_os10` (`logging server <host>`), `cisco_iosxr`
   and `aruba_aoss` (bare `logging <ip>`), while `timezone` is wired on
-  `juniper_junos`, `vyos`, `opnsense`, `mikrotik_routeros` and
-  `fortigate_cli`, by its tz-database name — check the per-codec
+  `juniper_junos`, `vyos`, `opnsense`, `mikrotik_routeros`,
+  `fortigate_cli`, `arista_eos` and `dell_os10`, by its tz-database
+  name, and on `cisco_iosxe_cli` and `cisco_nxos` for UTC and a zone
+  that is one offset all year — check the per-codec
   matrices in [`docs/CAPABILITIES.md`](docs/CAPABILITIES.md).  Where a
   codec doesn't wire one of these two fields it declares the path
   unsupported, so the source-side value is dropped and the drop is

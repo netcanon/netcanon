@@ -106,13 +106,12 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      The cisco_nxos matrix declares `/system/timezone` unsupported — "Render
-      emits no clock/timezone stanza; intent.timezone is dropped on
-      migration".  The aruba_aoss matrix carries the identical declaration, so
-      neither side of this pair models it and no fixture exercises it.  Set
-      `clock timezone` / `clock summer-time` by hand on the Nexus; unlike the
-      `not_applicable` rows below, closing the AOS-S parse side would NOT
-      rescue this, because the target renders nothing either way.
+      The aruba_aoss matrix declares `/system/timezone` unsupported: its
+      parser reads no zone, so nothing reaches the cisco_nxos renderer,
+      which writes UTC and a fixed offset in `clock timezone`, read back
+      by its parser, and any other name as a comment line that holds the
+      job (since 2026-12-06).  Measured over 7 cells: drifted on 0,
+      preserved on 0, both sides empty on 7.
     references: [aoss-nxos-surface]
 
   syslog_servers:

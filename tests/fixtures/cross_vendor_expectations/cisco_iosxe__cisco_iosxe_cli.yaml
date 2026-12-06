@@ -194,13 +194,14 @@ per_field_expectation:
     references: [oc-system]
 
   timezone:
-    disposition: not_applicable
-    note: >
-      Parser doesn't read `<system><clock><config><timezone-name>`
-      today.  Once wired this flips to lossy: OpenConfig prefers IANA
-      tz database identifiers (`America/Los_Angeles`); CLI emits
-      Cisco's `clock timezone PST -8 0` form.  Cross-format mapping
-      requires an operator-curated table.
+    disposition: unsupported
+    reason: >
+      The cisco_iosxe matrix declares `/system/timezone` unsupported: its
+      parser reads no zone, so nothing reaches the cisco_iosxe_cli
+      renderer, which writes UTC and a fixed offset in `clock timezone`,
+      read back by its parser, and any other name as a comment line that
+      holds the job (since 2026-12-06).  Measured over 1 cells: drifted on
+      0, preserved on 0, both sides empty on 1.
     references: [oc-system, iosxe-systemmgmt-cg]
 
   syslog_servers:

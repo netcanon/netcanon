@@ -61,6 +61,27 @@ timestamp if your timezone matters for an audit.
   expectation YAMLs of every pair with OS10 are re-authored for
   `timezone` from the measurement.  Guarded by
   `tests/unit/migration/test_time_zones.py`.
+- **IOS-XE CLI and NX-OS read and write a time zone that is one
+  offset all year.**  Their `clock timezone` line was a row and nothing
+  more, and a zone from any other platform was in no output of theirs.
+  Both take a zone as an offset from UTC (`clock timezone <zone>
+  <hours> [<minutes>]`, the minutes required on NX-OS) and summer time
+  as a rule of its own (`clock summer-time`), and no name of the tz
+  database (Cisco's configuration guides for the Catalyst 9300 and the
+  Nexus 9000).  So the parser reads the last `clock timezone` line as
+  the database's fixed zone of that offset, where there is one and the
+  config states no `clock summer-time` (`clock timezone EST -5 0` is
+  `Etc/GMT+5`), its label not at all; an offset kept with a summer-time
+  rule, one with minutes or past -12 to +14 hours, is a row and no
+  zone.  The renderer writes UTC and a fixed offset as OS10 is written
+  (`clock timezone UTC-5 -5 0`), and any other name as a comment line
+  that holds the job: no summer-time rule is derived from a name.
+  Whether either takes a sign and digits in the label is not
+  established.  The path is declared supported on both, and the
+  expectation YAMLs of every pair with either are re-authored for
+  `timezone` from the measurement: a pair whose source holds a named
+  zone onto either is `lossy`.  Guarded by
+  `tests/unit/migration/test_time_zones.py`.
 
 ### Changed
 
@@ -11365,7 +11386,12 @@ timestamp if your timezone matters for an audit.
   states none, and the target keeps its own (UTC on Junos, whatever
   the device had on the others).  A name of the right shape is written
   as it stands, and whether a target refuses a name its own list does
-  not hold is not established for each platform.  And the FortiOS
+  not hold is not established for each platform.  IOS-XE and NX-OS are
+  written UTC and a zone that is one offset all year, and nothing
+  else: any other name is a comment line that holds the job, and an
+  offset they state beside `clock summer-time` is read as no zone.
+  AOS-CX, AOS-S, IOS XR and the IOS-XE NETCONF codec read and write
+  none (the path is declared unsupported on each).  And the FortiOS
   renderer writes the zone by its name, which FortiOS takes from
   7.4.2: onto an older FortiGate, which takes an index, set the zone
   by hand.

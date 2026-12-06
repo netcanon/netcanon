@@ -117,11 +117,13 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      Blocked on both ends and untested by the corpus (0 of 13 cells).  The
-      NX-OS matrix declares `/system/timezone` unsupported — the parser never
-      populates it — and the cisco_iosxe matrix declares the same path
-      unsupported on render.  Set the clock timezone on the target by hand;
-      no automated path carries it today.
+      The cisco_nxos parser reads the zone a config states in `clock
+      timezone`, a fixed offset from UTC with no `clock summer-time`
+      beside it, as a name of the tz database (since 2026-12-06); the
+      cisco_iosxe matrix declares `/system/timezone` unsupported, its
+      renderer writes no zone, and the zone is dropped under the
+      cross-vendor banner.  Measured over 13 cells: drifted on 0,
+      preserved on 0, both sides empty on 13.
     references: [nxos-iosxe-surface]
 
   syslog_servers:

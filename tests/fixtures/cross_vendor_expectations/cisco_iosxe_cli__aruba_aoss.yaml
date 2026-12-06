@@ -141,15 +141,15 @@ per_field_expectation:
     references: [system_services]
 
   timezone:
-    disposition: lossy
+    disposition: unsupported
     reason: >
-      Cisco emits ``clock timezone <name> <hours-offset> <minutes-offset>``
-      with separate ``clock summer-time`` for DST.  Aruba uses
-      ``time timezone <minute-offset>`` (no name token) plus
-      ``time daylight-time-rule <region>``.  Canonical stores an
-      opaque string verbatim; cross-vendor migration of e.g. Cisco
-      ``PST -8 0`` to Aruba syntax requires operator translation
-      (-8 hours = -480 minutes).  DST behaviour also differs.
+      The cisco_iosxe_cli parser reads the zone a config states in `clock
+      timezone`, a fixed offset from UTC with no `clock summer-time`
+      beside it, as a name of the tz database (since 2026-12-06); the
+      aruba_aoss matrix declares `/system/timezone` unsupported, its
+      renderer writes no zone, and the zone is dropped under the
+      cross-vendor banner.  Measured over 14 cells: drifted on 1,
+      preserved on 0, both sides empty on 13.
     references: [system_services]
 
   syslog_servers:

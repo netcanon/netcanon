@@ -108,15 +108,12 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      A TARGET-side gap that no source wire-up can close: the cisco_nxos
-      matrix declares `/system/timezone` unsupported — "Render emits no
-      clock/timezone stanza; intent.timezone is dropped on migration" — and
-      the cisco_iosxe matrix carries the identical declaration, so the pair
-      is symmetrically blind here.  No fixture populates the field (the
-      source never parses `<system>`), so this is declared from the target
-      matrix rather than observed drifting.  Set `clock timezone` and any
-      summer-time rule on the Nexus by hand; every timestamp in the device's
-      logs depends on it.
+      The cisco_iosxe matrix declares `/system/timezone` unsupported: its
+      parser reads no zone, so nothing reaches the cisco_nxos renderer,
+      which writes UTC and a fixed offset in `clock timezone`, read back
+      by its parser, and any other name as a comment line that holds the
+      job (since 2026-12-06).  Measured over 1 cells: drifted on 0,
+      preserved on 0, both sides empty on 1.
     references: [iosxe-nxos-surface]
 
   syslog_servers:

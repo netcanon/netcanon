@@ -1332,7 +1332,9 @@ def _digest(codec: str, path: str) -> str:
 #: kitchen sink, which was given a ``clock timezone`` line when the
 #: parser read the zone (``test_time_zones.py``); and the two OS10
 #: inputs whose ``clock timezone`` line was a row until the parser read
-#: it as a fixed offset, the rest of each tree as it was.
+#: it as a fixed offset, the rest of each tree as it was; and the IOS-XE
+#: kitchen sink, whose ``clock timezone UTC 0 0`` was a row until the
+#: parser read an offset with no summer time beside it.
 BEFORE: dict[str, str] = {
     "real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg": "23e2e2282c7e",
     "real/aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg": "9157d50dcde4",
@@ -1425,7 +1427,7 @@ BEFORE: dict[str, str] = {
     # view its SNMPv3 group reads is stated (every object), a line
     # listed among the sections not translated
     # (test_a_v3_user_in_a_restricted_group.py): was "019999069776".
-    "synthetic/cisco_iosxe_cli/kitchen_sink.txt": "de2f94b3dc98",
+    "synthetic/cisco_iosxe_cli/kitchen_sink.txt": "9345ed581dce",
     "iosxe/show_run_simple.txt": "b7afff98990f",
     "real/cisco_nxos/akarneliuk_evpn_vxlan_mcast_leaf_c1l1_nxos939.txt": "46008b538eab",
     "real/cisco_nxos/batfish_nxos_bgp_redist_d1.txt": "a7b021880d64",

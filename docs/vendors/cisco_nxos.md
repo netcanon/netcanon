@@ -162,10 +162,17 @@ translatable with caveats:
 > **Management-plane caveat.**  When NX-OS is the **target**, the codec
 > now renders `ip domain-name` / `ip name-server` / `ntp server` /
 > `logging server` (promotion #4 — domain / DNS / NTP / syslog
-> round-trip), but still emits no `ip dhcp` / `radius-server` / `clock
-> timezone` config — those surfaces stay declared `unsupported` (the
-> live validation report flags the loss rather than reporting
-> `severity: ok`).  See [What we don't do](#what-we-dont-do).
+> round-trip), but still emits no `ip dhcp` / `radius-server` config —
+> those surfaces stay declared `unsupported` (the live validation
+> report flags the loss rather than reporting `severity: ok`).  See
+> [What we don't do](#what-we-dont-do).  `clock timezone` is read and
+> written for UTC and a zone that is one offset all year (`clock
+> timezone EST -5 0` is `Etc/GMT+5`; one beside `clock summer-time` is
+> a row and no zone); any other zone is a comment line that holds the
+> job, NX-OS taking an offset and a summer-time rule and no name.
+> Whether NX-OS takes the label `UTC-5` that is written is not
+> established: the 10.2(x) guide allows up to eight characters, the
+> 9.3(x) guide three.
 
 ## L3 redundancy: HSRP + IPv4 Distributed Anycast Gateway
 
@@ -384,8 +391,9 @@ identical IPv6-anycast deferral).
 **Management-plane Tier-1/2 surfaces NX-OS render drops** (declared
 `unsupported` so the loss is visible, not silent):
 
-- `timezone` (`domain`, DNS, NTP and syslog servers now round-trip —
-  promotion #4)
+- `timezone` other than UTC and a zone that is one offset all year
+  (a comment line that holds the job; `domain`, DNS, NTP and syslog
+  servers round-trip — promotion #4)
 - DHCP server pools (and every field of one: gateway, DNS servers,
   domain, lease)
 - RADIUS servers (host + shared secret)
@@ -763,8 +771,9 @@ translate it again from `show running-config` as the switch prints it.
 - **`nve1` is the VTEP, not a routed port.**  The codec intercepts
   `interface nve1` as the VXLAN tunnel-endpoint container (`tunnel`
   kind), not an L3 interface.
-- **Some management services don't carry.**  DHCP / RADIUS / timezone
-  are render-dropped on an NX-OS target — re-apply them on the device.
+- **Some management services don't carry.**  DHCP / RADIUS are
+  render-dropped on an NX-OS target, and a time zone that is not one
+  offset all year is a comment line — re-apply them on the device.
   The validation panel flags each.  (DNS / NTP / syslog / domain now
   round-trip — promotion #4.)
 - **`feature` lines are regenerated.**  The renderer derives `feature

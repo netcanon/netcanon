@@ -123,12 +123,12 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      Both matrices declare `/system/timezone` unsupported, so this is a
-      symmetric gap in the pair rather than an NX-OS limitation — the
-      cisco_nxos matrix states outright that its render emits no
-      clock/timezone stanza and that `intent.timezone` is dropped on
-      migration.  Neither re-authoring the source nor re-running the migration
-      will carry it: set the clock on the target device by hand.
+      The aruba_aoscx matrix declares `/system/timezone` unsupported: its
+      parser reads no zone, so nothing reaches the cisco_nxos renderer,
+      which writes UTC and a fixed offset in `clock timezone`, read back
+      by its parser, and any other name as a comment line that holds the
+      job (since 2026-12-06).  Measured over 7 cells: drifted on 0,
+      preserved on 0, both sides empty on 7.
     references: [aoscx-nxos-surface]
 
   syslog_servers:

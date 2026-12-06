@@ -37,9 +37,15 @@ _PATH = "/system/timezone"
 #: The codecs that read and write a zone.  Compared for equality with
 #: what the capability matrices declare.
 WIRED = frozenset({
-    "arista_eos", "dell_os10", "fortigate_cli", "juniper_junos",
-    "mikrotik_routeros", "opnsense", "vyos",
+    "arista_eos", "cisco_iosxe_cli", "cisco_nxos", "dell_os10",
+    "fortigate_cli", "juniper_junos", "mikrotik_routeros", "opnsense",
+    "vyos",
 })
+
+#: The wired codecs that state a zone as an offset from UTC and take no
+#: name: they read and write UTC and the ``Etc/GMT`` names, and are
+#: given any other name as a review line that holds the job.
+OFFSETS_ONLY = frozenset({"cisco_iosxe_cli", "cisco_nxos"})
 
 
 # --------------------------------------------------------------------------
@@ -194,6 +200,8 @@ _FGT = (
 )
 _EOS = "hostname r1\n!\nclock timezone {}\n!\n"
 _OS10 = "hostname r1\nclock timezone {}\n!\n"
+_IOS = "hostname r1\n!\nclock timezone {}\n!\n"
+_SUMMER = "clock summer-time EDT recurring\n"
 
 #: (codec, the text, the tree's name).
 SOURCES = [
@@ -219,6 +227,12 @@ SOURCES = [
     ("dell_os10", _OS10.format("UTC 0 0"), "UTC"),
     ("dell_os10", _OS10.format("GMT 0 0"), "UTC"),
     ("dell_os10", _OS10.format("standard-timezone Etc/UTC"), "UTC"),
+    ("cisco_iosxe_cli", _IOS.format("EST -5 0"), "Etc/GMT+5"),
+    ("cisco_iosxe_cli", _IOS.format("EST -5"), "Etc/GMT+5"),
+    ("cisco_iosxe_cli", _IOS.format("UTC 0 0"), "UTC"),
+    ("cisco_iosxe_cli", _IOS.format("NZST 12 0"), "Etc/GMT-12"),
+    ("cisco_nxos", _IOS.format("EST -5 0"), "Etc/GMT+5"),
+    ("cisco_nxos", _IOS.format("UTC 0 0"), "UTC"),
 ]
 
 
@@ -256,6 +270,14 @@ UNREAD = [
     ("dell_os10", _OS10.format("X 15 0"), "an offset the tz database has no name for"),
     ("dell_os10", _OS10.format("standard-timezone PDT"), "not a name of the tz database"),
     ("dell_os10", _OS10.format("PDT"), "not a form this parser reads"),
+    ("cisco_iosxe_cli", _IOS.format("IST 5 30"), "an offset the tz database has no name for"),
+    ("cisco_iosxe_cli", _IOS.format("X 15 0"), "an offset the tz database has no name for"),
+    ("cisco_iosxe_cli", _IOS.format("PDT"), "not a form this parser reads"),
+    ("cisco_iosxe_cli", _IOS.format("EST -5 0") + _SUMMER, "a summer-time rule"),
+    ("cisco_iosxe_cli", _SUMMER + _IOS.format("UTC 0 0"), "a summer-time rule"),
+    ("cisco_nxos", _IOS.format("IST 5 30"), "an offset the tz database has no name for"),
+    ("cisco_nxos", _IOS.format("EST -5"), "not a form this parser reads"),
+    ("cisco_nxos", _IOS.format("EST -5 0") + _SUMMER, "a summer-time rule"),
 ]
 
 
@@ -297,6 +319,12 @@ def test_the_last_line_wins() -> None:
     assert tree.timezone == "" and len(_zone_rows(tree)) == 1
     tree = os10.parse(_OS10.format("IST 5 30") + "clock timezone EST -5 0\n")
     assert tree.timezone == "Etc/GMT+5" and _zone_rows(tree) == []
+    for name in sorted(OFFSETS_ONLY):
+        codec = get_codec(name)
+        tree = codec.parse(_IOS.format("EST -5 0") + "clock timezone IST 5 30\n")
+        assert tree.timezone == "" and len(_zone_rows(tree)) == 1
+        tree = codec.parse(_IOS.format("IST 5 30") + "clock timezone UTC 0 0\n")
+        assert tree.timezone == "UTC" and _zone_rows(tree) == []
 
 
 def test_routeros_says_detection_is_not_translated() -> None:
@@ -370,8 +398,15 @@ def _read_os10(text: str) -> str | None:
     return found
 
 
+def _read_ios(text: str) -> str | None:
+    # The line's label, hours and minutes, given whole.
+    return _one(r"^clock timezone (\S+ \S+ \S+)$", text)
+
+
 _READERS = {
     "arista_eos": _read_eos,
+    "cisco_iosxe_cli": _read_ios,
+    "cisco_nxos": _read_ios,
     "dell_os10": _read_os10,
     "juniper_junos": _read_junos,
     "vyos": _read_vyos,
@@ -403,7 +438,32 @@ WRITTEN = [
     ("dell_os10", "Etc/GMT+5", "UTC-5 -5 0"),
     ("dell_os10", "Etc/GMT-14", "UTC+14 14 0"),
     ("dell_os10", "GMT", "GMT"),
+    ("cisco_iosxe_cli", "UTC", "UTC 0 0"),
+    ("cisco_iosxe_cli", "Etc/GMT+5", "UTC-5 -5 0"),
+    ("cisco_iosxe_cli", "Etc/GMT-14", "UTC+14 14 0"),
+    ("cisco_nxos", "UTC", "UTC 0 0"),
+    ("cisco_nxos", "Etc/GMT+5", "UTC-5 -5 0"),
+    ("cisco_nxos", "Etc/GMT-12", "UTC+12 12 0"),
 ]
+
+
+def _review_line(name: str) -> re.Pattern[str]:
+    return re.compile(
+        rf"^! clock timezone -- review: the zone {re.escape(name)} is not written: ",
+        re.MULTILINE,
+    )
+
+
+@pytest.mark.parametrize("target", sorted(OFFSETS_ONLY))
+@pytest.mark.parametrize("name", ["Europe/Berlin", "America/New_York", "GMT", "Etc/GMT"])
+def test_a_named_zone_is_a_review_line_where_only_an_offset_is_taken(
+    target: str, name: str,
+) -> None:
+    codec = get_codec(target)
+    rendered = codec.render(CanonicalIntent(hostname="r1", timezone=name))
+    assert _READERS[target](rendered) is None
+    assert _review_line(name).search(rendered)
+    assert codec.parse(rendered).timezone == ""
 
 
 @pytest.mark.parametrize(("target", "name", "line"), WRITTEN, ids=_ids(WRITTEN))
@@ -430,17 +490,40 @@ def test_the_readers_are_the_wired_codecs() -> None:
 # Every pair, and the codecs that do not carry a zone.
 # --------------------------------------------------------------------------
 
-#: One source of each codec, stating Europe/Berlin.
-_ONE_EACH = {c: t for c, t, n in SOURCES if n == "Europe/Berlin"}
+#: One source of each codec, stating Europe/Berlin, or Etc/GMT+5 where
+#: the codec states only an offset: (the text, the tree's name).
+_ONE_EACH = {
+    **{c: (t, n) for c, t, n in SOURCES if n == "Etc/GMT+5" and c in OFFSETS_ONLY},
+    **{c: (t, n) for c, t, n in SOURCES if n == "Europe/Berlin"},
+}
+
+
+def _carried_or_reviewed(target: str, name: str, job: object) -> None:
+    """*name* is in the target's output and reads back, or -- a name an
+    offset-only target does not take -- is a review line that holds the
+    job and the warning that says it."""
+    rendered = job.rendered or ""
+    if target in OFFSETS_ONLY and tz.utc_offset_of(name) is None:
+        assert _READERS[target](rendered) is None
+        assert _review_line(name).search(rendered)
+        assert job.status.value == "partial"
+        assert any(
+            w.startswith(f"Review: clock timezone -- the zone {name} is not written")
+            for w in job.warnings
+        )
+        return
+    assert _READERS[target](rendered) is not None
+    assert get_codec(target).parse(rendered).timezone == name
 
 
 @pytest.mark.parametrize("source", sorted(WIRED))
 @pytest.mark.parametrize("target", sorted(WIRED))
 def test_every_pair_carries_the_zone(source: str, target: str) -> None:
+    text, name = _ONE_EACH[source]
     job = run_plan_with_checked_names(
-        get_codec(source), get_codec(target), _ONE_EACH[source], port_rename_map={},
+        get_codec(source), get_codec(target), text, port_rename_map={},
     )
-    assert _READERS[target](job.rendered or "") == "Europe/Berlin"
+    _carried_or_reviewed(target, name, job)
     assert _PATH not in {p.path for p in job.validation.unsupported_paths}
 
 
@@ -448,7 +531,7 @@ def test_every_pair_carries_the_zone(source: str, target: str) -> None:
 def test_onto_the_others_a_zone_holds_the_job(source: str) -> None:
     for target in sorted(set(_PUBLIC) - WIRED):
         job = run_plan_with_checked_names(
-            get_codec(source), get_codec(target), _ONE_EACH[source], port_rename_map={},
+            get_codec(source), get_codec(target), _ONE_EACH[source][0], port_rename_map={},
         )
         assert job.status.value == "partial", target
         assert _PATH in {p.path for p in job.validation.unsupported_paths}, target
@@ -496,6 +579,8 @@ _STATED = {
     "fortigate_cli": re.compile(r"^[^\S\n]*set timezone \S", re.MULTILINE),
     "arista_eos": re.compile(r"^clock timezone \S", re.MULTILINE),
     "dell_os10": re.compile(r"^clock timezone \S", re.MULTILINE),
+    "cisco_iosxe_cli": re.compile(r"^clock timezone \S", re.MULTILINE),
+    "cisco_nxos": re.compile(r"^clock timezone \S", re.MULTILINE),
 }
 
 
@@ -527,8 +612,6 @@ def test_every_committed_zone_reaches_every_wired_target() -> None:
             job = run_plan_with_checked_names(
                 get_codec(codec), get_codec(target), text, port_rename_map={},
             )
-            rendered = job.rendered or ""
-            assert get_codec(target).parse(rendered).timezone == name, (path.name, target)
-            assert _READERS[target](rendered) is not None, (path.name, target)
+            _carried_or_reviewed(target, name, job)
             asked += 1
     assert asked

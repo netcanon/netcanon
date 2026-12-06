@@ -190,7 +190,8 @@ and the codec's `CapabilityMatrix` declarations:
   codecs; `timezone` and `syslog_servers` are wired on only a subset
   (`timezone` on `juniper_junos`, `vyos`, `opnsense`,
   `mikrotik_routeros`, `fortigate_cli`, `arista_eos` and `dell_os10`,
-  a name of the tz database;
+  a name of the tz database, and on `cisco_iosxe_cli` and
+  `cisco_nxos`, UTC and a zone that is one offset all year;
   `syslog_servers` on
   `juniper_junos`, `cisco_iosxe_cli`, `arista_eos` — `logging host
   <ip>` / `set system syslog host <ip>`, promotions #1/#11 — plus

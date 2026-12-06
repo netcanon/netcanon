@@ -36,6 +36,7 @@ from ..._bonds import ACTIVE_BACKUP, active_backup_review
 from ..._one_value import left_out, one_value_tree, splits
 from ..._roles import own_role
 from ..._said import review, review_line
+from ..._time_zones import clock_timezone_lines
 from ..._user_secrets import (
     classify_hash,
     format_empty_hash_comment,
@@ -212,6 +213,15 @@ def _render_management_plane(tree: CanonicalIntent) -> list[str]:
     return out
 
 
+def _clock_lines(tree: CanonicalIntent) -> list[str]:
+    """The zone's lines and the blank line after them, or none where the
+    tree holds no zone (:func:`netcanon.migration._time_zones.
+    clock_timezone_lines`)."""
+    if not tree.timezone:
+        return []
+    return [*clock_timezone_lines(tree.timezone, "NX-OS"), ""]
+
+
 def render_intent(tree: CanonicalIntent) -> str:
     """Render a :class:`CanonicalIntent` as Cisco NX-OS config text."""
     # A name that is not one word where NX-OS reads one is written as
@@ -238,6 +248,7 @@ def render_intent(tree: CanonicalIntent) -> str:
     lines.append(f"hostname {hostname}")
     lines.append(f"vdc {hostname} id 1")
     lines.append("")
+    lines += _clock_lines(tree)
 
     # ── Management plane — domain / DNS / NTP / syslog (promotion #4) ──
     lines.extend(_render_management_plane(tree))

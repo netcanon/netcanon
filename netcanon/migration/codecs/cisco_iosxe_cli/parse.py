@@ -66,6 +66,7 @@ from ..._tier3_detection import (
     left_out_rows,
     unread_top_level_rows,
 )
+from ..._time_zones import clock_offset_zone
 from ...canonical.intent import (
     CanonicalDHCPPool,
     CanonicalIntent,
@@ -488,6 +489,16 @@ _HOSTNAME_RE = re.compile(r"^hostname[^\S\n]+(\S+)", re.IGNORECASE | re.MULTILIN
 #: ``version`` keyword is the IOS/IOS-XE release.  Partial/tolerance
 #: captures omit the header, so absence is honest (→ ``""``).
 _VERSION_RE = re.compile(r"^version[^\S\n]+(\S+)", re.IGNORECASE | re.MULTILINE)
+#: A ``clock timezone`` line, whatever follows the command, and a
+#: ``clock summer-time`` line (:func:`netcanon.migration._time_zones.
+#: clock_offset_zone`).  ``match`` on one line, ``finditer`` and
+#: ``search`` over the text.
+_CLOCK_TIMEZONE_RE = re.compile(
+    r"^clock[^\S\n]+timezone(?=[^\S\n]|$)([^\n]*)$", re.MULTILINE,
+)
+_CLOCK_SUMMER_TIME_RE = re.compile(
+    r"^clock[^\S\n]+summer-time(?=[^\S\n]|$)", re.MULTILINE,
+)
 _VLAN_RE = re.compile(r"^vlan\s+(\d+)", re.IGNORECASE)
 _VLAN_NAME_RE = re.compile(r"^\s+name\s+(.+)", re.IGNORECASE)
 
@@ -1127,6 +1138,15 @@ def parse_intent(raw: str) -> CanonicalIntent:
     # System-level fields
     intent.hostname = _extract_hostname(raw)
     intent.source_version = _extract_version(raw)
+    # The zone of the last ``clock timezone`` line, the one the device
+    # keeps: an offset all year where no ``clock summer-time`` is
+    # stated, and a row otherwise.
+    intent.timezone, zone_rows = clock_offset_zone(
+        [m.group(1) for m in _CLOCK_TIMEZONE_RE.finditer(raw)],
+        minutes_optional=True,
+        summer_time=_CLOCK_SUMMER_TIME_RE.search(raw) is not None,
+    )
+    intent.dropped_tier3_sections += zone_rows
 
     # Top-level system services: domain name, DNS resolvers, NTP
     # servers.  Mirrors arista_eos prior art — same wire syntax in the
@@ -3612,6 +3632,7 @@ def _template_sourced(line: str) -> str | None:
 #: the parse is added to one of them, and the other way round.
 _TOP_LEVEL_READERS: tuple[Callable[[str], object], ...] = (
     _IFACE_RE.match,
+    _CLOCK_TIMEZONE_RE.match,
     _template_opened,
     _VRF_DEFINITION_RE.match,
     _VLAN_RE.match,

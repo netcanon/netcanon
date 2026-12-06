@@ -115,7 +115,8 @@ names the canonical surface, not a blanket guarantee.
   dropped the management plane, now wire it — promotions #4/#13); plus
   `syslog_servers` and `timezone`, which are wired on only a **subset**
   of codecs: `timezone` on juniper_junos, vyos, opnsense,
-  mikrotik_routeros, fortigate_cli, arista_eos and dell_os10 (below);
+  mikrotik_routeros, fortigate_cli, arista_eos, dell_os10,
+  cisco_iosxe_cli and cisco_nxos (below);
   `syslog_servers` on
   juniper_junos, cisco_iosxe_cli, arista_eos (`logging host <ip>`,
   promotions #1/#11), cisco_nxos (`logging server <ip>`, #4),
@@ -143,13 +144,18 @@ names the canonical surface, not a blanket guarantee.
   `config system global` (the form FortiOS takes from 7.4.2), EOS
   `clock timezone <name>`, OS10 `clock timezone standard-timezone
   <name>` (a fixed offset, UTC included, as `clock timezone <label>
-  <hours> <minutes>`, which OS10 reads back as the same offset).  UTC
+  <hours> <minutes>`, which OS10 reads back as the same offset), and
+  IOS-XE and NX-OS `clock timezone <label> <hours> <minutes>` for UTC
+  and a fixed offset only — they take an offset and a summer-time rule,
+  not a name, so any other name is a comment line that holds the job
+  (§ C).  UTC
   under any of its names is one zone.  A zone stated in a form that is
   not a name of the database — a Junos abbreviation, a FortiOS index
   (before 7.4.2), RouterOS `manual` — is a row (§B) and no zone; an
   OS10 offset is the database's fixed zone of that offset where there
   is one (`EST -5 0` is `Etc/GMT+5`), and a row where there is none
-  (`IST 5 30`).  A
+  (`IST 5 30`); an IOS-XE or NX-OS offset likewise, and a row as well
+  where the config states `clock summer-time` beside it.  A
   config that states no zone states none in the output, and the
   target keeps its own (a known limitation).
 * `interfaces[].vrrp_groups` (v0.2.0 Wave B — classic FHRP
@@ -528,6 +534,7 @@ place for is a row of the sections not translated (see
 | `/firewall` | Unsupported | Zone-based firewall (zone-pair / policy-map type inspect) is Tier 3. |
 | `/interfaces/interface/dot1q-native` | Supported | `encapsulation dot1Q N native` -- the sub-interface that takes the untagged frames of its port -- is read and written, and reaches Junos as `native-vlan-id N` with `flexible-vlan-tagging`.  What such a sub-interface sends untagged is not established.  A second one on a port (a device prints none: "only one subinterface can have the encapsulation as native") is written without `native`, with a row.  Every other target reports `/interfaces/interface/dot1q-native` unsupported, and the job is `partial`. |
 | `/nat` | Unsupported | NAT is Tier 3 — semantics are tightly coupled to interface zone designations. |
+| `/system/timezone` | Supported | `clock timezone <zone> <hours> [<minutes>]`, an offset from UTC, and `clock summer-time` for summer time, a rule of its own (Cisco, Catalyst 9300 System Management Configuration Guide, IOS XE 17.12.x: hours -23 to +23, west of UTC negative); no name of the tz database is taken.  An offset in whole hours, -12 to +14, with no `clock summer-time` in the config is read as the database's fixed zone of that offset (`EST -5 0` is `Etc/GMT+5`); its label is not carried.  An offset kept with a summer-time rule (which zone keeps that rule is not read from it), one with minutes or past those hours, and any other form, is a row and no zone; the last line is the zone.  Written after the hostname: UTC and a fixed offset under a label of `UTC` and the offset (`clock timezone UTC-5 -5 0`); any other name is a comment line that holds the job (§ C), since no summer-time rule is derived from a name here.  Not established: whether IOS-XE takes a sign and digits in the label.  ⚠️ Until 2026-12-06 the line was a row and nothing more, and a zone from another platform was in no IOS-XE output. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  IOS-XE writes a local account's privilege level and no role, from any source; a role the source names is not carried. |
 
 #### `cisco_iosxe` (NETCONF / OpenConfig, bidirectional Phase 0.5 stub)
@@ -1012,6 +1019,7 @@ text").  The lossy / unsupported exceptions:
 | `/access-list/{extended,standard,ipv6}` | Unsupported | ACLs are Tier-3 — auto-translating ACL semantics across vendors risks subtly-permissive rules.  Operator authors firewall policy manually (mirrors cisco_iosxe_cli). |
 | `/firewall` | Unsupported | NX-OS hosts no stateful firewall; declared unsupported for cross-vendor surface consistency. |
 | `/nat` | Unsupported | NX-OS hosts no typical edge NAT. |
+| `/system/timezone` | Supported | `clock timezone <zone> <hours> [<minutes>]`, an offset from UTC, and `clock summer-time` for summer time, a rule of its own (Cisco, Nexus 9000 NX-OS Fundamentals Configuration Guide, 10.2(x): the minutes are required, and the hours ranges the guides give do not agree); no name of the tz database is taken.  An offset in whole hours, -12 to +14, with no `clock summer-time` in the config is read as the database's fixed zone of that offset (`EST -5 0` is `Etc/GMT+5`); its label is not carried.  An offset kept with a summer-time rule (which zone keeps that rule is not read from it), one with minutes or past those hours, and any other form, is a row and no zone; the last line is the zone.  Written after the hostname: UTC and a fixed offset under a label of `UTC` and the offset (`clock timezone UTC-5 -5 0`); any other name is a comment line that holds the job (§ C), since no summer-time rule is derived from a name here.  Not established: whether NX-OS takes a sign and digits in the label.  The 9.3(x) guide gives the zone name as a 3-character string; `UTC-5` is six.  ⚠️ Until 2026-12-06 the line was a row and nothing more, and a zone from another platform was in no NX-OS output. |
 | `/qos` | Unsupported | `class-map / policy-map type qos / service-policy` is Tier-3 — DC-grade QoS is too platform-specific to auto-translate. |
 
 #### `cisco_iosxr` (Cisco IOS-XR, bidirectional, certified)
@@ -1698,13 +1706,15 @@ and true of the same sentence — they are not in the output:
 * **`<path>: <what the value is not> -- the time zone is not
   translated`** (`system time-zone` on Junos and VyOS, `system
   timezone` on OPNsense, `system clock time-zone-name` on RouterOS,
-  `system global timezone` on FortiOS, `clock timezone` on EOS and
-  OS10) — a zone stated in a form that
+  `system global timezone` on FortiOS, `clock timezone` on EOS,
+  OS10, IOS-XE and NX-OS) — a zone stated in a form that
   is not a name of the tz database: a Junos abbreviation (`PDT`) or an
   offset outside -14 to +12, a FortiOS index into its own table of
   zones (before FortiOS 7.4.2), RouterOS `manual`, an OS10 offset that
   no name of the database is (`IST 5 30`, or past -12 to +14 hours),
-  or any other value.
+  the same of IOS-XE and NX-OS, an offset of theirs kept beside `clock
+  summer-time` (summer time is a rule of its own there, and which zone
+  keeps it is not read), or any other value.
   The row says what the value is not and never quotes it; the tree
   holds no zone, and the output states none.  Set the zone on the
   target by hand.  **`system clock time-zone-autodetect=yes: ...`**
@@ -2147,6 +2157,20 @@ in rendered output find every such site.
 * **Junos `apply-groups` round-trip**.  Group bodies are emitted
   verbatim before their `apply-groups` reference so the operator
   can audit; cross-vendor renderers do not include them.
+
+* **A time zone IOS-XE or NX-OS takes no name for**
+  ([`netcanon/migration/_time_zones.py`](../netcanon/migration/_time_zones.py)).
+  IOS-XE and NX-OS state a zone as an offset from UTC and summer time
+  as a rule of its own, and take no name of the tz database.  UTC and
+  a zone that is one offset all year (`Etc/GMT+5`) are written as
+  `clock timezone`; any other zone is written as
+
+      ! clock timezone -- review: the zone Europe/Berlin is not
+      written: IOS-XE takes an offset from UTC and a summer-time rule,
+      not a name, and no rule is derived from the name here
+
+  (on one line), and the job is `partial`: set the offset and the
+  summer-time rule on the device by hand.
 
 * **Foreign port names** (Cisco IOS-XE CLI render path).  When the
   port-rename mesh hands a foreign port name to a target whose

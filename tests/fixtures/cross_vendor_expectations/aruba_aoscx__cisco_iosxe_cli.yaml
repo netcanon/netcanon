@@ -122,13 +122,12 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      Both matrices declare `/system/timezone` unsupported, so this is a
-      symmetric gap in the pair rather than an IOS-XE limitation.  The target's
-      own declared reason is explicit — "Render emits no clock/timezone
-      stanza; intent.timezone is dropped on migration" — and the AOS-CX parser
-      never populates the field in the first place, so it is empty on all 7
-      cells.  Set the clock/timezone on the target by hand; nothing in the
-      migration will carry it.
+      The aruba_aoscx matrix declares `/system/timezone` unsupported: its
+      parser reads no zone, so nothing reaches the cisco_iosxe_cli
+      renderer, which writes UTC and a fixed offset in `clock timezone`,
+      read back by its parser, and any other name as a comment line that
+      holds the job (since 2026-12-06).  Measured over 7 cells: drifted on
+      0, preserved on 0, both sides empty on 7.
     references: [aoscx-iosxecli-surface]
 
   syslog_servers:

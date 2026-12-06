@@ -173,6 +173,9 @@ class CiscoIOSXECLICodec(CodecBase):
             "/interfaces/interface/config/ipv6-mtu",  # an IPv6 MTU of its own: `ipv6 mtu`
             "/interfaces/interface/config/ipv6-mtu-beside-mtu",  # `ipv6 mtu` beside the interface MTU
             "/system/hostname",
+            # ``clock timezone``: UTC and an offset all year; a named zone is
+            # a review line (netcanon/migration/_time_zones.py).
+            "/system/timezone",
             "/system/syslog-server",   # promotion #1 — `logging host <ip>` harvest + render
             "/interfaces/interface/name",
             "/interfaces/interface/config/description",
@@ -506,10 +509,6 @@ class CiscoIOSXECLICodec(CodecBase):
             # ── Tier-1 surfaces this codec drops on render — declared so the
             #    live validation report flags the loss instead of reporting
             #    `severity: ok` (2026-06 adversarial review #9). ──
-            UnsupportedPath(
-                path="/system/timezone",
-                reason="Render emits no clock/timezone stanza; intent.timezone is dropped on migration.",
-            ),
             UnsupportedPath(
                 path="/interfaces/interface/subinterfaces/subinterface/ipv6",
                 reason="Phase 0.5 scope — IPv4 only.",
