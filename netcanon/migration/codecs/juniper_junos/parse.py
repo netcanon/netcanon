@@ -1958,8 +1958,11 @@ _READ_AS_WORDS = ("set ", "deactivate ", "activate ", "delete ")
 
 #: A ``"..."`` that closes, or a backslash and the character it
 #: escapes: what is left of a line without them holds a ``"`` only
-#: where one is not closed.
-_CLOSED_QUOTE_OR_ESCAPE_RE = re.compile(r'"(?:[^"\\]|\\.)*"|\\.', re.DOTALL)
+#: where one is not closed.  The repeat is possessive: its two
+#: alternatives begin with different characters, so giving one back
+#: cannot make a match, and a repeat that may give back holds memory
+#: for every character it reads.
+_CLOSED_QUOTE_OR_ESCAPE_RE = re.compile(r'"(?:[^"\\]|\\.)*+"|\\.', re.DOTALL)
 
 
 def _opens_a_quote(line: str) -> bool:
