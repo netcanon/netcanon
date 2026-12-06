@@ -100,7 +100,8 @@ names the canonical surface, not a blanket guarantee.
 * `hostname`, `domain`
 * `interfaces` — `name`, `description`, `enabled`, IPv4 + IPv6
   addresses, `vrf` binding, `kind` (physical / mgmt / loopback /
-  uplink), `mtu`, `ip_mtu` (an IP MTU apart from the MTU), `lag_member_of`,
+  uplink), `mtu`, `ip_mtu` (an IP MTU apart from the MTU), `ipv6_mtu`
+  (an IPv6 MTU apart from it), `lag_member_of`,
   `dhcp_client_v6` (IPv6 DHCPv6 /
   SLAAC mode discriminator), `tunnel_type` (GRE / EoIP / IPIP /
   IPSEC / VXLAN encap discriminator)
@@ -515,6 +516,7 @@ drift.
 |---|---|
 | `/interfaces/interface/config/mtu` | Lossy (the interface is written; its MTU is not) |
 | `/interfaces/interface/config/ip-mtu` | Unsupported (no IP MTU is carried between OpenConfig and the tree) |
+| `/interfaces/interface/config/ipv6-mtu` | Unsupported (no IPv6 MTU is carried between OpenConfig and the tree) |
 | `/interfaces/interface/{config/vrf,dhcp-client,dhcp-client-v6,lag-member-of}` | Unsupported (the interface is written without them, as without its switchport fields) |
 | `/local-users/user/{name,role,privilege-level,hashed-password}` | Unsupported (no `<system><aaa>` is written) |
 | `/lags/lag/{name,mode,members}` | Unsupported |
@@ -3841,7 +3843,20 @@ matter; the matrix is honest about both.
   and one beside a different MTU is lost, and the job's report says
   so (`/interfaces/interface/config/ip-mtu-beside-mtu`, lossy).
   OS10 writes none (lossy); AOS-S and the IOS-XE NETCONF codec
-  declare it unsupported.  The tree has no IPv6 MTU.
+  declare it unsupported.
+* **An IPv6 MTU of its own is carried where the target has one.**
+  IOS-XE and IOS XR `ipv6 mtu` and Junos `family inet6 mtu` state
+  the largest IPv6 packet apart from the MTU; the tree holds it as
+  `ipv6_mtu` where it is not the payload, and those three write it
+  as their own statement.  A target with one MTU (NX-OS, EOS,
+  RouterOS, FortiOS, VyOS, OPNsense) writes it as that MTU where the
+  tree states no payload and no IP MTU, and where it states another
+  the IPv6 MTU is lost, and the job's report says so
+  (`/interfaces/interface/config/ipv6-mtu-beside-mtu`, lossy).
+  AOS-CX, OS10, AOS-S and the IOS-XE NETCONF codec write none
+  (unsupported).  ⚠️ Up to 0.8.1 IOS-XE and IOS XR `ipv6 mtu` were
+  not read, and a Junos unit's `family inet6 mtu` was read as the
+  unit's MTU, and so written for IPv4 as well.
 * **A VLAN's label on a target whose VLAN has only a name.**
   OPNsense, RouterOS and FortiOS name a VLAN after its interface
   (`vlan0.10`, `vlan10`, `VL_10`); the label an operator typed (an

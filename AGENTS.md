@@ -2059,7 +2059,12 @@ tests use these exclusively — never CSS classes or element structure.  See
   config leaves unstated (`IP_MTU_THAT_IS_NOT_STATED`), and a
   platform with one MTU declares it lost where both are stated and
   differ.  Guarded by `tests/unit/migration/test_an_ip_mtu_of_its_own.py`,
-  which reads the IP MTU each output SENDS from its text.
+  which reads the IP MTU each output SENDS from its text.  The IPv6
+  MTU is the same defect one family over: IOS-XE and IOS XR `ipv6
+  mtu` were skipped, and the Junos parser read a unit's `family inet6
+  mtu` as the unit's MTU, which its renderer then wrote for IPv4 as
+  well.  It is a field of its own too (`ipv6_mtu`); guarded by
+  `tests/unit/migration/test_an_ipv6_mtu_of_its_own.py`.
 - **Never** let a capability matrix call a path `supported` that the
   codec does not write.  The validation report reads the matrix, and
   `CapabilityMatrix.classify` matches a path as an exact string: a

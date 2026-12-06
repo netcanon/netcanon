@@ -530,6 +530,24 @@ class CiscoIOSXECodec(CodecBase):
             ),
         ],
         unsupported=[
+            UnsupportedPath(
+                path="/interfaces/interface/config/ipv6-mtu",
+                reason=(
+                    "The NETCONF codec carries no IPv6 MTU between OpenConfig "
+                    "and the tree: an interface's IPv6 MTU of its own (IOS-XE "
+                    "or IOS XR `ipv6 mtu`, Junos `family inet6 mtu`) is not in "
+                    "the output."
+                ),
+            ),
+            UnsupportedPath(
+                path="/interfaces/interface/config/ipv6-mtu-beside-mtu",
+                reason=(
+                    "The NETCONF codec carries no IPv6 MTU between OpenConfig "
+                    "and the tree: an interface's IPv6 MTU of its own (IOS-XE "
+                    "or IOS XR `ipv6 mtu`, Junos `family inet6 mtu`) is not in "
+                    "the output."
+                ),
+            ),
             *CLIENTS_NOT_WRITTEN,
             UnsupportedPath(
                 path="/snmp/trap-host/trap-only-community",

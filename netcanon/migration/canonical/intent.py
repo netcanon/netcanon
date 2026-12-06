@@ -213,6 +213,12 @@ class CanonicalInterface(BaseModel):
             itself, and fills it where its platform's IP MTU is a
             setting of its own that the config does not state
             (``IP_MTU_THAT_IS_NOT_STATED`` in ``codecs/_helpers.py``).
+        ipv6_mtu: The largest IPv6 packet the interface sends, its
+            header included, where it is not the payload ``mtu`` says:
+            IOS-XE and IOS XR ``ipv6 mtu``, Junos ``family inet6 mtu``.
+            ``None`` = the payload; a parser leaves it ``None`` where
+            the config states none, or states the payload itself
+            (``ipv6_mtu_read`` in ``codecs/_helpers.py``).
         ipv4_addresses: IPv4 address records on this interface.
         ipv6_addresses: IPv6 address records on this interface.
         switchport_mode: Switchport state.  ``"access"`` | ``"trunk"`` |
@@ -401,6 +407,7 @@ class CanonicalInterface(BaseModel):
     interface_type: str = ""
     mtu: int | None = None
     ip_mtu: int | None = None
+    ipv6_mtu: int | None = None
     ipv4_addresses: list[CanonicalIPv4Address] = Field(default_factory=list)
     ipv6_addresses: list[CanonicalIPv6Address] = Field(default_factory=list)
     switchport_mode: str | None = None

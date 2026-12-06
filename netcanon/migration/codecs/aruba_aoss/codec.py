@@ -606,6 +606,22 @@ class ArubaAOSSCodec(CodecBase):
             ),
         ],
         unsupported=[
+            UnsupportedPath(
+                path="/interfaces/interface/config/ipv6-mtu",
+                reason=(
+                    "AOS-S has no per-interface MTU of any kind: an interface's "
+                    "IPv6 MTU of its own (IOS-XE or IOS XR `ipv6 mtu`, Junos "
+                    "`family inet6 mtu`) is not in the output."
+                ),
+            ),
+            UnsupportedPath(
+                path="/interfaces/interface/config/ipv6-mtu-beside-mtu",
+                reason=(
+                    "AOS-S has no per-interface MTU of any kind: an interface's "
+                    "IPv6 MTU of its own (IOS-XE or IOS XR `ipv6 mtu`, Junos "
+                    "`family inet6 mtu`) is not in the output."
+                ),
+            ),
             *CLIENTS_NOT_WRITTEN,
             UnsupportedPath(
                 path="/interfaces/interface/config/ip-mtu",

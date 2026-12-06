@@ -98,6 +98,7 @@ from .._helpers import (
     community_access,
     host_line_trap_host,
     ip_mtu_read,
+    ipv6_mtu_read,
     keyword_stanza_rows,
     next_hop_elsewhere_rows,
     second_dot1q_tags,
@@ -158,9 +159,12 @@ _IPV6_RE = re.compile(
 )
 _SHUTDOWN_RE = re.compile(r"^\s+shutdown\s*$", re.IGNORECASE)
 _NO_SHUTDOWN_RE = re.compile(r"^\s+no\s+shutdown\s*$", re.IGNORECASE)
-#: ``mtu 9000``, the payload, and ``ip mtu 1440``, the largest IP
-#: packet, its header included (``CanonicalInterface.ip_mtu``).
-_MTU_RE = re.compile(r"^\s+(ip\s+)?mtu\s+(\d+)\s*$", re.IGNORECASE)
+#: ``mtu 9000``, the payload; ``ip mtu 1440``, the largest IPv4
+#: packet, its header included (``CanonicalInterface.ip_mtu``); and
+#: ``ipv6 mtu 1400``, the largest IPv6 packet
+#: (``CanonicalInterface.ipv6_mtu``).
+_MTU_RE = re.compile(r"^\s+(ip\s+|ipv6\s+)?mtu\s+(\d+)\s*$", re.IGNORECASE)
+_MTU_OF = {"ip": "ip_mtu", "ipv6": "ipv6_mtu"}
 # IPv6 dynamic-address keywords.  IOS-XE accepts:
 #   ``ipv6 address dhcp``      — stateful DHCPv6 client
 #   ``ipv6 address autoconfig``— RFC 4862 SLAAC
@@ -1542,6 +1546,7 @@ def _parse_interfaces(  # noqa: C901
             "lag_member_of": None,
             "mtu": None,
             "ip_mtu": None,
+            "ipv6_mtu": None,
             "ipv6": [],
             "vrf": "",
             "kind": "",
@@ -1645,7 +1650,8 @@ def _parse_interfaces(  # noqa: C901
         mm = _MTU_RE.match(line)
         if mm:
             try:
-                current["ip_mtu" if mm.group(1) else "mtu"] = int(mm.group(2))
+                key = _MTU_OF.get((mm.group(1) or "").strip().lower(), "mtu")
+                current[key] = int(mm.group(2))
             except ValueError:
                 pass
             return
@@ -2239,6 +2245,7 @@ def _build_canonical_interface(raw: dict[str, Any]) -> CanonicalInterface:
             "cisco_iosxe_cli", raw.get("ip_mtu"), raw.get("mtu"),
             ipv4=bool(ipv4_addrs),
         ),
+        ipv6_mtu=ipv6_mtu_read(raw.get("ipv6_mtu"), raw.get("mtu")),
         vrf=raw.get("vrf", ""),
         kind=raw.get("kind", ""),
         dhcp_client=raw.get("dhcp_client", False),

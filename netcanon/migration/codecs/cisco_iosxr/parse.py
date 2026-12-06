@@ -169,6 +169,7 @@ from .._helpers import (
     _mask_to_prefix,
     a_tag,
     ip_mtu_read,
+    ipv6_mtu_read,
     keyword_stanza_rows,
     mtu_read,
     next_hop_elsewhere_rows,
@@ -284,6 +285,11 @@ _MTU_RE = re.compile(r"^\s+mtu\s+(\d+)\s*$", re.IGNORECASE)
 #: (Cisco: "MTU config and show commands, at L2 and L3, include the
 #: header size of their corresponding layer").
 _IPV4_MTU_RE = re.compile(r"^\s+ipv4\s+mtu\s+(\d+)\s*$", re.IGNORECASE)
+#: ``ipv6 mtu 9000`` -- the largest IPv6 packet, its header included
+#: (``CanonicalInterface.ipv6_mtu``); with none, "the interface
+#: derives the MTU from the Layer 2 MTU" (Cisco, the IOS XR network
+#: stack command reference).
+_IPV6_MTU_RE = re.compile(r"^\s+ipv6\s+mtu\s+(\d+)\s*$", re.IGNORECASE)
 #: ``ipv4 address 198.51.100.1 255.255.255.252 [secondary]`` — dotted
 #: mask, NOT CIDR.  Mirrors IOS-XE's ``ip address`` shape but with the
 #: ``ipv4`` keyword.
@@ -1359,6 +1365,7 @@ def _new_iface_scratch(name: str) -> dict:
         "type": _infer_type(name),
         "mtu": None,
         "ipv4_mtu": None,
+        "ipv6_mtu": None,
         "ipv4": [],
         "ipv6": [],
         "vrf": "",
@@ -1420,6 +1427,13 @@ def _parse_interfaces(raw: str) -> list[CanonicalInterface]:
         if mm:
             try:
                 current["ipv4_mtu"] = int(mm.group(1))
+            except ValueError:
+                pass
+            return
+        mm = _IPV6_MTU_RE.match(line)
+        if mm:
+            try:
+                current["ipv6_mtu"] = int(mm.group(1))
             except ValueError:
                 pass
             return
@@ -1515,6 +1529,7 @@ def _build_canonical_interface(raw: dict) -> CanonicalInterface:
             "cisco_iosxr", raw.get("ipv4_mtu"), _payload(raw),
             ipv4=bool(raw.get("ipv4")),
         ),
+        ipv6_mtu=ipv6_mtu_read(raw.get("ipv6_mtu"), _payload(raw)),
         ipv4_addresses=[
             CanonicalIPv4Address(
                 ip=a["ip"],

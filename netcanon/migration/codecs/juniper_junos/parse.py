@@ -168,6 +168,7 @@ from .._helpers import (
     V3Groups,
     a_tag,
     ip_mtu_read,
+    ipv6_mtu_read,
     mtu_read,
     next_hop_elsewhere_rows,
     server_elsewhere_rows,
@@ -927,13 +928,14 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         # interface-range / structural collapse: mtu may have been
         # populated from a ``set interfaces interface-range <r> mtu
         # <N>`` line via the range-fold pass.  A unit above 0 has no
-        # media MTU, and its ``family inet6 mtu`` -- the largest
-        # IPv6 packet, for which the tree has no field of its own --
-        # is read as its MTU; ``family inet mtu`` is its IP MTU.
+        # media MTU: its ``family inet mtu`` is its IP MTU and its
+        # ``family inet6 mtu`` its IPv6 MTU (below).  Up to 0.8.1 the
+        # second was read as the unit's MTU, and so was written for
+        # IPv4 as well.
         payload = (
             _media_mtu_read(name, state["mtu"], device_tags.get(name, 0))
             if "mtu" in state
-            else state.get("inet6_mtu")
+            else None
         )
         iface = CanonicalInterface(
             name=name,
@@ -959,6 +961,8 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
                 "juniper_junos", state.get("inet_mtu"), payload,
                 ipv4=bool(state.get("ipv4")) or state.get("dhcp_client", False),
             ),
+            # ``family inet6 mtu``, of unit 0 or of a unit above it.
+            ipv6_mtu=ipv6_mtu_read(state.get("inet6_mtu"), payload),
             # Phase 4 rank-4: L2 switchport semantics.
             switchport_mode=state.get("switchport_mode"),
             trunk_native_vlan=state.get("trunk_native_vlan"),
@@ -1266,6 +1270,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
             or sub_iface.lag_member_of
             or sub_iface.mtu is not None
             or sub_iface.ip_mtu is not None
+            or sub_iface.ipv6_mtu is not None
             or not sub_iface.enabled
         ):
             # Load-bearing — leave the iface alone, don't fold to vlan.
@@ -3315,22 +3320,21 @@ def _apply_interfaces(  # noqa: C901
         elif tokens[3] == "encapsulation" and len(tokens) >= 5:
             target_state[_ENCAPSULATION] = True
         # ``unit <N> family inet|inet6 mtu <M>``: the largest packet of
-        # the family, which Junos sets per family.  ``family inet``'s
-        # is the record's IP MTU, on any unit.  ``family inet6``'s is
-        # a unit's MTU above unit 0; unit 0 is the device's own
-        # record, whose ``mtu`` is the device's media MTU, and the
-        # tree has no IPv6 MTU, so it is not read there.
+        # the family, which Junos sets per family, on any unit:
+        # ``family inet``'s is the record's IP MTU (``ip_mtu``),
+        # ``family inet6``'s its IPv6 MTU (``ipv6_mtu``).  Up to 0.8.1
+        # the second was read as the MTU of a unit above 0, and not
+        # read on unit 0.
         if (
             len(tokens) == 7
             and tokens[3] == "family"
             and tokens[4] in ("inet", "inet6")
             and tokens[5] == "mtu"
         ):
-            if tokens[4] == "inet" or unit_num != 0 or unit_0_only:
-                try:
-                    target_state[f"{tokens[4]}_mtu"] = int(tokens[6])
-                except ValueError:
-                    pass
+            try:
+                target_state[f"{tokens[4]}_mtu"] = int(tokens[6])
+            except ValueError:
+                pass
             return
         # ``unit <N> family inet address <ip>/<prefix>`` and the
         # Wave-B/C extensions on the same line:

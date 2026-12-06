@@ -839,11 +839,13 @@ EVPN-Type-5 and MPLS L3VPN snapshots).
   included, is the IP MTU (`ip_mtu`): IOS-XE and AOS-CX write it
   `ip mtu`, IOS XR `ipv4 mtu`, and a target with one MTU writes it
   as that MTU where the device states no other, and says it is lost
-  where it does.  A unit's `family inet6 mtu` above unit 0 is the
-  unit's MTU, there being no IPv6 MTU in the tree; unit 0's is not
-  read: its record holds the device's own (media) MTU.  ⚠️ Up to
-  0.7.7 a unit's `family inet mtu` came out as an interface `mtu` on
-  IOS-XE and IOS XR.  Juniper requires the device's media MTU
+  where it does.  `family inet6 mtu`, on any unit, unit 0 included,
+  is the IPv6 MTU (`ipv6_mtu`): IOS-XE and IOS XR write it `ipv6
+  mtu`, and a target with one MTU writes it as that MTU where the
+  device states no other.  ⚠️ Up to 0.7.7 a unit's `family inet mtu`
+  came out as an interface `mtu` on IOS-XE and IOS XR; up to 0.8.1 a
+  unit's `family inet6 mtu` above unit 0 was read as the unit's MTU,
+  and so written for IPv4 as well, and unit 0's was not read.  Juniper requires the device's media MTU
   to hold a family MTU and its encapsulation overhead, so where the
   device states no MTU (and the unit's is above 1500) or one that
   cannot hold it, a `# review:` line says so.  ⚠️ Up to

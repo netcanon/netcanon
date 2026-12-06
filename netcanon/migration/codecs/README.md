@@ -463,7 +463,12 @@ for the reference pattern).
    name the codec in `_SAID_LOST` in
    `tests/unit/migration/test_an_ip_mtu_of_its_own.py`, with the
    matrix saying so; that test fails for a public codec that is
-   in none of them.
+   in none of them.  The same for an IPv6 MTU of its own
+   (`ipv6_mtu`): read and write its statement, or write it as the
+   one `mtu`, and put the codec in that set of
+   `tests/unit/migration/test_an_ipv6_mtu_of_its_own.py`, which
+   compares the sets for equality with what the matrices call
+   supported.
 3. **Write `render()`** against the same synthetic fixtures, driving
    toward round-trip stability (`parse(render(parse(raw))) == parse(raw)`
    at the canonical level).  **A trunk's list is one of three
@@ -1375,8 +1380,11 @@ the policy locally:
   default where none is stated under a larger payload), and
   **`ip_mtu_written(codec, iface)`**, for a renderer.  A platform
   with one MTU writes **`one_mtu_written(iface)`**: the IP MTU
-  where the tree states no payload.
-  Callers: `grep -rn "ip_mtu_read\|ip_mtu_written\|one_mtu_written" netcanon/migration`.
+  where the tree states no payload, and the IPv6 MTU where it
+  states neither.  A parser reads an IPv6 MTU of its own through
+  **`ipv6_mtu_read(stated, payload)`** (`None` where it is the
+  payload).
+  Callers: `grep -rn "ip_mtu_read\|ip_mtu_written\|one_mtu_written\|ipv6_mtu_read" netcanon/migration`.
 
 * **`netcanon/migration/codecs/_helpers.py::spaced_port_name`** and
   **`without_keyword_stanzas`** — two readings of a Cisco header

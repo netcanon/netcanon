@@ -12,7 +12,7 @@ a job that reported nothing.
 The tree is read here, and the Junos output is read twice: for the
 line, as text, and by the parser.  The fold without an MTU is held as
 it was.  A unit's ``family inet mtu`` is its IP MTU (``ip_mtu``), and
-its ``family inet6 mtu`` its MTU, the tree having no IPv6 MTU.
+its ``family inet6 mtu`` its IPv6 MTU (``ipv6_mtu``).
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ def _junos():
 def _units_mtu(tree, name: str, family: str = "inet") -> int | None:
     found = [i for i in tree.interfaces if i.name == name]
     assert len(found) == 1, [i.name for i in tree.interfaces]
-    return found[0].ip_mtu if family == "inet" else found[0].mtu
+    return found[0].ip_mtu if family == "inet" else found[0].ipv6_mtu
 
 
 @pytest.mark.parametrize("family", ["inet", "inet6"])

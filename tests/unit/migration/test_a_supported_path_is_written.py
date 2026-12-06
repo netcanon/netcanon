@@ -200,6 +200,16 @@ def ip_mtu_beside(at):
     return _tree(at, interfaces=[_routed(at, mtu=9123, ip_mtu=1477)])
 
 
+@_probe(f"{_I}/config/ipv6-mtu")
+def ipv6_mtu(at):
+    return _tree(at, interfaces=[_routed(at, ipv6_mtu=1466)])
+
+
+@_probe(f"{_I}/config/ipv6-mtu-beside-mtu")
+def ipv6_mtu_beside(at):
+    return _tree(at, interfaces=[_routed(at, mtu=9123, ipv6_mtu=1466)])
+
+
 @_probe(f"{_I}/config/vrf", "/routing-instances/instance", "/routing-instances/instance/name",
         "/routing-instances/instance/instance-type")
 def vrf(at):
@@ -628,6 +638,9 @@ def _read_back(codec, text: str) -> set[str]:
     # A platform with one MTU writes an IP MTU as the MTU.
     if any(i.mtu == 1477 for i in back.interfaces):
         walked.add(f"{_I}/config/ip-mtu")
+    # And an IPv6 MTU, where nothing else states one.
+    if any(i.mtu == 1466 for i in back.interfaces):
+        walked.add(f"{_I}/config/ipv6-mtu")
     return walked
 
 
@@ -774,6 +787,7 @@ OWNER: dict[str, str | None] = {
     f"{_I}/lag-member-of": "/lags/lag/name",
     f"{_I}/config/vrf": "/routing-instances/instance",
     f"{_I}/config/ip-mtu-beside-mtu": f"{_I}/config/ip-mtu",
+    f"{_I}/config/ipv6-mtu-beside-mtu": f"{_I}/config/ipv6-mtu",
     f"{_I}/address-beside-sub-interfaces": f"{_I}/ipv4/address/ip",
     "/vlans/vlan/": "/vlans/vlan/id",
     "/vlans/vlan/id": "/vlans",

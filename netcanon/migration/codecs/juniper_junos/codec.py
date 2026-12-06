@@ -188,6 +188,8 @@ class JunosCodec(CodecBase):
         supported=[
             "/interfaces/interface/config/ip-mtu",  # an IP MTU of its own: `family inet mtu`
             "/interfaces/interface/config/ip-mtu-beside-mtu",  # `family inet mtu` beside the interface MTU
+            "/interfaces/interface/config/ipv6-mtu",  # an IPv6 MTU of its own: `family inet6 mtu`
+            "/interfaces/interface/config/ipv6-mtu-beside-mtu",  # `family inet6 mtu` beside the interface MTU
             "/system/hostname",
             # ``set system time-zone``: a tz name, or GMT and an offset
             # (netcanon/migration/_time_zones.py).

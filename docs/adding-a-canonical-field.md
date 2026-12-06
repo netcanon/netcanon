@@ -75,7 +75,8 @@ field holds one fact.**  An IP MTU of its own (IOS-XE `ip mtu`, Junos
 always the MTU's: on AOS-CX it stays 1500 under a raised `mtu`.  It
 is a field of its own (`ip_mtu`), `None` where it is the payload,
 and a platform with one MTU declares it lost where both are stated
-and differ.  For collection fields use `Field(default_factory=list)`.
+and differ.  An IPv6 MTU of its own (`ipv6 mtu`, Junos `family inet6
+mtu`) is a third, the same shape (`ipv6_mtu`).  For collection fields use `Field(default_factory=list)`.
 
 Top-level features (an entire new canonical object like `CanonicalDHCPPool`)
 get their own class in the same file plus a new field on `CanonicalIntent`:

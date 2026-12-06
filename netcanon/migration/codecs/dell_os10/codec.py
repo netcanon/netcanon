@@ -580,6 +580,24 @@ class DellOS10Codec(CodecBase):
             ),
         ],
         unsupported=[
+            UnsupportedPath(
+                path="/interfaces/interface/config/ipv6-mtu",
+                reason=(
+                    "How an OS10 config states an IPv6 MTU is not established, "
+                    "so the renderer writes none: an interface's IPv6 MTU of "
+                    "its own (IOS-XE or IOS XR `ipv6 mtu`, Junos `family inet6 "
+                    "mtu`) is not in the output."
+                ),
+            ),
+            UnsupportedPath(
+                path="/interfaces/interface/config/ipv6-mtu-beside-mtu",
+                reason=(
+                    "How an OS10 config states an IPv6 MTU is not established, "
+                    "so the renderer writes none: an interface's IPv6 MTU of "
+                    "its own (IOS-XE or IOS XR `ipv6 mtu`, Junos `family inet6 "
+                    "mtu`) is not in the output."
+                ),
+            ),
             *CLIENTS_NOT_WRITTEN,
             UnsupportedPath(
                 path="/interfaces/interface/tunnel-source-address",

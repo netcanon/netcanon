@@ -272,10 +272,55 @@ that the config does not state (`IP_MTU_THAT_IS_NOT_STATED` in
 - AOS-CX writes `ip mtu` wherever the IP MTU it would otherwise have,
   1500, is not what the tree says -- for an interface whose tree says
   "the payload" under a payload above 1500, `ip mtu` with the payload.
-- A Junos unit's `family inet6 mtu` is read as the unit's MTU, there
-  being no IPv6 MTU in the tree, and written on `family inet` too where
-  the unit carries IPv4 and states no `family inet mtu`.  On unit 0 it
-  is not read; nor are IOS-XE and IOS XR `ipv6 mtu`.
+- The IPv6 MTU is a field of its own (below).
 - AOS-S, whose IP MTU is the switch's, and the IOS-XE NETCONF codec,
   which carries no IP MTU between OpenConfig and the tree, declare the
   field `unsupported`.
+
+## The IPv6 MTU: a field of its own
+
+Three platforms state the largest IPv6 packet apart from the interface
+MTU: IOS-XE and IOS XR `ipv6 mtu`, Junos `family inet6 mtu`.  The tree
+holds it as `CanonicalInterface.ipv6_mtu` where it is not the payload,
+and `None` means "the payload" (`ipv6_mtu_read` in
+`netcanon/migration/codecs/_helpers.py`).  Retrieved 2026-12-06.
+
+| Platform | Statement | An IPv6 MTU the config does not state | Grade | Source |
+|---|---|---|---|---|
+| Cisco IOS-XE | `ipv6 mtu` on the interface, at least 1280 | taken to be the payload | the statement: vendor sentence; the unstated value: not established | C2 |
+| Cisco IOS XR | `ipv6 mtu` on the interface, 1280 to 65535 | derived from the Layer 2 MTU: the payload | vendor sentence | X4 |
+| Junos | `family inet6 mtu` on a unit | taken to be the payload | the statement: vendor sentence; the unstated value: not established | J1, J2 |
+| NX-OS, EOS, RouterOS, FortiOS, VyOS, OPNsense | none read: the one `mtu` is taken to be the MTU of either family | -- | EOS: vendor sentence; the others: inferred | A1 |
+| AOS-CX, Dell OS10 | not established | -- | -- | |
+| Aruba AOS-S | no interface MTU of any kind | -- | vendor sentence | H3, H4 |
+
+### Sources
+
+- **C2** -- Cisco, *IPv6 Command Reference*, `ipv6 mtu`:
+  <https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/ipv6/command/ipv6-cr-book/ipv6-i3.html>.
+  "The default MTU value depends on the interface medium"; the value
+  "must not be less than 1280 bytes".  The page is the IOS command
+  reference, not one written for IOS-XE alone.
+- **X4** -- Cisco, *IP Addresses and Services Command Reference for
+  NCS 5500*, Network Stack IPv4 and IPv6 Commands, `ipv6 mtu`:
+  <https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5500/ip-addresses/b-ip-addresses-cr-ncs5500/network-stack-commands.html>.
+  "Range is 1280 to 65535 for IPv6 packets"; with none configured,
+  "the interface derives the MTU from the Layer 2 MTU".
+- **J1**, **J2** (above): a protocol MTU is set per family, and
+  "Default: INET, INET6, and ISO families: 1500 bytes".
+- **A1** (above): "The mtu command configures the IPv4 and IPv6
+  Maximum Transmission Unit (MTU) size".
+
+### Mapping notes
+
+- A platform with one MTU writes the IPv6 MTU as its `mtu` where the
+  tree states no payload and no IP MTU.  Where it states another, it
+  writes that, and the matrix declares the IPv6 MTU beside it lost
+  (`/interfaces/interface/config/ipv6-mtu-beside-mtu`, `lossy`).
+- A Junos unit's `family inet6 mtu`, unit 0 included, is the IPv6 MTU,
+  and is written so: a unit that states one has `family inet6`.  A
+  unit above 0 has no media MTU, so one that states both family MTUs
+  is an IP MTU and an IPv6 MTU, and IOS-XE writes it `ip mtu` and
+  `ipv6 mtu` rather than `mtu`: the same packets.
+- AOS-CX, OS10, AOS-S and the IOS-XE NETCONF codec write no IPv6 MTU,
+  and declare the field `unsupported`.

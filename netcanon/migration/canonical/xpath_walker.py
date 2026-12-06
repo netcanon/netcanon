@@ -185,6 +185,14 @@ def _walk_canonical(intent: CanonicalIntent) -> Iterable[str]:  # noqa: C901
             # are stated, and the IP MTU has no line.
             if iface.mtu is not None:
                 yield "/interfaces/interface/config/ip-mtu-beside-mtu"
+        if iface.ipv6_mtu is not None:
+            yield "/interfaces/interface/config/ipv6-mtu"
+            # A platform with one MTU writes the payload, else the IP
+            # MTU, else the IPv6 MTU: where the number it writes is
+            # another, the IPv6 MTU has no line.
+            other = iface.mtu if iface.mtu is not None else iface.ip_mtu
+            if other is not None and other != iface.ipv6_mtu:
+                yield "/interfaces/interface/config/ipv6-mtu-beside-mtu"
         if iface.vrf:
             yield "/interfaces/interface/config/vrf"
         if iface.lag_member_of:

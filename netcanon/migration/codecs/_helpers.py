@@ -1175,14 +1175,39 @@ def ip_mtu_written(codec: str, iface: CanonicalInterface) -> int | None:
     return None if wanted is None or wanted == default else wanted
 
 
+def ipv6_mtu_read(stated: int | None, payload: int | None) -> int | None:
+    """``CanonicalInterface.ipv6_mtu`` of an interface whose config
+    states IPv6 MTU *stated* (``None`` where no line states one) and
+    whose payload the parser read as *payload*.
+
+    An IPv6 MTU the config does not state is taken to be the payload
+    on every platform that states one: IOS XR says so ("the interface
+    derives the MTU from the Layer 2 MTU"), and for IOS-XE and Junos
+    it is not established.  The sentences are in
+    ``docs/vendor-references/cisco_iosxe_cli_to_juniper_junos/mtu.md``.
+
+    Args:
+        stated: The IPv6 MTU the config states, or ``None``.
+        payload: ``CanonicalInterface.mtu`` as the parser read it.
+
+    Returns:
+        ``None`` where the IPv6 MTU is the payload; else the IPv6 MTU.
+    """
+    return None if stated is None or stated == payload else stated
+
+
 def one_mtu_written(iface: CanonicalInterface) -> int | None:
     """The ``mtu`` of *iface* on a platform with one MTU for the
-    payload and the IP packet (NX-OS, EOS, RouterOS, FortiOS, VyOS,
-    OPNsense): the payload, or the IP MTU where the tree states no
-    payload.  Where it states both, the IP MTU has no line; the
-    capability matrix says so
-    (``/interfaces/interface/config/ip-mtu-beside-mtu``)."""
-    return iface.ip_mtu if iface.mtu is None else iface.mtu
+    payload and the IP packet of either family (NX-OS, EOS, RouterOS,
+    FortiOS, VyOS, OPNsense): the payload, or the IP MTU where the
+    tree states no payload, or the IPv6 MTU where it states neither.
+    Where the IP MTU or the IPv6 MTU is another number than the one
+    written, it has no line; the capability matrix says so
+    (``/interfaces/interface/config/ip-mtu-beside-mtu``,
+    ``/interfaces/interface/config/ipv6-mtu-beside-mtu``)."""
+    if iface.mtu is not None:
+        return iface.mtu
+    return iface.ipv6_mtu if iface.ip_mtu is None else iface.ip_mtu
 
 
 def same_vendor_version(

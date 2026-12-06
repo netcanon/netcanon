@@ -693,8 +693,8 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # the tree keeps on the device's own record.
         if iface.dot1q_vlan is not None:
             _emit_unit_tags(out, name, 0, iface, tagging)
-        # The IP MTU, where it is not the payload: ``family inet mtu``
-        # on unit 0.
+        # The IP MTUs, where they are not the payload: ``family inet
+        # mtu`` and ``family inet6 mtu`` on unit 0.
         _emit_unit_mtu(out, name, 0, iface, iface.mtu, media_mtu.get(name))
         # Sub-finding 9b: DHCP client.  Junos models the DHCP client
         # as ``family inet dhcp`` on ``unit 0``, replacing the static
@@ -2045,13 +2045,15 @@ def _emit_unit_mtu(
 
     Junos has no ``mtu`` on a unit: the protocol MTU is set per
     family.  ``family inet`` takes the IP MTU (``ip_mtu``, else the
-    unit's ``mtu``) and ``family inet6`` the unit's ``mtu``, and the
-    parser reads them back so.  Unit 0 is the device's own record,
-    whose ``mtu`` is the device's media MTU: only an IP MTU is
-    written there.  A unit with no address takes it on ``family
-    inet``, the family an MTU stated without one is for (an
-    unnumbered ``st0`` unit's only family line is often its ``family
-    inet mtu``), and so does a unit with an IP MTU.  Juniper requires
+    unit's ``mtu``) and ``family inet6`` the IPv6 MTU (``ipv6_mtu``,
+    else the unit's ``mtu``), and the parser reads them back so.
+    Unit 0 is the device's own record, whose ``mtu`` is the device's
+    media MTU: only an IP MTU or an IPv6 MTU is written there.  A
+    unit with no address takes its ``mtu`` on ``family inet``, the
+    family an MTU stated without one is for (an unnumbered ``st0``
+    unit's only family line is often its ``family inet mtu``); a unit
+    with an IP MTU has ``family inet``, and one with an IPv6 MTU
+    ``family inet6``.  Juniper requires
     the device's media MTU to hold a family MTU and its encapsulation
     overhead, so where the device states no MTU (and the unit's is
     above the default protocol MTU) or a smaller one, a review line
@@ -2064,14 +2066,17 @@ def _emit_unit_mtu(
     families = []
     if iface.ipv4_addresses or iface.dhcp_client or iface.ip_mtu is not None:
         families.append("inet")
-    if iface.ipv6_addresses or iface.dhcp_client_v6 == "dhcp6":
+    if (
+        iface.ipv6_addresses or iface.dhcp_client_v6 == "dhcp6"
+        or iface.ipv6_mtu is not None
+    ):
         families.append("inet6")
     if not families:
         families.append("inet")
     unit_mtu = None if unit_num == 0 else iface.mtu
     of_family = {
         "inet": unit_mtu if iface.ip_mtu is None else iface.ip_mtu,
-        "inet6": unit_mtu,
+        "inet6": unit_mtu if iface.ipv6_mtu is None else iface.ipv6_mtu,
     }
     mtus = {f: of_family[f] for f in families if of_family[f] is not None}
     if not mtus:

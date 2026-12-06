@@ -454,6 +454,8 @@ def _render_interface(iface, lag_mode_by_name: dict) -> list[str]:
         block.append(f" ipv4 mtu {ip_mtu}")
     for addr in iface.ipv6_addresses:
         block.append(f" ipv6 address {addr.ip}/{addr.prefix_length}")
+    if iface.ipv6_mtu is not None:
+        block.append(f" ipv6 mtu {iface.ipv6_mtu}")
     if iface.lag_member_of:
         m = re.search(r"(?<!\d)(\d+)\s*$", iface.lag_member_of)
         if m:

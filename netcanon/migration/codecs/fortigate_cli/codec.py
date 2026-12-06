@@ -240,6 +240,7 @@ class FortiGateCLICodec(CodecBase):
         device_classes=[DeviceClass.firewall, DeviceClass.router],
         supported=[
             "/interfaces/interface/config/ip-mtu",  # written as the one `mtu` where the tree states no payload
+            "/interfaces/interface/config/ipv6-mtu",  # the one `mtu` where no payload or IP MTU is stated
             "/system/hostname",
             "/system/dns-server",
             "/system/ntp-server",
@@ -341,6 +342,19 @@ class FortiGateCLICodec(CodecBase):
                     "under a raised `mtu`) is written with the MTU, and IP "
                     "packets up to the MTU are sent: its IP MTU of its own is "
                     "not in the output."
+                ),
+                severity="warn",
+            ),
+            LossyPath(
+                path="/interfaces/interface/config/ipv6-mtu-beside-mtu",
+                reason=(
+                    "FortiOS has one MTU for the payload and the IP "
+                    "packet of either family. An interface whose source "
+                    "states an IPv6 MTU apart from its MTU or its IP MTU "
+                    "(IOS-XE or IOS XR `ipv6 mtu`, Junos `family inet6 "
+                    "mtu`) is written with that MTU, and IPv6 packets up "
+                    "to it are sent: its IPv6 MTU of its own is not in the "
+                    "output."
                 ),
                 severity="warn",
             ),

@@ -242,6 +242,8 @@ class CiscoIOSXRCodec(CodecBase):
         supported=[
             "/interfaces/interface/config/ip-mtu",  # an IP MTU of its own: `ipv4 mtu`
             "/interfaces/interface/config/ip-mtu-beside-mtu",  # `ipv4 mtu` beside the interface MTU
+            "/interfaces/interface/config/ipv6-mtu",  # an IPv6 MTU of its own: `ipv6 mtu`
+            "/interfaces/interface/config/ipv6-mtu-beside-mtu",  # `ipv6 mtu` beside the interface MTU
             # System
             "/system/hostname",
             # SNMP (:mod:`.snmp`): `snmp-server community <c> RO|RW`,

@@ -743,6 +743,8 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         ip_mtu = ip_mtu_written("cisco_iosxe_cli", iface)
         if ip_mtu is not None:
             body.append(f" ip mtu {ip_mtu}")
+        if iface.ipv6_mtu is not None:
+            body.append(f" ipv6 mtu {iface.ipv6_mtu}")
         # LAG-membership marker.  Mode normalisation: canonical
         # ``active`` → LACP active; ``passive`` → LACP passive;
         # ``static`` → mode ``on`` (no LACP).

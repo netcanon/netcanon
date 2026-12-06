@@ -399,8 +399,11 @@ a VRF, in jobs that said `completed`.  Detection still reads the text as it came
 - **`ipv4 mtu` is the IP MTU, a field of its own.**  It is read and
   written as `ipv4 mtu`, and where it is the payload the `mtu` line
   says it (Cisco: "IP MTU value in the hardware is Ethernet
-  MTU-14B").  `ipv6 mtu` is not read.  ⚠️ Up to 0.7.7 `ipv4 mtu` was
-  not read.
+  MTU-14B").  ⚠️ Up to 0.7.7 `ipv4 mtu` was not read.
+- **`ipv6 mtu` is the IPv6 MTU, a field of its own**, read and
+  written as `ipv6 mtu`; where none is stated, "the interface
+  derives the MTU from the Layer 2 MTU" (Cisco).  ⚠️ Up to 0.8.1 it
+  was not read.
 - **Paste the config as the router prints it, with its
   indentation.**  IOS XR places each line of a configuration by its
   indentation when it loads a file: a line at the left margin is a

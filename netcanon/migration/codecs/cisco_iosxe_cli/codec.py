@@ -170,6 +170,8 @@ class CiscoIOSXECLICodec(CodecBase):
         supported=[
             "/interfaces/interface/config/ip-mtu",  # an IP MTU of its own: `ip mtu`
             "/interfaces/interface/config/ip-mtu-beside-mtu",  # `ip mtu` beside the interface MTU
+            "/interfaces/interface/config/ipv6-mtu",  # an IPv6 MTU of its own: `ipv6 mtu`
+            "/interfaces/interface/config/ipv6-mtu-beside-mtu",  # `ipv6 mtu` beside the interface MTU
             "/system/hostname",
             "/system/syslog-server",   # promotion #1 — `logging host <ip>` harvest + render
             "/interfaces/interface/name",

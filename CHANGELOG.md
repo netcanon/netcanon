@@ -148,6 +148,32 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An IPv6 MTU of its own was lost, or written for IPv4 too.**
+  IOS-XE and IOS XR `ipv6 mtu` and Junos `family inet6 mtu` state the
+  largest IPv6 packet apart from the interface MTU, and the tree had
+  no field for it.  The IOS-XE and IOS XR parsers skipped the line, so
+  `ipv6 mtu 1400` came out of every job with no line at all, IOS-XE to
+  IOS-XE included, in jobs that said `completed`; the Junos parser
+  did not read it on unit 0, and read it on a unit above 0 as the
+  unit's MTU, which the Junos renderer then wrote as `family inet mtu`
+  as well -- an IPv4 MTU the source did not state -- and IOS-XE and
+  IOS XR as the sub-interface's `mtu`.  `CanonicalInterface.ipv6_mtu`
+  now holds it where it is not the payload: the three platforms read
+  and write their own statement, on any Junos unit.  NX-OS, EOS,
+  RouterOS, FortiOS, VyOS and OPNsense have one MTU: they write it as
+  that MTU where the tree states no payload and no IP MTU, and where
+  it states another the capability matrix says the IPv6 MTU is lost
+  (`lossy`).  AOS-CX, OS10, AOS-S and the IOS-XE NETCONF codec write
+  none and declare it `unsupported`.  A Junos unit above 0 that
+  states both family MTUs is now an IP MTU and an IPv6 MTU rather
+  than an MTU, so IOS-XE and IOS XR write `ip mtu` / `ipv4 mtu` and
+  `ipv6 mtu` for it: the same packets.  No committed input states an
+  IPv6 MTU, so no cross-mesh result moves.  The vendors' sentences are
+  in `docs/vendor-references/cisco_iosxe_cli_to_juniper_junos/mtu.md`.
+  Guarded by `tests/unit/migration/test_an_ipv6_mtu_of_its_own.py`,
+  which reads the IPv6 MTU each output sends from its text, by a
+  reader per grammar.
+
 - **An NX-OS port-channel member with no mode is a member.**  NX-OS
   takes `channel-group <N> [force] [mode active|passive|on]`, the mode
   `on` by default, and Cisco's own Layer 3 example writes
@@ -10586,7 +10612,9 @@ timestamp if your timezone matters for an audit.
   MTU stated beside a different MTU, and OS10 writes no IP MTU; the
   job's report says so.  The IP MTU an IOS-XE or Junos config leaves
   unstated under a raised `mtu` is taken to be the payload, which no
-  vendor page read says.
+  vendor page read says.  (Mended after 0.8.1 for the IPv6 MTU: the
+  tree holds one, and IOS-XE, IOS XR and every Junos unit read and
+  write it; see `[Unreleased]`, Fixed.  The rest stands.)
 
 - **A RADIUS key stored in a platform's own form is not decoded, and
   goes only to its own platform.**  Cisco type 7 is a reversible

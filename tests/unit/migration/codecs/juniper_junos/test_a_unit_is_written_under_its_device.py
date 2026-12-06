@@ -203,8 +203,10 @@ def _unit_mtu_lines(out: str) -> list[str]:
 
 def test_a_units_mtu_is_written_per_family() -> None:
     """A unit has no ``mtu`` of its own in Junos: it is set per family,
-    and the parser reads it back.  The device states no MTU and the
-    unit's is above 1500, which needs a larger media MTU: said."""
+    and the parser reads each family's back as that family's own (the
+    IP MTU and the IPv6 MTU), which sends the same packets.  The device
+    states no MTU and the unit's is above 1500, which needs a larger
+    media MTU: said."""
     src = (
         "hostname r1\n!\ninterface GigabitEthernet0/0/1\n no ip address\n!\n"
         "interface GigabitEthernet0/0/1.20\n mtu 1546\n encapsulation dot1Q 20\n"
@@ -223,7 +225,8 @@ def test_a_units_mtu_is_written_per_family() -> None:
     assert "ge-0/0/1 unit 20" in review[0]
     assert "states no mtu" in review[0]
     back = {i.name: i for i in _junos().parse(out).interfaces}
-    assert back["ge-0/0/1.20"].mtu == 1546
+    unit = back["ge-0/0/1.20"]
+    assert (unit.mtu, unit.ip_mtu, unit.ipv6_mtu) == (None, 1546, 1546)
 
 
 @pytest.mark.parametrize(
@@ -255,34 +258,62 @@ def test_a_units_family_mtu_round_trips(lines: list[str], written: list[str], sa
     out = run_plan(_junos(), _junos(), src).rendered or ""
     assert _unit_mtu_lines(out) == written
     assert any(line.startswith("# review: family mtu") for line in out.splitlines()) is said
-    back = {i.name: (i.mtu, i.ip_mtu) for i in _junos().parse(out).interfaces}
-    assert back == {i.name: (i.mtu, i.ip_mtu) for i in tree.interfaces}
+    back = {i.name: (i.mtu, i.ip_mtu, i.ipv6_mtu) for i in _junos().parse(out).interfaces}
+    assert back == {i.name: (i.mtu, i.ip_mtu, i.ipv6_mtu) for i in tree.interfaces}
 
 
 def test_unit_0s_family_mtu_is_not_the_devices() -> None:
     """Unit 0 is the device's own record, whose ``mtu`` is the device's
     media MTU: a family MTU of unit 0 is not read into it.  Its
-    ``family inet mtu`` is the device's IP MTU (``ip_mtu``)."""
+    ``family inet mtu`` is the device's IP MTU (``ip_mtu``), and its
+    ``family inet6 mtu`` the device's IPv6 MTU (``ipv6_mtu``), which
+    up to 0.8.1 was not read at all."""
     tree = _junos().parse(
         "set interfaces ge-0/0/1 mtu 9192\n"
         "set interfaces ge-0/0/1 unit 0 family inet mtu 9000\n"
         "set interfaces ge-0/0/2 unit 0 family inet mtu 9000\n"
+        "set interfaces ge-0/0/2 unit 0 family inet6 mtu 8000\n"
     )
-    mtus = {i.name: (i.mtu, i.ip_mtu) for i in tree.interfaces}
-    # The media MTU less its Ethernet header, and the IP MTU apart.
-    assert mtus["ge-0/0/1"] == (9178, 9000)
-    assert mtus["ge-0/0/2"] == (None, 9000)
+    mtus = {i.name: (i.mtu, i.ip_mtu, i.ipv6_mtu) for i in tree.interfaces}
+    # The media MTU less its Ethernet header, and the IP MTUs apart.
+    assert mtus["ge-0/0/1"] == (9178, 9000, None)
+    assert mtus["ge-0/0/2"] == (None, 9000, 8000)
+    out = run_plan(_junos(), _junos(), "set system host-name r1\n" + (
+        "set interfaces ge-0/0/2 unit 0 family inet mtu 9000\n"
+        "set interfaces ge-0/0/2 unit 0 family inet6 mtu 8000\n"
+    )).rendered or ""
+    assert _unit_mtu_lines(out) == [
+        "set interfaces ge-0/0/2 unit 0 family inet mtu 9000",
+        "set interfaces ge-0/0/2 unit 0 family inet6 mtu 8000",
+    ]
 
 
 def test_where_both_families_state_an_mtu_each_is_kept() -> None:
-    """``family inet mtu`` is the unit's IP MTU; ``family inet6 mtu`` is
-    its MTU, the tree having no IPv6 MTU of its own."""
+    """``family inet mtu`` is the unit's IP MTU and ``family inet6
+    mtu`` its IPv6 MTU.  Up to 0.8.1 the second was read as the unit's
+    MTU, and so written for IPv4 as well where the unit stated no
+    ``family inet mtu``."""
     tree = _junos().parse(
         "set interfaces ge-0/0/1 unit 7 family inet6 mtu 1400\n"
         "set interfaces ge-0/0/1 unit 7 family inet mtu 1450\n"
     )
     unit = {i.name: i for i in tree.interfaces}["ge-0/0/1.7"]
-    assert (unit.mtu, unit.ip_mtu) == (1400, 1450)
+    assert (unit.mtu, unit.ip_mtu, unit.ipv6_mtu) == (None, 1450, 1400)
+
+
+def test_an_inet6_mtu_is_not_written_for_inet() -> None:
+    """A unit that carries both families and states only ``family inet6
+    mtu`` keeps IPv4 at its default: Junos to Junos, no ``family inet
+    mtu`` is added."""
+    src = (
+        "set system host-name r1\n"
+        "set interfaces ge-0/0/1 unit 7 vlan-id 7\n"
+        "set interfaces ge-0/0/1 unit 7 family inet address 10.7.7.1/24\n"
+        "set interfaces ge-0/0/1 unit 7 family inet6 address 2001:db8:7::1/64\n"
+        "set interfaces ge-0/0/1 unit 7 family inet6 mtu 1400\n"
+    )
+    out = run_plan(_junos(), _junos(), src).rendered or ""
+    assert _unit_mtu_lines(out) == ["set interfaces ge-0/0/1 unit 7 family inet6 mtu 1400"]
 
 
 @pytest.mark.parametrize(
