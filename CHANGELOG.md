@@ -3355,6 +3355,24 @@ timestamp if your timezone matters for an audit.
 
 ### Security
 
+- **The PII guard reads a binary file instead of passing it over.**
+  The tree scan that the PII guard runs on every pull request and
+  before a release skipped any file with a NUL byte in its first 8 KB,
+  and any file over 16 MB, and said only how many: an image, an
+  archive or a document in the repository had no check of its own.
+  It now reads such a file's printable runs, as ASCII and as UTF-16 in
+  either byte order, and opens the containers it knows (zip and the
+  formats built on it, gzip, bzip2, xz, tar, and the compressed text
+  chunks of a PNG), nested up to four deep, each member's name
+  included; a member is named by its number, never by its name.  A
+  file it cannot read fails the scan: one over the size limit, one
+  that does not open as what its first bytes say it is, one nested
+  deeper, one that unpacks to more than four times the limit, and one
+  of a compressed format it has no reader for (7z, rar, zstd, PDF,
+  WOFF).  The allow marker exempts nothing in a binary file, whose
+  text no diff shows.  The two images in the repository were read so,
+  and hold nothing the guard lists.
+
 - **The sanitiser redacts a VTEP's source address.**  Up to 0.8.1 an
   AOS-CX `source ip` or VyOS `source-address` was kept in the VTEP's
   source-interface field, which the sanitiser keeps as a port name,
