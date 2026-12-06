@@ -155,13 +155,17 @@ interface's: a port with a group held shut came out shut.
 
 ## Lossy paths
 
-- **`/lags/lag/mode`**, **`/routing-instances/instance/instance-type`**,
-  **`/vxlan-vnis/{mcast-group,flood-list,udp-port}`** — a LAG's
-  mode is written only for a LAG the tree holds, a VRF is a bare
-  `vrf <name>`, and a VTEP's BUM replication and UDP port are not
-  written (the job's validation gives each reason).
-- **`/interfaces/interface/tunnel-type`** — no generic GRE or IPsec
-  tunnel (`Tunnel<N>`) is written, nor its source and destination.
+- **`/lags/lag/mode`** — `lacp mode` is written under a LAG
+  interface the tree holds, so AOS-CX to AOS-CX keeps it; a source
+  whose LAG is only a bundle under another vendor's name loses it.
+- **`/routing-instances/instance/instance-type`** — a VRF is a bare
+  `vrf <name>`, so a MAC-VRF comes out a VRF.
+- **`/vxlan-vnis/{mcast-group,flood-list,udp-port}`** — the VTEP and
+  its VLAN↔VNI bindings are written, but not a VNI's multicast group,
+  a static flood list or a UDP port other than 4789.
+- **`/interfaces/interface/tunnel-type`** — a `Tunnel<N>` interface is
+  written as a plain interface: its GRE or IPsec encapsulation, its
+  source and its destination are not.
 - **`/routing/static-route/description`** — render emits destination +
   next-hop only; the static-route name / description drops.
 - **`/interfaces/interface/config/type`** — AOS-CX declares no IANA
