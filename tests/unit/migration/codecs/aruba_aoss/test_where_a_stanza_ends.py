@@ -424,11 +424,17 @@ _SEVERAL = (
 
 def _check_several() -> None:
     tree = _parse(_HEAD + _SEVERAL)
-    assert _memberships(tree) == {1: (["1"], []), 10: (["2", "3", "4"], ["1", "3"])}
+    # Port 3 is tagged in VLAN 10 by one stanza and untagged in it by
+    # the next: one participation the parser does not choose between,
+    # so it is in neither list, and a row says so
+    # (``test_a_port_is_tagged_or_untagged.py``).
+    assert _memberships(tree) == {1: (["1"], []), 10: (["2", "4"], ["1"])}
     assert sorted(i.name for i in tree.interfaces) == ["1", "2", "3", "4"]
     assert all(i.enabled for i in tree.interfaces)
     assert tree.dropped_tier3_sections == [
-        "interface 2-4 (a context for several ports: what it sets other than their VLANs is not translated)"
+        "interface 2-4 (a context for several ports: what it sets other than their VLANs is not translated)",
+        "vlan 10 (port 3: listed tagged and untagged, where a port has one of the two in a VLAN "
+        "and which one is not read; not translated)",
     ]
     # Flat, it is the same config.
     assert _parse(_HEAD + _flat(_SEVERAL)).model_dump(mode="json") == tree.model_dump(mode="json")

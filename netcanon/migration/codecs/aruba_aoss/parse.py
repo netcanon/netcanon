@@ -1037,7 +1037,7 @@ def _stated_once(items: list, key) -> list:
     return list(kept.values())
 
 
-def _a_record_for_every_port_named(intent: CanonicalIntent) -> None:
+def _a_record_for_every_port_named(intent: CanonicalIntent, also: Iterable[str] = ()) -> None:
     """Give a record to every port the config names and no ``interface``
     stanza configures.
 
@@ -1060,11 +1060,17 @@ def _a_record_for_every_port_named(intent: CanonicalIntent) -> None:
     each record is counted as it is made (``CanonicalInterface``).
     Nothing is made from a few bytes that the lists do not already
     hold a name for.
+
+    Args:
+        intent: The tree, its lists read.
+        also: Ports the config names that no list holds any longer: a
+            port a VLAN listed both tagged and untagged, in neither
+            list now (``_Memberships.one_participation``).
     """
     from ...canonical.transforms import _natural_port_sort_key
 
     have = {iface.name for iface in intent.interfaces}
-    named: set[str] = set()
+    named: set[str] = set(also)
     for vlan in intent.vlans:
         named.update(vlan.untagged_ports)
         named.update(vlan.tagged_ports)
@@ -1978,6 +1984,8 @@ _ROWS_SHOWN = 50
 #: as it likes.
 _IDS_SHOWN = 8
 _LINE_SHOWN = 120
+#: The most port names one row spells out.
+_PORTS_SHOWN = 4
 
 
 def _route_destination(dest: str, mask: str | None) -> str:
@@ -2013,6 +2021,16 @@ def _few_ids(ids: list[int]) -> str:
         low, _, high = run.partition("-")
         in_shown += int(high) - int(low) + 1 if high else 1
     return f"{','.join(runs[:_IDS_SHOWN])} and {len(ids) - in_shown} more"
+
+
+def _few_ports(ports: list[str]) -> str:
+    """*ports*, distinct, as a row spells them: the first
+    :data:`_PORTS_SHOWN`, each cut as a line is, and how many are not
+    shown."""
+    shown = ",".join(_shown(port) for port in ports[:_PORTS_SHOWN])
+    word = "port" if len(ports) == 1 else "ports"
+    rest = len(ports) - _PORTS_SHOWN
+    return f"{word} {shown}" + (f" and {rest} more" if rest > 0 else "")
 
 
 def _cut(cuts: dict[int, tuple[CanonicalVlan, dict[str, int]]], vlan: CanonicalVlan, port: str, at: int) -> None:
@@ -2061,6 +2079,10 @@ class _Memberships:
         self._tagged_out: dict[int, tuple[CanonicalVlan, dict[str, int]]] = {}
         self._left_out: dict[str, int] = {}
         self._not_listed = 0
+        #: The ports :meth:`one_participation` took out of a VLAN's
+        #: two lists: named by the config, and given a record all the
+        #: same (:func:`_a_record_for_every_port_named`).
+        self.not_chosen: set[str] = set()
 
     def _untagged(self, port: str, vlan: CanonicalVlan) -> None:
         holder = self._untagged_in.get(port)
@@ -2148,6 +2170,38 @@ class _Memberships:
             vlan.untagged_ports = _stated_since(vlan.untagged_ports, gone)
         for vlan, gone in self._tagged_out.values():
             vlan.tagged_ports = _stated_since(vlan.tagged_ports, gone)
+
+    def one_participation(self, vlans: list[CanonicalVlan]) -> None:
+        """Leave out a port that a VLAN lists both tagged and untagged,
+        and say it.
+
+        HPE gives a port one participation in each VLAN (tagged,
+        untagged, no or forbid), so the switch holds one of the two,
+        and the parser does not read which: whether a later line
+        replaces the earlier one is not established, and a VLAN
+        stanza's lines and a port's lines can state the two in either
+        order.  Kept, both reached every target: on one whose trunk
+        list holds its native VLAN, a VLAN the switch may carry tagged
+        was carried untagged.  So neither membership is translated,
+        and a row names the VLAN and the first few ports.  The port
+        is still the config's, and keeps its record (:attr:`not_chosen`).
+        Run after :meth:`finish`: a membership a later ``no`` line took
+        out is not one of the two.
+        """
+        for vlan in ticked(vlans):
+            if not vlan.tagged_ports or not vlan.untagged_ports:
+                continue
+            both = set(vlan.tagged_ports).intersection(vlan.untagged_ports)
+            if not both:
+                continue
+            named = [port for port in dict.fromkeys(vlan.untagged_ports) if port in both]
+            self.not_chosen.update(both)
+            vlan.tagged_ports = [port for port in vlan.tagged_ports if port not in both]
+            vlan.untagged_ports = [port for port in vlan.untagged_ports if port not in both]
+            self.say(
+                f"vlan {vlan.id} ({_few_ports(named)}: listed tagged and untagged, where a "
+                f"port has one of the two in a VLAN and which one is not read; not translated)"
+            )
 
     def rows(self) -> list[str]:
         """The rows for the lines that were left out (a line that named
@@ -3156,8 +3210,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         *by_name.values(),
     ]
 
-    # What each VLAN lost to a later line leaves it now.
+    # What each VLAN lost to a later line leaves it now, and what a
+    # VLAN lists both tagged and untagged is left out and said.
     memberships.finish()
+    memberships.one_participation(intent.vlans)
     # The DHCP server's pools, once every VLAN has its addresses: what
     # is in force and has no place in the tree is said with the lines
     # above, and what is not in force is left out and said after them.
@@ -3258,7 +3314,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # the place: it is after ``census`` above, which holds such ports
     # to their own limit while they have no record, and before the
     # mirrors below, which give every record its VLANs.
-    _a_record_for_every_port_named(intent)
+    _a_record_for_every_port_named(intent, also=memberships.not_chosen)
 
     # Bug 3 transpose: mirror any per-port switchport state into the
     # VLAN-centric tagged_ports / untagged_ports lists.  AOS-S source

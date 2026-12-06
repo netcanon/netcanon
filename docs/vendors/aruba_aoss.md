@@ -760,9 +760,13 @@ that had them said nothing.
   earlier made one called `1-4`, and read nothing of `interface 1,3`),
   and anything else the stanza sets (`disable`, `name ...`) is not
   translated; a row says so.
-- A port tagged and untagged in one VLAN keeps both memberships,
-  where HPE gives a port one participation in each VLAN: see the
-  known limitations in the CHANGELOG.
+- A port a VLAN lists both tagged and untagged -- by the VLAN's
+  lines, the port's, or one of each -- is translated in neither.  HPE
+  gives a port one participation in each VLAN (tagged, untagged, no
+  or forbid), and which of the two the switch keeps is not read.  A
+  row names the VLAN and the first four ports and counts the rest,
+  and the port keeps its record.  A membership a later `no` line takes
+  out is not one of the two.  Release 0.8.1 and earlier kept both.
 - `forbid vlan <list>` (and `forbid <ports>` under `vlan N`) is not
   read in either context: it makes no membership ("Prevents the port
   from joining the VLAN, even if GVRP is enabled on the switch"), and

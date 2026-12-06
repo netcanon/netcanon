@@ -148,6 +148,20 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An AOS-S port tagged and untagged in one VLAN is translated in
+  neither, and said.**  HPE gives a port one participation in each
+  VLAN (tagged, untagged, no or forbid), and the parser kept both
+  memberships, from the VLAN's lines as from the port's: on a target
+  whose trunk list holds its native VLAN, a VLAN the switch may carry
+  tagged came out carried untagged, in jobs that said `completed`.
+  HPE's own one-line example, `interface 1,6,7-10 tagged vlan 1,3,5`,
+  does this on a config whose VLAN 1 lists those ports untagged.
+  Which of the two the switch keeps is not read, so neither membership
+  is translated now: a row of `dropped_tier3_sections` names the VLAN
+  and the first four ports and counts the rest, and the port keeps its
+  record.  A membership a later `no` line took out is not one of the
+  two.  No committed AOS-S input has the shape.
+
 - **A Junos group's wildcard is given to the names it matches, never
   read as a name.**  A group names what it configures by a pattern in
   angle brackets (`set groups G interfaces <ge-*> mtu 9014`), and the
@@ -10871,6 +10885,8 @@ timestamp if your timezone matters for an audit.
   which one the switch keeps is not read.  HPE's own one-line example, `interface 1,6,7-10
   tagged vlan 1,3,5`, does this on a config whose VLAN 1 lists those
   ports untagged.  Older than this release for the `vlan N` form.
+  (Mended after 0.8.1: neither membership is translated, and a row
+  says so; see `[Unreleased]`, Fixed.)
 - **Dell OS10 cannot be told "every VLAN".**  It has no word for it,
   its VLAN ids end at 4093, and a VLAN must exist before a port is put
   in it.  A trunk of every VLAN is written `switchport trunk allowed
