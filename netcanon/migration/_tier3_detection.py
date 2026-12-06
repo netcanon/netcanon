@@ -1241,7 +1241,9 @@ def left_out_row(kind: str, path: Sequence[str]) -> str:
             ``"disabled-address"`` (a RouterOS ``/ip address`` or
             ``/ipv6 address`` of ``disabled=yes``) or
             ``"disabled-vrrp"`` (a RouterOS ``/interface vrrp`` of
-            ``disabled=yes``, with the addresses on it) or
+            ``disabled=yes``, with the addresses on it, or an AOS-S
+            ``vrrp vrid`` whose last ``enable`` or ``disable`` is
+            ``disable``) or
             ``"disabled-user"`` (an OPNsense ``<system><user>`` whose
             ``<disabled>`` is set; the path names no account) or
             ``"disabled-gateway"`` (an OPNsense ``<gateway_item>``

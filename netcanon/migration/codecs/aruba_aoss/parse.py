@@ -1169,8 +1169,81 @@ def _stated_since(ports: list[str], gone: dict[str, int]) -> list[str]:
     return [port for at, port in enumerate(ports) if at >= gone.get(port, 0)]
 
 
+#: A command word of a VRRP group's body as a row may show it: a word
+#: of letters, digits and dashes, never a value.
+_VRRP_BODY_WORD_RE = re.compile(r"[a-z][a-z0-9-]{0,39}")
+
+
+class _VrrpBody:
+    """What the ``vrrp vrid`` stanzas of a config state that the tree
+    does not hold (:func:`_parse_vrrp_group_stanza`), for the rows of
+    ``dropped_tier3_sections`` (:meth:`rows`, :meth:`left_out`).
+
+    Each group is named ``vlan <id> vrrp vrid <n>``; a row names a few
+    and counts the rest, and shows no value.
+    """
+
+    def __init__(self) -> None:
+        # Each kind of line not read, with the groups that state it.
+        self._unread: dict[str, dict[str, None]] = {}
+        # The groups whose last ``enable`` / ``disable`` is ``disable``.
+        self._disabled: dict[str, None] = {}
+        # The groups that state neither.
+        self._no_word: dict[str, None] = {}
+
+    def unread(self, stripped: str, where: str) -> None:
+        """Say the line *stripped* of the group *where*, by its command
+        word (two where the first is ``no``); a line whose first word is
+        not shaped like one is counted under ``a line``."""
+        words = stripped.lower().split()
+        kind = words[0] if _VRRP_BODY_WORD_RE.fullmatch(words[0]) else ""
+        if kind == "no" and len(words) > 1 and _VRRP_BODY_WORD_RE.fullmatch(words[1]):
+            kind = f"no {words[1]}"
+        self._unread.setdefault(kind or "a line", {})[where] = None
+
+    def ended(self, where: str, state: str) -> None:
+        """The group *where* ended; *state* is its last ``enable`` or
+        ``disable``, or empty."""
+        if state == "disable":
+            self._disabled[where] = None
+        elif not state:
+            self._no_word[where] = None
+
+    def left_out_here(self, where: str) -> bool:
+        """Whether the group *where* is left out: the source holds it
+        disabled."""
+        return where in self._disabled
+
+    def left_out(self) -> list[tuple[str, tuple[str, ...]]]:
+        """The groups left out, as :func:`left_out_rows` takes them."""
+        return [("disabled-vrrp", tuple(where.split())) for where in self._disabled]
+
+    def rows(self) -> list[str]:
+        """A row for each kind of line not read, and one for the groups
+        that state neither ``enable`` nor ``disable``."""
+        rows = [
+            f"vrrp vrid ... {kind}: {len(groups)} group(s) "
+            f"({a_few_named(list(groups))}) state a line the tree does not "
+            "hold; not translated"
+            for kind, groups in self._unread.items()
+        ]
+        if self._no_word:
+            groups = list(self._no_word)
+            rows.append(
+                f"vrrp vrid ... with no enable: {len(groups)} group(s) "
+                f"({a_few_named(groups)}) state neither enable nor disable; "
+                "whether the source runs such a group is not established, "
+                "and each is translated as running"
+            )
+        return rows
+
+
 def _parse_vlan_stanza(
-    lines: list[str], start: int, vlan_id: int, dhcp_vlans: set[int] | None = None,
+    lines: list[str],
+    start: int,
+    vlan_id: int,
+    dhcp_vlans: set[int] | None = None,
+    vrrp_body: _VrrpBody | None = None,
 ) -> tuple[
     CanonicalVlan, list[CanonicalVRRPGroup], list[CanonicalIPv6Address], int
 ]:
@@ -1195,6 +1268,9 @@ def _parse_vlan_stanza(
         vlan_id: The VLAN's id.
         dhcp_vlans: Given *vlan_id* if the stanza has a ``dhcp-server``
             line (the switch's DHCP server serves on the VLAN).
+        vrrp_body: Given what each VRRP group's body states that the
+            tree does not hold (:class:`_VrrpBody`); a group the body
+            leaves disabled is then not among the groups returned.
     """
     vlan = CanonicalVlan(id=vlan_id)
     # ``no untagged`` takes a port out of everything stated above it.
@@ -1300,8 +1376,12 @@ def _parse_vlan_stanza(
         vrid_m = _VRRP_VRID_HEADER_RE.match(stripped)
         if vrid_m:
             gid = int(vrid_m.group(1))
-            group, next_i = _parse_vrrp_group_stanza(lines, i + 1, gid)
-            vrrp_groups.append(group)
+            where = f"vlan {vlan_id} vrrp vrid {gid}"
+            group, next_i = _parse_vrrp_group_stanza(
+                lines, i + 1, gid, vrrp_body, where,
+            )
+            if vrrp_body is None or not vrrp_body.left_out_here(where):
+                vrrp_groups.append(group)
             i = next_i
             continue
 
@@ -1317,7 +1397,11 @@ def _parse_vlan_stanza(
 
 
 def _parse_vrrp_group_stanza(
-    lines: list[str], start: int, gid: int,
+    lines: list[str],
+    start: int,
+    gid: int,
+    body: _VrrpBody | None = None,
+    where: str = "",
 ) -> tuple[CanonicalVRRPGroup, int]:
     """Walk the body of ``vrrp vrid N`` until the inner ``exit``.
 
@@ -1342,10 +1426,18 @@ def _parse_vrrp_group_stanza(
     add ``preempt`` to opt in.  This DIFFERS from the canonical
     default of True (which matches Cisco/Arista); we override to
     False on entry and the parser flips it when ``preempt`` appears.
+
+    Given *body*, what the stanza states that the tree does not hold
+    is put there under *where* (``vlan <id> vrrp vrid <n>``): each
+    other line by its command word, a group whose last ``enable`` or
+    ``disable`` is ``disable`` (left out by the caller), and a group
+    that states neither.  Up to 0.8.1 every such line was skipped
+    with nothing said, and a disabled group was translated as running.
     """
     # AOS-S vendor-default for preempt is False (unlike Cisco's True);
     # the canonical default is True so we override here.
     group = CanonicalVRRPGroup(group_id=gid, mode="vrrp", preempt=False)
+    state = ""
     i = start
     while i < len(lines):
         tick()
@@ -1358,15 +1450,14 @@ def _parse_vrrp_group_stanza(
         # closes it and the VLAN's stanza too: it is left for the
         # VLAN's reader, which ends there.
         left = _leaves(stripped)
-        if left == "exit":
-            return group, i + 1
-        if left:
-            return group, i
-        # A line of another context or of the top ends it as well (a
-        # paste without its `exit`); the VLAN's stanza then meets the
-        # same line and ends there too.
-        if _ends_the_stanza(line, stripped):
-            return group, i
+        if left or _ends_the_stanza(line, stripped):
+            # ``exit`` closes the sub-block; ``end``, or a line of
+            # another context or of the top (a paste without its
+            # `exit`), ends it as well, and the VLAN's stanza then
+            # meets the same line and ends there too.
+            if body is not None:
+                body.ended(where, state)
+            return group, (i + 1 if left == "exit" else i)
 
         vip = _VRRP_VIRTUAL_IP_RE.match(stripped)
         if vip:
@@ -1406,20 +1497,12 @@ def _parse_vrrp_group_stanza(
             i += 1
             continue
 
-        if stripped.lower() == "enable":
-            # ``enable`` flag is implicit on the canonical model
-            # (groups in the tree are considered active by default).
-            # We don't carry a separate per-group ``enabled`` field;
-            # the absence of a group from the tree IS its disabled
-            # state.  Consume and skip.
-            i += 1
-            continue
-
-        if stripped.lower() == "disable":
-            # Pathological case — explicitly disabled groups still
-            # parse into the tree (so cross-vendor migration sees
-            # them); the renderer is free to emit them without
-            # ``enable`` to mirror.  Consume and skip.
+        if stripped.lower() in ("enable", "disable"):
+            # There is no per-group ``enabled`` field: a group in the
+            # tree runs, and the absence of a group from the tree IS
+            # its disabled state.  The last of the two words decides,
+            # and the caller leaves a disabled group out.
+            state = stripped.lower()
             i += 1
             continue
 
@@ -1430,10 +1513,15 @@ def _parse_vrrp_group_stanza(
             i += 1
             continue
 
-        # Unrecognised body line — skip but don't terminate.
-        # AOS-S has additional sub-commands (advertise-interval-centisec,
-        # track-id, etc.) not modelled here; they parse-and-ignore.
+        # Any other body line (an advertisement interval, a tracked
+        # port or VLAN, a preempt delay, another kind of authentication)
+        # states something the tree does not hold: said, by its
+        # command word, and not translated.
+        if body is not None:
+            body.unread(stripped, where)
         i += 1
+    if body is not None:
+        body.ended(where, state)
     return group, i
 
 
@@ -2674,6 +2762,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     memberships = _Memberships(intent)
     # The DHCP server's lines: what is in force is known after the last.
     dhcp = _DhcpServer()
+    # What the VRRP groups' bodies state that the tree does not hold.
+    vrrp_body = _VrrpBody()
     # The resolvers, the time client and syslog: which time servers
     # the switch polls is known after the last line.
     plane = ManagementPlane(memberships.say)
@@ -3056,7 +3146,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         if vm:
             vlan_id = int(vm.group(1))
             vlan, vrrp_groups, svi_ipv6, next_i = _parse_vlan_stanza(
-                lines, i + 1, vlan_id, dhcp_vlans=dhcp.vlans,
+                lines, i + 1, vlan_id, dhcp_vlans=dhcp.vlans, vrrp_body=vrrp_body,
             )
             # Aruba AOS-S VLAN reassignment semantic: when a port
             # is added to a later VLAN's ``untagged`` list, it is
@@ -3267,8 +3357,13 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     intent.dropped_tier3_sections = [
         *memberships.rows(),
         *left_out_rows(
-            [*dhcp_left_out, *plane_read.left_out, *snmpv3_left_out], rest="disabled",
+            [
+                *dhcp_left_out, *plane_read.left_out, *snmpv3_left_out,
+                *vrrp_body.left_out(),
+            ],
+            rest="disabled",
         ),
+        *vrrp_body.rows(),
         *communities.rows("snmp-server community"),
         *v3_host_rows,
         *_rows_for_what_no_reader_takes(lines, unread),

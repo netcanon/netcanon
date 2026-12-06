@@ -41,6 +41,7 @@ import ipaddress
 import re
 import textwrap
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -1069,10 +1070,10 @@ def test_the_vrrp_check_fails_when_the_group_reader_does_not_ask_the_rule(
     lines as its own, and the next VLAN was gone."""
     real = aoss_parse._parse_vrrp_group_stanza
 
-    def not_asking(lines: list[str], start: int, gid: int):
+    def not_asking(lines: list[str], start: int, gid: int, *rest: Any):
         with monkeypatch.context() as inner:
             inner.setattr(aoss_parse, "_ends_the_stanza", lambda line, stripped: False)
-            return real(lines, start, gid)
+            return real(lines, start, gid, *rest)
 
     monkeypatch.setattr(aoss_parse, "_parse_vrrp_group_stanza", not_asking)
     with pytest.raises(AssertionError):

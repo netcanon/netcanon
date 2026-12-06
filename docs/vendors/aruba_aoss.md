@@ -226,12 +226,21 @@ vlan 100
    exit
 ```
 
-Sub-commands handled: `virtual-ip-address`, `priority`, `preempt` (+
-absence ⇒ `preempt=False`), `enable` (mandatory marker; consumed
-without a canonical field — render re-emits it), `authentication mode
-plaintext-password "<key>"` (→ `plain:<key>`).  The top-level `router
-vrrp` enabler line is mandatory and gets re-emitted any time there
-are groups in the canonical tree.
+Sub-commands handled: `virtual-ip-address`, `priority`, `owner` /
+`backup`, `preempt` (+ absence ⇒ `preempt=False`), `enable` /
+`disable`, `authentication mode plaintext-password "<key>"` (→
+`plain:<key>`).  The last of `enable` and `disable` decides: a group
+left `disable`d is not in force on the switch, so it is left out and a
+left-out row of the job names it.  A group that states neither is
+translated, and a row says that whether the switch runs such a group
+is not established (no vendor page this project has read says what a
+group with no `enable` does; the renderer writes `enable` for every
+group).  Every other line of a group's body is named in a row of the
+job by its command word, with no value, and is not translated.  ⚠️ Up
+to 0.8.1 those lines were skipped with nothing said, and a `disable`d
+group was translated as running.  The top-level `router vrrp` enabler
+line is mandatory and gets re-emitted any time there are groups in the
+canonical tree.
 
 Multiple `ip vrrp vrid` blocks in the same `vlan N` stanza produce
 multiple `CanonicalVRRPGroup` records on the SVI.

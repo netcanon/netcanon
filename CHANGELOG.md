@@ -172,7 +172,20 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
-- **A VRRP group's tracking decrement is said by the IOS-XE CLI and
+- **An AOS-S VRRP group says what it states and the tree does not
+  hold, and a disabled one is left out.**  The AOS-S parser reads a
+  `vrrp vrid` group's virtual address, priority, `owner` / `backup`,
+  preemption and plaintext authentication.  Up to 0.8.1 every other
+  line of the group (an advertisement interval, a preempt delay, a
+  tracked port, another kind of authentication) was skipped with
+  nothing said, and a group whose body ended `disable` was translated
+  as a running group onto every target.  Each other line is now named
+  in a row of the job by its command word (a few groups named, the
+  rest counted, no value); a group whose last `enable` or `disable` is
+  `disable` is left out, in a left-out row; and a group that states
+  neither is translated, with a row saying that whether the switch
+  runs such a group is not established.
+
   Junos parsers.**  A group that tracks an interface lowers its
   priority by an amount when the interface goes down (`vrrp <id> track
   <object> decrement <n>` on IOS-XE; `track interface <name>
