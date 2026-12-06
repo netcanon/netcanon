@@ -262,14 +262,14 @@ def not_read_rows(root: ET.Element, interfaces: ET.Element) -> list[str]:
     ):
         return []
     parent_of = _parents(root)
-    read = [interfaces]
+    snmp = None
     if first_native is not None:
         snmp = next(
             (child for child in first_native if _local(child.tag) == "snmp-server"),
             None,
         )
-        if snmp is not None:
-            read.append(snmp)
+    # What a reader takes: the interfaces and the SNMP block, no more.
+    read = [interfaces] if snmp is None else [interfaces, snmp]
     holds_a_read = set()
     for element in read:
         while True:
