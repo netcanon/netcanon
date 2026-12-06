@@ -211,11 +211,14 @@ per_field_expectation:
     reason: >
       The EOS parser reads `ip address dhcp` (it did not before 2026-12-06,
       when this row said good because no record held a DHCP client).  The
-      NX-OS codec writes no DHCP client and its matrix declares
-      `/interfaces/interface/dhcp-client` lossy (severity warn): the
-      interface is written without one.  Measured on the 7060CX-32S
-      fixture, whose `Management1` takes its address by DHCP and comes
-      out as `mgmt0` with no address.
+      NX-OS codec writes `ip address dhcp` on a physical Ethernet port,
+      mgmt0 or a VLAN interface, and its matrix declares
+      `/interfaces/interface/dhcp-client` lossy (severity warn) for the
+      rest.  This comparison translates no port name, so the 7060CX-32S
+      fixture's `Management1`, which takes its address by DHCP, is none
+      of those to the renderer: it is written with a review line in
+      place of the client.  Through the API the name becomes `mgmt0`,
+      and the client is written.
     references: [eos-nxos-surface]
 
   "interfaces[].vrf":

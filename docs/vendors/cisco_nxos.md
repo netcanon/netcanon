@@ -238,10 +238,20 @@ identical IPv6-anycast deferral).
   writes, a Distributed Anycast Gateway that is the interface's own
   address (above).  The MAC of any other virtual gateway is dropped
   with it.
-- **`/interfaces/interface/{dhcp-client,dhcp-client-v6}`** — the codec
-  writes no DHCP client, IPv4 or IPv6: the interface is written
-  without one.  It reads the IPv4 one, `ip address dhcp` (up to 0.8.1
-  the line was not read and nothing said so).
+- **`/interfaces/interface/dhcp-client`** — NX-OS takes a DHCP
+  client, `ip address dhcp`, on a physical Ethernet port, mgmt0 or a
+  VLAN interface, and ten on a switch at most (Cisco Nexus 9000 NX-OS
+  Interfaces Configuration Guide, 7.x, "Limitations for Using DHCP
+  Client on Interfaces"): a client there is written, a routed port
+  that is one with `no switchport` first, and read back.  A client on
+  another kind of interface (a port-channel, a loopback, a
+  sub-interface), past the tenth, or beside a static address is not
+  written, and a review line in the stanza says so, which holds the
+  job.  ⚠️ Up to 0.8.1 the codec wrote no client and the parser did
+  not read the line: an interface that took its address by DHCP came
+  out with none.
+- **`/interfaces/interface/dhcp-client-v6`** — the codec writes no
+  IPv6 DHCP client: the interface is written without one.
 - **`/interfaces/interface/config/{ip-mtu-beside-mtu,ipv6-mtu-beside-mtu}`**
   — NX-OS has one MTU for the payload and the IP packet of either
   family.  An IP or IPv6 MTU the source states apart from its MTU

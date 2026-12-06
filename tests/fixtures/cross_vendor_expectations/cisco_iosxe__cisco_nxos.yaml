@@ -210,8 +210,11 @@ per_field_expectation:
     note: >
       `false` on all 10 records (the corpus is statically addressed
       throughout) and preserved.  Stated for completeness with the limit
-      named: the NX-OS render path emits no `ip address dhcp`, so an
-      interface actually running the DHCP client would not round-trip — no
+      named: the NX-OS render path writes `ip address dhcp` only on a
+      physical Ethernet port, mgmt0 or a VLAN interface, and this
+      comparison translates no port name, so an IOS-XE interface actually
+      running the DHCP client would come out with a review line in place
+      of the client — no
       committed fixture on this pair exercises that case, so the measured
       disposition is `good` and the caveat lives here rather than in a
       declaration the corpus cannot support.

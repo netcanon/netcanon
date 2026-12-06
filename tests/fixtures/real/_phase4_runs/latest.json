@@ -1,7 +1,7 @@
 {
-  "started_utc": "2026-12-06T15:30:12+00:00",
-  "mesh_json": "tests/fixtures/real/_cross_mesh_runs/20261206T153010Z.json",
-  "mesh_run_started_utc": "2026-12-06T15:29:56+00:00",
+  "started_utc": "2026-12-06T16:43:36+00:00",
+  "mesh_json": "tests/fixtures/real/_cross_mesh_runs/20261206T164334Z.json",
+  "mesh_run_started_utc": "2026-12-06T16:43:21+00:00",
   "cells_total": 1469,
   "expectation_yamls_loaded": 156,
   "covered_codecs": [
@@ -603,19 +603,19 @@
   ],
   "cells_without_expectation_yaml": [],
   "aggregate": {
-    "ALIGNED": 8802,
+    "ALIGNED": 8809,
     "CODEC_BUG": 4,
-    "EXPECTED_LOSSY": 4146,
+    "EXPECTED_LOSSY": 4145,
     "EXPECTED_UNSUPPORTED": 2381,
-    "METHODOLOGY_ISSUE_under": 1722,
+    "METHODOLOGY_ISSUE_under": 1716,
     "METHODOLOGY_ISSUE_over": 17,
     "STRUCTURAL_ONLY": 5872,
     "TRIVIAL_EMPTY": 35723,
     "fields_total": 58667,
     "severity_high": 4,
     "severity_medium": 49,
-    "severity_low": 7562,
-    "severity_ok": 51052
+    "severity_low": 7556,
+    "severity_ok": 51058
   },
   "severity_matrix": {
     "arista_eos": {

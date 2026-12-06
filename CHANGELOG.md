@@ -228,6 +228,20 @@ timestamp if your timezone matters for an audit.
   listed in `unresolved_ports`, and the job is held as before.  On
   the committed inputs, the DHCP-server capture onto Junos is
   `completed`.
+- **A DHCP client is written on NX-OS.**  The parser reads `ip
+  address dhcp` (below), and the renderer wrote nothing for it: a
+  client came out with no address, in a job that listed the path as
+  lost and still said `completed`.  NX-OS takes a client on a physical
+  Ethernet port, mgmt0 or a VLAN interface, and ten on a switch at
+  most (Cisco's Nexus 9000 interfaces guide): a client there is
+  written now, a routed port that is one with `no switchport` first.
+  One on another kind of interface (a port-channel, a loopback, a
+  sub-interface), past the tenth, or beside a static address is not
+  written, and a review line in the stanza says so, which holds the
+  job.  The matrix keeps the path lossy for those cases, and the IPv6
+  client is still not written.  On the committed inputs, the 2930M
+  fixture's three VLAN clients come out as NX-OS clients, and the
+  AOS-S to NX-OS expectation row stays `good`.
 - **A DHCP client is written on AOS-S and OS10.**  Both parsers read
   one (below), and neither renderer wrote it: a client came out with
   no address.  OS10 writes `ip address dhcp` in the interface (a
@@ -237,9 +251,8 @@ timestamp if your timezone matters for an audit.
   interface takes a static address or a client: a client on an
   AOS-S port, or beside a static address, is not written, and a
   review line in the stanza says so, which holds the job.  OS10's
-  matrix lists the path as supported now.  NX-OS still writes none:
-  that its interfaces take one by this command is not established
-  in a document of Cisco's that could be read.  On the committed
+  matrix lists the path as supported now.  NX-OS writes one as well
+  (above).  On the committed
   inputs, the 2930M fixture onto AOS-S and an OS10 leaf onto OS10
   round-trip whole now.
 - **A DHCP client is read on AOS-S, NX-OS and OS10.**  An interface
@@ -253,12 +266,10 @@ timestamp if your timezone matters for an audit.
   client (on AOS-S the VLAN's `Vlan<N>` interface is made for it;
   NX-OS options after `dhcp` name nothing the tree holds and are not
   read), and a target that writes a client writes it (EOS, IOS-XE
-  CLI, FortiOS, Junos, OPNsense, VyOS).  The three still write none,
-  as their capability matrices declare, so a job onto one of them
-  lists `/interfaces/interface/dhcp-client` as lost.  On the committed
-  inputs, three VLANs of the 2930M fixture and the management port of
-  an OS10 leaf are clients; the AOS-S to NX-OS expectation row is
-  `lossy` now, and AOS-S to OPNsense `good`.
+  CLI, FortiOS, Junos, OPNsense, VyOS), and so do the three
+  themselves now (above).  On the committed inputs, three VLANs of the
+  2930M fixture and the management port of an OS10 leaf are clients,
+  and the AOS-S to OPNsense expectation row is `good`.
 
 - **A Junos IRB unit bound to a VLAN keeps its VRRP group and its
   DHCP client.**  An IRB unit that a VLAN names (`l3-interface

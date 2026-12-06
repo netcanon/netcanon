@@ -177,11 +177,14 @@ per_field_expectation:
   "interfaces[].dhcp_client":
     disposition: lossy
     reason: >
-      Drifts on the one cell with an `ip address dhcp` interface.  The NX-OS
-      codec writes no DHCP client -- its matrix declares
-      `/interfaces/interface/dhcp-client` lossy, and the job's report lists
-      it -- so the interface comes out with no address and has to be given
-      one on the Nexus.  Up to 0.7.7 the IOS-XE CLI parser did not read
+      Drifts on the one cell with an `ip address dhcp` interface,
+      `GigabitEthernet1`.  The NX-OS codec writes `ip address dhcp` on a
+      physical Ethernet port, mgmt0 or a VLAN interface, and its matrix
+      declares `/interfaces/interface/dhcp-client` lossy for the rest.
+      The port translator leaves `GigabitEthernet1` as it is, a name of
+      none of those, so the interface is written with a review line in
+      place of the client, which holds the job, and has to be given an
+      address on the Nexus.  Up to 0.7.7 the IOS-XE CLI parser did not read
       `ip address dhcp`: the field was empty on every cell, and the loss could
       not be seen.
     references: [iosxecli-nxos-surface]

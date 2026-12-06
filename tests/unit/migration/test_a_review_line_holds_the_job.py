@@ -878,9 +878,10 @@ def _fhrp_groups_a_target_writes_no_line_for() -> CanonicalIntent:
 
 def _dhcp_clients_a_target_writes_no_line_for() -> CanonicalIntent:
     """A DHCP client beside a static address, in a VLAN's interface and
-    in AOS-S ``oobm``, and one on a port: AOS-S and OS10 write the
-    static address and say the client, and AOS-S says the port's.  No
-    committed input holds either."""
+    in AOS-S ``oobm``, and one on a port: AOS-S, NX-OS and OS10 write
+    the static address and say the client, AOS-S says the port's, and
+    NX-OS says those of ``oobm`` and the port, which are interfaces of
+    no kind it takes a client on.  No committed input holds either."""
     return CanonicalIntent(
         hostname="s22",
         interfaces=[

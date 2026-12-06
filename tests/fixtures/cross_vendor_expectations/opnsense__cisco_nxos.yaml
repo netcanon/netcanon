@@ -178,12 +178,17 @@ per_field_expectation:
     disposition: lossy
     reason: >
       Drops on every interface that uses it (5 records; the 3 cells scored
-      preserved simply have no DHCP-addressed interface).  This is the
-      largest silent functional loss on the pair: an OPNsense WAN zone set to
-      DHCP carries NO static address in canonical, so with the client flag
-      gone the rendered NX-OS interface has no addressing whatsoever — the
-      uplink comes up dead rather than visibly misconfigured.  Give the
-      target a static address, or re-add `ip address dhcp` by hand.
+      preserved simply have no DHCP-addressed interface).  The NX-OS codec
+      writes `ip address dhcp` on a physical Ethernet port, mgmt0 or a
+      VLAN interface, and its matrix declares
+      `/interfaces/interface/dhcp-client` lossy for the rest.  This
+      comparison translates no port name, so the OPNsense name of the
+      interface (`em1`, `igc0`, or an assignment the config does not
+      resolve) is none of those to the renderer: it is written with a
+      review line in place of the client.  An OPNsense WAN zone set to
+      DHCP carries no static address in canonical, so such an interface
+      has no addressing until it is given one: re-add `ip address dhcp`,
+      or give it a static address.
     references: [opnsense-nxos-surface]
 
   "interfaces[].dhcp_client_v6":

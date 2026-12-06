@@ -96,6 +96,43 @@ _NO_UNTAGGED_REVIEW = (
     "the device -- check what this port is to carry untagged"
 )
 
+#: The kinds of interface NX-OS takes ``ip address dhcp`` on.  Cisco's
+#: Nexus 9000 interfaces guide (7.x, "Limitations for Using DHCP Client
+#: on Interfaces"): the client "is supported only on physical Ethernet
+#: interfaces, management interfaces, and SVIs".  A sub-interface, a
+#: port-channel and a loopback are none of them.
+_TAKES_A_DHCP_CLIENT = frozenset({"physical", "mgmt", "svi"})
+
+#: The same guide: a Nexus 9000 "supports a maximum of 10 IPv4 and 10
+#: IPv6 DHCP clients" (7.0(3)I4(1) and later).
+_DHCP_CLIENTS_A_SWITCH_TAKES = 10
+
+#: Written in the stanza of an interface that has a static IPv4 address
+#: and takes one from a DHCP server as well: the static address is
+#: written, and the client is not.
+_DHCP_BESIDE_AN_ADDRESS_REVIEW = (
+    "the source takes an address for this interface from a DHCP "
+    "server as well as the static one written here; `ip address "
+    "dhcp` is not written beside it -- choose one"
+)
+
+#: Written in the stanza of an interface of a kind NX-OS takes no DHCP
+#: client on (:data:`_TAKES_A_DHCP_CLIENT`).
+_DHCP_ON_THIS_INTERFACE_REVIEW = (
+    "the source takes an address for this interface from a DHCP "
+    "server; NX-OS takes a DHCP client only on a physical Ethernet "
+    "port, mgmt0 or a VLAN interface, so `ip address dhcp` is not "
+    "written here"
+)
+
+#: Written in the stanza of a client past the tenth
+#: (:data:`_DHCP_CLIENTS_A_SWITCH_TAKES`).
+_DHCP_PAST_THE_LIMIT_REVIEW = (
+    "the source takes an address for this interface from a DHCP "
+    "server; a Nexus 9000 takes at most 10 IPv4 DHCP clients, and 10 "
+    "are written above, so `ip address dhcp` is not written here"
+)
+
 #: Canonical algorithm token -> NX-OS ``password <type>`` digit.  Keys mirror
 #: ``_TARGET_ACCEPTS["cisco_nxos"]`` exactly (guarded).  Type 0 is NX-OS's
 #: CLEARTEXT marker, so only a genuine plaintext password may reach it.
@@ -313,7 +350,9 @@ def render_intent(tree: CanonicalIntent) -> str:
     # say the line for every trunk, and no record of its interface
     # has a native VLAN.
     stated = native_vlan_stated(tree.interfaces)
-    for iface in _sort_interfaces_nxos([*tree.interfaces, *synth_svis]):
+    ordered = _sort_interfaces_nxos([*tree.interfaces, *synth_svis])
+    no_room = _dhcp_clients_past_the_limit(ordered)
+    for iface in ordered:
         # A unit of two tags has no form here; under its outer tag
         # alone it would take another VLAN's frames.
         two_tags = two_tags_left_out(iface, "a sub-interface of one tag")
@@ -322,6 +361,7 @@ def render_intent(tree: CanonicalIntent) -> str:
             continue
         lines.extend(_render_interface(
             iface, lag_mode_by_name, not tag_every_native and iface.name not in stated,
+            dhcp_room=iface.name not in no_room,
         ))
 
     # ── VTEP (interface nve1) — Phase 4 VXLAN-EVPN ──
@@ -821,8 +861,9 @@ def _render_switchport_lines(iface, may_review: bool = False) -> list[str]:
         # An access line on a trunk: NX-OS keeps it without acting on
         # it, and so does the output.  Up to 0.8.1 it was dropped.
         out.extend(kept_access_line(iface.access_vlan, indent="  "))
-    elif iface.ipv4_addresses or iface.ipv6_addresses:
+    elif iface.ipv4_addresses or iface.ipv6_addresses or iface.dhcp_client:
         # Routed physical / LAG port — state the L3 intent explicitly.
+        # A DHCP client is routed as well.
         out.append("  no switchport")
         return out
     if iface.switchport_mode != "trunk":
@@ -835,9 +876,12 @@ def _render_switchport_lines(iface, may_review: bool = False) -> list[str]:
     return out
 
 
-def _render_interface(iface, lag_mode_by_name: dict, may_review: bool = False) -> list[str]:
+def _render_interface(
+    iface, lag_mode_by_name: dict, may_review: bool = False, dhcp_room: bool = True,
+) -> list[str]:
     """Render one interface stanza (*may_review*: see
-    :func:`_render_switchport_lines`).
+    :func:`_render_switchport_lines`; *dhcp_room*: see
+    :func:`_dhcp_client_lines`).
 
     Switchport handling is kind-aware: only physical / LAG ports take
     ``switchport`` config.  A routed physical/LAG port (no switchport
@@ -882,6 +926,7 @@ def _render_interface(iface, lag_mode_by_name: dict, may_review: bool = False) -
         if addr.is_secondary:
             line += " secondary"
         block.append(line)
+    block.extend(_dhcp_client_lines(iface, dhcp_room))
     # ── Distributed Anycast Gateway per-SVI marker ──
     # The primary IP IS the distributed gateway (virtual_gateway_address
     # == ip — the DAG / SD-Access mirror shape), so emit the per-SVI
@@ -958,6 +1003,43 @@ def _render_interface(iface, lag_mode_by_name: dict, may_review: bool = False) -
                     f"  ! {active_backup_review(f'port-channel{m.group(1)}')}"
                 )
     return block
+
+
+def _takes_a_dhcp_client(iface) -> bool:
+    """Whether NX-OS takes a DHCP client on *iface*'s kind of interface."""
+    return _port_names.classify_port_name(iface.name).kind in _TAKES_A_DHCP_CLIENT
+
+
+def _dhcp_clients_past_the_limit(interfaces: list) -> set[str]:
+    """The names of the interfaces whose ``ip address dhcp`` would be
+    written past the tenth, in the order the output writes them."""
+    written = [
+        i.name for i in interfaces
+        if i.dhcp_client and not i.ipv4_addresses and _takes_a_dhcp_client(i)
+    ]
+    return set(written[_DHCP_CLIENTS_A_SWITCH_TAKES:])
+
+
+def _dhcp_client_lines(iface, room: bool) -> list[str]:
+    """``ip address dhcp`` where *iface* takes its IPv4 address from a
+    DHCP server and NX-OS takes a client there, or the review line that
+    says why it is not written: beside a static address, on a kind of
+    interface NX-OS takes none on, or past the tenth (*room* is False).
+
+    Up to 0.8.1 the codec wrote no client, and the interface came out
+    with no address (its matrix declared the path).
+    """
+    if not iface.dhcp_client:
+        return []
+    if iface.ipv4_addresses:
+        text = _DHCP_BESIDE_AN_ADDRESS_REVIEW
+    elif not _takes_a_dhcp_client(iface):
+        text = _DHCP_ON_THIS_INTERFACE_REVIEW
+    elif not room:
+        text = _DHCP_PAST_THE_LIMIT_REVIEW
+    else:
+        return ["  ip address dhcp"]
+    return ["  ! review: " + review(text, f"interface {iface.name}")]
 
 
 def _ipv6_virtual_addresses_left_out(

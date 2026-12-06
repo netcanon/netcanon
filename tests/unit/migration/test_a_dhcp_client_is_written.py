@@ -1,4 +1,4 @@
-"""A DHCP client is written on AOS-S and OS10.
+"""A DHCP client is written on AOS-S, NX-OS and OS10.
 
 An interface that takes its IPv4 address from a DHCP server is ``ip
 address dhcp`` in an OS10 interface (Dell's OS10 guide gives it in
@@ -6,14 +6,19 @@ INTERFACE mode, from 10.3.0E), and ``ip address dhcp-bootp`` in an
 AOS-S ``vlan`` stanza or in ``oobm`` (a switch's factory configuration
 has it in VLAN 1, and a 2930M prints it in ``oobm``).  Both parsers read
 it; neither renderer wrote it, so a client came out with no address.
+Nor did NX-OS, whose parser reads ``ip address dhcp``: it writes the
+line now on the kinds of interface Cisco's Nexus 9000 interfaces guide
+gives the client on, a physical Ethernet port, a management port and
+an SVI.
 
 AOS-S takes such an address in a VLAN or in ``oobm`` and not on a port,
 and a VLAN or an OS10 interface takes one or the other, a static
 address or a client: in those cases the static address is written, the
 client is not, and a review line in the stanza says so, which holds the
-job.  NX-OS writes no client: that its interfaces take one by this
-command is not established here (``test_a_dhcp_client_is_read.py``
-holds that the job says so).
+job.  So it is on NX-OS for a client beside a static address, on any
+other kind of interface (a port-channel, a loopback, a sub-interface),
+or past the tenth: the guide gives ten IPv4 clients on a switch at
+most.
 
 Held here: a client from four grammars onto both targets, read back by
 the target's parser and by a reader of the text of its own; each review
@@ -31,7 +36,7 @@ from netcanon.services.migration_pipeline import run_plan_with_checked_names
 
 pytestmark = pytest.mark.unit
 
-TARGETS = ("aruba_aoss", "dell_os10")
+TARGETS = ("aruba_aoss", "cisco_nxos", "dell_os10")
 
 #: A VLAN interface that is a DHCP client, in each grammar.
 SOURCES = {
@@ -39,12 +44,17 @@ SOURCES = {
     "dell_os10": "hostname sw\ninterface vlan20\n no shutdown\n ip address dhcp\n!\n",
     "arista_eos": "hostname sw\n!\nvlan 20\n!\ninterface Vlan20\n   ip address dhcp\n!\nend\n",
     "cisco_iosxe_cli": "hostname sw\n!\nvlan 20\n!\ninterface Vlan20\n ip address dhcp\n!\nend\n",
+    "cisco_nxos": (
+        "hostname sw\nfeature interface-vlan\nvlan 20\ninterface Vlan20\n"
+        "  no shutdown\n  ip address dhcp\n"
+    ),
 }
 
 #: What each target writes for VLAN 20's client, a stanza header and
 #: the line in its body, typed by hand.
 WRITTEN = {
     "aruba_aoss": (re.compile(r"^vlan 20$"), "ip address dhcp-bootp"),
+    "cisco_nxos": (re.compile(r"^interface Vlan20$"), "ip address dhcp"),
     "dell_os10": (re.compile(r"^interface [Vv]lan20$"), "ip address dhcp"),
 }
 
@@ -132,6 +142,61 @@ def test_on_an_aoss_port_it_is_said() -> None:
         port_rename_map={"Ethernet1": "1"},
     )
     _check_said("aruba_aoss", job.rendered, re.compile(r"^interface 1$"), job.status.value)
+
+
+# ---------------------------------------------------------------------------
+# NX-OS: the kinds of interface it takes a client on, and how many
+# ---------------------------------------------------------------------------
+
+#: A routed port and the management port that are DHCP clients.
+_PORT_AND_MGMT = (
+    "hostname sw\n!\ninterface Ethernet1\n   no switchport\n   ip address dhcp\n!\n"
+    "interface Management1\n   ip address dhcp\n!\nend\n"
+)
+
+
+def test_nxos_writes_it_on_a_routed_port_and_mgmt0() -> None:
+    job = run_plan_with_checked_names(
+        get_codec("arista_eos"), get_codec("cisco_nxos"), _PORT_AND_MGMT,
+        port_rename_map={"Ethernet1": "Ethernet1/1"},
+    )
+    port = _body(job.rendered, re.compile(r"^interface Ethernet1/1$"))
+    # NX-OS defaults a port to L2: the routed port says so first.
+    assert port.index("no switchport") < port.index("ip address dhcp"), port
+    assert "ip address dhcp" in _body(job.rendered, re.compile(r"^interface mgmt0$"))
+    clients = {i.name for i in get_codec("cisco_nxos").parse(job.rendered).interfaces if i.dhcp_client}
+    assert clients == {"Ethernet1/1", "mgmt0"}
+    assert job.status.value == "completed"
+
+
+#: A port-channel that is a DHCP client: NX-OS takes none on one.
+_ON_A_PORT_CHANNEL = (
+    "hostname sw\n!\ninterface Port-Channel5\n   no switchport\n   ip address dhcp\n!\nend\n"
+)
+
+
+def test_on_an_nxos_port_channel_it_is_said() -> None:
+    job = run_plan_with_checked_names(
+        get_codec("arista_eos"), get_codec("cisco_nxos"), _ON_A_PORT_CHANNEL, port_rename_map={},
+    )
+    _check_said(
+        "cisco_nxos", job.rendered, re.compile(r"^interface port-channel5$"), job.status.value,
+    )
+
+
+#: Eleven VLAN interfaces that are DHCP clients.
+_ELEVEN = "hostname sw\n!\n" + "".join(
+    f"vlan {v}\n!\ninterface Vlan{v}\n   ip address dhcp\n!\n" for v in range(20, 31)
+) + "end\n"
+
+
+def test_past_the_tenth_nxos_says_it() -> None:
+    job = run_plan_with_checked_names(
+        get_codec("arista_eos"), get_codec("cisco_nxos"), _ELEVEN, port_rename_map={},
+    )
+    clients = {i.name for i in get_codec("cisco_nxos").parse(job.rendered).interfaces if i.dhcp_client}
+    assert clients == {f"Vlan{v}" for v in range(20, 30)}
+    _check_said("cisco_nxos", job.rendered, re.compile(r"^interface Vlan30$"), job.status.value)
 
 
 def test_the_said_check_fails_without_the_review_line() -> None:

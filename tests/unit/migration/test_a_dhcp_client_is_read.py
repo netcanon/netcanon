@@ -12,9 +12,8 @@ Held here: the tree of each form, typed by hand; every public codec as
 a target, where the client comes back, or the job lists the path as
 lost, or the job is not ``completed``; and every committed input of the
 three, read by a reader of its own.  Each check is handed the parser
-with the read taken out, and fails.  (NX-OS writes no DHCP client, and
-its matrix declares the path: that half is a limitation the job
-states.  AOS-S and OS10 write one: ``test_a_dhcp_client_is_written.py``.)
+with the read taken out, and fails.  (The three write one as well:
+``test_a_dhcp_client_is_written.py``.)
 """
 from __future__ import annotations
 

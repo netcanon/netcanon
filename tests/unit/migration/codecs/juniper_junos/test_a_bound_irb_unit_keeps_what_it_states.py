@@ -210,9 +210,10 @@ GIVES_THE_GROUP_BACK = {
     "dell_os10", "fortigate_cli", "juniper_junos", "mikrotik_routeros",
 }
 
-#: Where a target writes no DHCP client on a VLAN interface (AOS-S,
-#: NX-OS and OS10 in a job that is otherwise ``completed``), its
-#: capability matrix declares the path, and the job lists it.
+#: Where a target writes no DHCP client on a VLAN interface in a job
+#: that is otherwise ``completed``, its capability matrix declares the
+#: path, and the job lists it.  (No target does since AOS-S, NX-OS and
+#: OS10 write one.)
 _DHCP_CLIENT = "/interfaces/interface/dhcp-client"
 
 
@@ -287,12 +288,18 @@ def test_with_the_old_list_a_completed_job_hides_the_client(monkeypatch) -> None
 
 
 def test_a_completed_job_that_does_not_say_it_fails(monkeypatch) -> None:
-    # NX-OS writes no client and says so; with the path taken out of
-    # its report, the check fails.
+    # No target loses the client in a job that says ``completed`` (NX-OS
+    # was the last to), so the check is handed one: the EOS job, whose
+    # client comes back, with its line taken out and nothing said.
     real = _job
 
     def unsaid(target: str):
         job = real(target)
+        assert job.status.value == "completed", target
+        lines = job.rendered.splitlines()
+        kept = [ln for ln in lines if ln.strip() != "ip address dhcp"]
+        assert len(kept) < len(lines), target
+        job.rendered = "\n".join(kept) + "\n"
         job.validation.lossy_paths = [
             entry for entry in job.validation.lossy_paths if entry.path != _DHCP_CLIENT
         ]
@@ -300,4 +307,4 @@ def test_a_completed_job_that_does_not_say_it_fails(monkeypatch) -> None:
 
     monkeypatch.setattr(sys.modules[__name__], "_job", unsaid)
     with pytest.raises(AssertionError):
-        _check_the_client("cisco_nxos")
+        _check_the_client("arista_eos")
