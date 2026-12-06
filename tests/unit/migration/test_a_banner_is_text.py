@@ -1321,13 +1321,15 @@ def _digest(codec: str, path: str) -> str:
 #: (``codecs/aruba_aoscx/test_the_management_address.py``); and the
 #: four with the management port's ``ip dhcp``, when it was read as
 #: the port's DHCP client, the rest of each tree as it was (the same
-#: module).
+#: module); and the AOS-CX input with an IPv6 active gateway, when
+#: that gateway was read and its row went, the rest of its tree as it
+#: was (``codecs/aruba_aoscx/test_an_ipv6_active_gateway.py``).
 BEFORE: dict[str, str] = {
     "real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg": "23e2e2282c7e",
     "real/aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg": "9157d50dcde4",
     "real/aruba_aoscx/aoscx_dcn_arch4_core1_1.cfg": "cbc099698fb9",
     "real/aruba_aoscx/aoscx_dcn_arch4_core1_2.cfg": "c29cdd48a3b9",
-    "real/aruba_aoscx/canu_csm17_spine001_ipv6_vrf.cfg": "a6af0f097bf7",
+    "real/aruba_aoscx/canu_csm17_spine001_ipv6_vrf.cfg": "c6c0276349ce",
     # Its `admin` secret is read by its `ciphertext` keyword, not by its
     # shape (test_a_typed_password_is_not_a_hash.py): was "48321a06dd41".
     "real/aruba_aoscx/netutils_aoscx_snmpv3_glcx1009.cfg": "40f4fe449bdd",
