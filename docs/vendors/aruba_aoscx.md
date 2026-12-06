@@ -96,6 +96,19 @@ distributed gateway), and VXLAN L2VNI bindings.
   domain, resolvers and time servers were rows of the sections not
   translated, and a tree from another platform lost them onto AOS-CX
   under the unsupported banner.
+- The time zone — `clock timezone <name>`, a name of the tz
+  database, which the switch prints in lower case: two committed
+  inputs (HPE's own design configurations) print `clock timezone
+  america/los_angeles`.  The last such line is the zone, given back
+  the database's case (`America/Los_Angeles`), and the renderer
+  writes it in lower case.  A value that is not such a name (`pdt`)
+  is a row and no zone.  HPE's command reference was not read for
+  this: whether a switch takes every name of the database, UTC's
+  included, and in what case, is not established.  Onto IOS-XE,
+  NX-OS and AOS-S, which take an offset and no name, a zone that is
+  not one offset all year is a comment line that holds the job.
+  ⚠️ Up to 0.8.1 the line was a row, and a zone from any other
+  platform was in no AOS-CX output.
 
 [Tier 2](../CAPABILITIES.md#tier-2--translatable-with-caveats) —
 translatable with caveats:
@@ -138,8 +151,8 @@ translatable with caveats:
 
 > **Management-plane caveat.**  When AOS-CX is the **target**, the
 > codec renders no `logging` / `dhcp-server` / `radius-server` config
-> (the domain, the resolvers and the time servers are written; see
-> above) — those surfaces
+> (the domain, the resolvers, the time servers and the time zone are
+> written; see above) — those surfaces
 > are declared `unsupported` (the live validation report flags the
 > loss rather than reporting `severity: ok`).  See
 > [What we don't do](#what-we-dont-do).
@@ -335,8 +348,8 @@ came out shut.
   ip` line was left out with nothing said.
 - **`/system/raw-sections/version-banner`** — the `!Version
   ArubaOS-CX <release>` banner + management-plane service footer
-  (`ssh server`, `https-server`, `clock`, `spanning-tree`) is
-  discarded on parse; a synthesised banner is emitted on render.
+  (`ssh server`, `https-server`, `clock` other than `clock
+  timezone`, `spanning-tree`) is discarded on parse; a synthesised banner is emitted on render.
 - **`/interfaces/interface/{dhcp-client,dhcp-client-v6}`** — the codec
   reads and writes an IPv4 DHCP client on the management port only
   (`ip dhcp`), and no IPv6 one: another interface is written without
@@ -347,12 +360,12 @@ came out shut.
 **Surfaces AOS-CX render drops** (declared `unsupported` so the loss
 is visible, not silent):
 
-- **Management plane** — `timezone`, syslog servers, DHCP server
-  pools, RADIUS servers (host + secret), and SNMP enabled on a VRF
-  other than `default` (`snmp-server vrf <name>`: a row, see the SNMP
-  bullet above).  The domain, the resolvers, the time servers and the
-  SNMP trap hosts are translated (see What translates well and the
-  trap hosts above).
+- **Management plane** — syslog servers, DHCP server pools, RADIUS
+  servers (host + secret), and SNMP enabled on a VRF other than
+  `default` (`snmp-server vrf <name>`: a row, see the SNMP bullet
+  above).  The domain, the resolvers, the time servers, the time
+  zone and the SNMP trap hosts are translated (see What translates
+  well and the trap hosts above).
 - **VRF detail** — VRF description, route-distinguisher and
   route-target (these live under the deferred `evpn` / `router bgp`
   blocks; only the bare `vrf <name>` is wired)
@@ -855,9 +868,10 @@ translate it again from `show running-config` as the switch prints it.
   access` / `vlan trunk`, `vrf attach`, `no routing`).  Pick the
   right vendor in the target dropdown.
 - **Most management services don't carry.**  Syslog / DHCP / RADIUS
-  / timezone are render-dropped on an AOS-CX target — the validation
-  panel flags each; re-apply them on the device.  The domain, the
-  resolvers and the time servers carry, in the `default` VRF only.
+  are render-dropped on an AOS-CX target — the validation panel
+  flags each; re-apply them on the device.  The time zone carries,
+  and the domain, the resolvers and the time servers carry in the
+  `default` VRF only.
   An AOS-CX switch often reaches its servers in the `mgmt` VRF, and
   each such server is left out and counted in a row; re-create it on
   the target in its management VRF.

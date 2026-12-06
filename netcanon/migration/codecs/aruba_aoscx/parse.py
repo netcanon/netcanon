@@ -1178,6 +1178,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.domain = management.domain
     intent.dns_servers = management.dns_servers
     intent.ntp_servers = management.ntp_servers
+    intent.timezone = management.timezone
     intent.dropped_tier3_sections.extend(management.rows)
 
     # VXLAN (Phase 4) — L2 VLAN↔VNI bindings from the ``interface vxlan``

@@ -1340,8 +1340,8 @@ def _digest(codec: str, path: str) -> str:
 BEFORE: dict[str, str] = {
     "real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg": "23e2e2282c7e",
     "real/aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg": "9157d50dcde4",
-    "real/aruba_aoscx/aoscx_dcn_arch4_core1_1.cfg": "cbc099698fb9",
-    "real/aruba_aoscx/aoscx_dcn_arch4_core1_2.cfg": "c29cdd48a3b9",
+    "real/aruba_aoscx/aoscx_dcn_arch4_core1_1.cfg": "e36df4fc80e6",
+    "real/aruba_aoscx/aoscx_dcn_arch4_core1_2.cfg": "83a3592c2bbd",
     "real/aruba_aoscx/canu_csm17_spine001_ipv6_vrf.cfg": "c6c0276349ce",
     # Its `admin` secret is read by its `ciphertext` keyword, not by its
     # shape (test_a_typed_password_is_not_a_hash.py): was "48321a06dd41".

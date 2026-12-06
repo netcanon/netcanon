@@ -1062,7 +1062,9 @@ way round -- on IOS-XE and NX-OS only where no `clock summer-time` is
 stated beside it, those two taking summer time as a rule of its own
 and no name at all; and an AOS-S offset in minutes (`time timezone
 -300`) is the same zone, where no `time daylight-time-rule` is
-stated.  A value of
+stated.  An AOS-CX name, which the switch prints in lower case
+(`america/los_angeles`), is given back the database's case by a
+rule that a test holds to every name of the database.  A value of
 another shape is a row that names the path and never the value.
 What a platform does with a zone it is not given is not read: a
 config that states none gives the output none.

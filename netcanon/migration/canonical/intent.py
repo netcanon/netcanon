@@ -1352,8 +1352,9 @@ class CanonicalIntent(BaseModel):
             states none or states one in a form that is not read
             (``netcanon/migration/_time_zones.py``).  Read and written
             on ``juniper_junos``, ``vyos``, ``opnsense``,
-            ``mikrotik_routeros``, ``fortigate_cli``, ``arista_eos``
-            and ``dell_os10``, and on ``cisco_iosxe_cli``,
+            ``mikrotik_routeros``, ``fortigate_cli``, ``arista_eos``,
+            ``dell_os10`` and ``aruba_aoscx``, and on
+            ``cisco_iosxe_cli``,
             ``cisco_nxos`` and ``aruba_aoss`` for UTC and a zone that
             is one offset all year; every other ``CapabilityMatrix``
             declares

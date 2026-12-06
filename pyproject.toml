@@ -101,6 +101,10 @@ dev = [
     "pytest-xdist>=3.5.0",
     "coverage>=7.4.0",
     "pytest-cov>=4.1.0",
+    # The tz database, for the test that holds the AOS-CX zone names to
+    # it (tests/unit/migration/test_time_zones.py); the product reads a
+    # name by its shape and does not need it.
+    "tzdata>=2024.1",
     # Linting (v0.2.0 tooling baseline).  EXACT pin, deliberately.
     #
     # A range does not do what the old comment here claimed.  CI installs

@@ -113,14 +113,14 @@ per_field_expectation:
     references: [opnsense-aoscx-surface]
 
   timezone:
-    disposition: unsupported
-    reason: >
+    disposition: good
+    note: >
       The opnsense parser reads the zone a config states in
       `<system><timezone>`, as a name of the tz database (since
-      2026-11-20); the aruba_aoscx matrix declares `/system/timezone`
-      unsupported, its renderer writes no zone, and the zone is dropped
-      under the cross-vendor banner.  Measured over 8 cells: drifted on
-      7, preserved on 0, both sides empty on 1.
+      2026-11-20), and the aruba_aoscx renderer writes it in `clock
+      timezone`, the name in lower case, read back by its parser.
+      Measured over 8 cells: drifted on 0, preserved on 7, both sides
+      empty on 1.
     references: [opnsense-aoscx-surface]
 
   syslog_servers:

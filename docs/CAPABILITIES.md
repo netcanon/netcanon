@@ -115,7 +115,7 @@ names the canonical surface, not a blanket guarantee.
   dropped the management plane, now wire it — promotions #4/#13); plus
   `syslog_servers` and `timezone`, which are wired on only a **subset**
   of codecs: `timezone` on juniper_junos, vyos, opnsense,
-  mikrotik_routeros, fortigate_cli, arista_eos, dell_os10,
+  mikrotik_routeros, fortigate_cli, arista_eos, dell_os10, aruba_aoscx,
   cisco_iosxe_cli, cisco_nxos and aruba_aoss (below);
   `syslog_servers` on
   juniper_junos, cisco_iosxe_cli, arista_eos (`logging host <ip>`,
@@ -142,7 +142,9 @@ names the canonical surface, not a blanket guarantee.
   `/system clock` `time-zone-name=` (beside `time-zone-autodetect=no`,
   so that the router keeps it), FortiOS `set timezone "<name>"` in
   `config system global` (the form FortiOS takes from 7.4.2), EOS
-  `clock timezone <name>`, OS10 `clock timezone standard-timezone
+  `clock timezone <name>`, AOS-CX `clock timezone <name>` in lower
+  case (as its committed inputs print it, and read back in the
+  database's case), OS10 `clock timezone standard-timezone
   <name>` (a fixed offset, UTC included, as `clock timezone <label>
   <hours> <minutes>`, which OS10 reads back as the same offset), and
   IOS-XE and NX-OS `clock timezone <label> <hours> <minutes>` and
@@ -1102,7 +1104,7 @@ undetected (see [`vendors/aruba_aoscx.md`](vendors/aruba_aoscx.md) §
 | Path | Class | Reason |
 |---|---|---|
 | `/interfaces/interface/config/type` | Lossy | No IANA ifType is declared; inferred from the name shape (`1/1/1` → ethernetCsmacd, `vlan N` → l3ipvlan, `lag N` → ieee8023adLag, `loopback N` → softwareLoopback, `mgmt` → ethernetCsmacd, `vxlan N` → tunnel).  Best-effort. |
-| `/system/raw-sections/version-banner` | Lossy | The `!Version ArubaOS-CX <release>` banner + service footer lines (`ssh server`, `https-server`, `clock`, `spanning-tree`, `system interface-group`) are discarded on parse and a synthesised banner is emitted on render; re-apply management-plane services on the target. |
+| `/system/raw-sections/version-banner` | Lossy | The `!Version ArubaOS-CX <release>` banner + service footer lines (`ssh server`, `https-server`, `clock` other than `clock timezone`, `spanning-tree`, `system interface-group`) are discarded on parse and a synthesised banner is emitted on render; re-apply management-plane services on the target. |
 | `/local-users/user/privilege-level` | Lossy | Named `group` (administrators / operators / auditors / custom), not numeric: administrators → 15, everything else → 1.  The `password ciphertext` blob is AES-encrypted with the device key (portable same-device only); cross-vendor migration requires re-keying. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  It is written as it stands only from a config of AOS-CX.  From another platform the account is given `group administrators` at privilege 15 and `group operators` below it, chosen from the privilege level; the source's role is not carried. |
 | `/snmp/v3-user/auth-passphrase` | Lossy | `auth-pass ciphertext <blob>` claims the value is encrypted under this device's key, true only of a key this switch produced, so a key belonging to another agent is refused (review comment, no `snmpv3 user` line).  A source passphrase is portable and renders through `auth-pass plaintext`, which the switch encrypts itself; the parser already accepts both keywords, so the recovered form round-trips. |
@@ -1113,6 +1115,7 @@ undetected (see [`vendors/aruba_aoscx.md`](vendors/aruba_aoscx.md) §
 | `/snmp/v3-user/group-access` | Lossy | AOS-CX `snmpv3 user` syntax carries no VACM group, so what the source's group grants the user (to read every object, or to read and write it) is not written; what the switch gives an SNMPv3 user in its place is not established here. |
 | `/routing-instances/instance/{description,route-distinguisher,rt-imports,rt-exports}` | Unsupported | The `vrf <name>` stanza is a bare name in v1; descriptions / RD / route-targets live under the deferred `evpn` / `router bgp` blocks. |
 | `/system/{domain,dns-server,ntp-server}` | Supported | `ip dns domain-name <name>`, `ip dns server-address <address>` and `ntp server <host>` of the `default` VRF are read and written (HPE, AOS-CX command reference).  A time server is read only where `ntp enable` is stated (the NTP client "is disabled by default"), and is otherwise listed as `disabled: ntp server`; a server of another VRF (`vrf <name>` on a resolver, every server under `ntp vrf <name>`) is left out and counted in a row; a domain that a `default`-VRF domain list overrides is not read; a time server's `key` and `prefer` are said in a row.  As a target AOS-CX takes six resolvers, each by its address, and eight time servers: what it is not given is a `! review:` line and the job is `partial`.  ⚠️ Up to 0.7.7 none of the three was read or written. |
+| `/system/timezone` | Supported | `clock timezone <name>`, a name of the tz database printed in lower case: two committed inputs (HPE's own design configurations) print `clock timezone america/los_angeles`.  The last such line is the zone, given back the database's case (each run of letters capitalised, and the names that rule does not give back, `America/Port-au-Prince`, `Etc/GMT+5`, `UTC`, whole; `tests/unit/migration/test_time_zones.py` holds the rule to every name of the database), and is written in lower case.  A value that is not such a name (`pdt`) is a row and no zone.  HPE's command reference was not read for this: whether AOS-CX takes every name, UTC's included, and in what case, is not established.  ⚠️ Up to 0.8.1 the line was a row, and a zone from another platform was in no AOS-CX output. |
 | `/routing/static-route/vrf` | Supported | A route of a VRF is `ip route <destination> <next hop> vrf <name>` (`ipv6 route` alike), and the VRF is the route's own: "If no VRF name is specified, the route is applied to the default VRF" (HPE, AOS-CX IP Routing Guide); `vrf default` is the global table.  A distance is read from `distance <n>`, as HPE's guides write it, and from the bare number this codec's renderer wrote, and is written `distance <n>`; with a VRF it is written first (no HPE page shows the two together).  The VRF's name is written as it stands, the switch's own `mgmt` included.  ⚠️ Up to 0.7.7 the parser read past `vrf <name>`: a route of a VRF, the management default route among them, was a route of the global table onto every target, AOS-CX itself included, in a job that said `completed`; a distance written `distance <n>` was lost; and the renderer left out every route of a VRF.  A route that discards (`nullroute` or `reject` where the next hop goes, HPE) has no form in the tree, and is left out, as is a route that states no next hop (a keyword where the next hop goes) and a route line the parser does not read; one `ip route:` row a kind counts them.  ⚠️ Up to 0.7.7 such a word was read as the route's interface, and the route was written onto IOS-XE and EOS as a route out an interface called `nullroute`; a route line that was not read was dropped with nothing said. |
 | `/interfaces/interface/dot1q-vlan` | Supported | AOS-CX has routed sub-interfaces (`interface 1/1/1.201` with `encapsulation dot1q 10`, HPE, on the 6300/6400 from 10.08 and the 8100, 83xx and 10000 series): the parser reads the tag, and the renderer writes it first in the stanza, onto AOS-CX from AOS-CX itself as from another vendor.  A tag statement that is not one VLAN id (`0`, `4095`, `10 20`) leaves its sub-interface out, and a row of the job says the statement.  HPE numbers a sub-interface 1 to 4,094: from another vendor a unit numbered above that goes by its tag, and one with no tag is listed and holds the job.  A LAG's sub-interface (`interface lag 1.201`, which HPE documents on an L3 LAG) is read and written the same way, and goes where its LAG goes.  A split port's (`1/1/1:1.201`) is not read as one: the classifier does not read the split port's name, and the job lists it and is `partial`.  ⚠️ Up to 0.7.7 the tag was neither read nor written, and nothing said so. |
 | `/interfaces/interface/address-beside-sub-interfaces` | Unsupported | HPE gives a port or an L3 LAG that has sub-interfaces no address of its own; an EOS or IOS-XE routed port has one beside its units.  Such an address is not written: the port's stanza has a `! review:` line that gives it, and the job is `partial`.  Which interface has sub-interfaces is read off the names (`X` beside `X.<digits>`), by the rule the walker yields this path by (`ports_with_sub_interfaces`), so the job and the output agree on any vendor's names.  ⚠️ Up to 0.7.7 the address was written on the port as it stood. |
@@ -1709,7 +1712,8 @@ and true of the same sentence — they are not in the output:
   translated`** (`system time-zone` on Junos and VyOS, `system
   timezone` on OPNsense, `system clock time-zone-name` on RouterOS,
   `system global timezone` on FortiOS, `clock timezone` on EOS,
-  OS10, IOS-XE and NX-OS, `time timezone` on AOS-S) — a zone stated
+  AOS-CX, OS10, IOS-XE and NX-OS, `time timezone` on AOS-S) — a
+  zone stated
   in a form that
   is not a name of the tz database: a Junos abbreviation (`PDT`) or an
   offset outside -14 to +12, a FortiOS index into its own table of

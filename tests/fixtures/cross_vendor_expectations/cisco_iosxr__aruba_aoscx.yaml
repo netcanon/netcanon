@@ -107,11 +107,11 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      A symmetric gap, not an Aruba limitation: BOTH matrices declare
-      `/system/timezone` unsupported, so neither codec parses nor renders a
-      clock/timezone stanza.  Trivially empty on all 12 cells, so there is no
-      observation behind this — it rests on the two declarations.  Set the
-      timezone on the target by hand.
+      The cisco_iosxr matrix declares `/system/timezone` unsupported: its
+      parser reads no zone, so nothing reaches the aruba_aoscx renderer,
+      which writes it in `clock timezone`, the name in lower case, read
+      back by its parser (since 2026-12-06).  Measured over 12 cells:
+      drifted on 0, preserved on 0, both sides empty on 12.
     references: [iosxr-aoscx-surface]
 
   syslog_servers:

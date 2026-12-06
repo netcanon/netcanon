@@ -104,6 +104,27 @@ timestamp if your timezone matters for an audit.
   for `timezone` from the measurement: a pair whose source holds a
   named zone onto AOS-S is `lossy`.  Guarded by
   `tests/unit/migration/test_time_zones.py`.
+- **AOS-CX reads and writes the time zone.**  An AOS-CX config's
+  `clock timezone` line was a row and nothing more, and a zone from
+  any other platform was in no AOS-CX output.  AOS-CX states a zone
+  by its name in the tz database, printed in lower case: two
+  committed inputs, HPE's own design configurations, print `clock
+  timezone america/los_angeles`.  So the parser reads the last
+  `clock timezone` line as such a name and gives it back the
+  database's case (`America/Los_Angeles`): each run of letters
+  capitalised, and the names that rule does not give back
+  (`America/Port-au-Prince`, `Etc/GMT+5`, `UTC`) whole, a rule
+  the test holds to every name of the database.  A value that is
+  not such a name (`pdt`) is a row and no zone.  The renderer
+  writes the name in lower case.  HPE's command reference was not
+  read for this: whether AOS-CX takes every name of the database,
+  UTC's included, and in what case, is not established.  The path
+  is declared supported, and the expectation YAMLs of every pair
+  with AOS-CX are re-authored for `timezone` from the measurement:
+  an AOS-CX zone onto IOS-XE CLI, NX-OS or AOS-S, which take an
+  offset and no name, is `lossy`.  The test needs the tz database,
+  so `tzdata` joins the `dev` extra; the product does not use it.
+  Guarded by `tests/unit/migration/test_time_zones.py`.
 
 ### Changed
 
@@ -11412,9 +11433,11 @@ timestamp if your timezone matters for an audit.
   AOS-S are written UTC and a zone that is one offset all year, and
   nothing else: any other name is a comment line that holds the job,
   and an offset they state beside `clock summer-time` (on AOS-S,
-  `time daylight-time-rule`) is read as no zone.  AOS-CX, IOS XR
-  and the IOS-XE NETCONF codec read and write none (the path is
-  declared unsupported on each).  And the FortiOS
+  `time daylight-time-rule`) is read as no zone.  AOS-CX is
+  written the name in lower case, as its committed inputs print
+  it, and whether it takes every name of the database is not
+  established.  IOS XR and the IOS-XE NETCONF codec read and write
+  none (the path is declared unsupported on each).  And the FortiOS
   renderer writes the zone by its name, which FortiOS takes from
   7.4.2: onto an older FortiGate, which takes an index, set the zone
   by hand.

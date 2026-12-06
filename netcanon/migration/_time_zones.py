@@ -3,9 +3,9 @@
 The tree holds a zone as the tz database (IANA) names it --
 ``Europe/Berlin``, ``America/Argentina/Buenos_Aires``, ``Etc/GMT+5``,
 ``UTC`` -- in ``CanonicalIntent.timezone``, or ``""`` where the config
-states none, or states one in a form this module does not read.  Ten
-codecs read and write it, each from its own grammar, three of them only
-the zones that are one offset from UTC all year:
+states none, or states one in a form this module does not read.
+Eleven codecs read and write it, each from its own grammar, three of
+them only the zones that are one offset from UTC all year:
 
 ======================  ==========================================  ===========
 codec                   where the config states it                  UTC as
@@ -17,6 +17,7 @@ codec                   where the config states it                  UTC as
 ``fortigate_cli``       ``config system global`` /                  ``UTC``
                         ``set timezone "<name>"``
 ``arista_eos``          ``clock timezone <name>``                   ``UTC``
+``aruba_aoscx``         ``clock timezone <name in lower case>``     ``utc``
 ``dell_os10``           ``clock timezone <label> <h> <m>``, or      ``UTC 0 0``
                         ``clock timezone standard-timezone``
                         ``<name>``
@@ -60,6 +61,16 @@ What each of those platforms takes, from its vendor:
   kept in ``docs/vendor-references/arista_eos_to_cisco_iosxe_cli/``).
   The switch keeps the last such line; a value of another shape is not
   read.
+* AOS-CX: ``clock timezone <name>``, the name in lower case: two
+  committed inputs (HPE's own design configurations) print
+  ``clock timezone america/los_angeles``.  HPE's command reference
+  was not read for this; whether AOS-CX takes every name of the
+  database, UTC's included, and in what case it takes one, is not
+  established.  :func:`aoscx_zone` gives a name back its case: each
+  run of letters capitalised, the ``US`` area, and the names of
+  :data:`ONE_WORD_ZONES`, :data:`ETC_ZONES` and
+  :data:`MIXED_CASE_ZONES` whole.  The renderer writes the name in
+  lower case (:func:`aoscx_written`).
 * OS10: ``clock timezone {standard-timezone <name> | <timezone-string>
   <hours> <minutes>}``, the hours the "hour offset from UTC, ranging
   from -23 to 23" and the minutes 0 to 59 (Dell EMC SmartFabric OS10
@@ -131,7 +142,7 @@ none, and so the output states none, and the target keeps its own
 default -- UTC on Junos ("The default local time zone on a router or a
 switching device is UTC", the page above), and on the others whatever
 the device had.  What a platform does with a zone that is not stated is a fact
-about the source, and is not read yet.  The three codecs that do not
+about the source, and is not read yet.  The two codecs that do not
 read a zone declare ``/system/timezone`` unsupported, so a job onto
 them from a config that states one is ``partial`` and says why.
 """
@@ -172,6 +183,29 @@ ETC_ZONES = frozenset(
     | {"Etc/GMT", "Etc/GMT0", "Etc/GMT+0", "Etc/GMT-0", "Etc/Greenwich"}
     | {name for name in UTC_ALIASES if name.startswith("Etc/")}
 )
+
+#: The names of an area of the database whose letter case is not each
+#: run of letters capitalised (tz database 2026f).  AOS-CX prints a
+#: name in lower case, and these are the names whose case
+#: :func:`aoscx_zone` cannot give back by that rule.
+#: ``tests/unit/migration/test_time_zones.py`` holds the rule and this
+#: set to every name of the database on the machine that runs it.
+MIXED_CASE_ZONES = frozenset({
+    "Africa/Dar_es_Salaam", "America/Argentina/ComodRivadavia",
+    "America/Knox_IN", "America/Port-au-Prince", "America/Port_of_Spain",
+    "Antarctica/DumontDUrville", "Antarctica/McMurdo", "Australia/ACT",
+    "Australia/LHI", "Australia/NSW", "Brazil/DeNoronha",
+    "Chile/EasterIsland", "Europe/Isle_of_Man", "Mexico/BajaNorte",
+    "Mexico/BajaSur",
+})
+
+#: The names whose case is held whole, by their lower case.
+_BY_LOWER_CASE = {
+    name.lower(): name for name in ONE_WORD_ZONES | ETC_ZONES | MIXED_CASE_ZONES
+}
+
+#: A run of lower-case letters, which :func:`aoscx_zone` capitalises.
+_LETTERS_RE = re.compile(r"[a-z]+")
 
 #: A name of an area of the tz database and one or two parts: the
 #: areas a name of two or three parts begins with (``Etc`` is listed
@@ -229,6 +263,42 @@ def zone_name(written: str) -> str | None:
     if _AREA_NAME_RE.fullmatch(written):
         return written
     return None
+
+
+def aoscx_zone(written: str) -> str | None:
+    """The tree's name for an AOS-CX ``clock timezone`` value, or
+    ``None``.
+
+    AOS-CX prints the name in lower case.  A value in lower case is
+    given back its case: a name of :data:`ONE_WORD_ZONES`,
+    :data:`ETC_ZONES` or :data:`MIXED_CASE_ZONES` whole, any other by
+    capitalising each run of letters (``us`` is the area ``US``).  A
+    value with a capital letter in it is read as it stands.  Either
+    way the name is then read by :func:`zone_name`.
+
+    Args:
+        written: The value as the config writes it.
+
+    Returns:
+        The name, or ``None``.
+    """
+    if not written or len(written) > LONGEST:
+        return None
+    if written != written.lower():
+        return zone_name(written)
+    whole = _BY_LOWER_CASE.get(written)
+    if whole is not None:
+        return zone_name(whole)
+    cased = _LETTERS_RE.sub(lambda run: run.group(0).capitalize(), written)
+    if cased.startswith("Us/"):
+        cased = "US" + cased[2:]
+    return zone_name(cased)
+
+
+def aoscx_written(name: str) -> str:
+    """How AOS-CX writes the tree's zone *name*: in lower case, as
+    its printout has it."""
+    return name.lower()
 
 
 def junos_zone(written: str) -> str | None:

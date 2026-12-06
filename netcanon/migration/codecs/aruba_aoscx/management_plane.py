@@ -1,4 +1,5 @@
-"""Aruba AOS-CX: the domain, the DNS resolvers and the NTP servers.
+"""Aruba AOS-CX: the domain, the DNS resolvers, the NTP servers and the
+time zone.
 
 The forms, from HPE's AOS-CX command reference and the committed
 inputs:
@@ -24,6 +25,12 @@ inputs:
   ``ntp enable``,
   https://arubanetworking.hpe.com/techdocs/AOS-CX/10.15/HTML/fundamentals_5420-6200/Content/Chp_IniCfg/NTP_cmds/ntp-ena-10.htm).
 
+* ``clock timezone <name>`` -- the zone, a name of the tz database in
+  lower case: two committed inputs print ``clock timezone
+  america/los_angeles``.  HPE's command reference was not read for
+  this (``netcanon/migration/_time_zones.py`` says what is not
+  established).
+
 What the tree holds is a server's address and nothing else, in the
 global table (``server_elsewhere_rows``).  So the parser reads:
 
@@ -42,10 +49,14 @@ global table (``server_elsewhere_rows``).  So the parser reads:
   read, and keeps its row;
 * the domain of the ``default`` VRF.  One of another VRF is not read,
   and keeps its row, as is one a ``default``-VRF domain list makes the
-  switch ignore.
+  switch ignore;
+* the zone of the last ``clock timezone <name>`` line, given back its
+  case (``aoscx_zone``).  A value that is not a name of the database
+  is a row, which says so and does not quote it.
 
 The renderer writes what it is given in the forms above, with no VRF:
-a resolver or a time server AOS-CX is not given -- one past the sixth
+and the zone in lower case.  A resolver or a time server AOS-CX is not
+given -- one past the sixth
 or the eighth, an address it does not take there -- is a review line,
 said as the job's warning.  ``logging`` is not read or written: no
 committed input has a syslog server, and its grammar is not
@@ -60,6 +71,7 @@ from dataclasses import dataclass, field
 
 from ..._said import review
 from ..._tier3_detection import left_out_rows
+from ..._time_zones import aoscx_zone, unread_zone_row
 from ...limits import ticked
 from .._helpers import Uniques, server_elsewhere_rows
 
@@ -168,6 +180,7 @@ class Read:
         dns_servers: The ``default`` VRF's resolvers, in order.
         ntp_servers: The time servers of an enabled client in the
             ``default`` VRF, in order.
+        timezone: The zone, a name of the tz database, or ``""``.
         rows: The rows for the servers left out.
         taken: The lines read, by their text: a line in column 0 no
             reader takes is a row of its own
@@ -177,12 +190,14 @@ class Read:
     domain: str = ""
     dns_servers: list[str] = field(default_factory=list)
     ntp_servers: list[str] = field(default_factory=list)
+    timezone: str = ""
     rows: list[str] = field(default_factory=list)
     taken: set[str] = field(default_factory=set)
 
 
 def read_management_plane(raw: str) -> Read:
-    """Read the domain, the resolvers and the time servers of *raw*.
+    """Read the domain, the resolvers, the time servers and the zone of
+    *raw*.
 
     Args:
         raw: The text the readers of the parse are given, its banners
@@ -204,6 +219,8 @@ def read_management_plane(raw: str) -> Read:
     with_option: dict[str, dict[str, None]] = {option: {} for option in _NOT_CARRIED}
     ntp_vrf = DEFAULT_VRF
     ntp_enabled = False
+    zones: list[str] = []
+    zone_lines: list[str] = []
     for line in ticked(raw.splitlines()):
         if not line[:1].isalpha():
             continue
@@ -222,6 +239,9 @@ def read_management_plane(raw: str) -> Read:
         elif lowered == ["ntp", "enable"] and len(words) == 2:
             ntp_enabled = True
             read.taken.add(line)
+        elif lowered[:2] == ["clock", "timezone"] and len(words) == 3:
+            zones.append(words[2])
+            zone_lines.append(line)
         elif lowered[:2] != ["ip", "dns"] or len(words) < 4:
             continue
         elif lowered[2] == "server-address":
@@ -244,6 +264,15 @@ def read_management_plane(raw: str) -> Read:
         # command replaces the VRF's domain.
         read.domain = domain
         read.taken.update(domain_lines)
+    if zones:
+        # Of several lines the last is read, as the other parsers of
+        # _time_zones.py read theirs; a printout states one.
+        read.timezone = aoscx_zone(zones[-1]) or ""
+        if not read.timezone:
+            read.rows.append(unread_zone_row(
+                "clock timezone", "not a name of the tz database",
+            ))
+        read.taken.update(zone_lines)
     if not ntp_enabled:
         read.rows += left_out_rows((UNPOLLED, ("ntp", "server")) for _ in time_servers)
     elif ntp_vrf != DEFAULT_VRF:

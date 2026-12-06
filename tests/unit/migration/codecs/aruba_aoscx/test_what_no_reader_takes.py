@@ -138,6 +138,9 @@ def _read_by_hand(words: list[str], domain_listed: bool = False) -> bool:
       that names another VRF is a row.
     * ``router vrrp enable``, alone on its line: whether the VRRP
       groups are run (``test_a_vrrp_group_is_read.py``).
+    * ``clock timezone <name>``: the zone, or a row of its own that
+      says the value is not a name of the tz database
+      (``test_time_zones.py``).
     """
     if words[0] == "interface":
         return len(words) >= 2
@@ -179,6 +182,8 @@ def _read_by_hand(words: list[str], domain_listed: bool = False) -> bool:
         return len(words) >= 3
     if words == ["snmp-server", "vrf", "default"]:
         return True
+    if words[:2] == ["clock", "timezone"]:
+        return len(words) == 3
     return words == ["router", "vrrp", "enable"]
 
 
@@ -275,7 +280,6 @@ CONFIG = (
 CONFIG_ROWS = [
     "hostname",
     "user",
-    "clock timezone",
     "ssh server",
     "https-server rest",
     "https-server vrf",
@@ -308,14 +312,14 @@ DISCARD_ROW = (
 #: ``vlan``, ``vrf``, ``interface``, ``ip route``, ``snmpv3 user``,
 #: ``snmp-server vrf default``,
 #: every community, the first location and contact, ``ntp``, ``ip dns
-#: server-address``; ``ip dns`` is a domain of the ``mgmt`` VRF) or a
+#: server-address``, ``clock timezone``; ``ip dns`` is a domain of the
+#: ``mgmt`` VRF) or a
 #: detector's
 #: (``router bgp``, ``router ospf``, ``router pim``, ``access-list
 #: ip``, ``route-map``).
 COMMITTED_ROWS = {
     "apply access-list",
     "aruba-central",
-    "clock timezone",
     "configuration-lockout central",
     "evpn",
     "https-server rest",

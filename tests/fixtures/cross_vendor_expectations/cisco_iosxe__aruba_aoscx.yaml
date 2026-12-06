@@ -144,10 +144,11 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      Symmetric gap: both codecs declare `/system/timezone` unsupported —
-      neither parses nor renders a clock stanza.  Not populated on the one
-      cell.  Set the timezone by hand on the target; note that with NTP also
-      unsupported on this pair, a migrated switch comes up with neither.
+      The cisco_iosxe matrix declares `/system/timezone` unsupported: its
+      parser reads no zone, so nothing reaches the aruba_aoscx renderer,
+      which writes it in `clock timezone`, the name in lower case, read
+      back by its parser (since 2026-12-06).  Measured over 1 cells:
+      drifted on 0, preserved on 0, both sides empty on 1.
     references: [iosxe-aoscx-surface]
 
   syslog_servers:

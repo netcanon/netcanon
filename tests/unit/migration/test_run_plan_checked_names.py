@@ -2749,7 +2749,10 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # And from (0, 0, 0, 0, 5, 4): OS10 reads and writes the time zone
     # now, and onto it the job of the CRS310 script passes the
     # validation report and lists its names (+1 several).
-    "mikrotik_routeros": (0, 0, 0, 0, 5, 5, 0),
+    # And from (0, 0, 0, 0, 5, 5): AOS-CX reads and writes the time
+    # zone now, and onto it the same job passes the validation report
+    # and lists its names (+1 several).
+    "mikrotik_routeros": (0, 0, 0, 0, 5, 6, 0),
     # From (4, 0, 0, 0, 23, 1): a VLAN device on a port is a
     # sub-interface of it, so the supergate capture's five devices on
     # `ixl0` are `TenGigE0/0/0/0.10` and the like onto IOS-XR, and

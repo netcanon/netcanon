@@ -59,6 +59,7 @@ from ..._bonds import ACTIVE_BACKUP, active_backup_review
 from ..._one_value import left_out, one_value_tree, splits
 from ..._roles import own_role
 from ..._said import review, review_line
+from ..._time_zones import aoscx_written
 from ..._user_secrets import (
     classify_hash,
     format_empty_hash_comment,
@@ -211,6 +212,10 @@ def render_intent(tree: CanonicalIntent) -> str:
     # In the ``default`` VRF, the tree's being the global table's; what
     # AOS-CX is not given is a review line (:mod:`.management_plane`).
     lines += management_lines(tree.domain, tree.dns_servers, tree.ntp_servers)
+    # The zone, by its name in lower case, as AOS-CX prints it
+    # (netcanon/migration/_time_zones.py).
+    if tree.timezone:
+        lines.append(f"clock timezone {aoscx_written(tree.timezone)}")
 
     lines.append("!")
 

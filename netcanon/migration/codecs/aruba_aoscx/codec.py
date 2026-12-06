@@ -225,6 +225,9 @@ class ArubaAOSCXCodec(CodecBase):
             "/system/domain",
             "/system/dns-server",
             "/system/ntp-server",
+            # ``clock timezone <name>``, the name in lower case
+            # (netcanon/migration/_time_zones.py).
+            "/system/timezone",
             # Interfaces — name + basic L3 (Phase 1)
             "/interfaces/interface/name",
             "/interfaces/interface/config/description",
@@ -429,7 +432,8 @@ class ArubaAOSCXCodec(CodecBase):
                 reason=(
                     "The `!Version ArubaOS-CX <release>` banner + the "
                     "`!export-password` / service footer lines (`ssh "
-                    "server`, `https-server`, `clock`, "
+                    "server`, `https-server`, `clock` other than "
+                    "`clock timezone`, "
                     "`spanning-tree`, `system interface-group`) are "
                     "discarded on parse and a synthesised banner is "
                     "emitted on render.  The parsed `source_version` is "
@@ -721,10 +725,6 @@ class ArubaAOSCXCodec(CodecBase):
             # ── Tier-1/2 surfaces this codec drops on render — declared so the
             #    live validation report flags the loss instead of reporting
             #    `severity: ok` (2026-06 adversarial review #9). ──
-            UnsupportedPath(
-                path="/system/timezone",
-                reason="Render emits no clock/timezone stanza; intent.timezone is dropped on migration.",
-            ),
             UnsupportedPath(
                 path="/system/syslog-server",
                 reason="Render emits no logging/syslog config; intent.syslog_servers are dropped on migration.",

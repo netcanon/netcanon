@@ -2,17 +2,17 @@
 
 ``CanonicalIntent.timezone`` was a field no codec read or wrote: every
 codec declared ``/system/timezone`` unsupported, and the zone of every
-committed input that states one was in no output.  Seven codecs now
-read the zone their platform states and write it in their own grammar
-(:mod:`netcanon.migration._time_zones`; EOS and OS10 since the other
-five); the other six still declare the path unsupported, so a job onto them from
-a config that states a zone is ``partial`` and says why.
+committed input that states one was in no output.  The codecs of
+``WIRED`` now read the zone their platform states and write it in
+their own grammar (:mod:`netcanon.migration._time_zones`); the others
+still declare the path unsupported, so a job onto them from a config
+that states a zone is ``partial`` and says why.
 
 Each form below is typed by hand with the name the tree holds, and each
 target's line with the text a reader of the test's own finds in the
 output.  Neither side is the oracle for the other: the reader does not
 ask the codec, and the forms do not ask the module.  The zone of every
-committed input of the seven is read back from every one of the seven.
+committed input of a wired codec is read back from every wired codec.
 """
 from __future__ import annotations
 
@@ -37,7 +37,8 @@ _PATH = "/system/timezone"
 #: The codecs that read and write a zone.  Compared for equality with
 #: what the capability matrices declare.
 WIRED = frozenset({
-    "arista_eos", "aruba_aoss", "cisco_iosxe_cli", "cisco_nxos", "dell_os10",
+    "arista_eos", "aruba_aoscx", "aruba_aoss", "cisco_iosxe_cli", "cisco_nxos",
+    "dell_os10",
     "fortigate_cli", "juniper_junos", "mikrotik_routeros", "opnsense",
     "vyos",
 })
@@ -98,6 +99,70 @@ def test_a_name_of_the_database_is_read(written: str) -> None:
 @pytest.mark.parametrize("written", NOT_NAMES)
 def test_any_other_value_is_not(written: str) -> None:
     assert tz.zone_name(written) is None
+
+
+#: AOS-CX's lower case -> the tree's name, typed by hand: names whose
+#: case no rule gives back among them.
+AOSCX_NAMES = {
+    "america/los_angeles": "America/Los_Angeles",
+    "america/argentina/buenos_aires": "America/Argentina/Buenos_Aires",
+    "america/port-au-prince": "America/Port-au-Prince",
+    "africa/dar_es_salaam": "Africa/Dar_es_Salaam",
+    "antarctica/dumontdurville": "Antarctica/DumontDUrville",
+    "antarctica/mcmurdo": "Antarctica/McMurdo",
+    "australia/nsw": "Australia/NSW",
+    "us/pacific": "US/Pacific",
+    "us/east-indiana": "US/East-Indiana",
+    "etc/gmt+5": "Etc/GMT+5",
+    "etc/gmt-14": "Etc/GMT-14",
+    "etc/utc": "UTC",
+    "utc": "UTC",
+    "zulu": "UTC",
+    "est5edt": "EST5EDT",
+    "nz-chat": "NZ-CHAT",
+    "gb-eire": "GB-Eire",
+    "cet": "CET",
+    # A value with a capital letter is read as it stands.
+    "Europe/Berlin": "Europe/Berlin",
+}
+
+#: AOS-CX values that are not a name of the tz database.
+AOSCX_NOT_NAMES = [
+    "", "pdt", "cest", "europe berlin", "europe/", "mars/olympus",
+    "etc/gmt+13", "etc/foo", "europe/berlin/a/b", "europe/" + "a" * 70,
+]
+
+
+@pytest.mark.parametrize("written", sorted(AOSCX_NAMES))
+def test_an_aoscx_name_is_given_back_its_case(written: str) -> None:
+    assert tz.aoscx_zone(written) == AOSCX_NAMES[written]
+
+
+@pytest.mark.parametrize("written", AOSCX_NOT_NAMES)
+def test_any_other_aoscx_value_is_not(written: str) -> None:
+    assert tz.aoscx_zone(written) is None
+
+
+def test_every_name_of_the_database_is_given_back_its_case() -> None:
+    """The rule and the names held whole, against the tz database of
+    the machine that runs the test (the ``tzdata`` package of the dev
+    extras, or the system's): every name the module reads by its shape
+    is read back from its lower case, and every name held whole is a
+    name of the database."""
+    import zoneinfo
+
+    names = zoneinfo.available_timezones()
+    assert names, "no tz database here: install the dev extras (tzdata)"
+    asked = 0
+    for name in sorted(names):
+        tree_name = tz.zone_name(name)
+        if tree_name is None:
+            continue
+        assert tz.aoscx_zone(name.lower()) == tree_name, name
+        asked += 1
+    assert asked
+    assert names >= tz.MIXED_CASE_ZONES
+    assert tz.aoscx_written("America/Port-au-Prince") == "america/port-au-prince"
 
 
 #: Junos's own forms -> the tree's name: GMT and an offset is the
@@ -207,6 +272,7 @@ _FGT = (
     "    set timezone {}\nend\n"
 )
 _EOS = "hostname r1\n!\nclock timezone {}\n!\n"
+_AOSCX = "hostname r1\nclock timezone {}\n"
 _OS10 = "hostname r1\nclock timezone {}\n!\n"
 _IOS = "hostname r1\n!\nclock timezone {}\n!\n"
 _SUMMER = "clock summer-time EDT recurring\n"
@@ -243,6 +309,12 @@ SOURCES = [
     ("cisco_iosxe_cli", _IOS.format("NZST 12 0"), "Etc/GMT-12"),
     ("cisco_nxos", _IOS.format("EST -5 0"), "Etc/GMT+5"),
     ("cisco_nxos", _IOS.format("UTC 0 0"), "UTC"),
+    ("aruba_aoscx", _AOSCX.format("europe/berlin"), "Europe/Berlin"),
+    ("aruba_aoscx", _AOSCX.format("america/los_angeles"), "America/Los_Angeles"),
+    ("aruba_aoscx", _AOSCX.format("us/pacific"), "US/Pacific"),
+    ("aruba_aoscx", _AOSCX.format("america/port-au-prince"), "America/Port-au-Prince"),
+    ("aruba_aoscx", _AOSCX.format("etc/gmt+5"), "Etc/GMT+5"),
+    ("aruba_aoscx", _AOSCX.format("utc"), "UTC"),
     ("aruba_aoss", _AOSS.format("-300"), "Etc/GMT+5"),
     ("aruba_aoss", _AOSS.format("0"), "UTC"),
     ("aruba_aoss", _AOSS.format("720"), "Etc/GMT-12"),
@@ -292,6 +364,8 @@ UNREAD = [
     ("cisco_nxos", _IOS.format("IST 5 30"), "an offset the tz database has no name for"),
     ("cisco_nxos", _IOS.format("EST -5"), "not a form this parser reads"),
     ("cisco_nxos", _IOS.format("EST -5 0") + _SUMMER, "a summer-time rule"),
+    ("aruba_aoscx", _AOSCX.format("pdt"), "not a name of the tz database"),
+    ("aruba_aoscx", _AOSCX.format("mars/olympus"), "not a name of the tz database"),
     ("aruba_aoss", _AOSS.format("330"), "an offset the tz database has no name for"),
     ("aruba_aoss", _AOSS.format("900"), "an offset the tz database has no name for"),
     ("aruba_aoss", _AOSS.format("PDT"), "not a form this parser reads"),
@@ -338,6 +412,11 @@ def test_the_last_line_wins() -> None:
     assert tree.timezone == "" and len(_zone_rows(tree)) == 1
     tree = os10.parse(_OS10.format("IST 5 30") + "clock timezone EST -5 0\n")
     assert tree.timezone == "Etc/GMT+5" and _zone_rows(tree) == []
+    aoscx = get_codec("aruba_aoscx")
+    tree = aoscx.parse(_AOSCX.format("europe/berlin") + "clock timezone pdt\n")
+    assert tree.timezone == "" and len(_zone_rows(tree)) == 1
+    tree = aoscx.parse(_AOSCX.format("pdt") + "clock timezone europe/berlin\n")
+    assert tree.timezone == "Europe/Berlin" and _zone_rows(tree) == []
     aoss = get_codec("aruba_aoss")
     tree = aoss.parse(_AOSS.format("-300") + "time timezone 330\n")
     assert tree.timezone == "" and len(_zone_rows(tree)) == 1
@@ -413,6 +492,10 @@ def _read_eos(text: str) -> str | None:
     return _one(r"^clock timezone (\S+)$", text)
 
 
+def _read_aoscx(text: str) -> str | None:
+    return _one(r"^clock timezone (\S+)$", text)
+
+
 def _read_os10(text: str) -> str | None:
     # A name follows ``standard-timezone``; an offset is the line's
     # label, hours and minutes, given whole.
@@ -434,6 +517,7 @@ def _read_aoss(text: str) -> str | None:
 
 _READERS = {
     "arista_eos": _read_eos,
+    "aruba_aoscx": _read_aoscx,
     "aruba_aoss": _read_aoss,
     "cisco_iosxe_cli": _read_ios,
     "cisco_nxos": _read_ios,
@@ -474,6 +558,10 @@ WRITTEN = [
     ("cisco_nxos", "UTC", "UTC 0 0"),
     ("cisco_nxos", "Etc/GMT+5", "UTC-5 -5 0"),
     ("cisco_nxos", "Etc/GMT-12", "UTC+12 12 0"),
+    ("aruba_aoscx", "Europe/Berlin", "europe/berlin"),
+    ("aruba_aoscx", "UTC", "utc"),
+    ("aruba_aoscx", "Etc/GMT+5", "etc/gmt+5"),
+    ("aruba_aoscx", "America/Port-au-Prince", "america/port-au-prince"),
     ("aruba_aoss", "UTC", "0"),
     ("aruba_aoss", "Etc/GMT+5", "-300"),
     ("aruba_aoss", "Etc/GMT-14", "840"),
@@ -614,6 +702,7 @@ _STATED = {
     "mikrotik_routeros": re.compile(r"time-zone-name=\S"),
     "fortigate_cli": re.compile(r"^[^\S\n]*set timezone \S", re.MULTILINE),
     "arista_eos": re.compile(r"^clock timezone \S", re.MULTILINE),
+    "aruba_aoscx": re.compile(r"^clock timezone \S", re.MULTILINE),
     "aruba_aoss": re.compile(r"^time timezone \S", re.MULTILINE),
     "dell_os10": re.compile(r"^clock timezone \S", re.MULTILINE),
     "cisco_iosxe_cli": re.compile(r"^clock timezone \S", re.MULTILINE),

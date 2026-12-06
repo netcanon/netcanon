@@ -189,8 +189,8 @@ and the codec's `CapabilityMatrix` declarations:
   `dns_servers` / `ntp_servers` are wired on most
   codecs; `timezone` and `syslog_servers` are wired on only a subset
   (`timezone` on `juniper_junos`, `vyos`, `opnsense`,
-  `mikrotik_routeros`, `fortigate_cli`, `arista_eos` and `dell_os10`,
-  a name of the tz database, and on `cisco_iosxe_cli`,
+  `mikrotik_routeros`, `fortigate_cli`, `arista_eos`, `dell_os10` and
+  `aruba_aoscx`, a name of the tz database, and on `cisco_iosxe_cli`,
   `cisco_nxos` and `aruba_aoss`, UTC and a zone that is one offset
   all year;
   `syslog_servers` on
