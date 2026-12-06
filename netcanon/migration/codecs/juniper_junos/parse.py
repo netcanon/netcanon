@@ -1336,9 +1336,10 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     #
     #    * The operator declared a ``set vlans <NAME> l3-interface
     #      irb.<vid>`` binding (signalling SVI intent), AND
-    #    * The irb.<vid> interface has no load-bearing fields
-    #      beyond IPv4 (no VRF binding, no description, no IPv6,
-    #      no LAG membership, no MTU), and is not disabled.
+    #    * The irb.<vid> interface states nothing a VLAN record
+    #      does not hold: its IPv4 addresses and its kind, and
+    #      every other field at its default
+    #      (:func:`_states_more_than_a_vlan_holds`).
     #
     #    A real-capture fixture from Batfish (``junos2541``) carries
     #    irb.<vid> bindings inside ``routing-instances`` (VRF) — we
@@ -1384,17 +1385,11 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         # a VLAN record has no state of its own, and folded, a disabled
         # unit's addresses were the VLAN's, up, on every target that
         # writes them (``interface Vlan10`` with no ``shutdown``), Junos
-        # to Junos included, in jobs that said ``completed``.
-        if sub_iface is not None and (
-            sub_iface.vrf
-            or sub_iface.description
-            or sub_iface.ipv6_addresses
-            or sub_iface.lag_member_of
-            or sub_iface.mtu is not None
-            or sub_iface.ip_mtu is not None
-            or sub_iface.ipv6_mtu is not None
-            or not sub_iface.enabled
-        ):
+        # to Junos included, in jobs that said ``completed``.  And so,
+        # once more, were a VRRP group and a DHCP client, which a hand
+        # list of such fields had left out: the unit is kept wherever
+        # it states anything beyond what the VLAN record holds.
+        if sub_iface is not None and _states_more_than_a_vlan_holds(sub_iface, vid):
             # Load-bearing — leave the iface alone, don't fold to vlan.
             continue
         vlan = fold_vlan_by_id.get(vid)
@@ -3783,31 +3778,11 @@ def _apply_interfaces(  # noqa: C901
                         entry.setdefault(
                             "ipv4_anycast", {},
                         )[pair] = tokens[8]
-                    # Wave B: classic ``vrrp-group <gid> <sub>`` on
-                    # the IRB address.  Same trailer-token shape as
-                    # the non-IRB branch; we re-use the per-group
-                    # scratch dispatcher.  IRB VRRP groups live on
-                    # the IRB unit's CanonicalInterface (the VLAN gets
-                    # the addresses in the fold; the per-unit IRB
-                    # iface carries the VRRP state until then).
-                    if (
-                        len(tokens) >= 9
-                        and tokens[7] == "vrrp-group"
-                    ):
-                        try:
-                            gid = int(tokens[8])
-                        except ValueError:
-                            gid = None
-                        if gid is not None:
-                            _apply_vrrp_group_sub(
-                                entry, gid, "vrrp",
-                                tokens[9:],
-                                addr_anchor=pair, once=once,
-                            )
-                            _say_a_priority_cost(
-                                tokens[9:], found,
-                                f"irb.{unit_num} vrrp-group {gid}",
-                            )
+                    # A ``vrrp-group`` on the IRB address is read by
+                    # the unit's own branch above, onto the unit's
+                    # record (``irb.<vid>``); a unit with a group is
+                    # not folded onto its VLAN
+                    # (:func:`_states_more_than_a_vlan_holds`).
                 except ValueError:
                     pass
         # Wave C: ``set interfaces irb unit <vid> family inet6
@@ -5934,6 +5909,35 @@ def _apply_vrrp_group_sub(
 #: ``vrrp-inet6-group`` and a ``vrrp-group`` of one id stay apart until
 #: the unit is made (:func:`_vrrp_group_of_both`).
 _VRRP6 = "vrrp6"
+
+#: The fields of an IRB unit that a VLAN record holds when the unit
+#: is folded onto it: its name, its kind and its IPv4 addresses (the
+#: VLAN's own, their gateways with them).  A ``vlan-id`` is held as
+#: well where it is the VLAN's own id (the renderer writes one).
+_A_FOLD_KEEPS = frozenset({"name", "interface_type", "ipv4_addresses"})
+
+
+def _states_more_than_a_vlan_holds(iface: CanonicalInterface, vid: int) -> bool:
+    """Whether the IRB unit *iface*, bound to VLAN *vid*, states
+    anything a VLAN record does not hold: any field outside
+    :data:`_A_FOLD_KEEPS` that is not at its default, but for a
+    ``dot1q_vlan`` that is *vid* itself.  Such a unit keeps its
+    record.
+
+    Asked of the schema, not of a list of fields typed by hand: the
+    list this replaces named the VRF, the description, the IPv6
+    addresses, the LAG, the MTUs and the state, and a unit with a
+    VRRP group or a DHCP client was folded and lost it, in jobs that
+    said ``completed``.
+    """
+    plain = CanonicalInterface(name=iface.name, dot1q_vlan=iface.dot1q_vlan)
+    if iface.dot1q_vlan not in (None, vid):
+        return True
+    return any(
+        getattr(iface, field) != getattr(plain, field)
+        for field in CanonicalInterface.model_fields
+        if field not in _A_FOLD_KEEPS
+    )
 
 #: A group id or a priority of a ``vrrp-inet6-group``: Juniper's range
 #: for each is within 0 through 255, in ASCII digits.

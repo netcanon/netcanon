@@ -172,6 +172,22 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A Junos IRB unit bound to a VLAN keeps its VRRP group and its
+  DHCP client.**  An IRB unit that a VLAN names (`l3-interface
+  irb.<vid>`) is folded onto the VLAN record where it states
+  nothing that record does not hold.  The check was a list of
+  fields typed by hand, and a unit with a VRRP group (`vrrp-group`
+  on its address) or a DHCP client (`family inet dhcp`) was folded
+  and lost it, Junos to Junos included, in jobs that said
+  `completed`.  The check now asks every field of the interface: a
+  unit is folded only where it states nothing but its IPv4
+  addresses and a `vlan-id` that is the VLAN's own, and is kept as
+  `irb.<vid>` otherwise.  Read back with each target's parser, the
+  group comes back onto every target whose job is `completed`.
+  Still open, and not this fold's: AOS-S, NX-OS and OS10 write no
+  DHCP client on a VLAN interface, from any source, in jobs that
+  say `completed`.
+
 - **An AOS-CX VRRP group is read.**  AOS-CX prints a group as a
   block under its interface (`vrrp <VRID> address-family
   ipv4|ipv6`, its statements one level deeper, to `exit`), and no
@@ -188,10 +204,8 @@ timestamp if your timezone matters for an audit.
   translated without it; `router vrrp enable` is read, and no
   longer a row of its own.  Onto AOS-CX still no group is written.
   Onto EOS, IOS-XE (CLI and NETCONF), Junos and RouterOS every
-  group comes back whole, read with the target's parser (the Junos
-  parser folds an IRB unit with a group onto its VLAN and loses the
-  group on the way back in, a defect of its own, so that output is
-  read as text); onto the other targets the job is not `completed`.
+  group comes back whole, read with the target's parser; onto the
+  other targets the job is not `completed`.
 
 - **An AOS-CX VLAN interface printed `interface vlan101` is a VLAN
   interface.**  AOS-CX 10.03 prints a VLAN interface's header with

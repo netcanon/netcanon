@@ -980,9 +980,13 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   0.7.7 a unit's MTU was not read, and was written only under a name
   Junos refuses.  An IRB unit that a VLAN names (`l3-interface
   irb.100`) is folded onto the VLAN -- its address goes on the VLAN
-  -- unless it holds what a VLAN record cannot: a description, a
-  VRF, an IPv6 address or an MTU.  Such a unit stays `irb.100`.
-  ⚠️ Until then an IRB unit's MTU was lost where it was folded.
+  -- unless it states anything a VLAN record does not hold, which
+  is anything but its IPv4 addresses and a `vlan-id` that is the
+  VLAN's own: a description, a VRF, an IPv6 address, an MTU, a VRRP
+  group or a DHCP client among them.  Such a unit stays `irb.100`.
+  ⚠️ Until then an IRB unit's MTU was lost where it was folded; up
+  to 0.8.1 so were its VRRP groups and a DHCP client (`family inet
+  dhcp`), Junos to Junos included; translate such a config again.
 - **A VTEP's source.**  `set switch-options vtep-source-interface`
   names the interface the VTEP sends from, and its address is that
   interface's first.  A VTEP the source states by its address

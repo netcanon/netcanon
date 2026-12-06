@@ -23,9 +23,7 @@ and every public codec as a target, its output read back with its own
 parser and each group looked for on the interface that holds the
 interface's own address: a job that gives a group back less than whole
 is not ``completed``.  Which targets give every group back is pinned by
-name, and so is the one whose parser cannot read back what its renderer
-wrote (the Junos parser folds an IRB unit that holds a group onto its
-VLAN, and the group with it; its output is read as text instead).
+name.
 """
 
 from __future__ import annotations
@@ -274,30 +272,6 @@ def _not_given_back(target: str, rendered: str) -> set[str]:
     return missing
 
 
-#: The text of a Junos output that gives a group back, for the one
-#: parser that cannot read it (``JUNOS_PARSER_FOLDS_THE_UNIT``).
-_JUNOS_LINES = {
-    "10.1.0.2": (
-        "set interfaces irb unit 101 family inet address 10.1.0.2/16 vrrp-group 101 "
-        "virtual-address 10.1.0.1",
-        "set interfaces irb unit 101 family inet address 10.1.0.2/16 vrrp-group 101 "
-        "priority 120",
-    ),
-    "10.2.0.2": (
-        "set interfaces irb unit 102 family inet6 address 2001:db8:2::2/64 "
-        "vrrp-inet6-group 12 virtual-inet6-address 2001:db8:2::1",
-        "set interfaces irb unit 102 family inet6 address 2001:db8:2::2/64 "
-        "vrrp-inet6-group 12 virtual-link-local-address fe80::1",
-    ),
-}
-
-#: The targets whose parser cannot read back a group their renderer
-#: wrote: the Junos parser folds an IRB unit bound to a VLAN onto the
-#: VLAN where nothing it counts as the unit's own is on it, and a VRRP
-#: group is not counted, so the group is gone from the tree parsed again.
-#: The change that mends the fold empties this.
-JUNOS_PARSER_FOLDS_THE_UNIT = {"juniper_junos"}
-
 #: The targets that give every group of :data:`TEXT` back, measured.
 #: The others write no VLAN interface from an AOS-CX source (IOS XR,
 #: VyOS), write no VRRP group (AOS-CX, OPNsense, which writes CARP),
@@ -315,30 +289,13 @@ def _job(target: str, text: str = TEXT):
     )
 
 
-def _missing(target: str, rendered: str) -> set[str]:
-    if target in JUNOS_PARSER_FOLDS_THE_UNIT:
-        return {
-            own for own, lines in _JUNOS_LINES.items()
-            if not all(line in rendered.splitlines() for line in lines)
-        }
-    return _not_given_back(target, rendered)
-
-
 @pytest.mark.parametrize("target", list_public_codecs())
 def test_no_completed_job_hides_a_group(target: str) -> None:
     job = _job(target)
-    missing = _missing(target, job.rendered)
+    missing = _not_given_back(target, job.rendered)
     if missing:
         assert job.status.value != "completed", (target, sorted(missing))
     assert (not missing) == (target in GIVES_EVERY_GROUP_BACK), (target, sorted(missing))
-
-
-def test_the_junos_pin_is_what_the_parser_does() -> None:
-    # Read back by its parser, the Junos output loses the IPv4 group;
-    # when that is mended, this fails and the pin goes.
-    rendered = _job("juniper_junos").rendered
-    assert _not_given_back("juniper_junos", rendered) == {"10.1.0.2"}
-    assert _missing("juniper_junos", rendered) == set()
 
 
 def test_a_group_left_out_reaches_no_target() -> None:
@@ -352,7 +309,7 @@ class TestTheChecksCanFail:
     def test_a_group_lost_in_the_parse_is_found(self, monkeypatch) -> None:
         monkeypatch.setattr(aoscx_parse._VrrpRead, "groups", lambda self, scratch: [])
         for target in sorted(GIVES_EVERY_GROUP_BACK):
-            assert _missing(target, _job(target).rendered) == set(GROUPS), target
+            assert _not_given_back(target, _job(target).rendered) == set(GROUPS), target
 
     def test_a_priority_lost_is_found(self) -> None:
         rendered = _job("arista_eos").rendered
@@ -366,4 +323,4 @@ class TestTheChecksCanFail:
         monkeypatch.setattr(aoscx_parse._VrrpRead, "groups", lambda self, scratch: [])
         job = _job("arista_eos")
         assert job.status.value == "completed"
-        assert _missing("arista_eos", job.rendered)
+        assert _not_given_back("arista_eos", job.rendered)
