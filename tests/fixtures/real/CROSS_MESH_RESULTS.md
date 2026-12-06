@@ -74,8 +74,8 @@ Real configs from carriers, Batfish parser tests, and vendor-published examples.
 | cisco_nxos/nautobot_gc_nxos_snmp_spine01_nxos933.txt | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | WARN 19/21 | WARN 17/21 | WARN 18/21 | WARN 16/21 | WARN 17/21 | WARN 17/21 |
 | cisco_nxos/networklessons_clab_dag_symmetric_irb_leaf1_nxos1027.cfg | WARN 17/21 | WARN 16/21 | WARN 16/21 | WARN 18/21 | WARN 17/21 | WARN 15/21 | OK 21/21 | WARN 15/21 | WARN 16/21 | WARN 15/21 | WARN 16/21 | WARN 16/21 | WARN 14/21 |
 | cisco_nxos/networklessons_clab_vxlan_mcast_leaf2_nxos.cfg | WARN 20/21 | WARN 19/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 19/21 | OK 21/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 |
-| dell_os10/azlocal_tor1.txt | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | OK 21/21 | WARN 16/21 | WARN 18/21 | WARN 16/21 | WARN 16/21 | WARN 17/21 |
-| dell_os10/azlocal_tor2.txt | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | OK 21/21 | WARN 16/21 | WARN 18/21 | WARN 16/21 | WARN 16/21 | WARN 17/21 |
+| dell_os10/azlocal_tor1.txt | WARN 18/21 | WARN 17/21 | WARN 17/21 | WARN 20/21 | WARN 17/21 | WARN 17/21 | WARN 18/21 | OK 21/21 | WARN 16/21 | WARN 18/21 | WARN 16/21 | WARN 16/21 | WARN 17/21 |
+| dell_os10/azlocal_tor2.txt | WARN 18/21 | WARN 17/21 | WARN 17/21 | WARN 20/21 | WARN 17/21 | WARN 17/21 | WARN 18/21 | OK 21/21 | WARN 16/21 | WARN 18/21 | WARN 16/21 | WARN 16/21 | WARN 17/21 |
 | dell_os10/azsupport_TOR1_Sample.cfg | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | OK 21/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 |
 | dell_os10/azsupport_TOR2_Sample.cfg | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | OK 21/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 |
 | dell_os10/canu_sw-leaf-bmc-001.cfg | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | OK 21/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 |
@@ -83,30 +83,30 @@ Real configs from carriers, Batfish parser tests, and vendor-published examples.
 | dell_os10/dellgeos_S5212F-TOR1-Universal.cfg | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | OK 21/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 |
 | dell_os10/dellgeos_S5212F-TOR2-Advanced.cfg | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | OK 21/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 |
 | dell_os10/dellgeos_S5212F-TOR2-Universal.cfg | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | OK 21/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 |
-| fortigate/kevinguenay_fgt_70g_branch.conf | WARN 18/21 | WARN 16/21 | WARN 15/21 | WARN 20/21 | WARN 17/21 | WARN 15/21 | WARN 16/21 | WARN 16/21 | OK 21/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 | WARN 17/21 |
-| fortigate/kevinguenay_fgt_vm_hub.conf | WARN 18/21 | WARN 16/21 | WARN 15/21 | OK 21/21 | WARN 17/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | OK 21/21 | WARN 17/21 | WARN 19/21 | WARN 18/21 | WARN 17/21 |
+| fortigate/kevinguenay_fgt_70g_branch.conf | WARN 18/21 | WARN 16/21 | WARN 15/21 | WARN 20/21 | WARN 17/21 | WARN 15/21 | WARN 16/21 | WARN 17/21 | OK 21/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 | WARN 17/21 |
+| fortigate/kevinguenay_fgt_vm_hub.conf | WARN 18/21 | WARN 16/21 | WARN 15/21 | OK 21/21 | WARN 17/21 | WARN 16/21 | WARN 16/21 | WARN 17/21 | OK 21/21 | WARN 17/21 | WARN 19/21 | WARN 18/21 | WARN 17/21 |
 | fortigate/user_contrib_fg100e_fos7213.conf | WARN 16/21 | WARN 15/21 | WARN 15/21 | WARN 19/21 | WARN 16/21 | WARN 14/21 | WARN 15/21 | WARN 15/21 | WARN 20/21 | WARN 17/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 |
 | junos/batfish_evpntype5_router1_junos2541.set | WARN 19/21 | WARN 18/21 | WARN 18/21 | WARN 20/21 | WARN 19/21 | WARN 17/21 | WARN 19/21 | WARN 18/21 | WARN 17/21 | OK 21/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 |
 | junos/batfish_l3vpn_pe1_junos2541.set | WARN 19/21 | WARN 18/21 | WARN 18/21 | WARN 20/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 | WARN 18/21 | OK 21/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 |
 | junos/buraglio_netlab_junos184.set | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 |
 | junos/jnprautomate_mnha_vsrx_a_junos.set | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 18/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | OK 21/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 |
-| junos/ksator_labmgmt_ex4550_junos151.set | WARN 17/21 | WARN 15/21 | WARN 16/21 | WARN 18/21 | WARN 16/21 | WARN 15/21 | WARN 16/21 | WARN 16/21 | WARN 15/21 | OK 21/21 | WARN 15/21 | WARN 15/21 | WARN 15/21 |
+| junos/ksator_labmgmt_ex4550_junos151.set | WARN 17/21 | WARN 15/21 | WARN 16/21 | WARN 18/21 | WARN 16/21 | WARN 15/21 | WARN 16/21 | WARN 17/21 | WARN 15/21 | OK 21/21 | WARN 15/21 | WARN 15/21 | WARN 15/21 |
 | junos/ksator_labmgmt_qfx10k2_junos173.set | WARN 16/21 | WARN 12/21 | WARN 15/21 | WARN 18/21 | WARN 16/21 | WARN 14/21 | WARN 16/21 | WARN 15/21 | WARN 15/21 | OK 21/21 | WARN 15/21 | WARN 15/21 | WARN 12/21 |
 | junos/ksator_labmgmt_qfx5100_junos173.set | WARN 16/21 | WARN 15/21 | WARN 15/21 | WARN 18/21 | WARN 16/21 | WARN 15/21 | WARN 16/21 | WARN 16/21 | WARN 15/21 | OK 21/21 | WARN 15/21 | WARN 15/21 | WARN 14/21 |
 | junos/ksator_labmgmt_qfx5110_junos173.set | WARN 16/21 | WARN 15/21 | WARN 15/21 | WARN 18/21 | WARN 16/21 | WARN 15/21 | WARN 16/21 | WARN 16/21 | WARN 15/21 | OK 21/21 | WARN 15/21 | WARN 15/21 | WARN 14/21 |
-| junos/saidvandeklundert_snmpv3_junos172.set | WARN 17/21 | WARN 14/21 | WARN 14/21 | WARN 19/21 | WARN 16/21 | WARN 15/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | OK 21/21 | WARN 15/21 | WARN 16/21 | WARN 15/21 |
+| junos/saidvandeklundert_snmpv3_junos172.set | WARN 17/21 | WARN 14/21 | WARN 14/21 | WARN 19/21 | WARN 16/21 | WARN 15/21 | WARN 16/21 | WARN 17/21 | WARN 16/21 | OK 21/21 | WARN 15/21 | WARN 16/21 | WARN 15/21 |
 | junos/tsg8139_evpn_leaf_dhcpv6_junos232.set | WARN 19/21 | WARN 18/21 | WARN 20/21 | WARN 20/21 | WARN 19/21 | WARN 17/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 18/21 |
 | mikrotik/ntc_ip_address_export.rsc | WARN 20/21 | WARN 19/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | WARN 19/21 |
-| mikrotik/routeros_diff_verbose_export.rsc | WARN 19/21 | WARN 17/21 | WARN 17/21 | WARN 20/21 | WARN 18/21 | WARN 16/21 | WARN 17/21 | WARN 17/21 | WARN 19/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | WARN 18/21 |
-| mikrotik/taqavi_initial_provisioning.rsc | WARN 19/21 | WARN 17/21 | WARN 16/21 | WARN 20/21 | WARN 18/21 | WARN 17/21 | WARN 17/21 | WARN 17/21 | WARN 19/21 | WARN 19/21 | OK 21/21 | WARN 19/21 | WARN 18/21 |
-| mikrotik/user_contrib_crs310_ros7.rsc | WARN 19/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 20/21 | WARN 19/21 | OK 21/21 | WARN 19/21 | WARN 19/21 |
-| opnsense/opnsense_acl_test_config.xml | WARN 20/21 | WARN 17/21 | WARN 16/21 | WARN 20/21 | WARN 18/21 | WARN 17/21 | WARN 17/21 | WARN 17/21 | WARN 19/21 | WARN 20/21 | WARN 18/21 | WARN 20/21 | WARN 18/21 |
-| opnsense/opnsense_core_default.xml | WARN 20/21 | WARN 18/21 | WARN 17/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 18/21 | OK 21/21 | WARN 19/21 |
-| opnsense/opnsense_docs_carp_ha_backup.xml | WARN 19/21 | WARN 17/21 | WARN 16/21 | WARN 20/21 | WARN 17/21 | WARN 17/21 | WARN 17/21 | WARN 17/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | WARN 18/21 |
-| opnsense/opnsense_docs_carp_ha_master.xml | WARN 19/21 | WARN 17/21 | WARN 16/21 | WARN 20/21 | WARN 17/21 | WARN 17/21 | WARN 17/21 | WARN 17/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | WARN 18/21 |
-| opnsense/opnsense_paramiko_shell_capture.xml | WARN 20/21 | WARN 18/21 | WARN 17/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 18/21 | OK 21/21 | WARN 19/21 |
+| mikrotik/routeros_diff_verbose_export.rsc | WARN 19/21 | WARN 17/21 | WARN 17/21 | WARN 20/21 | WARN 18/21 | WARN 16/21 | WARN 17/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | WARN 18/21 |
+| mikrotik/taqavi_initial_provisioning.rsc | WARN 19/21 | WARN 17/21 | WARN 16/21 | WARN 20/21 | WARN 18/21 | WARN 17/21 | WARN 17/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | OK 21/21 | WARN 19/21 | WARN 18/21 |
+| mikrotik/user_contrib_crs310_ros7.rsc | WARN 19/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | OK 21/21 | WARN 19/21 | WARN 19/21 |
+| opnsense/opnsense_acl_test_config.xml | WARN 20/21 | WARN 17/21 | WARN 16/21 | WARN 20/21 | WARN 18/21 | WARN 17/21 | WARN 17/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 18/21 | WARN 20/21 | WARN 18/21 |
+| opnsense/opnsense_core_default.xml | WARN 20/21 | WARN 18/21 | WARN 17/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 | WARN 18/21 | OK 21/21 | WARN 19/21 |
+| opnsense/opnsense_docs_carp_ha_backup.xml | WARN 19/21 | WARN 17/21 | WARN 16/21 | WARN 20/21 | WARN 17/21 | WARN 17/21 | WARN 17/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | WARN 18/21 |
+| opnsense/opnsense_docs_carp_ha_master.xml | WARN 19/21 | WARN 17/21 | WARN 16/21 | WARN 20/21 | WARN 17/21 | WARN 17/21 | WARN 17/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | WARN 18/21 |
+| opnsense/opnsense_paramiko_shell_capture.xml | WARN 20/21 | WARN 18/21 | WARN 17/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 | WARN 18/21 | OK 21/21 | WARN 19/21 |
 | opnsense/opnsense_service_test_config.xml | OK 21/21 | WARN 19/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 19/21 |
-| opnsense/user_contrib_supergate_opn25.xml | WARN 19/21 | WARN 18/21 | WARN 16/21 | WARN 20/21 | WARN 18/21 | WARN 17/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | WARN 19/21 |
+| opnsense/user_contrib_supergate_opn25.xml | WARN 19/21 | WARN 18/21 | WARN 16/21 | WARN 20/21 | WARN 18/21 | WARN 17/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | WARN 19/21 |
 | vyos/houdev_vyos_dhcpv6_pd_client.conf | WARN 19/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 |
 | vyos/metasploit-vyos-config.conf | WARN 19/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | OK 21/21 |
 | vyos/pc5-round1-border.conf | WARN 20/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 |
@@ -115,10 +115,10 @@ Real configs from carriers, Batfish parser tests, and vendor-published examples.
 | vyos/pc5-round3b-routerb.conf | WARN 20/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 |
 | vyos/pc5-round3b-routerd.conf | WARN 20/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 |
 | vyos/pc5-round3b-routere.conf | WARN 20/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 |
-| vyos/scottlaird-vyos-parser.conf | WARN 19/21 | WARN 18/21 | WARN 17/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | OK 21/21 |
+| vyos/scottlaird-vyos-parser.conf | WARN 19/21 | WARN 18/21 | WARN 17/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | OK 21/21 |
 | vyos/vyos_forum_snmpv3_user_eq13.conf | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | OK 21/21 |
-| vyos/wcni-kind-gw0.conf | WARN 18/21 | WARN 17/21 | WARN 17/21 | OK 21/21 | WARN 17/21 | WARN 18/21 | WARN 16/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | OK 21/21 |
-| vyos/wcni-kind-gw1.conf | WARN 18/21 | WARN 17/21 | WARN 17/21 | OK 21/21 | WARN 17/21 | WARN 18/21 | WARN 16/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | OK 21/21 |
+| vyos/wcni-kind-gw0.conf | WARN 18/21 | WARN 17/21 | WARN 17/21 | OK 21/21 | WARN 17/21 | WARN 18/21 | WARN 16/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | OK 21/21 |
+| vyos/wcni-kind-gw1.conf | WARN 18/21 | WARN 17/21 | WARN 17/21 | OK 21/21 | WARN 17/21 | WARN 18/21 | WARN 16/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | OK 21/21 |
 
 ## Synthetic kitchen-sink coverage matrix
 
@@ -126,7 +126,7 @@ One hand-authored fixture per codec exercising every field the codec's :class:`C
 
 | Source fixture | arista_eos | aruba_aoscx | aruba_aoss | cisco_iosxe | cisco_iosxe_cli | cisco_iosxr | cisco_nxos | dell_os10 | fortigate_cli | juniper_junos | mikrotik_routeros | opnsense | vyos |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| arista_eos/kitchen_sink.txt | WARN 20/21 | WARN 13/21 | WARN 16/21 | WARN 19/21 | WARN 15/21 | WARN 13/21 | WARN 15/21 | WARN 13/21 | WARN 17/21 | WARN 17/21 | WARN 15/21 | WARN 16/21 | WARN 13/21 |
+| arista_eos/kitchen_sink.txt | WARN 20/21 | WARN 13/21 | WARN 16/21 | WARN 19/21 | WARN 15/21 | WARN 13/21 | WARN 15/21 | WARN 14/21 | WARN 17/21 | WARN 17/21 | WARN 15/21 | WARN 16/21 | WARN 13/21 |
 | aruba_aoscx/kitchen_sink.cfg | WARN 15/21 | OK 21/21 | WARN 15/21 | WARN 18/21 | WARN 15/21 | WARN 15/21 | WARN 15/21 | WARN 15/21 | WARN 16/21 | WARN 14/21 | WARN 16/21 | WARN 15/21 | WARN 14/21 |
 | aruba_aoss/kitchen_sink.cfg | WARN 18/21 | WARN 14/21 | OK 21/21 | WARN 19/21 | WARN 18/21 | WARN 15/21 | WARN 17/21 | WARN 16/21 | WARN 16/21 | WARN 17/21 | WARN 15/21 | WARN 16/21 | WARN 14/21 |
 | cisco_iosxe/kitchen_sink.xml | WARN 19/21 | WARN 18/21 | WARN 19/21 | OK 21/21 | WARN 18/21 | WARN 18/21 | WARN 17/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 18/21 |
@@ -135,9 +135,9 @@ One hand-authored fixture per codec exercising every field the codec's :class:`C
 | cisco_nxos/kitchen_sink.cfg | WARN 15/21 | WARN 15/21 | WARN 14/21 | WARN 18/21 | WARN 17/21 | WARN 14/21 | OK 21/21 | WARN 15/21 | WARN 15/21 | WARN 15/21 | WARN 15/21 | WARN 15/21 | WARN 13/21 |
 | dell_os10/kitchen_sink.cfg | WARN 17/21 | WARN 16/21 | WARN 16/21 | WARN 19/21 | WARN 17/21 | WARN 16/21 | WARN 18/21 | OK 21/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 |
 | fortigate_cli/kitchen_sink.conf | WARN 15/21 | WARN 15/21 | WARN 12/21 | WARN 19/21 | WARN 16/21 | WARN 14/21 | WARN 15/21 | WARN 15/21 | OK 21/21 | WARN 15/21 | WARN 16/21 | WARN 15/21 | WARN 15/21 |
-| juniper_junos/kitchen_sink.set | WARN 13/21 | WARN 11/21 | WARN 12/21 | WARN 17/21 | WARN 12/21 | WARN 11/21 | WARN 12/21 | WARN 12/21 | WARN 13/21 | WARN 20/21 | WARN 12/21 | WARN 12/21 | WARN 10/21 |
-| mikrotik_routeros/kitchen_sink.rsc | WARN 14/21 | WARN 13/21 | WARN 12/21 | WARN 19/21 | WARN 14/21 | WARN 12/21 | WARN 13/21 | WARN 12/21 | WARN 18/21 | WARN 15/21 | WARN 20/21 | WARN 17/21 | WARN 14/21 |
-| opnsense/kitchen_sink.xml | WARN 17/21 | WARN 14/21 | WARN 13/21 | WARN 20/21 | WARN 16/21 | WARN 13/21 | WARN 14/21 | WARN 14/21 | WARN 17/21 | WARN 16/21 | WARN 18/21 | OK 21/21 | WARN 15/21 |
+| juniper_junos/kitchen_sink.set | WARN 13/21 | WARN 11/21 | WARN 12/21 | WARN 17/21 | WARN 12/21 | WARN 11/21 | WARN 12/21 | WARN 13/21 | WARN 13/21 | WARN 20/21 | WARN 12/21 | WARN 12/21 | WARN 10/21 |
+| mikrotik_routeros/kitchen_sink.rsc | WARN 14/21 | WARN 13/21 | WARN 12/21 | WARN 19/21 | WARN 14/21 | WARN 12/21 | WARN 13/21 | WARN 13/21 | WARN 18/21 | WARN 15/21 | WARN 20/21 | WARN 17/21 | WARN 14/21 |
+| opnsense/kitchen_sink.xml | WARN 17/21 | WARN 14/21 | WARN 13/21 | WARN 20/21 | WARN 16/21 | WARN 13/21 | WARN 14/21 | WARN 15/21 | WARN 17/21 | WARN 16/21 | WARN 18/21 | OK 21/21 | WARN 15/21 |
 | vyos/kitchen_sink.conf | WARN 16/21 | WARN 16/21 | WARN 15/21 | WARN 19/21 | WARN 16/21 | WARN 16/21 | WARN 15/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 | WARN 18/21 | WARN 17/21 | OK 21/21 |
 
 ## Top drifted (source codec → target codec) pairs
@@ -5614,18 +5614,20 @@ One section per non-OK real-capture cell (1151 total).  Sections are ordered by 
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["ethernet1/1/1"], "ipv4_addresses": []}, {"id": 700, "name": "oob-mgmt 10.0.0.0/24", "description": "", "tagged_port... | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["ethernet1/1/1"], "ipv4_addresses": []}, {"id": 700, "name": "oob-mgmt_10.0.0.0/24", "description": "", "tagged_port... | {"vlans[1] {'id': 700, 'name': 'oob-mgmt 10.0.0.0/24'}": {"name": {"source": "oob-mgmt 10.0.0.0/24", "target": "oob-mgmt_10.0.0.0/24"}}, "vlans[2] {'id': 710, 'name': 'mgmt 10.0.1.0/24'}": {"name":... |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "sysadmin"}, {"name": "iicadmin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "s... | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden a2c0b9fb>", "role": "network-admin"}, {"name": "iicadmin", "privilege_level": 15, "hashed_password": "<hidden a2c0b9fb>", "role... | {"local_users[0] {'name': 'admin'}": {"hashed_password": {"source": "<hidden d29deb44>", "target": "<hidden a2c0b9fb>"}, "role": {"source": "sysadmin", "target": "network-admin"}}, "local_users[1] ... |
 
-### dell_os10/azlocal_tor1.txt → aruba_aoscx  (WARN 18/21)
+### dell_os10/azlocal_tor1.txt → aruba_aoscx  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
+| timezone | DRIFT | Etc/GMT+5 |  | timezone: 'Etc/GMT+5' → '' |
 | syslog_servers | DRIFT | ["10.0.0.20"] | [] | all 1 syslog_servers dropped |
 | interfaces | DRIFT | [{"name": "ethernet1/1/1", "default_name": "", "description": "CUSTOMER.UPLINK", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9194, "ip_mtu": null, "ipv6_mtu": null, "ipv4_ad... | [{"name": "ethernet1/1/1", "default_name": "", "description": "CUSTOMER.UPLINK", "enabled": true, "interface_type": "ianaift:other", "mtu": 9194, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses":... | {"interfaces[0] {'name': 'ethernet1/1/1'}": {"interface_type": {"source": "ianaift:ethernetCsmacd", "target": "ianaift:other"}}, "interfaces[1] {'name': 'ethernet1/1/10'}": {"interface_type": {"sou... |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "sysadmin"}, {"name": "iicadmin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "s... | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "administrators"}, {"name": "iicadmin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "rol... | {"local_users[0] {'name': 'admin'}": {"role": {"source": "sysadmin", "target": "administrators"}}, "local_users[1] {'name': 'iicadmin'}": {"role": {"source": "sysadmin", "target": "administrators"}}} |
 
-### dell_os10/azlocal_tor1.txt → aruba_aoss  (WARN 18/21)
+### dell_os10/azlocal_tor1.txt → aruba_aoss  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
+| timezone | DRIFT | Etc/GMT+5 |  | timezone: 'Etc/GMT+5' → '' |
 | interfaces | DRIFT | [{"name": "ethernet1/1/1", "default_name": "", "description": "CUSTOMER.UPLINK", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9194, "ip_mtu": null, "ipv6_mtu": null, "ipv4_ad... | [{"name": "ethernet1/1/1", "default_name": "", "description": "CUSTOMER.UPLINK", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_ad... | count drift: 27 → 15 (interfaces) |
 | static_routes | DRIFT | [{"destination": "0.0.0.0/0", "gateway": "10.0.0.1", "interface": "", "metric": 0, "description": "", "vrf": "management"}] | [] | all 1 static_routes dropped |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "sysadmin"}, {"name": "iicadmin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "s... | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 56a26789>", "role": "manager"}] | count drift: 2 → 1 (local_users) |
@@ -5637,32 +5639,36 @@ One section per non-OK real-capture cell (1151 total).  Sections are ordered by 
 | hostname | UNSUPPORTED (by design) | tor1-iic-azlocal |  | hostname: 'tor1-iic-azlocal' → '' |
 | dns_servers | UNSUPPORTED (by design) | ["10.0.0.10", "10.0.0.11"] | [] | all 2 dns_servers dropped |
 | ntp_servers | UNSUPPORTED (by design) | ["10.0.0.10", "10.0.0.11"] | [] | all 2 ntp_servers dropped |
+| timezone | UNSUPPORTED (by design) | Etc/GMT+5 |  | timezone: 'Etc/GMT+5' → '' |
 | syslog_servers | UNSUPPORTED (by design) | ["10.0.0.20"] | [] | all 1 syslog_servers dropped |
 | interfaces | DRIFT | [{"name": "ethernet1/1/1", "default_name": "", "description": "CUSTOMER.UPLINK", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9194, "ip_mtu": null, "ipv6_mtu": null, "ipv4_ad... | [{"name": "ethernet1/1/1", "default_name": "", "description": "CUSTOMER.UPLINK", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9194, "ip_mtu": null, "ipv6_mtu": null, "ipv4_ad... | {"interfaces[0] {'name': 'ethernet1/1/1'}": {"switchport_mode": {"source": "trunk", "target": null}, "trunk_allowed_vlans": {"source": [1, 700, 710, "... and 10 more"], "target": []}, "trunk_native... |
 | vlans | UNSUPPORTED (by design) | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["ethernet1/1/1"], "ipv4_addresses": []}, {"id": 700, "name": "oob-mgmt 10.0.0.0/24", "description": "", "tagged_port... | [{"id": 700, "name": "oob-mgmt 10.0.0.0/24", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 710, "name": "mgmt 10.0.1.0/24", "description": "", "tagged_p... | count drift: 13 → 12 (vlans) |
 | static_routes | UNSUPPORTED (by design) | [{"destination": "0.0.0.0/0", "gateway": "10.0.0.1", "interface": "", "metric": 0, "description": "", "vrf": "management"}] | [] | all 1 static_routes dropped |
 | local_users | UNSUPPORTED (by design) | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "sysadmin"}, {"name": "iicadmin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "s... | [] | all 2 local_users dropped |
 
-### dell_os10/azlocal_tor1.txt → cisco_iosxe_cli  (WARN 18/21)
+### dell_os10/azlocal_tor1.txt → cisco_iosxe_cli  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
+| timezone | DRIFT | Etc/GMT+5 |  | timezone: 'Etc/GMT+5' → '' |
 | interfaces | DRIFT | [{"name": "ethernet1/1/1", "default_name": "", "description": "CUSTOMER.UPLINK", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9194, "ip_mtu": null, "ipv6_mtu": null, "ipv4_ad... | [{"name": "ethernet1/1/1", "default_name": "", "description": "CUSTOMER.UPLINK", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9194, "ip_mtu": null, "ipv6_mtu": null, "ipv4_ad... | {"interfaces[14] {'name': 'mgmt1/1/1'}": {"interface_type": {"source": "ianaift:ethernetCsmacd", "target": "ianaift:other"}}} |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["ethernet1/1/1"], "ipv4_addresses": []}, {"id": 700, "name": "oob-mgmt 10.0.0.0/24", "description": "", "tagged_port... | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["ethernet1/1/1"], "ipv4_addresses": []}, {"id": 700, "name": "oob-mgmt_10.0.0.0/24", "description": "", "tagged_port... | {"vlans[1] {'id': 700, 'name': 'oob-mgmt 10.0.0.0/24'}": {"name": {"source": "oob-mgmt 10.0.0.0/24", "target": "oob-mgmt_10.0.0.0/24"}}, "vlans[2] {'id': 710, 'name': 'mgmt 10.0.1.0/24'}": {"name":... |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "sysadmin"}, {"name": "iicadmin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "s... | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": ""}, {"name": "iicadmin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": ""}] | {"local_users[0] {'name': 'admin'}": {"role": {"source": "sysadmin", "target": ""}}, "local_users[1] {'name': 'iicadmin'}": {"role": {"source": "sysadmin", "target": ""}}} |
 
-### dell_os10/azlocal_tor1.txt → cisco_iosxr  (WARN 18/21)
+### dell_os10/azlocal_tor1.txt → cisco_iosxr  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
+| timezone | DRIFT | Etc/GMT+5 |  | timezone: 'Etc/GMT+5' → '' |
 | interfaces | DRIFT | [{"name": "ethernet1/1/1", "default_name": "", "description": "CUSTOMER.UPLINK", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9194, "ip_mtu": null, "ipv6_mtu": null, "ipv4_ad... | [{"name": "ethernet1/1/1", "default_name": "", "description": "CUSTOMER.UPLINK", "enabled": true, "interface_type": "ianaift:other", "mtu": 9194, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses":... | {"interfaces[0] {'name': 'ethernet1/1/1'}": {"interface_type": {"source": "ianaift:ethernetCsmacd", "target": "ianaift:other"}, "switchport_mode": {"source": "trunk", "target": null}, "trunk_allowe... |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["ethernet1/1/1"], "ipv4_addresses": []}, {"id": 700, "name": "oob-mgmt 10.0.0.0/24", "description": "", "tagged_port... | [] | all 13 vlans dropped |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "sysadmin"}, {"name": "iicadmin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "s... | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "root-lr"}, {"name": "iicadmin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "ro... | {"local_users[0] {'name': 'admin'}": {"role": {"source": "sysadmin", "target": "root-lr"}}, "local_users[1] {'name': 'iicadmin'}": {"role": {"source": "sysadmin", "target": "root-lr"}}} |
 
-### dell_os10/azlocal_tor1.txt → cisco_nxos  (WARN 19/21)
+### dell_os10/azlocal_tor1.txt → cisco_nxos  (WARN 18/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
+| timezone | DRIFT | Etc/GMT+5 |  | timezone: 'Etc/GMT+5' → '' |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["ethernet1/1/1"], "ipv4_addresses": []}, {"id": 700, "name": "oob-mgmt 10.0.0.0/24", "description": "", "tagged_port... | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["ethernet1/1/1"], "ipv4_addresses": []}, {"id": 700, "name": "oob-mgmt_10.0.0.0/24", "description": "", "tagged_port... | {"vlans[1] {'id': 700, 'name': 'oob-mgmt 10.0.0.0/24'}": {"name": {"source": "oob-mgmt 10.0.0.0/24", "target": "oob-mgmt_10.0.0.0/24"}}, "vlans[2] {'id': 710, 'name': 'mgmt 10.0.1.0/24'}": {"name":... |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "sysadmin"}, {"name": "iicadmin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "s... | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "network-admin"}, {"name": "iicadmin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role... | {"local_users[0] {'name': 'admin'}": {"role": {"source": "sysadmin", "target": "network-admin"}}, "local_users[1] {'name': 'iicadmin'}": {"role": {"source": "sysadmin", "target": "network-admin"}}} |
 
@@ -5721,18 +5727,20 @@ One section per non-OK real-capture cell (1151 total).  Sections are ordered by 
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["ethernet1/1/1"], "ipv4_addresses": []}, {"id": 700, "name": "oob-mgmt 10.0.0.0/24", "description": "", "tagged_port... | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["ethernet1/1/1"], "ipv4_addresses": []}, {"id": 700, "name": "oob-mgmt_10.0.0.0/24", "description": "", "tagged_port... | {"vlans[1] {'id': 700, 'name': 'oob-mgmt 10.0.0.0/24'}": {"name": {"source": "oob-mgmt 10.0.0.0/24", "target": "oob-mgmt_10.0.0.0/24"}}, "vlans[2] {'id': 710, 'name': 'mgmt 10.0.1.0/24'}": {"name":... |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "sysadmin"}, {"name": "iicadmin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "s... | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden a2c0b9fb>", "role": "network-admin"}, {"name": "iicadmin", "privilege_level": 15, "hashed_password": "<hidden a2c0b9fb>", "role... | {"local_users[0] {'name': 'admin'}": {"hashed_password": {"source": "<hidden d29deb44>", "target": "<hidden a2c0b9fb>"}, "role": {"source": "sysadmin", "target": "network-admin"}}, "local_users[1] ... |
 
-### dell_os10/azlocal_tor2.txt → aruba_aoscx  (WARN 18/21)
+### dell_os10/azlocal_tor2.txt → aruba_aoscx  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
+| timezone | DRIFT | Etc/GMT+5 |  | timezone: 'Etc/GMT+5' → '' |
 | syslog_servers | DRIFT | ["10.0.0.20"] | [] | all 1 syslog_servers dropped |
 | interfaces | DRIFT | [{"name": "ethernet1/1/1", "default_name": "", "description": "CUSTOMER.UPLINK", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9194, "ip_mtu": null, "ipv6_mtu": null, "ipv4_ad... | [{"name": "ethernet1/1/1", "default_name": "", "description": "CUSTOMER.UPLINK", "enabled": true, "interface_type": "ianaift:other", "mtu": 9194, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses":... | {"interfaces[0] {'name': 'ethernet1/1/1'}": {"interface_type": {"source": "ianaift:ethernetCsmacd", "target": "ianaift:other"}}, "interfaces[1] {'name': 'ethernet1/1/10'}": {"interface_type": {"sou... |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "sysadmin"}, {"name": "iicadmin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "s... | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "administrators"}, {"name": "iicadmin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "rol... | {"local_users[0] {'name': 'admin'}": {"role": {"source": "sysadmin", "target": "administrators"}}, "local_users[1] {'name': 'iicadmin'}": {"role": {"source": "sysadmin", "target": "administrators"}}} |
 
-### dell_os10/azlocal_tor2.txt → aruba_aoss  (WARN 18/21)
+### dell_os10/azlocal_tor2.txt → aruba_aoss  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
+| timezone | DRIFT | Etc/GMT+5 |  | timezone: 'Etc/GMT+5' → '' |
 | interfaces | DRIFT | [{"name": "ethernet1/1/1", "default_name": "", "description": "CUSTOMER.UPLINK", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9194, "ip_mtu": null, "ipv6_mtu": null, "ipv4_ad... | [{"name": "ethernet1/1/1", "default_name": "", "description": "CUSTOMER.UPLINK", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_ad... | count drift: 27 → 15 (interfaces) |
 | static_routes | DRIFT | [{"destination": "0.0.0.0/0", "gateway": "10.0.0.1", "interface": "", "metric": 0, "description": "", "vrf": "management"}] | [] | all 1 static_routes dropped |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "sysadmin"}, {"name": "iicadmin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "s... | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 56a26789>", "role": "manager"}] | count drift: 2 → 1 (local_users) |
@@ -5744,32 +5752,36 @@ One section per non-OK real-capture cell (1151 total).  Sections are ordered by 
 | hostname | UNSUPPORTED (by design) | tor2-iic-azlocal |  | hostname: 'tor2-iic-azlocal' → '' |
 | dns_servers | UNSUPPORTED (by design) | ["10.0.0.10", "10.0.0.11"] | [] | all 2 dns_servers dropped |
 | ntp_servers | UNSUPPORTED (by design) | ["10.0.0.10", "10.0.0.11"] | [] | all 2 ntp_servers dropped |
+| timezone | UNSUPPORTED (by design) | Etc/GMT+5 |  | timezone: 'Etc/GMT+5' → '' |
 | syslog_servers | UNSUPPORTED (by design) | ["10.0.0.20"] | [] | all 1 syslog_servers dropped |
 | interfaces | DRIFT | [{"name": "ethernet1/1/1", "default_name": "", "description": "CUSTOMER.UPLINK", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9194, "ip_mtu": null, "ipv6_mtu": null, "ipv4_ad... | [{"name": "ethernet1/1/1", "default_name": "", "description": "CUSTOMER.UPLINK", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9194, "ip_mtu": null, "ipv6_mtu": null, "ipv4_ad... | {"interfaces[0] {'name': 'ethernet1/1/1'}": {"switchport_mode": {"source": "trunk", "target": null}, "trunk_allowed_vlans": {"source": [1, 700, 710, "... and 10 more"], "target": []}, "trunk_native... |
 | vlans | UNSUPPORTED (by design) | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["ethernet1/1/1"], "ipv4_addresses": []}, {"id": 700, "name": "oob-mgmt 10.0.0.0/24", "description": "", "tagged_port... | [{"id": 700, "name": "oob-mgmt 10.0.0.0/24", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 710, "name": "mgmt 10.0.1.0/24", "description": "", "tagged_p... | count drift: 13 → 12 (vlans) |
 | static_routes | UNSUPPORTED (by design) | [{"destination": "0.0.0.0/0", "gateway": "10.0.0.1", "interface": "", "metric": 0, "description": "", "vrf": "management"}] | [] | all 1 static_routes dropped |
 | local_users | UNSUPPORTED (by design) | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "sysadmin"}, {"name": "iicadmin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "s... | [] | all 2 local_users dropped |
 
-### dell_os10/azlocal_tor2.txt → cisco_iosxe_cli  (WARN 18/21)
+### dell_os10/azlocal_tor2.txt → cisco_iosxe_cli  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
+| timezone | DRIFT | Etc/GMT+5 |  | timezone: 'Etc/GMT+5' → '' |
 | interfaces | DRIFT | [{"name": "ethernet1/1/1", "default_name": "", "description": "CUSTOMER.UPLINK", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9194, "ip_mtu": null, "ipv6_mtu": null, "ipv4_ad... | [{"name": "ethernet1/1/1", "default_name": "", "description": "CUSTOMER.UPLINK", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9194, "ip_mtu": null, "ipv6_mtu": null, "ipv4_ad... | {"interfaces[14] {'name': 'mgmt1/1/1'}": {"interface_type": {"source": "ianaift:ethernetCsmacd", "target": "ianaift:other"}}} |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["ethernet1/1/1"], "ipv4_addresses": []}, {"id": 700, "name": "oob-mgmt 10.0.0.0/24", "description": "", "tagged_port... | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["ethernet1/1/1"], "ipv4_addresses": []}, {"id": 700, "name": "oob-mgmt_10.0.0.0/24", "description": "", "tagged_port... | {"vlans[1] {'id': 700, 'name': 'oob-mgmt 10.0.0.0/24'}": {"name": {"source": "oob-mgmt 10.0.0.0/24", "target": "oob-mgmt_10.0.0.0/24"}}, "vlans[2] {'id': 710, 'name': 'mgmt 10.0.1.0/24'}": {"name":... |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "sysadmin"}, {"name": "iicadmin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "s... | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": ""}, {"name": "iicadmin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": ""}] | {"local_users[0] {'name': 'admin'}": {"role": {"source": "sysadmin", "target": ""}}, "local_users[1] {'name': 'iicadmin'}": {"role": {"source": "sysadmin", "target": ""}}} |
 
-### dell_os10/azlocal_tor2.txt → cisco_iosxr  (WARN 18/21)
+### dell_os10/azlocal_tor2.txt → cisco_iosxr  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
+| timezone | DRIFT | Etc/GMT+5 |  | timezone: 'Etc/GMT+5' → '' |
 | interfaces | DRIFT | [{"name": "ethernet1/1/1", "default_name": "", "description": "CUSTOMER.UPLINK", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9194, "ip_mtu": null, "ipv6_mtu": null, "ipv4_ad... | [{"name": "ethernet1/1/1", "default_name": "", "description": "CUSTOMER.UPLINK", "enabled": true, "interface_type": "ianaift:other", "mtu": 9194, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses":... | {"interfaces[0] {'name': 'ethernet1/1/1'}": {"interface_type": {"source": "ianaift:ethernetCsmacd", "target": "ianaift:other"}, "switchport_mode": {"source": "trunk", "target": null}, "trunk_allowe... |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["ethernet1/1/1"], "ipv4_addresses": []}, {"id": 700, "name": "oob-mgmt 10.0.0.0/24", "description": "", "tagged_port... | [] | all 13 vlans dropped |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "sysadmin"}, {"name": "iicadmin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "s... | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "root-lr"}, {"name": "iicadmin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "ro... | {"local_users[0] {'name': 'admin'}": {"role": {"source": "sysadmin", "target": "root-lr"}}, "local_users[1] {'name': 'iicadmin'}": {"role": {"source": "sysadmin", "target": "root-lr"}}} |
 
-### dell_os10/azlocal_tor2.txt → cisco_nxos  (WARN 19/21)
+### dell_os10/azlocal_tor2.txt → cisco_nxos  (WARN 18/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
+| timezone | DRIFT | Etc/GMT+5 |  | timezone: 'Etc/GMT+5' → '' |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["ethernet1/1/1"], "ipv4_addresses": []}, {"id": 700, "name": "oob-mgmt 10.0.0.0/24", "description": "", "tagged_port... | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["ethernet1/1/1"], "ipv4_addresses": []}, {"id": 700, "name": "oob-mgmt_10.0.0.0/24", "description": "", "tagged_port... | {"vlans[1] {'id': 700, 'name': 'oob-mgmt 10.0.0.0/24'}": {"name": {"source": "oob-mgmt 10.0.0.0/24", "target": "oob-mgmt_10.0.0.0/24"}}, "vlans[2] {'id': 710, 'name': 'mgmt 10.0.1.0/24'}": {"name":... |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "sysadmin"}, {"name": "iicadmin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "s... | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "network-admin"}, {"name": "iicadmin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role... | {"local_users[0] {'name': 'admin'}": {"role": {"source": "sysadmin", "target": "network-admin"}}, "local_users[1] {'name': 'iicadmin'}": {"role": {"source": "sysadmin", "target": "network-admin"}}} |
 
@@ -6504,11 +6516,10 @@ One section per non-OK real-capture cell (1151 total).  Sections are ordered by 
 | lags | DRIFT | [{"name": "LAG_INTERNAL", "members": ["port1", "port2"], "mode": "active"}, {"name": "fortilink", "members": ["a", "b"], "mode": "active"}] | [] | all 2 lags dropped |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 1388c94d>", "role": "super_admin"}] | [] | all 1 local_users dropped |
 
-### fortigate/kevinguenay_fgt_70g_branch.conf → dell_os10  (WARN 16/21)
+### fortigate/kevinguenay_fgt_70g_branch.conf → dell_os10  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| timezone | DRIFT | Europe/Amsterdam |  | timezone: 'Europe/Amsterdam' → '' |
 | interfaces | DRIFT | [{"name": "HUB1-O1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:tunnel", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_addresses... | [{"name": "HUB1-O1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_addresses"... | {"interfaces[0] {'name': 'HUB1-O1'}": {"interface_type": {"source": "ianaift:tunnel", "target": "ianaift:other"}}, "interfaces[1] {'name': 'LAG_INTERNAL'}": {"interface_type": {"source": "ianaift:i... |
 | dhcp_servers | DRIFT | [{"interface": "fortilink", "network": "10.255.1.0/24", "start_ip": "10.255.1.2", "end_ip": "10.255.1.254", "gateway": "10.255.1.1", "dns_servers": ["96.45.45.45", "96.45.46.46"], "lease_time": 604... | [] | all 1 dhcp_servers dropped |
 | lags | DRIFT | [{"name": "LAG_INTERNAL", "members": ["port1", "port2"], "mode": "active"}, {"name": "fortilink", "members": ["a", "b"], "mode": "active"}] | [] | all 2 lags dropped |
@@ -6604,11 +6615,10 @@ One section per non-OK real-capture cell (1151 total).  Sections are ordered by 
 | lags | DRIFT | [{"name": "fortilink", "members": [], "mode": "active"}] | [] | all 1 lags dropped |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 1388c94d>", "role": "super_admin"}] | [] | all 1 local_users dropped |
 
-### fortigate/kevinguenay_fgt_vm_hub.conf → dell_os10  (WARN 16/21)
+### fortigate/kevinguenay_fgt_vm_hub.conf → dell_os10  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| timezone | DRIFT | Europe/Amsterdam |  | timezone: 'Europe/Amsterdam' → '' |
 | interfaces | DRIFT | [{"name": "BRANCHES1-O1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:tunnel", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "172.3... | [{"name": "BRANCHES1-O1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "172.30... | {"interfaces[0] {'name': 'BRANCHES1-O1'}": {"interface_type": {"source": "ianaift:tunnel", "target": "ianaift:other"}}, "interfaces[1] {'name': 'BRANCHES1-O2'}": {"interface_type": {"source": "iana... |
 | dhcp_servers | DRIFT | [{"interface": "fortilink", "network": "10.255.1.0/24", "start_ip": "10.255.1.2", "end_ip": "10.255.1.254", "gateway": "10.255.1.1", "dns_servers": ["96.45.45.45", "96.45.46.46"], "lease_time": 604... | [] | all 1 dhcp_servers dropped |
 | lags | DRIFT | [{"name": "fortilink", "members": [], "mode": "active"}] | [] | all 1 lags dropped |
@@ -7254,11 +7264,10 @@ One section per non-OK real-capture cell (1151 total).  Sections are ordered by 
 | apply_groups | DRIFT | ["POC_Lab"] | [] | all 1 apply_groups dropped |
 | group_content | DRIFT | {"POC_Lab": [["system", "host-name", "EX4550-190"], ["system", "backup-router", "172.25.90.1"], ["system", "time-zone", "America/New_York"], ["system", "authentication-order", "radius"], ["system",... | {} | {"only_in_source": ["POC_Lab"], "only_in_target": [], "value_drift_keys": []} |
 
-### junos/ksator_labmgmt_ex4550_junos151.set → dell_os10  (WARN 16/21)
+### junos/ksator_labmgmt_ex4550_junos151.set → dell_os10  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| timezone | DRIFT | America/New_York |  | timezone: 'America/New_York' → '' |
 | interfaces | DRIFT | [{"name": "me0", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "172.25... | [{"name": "me0", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "172.25.90.190",... | count drift: 4 → 10 (interfaces) |
 | local_users | DRIFT | [{"name": "lab", "privilege_level": 15, "hashed_password": "<hidden 235f5d29>", "role": "super-user"}] | [{"name": "lab", "privilege_level": 15, "hashed_password": "<hidden e9df9927>", "role": "sysadmin"}] | {"local_users[0] {'name': 'lab'}": {"hashed_password": {"source": "<hidden 235f5d29>", "target": "<hidden e9df9927>"}, "role": {"source": "super-user", "target": "sysadmin"}}} |
 | apply_groups | DRIFT | ["POC_Lab"] | [] | all 1 apply_groups dropped |
@@ -7810,11 +7819,10 @@ One section per non-OK real-capture cell (1151 total).  Sections are ordered by 
 | lags | DRIFT | [{"name": "ae1", "members": ["ge-0/0/0"], "mode": "active"}, {"name": "ae101", "members": ["ge-0/0/28"], "mode": "active"}, {"name": "ae102", "members": ["ge-0/0/29"], "mode": "active"}, "... and 8... | [{"name": "port-channel1", "members": ["ge-0/0/0"], "mode": "active"}, {"name": "port-channel101", "members": ["ge-0/0/28"], "mode": "active"}, {"name": "port-channel102", "members": ["ge-0/0/29"],... | {"lags[0] {'name': 'ae1'}": {"name": {"source": "ae1", "target": "port-channel1"}}, "lags[1] {'name': 'ae101'}": {"name": {"source": "ae101", "target": "port-channel101"}}, "lags[2] {'name': 'ae102... |
 | local_users | DRIFT | [{"name": "engineer", "privilege_level": 15, "hashed_password": "<hidden f5cbfc02>", "role": "super-user"}, {"name": "noc-auto", "privilege_level": 15, "hashed_password": "<hidden f5cbfc02>", "role... | [] | all 4 local_users dropped |
 
-### junos/saidvandeklundert_snmpv3_junos172.set → dell_os10  (WARN 16/21)
+### junos/saidvandeklundert_snmpv3_junos172.set → dell_os10  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| timezone | DRIFT | UTC |  | timezone: 'UTC' → '' |
 | interfaces | DRIFT | [{"name": "ae1", "default_name": "", "description": "Interfaces [ge-0/0/0] TO ISW1", "enabled": true, "interface_type": "ianaift:ieee8023adLag", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4... | [{"name": "ae1", "default_name": "", "description": "Interfaces [ge-0/0/0] TO ISW1", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_address... | count drift: 49 → 136 (interfaces) |
 | snmp | DRIFT | {"communities": [], "location": "DAL09", "contact": "", "trap_hosts": [], "v3_users": [{"name": "POLLER-1", "group": "view-all", "group_access": "read", "auth_protocol": "sha", "auth_passphrase": "... | {"communities": [], "location": "DAL09", "contact": "", "trap_hosts": [], "v3_users": []} | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["v3_users"]} |
 | lags | DRIFT | [{"name": "ae1", "members": ["ge-0/0/0"], "mode": "active"}, {"name": "ae101", "members": ["ge-0/0/28"], "mode": "active"}, {"name": "ae102", "members": ["ge-0/0/29"], "mode": "active"}, "... and 8... | [] | all 11 lags dropped |
@@ -8091,12 +8099,11 @@ One section per non-OK real-capture cell (1151 total).  Sections are ordered by 
 | interfaces | DRIFT | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168... | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.... | {"interfaces[0] {'name': 'downstream'}": {"interface_type": {"source": "ianaift:bridge", "target": "ianaift:other"}}, "interfaces[1] {'name': 'ether1'}": {"default_name": {"source": "ether1", "targ... |
 | dhcp_servers | DRIFT | [{"interface": "gn-mgmt", "network": "10.99.99.0/24", "start_ip": "10.99.99.10", "end_ip": "10.99.99.100", "gateway": "10.99.99.1", "dns_servers": ["10.99.99.1"], "lease_time": 600, "domain_name": ... | [] | all 2 dhcp_servers dropped |
 
-### mikrotik/routeros_diff_verbose_export.rsc → dell_os10  (WARN 17/21)
+### mikrotik/routeros_diff_verbose_export.rsc → dell_os10  (WARN 18/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | hostname | DRIFT | Quinta Router | Quinta_Router | hostname: 'Quinta Router' → 'Quinta_Router' |
-| timezone | DRIFT | Europe/Lisbon |  | timezone: 'Europe/Lisbon' → '' |
 | interfaces | DRIFT | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168... | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.... | {"interfaces[0] {'name': 'downstream'}": {"interface_type": {"source": "ianaift:bridge", "target": "ianaift:other"}}, "interfaces[1] {'name': 'ether1'}": {"default_name": {"source": "ether1", "targ... |
 | dhcp_servers | DRIFT | [{"interface": "gn-mgmt", "network": "10.99.99.0/24", "start_ip": "10.99.99.10", "end_ip": "10.99.99.100", "gateway": "10.99.99.1", "dns_servers": ["10.99.99.1"], "lease_time": 600, "domain_name": ... | [] | all 2 dhcp_servers dropped |
 
@@ -8191,11 +8198,10 @@ One section per non-OK real-capture cell (1151 total).  Sections are ordered by 
 | dhcp_servers | DRIFT | [{"interface": "bridge-lan", "network": "192.168.1.0/24", "start_ip": "192.168.1.20", "end_ip": "192.168.1.199", "gateway": "192.168.1.1", "dns_servers": ["192.168.1.1", "8.8.8.8"], "lease_time": 8... | [] | all 1 dhcp_servers dropped |
 | local_users | DRIFT | [{"name": "netadmin", "privilege_level": 15, "hashed_password": "<hidden 9a4aabf0>", "role": "full"}] | [{"name": "netadmin", "privilege_level": 15, "hashed_password": "<hidden 9a4aabf0>", "role": "network-admin"}] | {"local_users[0] {'name': 'netadmin'}": {"role": {"source": "full", "target": "network-admin"}}} |
 
-### mikrotik/taqavi_initial_provisioning.rsc → dell_os10  (WARN 17/21)
+### mikrotik/taqavi_initial_provisioning.rsc → dell_os10  (WARN 18/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| timezone | DRIFT | Asia/Tehran |  | timezone: 'Asia/Tehran' → '' |
 | interfaces | DRIFT | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [... | [{"name": "bridge-lan", "default_name": "", "description": "Main LAN Switch", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{... | {"interfaces[0] {'name': 'bridge-lan'}": {"interface_type": {"source": "ianaift:bridge", "target": "ianaift:other"}}, "interfaces[1] {'name': 'ether2'}": {"default_name": {"source": "ether2", "targ... |
 | dhcp_servers | DRIFT | [{"interface": "bridge-lan", "network": "192.168.1.0/24", "start_ip": "192.168.1.20", "end_ip": "192.168.1.199", "gateway": "192.168.1.1", "dns_servers": ["192.168.1.1", "8.8.8.8"], "lease_time": 8... | [] | all 1 dhcp_servers dropped |
 | local_users | DRIFT | [{"name": "netadmin", "privilege_level": 15, "hashed_password": "<hidden 9a4aabf0>", "role": "full"}] | [{"name": "netadmin", "privilege_level": 15, "hashed_password": "<hidden 9a4aabf0>", "role": "sysadmin"}] | {"local_users[0] {'name': 'netadmin'}": {"role": {"source": "full", "target": "sysadmin"}}} |
@@ -8285,11 +8291,10 @@ One section per non-OK real-capture cell (1151 total).  Sections are ordered by 
 | interfaces | DRIFT | [{"name": "Access Point", "default_name": "ether2", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1500, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": ... | [{"name": "Desktop", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": 1500, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_addresses"... | count drift: 16 → 9 (interfaces) |
 | vlans | DRIFT | [{"id": 10, "name": "uservlan10", "description": "User", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 100, "name": "clustervlan100", "description": "Cluster", "tagged_por... | [{"id": 10, "name": "User", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 100, "name": "Cluster", "description": "", "tagged_ports": [], "untagged_ports... | {"vlans[0] {'id': 10, 'name': 'uservlan10'}": {"description": {"source": "User", "target": ""}, "name": {"source": "uservlan10", "target": "User"}}, "vlans[1] {'id': 100, 'name': 'clustervlan100'}"... |
 
-### mikrotik/user_contrib_crs310_ros7.rsc → dell_os10  (WARN 18/21)
+### mikrotik/user_contrib_crs310_ros7.rsc → dell_os10  (WARN 19/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| timezone | DRIFT | America/Los_Angeles |  | timezone: 'America/Los_Angeles' → '' |
 | interfaces | DRIFT | [{"name": "Access Point", "default_name": "ether2", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1500, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": ... | [{"name": "Desktop", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": 1500, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_addresses"... | count drift: 16 → 14 (interfaces) |
 | vlans | DRIFT | [{"id": 10, "name": "uservlan10", "description": "User", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 100, "name": "clustervlan100", "description": "Cluster", "tagged_por... | [{"id": 10, "name": "User", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 100, "name": "Cluster", "description": "", "tagged_ports": [], "untagged_ports... | {"vlans[0] {'id': 10, 'name': 'uservlan10'}": {"description": {"source": "User", "target": ""}, "name": {"source": "uservlan10", "target": "User"}}, "vlans[1] {'id': 100, 'name': 'clustervlan100'}"... |
 
@@ -8383,11 +8388,10 @@ One section per non-OK real-capture cell (1151 total).  Sections are ordered by 
 | dhcp_servers | DRIFT | [{"interface": "mismatch0", "network": "192.168.1.0/24", "start_ip": "192.168.1.100", "end_ip": "192.168.1.199", "gateway": "", "dns_servers": [], "lease_time": 7200, "domain_name": ""}] | [] | all 1 dhcp_servers dropped |
 | local_users | DRIFT | [{"name": "root", "privilege_level": 15, "hashed_password": "<hidden b0fa4286>", "role": ""}, {"name": "test1", "privilege_level": 1, "hashed_password": "", "role": ""}, {"name": "test2", "privileg... | [] | all 5 local_users dropped |
 
-### opnsense/opnsense_acl_test_config.xml → dell_os10  (WARN 17/21)
+### opnsense/opnsense_acl_test_config.xml → dell_os10  (WARN 18/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| timezone | DRIFT | UTC |  | timezone: 'UTC' → '' |
 | interfaces | DRIFT | [{"name": "mismatch0", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_... | [{"name": "mismatch0", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.1... | {"interfaces[0] {'name': 'mismatch0'}": {"interface_type": {"source": "", "target": "ianaift:other"}}, "interfaces[1] {'name': 'mismatch1'}": {"dhcp_client_v6": {"source": "dhcp6", "target": ""}, "... |
 | dhcp_servers | DRIFT | [{"interface": "mismatch0", "network": "192.168.1.0/24", "start_ip": "192.168.1.100", "end_ip": "192.168.1.199", "gateway": "", "dns_servers": [], "lease_time": 7200, "domain_name": ""}] | [] | all 1 dhcp_servers dropped |
 | local_users | DRIFT | [{"name": "root", "privilege_level": 15, "hashed_password": "<hidden b0fa4286>", "role": ""}, {"name": "test1", "privilege_level": 1, "hashed_password": "", "role": ""}, {"name": "test2", "privileg... | [] | all 5 local_users dropped |
@@ -8485,11 +8489,10 @@ One section per non-OK real-capture cell (1151 total).  Sections are ordered by 
 | interfaces | DRIFT | [{"name": "mismatch0", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_... | [{"name": "mismatch0", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.1... | {"interfaces[0] {'name': 'mismatch0'}": {"interface_type": {"source": "", "target": "ianaift:other"}}, "interfaces[1] {'name': 'mismatch1'}": {"dhcp_client": {"source": true, "target": false}, "dhc... |
 | local_users | DRIFT | [{"name": "root", "privilege_level": 15, "hashed_password": "<hidden b0fa4286>", "role": ""}] | [] | all 1 local_users dropped |
 
-### opnsense/opnsense_core_default.xml → dell_os10  (WARN 18/21)
+### opnsense/opnsense_core_default.xml → dell_os10  (WARN 19/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| timezone | DRIFT | UTC |  | timezone: 'UTC' → '' |
 | interfaces | DRIFT | [{"name": "mismatch0", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_... | [{"name": "mismatch0", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.1... | {"interfaces[0] {'name': 'mismatch0'}": {"interface_type": {"source": "", "target": "ianaift:other"}}, "interfaces[1] {'name': 'mismatch1'}": {"dhcp_client_v6": {"source": "dhcp6", "target": ""}, "... |
 | local_users | DRIFT | [{"name": "root", "privilege_level": 15, "hashed_password": "<hidden b0fa4286>", "role": ""}] | [] | all 1 local_users dropped |
 
@@ -8588,11 +8591,10 @@ One section per non-OK real-capture cell (1151 total).  Sections are ordered by 
 | dhcp_servers | DRIFT | [{"interface": "em0", "network": "192.168.1.0/24", "start_ip": "192.168.1.10", "end_ip": "192.168.1.245", "gateway": "192.168.1.1", "dns_servers": ["192.168.1.1"], "lease_time": 7200, "domain_name"... | [] | all 1 dhcp_servers dropped |
 | local_users | DRIFT | [{"name": "root", "privilege_level": 15, "hashed_password": "<hidden 100f8fbd>", "role": ""}] | [] | all 1 local_users dropped |
 
-### opnsense/opnsense_docs_carp_ha_backup.xml → dell_os10  (WARN 17/21)
+### opnsense/opnsense_docs_carp_ha_backup.xml → dell_os10  (WARN 18/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| timezone | DRIFT | Africa/Abidjan |  | timezone: 'Africa/Abidjan' → '' |
 | interfaces | DRIFT | [{"name": "em0", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.20", "prefix_lengt... | [{"name": "em0", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.20", ... | {"interfaces[0] {'name': 'em0'}": {"dhcp_client_v6": {"source": "track6", "target": ""}, "interface_type": {"source": "", "target": "ianaift:other"}, "vrrp_groups": {"source": [{"group_id": 3, "mod... |
 | dhcp_servers | DRIFT | [{"interface": "em0", "network": "192.168.1.0/24", "start_ip": "192.168.1.10", "end_ip": "192.168.1.245", "gateway": "192.168.1.1", "dns_servers": ["192.168.1.1"], "lease_time": 7200, "domain_name"... | [] | all 1 dhcp_servers dropped |
 | local_users | DRIFT | [{"name": "root", "privilege_level": 15, "hashed_password": "<hidden 100f8fbd>", "role": ""}] | [{"name": "root", "privilege_level": 15, "hashed_password": "<hidden ff4e0ab9>", "role": "sysadmin"}] | {"local_users[0] {'name': 'root'}": {"hashed_password": {"source": "<hidden 100f8fbd>", "target": "<hidden ff4e0ab9>"}, "role": {"source": "", "target": "sysadmin"}}} |
@@ -8694,11 +8696,10 @@ One section per non-OK real-capture cell (1151 total).  Sections are ordered by 
 | dhcp_servers | DRIFT | [{"interface": "em0", "network": "192.168.1.0/24", "start_ip": "192.168.1.10", "end_ip": "192.168.1.245", "gateway": "192.168.1.1", "dns_servers": ["192.168.1.1"], "lease_time": 7200, "domain_name"... | [] | all 1 dhcp_servers dropped |
 | local_users | DRIFT | [{"name": "root", "privilege_level": 15, "hashed_password": "<hidden 100f8fbd>", "role": ""}] | [] | all 1 local_users dropped |
 
-### opnsense/opnsense_docs_carp_ha_master.xml → dell_os10  (WARN 17/21)
+### opnsense/opnsense_docs_carp_ha_master.xml → dell_os10  (WARN 18/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| timezone | DRIFT | Africa/Abidjan |  | timezone: 'Africa/Abidjan' → '' |
 | interfaces | DRIFT | [{"name": "em0", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.10", "prefix_lengt... | [{"name": "em0", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.10", ... | {"interfaces[0] {'name': 'em0'}": {"dhcp_client_v6": {"source": "track6", "target": ""}, "interface_type": {"source": "", "target": "ianaift:other"}, "vrrp_groups": {"source": [{"group_id": 3, "mod... |
 | dhcp_servers | DRIFT | [{"interface": "em0", "network": "192.168.1.0/24", "start_ip": "192.168.1.10", "end_ip": "192.168.1.245", "gateway": "192.168.1.1", "dns_servers": ["192.168.1.1"], "lease_time": 7200, "domain_name"... | [] | all 1 dhcp_servers dropped |
 | local_users | DRIFT | [{"name": "root", "privilege_level": 15, "hashed_password": "<hidden 100f8fbd>", "role": ""}] | [{"name": "root", "privilege_level": 15, "hashed_password": "<hidden ff4e0ab9>", "role": "sysadmin"}] | {"local_users[0] {'name': 'root'}": {"hashed_password": {"source": "<hidden 100f8fbd>", "target": "<hidden ff4e0ab9>"}, "role": {"source": "", "target": "sysadmin"}}} |
@@ -8791,11 +8792,10 @@ One section per non-OK real-capture cell (1151 total).  Sections are ordered by 
 | interfaces | DRIFT | [{"name": "mismatch0", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_... | [{"name": "mismatch0", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.1... | {"interfaces[0] {'name': 'mismatch0'}": {"interface_type": {"source": "", "target": "ianaift:other"}}, "interfaces[1] {'name': 'mismatch1'}": {"dhcp_client": {"source": true, "target": false}, "dhc... |
 | local_users | DRIFT | [{"name": "root", "privilege_level": 15, "hashed_password": "<hidden b0fa4286>", "role": ""}] | [] | all 1 local_users dropped |
 
-### opnsense/opnsense_paramiko_shell_capture.xml → dell_os10  (WARN 18/21)
+### opnsense/opnsense_paramiko_shell_capture.xml → dell_os10  (WARN 19/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| timezone | DRIFT | UTC |  | timezone: 'UTC' → '' |
 | interfaces | DRIFT | [{"name": "mismatch0", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_... | [{"name": "mismatch0", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.1... | {"interfaces[0] {'name': 'mismatch0'}": {"interface_type": {"source": "", "target": "ianaift:other"}}, "interfaces[1] {'name': 'mismatch1'}": {"dhcp_client_v6": {"source": "dhcp6", "target": ""}, "... |
 | local_users | DRIFT | [{"name": "root", "privilege_level": 15, "hashed_password": "<hidden b0fa4286>", "role": ""}] | [] | all 1 local_users dropped |
 
@@ -8959,11 +8959,10 @@ One section per non-OK real-capture cell (1151 total).  Sections are ordered by 
 | interfaces | DRIFT | [{"name": "igc0", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchpor... | [{"name": "igc0", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [... | {"interfaces[0] {'name': 'igc0'}": {"dhcp_client": {"source": true, "target": false}, "dhcp_client_v6": {"source": "dhcp6", "target": ""}, "interface_type": {"source": "", "target": "ianaift:other"... |
 | local_users | DRIFT | [{"name": "api", "privilege_level": 15, "hashed_password": "<hidden 4b006e40>", "role": ""}, {"name": "root", "privilege_level": 15, "hashed_password": "<hidden 34b6cd7d>", "role": ""}] | [] | all 2 local_users dropped |
 
-### opnsense/user_contrib_supergate_opn25.xml → dell_os10  (WARN 18/21)
+### opnsense/user_contrib_supergate_opn25.xml → dell_os10  (WARN 19/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| timezone | DRIFT | UTC |  | timezone: 'UTC' → '' |
 | interfaces | DRIFT | [{"name": "igc0", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchpor... | [{"name": "igc0", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [... | {"interfaces[0] {'name': 'igc0'}": {"dhcp_client_v6": {"source": "dhcp6", "target": ""}, "interface_type": {"source": "", "target": "ianaift:other"}}, "interfaces[1] {'name': 'ixl0'}": {"interface_... |
 | local_users | DRIFT | [{"name": "api", "privilege_level": 15, "hashed_password": "<hidden 4b006e40>", "role": ""}, {"name": "root", "privilege_level": 15, "hashed_password": "<hidden 34b6cd7d>", "role": ""}] | [] | all 2 local_users dropped |
 
@@ -9674,11 +9673,10 @@ One section per non-OK real-capture cell (1151 total).  Sections are ordered by 
 | interfaces | DRIFT | [{"name": "eth0", "default_name": "", "description": "router1 to swb;swb;et18/1;SWB-ROUTER1;CORE;40000", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_... | [{"name": "eth0", "default_name": "", "description": "router1 to swb;swb;et18/1;SWB-ROUTER1;CORE;40000", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu":... | {"interfaces[0] {'name': 'eth0'}": {"interface_type": {"source": "", "target": "ianaift:other"}}, "interfaces[1] {'name': 'eth1'}": {"interface_type": {"source": "", "target": "ianaift:other"}}, "i... |
 | local_users | DRIFT | [{"name": "scott", "privilege_level": 15, "hashed_password": "<hidden 3d9eac71>", "role": ""}, {"name": "vyos", "privilege_level": 15, "hashed_password": "<hidden db298893>", "role": ""}] | [] | all 2 local_users dropped |
 
-### vyos/scottlaird-vyos-parser.conf → dell_os10  (WARN 18/21)
+### vyos/scottlaird-vyos-parser.conf → dell_os10  (WARN 19/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| timezone | DRIFT | America/Los_Angeles |  | timezone: 'America/Los_Angeles' → '' |
 | interfaces | DRIFT | [{"name": "eth0", "default_name": "", "description": "router1 to swb;swb;et18/1;SWB-ROUTER1;CORE;40000", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_... | [{"name": "eth0", "default_name": "", "description": "router1 to swb;swb;et18/1;SWB-ROUTER1;CORE;40000", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu":... | {"interfaces[0] {'name': 'eth0'}": {"interface_type": {"source": "", "target": "ianaift:other"}}, "interfaces[1] {'name': 'eth1'}": {"interface_type": {"source": "", "target": "ianaift:other"}}, "i... |
 | local_users | DRIFT | [{"name": "scott", "privilege_level": 15, "hashed_password": "<hidden 3d9eac71>", "role": ""}, {"name": "vyos", "privilege_level": 15, "hashed_password": "<hidden db298893>", "role": ""}] | [{"name": "scott", "privilege_level": 15, "hashed_password": "<hidden 3d9eac71>", "role": "sysadmin"}, {"name": "vyos", "privilege_level": 15, "hashed_password": "<hidden db298893>", "role": "sysad... | {"local_users[0] {'name': 'scott'}": {"role": {"source": "", "target": "sysadmin"}}, "local_users[1] {'name': 'vyos'}": {"role": {"source": "", "target": "sysadmin"}}} |
 
@@ -9861,11 +9859,10 @@ One section per non-OK real-capture cell (1151 total).  Sections are ordered by 
 | local_users | DRIFT | [{"name": "vyos", "privilege_level": 15, "hashed_password": "<hidden 562ab3a0>", "role": ""}] | [] | all 1 local_users dropped |
 | vxlan_vnis | DRIFT | [{"vlan_id": 10, "vlan_derived": true, "vni": 10, "mcast_group": "", "flood_list": ["172.12.1.11"], "source_interface": "", "source_address": "", "udp_port": 8472}] | [{"vlan_id": 10, "vlan_derived": false, "vni": 10, "mcast_group": "", "flood_list": ["172.12.1.11"], "source_interface": "", "source_address": "", "udp_port": 4789}] | {"vxlan_vnis[0] {'vni': 10, 'vlan_id': 10}": {"udp_port": {"source": 8472, "target": 4789}, "vlan_derived": {"source": true, "target": false}}} |
 
-### vyos/wcni-kind-gw0.conf → dell_os10  (WARN 18/21)
+### vyos/wcni-kind-gw0.conf → dell_os10  (WARN 19/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| timezone | DRIFT | UTC |  | timezone: 'UTC' → '' |
 | interfaces | DRIFT | [{"name": "eth1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.1.5.1", "prefix_length":... | [{"name": "eth1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.1.5.1", "pr... | {"interfaces[0] {'name': 'eth1'}": {"interface_type": {"source": "", "target": "ianaift:other"}}, "interfaces[1] {'name': 'eth2'}": {"interface_type": {"source": "", "target": "ianaift:other"}}, "i... |
 | local_users | DRIFT | [{"name": "vyos", "privilege_level": 15, "hashed_password": "<hidden 562ab3a0>", "role": ""}] | [{"name": "vyos", "privilege_level": 15, "hashed_password": "<hidden 562ab3a0>", "role": "sysadmin"}] | {"local_users[0] {'name': 'vyos'}": {"role": {"source": "", "target": "sysadmin"}}} |
 | vxlan_vnis | UNSUPPORTED (by design) | [{"vlan_id": 10, "vlan_derived": true, "vni": 10, "mcast_group": "", "flood_list": ["172.12.1.11"], "source_interface": "", "source_address": "", "udp_port": 8472}] | [] | all 1 vxlan_vnis dropped |
@@ -9956,11 +9953,10 @@ One section per non-OK real-capture cell (1151 total).  Sections are ordered by 
 | local_users | DRIFT | [{"name": "vyos", "privilege_level": 15, "hashed_password": "<hidden 562ab3a0>", "role": ""}] | [] | all 1 local_users dropped |
 | vxlan_vnis | DRIFT | [{"vlan_id": 10, "vlan_derived": true, "vni": 10, "mcast_group": "", "flood_list": ["172.12.1.10"], "source_interface": "", "source_address": "", "udp_port": 8472}] | [{"vlan_id": 10, "vlan_derived": false, "vni": 10, "mcast_group": "", "flood_list": ["172.12.1.10"], "source_interface": "", "source_address": "", "udp_port": 4789}] | {"vxlan_vnis[0] {'vni': 10, 'vlan_id': 10}": {"udp_port": {"source": 8472, "target": 4789}, "vlan_derived": {"source": true, "target": false}}} |
 
-### vyos/wcni-kind-gw1.conf → dell_os10  (WARN 18/21)
+### vyos/wcni-kind-gw1.conf → dell_os10  (WARN 19/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| timezone | DRIFT | UTC |  | timezone: 'UTC' → '' |
 | interfaces | DRIFT | [{"name": "eth1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.1.8.1", "prefix_length":... | [{"name": "eth1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.1.8.1", "pr... | {"interfaces[0] {'name': 'eth1'}": {"interface_type": {"source": "", "target": "ianaift:other"}}, "interfaces[1] {'name': 'eth2'}": {"interface_type": {"source": "", "target": "ianaift:other"}}, "i... |
 | local_users | DRIFT | [{"name": "vyos", "privilege_level": 15, "hashed_password": "<hidden 562ab3a0>", "role": ""}] | [{"name": "vyos", "privilege_level": 15, "hashed_password": "<hidden 562ab3a0>", "role": "sysadmin"}] | {"local_users[0] {'name': 'vyos'}": {"role": {"source": "", "target": "sysadmin"}}} |
 | vxlan_vnis | UNSUPPORTED (by design) | [{"vlan_id": 10, "vlan_derived": true, "vni": 10, "mcast_group": "", "flood_list": ["172.12.1.10"], "source_interface": "", "source_address": "", "udp_port": 8472}] | [] | all 1 vxlan_vnis dropped |
@@ -10086,11 +10082,10 @@ One section per non-OK synthetic cell (159 total).  Sections are ordered by sour
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "", "role": "network-admin"}, {"name": "operator", "privilege_level": 15, "hashed_password": "<hidden 81136eb7>", "role": "network-admin... | [{"name": "readonly", "privilege_level": 1, "hashed_password": "<hidden 2e1c1285>", "role": "network-operator"}] | count drift: 3 → 1 (local_users) |
 | routing_instances | DRIFT | [{"name": "TENANT_A", "instance_type": "vrf", "route_distinguisher": "10.255.0.1:50100", "rt_imports": ["65000:50100", "65000:99999"], "rt_exports": ["65000:50100"], "description": "", "l3_vni": 50... | [{"name": "TENANT_A", "instance_type": "vrf", "route_distinguisher": "10.255.0.1:50100", "rt_imports": ["65000:50100", "65000:99999"], "rt_exports": ["65000:50100"], "description": "", "l3_vni": 50... | {"routing_instances[1] {'name': 'TENANT_A_DATA'}": {"instance_type": {"source": "mac-vrf", "target": "vrf"}}} |
 
-### arista_eos/kitchen_sink.txt → dell_os10  (WARN 13/21)
+### arista_eos/kitchen_sink.txt → dell_os10  (WARN 14/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| timezone | DRIFT | Europe/Berlin |  | timezone: 'Europe/Berlin' → '' |
 | interfaces | DRIFT | [{"name": "Ethernet1", "default_name": "", "description": "Spine uplink (L3 routed)", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9214, "ip_mtu": null, "ipv6_mtu": null, "ip... | [{"name": "Ethernet1", "default_name": "", "description": "Spine uplink (L3 routed)", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9214, "ip_mtu": null, "ipv6_mtu": null, "ip... | count drift: 13 → 15 (interfaces) |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 10, "name": "USERS", "description": "", "tagged_ports": ["Ethernet3"], "untagged_po... | [{"id": 10, "name": "USERS", "description": "", "tagged_ports": ["Ethernet3"], "untagged_ports": ["Ethernet2"], "ipv4_addresses": []}, {"id": 100, "name": "Tenant A data SVI", "description": "", "t... | count drift: 5 → 4 (vlans) |
 | dhcp_servers | DRIFT | [{"interface": "Vlan100", "network": "10.100.0.0/24", "start_ip": "10.100.0.100", "end_ip": "10.100.0.200", "gateway": "10.100.0.1", "dns_servers": ["10.0.0.53", "10.0.0.54"], "lease_time": 43200, ... | [] | all 2 dhcp_servers dropped |
@@ -11319,11 +11314,10 @@ One section per non-OK synthetic cell (159 total).  Sections are ordered by sour
 | apply_groups | DRIFT | ["GLOBAL-SETTINGS"] | [] | all 1 apply_groups dropped |
 | group_content | DRIFT | {"GLOBAL-SETTINGS": [["interfaces", "ge-0/0/0", "description", "Inherited from GLOBAL-SETTINGS apply-group"], ["interfaces", "ge-0/0/0", "mtu", "9000"], ["system", "syslog", "host", "10.0.0.252", "... | {} | {"only_in_source": ["GLOBAL-SETTINGS"], "only_in_target": [], "value_drift_keys": []} |
 
-### juniper_junos/kitchen_sink.set → dell_os10  (WARN 12/21)
+### juniper_junos/kitchen_sink.set → dell_os10  (WARN 13/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| timezone | DRIFT | America/New_York |  | timezone: 'America/New_York' → '' |
 | interfaces | DRIFT | [{"name": "ae0", "default_name": "", "description": "Bonded uplink to spine", "enabled": true, "interface_type": "ianaift:ieee8023adLag", "mtu": 9178, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addres... | [{"name": "ae0", "default_name": "", "description": "Bonded uplink to spine", "enabled": true, "interface_type": "ianaift:other", "mtu": 9178, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{... | count drift: 15 → 20 (interfaces) |
 | dhcp_servers | DRIFT | [{"interface": "ge-0/0/1.0", "network": "192.168.10.0/24", "start_ip": "192.168.10.100", "end_ip": "192.168.10.200", "gateway": "192.168.10.1", "dns_servers": ["8.8.8.8", "1.1.1.1"], "lease_time": ... | [] | all 1 dhcp_servers dropped |
 | snmp | DRIFT | {"communities": [{"community": "<hidden efa1f375>", "read_write": false, "clients": null}, {"community": "<hidden 715dc849>", "read_write": true, "clients": null}], "location": "Synthetic Lab Rack ... | {"communities": [{"community": "<hidden efa1f375>", "read_write": false, "clients": null}, {"community": "<hidden 715dc849>", "read_write": true, "clients": null}], "location": "Synthetic Lab Rack ... | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["v3_users"]} |
@@ -11498,11 +11492,10 @@ One section per non-OK synthetic cell (159 total).  Sections are ordered by sour
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "", "role": "full"}, {"name": "auditor", "privilege_level": 1, "hashed_password": "", "role": "read"}, {"name": "operator", "privilege_l... | [] | all 3 local_users dropped |
 | radius_servers | DRIFT | [{"host": "10.0.0.10", "key": "<hidden 821658c1>", "auth_port": 1812, "acct_port": 1813}, {"host": "10.0.0.11", "key": "<hidden 43426c84>", "auth_port": 1645, "acct_port": 1646}] | [] | all 2 radius_servers dropped |
 
-### mikrotik_routeros/kitchen_sink.rsc → dell_os10  (WARN 12/21)
+### mikrotik_routeros/kitchen_sink.rsc → dell_os10  (WARN 13/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| timezone | DRIFT | America/New_York |  | timezone: 'America/New_York' → '' |
 | interfaces | DRIFT | [{"name": "bond1", "default_name": "", "description": "LACP bond to upstream core", "enabled": true, "interface_type": "ianaift:ieee8023adLag", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_... | [{"name": "bond1", "default_name": "", "description": "LACP bond to upstream core", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresse... | {"interfaces[0] {'name': 'bond1'}": {"interface_type": {"source": "ianaift:ieee8023adLag", "target": "ianaift:other"}}, "interfaces[1] {'name': 'bond2'}": {"interface_type": {"source": "ianaift:iee... |
 | vlans | DRIFT | [{"id": 100, "name": "vlan100", "description": "Users VLAN", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 200, "name": "vlan200", "description": "Voice VLAN", "tagged_por... | [{"id": 100, "name": "Users VLAN", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": [{"ip": "10.100.0.1", "prefix_length": 24, "is_secondary": false, "virtual_gateway_... | {"vlans[0] {'id': 100, 'name': 'vlan100'}": {"description": {"source": "Users VLAN", "target": ""}, "ipv4_addresses": {"source": [], "target": [{"ip": "10.100.0.1", "prefix_length": 24, "is_seconda... |
 | static_routes | DRIFT | [{"destination": "0.0.0.0/0", "gateway": "198.51.100.1", "interface": "", "metric": 0, "description": "Default route to ISP", "vrf": ""}, {"destination": "10.50.0.0/16", "gateway": "10.0.0.254", "i... | [{"destination": "0.0.0.0/0", "gateway": "198.51.100.1", "interface": "", "metric": 0, "description": "", "vrf": ""}, {"destination": "10.50.0.0/16", "gateway": "10.0.0.254", "interface": "", "metr... | {"static_routes[0] {'destination': '0.0.0.0/0'}": {"description": {"source": "Default route to ISP", "target": ""}}, "static_routes[1] {'destination': '10.50.0.0/16'}": {"description": {"source": "... |
@@ -11643,11 +11636,10 @@ One section per non-OK synthetic cell (159 total).  Sections are ordered by sour
 | local_users | DRIFT | [{"name": "netops", "privilege_level": 15, "hashed_password": "<hidden ed81a3bf>", "role": ""}, {"name": "readonly", "privilege_level": 1, "hashed_password": "<hidden cd1b03eb>", "role": ""}, {"nam... | [] | all 3 local_users dropped |
 | radius_servers | DRIFT | [{"host": "10.0.0.50", "key": "<hidden d7a63d71>", "auth_port": 1812, "acct_port": 1813}, {"host": "10.0.0.51", "key": "<hidden c6a461a7>", "auth_port": 11812, "acct_port": 11813}] | [] | all 2 radius_servers dropped |
 
-### opnsense/kitchen_sink.xml → dell_os10  (WARN 14/21)
+### opnsense/kitchen_sink.xml → dell_os10  (WARN 15/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| timezone | DRIFT | UTC |  | timezone: 'UTC' → '' |
 | interfaces | DRIFT | [{"name": "em0", "default_name": "", "description": "WAN uplink to upstream carrier", "enabled": true, "interface_type": "", "mtu": 1500, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip":... | [{"name": "em0", "default_name": "", "description": "WAN uplink to upstream carrier", "enabled": true, "interface_type": "ianaift:other", "mtu": 1500, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addres... | {"interfaces[0] {'name': 'em0'}": {"interface_type": {"source": "", "target": "ianaift:other"}}, "interfaces[1] {'name': 'em1'}": {"interface_type": {"source": "", "target": "ianaift:other"}}, "int... |
 | static_routes | DRIFT | [{"destination": "172.16.0.0/12", "gateway": "10.0.0.254", "interface": "", "metric": 0, "description": "Corporate transit", "vrf": ""}] | [{"destination": "172.16.0.0/12", "gateway": "10.0.0.254", "interface": "", "metric": 0, "description": "", "vrf": ""}] | {"static_routes[0] {'destination': '172.16.0.0/12'}": {"description": {"source": "Corporate transit", "target": ""}}} |
 | dhcp_servers | DRIFT | [{"interface": "em1", "network": "192.168.10.0/24", "start_ip": "192.168.10.100", "end_ip": "192.168.10.199", "gateway": "192.168.10.1", "dns_servers": ["1.1.1.1", "9.9.9.9"], "lease_time": 7200, "... | [] | all 1 dhcp_servers dropped |
