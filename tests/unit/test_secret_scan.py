@@ -140,6 +140,33 @@ def test_the_base_is_read_from_release_and_nothing_else() -> None:
     assert "github.event.before" not in text
 
 
+def test_the_scan_refuses_ends_its_clone_does_not_hold() -> None:
+    """trufflehog given a ``--since-commit`` its clone does not hold
+    scans nothing and exits 0, so the container checks both ends, and
+    that the base is an ancestor of the head, before it runs it."""
+    script = _script()
+    run = script.index("exec trufflehog")
+    for check in (
+        'cat-file -e "$2^{commit}"',
+        'cat-file -e "$1^{commit}"',
+        'merge-base --is-ancestor "$1" "$2"',
+    ):
+        assert check in script, check
+        assert script.index(check) < run, check
+    assert script.count("exit 3; }") == 3
+
+
+def test_a_base_the_clone_does_not_hold_must_fail() -> None:
+    """The second self-test scans the throw-away repository from a base
+    it does not hold, and the job fails if that scan passes."""
+    script = _script()
+    no_base = script.index('scan "$canary" "$HEAD_SHA"')
+    assert script.index("--expect-findings") < no_base < script.index('scan . "$base"')
+    after = script[no_base:]
+    assert 'if [ "$rc" -ne 3 ]' in after
+    assert 'grep -q "the base is not in the scanned clone" "$scratch/canary-no-base.log"' in after
+
+
 def test_the_self_test_comes_before_the_scan_and_both_are_read() -> None:
     script = _script()
     self_test = script.index("--expect-findings")

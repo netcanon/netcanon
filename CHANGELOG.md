@@ -37,7 +37,12 @@ timestamp if your timezone matters for an audit.
   digest, the gate's arguments, from where the commit's history meets
   the dev repository's `release` branch (failing closed where there is
   none), after a self-test that must find secrets it plants at run
-  time.  A finding prints its commit, file, line and detector, never
+  time.  trufflehog given a `--since-commit` its clone does not hold
+  scans nothing and exits 0, so the scan refuses a base or head the
+  clone does not hold, or a base that is not an ancestor of the head,
+  and a second self-test requires a scan from a base the throw-away
+  repository lacks to fail.  A finding prints its commit, file, line
+  and detector, never
   the matched text.  See SECURITY.md, "Secret scan of every commit not
   yet released"; guarded by `tests/unit/test_secret_scan.py`.
 

@@ -1664,7 +1664,12 @@ hardening.
   branch to read it fails closed, and it never falls back to the pull
   request's base.  Before the scan, a self-test plants two secrets,
   built at run time, in a throw-away repository and requires the scan
-  to find one; a scan whose log does not say it finished fails; and a
+  to find one; trufflehog given a `--since-commit` its clone does not
+  hold scans nothing and exits 0, so the scan refuses a base or head
+  the clone does not hold, or a base that is not an ancestor of the
+  head, and a second self-test requires a scan from a base the
+  throw-away repository lacks to fail; a scan whose log does not say
+  it finished fails; and a
   finding is printed as commit, file, line and detector, never the
   matched text.  A URI in a fixture that holds a user and a password is
   a finding even when the password is a placeholder: build such a
