@@ -291,6 +291,11 @@ _BUILT_ELSEWHERE: dict[tuple[str, str], str] = {
         "two tags, whose text is _comment_text(...), which is "
         "comment_text(..., 'xml') from _comments"
     ),
+    ("netcanon/migration/codecs/opnsense/render.py", "_render_virtualip_block"): (
+        "an ET.Comment under <virtualip> of a group, or a virtual address, "
+        "that is not written, whose text is _comment_text(...), which is "
+        "comment_text(..., 'xml') from _comments"
+    ),
     ("netcanon/migration/codecs/opnsense/dhcp_pools.py", "_comment"): (
         "an ET.Comment of a DHCP pool whose text is comment_text(..., 'xml') "
         "from _comments"
