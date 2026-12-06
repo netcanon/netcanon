@@ -35,12 +35,11 @@ not read and left as the source config has it — and calls such a job
 
 The demo does not: it prints the output, and lists such a name under
 its advisories.  The two scenarios on the landing page
-(``cisco__junos``, ``fortigate__mikrotik``) have none, and the API
-calls them ``completed``.  ``aruba__arista`` and ``opnsense__junos``
-each leave two names as the source has them.  ``Vlan10`` and
-``Vlan20`` are what EOS calls those interfaces, and the API calls
-that job ``completed`` too.  ``igc0`` and ``igc1`` are no names of
-Junos: one output, which the API calls ``partial``.
+(``cisco__junos``, ``fortigate__mikrotik``) have none, nor has
+``aruba__arista``, and the API calls the three ``completed``.
+``opnsense__junos`` leaves two names as the source has them: ``igc0``
+and ``igc1`` are no names of Junos, one output, which the API calls
+``partial``.
 ``tests/unit/tools/test_demo.py`` pins which is which.
 """
 

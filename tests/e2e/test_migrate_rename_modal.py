@@ -908,20 +908,21 @@ interface Tunnel7
 end
 """
 
-#: An AOS-S switch whose VLAN 20 has an address.  Its parser carries
-#: the address on an interface it names ``Vlan20``, which is what EOS,
-#: IOS-XE and NX-OS call that interface and no name of Junos.
-_AOSS_VLAN_ADDRESS = """; J9999A Configuration Editor; Created on release #WC.16.11.0001
-hostname "sw"
-vlan 1
-   name "DEFAULT_VLAN"
-   untagged 1-2
-   exit
-vlan 20
-   name "users"
-   tagged 2
-   ip address 10.0.20.1 255.255.255.0
-   exit
+#: An IOS-XE switch with an address on ``BDI20``, the interface of a
+#: bridge domain: a name its classifier does not read, and no name of
+#: Junos.  (An AOS-S VLAN's ``Vlan20`` was this example, and is a
+#: VLAN's interface of its own now, ``irb.20`` on Junos.)
+_IOS_BDI = """!
+version 17.9
+hostname sw
+!
+interface GigabitEthernet1/0/1
+ switchport access vlan 20
+!
+interface BDI20
+ ip address 10.0.20.1 255.255.255.0
+!
+end
 """
 
 #: A stacked AOS-S switch: ``1/1`` is an access port and ``1/A1`` a
@@ -1929,12 +1930,12 @@ class TestRenameModalWhereDevicesSettleNothing:
 
     def test_a_source_device_and_no_port_listed(self, page: Page, live_server_url: str):
         """The source device is declared and the job lists one name,
-        a VLAN's interface.  The strip used to end "Choose the target
-        device to pair ports by position."."""
-        _open_modal_on(page, live_server_url, "aruba_aoss", "juniper_junos", _AOSS_VLAN_ADDRESS)
+        a bridge domain's interface.  The strip used to end "Choose the
+        target device to pair ports by position."."""
+        _open_modal_on(page, live_server_url, "cisco_iosxe_cli", "juniper_junos", _IOS_BDI)
         assert "status: partial" in _status_line(page)
         source = page.locator(_tid("migrate-device-source-model-select"))
-        source.select_option(value="fam:2930F:2930F-48G-PoEP-4SFPP")
+        source.select_option(value="fam:C9300:C9300-24P")
         strip = _strip(page)
         expect(strip).to_have_attribute("data-state", "incomplete")
         hint = page.locator(_tid("migrate-rename-plan-hint"))
@@ -1947,10 +1948,10 @@ class TestRenameModalWhereDevicesSettleNothing:
         assert said.index("Port names are not settled") < said.index("Choosing the target device")
         assert alike(painted_background(strip), painted_token(page, _TOP, "--badge-partial-bg"))
         # Settled on its row, the name is no longer listed, and the
-        # hint is the standing one again.
-        _unfold(page, "svi")
-        page.locator(_tid("migrate-rename-keep-Vlan20")).click()
-        assert _apply(page)["port_rename_map"] == {"Vlan20": "Vlan20"}
+        # hint is the standing one again.  A row that needs a decision
+        # is in a section that is open.
+        page.locator(_tid("migrate-rename-keep-BDI20")).click()
+        assert _apply(page)["port_rename_map"] == {"BDI20": "BDI20"}
         assert "status: completed" in _status_line(page)
         expect(page.locator(_tid("migrate-rename-names-title"))).to_have_count(0)
         expect(hint).to_have_text("Choose the target device to pair ports by position.")

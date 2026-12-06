@@ -400,7 +400,12 @@ _RECORDS = {
     # its interface, which Junos has no name for (a second loopback of
     # the global table), so onto Junos the VTEP loses its source.
     "aruba_aoscx": 8,
-    "aruba_aoss": 0,
+    # 2, from 0: the classifier reads ``Vlan<id>`` as a VLAN's
+    # interface now, and IOS-XR and VyOS have no name for one.  The
+    # 2930F DHCP server's pools are each on a VLAN's interface, so onto
+    # those two they go with it, and are recorded; up to then the name
+    # stood in the output as it was, and the pools with it.
+    "aruba_aoss": 2,
     "cisco_iosxe_cli": 9,
     "cisco_iosxr": 0,
     "cisco_nxos": 4,

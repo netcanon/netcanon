@@ -96,18 +96,17 @@ itself.  Renaming other identity classes has its own sibling fields
 (`vlan_rename_map`, `local_user_rename_map`, `snmp_community_rename_map`,
 `snmpv3_user_rename_map`).
 
-**Two names in this output were not translated, and are right as
-they stand.**  The AOS-S codec carries each VLAN's address on an
-interface it names `Vlan10` / `Vlan20`, and the port translator does
-not read that name: it is left as it is, and `netcanon demo` lists
-both under its advisories (`could not classify port name 'Vlan10';
-left verbatim`).  On EOS `interface Vlan10` is what that interface is
-called, so through the migrate page or the API this job is
-`completed` and neither name asks for a decision.  Onto a target
-that calls the interface something else — Junos, AOS-CX — the same
-two names hold the job `partial` until each has an entry in
-`port_rename_map`.  See
-[`../CAPABILITIES.md`](../CAPABILITIES.md) § D1.
+**Each VLAN's interface takes the target's own name.**  The AOS-S
+codec carries each VLAN's address on an interface it names `Vlan10` /
+`Vlan20`, and the port translator reads that name as the VLAN's
+interface: on EOS it is `interface Vlan10`, so the output is as
+before, and the job is `completed` with no name to decide.  Onto
+Junos the same interface is `irb.10`, and onto AOS-CX `interface vlan
+10`.  IOS-XR and VyOS have no name for it: there it is dropped and
+listed, and the job is `partial`.  (Up to 0.8.1 the translator did
+not read the name, and `netcanon demo` listed both under its
+advisories, `could not classify port name 'Vlan10'; left verbatim`.)
+See [`../CAPABILITIES.md`](../CAPABILITIES.md) § D1.
 
 ## Tier-3 boundary in this scenario
 

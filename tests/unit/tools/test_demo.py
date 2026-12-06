@@ -58,10 +58,11 @@ class TestDemoModule:
         "cisco__junos": ("completed", [], []),
         "fortigate__mikrotik": ("completed", [], []),
         # An AOS-S VLAN's address is carried on an interface its
-        # parser names ``VlanN``, which its classifier does not read:
-        # the translator leaves it and says so.  On EOS that is what
-        # the interface is called, so no name is listed.
-        "aruba__arista": ("completed", [], ["Vlan10", "Vlan20"]),
+        # parser names ``VlanN``, which its classifier reads as the
+        # VLAN's interface: EOS writes its own name for it, ``VlanN``,
+        # and nothing is left.  (Up to 0.8.1 the classifier did not
+        # read it, and the demo listed both names under its advisories.)
+        "aruba__arista": ("completed", [], []),
         # FreeBSD driver names, which no classifier reads and Junos
         # does not have.
         "opnsense__junos": ("partial", ["igc0", "igc1"], ["igc0", "igc1"]),
@@ -79,7 +80,7 @@ class TestDemoModule:
         decides each that is a foreign name there.  No scenario has
         two names on one name or a name dropped.  The two
         landing-page pairs are ``completed`` on both, and so is
-        ``aruba__arista``, whose two names are EOS's own."""
+        ``aruba__arista``."""
         from netcanon.migration.codecs.registry import get_codec
         from netcanon.models.migration import MigrationJobStatus
         from netcanon.services.migration_pipeline import (
