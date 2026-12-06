@@ -12,8 +12,10 @@ master.  Up to 0.8.1 the tree held which interface a group tracks and not
 by how much: every target wrote the tracking with its own default, and a
 row said so.  Now the tree holds it (``track_decrements``), the IOS-XE
 CLI, Junos and EOS renderers write it, and every other target's matrix
-says it is not written.  What each parser holds and each line are typed
-by hand.
+says it is not written -- the IOS-XE NETCONF codec's among them, which
+writes it only where a group's tracked interfaces share one (OpenConfig
+holds one a group; ``codecs/cisco_iosxe/test_vrrp.py``).  What each
+parser holds and each line are typed by hand.
 """
 
 from __future__ import annotations

@@ -17,10 +17,13 @@ the IOS-XE CLI states one group of both families, and written under
 the address whose subnet holds its first virtual address.  A leaf the
 tree has no field for, at a value that does something, is counted in a
 row that shows no value; a number out of its YANG range is refused.
-What the target cannot be told -- a group of another protocol, an id,
-priority or interval out of range, a decrement, a description, a key, a
-MAC -- is left out under a ``review:`` comment that names the group and
-never a value, and the job says it.
+OpenConfig holds one ``priority-decrement`` a group and the tree one a
+tracked interface: it is read onto each interface the group tracks,
+and written where they share one.  What the target cannot be told -- a
+group of another protocol, an id, priority or interval out of range,
+decrements its tracked interfaces do not share, a description, a key,
+a MAC -- is left out under a ``review:`` comment that names the group
+and never a value, and the job says it.
 
 The documents are typed by hand, with what each states; an output is
 read as text by a reader of the test's own as well as by the parser.
@@ -28,6 +31,7 @@ read as text by a reader of the test's own as well as by the parser.
 
 from __future__ import annotations
 
+import re
 from xml.etree import ElementTree as ET
 
 import pytest
@@ -98,6 +102,7 @@ DOC = _doc(
             tracking=(
                 "<interface-tracking><config>"
                 "<track-interface>GigabitEthernet2</track-interface>"
+                "<priority-decrement>20</priority-decrement>"
                 "</config></interface-tracking>"
             ),
         ),
@@ -121,11 +126,13 @@ DOC_STATES = [
         "group_id": 10, "mode": "vrrp", "virtual_ips": ["10.0.0.1"],
         "virtual_ipv6s": ["2001:db8::1"], "priority": 110, "preempt": False,
         "advertisement_interval": 3, "track_interfaces": ["GigabitEthernet2"],
+        "track_decrements": {"GigabitEthernet2": 20},
     },
     {
         "group_id": 20, "mode": "vrrp", "virtual_ips": ["10.1.0.1"],
         "virtual_ipv6s": [], "priority": 100, "preempt": True,
         "advertisement_interval": 1, "track_interfaces": [],
+        "track_decrements": {},
     },
 ]
 
@@ -207,6 +214,71 @@ def test_a_leaf_the_tree_does_not_hold_is_counted(leaf: str, where: str) -> None
     assert [g.virtual_ips for i in tree.interfaces for g in i.vrrp_groups] == [["10.1.0.1"]]
 
 
+_ROW = (
+    "interfaces vrrp: 1 VRRP group(s) with a preempt-delay, accept-mode, "
+    "priority-decrement, virtual address or other setting this codec "
+    "does not read; not translated"
+)
+
+
+def _tracking(*leaves: str) -> str:
+    return f"<interface-tracking><config>{''.join(leaves)}</config></interface-tracking>"
+
+
+@pytest.mark.parametrize(
+    "decrement",
+    ["", "<priority-decrement>0</priority-decrement>"],
+    ids=["OpenConfig's default", "stated"],
+)
+def test_a_tracking_at_a_decrement_of_0_is_counted(decrement: str) -> None:
+    """A decrement of 0 lowers no priority, and the tree holds 1-255: the
+    interface is tracked with no decrement, which a target writes as its
+    own default, and the group is counted in the row."""
+    vrrp = _group(
+        "20", "<virtual-address>10.1.0.1</virtual-address>",
+        tracking=_tracking("<track-interface>GigabitEthernet2</track-interface>", decrement),
+    )
+    tree = get_codec("cisco_iosxe").parse(_doc(v4=_address("10.1.0.2", 24, vrrp)))
+    assert [r for r in tree.dropped_tier3_sections if r.startswith("interfaces vrrp:")] == [_ROW]
+    assert [
+        (g.track_interfaces, g.track_decrements) for i in tree.interfaces for g in i.vrrp_groups
+    ] == [(["GigabitEthernet2"], {})]
+
+
+def test_the_first_entry_of_an_id_gives_an_interface_its_decrement() -> None:
+    """One group of both families is two entries, each with its own
+    tracking.  An interface the second gives another decrement keeps
+    the first's, and the second is counted; an interface only the
+    second tracks takes its decrement."""
+    def entry(vip: str, name: str, decrement: int) -> str:
+        return _group(
+            "10", f"<virtual-address>{vip}</virtual-address>",
+            tracking=_tracking(
+                f"<track-interface>{name}</track-interface>",
+                f"<priority-decrement>{decrement}</priority-decrement>",
+            ),
+        )
+
+    codec = get_codec("cisco_iosxe")
+    tree = codec.parse(_doc(
+        v4=_address("10.0.0.2", 24, entry("10.0.0.1", "GigabitEthernet2", 20)),
+        v6=_address("2001:db8::2", 64, entry("2001:db8::1", "GigabitEthernet2", 30)),
+    ))
+    assert [g.track_decrements for i in tree.interfaces for g in i.vrrp_groups] == [
+        {"GigabitEthernet2": 20},
+    ]
+    assert [r for r in tree.dropped_tier3_sections if r.startswith("interfaces vrrp:")] == [_ROW]
+
+    tree = codec.parse(_doc(
+        v4=_address("10.0.0.2", 24, entry("10.0.0.1", "GigabitEthernet2", 20)),
+        v6=_address("2001:db8::2", 64, entry("2001:db8::1", "GigabitEthernet3", 30)),
+    ))
+    assert [g.track_decrements for i in tree.interfaces for g in i.vrrp_groups] == [
+        {"GigabitEthernet2": 20, "GigabitEthernet3": 30},
+    ]
+    assert not [r for r in tree.dropped_tier3_sections if "vrrp" in r]
+
+
 @pytest.mark.parametrize(
     "leaf",
     [
@@ -282,6 +354,7 @@ def test_a_group_is_written_under_the_address_that_serves_it() -> None:
             "preempt": ["false"],
             "advertisement-interval": ["300"],
             "track-interface": ["GigabitEthernet2"],
+            "priority-decrement": ["20"],
         }],
         "10.1.0.2": [{
             "virtual-router-id": ["20", "20"],
@@ -297,16 +370,12 @@ def test_a_group_is_written_under_the_address_that_serves_it() -> None:
             "preempt": ["false"],
             "advertisement-interval": ["300"],
             "track-interface": ["GigabitEthernet2"],
+            "priority-decrement": ["20"],
         }],
     }
     assert "accept-mode" not in text
-    # The tracking is written with no decrement, and that is said.
-    assert _comments(text) == [
-        "review: VRRP group 10: its tracked interfaces are written with no "
-        "priority-decrement (OpenConfig's default of 0 changes no "
-        "priority); set it on the device"
-    ]
-    assert len(said) == 1 and said[0].startswith("Review: interface GigabitEthernet1 -- ")
+    # The tracking is written with its decrement, and nothing is said.
+    assert _comments(text) == [] and said == []
     # And it reads back as it was read, the interval now whole.
     assert _groups(codec.parse(text)) == DOC_STATES
 
@@ -393,6 +462,44 @@ SAID: list[tuple[str, CanonicalVRRPGroup, list[str], bool]] = [
         True,
     ),
     (
+        "a tracked interface with no decrement",
+        CanonicalVRRPGroup(
+            group_id=11, virtual_ips=["10.0.0.11"],
+            track_interfaces=["GigabitEthernet2", "GigabitEthernet3"],
+            track_decrements={"GigabitEthernet2": 20},
+        ),
+        ["review: VRRP group 11: its tracked interfaces are written with no "
+         "priority-decrement (no decrement is held for one of them, and "
+         "OpenConfig's default of 0 changes no priority); set it on the device"],
+        True,
+    ),
+    (
+        "decrements that differ",
+        CanonicalVRRPGroup(
+            group_id=12, virtual_ips=["10.0.0.12"],
+            track_interfaces=["GigabitEthernet2", "GigabitEthernet3"],
+            track_decrements={"GigabitEthernet2": 20, "GigabitEthernet3": 30},
+        ),
+        ["review: VRRP group 12: its tracked interfaces are written with no "
+         "priority-decrement (OpenConfig holds one decrement a group, and "
+         "theirs differ, and OpenConfig's default of 0 changes no priority); "
+         "set it on the device"],
+        True,
+    ),
+    (
+        "decrement 255",
+        CanonicalVRRPGroup(
+            group_id=13, virtual_ips=["10.0.0.13"],
+            track_interfaces=["GigabitEthernet2"],
+            track_decrements={"GigabitEthernet2": 255},
+        ),
+        ["review: VRRP group 13: its tracked interfaces are written with no "
+         "priority-decrement (the decrement is outside OpenConfig's 0-254, "
+         "and OpenConfig's default of 0 changes no priority); set it on the "
+         "device"],
+        True,
+    ),
+    (
         "IPv6 with no IPv6 address",
         CanonicalVRRPGroup(group_id=9, virtual_ips=["10.0.0.9"], virtual_ipv6s=["2001:db8::9"]),
         ["review: VRRP group 9: its IPv6 virtual addresses are not written, "
@@ -422,6 +529,8 @@ def test_what_is_not_written_is_said(
         assert leaves["virtual-router-id"] == [str(group.group_id)] * 2
         assert "priority" not in leaves or 1 <= int(leaves["priority"][0]) <= 254
         assert all(1 <= int(v) <= 4095 for v in leaves.get("advertisement-interval", []))
+        assert "priority-decrement" not in leaves
+        assert leaves.get("track-interface", []) == group.track_interfaces
 
 
 def test_a_virtual_address_in_no_subnet_goes_under_the_primary() -> None:
@@ -481,6 +590,39 @@ def test_a_cli_job_onto_netconf_writes_vrrp_and_says_hsrp() -> None:
         w.startswith("Review: interface GigabitEthernet1 -- hsrp group 40")
         for w in job.warnings
     )
+
+
+#: The line each target that holds a tracked interface's decrement
+#: writes for :data:`DOC`'s group 10, typed by hand.
+DECREMENT_WRITTEN = {
+    "cisco_iosxe_cli": re.compile(r"^ vrrp 10 track \d+ decrement 20$", re.MULTILINE),
+    "arista_eos": re.compile(r"^   vrrp 10 track GigabitEthernet2 decrement 20$", re.MULTILINE),
+    "juniper_junos": re.compile(
+        r"^set interfaces GigabitEthernet1 unit 0 family inet address 10\.0\.0\.2/24 "
+        r"vrrp-group 10 track interface GigabitEthernet2 priority-cost 20$",
+        re.MULTILINE,
+    ),
+}
+
+
+@pytest.mark.parametrize("target", sorted(DECREMENT_WRITTEN))
+def test_a_netconf_decrement_reaches_the_targets_that_hold_one(target: str) -> None:
+    job = run_plan(get_codec("cisco_iosxe"), get_codec(target), DOC)
+    assert DECREMENT_WRITTEN[target].search(job.rendered or ""), job.rendered
+
+
+def test_a_cli_decrement_is_written_over_netconf() -> None:
+    cli = CLI.replace(
+        "interface GigabitEthernet1\n",
+        "track 1 interface GigabitEthernet2 line-protocol\n!\ninterface GigabitEthernet1\n",
+    ).replace(" vrrp 20 ip", " vrrp 10 track 1 decrement 20\n vrrp 20 ip")
+    job = run_plan(get_codec("cisco_iosxe_cli"), get_codec("cisco_iosxe"), cli)
+    written = _written(job.rendered or "")
+    for ip in ("10.0.0.2", "2001:db8::2"):
+        assert written[ip][0]["track-interface"] == ["GigabitEthernet2"], ip
+        assert written[ip][0]["priority-decrement"] == ["20"], ip
+    # Only the HSRP group is said.
+    assert len(_comments(job.rendered or "")) == 1
 
 
 def test_a_netconf_job_onto_the_cli_keeps_its_groups() -> None:

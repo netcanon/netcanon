@@ -514,10 +514,15 @@ class CiscoIOSXECodec(CodecBase):
             LossyPath(
                 path="/interfaces/interface/vrrp-groups/group/track-decrements",
                 reason=(
-                    "A tracked interface's decrement is not written "
-                    "(interface-tracking priority-decrement); OpenConfig's "
-                    "default of 0 changes no priority, and a review comment "
-                    "says to set it on the device."
+                    "OpenConfig's interface-tracking holds one "
+                    "priority-decrement a group (0-254), and the tree one a "
+                    "tracked interface: it is written where every interface "
+                    "a group tracks has one, the same, of 1-254, and read "
+                    "onto each of them.  Otherwise the tracking is written "
+                    "with none (OpenConfig's default of 0 changes no "
+                    "priority) under a review comment, and a decrement of 0 "
+                    "read from NETCONF, which the tree does not hold, is "
+                    "counted in a row of the sections not translated."
                 ),
                 severity="warn",
             ),
@@ -525,11 +530,11 @@ class CiscoIOSXECodec(CodecBase):
                 path="/interfaces/interface/vrrp-groups/group/track-interfaces",
                 reason=(
                     "A tracked interface is written (interface-tracking "
-                    "track-interface) with no priority-decrement; "
-                    "OpenConfig's default of 0 changes "
-                    "no priority, and a review comment says to set it on the "
-                    "device.  A decrement read from NETCONF is counted in a "
-                    "row of the sections not translated."
+                    "track-interface) with its group's one "
+                    "priority-decrement; where its group's interfaces do "
+                    "not share one of 1-254 the tracking is written with "
+                    "none (OpenConfig's default of 0 changes no priority), "
+                    "and a review comment says to set it on the device."
                 ),
                 severity="warn",
             ),
@@ -2189,7 +2194,13 @@ def _vrrp_groups(subifs: list[dict[str, Any]]) -> list[Any]:
     its priority, preemption, interval and tracking; the others add
     their virtual addresses and tracked interfaces.  The interval is in
     centiseconds and the tree's in seconds: it is rounded to the
-    nearest second, and is never less than one.
+    nearest second, and is never less than one.  OpenConfig holds one
+    ``priority-decrement`` a group's tracking, and the tree one a
+    tracked interface: an entry's decrement of 1-254 is held for each
+    interface it is the first entry of the id to track.  A decrement
+    of 0, OpenConfig's default, lowers no priority and is a value the
+    tree does not hold (1-255): such an interface is held with no
+    decrement, and :func:`_vrrp_not_read` counts its group.
     """
     from ...canonical.intent import CanonicalVRRPGroup
 
@@ -2214,26 +2225,43 @@ def _vrrp_groups(subifs: list[dict[str, Any]]) -> list[Any]:
                     address = _virtual_address(text, family)
                     if address is not None:
                         kept.add(held, address)
+                decrement = raw.get("priority-decrement", 0)
                 for name in raw["track-interface"]:
-                    kept.add(group.track_interfaces, name)
+                    if kept.add(group.track_interfaces, name) and decrement:
+                        group.track_decrements[name] = decrement
     return list(by_id.values())
 
 
 def _vrrp_not_read(raw_iface: dict[str, Any]) -> int:
     """How many VRRP groups of the parsed interface hold a leaf the tree
     has no field for, at a value that does something: a
-    ``preempt-delay`` above 0, ``accept-mode`` true, a tracking
-    ``priority-decrement`` above 0, a leaf this codec does not read, or
-    a virtual address that is not an address of its family."""
+    ``preempt-delay`` above 0, ``accept-mode`` true, a leaf this codec
+    does not read, or a virtual address that is not an address of its
+    family.  And a tracking the tree cannot hold as it stands
+    (:func:`_vrrp_groups`): a ``priority-decrement`` above 0 with no
+    interface to hold it, tracked interfaces at a decrement of 0
+    (stated, or OpenConfig's default), which a target given no
+    decrement would lower by its own default, and an interface an
+    earlier entry of the group gave another decrement."""
     subifs = raw_iface.get("subinterfaces", {}).get("subinterface", [])
     count = 0
+    given: dict[tuple[int, str], int] = {}
     for family in ("ipv4", "ipv6"):
         for addr in _addresses_of(subifs, family):
             for raw in addr.get("vrrp", []):
+                decrement = raw.get("priority-decrement", 0)
+                names = raw["track-interface"]
+                gid = raw["virtual-router-id"]
+                another = [
+                    name
+                    for name in names
+                    if given.setdefault((gid, name), decrement) != decrement
+                ]
                 if (
                     raw.get("preempt-delay", 0)
                     or raw.get("accept-mode", False)
-                    or raw.get("priority-decrement", 0)
+                    or bool(decrement) != bool(names)
+                    or another
                     or raw.get("unread", False)
                     or any(
                         _virtual_address(text, family) is None
@@ -2299,8 +2327,9 @@ def _render_vrrp(
     1-255, virtual addresses of a family the interface has no address
     of, a priority outside 1-254 (OpenConfig's range: 255, the address
     owner, is the device's to take), an interval of more than 40
-    seconds (4095 centiseconds), the tracking's decrement (this codec
-    writes none, and OpenConfig's default of 0 changes no priority), and
+    seconds (4095 centiseconds), the tracking's decrement where it is
+    not one for the group (:func:`_one_decrement`: OpenConfig holds one
+    a group, and its default of 0 changes no priority), and
     a description, authentication or virtual MAC (``ip-vrrp-config``
     has no leaf for them).  ``accept-mode`` is not written: Cisco's
     IOS-XE deviations mark it not supported.
@@ -2346,10 +2375,11 @@ def _render_vrrp(
             _said(iface_el, f"VRRP group {gid}: an advertisement interval of "
                   f"{group.advertisement_interval} seconds is not written "
                   "(OpenConfig's range is 1-4095 centiseconds)", where)
-        if group.track_interfaces:
+        if group.track_interfaces and _one_decrement(group) is None:
             _said(iface_el, f"VRRP group {gid}: its tracked interfaces are written "
-                  "with no priority-decrement (OpenConfig's default of 0 "
-                  "changes no priority); set it on the device", where)
+                  f"with no priority-decrement ({_why_no_decrement(group)}, and "
+                  "OpenConfig's default of 0 changes no priority); set it on "
+                  "the device", where)
         unwritten = [
             what
             for what, value in (
@@ -2395,6 +2425,35 @@ def _vrrp_group_element(
         tc_el = ET.SubElement(t_el, f"{{{_NS_IP}}}config")
         for name in group.track_interfaces:
             ET.SubElement(tc_el, f"{{{_NS_IP}}}track-interface").text = name
+        decrement = _one_decrement(group)
+        if decrement is not None:
+            ET.SubElement(tc_el, f"{{{_NS_IP}}}priority-decrement").text = str(decrement)
+
+
+def _one_decrement(group: Any) -> int | None:
+    """The one ``priority-decrement`` that says *group*'s tracking as
+    the tree holds it, or None where there is none.
+
+    OpenConfig's ``interface-tracking`` holds one decrement a group,
+    0-254, and the tree one a tracked interface, 1-255: the group's
+    tracking is said by one only where every interface it tracks has a
+    decrement, and the same one, of at most 254."""
+    values = {group.track_decrements.get(name) for name in group.track_interfaces}
+    if len(values) != 1:
+        return None
+    (value,) = values
+    return value if value is not None and value <= 254 else None
+
+
+def _why_no_decrement(group: Any) -> str:
+    """Why :func:`_one_decrement` gives *group* none, in words that
+    show no value."""
+    values = {group.track_decrements.get(name) for name in group.track_interfaces}
+    if None in values:
+        return "no decrement is held for one of them"
+    if len(values) > 1:
+        return "OpenConfig holds one decrement a group, and theirs differ"
+    return "the decrement is outside OpenConfig's 0-254"
 
 
 #: Match an ``Vlan<N>`` SVI interface name.  Cisco IOS-XE OpenConfig

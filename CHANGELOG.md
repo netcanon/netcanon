@@ -731,8 +731,15 @@ timestamp if your timezone matters for an audit.
   it.  Junos and EOS take 1 through 254, so a decrement of 255 is
   left out under a review line; a decrement outside 1 through 255 is
   named in a row of the job, and the tracking is translated without
-  it.  Every other target's matrix lists the decrement as not written,
-  and the IOS-XE NETCONF codec still counts one it reads in a row.
+  it.  The IOS-XE NETCONF codec reads OpenConfig's one
+  `priority-decrement` of a group's `interface-tracking` onto each
+  interface it tracks, and writes it where every interface a group
+  tracks has one, the same, of 1 through 254 (OpenConfig's range is
+  0-254, and Cisco's IOS-XE deviations leave the leaf); a group whose
+  interfaces differ is written with none under a `review:` comment,
+  and a decrement of 0, OpenConfig's default, which lowers no priority
+  and which the tree does not hold, is counted in a row.  Every other
+  target's matrix lists the decrement as not written.
 
 - **IOS-XE over NETCONF says what it does not read, and a
   sub-interface is an interface of its own.**  Up to 0.8.1 the NETCONF
@@ -1151,14 +1158,15 @@ timestamp if your timezone matters for an audit.
   address (`openconfig-if-ip` `address/vrrp/vrrp-group`), IPv4 and
   IPv6 merged by id, and written under the address whose subnet holds
   its first virtual address, with its priority, `preempt`, interval
-  and tracked interfaces.  What OpenConfig cannot be told -- an HSRP
-  or CARP group, an id, priority or interval out of its YANG range, a
-  tracking decrement, a description, a key, a virtual MAC -- is left
-  out under a `review:` comment that names the group and no value,
-  and the job is `partial`.  A leaf the codec does not read
-  (`preempt-delay`, `accept-mode`, a decrement, `virtual-link-local`)
-  is counted in a row that shows no value, and a number out of its
-  range is refused.  The anycast gateway stays `unsupported`:
+  and tracked interfaces (and their decrement, where they share one:
+  the entry above).  What OpenConfig cannot be told -- an HSRP
+  or CARP group, an id, priority or interval out of its YANG range,
+  tracked interfaces whose decrements differ, a description, a key, a
+  virtual MAC -- is left out under a `review:` comment that names the
+  group and no value, and the job is `partial`.  A leaf the codec does
+  not read (`preempt-delay`, `accept-mode`, a decrement of 0,
+  `virtual-link-local`) is counted in a row that shows no value, and a
+  number out of its range is refused.  The anycast gateway stays `unsupported`:
   OpenConfig has no leaf for it.
 
 - **A RADIUS key is written as one value of its place, or left out

@@ -329,25 +329,36 @@ not supported and leave the rest.
   `vrrp 10 ip` and `vrrp 10 ipv6` on one interface; the first entry
   of an id gives its priority, preemption, interval and tracking.
   The interval is rounded to the nearest whole second (the tree holds
-  seconds), and is never less than one.  A group with a
-  `preempt-delay` above 0, `accept-mode` true, a `priority-decrement`
-  above 0, a `virtual-link-local` or another leaf the codec does not
-  read, or a virtual address that is not an address, is counted in a
-  row that shows no value.  A number out of its YANG range, or a
+  seconds), and is never less than one.  OpenConfig holds one
+  `priority-decrement` a group's tracking and the tree one a tracked
+  interface: a decrement of 1-254 is held for each interface the
+  entry is the first of its id to track.  A group with a
+  `preempt-delay` above 0, `accept-mode` true, a `virtual-link-local`
+  or another leaf the codec does not read, or a virtual address that
+  is not an address, is counted in a row that shows no value; so is
+  one whose tracking the tree cannot hold as it stands: tracked
+  interfaces at a decrement of 0 (stated, or OpenConfig's default),
+  which lowers no priority and which the tree does not hold (a target
+  writes such an interface with its own default), a decrement with no
+  interface, or an interface an earlier entry of the id gave another
+  decrement.  A number out of its YANG range, or a
   boolean that is not `true` or `false`, is refused with its path.
 - **Written.**  A group's IPv4 virtual addresses go under the IPv4
   address whose subnet holds the first of them (else the primary),
   its IPv6 ones under an IPv6 address alike, each entry with the
   group's priority, `preempt` (always written: OpenConfig's default
-  is true), interval in centiseconds and tracked interfaces.
-  `accept-mode` is never written.
+  is true), interval in centiseconds and tracked interfaces, with
+  their `priority-decrement` where every interface the group tracks
+  has one, the same, of 1-254.  `accept-mode` is never written.
 - **Not written, under a `review:` comment in the interface, and the
   job is `partial`:** an HSRP or CARP group (OpenConfig models VRRP
   only); an id outside 1-255; a group with no virtual address; virtual
   addresses of a family the interface has no address of; a priority
   of 0 or 255 (the address owner; the device's default applies); an
-  interval over 40 seconds; the decrement of a tracked interface (this
-  codec writes none: set it on the device); and a description, a key or
+  interval over 40 seconds; the decrement of tracked interfaces that
+  do not share one of 1-254 (OpenConfig holds one a group: the
+  tracking is written with none, and the comment says to set it on
+  the device); and a description, a key or
   a virtual MAC (no leaf).  A comment names the group, never a value.
 - ⚠️ Up to 0.8.1 the NETCONF codec read and wrote no VRRP group: a
   document's groups were in no output, and onto `cisco_iosxe` a
@@ -500,13 +511,13 @@ Canonical mapping:
   classic single-line per-attribute form.  A config that uses ONLY
   the modern AF form round-trips as an empty group shell —
   intentional and operator-visible.
-- **A tracking decrement reaches three targets.**  `vrrp N track 100
+- **A tracking decrement reaches four targets.**  `vrrp N track 100
   decrement 20` is held as the decrement of the interface the object
   tracks (`track_decrements`), and written by the IOS-XE CLI, Junos
-  and EOS renderers; every other target's matrix says it is not
-  written, and the NETCONF codec writes a tracked interface with no
-  `priority-decrement` under a `review:` comment.  Up to 0.8.1 the
-  value was dropped, and nothing said so.
+  and EOS renderers, and by the NETCONF codec where a group's tracked
+  interfaces share one (above); every other target's matrix says it
+  is not written.  Up to 0.8.1 the value was dropped, and nothing said
+  so.
 - **IPv6 SD-Access anycast is unsupported.**  IPv4 SD-Access anycast
   is fully wired; IPv6 (`fabric forwarding ipv6 mode
   anycast-gateway`) is rare in production captures and stays
