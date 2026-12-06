@@ -172,6 +172,26 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A LAG member that says it is a trunk and states no list carries
+  its port-channel's list.**  An IOS-XE, NX-OS or EOS port that says
+  `switchport mode trunk`, states no allowed list and is a member of
+  a port-channel (`channel-group N`) was read as a trunk of every
+  VLAN, which is right for a port that stands by itself.  A member
+  carries what its bundle carries, so the targets that write a
+  member's VLANs (EOS, AOS-CX, NX-OS, IOS-XE, OS10 and AOS-S) carried
+  on it the VLANs its port-channel leaves out, in jobs that said
+  `completed`.  The parser now gives such a member its port-channel's
+  list: the list the port-channel's lines come to, every VLAN where
+  the port-channel is a trunk that states none, and none where it
+  states another mode.  A member's own list stays its own.  Where
+  nothing the parser reads says what the bundle carries (no stanza
+  for the port-channel, or one with no mode line) the member keeps
+  the platform's list, as before.  The EOS parser now also hands over
+  `switchport mode access`, so that a member of an access
+  port-channel carries none of a trunk's VLANs.  No committed input
+  has the shape; the forms are tested from each of the three
+  grammars onto every target that writes a trunk's VLANs.
+
 - **AOS-CX SNMP answers only on the VRFs `snmp-server vrf` names,
   and an AOS-CX output names the default one.**  An AOS-CX switch
   enables SNMP on no VRF until `snmp-server vrf <name>` names one (HPE,
@@ -11732,7 +11752,8 @@ timestamp if your timezone matters for an audit.
   Junos as `vlan members all`, OS10 as `1-4094` under its review
   line, and AOS-S tagged in every VLAN the output declares, where
   release 0.7.7 wrote it with none.  No committed capture has either
-  shape.
+  shape.  (Mended after 0.8.1 for a LAG member whose port-channel
+  states its mode; see `[Unreleased]`, Fixed.)
 - **A stanza met twice is one interface for its allowed list only.**
   Its lines are applied to one list, in order.  Everything else is
   still read a stanza at a time, and each stanza is written: two

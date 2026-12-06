@@ -213,6 +213,7 @@ EVERY_VLAN_ID: tuple[int, ...] = VLAN_IDS[1:]
 #: words come first and the name after).
 _NO_LIST_IS_EVERY_VLAN = "a trunk with no allowed list, which is every VLAN"
 _STANZA_MET_AGAIN = "the allowed list of a stanza that is met again"
+_A_MEMBER_CARRIES_ITS_LAG = "the allowed list a LAG member takes from its LAG"
 
 
 def vlan_id_run(low: int, high: int) -> list[int]:
@@ -1554,8 +1555,19 @@ class TrunksByName:
       keeps the list its own stanza states (below).
     * A trunk whose interface states none, in any stanza, has the
       platform's list (:data:`TRUNK_THAT_STATES_NO_LIST`) -- where
-      the interface SAYS it is a trunk.  No parser of the table takes
-      a port for a trunk from a trunk line alone (``switchport trunk
+      the interface SAYS it is a trunk -- unless it is a member of a
+      LAG (:meth:`member_line`) that states its mode, and the
+      platform's list is every VLAN: then it has the list its LAG
+      carries, which is every VLAN only where the LAG states no list,
+      and none where the LAG states another mode.  A member carries
+      what its bundle carries.  A LAG that states no mode is left to
+      the old reading: what a port-channel with no mode line carries
+      is not read.  Up to 0.8.1 a member that says ``switchport
+      mode trunk`` and leaves its list to its port-channel was a
+      trunk of every VLAN, and every target that writes a member's
+      VLANs carried on it the VLANs its LAG leaves out.  No parser
+      of the table takes a port for a trunk from a trunk line alone
+      (``switchport trunk
       native vlan N`` and no ``switchport mode trunk``): the NX-OS
       and EOS parsers did up to 0.8.1, on platforms whose port is an
       access port until it is told otherwise and keeps such a line
@@ -1648,6 +1660,9 @@ class TrunksByName:
         # (``None``: the line for every trunk of the config).
         self._native_stated: set[str] = set()
         self._native_tagged: dict[str | None, bool] = {}
+        # The LAG each interface's stanza names (``channel-group N``),
+        # by the LAG's key: the one stated last.
+        self._member_of: dict[str, str] = {}
         # The interfaces that have stated an allowed line since a
         # record of them was last made: in the stanza being read.
         self._in_this_stanza: set[str] = set()
@@ -1694,6 +1709,35 @@ class TrunksByName:
         VLAN, and is owed no default.  A parser that keeps one
         record a name has it on the record."""
         self._native_stated.add(key)
+
+    def member_line(self, key: str, lag_key: str) -> None:
+        """Interface *key* is a member of the LAG whose key is
+        *lag_key* (``channel-group N``): the key the parser gives the
+        LAG's own record -- :meth:`key` of its header line, for a
+        parser that makes a record a stanza, and its name for one that
+        keeps a record a name.  A member that is a trunk and states no
+        list is given its LAG's (:meth:`settle`)."""
+        self._member_of[key] = lag_key
+
+    def _lag_lists(self) -> dict[str, tuple[int, ...] | list[int]]:
+        """What each LAG a member names carries, by the LAG's key: the
+        list its lines come to where it says it is a trunk, the
+        platform's where it states none, and nothing where it states
+        another mode.  A LAG no record was made of, or that states no
+        mode, is not here, and its member keeps the platform's list:
+        nothing the parser reads states what the bundle carries."""
+        made = {key for _iface, key, _own, _allowed, _from in self._made}
+        lists: dict[str, tuple[int, ...] | list[int]] = {}
+        for lag_key in set(self._member_of.values()):
+            mode = self._last_mode.get(lag_key)
+            if lag_key not in made or mode is None:
+                continue
+            if mode != "trunk":
+                lists[lag_key] = ()
+                continue
+            stated = self._allowed.get(lag_key)
+            lists[lag_key] = self._platform if stated is None else stated
+        return lists
 
     def native_is_tagged(self, key: str | None = None, tagged: bool = True) -> None:
         """The text says the native VLAN is sent TAGGED: on interface
@@ -1808,6 +1852,7 @@ class TrunksByName:
             LimitExceeded: The lists pass the limit on VLAN ids.
         """
         handed: set[int] = set()
+        lag_lists = self._lag_lists()
         for iface, key, in_its_stanza, allowed, from_nothing in self._made:
             if (
                 iface.switchport_mode is None
@@ -1839,7 +1884,18 @@ class TrunksByName:
                     # that did would carry fewer VLANs, never more.)
                     allowed = [] if from_nothing is None else from_nothing
                 elif allowed is None:
-                    allowed = unstated_trunk_list(self._codec, iface.name)
+                    carried = lag_lists.get(self._member_of.get(key, ""))
+                    if carried is None or not self._platform:
+                        allowed = unstated_trunk_list(self._codec, iface.name)
+                    else:
+                        # A member of a LAG: what its bundle carries,
+                        # in place of every VLAN.
+                        if carried:
+                            charge(
+                                "vlan_ids", len(carried),
+                                f"{_A_MEMBER_CARRIES_ITS_LAG}: {iface.name}",
+                            )
+                        allowed = list(carried)
             if id(allowed) in handed:
                 if allowed:
                     charge(

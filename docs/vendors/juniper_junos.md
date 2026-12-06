@@ -694,10 +694,11 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   trunk allowed all`, are every VLAN and are written `vlan members
   all` (those releases wrote them with **no** members).  So is a
   source port that states the trunk mode and keeps its list where it
-  is not read — a port-channel member that leaves the list to its
-  port-channel, a port that takes it from `inherit port-profile` or
-  `source template`: check `vlan members all` on a port whose source
-  stanza has no allowed line.  Not
+  is not read — a port that takes it from `inherit port-profile` or
+  `source template`, or a port-channel member whose port-channel
+  states no mode (a member of one that does carries its list): check
+  `vlan members all` on a port whose source stanza has no allowed
+  line.  Not
   established from Juniper's pages: the sentence that says what a
   trunk with no members carries; it is read as none from the page
   for `members` and the one for `native-vlan-id`.  The vendors' own

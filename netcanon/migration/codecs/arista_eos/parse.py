@@ -2358,6 +2358,8 @@ def _apply_iface_subcommand(  # noqa: C901
             try:
                 chan_id = int(parts[1])
                 lag_members.setdefault(chan_id, []).append(iface.name)
+                if trunks is not None:
+                    trunks.member_line(iface.name, f"Port-Channel{chan_id}")
                 # Capture the LACP mode token (parts[3] after ``mode``) so a
                 # passive / static (``on``) bundle round-trips instead of
                 # silently defaulting to "active" (audit bb47f21 T0-1).
@@ -2445,6 +2447,10 @@ def _apply_iface_subcommand(  # noqa: C901
         return
     if line == "switchport mode access":
         iface.switchport_mode = "access"
+        if trunks is not None:
+            # The mode stated last: a member of this port-channel
+            # carries none of a trunk's VLANs.
+            trunks.mode_line(iface.name, "access")
         return
     if line == "no switchport":
         # Explicit L2→L3.  We don't model L2/L3 state on

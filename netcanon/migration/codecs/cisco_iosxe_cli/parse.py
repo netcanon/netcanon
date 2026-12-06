@@ -1776,6 +1776,9 @@ def _parse_interfaces(  # noqa: C901
         cgm = _CHANNEL_GROUP_RE.match(line)
         if cgm:
             current["lag_member_of"] = f"Port-channel{int(cgm.group(1))}"
+            trunks.member_line(
+                current["trunk_key"], trunks.key(f"interface {current['lag_member_of']}"),
+            )
             return
 
         vfm = _IFACE_VRF_FORWARDING_RE.match(line)

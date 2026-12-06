@@ -951,7 +951,11 @@ translate it again from `show running-config` as the device prints it.
   comes back with no allowed line, and carries every VLAN if it
   negotiates a trunk.  A port that says `switchport mode trunk` and
   takes its list from `source template`, which is not read, is a
-  trunk of every VLAN.  Release 0.7.7 and earlier had one value, an
+  trunk of every VLAN.  A port-channel member (`channel-group N`)
+  that says `switchport mode trunk` and states no list carries its
+  port-channel's list, where the port-channel states its mode; where
+  it states none, or has no stanza, the member is a trunk of every
+  VLAN (up to 0.8.1 it was one in every case).  Release 0.7.7 and earlier had one value, an
   empty list,
   for a trunk that allows no VLAN and for one that states no list: a
   `none` trunk came out here as a trunk of every VLAN, and a trunk

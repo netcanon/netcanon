@@ -1692,6 +1692,9 @@ def _parse_interfaces(  # noqa: C901
         cgm = _CHANNEL_GROUP_RE.match(line)
         if cgm:
             current["lag_member_of"] = f"port-channel{int(cgm.group(1))}"
+            trunks.member_line(
+                current["trunk_key"], trunks.key(f"interface {current['lag_member_of']}"),
+            )
             return
 
     # Loop skeleton (open on `interface`, close on dedent, flush at EOF)

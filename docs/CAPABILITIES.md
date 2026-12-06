@@ -4031,10 +4031,12 @@ matter; the matrix is honest about both.
     line: should the port become a trunk, it carries more than the
     source would.
   * **A trunk whose list is stated where the parser does not read it
-    is a trunk of every VLAN:** a port-channel member that states
-    the mode and leaves the list to its port-channel, and a port
-    that takes its list from `inherit port-profile` (NX-OS) or
-    `source template` (IOS-XE).  Check `vlan members all`, OS10's
+    is a trunk of every VLAN:** a port that takes its list from
+    `inherit port-profile` (NX-OS) or `source template` (IOS-XE),
+    and a port-channel member that states the mode and no list
+    where its port-channel states no mode or has no stanza.  (A
+    member of a port-channel that states its mode carries the
+    port-channel's list.)  Check `vlan members all`, OS10's
     `1-4094` and AOS-S tags on such a port.
   * **A stanza met twice is one interface for its allowed list
     only.**  Its allowed lines are applied to one list, in order;

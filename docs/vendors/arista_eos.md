@@ -613,6 +613,11 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
   VLAN and for one that states no list: a `none` trunk came out here
   as a trunk of every VLAN, and a trunk with no list reached Junos,
   OS10 and AOS-S carrying none — check trunks translated that way.
+  A port-channel member (`channel-group N`) that says `switchport
+  mode trunk` and states no list carries its port-channel's list,
+  where the port-channel states its mode; where it states none, or
+  has no stanza, the member is a trunk of every VLAN (up to 0.8.1 it
+  was one in every case).
   A port with a `switchport trunk` line and no `switchport mode
   trunk` line is NOT a trunk: an EOS port is an access port until it
   is told otherwise, and keeps a trunk line without acting on it.

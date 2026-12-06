@@ -38,7 +38,9 @@ trunk line with no mode line makes no trunk: the port keeps the line,
 as IOS-XE, NX-OS and EOS do, and carries nothing by it.  (Up to 0.8.1
 the NX-OS and EOS parsers took such a port for a trunk, and a second
 stanza with no mode line was a record with no mode: two gaps that
-were pinned here, and are closed.)
+were pinned here, and are closed.)  A third has a section near the
+foot: a LAG member that says it is a trunk and states no list carries
+what its port-channel carries, not every VLAN.
 
 Two gaps are known and NOT closed by the code under test.  Each is a
 named set that is compared for equality with what is measured, so the
@@ -1712,3 +1714,109 @@ def test_the_codecs_of_the_table_make_trunks() -> None:
     from its captures, so the check above is not passing on nothing."""
     for codec in TRUNK_THAT_STATES_NO_LIST:
         assert _trunks_of(codec), codec
+
+
+# ---------------------------------------------------------------------------
+# A LAG member that says trunk and states no list
+# ---------------------------------------------------------------------------
+
+#: Each source whose LAG member can say `switchport mode trunk`: the
+#: port-channel's header, a member's (``{n}``), the indent, and what
+#: closes a stanza.  (The other parsers of the table are not here:
+#: AOS-CX reads no mode on a member, and an OS10 trunk with no list
+#: carries none, so a member of either was never every VLAN.)
+_LAG = {
+    "cisco_iosxe_cli": ("interface Port-channel1", "interface GigabitEthernet1/0/{n}", " ", ("!",)),
+    "cisco_nxos": ("interface port-channel1", "interface Ethernet1/{n}", "  ", ("",)),
+    "arista_eos": ("interface Port-Channel1", "interface Ethernet{n}", "   ", ("!",)),
+}
+_MEMBER = "channel-group 1 mode active"
+
+#: What the port-channel states (``None``: it has no stanza), what each
+#: member states beside its channel-group line, and what each member
+#: carries -- written out here, not taken from the code under test.
+MEMBER_OF = {
+    "the LAG's list": ((_MODE, f"{_ALLOWED} 10"), (_MODE,), {10}),
+    "the LAG's list, from a remove": ((_MODE, f"{_ALLOWED} remove 100"), (_MODE,), EVERY_ID - {100}),
+    "a LAG of every VLAN": ((_MODE,), (_MODE,), EVERY_ID),
+    "a LAG that is an access port": (("switchport mode access", "switchport access vlan 10"), (_MODE,), set()),
+    "a list of the member's own": ((_MODE, f"{_ALLOWED} 10"), (_MODE, f"{_ALLOWED} 10,100"), {10, 100}),
+    "a LAG with no stanza": (None, (_MODE,), EVERY_ID),
+    "a LAG with no mode line": (("description uplink",), (_MODE,), EVERY_ID),
+}
+
+
+def _bundle(source: str, lag_lines: tuple[str, ...] | None, *member: str, lag_last: bool = False) -> str:
+    """The source's config with no trunk of its own, a port-channel
+    stating *lag_lines*, and two members of it, each stating *member*
+    and then its channel-group line; the port-channel's stanza first,
+    or after the members' (*lag_last*)."""
+    lag_header, member_header, indent, close = _LAG[source]
+    text = _WRITERS[source]().replace(_TRUNK_STANZA[source][1] + _MODE + "\n", "", 1)   # no other trunk
+    stanzas = [[member_header.format(n=n), *(indent + line for line in (*member, _MEMBER)), *close] for n in (5, 6)]
+    if lag_lines is not None:
+        lag = [lag_header, *(indent + line for line in lag_lines), *close]
+        stanzas = [*stanzas, lag] if lag_last else [lag, *stanzas]
+    more = "".join("\n".join(stanza) + "\n" for stanza in stanzas)
+    if text.endswith("end\n"):
+        return text.removesuffix("end\n") + more + "end\n"
+    return text + more
+
+
+def _members(parsed) -> list:
+    return [iface for iface in parsed.interfaces if iface.lag_member_of]
+
+
+@pytest.mark.parametrize("lag_last", [False, True])
+@pytest.mark.parametrize("title", sorted(MEMBER_OF))
+@pytest.mark.parametrize("source", sorted(_LAG))
+def test_a_member_carries_what_its_lag_carries(source: str, title: str, lag_last: bool) -> None:
+    """A member that says it is a trunk and states no list carries its
+    port-channel's list, wherever the port-channel's stanza is.  Its
+    own list stays its own; and where nothing the parser reads states
+    what the bundle carries (no stanza, no mode line) it keeps the
+    platform's list."""
+    lag_lines, member, carried = MEMBER_OF[title]
+    parsed = get_codec(source).parse(_bundle(source, lag_lines, *member, lag_last=lag_last))
+    members = _members(parsed)
+    assert len(members) == 2, (source, title, [iface.name for iface in members])
+    for iface in members:
+        assert iface.switchport_mode == "trunk", (source, title, iface.name)
+        assert set(iface.trunk_allowed_vlans) == carried, (
+            f"{source} ({title}): {iface.name} carries {len(iface.trunk_allowed_vlans)} VLANs"
+        )
+
+
+@pytest.mark.parametrize("source", sorted(_LAG))
+def test_without_the_member_line_a_member_is_every_vlan(source: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The check above fails on the defect: with no member line handed
+    over, a member of a port-channel of VLAN 10 is a trunk of every
+    VLAN, as it was up to 0.8.1."""
+    monkeypatch.setattr(TrunksByName, "member_line", lambda self, key, lag_key: None)
+    lag_lines, member, _carried = MEMBER_OF["the LAG's list"]
+    parsed = get_codec(source).parse(_bundle(source, lag_lines, *member))
+    assert [set(iface.trunk_allowed_vlans) == EVERY_ID for iface in _members(parsed)] == [True, True], source
+
+
+@pytest.mark.parametrize("target", sorted(WRITES_A_TRUNKS_VLANS))
+@pytest.mark.parametrize("source", sorted(_LAG))
+def test_no_member_carries_a_vlan_its_lag_leaves_out(source: str, target: str) -> None:
+    """Onto every target that writes a trunk's VLANs: VLANs 100 and
+    999, which the port-channel leaves out, are on no port of the
+    output -- as text, and by the target's parser."""
+    if target == "aruba_aoss" and source in AOSS_WRITES_NO_PORT_OF:
+        return                      # the pinned gap above
+    lag_lines, member, _carried = MEMBER_OF["the LAG's list"]
+    job = run_plan_with_overrides(
+        get_codec(source), get_codec(target), _bundle(source, lag_lines, *member), port_rename_map={}, force=True,
+    )
+    assert job.rendered, (source, target, job.status)
+    for word in _WORDS_FOR_EVERYTHING:
+        assert word not in job.rendered, f"{source} to {target}: {word!r}"
+    if target not in ("juniper_junos", "aruba_aoss"):
+        said = _each_trunk_says(target, job.rendered)
+        assert said and set(said) == {_SOME}, f"{source} to {target}: its trunk stanzas say {said}"
+    parsed = get_codec(target).parse(job.rendered)
+    for vid in (100, 999):
+        assert not _ports_in(parsed, vid), f"{source} to {target}: VLAN {vid} is on {sorted(_ports_in(parsed, vid))}"
+    assert len(_ports_in(parsed, 10)) >= 2, f"{source} to {target}: VLAN 10 is on {sorted(_ports_in(parsed, 10))}"

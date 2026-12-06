@@ -640,8 +640,10 @@ translate it again from `show running-config` as the switch prints it.
   that says
   `switchport mode trunk` and takes its list from `inherit
   port-profile`, which is not read, is a trunk of every VLAN; so is a
-  port-channel member that states the mode and leaves the list to its
-  port-channel.  The vendors' own sentences are in the
+  port-channel member that states the mode and no list where its
+  port-channel states no mode.  A member of a port-channel that
+  states its mode carries the port-channel's list (up to 0.8.1 it was
+  a trunk of every VLAN).  The vendors' own sentences are in the
   [vendor reference](../vendor-references/cisco_iosxe_cli_to_juniper_junos/vlans.md#a-trunk-that-states-no-allowed-list-platform-by-platform).
 - **A trunk's native VLAN, and whether its allowed list names it.**
   `switchport trunk native vlan <N>` is a line of its own, and the
