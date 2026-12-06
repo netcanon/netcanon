@@ -590,7 +590,8 @@ def _without_what_rows_name(text: str, also: tuple[int, ...] = ()) -> None:
     taken out -- and the lines *also* -- parses to the tree *text*
     parses to, its rows apart.  ``group_content`` is apart too: it is
     the body of each applied group as it was written, which a job onto
-    Junos writes back (see ``test_onto_junos_a_groups_body_is_written_as_it_was``)."""
+    Junos writes back (see ``test_onto_junos_a_groups_body_is_written_as_it_was``);
+    and ``apply_groups``, which names those bodies."""
     set_text = _set_form(text)
     _rows, _nowhere, named = _by_hand(set_text)
     left = "\n".join(
@@ -602,6 +603,7 @@ def _without_what_rows_name(text: str, also: tuple[int, ...] = ()) -> None:
         tree = get_codec("juniper_junos").parse(source + "\n").model_dump()
         tree.pop("dropped_tier3_sections")
         tree.pop("group_content")
+        tree.pop("apply_groups")
         return tree
 
     assert tree_of(left) == tree_of(set_text)

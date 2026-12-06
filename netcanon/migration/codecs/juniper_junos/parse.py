@@ -808,7 +808,6 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     # see the flattened data.  Render-time de-dup relies on
     # each list-shaped field's _apply_* function having
     # idempotent semantics.
-    intent.apply_groups = list(applied_groups)
     # Only persist groups that were actually applied — orphan
     # groups in the source get dropped (they'd never compose
     # into the candidate config on a real Junos either).
@@ -817,6 +816,14 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         for gname in ticked(applied_groups)
         if gname in group_lines
     }
+    # And only the groups whose body is kept: ``apply-groups "${node}"``
+    # names a group of each node's own (whose bodies are rows, above),
+    # and one naming a group the config does not define gives nothing.
+    # Listed, each was written onto a Junos target that was given no
+    # group of that name.
+    intent.apply_groups = [
+        gname for gname in ticked(applied_groups) if gname in intent.group_content
+    ]
 
     # The devices a line of their own disables, read before the unit-0
     # passes take those lines apart (``_OWN``); a range that disables

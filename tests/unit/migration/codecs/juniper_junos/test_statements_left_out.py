@@ -175,8 +175,9 @@ def test_an_unapplied_group_is_one_row_and_no_more() -> None:
 def test_only_emptied_groups_are_dropped() -> None:
     """A group whose every line was left out is not applied: kept,
     ``set apply-groups G`` was written to a Junos target that was
-    given no group ``G``.  A group that never had a line here stays,
-    as it always did."""
+    given no group ``G``.  Nor is a group that never had a line here:
+    it gives nothing, and a target given no group of that name is
+    written no ``apply-groups`` for it."""
     text = _config(
         "set system host-name r1",
         "set groups GONE interfaces ge-0/0/1 mtu 9000",
@@ -186,9 +187,10 @@ def test_only_emptied_groups_are_dropped() -> None:
         "deactivate groups GONE", "deactivate groups HALF interfaces ge-0/0/2",
     )
     tree = _parse(text)
-    assert tree.apply_groups == ["HALF", "ELSEWHERE"]
+    assert tree.apply_groups == ["HALF"]
     rendered = _plan(text, target="juniper_junos").rendered.splitlines()
-    assert "set apply-groups HALF" in rendered and "set apply-groups ELSEWHERE" in rendered
+    assert "set apply-groups HALF" in rendered
+    assert not [line for line in rendered if "ELSEWHERE" in line]
     assert not [line for line in rendered if "GONE" in line]
 
 

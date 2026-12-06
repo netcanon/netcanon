@@ -399,6 +399,31 @@ def test_the_groups_of_a_clusters_nodes_are_in_force_and_not_read() -> None:
     assert tree.hostname == ""
 
 
+@pytest.mark.parametrize("applied", ['"${node}"', "MISSING"])
+def test_a_junos_target_is_given_no_apply_groups_for_a_group_it_is_not_given(applied: str) -> None:
+    text = _config(
+        "set groups node0 system host-name fw-a",
+        "set groups node1 system host-name fw-b",
+        "set groups G interfaces ge-0/0/2 mtu 9014",
+        f"set apply-groups {applied}",
+        "set apply-groups G",
+        TWO,
+    )
+    assert _parse(text).apply_groups == ["G"]
+    job = _plan(text, "juniper_junos")
+    assert job.rendered, job.error
+    applied_lines = [ln for ln in job.rendered.splitlines() if ln.startswith("set apply-groups")]
+    assert applied_lines == ["set apply-groups G"]
+    assert "set groups G interfaces ge-0/0/2 mtu 9014" in job.rendered
+
+
+def test_the_renderer_writes_no_apply_groups_beside_no_body() -> None:
+    tree = _parse(_config("set groups G interfaces ge-0/0/2 mtu 9014", "set apply-groups G"))
+    tree.apply_groups = ["${node}", "G", "MISSING"]
+    out = get_codec("juniper_junos").render(tree)
+    assert [ln for ln in out.splitlines() if "apply-groups" in ln] == ["set apply-groups G"]
+
+
 def test_a_config_of_only_an_unapplied_group_is_not_completed() -> None:
     job = _plan(_config("set groups G interfaces ge-0/0/3 mtu 9000"), "arista_eos")
     assert job.status.value == "partial"

@@ -1356,7 +1356,11 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     f"{quoted}"
                 )
     for gname in tree.apply_groups:
-        out.append(f"set apply-groups {_quote_if_needed(gname)}")
+        # Never a group the output does not define: ``apply-groups``
+        # beside no body applies nothing, or names a group of the
+        # source's own (``${node}``) that the target is not given.
+        if tree.group_content.get(gname):
+            out.append(f"set apply-groups {_quote_if_needed(gname)}")
 
     result = "\n".join(out)
     if result:

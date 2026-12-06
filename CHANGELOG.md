@@ -190,6 +190,13 @@ timestamp if your timezone matters for an audit.
   `tests/unit/migration/codecs/juniper_junos/test_a_group_applied_below_the_top.py`,
   which types what each port is given by hand and reads every target's
   output for what the group gave.
+- **A Junos target is written no `apply-groups` for a group it is not
+  given.**  `set apply-groups "${node}"` on an SRX cluster, or an
+  `apply-groups` naming a group the config does not define, was written
+  onto a Junos target that was given no group of that name.  Only a
+  group whose body the output holds is applied there now, by the parser
+  and by the renderer.  What `node0` and `node1` hold is still a row of
+  each, not translated.  No committed input names a group with no body.
 - **A Junos `rename`, `copy`, `replace` or `insert` line is refused in
   words.**  Such a line of a typed set-form script changes what the
   lines before it stated, and the parser counted it as a line in no

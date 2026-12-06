@@ -1026,7 +1026,10 @@ EVPN-Type-5 and MPLS L3VPN snapshots).
   `apply-groups "${node}"` (an SRX cluster) is not resolved, so
   what is under `node0` / `node1` is not read: each is a row, `set
   groups node0` and `set groups node1`, and neither is called a
-  group applied nowhere.  Both are the same in set-form.
+  group applied nowhere.  Both are the same in set-form.  A Junos
+  target is written no `apply-groups "${node}"`, nor an
+  `apply-groups` for a group the config does not define: it is given
+  no group of that name.
 
   Every committed capture is set-form, so the hierarchical reader
   is held by built configs — each beside its set form typed by
