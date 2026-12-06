@@ -1119,6 +1119,27 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                             f'encryption-password='
                             f'"{_escape(u.priv_passphrase)}"'
                         )
+                # What the source's group grants the user.  RouterOS has
+                # no group and no view: an entry reads every object
+                # (``read-access``, ``yes`` by default) and writes where
+                # it says ``write-access=yes`` (MikroTik, SNMP).  A group
+                # of every object is written as that.  A user whose grant
+                # the tree does not state would read every object here,
+                # which its group on the source may not grant, so a line
+                # says so -- except between two RouterOS configs, whose
+                # parser states no grant.
+                if u.group_access == "read-write":
+                    add_parts.append("write-access=yes")
+                elif (
+                    not u.group_access and u.auth_protocol
+                    and tree.source_vendor != "mikrotik_routeros"
+                ):
+                    lines.append("# " + review_line(
+                        f"snmpv3 user {u.name}",
+                        "the source states no grant of its group that the "
+                        "tree can carry, and RouterOS lets this user read "
+                        "every object; check what it may read",
+                    ))
                 lines.append(" ".join(add_parts))
                 if u.auth_protocol:
                     written[u.name] = "priv" if u.priv_protocol else "auth"

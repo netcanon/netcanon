@@ -477,10 +477,13 @@ class MikroTikRouterOSCodec(CodecBase):
                 path="/snmp/v3-user/group-access",
                 reason=(
                     "RouterOS writes an SNMPv3 user as a `/snmp "
-                    "community` entry with no group, so what the source's "
-                    "group grants it (to read every object, or to read "
-                    "and write it) is not written; the entry has "
-                    "RouterOS's own read and write access."
+                    "community` entry, with no group and no view: it "
+                    "reads every object, and writes where it says "
+                    "`write-access=yes`, which a group that reads and "
+                    "writes every object is written as.  A user whose "
+                    "grant the tree does not state is written under a "
+                    "`review:` line, since RouterOS lets it read every "
+                    "object; and the parser reads no grant back."
                 ),
                 severity="warn",
             ),

@@ -138,9 +138,21 @@ export's hostname and users were in no output.
   line that says so, which the job's warnings say too, and the job is
   `partial` (up to 0.8.1 the line was in the output alone, in a job
   that said `completed`).  A v3 user is a `/snmp community` entry with
-  no group, so what the source's group grants it (read access to every
-  object, or read and write access to it) is not written; the entry
-  has RouterOS's own read and write access.
+  no group and no view.  MikroTik's SNMP page says
+  "All SNMP data will be available to communities configured", and an
+  entry writes where it says `write-access=yes` (no by default; the
+  same page says write support covers only some OIDs)
+  ([MikroTik, SNMP](https://help.mikrotik.com/docs/spaces/ROS/pages/8978519/SNMP)).
+  So a user whose group reads every object on the source is written as
+  the entry is by default, and one whose group reads and writes it
+  with `write-access=yes`.  A user whose grant the tree does not state
+  (a group the source does not declare, an entry with no read view, a
+  platform with no groups) is written under a `review:` line, and the
+  job is `partial`: RouterOS would let it read every object.  Between
+  two RouterOS configs no line is written, and an entry's own
+  `write-access` is not kept there yet (the parser reads no grant).
+  Up to 0.8.1 every user was written with RouterOS's default access,
+  whatever its group granted.
   A v3 user's protocols are written as the router names them —
   `MD5`, `SHA1`, `SHA256`, `SHA384`, `SHA512`; `DES`, `AES`
   (AES-128), `AES256` — and the `aes-…-cfb` names an earlier release

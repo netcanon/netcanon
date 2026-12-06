@@ -88,10 +88,13 @@ class _Gives:
 
 def _job(auth: str, priv: str) -> Any:
     """A job onto RouterOS of a user of *auth* and *priv*, whose keys
-    are passphrases (which RouterOS takes from any source)."""
+    are passphrases (which RouterOS takes from any source), and whose
+    group reads every object (which a RouterOS entry does by default;
+    a user whose grant is not stated is written under a line,
+    ``test_a_v3_users_group_is_declared.py``)."""
     tree = CanonicalIntent(hostname="r1", snmp=CanonicalSNMP(v3_users=[
         CanonicalSNMPv3User(
-            name="fakeUser",
+            name="fakeUser", group="G", group_access="read",
             auth_protocol=auth, auth_passphrase="fakeAuthPass", auth_kind="plaintext",
             priv_protocol=priv,
             priv_passphrase="fakePrivPass" if priv else "",

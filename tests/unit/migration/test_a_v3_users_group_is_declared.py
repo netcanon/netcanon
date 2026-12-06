@@ -818,3 +818,105 @@ def test_the_committed_inputs() -> None:
             counted.setdefault(codec, Counter())[user.group_access] += 1
     assert read > 20
     assert {codec: dict(grants) for codec, grants in counted.items()} == GRANTS
+
+
+# ---------------------------------------------------------------------------
+# (f) RouterOS: no group and no view
+# ---------------------------------------------------------------------------
+#
+# A RouterOS v3 user is a ``/snmp community`` entry.  It reads every
+# object ("All SNMP data will be available to communities configured")
+# and writes where it says ``write-access=yes``, ``no`` by default
+# (MikroTik, SNMP).  A group of every object is written as that; a user
+# whose grant the tree does not state is written under a line, since
+# RouterOS would let it read every object.
+
+
+def _routeros_access(text: str, user: str = USER) -> set[str] | None:
+    """What the ``/snmp community`` entry of *user* grants, read from
+    *text* by hand, or ``None`` where no entry names it."""
+    section = ""
+    for line in text.splitlines():
+        words = line.split()
+        if line.startswith("/"):
+            section = line.strip()
+            continue
+        if section != "/snmp community" or not words or words[0] not in ("add", "set"):
+            continue
+        said = dict(w.split("=", 1) for w in words if "=" in w)
+        if said.get("name", "").strip('"') != user:
+            continue
+        kinds = set()
+        if said.get("read-access", "yes") in ("yes", "true"):
+            kinds.add("read")
+        if said.get("write-access", "no") in ("yes", "true"):
+            kinds.add("write")
+        return kinds
+    return None
+
+
+def _routeros_problems(text: str, grant: str) -> list[str]:
+    """What is wrong with *text*, RouterOS's output for a user whose
+    group grants it *grant*."""
+    kinds = _routeros_access(text)
+    if kinds is None:
+        return ["no entry names the user"]
+    said = _said(text)
+    problems = []
+    if grant:
+        if kinds != KINDS[grant]:
+            problems.append(f"the entry grants {kinds}, not {KINDS[grant]}")
+        if said:
+            problems.append(f"a line asks for a check: {said}")
+    else:
+        if "write" in kinds:
+            problems.append("the entry writes")
+        if len(said) != 1:
+            problems.append(f"the lines that ask for a check are {said}")
+    return problems
+
+
+@pytest.mark.parametrize("grant", ["read", "read-write", ""])
+def test_onto_routeros_the_entry_grants_what_the_group_did(grant: str) -> None:
+    text = _rendered("mikrotik_routeros", grant)
+    assert _routeros_problems(text, grant) == []
+    back = get_codec("mikrotik_routeros").parse(text)
+    assert [u.name for u in back.snmp.v3_users] == [USER]
+
+
+@pytest.mark.parametrize("grant", ["read", "read-write"])
+@pytest.mark.parametrize("source", sorted(SOURCE_TEXTS))
+def test_every_source_onto_routeros(source: str, grant: str) -> None:
+    text, _ = SOURCE_TEXTS[source][grant]
+    rendered = _plan(source, text, "mikrotik_routeros").rendered or ""
+    assert _routeros_problems(rendered, grant) == []
+
+
+def test_between_two_routeros_configs_no_line_is_written() -> None:
+    """The RouterOS parser states no grant, so a user from it is
+    written as the entry was read, with no line."""
+    text = get_codec("mikrotik_routeros").render(_tree("", source="mikrotik_routeros"))
+    assert _said(text) == []
+    assert _routeros_access(text) == {"read"}
+
+
+class TestTheRouterOSCheckFails:
+    def test_the_write_taken_out(self) -> None:
+        text = _rendered("mikrotik_routeros", "read-write")
+        assert " write-access=yes" in text
+        assert _routeros_problems(text.replace(" write-access=yes", "", 1), "read-write")
+
+    def test_a_write_given_to_a_user_that_reads(self) -> None:
+        text = _rendered("mikrotik_routeros", "read")
+        [line] = [ln for ln in text.splitlines() if f"name={USER} " in ln]
+        assert _routeros_problems(text.replace(line, f"{line} write-access=yes", 1), "read")
+
+    def test_the_line_that_asks_for_a_check_taken_out(self) -> None:
+        text = _rendered("mikrotik_routeros", "")
+        [line] = _said(text)
+        assert _routeros_problems(_without(text, line), "")
+
+    def test_the_entry_taken_out(self) -> None:
+        text = _rendered("mikrotik_routeros", "read")
+        [line] = [ln for ln in text.splitlines() if f"name={USER} " in ln]
+        assert _routeros_problems(_without(text, line.strip()), "read")

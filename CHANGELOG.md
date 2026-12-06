@@ -533,16 +533,24 @@ timestamp if your timezone matters for an audit.
   what the source did not), an entry two users share is given the
   narrower grant (a user the target does not write included, so that
   what is declared is what each user is checked against), and a user
-  that then meets less than its grant says so.  AOS-CX, AOS-S, FortiOS and RouterOS write a user in
-  no group of the source's, and their capability matrices say the
-  grant is not written.  Over the committed inputs one job's status
+  that then meets less than its grant says so.  AOS-CX, AOS-S and
+  FortiOS write a user in no group of the source's, and their
+  capability matrices say the grant is not written.  RouterOS has no
+  group and no view: an entry there reads every object and writes
+  where it says `write-access=yes` (MikroTik, SNMP).  A user whose
+  group reads and writes every object is written with that, one whose
+  group reads it as the entry is by default, and one whose grant the
+  tree does not state under the line, since RouterOS would let it read
+  every object (not between two RouterOS configs, whose parser states
+  no grant; an entry's own `write-access` is not kept there yet).
+  Over the committed inputs one job's status
   moves: the synthetic OS10 input onto OS10, `completed` to `partial`,
   its users in a group the config does not declare.  Still open:
   between two IOS-XE, EOS or OS10 configs such a user is written as
   it was, under the line, since the tree does not tell a group the
   config does not declare from one whose entry names no read view;
-  what AOS-S's own groups grant is not read; and what the four targets
-  without groups give a user is not established.
+  what AOS-S's own groups grant is not read; and what AOS-CX, AOS-S
+  and FortiOS give a user is not established.
 
 - **A Junos member link is written with no logical unit.**  A port
   that has `ether-options 802.3ad ae<N>` is a member link, and the
