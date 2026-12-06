@@ -1375,7 +1375,13 @@ BEFORE: dict[str, str] = {
     # stanza and nothing else: the null interface is no record of the
     # tree, and an empty stanza is no row
     # (test_the_null_interface_is_not_a_port.py): was "ea32b3609fe4".
-    "real/cisco_iosxe/batfish_cisco_interface.txt": "5c31657f5445",
+    # And again, by its two tunnels' kinds and four rows and nothing
+    # else: `tunnel-ip6`, which states no mode line, is GRE, and
+    # `tunnel0`'s `gre multipoint` is a mode the tree does not hold,
+    # said with its `key`, `bandwidth` and `path-mtu-discovery`
+    # (codecs/cisco_iosxe_cli/test_a_tunnels_mode_is_read.py): was
+    # "5c31657f5445".
+    "real/cisco_iosxe/batfish_cisco_interface.txt": "a866c5797b0e",
     # Moved on purpose, by its two VRF routes and a row and nothing
     # else: the next hop of each is in the global table (`global`), so
     # it is left out and counted (test_a_next_hop_in_another_vrf.py):
@@ -1397,7 +1403,12 @@ BEFORE: dict[str, str] = {
     # "a4c84dfdfed7".  And again, by its twenty routes whose next hop
     # is learned from DHCP and a row and nothing else: each is left out
     # and counted (test_a_word_is_not_a_name.py): was "25f529f54c46".
-    "real/cisco_iosxe/racc_csr1_iosxe173_umbrella_sig.txt": "0052ea1b1707",
+    # And again, by a tunnel's kind and a row and nothing else:
+    # `Tunnel1`, which states no mode line, is GRE, and `Tunnel100`'s
+    # `tunnel protection` is said
+    # (codecs/cisco_iosxe_cli/test_a_tunnels_mode_is_read.py): was
+    # "0052ea1b1707".
+    "real/cisco_iosxe/racc_csr1_iosxe173_umbrella_sig.txt": "0ba06243e652",
     # Moved on purpose, by a row and nothing else: `switch 1 provision
     # c9300-24ux` is listed among the sections not translated
     # (TestCatalystStack): was "7192fbc5fd5e".

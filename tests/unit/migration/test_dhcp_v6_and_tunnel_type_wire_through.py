@@ -194,7 +194,9 @@ class TestCiscoIosxeCliTunnelType:
         ("ipip", "ipip"),
         ("ipsec ipv4", "ipsec"),
         ("vxlan", "vxlan"),
-        ("ipv6ip", "ipip"),  # ipv6-over-ipv4 collapses to ipip
+        # IPv6 over IPv4 is not IP-in-IP: a mode the tree does not hold,
+        # and said (cisco_iosxe_cli/test_a_tunnels_mode_is_read.py).
+        ("ipv6ip", ""),
     ])
     def test_parse(self, mode_in, canonical_out):
         raw = (

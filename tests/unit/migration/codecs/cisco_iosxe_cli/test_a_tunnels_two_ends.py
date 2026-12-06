@@ -187,7 +187,11 @@ class TestTheParser:
         ))
         assert _ends(tree) == {"Tunnel0": ("", "", "")}
         assert tree.interfaces[0].tunnel_type == "gre"
-        assert _rows(tree) == []
+        # Neither is an end.  Each is a setting the tree does not hold,
+        # and is said (test_a_tunnels_mode_is_read.py).
+        assert [row.split(":")[0] for row in _rows(tree)] == [
+            "tunnel key", "tunnel path-mtu-discovery",
+        ]
 
 
 # ---------------------------------------------------------------------------

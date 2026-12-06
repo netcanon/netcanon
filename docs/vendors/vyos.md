@@ -182,7 +182,7 @@ translatable with caveats:
   (the port translator's name for it) and is written so.  What
   VyOS has no form for here is a `/* review */` line in the
   stanza, and the job is `partial`: a tunnel of another kind
-  (IPsec, VXLAN, EoIP) or of none stated, GRE or IP-IP over IPv6
+  (IPsec, VXLAN, EoIP) or of no kind in the tree, GRE or IP-IP over IPv6
   (VyOS's `ip6gre`, `ipip6` and `ip6ip6` depend on what the
   tunnel carries, which the tree does not hold), an end that is a
   host name, and a source taken from an interface (IOS-XE `tunnel

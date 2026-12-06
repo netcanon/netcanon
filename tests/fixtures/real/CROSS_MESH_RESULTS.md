@@ -39,7 +39,7 @@ Real configs from carriers, Batfish parser tests, and vendor-published examples.
 | aruba_aoss/hpe_community_5406rzl2_kb1515.cfg | WARN 20/21 | WARN 19/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 19/21 | WARN 20/21 | WARN 20/21 | WARN 18/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 |
 | aruba_aoss/user_contrib_2930m_wc1611.cfg | WARN 19/21 | WARN 19/21 | OK 21/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 |
 | cisco_iosxe/batfish_cisco_aaa.txt | OK 21/21 | OK 21/21 | OK 21/21 | OK 21/21 | OK 21/21 | OK 21/21 | OK 21/21 | OK 21/21 | OK 21/21 | OK 21/21 | OK 21/21 | OK 21/21 | OK 21/21 |
-| cisco_iosxe/batfish_cisco_interface.txt | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | OK 21/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 |
+| cisco_iosxe/batfish_cisco_interface.txt | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 20/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 |
 | cisco_iosxe/batfish_cisco_ip_route.txt | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | WARN 20/21 |
 | cisco_iosxe/batfish_cisco_logging.txt | OK 21/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | OK 21/21 | OK 21/21 | OK 21/21 | OK 21/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 |
 | cisco_iosxe/batfish_cisco_snmp.txt | OK 21/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | OK 21/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 |
@@ -176,7 +176,7 @@ Same roll-up but restricted to the synthetic kitchen-sink cells.  These pairs se
 
 ## Per-cell drill-downs — real captures
 
-One section per non-OK real-capture cell (1150 total).  Sections are ordered by source fixture then target codec.
+One section per non-OK real-capture cell (1151 total).  Sections are ordered by source fixture then target codec.
 
 ### arista_eos/batfish_duplicateprivate_eos4211.txt → aruba_aoscx  (WARN 19/21)
 
@@ -2222,7 +2222,7 @@ One section per non-OK real-capture cell (1150 total).  Sections are ordered by 
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "Async1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_addresses":... | [{"name": "Ethernet0", "default_name": "", "description": "description-goes-here", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1500, "ip_mtu": null, "ipv6_mtu": null, "ipv4_... | count drift: 23 → 6 (interfaces) |
+| interfaces | DRIFT | [{"name": "Async1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_addresses":... | [{"name": "Ethernet0", "default_name": "", "description": "description-goes-here", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1500, "ip_mtu": null, "ipv6_mtu": null, "ipv4_... | count drift: 23 → 7 (interfaces) |
 | lags | DRIFT | [{"name": "Port-channel1", "members": ["Ethernet0"], "mode": "active"}] | [{"name": "Port-Channel1", "members": ["Ethernet0"], "mode": "active"}] | {"lags[0] {'name': 'Port-channel1'}": {"name": {"source": "Port-channel1", "target": "Port-Channel1"}}} |
 
 ### cisco_iosxe/batfish_cisco_interface.txt → aruba_aoscx  (WARN 18/21)
@@ -2248,6 +2248,12 @@ One section per non-OK real-capture cell (1150 total).  Sections are ordered by 
 | interfaces | DRIFT | [{"name": "Async1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_addresses":... | [{"name": "Async1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_addresses":... | {"interfaces[4] {'name': 'Ethernet0'}": {"lag_member_of": {"source": "Port-channel1", "target": null}, "switchport_mode": {"source": "trunk", "target": null}, "trunk_allowed_vlans": {"source": [1, ... |
 | vlans | UNSUPPORTED (by design) | [{"id": 1, "name": "", "description": "", "tagged_ports": ["Ethernet0"], "untagged_ports": [], "ipv4_addresses": []}, {"id": 1005, "name": "", "description": "", "tagged_ports": ["Ethernet0"], "unt... | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 1005, "name": "", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv... | count drift: 9 → 8 (vlans) |
 | lags | UNSUPPORTED (by design) | [{"name": "Port-channel1", "members": ["Ethernet0"], "mode": "active"}] | [] | all 1 lags dropped |
+
+### cisco_iosxe/batfish_cisco_interface.txt → cisco_iosxe_cli  (WARN 20/21)
+
+| Field | Disposition | Source | Target | Drift |
+|---|---|---|---|---|
+| interfaces | DRIFT | [{"name": "Async1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_addresses":... | [{"name": "Async1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_addresses":... | {"interfaces[15] {'name': 'tunnel0'}": {"tunnel_type": {"source": "", "target": "gre"}}} |
 
 ### cisco_iosxe/batfish_cisco_interface.txt → cisco_iosxr  (WARN 18/21)
 
@@ -3000,7 +3006,7 @@ One section per non-OK real-capture cell (1150 total).  Sections are ordered by 
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "GigabitEthernet1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": []... | [{"name": "GigabitEthernet1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": []... | {"interfaces[3] {'name': 'Tunnel1'}": {"tunnel_destination": {"source": "172.31.34.212", "target": ""}, "tunnel_source_interface": {"source": "GigabitEthernet1", "target": ""}}, "interfaces[4] {'na... |
+| interfaces | DRIFT | [{"name": "GigabitEthernet1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": []... | [{"name": "GigabitEthernet1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": []... | {"interfaces[3] {'name': 'Tunnel1'}": {"tunnel_destination": {"source": "172.31.34.212", "target": ""}, "tunnel_source_interface": {"source": "GigabitEthernet1", "target": ""}, "tunnel_type": {"sou... |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden aacf6704>", "role": ""}] | [] | all 1 local_users dropped |
 
 ### cisco_iosxe/racc_csr1_iosxe173_umbrella_sig.txt → juniper_junos  (WARN 18/21)

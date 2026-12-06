@@ -278,7 +278,8 @@ _WHERE = "Review: interfaces tunnel tun2 -- "
     [
         (
             {"tunnel_source_address": "192.0.2.1", "tunnel_destination": "198.51.100.7"},
-            "the source config states no encapsulation for this tunnel; VyOS "
+            "the tree holds no kind for this tunnel: the source config "
+            "states none, or one the tree does not hold; VyOS "
             "takes an encapsulation, and none is written.",
             ["remote 198.51.100.7", "source-address 192.0.2.1"],
         ),

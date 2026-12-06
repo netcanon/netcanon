@@ -1,7 +1,7 @@
 {
-  "started_utc": "2026-12-06T16:43:36+00:00",
-  "mesh_json": "tests/fixtures/real/_cross_mesh_runs/20261206T164334Z.json",
-  "mesh_run_started_utc": "2026-12-06T16:43:21+00:00",
+  "started_utc": "2026-12-06T18:24:05+00:00",
+  "mesh_json": "tests/fixtures/real/_cross_mesh_runs/20261206T182402Z.json",
+  "mesh_run_started_utc": "2026-12-06T18:23:39+00:00",
   "cells_total": 1469,
   "expectation_yamls_loaded": 156,
   "covered_codecs": [
@@ -669,7 +669,7 @@
     {
       "source_codec": "cisco_iosxe_cli",
       "target_codec": "cisco_iosxe_cli",
-      "drifted_total": 1
+      "drifted_total": 2
     },
     {
       "source_codec": "cisco_iosxr",
@@ -3771,6 +3771,12 @@
                       "virtual_gateway_mac": ""
                     }
                   ]
+                }
+              },
+              "interfaces[9] {'name': 'Tunnel100'}": {
+                "tunnel_type": {
+                  "source": "",
+                  "target": "gre"
                 }
               },
               "interfaces[10] {'name': 'Vlan10'}": {

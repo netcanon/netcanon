@@ -128,6 +128,17 @@ _KNOWN_ROUNDTRIP_GAPS: dict[str, str] = {
     "cisco_iosxe/batfish_cisco_snmp.txt": (
         "trap hosts whose every community is restricted are comment lines"
     ),
+    # Its `tunnel0` states `tunnel mode gre multipoint`, a mode the
+    # tree does not hold.  The parse says so in a row, and the tunnel
+    # is written with no mode line, which IOS reads as GRE to one
+    # destination: the re-parse has a kind the first did not
+    # (codecs/cisco_iosxe_cli/test_a_tunnels_mode_is_read.py).  A
+    # comment line in the stanza waits for the parsers of the other
+    # platforms whose tunnel with no mode line is GRE to say GRE: until
+    # then such a line would stand beside every one of their tunnels.
+    "cisco_iosxe/batfish_cisco_interface.txt": (
+        "a tunnel of a mode the tree does not hold is written with no mode line"
+    ),
 }
 
 

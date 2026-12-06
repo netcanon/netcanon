@@ -265,10 +265,12 @@ class TestFromIOS:
 
     def test_the_ends(self) -> None:
         job = self._job()
+        # A tunnel IOS states no mode line for is GRE
+        # (cisco_iosxe_cli/test_a_tunnels_mode_is_read.py).
         assert _tunnels(get_codec(NXOS).parse(job.rendered)) == {
             "Tunnel0": ("gre", "", "loopback0", "198.51.100.7"),
-            "Tunnel1": ("", "192.0.2.1", "", ""),
-            "Tunnel2": ("", "", "", "vpn.example.test"),
+            "Tunnel1": ("gre", "192.0.2.1", "", ""),
+            "Tunnel2": ("gre", "", "", "vpn.example.test"),
         }
 
     def test_what_is_not_written_is_a_review_line_in_the_stanza(self) -> None:
@@ -297,7 +299,9 @@ class TestOntoIOS:
         )
         ends = _tunnels(get_codec(IOS).parse(job.rendered))
         assert ends["Tunnel0"] == ("gre", "", "Loopback0", "198.51.100.7")
-        assert ends["Tunnel1"] == ("", "192.0.2.1", "", "vpn.example.test")
+        # Of no kind in the tree, so written with no mode line, which IOS
+        # reads as GRE.
+        assert ends["Tunnel1"] == ("gre", "192.0.2.1", "", "vpn.example.test")
         # The source port's name is the translator's to move, as every
         # name of the config is; whatever it moved to, it is a name.
         assert ends["Tunnel2"][0] == "ipip"

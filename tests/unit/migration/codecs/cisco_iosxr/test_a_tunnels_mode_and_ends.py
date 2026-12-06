@@ -286,9 +286,11 @@ class TestFromIOS:
 
     def test_the_mode_and_the_ends(self) -> None:
         job = self._job()
+        # A tunnel IOS states no mode line for is GRE
+        # (cisco_iosxe_cli/test_a_tunnels_mode_is_read.py).
         assert _tunnels(get_codec(XR).parse(job.rendered)) == {
             "tunnel-ip0": ("gre", "", "Loopback0", "198.51.100.7"),
-            "tunnel-ip1": ("", "192.0.2.1", "", ""),
+            "tunnel-ip1": ("gre", "192.0.2.1", "", ""),
             "tunnel-ip2": ("", "", "", "198.51.100.9"),
         }
 

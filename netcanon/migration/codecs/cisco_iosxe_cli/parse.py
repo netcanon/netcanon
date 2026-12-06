@@ -181,16 +181,51 @@ _IPV6_ADDRESS_AUTOCONFIG_RE = re.compile(
 )
 # Tunnel mode discriminator.  IOS-XE syntax:
 #   ``tunnel mode gre ip``
-#   ``tunnel mode ipip``  (not directly supported on every platform;
-#                          some use ``tunnel mode ipv6ip`` for v6-in-v4)
+#   ``tunnel mode ipip``
 #   ``tunnel mode ipsec ipv4`` / ``tunnel mode ipsec ipv6``
 #   ``tunnel mode vxlan``
-# Populates ``CanonicalInterface.tunnel_type``.  Only meaningful inside
-# an ``interface Tunnel<N>`` stanza.
+# Populates ``CanonicalInterface.tunnel_type`` through
+# :data:`_TUNNEL_MODES`, which is read by the mode's words.  Only
+# meaningful inside an ``interface Tunnel<N>`` stanza.
 _TUNNEL_MODE_RE = re.compile(
-    r"^\s+tunnel\s+mode\s+(gre|ipip|ipsec|vxlan|ipv6ip)\b",
+    r"^[^\S\n]+tunnel[^\S\n]+mode[^\S\n]+(\S(?:.*\S)?)[^\S\n]*$",
     re.IGNORECASE,
 )
+
+#: A tunnel mode the tree holds, by its words, as the tree's kind.
+#: Cisco's Interface and Hardware Component Command Reference, of
+#: ``tunnel mode``: "The default is GRE tunneling."  A running
+#: config prints GRE as ``gre ip``, or no line at all.  The tree's kind
+#: holds no address family (the two ends do), so ``gre ipv6`` and
+#: ``ipsec ipv6`` are the kinds of their IPv4 forms.  Any other mode
+#: is one the tree does not hold, and is said: ``gre multipoint`` (a
+#: tunnel with no one destination), ``ipv6ip`` (IPv6 over IPv4, which
+#: is not ``ipip``), ``ipip decapsulate-any``, ``mpls`` and the rest.
+_TUNNEL_MODES = {
+    "gre": "gre",
+    "gre ip": "gre",
+    "gre ipv6": "gre",
+    "ipip": "ipip",
+    "ipsec ipv4": "ipsec",
+    "ipsec ipv6": "ipsec",
+    "vxlan": "vxlan",
+}
+
+#: A ``tunnel`` statement of an interface that is not its mode or one
+#: of its ends: its first word, whole, however long (a row names only
+#: the words of :data:`_TUNNEL_SETTINGS`).  The tree holds none of them.
+_TUNNEL_SETTING_RE = re.compile(
+    r"^[^\S\n]+tunnel[^\S\n]+([A-Za-z][A-Za-z0-9-]*)",
+    re.IGNORECASE,
+)
+
+#: The ``tunnel`` settings a row names by their word.  Any other word
+#: is said as "another setting", so that a row quotes no word a
+#: config made up and the rows stay few: one a statement.
+_TUNNEL_SETTINGS = frozenset({
+    "bandwidth", "checksum", "key", "mpls", "path-mtu-discovery",
+    "protection", "route-via", "tos", "ttl", "vrf",
+})
 # A tunnel's two ends.  Cisco's Interface and Hardware Component Command
 # Reference: ``tunnel source {ip-address | ipv6-address | interface-type
 # interface-number | dynamic}`` and ``tunnel destination {host-name |
@@ -1090,16 +1125,16 @@ def parse_intent(raw: str) -> CanonicalIntent:
 
     # Interfaces.  An HSRP statement the tree does not hold is said, a
     # row for each kind (``standby timers``, ``standby track``, ...).
-    # So is a tunnel's end that is not read.
+    # So is a tunnel's end, mode or setting that is not read.
     standby_unread = Unread("standby")
-    unread_ends: dict[str, list[str]] = {}
+    unread_tunnel: dict[str, list[str]] = {}
     decremented: dict[tuple[str, int], set[str]] = {}
     vrrp_blocks = _VrrpBlocks()
     modes = ModesNotHeld(
         "the port is written in no mode, and on most targets in no VLAN"
     )
     intent.interfaces = _parse_interfaces(
-        raw, standby_unread, unread_ends, decremented, vrrp_blocks, modes,
+        raw, standby_unread, unread_tunnel, decremented, vrrp_blocks, modes,
     )
     intent.dropped_tier3_sections.extend(modes.rows())
     intent.dropped_tier3_sections.extend(
@@ -1107,7 +1142,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
     )
     intent.dropped_tier3_sections.extend(_one_native_per_port(intent.interfaces))
     intent.dropped_tier3_sections.extend(standby_unread.rows())
-    intent.dropped_tier3_sections.extend(_unread_end_rows(unread_ends))
+    intent.dropped_tier3_sections.extend(_unread_tunnel_rows(unread_tunnel))
     intent.dropped_tier3_sections.extend(vrrp_blocks.rows())
     intent.dropped_tier3_sections.extend(
         left_out_rows(vrrp_blocks.left_out, rest="disabled-vrrp"),
@@ -1499,7 +1534,7 @@ def _parse_vxlan(raw: str) -> tuple[list[CanonicalVxlan], dict[str, int]]:
 def _parse_interfaces(  # noqa: C901
     raw: str,
     standby_unread: Unread | None = None,
-    unread_ends: dict[str, list[str]] | None = None,
+    unread_tunnel: dict[str, list[str]] | None = None,
     decremented: dict[tuple[str, int], set[str]] | None = None,
     vrrp_blocks: _VrrpBlocks | None = None,
     modes: ModesNotHeld | None = None,
@@ -1510,10 +1545,11 @@ def _parse_interfaces(  # noqa: C901
         raw: The config text.
         standby_unread: Given what each interface's ``standby`` lines
             did not read, for the rows the caller makes of it.
-        unread_ends: Given, by statement (``tunnel source dynamic``,
-            ``tunnel destination``), the interfaces whose tunnel states
-            an end that is not read, for the rows the caller makes of
-            it (:func:`_unread_end_rows`).
+        unread_tunnel: Given, by statement (``tunnel source dynamic``,
+            ``tunnel mode``, ``tunnel key``), the interfaces whose
+            tunnel states an end, a mode or a setting that is not read,
+            for the rows the caller makes of it
+            (:func:`_unread_tunnel_rows`).
         decremented: Given, by interface and VRRP group, the objects
             the group tracks by a decrement it states, for the row
             :func:`_tracked_objects_resolved` makes of it.
@@ -1525,8 +1561,8 @@ def _parse_interfaces(  # noqa: C901
             caller makes of a mode the tree does not hold
             (:class:`.._helpers.ModesNotHeld`).
     """
-    if unread_ends is None:
-        unread_ends = {}
+    if unread_tunnel is None:
+        unread_tunnel = {}
     if modes is None:
         modes = ModesNotHeld("")
     # What each interface states about its trunk, by the name its
@@ -1724,7 +1760,7 @@ def _parse_interfaces(  # noqa: C901
             current["dhcp_client_v6"] = "slaac"
             return
 
-        if _tunnel_line(line, current, unread_ends):
+        if _tunnel_line(line, current, unread_tunnel):
             return
 
         v6m = _IPV6_RE.match(line)
@@ -1856,6 +1892,9 @@ def _parse_interfaces(  # noqa: C901
         _shut_families_left_out(scratch)
         if standby_unread is not None:
             standby_unread.add(scratch["name"], scratch["hsrp"])
+        if scratch.get("tunnel_mode_stated") and not scratch["tunnel_type"]:
+            # Its last mode line states a mode the tree does not hold.
+            unread_tunnel.setdefault("tunnel mode", []).append(scratch["name"])
         if decremented is not None:
             for gid, group in scratch["vrrp_groups"].items():
                 for number in group.get("decremented", ()):
@@ -1884,11 +1923,19 @@ def _parse_interfaces(  # noqa: C901
 
 
 def _tunnel_line(
-    line: str, current: dict[str, Any], unread_ends: dict[str, list[str]],
+    line: str, current: dict[str, Any], unread_tunnel: dict[str, list[str]],
 ) -> bool:
     """Read a ``tunnel mode`` line, or a ``tunnel source`` or
     ``tunnel destination`` line (:func:`_read_tunnel_end`), into the
-    stanza's scratch.
+    stanza's scratch; any other ``tunnel`` statement is said.
+
+    A mode is read by its words (:data:`_TUNNEL_MODES`).  One the tree
+    does not hold leaves the tunnel with no kind, and is said
+    (*unread_tunnel*); so is a ``tunnel`` setting (``key``,
+    ``protection``, ``vrf``, ...), which the tree has no field for.  A
+    stanza that states any mode line is marked, so that the default
+    (GRE) is given only to a tunnel that states none
+    (:func:`_build_canonical_interface`).
 
     ``tunnel mode <encap>`` only appears inside an ``interface
     Tunnel<N>`` stanza; the canonical field is ignored on non-tunnel
@@ -1899,16 +1946,36 @@ def _tunnel_line(
     """
     tmm = _TUNNEL_MODE_RE.match(line)
     if tmm:
-        mode = tmm.group(1).lower()
-        # Map IOS-XE keywords to canonical tunnel_type values.
-        # ``ipv6ip`` (IPv6-over-IPv4) collapses to "ipip" — the
-        # canonical model doesn't separately track address-family
-        # for tunnel encap.
-        current["tunnel_type"] = "ipip" if mode == "ipv6ip" else mode
+        # A later mode line replaces an earlier one, as on the device.
+        current["tunnel_mode_stated"] = True
+        # A mode the tree does not hold is said when the stanza is
+        # built, from the last mode line it states.
+        current["tunnel_type"] = _TUNNEL_MODES.get(
+            " ".join(tmm.group(1).lower().split()), "",
+        )
         return True
     tem = _TUNNEL_END_RE.match(line)
     if tem:
-        _read_tunnel_end(current, tem.group(1), tem.group(2), tem.group(3), unread_ends)
+        _read_tunnel_end(current, tem.group(1), tem.group(2), tem.group(3), unread_tunnel)
+        return True
+    tsm = _TUNNEL_SETTING_RE.match(line)
+    if tsm:
+        word = tsm.group(1).lower()
+        if word == "mode":
+            # A mode line of no form this parser reads (no mode after
+            # it): a mode is stated, and none the tree holds.
+            current["tunnel_mode_stated"] = True
+            current["tunnel_type"] = ""
+        elif word in ("source", "destination"):
+            # A form of the line that is not read: said in the end's
+            # own row.
+            unread_tunnel.setdefault(f"tunnel {word}", []).append(current["name"])
+        else:
+            statement = (
+                f"tunnel {word}" if word in _TUNNEL_SETTINGS
+                else "tunnel (another setting)"
+            )
+            unread_tunnel.setdefault(statement, []).append(current["name"])
         return True
     return False
 
@@ -1918,7 +1985,7 @@ def _read_tunnel_end(
     end: str,
     first: str,
     second: str | None,
-    unread_ends: dict[str, list[str]],
+    unread_tunnel: dict[str, list[str]],
 ) -> None:
     """Read a ``tunnel source`` or ``tunnel destination`` line into
     the stanza's scratch.
@@ -1930,7 +1997,7 @@ def _read_tunnel_end(
     its type and number written apart (``Loopback 0``,
     :func:`spaced_port_name`); two words that are not one name, or a
     destination of two words, are no form of the statement this
-    parser reads.  What is not read is said (*unread_ends*), never
+    parser reads.  What is not read is said (*unread_tunnel*), never
     left out in silence.  A later line of the same end replaces an
     earlier one, as on the device.
 
@@ -1939,11 +2006,11 @@ def _read_tunnel_end(
         end: ``source`` or ``destination``, as written.
         first: The first word after it.
         second: The word after that, or ``None``.
-        unread_ends: Interface names by statement, for the rows.
+        unread_tunnel: Interface names by statement, for the rows.
     """
     end = end.lower()
     if first.lower() == "dynamic" and second is None:
-        unread_ends.setdefault(f"tunnel {end} dynamic", []).append(current["name"])
+        unread_tunnel.setdefault(f"tunnel {end} dynamic", []).append(current["name"])
         return
     if end == "destination":
         if second is None:
@@ -1959,24 +2026,40 @@ def _read_tunnel_end(
             current["tunnel_source_interface"] = name
             current["tunnel_source_address"] = ""
             return
-    unread_ends.setdefault(f"tunnel {end}", []).append(current["name"])
+    unread_tunnel.setdefault(f"tunnel {end}", []).append(current["name"])
 
 
-def _unread_end_rows(unread_ends: dict[str, list[str]]) -> list[str]:
-    """One row of ``dropped_tier3_sections`` for each form of a
-    tunnel's end that is not read: the statement, a few of the
-    interfaces that state it and how many more, and what is not
-    translated.  The words of the line are not quoted."""
+def _unread_tunnel_rows(unread_tunnel: dict[str, list[str]]) -> list[str]:
+    """One row of ``dropped_tier3_sections`` for each ``tunnel``
+    statement that is not read -- a form of an end, a mode the tree
+    does not hold, a setting: the statement, a few of the interfaces
+    that state it and how many more, and what is not translated.  The
+    words of the line after the statement are not quoted."""
     return [
         f"{statement}: {a_few_named(list(dict.fromkeys(names)))} -- "
-        + (
-            "the tree has no form for an end applied dynamically"
-            if statement.endswith(" dynamic")
-            else "a form of the line this parser does not read"
-        )
-        + ", so the tunnel is translated without it"
-        for statement, names in unread_ends.items()
+        + _why_a_tunnel_line_is_not_read(statement)
+        for statement, names in unread_tunnel.items()
     ]
+
+
+def _why_a_tunnel_line_is_not_read(statement: str) -> str:
+    """What a row of :func:`_unread_tunnel_rows` says of *statement*."""
+    if statement.endswith(" dynamic"):
+        return (
+            "the tree has no form for an end applied dynamically, so the "
+            "tunnel is translated without it"
+        )
+    if statement == "tunnel mode":
+        return (
+            "a mode the tree does not hold (it holds GRE, IP-in-IP, IPsec "
+            "and VXLAN), so the tunnel is translated with no kind"
+        )
+    if statement in ("tunnel source", "tunnel destination"):
+        return (
+            "a form of the line this parser does not read, so the tunnel "
+            "is translated without it"
+        )
+    return "a setting the tree does not hold, so the tunnel is translated without it"
 
 
 def _fhrp_line(line: str, current: dict[str, Any]) -> bool:
@@ -2571,7 +2654,14 @@ def _build_canonical_interface(raw: dict[str, Any]) -> CanonicalInterface:
         kind=raw.get("kind", ""),
         dhcp_client=raw.get("dhcp_client", False),
         dhcp_client_v6=raw.get("dhcp_client_v6", ""),
-        tunnel_type=raw.get("tunnel_type", ""),
+        # A tunnel that states no mode line is GRE, Cisco's default
+        # (``_TUNNEL_MODES``); one that states a mode the tree does not
+        # hold keeps no kind, and its row says so.
+        tunnel_type=raw.get("tunnel_type", "") or (
+            "gre"
+            if raw.get("type") == "ianaift:tunnel" and not raw.get("tunnel_mode_stated")
+            else ""
+        ),
         tunnel_source_address=raw.get("tunnel_source_address", ""),
         tunnel_source_interface=raw.get("tunnel_source_interface", ""),
         tunnel_destination=raw.get("tunnel_destination", ""),

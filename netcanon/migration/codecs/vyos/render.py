@@ -373,7 +373,7 @@ def _tunnel_leaves(iface, where: str) -> tuple[str | None, list[str], list[str]]
     VyOS takes a tunnel's kind as ``encapsulation`` and its two ends as
     addresses (``source-address``, ``remote``).  The tree's ``gre`` and
     ``ipip`` over IPv4 are written; a tunnel of another kind (IPsec,
-    VXLAN, EoIP), of none stated, or over IPv6 is written with no
+    VXLAN, EoIP), of no kind in the tree, or over IPv6 is written with no
     encapsulation, which VyOS's commit refuses.  An end that is a host
     name, and a source taken from an interface (IOS-XE ``tunnel source
     Loopback0``), are not written: VyOS's ``source-interface`` binds a
@@ -395,7 +395,12 @@ def _tunnel_leaves(iface, where: str) -> tuple[str | None, list[str], list[str]]
     said: list[str] = []
     if encapsulation is None:
         if not kind:
-            why = "the source config states no encapsulation for this tunnel"
+            # The source states none, or a mode its parser has no kind
+            # for (IOS-XE ``gre multipoint``), which its row says.
+            why = (
+                "the tree holds no kind for this tunnel: the source config "
+                "states none, or one the tree does not hold"
+            )
         elif over_ipv6 and kind in _ENCAPSULATION:
             why = (
                 f"the source config's tunnel is {kind} over IPv6, and VyOS's "

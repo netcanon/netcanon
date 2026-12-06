@@ -177,6 +177,28 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An IOS-XE tunnel's mode is read by its words, and a tunnel with
+  no mode line is GRE.**  The IOS-XE CLI parser read `tunnel mode`
+  by its first word: `gre multipoint` (a tunnel with no one
+  destination) was GRE and `ipv6ip` (IPv6 over IPv4) was IP-in-IP,
+  so a job from IOS-XE to IOS-XE wrote a multipoint tunnel as
+  `tunnel mode gre ip`, in a job that said `completed`.  And a
+  tunnel that states no mode line had no kind, though GRE is what
+  IOS takes for it (Cisco's command reference: "The default is GRE
+  tunneling."), so no target was given its kind.  A mode
+  is now read by its words (`gre`, `gre ip`, `gre ipv6`, `ipip`,
+  `ipsec ipv4`, `ipsec ipv6`, `vxlan`) and a tunnel with no mode
+  line is GRE.  Any other mode leaves the tunnel with no kind and is
+  a row of the sections not translated, which names the interface
+  and quotes nothing of the mode; so is a `tunnel` setting the tree
+  does not hold (`key`, `protection`, `vrf`, `path-mtu-discovery`,
+  ...), which was left out with nothing said.  Still open: onto
+  IOS-XE a tunnel of no kind is written with no mode line, which IOS
+  reads as GRE, and only the row says so -- a comment line in the
+  stanza waits for the NX-OS, EOS and IOS-XE NETCONF parsers to give
+  a tunnel with no mode line their platform's kind, and the NX-OS
+  and EOS parsers still read `ipv6ip` as IP-in-IP.
+
 - **A VyOS GRE or IP-IP tunnel is read, and written, with its two
   ends.**  The VyOS parser read no `interfaces tunnel` stanza (it
   was a row of the sections not translated), and the renderer
@@ -190,7 +212,7 @@ timestamp if your timezone matters for an audit.
   in a row.  The renderer writes `tunN` (the port translator's name
   for a tunnel of another vendor) as `interfaces tunnel tunN` with
   its encapsulation and its two ends; a tunnel of another kind or of
-  none stated, GRE or IP-IP over IPv6, an end that is a host name
+  no kind in the tree, GRE or IP-IP over IPv6, an end that is a host name
   and a source taken from an interface are each a `/* review */`
   line, said in the job's warnings, and the job is `partial`; so is
   a tunnel the port translator could not name `tunN`, which is

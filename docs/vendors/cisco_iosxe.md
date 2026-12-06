@@ -114,11 +114,12 @@ vendors (or vice versa), use `cisco_iosxe_cli`.
   its type and number together or apart) and `tunnel destination` (an
   address or a host name) -- ⚠️ not read up to 0.7.7, so a tunnel was
   written with no ends, onto IOS-XE itself as well.  IOS-XE CLI,
-  EOS, IOS XR, NX-OS, Junos and RouterOS write them (as the
+  EOS, IOS XR, NX-OS, Junos, RouterOS and VyOS write them (as the
   destination EOS an address, IOS XR and RouterOS an IPv4 address,
-  NX-OS an IPv4 address or a host name and Junos an address; as the
-  source IOS XR and NX-OS an interface or an IPv4 address, Junos an
-  address and RouterOS an IPv4 address: any other is a
+  NX-OS an IPv4 address or a host name, and Junos and VyOS an
+  address; as the source IOS XR and NX-OS an interface or an IPv4
+  address, Junos and VyOS an address and RouterOS an IPv4 address:
+  any other is a
   review line there, and the job is `partial`; Junos writes the ends
   only under a `gr-` or `ip-` device, so map a tunnel to one); onto
   any other
@@ -126,6 +127,20 @@ vendors (or vice versa), use `cisco_iosxe_cli`.
   `partial`.  `tunnel source
   dynamic` (or `destination`) is not read, and is a row of the sections
   not translated.
+- A tunnel's mode, read by its words: `gre`, `gre ip` and `gre ipv6`
+  as GRE, `ipip` as IP-in-IP, `ipsec ipv4` and `ipsec ipv6` as
+  IPsec, `vxlan` as VXLAN; and a tunnel that states no mode line is
+  GRE (Cisco's command reference: "The default is GRE tunneling.").
+  Any other mode (`gre multipoint`, `ipv6ip`, `ipip
+  decapsulate-any`, ...) leaves the tunnel with no kind, and is a row
+  of the sections not translated; so is a `tunnel` setting the tree
+  does not hold (`tunnel key`, `tunnel protection`, `tunnel vrf`,
+  ...).  Onto IOS-XE a tunnel of no kind is written with no mode
+  line, which IOS reads as GRE, and the row is what says so.
+  ⚠️ Up to 0.8.1 a mode was read by its first word, so a multipoint
+  tunnel was written as `tunnel mode gre ip` and an `ipv6ip` tunnel
+  as IP-in-IP, a tunnel with no mode line had no kind, and the
+  settings were left out with nothing said.
 - VLANs — ID, name, tagged/untagged port lists, SVI L3 (via
   VLAN-centric projection from the `switchport` per-interface form)
 - Static routes
