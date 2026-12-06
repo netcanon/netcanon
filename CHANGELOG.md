@@ -12160,7 +12160,9 @@ timestamp if your timezone matters for an audit.
   capacity)" on an amber fit-check banner is 3.8:1 in the light theme
   and 3.5:1 in the dark, and the amber count on a section's header
   ("4 need a decision") is 4.2:1 in the light theme.  The chips on
-  the strip are on the opaque surface and meet it.
+  the strip are on the opaque surface and meet it.  (Not so after
+  0.8.1: such text is drawn in a darker or lighter mix of its colour
+  and meets AA in both themes.  See `[Unreleased]`, Fixed.)
 - **Model families do not cover every device.**  A device no shipped
   family describes is declared through its target profile, as one device
   in the one state the profile documents, with its ports in the profile's
