@@ -114,8 +114,13 @@ def test_an_empty_secret_stays_empty() -> None:
 
 
 #: Field names of the canonical model that look like a secret's and are
-#: not one: a protocol, a port, the kind of value a passphrase is.
-_NOT_SECRETS = {"auth_kind", "priv_kind", "auth_protocol", "priv_protocol", "auth_port"}
+#: not one: a protocol, a port, the kind of value a passphrase is, and an
+#: OPNsense zone's key (the element an interface is configured under,
+#: ``lan`` or ``opt1``: a name, not a secret).
+_NOT_SECRETS = {
+    "auth_kind", "priv_kind", "auth_protocol", "priv_protocol", "auth_port",
+    "zone_key",
+}
 
 
 def test_every_secret_field_of_the_model_is_hidden() -> None:

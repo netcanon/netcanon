@@ -1430,8 +1430,11 @@ class TestAPoolIsOnTheDeviceOfItsZone:
             assert _ORPHAN_ROW in job.dropped_tier3_sections, target
             assert "10.99.0." not in job.rendered, target
             assert _lines_with(job.rendered, "opt9") == [], target
+        # OPNsense onto itself writes each zone under its source's key
+        # (``codecs/opnsense/test_a_zone_keeps_its_key.py``).
         own = _job("opnsense", _OPN_ORPHAN, "opnsense").rendered
-        assert _zones(own, "dhcpd") == ["em2", "em3"]
+        assert _zones(own, "dhcpd") == ["lan", "opt1"]
+        assert set(_zones(own, "dhcpd")) <= set(_zones(own, "interfaces"))
 
     def test_it_is_not_a_second_lan(self) -> None:
         """This codec's renderer writes a pool with no interface under
@@ -1440,7 +1443,7 @@ class TestAPoolIsOnTheDeviceOfItsZone:
         tree = get_codec("opnsense").parse(_OPN_ORPHAN_BESIDE_LAN)
         assert _pools(tree) == [("lan", "192.168.50.100"), ("em3", "192.168.60.100")]
         own = _job("opnsense", _OPN_ORPHAN_BESIDE_LAN, "opnsense").rendered
-        assert _zones(own, "dhcpd") == ["lan", "em3"]
+        assert _zones(own, "dhcpd") == ["lan", "opt1"]
         assert set(_zones(own, "dhcpd")) <= set(_zones(own, "interfaces"))
         assert _pools(get_codec("opnsense").parse(own)) == [
             ("lan", "192.168.50.100"), ("em3", "192.168.60.100"),
@@ -1459,11 +1462,13 @@ class TestAPoolIsOnTheDeviceOfItsZone:
     def test_the_pool_follows_its_port(self) -> None:
         """Read back: where an output says which interface the LAN
         pool is on, it is the interface that holds the LAN address.
-        No line of any output has the zone's name."""
+        No line of another vendor's output has the zone's name; an
+        OPNsense output writes the zone under it, as its source does."""
         says = set()
         for target in PUBLIC:
             job = _job("opnsense", _OPN, target)
-            assert _lines_with(job.rendered, "lan") == [], target
+            if target != "opnsense":
+                assert _lines_with(job.rendered, "lan") == [], target
             back = get_codec(target).parse(job.rendered)
             pools = {pool.start_ip: pool.interface for pool in back.dhcp_servers}
             for start, address in (("192.168.50.100", "192.168.50.1"), ("192.168.60.100", "192.168.60.1")):
@@ -1474,9 +1479,10 @@ class TestAPoolIsOnTheDeviceOfItsZone:
 
     def test_its_own_output_agrees_with_itself(self) -> None:
         """OPNsense onto OPNsense: every zone <dhcpd> is keyed by is a
-        zone of the same output's <interfaces>."""
+        zone of the same output's <interfaces>, under its source's key."""
         rendered = _job("opnsense", _OPN, "opnsense").rendered
-        assert _zones(rendered, "dhcpd") == ["em2", "em3"]
+        assert _zones(rendered, "dhcpd") == ["lan", "opt1"]
+        assert _zones(rendered, "interfaces") == ["wan", "lan", "opt1"]
         assert set(_zones(rendered, "dhcpd")) <= set(_zones(rendered, "interfaces"))
 
     @pytest.mark.parametrize("rel", sorted(_OPN_CAPTURES))
