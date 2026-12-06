@@ -2462,7 +2462,12 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # for, were written as they stand onto EOS, AOS-CX, IOS XR, NX-OS,
     # OS10, FortiOS, RouterOS and VyOS (+8 a name left as the source
     # has it).
-    "cisco_iosxe_cli": (7, 0, 0, 0, 11, 5, 0),
+    # And from (7, 0, 0, 0, 11, 5, 0): EOS writes a tunnel's ends, so
+    # the Umbrella SIG capture's job onto EOS is no longer `partial`
+    # for the ends it listed unsupported; it is `partial` for
+    # `GigabitEthernet1`, the source of its tunnels, which the
+    # translator leaves as the source has it (+1 a name left).
+    "cisco_iosxe_cli": (7, 0, 0, 0, 12, 5, 0),
     # From (4, 0, 13, 0, 1, 2): batfish_ibgp_rr has two loopbacks in
     # the global table; onto Junos `Loopback123` was `lo123` (+1).
     # And onto RouterOS a sub-interface is a VLAN interface on its

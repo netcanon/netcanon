@@ -29,6 +29,7 @@ one-line delegator to :func:`render_intent`.
 
 from __future__ import annotations
 
+import ipaddress
 import re
 from typing import Any
 
@@ -243,13 +244,46 @@ def _routed(iface: Any) -> bool:
     takes NO ``no switchport`` -- it carries ``encapsulation dot1q``
     instead (Batfish rejects ``no switchport`` on a sub-interface).
     Such a port is written no switchport lines of a mode it is not
-    in, and its list is not counted (:func:`charge_id_lines`).
+    in, and its list is not counted (:func:`charge_id_lines`).  A
+    port that takes its address by DHCP is routed as well.
     """
     return bool(
-        iface.ipv4_addresses
+        (iface.ipv4_addresses or iface.dhcp_client)
         and iface.name.lower().startswith("ethernet")
         and "." not in iface.name
     )
+
+
+def _tunnel_end_lines(iface: Any) -> list[str]:
+    """The lines of a tunnel's two ends.
+
+    The forms are the ones Arista's AVD writes after ``tunnel mode``:
+    ``tunnel source interface <name>`` or ``tunnel source <address>``,
+    then ``tunnel destination <address>``.  A destination that is a
+    host name (IOS-XE takes one) is not written: no Arista source this
+    codec has shows that EOS takes one, so a review line says the
+    tunnel is written without it.  Up to 0.8.1 no end was written, and
+    the matrix listed the three paths unsupported.
+    """
+    lines = []
+    if iface.tunnel_source_interface:
+        lines.append(f"   tunnel source interface {iface.tunnel_source_interface}")
+    elif iface.tunnel_source_address:
+        lines.append(f"   tunnel source {iface.tunnel_source_address}")
+    destination = iface.tunnel_destination
+    if destination:
+        try:
+            ipaddress.ip_address(destination)
+        except ValueError:
+            lines.append("   ! review: " + review(
+                f"the tunnel's destination is a host name ({destination}), "
+                "and this codec writes an address only: the tunnel is "
+                "written without it",
+                f"interface {iface.name}",
+            ))
+        else:
+            lines.append(f"   tunnel destination {destination}")
+    return lines
 
 
 def render_intent(tree: Any) -> str:  # noqa: C901
@@ -734,8 +768,10 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             bool(iface.description)
             or bool(iface.ipv4_addresses)
             or bool(iface.ipv6_addresses)
+            or iface.dhcp_client
             or bool(iface.dhcp_client_v6)
             or bool(iface.tunnel_type)
+            or bool(_tunnel_end_lines(iface))
             or one_mtu_written(iface) is not None
             or not iface.enabled
             or iface.switchport_mode is not None
@@ -849,6 +885,11 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 iface.trunk_allowed_vlans, iface.trunk_native_vlan,
                 indent="   ", coalesce=False,
             ))
+        # ``ip address dhcp``: the interface takes its address from a
+        # DHCP server (Arista's AVD writes it as the interface's ``ip
+        # address`` line).
+        if iface.dhcp_client:
+            out.append("   ip address dhcp")
         # The classic VARP form: a gateway beside the interface's own
         # address is ``ip virtual-router address``, written after the
         # interface's addresses (Arista's AVD writes it there, one
@@ -1062,6 +1103,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     "(MikroTik-only)",
                     f"interface {iface.name}",
                 ))
+        # A tunnel's two ends, after its mode, as Arista's AVD writes
+        # them (:func:`_tunnel_end_lines`).
+        out.extend(_tunnel_end_lines(iface))
         # LAG membership: ``channel-group N mode <mode>`` on member
         # Ethernet interfaces.  Arista (like Cisco IOS) puts this
         # on the child side, not the Port-Channel stanza.

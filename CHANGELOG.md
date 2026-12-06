@@ -159,6 +159,21 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An EOS tunnel's two ends and a DHCP client address are read and
+  written.**  The EOS parser read neither `tunnel source` nor
+  `tunnel destination`, nor `ip address dhcp`, and said nothing: a
+  tunnel came out with no ends and a DHCP interface with no address,
+  on every target, EOS included, in jobs that said `completed`.
+  They are read now in the forms Arista's AVD writes (`tunnel source
+  interface <name>` or `tunnel source <address>`, `tunnel
+  destination <address>`, `ip address dhcp`); another form of a
+  tunnel's end is a row.  The EOS renderer writes them, so the three
+  tunnel paths and the DHCP client are supported on EOS: a tunnel
+  from IOS-XE keeps its ends there, and a destination that is a host
+  name is a `! review:` line.  The EOS vendor page is corrected as
+  well: MLAG is no Tier-2 item, which hashes each target takes, where
+  a RADIUS server is written, what a VRRP `track` loses, and the
+  fixture list.
 - **An EOS gateway beside an interface's own address is read and
   written.**  The classic EOS VARP form gives an SVI its own
   address and, on a line of its own, `ip virtual-router address

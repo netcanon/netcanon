@@ -69,12 +69,6 @@ from .render import refuses_snmpv3_user as _refuses_snmpv3_user
 #: test_a_supported_path_is_written.py`` holds the matrix to the render.
 _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
-        "EOS spells a DHCP client `ip address dhcp`, which this codec "
-        "neither reads nor writes: the interface is written without a DHCP "
-        "client.",
-        ("/interfaces/interface/dhcp-client",),
-    ),
-    (
         "EOS writes IETF VRRP only: a group of another protocol (HSRP, "
         "CARP) is not written, a `! review:` line in its interface says so, "
         "and the redundancy has to be made again on the target.",
@@ -152,8 +146,14 @@ class AristaEOSCodec(CodecBase):
             "/interfaces/interface/ipv4/address/prefix-length",
             "/interfaces/interface/ipv6/address/ip",         # GAP-EVPN-3
             "/interfaces/interface/ipv6/address/prefix-length",  # GAP-EVPN-3
+            "/interfaces/interface/dhcp-client",             # `ip address dhcp`
             "/interfaces/interface/dhcp-client-v6",          # IPv6 DHCPv6 / SLAAC
             "/interfaces/interface/tunnel-type",             # GRE / IPIP / IPSEC / VXLAN discriminator
+            # A tunnel's ends: `tunnel source [interface] X`,
+            # `tunnel destination X` (a host name is a review line).
+            "/interfaces/interface/tunnel-source-address",
+            "/interfaces/interface/tunnel-source-interface",
+            "/interfaces/interface/tunnel-destination",
             "/interfaces/interface/config/vrf",   # GAP 6
             "/interfaces/interface/dot1q-vlan",   # GAP 7: routed-subif `encapsulation dot1q vlan N`
             "/interfaces/interface/dot1q-inner-vlan",  # `encapsulation dot1q vlan N inner M`
@@ -459,30 +459,6 @@ class AristaEOSCodec(CodecBase):
         ],
         unsupported=[
             *CLIENTS_NOT_WRITTEN,
-            UnsupportedPath(
-                path="/interfaces/interface/tunnel-source-address",
-                reason=(
-                    "The codec writes a tunnel's mode and no `tunnel "
-                    "source` or `tunnel destination`: a tunnel interface "
-                    "is written without its ends."
-                ),
-            ),
-            UnsupportedPath(
-                path="/interfaces/interface/tunnel-source-interface",
-                reason=(
-                    "The codec writes a tunnel's mode and no `tunnel "
-                    "source` or `tunnel destination`: a tunnel interface "
-                    "is written without its ends."
-                ),
-            ),
-            UnsupportedPath(
-                path="/interfaces/interface/tunnel-destination",
-                reason=(
-                    "The codec writes a tunnel's mode and no `tunnel "
-                    "source` or `tunnel destination`: a tunnel interface "
-                    "is written without its ends."
-                ),
-            ),
             UnsupportedPath(
                 path="/interfaces/interface/dot1q-native",
                 reason=(

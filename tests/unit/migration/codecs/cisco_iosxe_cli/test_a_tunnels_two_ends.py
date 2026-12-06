@@ -6,10 +6,12 @@ line, and a job from IOS-XE to IOS-XE wrote each tunnel with no ends
 in a job that said ``completed``.  The IOS-XE CLI parser reads them now,
 into three fields of the tree -- an address or an interface for the
 source, an address or a host name for the destination -- and the IOS-XE
-CLI renderer writes them back.  Every other public codec declares the
-three paths unsupported, so that a job onto it that holds a tunnel's end
-is ``partial`` and lists the path, where it does not drop the tunnel
-itself and list that.
+CLI renderer writes them back.  The EOS codec reads and writes them too
+(``tests/unit/migration/codecs/arista_eos/
+test_a_tunnels_ends_and_a_dhcp_address.py``).  Every other public codec
+declares the three paths unsupported, so that a job onto it that holds a
+tunnel's end is ``partial`` and lists the path, where it does not drop
+the tunnel itself and list that.
 
 The forms are Cisco's (Interface and Hardware Component Command
 Reference): ``tunnel source {ip-address | ipv6-address | interface-type
@@ -249,7 +251,10 @@ def _unsaid(job: MigrationJob, tunnels: dict[str, tuple[str, str, str]]) -> list
 #: every target and its ends are the target's to write or not.
 _KEEP = {name: name for name in _STATED}
 
-_OTHERS = [name for name in list_public_codecs() if name != IOS]
+#: The public codecs that write a tunnel's ends: this one, and EOS.
+_WRITERS = (IOS, "arista_eos")
+
+_OTHERS = [name for name in list_public_codecs() if name not in _WRITERS]
 
 
 class TestOntoEveryOtherCodec:
@@ -272,7 +277,7 @@ class TestOntoEveryOtherCodec:
             assert destination not in job.rendered
 
     def test_every_public_codec_is_asked(self) -> None:
-        assert sorted([*_OTHERS, IOS]) == sorted(list_public_codecs())
+        assert sorted([*_OTHERS, *_WRITERS]) == sorted(list_public_codecs())
 
 
 # ---------------------------------------------------------------------------
@@ -318,8 +323,9 @@ class TestTheSanitiser:
 # ---------------------------------------------------------------------------
 
 
-class _EndsCalledSupported(type(get_codec("arista_eos"))):
-    """EOS, with a matrix that does not list the ends."""
+class _EndsCalledSupported(type(get_codec("cisco_nxos"))):
+    """NX-OS, which writes no end, with a matrix that does not list
+    them."""
 
     @property
     def capabilities(self):

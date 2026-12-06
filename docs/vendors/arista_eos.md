@@ -8,11 +8,11 @@ does for you, this is the page.
 - **`arista_eos`** — EOS CLI parse + render.  **Certification:
   certified.**  Bidirectional.
 
-The codec covers EOS 4.21 through 4.26 across DCS-7150S, DC1-LEAF
-(vEOS EVPN/MLAG), and DuplicatePrivate-style fixtures.  The
-underlying CLI grammar is stable from EOS 4.20+; newer LTS releases
-parse / render cleanly but aren't covered by a fixture in the
-corpus yet — operator captures from EOS 4.27+ are welcome (see
+The committed inputs run from EOS 4.20 to 4.32: switches
+(DCS-7150S, DCS-7060CX-32S, DCS-7050SX3-48YC8), vEOS EVPN leaves
+and labs; see [the fixtures](#real-world-fixtures-weve-validated-against).
+A release between those, or after 4.32, has no input of its own;
+captures of one are welcome (see
 [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
 
 ## What translates well
@@ -24,7 +24,10 @@ corpus yet — operator captures from EOS 4.27+ are welcome (see
   **unsupported** on this codec — see the capability matrix; it does
   not round-trip.
 - Interfaces — `Ethernet<N>` and QSFP-breakout `Ethernet<N>/<M>`,
-  Loopback, Management1; descriptions, IPv4 + IPv6, VRF binding
+  Loopback, Management1; descriptions, IPv4 + IPv6, VRF binding; a
+  DHCP client address (`ip address dhcp`).  ⚠️ Up to 0.8.1 `ip
+  address dhcp` was not read or written: such an interface came out
+  with no address, in a job that said nothing of it
 - VLANs — ID, name, tagged/untagged member lists
 - Static routes
 - LAGs (`Port-Channel<N>` reconciled with cross-vendor `ae<N>` /
@@ -94,7 +97,12 @@ corpus yet — operator captures from EOS 4.27+ are welcome (see
   said `completed`.
 - RADIUS — `radius-server host`
 - Local users with hashed passwords — `secret sha512 $6$` and
-  `secret 5 $1$` form-preserving cross-vendor migration.  A
+  `secret 5 $1$`.  A hash is carried only where the target takes
+  that crypt form: `$6$` onto Junos, OS10, VyOS, IOS XR and
+  OPNsense, `$1$` onto IOS-XE CLI, NX-OS, Junos, VyOS and IOS XR,
+  and both back onto EOS.  On any other target the account is left
+  out, beside a `review:` line, and the job is `partial` (IOS-XE
+  NETCONF takes no local user at all).  A
   `nopassword` account is a `review:` line on every target, EOS
   included: no target writes an account with no password (on EOS it
   logs in from the console with none).  A user's SSH key (`username
@@ -104,8 +112,16 @@ corpus yet — operator captures from EOS 4.27+ are welcome (see
   that name with no password, and every target said that no password
   was read for it -- on Junos, OS10, IOS XR and VyOS beside the
   account they had written with its secret
-- MLAG — peer link + per-Port-Channel `mlag <id>` mapping
 - VRF definitions (`vrf instance ...`)
+- Tunnel interfaces — `tunnel mode`, and the two ends in the forms
+  Arista's AVD writes after it: `tunnel source interface <name>` or
+  `tunnel source <address>`, then `tunnel destination <address>`.
+  Another form of either end (a host name, an interface named
+  without `interface`) is not read, and a row says so.  Onto EOS a
+  destination that is a host name (IOS-XE takes one) is a `review:`
+  line: no Arista source found shows that EOS takes one.  ⚠️ Up to
+  0.8.1 neither end was read or written: a tunnel came out with no
+  ends, in a job that said `completed` when EOS was the source
 - VXLAN — `interface Vxlan1` + `vxlan vlan <id> vni <vni>` mappings
   (ship-before-wire path stabilised).  As a target, a VTEP whose
   source no record states (a VyOS one that states none, one whose
@@ -177,7 +193,9 @@ interface Vlan30
 
 Sub-commands handled: `ipv4` / `ip` (legacy) / `ipv6` (VRRPv3),
 `priority`, `preempt` (+ `no` form), `description`, `track <iface>`
-(decrement value lossy), `timers advertise <S>`, `mac-address`
+(the tracked interface only: its `decrement` is not written, and
+the job does not say so; a `tracked-object` line is not read
+either), `timers advertise <S>`, `mac-address`
 (per-group override), `authentication text` / `authentication md5
 key-string`.  Multiple `vrrp <gid> ...` lines on the same interface
 converge onto one `CanonicalVRRPGroup` keyed by VRID; multiple VRIDs
@@ -281,9 +299,10 @@ Canonical mapping:
   config of EOS.  From another platform the account is given `role
   network-admin` at privilege 15 and `role network-operator` below it,
   chosen from the privilege level; the source's role is not carried.
-- **`/interfaces/interface/dhcp-client`** — EOS spells a DHCP client
-  `ip address dhcp`, which the codec neither reads nor writes: the
-  interface is written without one (severity `warn`).
+- **`/routing-instances/instance/description`** — a VRF's
+  description is read and not written: the `vrf instance <name>`
+  stanza is written without its `description` line (severity
+  `warn`).
 
 ## What we don't do
 
@@ -300,6 +319,11 @@ Canonical mapping:
   of an EVPN VLAN; its sessions are not translated
 - **`management api http-commands`** / `daemon TerminAttr`
 - **PKI / crypto material**
+- **MLAG** — `mlag configuration` and a Port-Channel's `mlag <id>`
+  are rows of the Tier-3 list; see [Common gotchas](#common-gotchas)
+- **Voice VLAN** (`switchport phone vlan`) — not read, and no row
+  says so (an interface's line its reader does not take, below).
+  Onto EOS the path is declared unsupported
 
 Every line in column 0 that no reader of the parser takes and no
 Tier-3 pattern names is a row of the job's Tier-3 list: its command
@@ -329,14 +353,14 @@ Provenance in
 [`../../tests/fixtures/real/NOTICE.md`](../../tests/fixtures/real/NOTICE.md):
 
 - **`ksator_dcs_7150s64_eos4224.txt`** — DCS-7150S-64-CL on
-  EOS 4.22.4M-2GB (256 lines; first Arista fixture); 5 local users
-  mixing `nopassword` / `secret sha512 $6$` / `secret 5 $1$`;
+  EOS 4.22.4M-2GB (the first Arista fixture); local users mixing
+  `nopassword` / `secret sha512 $6$` / `secret 5 $1$`;
   spanning-tree mstp, parse-and-ignore `router bgp` / `daemon
   TerminAttr` / `transceiver qsfp default-mode 4x10G`
 - **`batfish_labval_dc1_leaf2a_eos4230.txt`** — vEOS DC1-LEAF2A
-  EVPN leaf on EOS 4.23.0.1F (429 lines); MLAG peer link + 5
-  Port-Channels, VXLAN1 overlay, 15 tenant VLANs, router bgp 65102,
-  VRF definitions, Vlan3009 with VARP virtual-router MAC
+  EVPN leaf on EOS 4.23.0.1F; MLAG peer link and Port-Channels,
+  VXLAN1 overlay, tenant VLANs, router bgp 65102, VRF definitions,
+  SVIs with VARP and the VARP virtual-router MAC
 - **`batfish_duplicateprivate_eos4211.txt`** — vEOS DuplicatePrivate
   on EOS 4.21.1.1F; private-ASN scenario (router bgp 65001 +
   neighbor remote-as 65001)
@@ -344,8 +368,9 @@ Provenance in
   EVPN/VXLAN kitchen-sink (route-maps, BGP EVPN address-family,
   VLAN VNI mappings)
 - **`batfish_eos_evpn_vlan_based_leaf.txt`** — Batfish public
-  corpus VLAN-based EVPN leaf reference (Apache-2.0).  6 SVIs
-  including a VARP secondary on Vlan110 + system-wide MAC.  Wave-C
+  corpus VLAN-based EVPN leaf reference (Apache-2.0).  SVIs with
+  VARP, a VARP secondary on Vlan110 among them, and the system-wide
+  MAC.  Wave-C
   reference for Arista VARP wire-up
 - **`lwa_dcs_7060cx_32s_eos42014.txt`** — DCS-7060CX-32S on
   EOS-4.20.14M (Apache-2.0); every QSFP100 cage at lane `/1` alone,
@@ -395,9 +420,12 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
   faces as a static aggregate too, or re-design the bond.
 - **A RADIUS `key 7` is carried to EOS only.**  EOS prints a RADIUS
   key in its own form, `key 7 <blob>`.  It is written back as it was
-  onto EOS; onto any other target the server is written with no key,
-  beside a review line that names the form: re-enter the secret there.
-  `key <secret>` and `key 0 <secret>` migrate everywhere.  Whether
+  onto EOS; onto IOS-XE CLI, AOS-S, RouterOS, FortiOS and OPNsense
+  the server is written with no key, beside a review line that names
+  the form: re-enter the secret there.  `key <secret>` and `key 0
+  <secret>` are written on those five.  NX-OS, AOS-CX, Junos, OS10,
+  VyOS, IOS XR and IOS-XE NETCONF take no RADIUS server from a
+  translation, and the job is `partial`.  Whether
   EOS's type 7 is Cisco's is not established, so it is not written
   into an IOS-XE `key 7`.  ⚠️ With 0.7.7 or earlier, `key 7 <blob>`
   came out as the secret `7` on every target, EOS included, and `key
@@ -678,8 +706,14 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
 - **EVPN/VXLAN ship-before-wire** — schema shipped early; render
   + parse for `interface Vxlan1` and per-VLAN VNI mappings stabilised
   in Wave 10β-B.
-- **`service routing protocols model multi-agent`** — preserved as
-  raw section; not in canonical model.
+- **`service routing protocols model multi-agent`** is neither read
+  nor written: it is a row of the Tier-3 list (`service routing`),
+  and no output has it, EOS included.  Re-add it by hand on an EOS
+  target.
+- **A VLAN name with white space or a double quote** (a RouterOS
+  comment, say) is written onto EOS with each run of white space as
+  `_` and each double quote as `'`, beside a `review:` line, and the
+  job is `partial`.
 - **Renaming or dropping `Vlan<N>` in the rename modal is not shown
   by the output.**  A translation from EOS to EOS lists each VLAN
   interface under *Other names in the config*.  EOS output writes
@@ -695,7 +729,8 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
   interface with it.  See
   [`../CAPABILITIES.md`](../CAPABILITIES.md) § F.
 - **Declaring an Arista switch as the source or target device** --
-  the 7050X, 7050X3, 7060X, 7260X and 7280R3 are model families with
+  the 7050X, 7050X3, 7060X (which holds the 7260X models) and 7280R3
+  are model families with
   one mode, `standalone`: a switch on its own.  The two switches of an
   MLAG pair are two devices; declare each, and translate each config
   on its own.  A single-lane port is `Ethernet<port>` and a QSFP+,

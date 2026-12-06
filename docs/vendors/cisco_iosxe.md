@@ -83,9 +83,11 @@ vendors (or vice versa), use `cisco_iosxe_cli`.
 - A tunnel's two ends: `tunnel source` (an address, or an interface,
   its type and number together or apart) and `tunnel destination` (an
   address or a host name) -- ⚠️ not read up to 0.7.7, so a tunnel was
-  written with no ends, onto IOS-XE itself as well.  Only
-  `cisco_iosxe_cli` writes them: onto any other target the three paths
-  are listed unsupported and the job is `partial`.  `tunnel source
+  written with no ends, onto IOS-XE itself as well.  IOS-XE CLI and
+  EOS write them (EOS an address as the destination: a host name is
+  a `! review:` line there, and the job is `partial`); onto any other
+  target the three paths are listed unsupported and the job is
+  `partial`.  `tunnel source
   dynamic` (or `destination`) is not read, and is a row of the sections
   not translated.
 - VLANs — ID, name, tagged/untagged port lists, SVI L3 (via

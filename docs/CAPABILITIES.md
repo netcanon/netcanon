@@ -345,8 +345,12 @@ lossy where vendors disagree on representation.
 * `interfaces[].tunnel_source_address` /
   `tunnel_source_interface` / `tunnel_destination` -- a tunnel's two
   ends (IOS-XE `tunnel source {address | interface}`, `tunnel
-  destination {address | host name}`).  Read and written by
-  `cisco_iosxe_cli` only: every other codec declares the three paths
+  destination {address | host name}`; EOS `tunnel source interface
+  <name>` or `tunnel source <address>`, `tunnel destination
+  <address>`).  Read and written by `cisco_iosxe_cli` and
+  `arista_eos` (onto EOS a destination that is a host name is a
+  `! review:` line, and the job is `partial`): every other codec
+  declares the three paths
   `unsupported`, so a job onto it that holds one is `partial` and
   lists them, where it does not drop the tunnel itself.  `tunnel
   source dynamic` (or `destination`) has no form in the tree and is a
@@ -579,7 +583,8 @@ gotchas").
 | Path | Class | Reason |
 |---|---|---|
 | `/interfaces/interface/vrrp-groups/group` | Lossy (warn) | Classic VRRP parses `vrrp <N> ipv4 <VIP>` + multi-line modern `vrrp <N> { ip address, priority, preempt, advertisement-interval }` and renders the multi-line modern form.  IETF VRRP only: a group of another protocol (HSRP, CARP) is not written, a `! review:` line in its interface says so, and the redundancy has to be made again on the target.  ⚠️ Up to 0.7.7 the group was declared supported. |
-| `/interfaces/interface/dhcp-client` | Lossy (warn) | EOS spells a DHCP client `ip address dhcp`, which the codec neither reads nor writes: the interface is written without one. |
+| `/interfaces/interface/dhcp-client` | Supported | `ip address dhcp`, read and written (Arista's AVD writes it as the interface's `ip address` line).  Up to 0.8.1 it was neither, and the interface came out with no address. |
+| `/interfaces/interface/{tunnel-source-address,tunnel-source-interface,tunnel-destination}` | Supported | A tunnel's ends as AVD writes them: `tunnel source interface <name>` or `tunnel source <address>`, `tunnel destination <address>`.  Another form is a row; a destination that is a host name is a `! review:` line onto EOS.  Up to 0.8.1 the three paths were unsupported, and an EOS tunnel came out with no ends. |
 | `/dhcp-servers/pool` | Supported | EOS's own grammar: `dhcp server [vrf <name>]`, a `subnet` a pool, `dhcp server ipv4` under each interface that serves.  A subnet is taken to be served on the interface with that line, in the server's VRF, that holds an address of it (an inference: Arista does not say which); one no such interface holds an address of is served to relayed clients only.  A `disabled` server and a subnet EOS disables are left out and said.  Written back the same way: what EOS cannot be given as the tree has it (a domain not every subnet of a server has, DNS servers past two, a lease that does not end, a range outside the network) is a `! review:` line and a warning of the job.  `ip dhcp pool` is not read as a pool; a row says so.  ⚠️ Up to 0.7.7 only `ip dhcp pool <name>` was read and written, its name where the pool's interface goes, and the interface was declared lossy.  See [`vendors/arista_eos.md`](vendors/arista_eos.md). |
 | `/interfaces/interface/ipv4/address/virtual-gateway-address` | Supported (Wave C) | VARP: `ip address virtual X/M` populates the address record's `virtual_gateway_address`; secondary trailer preserved via `is_secondary` flag. |
 | `/interfaces/interface/ipv6/address/virtual-gateway-address` | Supported (Wave C) | IPv6 VARP: `ipv6 address virtual` parses to the IPv6 address record. |

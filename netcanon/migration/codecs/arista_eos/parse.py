@@ -1396,6 +1396,7 @@ def _parse_stanzas(raw: str, intent: CanonicalIntent) -> None:
     # to an address of the interface once the scan is over, so that
     # the order of the lines does not matter.
     varp: dict[str, list[tuple[str, list[str]]]] = {}
+    unread_ends: dict[str, dict[str, None]] = {}
     if tags_every_native_vlan(raw):
         trunks.native_is_tagged()
     # GAP-EVPN-2: switch-level VXLAN settings are captured inside
@@ -1501,7 +1502,7 @@ def _parse_stanzas(raw: str, intent: CanonicalIntent) -> None:
         if current_iface is not None:
             _apply_iface_subcommand(
                 current_iface, stripped, lag_members, lag_modes, intent,
-                vxlan_state, once, trunks, varp,
+                vxlan_state, once, trunks, varp, unread_ends,
             )
         elif current_vlan is not None and stripped.startswith("name "):
             current_vlan.name = stripped.split(None, 1)[1].strip()
@@ -1522,6 +1523,7 @@ def _parse_stanzas(raw: str, intent: CanonicalIntent) -> None:
     intent.dropped_tier3_sections.extend(
         _bind_virtual_router_addresses(iface_by_name, varp)
     )
+    intent.dropped_tier3_sections.extend(_unread_end_rows(unread_ends))
 
     # GAP-EVPN-2 post-pass: stamp every CanonicalVxlan record we
     # produced with the switch-level source-interface + udp-port we
@@ -1864,6 +1866,72 @@ def _bind_virtual_router_addresses(
     return rows
 
 
+def _read_tunnel_end(
+    iface: CanonicalInterface,
+    words: list[str],
+    unread_ends: dict[str, dict[str, None]] | None,
+) -> None:
+    """Read a ``tunnel source`` or ``tunnel destination`` line.
+
+    The forms are the ones Arista's AVD writes, after ``tunnel mode``:
+    ``tunnel source interface <name>``, ``tunnel source <address>`` and
+    ``tunnel destination <address>``.  A source is an interface or an
+    address, so a line of one clears the other; a later line of the
+    same end replaces an earlier one, as on the switch.  Any other form
+    (a host name, a word that is not an address) is not read, and is
+    said in a row (:func:`_unread_end_rows`), never left out in
+    silence.  Up to 0.8.1 neither line was read, and a tunnel came out
+    with no ends in a job that said ``completed``.
+
+    Args:
+        iface: The interface the line is in.
+        words: The line's words after ``tunnel``.
+        unread_ends: Interface names by statement, for the rows; a
+            caller that has none may leave it out.
+    """
+    end = words[0].lower()
+    if end == "source" and len(words) == 3 and words[1].lower() == "interface":
+        iface.tunnel_source_interface = words[2]
+        iface.tunnel_source_address = ""
+        return
+    if len(words) == 2 and _is_an_address(words[1]):
+        if end == "source":
+            iface.tunnel_source_address = words[1]
+            iface.tunnel_source_interface = ""
+        else:
+            iface.tunnel_destination = words[1]
+        return
+    if unread_ends is not None:
+        unread_ends.setdefault(f"tunnel {end}", {})[iface.name] = None
+
+
+def _is_an_address(word: str) -> bool:
+    """Whether *word* is an IPv4 or an IPv6 address."""
+    try:
+        ipaddress.ip_address(word)
+    except ValueError:
+        return False
+    return True
+
+
+def _unread_end_rows(unread_ends: dict[str, dict[str, None]]) -> list[str]:
+    """One row of ``dropped_tier3_sections`` for each end of a tunnel
+    stated in a form that is not read: the statement, the first few
+    interfaces and how many there are, never a value."""
+    rows = []
+    for statement, names in unread_ends.items():
+        listed = list(names)
+        shown = ", ".join(listed[:_NAMED_IN_A_ROW])
+        if len(listed) > _NAMED_IN_A_ROW:
+            shown += ", ..."
+        rows.append(
+            f"interface {statement}: {len(listed)} interface(s) ({shown}) "
+            "state it in a form this parser does not read, so the tunnel is "
+            "translated without it"
+        )
+    return rows
+
+
 def _bind_one_gateway(
     iface: CanonicalInterface,
     family: str,
@@ -1931,6 +1999,7 @@ def _apply_iface_subcommand(  # noqa: C901
     once: Uniques | None = None,
     trunks: TrunksByName | None = None,
     varp: dict[str, list[tuple[str, list[str]]]] | None = None,
+    unread_ends: dict[str, dict[str, None]] | None = None,
 ) -> None:
     """Apply one indented sub-command to *iface*.
 
@@ -1952,6 +2021,12 @@ def _apply_iface_subcommand(  # noqa: C901
     virtual-router address`` line, by interface, for
     :func:`_bind_virtual_router_addresses`.  A caller that has none
     may leave it out; such a line is then not read.
+
+    ``unread_ends`` is given, by statement, each interface with a
+    ``tunnel source`` or ``tunnel destination`` line of a form that is
+    not read (:func:`_read_tunnel_end`), for the rows
+    (:func:`_unread_end_rows`).  A caller that has none may leave it
+    out.
     """
     words = line.split()
     if (
@@ -2022,6 +2097,14 @@ def _apply_iface_subcommand(  # noqa: C901
         rest = line.split(None, 2)[2].strip()
         tokens = rest.split()
         addr = tokens[0]
+        if addr.lower() == "dhcp":
+            # ``ip address dhcp``: the interface takes its address
+            # from a DHCP server (Arista's AVD writes it as the
+            # interface's ``ip address`` line).  Up to 0.8.1 it was
+            # not read, and the interface came out with no address in
+            # a job that said nothing.
+            iface.dhcp_client = True
+            return
         # Mirror the VARP branch: a ``secondary`` keyword after the
         # address marks an additional (non-primary) address.  Captured
         # into ``is_secondary`` (R-13) so the fact survives the round-
@@ -2127,6 +2210,9 @@ def _apply_iface_subcommand(  # noqa: C901
                 iface.tunnel_type = mode
             elif mode == "ipv6ip":
                 iface.tunnel_type = "ipip"
+        return
+    if line.startswith(("tunnel source ", "tunnel destination ")):
+        _read_tunnel_end(iface, line.split()[1:], unread_ends)
         return
     if line.startswith("channel-group "):
         # ``channel-group 1 mode active`` — LAG membership + LACP mode.
