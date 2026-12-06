@@ -378,9 +378,8 @@ class TestMemoryBound:
     def test_tracemalloc_peak_under_load(self, test_app):
         """End-to-end memory: tracemalloc snapshot before vs after
         a 20-job burst.  Asserts peak Python-managed memory delta
-        stays under a generous ceiling (5 MB).  Best-effort — flaky
-        in CI envs where allocator state varies; primary guard is
-        the gc.get_objects test above."""
+        stays under a generous ceiling (5 MB): the gc.get_objects test
+        above counts the jobs, and this one the bytes they keep."""
         collector = FakeCollector(output=_BIG_CONFIG)
         tracemalloc.start()
         try:
@@ -407,20 +406,14 @@ class TestMemoryBound:
             # BackupJob instances are ~50 KB total.  Use 5 MB as
             # a generous ceiling that flags > 10× regressions.
             #
-            # TEST-5 (2026-07-03 review): this test is self-described as
-            # best-effort / flaky under CI allocator variance, yet a hard
-            # assert here would — under the suite's ``-x`` addopt — abort the
-            # ENTIRE run on a single spurious flake, masking downstream
-            # failures.  Since the gc.get_objects test above is the PRIMARY
-            # memory guard, treat an over-ceiling delta as a SKIP (visible,
-            # non-aborting) rather than a fatal failure.
-            if total_delta >= 5_000_000:
-                pytest.skip(
-                    f"tracemalloc delta {total_delta} bytes exceeds the 5 MB "
-                    "soft ceiling — allocator-variance flake; the "
-                    "gc.get_objects test is the primary guard. Skipping so a "
-                    "flake can't -x-abort the suite (TEST-5)."
-                )
+            # It was a skip over the ceiling, so that a flake could not
+            # stop the run; a test that can only skip finds nothing, and
+            # the skip pin (``--pin-skips``) failed the run on that skip
+            # all the same.  Over the ceiling is a failure.
+            assert total_delta < 5_000_000, (
+                f"tracemalloc delta {total_delta} bytes exceeds the 5 MB "
+                "ceiling: a burst of jobs keeps memory it should give back"
+            )
         finally:
             tracemalloc.stop()
 

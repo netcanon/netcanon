@@ -28,6 +28,17 @@ timestamp if your timezone matters for an audit.
 
 ### Changed
 
+- **The test suite skips nothing on every run, and promises nothing
+  it does not check.**  The cross-codec matrix left out a codec onto
+  itself and the mock codec by skipping, 80 ids that skipped on every
+  run; it now leaves them out at collection, and a sample with no
+  address fails rather than skips.  The memory test that skipped over
+  its ceiling now fails there.  Two fixture modules nothing imported
+  are gone.  The contributor docs' unit command selected by the `unit`
+  marker, which not every unit module carries; it now selects by path.
+  The `cross_mesh` marker's 30-second bound, which nothing timed, is
+  gone from its description.
+
 - **OPNsense writes static routes.**  Up to 0.8.1 the OPNsense
   renderer wrote no route, and every route of a migration into
   OPNsense was declared unsupported: the firewall came up with its

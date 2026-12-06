@@ -80,14 +80,6 @@ ALLOWED: dict[str, dict[tuple[str, str], int]] = {
             "mock: internal test codec declares no 'Certainty:' line",
         ): 1,
         (
-            "tests/unit/migration/test_cross_codec_matrix.py",
-            "mock codec uses a non-canonical flat-dict tree",
-        ): 52,
-        (
-            "tests/unit/migration/test_cross_codec_matrix.py",
-            "self-pair covered by per-codec round-trip tests",
-        ): 28,
-        (
             "tests/unit/migration/test_port_name_universe.py",
             "carries Junos apply-groups, whose verbatim bodies a rename clears by design",
         ): 10,

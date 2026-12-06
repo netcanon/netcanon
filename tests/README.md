@@ -11,8 +11,6 @@ is published rather than on every pull request) and `tests/support/`
 tests/
 ├── conftest.py              Root fixtures (FakeCollector, test_settings, test_app)
 ├── fixtures/
-│   ├── definitions.py       Pre-built DeviceDefinition factory functions
-│   ├── ssh_responses.py     Canned SSH output strings per vendor
 │   ├── module_variants.py   Canonical module-variant allowlist shared with integration tier
 │   ├── target_profiles/     Synthetic target profiles (never shipped), whose grade and caveat the tests know
 │   ├── synthetic/<vendor>/  Hand-crafted minimal configs per vendor (parser-feature focus)
@@ -62,8 +60,9 @@ tests/
 # All unit + integration (fast, no browser required)
 pytest -m "not e2e"
 
-# Unit tests only
-pytest tests/unit -m unit -v
+# Unit tests only (by path: not every unit module carries the
+# ``unit`` marker, so ``-m unit`` would leave some out)
+pytest tests/unit -v
 
 # Integration tests only
 pytest tests/integration -m integration -v
@@ -254,7 +253,7 @@ migrate and sanitise pages paint it).
 | `e2e`         | Full browser tests via Playwright against a live server |
 | `desktop`     | Desktop-shell tests (PySide6 / pystray fully mocked).  Deselect with `-m "not desktop"`. |
 | `demo_live`   | Ephemeral-demo proofs that need a running demo stack and a real Docker daemon.  Skipped unless `NETCANON_DEMO_SMOKE=1`, so they never run in PR CI — see [`tests/demo/test_live_stack_smoke.py`](demo/test_live_stack_smoke.py). |
-| `cross_mesh`  | Cross-codec translation matrix tests (category × source × target).  **Aggregate runtime under this marker must stay under 30 seconds** as the matrix grows; cases running >500ms each should get demoted to Layer A per-codec unit tests.  See [`tests/unit/migration/test_cross_mesh_overrides.py`](unit/migration/test_cross_mesh_overrides.py). |
+| `cross_mesh`  | Cross-codec translation matrix tests (category × source × target).  Keep them fast as the matrix grows: a slow case belongs in a Layer A per-codec unit test (no gate times them; `pytest -m cross_mesh --durations=10` shows the slowest).  See [`tests/unit/migration/test_cross_mesh_overrides.py`](unit/migration/test_cross_mesh_overrides.py). |
 
 ## See also
 

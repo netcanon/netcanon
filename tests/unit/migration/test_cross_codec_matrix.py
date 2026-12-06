@@ -4,8 +4,11 @@ Full-mesh cross-codec translation matrix.
 Auto-generates a parametrized test per ``(source, target)`` pair
 where the two codecs share at least one :class:`DeviceClass`, using
 each source codec's declared ``sample_input`` as the fixture.  A
-pair is skipped when:
+pair is left out at collection (:func:`_why_not`), never skipped, so
+that no id of the matrix skips on every run:
 
+  * A codec onto itself — covered by the per-codec round-trip tests.
+  * The mock codec — its tree is a flat dict of its own shape.
   * The pair shares no device class — the class guard correctly
     refuses to translate (e.g. a pure-firewall codec to a pure-
     switch codec).  This is expected, not a failure.
@@ -44,17 +47,33 @@ def _pair_id(src_name: str, tgt_name: str) -> str:
     return f"{src_name}__to__{tgt_name}"
 
 
-def _enumerate_pairs() -> list[tuple[str, str]]:
-    """Return every ordered (source, target) codec pair.
+def _why_not(src_name: str, tgt_name: str) -> str:
+    """Why the pair is not in the matrix, or ``""`` where it is.
 
-    We yield all pairs including self-pairs.  Compatibility checks
-    (shared device class, parse/render directionality, sample
-    availability) happen inside the test body so the matrix can
-    pytest-skip with a clear reason per pair — that's more useful
-    for debugging than filtering at collection time.
+    Every reason is known before a test runs, so a pair it holds for
+    is left out at collection: as a skip, it was an id that skipped on
+    every run, which the skip pin (``tests/allowed_skips.py``) counted
+    as expected.
     """
+    if src_name == tgt_name:
+        return "a codec onto itself is covered by its round-trip tests"
+    if "mock" in (src_name, tgt_name):
+        return "the mock codec's tree is a flat dict of its own shape"
+    src, tgt = get_codec(src_name), get_codec(tgt_name)
+    if not getattr(src, "sample_input", ""):
+        return f"{src_name!r} has no sample_input"
+    if getattr(tgt, "direction", "bidirectional") == "parse_only":
+        return f"{tgt_name!r} is parse-only"
+    if not set(src.capabilities.device_classes) & set(tgt.capabilities.device_classes):
+        return "no shared device class"
+    return ""
+
+
+def _enumerate_pairs() -> list[tuple[str, str]]:
+    """Every ordered (source, target) codec pair the matrix translates
+    (:func:`_why_not`)."""
     names = list_codecs()
-    return list(product(names, names))
+    return [pair for pair in product(names, names) if not _why_not(*pair)]
 
 
 # Pre-enumerate so pytest parametrize sees a stable list.
@@ -69,46 +88,13 @@ _ALL_PAIRS = _enumerate_pairs()
 def test_cross_codec_translation_does_not_crash(
     src_name: str, tgt_name: str,
 ) -> None:
-    """For every compatible pair, running ``src.sample_input`` through
-    the pipeline must produce a ``completed`` job.
-
-    Skip conditions make the matrix robust as the ecosystem grows:
-        * src == tgt        — trivial (covered by per-codec round-trip)
-        * no sample_input   — codec hasn't declared one
-        * parse-only target — would fail on render-error, not on
-                              a cross-vendor bug
-        * disjoint classes  — class guard correctly refuses
+    """For every compatible pair (:func:`_why_not`), running
+    ``src.sample_input`` through the pipeline must produce a
+    ``completed`` or ``partial`` job.
     """
-    if src_name == tgt_name:
-        pytest.skip("self-pair covered by per-codec round-trip tests")
-
-    # MockCodec's tree is a flat dict (its own non-canonical shape),
-    # so mock-as-source can't feed CanonicalIntent-only renderers.
-    # Mock pairs with mock only; excluded from the cross-vendor matrix.
-    if src_name == "mock" or tgt_name == "mock":
-        pytest.skip("mock codec uses a non-canonical flat-dict tree")
-
     src = get_codec(src_name)
     tgt = get_codec(tgt_name)
-
-    sample = getattr(src, "sample_input", "")
-    if not sample:
-        pytest.skip(f"{src_name!r} has no sample_input")
-
-    if getattr(tgt, "direction", "bidirectional") == "parse_only":
-        pytest.skip(f"{tgt_name!r} is parse-only; cannot be a target")
-
-    src_classes = set(src.capabilities.device_classes)
-    tgt_classes = set(tgt.capabilities.device_classes)
-    shared = src_classes & tgt_classes
-    if not shared:
-        pytest.skip(
-            f"no shared device class: "
-            f"{src_name}={sorted(c.value for c in src_classes)}, "
-            f"{tgt_name}={sorted(c.value for c in tgt_classes)}"
-        )
-
-    job = run_plan(src, tgt, sample)
+    job = run_plan(src, tgt, src.sample_input)
 
     # ``partial`` is a legitimate terminal state when the target
     # honestly declares some source surfaces as unsupported (e.g. the
@@ -159,34 +145,18 @@ def test_every_source_ip_appears_in_rendered_output(
     shape — but the IP on that interface still reaches the rendered
     text, which is what matters).
 
-    Skip conditions match the sibling crash test: self-pairs, mock,
-    parse-only targets, disjoint device classes, no sample IPs.
+    The pairs are the sibling crash test's (:func:`_why_not`).  A
+    sample with no address would make the check hold of nothing, so
+    it fails rather than skips.
     """
-    if src_name == tgt_name:
-        pytest.skip("self-pair covered by per-codec round-trip tests")
-    if src_name == "mock" or tgt_name == "mock":
-        pytest.skip("mock codec uses a non-canonical flat-dict tree")
-
     src = get_codec(src_name)
     tgt = get_codec(tgt_name)
 
-    sample = getattr(src, "sample_input", "")
-    if not sample:
-        pytest.skip(f"{src_name!r} has no sample_input")
-    if getattr(tgt, "direction", "bidirectional") == "parse_only":
-        pytest.skip(f"{tgt_name!r} is parse-only")
-
-    src_classes = set(src.capabilities.device_classes)
-    tgt_classes = set(tgt.capabilities.device_classes)
-    if not (src_classes & tgt_classes):
-        pytest.skip("no shared device class")
-
     # Collect every IPv4 address from the canonical source tree —
     # both on interfaces AND on VLAN SVI records.
-    src_tree = src.parse(sample)
+    src_tree = src.parse(src.sample_input)
     source_ips = _collect_source_ips(src_tree)
-    if not source_ips:
-        pytest.skip(f"{src_name!r}'s sample has no IP addresses")
+    assert source_ips, f"{src_name!r}'s sample_input has no IPv4 address to look for"
 
     rendered = tgt.render(src_tree)
 
@@ -221,27 +191,7 @@ def test_matrix_covers_at_least_fifteen_pairs():
     """Sanity check: once the ecosystem has 5+ real codecs, the
     compatible matrix should have at least 15 non-trivial pairs
     (every real-to-real pair that shares a device class)."""
-    real_codecs = [
-        name for name in list_codecs()
-        if name != "mock"
-    ]
-    # Count pairs (src, tgt) where src != tgt AND they share a class
-    # AND target is not parse-only AND source has a sample.
-    covered = 0
-    for src_name in real_codecs:
-        for tgt_name in real_codecs:
-            if src_name == tgt_name:
-                continue
-            src = get_codec(src_name)
-            tgt = get_codec(tgt_name)
-            if getattr(tgt, "direction", "bidirectional") == "parse_only":
-                continue
-            if not getattr(src, "sample_input", ""):
-                continue
-            src_c = set(src.capabilities.device_classes)
-            tgt_c = set(tgt.capabilities.device_classes)
-            if src_c & tgt_c:
-                covered += 1
+    covered = len(_ALL_PAIRS)
     assert covered >= 15, (
         f"only {covered} real-to-real cross-vendor pairs compatible; "
         f"add more codecs or broaden device_classes"
