@@ -2272,8 +2272,10 @@ Three layers, all Jinja-inlined by `base.html`:
 2. `_vendor/compat-netcanon.css` — the compat shim: remaps the
    legacy `--page-bg`/`--surface`/… var names onto `--nc-*` under
    `:root[data-nc-theme]`, which outranks the legacy `:root` and
-   `[data-theme="dark"]` blocks still present (inert) in
-   `base.html`.  Every themed declaration keeps using
+   `[data-theme="dark"]` blocks still present in `base.html`.
+   Those blocks are inert but for the `--feedback-*-text` tokens
+   (rule 5), which the shim does not declare and which mix the
+   shim's values.  Every themed declaration keeps using
    `var(--token)` — never raw hex — and re-themes through the
    shim without a rewrite.
 3. `_vendor/theme-picker.js` — the `NcTheme` runtime.  Its boot
@@ -2295,11 +2297,21 @@ Rules that keep the pattern robust:
    inline style.**  `showToast()` assigns a CSS class
    (`.toast-info` / `.toast-error` / `.toast-success`) instead
    of writing `element.style.background = '#...'` — the class
-   resolves to `var(--badge-*-bg)` / `var(--badge-*-fg)` so
+   resolves to `var(--badge-*-bg)` / `var(--feedback-*-text)` so
    dark mode inherits the semantic pair automatically.
 4. **The `<pre>` code wells stay fixed-dark in both modes** — the
    `tok-*` syntax-highlight palette is hardcoded for a dark well;
    var-izing it is a follow-up (see the shim's header comment).
+5. **Text in a feedback colour is drawn in a `--feedback-*-text`
+   token, never the raw `--badge-*-fg` / `--alert-info-fg`.**
+   The raw colour on its own tint is below WCAG AA (3.4:1 for
+   amber in the light theme); the token mixes it toward the ink
+   and meets 4.5:1 on every tint and surface of every palette.  A
+   border, a bar or a ring keeps the raw colour.
+   `tests/unit/test_text_on_a_tint.py` computes the contrast from
+   the pinned files and fails for a template, partial, inline
+   style or script string that draws text in a raw feedback
+   colour.
 
 The global toggle is a single icon button
 (`data-testid="nav-theme-toggle"`) right-aligned on the nav; sun

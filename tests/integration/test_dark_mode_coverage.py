@@ -112,14 +112,14 @@ class TestBannerPaletteTokens:
         ).read_text(encoding="utf-8")
         ok_chunk = diff_html.split(".diff-banner-ok")[1].split("}")[0]
         assert "var(--badge-completed-bg)" in ok_chunk
-        assert "var(--badge-completed-fg)" in ok_chunk
+        assert "var(--feedback-ok-text)" in ok_chunk
 
     def test_migrate_banner_info_uses_alert_token(self, client):
         """The operator-reported 'Source expects:' alert callout."""
         resp = client.get("/migrate")
         info_chunk = resp.text.split(".mig-banner-info")[1].split("}")[0]
         assert "var(--alert-info-bg)" in info_chunk
-        assert "var(--alert-info-fg)" in info_chunk
+        assert "var(--feedback-info-text)" in info_chunk
 
     def test_sanitize_banner_info_uses_alert_token(self, client):
         """The 'For sharing only' safety note callout."""
@@ -127,7 +127,7 @@ class TestBannerPaletteTokens:
         # The .san-banner-info rule should reference --alert-info-*.
         info_chunk = resp.text.split(".san-banner-info")[1].split("}")[0]
         assert "var(--alert-info-bg)" in info_chunk
-        assert "var(--alert-info-fg)" in info_chunk
+        assert "var(--feedback-info-text)" in info_chunk
 
 
 class TestChipTokens:
@@ -192,7 +192,7 @@ class TestSchedulesDisabledBadgeUsesTokens:
         resp = client.get("/schedules")
         css_chunk = resp.text.split(".disabled-badge")[1].split("}")[0]
         assert "var(--badge-pending-bg)" in css_chunk
-        assert "var(--badge-pending-fg)" in css_chunk
+        assert "var(--feedback-muted-text)" in css_chunk
 
 
 class TestSchedulesTargetPanelsUseTokens:

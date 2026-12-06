@@ -10,10 +10,10 @@
     padding:.65rem 1rem; border-radius:6px; font-size:.88rem;
     margin-top:1rem; display:flex; align-items:flex-start; gap:.75rem;
   }
-  .mig-banner-ok     { background:var(--badge-completed-bg); color:var(--badge-completed-fg); }
-  .mig-banner-warn   { background:var(--badge-partial-bg);   color:var(--badge-partial-fg); }
-  .mig-banner-block  { background:var(--badge-failed-bg);    color:var(--badge-failed-fg); }
-  .mig-banner-info   { background:var(--alert-info-bg);      color:var(--alert-info-fg); }
+  .mig-banner-ok     { background:var(--badge-completed-bg); color:var(--feedback-ok-text); }
+  .mig-banner-warn   { background:var(--badge-partial-bg);   color:var(--feedback-warn-text); }
+  .mig-banner-block  { background:var(--badge-failed-bg);    color:var(--feedback-danger-text); }
+  .mig-banner-info   { background:var(--alert-info-bg);      color:var(--feedback-info-text); }
   .mig-banner ul     { margin:.25rem 0 0 1.25rem; padding:0; }
   .mig-chip {
     display:inline-block; padding:.08rem .5rem; border-radius:3px;
@@ -124,8 +124,8 @@
   }
   #mig-rename-modal-toolbar .summary { font-size:.78rem; color:var(--text-muted);
                                        font-family:monospace; margin-left:auto; }
-  .mig-rename-summary-warn { color:var(--badge-partial-fg); font-weight:700; }
-  .mig-rename-summary-collision { color:var(--badge-failed-fg); font-weight:700; }
+  .mig-rename-summary-warn { color:var(--feedback-warn-text); font-weight:700; }
+  .mig-rename-summary-collision { color:var(--feedback-danger-text); font-weight:700; }
 
   /* Hardware fit-check banner — source-vs-target port counts,
      grouped by kind.  Visible only when a target profile is
@@ -139,9 +139,9 @@
   }
   /* Fit-check banner colour pairs flow through --badge-* tokens for
      dark-mode coverage; semantic colour cues preserved across themes. */
-  #mig-rename-fitcheck.fit-ok    { background:var(--badge-completed-bg); color:var(--badge-completed-fg); }
-  #mig-rename-fitcheck.fit-warn  { background:var(--badge-partial-bg);   color:var(--badge-partial-fg); }
-  #mig-rename-fitcheck.fit-block { background:var(--badge-failed-bg);    color:var(--badge-failed-fg); }
+  #mig-rename-fitcheck.fit-ok    { background:var(--badge-completed-bg); color:var(--feedback-ok-text); }
+  #mig-rename-fitcheck.fit-warn  { background:var(--badge-partial-bg);   color:var(--feedback-warn-text); }
+  #mig-rename-fitcheck.fit-block { background:var(--badge-failed-bg);    color:var(--feedback-danger-text); }
   #mig-rename-fitcheck .mig-fitcheck-kind {
     display:inline-block; margin-right:1rem;
   }
@@ -149,7 +149,7 @@
     font-weight:700; margin-right:.25rem;
   }
   #mig-rename-fitcheck .mig-fitcheck-over {
-    color:var(--badge-failed-fg); font-weight:700;
+    color:var(--feedback-danger-text); font-weight:700;
   }
   #mig-rename-fitcheck .mig-fitcheck-note {
     color:var(--text-muted); font-style:italic; margin-left:.5rem;
@@ -166,7 +166,7 @@
     color:var(--text-muted);
   }
   #mig-rename-profile-notice.notice-warn {
-    background:var(--badge-partial-bg); color:var(--badge-partial-fg);
+    background:var(--badge-partial-bg); color:var(--feedback-warn-text);
   }
   #mig-rename-profile-notice .mig-profile-notice-part { margin-right:1rem; }
   #mig-rename-profile-notice .mig-profile-notice-grade { font-weight:700; }
@@ -236,10 +236,10 @@
     color:var(--text-muted);
   }
   .mig-device-note.notice-warn {
-    background:var(--badge-partial-bg); color:var(--badge-partial-fg);
+    background:var(--badge-partial-bg); color:var(--feedback-warn-text);
   }
   .mig-device-note.notice-block {
-    background:var(--badge-failed-bg); color:var(--badge-failed-fg);
+    background:var(--badge-failed-bg); color:var(--feedback-danger-text);
   }
   .mig-device-note .mig-device-note-part { margin-right:1rem; }
   .mig-device-note .mig-device-note-device,
@@ -266,10 +266,10 @@
     padding:.4rem .8rem; font-size:.78rem;
     border-bottom:1px solid var(--border);
   }
-  #mig-rename-plan.plan-info  { background:var(--alert-info-bg);      color:var(--alert-info-fg); }
-  #mig-rename-plan.plan-ok    { background:var(--badge-completed-bg); color:var(--badge-completed-fg); }
-  #mig-rename-plan.plan-warn  { background:var(--badge-partial-bg);   color:var(--badge-partial-fg); }
-  #mig-rename-plan.plan-block { background:var(--badge-failed-bg);    color:var(--badge-failed-fg); }
+  #mig-rename-plan.plan-info  { background:var(--alert-info-bg);      color:var(--feedback-info-text); }
+  #mig-rename-plan.plan-ok    { background:var(--badge-completed-bg); color:var(--feedback-ok-text); }
+  #mig-rename-plan.plan-warn  { background:var(--badge-partial-bg);   color:var(--feedback-warn-text); }
+  #mig-rename-plan.plan-block { background:var(--badge-failed-bg);    color:var(--feedback-danger-text); }
   #mig-rename-plan strong { margin-right:.75rem; }
   .mig-plan-chip {
     display:inline-block; margin-right:.9rem; font-family:monospace;
@@ -288,8 +288,8 @@
   }
   .mig-plan-chip.chip-warn, .mig-plan-chip.chip-block { font-weight:700; }
   .mig-plan-chip.chip-info  { color:var(--text-primary); }
-  .mig-plan-chip.chip-warn  { color:var(--badge-partial-fg); }
-  .mig-plan-chip.chip-block { color:var(--badge-failed-fg); }
+  .mig-plan-chip.chip-warn  { color:var(--feedback-warn-text); }
+  .mig-plan-chip.chip-block { color:var(--feedback-danger-text); }
   .mig-plan-report { margin-top:.3rem; }
 
   /* Everything above the table -- the device rows, their notes, the
@@ -342,7 +342,7 @@
     background:rgba(255,255,255,.18); color:#fff;
   }
   .mig-rename-rail-btn .rail-badge-warn {
-    background:var(--badge-partial-bg); color:var(--badge-partial-fg); font-weight:700;
+    background:var(--badge-partial-bg); color:var(--feedback-warn-text); font-weight:700;
     margin-left:.3rem; padding:.05rem .4rem; border-radius:8px;
     font-size:.68rem; font-family:monospace;
   }
@@ -386,8 +386,8 @@
   .mig-rename-kind-section .count { color:var(--text-muted); font-weight:normal;
                                     font-family:monospace; font-size:.78rem;
                                     margin-left:.4rem; }
-  .mig-rename-kind-section .warn-count { color:var(--badge-partial-fg); font-weight:700; }
-  .mig-rename-kind-section .collision-count { color:var(--badge-failed-fg); }
+  .mig-rename-kind-section .warn-count { color:var(--feedback-warn-text); font-weight:700; }
+  .mig-rename-kind-section .collision-count { color:var(--feedback-danger-text); }
 
   table.mig-rename-table {
     width:100%; border-collapse:collapse; font-size:.8rem;
@@ -410,7 +410,7 @@
      chosen device does not have. */
   table.mig-rename-table tr.has-offprofile td { background:var(--badge-partial-bg); }
   table.mig-rename-table tr.has-collision td { background:var(--badge-failed-bg); }
-  table.mig-rename-table tr.has-override td.mig-rename-target { font-weight:700; color:var(--alert-info-fg); }
+  table.mig-rename-table tr.has-override td.mig-rename-target { font-weight:700; color:var(--feedback-info-text); }
   /* Drop (don't-render) rows: dim row, strike source name, grey the
      override cell so it's unambiguous this interface will be omitted
      from the rendered output. */
@@ -427,7 +427,7 @@
   /* A button, so that Tab reaches it and Enter presses it; drawn as
      the link it has always looked like. */
   .mig-rename-drop-link {
-    font-size:.7rem; color:var(--badge-failed-fg); text-decoration:underline;
+    font-size:.7rem; color:var(--feedback-danger-text); text-decoration:underline;
     cursor:pointer; margin-left:.3rem; user-select:none;
     white-space:nowrap;
     background:none; border:0; padding:0; font-family:inherit;
@@ -442,11 +442,11 @@
   table.mig-rename-table tr.has-collision input,
   table.mig-rename-table tr.has-collision select { border-color:var(--badge-failed-fg); }
   .mig-rename-warn-icon {
-    color:var(--badge-partial-fg); font-size:.95rem; cursor:help;
+    color:var(--feedback-warn-text); font-size:.95rem; cursor:help;
     user-select:none;
   }
   .mig-rename-collision-icon {
-    color:var(--badge-failed-fg); font-size:.95rem; cursor:help;
+    color:var(--feedback-danger-text); font-size:.95rem; cursor:help;
     user-select:none;
   }
   /* Rows of a port plan.  A row whose port still needs the operator's
@@ -473,10 +473,10 @@
      one. */
   table.mig-rename-table td.mig-rename-why .flag-info  { color:var(--text-muted); }
   table.mig-rename-table td.mig-rename-why .flag-warn  {
-    color:var(--badge-partial-fg); font-weight:700;
+    color:var(--feedback-warn-text); font-weight:700;
   }
   table.mig-rename-table td.mig-rename-why .flag-block {
-    color:var(--badge-failed-fg); font-weight:700;
+    color:var(--feedback-danger-text); font-weight:700;
   }
   table.mig-rename-table tr.has-block td:first-child {
     box-shadow:inset 3px 0 0 var(--badge-failed-fg); font-weight:700;
@@ -493,7 +493,7 @@
     max-width:22rem; overflow-wrap:anywhere; word-break:break-all;
   }
   .mig-rename-decision-icon {
-    color:var(--badge-partial-fg); font-size:.95rem; font-weight:700;
+    color:var(--feedback-warn-text); font-size:.95rem; font-weight:700;
     cursor:help; user-select:none;
   }
 
@@ -518,11 +518,11 @@
      four seconds.  A long answer scrolls in a few lines of its own
      and leaves the table its height. */
   #mig-rename-status[data-state="failed"] {
-    color:var(--badge-failed-fg); font-weight:700;
+    color:var(--feedback-danger-text); font-weight:700;
     max-height:4.2em; overflow-y:auto;
   }
   #mig-rename-apply-why {
-    font-size:.75rem; font-weight:700; color:var(--badge-failed-fg);
+    font-size:.75rem; font-weight:700; color:var(--feedback-danger-text);
     text-align:right;
   }
 
@@ -532,7 +532,7 @@
     font-size:.78rem; padding:.25rem .6rem;
   }
   .mig-rename-open-btn .badge-count {
-    background:var(--badge-partial-bg); color:var(--badge-partial-fg); border-radius:8px;
+    background:var(--badge-partial-bg); color:var(--feedback-warn-text); border-radius:8px;
     padding:.05rem .4rem; font-size:.7rem; font-weight:700;
     font-family:monospace;
   }
@@ -1323,7 +1323,7 @@
     });
     if (common.length > 0) return '';
     return '<div data-testid="migrate-class-hint" '
-         + 'style="color:var(--badge-failed-fg);font-weight:600">'
+         + 'style="color:var(--feedback-danger-text);font-weight:600">'
          + '⚠ No shared device class — guard will block unless '
          + '"Force cross-class" is ticked.</div>';
   }

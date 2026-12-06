@@ -1592,7 +1592,7 @@ class TestRenameModalNamesLeftAsTheyWere:
         assert chip.inner_text() == (
             "1 name left under its source name: not read as any kind of port"
         )
-        assert ink(chip) == token_ink(page, "--badge-partial-fg")
+        assert ink(chip) == token_ink(page, "--feedback-warn-text")
         assert page.locator(_tid("migrate-rename-names-pending")).inner_text() == (
             "1 needs your decision"
         )
@@ -1746,7 +1746,7 @@ class TestRenameModalPortNotFoundByItsHardware:
         assert alike(painted_background(strip), painted_token(page, _TOP, "--badge-failed-bg"))
         chip = page.locator(_tid("migrate-rename-names-unbound"))
         assert chip.inner_text() == "1 port not found by its hardware in the output"
-        assert ink(chip) == token_ink(page, "--badge-failed-fg")
+        assert ink(chip) == token_ink(page, "--feedback-danger-text")
         expect(page.locator(_tid("migrate-rename-names-pending"))).to_have_count(0)
         assert page.locator(_tid("migrate-rename-names-how")).inner_text().strip() == (
             "Give each port not found by its hardware the name the target "
@@ -1825,7 +1825,7 @@ class TestRenameModalUnitSentWithNoTag:
             "1 sub-interface sent with its port with no 802.1Q tag: none was "
             "read from the source config"
         )
-        assert ink(chip) == token_ink(page, "--badge-partial-fg")
+        assert ink(chip) == token_ink(page, "--feedback-warn-text")
         assert page.locator(_tid("migrate-rename-names-pending")).inner_text() == (
             "1 needs your decision"
         )
@@ -2380,7 +2380,7 @@ class TestRenameModalFitCheck:
             painted_background(banner),
             painted_token(page, TOP, "--badge-completed-bg"),
         )
-        assert ink(counts) == token_ink(page, "--badge-completed-fg")
+        assert ink(counts) == token_ink(page, "--feedback-ok-text")
 
     def test_fitcheck_module_note_surfaces_selected_sku(
         self, migrate_with_cisco_to_aruba: MigratePage, page: Page,
@@ -2559,7 +2559,7 @@ class TestRenameModalProfileNotice:
             '[data-testid="migrate-rename-profile-notice-evidence"]'
         )
         for part in (grade, caveat):
-            assert ink(part) == token_ink(page, "--badge-partial-fg")
+            assert ink(part) == token_ink(page, "--feedback-warn-text")
 
     def test_notice_is_ports_pane_only(
         self, migrate_with_cisco_to_aruba: MigratePage, page: Page,

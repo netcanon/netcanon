@@ -594,7 +594,7 @@ class TestTheStripCountsWhatHappened:
         expect(flag).to_be_visible()
         expect(flag).to_have_text("no PoE on the target port")
         expect(flag).to_have_attribute("data-level", "warn")
-        assert ink(flag) == token_ink(page, "--badge-partial-fg")
+        assert ink(flag) == token_ink(page, "--feedback-warn-text")
         expect(page.locator(_tid("migrate-rename-flag-49-0"))).to_have_text("slower: 10gig → gig")
         choose_override(page, "1", "__DROP__")
         _apply(page)
@@ -704,17 +704,16 @@ def _apply_and_read(page: Page) -> dict:
 
 
 #: The least contrast text in the modal is held to, in either theme:
-#: 4.5 on the plain surface.  On one of the theme's tints it is less,
-#: and known: the amber strip and notes of the light theme are the
-#: lowest of them at 3.44, from Chromium on Windows and on Linux
-#: alike.  A tint is a blend, and ``alike`` lets a painted colour be
-#: two off in each channel; two darker, that ground reads 3.38.  So a
-#: tint is held to a floor that is under what it measures by more
-#: than that rounding -- and far over what the floor is for: a
-#: warning chip once read 2.7.  The surface is opaque and is painted
-#: exactly; the amber ink on it measures 4.57.
+#: WCAG AA, 4.5, on the plain surface and on a tint alike.  Text in a
+#: feedback colour is drawn in a ``--feedback-*-text`` token, the
+#: colour mixed toward the ink, and on any tint over the modal's
+#: surface it measures 5.1 or more (tests/unit/test_text_on_a_tint.py
+#: works it out for every theme, and every ground).  Drawn in the raw colour, the amber strip
+#: and notes of the light theme read 3.44, and a warning chip once
+#: 2.7.  ``alike`` lets a painted ground be two off in each channel,
+#: which moves a ratio by less than .1.
 ON_THE_SURFACE = 4.5
-ON_A_TINT = 3.3
+ON_A_TINT = 4.5
 
 THEMES = ["light", "dark"]
 
@@ -762,13 +761,13 @@ class TestWhatIsPainted:
         hint = page.locator(_tid("migrate-rename-plan-hint"))
         heading = page.locator(_tid("migrate-rename-plan-title"))
         assert alike(painted_background(_plan(page)), info)
-        assert ink(hint) == token_ink(page, "--alert-info-fg")
+        assert ink(hint) == token_ink(page, "--feedback-info-text")
         assert contrast(ink(hint), info) >= ON_A_TINT, mode
         # Four ports need a decision: amber.
         _apply(page)
         expect(_plan(page)).to_have_attribute("data-state", "warn")
         assert alike(painted_background(_plan(page)), amber)
-        assert ink(heading) == token_ink(page, "--badge-partial-fg")
+        assert ink(heading) == token_ink(page, "--feedback-warn-text")
         assert contrast(ink(heading), amber) >= ON_A_TINT, mode
         # Every port has a place: green.
         page.locator(_tid("migrate-device-target-member-0-bay-A")).select_option(value="JL083A")
@@ -776,7 +775,7 @@ class TestWhatIsPainted:
         _apply(page)
         expect(_plan(page)).to_have_attribute("data-state", "ok")
         assert alike(painted_background(_plan(page)), green)
-        assert ink(heading) == token_ink(page, "--badge-completed-fg")
+        assert ink(heading) == token_ink(page, "--feedback-ok-text")
         assert contrast(ink(heading), green) >= ON_A_TINT, mode
 
     @pytest.mark.parametrize("mode", THEMES)
@@ -794,7 +793,7 @@ class TestWhatIsPainted:
         strip = painted_background(_plan(page))
         assert alike(strip, painted_token(page, TOP, "--badge-failed-bg"))
         heading = page.locator(_tid("migrate-rename-plan-title"))
-        assert ink(heading) == token_ink(page, "--badge-failed-fg")
+        assert ink(heading) == token_ink(page, "--feedback-danger-text")
         assert contrast(ink(heading), strip) >= ON_A_TINT, mode
         # Under a red strip the footer does not say "Applied." and stop,
         # and the toast is not the green one.
@@ -805,7 +804,7 @@ class TestWhatIsPainted:
         chip = page.locator(_tid("migrate-rename-plan-unbound"))
         expect(chip).to_be_visible()
         red = token_ink(page, "--badge-failed-fg")
-        assert ink(chip) == red
+        assert ink(chip) == token_ink(page, "--feedback-danger-text")
         ground = painted_background(chip)
         assert alike(ground, painted_token(page, TOP, "--surface"))
         assert contrast(ink(chip), ground) >= ON_THE_SURFACE, mode
@@ -849,7 +848,7 @@ class TestWhatIsPainted:
         assert alike(amber, painted_token(page, TOP, "--badge-partial-bg"))
         # The ground is the note's; the ink is that of the part of it
         # that holds the words.
-        assert ink(unstated) == token_ink(page, "--badge-partial-fg")
+        assert ink(unstated) == token_ink(page, "--feedback-warn-text")
         assert contrast(ink(unstated), amber) >= ON_A_TINT, mode
         # Stated: no colour of its own.
         page.locator(_tid("migrate-device-target-member-0-bay-A")).select_option(value="JL083A")
@@ -874,7 +873,7 @@ class TestWhatIsPainted:
         expect(error).to_be_visible()
         refused = painted_background(note)
         assert alike(refused, painted_token(page, TOP, "--badge-failed-bg"))
-        assert ink(error) == token_ink(page, "--badge-failed-fg")
+        assert ink(error) == token_ink(page, "--feedback-danger-text")
         assert contrast(ink(error), refused) >= ON_A_TINT, mode
         # The field itself is marked.  The browser knows 11 is out of
         # range; what the operator sees of that is a ring the page
@@ -906,7 +905,7 @@ class TestWhatIsPainted:
             ground = painted_background(chip)
             assert alike(ground, painted_token(page, TOP, "--surface")), name
             assert not alike(ground, painted_background(_plan(page))), name
-            assert ink(chip) == token_ink(page, "--badge-partial-fg"), name
+            assert ink(chip) == token_ink(page, "--feedback-warn-text"), name
             assert contrast(ink(chip), ground) >= ON_THE_SURFACE, (name, mode)
         paired = page.locator(_tid("migrate-rename-plan-paired"))
         expect(paired).to_be_visible()
@@ -982,7 +981,7 @@ class TestWhatIsPainted:
         assert painted_bar(plain) is None
         mark = page.locator(_tid("migrate-rename-decision-49"))
         expect(mark).to_be_visible()
-        assert ink(mark) == token_ink(page, "--badge-partial-fg")
+        assert ink(mark) == token_ink(page, "--feedback-warn-text")
         assert _contrast_of(mark) >= ON_THE_SURFACE, mode
         # The table reads in the order of the device, under its headers.
         rows = page.locator('[data-testid^="migrate-rename-row-"][data-plan-state]')
@@ -1072,7 +1071,7 @@ class TestApplyIsHeldOnlyForAReasonItStates:
             "Apply is held: two rows end on one target name (1/1) — "
             "give one another target, or drop it."
         )
-        assert ink(why) == token_ink(page, "--badge-failed-fg")
+        assert ink(why) == token_ink(page, "--feedback-danger-text")
         # Declare both devices: the next Apply asks for a pairing.
         page.locator(_tid("migrate-device-source-model-select")).select_option(
             value="profile:C9300-48P"
@@ -1183,7 +1182,7 @@ class TestApplyIsHeldOnlyForAReasonItStates:
         expect(why).to_contain_text("two rows end on one target name (2)")
         # Why it is held is in the footer, in the error's ink, and can
         # be read there in either theme.
-        assert ink(why) == token_ink(page, "--badge-failed-fg")
+        assert ink(why) == token_ink(page, "--feedback-danger-text")
         assert _contrast_of(why) >= ON_THE_SURFACE, mode
         field.fill("")
         expect(page.locator(_tid("migrate-rename-apply-btn"))).to_be_enabled()
@@ -2460,7 +2459,7 @@ class TestEveryRowStateIsDrawn:
         fused = page.locator(_tid("migrate-rename-plan-fused"))
         expect(fused).to_be_visible()
         expect(fused).to_have_text("1 target port given more than one source")
-        assert ink(fused) == token_ink(page, "--badge-failed-fg")
+        assert ink(fused) == token_ink(page, "--feedback-danger-text")
         expect(page.locator(_tid("migrate-rename-plan-report"))).to_contain_text("1/A1 <- 49, 50")
         expect(page.locator(_tid("migrate-rename-row-1/A1"))).to_have_count(0)
         rows = page.locator('[data-testid^="migrate-rename-row-"]').count()
@@ -2742,7 +2741,7 @@ class TestWhyAnApplyDidNotHappenStays:
             re.compile("^" + re.escape(_REFUSED) + ".*member id 11 is outside 1-10")
         )
         expect(status).to_have_attribute("data-state", "failed")
-        assert alike(ink(status), token_ink(page, "--badge-failed-fg"))
+        assert alike(ink(status), token_ink(page, "--feedback-danger-text"))
         # The toast goes.  The reason does not.
         expect(page.locator(_tid("toast"))).to_be_hidden(timeout=8_000)
         expect(status).to_contain_text("member id 11 is outside 1-10")
@@ -2783,7 +2782,7 @@ class TestWhyAnApplyDidNotHappenStays:
         status = page.locator(_tid("migrate-rename-status"))
         _refuse(page)
         expect(status).to_have_attribute("data-state", "failed")
-        assert alike(ink(status), token_ink(page, "--badge-failed-fg"))
+        assert alike(ink(status), token_ink(page, "--feedback-danger-text"))
         page.locator(_tid("migrate-rename-modal-reset")).click()
         expect(status).to_have_text("All overrides cleared.")
         assert status.get_attribute("data-state") is None
@@ -2807,7 +2806,7 @@ class TestWhyAnApplyDidNotHappenStays:
             re.compile(r"^Not applied — the server did not answer \(.+\)\.$")
         )
         expect(status).to_have_attribute("data-state", "failed")
-        assert alike(ink(status), token_ink(page, "--badge-failed-fg"))
+        assert alike(ink(status), token_ink(page, "--feedback-danger-text"))
         expect(page.locator(_tid("toast"))).to_contain_text("Not applied: the server did not answer")
         _without_the_toast(page)
         assert _contrast_of(status) >= ON_THE_SURFACE, mode
@@ -4465,7 +4464,7 @@ class TestTheNamesNoPairingDecides:
         expect(strip).not_to_contain_text("choose both devices")
         expect(page.locator(_tid("migrate-rename-names-title"))).to_have_count(0)
         assert alike(painted_background(strip), painted_token(page, TOP, "--badge-failed-bg"))
-        assert ink(chip) == token_ink(page, "--badge-failed-fg")
+        assert ink(chip) == token_ink(page, "--feedback-danger-text")
         assert page.locator(_tid("migrate-rename-status")).inner_text() == (
             "Applied. The mapping reports something that has to be put right — see above."
         )
@@ -4505,7 +4504,7 @@ class TestTheNamesNoPairingDecides:
         # on the target is said row by row.
         expect(page.locator(_tid("migrate-rename-plan-accept"))).to_have_count(0)
         assert alike(painted_background(strip), painted_token(page, TOP, "--badge-partial-bg"))
-        assert ink(left) == token_ink(page, "--badge-partial-fg")
+        assert ink(left) == token_ink(page, "--feedback-warn-text")
         # Not "Rendered output refreshed" over a job that is partial.
         assert page.locator(_tid("migrate-rename-status")).inner_text() == (
             "Applied. Port names are still not settled — see above."

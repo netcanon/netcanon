@@ -110,6 +110,19 @@
       --alert-info-bg:      #d1ecf1;
       --alert-info-fg:      #0c5460;
 
+      /* Text in a feedback colour, wherever it is drawn (a badge, a
+         toast, a banner, a note, a flag in a tinted row): the colour
+         mixed toward the ink, darker in the light mode and lighter in
+         the dark one, so that it meets WCAG AA (4.5:1) on every tint
+         and surface of every theme.  The raw colour did not (3.4:1
+         for amber on its tint); a border or a bar keeps it.
+         tests/unit/test_text_on_a_tint.py measures it. */
+      --feedback-ok-text:     color-mix(in srgb, var(--badge-completed-fg) 60%, var(--text-primary));
+      --feedback-warn-text:   color-mix(in srgb, var(--badge-partial-fg) 60%, var(--text-primary));
+      --feedback-danger-text: color-mix(in srgb, var(--badge-failed-fg) 60%, var(--text-primary));
+      --feedback-info-text:   color-mix(in srgb, var(--alert-info-fg) 60%, var(--text-primary));
+      --feedback-muted-text:  color-mix(in srgb, var(--badge-pending-fg) 60%, var(--text-primary));
+
       /* Shadows — stronger in dark mode since the base is
          off-black and less-contrasty shadows disappear. */
       --shadow-card:  0 1px 3px rgba(0,0,0,.1);
@@ -181,6 +194,19 @@
 
       --alert-info-bg:      #1a3a44;
       --alert-info-fg:      #9ed8e8;
+
+      /* Text in a feedback colour, wherever it is drawn (a badge, a
+         toast, a banner, a note, a flag in a tinted row): the colour
+         mixed toward the ink, darker in the light mode and lighter in
+         the dark one, so that it meets WCAG AA (4.5:1) on every tint
+         and surface of every theme.  The raw colour did not (3.4:1
+         for amber on its tint); a border or a bar keeps it.
+         tests/unit/test_text_on_a_tint.py measures it. */
+      --feedback-ok-text:     color-mix(in srgb, var(--badge-completed-fg) 60%, var(--text-primary));
+      --feedback-warn-text:   color-mix(in srgb, var(--badge-partial-fg) 60%, var(--text-primary));
+      --feedback-danger-text: color-mix(in srgb, var(--badge-failed-fg) 60%, var(--text-primary));
+      --feedback-info-text:   color-mix(in srgb, var(--alert-info-fg) 60%, var(--text-primary));
+      --feedback-muted-text:  color-mix(in srgb, var(--badge-pending-fg) 60%, var(--text-primary));
 
       --shadow-card:  0 1px 3px rgba(0,0,0,.4);
       --shadow-lift:  0 2px 10px rgba(0,0,0,.55);
@@ -300,11 +326,11 @@
     td { padding: .5rem .75rem; font-size: .9rem; border-top: 1px solid var(--border); vertical-align: top; }
     tr:hover td { background: var(--surface-alt); }
     .badge { display: inline-block; padding: .15rem .5rem; border-radius: 4px; font-size: .8rem; font-weight: 600; }
-    .badge-failed  { background: var(--badge-failed-bg);    color: var(--badge-failed-fg); }
-    .badge-running { background: var(--badge-running-bg);   color: var(--badge-running-fg); }
-    .badge-pending { background: var(--badge-pending-bg);   color: var(--badge-pending-fg); }
-    .badge-completed { background: var(--badge-completed-bg); color: var(--badge-completed-fg); }
-    .badge-partial { background: var(--badge-partial-bg);   color: var(--badge-partial-fg); }
+    .badge-failed  { background: var(--badge-failed-bg);    color: var(--feedback-danger-text); }
+    .badge-running { background: var(--badge-running-bg);   color: var(--feedback-warn-text); }
+    .badge-pending { background: var(--badge-pending-bg);   color: var(--feedback-muted-text); }
+    .badge-completed { background: var(--badge-completed-bg); color: var(--feedback-ok-text); }
+    .badge-partial { background: var(--badge-partial-bg);   color: var(--feedback-warn-text); }
     form { background: var(--surface); padding: 1.25rem; border-radius: 6px; box-shadow: var(--shadow-card); color: var(--text-primary); }
     .form-row { display: flex; gap: .75rem; flex-wrap: wrap; align-items: flex-end; margin-bottom: .75rem; }
     .form-group { display: flex; flex-direction: column; gap: .25rem; }
@@ -322,7 +348,7 @@
     .empty-msg { color: var(--text-faint); font-style: italic; padding: 1rem 0; }
     pre { background: var(--pre-bg); color: var(--pre-fg); padding: 1rem; border-radius: 6px; overflow: auto; font-size: .85rem; line-height: 1.5; }
     .alert { padding: .75rem 1rem; border-radius: 4px; margin-bottom: 1rem; }
-    .alert-info { background: var(--alert-info-bg); color: var(--alert-info-fg); }
+    .alert-info { background: var(--alert-info-bg); color: var(--feedback-info-text); }
     /* Config viewer modal.  The INNER chrome (header + pre) is
        dark in both themes — VS Code "Dark+" palette is designed
        for dark surfaces and we keep it in light mode too because
@@ -594,15 +620,15 @@
        semantic green/amber/red icons retune their contrast for the
        dark `--surface` panel background. */
     .jp-icon-queued   { color:var(--text-faint); }
-    .jp-icon-running  { color:var(--badge-running-fg); animation:jp-spin 1.2s linear infinite; }
-    .jp-icon-success  { color:var(--badge-completed-fg); }
-    .jp-icon-failed   { color:var(--badge-failed-fg); }
+    .jp-icon-running  { color:var(--feedback-warn-text); animation:jp-spin 1.2s linear infinite; }
+    .jp-icon-success  { color:var(--feedback-ok-text); }
+    .jp-icon-failed   { color:var(--feedback-danger-text); }
     @keyframes jp-spin { to { transform:rotate(360deg); } }
     .jp-host { flex:1; font-family:monospace; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .jp-state { color:var(--text-muted); font-size:.75rem; text-transform:uppercase; letter-spacing:.03em; }
     .jp-duration { color:var(--text-faint); font-size:.72rem; font-family:monospace; }
     .jp-error {
-      font-size:.72rem; color:var(--badge-failed-fg); padding:.1rem .75rem .3rem 2.25rem;
+      font-size:.72rem; color:var(--feedback-danger-text); padding:.1rem .75rem .3rem 2.25rem;
       font-family:monospace; overflow:hidden; text-overflow:ellipsis;
       white-space:nowrap;
     }
@@ -633,9 +659,9 @@
        so dark mode inherits the same semantic hues.  The showToast
        JS assigns one of these classes instead of setting inline
        style.background / style.color. */
-    #_toast.toast-info    { background:var(--alert-info-bg);      color:var(--alert-info-fg); }
-    #_toast.toast-error   { background:var(--badge-failed-bg);    color:var(--badge-failed-fg); }
-    #_toast.toast-success { background:var(--badge-completed-bg); color:var(--badge-completed-fg); }
+    #_toast.toast-info    { background:var(--alert-info-bg);      color:var(--feedback-info-text); }
+    #_toast.toast-error   { background:var(--badge-failed-bg);    color:var(--feedback-danger-text); }
+    #_toast.toast-success { background:var(--badge-completed-bg); color:var(--feedback-ok-text); }
   </style>
   <div id="_job-progress"
        data-testid="job-progress-panel"

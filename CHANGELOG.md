@@ -318,6 +318,24 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **Text in a feedback colour meets WCAG AA contrast in every theme.**
+  A badge, a toast, a banner, a note of the migrate page or a flag in
+  a tinted row of its rename table drew its text in the theme's
+  feedback colour on a tint of that colour, and AA asks 4.5:1 for
+  small text: amber measured 3.4:1 in the light theme, green 3.9:1,
+  red 4.0:1, and red was 4.4:1 in the dark one.  Such text is now
+  drawn in the feedback colour mixed toward the ink (a
+  `--feedback-*-text` token in `base.html`), darker in the light
+  theme and lighter in the dark, so the hue still says which; a
+  border or a bar keeps the colour itself.  Over every tint and
+  surface of the ten palettes the lowest is 5.2:1 in the light
+  theme and 4.6:1 in the dark.  This was among 0.8.0's known
+  limitations.  A unit test works the contrast out from the pinned
+  design-spec files for every palette in both themes, and fails for
+  a template that draws text in a raw feedback colour; with the mix
+  taken out it measures 3.2:1 and fails.  The browser tests that
+  read the painted ink hold a tint to 4.5:1, as the surface.
+
 - **A Junos `vrrp-group` statement the parser does not read is named.**
   Under `family inet` the parser read the statements of a group it
   knows and dropped the rest -- `fast-interval`, `preempt hold-time`,

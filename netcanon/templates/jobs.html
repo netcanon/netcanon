@@ -23,7 +23,7 @@
   .job-results-table th { font-size:.8rem; }
   .job-results-table td { font-size:.85rem; vertical-align:middle; }
   .filename { font-family:monospace; font-size:.78rem; color:var(--text-faint); display:block; margin-top:.15rem; }
-  .error-msg { color:var(--badge-failed-fg); font-size:.82rem; }
+  .error-msg { color:var(--feedback-danger-text); font-size:.82rem; }
   .btn-link { font-size:.82rem; padding:.2rem .5rem; border-radius:3px;
               background:var(--btn-secondary-bg); color:var(--btn-secondary-fg); text-decoration:none;
               margin-right:.25rem; display:inline-block; }
@@ -69,11 +69,11 @@
     <span data-testid="job-success-count">
       {{ success_count }}/{{ job.total_devices }}
       {% if success_count == job.total_devices and job.total_devices > 0 %}
-        <span style="color:var(--badge-completed-fg)">&#10003;</span>
+        <span style="color:var(--feedback-ok-text)">&#10003;</span>
       {% elif success_count == 0 and job.total_devices > 0 %}
-        <span style="color:var(--badge-failed-fg)">&#10007;</span>
+        <span style="color:var(--feedback-danger-text)">&#10007;</span>
       {% elif success_count < job.total_devices %}
-        <span style="color:var(--badge-partial-fg)">&#9888;</span>
+        <span style="color:var(--feedback-warn-text)">&#9888;</span>
       {% endif %}
     </span>
 

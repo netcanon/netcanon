@@ -27,8 +27,8 @@
   .diff-direction-arrow { color:var(--accent); font-size:1.1rem; font-weight:700; user-select:none; }
   .diff-stats { font-family:monospace; color:var(--text-muted); }
   .diff-stats-lead { color:var(--text-muted); margin-right:.25rem; }
-  .diff-stats .stat-add    { color:var(--badge-completed-fg); font-weight:700; }
-  .diff-stats .stat-remove { color:var(--badge-failed-fg); font-weight:700; }
+  .diff-stats .stat-add    { color:var(--feedback-ok-text); font-weight:700; }
+  .diff-stats .stat-remove { color:var(--feedback-danger-text); font-weight:700; }
   .diff-stats .stat-equal  { color:var(--text-faint); }
   .diff-banner {
     padding:.65rem 1rem; border-radius:6px; font-size:.88rem;
@@ -37,9 +37,9 @@
   /* Banner colour pairs flow through --badge-* tokens so dark mode
      re-themes them automatically — pre-tokenization these were stuck
      in the light palette on every theme. */
-  .diff-banner-ok     { background:var(--badge-completed-bg); color:var(--badge-completed-fg); }
-  .diff-banner-warn   { background:var(--badge-partial-bg);   color:var(--badge-partial-fg); }
-  .diff-banner-block  { background:var(--badge-failed-bg);    color:var(--badge-failed-fg); }
+  .diff-banner-ok     { background:var(--badge-completed-bg); color:var(--feedback-ok-text); }
+  .diff-banner-warn   { background:var(--badge-partial-bg);   color:var(--feedback-warn-text); }
+  .diff-banner-block  { background:var(--badge-failed-bg);    color:var(--feedback-danger-text); }
   .diff-body {
     background:#1e1e1e; color:#d4d4d4; border-radius:6px;
     overflow:auto; font-family:monospace; font-size:.85rem;

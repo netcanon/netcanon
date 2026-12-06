@@ -182,9 +182,9 @@
     letter-spacing: .03em;
     margin-right: .25rem;
   }
-  .defs-pill-certified    { background: var(--badge-completed-bg); color: var(--badge-completed-fg); }
-  .defs-pill-best_effort  { background: var(--badge-partial-bg);   color: var(--badge-partial-fg); }
-  .defs-pill-experimental { background: var(--badge-running-bg);   color: var(--badge-running-fg); }
+  .defs-pill-certified    { background: var(--badge-completed-bg); color: var(--feedback-ok-text); }
+  .defs-pill-best_effort  { background: var(--badge-partial-bg);   color: var(--feedback-warn-text); }
+  .defs-pill-experimental { background: var(--badge-running-bg);   color: var(--feedback-warn-text); }
   .defs-pill-direction    { background: var(--surface-elev);       color: var(--text-primary); border: 1px solid var(--border); }
 
   /* Vendor-filter: keeps the target-profiles section usable when
@@ -236,9 +236,9 @@
     cursor: default;
     opacity: .55;
   }
-  .defs-caps-chip-supported    { color: var(--badge-completed-fg, #22863a); }
-  .defs-caps-chip-lossy        { color: var(--badge-partial-fg, #b08800); }
-  .defs-caps-chip-unsupported  { color: var(--badge-failed-fg, #d73a49); }
+  .defs-caps-chip-supported    { color: var(--feedback-ok-text); }
+  .defs-caps-chip-lossy        { color: var(--feedback-warn-text); }
+  .defs-caps-chip-unsupported  { color: var(--feedback-danger-text); }
 
   /* Detail row that drops in beneath the codec row showing the
      bucket's xpaths.  Keeps the table flow + uses ``colspan`` so
@@ -279,8 +279,8 @@
     margin-right: .35rem;
     letter-spacing: .03em;
   }
-  .defs-caps-detail-list .severity-warn  { color: var(--badge-partial-fg, #b08800); }
-  .defs-caps-detail-list .severity-error { color: var(--badge-failed-fg, #d73a49); }
+  .defs-caps-detail-list .severity-warn  { color: var(--feedback-warn-text); }
+  .defs-caps-detail-list .severity-error { color: var(--feedback-danger-text); }
 </style>
 
 {# ═════════════════ 1. Backup-side device definitions ═════════════════ #}

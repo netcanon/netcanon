@@ -1203,7 +1203,7 @@ class TestAStackOnBothSides:
         ground = painted_background(crossed)
         assert alike(ground, painted_token(page, "#mig-rename-modal-top", "--surface"))
         assert not alike(ground, strip)
-        assert ink(crossed) == token_ink(page, "--badge-partial-fg")
+        assert ink(crossed) == token_ink(page, "--feedback-warn-text")
         assert contrast(ink(crossed), ground) >= 4.5
         expect(page.locator(_tid("migrate-rename-plan-members"))).to_have_count(0)
         # The plan's own line for it, in the server's words.
