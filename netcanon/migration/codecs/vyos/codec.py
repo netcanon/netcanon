@@ -86,14 +86,12 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
         ("/interfaces/interface/vrrp-groups/group/hsrp-version",),
     ),
     (
-        "No tunnel is written (`/interfaces/interface/tunnel-type` is "
-        "unsupported), so neither is either end of one: its source and "
-        "its destination.",
-        (
-            "/interfaces/interface/tunnel-source-address",
-            "/interfaces/interface/tunnel-source-interface",
-            "/interfaces/interface/tunnel-destination",
-        ),
+        "A tunnel's source taken from an interface (IOS-XE `tunnel "
+        "source Loopback0`) has no VyOS form: VyOS takes the address "
+        "itself (`source-address`), and its `source-interface` binds the "
+        "tunnel to a device instead.  The tunnel is written with a review "
+        "line where its source would be.",
+        ("/interfaces/interface/tunnel-source-interface",),
     ),
     (
         "No DHCP pool is written (`/dhcp-servers/pool` is unsupported), so "
@@ -156,6 +154,15 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
 #: ``completed``); ``tests/unit/migration/
 #: test_a_supported_path_is_written.py`` holds the matrix to the render.
 _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (
+        "VyOS states a tunnel's kind as the `encapsulation` of an "
+        "`interfaces tunnel tunN` stanza, and the stanza is chosen by the "
+        "name: a tunnel whose name does not have that form (a name the "
+        "port translator cannot read, which the job lists, or a render "
+        "with no port translation) is written as that name's stanza, "
+        "without its kind.",
+        ("/interfaces/interface/tunnel-type",),
+    ),
     (
         "VyOS writes a VRF as its name and its table only: its description, "
         "route distinguisher and route targets are not written.",
@@ -308,6 +315,16 @@ class VyOSCodec(CodecBase):
             # per-interface binding (`interfaces ethernet ethN { vrf X }`).
             "/routing-instances/instance/name",
             "/interfaces/interface/config/vrf",
+            # A tunnel's two ends: `remote <address>` and
+            # `source-address <address>` in an `interfaces tunnel tunN`
+            # stanza, beside `encapsulation gre | ipip`.  An end that is
+            # not an address, a tunnel of another kind or over IPv6, and
+            # a tunnel under a name that is not `tunN` are a review line
+            # (render._tunnel_leaves, render._ends_not_written).
+            # /interfaces/interface/tunnel-type: written only in some
+            # cases, see _DROPPED.
+            "/interfaces/interface/tunnel-source-address",
+            "/interfaces/interface/tunnel-destination",
             # ── Phase 5: VXLAN netdevs (`interfaces vxlan vxlanN`) — one
             # VNI per netdev (vni + source + mcast/flood + udp port).
             "/vxlan-vnis/vni",
@@ -366,18 +383,6 @@ class VyOSCodec(CodecBase):
                 severity="warn",
             ),
             LossyPath(
-                path="/interfaces/interface/tunnel-type",
-                reason=(
-                    "VyOS models tunnels (GRE/IPIP/IPsec) as separate "
-                    "`interfaces tunnel` / `vti` Tier-3 sections, not as an "
-                    "encapsulation property of the interface; render emits "
-                    "no tunnel-type discriminator, so a canonical "
-                    "tunnel_type drops while the interface name survives "
-                    "(silent-loss guard, Bucket-C stage 3)."
-                ),
-                severity="warn",
-            ),
-            LossyPath(
                 path="/routing/static-route/description",
                 reason=(
                     "Render emits destination + next-hop + distance only; "
@@ -391,7 +396,8 @@ class VyOSCodec(CodecBase):
                     "VyOS declares no IANA ifType; the codec infers it "
                     "from the interface-name shape (`ethN` -> "
                     "ethernetCsmacd, `lo`/`dumN` -> softwareLoopback, "
-                    "`bondN` -> ieee8023adLag).  Best-effort."
+                    "`bondN` -> ieee8023adLag, `tunN` -> tunnel).  "
+                    "Best-effort."
                 ),
                 severity="warn",
             ),

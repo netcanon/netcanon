@@ -106,8 +106,19 @@ def _release_token(tree: CanonicalIntent) -> str:
     shared helper)."""
     return same_vendor_version(tree, vendor_id="vyos", default=_RELEASE_VERSION)
 
-#: Interface-type render rank — ethernet, then loopback, dummy, bonding.
-_TYPE_RANK = {"ethernet": 0, "loopback": 1, "dummy": 2, "bonding": 3}
+#: Interface-type render rank — ethernet, then loopback, dummy, bonding,
+#: tunnel.
+_TYPE_RANK = {"ethernet": 0, "loopback": 1, "dummy": 2, "bonding": 3, "tunnel": 4}
+
+#: The tree's ``tunnel_type`` -> VyOS ``encapsulation``, for a tunnel
+#: whose two ends are IPv4 (or not stated).  GRE or IP-IP over IPv6 is
+#: another VyOS encapsulation (``ip6gre``, ``ipip6``, ``ip6ip6``),
+#: chosen by what the tunnel carries, which the tree does not hold.
+_ENCAPSULATION = {"gre": "gre", "ipip": "ipip"}
+
+#: A value a review line names as it stands: a word, a host name or an
+#: interface name.  Any other is named by what it is.
+_NAMED_AS_IT_STANDS = re.compile(r"[A-Za-z0-9][A-Za-z0-9./:_-]{0,63}")
 
 
 def render_intent(tree: CanonicalIntent) -> str:
@@ -319,8 +330,8 @@ def _vyos_type_and_name(name: str) -> tuple[str, str]:
     """Map a canonical interface name to its VyOS ``<type> <name>`` header.
 
     ``lo`` → ``loopback lo``; ``dumN`` → ``dummy dumN``; ``bondN`` →
-    ``bonding bondN``; ``ethN`` (and any unrecognised name) →
-    ``ethernet <name>``.
+    ``bonding bondN``; ``tunN`` → ``tunnel tunN``; ``ethN`` (and any
+    unrecognised name) → ``ethernet <name>``.
     """
     if name == "lo":
         return ("loopback", "lo")
@@ -328,6 +339,8 @@ def _vyos_type_and_name(name: str) -> tuple[str, str]:
         return ("dummy", name)
     if re.match(r"^bond\d+$", name):
         return ("bonding", name)
+    if re.match(r"^tun\d+$", name):
+        return ("tunnel", name)
     return ("ethernet", name)
 
 
@@ -338,9 +351,139 @@ def _iface_sort_key(name: str) -> tuple[int, int, str]:
     return (_TYPE_RANK.get(btype, 9), num, name)
 
 
-def _iface_body(iface, indent: str) -> list[str]:
+def _an_address(value: str) -> bool:
+    try:
+        ipaddress.ip_address(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _named(value: str, otherwise: str) -> str:
+    """*value* where a review line can name it as it stands, else
+    *otherwise*."""
+    return value if _NAMED_AS_IT_STANDS.fullmatch(value) else otherwise
+
+
+def _tunnel_leaves(iface, where: str) -> tuple[str | None, list[str], list[str]]:
+    """What a ``tunnel tunN`` block is written: its encapsulation, its
+    two ends, and a review line for each part of the tunnel that has no
+    VyOS form here.
+
+    VyOS takes a tunnel's kind as ``encapsulation`` and its two ends as
+    addresses (``source-address``, ``remote``).  The tree's ``gre`` and
+    ``ipip`` over IPv4 are written; a tunnel of another kind (IPsec,
+    VXLAN, EoIP), of none stated, or over IPv6 is written with no
+    encapsulation, which VyOS's commit refuses.  An end that is a host
+    name, and a source taken from an interface (IOS-XE ``tunnel source
+    Loopback0``), are not written: VyOS's ``source-interface`` binds a
+    tunnel to a device and is not where it takes its address.
+
+    Args:
+        iface: The tunnel's interface of the tree.
+        where: Where the block is written, for the review lines.
+
+    Returns:
+        The encapsulation, or ``None``; the end leaves, as
+        ``(leaf, address)`` lines without indentation; and the review
+        lines, each said in the job's warnings.
+    """
+    kind = (iface.tunnel_type or "").strip().lower()
+    ends = (("remote", iface.tunnel_destination), ("source-address", iface.tunnel_source_address))
+    over_ipv6 = any(_an_address(v) and ":" in v for _, v in ends if v)
+    encapsulation = None if over_ipv6 else _ENCAPSULATION.get(kind)
+    said: list[str] = []
+    if encapsulation is None:
+        if not kind:
+            why = "the source config states no encapsulation for this tunnel"
+        elif over_ipv6 and kind in _ENCAPSULATION:
+            why = (
+                f"the source config's tunnel is {kind} over IPv6, and VyOS's "
+                "form for that depends on what the tunnel carries, which "
+                "the source does not say here"
+            )
+        else:
+            why = (
+                f"the source config's tunnel is "
+                f"{_named(kind, 'of another kind')}, which this codec "
+                "writes no VyOS tunnel for"
+            )
+        said.append(_review("review: " + review(
+            f"{why}; VyOS takes an encapsulation, and none is written", where,
+        )))
+    leaves: list[str] = []
+    for leaf, value in ends:
+        if not value:
+            continue
+        if _an_address(value):
+            leaves.append(f"{leaf} {value}")
+            continue
+        side = "goes to" if leaf == "remote" else "is sent from"
+        said.append(_review("review: " + review(
+            f"the source config's tunnel {side} "
+            f"{_named(value, 'a name')}, which is not an address; VyOS "
+            f"takes an address ({leaf}), and none is written",
+            where,
+        )))
+    if iface.tunnel_source_interface:
+        said.append(_review("review: " + review(
+            "the source config sends this tunnel from the address of "
+            f"{_named(iface.tunnel_source_interface, 'an interface')}; "
+            "VyOS takes the address itself (source-address), and none "
+            "is written",
+            where,
+        )))
+    return encapsulation, leaves, said
+
+
+def _ends_not_written(iface, where: str) -> list[str]:
+    """A review line for a tunnel of the tree written in a stanza that
+    is not ``tunnel``, where it has an end to lose.
+
+    The stanza is chosen by the name (:func:`_vyos_type_and_name`), and
+    VyOS states a tunnel's ends in a ``tunnel tunN`` stanza only.  The
+    port translator names every tunnel it can read ``tunN``; one it
+    cannot read (the job lists it), and any tunnel of a render with no
+    port translation, is written under its own name, as Junos writes a
+    tunnel under a name that is not a ``gr-`` or ``ip-`` device.
+
+    Args:
+        iface: The interface of the tree.
+        where: Where the stanza is written, for the review line.
+
+    Returns:
+        The review line, or nothing.
+    """
+    if not (
+        iface.tunnel_source_address or iface.tunnel_destination
+        or iface.tunnel_source_interface
+    ):
+        return []
+    return [_review("review: " + review(
+        "this interface is a tunnel in the source config, and VyOS "
+        "states a tunnel's ends in an interfaces tunnel tunN stanza "
+        "only: its ends are not written",
+        where,
+    ))]
+
+
+def _iface_body(
+    iface, indent: str, tunnel: tuple[str | None, list[str]] | None = None,
+) -> list[str]:
     """Render the leaves of one interface (or vif) block, in VyOS
-    alphabetical commit order: address(es), description, disable, mtu."""
+    alphabetical commit order: address(es), description, disable,
+    encapsulation, mtu, remote, source-address, vrf.
+
+    Args:
+        iface: The interface of the tree.
+        indent: The indentation of each leaf.
+        tunnel: For a ``tunnel`` block, its encapsulation (or
+            ``None``) and its end leaves (:func:`_tunnel_leaves`);
+            ``None`` for every other block.
+
+    Returns:
+        The leaf lines.
+    """
     out: list[str] = []
     if iface.dhcp_client:
         out.append(f"{indent}address dhcp")
@@ -354,10 +497,14 @@ def _iface_body(iface, indent: str) -> list[str]:
         out.append(f"{indent}description {_q(iface.description)}")
     if not iface.enabled:
         out.append(f"{indent}disable")
+    if tunnel is not None and tunnel[0]:
+        out.append(f"{indent}encapsulation {tunnel[0]}")
     # One MTU here: the IP MTU where the tree states no payload.
     mtu = one_mtu_written(iface)
     if mtu is not None:
         out.append(f"{indent}mtu {mtu}")
+    if tunnel is not None:
+        out.extend(f"{indent}{leaf}" for leaf in tunnel[1])
     if iface.vrf:
         out.append(f"{indent}vrf {_q(iface.vrf)}")
     return out
@@ -449,7 +596,17 @@ def _render_interfaces(interfaces: list, lags: list | None = None) -> list[str]:
                 f"and this block carries none",
                 f"interfaces {btype} {bname}",
             )))
-        if iface is not None:
+        if iface is not None and btype == "tunnel":
+            encapsulation, ends, said = _tunnel_leaves(
+                iface, f"interfaces tunnel {bname}",
+            )
+            lines.extend("        " + line for line in said)
+            lines.extend(_iface_body(iface, "        ", (encapsulation, ends)))
+        elif iface is not None:
+            lines.extend(
+                "        " + line
+                for line in _ends_not_written(iface, f"interfaces {btype} {bname}")
+            )
             lines.extend(_iface_body(iface, "        "))
         if btype == "bonding":
             lines.extend(_bond_extra(lag_by_name.get(name), "        "))

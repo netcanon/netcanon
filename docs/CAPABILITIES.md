@@ -357,15 +357,19 @@ lossy where vendors disagree on representation.
   `tunnel destination <IPv4 address>`; NX-OS `tunnel source
   {interface | IPv4 address}`, `tunnel destination {IPv4 address |
   host name}`; Junos `tunnel source <address>`, `tunnel destination
-  <address>` under a `gr-` or `ip-` unit).  Read and written by
-  `cisco_iosxe_cli`, `arista_eos`, `cisco_iosxr`, `cisco_nxos` and
-  `juniper_junos` (onto EOS a destination that is a host name, onto
-  IOS XR an end that is not an IPv4 address, onto NX-OS an end that
-  is an IPv6 address, and onto Junos a source that is an interface, a
-  destination that is a host name or a tunnel under a name that is
-  not a `gr-` or `ip-` device, is a review line, and the job is
-  `partial`; Junos does not read a source that is an interface, and
-  declares that path `unsupported`): every other codec
+  <address>` under a `gr-` or `ip-` unit; VyOS `source-address
+  <address>`, `remote <address>` in an `interfaces tunnel tunN`
+  stanza).  Read and written by `cisco_iosxe_cli`, `arista_eos`,
+  `cisco_iosxr`, `cisco_nxos`, `juniper_junos` and `vyos` (onto EOS a
+  destination that is a host name, onto IOS XR an end that is not an
+  IPv4 address, onto NX-OS an end that is an IPv6 address, onto Junos
+  a source that is an interface, a destination that is a host name
+  or a tunnel under a name that is not a `gr-` or `ip-` device, and
+  onto VyOS a source that is an interface, an end that is not an
+  address or a tunnel that is not GRE or IP-IP over IPv4, is a
+  review line, and the job is `partial`; Junos and VyOS do not read a
+  source that is an interface, and declare that path
+  `unsupported`): every other codec
   declares the three paths
   `unsupported`, so a job onto it that holds one is `partial` and
   lists them, where it does not drop the tunnel itself.  `tunnel
@@ -1119,7 +1123,10 @@ curly-brace form.  The lossy / unsupported exceptions:
 
 | Path | Class | Reason |
 |---|---|---|
-| `/interfaces/interface/config/type` | Lossy | No IANA ifType; inferred from the name shape (`ethN` → ethernetCsmacd, `lo`/`dumN` → softwareLoopback, `bondN` → ieee8023adLag).  Best-effort. |
+| `/interfaces/interface/config/type` | Lossy | No IANA ifType; inferred from the name shape (`ethN` → ethernetCsmacd, `lo`/`dumN` → softwareLoopback, `bondN` → ieee8023adLag, `tunN` → tunnel).  Best-effort. |
+| `/interfaces/interface/tunnel-type` | Lossy (warn) | VyOS states a tunnel's kind as the `encapsulation` of an `interfaces tunnel tunN` stanza (`gre` or `ipip`), and the stanza is chosen by the name: a tunnel the port translator could not name `tunN` (the job lists it), or any tunnel of a render with no port translation, is written as its own name's stanza without its kind. |
+| `/interfaces/interface/{tunnel-source-address,tunnel-destination}` | Supported | `source-address <address>` and `remote <address>` in an `interfaces tunnel tunN` stanza, beside `encapsulation gre` or `ipip` (VyOS, "Tunnel"), in both input forms.  A tunnel of another kind or of none stated, GRE or IP-IP over IPv6, an end that is not an address, or a tunnel under a name that is not `tunN` is a `/* review */` line in the stanza, and the job is `partial`.  Read from VyOS, a tunnel of another encapsulation (`gretap`, `ip6gre`, `sit`, ...) or of none is left out, and a setting that is not translated (`parameters`, `source-interface`) is named, each in a row.  ⚠️ Up to 0.8.1 no VyOS tunnel was read, and onto VyOS a tunnel was an `ethernet` stanza with neither its encapsulation nor its ends. |
+| `/interfaces/interface/tunnel-source-interface` | Unsupported | VyOS takes a tunnel's source as an address (`source-address`); its `source-interface` binds the tunnel to a device and is not read into this field.  A source taken from an interface (IOS-XE `tunnel source Loopback0`) is a `/* review */` line in the stanza. |
 | `/system/raw-sections/version-banner` | Lossy | The `// vyos-config-version` trailer is discarded on parse and a synthesised trailer is emitted on render.  The `service` / `system` management nodes no reader takes (SSH / syslog / DNS) are not translated: each is a row of the Tier-3 banner (§ B, "A node's path"); re-apply those services on the target. |
 | `/local-users/user/privilege-level` | Lossy | `system login user` accounts have no numeric privilege in the common case; every login user is read as privilege 15 with no role.  The `encrypted-password` hash round-trips verbatim same-vendor; cross-vendor migration requires re-keying. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  VyOS states no role: every login user on VyOS 1.3 to 1.5 has full configuration access and sudo.  An account at privilege 15 is written without its role, and one below it is a review comment rather than an administrator. |

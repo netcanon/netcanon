@@ -406,7 +406,10 @@ _RECORDS = {
     # those two they go with it, and are recorded; up to then the name
     # stood in the output as it was, and the pools with it.
     "aruba_aoss": 2,
-    "cisco_iosxe_cli": 9,
+    # 8, from 9: VyOS names a tunnel `tunN` now.  Up to then the
+    # umbrella capture's two tunnels had no name onto VyOS and were
+    # dropped, and its default route out of one went with them.
+    "cisco_iosxe_cli": 8,
     "cisco_iosxr": 0,
     "cisco_nxos": 4,
     # 7, from 3: an `interface range` of Ethernet ports is read as each

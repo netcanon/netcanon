@@ -177,6 +177,27 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A VyOS GRE or IP-IP tunnel is read, and written, with its two
+  ends.**  The VyOS parser read no `interfaces tunnel` stanza (it
+  was a row of the sections not translated), and the renderer
+  wrote a tunnel of another vendor as an `ethernet` stanza with
+  neither its encapsulation nor its ends.  The parser now reads a
+  `tunnel tunN` of `encapsulation gre` or `ipip`, with
+  `source-address` and `remote`, in both input forms; a tunnel of
+  another encapsulation (`gretap`, `ip6gre`, `sit`, ...) or of none
+  is left out, and a setting that is not translated (`parameters`,
+  `source-interface`, an end that is not an address) is named, each
+  in a row.  The renderer writes `tunN` (the port translator's name
+  for a tunnel of another vendor) as `interfaces tunnel tunN` with
+  its encapsulation and its two ends; a tunnel of another kind or of
+  none stated, GRE or IP-IP over IPv6, an end that is a host name
+  and a source taken from an interface are each a `/* review */`
+  line, said in the job's warnings, and the job is `partial`; so is
+  a tunnel the port translator could not name `tunN`, which is
+  written under its own name without its ends.  The matrix declares
+  the two ends `supported`, the type `lossy` (it is written in a
+  `tunN` stanza only) and the source interface `unsupported`.
+
 - **A port in a mode the tree does not hold is said.**  The tree
   holds a port's mode as access or trunk.  An IOS-XE, NX-OS or EOS
   port in another mode -- `switchport mode dynamic auto`,

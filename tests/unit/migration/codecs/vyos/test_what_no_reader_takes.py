@@ -4,8 +4,8 @@ node.
 The VyOS parser reads a text as nodes in curly braces (a ``set`` form
 is converted to them first), and reads a handful of them: the host
 name, the time zone, the domain and name servers, the users, NTP, SNMP,
-the Ethernet, loopback, dummy, bonding and VXLAN interfaces, the static
-routes and the VRFs.  The detector of Tier-3 sections gave a row to NAT,
+the Ethernet, loopback, dummy, bonding, tunnel and VXLAN interfaces, the
+static routes and the VRFs.  The detector of Tier-3 sections gave a row to NAT,
 the firewall, policy, VPN and the routing protocols.  Every other node
 was in no output and no row -- SSH, the DHCP server, DNS forwarding,
 syslog, a bridge, a WireGuard tunnel, QoS, high availability -- in jobs

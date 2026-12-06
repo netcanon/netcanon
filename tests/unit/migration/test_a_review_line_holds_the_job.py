@@ -755,6 +755,25 @@ def _a_junos_tunnel_from_an_interface_to_a_host_name() -> CanonicalIntent:
     )
 
 
+def _a_vyos_tunnel_of_no_kind_from_an_interface_to_a_host_name() -> CanonicalIntent:
+    """A tunnel named as VyOS names one, of no stated kind, whose
+    source is an interface and whose destination a host name: VyOS is
+    written none of the three (it takes an encapsulation, a source
+    address and a remote address), each under a review line; no
+    committed input holds one."""
+    return CanonicalIntent(
+        hostname="s18",
+        interfaces=[
+            CanonicalInterface(
+                name="tun7", interface_type="ianaift:tunnel",
+                tunnel_source_interface="lo",
+                tunnel_destination="vpn.example.test",
+                ipv4_addresses=[_address("192.0.2.173", 30)],
+            ),
+        ],
+    )
+
+
 def _ipv6_vrrp_groups_junos_cannot_write_whole() -> CanonicalIntent:
     """IPv6 VRRP groups, which Junos writes as a ``vrrp-inet6-group``
     less what such a group does not hold (a second link-local virtual
@@ -923,6 +942,9 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "a tunnel to an IPv6 address": _a_tunnel_to_an_ipv6_address,
     "a Junos tunnel from an interface to a host name": (
         _a_junos_tunnel_from_an_interface_to_a_host_name
+    ),
+    "a VyOS tunnel of no kind from an interface to a host name": (
+        _a_vyos_tunnel_of_no_kind_from_an_interface_to_a_host_name
     ),
     "IPv6 VRRP groups Junos cannot write whole": (
         _ipv6_vrrp_groups_junos_cannot_write_whole

@@ -178,6 +178,7 @@ from .._input_shape import detect_input_shape
 from ..base import ParseError
 from .snmp_targets import ROW as _V3_TARGET_ROW
 from .snmp_targets import V3TrapTargets
+from .tunnels import Tunnels
 
 logger = logging.getLogger(__name__)
 
@@ -198,8 +199,9 @@ _VYOS_BOND_MODE_TO_CANONICAL = {
 }
 
 #: Interface block types that materialise a :class:`CanonicalInterface`
-#: in Phase 1 (``bonding`` is deferred to the LAG phase).
-_IFACE_BLOCK_TYPES = frozenset({"ethernet", "loopback", "dummy"})
+#: in Phase 1 (``bonding`` is deferred to the LAG phase).  A ``tunnel``
+#: is one where its encapsulation is one the tree holds (``tunnels.py``).
+_IFACE_BLOCK_TYPES = frozenset({"ethernet", "loopback", "dummy", "tunnel"})
 
 #: The words of the nodes at the top of a VyOS configuration: those the
 #: committed VyOS inputs have (``firewall``, ``interfaces``, ``nat``,
@@ -643,6 +645,9 @@ _SETFORM_TAG_NODES = frozenset({
 #: dispatch in :func:`parse_intent`.
 _SETFORM_LEAVES = frozenset({
     "host-name", "address", "description", "disable", "mtu", "hw-id", "mac",
+    # A tunnel's ``encapsulation <kind>``: read as a container, the
+    # kind was a node of its own.
+    "encapsulation",
     "distance", "mode", "bond-group",
     "encrypted-password", "plaintext-password", "encrypted-key", "type",
     "vni", "group", "remote", "source-address", "source-interface",
@@ -924,6 +929,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     vrf_order: list[str] = []
     # ── Phase 5 scratch ──
     vxlans: dict[str, dict] = {}      # vxlanN -> {vni, mcast, source, udp_port, flood}
+    # A tunnel's encapsulation, its two ends and what is not read of it.
+    tunnels = Tunnels()
     vxlan_order: list[str] = []
     # A single VXLAN device's ``vlan-to-vni`` entries: the device, then
     # the VLAN as written, to the VNI as written (a VLAN set again is
@@ -1040,7 +1047,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             return None
         if len(stk) == 2:
             return _touch_iface(arg, typ)
-        if len(stk) == 3 and stk[2][0] == "vif" and stk[2][1]:
+        if len(stk) == 3 and stk[2][0] == "vif" and stk[2][1] and typ != "tunnel":
             # A ``vif`` whose id is no VLAN id (``vif 0``) is not an
             # interface of the tree: its block is left out, and the
             # row made where it opens says so.
@@ -1171,6 +1178,14 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             # is L3-capable AND declares a LAG.
             if node[0] in ("vif", "bonding") or node[0] in _IFACE_BLOCK_TYPES:
                 _current_iface(stack)
+            # A node in a tunnel (``parameters``, ``ip``): nothing in it
+            # is read, and the tunnel's row says so.
+            if (
+                len(stack) == 3
+                and stack[0][0] == "interfaces" and stack[1][0] == "tunnel"
+                and stack[1][1]
+            ):
+                tunnels.node(stack[1][1], node[0])
                 if node[0] == "bonding" and node[1]:
                     _touch_lag(node[1])
                 # ``vif 0`` is a block VyOS takes, and 0 is no VLAN
@@ -1739,6 +1754,16 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             # address / mtu / parameters / vlan-to-vni → parse-and-ignore
             continue
 
+        # A tunnel's own leaves: its encapsulation, its two ends, and
+        # any other that is not an interface's, said in a row.
+        if (
+            len(stack) == 2
+            and stack[0][0] == "interfaces" and stack[1][0] == "tunnel"
+            and stack[1][1]
+            and tunnels.leaf(stack[1][1], key, value)
+        ):
+            continue
+
         # interface leaves
         sc = _current_iface(stack)
         if sc is not None:
@@ -1748,8 +1773,11 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         # Anything else (service / deeper protocols / nat / firewall /
         # system login / ...) is parse-and-ignore in v1.
 
+    # A tunnel of an encapsulation the tree does not hold is left out.
+    tunnels_left_out = tunnels.resolve(iface_scratch)
     intent.interfaces = [
         _build_iface(iface_scratch[name]) for name in iface_order
+        if name not in tunnels_left_out
     ]
     intent.static_routes = [
         CanonicalStaticRoute(
@@ -1953,6 +1981,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         *agent_rows,
         *v3_rows,
         *([_V3_TARGET_ROW] if v3_target_unread else []),
+        *tunnels.rows(),
         *unread_node_rows(
             unread_paths, in_no_node=in_no_node, first_in_no_node=first_in_no_node,
         ),
@@ -2218,4 +2247,8 @@ def _build_iface(sc: dict) -> CanonicalInterface:
         lag_member_of=sc.get("lag_member_of"),
         vrf=sc.get("vrf", ""),
         dot1q_vlan=sc.get("dot1q_vlan"),
+        interface_type=sc.get("interface_type", ""),
+        tunnel_type=sc.get("tunnel_type", ""),
+        tunnel_source_address=sc.get("tunnel_source_address", ""),
+        tunnel_destination=sc.get("tunnel_destination", ""),
     )

@@ -15,6 +15,7 @@ VyOS uses Linux-style device names (the OS is Debian-derived):
     dum0, dum1, ...      → loopback  (``dummy`` interfaces — loopback-like)
     bond0, bond1, ...    → lag       (``bonding`` link aggregation)
     vxlan0, vxlan1, ...  → vtep      (``vxlan`` overlay tunnel netdev)
+    tun0, tun1, ...      → tunnel    (``tunnel``: GRE, IP-IP and the like)
 
 A ``vif`` sub-interface classifies as ``physical`` (it lives on a
 physical port), and the formatter writes the parent device name: a
@@ -51,13 +52,16 @@ _LO_RE = re.compile(r"^lo$", re.IGNORECASE)
 #: ``vxlan0`` — VXLAN overlay tunnel netdev (VTEP).
 _VXLAN_RE = re.compile(r"^vxlan(?P<idx>\d+)$", re.IGNORECASE)
 
+#: ``tun0`` — a tunnel interface (VyOS names each ``tun<N>``).
+_TUN_RE = re.compile(r"^tun(?P<idx>\d+)$", re.IGNORECASE)
+
 
 def classify_port_name(name: str) -> PortIdentity:
     """Parse a VyOS interface name into a :class:`PortIdentity`.
 
     Dispatch order: ethernet (``ethN`` / ``ethN.vid``) → bonding
     (``bondN``) → dummy (``dumN``) → loopback (``lo``) → vtep
-    (``vxlanN``) → unknown.
+    (``vxlanN``) → tunnel (``tunN``) → unknown.
     """
     stripped = name.strip()
 
@@ -94,6 +98,11 @@ def classify_port_name(name: str) -> PortIdentity:
         return PortIdentity(
             kind="vtep", index=int(m.group("idx")), original=name,
         )
+    m = _TUN_RE.match(stripped)
+    if m:
+        return PortIdentity(
+            kind="tunnel", index=int(m.group("idx")), original=name,
+        )
 
     return PortIdentity(kind="unknown", original=name)
 
@@ -117,6 +126,8 @@ def format_port_identity(identity: PortIdentity) -> str | None:
         return "lo" if idx == 0 else f"dum{idx}"
     if identity.kind == "vtep":
         return f"vxlan{identity.index if identity.index is not None else 0}"
-    # svi / tunnel / mgmt / breakout / hw_aggregate / virtual / unknown —
+    if identity.kind == "tunnel":
+        return f"tun{identity.index if identity.index is not None else 0}"
+    # svi / mgmt / breakout / hw_aggregate / virtual / unknown —
     # no native VyOS v1 form.
     return None

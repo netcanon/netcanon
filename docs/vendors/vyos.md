@@ -175,6 +175,27 @@ translatable with caveats:
   (`interfaces ethernet ethN { vrf X }`)
 - VXLAN — `interfaces vxlan vxlanN` netdevs (one VNI per netdev:
   VNI, source, multicast group / flood list, UDP port)
+- Tunnels — `interfaces tunnel tunN` of `encapsulation gre` or
+  `ipip`, with `source-address` and `remote` as its two ends and
+  its addresses, description, MTU, state and VRF as any
+  interface's.  A tunnel of another vendor reaches VyOS as `tunN`
+  (the port translator's name for it) and is written so.  What
+  VyOS has no form for here is a `/* review */` line in the
+  stanza, and the job is `partial`: a tunnel of another kind
+  (IPsec, VXLAN, EoIP) or of none stated, GRE or IP-IP over IPv6
+  (VyOS's `ip6gre`, `ipip6` and `ip6ip6` depend on what the
+  tunnel carries, which the tree does not hold), an end that is a
+  host name, and a source taken from an interface (IOS-XE `tunnel
+  source Loopback0`): VyOS takes the address itself, and its
+  `source-interface` binds the tunnel to a device instead.  Read
+  from VyOS, a tunnel of another encapsulation (`gretap`,
+  `ip6gre`, `sit`, ...) or of none is left out, and a setting that
+  is not translated (`parameters`, such as the GRE key,
+  `source-interface`, an end that is not an address) is named;
+  each in a row of the sections not translated.  ⚠️ Up to 0.8.1
+  no VyOS tunnel was read, and onto VyOS every tunnel was written
+  as an `ethernet` stanza with neither its encapsulation nor its
+  ends
 
 > **Management-plane caveat.**  When VyOS is the **target**, the codec
 > renders no `system syslog` / DHCP-server / `radius-server` config
@@ -300,7 +321,12 @@ translatable with caveats:
 - **`/interfaces/interface/config/type`** — VyOS states no IANA type
   and the parser records none.  On render the block is chosen from
   the name: `lo` is `loopback`, `dumN` `dummy`, `bondN` `bonding`,
-  and any other name `ethernet`.
+  `tunN` `tunnel`, and any other name `ethernet`.
+- **`/interfaces/interface/tunnel-type`** — VyOS states a tunnel's
+  kind as the `encapsulation` of a `tunnel tunN` stanza.  A tunnel
+  the port translator could not name `tunN` (the job lists it) is
+  written as its own name's stanza without its kind, and its ends
+  are a `/* review */` line there.
 - **`/interfaces/interface/config/ip-mtu-beside-mtu`** — VyOS has one
   MTU an interface.  An IP MTU the source states apart from a
   different MTU (IOS-XE `ip mtu`, IOS XR `ipv4 mtu`, Junos `family
@@ -331,9 +357,10 @@ visible, not silent):
   its port lists nor its address
 - **First-hop redundancy** — no VRRP group is written, so neither
   are its virtual IPs, its tracked interfaces or its virtual MAC
-- **Tunnels and VLAN interfaces of another vendor** — an IOS-XE
-  `Tunnel0` or `Vlan20` has no VyOS form here: it is left out with
-  its addresses, a warning names it, and the job is `partial`
+- **VLAN interfaces of another vendor** — an IOS-XE `Vlan20` has
+  no VyOS form here: it is left out with its addresses, a warning
+  names it, and the job is `partial`.  (A GRE or IP-IP tunnel is
+  written: see Tier 2 above.)
 - **VXLAN control plane** — per-VNI EVPN RD/RT and symmetric-IRB
   **L3VNI**.  Onto VyOS the VLAN a VNI carries is not written
   either (see `/vxlan-vnis/vlan-id` above): bind the `vxlan` device
