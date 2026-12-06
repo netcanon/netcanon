@@ -159,6 +159,23 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An IOS XR tunnel's mode and two ends are read and written.**  The
+  IOS XR parser read neither `tunnel mode` nor `tunnel source` nor
+  `tunnel destination`, and said nothing: a tunnel came out with no
+  mode and no ends on every target, IOS XR included, in jobs that
+  said `completed`.  They are read now in the forms Batfish's IOS XR
+  grammar reads (`tunnel mode gre ipv4`, `tunnel source <interface>`
+  or `tunnel source <IPv4 address>`, `tunnel destination <IPv4
+  address>`); another form is a row.  The IOS XR renderer writes
+  them, so the four tunnel paths are supported on IOS XR: a tunnel
+  from IOS-XE or EOS keeps its mode and ends there, and another mode,
+  or an end that is not an IPv4 address, is a `! review:` line before
+  the `interface` line (a `!` inside the stanza would end it).  The
+  IOS XR vendor page is corrected as well: VLANs are no Tier-1 item,
+  which secrets an account keeps, the `router bgp 65000` placeholder
+  the RD carrier writes when every RD is IP-based, what an
+  interface's type rests on, a VLAN's address, which lossy paths keep
+  a job `completed`, what is not written, and the fixture list.
 - **An EOS tunnel's two ends and a DHCP client address are read and
   written.**  The EOS parser read neither `tunnel source` nor
   `tunnel destination`, nor `ip address dhcp`, and said nothing: a

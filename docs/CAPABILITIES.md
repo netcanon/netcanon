@@ -347,9 +347,12 @@ lossy where vendors disagree on representation.
   ends (IOS-XE `tunnel source {address | interface}`, `tunnel
   destination {address | host name}`; EOS `tunnel source interface
   <name>` or `tunnel source <address>`, `tunnel destination
-  <address>`).  Read and written by `cisco_iosxe_cli` and
-  `arista_eos` (onto EOS a destination that is a host name is a
-  `! review:` line, and the job is `partial`): every other codec
+  <address>`; IOS XR `tunnel source {interface | IPv4 address}`,
+  `tunnel destination <IPv4 address>`).  Read and written by
+  `cisco_iosxe_cli`, `arista_eos` and `cisco_iosxr` (onto EOS a
+  destination that is a host name, and onto IOS XR an end that is
+  not an IPv4 address, is a `! review:` line, and the job is
+  `partial`): every other codec
   declares the three paths
   `unsupported`, so a job onto it that holds one is `partial` and
   lists them, where it does not drop the tunnel itself.  `tunnel
@@ -1003,7 +1006,8 @@ banner is text").  The lossy / unsupported exceptions:
 
 | Path | Class | Reason |
 |---|---|---|
-| `/interfaces/interface/config/type` | Lossy | Type inferred from the name prefix (GigabitEthernet → ethernetCsmacd, Loopback → softwareLoopback, Bundle-Ether → ieee8023adLag, MgmtEth → ethernetCsmacd, tunnel-ip/te → tunnel); sub-interfaces with vendor-specific encapsulation classify as `other`. |
+| `/interfaces/interface/config/type` | Lossy | Type inferred from the name's prefix alone (GigabitEthernet → ethernetCsmacd, Loopback → softwareLoopback, Bundle-Ether → ieee8023adLag, MgmtEth → ethernetCsmacd, tunnel-ip/te → tunnel): a sub-interface has its port's type, and a name whose prefix is not listed (`BVI`, `nve`) is `other`. |
+| `/interfaces/interface/{tunnel-type,tunnel-source-address,tunnel-source-interface,tunnel-destination}` | Supported | `tunnel mode gre ipv4`, `tunnel source <interface \| IPv4 address>`, `tunnel destination <IPv4 address>`, the forms Batfish's IOS XR grammar reads.  Another form is a row; onto IOS XR another mode, or an end that is not an IPv4 address (an IPv6 address, a host name), is a `! review:` line before the `interface` line, and the job is `partial`.  Up to 0.8.1 the ends were unsupported and the mode lossy, and an IOS XR tunnel came out with neither. |
 | `/interfaces/interface/4th-port-segment` | Lossy | IOS-XR port names use 4 segments (rack/slot/module/port); the cross-vendor `PortIdentity` supports 3.  The rack round-trips same-vendor via `PortIdentity.meta['iosxr_rack']` and is not carried cross-vendor (it is 0 on every non-clustered system).  Slot, module and port are carried onto IOS-XE, NX-OS and Junos; on every other target ports of two cards can share one name, and a target that counts ports from 1 (EOS, AOS-CX, OS10, AOS-S, FortiOS, RouterOS) writes port 0 and port 1 of a card as one port — the job is `partial` and lists them in `fused_ports`, a sub-interface with its port whether or not the config has a line for the port.  Verify via the rename modal. |
 | `/routing-instances/instance` | Lossy | `vrf <name>` + `address-family ipv4 unicast` / `import\|export route-target` + per-interface `vrf <name>` membership round-trip, but `route_distinguisher` must be read from / rendered to the BGP block (`router bgp <asn> / vrf <name> / rd <rd>`).  A minimal BGP-RD carrier is synthesised on render with ASN derived from the RD administrator field; a config whose BGP ASN differs re-emits the normalised ASN (cosmetic — the RD round-trips).  No `router bgp` ⇒ `route_distinguisher=''`.  `l3_vni` (EVPN Type-5) is not modelled. |
 | `/snmp/v3-user` (and every field of a v3 user), `/snmp/trap-host/v3-user` | Unsupported | No SNMPv3 user is read or written, so neither is a host sent SNMPv3 notifications: a row of the parse, a comment line of the output.  The communities, location, contact and v1/v2c hosts are read and written (see [`vendors/cisco_iosxr.md`](vendors/cisco_iosxr.md)); a host is read only where its line states `udp-port 162`, since Cisco's IOS XR reference gives 161 as the default port.  Up to 0.8.1 the codec neither read nor wrote SNMP. |

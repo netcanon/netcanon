@@ -174,13 +174,15 @@ Cisco surface and is `certified`.
 
 ### Status
 
-All four phases shipped.  Corpus spans **10 configs from two independent
-sources** (both Apache-2.0): the 7-config `batfish/lab-validation` trio
+All four phases shipped.  Corpus spans **11 configs from three
+independent sources**: the 7-config `batfish/lab-validation` trio
 (`cisco_xr_ios_vpnv4` PEs, `iosxr_ebgp_basic` borders,
 `iosxr_ibgp_rr_over_ospf` RR + client) plus 3 `ios-xr/xrd-tools`
 `xr_compose_topos` configs (SRv6-L3VPN, SR-MPLS, IS-IS IP-FRR) adding the
-IS-IS / SR / SRv6 grammar batfish lacks.  All 10 parse, are
-deterministic, and round-trip cleanly.  The SP-routing / policy stanzas
+IS-IS / SR / SRv6 grammar batfish lacks (both Apache-2.0), and 1
+`ios-xr/design` config (IOS XR 7.5.2; no LICENSE file, see NOTICE.md)
+adding deep 4-segment names and `interface preconfigure`.  All 11
+parse, are deterministic, and round-trip cleanly.  The SP-routing / policy stanzas
 (`router bgp`, `router ospf`, `router isis`, `mpls ldp`, `route-policy`,
 `prefix-set`, `extcommunity-set`) are surfaced via
 `dropped_tier3_sections` (parse-and-display) rather than translated.
@@ -199,6 +201,7 @@ deterministic, and round-trip cleanly.  The SP-routing / policy stanzas
 | `xrdtools_srv6_pe1.cfg` | 86 | 3 | 1 | SRv6 L3VPN PE | bgp, isis, route-policy |
 | `xrdtools_sr_xrd1.cfg` | 177 | 5 | 1 | SR-MPLS, 1 static | bgp, isis, route-policy, extcommunity-set |
 | `xrdtools_isis_r1.cfg` | 49 | 3 | — | IS-IS IP-FRR (minimal) | isis |
+| `iosxr_design_cst_pa3_xr752.cfg` | 1007 | 54 | — | 4-segment `TenGigE` / `HundredGigE` names, 5 LAGs, 12 static, 3 users, 1 VLAN, SNMP, `interface preconfigure` | isis, pim, mpls-ldp, mpls-te, l2vpn, segment-routing, class-map, policy-map, telemetry |
 
 Collectively the corpus exercises 4-segment ports, Bundle-Ether LAGs
 (member `bundle id N mode active`), MgmtEth, Loopback, the top-level
@@ -213,9 +216,9 @@ subinterface → synthesised VLAN.
   carry IP-based RDs (`10.254.1.1:65102`) under `router bgp / vrf /
   rd`; harvested + round-tripped onto `CanonicalRoutingInstance.
   route_distinguisher`.  (The re-rendered `router bgp` RD-carrier's
-  ASN falls back to the synthetic default for IP-based RDs since no
-  ASN administrator is present — cosmetic; the RD value itself
-  round-trips, and `dropped_tier3_sections` is excluded from the
+  ASN falls back to the placeholder `65000` for IP-based RDs since no
+  ASN administrator is present — to be replaced by hand, as the vendor
+  page says; the RD value itself round-trips, and `dropped_tier3_sections` is excluded from the
   round-trip comparison.)
 - **No silent SP-routing drop** — every fixture surfaces its routing
   / policy stanzas on the migrate banner.
@@ -896,12 +899,12 @@ re-parsing with **zero errors**.
 | **arista_eos** | **7** real | **6** (EOS 4.20.14M + 4.21.1F + 4.22.4M + 4.23.0.1F + 4.26.0.1F + 4.32.1F) | 3 (username regex line-bleed; render hash-delimiter drift; LAG render dropped channel-group lines) | **certified** ✅ | — |
 | **juniper_junos** | **7** real | **4** (Junos 15.1R6 + 17.3R1 + 18.4R1 + 25.4R1) | 1 (render dropped bare interfaces) | **certified** ✅ | — (post-cert: GAP 6/8/9 codec enrichment) |
 | **cisco_nxos** | **6** real | **1** (NX-OS 9.2(3)) | 0 | **certified** ✅ | — (nice-to-have: newer NX-OS 10.x major + a 2nd source) |
-| **cisco_iosxr** | **10** real | **2 sources** (batfish/lab-validation + ios-xr/xrd-tools) | 0 | **certified** ✅ | — (nice-to-have: flex-algo / L2VPN bridge-groups / QoS) |
+| **cisco_iosxr** | **11** real | **3 sources** (batfish/lab-validation + ios-xr/xrd-tools + ios-xr/design) | 0 | **certified** ✅ | — (nice-to-have: flex-algo / L2VPN bridge-groups / QoS) |
 | **aruba_aoscx** | **4** real | **2** (AOS-CX 10.04 + 10.13) | 0 | **certified** ✅ | — (nice-to-have: non-Aruba-published source; L3VNI / VSX / VRRP) |
 | **vyos** | **10** real | **3** (VyOS 1.3 + 1.4 + 1.5) | 0 | **certified** ✅ | — (VRF round-trip remains synthetic-validated; real `vrf name` capture wanted) |
 | **dell_os10** | **9** real | none stated (no committed capture keeps its `! Version` banner) | — | **best_effort** ⚠️ | a licence-clean capture that states its OS10 release |
 | **cisco_iosxe** (NETCONF) | 0 real (1 synthetic) | — | — | **best_effort** ⚠️ | render is a Phase 0.5 stub; no real `<rpc-reply>` capture (`cisco_iosxe_cli` is the certified IOS-XE codec) |
-| **TOTAL** | **86** | — | **17** | — | — |
+| **TOTAL** | **87** | — | **17** | — | — |
 
 > **Note (2026-05-21 docs-audit):** the per-codec **Coverage matrix
 > tables above** in this file are pending a row-level refresh for 5

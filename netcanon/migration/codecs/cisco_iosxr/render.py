@@ -37,11 +37,12 @@ BGP grammar (neighbors, address-families, policies) stays unsupported.
 
 from __future__ import annotations
 
+import ipaddress
 import re
 
 from ..._one_value import left_out, one_value_tree, splits
 from ..._roles import own_role
-from ..._said import review
+from ..._said import review, review_line
 from ..._user_secrets import (
     classify_hash,
     format_empty_hash_comment,
@@ -420,8 +421,13 @@ def _render_interface(iface, lag_mode_by_name: dict) -> list[str]:
     sub-interface whose dot1q tag differs from its unit re-emits the unit
     (lossy, operator-visible).  Bundle members re-emit ``bundle id <N>
     mode <m>``.  Sub-commands are single-space indented per XR convention.
+    A tunnel's mode and two ends follow its addresses
+    (:func:`_tunnel_lines`); a review line for what of them is not
+    written goes before the stanza, since a ``!`` inside it ends the
+    mode it is in.
     """
-    block = [f"interface {iface.name}"]
+    tunnel, said = _tunnel_lines(iface)
+    block = [*said, f"interface {iface.name}"]
     if iface.description:
         block.append(f" description {iface.description}")
     if not iface.enabled:
@@ -456,6 +462,7 @@ def _render_interface(iface, lag_mode_by_name: dict) -> list[str]:
         block.append(f" ipv6 address {addr.ip}/{addr.prefix_length}")
     if iface.ipv6_mtu is not None:
         block.append(f" ipv6 mtu {iface.ipv6_mtu}")
+    block.extend(tunnel)
     if iface.lag_member_of:
         m = re.search(r"(?<!\d)(\d+)\s*$", iface.lag_member_of)
         if m:
@@ -465,6 +472,67 @@ def _render_interface(iface, lag_mode_by_name: dict) -> list[str]:
             block.append(f" bundle id {m.group(1)} mode {mode}")
     block.append("!")
     return block
+
+
+def _is_ipv4(value: str) -> bool:
+    """Whether *value* is an IPv4 address."""
+    try:
+        ipaddress.IPv4Address(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _tunnel_lines(iface) -> tuple[list[str], list[str]]:
+    """The lines of a tunnel's mode and two ends, and the review lines
+    for what of them is not written.
+
+    The forms are the ones Batfish's IOS XR grammar reads: ``tunnel mode
+    gre ipv4``, ``tunnel source <interface>`` or ``tunnel source <IPv4
+    address>``, and ``tunnel destination <IPv4 address>``.  Another mode
+    (IP-in-IP, IPsec, EoIP, VXLAN), and an end that is not an IPv4
+    address (an IPv6 address, a host name IOS-XE takes), have no form
+    this codec writes: the tunnel is written without it, under a review
+    line that says so.  Up to 0.8.1 no line of them was written, and the
+    matrix listed the ends unsupported and the mode lossy.
+
+    Returns:
+        The stanza's lines, then the review lines.
+    """
+    lines: list[str] = []
+    said: list[str] = []
+    where = f"interface {iface.name}"
+    if iface.tunnel_type == "gre":
+        lines.append(" tunnel mode gre ipv4")
+    elif iface.tunnel_type:
+        said.append("! " + review_line(
+            where,
+            f"the tunnel's mode is {iface.tunnel_type}, and this codec writes "
+            "GRE over IPv4 only: the tunnel is written without its mode",
+        ))
+    if iface.tunnel_source_interface:
+        lines.append(f" tunnel source {iface.tunnel_source_interface}")
+    elif iface.tunnel_source_address:
+        if _is_ipv4(iface.tunnel_source_address):
+            lines.append(f" tunnel source {iface.tunnel_source_address}")
+        else:
+            said.append("! " + review_line(
+                where,
+                f"the tunnel's source is {iface.tunnel_source_address}, and "
+                "this codec writes an interface or an IPv4 address only: the "
+                "tunnel is written without it",
+            ))
+    destination = iface.tunnel_destination
+    if destination:
+        if _is_ipv4(destination):
+            lines.append(f" tunnel destination {destination}")
+        else:
+            said.append("! " + review_line(
+                where,
+                f"the tunnel's destination is {destination}, and this codec "
+                "writes an IPv4 address only: the tunnel is written without it",
+            ))
+    return lines, said
 
 
 #: Interface-kind render order: Loopback → MgmtEth → physical →

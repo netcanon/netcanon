@@ -1214,7 +1214,9 @@ def parse_intent(raw: str) -> CanonicalIntent:
     # Management-plane globals (DNS / NTP / syslog) — promotion #13.
     _parse_globals(raw, intent)
 
-    intent.interfaces = _parse_interfaces(raw)
+    unread_ends: dict[str, dict[str, None]] = {}
+    intent.interfaces = _parse_interfaces(raw, unread_ends)
+    intent.dropped_tier3_sections.extend(_unread_tunnel_rows(unread_ends))
 
     # VRF declarations (top-level ``vrf <name>`` stanzas: description +
     # route-target import/export).  The route-distinguisher lives in the
@@ -1372,6 +1374,11 @@ def _new_iface_scratch(name: str) -> dict:
         "lag_member_of": None,
         "dot1q_vlan": None,
         "dot1q_inner_vlan": None,
+        # A tunnel's mode and two ends (:func:`_read_tunnel_line`).
+        "tunnel_type": "",
+        "tunnel_source_address": "",
+        "tunnel_source_interface": "",
+        "tunnel_destination": "",
         # The indent of the stanza's first body line: a line indented
         # deeper is a submode's (:func:`_in_a_submode`).
         "body_indent": None,
@@ -1393,18 +1400,33 @@ def _in_a_submode(line: str, current: dict) -> bool:
     return width > current["body_indent"]
 
 
-def _parse_interfaces(raw: str) -> list[CanonicalInterface]:
+def _parse_interfaces(
+    raw: str,
+    unread_ends: dict[str, dict[str, None]] | None = None,
+) -> list[CanonicalInterface]:
     """Extract ``interface <name>`` stanzas from IOS-XR config text.
 
     Per interface: description, enabled (``shutdown``), mtu, IPv4 (dotted
     mask → prefix), IPv6 (CIDR + scope), VRF membership (bare ``vrf
-    <name>``), and Bundle-Ether membership (``bundle id <N> mode <m>`` →
-    ``lag_member_of``).  A stanza ends at a line in column 0 (its closing
+    <name>``), Bundle-Ether membership (``bundle id <N> mode <m>`` →
+    ``lag_member_of``), and a tunnel's mode and two ends
+    (:func:`_read_tunnel_line`).  A stanza ends at a line in column 0 (its closing
     ``!`` is one, the shared scanner's default); the indented ``!`` that
     closes a submode (``ptp``, ``lldp``) does not end it, and the
     submode's own lines are not the interface's (:func:`_in_a_submode`).
     ``encapsulation dot1q`` is handled by :func:`_parse_dot1q_vlans` (a
     separate scan) — it falls through this loop harmlessly.
+
+    Args:
+        raw: The config text.
+        unread_ends: Given, by statement (``tunnel mode``, ``tunnel
+            source``, ``tunnel destination``), each interface with such
+            a line of a form that is not read, for the rows
+            (:func:`_unread_tunnel_rows`).  A caller that has none may
+            leave it out.
+
+    Returns:
+        The interfaces, in the order of their stanzas.
     """
     def _on_line(line: str, current: dict) -> None:
         if _in_a_submode(line, current):
@@ -1473,6 +1495,17 @@ def _parse_interfaces(raw: str) -> list[CanonicalInterface]:
         vm = _INDENTED_VRF_RE.match(line)
         if vm:
             current["vrf"] = vm.group(1)
+            return
+        words = line.split()
+        if (
+            len(words) >= 2
+            and words[0] == "tunnel"
+            and words[1].lower() in ("mode", "source", "destination")
+        ):
+            if not _read_tunnel_line(current, words[1:]) and unread_ends is not None:
+                unread_ends.setdefault(
+                    f"tunnel {words[1].lower()}", {},
+                )[current["name"]] = None
             return
         # GAP 7: routed sub-interface 802.1Q tag.  ``encapsulation dot1q
         # <vid>`` also feeds _parse_dot1q_vlans (VLAN synthesis for
@@ -1550,7 +1583,94 @@ def _build_canonical_interface(raw: dict) -> CanonicalInterface:
         lag_member_of=raw.get("lag_member_of"),
         dot1q_vlan=raw.get("dot1q_vlan"),  # GAP 7: routed-subif 802.1Q tag
         dot1q_inner_vlan=raw.get("dot1q_inner_vlan"),  # ``second-dot1q``
+        tunnel_type=raw.get("tunnel_type", ""),
+        tunnel_source_address=raw.get("tunnel_source_address", ""),
+        tunnel_source_interface=raw.get("tunnel_source_interface", ""),
+        tunnel_destination=raw.get("tunnel_destination", ""),
     )
+
+
+#: How many interfaces a row of a tunnel line not read names; it counts
+#: them all.
+_NAMED_IN_A_TUNNEL_ROW = 3
+
+
+def _is_ipv4(word: str) -> bool:
+    """Whether *word* is an IPv4 address."""
+    try:
+        ipaddress.IPv4Address(word)
+    except ValueError:
+        return False
+    return True
+
+
+def _read_tunnel_line(current: dict, words: list[str]) -> bool:
+    """Read a ``tunnel mode``, ``tunnel source`` or ``tunnel
+    destination`` line into the interface's scratch.
+
+    The forms are the ones Batfish's IOS XR grammar reads: ``tunnel
+    mode gre ipv4`` (GRE over IPv4), ``tunnel source <interface>`` or
+    ``tunnel source <IPv4 address>``, and ``tunnel destination <IPv4
+    address>``.  A source is an interface or an address, so a line of
+    one clears the other; a later line of the same statement replaces
+    an earlier one.  Any other form -- another mode, ``tunnel source
+    dynamic``, an IPv6 address, more words -- is not read, and the
+    caller says it in a row (:func:`_unread_tunnel_rows`), never leaves
+    it out in silence.  Up to 0.8.1 no line of them was read, and a
+    tunnel came out with no mode and no ends, in a job that said
+    ``completed``.
+
+    Args:
+        current: The interface's scratch.
+        words: The line's words after ``tunnel``.
+
+    Returns:
+        Whether the line was read.
+    """
+    statement, rest = words[0].lower(), words[1:]
+    if statement == "mode":
+        if [word.lower() for word in rest] == ["gre", "ipv4"]:
+            current["tunnel_type"] = "gre"
+            return True
+        return False
+    if len(rest) != 1:
+        return False
+    value = rest[0]
+    if _is_ipv4(value):
+        if statement == "destination":
+            current["tunnel_destination"] = value
+        else:
+            current["tunnel_source_address"] = value
+            current["tunnel_source_interface"] = ""
+        return True
+    if (
+        statement == "source"
+        and value[0].isalpha()
+        and ":" not in value
+        and value.lower() != "dynamic"
+    ):
+        current["tunnel_source_interface"] = value
+        current["tunnel_source_address"] = ""
+        return True
+    return False
+
+
+def _unread_tunnel_rows(unread_ends: dict[str, dict[str, None]]) -> list[str]:
+    """One row of ``dropped_tier3_sections`` for each tunnel statement
+    stated in a form that is not read: the statement, the first few
+    interfaces and how many there are, never a value."""
+    rows = []
+    for statement, names in unread_ends.items():
+        listed = list(names)
+        shown = ", ".join(listed[:_NAMED_IN_A_TUNNEL_ROW])
+        if len(listed) > _NAMED_IN_A_TUNNEL_ROW:
+            shown += ", ..."
+        rows.append(
+            f"interface {statement}: {len(listed)} interface(s) ({shown}) "
+            "state it in a form this parser does not read, so the tunnel is "
+            "translated without it"
+        )
+    return rows
 
 
 # ---------------------------------------------------------------------------

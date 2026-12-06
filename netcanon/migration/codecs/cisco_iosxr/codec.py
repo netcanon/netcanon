@@ -82,17 +82,6 @@ from .render import render_intent
 #: test_a_supported_path_is_written.py`` holds the matrix to the render.
 _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
-        "The codec writes no `tunnel source` and no `tunnel destination` "
-        "(nor the tunnel's mode, see "
-        "`/interfaces/interface/tunnel-type`): a tunnel interface is "
-        "written without its ends.",
-        (
-            "/interfaces/interface/tunnel-source-address",
-            "/interfaces/interface/tunnel-source-interface",
-            "/interfaces/interface/tunnel-destination",
-        ),
-    ),
-    (
         "No DHCP pool is written (`/dhcp-servers/pool` is unsupported), so "
         "no field of one is: its range, its interface, its gateway, DNS "
         "servers, domain and lease go with it.",
@@ -280,6 +269,14 @@ class CiscoIOSXRCodec(CodecBase):
             "/interfaces/interface/dot1q-vlan",
             # `encapsulation dot1q N second-dot1q M`: both tags 802.1Q.
             "/interfaces/interface/dot1q-inner-vlan",
+            # A tunnel's mode and two ends: `tunnel mode gre ipv4`,
+            # `tunnel source <interface | IPv4>`, `tunnel destination
+            # <IPv4>`.  Another mode, or an end that is not an IPv4
+            # address, is a review line (render._tunnel_lines).
+            "/interfaces/interface/tunnel-type",
+            "/interfaces/interface/tunnel-source-address",
+            "/interfaces/interface/tunnel-source-interface",
+            "/interfaces/interface/tunnel-destination",
             # Phase 2 — sub-interface `encapsulation dot1q` → synthesised
             # VLAN id-list (no port membership; name always empty)
             # /vlans/vlan/id: written only in some cases, see _DROPPED.
@@ -369,18 +366,6 @@ class CiscoIOSXRCodec(CodecBase):
                 severity="warn",
             ),
             LossyPath(
-                path="/interfaces/interface/tunnel-type",
-                reason=(
-                    "Render emits no `tunnel mode <kind>` for tunnel "
-                    "interfaces (the parser infers ianaift:tunnel from the "
-                    "`tunnel-ip`/`tunnel-te` name prefix, but tunnel_type is "
-                    "never emitted), so a canonical tunnel_type drops on "
-                    "render while the interface name survives (silent-loss "
-                    "guard, Bucket-C stage 3)."
-                ),
-                severity="warn",
-            ),
-            LossyPath(
                 path="/routing/static-route/description",
                 reason=(
                     "Render emits destination + next-hop only; the static-"
@@ -395,9 +380,9 @@ class CiscoIOSXRCodec(CodecBase):
                     "prefix (GigabitEthernet -> ethernetCsmacd, Loopback "
                     "-> softwareLoopback, Bundle-Ether -> ieee8023adLag, "
                     "MgmtEth -> ethernetCsmacd, tunnel-ip/te -> tunnel) "
-                    "but cannot detect every IANA type — sub-interfaces "
-                    "with vendor-specific encapsulation classify as "
-                    "'other'."
+                    "and from the prefix alone: a sub-interface has its "
+                    "port's type, and a name whose prefix is not listed "
+                    "(BVI, nve) is 'other'."
                 ),
                 severity="warn",
             ),

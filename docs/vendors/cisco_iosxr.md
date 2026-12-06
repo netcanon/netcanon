@@ -27,14 +27,16 @@ banner via `dropped_tier3_sections`, **not** translated.
 - `hostname`
 - Interfaces — name, description, enabled state, MTU, IPv4 + IPv6
   addresses, per-interface VRF membership (bare `vrf <name>`)
-- VLANs — id + name, synthesised from `encapsulation dot1q` on
-  sub-interfaces (no port-membership model; the name is always empty)
 - Static routes — default VRF **and** per-VRF (`router static / vrf
   <name>`)
 
 [Tier 2](../CAPABILITIES.md#tier-2--translatable-with-caveats) —
 translatable with caveats:
 
+- VLANs — the 802.1Q tag of a routed sub-interface (`encapsulation
+  dot1q <id>`): IOS XR has no VLAN database, so a VLAN is read from a
+  tag and written only as the tag of a sub-interface that carries it,
+  with no name and no port membership (see [lossy](#lossy-paths))
 - VRFs — name, description, route-target import/export (the
   route-distinguisher is harvested from / rendered to the `router bgp`
   block; see [lossy](#lossy-paths))
@@ -43,7 +45,11 @@ translatable with caveats:
   `Bundle-Ether<N>.<M>` is a sub-interface of the bundle, read as an
   interface and not as a LAG of its own
 - Local users — `username` block (group → role + secret hash),
-  form-preserving
+  form-preserving.  The secrets IOS XR takes are written `secret 0`,
+  `5`, `8`, `9` or `10`, or `password 7` (a `$1$` digest from another
+  platform as `secret 5`, a `$6$` one as `secret 10`); an account with
+  no secret, or with a secret in a form IOS XR cannot take, is a
+  comment line (`! user "<name>" -- review: ...`) and not an account
 - SNMP — `snmp-server community <c> [RO | RW]` (read-only where no
   access is stated, as Cisco says), `snmp-server location`,
   `snmp-server contact`, and a v1/v2c trap host.  A community
@@ -100,9 +106,15 @@ translatable with caveats:
   lives in the BGP block (`router bgp <asn> / vrf <name> / rd <rd>`),
   not the `vrf` stanza.  The codec wires a minimal BGP-RD harvest +
   a minimal `router bgp` RD-carrier on render whose ASN is derived
-  from the RD administrator field (`<asn>:<nn>` convention).  A config
-  whose BGP ASN differs from the RD administrator re-emits the
-  normalised ASN (cosmetic — the RD value itself round-trips).  An XR
+  from the RD administrator field (`<asn>:<nn>` convention).  The
+  tree holds no BGP AS number, so the block's AS is the first RD
+  administrator that is an AS number: a config whose AS differs from
+  it comes out with the RD's number, and one whose RDs are all
+  IP-based (`10.254.1.1:65102`, as on the batfish PEs) comes out as
+  `router bgp 65000` — a placeholder, from IOS XR onto IOS XR as
+  well, with no comment line to say so.  Replace it with the router's
+  own AS before the config is loaded.  The RD values themselves
+  round-trip.  An XR
   source with no `router bgp` stanza keeps `route_distinguisher=""`.
   `l3_vni` (EVPN Type-5) is not modelled — IOS-XR EVPN is a Tier-3
   `l2vpn` / `evpn` surface.
@@ -136,20 +148,28 @@ translatable with caveats:
   many-to-one collapse.  Re-check any IOS-XR-sourced translation made
   on those releases.
 - **`/interfaces/interface/config/type`** — interface type is
-  inferred from the name prefix (GigabitEthernet → ethernetCsmacd,
-  Bundle-Ether → ieee8023adLag, etc.); sub-interfaces with
-  vendor-specific encapsulation classify as `other`.
+  inferred from the name's prefix alone (GigabitEthernet →
+  ethernetCsmacd, Bundle-Ether → ieee8023adLag, tunnel-ip → tunnel,
+  etc.): a sub-interface has its port's type, and a name whose prefix
+  the codec does not list (`BVI`, `nve`) is `other`.
 - **`/vlans/vlan/{id,name,description,tagged-ports,untagged-ports}`**
   — IOS-XR has no VLAN database: a VLAN is written only as the
   `encapsulation dot1q` tag of a sub-interface that carries it.  A
   VLAN no sub-interface carries is not written, and no VLAN's name,
   description or port lists are.
+- **`/vlans/vlan/ipv4/address/*`** — IOS XR has no VLAN interface,
+  and the codec makes no BVI: an address the tree keeps on a VLAN (a
+  Junos `irb` unit) is not written.  From Junos the path is listed and
+  the job can stay `completed`; from IOS-XE or EOS the `Vlan<N>`
+  interface's name has no IOS XR form, so it is dropped and the job
+  is `partial`.  Make the gateway again on a BVI by hand.
 - **`/interfaces/interface/{dhcp-client,dhcp-client-v6}`** — the codec
   reads and writes no DHCP client, IPv4 or IPv6: the interface is
   written without one.
 
-The last two are severity `warn`: the job says so and stays
-`completed`.
+Every lossy path is severity `warn`: the job lists it, and the path
+alone leaves the job `completed` (a comment line, or a port name left
+unsettled, makes it `partial`).
 
 ## What we don't do
 
@@ -169,6 +189,16 @@ is visible, not silent):
   its virtual IPs, its tracked interfaces or its virtual MAC; nor is
   an IPv4 or IPv6 virtual gateway address, or the MAC that goes with
   one
+- **A native sub-interface** (`/interfaces/interface/dot1q-native`)
+  — which routed sub-interface takes its port's untagged frames
+  (IOS-XE `encapsulation dot1Q N native`, Junos `native-vlan-id`) has
+  no form here: the sub-interface is written for its tag alone
+- **An anycast gateway MAC** (`/anycast-gateway-mac`) — IOS XR has no
+  VARP or distributed-anycast-gateway grammar, so the chassis-wide MAC
+  is not written
+- **A MAC-VRF** (`/routing-instances/instance/instance-type`, lossy)
+  — the codec writes a plain `vrf <name>`, so an EVPN MAC-VRF comes
+  out as an L3 VRF
 
 Deliberately deferred to [Tier
 3](../CAPABILITIES.md#tier-3--opaque-carry--not-auto-rendered):
@@ -223,11 +253,34 @@ If your migration involves these surfaces, plan to hand-translate
 them or pair Netcanon with a complementary tool — see
 [`../COMPARISON.md`](../COMPARISON.md).
 
+## A tunnel's mode and two ends
+
+A `tunnel-ip` interface's `tunnel mode gre ipv4`, `tunnel source
+<interface>` or `tunnel source <IPv4 address>`, and `tunnel
+destination <IPv4 address>` are read and written: the forms
+[Batfish's IOS XR grammar](https://raw.githubusercontent.com/batfish/batfish/master/projects/batfish/src/main/antlr4/org/batfish/grammar/cisco_xr/CiscoXr_interface.g4) reads.  Another form of one
+of those lines (another mode, `tunnel source dynamic`, an IPv6
+address, a host name) is not read: a row of the job's Tier-3 list
+names the statement and a few of the interfaces, counts them all, and
+says the tunnel is translated without it.  As a target, a mode other
+than GRE over IPv4, a source that is neither an interface nor an IPv4
+address, and a destination that is not an IPv4 address are each a
+`! interface <name> -- review: ...` comment line, written before the
+`interface` line (a `!` inside the stanza would end it), and the job
+is `partial`.  The other `tunnel` lines (`tunnel key`, `tunnel
+path-mtu-discovery`, `tunnel bandwidth`, a protection profile) are not
+read.  Onto IOS-XE CLI and EOS, the two other codecs that write a
+tunnel's ends, the mode and ends are carried.
+⚠️ Up to 0.8.1 no tunnel mode, source or destination was read or
+written: a tunnel came out with no mode and no ends, on IOS XR as
+well, in a job that said `completed`.
+
 ## Real-world fixtures we've validated against
 
 Provenance + per-fixture detail in
 [`../../tests/fixtures/real/NOTICE.md`](../../tests/fixtures/real/NOTICE.md).
-Ten configs from **two independent sources** (both Apache-2.0):
+Configs from **three independent sources** (two of them Apache-2.0;
+the third's terms are in NOTICE.md):
 
 - **`batfish/lab-validation`** (7 configs) — `cisco_xr_ios_vpnv4` PEs
   (`batfish_vpnv4_pe1/2/3.txt`), `iosxr_ebgp_basic` borders
@@ -239,12 +292,18 @@ Ten configs from **two independent sources** (both Apache-2.0):
   `xrdtools_srv6_pe1.cfg` (SRv6 L3VPN PE), `xrdtools_sr_xrd1.cfg`
   (SR-MPLS), `xrdtools_isis_r1.cfg` (IS-IS IP-FRR).  These add the
   IS-IS / SR / SRv6 grammar the batfish trio lacks.
+- **`ios-xr/design`** (1 config) — `iosxr_design_cst_pa3_xr752.cfg`,
+  an IOS XR 7.5.2 Converged-SDN-Transport design config from Cisco's
+  own GitHub organisation, which has no LICENSE file (see NOTICE.md).
+  It adds deep 4-segment and `Bundle-Ether` names, `interface
+  preconfigure` (a stanza for hardware that is absent), and the PIM,
+  L2VPN, QoS and telemetry stanzas the other two lack.
 
 Collectively the corpus exercises 4-segment ports, Bundle-Ether LAGs,
 MgmtEth / Loopback, the top-level `vrf` stanza with RT import/export,
 RD-from-BGP harvest, per-interface `vrf` membership, per-VRF + default
 `router static`, and the `username` block.  The certification spans
-two independent upstreams so it doesn't rest on one source's grammar
+three independent upstreams so it doesn't rest on one source's grammar
 conventions.  Further grammar diversity (flex-algo, L2VPN
 bridge-groups, ACL, QoS) is welcomed via
 [`WANTED.md`](../../tests/fixtures/real/WANTED.md).
@@ -477,8 +536,10 @@ a VRF, in jobs that said `completed`.  Detection still reads the text as it came
   VRF and `shutdown` after the submode were not carried.
 - **4-segment port names.**  `GigabitEthernet0/0/0/3` is
   rack/slot/instance/port.  Same-vendor round-trip preserves all four;
-  renaming to a 3-segment vendor (IOS-XE / Arista) drops the 4th
-  segment to `0` — confirm via the rename modal.
+  onto another vendor the rack is dropped, and the slot, instance and
+  port are carried where the target's name has places for them (see
+  `4th-port-segment` under [lossy](#lossy-paths) for the targets where
+  ports of two cards share a name) — confirm via the rename modal.
 - **The RD lives in `router bgp`, not `vrf`.**  IOS-XR keeps the VRF
   route-distinguisher under `router bgp <asn> / vrf <name> / rd <rd>`.
   The codec harvests it from there and re-emits a minimal RD-carrier

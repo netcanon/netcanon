@@ -83,9 +83,11 @@ vendors (or vice versa), use `cisco_iosxe_cli`.
 - A tunnel's two ends: `tunnel source` (an address, or an interface,
   its type and number together or apart) and `tunnel destination` (an
   address or a host name) -- ⚠️ not read up to 0.7.7, so a tunnel was
-  written with no ends, onto IOS-XE itself as well.  IOS-XE CLI and
-  EOS write them (EOS an address as the destination: a host name is
-  a `! review:` line there, and the job is `partial`); onto any other
+  written with no ends, onto IOS-XE itself as well.  IOS-XE CLI,
+  EOS and IOS XR write them (EOS an address as the destination, IOS
+  XR an IPv4 address, and an interface or an IPv4 address as the
+  source: any other is a `! review:` line there, and the job is
+  `partial`); onto any other
   target the three paths are listed unsupported and the job is
   `partial`.  `tunnel source
   dynamic` (or `destination`) is not read, and is a row of the sections

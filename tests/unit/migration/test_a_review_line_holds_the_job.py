@@ -698,6 +698,23 @@ def _a_tunnel_to_a_host_name() -> CanonicalIntent:
     )
 
 
+def _a_tunnel_from_an_ipv6_address() -> CanonicalIntent:
+    """A GRE tunnel whose source is an IPv6 address, which IOS XR
+    writes no form of (it writes an interface or an IPv4 address),
+    under a review line; no committed input holds one."""
+    return CanonicalIntent(
+        hostname="s15",
+        interfaces=[
+            CanonicalInterface(
+                name="Tunnel2", tunnel_type="gre",
+                tunnel_source_address="2001:db8::150",
+                tunnel_destination="198.51.100.150",
+                ipv4_addresses=[_address("192.0.2.157", 30)],
+            ),
+        ],
+    )
+
+
 _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "each kind": _each_kind,
     "a VLAN alone": _a_vlan_alone,
@@ -718,6 +735,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "a second route by one next hop": _a_second_route_by_one_next_hop,
     "a unit of two tags alone": _a_unit_of_two_tags_alone,
     "a tunnel to a host name": _a_tunnel_to_a_host_name,
+    "a tunnel from an IPv6 address": _a_tunnel_from_an_ipv6_address,
 }
 
 
