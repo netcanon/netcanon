@@ -172,6 +172,27 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An AOS-CX VRRP group is read.**  AOS-CX prints a group as a
+  block under its interface (`vrrp <VRID> address-family
+  ipv4|ipv6`, its statements one level deeper, to `exit`), and no
+  group was read: from an AOS-CX source it reached no target.  The
+  block's addresses (the `primary` first), its `priority` and its
+  `shutdown` / `no shutdown` are read now, both families of a VRID
+  into one group.  A family is down until its block says `no
+  shutdown`, and a switch with no `router vrrp enable` runs no
+  group: such a family is left out and said in a `disabled:` row
+  (every group in use in HPE's validated reference design for
+  AOS-CX VRRP states both lines; that they are needed is inferred
+  from it, not HPE's sentence).  Any other statement of a block is
+  named by its keyword in a row, never its value, and the group is
+  translated without it; `router vrrp enable` is read, and no
+  longer a row of its own.  Onto AOS-CX still no group is written.
+  Onto EOS, IOS-XE (CLI and NETCONF), Junos and RouterOS every
+  group comes back whole, read with the target's parser (the Junos
+  parser folds an IRB unit with a group onto its VLAN and loses the
+  group on the way back in, a defect of its own, so that output is
+  read as text); onto the other targets the job is not `completed`.
+
 - **An AOS-CX VLAN interface printed `interface vlan101` is a VLAN
   interface.**  AOS-CX 10.03 prints a VLAN interface's header with
   no space between the word and the id (every VLAN interface of the

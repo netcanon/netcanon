@@ -175,13 +175,29 @@ mac: ...`).  ⚠️ Up to 0.8.1 `active-gateway ipv6` was not read: it
 was a row, and the gateway reached no target, AOS-CX included.
 
 This co-exists with — and is the inverse of — classic FHRP: **VRRP**
-(`vrrp <vrid> address-family` under an interface) is not read, and
-onto AOS-CX no group is written (`unsupported`); the
-`active-gateway` anycast surface IS the supported
-distributed-gateway path.  From an AOS-CX source the interfaces that
-hold a group are a row (`interface vrrp: the VRRP groups of 2
-interface(s) (vlan10, vlan20) are not translated`).  The lines
-indented below a `vrrp` line are the group's.  ⚠️ Up to 0.8.1 a group
+(`vrrp <vrid> address-family ipv4|ipv6` under an interface, the
+group's statements one level deeper, to `exit`) is read from an
+AOS-CX source: a group's addresses (the `primary` first), its
+`priority`, and whether it is up.  Onto AOS-CX no group is written
+(`unsupported`); the `active-gateway` anycast surface IS the
+supported distributed-gateway path.  A family is down until its
+block says `no shutdown`, and the switch runs no group without
+`router vrrp enable` at the top: every group in use in HPE's
+validated reference design for AOS-CX VRRP states both, which is
+evidence of the defaults rather than HPE's sentence.  A family that
+is down, or of a switch with no such line, is left out and said in
+a `disabled:` row.  Any other statement of a block (`preempt`,
+`timers`, `version`, `track` and the like) is named by its keyword
+in a row (`interface vrrp address-family preempt: ...`), never its
+value, and the group is translated without it; what the tree holds
+for those (preempt on, an advertisement each second) is RFC 5798's
+default, not read from an HPE page.  The two families of one VRID
+are one group; where they state a priority each, the ipv4 family's
+is kept and a row says so.  A `vrrp` line of another form (a VRID
+outside 1-255) is a row (`interface vrrp: the VRRP groups of 2
+interface(s) (vlan10, vlan20) that are not a ... block are not
+translated`).  The lines indented below a `vrrp` line are the
+group's.  ⚠️ Up to 0.8.1 a group
 was lost from an AOS-CX source with nothing said, and a group's
 `shutdown` was read as its interface's: a port with a group held shut
 came out shut.
@@ -323,9 +339,11 @@ is visible, not silent):
 - **VRF detail** — VRF description, route-distinguisher and
   route-target (these live under the deferred `evpn` / `router bgp`
   blocks; only the bare `vrf <name>` is wired)
-- **VRRP** (FHRP) — and so no field of a group: its virtual IPs,
-  tracked interfaces and virtual MAC.  From an AOS-CX source it is
-  not read, and is a row (see the anycast section above).  Nor is a
+- **VRRP** (FHRP) as a target — no group is written, and so no field
+  of one: its virtual IPs, tracked interfaces and virtual MAC.  From
+  an AOS-CX source a group's addresses, priority and state are read,
+  and what else it states is a row (see the anycast section above).
+  Nor is a
   gateway's own MAC, IPv4 or IPv6, where it is not the switch's one
   MAC (a Junos source states one a unit)
 - **Tunnels** (`interface tunnel <n>`) — not modelled.  From an
@@ -364,8 +382,8 @@ Every line in column 0 that no reader of the parser takes and no
 Tier-3 pattern names is a row of the job's Tier-3 list: its command
 word, and the word after it where that says which command it is
 (`vsx`, `evpn`, `ip dns`, `ip prefix-list`, `ssh server`,
-`spanning-tree priority`, `tacacs-server host`, `apply access-list`,
-`router vrrp`), never a value; one row a kind, however
+`spanning-tree priority`, `tacacs-server host`, `apply access-list`),
+never a value; one row a kind, however
 many lines it has.  A `logging` line's row is the word alone, since
 AOS-CX takes a syslog server's host name right after it.  That
 includes the forms of a command the parser
@@ -809,9 +827,9 @@ translate it again from `show running-config` as the switch prints it.
   its VLANs are not written (the job lists the name).
 - **`active-gateway` is the anycast, not VRRP.**  The supported
   distributed-gateway surface is `active-gateway ip` / `active-gateway
-  ip mac`; classic VRRP (`vrrp <vrid>`) is not read: from an AOS-CX
-  source the interfaces that hold a group are named in an
-  `interface vrrp:` row, and onto AOS-CX no group is written.
+  ip mac`; classic VRRP (`vrrp <vrid>`) is read from an AOS-CX
+  source (a group's addresses, priority and state), and onto AOS-CX
+  no group is written.
 - **Distinct from `aruba_aoss`.**  AOS-CX (10.x) and AOS-Switch /
   ProVision (16.x, the `aruba_aoss` codec) are different NOSes.  The
   `!Version ArubaOS-CX` banner decides detection at once, and a

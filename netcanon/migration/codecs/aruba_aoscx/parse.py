@@ -117,6 +117,7 @@ from ...canonical.intent import (
     CanonicalSNMPv3User,
     CanonicalStaticRoute,
     CanonicalVlan,
+    CanonicalVRRPGroup,
     CanonicalVxlan,
 )
 from ...limits import charge, ticked
@@ -128,6 +129,7 @@ from .._helpers import (
     _is_link_local_v6,
     _normalise_mac_to_colon_hex,
     _parse_vlan_list,
+    a_few_named,
     a_tag,
     address_key,
     ip_mtu_read,
@@ -321,9 +323,30 @@ _ACTIVE_GW_IP_RE = re.compile(
 # interface is named in a row of ``dropped_tier3_sections``
 # (:func:`_not_read_rows`).  Before these were looked for, each was
 # lost with nothing said, AOS-CX to AOS-CX included.
-#: A VRRP group (``vrrp <id> address-family ipv4``).  The lines
-#: indented below it are the group's, its ``no shutdown`` included.
+#: Any ``vrrp <id>`` line of an interface.  The lines indented below
+#: it are the group's, its ``no shutdown`` included.  A group of the
+#: form :data:`_VRRP_BLOCK_RE` is read (:func:`_vrrp_body`); a
+#: ``vrrp`` line of any other form is a row, with its block.
 _VRRP_GROUP_RE = re.compile(r"^[^\S\n]+vrrp[^\S\n]+\d+\b", re.IGNORECASE)
+#: A VRRP group's block, as AOS-CX prints one: ``vrrp <VRID>
+#: address-family ipv4|ipv6``, the group's statements one level
+#: deeper, to ``exit`` (every group of the running-configs in HPE's
+#: validated reference design for AOS-CX VRRP, on TL.10.03.0001CP).
+_VRRP_BLOCK_RE = re.compile(
+    r"^[^\S\n]+vrrp[^\S\n]+(?P<group>[0-9]{1,3})[^\S\n]+"
+    r"address-family[^\S\n]+(?P<af>ipv4|ipv6)[^\S\n]*$",
+    re.IGNORECASE,
+)
+#: ``router vrrp enable``: the switch runs VRRP.  A group of a
+#: switch that does not state it is left out (:class:`_VrrpRead`).
+_ROUTER_VRRP_RE = re.compile(
+    r"^router[^\S\n]+vrrp[^\S\n]+enable[^\S\n]*$", re.IGNORECASE | re.MULTILINE,
+)
+#: The first word of a statement under a VRRP group that is named in
+#: a row: a keyword, never a value.
+_A_VRRP_KEYWORD_RE = re.compile(r"[a-z][a-z0-9-]{0,31}")
+#: A number a VRRP statement gives: ASCII digits, few enough to read.
+_A_VRRP_NUMBER_RE = re.compile(r"[0-9]{1,6}")
 #: Any ``active-gateway ipv6`` line.  The two forms below are read
 #: (:func:`_on_an_ipv6_gateway`); any other, a second address, or an
 #: address no global address of the interface holds, is a row.
@@ -373,7 +396,10 @@ _MGMT_STATIC_RE = re.compile(
 )
 #: Each kind, and what its row says of the interfaces named in it.
 _NOT_READ: dict[str, str] = {
-    "vrrp": "the VRRP groups of {count} interface(s) ({names}) are not translated",
+    "vrrp": (
+        "the VRRP groups of {count} interface(s) ({names}) that are not a "
+        "`vrrp <id> address-family ipv4|ipv6` block are not translated"
+    ),
     "active-gateway ipv6": (
         "the IPv6 active gateway of {count} interface(s) ({names}) is not translated"
     ),
@@ -860,6 +886,7 @@ def _refuse_a_flat_text(raw: str) -> None:
 #: other way round.
 _TOP_LEVEL_READERS: tuple[Callable[[str], object], ...] = (
     _IFACE_RE.match,
+    _ROUTER_VRRP_RE.match,
     _VRF_DECL_RE.match,
     _vlan_declared,
     _ROUTE_LINE_RE.match,
@@ -1088,8 +1115,13 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.routing_instances = _parse_routing_instances(raw)
 
     not_read: dict[str, dict[str, None]] = {}
-    intent.interfaces = _parse_interfaces(raw, not_read)
+    vrrp = _VrrpRead(_ROUTER_VRRP_RE.search(raw) is not None)
+    intent.interfaces = _parse_interfaces(raw, not_read, vrrp)
     intent.dropped_tier3_sections.extend(_not_read_rows(not_read))
+    intent.dropped_tier3_sections.extend(vrrp.rows())
+    intent.dropped_tier3_sections.extend(
+        left_out_rows(vrrp.left_out, rest="disabled-vrrp"),
+    )
 
     intent.vlans = _parse_vlans(raw)
     # Derive VLAN records from ``interface vlan <N>`` SVIs with no matching
@@ -1327,16 +1359,32 @@ def _on_what_no_reader_takes(
     whether it was one.
 
     A line indented below a ``vrrp`` line is the group's: its
-    ``shutdown`` is not the interface's.  The first line that is not
-    ends the block.
+    ``shutdown`` is not the interface's.  The first line that is not,
+    or the block's ``exit``, ends the block.  A block of the form
+    :data:`_VRRP_BLOCK_RE` is read (:func:`_vrrp_body`); a ``vrrp``
+    line of another form is noted, and its block with it.
     """
     depth = current.get("vrrp_depth")
     if depth is not None:
         if len(line) - len(line.lstrip()) > depth:
+            if current.get("vrrp_block") is not None:
+                _vrrp_body(line, current)
             return True
         current["vrrp_depth"] = None
+        current["vrrp_block"] = None
+    block = _VRRP_BLOCK_RE.match(line)
+    if block and 1 <= int(block.group("group")) <= 255:
+        gid, af = int(block.group("group")), block.group("af").lower()
+        group = _vrrp_group(current, gid)
+        group["families"].setdefault(af, [])
+        # A family is down until its block says ``no shutdown``.
+        group["up"].setdefault(af, False)
+        current["vrrp_depth"] = len(line) - len(line.lstrip())
+        current["vrrp_block"] = (gid, af)
+        return True
     if _VRRP_GROUP_RE.match(line):
         current["vrrp_depth"] = len(line) - len(line.lstrip())
+        current["vrrp_block"] = None
         kind = "vrrp"
     elif _MGMT_GATEWAY_RE.match(line):
         kind = "default-gateway"
@@ -1353,6 +1401,185 @@ def _on_what_no_reader_takes(
         return False
     not_read.setdefault(kind, {})[current["name"]] = None
     return True
+
+
+def _vrrp_group(current: dict, gid: int) -> dict:
+    """Get-or-create the scratch of VRRP group *gid* of the interface
+    scratch *current*: one record for both families of a group, as
+    the tree holds one."""
+    return current.setdefault("vrrp_groups", {}).setdefault(gid, {
+        "families": {},
+        "held": set(),
+        "primaries": {},
+        "priority": {},
+        "up": {},
+    })
+
+
+def _vrrp_body(line: str, current: dict) -> None:
+    """Read *line* of the VRRP block open on the interface scratch
+    *current* (``vrrp <VRID> address-family ipv4|ipv6``).
+
+    What is read: ``address <ip> [primary|secondary]`` (the primary
+    first), ``priority <n>``, and ``shutdown`` / ``no shutdown``: a
+    family is down until its block says ``no shutdown`` -- every
+    group of HPE's reference design that is in use states it, so a
+    group that does not is taken to be down (inferred, not stated
+    by HPE in a page read here), and is left out and said
+    (:class:`_VrrpRead`).  ``exit`` ends the block; a line that
+    begins ``!`` is a comment.  Every other statement (``preempt``,
+    ``timers``, ``version``, ``track`` and the like) is named in a
+    row by its keyword, and the group is translated without it.
+    """
+    gid, af = current["vrrp_block"]
+    stripped = line.strip()
+    if not stripped or stripped.startswith("!"):
+        return
+    words = stripped.split()
+    head = words[0].lower()
+    rest = [word.lower() for word in words[1:]]
+    group = current["vrrp_groups"][gid]
+    if head == "exit" and not rest:
+        current["vrrp_block"] = None
+        current["vrrp_depth"] = None
+        return
+    if head == "address" and _vrrp_address(words[1:], af, group):
+        return
+    if head == "priority" and len(rest) == 1 and _A_VRRP_NUMBER_RE.fullmatch(rest[0]) \
+            and int(rest[0]) <= 255:
+        group["priority"][af] = int(rest[0])
+        return
+    if head == "shutdown" and not rest:
+        group["up"][af] = False
+        return
+    if head == "no" and rest == ["shutdown"]:
+        group["up"][af] = True
+        return
+    said = words[:2] if head == "no" and rest else words[:1]
+    word = " ".join(said).lower()
+    if not all(_A_VRRP_KEYWORD_RE.fullmatch(w.lower()) for w in said):
+        word = "a statement"
+    current.setdefault("vrrp_unread", []).append(("another", word))
+
+
+def _vrrp_address(words: list[str], af: str, group: dict) -> bool:
+    """Read ``address <ip> [primary|secondary]`` of family *af* into
+    *group*.  ``False`` where the words are not such an address (the
+    line is then said, not read).  The last ``primary`` a family
+    states is its primary, put first when the group is made."""
+    if not words or len(words) > 2 or (len(words) == 2 and words[1].lower() not in (
+        "primary", "secondary",
+    )):
+        return False
+    try:
+        if af == "ipv4":
+            ipaddress.IPv4Address(words[0])
+        else:
+            ipaddress.IPv6Address(words[0])
+    except ValueError:
+        return False
+    address = words[0]
+    if len(words) == 2 and words[1].lower() == "primary":
+        group["primaries"][af] = address
+    # A set beside the list: a list read for every line that adds to
+    # it costs the square of its lines.
+    if (af, address) not in group["held"]:
+        group["held"].add((af, address))
+        group["families"][af].append(address)
+    return True
+
+
+#: What a row of :meth:`_VrrpRead.rows` says of each kind it names.
+_VRRP_UNREAD: dict[str, str] = {
+    "another": (
+        "a statement of the VRRP groups of {count} interface(s) ({names}) "
+        "is not translated; the group is, without it"
+    ),
+    "differs": (
+        "the ipv4 and ipv6 families of a VRRP group of {count} interface(s) "
+        "({names}) state it differently; the tree holds one group, with the "
+        "ipv4 family's"
+    ),
+}
+
+
+class _VrrpRead:
+    """The VRRP groups of a config's interfaces, made when each
+    interface is (:meth:`groups`), and what they left out or did not
+    read, for ``dropped_tier3_sections``.
+
+    A family of a group is left out, and said in a left-out row, where
+    the switch does not run VRRP (no ``router vrrp enable``: every
+    switch of HPE's reference design that has a group states it, and
+    a group of a switch that does not is taken to back up nothing --
+    inferred) or where the family's block is down (``shutdown``, or
+    no ``no shutdown``).  A group none of whose families is left is
+    not made.  Rows name keywords and interfaces, never a value.
+    """
+
+    def __init__(self, on: bool) -> None:
+        self.on = on
+        self.left_out: list[tuple[str, tuple[str, ...]]] = []
+        self._places: dict[str, dict[str, None]] = {}
+        self._words: dict[str, dict[str, None]] = {}
+
+    def _note(self, kind: str, word: str, name: str) -> None:
+        self._places.setdefault(kind, {})[name] = None
+        self._words.setdefault(kind, {})[word] = None
+
+    def groups(self, scratch: dict) -> list[CanonicalVRRPGroup]:
+        """The VRRP groups of the interface *scratch*."""
+        name = scratch["name"]
+        for kind, word in scratch.get("vrrp_unread", ()):
+            self._note(kind, word, name)
+        made = []
+        for gid, group in scratch.get("vrrp_groups", {}).items():
+            kept = []
+            # ipv4 first: where the families state a setting each
+            # their own way, the tree holds the ipv4 family's.
+            for af in sorted(group["families"]):
+                path = ("interface", name, "vrrp", str(gid), "address-family", af)
+                if not self.on:
+                    self.left_out.append(("vrrp-off", path))
+                elif not group["up"].get(af):
+                    self.left_out.append(("disabled-vrrp", path))
+                else:
+                    kept.append(af)
+            if not kept:
+                continue
+            held = {af: list(group["families"][af]) for af in kept}
+            for af, primary in group["primaries"].items():
+                if af in held:
+                    held[af].remove(primary)
+                    held[af].insert(0, primary)
+            priorities = [group["priority"].get(af, 100) for af in kept]
+            if len(set(priorities)) > 1:
+                self._note("differs", "priority", name)
+            made.append(CanonicalVRRPGroup(
+                group_id=gid,
+                virtual_ips=held.get("ipv4", []),
+                virtual_ipv6s=held.get("ipv6", []),
+                priority=priorities[0],
+            ))
+        return made
+
+    def rows(self) -> list[str]:
+        """One row a kind: the keywords, a few of the interfaces and
+        how many there are."""
+        rows = []
+        for kind, text in _VRRP_UNREAD.items():
+            names = list(self._places.get(kind, ()))
+            if not names:
+                continue
+            shown = ", ".join(names[:_NAMED_IN_A_ROW])
+            if len(names) > _NAMED_IN_A_ROW:
+                shown += ", ..."
+            words = a_few_named(list(self._words[kind]))
+            rows.append(
+                f"interface vrrp address-family {words}: "
+                + text.format(count=len(names), names=shown)
+            )
+        return rows
 
 
 def _read_the_management_address(current: dict, line: str) -> bool:
@@ -1386,6 +1613,7 @@ def _first_what_no_reader_takes(
 
 def _parse_interfaces(
     raw: str, not_read: dict[str, dict[str, None]] | None = None,
+    vrrp: _VrrpRead | None = None,
 ) -> list[CanonicalInterface]:
     """Extract ``interface <name>`` stanzas from AOS-CX config text.
 
@@ -1409,11 +1637,18 @@ def _parse_interfaces(
             the management port's.  The lines of a ``vrrp``
             block are the group's, and are not read as the
             interface's.
+        vrrp: Given each interface's VRRP groups to make, and
+            filled with what they left out or did not read
+            (:class:`_VrrpRead`); where not given, the switch is
+            read as running VRRP if it states ``router vrrp
+            enable``.
 
     Returns:
         The interfaces, in the order their stanzas open.
     """
     noted: dict[str, dict[str, None]] = {} if not_read is None else not_read
+    if vrrp is None:
+        vrrp = _VrrpRead(_ROUTER_VRRP_RE.search(raw) is not None)
     # The MAC every active gateway of the switch is written with.
     switch_mac = _switch_gateway_mac(raw)
 
@@ -1580,7 +1815,7 @@ def _parse_interfaces(
         is_header=_IFACE_RE.match,
         open_scratch=_open,
         on_line=_first_what_no_reader_takes(_on_line, noted),
-        build=_building(trunks, noted),
+        build=_building(trunks, noted, vrrp),
         is_terminator=lambda line: bool(line) and not line[0].isspace(),
     )
     # A trunk with no ``vlan trunk allowed`` line (``vlan trunk native
@@ -1646,15 +1881,17 @@ def _on_a_gateway_line(
 
 def _building(
     trunks: TrunksByName, noted: dict[str, dict[str, None]],
+    vrrp: _VrrpRead,
 ) -> Callable[[dict], CanonicalInterface]:
     """The build step of :func:`_parse_interfaces`: the interface of
     a stanza's scratch, its trunk kept by *trunks*, its IPv6 active
     gateway noted in *noted* where no address of it holds the gateway
-    (:func:`_gateway_of_v6`), and a tunnel noted there
-    (:func:`_is_a_tunnel`)."""
+    (:func:`_gateway_of_v6`), a tunnel noted there
+    (:func:`_is_a_tunnel`), and its VRRP groups made by *vrrp*."""
 
     def build(scratch: dict) -> CanonicalInterface:
         iface = _build_canonical_interface(scratch)
+        iface.vrrp_groups = vrrp.groups(scratch)
         if _is_a_tunnel(scratch["name"]):
             noted.setdefault("tunnel", {})[scratch["name"]] = None
         if scratch.get("active_gw_ip6") and not any(

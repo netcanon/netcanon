@@ -14,7 +14,7 @@ of the ones a view or an ACL restricts.)
 Now each kind of such line is a row of ``dropped_tier3_sections``
 (``aruba_aoscx.parse._rows_for_what_no_reader_takes``): its command
 word, and the word after it where that says which command it is
-(``ssh server``, ``spanning-tree mode``, ``router vrrp``), never a
+(``ssh server``, ``spanning-tree mode``, ``https-server rest``), never a
 value (a ``logging`` line's row is the word alone).  A line that
 begins with a word AOS-CX configurations are not seen to begin with
 is counted in one row that shows none of its text.
@@ -133,6 +133,8 @@ def _read_by_hand(words: list[str], domain_listed: bool = False) -> bool:
     * ``snmp-server community <name> ...``: every line with a name is a
       community, or counted in the row of the restricted ones
       (:func:`_communities_by_hand`).
+    * ``router vrrp enable``, alone on its line: whether the VRRP
+      groups are run (``test_a_vrrp_group_is_read.py``).
     """
     if words[0] == "interface":
         return len(words) >= 2
@@ -172,7 +174,7 @@ def _read_by_hand(words: list[str], domain_listed: bool = False) -> bool:
         )
     if words[:2] == ["snmp-server", "community"]:
         return len(words) >= 3
-    return False
+    return words == ["router", "vrrp", "enable"]
 
 
 def _a_user_line(words: list[str]) -> bool:
@@ -278,7 +280,6 @@ CONFIG_ROWS = [
     "snmpv3 user",
     "snmpv3 context",
     "ip prefix-list",
-    "router vrrp",
     "apply access-list",
     "vsx",
     "evpn",

@@ -2,7 +2,9 @@
 
 Three things an AOS-CX config commonly states under an interface were
 read by nothing and named by no row: a VRRP group (``vrrp <id>
-address-family ipv4``, with the lines indented below it), the IPv6
+address-family ipv4``, with the lines indented below it; such a
+block is read now, ``test_a_vrrp_group_is_read.py``, and a ``vrrp``
+line of another form is the row read here), the IPv6
 active gateway (``active-gateway ipv6 <vip>`` and its ``mac`` line), and
 the management port's gateway (``default-gateway`` under ``interface
 mgmt``).  Each was lost with nothing said, AOS-CX to AOS-CX included,
@@ -22,6 +24,7 @@ pattern of this module's own, has the row.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -42,10 +45,11 @@ def _iface(text: str, name: str):
     return next(i for i in AOSCX.parse(HEAD + text).interfaces if i.name == name)
 
 
+#: A ``vrrp`` block that is not of the form read: a VRID above 255.
 _VRRP = (
     "interface vlan10\n"
     "    ip address 192.0.2.1/24\n"
-    "    vrrp 10 address-family ipv4\n"
+    "    vrrp 300 address-family ipv4\n"
     "        address 192.0.2.254 primary\n"
     "        priority 200\n"
     "        shutdown\n"
@@ -54,11 +58,15 @@ _VRRP = (
 )
 
 
+_ROW = (
+    "interface vrrp: the VRRP groups of {count} interface(s) ({names}) that are "
+    "not a `vrrp <id> address-family ipv4|ipv6` block are not translated"
+)
+
+
 class TestEachForm:
     def test_a_vrrp_group(self) -> None:
-        assert _rows(_VRRP) == [
-            "interface vrrp: the VRRP groups of 1 interface(s) (vlan10) are not translated",
-        ]
+        assert _rows(_VRRP) == [_ROW.format(count=1, names="vlan10")]
 
     def test_an_ipv6_active_gateway_no_address_holds(self) -> None:
         # The gateway is read (``test_an_ipv6_active_gateway.py``); one
@@ -184,30 +192,41 @@ class TestOneRowAKind:
     def test_a_few_are_named_and_all_are_counted(self) -> None:
         text = "".join(
             f"interface vlan{n}\n    ip address 10.{n}.0.1/24\n"
-            f"    vrrp {n} address-family ipv4\n        address 10.{n}.0.254 primary\n"
+            f"    vrrp {n + 255} address-family ipv4\n        address 10.{n}.0.254 primary\n"
             for n in range(1, 41)
         )
         assert _rows(text) == [
-            "interface vrrp: the VRRP groups of 40 interface(s) (vlan1, vlan2, vlan3, ...) "
-            "are not translated",
+            _ROW.format(count=40, names="vlan1, vlan2, vlan3, ..."),
         ]
 
     def test_two_groups_on_one_interface_name_it_once(self) -> None:
         text = _VRRP.replace(
             "    description after the group\n",
-            "    vrrp 11 address-family ipv6\n        address fe80::1 primary\n",
+            "    vrrp 311 address-family ipv6\n        address fe80::1 primary\n",
         )
-        assert _rows(text) == [
-            "interface vrrp: the VRRP groups of 1 interface(s) (vlan10) are not translated",
-        ]
+        assert _rows(text) == [_ROW.format(count=1, names="vlan10")]
+
+
+_VRRP_LINE = re.compile(r"^[ \t]+vrrp[ \t]+([0-9]+)\b(.*)$", re.MULTILINE)
+_A_BLOCK = re.compile(r"[ \t]+address-family[ \t]+ipv[46][ \t]*", re.IGNORECASE)
+
+
+def _a_vrrp_line_not_a_block(text: str) -> bool:
+    # A VRID of 1 to 255 and ``address-family ipv4|ipv6`` is read.
+    return any(
+        not (len(m[1]) <= 3 and 1 <= int(m[1]) <= 255 and _A_BLOCK.fullmatch(m[2]))
+        for m in _VRRP_LINE.finditer(text)
+    )
 
 
 # This module's own reading of the text: an indented line of each form.
-_FORMS = {
-    "interface vrrp: ": re.compile(r"^[ \t]+vrrp[ \t]+\d+[ \t]", re.MULTILINE),
-    "interface default-gateway: ": re.compile(r"^[ \t]+default-gateway[ \t]", re.MULTILINE),
+_FORMS: dict[str, Callable[[str], object]] = {
+    "interface vrrp: ": _a_vrrp_line_not_a_block,
+    "interface default-gateway: ": re.compile(
+        r"^[ \t]+default-gateway[ \t]", re.MULTILINE,
+    ).search,
     # A tunnel's stanza (``test_a_tunnel_is_said.py``).
-    "interface tunnel: ": re.compile(r"^interface[ \t]+tunnel[ \t]+\d", re.MULTILINE),
+    "interface tunnel: ": re.compile(r"^interface[ \t]+tunnel[ \t]+\d", re.MULTILINE).search,
 }
 _INPUTS = sorted(FIXTURES.glob("*.cfg"))
 
@@ -221,7 +240,7 @@ def test_each_committed_input_says_what_it_holds(path: Path) -> None:
     text = path.read_text(encoding="utf-8", errors="replace")
     rows = AOSCX.parse(text).dropped_tier3_sections
     for prefix, form in _FORMS.items():
-        held = bool(form.search(text))
+        held = bool(form(text))
         said = any(r.startswith(prefix) for r in rows)
         assert held == said, (prefix, held, said)
     # Every committed management address is of the form that is read.
@@ -234,6 +253,6 @@ def test_the_committed_inputs_hold_one_of_the_forms() -> None:
         prefix
         for path in _INPUTS
         for prefix, form in _FORMS.items()
-        if form.search(path.read_text(encoding="utf-8", errors="replace"))
+        if form(path.read_text(encoding="utf-8", errors="replace"))
     }
     assert seen == {"interface default-gateway: "}

@@ -1185,6 +1185,11 @@ _LEFT_OUT: dict[str, tuple[str, str]] = {
         "an SNMPv3 user of a source that does not run SNMPv3 (no "
         "`snmpv3 enable`), so it answers no one as this user; not translated",
     ),
+    "vrrp-off": (
+        "disabled: ",
+        "a VRRP group of a source that does not run VRRP (no `router "
+        "vrrp enable`), so it backs up no address; not translated",
+    ),
 }
 
 #: A word of a path that names a secret.  What follows it is the
@@ -1243,8 +1248,9 @@ def left_out_row(kind: str, path: Sequence[str]) -> str:
             ``"disabled-vrrp"`` (a RouterOS ``/interface vrrp`` of
             ``disabled=yes``, with the addresses on it, an AOS-S
             ``vrrp vrid`` whose last ``enable`` or ``disable`` is
-            ``disable``, or an IOS-XE VRRPv3 family of a group under
-            ``shutdown``) or
+            ``disable``, an IOS-XE VRRPv3 family of a group under
+            ``shutdown``, or an AOS-CX VRRP family whose block does
+            not say ``no shutdown``) or
             ``"disabled-user"`` (an OPNsense ``<system><user>`` whose
             ``<disabled>`` is set; the path names no account) or
             ``"disabled-gateway"`` (an OPNsense ``<gateway_item>``
@@ -1259,7 +1265,8 @@ def left_out_row(kind: str, path: Sequence[str]) -> str:
             AOS-S SNTP or NTP server whose client the switch does
             not run) or ``"snmpv3-off"`` (an AOS-S SNMPv3 user of a
             switch with no ``snmpv3 enable``; the path names no
-            user).
+            user) or ``"vrrp-off"`` (an AOS-CX VRRP family of a
+            switch with no ``router vrrp enable``).
         path: The words of the statement's path, outermost first.
 
     Returns:
