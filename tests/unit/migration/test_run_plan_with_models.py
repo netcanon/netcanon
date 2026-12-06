@@ -1632,13 +1632,15 @@ class TestTheListCheckCanFail:
 
     def test_a_port_the_output_adds_to_a_list(self, job) -> None:
         """A port left in a list beside its new name, or one that was
-        dropped and is still there, shows as this."""
-        spoiled = job.rendered.replace("tagged 1/A2,", "tagged 1/A2,2/7,", 1)
+        dropped and is still there, shows as this.  The port added is in
+        no list of VLAN 20: one the VLAN holds untagged as well (``2/7``)
+        is read in neither list, a different defect."""
+        spoiled = job.rendered.replace("tagged 1/A2,", "tagged 1/A2,1/1,", 1)
         assert spoiled != job.rendered
         (wrong,) = _lists_not_where_the_job_says(
             _VSF_FABRIC, job.model_copy(update={"rendered": spoiled}),
         )
-        assert wrong == "vlan 20 tagged_ports: not in the output [], not in the report ['2/7']"
+        assert wrong == "vlan 20 tagged_ports: not in the output [], not in the report ['1/1']"
 
     def test_a_vlan_the_output_lost(self, job) -> None:
         lines = job.rendered.splitlines()

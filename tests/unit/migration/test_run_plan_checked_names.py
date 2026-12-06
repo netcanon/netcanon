@@ -2646,7 +2646,7 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # validation report passes them now, and the names they leave as
     # the source has them hold them (+3 left, on one export; +3 several,
     # on the other).
-    "mikrotik_routeros": (0, 0, 0, 0, 16, 3, 0),
+    "mikrotik_routeros": (0, 0, 0, 0, 4, 3, 0),
     # From (4, 0, 0, 0, 23, 1): a VLAN device on a port is a
     # sub-interface of it, so the supergate capture's five devices on
     # `ixl0` are `TenGigE0/0/0/0.10` and the like onto IOS-XR, and
@@ -2801,8 +2801,8 @@ class TestEveryCommittedCapture:
     def test_the_totals(self) -> None:
         """What the documents say moved, kept true by the table."""
         by_reason = [sum(row[i] for row in _MOVES.values()) for i in range(7)]
-        assert by_reason == [44, 0, 36, 2, 34, 14, 0]
-        assert sum(by_reason) == 130
+        assert by_reason == [44, 0, 36, 2, 22, 14, 0]
+        assert sum(by_reason) == 118
         assert sum(sum(row.values()) for row in _STANDS.values()) == 99
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))

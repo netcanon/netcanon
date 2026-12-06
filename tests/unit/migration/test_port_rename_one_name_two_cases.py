@@ -454,7 +454,12 @@ class TestOneTargetInTwoLetterCases:
 
 class TestTheParserWhereNoTestLooked:
     def test_an_untagged_list_that_named_the_lag_twice_names_it_once(self) -> None:
-        tree = AOSS.parse(_ONE_LAG.replace("untagged 1-50", "untagged 1-50,Trk1,trk1"))
+        # The LAG is untagged in VLAN 1 and NOT tagged there as well: a
+        # port a VLAN states both ways is translated in neither list
+        # (``test_a_port_is_tagged_or_untagged.py``).
+        tree = AOSS.parse(
+            _ONE_LAG.replace("untagged 1-50\n   tagged Trk1", "untagged 1-50,Trk1,trk1")
+        )
         (vlan,) = [v for v in tree.vlans if v.id == 1]
         assert vlan.untagged_ports.count("trk1") == 1
 
