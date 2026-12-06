@@ -28,6 +28,19 @@ timestamp if your timezone matters for an audit.
 
 ### Changed
 
+- **Every pull request runs the release gate's secret scan.**  The
+  forge's release gate runs trufflehog over the commits it is asked to
+  promote and refuses the promote over any result, verified or not;
+  until now nothing ran that scan before a release, so a commit it
+  would refuse was found only then.  `.github/workflows/secret-scan.yml`
+  runs it on every pull request and push to main: the same release by
+  digest, the gate's arguments, from where the commit's history meets
+  the dev repository's `release` branch (failing closed where there is
+  none), after a self-test that must find secrets it plants at run
+  time.  A finding prints its commit, file, line and detector, never
+  the matched text.  See SECURITY.md, "Secret scan of every commit not
+  yet released"; guarded by `tests/unit/test_secret_scan.py`.
+
 - **The test suite skips nothing on every run, and promises nothing
   it does not check.**  The cross-codec matrix left out a codec onto
   itself and the mock codec by skipping, 80 ids that skipped on every

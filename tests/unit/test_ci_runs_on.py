@@ -4,7 +4,8 @@ On a forge whose runners differ, the four-Python test matrix fits its
 ``timeout-minutes`` on the fast runner and not on the slow one, and a job that
 runs Docker works only on a runner that exposes it; with every job asking for
 ``ubuntu-latest``, which runner a job got was luck.  So each job of ``ci.yml``,
-``zizmor.yml`` and ``pii-guard.yml`` asks for ``vars.NETCANON_RUNS_ON``, or, if
+``zizmor.yml``, ``pii-guard.yml`` and ``secret-scan.yml`` asks for
+``vars.NETCANON_RUNS_ON``, or, if
 it runs Docker, ``vars.NETCANON_DOCKER_RUNS_ON``, or, if it is one of the short
 jobs a small runner takes (``_LIGHT_JOBS``), ``vars.NETCANON_LIGHT_RUNS_ON`` and
 then ``vars.NETCANON_RUNS_ON``; each falls back to ``ubuntu-latest`` when unset,
@@ -29,7 +30,7 @@ import pytest
 import yaml
 
 _WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
-_FILES = ("ci.yml", "zizmor.yml", "pii-guard.yml")
+_FILES = ("ci.yml", "zizmor.yml", "pii-guard.yml", "secret-scan.yml")
 _GENERAL = """${{ fromJSON(vars.NETCANON_RUNS_ON || '"ubuntu-latest"') }}"""
 _DOCKER = """${{ fromJSON(vars.NETCANON_DOCKER_RUNS_ON || '"ubuntu-latest"') }}"""
 _LIGHT = (
@@ -103,7 +104,11 @@ def test_the_jobs_that_run_docker_are_found() -> None:
         for job, body in yaml.safe_load((_WORKFLOWS / name).read_text(encoding="utf-8"))["jobs"].items()
         if runs_docker(body)
     }
-    assert found == {("ci.yml", "docker-build-smoke"), ("zizmor.yml", "zizmor")}
+    assert found == {
+        ("ci.yml", "docker-build-smoke"),
+        ("zizmor.yml", "zizmor"),
+        ("secret-scan.yml", "trufflehog"),
+    }
 
 
 def test_the_check_fails_on_each_defect() -> None:

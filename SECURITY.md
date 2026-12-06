@@ -1651,6 +1651,26 @@ hardening.
   `tests/unit/test_renovate_policy.py` holds the config to this
   paragraph: the cooldown, the managers, what each reads, and that no
   rule sets the cooldown or automerge for itself.
+- **Secret scan of every commit not yet released.**  The forge's
+  release gate runs trufflehog over the commits it is asked to promote
+  to the public repository and refuses the promote over any result,
+  verified or not.  `.github/workflows/secret-scan.yml` runs the same
+  scan on every pull request and push to main: the same release of
+  trufflehog, pinned by digest, with the gate's arguments
+  (`--since-commit`, `--branch`, `--json`, `--no-verification`), in a
+  container with no network.  Its base is where the commit's history
+  meets the dev repository's `release` branch, so it reads every commit
+  not yet released, the ones already merged included; with no `release`
+  branch to read it fails closed, and it never falls back to the pull
+  request's base.  Before the scan, a self-test plants two secrets,
+  built at run time, in a throw-away repository and requires the scan
+  to find one; a scan whose log does not say it finished fails; and a
+  finding is printed as commit, file, line and detector, never the
+  matched text.  A URI in a fixture that holds a user and a password is
+  a finding even when the password is a placeholder: build such a
+  string at run time.  The image moves when the gate's does, not on its
+  own (Renovate does not read it).  Guarded by
+  `tests/unit/test_secret_scan.py`.
 - **Secret scanning + push protection + Dependabot malware alerts
   (GitHub).**  Enabled on the GitHub repository via GitHub's Advanced
   Security settings: secret scanning runs on history + blocks
