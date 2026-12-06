@@ -216,8 +216,8 @@ translatable with caveats:
   dropped (each `unsupported`, the job `partial`).
 - RADIUS servers
 - DHCP server pools (network, range, the interface that serves the
-  pool, default router, DNS servers, domain name and lease; not an
-  option or a manual binding -- see "Lossy paths")
+  pool, default router, DNS servers, domain name and lease; not the
+  pool's name, an option or a manual binding -- see "Lossy paths")
 - Local users, where the target takes the secret's form (see
   "Hash portability" under "Common gotchas"); a `nopassword`
   account is a review line on every target
@@ -410,12 +410,17 @@ Canonical mapping:
   for version 1, which does not talk to a version-2 peer: set the
   version on the target.  A row says so where the source states
   version 2 and no group of the interface needs it.
-- **Cross-vendor `virtual_gateway_address` divergent from primary.**
-  When a Junos / Arista VARP source carries a virtual IP DIFFERENT
-  from the SVI's primary IP, IOS-XE SD-Access has no equivalent
-  expression — render emits a `! review:` comment line rather than
-  silently dropping the discrepancy, and suppresses the SD-Access
-  marker.
+- **A virtual gateway beside the SVI's own address.**  IOS-XE
+  SD-Access has no form for a gateway address that differs from the
+  SVI's own (the Junos and Arista VARP shape).  Where the gateway is
+  on an interface record, the render writes a `! review:` line and
+  no SD-Access marker.  From Junos (`virtual-gateway-address` on an
+  `irb` unit, which the parser puts on its VLAN) no line of the
+  output says so: the job lists
+  `/vlans/vlan/ipv4/address/virtual-gateway-address` among its lossy
+  paths (severity `warn`; the job stays `completed`).  Arista's
+  per-interface `ip virtual-router address` is not read by the EOS
+  parser, so from EOS that gateway is lost before IOS-XE sees it.
 
 ### Cross-references
 
@@ -477,7 +482,11 @@ Canonical mapping:
   line each; Cisco's community answers say a second line replaces the
   first, so a device kept the last.  They are written on one line
   now, up to eight (what the command takes); a `review:` line says
-  where there are more.
+  where there are more.  A pool's name is not carried (the tree has
+  no field for it): IOS-XE writes each pool under the name of the
+  interface that serves it, or of its network (`ip dhcp pool
+  GigabitEthernet0_1`, `ip dhcp pool 10.3.3.0_24`), IOS-XE to
+  IOS-XE included.
 
 ## What we don't do
 
@@ -562,6 +571,9 @@ Provenance + per-fixture detail in
   LTS (oldest LTS we validate against)
 - **`racc_cat8000v_iosxe179_netconf.txt`** — Cat8000V on IOS-XE 17.9
   with NETCONF / RESTCONF + type-9 hash form
+- **`ciscolive_brkops1104_evpn_leaf_iosxe1715.txt`** — a Cisco Live
+  BRKOPS-1104 lab EVPN leaf on IOS-XE 17.15, the newest release in
+  the corpus (VLANs, `vrf definition` RD/RT, switchports)
 - **`user_contrib_cat9300_iosxe1712.txt`** — operator-contributed
   physical Cat 9300-24UX on IOS-XE 17.12 (47 interfaces, 3 LAGs,
   full Cat9k CPP grammar)
@@ -832,7 +844,11 @@ translate it again from `show running-config` as the device prints it.
   an interface whose stanza is met twice has ONE list: `add 30` in a
   second stanza is added to the list the first one stated, and a
   second stanza that says `switchport mode trunk` and states no list
-  is a trunk of that same list.  A stanza of trunk lines and no mode
+  is a trunk of that same list.  The interface is still two records
+  in the tree, each with the whole list: IOS-XE writes its stanza
+  twice, AOS-S keeps the first, and the job warns that two source
+  ports map to one name (the one port, twice).  Merge the stanzas
+  before pasting for a clean output.  A stanza of trunk lines and no mode
   line, of an interface whose mode stated last (in another stanza)
   is trunk, is a record of that trunk; up to 0.8.1 it was a record
   of no mode, and an `add` in it was not carried on NX-OS, OS10,
