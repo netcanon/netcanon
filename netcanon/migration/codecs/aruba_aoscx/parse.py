@@ -182,7 +182,8 @@ _MTU_RE = re.compile(r"^\s+mtu\s+(\d+)\s*$", re.IGNORECASE)
 #: (``IP_MTU_THAT_IS_NOT_STATED`` in ``codecs/_helpers.py``).
 _IP_MTU_RE = re.compile(r"^\s+ip\s+mtu\s+(\d+)\s*$", re.IGNORECASE)
 #: ``ip address 10.0.0.1/24`` — CIDR form, never dotted mask.  The mgmt
-#: port's ``ip static`` / ``ip dhcp`` forms are deferred (not this regex).
+#: port's ``ip static`` form is a row (``_MGMT_ADDRESS_RE``) and
+#: ``ip dhcp`` is not read (not this regex).
 _IP_CIDR_RE = re.compile(
     r"^\s+ip\s+address\s+(\d+\.\d+\.\d+\.\d+)/(\d+)(?:\s+(secondary))?\s*$",
     re.IGNORECASE,
@@ -314,6 +315,37 @@ _ACTIVE_GW_MAC_TOP_RE = re.compile(
 _ACTIVE_GW_IP_RE = re.compile(
     r"^\s+active-gateway\s+ip\s+(\d+\.\d+\.\d+\.\d+)\s*$", re.IGNORECASE,
 )
+
+# ── What an interface states that no reader takes ──
+# Each is in force on the switch and is not translated, so the
+# interface is named in a row of ``dropped_tier3_sections``
+# (:func:`_not_read_rows`).  Before these were looked for, each was
+# lost with nothing said, AOS-CX to AOS-CX included.
+#: A VRRP group (``vrrp <id> address-family ipv4``).  The lines
+#: indented below it are the group's, its ``no shutdown`` included.
+_VRRP_GROUP_RE = re.compile(r"^[^\S\n]+vrrp[^\S\n]+\d+\b", re.IGNORECASE)
+#: ``active-gateway ipv6 <vip>`` and ``active-gateway ipv6 mac <mac>``:
+#: only the IPv4 form is read.
+_ACTIVE_GW_V6_RE = re.compile(
+    r"^[^\S\n]+active-gateway[^\S\n]+ipv6\b", re.IGNORECASE,
+)
+#: The management port's address and gateway (``interface mgmt``:
+#: ``ip static <address>/<length>``, ``default-gateway <address>``).
+_MGMT_ADDRESS_RE = re.compile(
+    r"^[^\S\n]+(?:ip[^\S\n]+static|default-gateway)\b", re.IGNORECASE,
+)
+#: Each kind, and what its row says of the interfaces named in it.
+_NOT_READ: dict[str, str] = {
+    "vrrp": "the VRRP groups of {count} interface(s) ({names}) are not translated",
+    "active-gateway ipv6": (
+        "the IPv6 active gateway of {count} interface(s) ({names}) is not translated"
+    ),
+    "ip static": (
+        "the address and default gateway of {count} interface(s) ({names}) are not read"
+    ),
+}
+#: How many interfaces a row names; the rest are counted.
+_NAMED_IN_A_ROW = 3
 
 # ── VXLAN-EVPN (Phase 4) ──
 # AOS-CX models the VTEP as ``interface vxlan 1`` (intercepted + NOT
@@ -1008,7 +1040,9 @@ def parse_intent(raw: str) -> CanonicalIntent:
     # :func:`_parse_interfaces`.
     intent.routing_instances = _parse_routing_instances(raw)
 
-    intent.interfaces = _parse_interfaces(raw)
+    not_read: dict[str, dict[str, None]] = {}
+    intent.interfaces = _parse_interfaces(raw, not_read)
+    intent.dropped_tier3_sections.extend(_not_read_rows(not_read))
 
     intent.vlans = _parse_vlans(raw)
     # Derive VLAN records from ``interface vlan <N>`` SVIs with no matching
@@ -1235,7 +1269,52 @@ def _iface_name(m: re.Match) -> str:
     return f"{base} {idx}" if idx else base
 
 
-def _parse_interfaces(raw: str) -> list[CanonicalInterface]:
+def _on_what_no_reader_takes(
+    current: dict, line: str, not_read: dict[str, dict[str, None]],
+) -> bool:
+    """Note *line* of the stanza *current* in *not_read* if it states
+    what no reader takes, or is a line of a ``vrrp`` block, and say
+    whether it was one.
+
+    A line indented below a ``vrrp`` line is the group's: its
+    ``shutdown`` is not the interface's.  The first line that is not
+    ends the block.
+    """
+    depth = current.get("vrrp_depth")
+    if depth is not None:
+        if len(line) - len(line.lstrip()) > depth:
+            return True
+        current["vrrp_depth"] = None
+    if _VRRP_GROUP_RE.match(line):
+        current["vrrp_depth"] = len(line) - len(line.lstrip())
+        kind = "vrrp"
+    elif _ACTIVE_GW_V6_RE.match(line):
+        kind = "active-gateway ipv6"
+    elif _MGMT_ADDRESS_RE.match(line):
+        kind = "ip static"
+    else:
+        return False
+    not_read.setdefault(kind, {})[current["name"]] = None
+    return True
+
+
+def _first_what_no_reader_takes(
+    on_line: Callable[[str, dict], None], not_read: dict[str, dict[str, None]],
+) -> Callable[[str, dict], None]:
+    """*on_line*, with what no reader takes noted in *not_read* first
+    (:func:`_on_what_no_reader_takes`): a ``vrrp`` block's lines go
+    with it, and every other line is the interface's."""
+
+    def read(line: str, current: dict) -> None:
+        if not _on_what_no_reader_takes(current, line, not_read):
+            on_line(line, current)
+
+    return read
+
+
+def _parse_interfaces(
+    raw: str, not_read: dict[str, dict[str, None]] | None = None,
+) -> list[CanonicalInterface]:
     """Extract ``interface <name>`` stanzas from AOS-CX config text.
 
     Per interface: description, admin-state (``no shutdown`` / ``shutdown``
@@ -1247,7 +1326,20 @@ def _parse_interfaces(raw: str) -> list[CanonicalInterface]:
     vxlan N`` is intercepted and NOT materialised (the VTEP is a VXLAN
     config container — a later phase), mirroring cisco_nxos's ``nve1``
     interception.
+
+    Args:
+        raw: The config text.
+        not_read: Filled, where given, with the interfaces that state
+            what no reader takes, by kind (a key of ``_NOT_READ``):
+            a VRRP group, an IPv6 active gateway, the management
+            port's address.  The lines of a ``vrrp`` block are the
+            group's, and are not read as the interface's.
+
+    Returns:
+        The interfaces, in the order their stanzas open.
     """
+    noted: dict[str, dict[str, None]] = {} if not_read is None else not_read
+
     # What each interface states about its trunk, by the name its
     # header writes: a stanza can be met twice, and the list is the
     # interface's.  On AOS-CX a ``vlan trunk`` line is how a trunk is
@@ -1401,8 +1493,8 @@ def _parse_interfaces(raw: str) -> list[CanonicalInterface]:
             current["lag_member_of"] = f"lag {int(lm.group(1))}"
             return
 
-        # Any other indented line (lacp mode / spanning-tree /
-        # active-gateway / ...) is deferred — parse-and-ignore.
+        # Any other indented line (lacp mode / spanning-tree / ...)
+        # is deferred — parse-and-ignore.
 
     # Loop skeleton (open on `interface`, close on dedent, flush at EOF)
     # is the shared codecs/_scanner helper; the vendor regex cascade above
@@ -1414,7 +1506,7 @@ def _parse_interfaces(raw: str) -> list[CanonicalInterface]:
         raw.splitlines(),
         is_header=_IFACE_RE.match,
         open_scratch=_open,
-        on_line=_on_line,
+        on_line=_first_what_no_reader_takes(_on_line, noted),
         build=lambda scratch: trunks.made(
             scratch["trunk_key"], _build_canonical_interface(scratch),
         ),
@@ -2034,6 +2126,24 @@ def _next_hop_interface(word: str) -> str:
     :data:`~netcanon.migration.canonical.intent.DISCARD_HOP` for
     ``nullroute``, otherwise the name as read."""
     return DISCARD_HOP if word.lower() == _SILENT_DISCARD else word
+
+
+def _not_read_rows(not_read: dict[str, dict[str, None]]) -> list[str]:
+    """The rows of ``dropped_tier3_sections`` for what
+    :func:`_parse_interfaces` found and no reader takes: one a kind,
+    naming the first few interfaces and counting them all, never a
+    value.  Each is in force on the switch, so the row is a section,
+    not a statement left out."""
+    rows = []
+    for kind, text in _NOT_READ.items():
+        names = list(not_read.get(kind, ()))
+        if not names:
+            continue
+        shown = ", ".join(names[:_NAMED_IN_A_ROW])
+        if len(names) > _NAMED_IN_A_ROW:
+            shown += ", ..."
+        rows.append(f"interface {kind}: " + text.format(count=len(names), names=shown))
+    return rows
 
 
 def _routes_not_held_rows(not_held: dict[str, set[str]]) -> list[str]:

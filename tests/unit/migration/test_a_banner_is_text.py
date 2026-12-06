@@ -1310,13 +1310,17 @@ def _digest(codec: str, path: str) -> str:
 #: SNMPv3 user in a role NX-OS has built in, and the IOS-XE kitchen sink,
 #: whose users' group reads every object, when the tree said what a
 #: user's group grants it, the rest of each tree as it was
-#: (``test_a_v3_users_group_is_declared.py``).
+#: (``test_a_v3_users_group_is_declared.py``); and the three AOS-CX
+#: inputs with the management port's ``ip static`` or an IPv6 active
+#: gateway, when what an interface states and no reader takes became a
+#: row, the rest of each tree as it was
+#: (``codecs/aruba_aoscx/test_what_an_interface_states_unread.py``).
 BEFORE: dict[str, str] = {
-    "real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg": "9042d453dc8e",
-    "real/aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg": "e5064adfc3c3",
+    "real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg": "297e71fd12e7",
+    "real/aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg": "2aa4df7f1b1a",
     "real/aruba_aoscx/aoscx_dcn_arch4_core1_1.cfg": "2f3d2db80f0d",
     "real/aruba_aoscx/aoscx_dcn_arch4_core1_2.cfg": "78716aa0b354",
-    "real/aruba_aoscx/canu_csm17_spine001_ipv6_vrf.cfg": "ec54b7cc53fb",
+    "real/aruba_aoscx/canu_csm17_spine001_ipv6_vrf.cfg": "6b54c37cb5dc",
     # Its `admin` secret is read by its `ciphertext` keyword, not by its
     # shape (test_a_typed_password_is_not_a_hash.py): was "48321a06dd41".
     "real/aruba_aoscx/netutils_aoscx_snmpv3_glcx1009.cfg": "d68610647e3e",

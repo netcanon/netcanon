@@ -159,6 +159,20 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **What an AOS-CX interface states and no reader takes is said.**
+  Three things an AOS-CX config commonly states under an interface
+  were read by nothing and named by no row: a VRRP group (`vrrp <id>
+  address-family ...`), the IPv6 active gateway (`active-gateway
+  ipv6`), and the management port's address (`ip static` and
+  `default-gateway` under `interface mgmt`).  Each was lost in jobs
+  that said `completed`, AOS-CX to AOS-CX included, and two of them
+  are in the committed inputs.  Each is now a row of
+  `dropped_tier3_sections`, one a kind, naming the first three
+  interfaces and counting them all (`interface vrrp: the VRRP groups
+  of 2 interface(s) (vlan10, vlan20) are not translated`).  They are
+  still not translated.  And the lines indented below a `vrrp` line
+  are the group's: a group's `shutdown` was read as its interface's,
+  and a port with a group held shut came out shut.
 - **A RouterOS address or VRRP instance held disabled is not
   translated, and is said.**  RouterOS holds an entry of
   `disabled=yes` and does not run it, and the parser did not read the

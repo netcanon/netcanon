@@ -36,7 +36,13 @@ distributed gateway), and VXLAN L2VNI bindings.
   state of each of the latter whichever it is, and prints none under
   a VLAN interface that is up (inferred from its printout and HPE's
   own templates).  ⚠️ Up to 0.7.7 every VLAN interface was read as
-  shut, and written so onto every target.
+  shut, and written so onto every target.  The management port's
+  address and gateway (`ip static` and `default-gateway` under
+  `interface mgmt`) are not read: `interface mgmt` is translated
+  without them, and a row of `dropped_tier3_sections` names it
+  (`interface ip static: the address and default gateway of 1
+  interface(s) (mgmt) are not read`).  ⚠️ Up to 0.8.1 they were
+  dropped with nothing said.
 - L2 switchport — access / trunk mode, access-VLAN, trunk allowed-VLAN
   list, trunk native VLAN, `lag` membership
 - VLANs — ID, name, description, tagged/untagged port lists, and an
@@ -122,10 +128,18 @@ Canonical mapping:
   `CanonicalIntent.anycast_gateway_mac`.
 
 This co-exists with — and is the inverse of — classic FHRP: **VRRP**
-(`vrrp <vrid> address-family` under an SVI) is a later phase and stays
-`unsupported`; the `active-gateway` anycast surface IS the supported
-distributed-gateway path.  **IPv6 active-gateway** parses-and-ignores
-in v1 (parity with the NX-OS / IOS-XE IPv6-anycast deferral).
+(`vrrp <vrid> address-family` under an interface) is not read, and
+onto AOS-CX no group is written (`unsupported`); the
+`active-gateway` anycast surface IS the supported
+distributed-gateway path.  **IPv6 active-gateway** (`active-gateway
+ipv6`) is not read either.  From an AOS-CX source each is a row of
+`dropped_tier3_sections`, one a kind, naming the first three
+interfaces and counting them all (`interface vrrp: the VRRP groups
+of 2 interface(s) (vlan10, vlan20) are not translated`, `interface
+active-gateway ipv6: ...`).  The lines indented below a `vrrp` line
+are the group's.  ⚠️ Up to 0.8.1 both were lost from an AOS-CX
+source with nothing said, and a group's `shutdown` was read as its
+interface's: a port with a group held shut came out shut.
 
 ## Lossy paths
 
@@ -258,7 +272,8 @@ is visible, not silent):
   blocks; only the bare `vrf <name>` is wired)
 - **VRRP** (FHRP) and **IPv6 active-gateway** — and so no field of
   either: a group's virtual IPs, tracked interfaces and virtual MAC,
-  and the MAC of an IPv6 gateway
+  and the MAC of an IPv6 gateway.  From an AOS-CX source neither is
+  read, and each is a row (see the anycast section above)
 - **DHCP server pool fields** — no pool is written, so neither is its
   gateway, its DNS servers, its domain or its lease
 - **VXLAN control plane** — per-VLAN L2VNI RD/RT (almost always
