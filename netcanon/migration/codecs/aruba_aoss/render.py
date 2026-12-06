@@ -74,6 +74,7 @@ from ..._radius_secrets import (
     format_review_comment as format_radius_review_comment,
 )
 from ..._said import review, review_line
+from ..._time_zones import time_timezone_lines
 from ..._usm_keys import protocols_lacked, unstated_cipher, user_usm_is_migratable, user_usm_kind
 from ...canonical.intent import CanonicalIntent, CanonicalSNMPv3User, is_discard_hop
 from ...canonical.transforms import (
@@ -853,6 +854,10 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     lines += management_lines(
         tree.domain, tree.dns_servers, tree.ntp_servers, tree.syslog_servers,
     ).lines
+    # The zone: UTC and an offset all year, in minutes; any other name
+    # is a review line (netcanon/migration/_time_zones.py).
+    if tree.timezone:
+        lines += time_timezone_lines(tree.timezone)
 
     # SNMP (Tier 2)
     if tree.snmp is not None and (

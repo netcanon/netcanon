@@ -109,11 +109,12 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      Symmetric gap: both matrices declare `/system/timezone` unsupported
-      (aruba_aoss: "Render emits no clock/timezone stanza; intent.timezone is
-      dropped on migration").  Neither codec parses nor renders a clock stanza,
-      so this is a pair-wide blind spot rather than an AOS-S limitation.  Set the
-      timezone on the target by hand.
+      The aruba_aoscx matrix declares `/system/timezone` unsupported: its
+      parser reads no zone, so nothing reaches the aruba_aoss renderer,
+      which writes UTC and a fixed offset in `time timezone`, read back by
+      its parser, and any other name as a comment line that holds the job
+      (since 2026-12-06).  Measured over 7 cells: drifted on 0, preserved
+      on 0, both sides empty on 7.
     references: [aoscx-aoss-surface]
 
   syslog_servers:

@@ -178,13 +178,14 @@ per_field_expectation:
     references: [oc-system]
 
   timezone:
-    disposition: not_applicable
-    note: >
-      Parse-side wire-up gap.  Once wired, becomes lossy: Cisco/
-      OpenConfig prefers IANA tz database identifiers (e.g.
-      `America/Los_Angeles`); AOS-S uses minute-offset
-      (`time timezone -480` for PST).  Cross-format mapping
-      requires an operator-curated table.
+    disposition: unsupported
+    reason: >
+      The cisco_iosxe matrix declares `/system/timezone` unsupported: its
+      parser reads no zone, so nothing reaches the aruba_aoss renderer,
+      which writes UTC and a fixed offset in `time timezone`, read back by
+      its parser, and any other name as a comment line that holds the job
+      (since 2026-12-06).  Measured over 1 cells: drifted on 0, preserved
+      on 0, both sides empty on 1.
     references: [oc-system]
 
   syslog_servers:

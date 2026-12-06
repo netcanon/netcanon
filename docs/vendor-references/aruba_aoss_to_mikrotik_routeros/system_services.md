@@ -126,14 +126,15 @@ protocol distinction is not modelled canonically.  Both sides treat
 the list as bare addresses; per-server modifiers
 (Aruba `priority N`, RouterOS none) drop on the canonical layer.
 
-Timezone is **lossy** in either direction.  Aruba `time timezone
--480` (minute-offset) does not parse into the canonical timezone
-field on the current aruba_aoss codec (left empty on parse), and
-even if it did, mapping a numeric offset to an Olson name requires
-operator intervention (`-480` could be `America/Los_Angeles`,
-`America/Tijuana`, `Pacific/Pitcairn`, etc.).  RouterOS source
-timezone is a tz-database name; auto-rendering as Aruba's minute-
-offset form is a one-way translation that loses the region context.
+Timezone is read as the tz database's fixed zone of an offset, and
+never as a region.  Aruba `time timezone -480` with no `time
+daylight-time-rule` beside it is `Etc/GMT+8`, which RouterOS is
+written by that name; an offset kept with a daylight-time rule is a
+row and no zone, since which region keeps that rule is not read
+(`-480` could be `America/Los_Angeles`, `America/Tijuana`,
+`Pacific/Pitcairn`, etc.).  The other way, a RouterOS name that is
+not one offset all year reaches AOS-S as a `; review:` comment line
+that holds the job.
 
 Syslog hosts are **lossy**: Aruba's bare `logging <addr>` is not
 parsed by the aruba_aoss codec today (no canonical population on

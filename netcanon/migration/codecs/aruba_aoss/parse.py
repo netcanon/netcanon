@@ -3458,6 +3458,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     intent.dns_servers = plane_read.dns_servers
     intent.ntp_servers = plane_read.ntp_servers
     intent.syslog_servers = plane_read.syslog_servers
+    intent.timezone = plane_read.timezone
     # The communities, once a later line has said all it does of each.
     read_communities = communities.read()
     if read_communities:
@@ -3499,6 +3500,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             intent.snmp = None
     intent.dropped_tier3_sections = [
         *memberships.rows(),
+        *plane_read.zone_rows,
         *left_out_rows(
             [
                 *dhcp_left_out, *plane_read.left_out, *snmpv3_left_out,

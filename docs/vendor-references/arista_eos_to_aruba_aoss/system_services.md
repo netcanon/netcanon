@@ -97,10 +97,12 @@ Arista -> Aruba round-trip:
   queries NTP servers.  Per-server modifiers (Arista `prefer` /
   `iburst`) drop.  **lossy**.
 * `timezone`: Arista `US/Pacific` (zoneinfo) -> Aruba
-  `time timezone <minute-offset>` requires a curated lookup table
-  to convert.  Cross-vendor migration produces a token Aruba's
-  parser will reject (`US/Pacific` is not a valid Aruba time-
-  timezone value).  Operator override needed.  **lossy**.
+  `time timezone <minute-offset>`, which takes an offset and a
+  daylight-time rule of its own, not a name.  The AOS-S codec
+  writes UTC and a zone that is one offset all year (`Etc/GMT+8`
+  is `time timezone -480`); any other name is a `; review:`
+  comment line that holds the job, never a token AOS-S would
+  refuse.  Set the offset and the rule by hand.  **lossy**.
 * `syslog_servers`: Arista `logging host <addr>` -> Aruba
   `logging <addr>`.  Both vendors round-trip the host list
   cleanly.  Severity / facility tokens drop (canonical surface

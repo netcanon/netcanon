@@ -134,7 +134,9 @@ into its own table of zones (FortiOS before 7.4.2), RouterOS
 `manual`, an OS10, IOS-XE or NX-OS offset that no name of the
 database is (`clock timezone IST 5 30`, with its minutes, or one past
 -12 to +14 hours), an IOS-XE or NX-OS offset kept beside `clock
-summer-time`, or any value that is not a name of the tz database.  The
+summer-time`, an AOS-S `time timezone` that is no whole number of
+hours (`330`) or is kept beside `time daylight-time-rule`, or any
+value that is not a name of the tz database.  The
 tree holds no zone, so the output states none.  A
 `time-zone-autodetect=yes` row is a RouterOS source that finds its
 zone from its public address: the zone it names is translated, and

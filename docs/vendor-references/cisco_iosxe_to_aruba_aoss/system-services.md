@@ -43,8 +43,8 @@ would flip:
 * `dns_servers` -> `good` (host-list)
 * `ntp_servers` -> `lossy` (Cisco emits NTP, AOS-S emits SNTP — same
   protocol-distinction loss already present in the canonical model)
-* `timezone` -> `lossy` (Cisco's `clock timezone NAME OFFSET` vs
-  AOS-S's `time timezone <minute-offset>` — format mismatch)
+* `timezone` -> `unsupported` (the cisco_iosxe codec reads no
+  zone, so nothing reaches AOS-S's `time timezone <minute-offset>`)
 * `syslog_servers` -> `good` (host-list)
 
 But none of this happens today.

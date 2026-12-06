@@ -26,7 +26,8 @@ The aruba_aoss parser populates the corresponding canonical fields:
 * `intent.dns_servers` from `ip dns server-address priority N <addr>`
 * `intent.ntp_servers` from `sntp server priority N <addr>` (note:
   AOS-S uses SNTP; canonical normalises both)
-* `intent.timezone` not parsed today (codec gap)
+* `intent.timezone` from `time timezone <minutes>`, a zone that is
+  one offset all year only
 * `intent.syslog_servers` from `logging <addr>`
 
 ## What the cisco_iosxe target render actually emits
@@ -47,11 +48,12 @@ canonical layer (both vendors collapse to a `list[str]` of server
 addresses).  This loss happens at parse time, upstream of the
 render-side wire-up gap.
 
-For timezone, the codec gap is on the AOS-S parse side: the codec
-does not extract `time timezone <minute-offset>` today, so even a
-hypothetical fully-wired cisco_iosxe render would have no source
-data to emit.  Disposition: lossy with reason "deferred" on the
-parse side.
+For timezone, the gap is on the render side.  The AOS-S codec reads an offset of whole hours with no `time
+daylight-time-rule` beside it as the tz database's fixed zone of
+that offset (`-480` is `Etc/GMT+8`); an offset kept with a
+daylight-time rule is a row and no zone.  The
+cisco_iosxe codec declares `/system/timezone` unsupported and
+writes no zone.
 
 ## Disposition
 
@@ -61,5 +63,5 @@ parse side.
 | `domain` | not_applicable | AOS-S parser doesn't populate |
 | `dns_servers` | unsupported | target render gap |
 | `ntp_servers` | unsupported | target render gap (also SNTP/NTP collapse upstream) |
-| `timezone` | lossy | deferred — AOS-S parse-side gap |
+| `timezone` | unsupported | target render gap |
 | `syslog_servers` | unsupported | target render gap |

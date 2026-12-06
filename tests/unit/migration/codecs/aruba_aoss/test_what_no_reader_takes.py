@@ -394,11 +394,13 @@ def _rows_of_this_kind(tree_rows: list[str], text: str) -> list[str]:
     """The rows of *tree_rows* that the walk of the top level could
     have made: not a detector's, and not a row of a statement read and
     not translated, of a stanza's lines or of a count (each says why in
-    brackets) -- the row that counts lines of no known command apart."""
+    brackets), and not the time zone's own row (``test_time_zones.py``
+    holds it) -- the row that counts lines of no known command apart."""
     elsewhere = set(detect_tier3_sections_aoss(aoss_parse.without_banner_bodies(text)))
     return [
         row for row in tree_rows
         if row not in elsewhere and ("(" not in row or _COUNTS_UNKNOWN.search(row))
+        and not row.endswith("-- the time zone is not translated")
     ]
 
 

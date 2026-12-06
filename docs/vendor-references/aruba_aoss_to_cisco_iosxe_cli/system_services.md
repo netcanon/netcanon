@@ -83,9 +83,12 @@ SNTP) is also lost — but typical deployments treat the two as
 interchangeable.
 
 `timezone`: Aruba `time timezone -480` (minute offset) versus
-Cisco `clock timezone <name> -8 0`.  Canonical stores an opaque
-string, so the cross-vendor render produces a token that is
-syntactically valid only with manual intervention.  **Lossy**.
+Cisco `clock timezone <name> -8 0`.  The AOS-S codec reads an offset of whole hours with no `time
+daylight-time-rule` beside it as the tz database's fixed zone of
+that offset (`-480` is `Etc/GMT+8`); an offset kept with a
+daylight-time rule is a row and no zone.  IOS-XE
+is written that zone as `clock timezone UTC-8 -8 0`.  **Good**
+for a zone that is one offset all year.
 
 `syslog_servers`: Aruba's bare host list maps to Cisco's
 `logging host <addr>` directive.  Severity / facility tokens

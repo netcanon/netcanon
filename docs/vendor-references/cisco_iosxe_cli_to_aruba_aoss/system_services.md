@@ -121,9 +121,12 @@ fields:
 * Aruba emits `time timezone <minute-offset>` with no name and a
   separate `time daylight-time-rule <region>`.
 
-The canonical `timezone: str` stores the operator-typed value
-verbatim.  Cross-vendor migration may produce a token the target
-accepts syntactically but with different DST behaviour.
+The canonical `timezone` holds a name of the tz database.  An
+IOS-XE offset of whole hours with no `clock summer-time` beside it
+is the database's fixed zone of that offset, which AOS-S is written
+in minutes (`Etc/GMT+8` is `time timezone -480`); an offset kept
+with a summer-time rule is a row and no zone, so no DST behaviour
+is carried that the target would apply differently.
 
 `CanonicalIntent.syslog_servers` round-trips the host list cleanly.
 Severity / facility tokens (`logging trap informational`, `logging

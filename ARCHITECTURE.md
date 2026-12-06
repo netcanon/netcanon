@@ -1060,7 +1060,9 @@ IOS-XE or NX-OS offset in whole hours (`clock timezone EST -5 0`) is
 the `Etc` name of that offset (`Etc/GMT+5`), whose sign is the other
 way round -- on IOS-XE and NX-OS only where no `clock summer-time` is
 stated beside it, those two taking summer time as a rule of its own
-and no name at all.  A value of
+and no name at all; and an AOS-S offset in minutes (`time timezone
+-300`) is the same zone, where no `time daylight-time-rule` is
+stated.  A value of
 another shape is a row that names the path and never the value.
 What a platform does with a zone it is not given is not read: a
 config that states none gives the output none.

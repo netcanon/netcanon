@@ -82,6 +82,28 @@ timestamp if your timezone matters for an audit.
   `timezone` from the measurement: a pair whose source holds a named
   zone onto either is `lossy`.  Guarded by
   `tests/unit/migration/test_time_zones.py`.
+- **AOS-S reads and writes a time zone that is one offset all
+  year.**  Its `time timezone` line was a row and nothing more, and
+  a zone from any other platform was in no AOS-S output.  AOS-S
+  takes a zone as an offset from UTC in minutes, east of UTC
+  positive (`time timezone <minutes>`), and summer time as a named
+  rule of its own (`time daylight-time-rule <rule>`), and no name of
+  the tz database: two committed inputs print `time timezone 60`
+  beside `time daylight-time-rule western-europe`, as an answer on
+  HPE's community forum gives for Poland.  So the parser reads the
+  last `time timezone` line as the database's fixed zone of that
+  offset, where it is whole hours from -12 to +14 and the config
+  states no daylight-time rule (`time timezone -300` is
+  `Etc/GMT+5`); an offset kept with a rule, or one that is no whole
+  number of hours, is a row and no zone, and the rule stays a row of
+  its own.  The renderer writes UTC and a fixed offset in minutes,
+  and any other name as a comment line that holds the job: no
+  daylight-time rule is derived from a name.  The range of minutes
+  AOS-S takes is not established.  The path is declared supported,
+  and the expectation YAMLs of every pair with AOS-S are re-authored
+  for `timezone` from the measurement: a pair whose source holds a
+  named zone onto AOS-S is `lossy`.  Guarded by
+  `tests/unit/migration/test_time_zones.py`.
 
 ### Changed
 
@@ -11386,12 +11408,13 @@ timestamp if your timezone matters for an audit.
   states none, and the target keeps its own (UTC on Junos, whatever
   the device had on the others).  A name of the right shape is written
   as it stands, and whether a target refuses a name its own list does
-  not hold is not established for each platform.  IOS-XE and NX-OS are
-  written UTC and a zone that is one offset all year, and nothing
-  else: any other name is a comment line that holds the job, and an
-  offset they state beside `clock summer-time` is read as no zone.
-  AOS-CX, AOS-S, IOS XR and the IOS-XE NETCONF codec read and write
-  none (the path is declared unsupported on each).  And the FortiOS
+  not hold is not established for each platform.  IOS-XE, NX-OS and
+  AOS-S are written UTC and a zone that is one offset all year, and
+  nothing else: any other name is a comment line that holds the job,
+  and an offset they state beside `clock summer-time` (on AOS-S,
+  `time daylight-time-rule`) is read as no zone.  AOS-CX, IOS XR
+  and the IOS-XE NETCONF codec read and write none (the path is
+  declared unsupported on each).  And the FortiOS
   renderer writes the zone by its name, which FortiOS takes from
   7.4.2: onto an older FortiGate, which takes an index, set the zone
   by hand.

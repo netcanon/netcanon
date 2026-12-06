@@ -257,6 +257,9 @@ class ArubaAOSSCodec(CodecBase):
         device_classes=[DeviceClass.switch, DeviceClass.router],
         supported=[
             "/system/hostname",
+            # ``time timezone``: UTC and an offset all year; a named zone is
+            # a review line (netcanon/migration/_time_zones.py).
+            "/system/timezone",
             # The domain, the resolvers, the time servers the switch
             # polls and the syslog servers (:mod:`.management_plane`).
             "/system/domain",
@@ -726,10 +729,6 @@ class ArubaAOSSCodec(CodecBase):
             # ── Tier-1/2 surfaces this codec drops on render — declared so the
             #    live validation report flags the loss instead of reporting
             #    `severity: ok` (2026-06 adversarial review #9). ──
-            UnsupportedPath(
-                path="/system/timezone",
-                reason="Render emits no clock/timezone stanza; intent.timezone is dropped on migration.",
-            ),
             UnsupportedPath(
                 path="/routing-instances/instance",
                 reason="Render emits no VRF/routing-instance construct; "

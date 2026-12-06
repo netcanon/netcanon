@@ -1334,7 +1334,9 @@ def _digest(codec: str, path: str) -> str:
 #: inputs whose ``clock timezone`` line was a row until the parser read
 #: it as a fixed offset, the rest of each tree as it was; and the IOS-XE
 #: kitchen sink, whose ``clock timezone UTC 0 0`` was a row until the
-#: parser read an offset with no summer time beside it.
+#: parser read an offset with no summer time beside it; and the two
+#: AOS-S inputs whose ``time timezone 60`` beside a daylight-time rule
+#: was a row of the management plane, and is the time zone's own row.
 BEFORE: dict[str, str] = {
     "real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg": "23e2e2282c7e",
     "real/aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg": "9157d50dcde4",
@@ -1356,11 +1358,11 @@ BEFORE: dict[str, str] = {
     # `password manager` and `password operator` are each an account
     # that holds no secret (codecs/aruba_aoss/test_every_account_form.py):
     # was "fffcddd76bc4".
-    "real/aruba_aoss/hpe_community_2920_wb1608_dhcp_snooping.cfg": "9e671249acbb",
+    "real/aruba_aoss/hpe_community_2920_wb1608_dhcp_snooping.cfg": "cc278e6c8303",
     # Moved on purpose, by its local users and nothing else: its bare
     # `password manager` is an account that holds no secret
     # (test_every_account_form.py): was "06c7aeab8a24".
-    "real/aruba_aoss/hpe_community_2930f_wc1607_intervlan.cfg": "1a36732a17d9",
+    "real/aruba_aoss/hpe_community_2930f_wc1607_intervlan.cfg": "106e45941ffe",
     # Moved on purpose, by its DHCP pools and nothing else: the switch's
     # server is enabled, and its three `dhcp-server pool` stanzas are
     # read (test_dhcp_server_pools.py): was "dd1030133a7a".

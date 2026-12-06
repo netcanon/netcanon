@@ -50,7 +50,7 @@ PLANE = HEAD + (
     "sntp server priority 2 203.0.113.124 4 key-id 1\n"
     "logging 192.0.2.80\n"
     "logging 192.0.2.81 oobm\n"
-    "time timezone -300\n"
+    "time daylight-time-rule continental-us-and-canada\n"
 )
 
 #: What :data:`PLANE` states, typed by hand: the resolvers by priority.
@@ -65,7 +65,7 @@ PLANE_READ = {
 PLANE_ROWS = [
     "sntp server ... key-id (",
     "logging ... (the words after the address",
-    "time timezone ... (not translated)",
+    "time daylight-time-rule ... (not translated)",
 ]
 
 #: The same switch with an NTP client: ``timesync ntp``, unicast mode,

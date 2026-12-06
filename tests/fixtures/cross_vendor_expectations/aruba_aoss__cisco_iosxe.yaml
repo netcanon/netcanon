@@ -173,15 +173,15 @@ per_field_expectation:
     references: [oc-system, aoss-out-of-scope]
 
   timezone:
-    disposition: lossy
+    disposition: unsupported
     reason: >
-      The aruba_aoss codec does not parse `time timezone
-      <minute-offset>` today (parse-side codec gap; deferred to
-      subsequent audit pass).  intent.timezone is empty after parse,
-      so nothing reaches the cisco_iosxe render.  Even with
-      bidirectional wire-up the format mapping (Aruba minute-offset
-      vs Cisco/OpenConfig IANA tz database identifier vs Cisco CLI
-      `clock timezone NAME OFFSET`) is lossy.
+      The aruba_aoss parser reads the zone a config states in `time
+      timezone`, a fixed offset from UTC in minutes with no `time
+      daylight-time-rule` beside it, as a name of the tz database (since
+      2026-12-06); the cisco_iosxe matrix declares `/system/timezone`
+      unsupported, its renderer writes no zone, and the zone is dropped
+      under the cross-vendor banner.  Measured over 7 cells: drifted on 0,
+      preserved on 0, both sides empty on 7.
     references: [oc-system]
 
   syslog_servers:

@@ -31,8 +31,11 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
   client polls it.  What AOS-S cannot be given (a fourth resolver or
   time server, a seventh syslog server, a name, an IPv6 syslog
   server) is a `; review:` line and holds the job `partial`.
-  `timezone` and the DST rule are declared **unsupported**: `time
-  timezone` is a row.  ⚠️ Up to 0.7.7 no `ntp server`, `ip dns
+  The zone is read and written in `time timezone <minutes>` for UTC
+  and a zone that is one offset all year; an offset beside `time
+  daylight-time-rule`, and the rule itself, are rows, and any other
+  name is a `; review:` line that holds the job.  ⚠️ Up to 0.7.7 no
+  `ntp server`, `ip dns
   domain-name` or `logging` line was read, and every resolver and
   time server was written at priority 1 with no `sntp unicast`.  See
   [`../CAPABILITIES.md`](../CAPABILITIES.md) § A
@@ -715,8 +718,8 @@ Declared `unsupported`, so a job onto AOS-S that holds one is
   community's `addresses`, a VyOS community's `network` and
   `client`), or from none: the renderer has no form for the list, so
   the community is left out rather than written open to every host.
-- **The time zone and its DST rule** (see the management plane
-  above).
+- **The daylight-time rule, and a zone kept beside one** (see the
+  management plane above).
 
 ## Real-world fixtures we've validated against
 

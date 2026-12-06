@@ -93,10 +93,12 @@ syslog_servers: list[str]
 - **ntp_servers** — `lossy`.  Address list is preserved.  FortiOS
   uses NTP, Aruba uses SNTP — protocol distinction lost.
   Per-server modifiers drop on round-trip.
-- **timezone** — `lossy`.  FortiOS `set timezone 04` (numeric
-  index) cannot be algorithmically converted to Aruba's
-  `time timezone -480` (minute offset) without an operator-curated
-  lookup; DST behaviour also differs.
+- **timezone** — `lossy`.  A FortiOS zone by its name (7.4.2 on)
+  that is one offset all year reaches AOS-S as `time timezone
+  <minutes>` (`Etc/GMT+8` is `-480`); any other name is a `;
+  review:` comment line that holds the job, AOS-S taking an offset
+  and a daylight-time rule, not a name.  A numeric index (`set
+  timezone 04`, before 7.4.2) is read as no zone.
 - **syslog_servers** — `good`.  FortiOS's three syslog backends
   (`syslogd` / `syslogd2` / `syslogd3`) collapse to the canonical
   list which Aruba's `logging <addr>` directive can emit unbounded.

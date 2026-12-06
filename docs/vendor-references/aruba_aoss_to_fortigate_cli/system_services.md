@@ -119,11 +119,12 @@ syslog_servers: list[str]
   addresses.  Per-server modifiers (Aruba `priority N` overrides;
   FortiOS authentication) drop on round-trip.  Protocol distinction
   also lost.
-- **timezone** — `lossy`.  Aruba `time timezone -480` (minute
-  offset) cannot be algorithmically converted to FortiOS `set
-  timezone 04` (numeric index) without an operator-curated lookup
-  table.  Canonical preserves the source string verbatim; cross-
-  vendor render produces a token only with manual intervention.
+- **timezone** — `good` for a zone that is one offset all year.
+  The AOS-S codec reads an offset of whole hours with no `time
+  daylight-time-rule` beside it as the tz database's fixed zone of
+  that offset (`-480` is `Etc/GMT+8`), which FortiOS is written by
+  that name (`set timezone`, the form FortiOS takes from 7.4.2);
+  an offset kept with a daylight-time rule is a row and no zone.
 - **syslog_servers** — `lossy`.  Aruba's bare host list maps to
   FortiOS's three syslog backends; lists longer than three drop
   the tail.  Severity / facility tokens not modelled.

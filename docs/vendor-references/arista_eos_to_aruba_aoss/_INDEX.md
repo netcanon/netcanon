@@ -24,8 +24,9 @@ asymmetry concentrates the loss on:
   modern default) requires re-keying on Aruba's SHA-1/bcrypt
   target.
 * `system_services.md` — Arista's `clock timezone US/Pacific`
-  zoneinfo form requires curated lookup to Aruba's
-  `time timezone <minute-offset>`.
+  zoneinfo form has no AOS-S equivalent: only UTC and a zone that
+  is one offset all year are written as `time timezone
+  <minute-offset>`.
 
 The good news: the keyword-stable surface (vlans / switchport /
 static routes / SNMP v1+v2c / hostname / DNS / radius-server /

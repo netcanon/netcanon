@@ -116,7 +116,7 @@ names the canonical surface, not a blanket guarantee.
   `syslog_servers` and `timezone`, which are wired on only a **subset**
   of codecs: `timezone` on juniper_junos, vyos, opnsense,
   mikrotik_routeros, fortigate_cli, arista_eos, dell_os10,
-  cisco_iosxe_cli and cisco_nxos (below);
+  cisco_iosxe_cli, cisco_nxos and aruba_aoss (below);
   `syslog_servers` on
   juniper_junos, cisco_iosxe_cli, arista_eos (`logging host <ip>`,
   promotions #1/#11), cisco_nxos (`logging server <ip>`, #4),
@@ -145,17 +145,18 @@ names the canonical surface, not a blanket guarantee.
   `clock timezone <name>`, OS10 `clock timezone standard-timezone
   <name>` (a fixed offset, UTC included, as `clock timezone <label>
   <hours> <minutes>`, which OS10 reads back as the same offset), and
-  IOS-XE and NX-OS `clock timezone <label> <hours> <minutes>` for UTC
-  and a fixed offset only — they take an offset and a summer-time rule,
-  not a name, so any other name is a comment line that holds the job
-  (§ C).  UTC
+  IOS-XE and NX-OS `clock timezone <label> <hours> <minutes>` and
+  AOS-S `time timezone <minutes>` for UTC and a fixed offset only —
+  they take an offset and a summer-time rule, not a name, so any
+  other name is a comment line that holds the job (§ C).  UTC
   under any of its names is one zone.  A zone stated in a form that is
   not a name of the database — a Junos abbreviation, a FortiOS index
   (before 7.4.2), RouterOS `manual` — is a row (§B) and no zone; an
   OS10 offset is the database's fixed zone of that offset where there
   is one (`EST -5 0` is `Etc/GMT+5`), and a row where there is none
-  (`IST 5 30`); an IOS-XE or NX-OS offset likewise, and a row as well
-  where the config states `clock summer-time` beside it.  A
+  (`IST 5 30`); an IOS-XE, NX-OS or AOS-S offset likewise, and a row
+  as well where the config states `clock summer-time` (on AOS-S,
+  `time daylight-time-rule`) beside it.  A
   config that states no zone states none in the output, and the
   target keeps its own (a known limitation).
 * `interfaces[].vrrp_groups` (v0.2.0 Wave B — classic FHRP
@@ -663,7 +664,8 @@ text").
 | `/interfaces/interface/dot1q-native` | Unsupported | Which routed sub-interface takes the untagged frames of its port (IOS-XE `encapsulation dot1Q N native`, Junos `native-vlan-id N` with the unit of that `vlan-id`): AOS-S writes a routed sub-interface as a VLAN tagged on its port, and has no form for one that also takes the port's untagged frames.  Such a sub-interface is left out under a `; review:` line. |
 | `/interfaces/interface/dot1q-inner-vlan` | Unsupported | The inner 802.1Q tag of a Q-in-Q sub-interface (Cisco `encapsulation dot1Q N second-dot1q M`, Junos `vlan-tags outer N inner M`) has no form on AOS-S, whose VLAN is one tag.  Such a sub-interface is left out under a `; review:` line. |
 | `/interfaces/interface/address-beside-sub-interfaces` | Lossy (warn) | A port's own address beside its sub-interfaces (an EOS or IOS-XE routed port with units): AOS-S has no sub-interface, so the address is written on the port and each sub-interface as a VLAN of the switch (`/interfaces/interface/dot1q-vlan`), and nothing is beside it. |
-| `/system/{domain,dns-server,ntp-server,syslog-server}` | Supported | The management plane (HPE, ArubaOS-Switch 16.08 Management and Configuration Guide): `ip dns domain-name`, `ip dns server-address priority <1-3>`, the time servers the switch polls, and `logging <ip>`.  The parser reads each resolver and SNTP server by its priority (a second line for a priority, which the switch refuses, is not read), the SNTP servers where SNTP is in unicast mode and `timesync` selects it, and the NTP servers where `timesync ntp`, `ntp unicast` and `ntp enable` are stated; a time server the switch does not poll is left out and said, and one of an NTP client in broadcast mode, its default, is not translated, no HPE page saying whether such a client polls it.  The renderer writes the time servers in SNTP form, with `timesync sntp` and `sntp unicast`.  A fourth resolver or time server, a seventh syslog server, a value that is no address AOS-S can be given there (a name, the unspecified address, a link-local address whose scope names no VLAN) and an IPv6 syslog server are each a `; review:` line and a warning, and the job is `partial`.  `time timezone` and the DST rule are rows, not translated (`/system/timezone` is unsupported).  ⚠️ Up to 0.7.7 every resolver and time server was written at priority 1 with no `sntp unicast`, the domain was written while its path was declared unsupported, and no `ntp server`, `ip dns domain-name` or `logging` line was read.  See [`vendors/aruba_aoss.md`](vendors/aruba_aoss.md). |
+| `/system/{domain,dns-server,ntp-server,syslog-server}` | Supported | The management plane (HPE, ArubaOS-Switch 16.08 Management and Configuration Guide): `ip dns domain-name`, `ip dns server-address priority <1-3>`, the time servers the switch polls, and `logging <ip>`.  The parser reads each resolver and SNTP server by its priority (a second line for a priority, which the switch refuses, is not read), the SNTP servers where SNTP is in unicast mode and `timesync` selects it, and the NTP servers where `timesync ntp`, `ntp unicast` and `ntp enable` are stated; a time server the switch does not poll is left out and said, and one of an NTP client in broadcast mode, its default, is not translated, no HPE page saying whether such a client polls it.  The renderer writes the time servers in SNTP form, with `timesync sntp` and `sntp unicast`.  A fourth resolver or time server, a seventh syslog server, a value that is no address AOS-S can be given there (a name, the unspecified address, a link-local address whose scope names no VLAN) and an IPv6 syslog server are each a `; review:` line and a warning, and the job is `partial`.  The zone is the next row.  ⚠️ Up to 0.7.7 every resolver and time server was written at priority 1 with no `sntp unicast`, the domain was written while its path was declared unsupported, and no `ntp server`, `ip dns domain-name` or `logging` line was read.  See [`vendors/aruba_aoss.md`](vendors/aruba_aoss.md). |
+| `/system/timezone` | Supported | `time timezone <minutes>`, an offset from UTC in minutes, east of UTC positive, and `time daylight-time-rule <rule>` for summer time, a named rule of its own; no name of the tz database is taken (two committed inputs print `time timezone 60` beside `time daylight-time-rule western-europe`, as an answer on HPE's community forum gives for Poland; HPE's configuration guide was not read for this).  An offset in whole hours, -12 to +14, with no `time daylight-time-rule` in the config is read as the database's fixed zone of that offset (`-300` is `Etc/GMT+5`).  An offset kept with a daylight-time rule (which zone keeps that rule is not read from it), one that is no whole number of hours or past those hours, and any other form, is a row and no zone, and the rule is a row of its own; the last line is the zone.  Written after the management plane: UTC and a fixed offset in minutes (`time timezone -300`); any other name is a comment line that holds the job (§ C), since no daylight-time rule is derived from a name here.  Not established: the range of minutes AOS-S takes, and whether it takes +14 hours (`840`).  ⚠️ Until 2026-12-06 the line was a row and nothing more, and a zone from another platform was in no AOS-S output. |
 | `/dhcp-servers/pool` | Supported | The switch's own DHCP server (HPE, ArubaOS-Switch Management and Configuration Guide, "DHCPv4 server"): a `dhcp-server pool` stanza for each pool after the static routes, as a 2930F prints one, `dhcp-server` in the stanza of the VLAN that serves it, and `dhcp-server enable` last.  A VLAN serves a pool where its stanza holds an address of the pool's network and stands for the pool's interface (`Vlan<N>`, or a name that encodes the VLAN's id, such as a Junos `irb.<N>`; a routed sub-interface or a VLAN interface is written as its VLAN, `/interfaces/interface/dot1q-vlan`); a pool on any other interface is written with a `; review:` line, and the switch serves it only to clients a DHCP relay forwards to it.  What AOS-S cannot be given as the tree has it -- a pool with no network or range, which the switch discards; a pool that states no whole range, given the addresses it hands out less the output's own; a lease not in whole minutes or past 99 days; a gateway or DNS server that is not IPv4, DNS servers past eight; a domain that cannot stand between AOS-S's quotes -- is a `; review:` line and a warning of the job.  The parser reads the stanzas back.  ⚠️ Up to 0.7.7 a pool was written only as a `;` comment, and the path was declared unsupported.  See [`vendors/aruba_aoss.md`](vendors/aruba_aoss.md). |
 | Fields of records the codec does not write: `/routing-instances/instance/*`, `/vxlan-vnis/{vlan-id,mcast-group,flood-list}`, `…/{ipv4,ipv6}/address/virtual-gateway-mac`, `/evpn-type5-routes/route` | Unsupported | No VRF, VNI, virtual gateway or EVPN route is written, so no field of one is.  Each field is declared on its own (`_NOT_RENDERED`). |
 | `/interfaces/interface/vrrp-groups/group/virtual-ips` | Lossy (Wave B) | AOS-S `virtual-ip-address` accepts only ONE address per vrid; cross-vendor migration from Cisco IOS-XE secondaries or Junos `virtual-address [ list ]` drops the tail with a review comment. |
@@ -1707,14 +1709,17 @@ and true of the same sentence — they are not in the output:
   translated`** (`system time-zone` on Junos and VyOS, `system
   timezone` on OPNsense, `system clock time-zone-name` on RouterOS,
   `system global timezone` on FortiOS, `clock timezone` on EOS,
-  OS10, IOS-XE and NX-OS) — a zone stated in a form that
+  OS10, IOS-XE and NX-OS, `time timezone` on AOS-S) — a zone stated
+  in a form that
   is not a name of the tz database: a Junos abbreviation (`PDT`) or an
   offset outside -14 to +12, a FortiOS index into its own table of
   zones (before FortiOS 7.4.2), RouterOS `manual`, an OS10 offset that
   no name of the database is (`IST 5 30`, or past -12 to +14 hours),
-  the same of IOS-XE and NX-OS, an offset of theirs kept beside `clock
-  summer-time` (summer time is a rule of its own there, and which zone
-  keeps it is not read), or any other value.
+  the same of IOS-XE, NX-OS and AOS-S (an AOS-S offset in minutes
+  that is no whole number of hours, `330`), an offset of theirs kept
+  beside `clock summer-time` or `time daylight-time-rule` (summer
+  time is a rule of its own there, and which zone keeps it is not
+  read), or any other value.
   The row says what the value is not and never quotes it; the tree
   holds no zone, and the output states none.  Set the zone on the
   target by hand.  **`system clock time-zone-autodetect=yes: ...`**
@@ -2158,18 +2163,21 @@ in rendered output find every such site.
   verbatim before their `apply-groups` reference so the operator
   can audit; cross-vendor renderers do not include them.
 
-* **A time zone IOS-XE or NX-OS takes no name for**
+* **A time zone IOS-XE, NX-OS or AOS-S takes no name for**
   ([`netcanon/migration/_time_zones.py`](../netcanon/migration/_time_zones.py)).
-  IOS-XE and NX-OS state a zone as an offset from UTC and summer time
-  as a rule of its own, and take no name of the tz database.  UTC and
-  a zone that is one offset all year (`Etc/GMT+5`) are written as
-  `clock timezone`; any other zone is written as
+  IOS-XE, NX-OS and AOS-S state a zone as an offset from UTC and
+  summer time as a rule of its own, and take no name of the tz
+  database.  UTC and a zone that is one offset all year
+  (`Etc/GMT+5`) are written as `clock timezone` (on AOS-S, `time
+  timezone` in minutes); any other zone is written as
 
       ! clock timezone -- review: the zone Europe/Berlin is not
       written: IOS-XE takes an offset from UTC and a summer-time rule,
       not a name, and no rule is derived from the name here
 
-  (on one line), and the job is `partial`: set the offset and the
+  (on one line; on AOS-S it begins `; time timezone -- review:` and
+  says that AOS-S takes an offset in minutes and a daylight-time
+  rule), and the job is `partial`: set the offset and the
   summer-time rule on the device by hand.
 
 * **Foreign port names** (Cisco IOS-XE CLI render path).  When the

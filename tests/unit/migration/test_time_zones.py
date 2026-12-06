@@ -37,7 +37,7 @@ _PATH = "/system/timezone"
 #: The codecs that read and write a zone.  Compared for equality with
 #: what the capability matrices declare.
 WIRED = frozenset({
-    "arista_eos", "cisco_iosxe_cli", "cisco_nxos", "dell_os10",
+    "arista_eos", "aruba_aoss", "cisco_iosxe_cli", "cisco_nxos", "dell_os10",
     "fortigate_cli", "juniper_junos", "mikrotik_routeros", "opnsense",
     "vyos",
 })
@@ -45,7 +45,15 @@ WIRED = frozenset({
 #: The wired codecs that state a zone as an offset from UTC and take no
 #: name: they read and write UTC and the ``Etc/GMT`` names, and are
 #: given any other name as a review line that holds the job.
-OFFSETS_ONLY = frozenset({"cisco_iosxe_cli", "cisco_nxos"})
+OFFSETS_ONLY = frozenset({"aruba_aoss", "cisco_iosxe_cli", "cisco_nxos"})
+
+#: How each of those writes the review line for a name it does not
+#: take: its comment mark and the command.
+_REVIEWED = {
+    "aruba_aoss": "; time timezone",
+    "cisco_iosxe_cli": "! clock timezone",
+    "cisco_nxos": "! clock timezone",
+}
 
 
 # --------------------------------------------------------------------------
@@ -202,6 +210,8 @@ _EOS = "hostname r1\n!\nclock timezone {}\n!\n"
 _OS10 = "hostname r1\nclock timezone {}\n!\n"
 _IOS = "hostname r1\n!\nclock timezone {}\n!\n"
 _SUMMER = "clock summer-time EDT recurring\n"
+_AOSS = 'hostname "r1"\ntime timezone {}\n'
+_DAYLIGHT = "time daylight-time-rule continental-us-and-canada\n"
 
 #: (codec, the text, the tree's name).
 SOURCES = [
@@ -233,6 +243,10 @@ SOURCES = [
     ("cisco_iosxe_cli", _IOS.format("NZST 12 0"), "Etc/GMT-12"),
     ("cisco_nxos", _IOS.format("EST -5 0"), "Etc/GMT+5"),
     ("cisco_nxos", _IOS.format("UTC 0 0"), "UTC"),
+    ("aruba_aoss", _AOSS.format("-300"), "Etc/GMT+5"),
+    ("aruba_aoss", _AOSS.format("0"), "UTC"),
+    ("aruba_aoss", _AOSS.format("720"), "Etc/GMT-12"),
+    ("aruba_aoss", _AOSS.format("+60"), "Etc/GMT-1"),
 ]
 
 
@@ -278,6 +292,11 @@ UNREAD = [
     ("cisco_nxos", _IOS.format("IST 5 30"), "an offset the tz database has no name for"),
     ("cisco_nxos", _IOS.format("EST -5"), "not a form this parser reads"),
     ("cisco_nxos", _IOS.format("EST -5 0") + _SUMMER, "a summer-time rule"),
+    ("aruba_aoss", _AOSS.format("330"), "an offset the tz database has no name for"),
+    ("aruba_aoss", _AOSS.format("900"), "an offset the tz database has no name for"),
+    ("aruba_aoss", _AOSS.format("PDT"), "not a form this parser reads"),
+    ("aruba_aoss", _AOSS.format("-300") + _DAYLIGHT, "a daylight-time rule"),
+    ("aruba_aoss", _DAYLIGHT + _AOSS.format("0"), "a daylight-time rule"),
 ]
 
 
@@ -319,7 +338,12 @@ def test_the_last_line_wins() -> None:
     assert tree.timezone == "" and len(_zone_rows(tree)) == 1
     tree = os10.parse(_OS10.format("IST 5 30") + "clock timezone EST -5 0\n")
     assert tree.timezone == "Etc/GMT+5" and _zone_rows(tree) == []
-    for name in sorted(OFFSETS_ONLY):
+    aoss = get_codec("aruba_aoss")
+    tree = aoss.parse(_AOSS.format("-300") + "time timezone 330\n")
+    assert tree.timezone == "" and len(_zone_rows(tree)) == 1
+    tree = aoss.parse(_AOSS.format("330") + "time timezone 0\n")
+    assert tree.timezone == "UTC" and _zone_rows(tree) == []
+    for name in sorted(OFFSETS_ONLY - {"aruba_aoss"}):
         codec = get_codec(name)
         tree = codec.parse(_IOS.format("EST -5 0") + "clock timezone IST 5 30\n")
         assert tree.timezone == "" and len(_zone_rows(tree)) == 1
@@ -403,8 +427,14 @@ def _read_ios(text: str) -> str | None:
     return _one(r"^clock timezone (\S+ \S+ \S+)$", text)
 
 
+def _read_aoss(text: str) -> str | None:
+    # The minutes, given whole.
+    return _one(r"^time timezone (\S+)$", text)
+
+
 _READERS = {
     "arista_eos": _read_eos,
+    "aruba_aoss": _read_aoss,
     "cisco_iosxe_cli": _read_ios,
     "cisco_nxos": _read_ios,
     "dell_os10": _read_os10,
@@ -444,12 +474,17 @@ WRITTEN = [
     ("cisco_nxos", "UTC", "UTC 0 0"),
     ("cisco_nxos", "Etc/GMT+5", "UTC-5 -5 0"),
     ("cisco_nxos", "Etc/GMT-12", "UTC+12 12 0"),
+    ("aruba_aoss", "UTC", "0"),
+    ("aruba_aoss", "Etc/GMT+5", "-300"),
+    ("aruba_aoss", "Etc/GMT-14", "840"),
+    ("aruba_aoss", "Etc/GMT+12", "-720"),
 ]
 
 
-def _review_line(name: str) -> re.Pattern[str]:
+def _review_line(name: str, target: str) -> re.Pattern[str]:
     return re.compile(
-        rf"^! clock timezone -- review: the zone {re.escape(name)} is not written: ",
+        rf"^{re.escape(_REVIEWED[target])} -- review: the zone {re.escape(name)} "
+        r"is not written: ",
         re.MULTILINE,
     )
 
@@ -462,7 +497,7 @@ def test_a_named_zone_is_a_review_line_where_only_an_offset_is_taken(
     codec = get_codec(target)
     rendered = codec.render(CanonicalIntent(hostname="r1", timezone=name))
     assert _READERS[target](rendered) is None
-    assert _review_line(name).search(rendered)
+    assert _review_line(name, target).search(rendered)
     assert codec.parse(rendered).timezone == ""
 
 
@@ -505,10 +540,11 @@ def _carried_or_reviewed(target: str, name: str, job: object) -> None:
     rendered = job.rendered or ""
     if target in OFFSETS_ONLY and tz.utc_offset_of(name) is None:
         assert _READERS[target](rendered) is None
-        assert _review_line(name).search(rendered)
+        assert _review_line(name, target).search(rendered)
         assert job.status.value == "partial"
+        command = _REVIEWED[target][2:]
         assert any(
-            w.startswith(f"Review: clock timezone -- the zone {name} is not written")
+            w.startswith(f"Review: {command} -- the zone {name} is not written")
             for w in job.warnings
         )
         return
@@ -578,6 +614,7 @@ _STATED = {
     "mikrotik_routeros": re.compile(r"time-zone-name=\S"),
     "fortigate_cli": re.compile(r"^[^\S\n]*set timezone \S", re.MULTILINE),
     "arista_eos": re.compile(r"^clock timezone \S", re.MULTILINE),
+    "aruba_aoss": re.compile(r"^time timezone \S", re.MULTILINE),
     "dell_os10": re.compile(r"^clock timezone \S", re.MULTILINE),
     "cisco_iosxe_cli": re.compile(r"^clock timezone \S", re.MULTILINE),
     "cisco_nxos": re.compile(r"^clock timezone \S", re.MULTILINE),

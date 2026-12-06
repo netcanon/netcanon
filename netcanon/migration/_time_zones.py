@@ -3,8 +3,8 @@
 The tree holds a zone as the tz database (IANA) names it --
 ``Europe/Berlin``, ``America/Argentina/Buenos_Aires``, ``Etc/GMT+5``,
 ``UTC`` -- in ``CanonicalIntent.timezone``, or ``""`` where the config
-states none, or states one in a form this module does not read.  Nine
-codecs read and write it, each from its own grammar, two of them only
+states none, or states one in a form this module does not read.  Ten
+codecs read and write it, each from its own grammar, three of them only
 the zones that are one offset from UTC all year:
 
 ======================  ==========================================  ===========
@@ -22,6 +22,7 @@ codec                   where the config states it                  UTC as
                         ``<name>``
 ``cisco_iosxe_cli``     ``clock timezone <label> <h> [<m>]``        ``UTC 0 0``
 ``cisco_nxos``          ``clock timezone <label> <h> <m>``          ``UTC 0 0``
+``aruba_aoss``          ``time timezone <minutes>``                 ``0``
 ======================  ==========================================  ===========
 
 What each of those platforms takes, from its vendor:
@@ -96,6 +97,20 @@ What each of those platforms takes, from its vendor:
   any other name a review line that holds the job
   (:func:`clock_timezone_lines`): the rule of a named zone is not
   derived here, the tz database not being shipped.
+* AOS-S: ``time timezone <minutes>``, an offset from UTC in minutes,
+  east of UTC positive, and ``time daylight-time-rule <rule>`` for
+  summer time, a named rule of its own.  Two committed inputs print
+  ``time timezone 60`` beside ``time daylight-time-rule
+  western-europe``, and an answer on HPE's community forum gives the
+  same pair for Poland (one hour east of UTC); HPE's configuration
+  guide was not read for this.  So
+  :func:`minute_offset_zone` reads an offset of whole hours with no
+  ``time daylight-time-rule`` beside it as the ``Etc`` name of that
+  offset, and one beside a rule is a row; :func:`time_timezone_lines`
+  writes UTC and the ``Etc/GMT`` names in minutes, and any other name
+  as a review line that holds the job.  The range of minutes AOS-S
+  takes is not quoted here, and whether it takes +14 hours (840) is
+  not established.
 
 A name is read by its SHAPE, not looked up: a server need not have the
 tz database (``zoneinfo`` on Windows needs a package this project does
@@ -116,7 +131,7 @@ none, and so the output states none, and the target keeps its own
 default -- UTC on Junos ("The default local time zone on a router or a
 switching device is UTC", the page above), and on the others whatever
 the device had.  What a platform does with a zone that is not stated is a fact
-about the source, and is not read yet.  The four codecs that do not
+about the source, and is not read yet.  The three codecs that do not
 read a zone declare ``/system/timezone`` unsupported, so a job onto
 them from a config that states one is ``partial`` and says why.
 """
@@ -181,6 +196,9 @@ _JUNOS_OFFSET_RE = re.compile(r"GMT([+-])([0-9]{1,2})")
 #: only.
 _OFFSET_HOURS_RE = re.compile(r"[+-]?[0-9]{1,2}")
 _OFFSET_MINUTES_RE = re.compile(r"[0-9]{1,2}")
+#: An offset as AOS-S's ``time timezone <minutes>`` writes it: a
+#: signed number of minutes.  ``fullmatch`` only.
+_OFFSET_IN_MINUTES_RE = re.compile(r"[+-]?[0-9]{1,4}")
 
 #: A fixed offset of the database: ``Etc/GMT``, a sign and a number of
 #: hours, the sign POSIX's (``Etc/GMT+5`` is five hours BEHIND UTC).
@@ -380,6 +398,69 @@ def clock_offset_zone(
     if name is None:
         return "", [unread_zone_row("clock timezone", why)]
     return name, []
+
+
+def minute_offset_zone(
+    stated: list[str], *, summer_time: bool,
+) -> tuple[str, list[str]]:
+    """The zone the last ``time timezone <minutes>`` line of an AOS-S
+    config states, and a row where it is not read.
+
+    An offset of whole hours with no ``time daylight-time-rule`` in the
+    config is the ``Etc`` name of that offset (:func:`offset_zone`).
+    With a rule, the zone is not one offset all year, and which zone
+    keeps that rule is not read from the rule: a row, and no zone.  The
+    row names the command and never the value.
+
+    Args:
+        stated: What follows ``time timezone`` on each such line, in
+            the config's order.
+        summer_time: Whether the config states ``time
+            daylight-time-rule``.
+
+    Returns:
+        The name, or ``""`` and the row.
+    """
+    if not stated:
+        return "", []
+    words = stated[-1].split()
+    name: str | None = None
+    if summer_time:
+        why = "an offset kept with a daylight-time rule, which is no one zone"
+    elif len(words) == 1 and _OFFSET_IN_MINUTES_RE.fullmatch(words[0]):
+        minutes = int(words[0])
+        if minutes % 60 == 0:
+            name = offset_zone(str(minutes // 60), "0")
+        why = "an offset the tz database has no name for"
+    else:
+        why = "not a form this parser reads"
+    if name is None:
+        return "", [unread_zone_row("time timezone", why)]
+    return name, []
+
+
+def time_timezone_lines(name: str) -> list[str]:
+    """The lines with which AOS-S is given the tree's zone *name*:
+    ``time timezone <minutes>`` for one that is an offset all year
+    (:func:`utc_offset_of`), and for any other a review line that holds
+    the job -- AOS-S takes no name, and the daylight-time rule of a
+    named zone is not derived here.
+
+    Args:
+        name: The zone, a name of the tz database.
+
+    Returns:
+        The lines, ``;`` comments included.
+    """
+    hours = utc_offset_of(name)
+    if hours is not None:
+        return [f"time timezone {hours * 60}"]
+    return ["; " + review_line(
+        "time timezone",
+        f"the zone {name} is not written: AOS-S takes an offset from UTC "
+        f"in minutes and a daylight-time rule, not a name, and no rule is "
+        f"derived from the name here",
+    )]
 
 
 def opnsense_written(name: str) -> str:

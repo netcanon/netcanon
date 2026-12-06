@@ -56,7 +56,9 @@ What is read and not translated is said in a row, which names the
 statement by its words and never a value: words after an address
 (``oobm``, a transport and port, a description), a server's
 ``key-id``, and the lines no field of the tree holds (``time
-timezone``, ``logging facility``, ``sntp authentication``, ...).  A
+daylight-time-rule``, ``logging facility``, ``sntp authentication``,
+...).  The zone of ``time timezone`` is read
+(:func:`netcanon.migration._time_zones.minute_offset_zone`).  A
 version number, a poll interval and NTP's ``burst``, ``iburst``,
 ``min-poll`` and ``max-poll`` are read and not kept, the tree holding
 no polling.
@@ -81,6 +83,7 @@ import re
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 
+from ..._time_zones import minute_offset_zone
 from ...limits import ticked
 
 #: A line of the management plane, at the top of the config: the
@@ -162,6 +165,8 @@ class Read:
         syslog_servers: The syslog servers, in the order of their lines.
         left_out: ``(kind, path)`` for each time server the switch does
             not poll.
+        timezone: The zone, a name of the tz database, or ``""``.
+        zone_rows: The row that says a zone stated is not read.
     """
 
     domain: str = ""
@@ -169,6 +174,8 @@ class Read:
     ntp_servers: list[str] = field(default_factory=list)
     syslog_servers: list[str] = field(default_factory=list)
     left_out: list[tuple[str, tuple[str, ...]]] = field(default_factory=list)
+    timezone: str = ""
+    zone_rows: list[str] = field(default_factory=list)
 
 
 class ManagementPlane:
@@ -191,6 +198,8 @@ class ManagementPlane:
         self._sntp_mode: str | None = None
         self._ntp_mode: str | None = None
         self._ntp_enabled = False
+        self._zones: list[str] = []
+        self._daylight_rule = False
 
     def read(self, line: str) -> None:
         """Read *line*, a top-level line :data:`MANAGEMENT_LINE_RE`
@@ -210,7 +219,11 @@ class ManagementPlane:
             self._ntp_line(words)
         elif first == "logging":
             self._logging(words)
+        elif first == "time" and len(words) > 1 and words[1].lower() == "timezone":
+            self._zones.append(" ".join(words[2:]))
         else:
+            if first == "time" and len(words) > 1 and words[1].lower() == "daylight-time-rule":
+                self._daylight_rule = True
             self._not_translated(words)
 
     def _not_translated(self, words: Sequence[str], why: str = _NOT_TRANSLATED) -> None:
@@ -316,6 +329,11 @@ class ManagementPlane:
         read = Read(domain=self._domain)
         read.dns_servers = [self._resolvers[p] for p in sorted(self._resolvers)]
         read.syslog_servers = list(self._syslog)
+        # The zone of the last ``time timezone`` line: an offset all year
+        # where no ``time daylight-time-rule`` is stated, a row otherwise.
+        read.timezone, read.zone_rows = minute_offset_zone(
+            self._zones, summer_time=self._daylight_rule,
+        )
         sntp_polled = self._sntp_mode == "unicast" and self._timesync in _RUNS_SNTP
         ntp_runs = self._ntp_enabled and self._timesync == "ntp"
         ntp_polled = ntp_runs and self._ntp_mode == "unicast"
