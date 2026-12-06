@@ -172,6 +172,22 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An AOS-CX VLAN interface printed `interface vlan101` is a VLAN
+  interface.**  AOS-CX 10.03 prints a VLAN interface's header with
+  no space between the word and the id (every VLAN interface of the
+  running-configs in HPE's validated reference design for AOS-CX
+  VRRP, ERPS and DCI), where later releases print `interface vlan
+  101`.  Up to 0.8.1 the parser read only the second as a VLAN
+  interface: the first was no kind of interface, so it was down by
+  the parser's default and was written `shutdown` onto every target,
+  under the name `vlan101`; the job was `partial` for the name and
+  said nothing of the state.  Both spellings are now a VLAN
+  interface, up unless it says `shutdown`, and reach every target as
+  the later spelling does.  Between two AOS-CX configs the name is
+  written as the source has it.  By either spelling the id is up to
+  four digits, as a VLAN id is: `interface vlan 12345` had reached
+  IOS-XE as `interface Vlan12345` in a job that said `completed`,
+  and is now a name the translator lists (`partial`).
 - **An IOS-XE VRRPv3 group's block is read, every line of it.**
   Under `fhrp version vrrp v3` a group is a block: `vrrp <id>
   address-family ipv4|ipv6`, the group's statements indented under

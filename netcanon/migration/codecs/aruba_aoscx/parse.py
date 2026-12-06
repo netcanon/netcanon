@@ -585,7 +585,9 @@ def _default_enabled(iface_name: str) -> bool:
     shutdown`` under every port, LAG, ``interface mgmt`` and
     ``interface vxlan``, and under no ``interface vlan``.  Read as down,
     every VLAN interface of an AOS-CX config was written ``shutdown``
-    onto every target.
+    onto every target.  A VLAN interface is one by either spelling
+    AOS-CX prints (``vlan 101``, and ``vlan101`` on 10.03): see
+    ``port_names._LOGICAL_PATTERNS``.
     """
     return _port_names.classify_port_name(iface_name).kind in ("loopback", "svi")
 

@@ -39,7 +39,14 @@ distributed gateway), and VXLAN L2VNI bindings.
   state of each of the latter whichever it is, and prints none under
   a VLAN interface that is up (inferred from its printout and HPE's
   own templates).  ⚠️ Up to 0.7.7 every VLAN interface was read as
-  shut, and written so onto every target.  The management port's
+  shut, and written so onto every target.  A VLAN interface is one
+  by either spelling the switch prints: `interface vlan 101`, and
+  `interface vlan101` as AOS-CX 10.03 prints it (every VLAN
+  interface of the running-configs in HPE's validated reference
+  design for AOS-CX VRRP, ERPS and DCI, on TL.10.03.0001CP).
+  ⚠️ Up to 0.8.1 the second was no kind of interface: it was read
+  as down, and written `shutdown` onto every target under the name
+  `vlan101`.  The management port's
   address (`ip static <address>/<length>` under `interface mgmt`,
   the form the switch prints and HPE's hardening guide for AOS-CX
   10.x gives) is read as the port's address.  Its gateway
@@ -193,7 +200,7 @@ came out shut.
   next-hop only; the static-route name / description drops.
 - **`/interfaces/interface/config/type`** — AOS-CX declares no IANA
   ifType; the codec infers it from the name shape (`1/1/1` →
-  ethernetCsmacd, `vlan N` → l3ipvlan, `lag N` → ieee8023adLag,
+  ethernetCsmacd, `vlan N` or `vlanN` → l3ipvlan, `lag N` → ieee8023adLag,
   `loopback N` → softwareLoopback, `vxlan N` → tunnel).
 - **`/local-users/user/privilege-level`** — the named `group` maps to
   numeric privilege (administrators → 15, else → 1) for cross-vendor

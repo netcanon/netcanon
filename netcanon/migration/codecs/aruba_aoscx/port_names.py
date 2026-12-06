@@ -19,7 +19,7 @@ how to split it back into a :class:`PortIdentity`.
 Recognised port-name forms (matching is case-insensitive)::
 
     <m>/<s>/<p>            — physical (member / slot / port), e.g. 1/1/1
-    vlan <N>               → svi
+    vlan <N>, vlan<N>      → svi (the second as AOS-CX 10.03 prints it)
     lag <N>                → lag
     loopback <N>           → loopback
     vxlan <N>              → vtep      (Phase 4 — classified now)
@@ -56,8 +56,20 @@ _PHYSICAL_RE = re.compile(
 #: Logical-kind patterns — each matches a ``<keyword> <index>`` form with
 #: the keyword and index space-separated.  Order preserved for
 #: deterministic classification.
+#:
+#: A VLAN interface is also ``vlan<N>``, with no space: AOS-CX 10.03
+#: prints its header ``interface vlan101`` (every VLAN interface of
+#: the running-configs in HPE's validated reference design for
+#: AOS-CX VRRP, ERPS and DCI, on TL.10.03.0001CP), where later
+#: releases print ``interface vlan 101``.  Read as no kind at all,
+#: such an interface was admin-down by the parser's default and was
+#: written ``shutdown`` onto every target, under the name it had.
+#: By either spelling the id is up to four ASCII digits, as a VLAN
+#: id is: ``vlan 12345`` is no VLAN interface, and is left to the
+#: port translator, which lists it.  Up to 0.8.1 it was one, and
+#: reached IOS-XE as ``Vlan12345``, a name no device has.
 _LOGICAL_PATTERNS: tuple[tuple[str, str], ...] = (
-    (r"^vlan[^\S\n]+(\d+)$", "svi"),
+    (r"^vlan[^\S\n]*([0-9]{1,4})$", "svi"),
     (r"^lag[^\S\n]+(\d+)$", "lag"),
     (r"^loopback[^\S\n]+(\d+)$", "loopback"),
     (r"^vxlan[^\S\n]+(\d+)$", "vtep"),
