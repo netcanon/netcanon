@@ -10,9 +10,9 @@ NAME (``_SECRET_NAME_RE``), so a deceptively-named sensitive field (e.g. a futur
 candidate — the blind spot just relocates to the name list (review finding MF-2).
 
 THE DURABLE FIX (fail-surfaced default): partition EVERY ``str`` / ``list[str]``
-leaf reachable from ``CanonicalIntent`` into exactly one of three reason-coded
-sets — redacted / sensitive-gap / non-sensitive. The guard triggers on a leaf's
-EXISTENCE, not its name: a NEW str leaf in none of the three turns CI red,
+leaf reachable from ``CanonicalIntent`` into exactly one of four reason-coded
+sets — redacted / stripped / sensitive-gap / non-sensitive. The guard triggers on a leaf's
+EXISTENCE, not its name: a NEW str leaf in none of the four turns CI red,
 forcing the author to make the binary "is this sensitive?" decision before it
 can merge. This is the existence-trigger a typed marker would give, WITHOUT the
 marker (no per-field ``Annotated[...]`` discipline that fails silently when
@@ -31,6 +31,7 @@ from __future__ import annotations
 import pytest
 
 from netcanon.migration.canonical.intent import CanonicalIntent
+from netcanon.tools.sanitize import sanitize_intent
 from tests.support.canonical_reflection import str_leaves
 
 pytestmark = pytest.mark.unit
@@ -107,17 +108,24 @@ _SENSITIVE_REDACTED = frozenset({
     ("CanonicalEvpnType5Route", "vrf"),
 })
 
-#: Sensitive str leaves the sanitiser does NOT cover yet — surfaced + tracked +
-#: deferred. (The four virtual-MAC leaves graduated to _SENSITIVE_REDACTED once
-#: the redact_mac primitive was wired — blind-audit f92e97a T0-3.) TIER3_OPAQUE:
-#: verbatim vendor text the STRUCTURED sanitiser can't reach (sanitize_text
-#: re-parses + sanitises the text path, but the intent-level walk treats these
-#: as a blob).
-_SENSITIVE_GAP: dict[tuple[str, str], tuple[str, str]] = {
-    ("CanonicalIntent", "raw_sections"): ("TIER3_OPAQUE", "Tier-3 verbatim text; structural walk can't reach it"),
-    ("CanonicalIntent", "group_content"): ("TIER3_OPAQUE", "Junos group bodies (verbatim); not structurally sanitised"),
-    ("CanonicalIntent", "dropped_tier3_sections"): ("TIER3_OPAQUE", "dropped-section text; not structurally sanitised"),
+#: Sensitive leaves that hold text as it was written, which no walk of the
+#: tree's fields can redact value by value: ``sanitize_intent`` empties each,
+#: whole, and names it in a substitution.  ``TestTheStrippedLeaves`` fills
+#: each and holds the sanitiser to that, so an entry here is a promise it
+#: keeps.  The flattened settings a parser read from the same text (a Junos
+#: group's users and communities) are redacted as their own fields are.
+_SENSITIVE_STRIPPED: dict[tuple[str, str], str] = {
+    ("CanonicalIntent", "raw_sections"): "Tier-3 text as written; the IOS-XE renderer writes it",
+    ("CanonicalIntent", "group_content"): "Junos group bodies as written; the Junos renderer writes them",
+    ("CanonicalIntent", "dropped_tier3_sections"): "rows naming sections not translated; a path can hold a key",
 }
+
+#: Sensitive str leaves the sanitiser does NOT cover yet — surfaced, tracked
+#: and deferred, each with a code of ``_GAP_CODES``.  Empty: the three leaves
+#: once filed here as TIER3_OPAQUE are emptied whole (``_SENSITIVE_STRIPPED``).
+#: (The four virtual-MAC leaves graduated to _SENSITIVE_REDACTED once the
+#: redact_mac primitive was wired — blind-audit f92e97a T0-3.)
+_SENSITIVE_GAP: dict[tuple[str, str], tuple[str, str]] = {}
 
 #: str leaves that carry no operator secret / public IP — names, enums,
 #: interface references, operator free text, tool provenance. Each reason is one
@@ -170,7 +178,12 @@ _NON_SENSITIVE: dict[tuple[str, str], tuple[str, str]] = {
 
 
 def _classified() -> set[tuple[str, str]]:
-    return _SENSITIVE_REDACTED | set(_SENSITIVE_GAP) | set(_NON_SENSITIVE)
+    return (
+        _SENSITIVE_REDACTED
+        | set(_SENSITIVE_STRIPPED)
+        | set(_SENSITIVE_GAP)
+        | set(_NON_SENSITIVE)
+    )
 
 
 class TestSanitizerFieldPartition:
@@ -178,24 +191,32 @@ class TestSanitizerFieldPartition:
 
     def test_every_str_leaf_is_classified(self):
         """Partition completeness: every str/list[str] leaf reachable from
-        CanonicalIntent is in exactly one of redacted / sensitive-gap /
-        non-sensitive. A NEW str leaf (even a deceptively-named IP) in none of
-        the three turns this RED — the existence-trigger a name-based guard lacks
+        CanonicalIntent is in exactly one of redacted / stripped /
+        sensitive-gap / non-sensitive. A NEW str leaf (even a
+        deceptively-named IP) in none of the four turns this RED — the existence-trigger a name-based guard lacks
         (review finding MF-2)."""
         unclassified = sorted(str_leaves(CanonicalIntent) - _classified())
         assert not unclassified, (
             "str-bearing canonical leaf/leaves are unclassified — the sanitiser "
             "default for a new field is leak-verbatim (the sanitizer-bypass class). "
             "Classify each: redact it in sanitize_intent + add to _SENSITIVE_REDACTED; "
+            "OR empty it whole in sanitize_intent + add to _SENSITIVE_STRIPPED; "
             "OR add to _SENSITIVE_GAP (sensitive, redaction deferred) with a code; OR "
             f"add to _NON_SENSITIVE (no secret/IP) with a code: {unclassified}"
         )
 
     def test_buckets_are_disjoint(self):
-        red, gap, non = _SENSITIVE_REDACTED, set(_SENSITIVE_GAP), set(_NON_SENSITIVE)
-        assert not (red & gap), f"in both redacted and gap: {sorted(red & gap)}"
-        assert not (red & non), f"in both redacted and non-sensitive: {sorted(red & non)}"
-        assert not (gap & non), f"in both gap and non-sensitive: {sorted(gap & non)}"
+        buckets = {
+            "redacted": set(_SENSITIVE_REDACTED),
+            "stripped": set(_SENSITIVE_STRIPPED),
+            "gap": set(_SENSITIVE_GAP),
+            "non-sensitive": set(_NON_SENSITIVE),
+        }
+        names = sorted(buckets)
+        for i, a in enumerate(names):
+            for b in names[i + 1:]:
+                both = sorted(buckets[a] & buckets[b])
+                assert not both, f"in both {a} and {b}: {both}"
 
     def test_no_stale_classifications(self):
         """Every classified key is still a real str leaf — a removed/renamed
@@ -228,3 +249,32 @@ class TestSanitizerFieldPartition:
             "the partition would NOT flag a deceptively-named new IP field — the "
             "class-kill is broken (it must trigger on existence, not name)"
         )
+
+
+class TestTheStrippedLeaves:
+    """Each leaf of ``_SENSITIVE_STRIPPED`` is emptied by ``sanitize_intent``,
+    whole, and named in a substitution -- read from the table, so an entry
+    the sanitiser does not empty fails here, not in a leak."""
+
+    #: A value for each stripped leaf, in the field's own type, holding a
+    #: word that must not survive.  A leaf added to the table and not here
+    #: fails ``test_each_leaf_has_a_value``.
+    _VALUES = {
+        "raw_sections": {"router bgp 65000": "neighbor 203.0.113.7 password SENTINEL"},
+        "group_content": {"G": [["snmp", "community", "SENTINEL", "authorization", "read-only"]]},
+        "dropped_tier3_sections": ["security ike gateway SENTINEL: 3 lines"],
+    }
+
+    def test_each_leaf_has_a_value(self):
+        assert {c for c, _ in _SENSITIVE_STRIPPED} == {"CanonicalIntent"}
+        assert {f for _, f in _SENSITIVE_STRIPPED} == set(self._VALUES)
+
+    def test_each_leaf_is_emptied_and_named(self):
+        intent = CanonicalIntent(hostname="r1", **self._VALUES)
+        assert "SENTINEL" in intent.model_dump_json()
+        sanitized, subs = sanitize_intent(intent)
+        for _, field in sorted(_SENSITIVE_STRIPPED):
+            assert not getattr(sanitized, field), field
+        named = {s.field for s in subs}
+        assert {f for _, f in _SENSITIVE_STRIPPED} <= named, named
+        assert "SENTINEL" not in sanitized.model_dump_json()

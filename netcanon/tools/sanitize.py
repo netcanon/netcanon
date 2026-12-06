@@ -98,8 +98,11 @@ Field-typed rules (counter-per-session):
   customer / tenant identity (``Tenant_A``); cross-reference-stable so the
   routing-instance definition and every ``vrf <name>`` reference rename
   together (same risk class as a VLAN name)
-* ``CanonicalIntent.dropped_tier3_sections`` → stripped entirely
-  (Tier-3 carry-through may contain anything; never share)
+* ``CanonicalIntent.dropped_tier3_sections``, ``raw_sections`` and
+  ``group_content`` (with the ``apply_groups`` that name the groups)
+  → stripped entirely: each holds text as it was written, which may
+  contain anything; never share.  The settings a parser read from a
+  Junos group into the tree's own fields are redacted as those are
 
 Limitations:
 
