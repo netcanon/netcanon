@@ -186,6 +186,7 @@ timestamp if your timezone matters for an audit.
   neither is translated, with a row saying that whether the switch
   runs such a group is not established.
 
+- **A VRRP group's tracking decrement is said by the IOS-XE CLI and
   Junos parsers.**  A group that tracks an interface lowers its
   priority by an amount when the interface goes down (`vrrp <id> track
   <object> decrement <n>` on IOS-XE; `track interface <name>
