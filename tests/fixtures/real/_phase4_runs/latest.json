@@ -1,7 +1,7 @@
 {
-  "started_utc": "2026-12-05T23:51:05+00:00",
-  "mesh_json": "tests/fixtures/real/_cross_mesh_runs/20261205T235103Z.json",
-  "mesh_run_started_utc": "2026-12-05T23:50:37+00:00",
+  "started_utc": "2026-12-06T03:13:31+00:00",
+  "mesh_json": "tests/fixtures/real/_cross_mesh_runs/20261206T031328Z.json",
+  "mesh_run_started_utc": "2026-12-06T03:13:04+00:00",
   "cells_total": 1469,
   "expectation_yamls_loaded": 156,
   "covered_codecs": [
@@ -603,9 +603,9 @@
   ],
   "cells_without_expectation_yaml": [],
   "aggregate": {
-    "ALIGNED": 8735,
+    "ALIGNED": 8734,
     "CODEC_BUG": 4,
-    "EXPECTED_LOSSY": 4162,
+    "EXPECTED_LOSSY": 4163,
     "EXPECTED_UNSUPPORTED": 2379,
     "METHODOLOGY_ISSUE_under": 1701,
     "METHODOLOGY_ISSUE_over": 15,
@@ -773,6 +773,7 @@
                 "interface_type": "ianaift:ethernetCsmacd",
                 "mtu": null,
                 "ip_mtu": null,
+                "ipv6_mtu": null,
                 "ipv4_addresses": [
                   {
                     "ip": "172.31.255.5",
@@ -810,6 +811,7 @@
                 "interface_type": "ianaift:ethernetCsmacd",
                 "mtu": null,
                 "ip_mtu": null,
+                "ipv6_mtu": null,
                 "ipv4_addresses": [],
                 "ipv6_addresses": [],
                 "switchport_mode": null,
@@ -840,6 +842,7 @@
                 "interface_type": "ianaift:ethernetCsmacd",
                 "mtu": null,
                 "ip_mtu": null,
+                "ipv6_mtu": null,
                 "ipv4_addresses": [],
                 "ipv6_addresses": [],
                 "switchport_mode": null,
@@ -873,6 +876,7 @@
                 "interface_type": "ianaift:ethernetCsmacd",
                 "mtu": null,
                 "ip_mtu": null,
+                "ipv6_mtu": null,
                 "ipv4_addresses": [
                   {
                     "ip": "172.31.255.5",
@@ -910,6 +914,7 @@
                 "interface_type": "ianaift:ethernetCsmacd",
                 "mtu": null,
                 "ip_mtu": null,
+                "ipv6_mtu": null,
                 "ipv4_addresses": [],
                 "ipv6_addresses": [],
                 "switchport_mode": null,
@@ -940,6 +945,7 @@
                 "interface_type": "ianaift:ethernetCsmacd",
                 "mtu": null,
                 "ip_mtu": null,
+                "ipv6_mtu": null,
                 "ipv4_addresses": [],
                 "ipv6_addresses": [],
                 "switchport_mode": null,
@@ -1683,6 +1689,7 @@
                 "interface_type": "ianaift:ethernetCsmacd",
                 "mtu": null,
                 "ip_mtu": null,
+                "ipv6_mtu": null,
                 "ipv4_addresses": [
                   {
                     "ip": "172.31.255.5",
@@ -1720,6 +1727,7 @@
                 "interface_type": "ianaift:ethernetCsmacd",
                 "mtu": null,
                 "ip_mtu": null,
+                "ipv6_mtu": null,
                 "ipv4_addresses": [],
                 "ipv6_addresses": [],
                 "switchport_mode": null,
@@ -1750,6 +1758,7 @@
                 "interface_type": "ianaift:ethernetCsmacd",
                 "mtu": null,
                 "ip_mtu": null,
+                "ipv6_mtu": null,
                 "ipv4_addresses": [],
                 "ipv6_addresses": [],
                 "switchport_mode": null,
@@ -1783,6 +1792,7 @@
                 "interface_type": "ianaift:ethernetCsmacd",
                 "mtu": null,
                 "ip_mtu": null,
+                "ipv6_mtu": null,
                 "ipv4_addresses": [
                   {
                     "ip": "172.31.255.5",
@@ -1820,6 +1830,7 @@
                 "interface_type": "ianaift:ethernetCsmacd",
                 "mtu": null,
                 "ip_mtu": null,
+                "ipv6_mtu": null,
                 "ipv4_addresses": [],
                 "ipv6_addresses": [],
                 "switchport_mode": null,
@@ -1850,6 +1861,7 @@
                 "interface_type": "ianaift:ethernetCsmacd",
                 "mtu": null,
                 "ip_mtu": null,
+                "ipv6_mtu": null,
                 "ipv4_addresses": [],
                 "ipv6_addresses": [],
                 "switchport_mode": null,
@@ -3459,6 +3471,7 @@
                 "interface_type": "ianaift:ethernetCsmacd",
                 "mtu": null,
                 "ip_mtu": null,
+                "ipv6_mtu": null,
                 "ipv4_addresses": [
                   {
                     "ip": "198.51.100.1",
@@ -3504,6 +3517,7 @@
                 "interface_type": "ianaift:ethernetCsmacd",
                 "mtu": null,
                 "ip_mtu": null,
+                "ipv6_mtu": null,
                 "ipv4_addresses": [
                   {
                     "ip": "10.0.10.1",
@@ -3553,6 +3567,7 @@
                 "interface_type": "ianaift:ethernetCsmacd",
                 "mtu": null,
                 "ip_mtu": null,
+                "ipv6_mtu": null,
                 "ipv4_addresses": [],
                 "ipv6_addresses": [],
                 "switchport_mode": null,
@@ -3586,6 +3601,7 @@
                 "interface_type": "ianaift:ethernetCsmacd",
                 "mtu": null,
                 "ip_mtu": null,
+                "ipv6_mtu": null,
                 "ipv4_addresses": [
                   {
                     "ip": "198.51.100.1",
@@ -3631,6 +3647,7 @@
                 "interface_type": "ianaift:ethernetCsmacd",
                 "mtu": null,
                 "ip_mtu": null,
+                "ipv6_mtu": null,
                 "ipv4_addresses": [
                   {
                     "ip": "10.0.10.1",
@@ -3680,6 +3697,7 @@
                 "interface_type": "ianaift:ethernetCsmacd",
                 "mtu": null,
                 "ip_mtu": null,
+                "ipv6_mtu": null,
                 "ipv4_addresses": [],
                 "ipv6_addresses": [],
                 "switchport_mode": null,
