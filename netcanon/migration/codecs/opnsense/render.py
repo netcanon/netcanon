@@ -304,24 +304,16 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
         if id(i) not in member_records and id(i) not in unassigned
     ]
     written_zones: list[tuple[str, CanonicalInterface]] = []
+    keys, not_kept = _zone_keys(zones)
     if zones:
         ifaces_el = ET.SubElement(root, "interfaces")
-        used_tags: dict[str, int] = {}
-        for iface in zones:
-            base_tag = _zone_tag_for(iface.name)
-            # Disambiguate collisions: if two distinct canonical names
-            # sanitise to the same tag (e.g. ``A1`` and ``a1`` both
-            # collapse to ``a1``), append ``_2``, ``_3``, ... so
-            # element identity stays unique within ``<interfaces>``.
-            seen = used_tags.get(base_tag, 0)
-            if seen == 0:
-                zone_name = base_tag
-            else:
-                zone_name = f"{base_tag}_{seen + 1}"
-            used_tags[base_tag] = seen + 1
+        for why in not_kept:
+            ifaces_el.append(ET.Comment(" review: " + review(why) + " "))
+        for iface, zone_name in zip(zones, keys, strict=True):
             zone_el = ET.SubElement(ifaces_el, zone_name)
             _zone_body(zone_el, iface)
             written_zones.append((zone_name, iface))
+    key_of = _key_of_name(written_zones)
 
     # VLANs.  A <vlan> is a VLAN device (core ``Vlan.xml``): <if> the
     # device it rides on, <tag>, <pcp>, <proto>, <descr>, and <vlanif>
@@ -511,12 +503,11 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
     # DHCP pools (Tier 2).  OPNsense keys DHCP config by interface
     # zone.  A pool's ``interface`` holds a port name -- this
     # codec's own parser puts the device of the pool's zone there,
-    # not the zone -- so the tag is made of it by the same
-    # _zone_tag_for helper that makes an interface's, and the pool
-    # is under its interface's zone.  A pool that names no
+    # not the zone -- so the pool is under the key its interface's
+    # zone was written under above (key_of).  A pool that names no
     # interface is written under ``lan``.  A pool that states no whole
     # range is written with what it hands out (:mod:`.dhcp_pools`).
-    render_pools(root, intent.dhcp_servers, intent.interfaces, _zone_tag_for)
+    render_pools(root, intent.dhcp_servers, intent.interfaces, key_of)
 
     # LAGs (Tier 2) — <laggs> element with one <lagg> per LAG.
     if intent.lags:
@@ -609,12 +600,14 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
     # OPNsense GUI refuses to ingest.  The cross-vendor capability
     # matrix declares this as Lossy on /interfaces/interface/
     # vrrp-groups/group with a mode-restriction reason.
-    _render_virtualip_block(intent, root)
+    _render_virtualip_block(intent, root, key_of)
 
     return _pretty_print(root)
 
 
-def _render_virtualip_block(intent: CanonicalIntent, root: ET.Element) -> None:
+def _render_virtualip_block(
+    intent: CanonicalIntent, root: ET.Element, key_of: Any = None,
+) -> None:
     """Emit ``<virtualip>/<vip>`` children for CARP-mode VRRP groups.
 
     Walks every :class:`CanonicalInterface` in canonical order and
@@ -662,12 +655,13 @@ def _render_virtualip_block(intent: CanonicalIntent, root: ET.Element) -> None:
     for iface, group in pairs:
         vip_el = ET.SubElement(vip_root, "vip")
         ET.SubElement(vip_el, "mode").text = "carp"
-        # <interface> is the LOGICAL alias.  Use _zone_tag_for to
-        # match the same sanitisation the <interfaces> block applied
-        # so the back-pointer resolves through the alias map on
-        # re-parse.  For canonical names already shaped as zones
-        # ("lan", "opt1", "wan", "vlan10") this is a no-op.
-        ET.SubElement(vip_el, "interface").text = _zone_tag_for(iface.name)
+        # <interface> is the LOGICAL alias: the key the interface's
+        # zone was written under in <interfaces> (key_of), so the
+        # back-pointer resolves through the alias map on re-parse.
+        ET.SubElement(vip_el, "interface").text = (
+            key_of(iface.name) if key_of is not None
+            else _zone_tag_for(iface.name)
+        )
         ET.SubElement(vip_el, "vhid").text = str(group.group_id)
         # advskew = 254 - priority (inverse of parse).  Clamp to
         # the CARP 0..254 range.
@@ -1178,6 +1172,103 @@ def _vlan_parent_for(
         The name of the parent interface.
     """
     return carriers.get(vlan.id, default)
+
+
+#: A key a zone can be written under: an XML name of ASCII letters,
+#: digits and ``_`` that does not begin with a digit, as OPNsense's own
+#: keys are (``wan``, ``lan``, ``opt12``).
+_A_ZONE_KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
+
+
+def _zone_keys(zones: list[CanonicalInterface]) -> tuple[list[str], list[str]]:
+    """The key each of *zones* is written under, in their order, and
+    why a key a zone states is not the one it is written under.
+
+    A zone keeps the key it states (``zone_key``, which the OPNsense
+    parser reads from the zone's element), so that a config written as
+    OPNsense has its ``<wan>``, ``<lan>`` and ``<optN>`` again: every
+    rule and service of OPNsense names a zone by its key.  Up to 0.8.1
+    no key was kept, and ``<wan><if>igb0</if>`` was written ``<igb0>``,
+    in a job that said ``completed``.  A zone that states no key (a
+    tree of another vendor) is keyed by its interface's name
+    (:func:`_zone_tag_for`), ``_2``, ``_3`` ... after a key already
+    given.  A stated key that no zone can be written under, or that an
+    earlier zone holds, is not kept, and a review line says so.
+
+    Args:
+        zones: The interfaces written as zones, in the order written.
+
+    Returns:
+        The keys, one for each zone; and a reason for each stated key
+        that is not kept.
+    """
+    keys: list[str | None] = [None] * len(zones)
+    taken: set[str] = set()
+    not_kept: list[str] = []
+    for at, iface in enumerate(zones):
+        key = iface.zone_key
+        if not key:
+            continue
+        if not _A_ZONE_KEY.fullmatch(key):
+            not_kept.append(
+                f"the zone of {iface.name} is not written under the key the "
+                f"source assigns it: that key is not one an element can have"
+            )
+        elif key in taken:
+            not_kept.append(
+                f"the zone of {iface.name} is not written under {key}, the key "
+                f"the source assigns it: another zone is written under {key}"
+            )
+        else:
+            keys[at] = key
+            taken.add(key)
+    used: dict[str, int] = {}
+    for at, iface in enumerate(zones):
+        if keys[at] is not None:
+            continue
+        base = _zone_tag_for(iface.name)
+        seen = used.get(base, 0)
+        key = base if seen == 0 else f"{base}_{seen + 1}"
+        while key in taken:
+            seen += 1
+            key = f"{base}_{seen + 1}"
+        used[base] = seen + 1
+        keys[at] = key
+        taken.add(key)
+    return [key for key in keys if key is not None], not_kept
+
+
+def _key_of_name(written: list[tuple[str, CanonicalInterface]]) -> Any:
+    """The key the zone of an interface name was written under, as a
+    function of the name: the first zone of that name, else the name
+    made a key by :func:`_zone_tag_for` (an interface written as no
+    zone, a LAGG member or an unassigned VLAN device)."""
+    by_name: dict[str, str] = {}
+    for key, iface in written:
+        by_name.setdefault(iface.name, key)
+
+    def key_of(name: str) -> str:
+        return by_name.get(name) or _zone_tag_for(name)
+
+    return key_of
+
+
+def zone_key_of(intent: CanonicalIntent) -> Any:
+    """The function of an interface name to the key its zone is
+    written under, as :func:`render_canonical` writes the zones of
+    *intent* (for :meth:`.codec.OpnsenseCodec.render_warnings`, which
+    makes the DHCP pools' warnings again)."""
+    members = _members_of(intent)
+    records = {
+        id(record) for _, record in members.values() if record is not None
+    }
+    unassigned = _unassigned_vlan_devices(intent)
+    zones = [
+        i for i in intent.interfaces
+        if id(i) not in records and id(i) not in unassigned
+    ]
+    keys, _ = _zone_keys(zones)
+    return _key_of_name(list(zip(keys, zones, strict=True)))
 
 
 def _zone_tag_for(name: str) -> str:

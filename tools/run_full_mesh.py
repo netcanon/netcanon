@@ -373,6 +373,19 @@ _COSMETIC_LIST_SUBFIELDS: dict[str, dict[str, tuple[str, ...]]] = {
     },
 }
 
+#: Fields of a record that one platform alone has, which no other codec
+#: can write or read back: an OPNsense zone's key (``zone_key``: the
+#: ``wan`` / ``lan`` / ``optN`` an interface is assigned under).  Every
+#: cell from OPNsense onto another codec would count it as interface
+#: drift, and a cell whose interfaces drift for it is not compared for
+#: the drift that matters.  Left out on both sides before the compare;
+#: as for ``is_secondary`` the OPNsense diagonal is then blind to it,
+#: and ``tests/unit/migration/codecs/opnsense/test_a_zone_keeps_its_key.py``
+#: holds the key between two OPNsense configs.
+_PLATFORM_ONLY_FIELDS: dict[str, tuple[str, ...]] = {
+    "interfaces": ("zone_key",),
+}
+
 #: List fields where a record IDENTICAL to an earlier one, in every
 #: sub-field, says nothing the first did not.  A routing table holds a
 #: destination by one next hop at one distance once, however many times
@@ -488,19 +501,21 @@ def _digest(secret: str) -> str:
 
 def _strip_cosmetic_subfields(field: str, records: list[Any]) -> list[Any]:
     """Return a copy of *records* with target-determined cosmetic
-    subfields removed (see :data:`_COSMETIC_LIST_SUBFIELDS`), so the
+    subfields removed (see :data:`_COSMETIC_LIST_SUBFIELDS`), and the
+    fields one platform alone has (:data:`_PLATFORM_ONLY_FIELDS`), so the
     cross-vendor field comparison reflects operator intent rather than a
     target codec's mandatory rendering choices.  Non-matching fields and
     non-dict rows pass through untouched."""
-    spec = _COSMETIC_LIST_SUBFIELDS.get(field)
-    if not spec:
+    spec = _COSMETIC_LIST_SUBFIELDS.get(field, {})
+    own = _PLATFORM_ONLY_FIELDS.get(field, ())
+    if not spec and not own:
         return records
     out: list[Any] = []
     for rec in records:
         if not isinstance(rec, dict):
             out.append(rec)
             continue
-        rec = dict(rec)
+        rec = {k: v for k, v in rec.items() if k not in own}
         for nested_key, drop in spec.items():
             nested = rec.get(nested_key)
             if isinstance(nested, list):
@@ -1072,6 +1087,7 @@ def _list_drift_summary(
         )
     # Same count — drill down to find which records differ.
     id_keys = _LIST_ID_KEYS.get(field, [])
+    own = _PLATFORM_ONLY_FIELDS.get(field, ())
     if id_keys and src and isinstance(src[0], dict):
         per_record: dict[str, Any] = {}
         norm_src = _normalise_records(src, id_keys)
@@ -1081,6 +1097,10 @@ def _list_drift_summary(
                 diff_fields = sorted(set(s.keys()) | set(t.keys()))
                 diffs: dict[str, Any] = {}
                 for k in diff_fields:
+                    # A field one platform alone has is no drift here,
+                    # as it is none in the compare (_PLATFORM_ONLY_FIELDS).
+                    if k in own:
+                        continue
                     if s.get(k) != t.get(k):
                         diffs[k] = {
                             "source": _scalar_summary(s.get(k)),
@@ -1088,7 +1108,8 @@ def _list_drift_summary(
                         }
                 # Identify which record this is by its id keys.
                 ident = {k: s.get(k) for k in id_keys}
-                per_record[f"{field}[{i}] {ident}"] = diffs
+                if diffs:
+                    per_record[f"{field}[{i}] {ident}"] = diffs
         # No cap on the drill-down — Phase 4's per-record drilldown
         # consumes this dict and earlier capping at 5 records hid
         # genuine sub-field drift on records 6+ (Wave 10β-A reported

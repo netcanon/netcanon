@@ -159,6 +159,19 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An OPNsense zone keeps its key between two OPNsense configs.**
+  The parser names an interface by its device (`<if>`) and kept no
+  record of the key it was assigned under (`wan`, `lan`, `optN`), and
+  the renderer keyed each zone by the device's name: an OPNsense
+  config written as OPNsense had `<wan><if>igb0</if>` as `<igb0>`,
+  `<lan>` as `<igb1>`, its DHCP zones with them, in a job that said
+  `completed` with no warning.  The tree now holds the key
+  (`zone_key`, an interface field only the OPNsense codecs read), and
+  the zone, its `<dhcpd>` zone and a `<vip>` on it are written under
+  it again.  A key two zones state is kept by the first, and a key no
+  element can have is not kept; a review line holds the job for
+  either.  From another vendor a zone is still keyed by its
+  interface's name, as the OPNsense vendor page says.
 - **A Junos IPv6 VRRP group is read, and written where Junos takes
   one.**  Juniper documents IPv6 VRRP as a `vrrp-inet6-group` under a
   `family inet6 address`.  The parser read none of it: the group was in

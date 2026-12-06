@@ -1346,7 +1346,10 @@ def _parse_interface_zone_canonical(el: ET.Element) -> CanonicalInterface | None
     present (real OPNsense XML always carries it: ``<lan><if>igb0</if>``;
     our render emits it carrying the canonical name verbatim so the
     round-trip survives ``_zone_tag_for``'s lossy sanitisation).  Fall
-    back to the element tag for legacy XML that lacks ``<if>``.
+    back to the element tag for legacy XML that lacks ``<if>``.  The
+    element tag is the zone's key (``zone_key``), which the renderer
+    writes the zone under again: up to 0.8.1 it was kept nowhere, and
+    an OPNsense config written as OPNsense had ``<wan>`` as ``<igb0>``.
 
     Empty-zone-stub rule was previously: if ``<if>`` was missing AND
     the element had zero children, return None.  This dropped sparse
@@ -1362,7 +1365,7 @@ def _parse_interface_zone_canonical(el: ET.Element) -> CanonicalInterface | None
     else:
         # Legacy fallback for XML that lacks <if> — use the zone tag.
         iface_name = el.tag
-    iface = CanonicalInterface(name=iface_name)
+    iface = CanonicalInterface(name=iface_name, zone_key=el.tag)
     descr_el = el.find("descr")
     if descr_el is not None and descr_el.text:
         iface.description = descr_el.text.strip()

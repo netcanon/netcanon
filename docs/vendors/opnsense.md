@@ -496,12 +496,26 @@ Provenance in
   `untranslated_ports` until an entry of `port_rename_map` gives it
   a name.  See
   [`../CAPABILITIES.md`](../CAPABILITIES.md) § D1.
-- **Between two OPNsense configs a zone is written under its
-  device's name.**  The parser names an interface by its device and
-  keeps no record of the zone it was assigned to, so
-  `<wan><if>igb0</if>` is written `<igb0>`, `<lan>` `<igb1>`, and
-  `<dhcpd>` follows.  The job does not say so: rename the zones
-  (`wan`, `lan`, `optN`) before loading the output.
+- **Between two OPNsense configs a zone keeps its key.**  The
+  parser names an interface by its device and keeps the key of the
+  zone it was assigned to (`wan`, `lan`, `optN`), and the renderer
+  writes the zone under that key again: `<wan><if>igb0</if>` is
+  written `<wan>`, with the `<dhcpd>` zone and a `<vip>`'s
+  `<interface>` that name it.  A port map moves the device and not
+  the key (`igb1` to `igb5` writes `<lan><if>igb5</if>`).  A key two
+  zones of the tree state is kept by the first, and a key no element
+  can have is not kept: such a zone is written under its device's
+  name, and a review line holds the job.  ⚠️ Up to 0.8.1 no key was
+  kept: `<wan><if>igb0</if>` was written `<igb0>`, `<lan>` `<igb1>`,
+  and `<dhcpd>` followed, in a job that said `completed`.
+- **From another vendor a zone is keyed by its interface's name.**
+  Another platform has no zone key, so the renderer makes one of the
+  name (lower case, any other character `_`, `if_` before a leading
+  digit: `GigabitEthernet0/1` is `<gigabitethernet0_1>`).  The output
+  then has no `wan` or `lan` zone unless an interface is named so;
+  OPNsense gives those two keys meaning of their own, so assign the
+  zones before loading the output.  Nothing of the source is lost,
+  so the job does not say so.
 - **A DHCP pool goes with its zone's port.**  `<dhcpd>` is keyed
   by zone (`<lan>`), and the pool's interface is the device
   `<interfaces>` assigns to that zone (`<lan><if>igb1</if>`), so on
@@ -515,9 +529,9 @@ Provenance in
   are not handled: both pools are then on that port, and a target
   that names a pool after its interface writes two pools of one
   name (Junos reads its own two back as one).  OPNsense's own
-  output then has the device's tag twice under `<dhcpd>` (`<igb1>`,
-  and `<igb1>` again), where up to 0.7.7 it had the two zones'
-  (`<lan>`, `<opt1>`).  A real config is not expected to have that
+  output then has the first zone's key twice under `<dhcpd>`
+  (`<lan>`, and `<lan>` again), where up to 0.7.7 it had the two
+  zones' (`<lan>`, `<opt1>`).  A real config is not expected to have that
   — a device is assigned to one zone — which has not been checked
   against OPNsense's own validation; look for it in a `config.xml`
   edited by hand.  As a source, a pool serves the subnet of its

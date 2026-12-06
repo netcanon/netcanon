@@ -125,9 +125,9 @@ def render_pools(
             states no whole range is not given; a zone whose interface
             has no IPv4 address among them is one OPNsense does not
             serve.
-        zone_tag_for: The zone tag of an interface name
-            (``render._zone_tag_for``); a pool that names no interface
-            is under ``lan``.
+        zone_tag_for: The key the zone of an interface name is
+            written under (``render._key_of_name``); a pool that names
+            no interface is under ``lan``.
 
     Returns:
         One warning for each review comment written.

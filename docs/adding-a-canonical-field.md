@@ -381,6 +381,21 @@ rules (FortiGate needs `mtu-override enable`; AOS-S has no per-port
 MTU at all) belong in the codec's render path, not on the canonical
 field definition.  Document the quirk in a render-side comment.
 
+### A field one platform alone has
+
+Some fields are a platform's own and mean nothing to any other:
+RouterOS's factory name (`CanonicalInterface.default_name`) and an
+OPNsense zone's key (`CanonicalInterface.zone_key`, the `wan` / `lan`
+/ `optN` an interface is assigned under).  Such a field is not a
+capability: no other codec could write it, so it has no xpath, no
+matrix entry and no probe, and its row in `_WALK_EXEMPT`
+(`tests/unit/migration/test_walker_completeness.py`) says why
+(`TRANSFORM_HINT`).  Its own renderer must still write a tree where
+it is empty, which is every tree of another vendor: say on the
+vendor page what the output holds then.  Where the renderer cannot
+keep a value the field states, a review line says so, as for any
+other loss.
+
 ### Switch-level globals stamped onto every record
 
 Some fields are conceptually switch-level (one per device) but the

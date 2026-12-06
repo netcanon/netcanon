@@ -193,6 +193,12 @@ class CanonicalInterface(BaseModel):
             ``sfp-sfpplus1``) — used by the renderer to emit the
             ``set [ find default-name=X ]`` lookup.  Empty for vendors
             / interface types where the concept doesn't apply.
+        zone_key: The key an OPNsense config assigns the interface
+            under (``wan``, ``lan``, ``opt3``: the tag of its element
+            in ``<interfaces>``), which every rule and service of the
+            config names it by.  Used by the OPNsense renderer to
+            write the zone under the same key; empty for a tree of
+            another vendor, which has no such key.
         description: Free-text interface description.
         enabled: ``True`` if the interface is administratively up.
         interface_type: IANA-ifType discriminator (e.g.
@@ -402,6 +408,7 @@ class CanonicalInterface(BaseModel):
 
     name: str
     default_name: str = ""
+    zone_key: str = ""
     description: str = ""
     enabled: bool = True
     interface_type: str = ""

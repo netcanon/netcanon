@@ -779,6 +779,29 @@ def _ipv6_vrrp_groups_junos_cannot_write_whole() -> CanonicalIntent:
     )
 
 
+def _zone_keys_opnsense_cannot_keep() -> CanonicalIntent:
+    """Zones that state an OPNsense key the renderer cannot write them
+    under: one an earlier zone holds, and one no element can have; no
+    committed input holds either."""
+    return CanonicalIntent(
+        hostname="s19",
+        interfaces=[
+            CanonicalInterface(
+                name="GigabitEthernet5", zone_key="lan",
+                ipv4_addresses=[_address("192.0.2.5", 24)],
+            ),
+            CanonicalInterface(
+                name="GigabitEthernet6", zone_key="lan",
+                ipv4_addresses=[_address("198.51.100.6", 24)],
+            ),
+            CanonicalInterface(
+                name="GigabitEthernet7", zone_key="a b",
+                ipv4_addresses=[_address("203.0.113.7", 24)],
+            ),
+        ],
+    )
+
+
 _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "each kind": _each_kind,
     "a VLAN alone": _a_vlan_alone,
@@ -807,6 +830,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "IPv6 VRRP groups Junos cannot write whole": (
         _ipv6_vrrp_groups_junos_cannot_write_whole
     ),
+    "zone keys OPNsense cannot keep": _zone_keys_opnsense_cannot_keep,
 }
 
 

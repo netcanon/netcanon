@@ -62,7 +62,7 @@ from .parse import (
     _trim_xml_prologue,
     parse_intent,
 )
-from .render import _zone_tag_for, render_intent
+from .render import render_intent, zone_key_of
 
 # Re-export the internal helpers that tests pin against the codec's
 # structural contract (see module docstring).
@@ -832,7 +832,7 @@ class OPNsenseCodec(CodecBase):
         if isinstance(tree, CanonicalIntent):
             warnings += render_pools(
                 ET.Element("opnsense"), tree.dhcp_servers, tree.interfaces,
-                _zone_tag_for,
+                zone_key_of(tree),
             )
         return warnings
 
