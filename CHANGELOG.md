@@ -172,6 +172,23 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A port in a mode the tree does not hold is said.**  The tree
+  holds a port's mode as access or trunk.  An IOS-XE, NX-OS or EOS
+  port in another mode -- `switchport mode dynamic auto`,
+  `dot1q-tunnel`, `private-vlan host`, `fex-fabric`, `tap`, `tool` --
+  was read and the mode then went nowhere, in jobs that said
+  `completed` and nothing of it: an IOS-XE or NX-OS port came out in
+  no mode, and on most targets in no VLAN (a Q-in-Q port lost its
+  outer VLAN, onto NX-OS itself among them), and an EOS one came out
+  as an access port.  Each of the three parsers now names such ports
+  in one row of the job's Tier-3 sections, a few named with their
+  modes and the rest counted, and says what it makes of them: the
+  IOS-XE and NX-OS ports are written in no mode, and on most targets
+  in no VLAN; an EOS one is read without its mode line, an access
+  port where it states an access VLAN.  The mode itself is still not
+  translated.  No committed input has such a port; the forms are
+  tested from each of the three grammars onto every target.
+
 - **A LAG member that says it is a trunk and states no list carries
   its port-channel's list.**  An IOS-XE, NX-OS or EOS port that says
   `switchport mode trunk`, states no allowed list and is a member of

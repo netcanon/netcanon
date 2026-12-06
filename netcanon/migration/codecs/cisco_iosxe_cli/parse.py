@@ -86,6 +86,7 @@ from ...canonical.intent import (
 from ...limits import ticked
 from .._helpers import (
     Communities,
+    ModesNotHeld,
     Tags,
     TrunksByName,
     Uniques,
@@ -1094,9 +1095,13 @@ def parse_intent(raw: str) -> CanonicalIntent:
     unread_ends: dict[str, list[str]] = {}
     decremented: dict[tuple[str, int], set[str]] = {}
     vrrp_blocks = _VrrpBlocks()
-    intent.interfaces = _parse_interfaces(
-        raw, standby_unread, unread_ends, decremented, vrrp_blocks,
+    modes = ModesNotHeld(
+        "the port is written in no mode, and on most targets in no VLAN"
     )
+    intent.interfaces = _parse_interfaces(
+        raw, standby_unread, unread_ends, decremented, vrrp_blocks, modes,
+    )
+    intent.dropped_tier3_sections.extend(modes.rows())
     intent.dropped_tier3_sections.extend(
         _tracked_objects_resolved(raw, intent.interfaces, decremented),
     )
@@ -1497,6 +1502,7 @@ def _parse_interfaces(  # noqa: C901
     unread_ends: dict[str, list[str]] | None = None,
     decremented: dict[tuple[str, int], set[str]] | None = None,
     vrrp_blocks: _VrrpBlocks | None = None,
+    modes: ModesNotHeld | None = None,
 ) -> list[CanonicalInterface]:
     """Extract interface stanzas from IOS config text.
 
@@ -1515,9 +1521,14 @@ def _parse_interfaces(  # noqa: C901
             the groups shut in them, for the rows the caller makes
             of it (:class:`_VrrpBlocks`).  A shut group is left out
             whether or not it is given.
+        modes: Given each ``switchport mode`` line, for the row the
+            caller makes of a mode the tree does not hold
+            (:class:`.._helpers.ModesNotHeld`).
     """
     if unread_ends is None:
         unread_ends = {}
+    if modes is None:
+        modes = ModesNotHeld("")
     # What each interface states about its trunk, by the name its
     # header writes: a stanza can be met twice, and the list is the
     # interface's.  So is its native VLAN, and the words that say a
@@ -1751,6 +1762,10 @@ def _parse_interfaces(  # noqa: C901
         if sm:
             current["switchport_mode"] = sm.group(1).lower()
             trunks.mode_line(current["trunk_key"], current["switchport_mode"])
+            # Another mode (``dynamic``, ``dot1q-tunnel``,
+            # ``private-vlan``) stays in the tree as its word, which no
+            # renderer writes; the row says it is not translated.
+            modes.mode_line(current["name"], line.split(None, 2)[2])
             return
 
         am = _SWITCHPORT_ACCESS_RE.match(line)

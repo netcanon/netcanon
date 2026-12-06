@@ -4014,6 +4014,14 @@ matter; the matrix is honest about both.
   * **AOS-S cannot be told "and any VLAN made later".**  A trunk of
     every VLAN is tagged in each VLAN the output declares, and
     nothing in the output marks that more was meant.
+  * **A port mode other than access and trunk is not translated.**
+    The tree holds a port's mode as access or trunk.  An IOS-XE CLI,
+    NX-OS or EOS port in another mode (`switchport mode dynamic
+    auto`, `dot1q-tunnel`, `private-vlan host`, `fex-fabric`, `tap`,
+    `tool`) is named in one row of the job's Tier-3 sections.  The
+    IOS-XE and NX-OS ports are written in no mode, and on most
+    targets in no VLAN; an EOS one is read without its mode line, an
+    access port where it states an access VLAN.
   * **`none` on a port that is not `switchport mode trunk` is
     dropped.**  On such a port an empty list and no list are one
     value, and no line is written for it, same vendor included.  An

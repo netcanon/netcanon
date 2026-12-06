@@ -84,6 +84,7 @@ from .._helpers import (
     VLAN_IDS,
     Communities,
     GrowingIndex,
+    ModesNotHeld,
     Tags,
     TrunksByName,
     Uniques,
@@ -1400,6 +1401,10 @@ def _parse_stanzas(raw: str, intent: CanonicalIntent) -> None:
     varp: dict[str, list[tuple[str, list[str]]]] = {}
     unread_ends: dict[str, dict[str, None]] = {}
     vrrp_said = _VrrpSaid()
+    modes = ModesNotHeld(
+        "the port is read without its mode line (on EOS an access "
+        "port, where it states an access VLAN)"
+    )
     if tags_every_native_vlan(raw):
         trunks.native_is_tagged()
     # GAP-EVPN-2: switch-level VXLAN settings are captured inside
@@ -1506,6 +1511,7 @@ def _parse_stanzas(raw: str, intent: CanonicalIntent) -> None:
             _apply_iface_subcommand(
                 current_iface, stripped, lag_members, lag_modes, intent,
                 vxlan_state, once, trunks, varp, unread_ends, vrrp_said,
+                modes,
             )
         elif current_vlan is not None and stripped.startswith("name "):
             current_vlan.name = stripped.split(None, 1)[1].strip()
@@ -1530,6 +1536,7 @@ def _parse_stanzas(raw: str, intent: CanonicalIntent) -> None:
     intent.dropped_tier3_sections.extend(
         _tracked_objects_resolved(raw, vrrp_said, once)
     )
+    intent.dropped_tier3_sections.extend(modes.rows())
 
     # GAP-EVPN-2 post-pass: stamp every CanonicalVxlan record we
     # produced with the switch-level source-interface + udp-port we
@@ -2131,6 +2138,7 @@ def _apply_iface_subcommand(  # noqa: C901
     varp: dict[str, list[tuple[str, list[str]]]] | None = None,
     unread_ends: dict[str, dict[str, None]] | None = None,
     vrrp_said: _VrrpSaid | None = None,
+    modes: ModesNotHeld | None = None,
 ) -> None:
     """Apply one indented sub-command to *iface*.
 
@@ -2164,6 +2172,11 @@ def _apply_iface_subcommand(  # noqa: C901
     ``shutdown`` action, a statement of another kind), for
     :func:`_tracked_objects_resolved`.  A caller that has none may leave
     it out; such a line is then not read.
+
+    ``modes`` is given each ``switchport mode`` line, for the row the
+    caller makes of a mode the tree does not hold
+    (:class:`.._helpers.ModesNotHeld`).  A caller that has none may
+    leave it out; such a line is not read either way.
     """
     words = line.split()
     if (
@@ -2437,6 +2450,8 @@ def _apply_iface_subcommand(  # noqa: C901
         return
     if line == "switchport mode trunk":
         iface.switchport_mode = "trunk"
+        if modes is not None:
+            modes.held(iface.name)
         if trunks is not None:
             trunks.says_trunk(iface.name)
         # An access VLAN an earlier ``switchport access vlan`` line set
@@ -2447,10 +2462,18 @@ def _apply_iface_subcommand(  # noqa: C901
         return
     if line == "switchport mode access":
         iface.switchport_mode = "access"
+        if modes is not None:
+            modes.held(iface.name)
         if trunks is not None:
             # The mode stated last: a member of this port-channel
             # carries none of a trunk's VLANs.
             trunks.mode_line(iface.name, "access")
+        return
+    if line.startswith("switchport mode "):
+        # A mode the tree does not hold (``dot1q-tunnel``, ``tap``,
+        # ``tool``): not read, as up to 0.8.1, and now said in a row.
+        if modes is not None:
+            modes.not_held(iface.name, line[len("switchport mode "):])
         return
     if line == "no switchport":
         # Explicit L2→L3.  We don't model L2/L3 state on

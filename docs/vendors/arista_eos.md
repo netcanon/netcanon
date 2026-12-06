@@ -326,6 +326,10 @@ Canonical mapping:
 - **NAT**
 - **IPsec VPN**
 - **QoS**
+- **A port mode other than access and trunk** — `switchport mode
+  dot1q-tunnel`, `tap`, `tool` and the like.  Such ports are named in
+  one row of the sections not translated; each is read without its
+  mode line, an access port where it states an access VLAN
 - **Routing protocols** — `router bgp`, `router ospf`, EVPN
   redistribution policies (`address-family evpn`, route-map in/out
   filters) are not auto-rendered to other vendors.  `router bgp` is

@@ -389,6 +389,10 @@ Deliberately deferred to [Tier
   typical edge NAT
 - **QoS** — `class-map type qos` / `policy-map type qos` /
   `service-policy`
+- **A port mode other than access and trunk** — `switchport mode
+  dot1q-tunnel`, `fex-fabric`, `private-vlan host` and the like.
+  Such ports are named in one row of the sections not translated;
+  each is written in no mode, and on most targets in no VLAN
 
 Every line in column 0 that no reader of the parser takes and no
 Tier-3 pattern names is a row of the job's Tier-3 list: its command

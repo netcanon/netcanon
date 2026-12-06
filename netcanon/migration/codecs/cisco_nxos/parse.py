@@ -88,6 +88,7 @@ from ...limits import ticked
 from .._helpers import (
     TRAP_PORT,
     Communities,
+    ModesNotHeld,
     TrunksByName,
     Uniques,
     _is_link_local_v6,
@@ -1129,8 +1130,12 @@ def parse_intent(raw: str) -> CanonicalIntent:
     # kind (``hsrp timers``, ``hsrp authentication md5 key-string 7``).
     hsrp_unread = Unread("hsrp")
     unread_tunnel: dict[str, dict[str, None]] = {}
-    intent.interfaces = _parse_interfaces(raw, hsrp_unread, unread_tunnel)
+    modes = ModesNotHeld(
+        "the port is written in no mode, and on most targets in no VLAN"
+    )
+    intent.interfaces = _parse_interfaces(raw, hsrp_unread, unread_tunnel, modes)
     intent.dropped_tier3_sections.extend(hsrp_unread.rows())
+    intent.dropped_tier3_sections.extend(modes.rows())
     intent.dropped_tier3_sections.extend(_unread_tunnel_rows(unread_tunnel))
 
     intent.vlans = _parse_vlans(raw)
@@ -1507,6 +1512,7 @@ def _parse_interfaces(  # noqa: C901
     raw: str,
     hsrp_unread: Unread | None = None,
     unread_tunnel: dict[str, dict[str, None]] | None = None,
+    modes: ModesNotHeld | None = None,
 ) -> list[CanonicalInterface]:
     """Extract ``interface <name>`` stanzas from NX-OS config text.
 
@@ -1526,10 +1532,15 @@ def _parse_interfaces(  # noqa: C901
         unread_tunnel: Given, by statement, each interface with a
             ``tunnel`` line that is not read, for the rows
             (:func:`_unread_tunnel_rows`).
+        modes: Given each ``switchport mode`` line, for the row the
+            caller makes of a mode the tree does not hold
+            (:class:`.._helpers.ModesNotHeld`).
 
     Returns:
         The interfaces, in the order of their stanzas.
     """
+    if modes is None:
+        modes = ModesNotHeld("")
     # What each interface states about its trunk, by the name its
     # header writes: a stanza can be met twice, and the list is the
     # interface's.  So is its native VLAN, and the words that say a
@@ -1660,6 +1671,10 @@ def _parse_interfaces(  # noqa: C901
         if sm:
             current["switchport_mode"] = sm.group(1).lower()
             trunks.mode_line(current["trunk_key"], current["switchport_mode"])
+            # Another mode (``dynamic``, ``dot1q-tunnel``,
+            # ``private-vlan``) stays in the tree as its word, which no
+            # renderer writes; the row says it is not translated.
+            modes.mode_line(current["name"], line.split(None, 2)[2])
             return
         am = _SWITCHPORT_ACCESS_RE.match(line)
         if am:

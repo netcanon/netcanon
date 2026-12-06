@@ -2536,6 +2536,70 @@ def a_few_named(names: Sequence[str]) -> str:
     return f"{shown} and {rest} more" if rest > 0 else shown
 
 
+#: The modes of a port the tree holds
+#: (``CanonicalInterface.switchport_mode``).
+_MODES_THE_TREE_HOLDS = ("access", "trunk")
+
+#: A mode a row names: a word or two of letters, digits and hyphens.
+#: Any other text after ``switchport mode`` is named "(a mode)", and
+#: nothing of it is quoted.
+_A_MODE_RE = re.compile(r"[a-z][a-z0-9-]{0,31}(?: [a-z][a-z0-9-]{0,31})?")
+
+
+class ModesNotHeld:
+    """The ports whose ``switchport mode`` line states a mode the tree
+    does not hold, for one row of ``dropped_tier3_sections``.
+
+    The tree holds a port's mode as ``access`` or ``trunk``.  A port in
+    another mode (``dynamic auto``, ``dot1q-tunnel``, ``private-vlan
+    host``, ``fex-fabric``, ``tap`` and the like) was translated, up to
+    0.8.1, in no mode and on most targets in no VLAN (IOS-XE, NX-OS),
+    or as an access port (EOS), in a job that said nothing of it.  The
+    parser tells this record each mode line, and the row names the
+    ports and their modes (a few named, the rest counted): one row
+    however many ports.  The mode line met last on a port stands, as
+    it does on the device.
+
+    Args:
+        written_as: What the parser makes of such a port, for the row
+            (it is the end of the row's sentence).
+    """
+
+    def __init__(self, written_as: str) -> None:
+        self._written_as = written_as
+        self._mode: dict[str, str] = {}
+
+    def held(self, port: str) -> None:
+        """A mode line of *port* states a mode the tree holds."""
+        self._mode.pop(port, None)
+
+    def not_held(self, port: str, mode: str) -> None:
+        """A mode line of *port* states *mode* (the text after
+        ``switchport mode``), which the tree does not hold."""
+        words = " ".join(mode.lower().split()[:2])
+        self._mode[port] = words if _A_MODE_RE.fullmatch(words) else "(a mode)"
+
+    def mode_line(self, port: str, mode: str) -> None:
+        """A mode line of *port* that states *mode*, read by its first
+        word, as the IOS-XE CLI and NX-OS parsers read it."""
+        first = mode.split(None, 1)[0].lower() if mode.strip() else ""
+        if first in _MODES_THE_TREE_HOLDS:
+            self.held(port)
+        else:
+            self.not_held(port, mode)
+
+    def rows(self) -> list[str]:
+        """The row, if a port is in a mode the tree does not hold."""
+        if not self._mode:
+            return []
+        named = [f"{port} {mode}" for port, mode in self._mode.items()]
+        return [
+            f"switchport mode: {len(named)} port(s) ({a_few_named(named)}) "
+            "in a mode the tree does not hold (it holds access and "
+            f"trunk): the mode is not translated; {self._written_as}"
+        ]
+
+
 #: The kind of left-out row (``_tier3_detection.left_out_rows``) for
 #: a sub-interface that states no tag where such a one passes no
 #: traffic.

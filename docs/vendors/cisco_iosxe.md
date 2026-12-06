@@ -590,6 +590,11 @@ Deliberately deferred to [Tier
   type 6, on the migrate page and in the job's answer (never in the
   output, a file or a log)
 - **QoS** — `class-map` / `policy-map` / `service-policy`
+- **A port mode other than access and trunk** (CLI codec) —
+  `switchport mode dynamic auto` or `dynamic desirable`,
+  `dot1q-tunnel`, `private-vlan host` and the like.  Such ports are
+  named in one row of the sections not translated; each is written in
+  no mode, and on most targets in no VLAN
 - **Routing protocols** — BGP / OSPF / EIGRP stanzas (informational
   only; not auto-rendered to other vendors)
 - **PKI / crypto** material — trustpoints, certificate chains, keys
