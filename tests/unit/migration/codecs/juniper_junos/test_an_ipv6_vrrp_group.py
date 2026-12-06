@@ -49,10 +49,14 @@ _GROUPS = [
 ]
 
 #: (interface, id, IPv4 virtual IPs, IPv6 virtual IPs, priority,
-#: preempt, interval, tracked), as the lines above state them.
+#: preempt, interval, tracked, decrements), as the lines above state
+#: them.
 _READ = [
-    ("ge-0/0/1", 7, [], ["2001:db8::1", "fe80::7"], 200, False, 3, ["ge-0/0/2"]),
-    ("irb.100", 1, ["10.1.0.1"], ["2001:db8:1::1"], 100, True, 1, []),
+    (
+        "ge-0/0/1", 7, [], ["2001:db8::1", "fe80::7"], 200, False, 3,
+        ["ge-0/0/2"], {"ge-0/0/2": 20},
+    ),
+    ("irb.100", 1, ["10.1.0.1"], ["2001:db8:1::1"], 100, True, 1, [], {}),
 ]
 
 #: The group lines of the Junos output of the lines above.
@@ -62,7 +66,7 @@ _WRITTEN = [
     f"{_V6} priority 200",
     f"{_V6} no-preempt",
     f"{_V6} inet6-advertise-interval 3000",
-    f"{_V6} track interface ge-0/0/2",
+    f"{_V6} track interface ge-0/0/2 priority-cost 20",
     f"{_IRB4} virtual-address 10.1.0.1",
     f"{_IRB4} preempt",
     f"{_IRB6} virtual-inet6-address 2001:db8:1::1",
@@ -79,6 +83,7 @@ def _groups(tree: CanonicalIntent) -> list[tuple]:
         (
             iface.name, g.group_id, g.virtual_ips, g.virtual_ipv6s, g.priority,
             g.preempt, g.advertisement_interval, g.track_interfaces,
+            g.track_decrements,
         )
         for iface in tree.interfaces
         for g in iface.vrrp_groups
@@ -95,19 +100,9 @@ def _check_written(rendered: str) -> None:
     assert [line for line in rendered.splitlines() if "vrrp" in line] == _WRITTEN
 
 
-#: The row of the group's ``priority-cost``, which the tree does not
-#: hold.  The output writes the tracked interface with no cost, so it
-#: has no such row.
-_COST = (
-    "interfaces ge-0/0/1 vrrp-inet6-group 7: a track interface "
-    "priority-cost -- the tree holds what a group tracks and not by how "
-    "much, so the interface is tracked and the cost is not translated"
-)
-
-
 class TestRead:
     def test_each_statement_is_read_into_the_group_of_its_id(self) -> None:
-        _check_read(_config(*_GROUPS), (_COST,))
+        _check_read(_config(*_GROUPS))
 
 
 #: A row of each kind, for the group of the line it is from.
@@ -139,6 +134,9 @@ class TestRows:
         ([f"{_V6} priority 300"], _UNREAD),
         ([f"{_V6} authentication-type md5"], _UNREAD),
         ([f"{_V6} track interface ge-0/0/2 priority-cost"], _UNREAD),
+        # Juniper's range for a cost is 1 through 254.
+        ([f"{_V6} track interface ge-0/0/2 priority-cost 0"], _UNREAD),
+        ([f"{_V6} track interface ge-0/0/2 priority-cost 255"], _UNREAD),
         ([f"{_V6} inet6-advertise-interval 1500"], _INTERVAL),
         ([f"{_V6} inet6-advertise-interval 0"], _INTERVAL),
         ([f"{_PREFIX} vrrp-inet6-group 256 priority 1"], _NO_ID),

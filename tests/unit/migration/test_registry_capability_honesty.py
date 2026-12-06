@@ -188,7 +188,8 @@ def _maximal_intent() -> CanonicalIntent:
             description="uplink-redundancy",
             # And an HSRP version, walked only where it is 2.
             hsrp_version=2,
-            track_interfaces=["Ethernet2"])],
+            track_interfaces=["Ethernet2"],
+            track_decrements={"Ethernet2": 20})],
     )
     # An address of its own beside its sub-interface walks
     # ``address-beside-sub-interfaces``.

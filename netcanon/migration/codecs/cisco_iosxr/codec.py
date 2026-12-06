@@ -118,6 +118,7 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
         "virtual MAC.",
         (
             "/interfaces/interface/vrrp-groups/group/track-interfaces",
+            "/interfaces/interface/vrrp-groups/group/track-decrements",
             "/interfaces/interface/vrrp-groups/group/virtual-ips",
             "/interfaces/interface/vrrp-groups/group/virtual-mac",
         ),

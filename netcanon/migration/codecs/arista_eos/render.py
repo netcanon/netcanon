@@ -1034,8 +1034,19 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     f"{group.description}"
                 )
             for tracked in group.track_interfaces:
+                cost = group.track_decrements.get(tracked)
+                # Arista's AVD takes a decrement of 1 through 254.
+                if cost is not None and cost > 254:
+                    out.append("   ! review: " + review(
+                        f"vrrp {group.group_id} tracks {tracked} by a "
+                        f"decrement of {cost}, past the 254 Arista "
+                        "documents: written without it",
+                        f"interface {iface.name}",
+                    ))
+                    cost = None
                 out.append(
                     f"   vrrp {group.group_id} track {tracked}"
+                    + ("" if cost is None else f" decrement {cost}")
                 )
             if group.advertisement_interval not in (0, 1):
                 out.append(

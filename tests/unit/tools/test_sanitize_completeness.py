@@ -165,6 +165,7 @@ _NON_SENSITIVE: dict[tuple[str, str], tuple[str, str]] = {
     ("CanonicalVRRPGroup", "description"): ("FREE_TEXT", "group description"),
     ("CanonicalVRRPGroup", "mode"): ("ENUM", "vrrp | hsrp | carp"),
     ("CanonicalVRRPGroup", "track_interfaces"): ("IFACE_REF", "tracked interface names"),
+    ("CanonicalVRRPGroup", "track_decrements"): ("IFACE_REF", "tracked interface names, each with its decrement"),
 }
 
 

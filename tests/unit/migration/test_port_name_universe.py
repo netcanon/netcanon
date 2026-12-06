@@ -532,6 +532,9 @@ _PLACES: dict[str, Callable[[CanonicalIntent], list[tuple[Any, str]]]] = {
     "interfaces[].vrrp_groups[].track_interfaces": lambda t: [
         (g, "track_interfaces") for i in t.interfaces for g in i.vrrp_groups
     ],
+    "interfaces[].vrrp_groups[].track_decrements": lambda t: [
+        (g, "track_decrements") for i in t.interfaces for g in i.vrrp_groups
+    ],
     "vlans[].tagged_ports": lambda t: [(v, "tagged_ports") for v in t.vlans],
     "vlans[].untagged_ports": lambda t: [(v, "untagged_ports") for v in t.vlans],
     "lags[].name": lambda t: [(lag, "name") for lag in t.lags],
@@ -675,6 +678,16 @@ _SMALL_CONFIGS: dict[str, tuple[str, str, dict[str, str]]] = {
     ),
     "interfaces[].vrrp_groups[].track_interfaces": (
         "cisco_iosxe_cli", _IOS_TRACK,
+        {
+            "GigabitEthernet1/0/1": "GigabitEthernet1/0/2",
+            "GigabitEthernet1/0/2": "GigabitEthernet1/0/1",
+        },
+    ),
+    # A decrement other than Cisco's default of 10, which a decrement
+    # left under the old name would be written back as.
+    "interfaces[].vrrp_groups[].track_decrements": (
+        "cisco_iosxe_cli",
+        _IOS_TRACK.replace(" vrrp 20 track 1\n", " vrrp 20 track 1 decrement 20\n"),
         {
             "GigabitEthernet1/0/1": "GigabitEthernet1/0/2",
             "GigabitEthernet1/0/2": "GigabitEthernet1/0/1",
@@ -1050,6 +1063,10 @@ def _filled(model: type[BaseModel], path: str, where: dict[str, str]) -> BaseMod
             values[name] = [_named(here + "[]", where)]
         elif isinstance(item, type) and issubclass(item, BaseModel):
             values[name] = [_filled(item, here + "[]", where)]
+        elif get_origin(kind) is dict and get_args(kind) == (str, int):
+            # A name for a key, a number for its value: a VRRP group's
+            # decrement of each interface it tracks.
+            values[name] = {_named(here + "[]", where): 1}
         elif _can_hold_text(declared[name]) and here not in _TEXT_NOT_FILLED:
             raise AssertionError(
                 f"{here}: a field that can hold text, in a shape this helper does not fill"
@@ -1083,6 +1100,11 @@ def _text_fields(node: Any, path: str = "") -> Iterator[tuple[str, str]]:
     elif isinstance(node, list):
         for item in node:
             yield from _text_fields(item, path + "[]" if isinstance(item, BaseModel) else path)
+    elif isinstance(node, dict):
+        # A name for a key (a VRRP group's decrements): the key is the
+        # text the place holds.
+        for key in node:
+            yield from _text_fields(key, path)
     elif isinstance(node, str):
         yield path, node
 

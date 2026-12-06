@@ -589,22 +589,28 @@ timestamp if your timezone matters for an audit.
   neither is translated, with a row saying that whether the switch
   runs such a group is not established.
 
-- **A VRRP group's tracking decrement is said by the IOS-XE CLI and
-  Junos parsers.**  A group that tracks an interface lowers its
-  priority by an amount when the interface goes down (`vrrp <id> track
+- **A VRRP group's tracking decrement is held, and written onto
+  IOS-XE, Junos and EOS.**  A group that tracks an interface lowers
+  its priority by an amount when the interface goes down (`vrrp <id>
+  track <object> [decrement <n>]` and a VRRPv3 block's `track
   <object> decrement <n>` on IOS-XE; `track interface <name>
   priority-cost <n>` under a Junos `vrrp-group` or
-  `vrrp-inet6-group`), and the amount can decide which router is
-  master.  The tree records which interface a group tracks and not by
-  how much, so a target that writes the tracking does so with its own
-  default.
-  The EOS parser named such groups in a row; up to 0.8.1 the IOS-XE
-  CLI and Junos parsers read the interface and dropped the amount with
-  nothing said.  Each now names the groups in a row of the job (a few
-  named, the rest counted, no amount quoted); a decrement on an
-  IOS-XE object that tracks no interface is not named again, since
-  the row for that object already says the tracking is not
-  translated.  A place in the tree for the amount is still to come.
+  `vrrp-inet6-group`; `vrrp <id> track <name> decrement <n>` or `vrrp
+  <id> tracked-object <object> decrement <n>` on EOS), and the amount
+  can decide which router is master.  Up to 0.8.1 the tree held which
+  interface a group tracks and not by how much: the IOS-XE CLI and
+  Junos parsers dropped the amount with nothing said, and every target
+  wrote the tracking with its own default.  The tree now holds each
+  tracked interface's decrement (`track_decrements`, 1 through 255),
+  with Cisco's default of 10 for a VRRPv2 `vrrp <id> track` line that
+  states none; a VRRPv3 `track`, a Junos `track interface` or an EOS
+  line that states none is held with none, since no default is
+  established for it.  The IOS-XE CLI, Junos and EOS renderers write
+  it.  Junos and EOS take 1 through 254, so a decrement of 255 is
+  left out under a review line; a decrement outside 1 through 255 is
+  named in a row of the job, and the tracking is translated without
+  it.  Every other target's matrix lists the decrement as not written,
+  and the IOS-XE NETCONF codec still counts one it reads in a row.
 
 - **IOS-XE over NETCONF says what it does not read, and a
   sub-interface is an interface of its own.**  Up to 0.8.1 the NETCONF
@@ -695,9 +701,9 @@ timestamp if your timezone matters for an audit.
   statement (a `shutdown`, a secondary address) was eaten, in jobs
   that said nothing.  The object is now resolved through its `track
   <object> interface <name> line-protocol` line to the interface the
-  group tracks.  A decrement, a `shutdown` action, an object that
-  tracks anything else, and each other `vrrp` statement are named in a
-  row of the job.
+  group tracks, with its decrement (an entry above).  A `shutdown`
+  action, an object that tracks anything else, and each other `vrrp`
+  statement are named in a row of the job.
 - **A BGP AS the IOS XR renderer makes up is said.**  IOS XR keeps a
   VRF's route distinguisher under `router bgp <asn> / vrf <name>`, so
   the renderer writes a `router bgp` block to carry it, and the tree
@@ -1027,7 +1033,7 @@ timestamp if your timezone matters for an audit.
   or CARP group, an id, priority or interval out of its YANG range, a
   tracking decrement, a description, a key, a virtual MAC -- is left
   out under a `review:` comment that names the group and no value,
-  and the job is `partial`.  A leaf the tree has no field for
+  and the job is `partial`.  A leaf the codec does not read
   (`preempt-delay`, `accept-mode`, a decrement, `virtual-link-local`)
   is counted in a row that shows no value, and a number out of its
   range is refused.  The anycast gateway stays `unsupported`:

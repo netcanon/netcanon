@@ -565,6 +565,15 @@ class DellOS10Codec(CodecBase):
                 severity="warn",
             ),
             LossyPath(
+                path="/interfaces/interface/vrrp-groups/group/track-decrements",
+                reason=(
+                    "A tracked interface is dropped on OS10 (it tracks a "
+                    "track-object id, not an interface), and its decrement "
+                    "with it."
+                ),
+                severity="warn",
+            ),
+            LossyPath(
                 path="/interfaces/interface/vrrp-groups/group/track-interfaces",
                 reason=(
                     "OS10 tracks a TRACK-OBJECT id (`track <object-id>`), not "

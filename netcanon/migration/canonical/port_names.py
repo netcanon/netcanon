@@ -493,9 +493,11 @@ def _swept_names(intent: CanonicalIntent) -> Iterator[str]:
             yield iface.vlan_parent
         if iface.tunnel_source_interface:
             yield iface.tunnel_source_interface
-        # VRRP track-interface references are port names too.
+        # VRRP track-interface references are port names too, and so
+        # is each key of a group's decrements.
         for grp in iface.vrrp_groups:
             yield from grp.track_interfaces
+            yield from grp.track_decrements
     for vlan in intent.vlans:
         yield from vlan.tagged_ports
         yield from vlan.untagged_ports
@@ -532,6 +534,7 @@ def _only_referred_to(intent: CanonicalIntent) -> set[str]:
     for iface in intent.interfaces:
         for grp in iface.vrrp_groups:
             referred.update(grp.track_interfaces)
+            referred.update(grp.track_decrements)
         if iface.vlan_parent:
             referred[iface.vlan_parent] += 1
         if iface.tunnel_source_interface:
@@ -597,6 +600,11 @@ def rewrite_port_names(
         # tracking survives a rename (a stale name silently disables it).
         for grp in iface.vrrp_groups:
             grp.track_interfaces = [resolve(t) for t in grp.track_interfaces]
+            # A decrement is keyed by the name it is of, and goes where
+            # the name goes.
+            grp.track_decrements = {
+                resolve(t): cost for t, cost in grp.track_decrements.items()
+            }
     for vlan in intent.vlans:
         vlan.tagged_ports = [resolve(p) for p in vlan.tagged_ports]
         vlan.untagged_ports = [resolve(p) for p in vlan.untagged_ports]
@@ -2306,6 +2314,10 @@ def _strip_dropped_ports(
             grp.track_interfaces = [
                 t for t in grp.track_interfaces if t not in dropped
             ]
+            grp.track_decrements = {
+                t: cost for t, cost in grp.track_decrements.items()
+                if t not in dropped
+            }
     for vlan in intent.vlans:
         vlan.tagged_ports = [
             p for p in vlan.tagged_ports if p not in dropped

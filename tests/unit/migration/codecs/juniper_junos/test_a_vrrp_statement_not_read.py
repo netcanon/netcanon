@@ -54,6 +54,9 @@ class TestNamed:
         "track route 10.0.0.0/8 routing-instance default priority-cost 20",
         "track priority-hold-time 30",
         "track interface ge-0/0/2 priority-cost",
+        # Juniper's range for a cost is 1 through 254.
+        "track interface ge-0/0/2 priority-cost 0",
+        "track interface ge-0/0/2 priority-cost 255",
         "virtual-link-local-address fe80::7",
     ])
     def test_a_statement_not_read_is_a_row(self, statement: str) -> None:
@@ -124,14 +127,10 @@ class TestRead:
             "uplink to core", "md5:$9$fake$hash",
         )
 
-    def test_a_priority_cost_is_its_own_row(self) -> None:
-        assert _vrrp_rows(_config(
-            _VIP, f"{_G} track interface ge-0/0/2 priority-cost 20",
-        )) == [
-            "interfaces ge-0/0/1 vrrp-group 7: a track interface priority-cost "
-            "-- the tree holds what a group tracks and not by how much, so the "
-            "interface is tracked and the cost is not translated",
-        ]
+    def test_a_priority_cost_is_held(self) -> None:
+        text = _config(_VIP, f"{_G} track interface ge-0/0/2 priority-cost 20")
+        assert _vrrp_rows(text) == []
+        assert _group(text).track_decrements == {"ge-0/0/2": 20}
 
 
 class TestTheChecksCanFail:

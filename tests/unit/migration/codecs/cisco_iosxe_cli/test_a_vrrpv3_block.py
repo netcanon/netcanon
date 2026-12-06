@@ -14,7 +14,7 @@ Now every line of the block is the group's:
 
 * the addresses (the primary first), priority, preemption, the
   group's description, an interval of whole seconds and the tracked
-  objects are read;
+  objects, with their decrements, are read;
 * a family under ``shutdown`` backs up none of its addresses: they are
   left out, and a left-out row says so (a group shut in every family
   it has is not in the tree at all);
@@ -103,6 +103,7 @@ GROUPS = {
         "priority": 120,
         "advertisement_interval": 3,
         "track_interfaces": ["GigabitEthernet1/0/2"],
+        "track_decrements": {"GigabitEthernet1/0/2": 20},
         "description": "vrrp-group-ten",
     },
     ("GigabitEthernet1/0/1", 11): {
@@ -127,9 +128,6 @@ GROUPS = {
 
 #: The rows of the blocks, in the order the parser gives them.
 ROWS = [
-    "interface vrrp track ... decrement: 1 group(s) (GigabitEthernet1/0/1 "
-    "vrrp 10) track by a decrement the tree does not hold: what is tracked "
-    "is translated, the decrement is not",
     "vrrp address-family preempt delay: GigabitEthernet1/0/1 vrrp 10 -- "
     "the delay is not translated; the group preempts at once",
     "vrrp address-family address prefix: GigabitEthernet1/0/1 vrrp 11 -- "

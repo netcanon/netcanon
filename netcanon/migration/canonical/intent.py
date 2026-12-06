@@ -1033,8 +1033,19 @@ class CanonicalVRRPGroup(BaseModel):
         track_interfaces: Vendor-native interface names whose state
             decrements the priority on failure.  IOS-XE ``track``
             objects, Junos ``track interface``, Arista
-            ``vrrp N track Ethernet1 decrement 10``.  The
-            priority-decrement value is per-vendor lossy.
+            ``vrrp N tracked-object <object>`` and ``vrrp N track
+            Ethernet1``.
+        track_decrements: By a name of ``track_interfaces``, how much
+            the group's priority is lowered when that interface goes
+            down: IOS-XE ``vrrp N track <object> decrement 20`` (10
+            where a VRRPv2 line states none, Cisco's default), Junos
+            ``track interface <name> priority-cost 20``, Arista
+            ``vrrp N tracked-object <object> decrement 20``.  A tracked
+            interface that is not a key here has no decrement the
+            source states or its platform documents a default for, and
+            a target writes its own default.  Every key is a name of
+            ``track_interfaces``; each value is 1 through 255.  Up to
+            0.8.1 no decrement was held, and a row said so.
         description: Operator-supplied description.
         hsrp_version: The HSRP version of the group's interface, 1 or
             2: a statement of the interface in both Cisco grammars
@@ -1076,6 +1087,19 @@ class CanonicalVRRPGroup(BaseModel):
     virtual_ip_prefix: int = Field(default=0, ge=0, le=32)
     virtual_ip6_prefix: int = Field(default=0, ge=0, le=128)
     hsrp_version: int = Field(default=1, ge=1, le=2)
+    track_decrements: dict[str, int] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _each_decrement_is_of_a_tracked_interface(self) -> CanonicalVRRPGroup:
+        for name, decrement in self.track_decrements.items():
+            if name not in self.track_interfaces:
+                raise ValueError(
+                    "a track decrement is of an interface the group does "
+                    "not track"
+                )
+            if not 1 <= decrement <= 255:
+                raise ValueError("a track decrement is 1 through 255")
+        return self
 
 
 class CanonicalLocalUser(BaseModel):

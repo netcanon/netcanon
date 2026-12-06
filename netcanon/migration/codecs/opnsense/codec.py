@@ -182,7 +182,10 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
         "A CARP group tracks no interface in the form the codec writes: the "
         "interfaces a group tracks are dropped.",
-        ("/interfaces/interface/vrrp-groups/group/track-interfaces",),
+        (
+            "/interfaces/interface/vrrp-groups/group/track-interfaces",
+            "/interfaces/interface/vrrp-groups/group/track-decrements",
+        ),
     ),
     (
         "CARP takes its MAC from the group's VHID: a virtual MAC the source "

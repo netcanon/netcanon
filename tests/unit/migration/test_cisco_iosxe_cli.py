@@ -1471,8 +1471,8 @@ class TestVRRPGroups:
         """`vrrp N track <obj> decrement <D>` names an OBJECT, and an
         object that tracks an interface's line protocol stands for that
         interface: the tree holds the interface, and the render gives it
-        an object of its own.  The decrement is not held, and a row
-        says so."""
+        an object of its own.  The decrement is held for the interface,
+        and written with it."""
         codec = CiscoIOSXECLICodec()
         tree = codec.parse(
             "track 100 interface GigabitEthernet0/3 line-protocol\n!\n"
@@ -1482,14 +1482,13 @@ class TestVRRPGroups:
             tree.interfaces[0].vrrp_groups[0].track_interfaces
             == ["GigabitEthernet0/3"]
         )
-        assert [row for row in tree.dropped_tier3_sections if "vrrp track" in row] == [
-            "interface vrrp track ... decrement: 1 group(s) (GigabitEthernet0/2 "
-            "vrrp 12) track by a decrement the tree does not hold: what is "
-            "tracked is translated, the decrement is not",
-        ]
+        assert tree.interfaces[0].vrrp_groups[0].track_decrements == {
+            "GigabitEthernet0/3": 20,
+        }
+        assert [row for row in tree.dropped_tier3_sections if "vrrp track" in row] == []
         rendered = codec.render(tree)
         assert "track 1 interface GigabitEthernet0/3 line-protocol" in rendered
-        assert " vrrp 12 track 1" in rendered.splitlines()
+        assert " vrrp 12 track 1 decrement 20" in rendered.splitlines()
         # The object comes before the interface whose group names it.
         assert rendered.index("track 1 interface") < rendered.index(
             "interface GigabitEthernet0/2",
@@ -1498,6 +1497,9 @@ class TestVRRPGroups:
         assert again.interfaces[0].vrrp_groups[0].track_interfaces == [
             "GigabitEthernet0/3",
         ]
+        assert again.interfaces[0].vrrp_groups[0].track_decrements == {
+            "GigabitEthernet0/3": 20,
+        }
 
     def test_an_object_that_is_no_interface_is_left_out_and_said(self):
         """An object that tracks something other than an interface's

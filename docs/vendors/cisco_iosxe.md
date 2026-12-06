@@ -333,8 +333,8 @@ not supported and leave the rest.
   only); an id outside 1-255; a group with no virtual address; virtual
   addresses of a family the interface has no address of; a priority
   of 0 or 255 (the address owner; the device's default applies); an
-  interval over 40 seconds; the decrement of a tracked interface (the
-  tree holds none: set it on the device); and a description, a key or
+  interval over 40 seconds; the decrement of a tracked interface (this
+  codec writes none: set it on the device); and a description, a key or
   a virtual MAC (no leaf).  A comment names the group, never a value.
 - ⚠️ Up to 0.8.1 the NETCONF codec read and wrote no VRRP group: a
   document's groups were in no output, and onto `cisco_iosxe` a
@@ -379,9 +379,14 @@ tracked interface is written back as such an object, numbered
 from 1, before the interfaces.  An object that tracks anything
 else (an IP SLA, a route, an interface's IP routing, a list), or
 that the config does not define, is left out and a row names the
-groups; the decrement and the lines under an object (a delay) are
-not held, and a row of the job names the groups that state a
-decrement.  ⚠️ Up to 0.8.1 the object's NUMBER was read as an
+groups.  The decrement is held for the interface the object
+stands for, and written with it; a `vrrp N track` line that states
+none has Cisco's default ("The default decrement value is 10",
+[Cisco: "vrrp track"](https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/ipapp_fhrp/command/fhp-cr-book/fhp-v1.html)).
+A decrement outside 1 through 255 is named in a row of the job, and
+the lines under an object (a delay) are not held.  ⚠️ Up to 0.8.1 the
+decrement was dropped with nothing said, and the object's NUMBER was
+read as an
 interface's name, and written as one onto every target (`track
 interface 100` on Junos).
 Multiple VRIDs on the same interface produce multiple records.
@@ -423,7 +428,9 @@ interface Vlan20
 
 Every line of the block is the group's.  The addresses (the primary
 first), priority, preemption, the group's description, an interval
-of whole seconds and the tracked objects are read.  An IPv6 address
+of whole seconds and the tracked objects, each with its decrement,
+are read (a `track` that states none is held with none: Cisco's
+command reference gives no default for it).  An IPv6 address
 is held without the prefix length it is written with, as every
 parser holds a virtual IPv6 address, and a row says so.  The two
 families of one group are one group in the tree: a setting the two
@@ -480,11 +487,13 @@ Canonical mapping:
   classic single-line per-attribute form.  A config that uses ONLY
   the modern AF form round-trips as an empty group shell —
   intentional and operator-visible.
-- **Track decrement value drops.**  `vrrp N track 100 decrement 20`
-  keeps only the interface the object tracks, on the canonical
-  `track_interfaces` field; the priority-decrement value is lossy
-  across every codec that supports it, and a row of the job names the
-  groups (up to 0.8.1 nothing said so).
+- **A tracking decrement reaches three targets.**  `vrrp N track 100
+  decrement 20` is held as the decrement of the interface the object
+  tracks (`track_decrements`), and written by the IOS-XE CLI, Junos
+  and EOS renderers; every other target's matrix says it is not
+  written, and the NETCONF codec writes a tracked interface with no
+  `priority-decrement` under a `review:` comment.  Up to 0.8.1 the
+  value was dropped, and nothing said so.
 - **IPv6 SD-Access anycast is unsupported.**  IPv4 SD-Access anycast
   is fully wired; IPv6 (`fabric forwarding ipv6 mode
   anycast-gateway`) is rare in production captures and stays

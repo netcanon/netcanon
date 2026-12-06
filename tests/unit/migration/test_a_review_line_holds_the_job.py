@@ -296,8 +296,9 @@ def _address(ip: str, length: int) -> CanonicalIPv4Address:
 def _each_kind() -> CanonicalIntent:
     """A tree that reaches the review lines no committed input reaches:
     a VRRP group with two addresses, three tracked interfaces (one of
-    them a name of two words, which no IOS-XE track object takes) and an
-    authentication that names no scheme; HSRP groups (one with a key no
+    them a name of two words, which no IOS-XE track object takes, and
+    one tracked by a decrement of 255, past what Junos and EOS take)
+    and an authentication that names no scheme; HSRP groups (one with a key no
     target takes as typed and a description, one with nothing at all);
     an EoIP tunnel and a tunnel of no kind, which a target that takes
     a tunnel with no mode line for GRE, or writes one as GRE, says;
@@ -318,6 +319,7 @@ def _each_kind() -> CanonicalIntent:
                     group_id=1, virtual_ips=["192.0.2.1", "192.0.2.2"],
                     authentication="zzblob",
                     track_interfaces=["Ethernet3", "Ethernet4", "uplink port"],
+                    track_decrements={"Ethernet3": 255},
                     mode="vrrp",
                 )],
             ),

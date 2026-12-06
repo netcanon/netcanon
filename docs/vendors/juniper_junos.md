@@ -312,9 +312,10 @@ Sub-commands handled: `virtual-address`, `priority` and
 `advertise-interval` (up to 255), `preempt` / `no-preempt`,
 `accept-data` (no canonical form), `description`,
 `authentication-type` + `authentication-key` (merged into the
-canonical `<scheme>:<value>` form), `track interface` (per-iface
-`priority-cost` decrement is lossy, and a row of the job names the
-groups).  Any other statement of a group -- `fast-interval`
+canonical `<scheme>:<value>` form), `track interface` with its
+`priority-cost` (held as the tracked interface's decrement; a cost
+outside Juniper's 1 through 254 is not read, and a row names the
+group).  Any other statement of a group -- `fast-interval`
 (sub-second, where the tree holds whole seconds), `preempt hold-time`,
 `track route`, `track priority-hold-time` -- is not read, and a row
 names the group; the group is translated without it.  ⚠️ Up to 0.8.1
@@ -366,12 +367,14 @@ Canonical mapping:
   subnet of its unit goes under the unit's first address, with a
   review line where the unit has another.  Whether Junos commits
   such a group is not established.
-- **Track priority-cost decrement is lossy** (mirror of IOS-XE
-  decrement / Arista decrement — only the interface name survives).
-  A row of the job names each `vrrp-group` and `vrrp-inet6-group`
-  that states one; up to 0.8.1 nothing said so.  The output writes
-  `track interface <name>` with no `priority-cost`: whether Junos
-  commits that is not established.
+- **A track's `priority-cost` is the tree's decrement.**  It is read
+  and written as the decrement of the tracked interface (up to 0.8.1
+  it was dropped, and nothing said so).  A decrement of 255 (the top
+  of IOS-XE's range) is past Junos's 254: the interface is tracked
+  without a cost, under a `# review:` line.  A tracked interface the
+  tree holds no decrement for is written `track interface <name>` with
+  no `priority-cost`; Juniper's YANG gives the leaf no default, and
+  whether Junos commits such a line is not established.
 - **Sub-second `fast-interval`** drops to canonical
   `advertisement_interval=1` (lossy).
 - **Only IETF VRRP is written.**  A group of another protocol (HSRP
@@ -386,7 +389,7 @@ Canonical mapping:
   ([Configuring VRRP](https://www.juniper.net/documentation/us/en/software/junos/high-availability/topics/topic-map/vrrp-configuring.html)).
   The parser reads one: its `virtual-inet6-address` and
   `virtual-link-local-address` as the group's IPv6 virtual IPs, its
-  `priority`, `preempt` / `no-preempt`, `track interface` (without the
+  `priority`, `preempt` / `no-preempt`, `track interface` (with its
   `priority-cost`, as for IPv4) and `inet6-advertise-interval` in whole
   seconds.  A group of one id under both families is one group of the
   tree; where the IPv6 group states another priority, preemption,

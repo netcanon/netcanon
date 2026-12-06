@@ -435,6 +435,15 @@ def vrrp_track(at):
                                  _routed(at, "Ethernet2", ipv4_addresses=[_a4("10.7.9.1")])])
 
 
+@_probe(f"{_G}/track-decrements")
+def vrrp_track_decrement(at):
+    group = CanonicalVRRPGroup(group_id=7, mode=_mode(at), virtual_ips=["10.7.7.254"],
+                               track_interfaces=["Ethernet2"],
+                               track_decrements={"Ethernet2": 20})
+    return _tree(at, interfaces=[_routed(at, vrrp_groups=[group]),
+                                 _routed(at, "Ethernet2", ipv4_addresses=[_a4("10.7.9.1")])])
+
+
 @_probe(f"{_G}/authentication")
 def vrrp_auth(at):
     group = CanonicalVRRPGroup(group_id=7, mode=_mode(at), virtual_ips=["10.7.7.254"],

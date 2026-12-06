@@ -217,9 +217,13 @@ key-string`.  Multiple `vrrp <gid> ...` lines on the same interface
 converge onto one `CanonicalVRRPGroup` keyed by VRID; multiple VRIDs
 on the same SVI surface as multiple records.
 
-The tree records which interface a group tracks, not by how much: a
-`decrement` is not translated, and a row of the job names the groups
-that state one.  A row also names each group whose `tracked-object`
+The tree records which interface a group tracks and by how much: a
+`decrement` is held (a line that states none is held with none, since
+no default is established) and written back as `vrrp <id> track
+<iface> decrement <n>`.  EOS takes 1 through 254 (Arista's AVD:
+"Decrement VRRP priority by 1-254."), so a decrement of 255 is left
+out under a `! review:` line, and one outside 1 through 255 is named
+in a row of the job.  A row also names each group whose `tracked-object`
 line has a `shutdown` action, or names an object that tracks anything
 other than an interface's line protocol (or no object the config
 defines), and each group with a `vrrp` statement of another kind (a

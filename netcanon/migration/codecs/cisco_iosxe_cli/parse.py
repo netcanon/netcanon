@@ -1153,7 +1153,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
     # So is a tunnel's end, mode or setting that is not read.
     standby_unread = Unread("standby")
     unread_tunnel: dict[str, list[str]] = {}
-    decremented: dict[tuple[str, int], set[str]] = {}
+    decremented: dict[tuple[str, int], dict[str, int]] = {}
     vrrp_blocks = _VrrpBlocks()
     modes = ModesNotHeld(
         "the port is written in no mode, and on most targets in no VLAN"
@@ -1575,9 +1575,10 @@ def _parse_interfaces(  # noqa: C901
             tunnel states an end, a mode or a setting that is not read,
             for the rows the caller makes of it
             (:func:`_unread_tunnel_rows`).
-        decremented: Given, by interface and VRRP group, the objects
-            the group tracks by a decrement it states, for the row
-            :func:`_tracked_objects_resolved` makes of it.
+        decremented: Given, by interface and VRRP group, each object
+            the group tracks with its decrement, for
+            :func:`_tracked_objects_resolved` to give the interface the
+            object stands for.
         vrrp_blocks: Given what the VRRPv3 blocks did not read, and
             the groups shut in them, for the rows the caller makes
             of it (:class:`_VrrpBlocks`).  A shut group is left out
@@ -1922,8 +1923,8 @@ def _parse_interfaces(  # noqa: C901
             unread_tunnel.setdefault("tunnel mode", []).append(scratch["name"])
         if decremented is not None:
             for gid, group in scratch["vrrp_groups"].items():
-                for number in group.get("decremented", ()):
-                    decremented.setdefault((scratch["name"], gid), set()).add(number)
+                for number, value in group.get("decrements", {}).items():
+                    decremented.setdefault((scratch["name"], gid), {})[number] = value
         return trunks.made(scratch["trunk_key"], _build_canonical_interface(scratch))
 
     interfaces = scan_stanzas(
@@ -2147,12 +2148,19 @@ def _dispatch_vrrp_line(line: str, current: dict[str, Any]) -> bool:
     if m:
         g = _group(int(m.group("group")))
         # The OBJECT's number, which _tracked_objects_resolved turns
-        # into the interface it tracks once the whole config is read.
-        # The decrement (group 'dec') is not held: the tree records
-        # what is tracked, not by how much, and a row says so.
+        # into the interface it tracks once the whole config is read,
+        # and its decrement: the one the line states, or 10, Cisco's
+        # default for this VRRPv2 line ("vrrp track", "The default
+        # decrement value is 10").
         g["track_interfaces"].append(m.group("object"))
-        if m.group("dec") is not None:
-            g.setdefault("decremented", []).append(m.group("object"))
+        # A run of digits too long to be a priority, or digits other
+        # than ASCII, is 0: outside 1 through 255, which a row says.
+        dec = m.group("dec")
+        g.setdefault("decrements", {})[m.group("object")] = (
+            _VRRP2_TRACK_DECREMENT if dec is None
+            else int(dec) if dec.isascii() and len(dec) <= 3
+            else 0
+        )
         return True
     m = _VRRP_TIMERS_RE.match(line)
     if m:
@@ -2301,8 +2309,10 @@ def _vrrp_af_body(line: str, current: dict[str, Any]) -> bool:
         len(rest) == 1 or (rest[1] == "decrement" and _A_NUMBER_RE.fullmatch(rest[2]))
     ):
         group["track_interfaces"].append(words[1])
+        # A VRRPv3 ``track`` states its decrement or none; Cisco's
+        # pages give no default for it, so none is filled in.
         if len(rest) == 3:
-            group.setdefault("decremented", []).append(words[1])
+            group.setdefault("decrements", {})[words[1]] = int(rest[2])
         return True
     if head == "shutdown" and not rest:
         group.setdefault("shut", {})[af] = None
@@ -2472,10 +2482,16 @@ def _standby_line(line: str, hsrp: Groups) -> bool:
     return True
 
 
+#: The decrement of a VRRPv2 ``vrrp <group> track <object>`` line that
+#: states none: Cisco, IP Application Services command reference,
+#: "vrrp track" ("The default decrement value is 10").
+_VRRP2_TRACK_DECREMENT = 10
+
+
 def _tracked_objects_resolved(
     raw: str,
     interfaces: list[CanonicalInterface],
-    decremented: dict[tuple[str, int], set[str]] | None = None,
+    decremented: dict[tuple[str, int], dict[str, int]] | None = None,
 ) -> list[str]:
     """Give each VRRP group the interfaces it tracks, in place, from the
     objects it names; return the rows of ``dropped_tier3_sections`` for
@@ -2500,24 +2516,24 @@ def _tracked_objects_resolved(
     Where the config defines an object twice, the later line is the
     object, as it is on the device.
 
-    A group that tracks such an object by a decrement it states
-    (``decrement 20``) tracks the interface in the tree, and a row says
-    the decrement is not translated: the tree records what a group
-    tracks and not by how much, so a target lowers the group's
-    priority by its own default when the interface goes down, which
-    can decide which router is master.  Up to 0.8.1 nothing said so.
+    A group that tracks such an object by a decrement (``decrement
+    20``, or 10 where a VRRPv2 line states none) holds it for the
+    interface (``track_decrements``): the amount can decide which
+    router is master.  A decrement outside Cisco's 1 through 255 is not
+    held, and a row says so.  Up to 0.8.1 no decrement was held, and
+    up to 0.8.1 nothing said so either.
 
     Args:
         raw: The configuration text.
         interfaces: The interfaces read from it; their groups hold the
             object numbers :func:`_dispatch_vrrp_line` read.
-        decremented: By interface and group, the objects the group
-            tracks by a decrement it states.
+        decremented: By interface and group, each object the group
+            tracks with its decrement.
 
     Returns:
         The rows: at most one for objects that stand for no interface,
         one for objects whose own lines are not translated, and one for
-        decrements.
+        decrements outside 1 through 255.
     """
     objects: dict[str, str] = {}
     with_lines: dict[str, bool] = {}
@@ -2532,7 +2548,8 @@ def _tracked_objects_resolved(
     for iface in ticked(interfaces):
         for group in iface.vrrp_groups:
             names: list[str] = []
-            stated = (decremented or {}).get((iface.name, group.group_id), set())
+            stated = (decremented or {}).get((iface.name, group.group_id), {})
+            costs: dict[str, int] = {}
             for number in group.track_interfaces:
                 name = objects.get(number)
                 if name is None:
@@ -2540,9 +2557,15 @@ def _tracked_objects_resolved(
                     continue
                 used[number] = None
                 names.append(name)
-                if number in stated:
+                value = stated.get(number)
+                if value is None:
+                    continue
+                if 1 <= value <= 255:
+                    costs[name] = value
+                else:
                     by_decrement[f"{iface.name} vrrp {group.group_id}"] = None
             group.track_interfaces = list(dict.fromkeys(names))
+            group.track_decrements = costs
     rows: list[str] = []
     if left:
         rows.append(
@@ -2563,7 +2586,7 @@ def _tracked_objects_resolved(
         rows.append(
             f"interface vrrp track ... decrement: {len(by_decrement)} "
             f"group(s) ({a_few_named(list(by_decrement))}) track by a "
-            "decrement the tree does not hold: what is tracked is "
+            "decrement that is not 1 through 255: what is tracked is "
             "translated, the decrement is not"
         )
     return rows

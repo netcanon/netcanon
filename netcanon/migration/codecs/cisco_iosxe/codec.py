@@ -506,11 +506,21 @@ class CiscoIOSXECodec(CodecBase):
                 severity="warn",
             ),
             LossyPath(
+                path="/interfaces/interface/vrrp-groups/group/track-decrements",
+                reason=(
+                    "A tracked interface's decrement is not written "
+                    "(interface-tracking priority-decrement); OpenConfig's "
+                    "default of 0 changes no priority, and a review comment "
+                    "says to set it on the device."
+                ),
+                severity="warn",
+            ),
+            LossyPath(
                 path="/interfaces/interface/vrrp-groups/group/track-interfaces",
                 reason=(
                     "A tracked interface is written (interface-tracking "
-                    "track-interface) with no priority-decrement, which the "
-                    "tree does not hold; OpenConfig's default of 0 changes "
+                    "track-interface) with no priority-decrement; "
+                    "OpenConfig's default of 0 changes "
                     "no priority, and a review comment says to set it on the "
                     "device.  A decrement read from NETCONF is counted in a "
                     "row of the sections not translated."
@@ -2291,8 +2301,8 @@ def _render_vrrp(
     1-255, virtual addresses of a family the interface has no address
     of, a priority outside 1-254 (OpenConfig's range: 255, the address
     owner, is the device's to take), an interval of more than 40
-    seconds (4095 centiseconds), the tracking's decrement (the tree
-    holds none, and OpenConfig's default of 0 changes no priority), and
+    seconds (4095 centiseconds), the tracking's decrement (this codec
+    writes none, and OpenConfig's default of 0 changes no priority), and
     a description, authentication or virtual MAC (``ip-vrrp-config``
     has no leaf for them).  ``accept-mode`` is not written: Cisco's
     IOS-XE deviations mark it not supported.
@@ -2340,9 +2350,8 @@ def _render_vrrp(
                   "(OpenConfig's range is 1-4095 centiseconds)", where)
         if group.track_interfaces:
             _said(iface_el, f"VRRP group {gid}: its tracked interfaces are written "
-                  "with no priority-decrement, which the tree does not hold "
-                  "(OpenConfig's default of 0 changes no priority); set it on "
-                  "the device", where)
+                  "with no priority-decrement (OpenConfig's default of 0 "
+                  "changes no priority); set it on the device", where)
         unwritten = [
             what
             for what, value in (

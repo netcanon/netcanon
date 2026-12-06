@@ -21,8 +21,8 @@ location / contact / trap-host / v3 USM users), local users, static
 routes, **classic VRRP groups** (modern multi-line + legacy single-
 line forms; ``ipv4 / priority / preempt / track / tracked-object /
 timers / description / mac-address / authentication-md5 /
-authentication-text``; a tracking decrement and any other ``vrrp``
-statement are said in a row, :func:`_vrrp_rows`), and
+authentication-text``, a tracking decrement of 1 through 255; any
+other ``vrrp`` statement is said in a row, :func:`_vrrp_rows`), and
 **VARP anycast-gateway** (``ip address virtual X/Y [secondary]`` and
 ``ipv6 address virtual``; system-wide ``ip virtual-router
 mac-address`` populates :attr:`CanonicalIntent.anycast_gateway_mac`),
@@ -1980,8 +1980,8 @@ class _VrrpSaid:
         #: Group names (``Vlan30 vrrp 10``) by kind (:data:`_VRRP_WHY`).
         self.rows: dict[str, dict[str, None]] = {}
         #: Each ``tracked-object`` line: its group, the group's name,
-        #: the object and whether the line states a decrement.
-        self.objects: list[tuple[CanonicalVRRPGroup, str, str, bool]] = []
+        #: the object and the decrement the line states, if any.
+        self.objects: list[tuple[CanonicalVRRPGroup, str, str, int | None]] = []
 
     def say(self, kind: str, where: str) -> None:
         """Name the group *where* in the row of *kind*."""
@@ -2010,14 +2010,14 @@ _GROUP_ID_RE = re.compile(r"[0-9]{1,3}|[0-3][0-9]{3}|40[0-8][0-9]|409[0-5]")
 _DECREMENT_RE = re.compile(r"[0-9]{1,3}")
 
 #: The rows of :class:`_VrrpSaid`, by kind: what a row's statement is
-#: and what the groups it names lose.  The tree records what a group
-#: tracks, not by how much, and has no form for a group that gives up
-#: when what it tracks goes down.
+#: and what the groups it names lose.  The tree holds a decrement of 1
+#: through 255 (``track_decrements``), and has no form for a group that
+#: gives up when what it tracks goes down.
 _VRRP_WHY: dict[str, tuple[str, str]] = {
     "decrement": (
         "track ... decrement",
-        "track by a decrement the tree does not hold: what is tracked is "
-        "translated, the decrement is not",
+        "track by a decrement that is not 1 through 255: what is tracked "
+        "is translated, the decrement is not",
     ),
     "shutdown": (
         "tracked-object ... shutdown",
@@ -2052,8 +2052,10 @@ def _tracked_objects_resolved(
     a row names the group.  Where the config defines an object twice,
     the later line is the object.  The ``track`` line itself stays in
     the row of the lines no reader takes: the object is not written as
-    an object.  Up to 0.8.1 no ``tracked-object`` line was read, nor a
-    decrement, and nothing said so.
+    an object.  A decrement of 1 through 255 is held for the interface
+    (``track_decrements``); another is said in a row.  Up to 0.8.1 no
+    ``tracked-object`` line was read, nor a decrement, and nothing said
+    so.
 
     Args:
         raw: The configuration text.
@@ -2072,9 +2074,24 @@ def _tracked_objects_resolved(
             said.say("object", where)
             continue
         once.add(group.track_interfaces, tracked)
-        if decrement:
-            said.say("decrement", where)
+        if decrement is not None:
+            _hold_a_decrement(group, tracked, decrement, said, where)
     return _vrrp_rows(said.rows)
+
+
+def _hold_a_decrement(
+    group: CanonicalVRRPGroup,
+    tracked: str,
+    decrement: int,
+    said: _VrrpSaid | None,
+    where: str,
+) -> None:
+    """Hold *decrement* for the interface *tracked* of *group*, or,
+    outside 1 through 255, say the group *where* in a row."""
+    if 1 <= decrement <= 255:
+        group.track_decrements[tracked] = decrement
+    elif said is not None:
+        said.say("decrement", where)
 
 
 def _vrrp_rows(rows: dict[str, dict[str, None]]) -> list[str]:
@@ -2588,26 +2605,31 @@ def _apply_iface_subcommand(  # noqa: C901
             g.description = text
             return
         # ``vrrp <gid> track <iface> [decrement <N>]``: the tree
-        # carries the interface, and a row says the decrement is not
-        # translated (:func:`_vrrp_rows`).
+        # carries the interface, and its decrement
+        # (:func:`_hold_a_decrement`).
         m = re.match(
             r"^vrrp\s+(\d+)\s+track\s+(\S+)"
-            r"(\s+decrement\s+\d+)?\s*$",
+            r"(?:\s+decrement\s+(\d+))?\s*$",
             line,
         )
         if m:
             g = _vrrp_group_for(iface, int(m.group(1)), mode="vrrp")
             tracked = m.group(2)
             (once if once is not None else Uniques()).add(g.track_interfaces, tracked)
-            if m.group(3) and vrrp_said is not None:
-                vrrp_said.say("decrement", f"{iface.name} vrrp {m.group(1)}")
+            dec = m.group(3)
+            if dec is not None:
+                # Too long to be a priority, or not ASCII: said.
+                value = int(dec) if dec.isascii() and len(dec) <= 3 else 0
+                _hold_a_decrement(
+                    g, tracked, value, vrrp_said, f"{iface.name} vrrp {m.group(1)}",
+                )
             return
         # ``vrrp <gid> tracked-object <object> [decrement <N> |
         # shutdown]``, the form Arista's AVD writes: the object is
         # resolved to the interface it tracks once the whole config is
-        # read (:func:`_tracked_objects_resolved`).  A decrement is said
-        # in a row; a group that gives up when the object goes down
-        # tracks nothing in the tree, and a row says so.
+        # read (:func:`_tracked_objects_resolved`), with its decrement;
+        # a group that gives up when the object goes down tracks
+        # nothing in the tree, and a row says so.
         if (
             len(words) >= 4
             and words[0] == "vrrp"
@@ -2625,7 +2647,9 @@ def _apply_iface_subcommand(  # noqa: C901
                 and action[0] == "decrement"
                 and _DECREMENT_RE.fullmatch(action[1])
             ):
-                vrrp_said.objects.append((g, where, words[3], bool(action)))
+                vrrp_said.objects.append(
+                    (g, where, words[3], int(action[1]) if action else None),
+                )
             else:
                 vrrp_said.say("other", where)
             return

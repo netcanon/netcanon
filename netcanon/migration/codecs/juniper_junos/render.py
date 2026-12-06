@@ -1702,11 +1702,10 @@ def _emit_vrrp_groups_for_address(
                 f"{prefix} vrrp-group {group.group_id} "
                 f"advertise-interval {group.advertisement_interval}"
             )
-        for tracked in group.track_interfaces:
-            out.append(
-                f"{prefix} vrrp-group {group.group_id} "
-                f"track interface {tracked}"
-            )
+        out.extend(_track_lines(
+            f"{prefix} vrrp-group {group.group_id}", group,
+            f"interfaces {parent} unit {unit_num}",
+        ))
         if group.authentication and ":" in group.authentication:
             scheme, _, value = group.authentication.partition(":")
             if scheme:
@@ -1754,6 +1753,34 @@ def _link_local(text: str) -> bool:
     """Whether *text* is an IPv6 link-local address."""
     value = _ipv6_int(text)
     return value is not None and ipaddress.IPv6Address(value) in _LINK_LOCAL
+
+
+#: Juniper's largest ``priority-cost``.
+_LARGEST_PRIORITY_COST = 254
+
+
+def _track_lines(head: str, group: Any, where: str) -> list[str]:
+    """``<head> track interface <name>`` for each interface *group*
+    tracks, with ``priority-cost <cost>`` where the tree holds its
+    decrement (``track_decrements``).  A decrement past Juniper's 254
+    is not written: a review line says so, and the interface is
+    tracked without it."""
+    out: list[str] = []
+    for tracked in group.track_interfaces:
+        cost = group.track_decrements.get(tracked)
+        if cost is not None and cost > _LARGEST_PRIORITY_COST:
+            out.append("# review: " + review(
+                f"vrrp group {group.group_id} tracks {tracked} by a "
+                f"decrement of {cost}, past the largest priority-cost "
+                f"Junos takes ({_LARGEST_PRIORITY_COST}): written without it",
+                where,
+            ))
+            cost = None
+        out.append(
+            f"{head} track interface {tracked}"
+            + ("" if cost is None else f" priority-cost {cost}")
+        )
+    return out
 
 
 def _vrrp6_placement(
@@ -1854,10 +1881,7 @@ def _emit_vrrp6_groups_for_address(
                 f"{_LONGEST_INET6_INTERVAL} for an IPv6 group",
                 where,
             ))
-        out.extend(
-            f"{prefix} {gid} track interface {tracked}"
-            for tracked in group.track_interfaces
-        )
+        out.extend(_track_lines(f"{prefix} {gid}", group, where))
         if group.authentication:
             out.append("# review: " + review(
                 f"vrrp-inet6-group {gid} is written without its "

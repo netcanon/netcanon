@@ -584,6 +584,14 @@ class FortiGateCLICodec(CodecBase):
         ],
         unsupported=[
             UnsupportedPath(
+                path="/interfaces/interface/vrrp-groups/group/track-decrements",
+                reason=(
+                    "FortiOS VRRP tracks no interface (``set vrdst`` watches "
+                    "a destination's route), so a tracked interface's "
+                    "decrement is not written either."
+                ),
+            ),
+            UnsupportedPath(
                 path="/interfaces/interface/vrrp-groups/group/track-interfaces",
                 reason=(
                     "FortiOS VRRP watches the route to a destination address "

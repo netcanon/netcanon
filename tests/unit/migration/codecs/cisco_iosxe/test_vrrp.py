@@ -303,8 +303,8 @@ def test_a_group_is_written_under_the_address_that_serves_it() -> None:
     # The tracking is written with no decrement, and that is said.
     assert _comments(text) == [
         "review: VRRP group 10: its tracked interfaces are written with no "
-        "priority-decrement, which the tree does not hold (OpenConfig's "
-        "default of 0 changes no priority); set it on the device"
+        "priority-decrement (OpenConfig's default of 0 changes no "
+        "priority); set it on the device"
     ]
     assert len(said) == 1 and said[0].startswith("Review: interface GigabitEthernet1 -- ")
     # And it reads back as it was read, the interval now whole.

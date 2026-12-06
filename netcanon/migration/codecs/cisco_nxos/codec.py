@@ -124,7 +124,10 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
         "The HSRP group the codec writes tracks no interface: the "
         "interfaces a group tracks are dropped.",
-        ("/interfaces/interface/vrrp-groups/group/track-interfaces",),
+        (
+            "/interfaces/interface/vrrp-groups/group/track-interfaces",
+            "/interfaces/interface/vrrp-groups/group/track-decrements",
+        ),
     ),
     (
         "The HSRP group the codec writes has no virtual MAC: a MAC the "

@@ -179,7 +179,10 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
         "The codec writes no tracked interface for a VRRP group: the "
         "interfaces it tracks are dropped.",
-        ("/interfaces/interface/vrrp-groups/group/track-interfaces",),
+        (
+            "/interfaces/interface/vrrp-groups/group/track-interfaces",
+            "/interfaces/interface/vrrp-groups/group/track-decrements",
+        ),
     ),
     (
         "The codec writes no virtual MAC for a VRRP group: a MAC the source "

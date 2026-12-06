@@ -155,7 +155,15 @@ def _built(annotation: Any, path: str, slots: _Slots) -> Any:
         key, item = get_args(kind)
         if _unwrapped(key) is not str:
             raise AssertionError(f"{path}: a dict whose keys are not text")
-        return {_built(key, path, slots): _built(item, path, slots)}
+        name = _built(key, path, slots)
+        value = _built(item, path, slots)
+        if value is _NOTHING and _unwrapped(item) is int:
+            # A number beside a key of text (the decrement of a tracked
+            # interface): the key is the place, and any number will do.
+            value = 1
+        if value is _NOTHING:
+            raise AssertionError(f"{path}: a dict whose values this builder does not fill")
+        return {name: value}
     if kind in (int, bool, float):
         return _NOTHING
     if origin is Literal:

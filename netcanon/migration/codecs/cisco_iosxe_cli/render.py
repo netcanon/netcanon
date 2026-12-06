@@ -879,8 +879,14 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 )
             for tracked in group.track_interfaces:
                 number = track_objects.get(tracked)
+                cost = group.track_decrements.get(tracked)
                 if number is not None:
-                    body.append(f" vrrp {gid} track {number}")
+                    # Cisco's range for a decrement, 1 through 255, is
+                    # the tree's.
+                    body.append(
+                        f" vrrp {gid} track {number}"
+                        + ("" if cost is None else f" decrement {cost}")
+                    )
                 else:
                     body.append(" ! review: " + review(
                         f"vrrp {gid} tracks {tracked}, which is given no "
