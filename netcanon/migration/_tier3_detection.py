@@ -1136,6 +1136,16 @@ _LEFT_OUT: dict[str, tuple[str, str]] = {
         "disabled: ",
         "a route the source holds disabled, so it installs nothing; not translated",
     ),
+    "disabled-address": (
+        "disabled: ",
+        "an address the source holds disabled, so no interface answers on "
+        "it; not translated",
+    ),
+    "disabled-vrrp": (
+        "disabled: ",
+        "a VRRP instance the source holds disabled, so it backs up no "
+        "address; not translated",
+    ),
     "disabled-user": (
         "disabled: ",
         "an account the source holds disabled, so no one logs in with it; "
@@ -1226,6 +1236,10 @@ def left_out_row(kind: str, path: Sequence[str]) -> str:
             held ``disable``, a FortiOS ``config router static``
             or ``static6`` route of ``status disable``, or an OPNsense
             ``<staticroutes><route>`` whose ``<disabled>`` is set) or
+            ``"disabled-address"`` (a RouterOS ``/ip address`` or
+            ``/ipv6 address`` of ``disabled=yes``) or
+            ``"disabled-vrrp"`` (a RouterOS ``/interface vrrp`` of
+            ``disabled=yes``, with the addresses on it) or
             ``"disabled-user"`` (an OPNsense ``<system><user>`` whose
             ``<disabled>`` is set; the path names no account) or
             ``"disabled-gateway"`` (an OPNsense ``<gateway_item>``

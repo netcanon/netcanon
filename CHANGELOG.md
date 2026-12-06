@@ -159,6 +159,25 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A RouterOS address or VRRP instance held disabled is not
+  translated, and is said.**  RouterOS holds an entry of
+  `disabled=yes` and does not run it, and the parser did not read the
+  flag on `/ip address`, `/ipv6 address` or `/interface vrrp`: a
+  disabled address came out live on every target, and a disabled
+  VRRP instance came out backing up its address, in jobs that said
+  `completed`.  Each is left out now (an instance with the addresses
+  on it), and a row of `dropped_tier3_sections` says so: `disabled: ip address
+  <prefix>`, `ipv6 address <prefix>`, `interface vrrp <name>`.  A text
+  that holds nothing else is not `completed`.  And an instance's
+  `on-master`, `on-backup` and `on-fail` scripts, which the tree has
+  no form for, were dropped with nothing said: one row now counts the
+  instances that have one, by the keys and never the text.  One
+  committed RouterOS input holds a disabled address, and its
+  cross-mesh rows move.  The RouterOS vendor page also loses four
+  sentences that had gone stale: wireless and the queue tree were
+  said to be carried through, the scripts to draw a comment line,
+  and a bridge's VLAN table to be translated.
+
 - **An AOS-S port tagged and untagged in one VLAN is translated in
   neither, and said.**  HPE gives a port one participation in each
   VLAN (tagged, untagged, no or forbid), and the parser kept both

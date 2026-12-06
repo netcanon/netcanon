@@ -1109,19 +1109,20 @@ class TestRowsForStatementsLeftOut:
     #: ``disabled=yes`` and an IOS-XE route of distance 255 install
     #: nothing, an AOS-S time server whose client is not run is
     #: polled by nothing, an AOS-S SNMPv3 user of a switch that does not
-    #: run SNMPv3 is answered as by no one, and an OPNsense account or
-    #: gateway held disabled is used by nothing; each is said with the
-    #: same word and a reason of its own.
+    #: run SNMPv3 is answered as by no one, an OPNsense account or
+    #: gateway held disabled is used by nothing, and a RouterOS address
+    #: or VRRP instance held disabled answers on nothing; each is said
+    #: with the same word and a reason of its own.
     _WORD = {
         "disabled-subnet": "disabled", "disabled-route": "disabled", "distance-255": "disabled",
         "unpolled": "disabled", "disabled-user": "disabled", "disabled-gateway": "disabled",
-        "snmpv3-off": "disabled",
+        "snmpv3-off": "disabled", "disabled-address": "disabled", "disabled-vrrp": "disabled",
     }
 
     def test_the_kinds(self) -> None:
         assert self._KINDS == [
-            "delete", "disabled", "disabled-gateway", "disabled-route", "disabled-subnet",
-            "disabled-user", "distance-255", "inactive", "incomplete", "preconfigure",
+            "delete", "disabled", "disabled-address", "disabled-gateway", "disabled-route",
+            "disabled-subnet", "disabled-user", "disabled-vrrp", "distance-255", "inactive", "incomplete", "preconfigure",
             "shutdown", "snmpv3-off", "unapplied", "unpolled", "untagged",
         ]
 

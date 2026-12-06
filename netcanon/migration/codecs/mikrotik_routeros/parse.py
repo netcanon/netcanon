@@ -163,6 +163,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # the cross-reference robust against hand-edited / reordered
     # exports where ``/ip address`` precedes ``/interface vrrp``.
     vrrp_scratch: dict[str, dict[str, Any]] = {}
+    # The addresses the source holds disabled (``disabled=yes``): left
+    # out, a row each (:func:`left_out_rows`).
+    addresses_held_disabled: list[tuple[str, list[str]]] = []
     servers = _Servers()
     routes_left_out = {section: _RoutesLeftOut(section) for section in _ROUTE_SECTIONS}
     # The v1/v2c communities, each with what its lines say
@@ -210,9 +213,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             # don't silently fall through to a default handler.
             pass
         elif section == "/ip address":
-            _parse_ip_address(lines, iface_by_name, vrrp_scratch)
+            _parse_ip_address(lines, iface_by_name, vrrp_scratch, addresses_held_disabled)
         elif section == "/ipv6 address":              # GAP-EVPN-3
-            _parse_ipv6_address(lines, iface_by_name, vrrp_scratch)
+            _parse_ipv6_address(lines, iface_by_name, vrrp_scratch, addresses_held_disabled)
         elif section in routes_left_out:
             # ``/ip route`` and ``/ipv6 route``: the same keys.
             _parse_ip_route(lines, intent, routes_left_out[section])
@@ -262,6 +265,11 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # appeared in the source ``/interface vrrp`` section, keeping
     # render output deterministic.
     _materialise_vrrp_groups(vrrp_scratch, iface_by_name)
+    intent.dropped_tier3_sections.extend(left_out_rows(
+        [*_vrrp_held_disabled(vrrp_scratch), *addresses_held_disabled],
+        rest="disabled-address",
+    ))
+    intent.dropped_tier3_sections.extend(_vrrp_script_rows(vrrp_scratch))
     _a_vlan_on_a_port_is_a_sub_interface(
         vlan_ifaces, iface_by_name, ethernet_names, intent,
     )
@@ -1379,10 +1387,19 @@ def _parse_interface_vrrp(
       into the canonical ``authentication`` field in
       ``<scheme>:<value>`` form (``ah:X``, ``plain:X``).  ``none`` /
       missing maps to the empty string.
-    * ``disabled=yes|no`` — RouterOS-native enable flag; canonical
-      VRRPGroup has no equivalent (the group's existence implies it
-      is operational), so this is parse-and-ignore.  ``on-backup``
-      script bindings are Tier-3 and likewise dropped.
+    * ``disabled=yes`` — the router holds the instance and does not
+      run it.  The canonical group has no such flag (a group is in
+      force), so the instance is left out with the addresses on it,
+      and a row says so (:func:`_vrrp_held_disabled`).  It stays in
+      the scratch, marked, so that the address pass still routes its
+      addresses here rather than onto an interface of its name.  Up
+      to 0.8.1 the flag was not read, and a disabled instance came
+      out running on every target.
+    * ``on-master`` / ``on-backup`` / ``on-fail`` — scripts the router
+      runs as the instance changes state.  The tree has no form for
+      them; their keys are kept so that a row names them
+      (:func:`_vrrp_script_rows`), never their text.  Up to 0.8.1
+      they were dropped and nothing said so.
     """
     for line in ticked(lines):
         if not line.startswith("add"):
@@ -1412,6 +1429,8 @@ def _parse_interface_vrrp(
         # by v6 VIPs or by explicit ``version=3``) — parse but discard.
         auth = _build_routeros_auth(kv)
         vrrp_scratch[name] = {
+            "disabled": kv.get("disabled", "").lower() in ("yes", "true"),
+            "scripts": tuple(key for key in _VRRP_SCRIPTS if kv.get(key)),
             "parent": parent,
             "group_id": vrid,
             "priority": priority,
@@ -1488,6 +1507,37 @@ def _build_routeros_auth(kv: dict[str, str]) -> str:
     return ""
 
 
+#: The keys of an ``/interface vrrp`` entry that hold a script the
+#: router runs as the instance changes state (MikroTik, "VRRP").
+_VRRP_SCRIPTS = ("on-backup", "on-fail", "on-master")
+
+
+def _vrrp_held_disabled(
+    vrrp_scratch: dict[str, dict[str, Any]],
+) -> list[tuple[str, list[str]]]:
+    """The VRRP instances the source holds disabled, as
+    :func:`left_out_rows` takes them (``interface vrrp <name>``)."""
+    return [
+        ("disabled-vrrp", ["interface", "vrrp", name])
+        for name, scratch in vrrp_scratch.items()
+        if scratch["disabled"]
+    ]
+
+
+def _vrrp_script_rows(vrrp_scratch: dict[str, dict[str, Any]]) -> list[str]:
+    """One row for the VRRP instances in force that hold a script, by
+    the keys and never the text: the tree has no form for a script."""
+    held = [s for s in vrrp_scratch.values() if s["scripts"] and not s["disabled"]]
+    if not held:
+        return []
+    keys = sorted({key for s in held for key in s["scripts"]})
+    return [
+        f"/interface vrrp: {len(held)} instance(s) with a script run on a "
+        f"change of state ({', '.join(keys)}); not translated, re-create "
+        "them on the target"
+    ]
+
+
 def _materialise_vrrp_groups(
     vrrp_scratch: dict[str, dict[str, Any]],
     iface_by_name: dict[str, CanonicalInterface],
@@ -1500,9 +1550,12 @@ def _materialise_vrrp_groups(
     CanonicalInterface so the group still survives — RouterOS allows
     binding to any iface name and we'd rather carry a partial canonical
     record than drop the row.  Insertion order across the scratch dict
-    is preserved so render output is deterministic.
+    is preserved so render output is deterministic.  An instance held
+    disabled is left out (:func:`_vrrp_held_disabled` names it).
     """
     for scratch in vrrp_scratch.values():
+        if scratch["disabled"]:
+            continue
         parent_name = scratch["parent"]
         parent_iface = iface_by_name.get(parent_name)
         if parent_iface is None:
@@ -1533,6 +1586,7 @@ def _parse_ip_address(
     lines: list[str],
     iface_by_name: dict[str, CanonicalInterface],
     vrrp_scratch: dict[str, dict[str, Any]] | None = None,
+    held_disabled: list[tuple[str, list[str]]] | None = None,
 ) -> None:
     """Parse ``add address=X/Y interface=Z`` lines and attach to iface.
 
@@ -1541,6 +1595,16 @@ def _parse_ip_address(
     ['virtual_ips']`` (with the prefix tracked separately so the
     renderer can reconstruct ``X/Y``) rather than minting a phantom
     ``CanonicalInterface`` for the pseudo-name.
+
+    Args:
+        lines: The section's lines.
+        iface_by_name: The interfaces so far, by name.
+        vrrp_scratch: The VRRP instances (:func:`_parse_interface_vrrp`).
+        held_disabled: Where an address of ``disabled=yes`` is put,
+            as :func:`left_out_rows` takes it (``ip address <X/Y>``),
+            and nowhere else: the router holds it and no interface
+            answers on it.  Up to 0.8.1 the flag was not read, and
+            such an address came out live on every target.
     """
     for line in ticked(lines):
         if not line.startswith("add"):
@@ -1549,6 +1613,10 @@ def _parse_ip_address(
         addr = kv.get("address")
         iface_name = kv.get("interface")
         if not addr or not iface_name:
+            continue
+        if kv.get("disabled", "").lower() in ("yes", "true"):
+            if held_disabled is not None:
+                held_disabled.append(("disabled-address", ["ip", "address", addr]))
             continue
         if "/" in addr:
             ip_str, prefix_str = addr.split("/", 1)
@@ -1599,6 +1667,7 @@ def _parse_ipv6_address(
     lines: list[str],
     iface_by_name: dict[str, CanonicalInterface],
     vrrp_scratch: dict[str, dict[str, Any]] | None = None,
+    held_disabled: list[tuple[str, list[str]]] | None = None,
 ) -> None:
     """Parse ``/ipv6 address`` section entries (GAP-EVPN-3).
 
@@ -1610,7 +1679,9 @@ def _parse_ipv6_address(
     When ``interface`` references a known VRRP pseudo-name (the
     ``v3-protocol=ipv6`` flavour of an ``/interface vrrp`` group) the
     v6 address is routed into the scratch record's ``virtual_ipv6s``
-    list rather than minting a phantom CanonicalInterface.
+    list rather than minting a phantom CanonicalInterface.  An address
+    of ``disabled=yes`` goes to *held_disabled* (``ipv6 address
+    <X/Y>``) and nowhere else, as in :func:`_parse_ip_address`.
     """
     for line in ticked(lines):
         if not line.startswith("add"):
@@ -1619,6 +1690,10 @@ def _parse_ipv6_address(
         addr = kv.get("address")
         iface_name = kv.get("interface")
         if not addr or not iface_name:
+            continue
+        if kv.get("disabled", "").lower() in ("yes", "true"):
+            if held_disabled is not None:
+                held_disabled.append(("disabled-address", ["ipv6", "address", addr]))
             continue
         if "/" not in addr:
             continue

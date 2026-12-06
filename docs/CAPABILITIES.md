@@ -1224,7 +1224,10 @@ disable` is listed as `disabled: config system dhcp server edit <id>`,
 and is not translated, and a RouterOS route held `disabled=yes`, and
 an IOS-XE route of administrative distance 255, which IOS does not
 install, as `disabled: ip route <destination>` (`ipv6 route` for an
-IPv6 one).  A FortiGate route of `status disable` is listed as
+IPv6 one).  A RouterOS address held `disabled=yes` is listed as
+`disabled: ip address <prefix>` (`ipv6 address` for an IPv6 one), and
+a RouterOS VRRP instance held so, with the addresses on it, as
+`disabled: interface vrrp <name>`: neither answers on anything.  A FortiGate route of `status disable` is listed as
 `disabled: config router static edit <id>` (`router static6` for an
 IPv6 one).  An AOS-S time server the switch does not poll -- an SNTP
 server where SNTP has no unicast mode or `timesync` selects another

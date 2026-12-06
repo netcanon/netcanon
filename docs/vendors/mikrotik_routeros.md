@@ -32,7 +32,11 @@ export's hostname and users were in no output.
   `sfp-sfpplus<N>`, `sfp28-<N>`, `qsfp28-<N>-<lane>`), bridge
   (`/interface bridge`), VLAN (`/interface vlan` named e.g.
   `gn-mgmt`, with its `mtu`; ⚠️ not written or read up to 0.7.7);
-  IPv4 (`/ip address`), IPv6 (`/ipv6 address`).  RouterOS has one
+  IPv4 (`/ip address`), IPv6 (`/ipv6 address`).  An address of
+  `disabled=yes` is held by the router and answers on nothing: it is
+  left out, and a row says so (`disabled: ip address <prefix>`,
+  `ipv6 address` for IPv6).  ⚠️ Up to 0.8.1 the flag was not read,
+  and such an address came out live on every target.  RouterOS has one
   MTU: another vendor's IP MTU of its own is written as `mtu` where
   no other MTU is stated, and is lost where one is (the job's
   report says so).  A sub-interface of another vendor (IOS-XE
@@ -297,8 +301,6 @@ export's hostname and users were in no output.
   name + the factory `default-name` so render emits
   `set [ find default-name=ether2 ] ...` lookup syntax (intra-vendor
   round-trip preservation; not a cross-vendor translation surface)
-- Wireless config — `/interface wireless` (parse-tolerant; carry-
-  through for cross-vendor scenarios where wireless isn't shared)
 
 ## L3 redundancy: VRRP (no anycast)
 
@@ -330,6 +332,12 @@ discriminator — when `ipv6`, the cross-referenced `/ipv6 address`
 populates `virtual_ipv6s`), `authentication=simple|ah` +
 `password=<token>` (merged into `<scheme>:<token>` canonical form).
 
+An instance of `disabled=yes` is held by the router and not run: it
+is left out with the addresses on it, and a row says so
+(`disabled: interface vrrp <name>`).  ⚠️ Up to 0.8.1 the flag was
+not read, and a disabled instance came out backing up its address on
+every target, in a job that said `completed`.
+
 The pseudo-name (`vrrp10`) is NOT materialised as a
 `CanonicalInterface` — the v0.2.0 schema models the group as a
 property of the parent.  Pre-walk ordering is tolerant: `/ip address`
@@ -344,8 +352,11 @@ can appear BEFORE `/interface vrrp` in the source.
   when RouterOS is the target, and nothing in the output says so.
   No virtual MAC is written either.  The capability matrix declares
   the three `lossy` (severity `warn`), so the job says so.
-- **`on-master` / `on-backup` scripts are Tier-3** and drop with
-  a review comment.
+- **`on-master` / `on-backup` / `on-fail` scripts are not
+  translated.**  One row of the banner counts the instances that
+  have one and names the keys, never the script's text: re-create
+  them on the target.  ⚠️ Up to 0.8.1 they were dropped and nothing
+  said so, though this page said a comment line would.
 - **No anycast-gateway grammar.**  All three anycast canonical
   paths (`virtual-gateway-address` v4/v6, `anycast-gateway-mac`)
   are declared `unsupported` — RouterOS targets a SOHO / SMB
@@ -398,9 +409,10 @@ can appear BEFORE `/interface vrrp` in the source.
   A tunnel that is shut on the source is written `disabled=yes`
   (MikroTik's GRE and EoIP pages list the property; for IPIP it is
   inferred from the `X - disabled` flag that page prints).
-- **`/queue tree`** — QoS queue tree carry-through; cross-vendor QoS
-  translation doesn't share semantics, so this drops on cross-
-  vendor render (intra-MikroTik round-trip preserves it).
+- **`/queue tree`, `/queue simple`** — not read on any path,
+  RouterOS to RouterOS included; a row of the Tier-3 banner names
+  the section.  Re-enter QoS on the target.  ⚠️ Up to 0.8.1 this page
+  said a RouterOS-to-RouterOS job kept the queue tree.
 - **`/interfaces/interface/dhcp-client`** — RouterOS keeps a DHCP
   client in `/ip dhcp-client`, which the codec neither reads nor
   writes: the interface is written without one (severity `warn`).
@@ -474,8 +486,13 @@ can appear BEFORE `/interface vrrp` in the source.
 - **VPN** — `/ip ipsec`, `/interface ovpn-server`,
   `/interface l2tp-server`, `/interface sstp-server`,
   `/interface wireguard`
-- **QoS** — `/queue simple`, `/queue tree` (carry-through only;
-  not translated across vendors)
+- **QoS** — `/queue simple`, `/queue tree` (not translated on
+  any path, RouterOS included)
+- **Wireless** — `/interface wireless` and its sub-menus: not read,
+  RouterOS to RouterOS included.  ⚠️ Up to 0.8.1 this page listed it
+  as carried through.
+- **A bridge's ports and VLAN table** — `/interface bridge port`,
+  `/interface bridge vlan` (see [What translates well](#what-translates-well))
 - **Routing protocols** — `/routing bgp`, `/routing ospf`,
   `/routing rip`
 - **MPLS** — `/mpls`
@@ -758,13 +775,16 @@ Spans RouterOS 6.48.1, 6.48.6, and 7.18.2 — three OS versions.
   description of its own; where it states one, the comment is the
   interface's description and the label is in a `# review:` line
   above it.
-- **6.x vs 7.x grammar drift** — RouterOS 7 reorganises some
-  sections (`/snmp` vs `/snmp community`, `/routing/bgp/instance`
-  vs `/routing bgp instance`); the parser handles both.
-- **Bridge port + VLAN mapping** — RouterOS has a different
-  data model from switch-vendor switches; the codec normalises
-  via VLAN-centric projection so cross-vendor port-list
-  semantics work.
+- **6.x vs 7.x grammar drift** — the parser reads a menu's path
+  with spaces (`/ip address`) or with `/` between its words
+  (`/ip/address`), as the [TL;DR](#tldr) says, and both NTP forms
+  (6's `/system ntp client` and 7's `/system ntp client servers`).
+  A menu it does not read is a row of the banner in either form,
+  `/routing bgp` among them.
+- **Bridge port + VLAN mapping** — not read: a bridge's port
+  memberships (pvid, tagged, untagged) are not translated in either
+  direction, RouterOS included, and each menu is a row of the
+  banner.  ⚠️ Up to 0.8.1 this line said they were translated.
 - **Backup-side**: definition YAML lives at
   [`../../netcanon/definitions/library/mikrotik/`](../../netcanon/definitions/library/mikrotik/);
   uses `cisco_more_paging: false`.
