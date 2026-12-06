@@ -2687,7 +2687,11 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # that states a zone is `partial` for that before a name is checked
     # (-2 a name shared with a hardware port, -1 a hardware port
     # dropped).
-    "juniper_junos": (3, 0, 7, 0, 0, 5, 0),
+    # And from (3, 0, 7, 0, 0, 5): EOS reads and writes the time zone
+    # now, and onto it the job of the EX4550 input, `partial` for its
+    # zone alone before any name was checked, passes the validation
+    # report and lists its names (+1 a name shared with a hardware port).
+    "juniper_junos": (4, 0, 7, 0, 0, 5, 0),
     # From (0, 0, 0, 0, 21, 7): a RouterOS line broken anywhere and
     # continued is read whole, so the CRS310 capture's ports are
     # called by the names the operator gave them (`Desktop`,
@@ -2735,7 +2739,11 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # validation report passes them now, and the names they leave as
     # the source has them hold them (+3 left, on one export; +3 several,
     # on the other).
-    "mikrotik_routeros": (0, 0, 0, 0, 4, 3, 0),
+    # And from (0, 0, 0, 0, 4, 3): EOS reads and writes the time zone
+    # now, and onto it the jobs of two scripts, `partial` for their zone
+    # alone before any name was checked, pass the validation report and
+    # list their names (+1 left as the source has it, +1 several).
+    "mikrotik_routeros": (0, 0, 0, 0, 5, 4, 0),
     # From (4, 0, 0, 0, 23, 1): a VLAN device on a port is a
     # sub-interface of it, so the supergate capture's five devices on
     # `ixl0` are `TenGigE0/0/0/0.10` and the like onto IOS-XR, and
@@ -2801,7 +2809,11 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # unsupported: onto EOS and OS10 the job of a capture that states a
     # zone is `partial` for that before a name is checked (-2 a name
     # shared with a hardware port).
-    "vyos": (14, 0, 0, 0, 0, 0, 0),
+    # And from (14, 0, 0, 0, 0, 0): EOS reads and writes the time zone
+    # now, and onto it the job of one input, `partial` for its zone
+    # alone before any name was checked, passes the validation report
+    # and lists its names (+1 a name shared with a hardware port).
+    "vyos": (15, 0, 0, 0, 0, 0, 0),
 }
 
 #: Names the translator left as the source config has them that a
@@ -2889,8 +2901,8 @@ class TestEveryCommittedCapture:
     def test_the_totals(self) -> None:
         """What the documents say moved, kept true by the table."""
         by_reason = [sum(row[i] for row in _MOVES.values()) for i in range(7)]
-        assert by_reason == [42, 0, 36, 2, 22, 14, 0]
-        assert sum(by_reason) == 116
+        assert by_reason == [44, 0, 36, 2, 22, 15, 0]
+        assert sum(by_reason) == 119
         assert sum(sum(row.values()) for row in _STANDS.values()) == 23
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))
