@@ -2446,6 +2446,15 @@ timestamp if your timezone matters for an audit.
   sanitised AOS-CX or VyOS config with a VTEP that sends from a public
   address, that address was in it.
 
+- **The cross-mesh results show no secret.**  A drifted cell of
+  `tests/fixtures/real/CROSS_MESH_RESULTS.md` and of the reconciliation
+  baseline shows both sides, which held the local-user hashes, RADIUS
+  keys and SNMP communities of the committed inputs it drifted on, and
+  an SNMPv3 passphrase wherever the target writes no `snmp`.  Each is
+  shown as a short digest now.  The values were already in the
+  committed inputs, which are public or sanitised, so nothing was
+  exposed that the repository did not already hold.
+
 ## [0.8.1] - 2026-11-24
 
 ### Security

@@ -81,6 +81,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import hashlib
 import json
 import sys
 import time
@@ -438,6 +439,53 @@ _COSMETIC_SNMP_V3_SUBFIELDS: tuple[str, ...] = (
 )
 
 
+#: The leaves of the canonical tree that hold a secret: a local user's
+#: hash, a RADIUS server's key, an SNMP community (a community record's
+#: and a trap host's), an SNMPv3 user's passphrases and a VRRP group's
+#: authentication.  The results table and the reconciliation baseline
+#: are committed, so neither shows one: each is a digest from the dump
+#: on (:func:`_hidden`).  A new secret field of the canonical model goes
+#: here; ``tests/unit/tools/test_run_full_mesh_hides_secrets.py`` walks
+#: the model and fails for a field whose name says secret and that is
+#: not here.
+_SECRET_LEAVES: frozenset[str] = frozenset({
+    "hashed_password",
+    "key",
+    "community",
+    "auth_passphrase",
+    "priv_passphrase",
+    "authentication",
+})
+
+
+def _hidden(value: Any) -> Any:
+    """*value*, a dumped tree or a part of one, with each non-empty
+    secret leaf (:data:`_SECRET_LEAVES`) put as a short digest of it.
+
+    The digest keeps what every comparison here asks of a value -- two
+    secrets are equal or they are not, and an empty one is empty -- so
+    no cell and no reconciliation class moves; what the table prints
+    is the digest, never the secret.
+    """
+    if isinstance(value, dict):
+        return {
+            k: (
+                _digest(v)
+                if k in _SECRET_LEAVES and isinstance(v, str) and v
+                else _hidden(v)
+            )
+            for k, v in value.items()
+        }
+    if isinstance(value, list):
+        return [_hidden(v) for v in value]
+    return value
+
+
+def _digest(secret: str) -> str:
+    """A secret as the table shows it: eight hex digits of its SHA-256."""
+    return f"<hidden {hashlib.sha256(secret.encode('utf-8')).hexdigest()[:8]}>"
+
+
 def _strip_cosmetic_subfields(field: str, records: list[Any]) -> list[Any]:
     """Return a copy of *records* with target-determined cosmetic
     subfields removed (see :data:`_COSMETIC_LIST_SUBFIELDS`), so the
@@ -764,8 +812,8 @@ def compute_field_disposition(
     The function is pure and platform-agnostic — unit-tested via
     ``tests/unit/audit/test_run_full_mesh.py``.
     """
-    src_dump = source.model_dump()
-    tgt_dump = target.model_dump()
+    src_dump = _hidden(source.model_dump())
+    tgt_dump = _hidden(target.model_dump())
     if members_carried_by_the_bundle:
         src_dump, tgt_dump = _members_on_their_bundle(src_dump, tgt_dump)
     unsupported_xpaths = list(target_unsupported_xpaths)

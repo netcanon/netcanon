@@ -111,7 +111,8 @@ def test_snmp_drift_record_carries_full_dicts_not_key_lists() -> None:
         f"{type(snmp_record['source']).__name__}: {snmp_record['source']!r}"
     )
     assert isinstance(snmp_record["target"], dict)
-    public = [{"community": "public", "read_write": False, "clients": None}]
+    # A community is a secret, shown as its digest (``_hidden``).
+    public = [{"community": run_full_mesh._digest("public"), "read_write": False, "clients": None}]
     assert snmp_record["source"]["communities"] == public
     assert snmp_record["target"]["communities"] == public
     assert snmp_record["source"]["location"] == "rack-7"

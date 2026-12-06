@@ -508,6 +508,17 @@ whose input can be edited by the code it measures is not measuring
 anything.  Pinned by
 `tests/unit/tools/test_run_full_mesh_source_snapshot.py`.
 
+A drifted cell shows both sides, so without a mask the table would
+print every secret of the inputs it drifts on. Each secret leaf (a
+local user's hash, a RADIUS key, an SNMP community, an SNMPv3
+passphrase, a VRRP authentication string) is shown as `<hidden`
+followed by eight hex digits of its SHA-256, from the dump on. Two
+secrets are still equal or not, so no cell and no reconciliation
+class changes because of the mask. Pinned by
+`tests/unit/tools/test_run_full_mesh_hides_secrets.py`, which also
+fails for a new secret field of the canonical model that the mask
+does not name.
+
 `python tools/run_phase4_reconciliation.py` — applies the 8-class
 variance taxonomy and generates
 `tests/fixtures/real/PHASE4_RECONCILIATION.md` (the matrix).
