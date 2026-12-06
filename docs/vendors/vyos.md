@@ -11,7 +11,8 @@ page.
 
 VyOS is Netcanon's 12th codec and its **first curly-brace parser** (a
 brace-stack walker, distinct from the `set`-form `juniper_junos`
-codec).  The codec targets VyOS 1.3 / 1.4 / 1.5: interfaces with
+codec).  The codec is declared for VyOS 1.3 / 1.4, and a committed
+1.5 config is read as well.  It covers interfaces with
 `vif` VLAN sub-interfaces and DHCP clients, `system login` users, NTP,
 `interfaces bonding` LAGs, `service snmp`, VRFs, and `interfaces
 vxlan` netdevs.  Routing-protocol + firewall stanzas (`protocols bgp`
@@ -252,7 +253,9 @@ translatable with caveats:
 - **`/local-users/user/privilege-level`** — VyOS login users have no
   numeric privilege in the common case; the codec reads every login
   user as privilege 15 with no role.  The `encrypted-password` hash
-  round-trips verbatim same-vendor; cross-vendor requires re-keying.
+  (a crypt string) is carried to a target that takes its algorithm
+  (Junos, EOS); onto IOS-XE, NX-OS and AOS-CX the user is a `review:`
+  comment and the job is `partial`: set the password there.
 - **`/local-users/user/role`** — a local user's role is a name of the
   platform that defines it.  VyOS states no role: every login user on
   VyOS 1.3 to 1.5 has full configuration access and sudo.  An account
@@ -294,16 +297,22 @@ translatable with caveats:
   on one (`partial`).  Only the port translator makes that name;
   without it a sub-interface of another vendor's name is written
   under that name with no tag, beneath a `/* review */` line.
-- **`/interfaces/interface/config/type`** — inferred from the name
-  shape (`ethN` → ethernetCsmacd, `lo`/`dumN` → softwareLoopback,
-  `bondN` → ieee8023adLag); best-effort.
+- **`/interfaces/interface/config/type`** — VyOS states no IANA type
+  and the parser records none.  On render the block is chosen from
+  the name: `lo` is `loopback`, `dumN` `dummy`, `bondN` `bonding`,
+  and any other name `ethernet`.
+- **`/interfaces/interface/config/ip-mtu-beside-mtu`** — VyOS has one
+  MTU an interface.  An IP MTU the source states apart from a
+  different MTU (IOS-XE `ip mtu`, IOS XR `ipv4 mtu`, Junos `family
+  inet mtu`) is not written; the interface's `mtu` is.
 - **`/routing-instances/instance/{description,route-distinguisher,rt-imports,rt-exports}`**
   — VyOS writes a VRF as its name and its table only: its
   description, route distinguisher and route targets are not
   written.
 
-The last is severity `warn`: the job says so and stays
-`completed`.
+Every path above is declared severity `warn`: a path alone leaves the
+job `completed`, and a `review:` line written for it makes the job
+`partial`.
 
 ## What we don't do
 
@@ -322,20 +331,26 @@ visible, not silent):
   its port lists nor its address
 - **First-hop redundancy** — no VRRP group is written, so neither
   are its virtual IPs, its tracked interfaces or its virtual MAC
+- **Tunnels and VLAN interfaces of another vendor** — an IOS-XE
+  `Tunnel0` or `Vlan20` has no VyOS form here: it is left out with
+  its addresses, a warning names it, and the job is `partial`
 - **VXLAN control plane** — per-VNI EVPN RD/RT and symmetric-IRB
-  **L3VNI**; the L2 VLAN↔VNI binding itself IS supported
+  **L3VNI**.  Onto VyOS the VLAN a VNI carries is not written
+  either (see `/vxlan-vnis/vlan-id` above): bind the `vxlan` device
+  to a `bridge` by hand
 
 Deliberately deferred to [Tier
 3](../CAPABILITIES.md#tier-3--opaque-carry--not-auto-rendered):
 
-- **Routing protocols** — `protocols bgp` / `protocols ospf`, and
-  the same under a VRF's `protocols` (surfaced on the
+- **Routing protocols** — `protocols bgp` / `ospf` / `rip` / `isis`,
+  and the same under a VRF's `protocols` (surfaced on the
   `dropped_tier3_sections` banner; not auto-rendered).  A protocol
   named as a setting of another (`redistribute bgp` under `protocols
   ospf`) is no section of its own
 - **Firewall** — `firewall` rule-sets (auto-translating firewall
   policy across vendors risks subtly-permissive rules)
-- **NAT** — `nat source` / `nat destination`
+- **NAT** — `nat source` / `nat destination`, and `nat66`
+- **VPN** — the `vpn` node (IPsec and the like)
 - **Policy** — `policy` route-maps / prefix-lists, the node at the
   top.  A section is named by its place in the tree, never by its
   word alone: the `policy` node of `qos` (a traffic policy) is the
@@ -363,8 +378,8 @@ them or pair Netcanon with a complementary tool — see
 
 Provenance + per-fixture detail in
 [`../../tests/fixtures/real/NOTICE.md`](../../tests/fixtures/real/NOTICE.md).
-Ten real `config.boot` files from **four sources**, spanning three
-VyOS majors (1.3 / 1.4 / 1.5):
+Real `config.boot` files from the sources below (NOTICE.md lists
+each), spanning three VyOS majors (1.3 / 1.4 / 1.5):
 
 - **`cisagov/prescup-challenges`** (6 configs, MIT (SEI), VyOS
   1.4-rolling) — round-1 IPv4 / OSPF border + core (`pc5-round1-*`)
@@ -376,6 +391,9 @@ VyOS majors (1.3 / 1.4 / 1.5):
   `service snmp` (`community public`); 5 block-form NTP
 - **`rapid7/metasploit-framework`** (BSD-3, VyOS **1.3**) — `service
   snmp` (`community ro` / `write`)
+- **`Hou-dev/Vyos-Config`** (device output, no licence file) — a
+  DHCPv6 prefix-delegation client
+- **A forum.vyos.io paste** (an operator's share) — an SNMPv3 user
 
 The round-tripping surface is interfaces + hostname + local-users +
 NTP (bare + block form) + `interfaces vxlan` + `service snmp`;
@@ -442,7 +460,8 @@ real set-form) capture are welcomed via
 - **A user or community whose NAME holds white space is left out as
   a target.**  `user <name> {` and `community <name> {` are tag
   nodes, one word, so such a record is left out with a `/* review */`
-  line that names it.  A password or SNMPv3 passphrase that holds a
+  line (a user's names it; a community's does not, a community
+  being a secret).  A password or SNMPv3 passphrase that holds a
   space is written in quotes; one that holds a `"` is left out, since
   VyOS refuses an embedded quote even escaped (vyos.dev/T1246) and a
   secret with its quote replaced is another secret.  See
@@ -540,6 +559,9 @@ real set-form) capture are welcomed via
   what a line becomes grows with the square of its depth; the
   characters of those blocks are held to the server's config size
   limit (`text`).  See [`../CAPABILITIES.md`](../CAPABILITIES.md) § H.
+- **No VyOS device can be declared.**  No VyOS model family or
+  target profile ships: a VyOS job pairs no ports by position, and
+  the device pickers offer no VyOS model.
 - **VRF table ids are synthesised.**  Render emits a deterministic
   `table <id>` per VRF (`100 + sort-index`); the source table id is
   not preserved.
