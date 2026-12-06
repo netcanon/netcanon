@@ -1178,14 +1178,6 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             # is L3-capable AND declares a LAG.
             if node[0] in ("vif", "bonding") or node[0] in _IFACE_BLOCK_TYPES:
                 _current_iface(stack)
-            # A node in a tunnel (``parameters``, ``ip``): nothing in it
-            # is read, and the tunnel's row says so.
-            if (
-                len(stack) == 3
-                and stack[0][0] == "interfaces" and stack[1][0] == "tunnel"
-                and stack[1][1]
-            ):
-                tunnels.node(stack[1][1], node[0])
                 if node[0] == "bonding" and node[1]:
                     _touch_lag(node[1])
                 # ``vif 0`` is a block VyOS takes, and 0 is no VLAN
@@ -1207,6 +1199,14 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                         f"interfaces {stack[1][0]} {stack[1][1]}",
                         f"vif {node[1]}",
                     )] = None
+            # A node in a tunnel (``parameters``, ``ip``): nothing in it
+            # is read, and the tunnel's row says so.
+            if (
+                len(stack) == 3
+                and stack[0][0] == "interfaces" and stack[1][0] == "tunnel"
+                and stack[1][1]
+            ):
+                tunnels.node(stack[1][1], node[0])
             # ``vif-s <id>`` is a service VLAN, its ``vif-c <id>`` blocks
             # the sub-interfaces inside it, and the S-tag "uses the
             # Ethertype 0x88a8 by default" (VyOS, "QinQ (802.1ad)"): an
