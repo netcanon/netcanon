@@ -51,7 +51,8 @@ export's hostname and users were in no output.
   its port with its outer tag -- "In RouterOS, Q-in-Q can be
   configured by adding one VLAN interface over another" (MikroTik,
   "VLAN") -- and where the source has none for that tag, one is
-  made, `<port>.<outer>`, under a comment that says so.  ⚠️ Up to
+  made, `<port>.<outer>` (`<port>.<outer>-2` where another interface
+  already has that name), under a comment that says so.  ⚠️ Up to
   0.7.7 such a sub-interface got no line, and its address named an
   interface the output did not define.  A VLAN interface read FROM
   RouterOS is a sub-interface where it rides on a port (a port an
@@ -83,9 +84,11 @@ export's hostname and users were in no output.
   `vlan-id=` at all is VLAN 1, MikroTik's default ("vlan-id (integer:
   1..4094; Default: 1)", "VLAN"), which an export leaves out: ⚠️ up
   to 0.7.7 such a line was passed over, and its addresses were
-  written on a name the output defined nowhere.  AOS-S, AOS-CX, OS10 and IOS-XE NETCONF
-  have no form for a sub-interface's tag, and a job onto them is
-  `partial` for it.  ⚠️ Up to 0.7.7 every one was a VLAN interface
+  written on a name the output defined nowhere.  AOS-S, OS10 and
+  IOS-XE NETCONF have no form for a sub-interface's tag, and a job
+  onto them is `partial` for it (AOS-S writes it as the VLAN, tagged
+  on the port, and a warning says so); AOS-CX writes `encapsulation
+  dot1q <tag>` on the sub-interface.  ⚠️ Up to 0.7.7 every one was a VLAN interface
   and a VLAN, which no port carried on the target.  Another
   platform's VLAN (`vlan 10` with tagged ports) is an `/interface
   vlan` too: on the one port or bond with an address or a trunk,
@@ -157,6 +160,11 @@ export's hostname and users were in no output.
   `write-access` is not kept there yet (the parser reads no grant).
   Up to 0.8.1 every user was written with RouterOS's default access,
   whatever its group granted.
+  A v3 user whose key the source stored localised to its own SNMP
+  engine (a Junos `authentication-key`, for one) is not written: it
+  is a `# snmpv3 user <name> -- review:` line, a warning says so, and
+  the job is `partial`.  Create the user on the router and key it
+  there.
   A v3 user's protocols are written as the router names them —
   `MD5`, `SHA1`, `SHA256`, `SHA384`, `SHA512`; `DES`, `AES`
   (AES-128), `AES256` — and the `aes-…-cfb` names an earlier release
@@ -216,7 +224,10 @@ export's hostname and users were in no output.
   the host and the user, never a `trap-target` sent the v1 / v2c
   community (up to 0.8.1 every such host was that line).  Up to
   0.8.1 `trap-community` was not read or written.
-- RADIUS — `/radius`
+- RADIUS — `/radius`.  A shared secret the source stored encrypted
+  under its own device key (FortiOS `ENC ...`) is not written: the
+  server is kept without it, under a `# review:` line, a warning says
+  so, and the job is `partial`.  Enter the secret on the router.
 - Local users — `/user`.  An export prints no passwords, so as a
   source every user of an export is a `review:` line on every target,
   RouterOS included (no target writes an account with no password;
@@ -397,7 +408,10 @@ can appear BEFORE `/interface vrrp` in the source.
   platform that defines it.  RouterOS writes `group=full` at privilege
   15, `group=write` from 10 to 14 and `group=read` below 10, chosen
   from the privilege level from any source, a RouterOS one included: a
-  custom group is read as privilege 1 and written `read`.
+  custom group is read as privilege 1 and written `read`.  The
+  `/user group` menu that defines such a group is not read,
+  RouterOS to RouterOS included: it is a row of the banner, and the
+  group has to be made again on the target.
 - **Tunnels** — `/interface gre`, `/interface eoip`,
   `/interface ipip`.  The parser reads no tunnel end and the
   renderer writes none (the three paths of a tunnel's ends are
@@ -530,7 +544,7 @@ Provenance in
   an L009UiGS-2HaxD), bridge port + ip service + DHCP +
   WireGuard + firewall (MIT)
 - **`user_contrib_crs310_ros7.rsc`** — operator-contributed
-  CRS310-8G+2S+ on RouterOS 7.18.2 (630 lines; renamed
+  CRS310-8G+2S+ on RouterOS 7.18.2 (renamed
   ethernet-port fleet "Desktop" / "Access Point" / "CLUSTER -
   PVE3/5/NAS" / "PROD - PVE3/5/NAS" / "UPLINKSFP", 5 VLANs
   cluster/IOT/mgmt/server/user, BGP template stub, IPv6 ND,
@@ -688,7 +702,9 @@ Spans RouterOS 6.48.1, 6.48.6, and 7.18.2 — three OS versions.
   port numbered 1 that is one name: the job is `partial` and lists
   both, and an entry in the port map settles it.  A port of a Junos
   FPC 0 or 1 is written by its port number alone, so `ge-0/0/3` and
-  `ge-1/0/3` are both `ether3`, listed the same way.  ⚠️ Up to 0.7.7
+  `ge-1/0/3` are both `ether3`, listed the same way.  Tunnels are
+  counted the same way: IOS-XE `Tunnel0` and `Tunnel1` are both
+  `gre1`, listed the same way.  ⚠️ Up to 0.7.7
   a port 0 was written `ether0` or `sfp-sfpplus0`, a port no router
   has, in a job that said `completed`.  Look for them in an old
   output.
@@ -765,8 +781,9 @@ Spans RouterOS 6.48.1, 6.48.6, and 7.18.2 — three OS versions.
   reads the `comment=` as the description of the VLAN and of the
   interface.  Onto IOS-XE CLI, NX-OS, EOS, AOS-S and Junos, which
   write one label for a VLAN, the comment is written as the VLAN's
-  name (`name Cluster`; spaces become `_` on EOS, and Junos quotes a
-  name that has one); a VLAN with no comment is named after its
+  name (`name Cluster`; on EOS, IOS-XE CLI and NX-OS each run of
+  white space becomes `_` under a comment line that says so, and
+  AOS-S and Junos quote a name that has one); a VLAN with no comment is named after its
   interface.  The comment is also the VLAN interface's description,
   and a target that writes that interface writes it there (FortiOS
   as its `alias`).  Onto RouterOS another platform's VLAN label (an
