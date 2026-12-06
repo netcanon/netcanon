@@ -114,9 +114,10 @@ Canonical fields covered (`CanonicalInterface`).
   LAG name itself differs (`lagg<N>` ↔ `Port-Channel<N>`: the port
   translator keeps the number, and writes `lagg0` as
   `Port-Channel1`; see `lags.md`).
-- `dhcp_client`: **lossy** — OPNsense `<ipaddr>dhcp</ipaddr>`
-  (common on the WAN zone) ↔ Arista `ip address dhcp`.  Neither
-  codec currently wires `dhcp_client` through.
+- `dhcp_client`: **good** — OPNsense `<ipaddr>dhcp</ipaddr>`
+  (common on the WAN zone) ↔ Arista `ip address dhcp`.  Both codecs
+  read and write `dhcp_client`; the EOS side since 2026-12-06,
+  when this row was lossy.
 - `vrf`: **not_applicable** — OPNsense `config.xml` has no VRF
   schema, so the field is always empty on OPNsense parse.  See
   `vrf_unsupported.md`.

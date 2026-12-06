@@ -224,7 +224,12 @@ per_field_expectation:
     reason: >
       The interface list itself round-trips, but several per-
       interface sub-fields are lossy or not_applicable.  See the
-      ``interfaces[].*`` entries below for the breakdown.
+      ``interfaces[].*`` entries below for the breakdown.  Since
+      EOS writes ``ip address dhcp`` (2026-12-06), the list comes
+      back whole on the OPNsense fixtures whose only per-interface
+      loss was a DHCP client; the others still drift (interface
+      types, the kitchen sink's structure), so the row stays
+      lossy.
     references: [opnsense-interfaces, arista-iface-cg]
 
   interfaces[].name:
@@ -347,12 +352,14 @@ per_field_expectation:
     references: [opnsense-laggs, arista-lacp-cg]
 
   interfaces[].dhcp_client:
-    disposition: lossy
-    reason: >
+    disposition: good
+    note: >
       OPNsense ``<ipaddr>dhcp</ipaddr>`` (common on the WAN zone)
-      ↔ Arista ``ip address dhcp``.  Neither codec currently
-      wires this into ``CanonicalInterface.dhcp_client``;
-      cross-pair drops pending wire-up.
+      ↔ Arista ``ip address dhcp``.  Both codecs read and write
+      ``CanonicalInterface.dhcp_client``; the EOS side since
+      2026-12-06, when this row was lossy.  Preserved on every
+      OPNsense fixture but the kitchen sink, whose interface list
+      drifts as a whole (``interfaces`` above).
     references: [opnsense-interfaces, arista-iface-cg]
 
   interfaces[].vrf:

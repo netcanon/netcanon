@@ -253,12 +253,10 @@ per_field_expectation:
       actually depends on.
       Both matrices declare `/interfaces/interface/ipv4/address/ip` and
       `.../prefix-length` supported.
-      One adjacent gap the canonical key set does not cover, recorded in the
-      reference doc rather than claimed here: a DHCP-client port carries no
-      static address, and `dhcp_client` (IPv4) is absent from the render's
-      renderable-attribute test, so it is dropped without even a review
-      comment — and a port whose ONLY configuration is IPv4 DHCP is elided
-      entirely (`scottlaird-vyos-parser.conf` `eth5`).
+      A DHCP-client port carries no static address.  Up to 2026-12-06 the
+      EOS render wrote no `ip address dhcp` and dropped a port whose only
+      setting was IPv4 DHCP (the reference doc's measurement); it writes
+      both now.
     references: [vyos-arista-surface]
 
   "interfaces[].interface_type":

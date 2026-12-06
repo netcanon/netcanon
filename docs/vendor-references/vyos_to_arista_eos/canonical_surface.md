@@ -1,5 +1,13 @@
 # VyOS → Arista EOS: measured canonical surface
 
+<!-- eos-writes-a-dhcp-client -->
+> **Update 2026-12-06 — EOS writes an IPv4 DHCP client.**  Finding 2
+> below was measured when the EOS render wrote no `ip address dhcp`
+> and left a port out whose only setting was IPv4 DHCP.  It writes
+> `ip address dhcp` now, and such a port is written with it
+> (`eth5` of the scottlaird fixture).  The IPv6 review line is as
+> described.
+
 <!-- a-vyos-route-keeps-its-vrf -->
 > **Update 2026-11-12 — a VyOS route of a VRF is read.**  The VyOS parser read no route under `vrf name <X> protocols static`, and its matrix declared `/routing/static-route/vrf` unsupported.  It now reads such a route into its VRF and declares the path supported.  No committed VyOS input has a route in a VRF, so no measurement of this pair moved.  Lists below that name `/routing/static-route/vrf` among the paths `vyos` declares unsupported describe the codec before that change.  Current dispositions are in `tests/fixtures/cross_vendor_expectations/vyos__arista_eos.yaml`.
 

@@ -33,7 +33,7 @@ is where the dispositions are highest-confidence.
 | `interfaces[].trunk_native_vlan` | parsed from `switchport trunk native vlan N` | NOT emitted | unsupported |
 | `interfaces[].voice_vlan` | not parsed today (codec gap) | NOT emitted | unsupported |
 | `interfaces[].lag_member_of` | parsed from `channel-group N mode <m>` (yields `Port-Channel<N>`) | NOT emitted (`openconfig-if-aggregate` augment gap) | unsupported |
-| `interfaces[].dhcp_client` | not parsed today (Arista has `ip address dhcp` but parser doesn't extract) | NOT emitted | unsupported |
+| `interfaces[].dhcp_client` | `ip address dhcp` (read since 2026-12-06; not before) | NOT emitted | unsupported |
 | `interfaces[].vrf` | parsed from `vrf <name>` interface sub-command | NOT emitted (no `<network-instances>` walk) | unsupported |
 
 ## Interface naming and speed-hint loss

@@ -143,9 +143,11 @@ interfaces[].vrf: str
   (`scope="link-local"`), but FortiOS has no equivalent keyword
   form — FortiGate auto-assigns link-local internally.  Render emits
   only `scope=global` records.
-- **dhcp_client** — `lossy`.  Arista `ip address dhcp` populates the
-  canonical bool; FortiGate codec render path does not currently
-  emit `set mode dhcp`.  Lands when codec wire-up completes.
+- **dhcp_client** — `lossy` when this page was written.  Since
+  2026-12-06 the EOS parser reads `ip address dhcp` into the
+  canonical bool (it did not before), and the FortiOS render writes
+  `set mode dhcp` for it: an EOS DHCP client comes back from the
+  FortiOS output.
 - **vrf** — `unsupported`.  See vxlan_evpn_unsupported.md for the
   per-interface VRF binding.  FortiGate's per-interface integer VRF
   (FortiOS 7.x) is not parsed/rendered by the codec in v1.
