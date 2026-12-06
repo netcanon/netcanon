@@ -1318,16 +1318,19 @@ def _digest(codec: str, path: str) -> str:
 #: and the two of them with the management port's ``ip static``, when
 #: that address was read as the port's and its gateway kept a row of
 #: its own, the rest of each tree as it was
-#: (``codecs/aruba_aoscx/test_the_management_address.py``).
+#: (``codecs/aruba_aoscx/test_the_management_address.py``); and the
+#: four with the management port's ``ip dhcp``, when it was read as
+#: the port's DHCP client, the rest of each tree as it was (the same
+#: module).
 BEFORE: dict[str, str] = {
     "real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg": "23e2e2282c7e",
     "real/aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg": "9157d50dcde4",
-    "real/aruba_aoscx/aoscx_dcn_arch4_core1_1.cfg": "2f3d2db80f0d",
-    "real/aruba_aoscx/aoscx_dcn_arch4_core1_2.cfg": "78716aa0b354",
-    "real/aruba_aoscx/canu_csm17_spine001_ipv6_vrf.cfg": "6b54c37cb5dc",
+    "real/aruba_aoscx/aoscx_dcn_arch4_core1_1.cfg": "cbc099698fb9",
+    "real/aruba_aoscx/aoscx_dcn_arch4_core1_2.cfg": "c29cdd48a3b9",
+    "real/aruba_aoscx/canu_csm17_spine001_ipv6_vrf.cfg": "a6af0f097bf7",
     # Its `admin` secret is read by its `ciphertext` keyword, not by its
     # shape (test_a_typed_password_is_not_a_hash.py): was "48321a06dd41".
-    "real/aruba_aoscx/netutils_aoscx_snmpv3_glcx1009.cfg": "d68610647e3e",
+    "real/aruba_aoscx/netutils_aoscx_snmpv3_glcx1009.cfg": "40f4fe449bdd",
     "synthetic/aruba_aoscx/kitchen_sink.cfg": "788b562a1a59",
     "real/aruba_aoss/aruba_central_5memberstack_rendered.cfg": "b4aba345d4cb",
     # Moved on purpose: `snmp-server contact "IT" location "1OG"` is read

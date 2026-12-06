@@ -46,13 +46,15 @@ distributed gateway), and VXLAN L2VNI bindings.
   (`default-gateway`) is not read, and a row of
   `dropped_tier3_sections` names it (`interface default-gateway: the
   default gateway of 1 interface(s) (mgmt) is not read`), as one
-  names an `ip static` of any other form.  `ip dhcp` is not read.
-  Onto AOS-CX the management port is written its first IPv4 address
-  as `ip static`, from any vendor; a second address, or an IPv6 one,
-  is a `!` comment line with `review:`, and the job is `partial`.
-  ⚠️ Up to 0.8.1 the address and gateway were dropped with nothing
-  said, and onto AOS-CX the management port's addresses were
-  written `ip address`, a form no HPE page found shows there.
+  names an `ip static` of any other form.  Its `ip dhcp` is read as
+  the port's DHCP client; under another interface `ip dhcp` is a
+  row.  Onto AOS-CX the management port is written `ip dhcp` if it
+  takes its address from DHCP, and otherwise its first IPv4 address
+  as `ip static`, from any vendor; any other address is a `!`
+  comment line with `review:`, and the job is `partial`.  ⚠️ Up to
+  0.8.1 the address, the gateway and `ip dhcp` were dropped with
+  nothing said, and onto AOS-CX the management port's addresses
+  were written `ip address`, a form no HPE page found shows there.
 - L2 switchport — access / trunk mode, access-VLAN, trunk allowed-VLAN
   list, trunk native VLAN, `lag` membership
 - VLANs — ID, name, description, tagged/untagged port lists, and an
@@ -276,9 +278,9 @@ interface's: a port with a group held shut came out shut.
   (`ssh server`, `https-server`, `clock`, `spanning-tree`) is
   discarded on parse; a synthesised banner is emitted on render.
 - **`/interfaces/interface/{dhcp-client,dhcp-client-v6}`** — the codec
-  reads and writes no DHCP client, IPv4 or IPv6: the interface is
-  written without one (severity `warn`: the job says so and stays
-  `completed`).
+  reads and writes an IPv4 DHCP client on the management port only
+  (`ip dhcp`), and no IPv6 one: another interface is written without
+  one (severity `warn`: the job says so and stays `completed`).
 
 ## What we don't do
 

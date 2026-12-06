@@ -182,8 +182,8 @@ _MTU_RE = re.compile(r"^\s+mtu\s+(\d+)\s*$", re.IGNORECASE)
 #: (``IP_MTU_THAT_IS_NOT_STATED`` in ``codecs/_helpers.py``).
 _IP_MTU_RE = re.compile(r"^\s+ip\s+mtu\s+(\d+)\s*$", re.IGNORECASE)
 #: ``ip address 10.0.0.1/24`` — CIDR form, never dotted mask.  The mgmt
-#: port's ``ip static`` form is read by ``_MGMT_STATIC_RE`` and
-#: ``ip dhcp`` is not read (not this regex).
+#: port's ``ip static`` form is read by ``_MGMT_STATIC_RE`` and its
+#: ``ip dhcp`` by ``_IP_DHCP_RE``.
 _IP_CIDR_RE = re.compile(
     r"^\s+ip\s+address\s+(\d+\.\d+\.\d+\.\d+)/(\d+)(?:\s+(secondary))?\s*$",
     re.IGNORECASE,
@@ -341,6 +341,11 @@ _IP_STATIC_RE = re.compile(r"^[^\S\n]+ip[^\S\n]+static\b", re.IGNORECASE)
 #: inputs that give the port an address) and the one HPE's hardening
 #: guide for AOS-CX 10.x gives, beside ``ip dhcp``.  It is read as the
 #: port's address, once.
+#: ``ip dhcp``: under ``interface mgmt`` the port takes its address
+#: from DHCP (four committed inputs, and HPE's hardening guide for
+#: AOS-CX 10.x, beside ``ip static``).  Under another interface it
+#: is a row.
+_IP_DHCP_RE = re.compile(r"^[^\S\n]+ip[^\S\n]+dhcp[^\S\n]*$", re.IGNORECASE)
 _MGMT_STATIC_RE = re.compile(
     r"^[^\S\n]+ip[^\S\n]+static[^\S\n]+([0-9]{1,3}(?:\.[0-9]{1,3}){3})/([0-9]{1,2})[^\S\n]*$",
     re.IGNORECASE,
@@ -352,6 +357,7 @@ _NOT_READ: dict[str, str] = {
         "the IPv6 active gateway of {count} interface(s) ({names}) is not translated"
     ),
     "ip static": "the `ip static` address of {count} interface(s) ({names}) is not read",
+    "ip dhcp": "the DHCP client (`ip dhcp`) of {count} interface(s) ({names}) is not read",
     "default-gateway": (
         "the default gateway of {count} interface(s) ({names}) is not read"
     ),
@@ -1308,6 +1314,11 @@ def _on_what_no_reader_takes(
         if _read_the_management_address(current, line):
             return True
         kind = "ip static"
+    elif _IP_DHCP_RE.match(line):
+        if current["name"].lower() == "mgmt":
+            current["dhcp_client"] = True
+            return True
+        kind = "ip dhcp"
     else:
         return False
     not_read.setdefault(kind, {})[current["name"]] = None
@@ -1364,7 +1375,8 @@ def _parse_interfaces(
             what no reader takes, by kind (a key of ``_NOT_READ``):
             a VRRP group, an IPv6 active gateway, the management
             port's gateway, an ``ip static`` that is not the
-            management port's address.  The lines of a ``vrrp``
+            management port's address, an ``ip dhcp`` that is not
+            the management port's.  The lines of a ``vrrp``
             block are the group's, and are not read as the
             interface's.
 
@@ -1569,6 +1581,7 @@ def _build_canonical_interface(raw: dict) -> CanonicalInterface:
         name=raw["name"],
         description=raw.get("description", ""),
         enabled=raw.get("enabled", True),
+        dhcp_client=raw.get("dhcp_client", False),
         interface_type=raw.get("type", ""),
         mtu=raw.get("mtu"),
         # An interface that routes IPv4 with ``mtu`` raised and no

@@ -312,25 +312,30 @@ def _mgmt_address_lines(iface) -> list[str]:
     <address>/<length>`` (both committed inputs that give it one), and
     HPE's hardening guide for AOS-CX 10.x gives that command under
     ``interface mgmt``, beside ``ip dhcp``; neither shows ``ip
-    address`` there.  The first IPv4 address is written so.  No form
-    for a second address, or an IPv6 one, is established here, so any
-    other address is a comment line with ``review:``, which holds the
-    job ``partial``.  Up to 0.8.1 every address was written ``ip
-    address``, in a job that said ``completed``.
+    address`` there.  A port that takes its address from DHCP is
+    written ``ip dhcp``; otherwise the first IPv4 address is written
+    ``ip static``.  No form for another address, or an IPv6 one, is
+    established here, so any other address is a comment line with
+    ``review:``, which holds the job ``partial``.  Up to 0.8.1 every
+    address was written ``ip address`` and a DHCP client was not
+    written, in jobs that said ``completed``.
     """
     lines: list[str] = []
-    other: list[str] = []
-    for n, addr in enumerate(iface.ipv4_addresses):
-        if n == 0 and not addr.is_secondary:
-            lines.append(f"    ip static {addr.ip}/{addr.prefix_length}")
-        else:
-            other.append(f"{addr.ip}/{addr.prefix_length}")
+    held = [f"{a.ip}/{a.prefix_length}" for a in iface.ipv4_addresses]
+    if iface.dhcp_client:
+        lines.append("    ip dhcp")
+        other = held
+    elif iface.ipv4_addresses and not iface.ipv4_addresses[0].is_secondary:
+        lines.append(f"    ip static {held[0]}")
+        other = held[1:]
+    else:
+        other = held
     other += [f"{a.ip}/{a.prefix_length}" for a in iface.ipv6_addresses]
     if other:
         lines.append("    ! review: " + review(
             f"the source gives the management port the address {', '.join(other)}; "
-            "AOS-CX is written one IPv4 address here (`ip static`), and no form "
-            "for another is established -- set it on the device",
+            "AOS-CX is written one IPv4 address here (`ip static`) or `ip dhcp`, "
+            "and no form for another is established -- set it on the device",
             f"interface {iface.name}",
         ))
     return lines

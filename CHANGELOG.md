@@ -159,6 +159,16 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **The AOS-CX management port's `ip dhcp` is read and written.**
+  Four committed inputs state `ip dhcp` under `interface mgmt`: the
+  port takes its address from DHCP, the form HPE's hardening guide
+  for AOS-CX 10.x gives beside `ip static`.  The tree has a field
+  for it, which the parser did not fill and the renderer did not
+  read, so the port came out with no address and no DHCP client,
+  AOS-CX to AOS-CX included, in jobs that said `completed`.  It is
+  now the port's DHCP client, and onto AOS-CX the management port
+  that has one is written `ip dhcp`.  Under another interface `ip
+  dhcp` is a row.
 - **The AOS-CX management port's address is read, and written `ip
   static`.**  The switch prints it as `ip static <address>/<length>`
   under `interface mgmt`, the form HPE's hardening guide for AOS-CX

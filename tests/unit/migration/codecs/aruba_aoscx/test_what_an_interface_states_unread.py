@@ -116,6 +116,19 @@ class TestEachForm:
         ]
         assert [a.ip for a in _iface(text, "mgmt").ipv4_addresses] == ["198.51.100.10"]
 
+    def test_an_ip_dhcp_of_another_interface_is_said(self) -> None:
+        text = "interface 1/1/1\n    routing\n    ip dhcp\n"
+        assert _rows(text) == [
+            "interface ip dhcp: the DHCP client (`ip dhcp`) of 1 interface(s) (1/1/1) "
+            "is not read",
+        ]
+        assert _iface(text, "1/1/1").dhcp_client is False
+
+    def test_the_management_ip_dhcp_is_read(self) -> None:
+        text = "interface mgmt\n    no shutdown\n    ip dhcp\n"
+        assert _rows(text) == []
+        assert _iface(text, "mgmt").dhcp_client is True
+
     def test_an_ip_static_of_another_interface_is_said(self) -> None:
         text = "interface 1/1/1\n    routing\n    ip static 198.51.100.10/24\n"
         assert _rows(text) == [
