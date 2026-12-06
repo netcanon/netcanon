@@ -2,17 +2,17 @@
 
 ``CanonicalIntent.timezone`` was a field no codec read or wrote: every
 codec declared ``/system/timezone`` unsupported, and the zone of every
-committed input that states one was in no output.  Six codecs now read
-the zone their platform states and write it in their own grammar
-(:mod:`netcanon.migration._time_zones`; EOS since the other five); the
-other seven still declare the path unsupported, so a job onto them from
+committed input that states one was in no output.  Seven codecs now
+read the zone their platform states and write it in their own grammar
+(:mod:`netcanon.migration._time_zones`; EOS and OS10 since the other
+five); the other six still declare the path unsupported, so a job onto them from
 a config that states a zone is ``partial`` and says why.
 
 Each form below is typed by hand with the name the tree holds, and each
 target's line with the text a reader of the test's own finds in the
 output.  Neither side is the oracle for the other: the reader does not
 ask the codec, and the forms do not ask the module.  The zone of every
-committed input of the six is read back from every one of the six.
+committed input of the seven is read back from every one of the seven.
 """
 from __future__ import annotations
 
@@ -37,8 +37,8 @@ _PATH = "/system/timezone"
 #: The codecs that read and write a zone.  Compared for equality with
 #: what the capability matrices declare.
 WIRED = frozenset({
-    "arista_eos", "fortigate_cli", "juniper_junos", "mikrotik_routeros",
-    "opnsense", "vyos",
+    "arista_eos", "dell_os10", "fortigate_cli", "juniper_junos",
+    "mikrotik_routeros", "opnsense", "vyos",
 })
 
 
@@ -121,6 +121,48 @@ def test_junos_writes_an_offset_as_its_own(name: str, written: str) -> None:
     assert tz.junos_zone(written) == name
 
 
+#: An offset as ``clock timezone <label> <hours> <minutes>`` writes it
+#: (hours east of UTC) -> the tree's name, typed by hand: the database's
+#: Etc names have the other sign, and run from Etc/GMT-14 to Etc/GMT+12.
+OFFSETS = {
+    ("-5", "0"): "Etc/GMT+5",
+    ("-05", "00"): "Etc/GMT+5",
+    ("5", "0"): "Etc/GMT-5",
+    ("+5", "0"): "Etc/GMT-5",
+    ("14", "0"): "Etc/GMT-14",
+    ("-12", "0"): "Etc/GMT+12",
+    ("0", "0"): "UTC",
+    ("-0", "0"): "UTC",
+}
+#: Offsets no name of the database is: minutes, hours past the Etc
+#: names, and text that is no number.
+NOT_OFFSETS = [
+    ("5", "30"), ("-3", "30"), ("15", "0"), ("-13", "0"), ("23", "0"),
+    ("5", "60"), ("five", "0"), ("5", ""), ("", "0"), ("100", "0"), ("5", "000"),
+]
+
+
+@pytest.mark.parametrize(("hours", "minutes"), sorted(OFFSETS))
+def test_an_offset_is_the_database_s_etc_name(hours: str, minutes: str) -> None:
+    assert tz.offset_zone(hours, minutes) == OFFSETS[(hours, minutes)]
+
+
+@pytest.mark.parametrize(("hours", "minutes"), NOT_OFFSETS)
+def test_an_offset_no_name_holds_is_not_read(hours: str, minutes: str) -> None:
+    assert tz.offset_zone(hours, minutes) is None
+
+
+@pytest.mark.parametrize(("name", "hours"), [
+    ("UTC", 0), ("Etc/GMT+5", -5), ("Etc/GMT-14", 14), ("Etc/GMT+12", -12),
+    ("Europe/Berlin", None), ("GMT", None), ("Etc/GMT", None), ("Etc/GMT+0", None),
+    ("Etc/GMT+13", None), ("EST", None),
+])
+def test_the_offset_of_a_name(name: str, hours: int | None) -> None:
+    assert tz.utc_offset_of(name) == hours
+    if hours is not None:
+        assert tz.offset_zone(str(hours), "0") == name
+
+
 @pytest.mark.parametrize(("name", "written"), [
     ("UTC", "Etc/UTC"), ("Europe/Berlin", "Europe/Berlin"), ("GMT", "GMT"),
 ])
@@ -151,6 +193,7 @@ _FGT = (
     "    set timezone {}\nend\n"
 )
 _EOS = "hostname r1\n!\nclock timezone {}\n!\n"
+_OS10 = "hostname r1\nclock timezone {}\n!\n"
 
 #: (codec, the text, the tree's name).
 SOURCES = [
@@ -171,6 +214,11 @@ SOURCES = [
     ("arista_eos", _EOS.format("Europe/Berlin"), "Europe/Berlin"),
     ("arista_eos", _EOS.format("US/Pacific"), "US/Pacific"),
     ("arista_eos", _EOS.format("UTC"), "UTC"),
+    ("dell_os10", _OS10.format("standard-timezone Europe/Berlin"), "Europe/Berlin"),
+    ("dell_os10", _OS10.format("EST -5 0"), "Etc/GMT+5"),
+    ("dell_os10", _OS10.format("UTC 0 0"), "UTC"),
+    ("dell_os10", _OS10.format("GMT 0 0"), "UTC"),
+    ("dell_os10", _OS10.format("standard-timezone Etc/UTC"), "UTC"),
 ]
 
 
@@ -204,6 +252,10 @@ UNREAD = [
     ("fortigate_cli", _FGT.format("04"), "before FortiOS 7.4.2"),
     ("fortigate_cli", _FGT.format('"Mars/Olympus"'), "not a name of the tz database"),
     ("arista_eos", _EOS.format("PDT"), "not a name of the tz database"),
+    ("dell_os10", _OS10.format("IST 5 30"), "an offset the tz database has no name for"),
+    ("dell_os10", _OS10.format("X 15 0"), "an offset the tz database has no name for"),
+    ("dell_os10", _OS10.format("standard-timezone PDT"), "not a name of the tz database"),
+    ("dell_os10", _OS10.format("PDT"), "not a form this parser reads"),
 ]
 
 
@@ -240,6 +292,11 @@ def test_the_last_line_wins() -> None:
     assert tree.timezone == "" and len(_zone_rows(tree)) == 1
     tree = eos.parse(_EOS.format("PDT") + "clock timezone Europe/Berlin\n")
     assert tree.timezone == "Europe/Berlin" and _zone_rows(tree) == []
+    os10 = get_codec("dell_os10")
+    tree = os10.parse(_OS10.format("EST -5 0") + "clock timezone IST 5 30\n")
+    assert tree.timezone == "" and len(_zone_rows(tree)) == 1
+    tree = os10.parse(_OS10.format("IST 5 30") + "clock timezone EST -5 0\n")
+    assert tree.timezone == "Etc/GMT+5" and _zone_rows(tree) == []
 
 
 def test_routeros_says_detection_is_not_translated() -> None:
@@ -304,8 +361,18 @@ def _read_eos(text: str) -> str | None:
     return _one(r"^clock timezone (\S+)$", text)
 
 
+def _read_os10(text: str) -> str | None:
+    # A name follows ``standard-timezone``; an offset is the line's
+    # label, hours and minutes, given whole.
+    found = _one(r"^clock timezone (\S+(?: \S+){1,2})$", text)
+    if found is not None and found.startswith("standard-timezone "):
+        return found.split(" ", 1)[1]
+    return found
+
+
 _READERS = {
     "arista_eos": _read_eos,
+    "dell_os10": _read_os10,
     "juniper_junos": _read_junos,
     "vyos": _read_vyos,
     "opnsense": _read_opnsense,
@@ -331,6 +398,11 @@ WRITTEN = [
     ("arista_eos", "Europe/Berlin", "Europe/Berlin"),
     ("arista_eos", "UTC", "UTC"),
     ("arista_eos", "Etc/GMT+5", "Etc/GMT+5"),
+    ("dell_os10", "Europe/Berlin", "Europe/Berlin"),
+    ("dell_os10", "UTC", "UTC 0 0"),
+    ("dell_os10", "Etc/GMT+5", "UTC-5 -5 0"),
+    ("dell_os10", "Etc/GMT-14", "UTC+14 14 0"),
+    ("dell_os10", "GMT", "GMT"),
 ]
 
 
@@ -423,6 +495,7 @@ _STATED = {
     "mikrotik_routeros": re.compile(r"time-zone-name=\S"),
     "fortigate_cli": re.compile(r"^[^\S\n]*set timezone \S", re.MULTILINE),
     "arista_eos": re.compile(r"^clock timezone \S", re.MULTILINE),
+    "dell_os10": re.compile(r"^clock timezone \S", re.MULTILINE),
 }
 
 

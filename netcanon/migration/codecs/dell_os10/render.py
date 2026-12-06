@@ -104,6 +104,7 @@ from ..._bonds import ACTIVE_BACKUP, active_backup_review
 from ..._one_value import left_out, one_value_tree, splits
 from ..._roles import own_role
 from ..._said import review, review_line
+from ..._time_zones import utc_offset_of
 from ..._user_secrets import (
     classify_hash,
     format_empty_hash_comment,
@@ -210,6 +211,25 @@ def _version_token(tree: CanonicalIntent) -> str:
     )
 
 
+def _clock_timezone_line(name: str) -> str:
+    """OS10's line for the tree's zone *name*.
+
+    UTC and the database's fixed offsets (``Etc/GMT+5``) are written in
+    the offset form, which the 10.4 and 10.5 user guides both give and a
+    running configuration prints (``clock timezone GMT 0 0``), under a
+    label of UTC and the offset (``UTC-5``); whether OS10 takes a sign and
+    digits in the label is not established.  Any other name is written
+    with ``standard-timezone``, the form the 10.5.0 guide adds for a name
+    that keeps summer time (``clock timezone standard-timezone
+    Brazil/West``), as it stands.
+    """
+    hours = utc_offset_of(name)
+    if hours is None:
+        return f"clock timezone standard-timezone {name}"
+    label = "UTC" if hours == 0 else f"UTC{hours:+d}"
+    return f"clock timezone {label} {hours} 0"
+
+
 def render_intent(tree: CanonicalIntent) -> str:
     """Render a :class:`CanonicalIntent` as Dell OS10 config text."""
     # A name that is not one word where OS10 reads one is written as
@@ -260,6 +280,8 @@ def render_intent(tree: CanonicalIntent) -> str:
     # ── Hostname ── (only when set — see module docstring)
     if tree.hostname:
         lines.append(f"hostname {tree.hostname}")
+    if tree.timezone:
+        lines.append(_clock_timezone_line(tree.timezone))
         lines.append("!")
 
     # ── Local users ── (device order: accounts sit just below hostname)

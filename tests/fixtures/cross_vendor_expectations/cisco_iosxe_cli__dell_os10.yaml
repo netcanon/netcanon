@@ -376,14 +376,12 @@ per_field_expectation:
   timezone:
     disposition: unsupported
     reason: >
-      Dell OS10 renders no instance of this surface, so the record
-      cannot exist on the target side at all. NOT EXERCISED BY THIS
-      CORPUS — all 15 cells are empty on both sides, so this
-      disposition rests on the target codec's own capability
-      declaration rather than on an observed round-trip. Phase 1
-      parses no `clock timezone` stanza; intent.timezone is dropped.
-      Measured over 15 cells: drifted on 0, preserved on 0, both sides
-      empty on 15.
+      The cisco_iosxe_cli matrix declares `/system/timezone` unsupported:
+      its parser reads no zone, so nothing reaches the dell_os10 renderer,
+      which writes it in `clock timezone`, a fixed offset from UTC or
+      `standard-timezone` and a name, read back by its parser (since
+      2026-12-06).  Measured over 14 cells: drifted on 0, preserved on 0,
+      both sides empty on 14.
     references: [iosxe-os10-surface]
 
   vlans[].description:

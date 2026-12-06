@@ -149,6 +149,7 @@ from ..._tier3_detection import (
     is_a_dellos10_section_line,
     unread_top_level_rows,
 )
+from ..._time_zones import offset_zone, unread_zone_row, zone_name
 from ...canonical.intent import (
     DISCARD_HOP,
     CanonicalIntent,
@@ -200,6 +201,12 @@ _VENDOR = "dell_os10"
 # ---------------------------------------------------------------------------
 
 _HOSTNAME_RE = re.compile(r"^hostname[^\S\n]+(\S+)", re.IGNORECASE | re.MULTILINE)
+#: A ``clock timezone`` line, whatever follows the command
+#: (:func:`_time_zone_of`).  ``match`` on one line, ``finditer`` over the
+#: text.
+_CLOCK_TIMEZONE_RE = re.compile(
+    r"^clock[^\S\n]+timezone(?=[^\S\n]|$)([^\n]*)$", re.MULTILINE,
+)
 #: ``! Version 10.5.1.0`` — the first line of a device dump.  Operator-authored
 #: configs carry no banner and yield an empty ``source_version``.
 _VERSION_RE = re.compile(r"^![^\S\n]*Version[^\S\n]+(\S+)[^\S\n]*$", re.IGNORECASE | re.MULTILINE)
@@ -1136,6 +1143,7 @@ _TOP_LEVEL_READERS: tuple[Callable[[str], object], ...] = (
     _name_servers_of,
     _ntp_server_of,
     _logging_server_of,
+    _CLOCK_TIMEZONE_RE.match,
 )
 
 #: Words of a session, not of the configuration: a pasted ``configure
@@ -1307,6 +1315,8 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.snmp, community_rows = _parse_snmp(raw)
     intent.dropped_tier3_sections.extend(community_rows)
     _parse_management_plane(raw, intent)
+    intent.timezone, zone_rows = _parse_time_zone(raw)
+    intent.dropped_tier3_sections += zone_rows
     intent.dropped_tier3_sections += unread
 
     # OS10 has no top-level ``vlan <id>`` stanza, so every VLAN record is
@@ -1351,6 +1361,47 @@ def parse_intent(raw: str) -> CanonicalIntent:
 def _extract_hostname(raw: str) -> str:
     m = _HOSTNAME_RE.search(raw)
     return m.group(1) if m else ""
+
+
+def _time_zone_of(rest: str) -> tuple[str | None, str]:
+    """The tree's name for the zone a ``clock timezone`` line states,
+    and why not where it is ``None``.
+
+    OS10 takes ``clock timezone {standard-timezone <name> |
+    <timezone-string> <hours> <minutes>}`` (Dell EMC SmartFabric OS10
+    User Guide 10.5.0).  A name is read by its shape
+    (:func:`netcanon.migration._time_zones.zone_name`); an offset is a
+    fixed one, OS10 having no summer-time command, and is read as the
+    database's name of that offset (:func:`offset_zone`), its label not
+    at all.
+
+    Args:
+        rest: What follows ``clock timezone`` on the line.
+
+    Returns:
+        The name, or ``None`` and a few words for the row.
+    """
+    words = rest.split()
+    if len(words) == 2 and words[0] == "standard-timezone":
+        name = zone_name(words[1])
+        return name, "" if name else "not a name of the tz database"
+    if len(words) == 3:
+        name = offset_zone(words[1], words[2])
+        return name, "" if name else "an offset the tz database has no name for"
+    return None, "not a form this parser reads"
+
+
+def _parse_time_zone(raw: str) -> tuple[str, list[str]]:
+    """The zone of the last ``clock timezone`` line, the one a switch
+    keeps, and a row where it is not read: the row names the command,
+    never the value, and the tree holds no zone."""
+    stated = [m.group(1) for m in _CLOCK_TIMEZONE_RE.finditer(raw)]
+    if not stated:
+        return "", []
+    name, why = _time_zone_of(stated[-1])
+    if name is None:
+        return "", [unread_zone_row("clock timezone", why)]
+    return name, []
 
 
 def _extract_version(raw: str) -> str:

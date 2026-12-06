@@ -131,7 +131,9 @@ A row that ends `-- the time zone is not translated` is a zone the
 source states in a form the parser does not read: a Junos
 abbreviation (`PDT`) or an offset Junos does not take, a FortiOS index
 into its own table of zones (FortiOS before 7.4.2), RouterOS
-`manual`, or any value that is not a name of the tz database.  The
+`manual`, an OS10 offset that no name of the database is (`clock
+timezone IST 5 30`, with its minutes, or one past -12 to +14 hours),
+or any value that is not a name of the tz database.  The
 tree holds no zone, so the output states none.  A
 `time-zone-autodetect=yes` row is a RouterOS source that finds its
 zone from its public address: the zone it names is translated, and

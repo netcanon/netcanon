@@ -3,7 +3,7 @@
 The tree holds a zone as the tz database (IANA) names it --
 ``Europe/Berlin``, ``America/Argentina/Buenos_Aires``, ``Etc/GMT+5``,
 ``UTC`` -- in ``CanonicalIntent.timezone``, or ``""`` where the config
-states none, or states one in a form this module does not read.  Six
+states none, or states one in a form this module does not read.  Seven
 codecs read and write it, each from its own grammar:
 
 ======================  ==========================================  ===========
@@ -16,6 +16,9 @@ codec                   where the config states it                  UTC as
 ``fortigate_cli``       ``config system global`` /                  ``UTC``
                         ``set timezone "<name>"``
 ``arista_eos``          ``clock timezone <name>``                   ``UTC``
+``dell_os10``           ``clock timezone <label> <h> <m>``, or      ``UTC 0 0``
+                        ``clock timezone standard-timezone``
+                        ``<name>``
 ======================  ==========================================  ===========
 
 What each of those platforms takes, from its vendor:
@@ -53,6 +56,18 @@ What each of those platforms takes, from its vendor:
   kept in ``docs/vendor-references/arista_eos_to_cisco_iosxe_cli/``).
   The switch keeps the last such line; a value of another shape is not
   read.
+* OS10: ``clock timezone {standard-timezone <name> | <timezone-string>
+  <hours> <minutes>}``, the hours the "hour offset from UTC, ranging
+  from -23 to 23" and the minutes 0 to 59 (Dell EMC SmartFabric OS10
+  User Guide 10.5.0, ``clock timezone``, whose example ``IST 5 30`` is
+  east of UTC; the 10.4.1.0 guide has the offset form only).  OS10
+  has no summer-time command, and "supports the DST feature only for
+  standard time zones", so an offset is a fixed offset all year:
+  :func:`offset_zone` reads one as the ``Etc`` name of that offset,
+  where the database has one (whole hours, -12 to +14), and the label
+  is a display string, not read.  :func:`utc_offset_of` gives the offset
+  the renderer writes for UTC and the ``Etc/GMT`` names; any other name
+  is written with ``standard-timezone``.
 
 A name is read by its SHAPE, not looked up: a server need not have the
 tz database (``zoneinfo`` on Windows needs a package this project does
@@ -73,7 +88,7 @@ none, and so the output states none, and the target keeps its own
 default -- UTC on Junos ("The default local time zone on a router or a
 switching device is UTC", the page above), and on the others whatever
 the device had.  What a platform does with a zone that is not stated is a fact
-about the source, and is not read yet.  The seven codecs that do not
+about the source, and is not read yet.  The six codecs that do not
 read a zone declare ``/system/timezone`` unsupported, so a job onto
 them from a config that states one is ``partial`` and says why.
 """
@@ -130,6 +145,16 @@ LONGEST = 64
 
 #: Junos's offset form: ``GMT``, a sign and a number of hours.
 _JUNOS_OFFSET_RE = re.compile(r"GMT([+-])([0-9]{1,2})")
+
+#: An offset as ``clock timezone <label> <hours> <minutes>`` writes it:
+#: a signed number of hours and a number of minutes.  ``fullmatch``
+#: only.
+_OFFSET_HOURS_RE = re.compile(r"[+-]?[0-9]{1,2}")
+_OFFSET_MINUTES_RE = re.compile(r"[0-9]{1,2}")
+
+#: A fixed offset of the database: ``Etc/GMT``, a sign and a number of
+#: hours, the sign POSIX's (``Etc/GMT+5`` is five hours BEHIND UTC).
+_ETC_OFFSET_RE = re.compile(r"Etc/GMT([+-])([0-9]{1,2})")
 
 
 def zone_name(written: str) -> str | None:
@@ -191,6 +216,56 @@ def junos_written(name: str) -> str:
     if name.startswith("Etc/GMT") and name[7:8] in ("+", "-") and name[8:].isdigit():
         return name[4:]
     return name
+
+
+def offset_zone(hours: str, minutes: str) -> str | None:
+    """The tree's name for a fixed offset from UTC, or ``None`` where no
+    name of the database is that offset.
+
+    The offset is *hours* east of UTC (``-5`` is five hours behind) and
+    *minutes* more, as ``clock timezone <label> <hours> <minutes>``
+    writes it.  A whole number of hours from -12 to +14 is the
+    database's ``Etc`` name of it, whose sign is the other way round
+    (``-5`` is ``Etc/GMT+5``), and no offset at all is :data:`UTC`.  An
+    offset with minutes, or past those hours, is held by no name.
+
+    Args:
+        hours: The hours as the config writes them, a sign and one or
+            two digits.
+        minutes: The minutes as the config writes them.
+
+    Returns:
+        The name, or ``None``.
+    """
+    if not _OFFSET_HOURS_RE.fullmatch(hours) or not _OFFSET_MINUTES_RE.fullmatch(minutes):
+        return None
+    east = int(hours)
+    if int(minutes) != 0:
+        return None
+    if east == 0:
+        return UTC
+    if -12 <= east <= 14:
+        return f"Etc/GMT{'+' if east < 0 else '-'}{abs(east)}"
+    return None
+
+
+def utc_offset_of(name: str) -> int | None:
+    """The hours east of UTC that the tree's zone *name* always is, for
+    :data:`UTC` and the ``Etc/GMT`` names of an offset; ``None`` for any
+    other name, which a platform takes by its name.
+
+    The inverse of :func:`offset_zone`: ``offset_zone(str(h), "0")`` is
+    *name* again.
+    """
+    if name == UTC:
+        return 0
+    match = _ETC_OFFSET_RE.fullmatch(name)
+    if match is None or name not in ETC_ZONES:
+        return None
+    hours = int(match.group(2))
+    if hours == 0:
+        return None
+    return -hours if match.group(1) == "+" else hours
 
 
 def opnsense_written(name: str) -> str:

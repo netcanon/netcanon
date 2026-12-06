@@ -349,14 +349,14 @@ per_field_expectation:
     references: [vyos-os10-surface]
 
   timezone:
-    disposition: unsupported
-    reason: >
+    disposition: good
+    note: >
       The vyos parser reads the zone a config states in `system
-      time-zone`, as a name of the tz database (since 2026-11-20); the
-      dell_os10 matrix declares `/system/timezone` unsupported, its
-      renderer writes no zone, and the zone is dropped under the
-      cross-vendor banner.  Measured over 13 cells: drifted on 3,
-      preserved on 0, both sides empty on 10.
+      time-zone`, as a name of the tz database (since 2026-11-20), and the
+      dell_os10 renderer writes it in `clock timezone`, a fixed offset
+      from UTC or `standard-timezone` and a name, read back by its parser.
+      Measured over 13 cells: drifted on 0, preserved on 3, both sides
+      empty on 10.
     references: [vyos-os10-surface]
 
   vlans[].description:

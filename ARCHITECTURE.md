@@ -1046,14 +1046,18 @@ credential gates: the boundary makes the safe side the default, and a
 target opts in by writing the list.
 
 **A time zone by its name** (`netcanon/migration/_time_zones.py`).
-The tree holds a zone as the tz database names it, or `""`.  Five
-codecs read it from their own grammar and write it back in it; the
-other eight declare `/system/timezone` unsupported.  A name is read by
+The tree holds a zone as the tz database names it, or `""`.  Some
+codecs read it from their own grammar and write it back in it, and the
+rest declare `/system/timezone` unsupported (`WIRED` in
+`tests/unit/migration/test_time_zones.py` lists the first, and the
+module's docstring the grammar of each).  A name is read by
 its SHAPE (an area and one or two parts, a name of one word from a
 list, or a name of the `Etc` area) and never looked up: a server need
 not have the database, and a list of names typed here would go
-stale.  UTC under any of its names is one zone, and Junos's `GMT±N`
-is the database's `Etc/GMT±N`, whose sign is the same.  A value of
+stale.  UTC under any of its names is one zone, Junos's `GMT±N`
+is the database's `Etc/GMT±N`, whose sign is the same, and an OS10
+offset in whole hours (`clock timezone EST -5 0`) is the `Etc` name of
+that offset (`Etc/GMT+5`), whose sign is the other way round.  A value of
 another shape is a row that names the path and never the value.
 What a platform does with a zone it is not given is not read: a
 config that states none gives the output none.

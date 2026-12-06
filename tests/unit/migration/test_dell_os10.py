@@ -812,12 +812,13 @@ class TestPhase3bSurfacesNotParsedYet:
         assert "/snmp/v3-user/auth-passphrase" in declared
         assert "/snmp/v3-user/priv-passphrase" in declared
 
-    def test_timezone_is_declared_unsupported(self, codec):
-        """Pre-satisfies `test_tier1_wiring_honesty`, which requires
-        `/system/timezone` be declared unsupported on every codec — it
-        will apply to this one the moment it registers."""
-        declared = {p.path for p in codec.capabilities.unsupported}
-        assert "/system/timezone" in declared
+    def test_timezone_is_declared_supported(self, codec):
+        """OS10 reads and writes the time zone, so `/system/timezone` is
+        supported and not declared a loss
+        (`tests/unit/migration/test_time_zones.py` holds what is read
+        and written; `test_tier1_wiring_honesty` holds the roster)."""
+        assert "/system/timezone" in set(codec.capabilities.supported)
+        assert "/system/timezone" not in _loss_declared(codec)
 
     def test_the_management_plane_is_claimed_supported(self, codec):
         """The bare `ip domain-name`, `ip name-server`, `ntp server` and

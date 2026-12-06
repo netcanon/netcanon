@@ -1330,7 +1330,9 @@ def _digest(codec: str, path: str) -> str:
 #: the VLAN's ``Vlan<N>`` interface is made for it), the rest of each
 #: tree as it was (``test_a_dhcp_client_is_read.py``); and the EOS
 #: kitchen sink, which was given a ``clock timezone`` line when the
-#: parser read the zone (``test_time_zones.py``).
+#: parser read the zone (``test_time_zones.py``); and the two OS10
+#: inputs whose ``clock timezone`` line was a row until the parser read
+#: it as a fixed offset, the rest of each tree as it was.
 BEFORE: dict[str, str] = {
     "real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg": "23e2e2282c7e",
     "real/aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg": "9157d50dcde4",
@@ -1461,7 +1463,7 @@ BEFORE: dict[str, str] = {
     # again, by its SNMPv3 user, the trap host sent as it and a row, and
     # nothing else: the user's group reads one subtree, and both are left
     # out (test_a_v3_user_in_a_restricted_group.py): was "de70f2c5198c".
-    "real/dell_os10/azlocal_tor1.txt": "4a936730f454",
+    "real/dell_os10/azlocal_tor1.txt": "9f3878f32c38",
     # Moved on purpose, by its `interface range` rows and nothing else: each
     # such stanza is listed among the sections not translated
     # (test_a_header_names_one_interface.py): was "88bb0da08716".  And
@@ -1470,7 +1472,7 @@ BEFORE: dict[str, str] = {
     # else (test_a_v3_trap_host_names_its_user.py): was "5486d64e0e69".
     # And again, by its SNMPv3 user, the trap host sent as it and a row
     # (the same): was "8bf245be6356".
-    "real/dell_os10/azlocal_tor2.txt": "16276527c70e",
+    "real/dell_os10/azlocal_tor2.txt": "b1236fe9110d",
     "real/dell_os10/azsupport_TOR1_Sample.cfg": "4751d5837437",
     "real/dell_os10/azsupport_TOR2_Sample.cfg": "c67c68101040",
     "real/dell_os10/canu_sw-leaf-bmc-001.cfg": "d90df897bc10",

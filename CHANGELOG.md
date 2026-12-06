@@ -44,6 +44,23 @@ timestamp if your timezone matters for an audit.
   expectation YAMLs of every pair with EOS are re-authored for
   `timezone` from the measurement, and the EOS kitchen sink states a
   zone.  Guarded by `tests/unit/migration/test_time_zones.py`.
+- **OS10 reads and writes the time zone.**  An OS10 config's `clock
+  timezone` line was a row and nothing more, and a zone from any other
+  platform was in no OS10 output.  Dell's User Guide (10.5.0) gives two
+  forms: `standard-timezone <name>`, a name of the tz database, and
+  `<label> <hours> <minutes>`, an offset from UTC.  OS10 has no
+  summer-time command and keeps summer time only for a named zone, so
+  the parser reads an offset as the database's fixed zone of that
+  offset where there is one (`clock timezone EST -5 0`, on both
+  committed OS10 inputs, is `Etc/GMT+5`), its label not at all; an
+  offset with minutes or past -12 to +14 hours is a row and no zone.
+  The renderer writes UTC and a fixed offset in the offset form
+  (`clock timezone UTC-5 -5 0`) and any other name with
+  `standard-timezone`; whether OS10 takes a sign and digits in the
+  label is not established.  The path is declared supported, and the
+  expectation YAMLs of every pair with OS10 are re-authored for
+  `timezone` from the measurement.  Guarded by
+  `tests/unit/migration/test_time_zones.py`.
 
 ### Changed
 

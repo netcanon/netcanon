@@ -115,7 +115,7 @@ names the canonical surface, not a blanket guarantee.
   dropped the management plane, now wire it — promotions #4/#13); plus
   `syslog_servers` and `timezone`, which are wired on only a **subset**
   of codecs: `timezone` on juniper_junos, vyos, opnsense,
-  mikrotik_routeros, fortigate_cli and arista_eos (below);
+  mikrotik_routeros, fortigate_cli, arista_eos and dell_os10 (below);
   `syslog_servers` on
   juniper_junos, cisco_iosxe_cli, arista_eos (`logging host <ip>`,
   promotions #1/#11), cisco_nxos (`logging server <ip>`, #4),
@@ -141,10 +141,15 @@ names the canonical surface, not a blanket guarantee.
   `/system clock` `time-zone-name=` (beside `time-zone-autodetect=no`,
   so that the router keeps it), FortiOS `set timezone "<name>"` in
   `config system global` (the form FortiOS takes from 7.4.2), EOS
-  `clock timezone <name>`.  UTC
+  `clock timezone <name>`, OS10 `clock timezone standard-timezone
+  <name>` (a fixed offset, UTC included, as `clock timezone <label>
+  <hours> <minutes>`, which OS10 reads back as the same offset).  UTC
   under any of its names is one zone.  A zone stated in a form that is
   not a name of the database — a Junos abbreviation, a FortiOS index
-  (before 7.4.2), RouterOS `manual` — is a row (§B) and no zone.  A
+  (before 7.4.2), RouterOS `manual` — is a row (§B) and no zone; an
+  OS10 offset is the database's fixed zone of that offset where there
+  is one (`EST -5 0` is `Etc/GMT+5`), and a row where there is none
+  (`IST 5 30`).  A
   config that states no zone states none in the output, and the
   target keeps its own (a known limitation).
 * `interfaces[].vrrp_groups` (v0.2.0 Wave B — classic FHRP
@@ -1214,7 +1219,7 @@ text").  The lossy / unsupported exceptions:
 | `/vxlan-vnis/{vni,vlan-id,source-interface,source-address,mcast-group,flood-list,udp-port}` | Unsupported | OS10 reaches an overlay through a `virtual-network <vnid>` indirection deferred past v1; no VXLAN is rendered. |
 | `/evpn-type5-routes/route` | Unsupported | No EVPN is rendered; BGP / EVPN is Tier-3 on OS10. |
 | `/anycast-gateway-mac` | Unsupported | No distributed-anycast-gateway concept (see the virtual-gateway rows above). |
-| `/system/timezone` | Unsupported | No `clock timezone` line is read (it is a row) or written.  Re-apply the time zone on the target. |
+| `/system/timezone` | Supported | `clock timezone`, in the two forms of Dell's User Guide (10.5.0): `standard-timezone <name>`, a name of the tz database, and `<label> <hours> <minutes>`, an offset from UTC (the guide's example is `IST 5 30`, east of UTC).  OS10 has no summer-time command and "supports the DST feature only for standard time zones", so an offset is read as the database's fixed zone of that offset, where there is one (whole hours, -12 to +14: `EST -5 0` is `Etc/GMT+5`); its label is not carried.  An offset with minutes or past those hours, and any other form, is a row and no zone; the last line is the zone.  Written after the hostname: UTC and a fixed offset in the offset form, under a label of `UTC` and the offset (`clock timezone UTC-5 -5 0`), any other name with `standard-timezone`, as it stands.  Not established: whether OS10 takes a sign and digits in the label, whether it takes every name of the database, and how a running configuration prints the `standard-timezone` form.  ⚠️ Until 2026-12-06 the line was a row and nothing more, and a zone from another platform was in no OS10 output. |
 | `/dhcp-servers/pool` + `/dhcp-servers/pool/{range,interface,gateway,dns-servers,domain-name,lease-time}` | Unsupported | v1 parses no DHCP server pool. |
 | `/radius-servers/server/{host,key}` | Unsupported | v1 parses no AAA `radius-server` config. |
 | `/interfaces/interface/dot1q-vlan` | Unsupported | Per-port dot1q sub-interface VLAN tagging is not modelled. |
@@ -1693,11 +1698,13 @@ and true of the same sentence — they are not in the output:
 * **`<path>: <what the value is not> -- the time zone is not
   translated`** (`system time-zone` on Junos and VyOS, `system
   timezone` on OPNsense, `system clock time-zone-name` on RouterOS,
-  `system global timezone` on FortiOS, `clock timezone` on EOS) — a
-  zone stated in a form that
+  `system global timezone` on FortiOS, `clock timezone` on EOS and
+  OS10) — a zone stated in a form that
   is not a name of the tz database: a Junos abbreviation (`PDT`) or an
   offset outside -14 to +12, a FortiOS index into its own table of
-  zones (before FortiOS 7.4.2), RouterOS `manual`, or any other value.
+  zones (before FortiOS 7.4.2), RouterOS `manual`, an OS10 offset that
+  no name of the database is (`IST 5 30`, or past -12 to +14 hours),
+  or any other value.
   The row says what the value is not and never quotes it; the tree
   holds no zone, and the output states none.  Set the zone on the
   target by hand.  **`system clock time-zone-autodetect=yes: ...`**

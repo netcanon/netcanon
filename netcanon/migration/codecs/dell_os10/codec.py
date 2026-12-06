@@ -159,6 +159,9 @@ class DellOS10Codec(CodecBase):
             "/system/dns-server",
             "/system/ntp-server",
             "/system/syslog-server",
+            # ``clock timezone``: an offset or ``standard-timezone <name>``
+            # (netcanon/migration/_time_zones.py).
+            "/system/timezone",
             # Interfaces — name + basic L3
             "/interfaces/interface/name",
             "/interfaces/interface/config/description",
@@ -713,13 +716,6 @@ class DellOS10Codec(CodecBase):
             #    Declared so validate_against reports the gap instead of
             #    `severity: ok` — `classify()` defaults an UNDECLARED xpath to
             #    `supported`, i.e. silent loss (2026-06 adversarial review #9).
-            UnsupportedPath(
-                path="/system/timezone",
-                reason=(
-                    "Phase 1 parses no `clock timezone` stanza; "
-                    "intent.timezone is dropped."
-                ),
-            ),
             UnsupportedPath(
                 path="/interfaces/interface/dot1q-vlan",
                 reason=(

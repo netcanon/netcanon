@@ -52,8 +52,11 @@ pytestmark = pytest.mark.unit
 #: ``snmp-server host`` line that sends SNMPv3 notifications is read
 #: only where it states a level and then a user (:func:`_a_v3_host`),
 #: and one sent in a VRF or to another port is not (:func:`_sent_elsewhere`).
+#: A ``clock timezone`` line is read, or said in a row of its own
+#: (``test_time_zones.py``).
 READ_BY_HAND = (
     "hostname ",
+    "clock timezone ",
     "ip vrf ",
     "ip route ",
     "ipv6 route ",
@@ -147,6 +150,8 @@ _COUNTS_UNKNOWN = re.compile(r"begins? with no command this parser knows")
 #: SNMPv3 user something restricts): the command's words, a colon, and
 #: how many.  No row of what nothing reads; held to the lines instead.
 _READ_AND_LEFT_OUT = re.compile(r"^(snmp-server (?:community|user)): (\d+) ")
+#: The row of a ``clock timezone`` line whose zone is not read.
+_ZONE_ROW = re.compile(r"^clock timezone: .* -- the time zone is not translated$")
 
 CONFIG = (
     "hostname tor1\n"  # 1
@@ -194,7 +199,6 @@ CONFIG = (
 CONFIG_ROWS = [
     "ntp server",
     "ip name-server",
-    "clock timezone",
     "logging server",
     "spanning-tree mode",
     "nve",
@@ -209,7 +213,6 @@ CONFIG_ROWS = [
 #: NTP, syslog and DNS lines are all in the bare form, which is read.
 COMMITTED_ROWS = {
     ONE_UNKNOWN.format(first=1),
-    "clock timezone",
     "dcbx enable",
     "exec-timeout",
     "ip ssh",
@@ -274,8 +277,13 @@ def _check_every_unread_line_is_said(text: str) -> None:
     rows = [
         row for row in tree.dropped_tier3_sections
         if row not in elsewhere and not row.startswith(("interface ", "("))
-        and not _READ_AND_LEFT_OUT.match(row)
+        and not _READ_AND_LEFT_OUT.match(row) and not _ZONE_ROW.match(row)
     ]
+    zone_rows = [row for row in tree.dropped_tier3_sections if _ZONE_ROW.match(row)]
+    assert len(zone_rows) <= 1
+    assert not zone_rows or any(
+        line.startswith("clock timezone ") for line in text.splitlines()
+    )
     for row in tree.dropped_tier3_sections:
         if m := _READ_AND_LEFT_OUT.match(row):
             lines = [line for line in text.splitlines() if line.startswith(m.group(1) + " ")]
@@ -394,10 +402,10 @@ def test_a_text_that_is_no_config_is_still_said_to_be_none() -> None:
     assert job.status is MigrationJobStatus.partial
     assert job.error and "recognized" in job.error.lower()
     known = run_plan_with_checked_names(
-        get_codec("dell_os10"), get_codec("cisco_iosxe_cli"), "clock timezone UTC 0 0\n",
+        get_codec("dell_os10"), get_codec("cisco_iosxe_cli"), "spanning-tree mode rstp\n",
         port_rename_map={},
     )
-    assert known.dropped_tier3_sections == ["clock timezone"]
+    assert known.dropped_tier3_sections == ["spanning-tree mode"]
     assert known.status is MigrationJobStatus.completed
 
 

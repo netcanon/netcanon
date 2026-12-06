@@ -81,6 +81,25 @@ mis-parse it into a plausible-looking wrong answer.
   `ip name-server` takes "up to three"): the output says so in a
   `! review:` line that names the kind and not the value.  Until
   2026-11-12 none of the four was read or written.
+- The time zone, `clock timezone`, in the two forms of Dell's User
+  Guide (10.5.0): `standard-timezone <name>`, a name of the tz
+  database, and `<label> <hours> <minutes>`, an offset from UTC (the
+  guide's example, `IST 5 30`, is east of UTC).  OS10 has no
+  summer-time command, and keeps summer time only for a named zone,
+  so an offset is read as the database's fixed zone of that offset
+  where there is one -- whole hours from -12 to +14: `clock timezone
+  EST -5 0` is `Etc/GMT+5`, five hours behind UTC -- and its label is
+  not carried.  An offset with minutes (`IST 5 30`) or past those
+  hours, and any other form, is a row that names the command and not
+  the value, and the tree holds no zone.  Written after the hostname:
+  UTC and a fixed offset in the offset form, under a label of `UTC`
+  and the offset (`clock timezone UTC-5 -5 0`), any other name with
+  `standard-timezone`, as it stands.  Not established: whether OS10
+  takes a sign and digits in the label, whether it takes every name of
+  the database, and how a running configuration prints the
+  `standard-timezone` form.  Until 2026-12-06 the line was a row and
+  nothing more, and a zone from another platform was in no OS10
+  output.
 
 [Tier 2](../CAPABILITIES.md#tier-2--translatable-with-caveats) —
 translatable with caveats:
@@ -278,7 +297,7 @@ Declared `unsupported`, or translated by nothing — the loss is
 reported, never silent.  Every line in column 0 that no reader of
 the parser takes and no Tier-3 pattern names is a row of the job's
 Tier-3 list: its command word, and the word after it where that
-says which command it is (`clock timezone`, `logging console`), never a
+says which command it is (`spanning-tree mode`, `logging console`), never a
 value; one row a kind, however many lines it has.  A line that
 begins with a word OS10 configurations are not seen to begin with
 is counted in one row that shows none of its text.  Until
@@ -311,8 +330,9 @@ the stanza's reader does not take has no row.
   isomorphic target is NX-OS `vpc`, which netcanon does not model
   either.  Arista's MLAG is the same story — see
   [`arista_eos.md`](arista_eos.md).
-- The time zone (`clock timezone`), DHCP pools and `radius-server`,
-  a row for each kind.
+- DHCP pools and `radius-server`, a row for each kind; and a time
+  zone OS10 states as an offset that no name of the tz database is
+  (above).
 - An `ip name-server`, `ntp server` or `logging server` line with a
   tail -- a VRF (`ip name-server vrf <name> <ip>`, `logging server
   <ip> vrf <name>`), an NTP `key` or `prefer`, a syslog transport,
