@@ -147,6 +147,25 @@ timestamp if your timezone matters for an audit.
   YAMLs of every pair with IOS XR are re-authored for `timezone` from
   the measurement.  Guarded by
   `tests/unit/migration/test_time_zones.py`.
+- **IOS-XE over NETCONF reads and writes the time zone.**  The
+  NETCONF codec read no zone and wrote none: a document's
+  `/native/clock/timezone` was a row, and a zone from any other
+  platform was in no output.  Cisco's native model states the zone
+  as the CLI's line in elements (`zone`, a string; `hours`, -23 to
+  23; `minutes`, 0 to 59; Cisco-IOS-XE-native, IOS-XE 17.12), with
+  `summer-time` beside it, a rule of its own.  The parser reads it as
+  the CLI parser reads the line: an offset in whole hours, -12 to
+  +14, with no `summer-time` beside it, is the database's fixed zone
+  of that offset; the label is not read; an offset kept with a
+  summer-time rule, one no name holds, the obsolete `offset` leaf and
+  any other form, is a row and no zone, and `summer-time` is a row of
+  its own.  The renderer writes UTC and a fixed offset under the
+  native `<clock>`, as the CLI renderer writes its line (`UTC-5`,
+  `-5`, `0`), and any other name as an XML comment that holds the
+  job.  The path is declared supported, and the expectation YAMLs of
+  every pair with the NETCONF codec are re-authored for `timezone`
+  from the measurement.  Guarded by
+  `tests/unit/migration/test_time_zones.py`.
 
 ### Changed
 
@@ -11460,8 +11479,11 @@ timestamp if your timezone matters for an audit.
   it, and whether it takes every name of the database is not
   established.  IOS XR is written the form of IOS XR 7.x, a label
   and the name, and whether it takes every name of the database is
-  not established.  The IOS-XE NETCONF codec reads and writes none
-  (the path is declared unsupported).  And the FortiOS
+  not established.  The IOS-XE NETCONF codec is read and written as
+  the CLI codec is, in the native `<clock>` (any other name as an XML
+  comment that holds the job), and whether IOS-XE takes the label
+  `UTC-5` that both write is not established.  And the
+  FortiOS
   renderer writes the zone by its name, which FortiOS takes from
   7.4.2: onto an older FortiGate, which takes an index, set the zone
   by hand.

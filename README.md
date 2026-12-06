@@ -373,7 +373,8 @@ across vendors.  Full per-codec matrix is in
   and `aruba_aoss` (bare `logging <ip>`), while `timezone` is wired on
   `juniper_junos`, `vyos`, `opnsense`, `mikrotik_routeros`,
   `fortigate_cli`, `arista_eos`, `dell_os10`, `aruba_aoscx` and
-  `cisco_iosxr`, by its tz-database name, and on `cisco_iosxe_cli`, `cisco_nxos` and `aruba_aoss` for
+  `cisco_iosxr`, by its tz-database name, and on `cisco_iosxe_cli`,
+  `cisco_iosxe`, `cisco_nxos` and `aruba_aoss` for
   UTC and a zone that is one offset all year — check the per-codec
   matrices in [`docs/CAPABILITIES.md`](docs/CAPABILITIES.md).  Where a
   codec doesn't wire one of these two fields it declares the path

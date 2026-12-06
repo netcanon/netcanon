@@ -106,9 +106,15 @@ vendors (or vice versa), use `cisco_iosxe_cli`.
   all year (`Europe/Berlin`) is written as a comment line that holds
   the job, IOS-XE taking an offset and a summer-time rule and no name;
   whether it takes the label `UTC-5` that is written is not
-  established.  The NETCONF `cisco_iosxe` stub renders interfaces
-  (with their VRRP groups) and the v1/v2c SNMP only, so the rest of
-  this list applies to `cisco_iosxe_cli`.
+  established.  Over NETCONF (`cisco_iosxe`) the zone is the native
+  `/native/clock/timezone` (`zone`, `hours` -23 to 23, `minutes` 0 to
+  59, with `summer-time` beside it; Cisco-IOS-XE-native for IOS-XE
+  17.12), read and written the same way, a name that is not one
+  offset all year as an XML comment that holds the job; the obsolete
+  `offset` leaf is a row.  ⚠️ Up to 0.8.1 the NETCONF codec read and
+  wrote no zone.  The NETCONF `cisco_iosxe` stub renders interfaces
+  (with their VRRP groups), the v1/v2c SNMP and the time zone only,
+  so the rest of this list applies to `cisco_iosxe_cli`.
 - Interfaces — name, description, enabled state, IPv4 + IPv6
   addresses, MTU, `ip mtu` (the IP MTU, a field of its own; ⚠️ not
   read up to 0.7.7), `ipv6 mtu` (the IPv6 MTU, a field of its own;
@@ -274,8 +280,8 @@ translatable with caveats:
   `<edit-config>` is sent.  The elements are those of IOS-XE 17.x:
   no 16.x release has `community-config` or `host-config`.  The
   output is now the `<config>` element an `<edit-config>` carries,
-  holding the OpenConfig `<interfaces>` and, where there is SNMP to
-  write, the native `<native>`.  ⚠️ Up to 0.8.1 the NETCONF codec read
+  holding the OpenConfig `<interfaces>` and, where there is SNMP or a
+  time zone to write, the native `<native>`.  ⚠️ Up to 0.8.1 the NETCONF codec read
   and wrote no SNMP: a document's communities, location, contact and
   hosts were in no output, and onto `cisco_iosxe` a source's were
   dropped (each `unsupported`, the job `partial`).

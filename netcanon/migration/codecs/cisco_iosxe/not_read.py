@@ -5,7 +5,8 @@ The parser reads the first ``<interfaces>`` element of the document --
 each OpenConfig interface's name, its ``<config>`` leaves, and the
 addresses (and VRRP groups) of its sub-interfaces -- and the
 ``snmp-server`` container of the first native element (:mod:`.snmp`,
-which gives its own rows).  Until these rows, anything else the
+which gives its own rows) and its ``clock``'s ``timezone``
+(:mod:`.clock`, the same).  Until these rows, anything else the
 document stated was left out with nothing said: a switchport
 (``<ethernet><switched-vlan>``), a LAG member's ``aggregate-id``, a
 VLAN interface's ``<routed-vlan>`` addresses, and every native
@@ -26,6 +27,7 @@ from xml.etree import ElementTree as ET
 
 from ..._tier3_detection import opnsense_element_row, unread_element_rows
 from ...limits import tick, ticked
+from .clock import timezone_of
 
 #: The namespace the readers qualify the OpenConfig interface list by.
 _NS_IF = "http://openconfig.net/yang/interfaces"
@@ -239,11 +241,11 @@ def not_read_rows(root: ET.Element, interfaces: ET.Element) -> list[str]:
     """The rows of what the document *root* states that no reader of
     the parser takes, given the ``<interfaces>`` element it reads.
 
-    Above *interfaces* and above the ``snmp-server`` container the SNMP
-    reader takes, each element is a row of its own unless one of the
-    two is in it, and then its children are walked; so is a native
-    element, so that each of its children (the host name, the routing,
-    the users) is a row.  Below *interfaces*, each child a reader
+    Above *interfaces*, and above the ``snmp-server`` and ``timezone``
+    containers the SNMP and time-zone readers take, each element is a
+    row of its own unless one of them is in it, and then its children
+    are walked; so is a native element, so that each of its children
+    (the host name, the routing, the users) is a row.  Below *interfaces*, each child a reader
     does not take is a row (:data:`_TAKES`).  One row a path however
     often it comes; past ``LEFT_OUT_ROWS_SHOWN`` one row counts the
     rest.
@@ -268,8 +270,12 @@ def not_read_rows(root: ET.Element, interfaces: ET.Element) -> list[str]:
             (child for child in first_native if _local(child.tag) == "snmp-server"),
             None,
         )
-    # What a reader takes: the interfaces and the SNMP block, no more.
-    read = [interfaces] if snmp is None else [interfaces, snmp]
+    # What a reader takes: the interfaces, the SNMP block and the time
+    # zone, no more.  ``summer-time`` beside the zone is a row.
+    read = [
+        interfaces,
+        *(e for e in (snmp, timezone_of(root)) if e is not None),
+    ]
     holds_a_read = set()
     for element in read:
         while True:

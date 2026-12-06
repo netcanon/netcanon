@@ -116,7 +116,8 @@ names the canonical surface, not a blanket guarantee.
   `syslog_servers` and `timezone`, which are wired on only a **subset**
   of codecs: `timezone` on juniper_junos, vyos, opnsense,
   mikrotik_routeros, fortigate_cli, arista_eos, dell_os10, aruba_aoscx,
-  cisco_iosxr, cisco_iosxe_cli, cisco_nxos and aruba_aoss (below);
+  cisco_iosxr, cisco_iosxe_cli, cisco_iosxe, cisco_nxos and aruba_aoss
+  (below);
   `syslog_servers` on
   juniper_junos, cisco_iosxe_cli, arista_eos (`logging host <ip>`,
   promotions #1/#11), cisco_nxos (`logging server <ip>`, #4),
@@ -149,10 +150,12 @@ names the canonical surface, not a blanket guarantee.
   timezone standard-timezone
   <name>` (a fixed offset, UTC included, as `clock timezone <label>
   <hours> <minutes>`, which OS10 reads back as the same offset), and
-  IOS-XE and NX-OS `clock timezone <label> <hours> <minutes>` and
+  IOS-XE and NX-OS `clock timezone <label> <hours> <minutes>` (over
+  NETCONF, the same in IOS-XE's native `<clock><timezone>`) and
   AOS-S `time timezone <minutes>` for UTC and a fixed offset only —
   they take an offset and a summer-time rule, not a name, so any
-  other name is a comment line that holds the job (§ C).  UTC
+  other name is a comment line (an XML comment over NETCONF) that
+  holds the job (§ C).  UTC
   under any of its names is one zone.  A zone stated in a form that is
   not a name of the database — a Junos abbreviation, a FortiOS index
   (before 7.4.2), RouterOS `manual` — is a row (§B) and no zone; an
@@ -551,7 +554,8 @@ addresses, VRRP groups and sub-interfaces (each under its port's
 `<subinterfaces>`, with its 802.1Q tag), and **the v1/v2c SNMP of
 Cisco's native model**
 (`<native><snmp-server>`: communities, location, contact and trap
-hosts; see [`vendors/cisco_iosxe.md`](vendors/cisco_iosxe.md)),
+hosts; see [`vendors/cisco_iosxe.md`](vendors/cisco_iosxe.md)) and
+its time zone (`<native><clock><timezone>`),
 inside the `<config>` element an `<edit-config>` carries.  Every
 other canonical surface is declared `unsupported` so the cross-mesh
 audit matrix flags the gap honestly rather than masquerading as
@@ -569,6 +573,7 @@ drift.
 | `/lags/lag/{name,mode,members}` | Unsupported |
 | `/dhcp-servers/pool/{range,interface,gateway,dns-servers,domain-name,lease-time}` | Unsupported |
 | `/system/{hostname,dns-server,ntp-server}` | Unsupported |
+| `/system/timezone` | Supported (the native `/native/clock/timezone`: `zone`, `hours` -23 to 23 and `minutes` 0 to 59, Cisco-IOS-XE-native for IOS-XE 17.12; `summer-time` beside it is a rule of its own.  Read as the CLI codec reads `clock timezone`: an offset in whole hours, -12 to +14, with no `summer-time` beside it is the database's fixed zone of that offset, the label not read; an offset kept with a summer-time rule, one no name holds, the obsolete `offset` leaf and any other form is a row and no zone, and `summer-time` is a row of its own.  Written as the CLI codec writes the line, under a label of `UTC` and the offset (`<zone>UTC-5</zone><hours>-5</hours><minutes>0</minutes>`); any other name is an XML comment that holds the job (§ C).  Not established: whether IOS-XE takes a sign and digits in the label.  ⚠️ Up to 0.8.1 the zone was a row, and a zone from another platform was in no output) |
 | `/vlans/vlan/{id,name}` | Unsupported |
 | `/routing/static-route` | Unsupported |
 | `/routing/static-route/vrf` | Unsupported (ship-before-wire v0.2.0; schema present but stub renders only interfaces and v1/v2c SNMP) |
@@ -1618,7 +1623,8 @@ and true of the same sentence — they are not in the output:
   before a later change that day nothing a reader skipped had a row.
   The IOS-XE NETCONF parser makes the same rows: each element of the
   document no reader takes, above the OpenConfig `<interfaces>` it
-  reads and the native `<snmp-server>` (whose own rows are below), and
+  reads and the native `<snmp-server>` and `<clock><timezone>` (whose
+  own rows are below; `<summer-time>` beside the zone is a row), and
   each child of an interface, a sub-interface or an address that its
   reader does not take -- a switchport (`<ethernet>`), a VLAN
   interface's `<routed-vlan>`, an interface's `<mtu>`, the native host
@@ -1715,14 +1721,16 @@ and true of the same sentence — they are not in the output:
   translated`** (`system time-zone` on Junos and VyOS, `system
   timezone` on OPNsense, `system clock time-zone-name` on RouterOS,
   `system global timezone` on FortiOS, `clock timezone` on EOS,
-  AOS-CX, OS10, IOS-XE, IOS XR and NX-OS, `time timezone` on AOS-S) — a
+  AOS-CX, OS10, IOS-XE, IOS XR and NX-OS, `time timezone` on AOS-S,
+  `/native/clock/timezone` on IOS-XE over NETCONF) — a
   zone stated
   in a form that
   is not a name of the tz database: a Junos abbreviation (`PDT`) or an
   offset outside -14 to +12, a FortiOS index into its own table of
   zones (before FortiOS 7.4.2), RouterOS `manual`, an OS10 offset that
   no name of the database is (`IST 5 30`, or past -12 to +14 hours),
-  the same of IOS-XE, IOS XR, NX-OS and AOS-S (an AOS-S offset in minutes
+  the same of IOS-XE (over NETCONF too, where the obsolete `offset`
+  leaf is not read), IOS XR, NX-OS and AOS-S (an AOS-S offset in minutes
   that is no whole number of hours, `330`), an offset of theirs kept
   beside `clock summer-time` or `time daylight-time-rule` (summer
   time is a rule of its own there, and which zone keeps it is not
@@ -1820,7 +1828,7 @@ Per-vendor detection patterns
 | `mikrotik_routeros` | `/ip firewall {filter\|nat\|mangle\|raw\|address-list}`, `/ipv6 firewall …`, `/queue`, `/ip ipsec`, `/routing {filter\|bgp\|ospf}`; and the parser's row for every other menu no handler reads (§ B, "A menu's path") |
 | `vyos` (the curly-brace form, and the `set` form as it is read: converted to curly braces first) | A node by its place in the tree, whatever its indentation: at the top, `nat`, `nat66`, `firewall`, `policy` or `vpn`; under `protocols` -- at the top or in a VRF -- `bgp`, `ospf`, `ospfv3`, `rip` or `isis`.  The same word anywhere else is another node (`qos policy`, a `redistribute bgp` setting), and no section; and the parser's row for every other node in the top two levels that no reader takes (§ B, "A node's path") |
 | `opnsense` | XML elements: `<filter>`, `<nat>`, `<ipsec>`, `<openvpn>`, `<wireguard>`, `<shaper>`, `<load_balancer>`, `<captiveportal>`, where the parser's walk does not meet them; and the parser's row for every other element at the top, under `<system>` and under `<OPNsense>` that no reader takes (§ B, "An element's path") |
-| `cisco_iosxe` (NETCONF) | No pattern; the parser's row for every element no reader takes, above the OpenConfig interfaces and the native SNMP and below each interface (§ B, "An element's path") |
+| `cisco_iosxe` (NETCONF) | No pattern; the parser's row for every element no reader takes, above the OpenConfig interfaces, the native SNMP and the native time zone and below each interface (§ B, "An element's path") |
 
 Detection is intentionally heuristic on stanza headers — not a
 parse.  False positives are preferred to false negatives.  The
@@ -3924,8 +3932,8 @@ matter; the matrix is honest about both.
 
 * **`cisco_iosxe` (NETCONF) is a Phase 0.5 stub.**  The render path
   emits `openconfig-interfaces` (with each interface's MTU,
-  sub-interfaces and VRRP groups) and the v1/v2c SNMP of the native
-  model only.  Its capability matrix declares the gap — every other
+  sub-interfaces and VRRP groups) and the v1/v2c SNMP and the time
+  zone of the native model only.  Its capability matrix declares the gap — every other
   canonical surface is `unsupported`.  Operators who need full NETCONF output should use
   the CLI sibling (`cisco_iosxe_cli`) which renders complete config
   text.

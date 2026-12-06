@@ -120,6 +120,7 @@ from .._helpers import Uniques, address_key, mtu_read, mtu_written
 from ..base import CodecBase, ParseError, RenderError
 from ..cisco_iosxe_cli import port_names as _cli_port_names
 from ..registry import register
+from .clock import read_timezone
 from .not_read import not_read_rows
 from .snmp import native_xml, read_snmp
 
@@ -397,8 +398,9 @@ class CiscoIOSXECodec(CodecBase):
     #:
     #: Render-coverage honesty (Wave 10γ-2): this codec is a Phase 0.5
     #: stub whose ``_render_canonical()`` emits ONLY the
-    #: ``openconfig-interfaces`` subtree and the v1/v2c SNMP of the
-    #: native model (:mod:`.snmp`).  Every other canonical surface
+    #: ``openconfig-interfaces`` subtree and the v1/v2c SNMP and the
+    #: time zone of the native model (:mod:`.snmp`, :mod:`.clock`).
+    #: Every other canonical surface
     #: (system/hostname, system/dns-server, system/ntp-server, vlans,
     #: routing/static-route, SNMPv3, lags, local_users, radius_servers,
     #: dhcp_servers, routing_instances, vxlan_vnis, evpn_type5_routes)
@@ -447,6 +449,10 @@ class CiscoIOSXECodec(CodecBase):
             "/snmp/contact",
             "/snmp/trap-host",
             "/snmp/trap-host/community",
+            # The time zone, in the native model (:mod:`.clock`):
+            # `/native/clock/timezone`, an offset from UTC.  A named
+            # zone is a review comment that holds the job.
+            "/system/timezone",
             # VRRP (openconfig-if-ip ``address/vrrp/vrrp-group``): a group
             # is written under the address that serves it and read back.
             # The group itself is lossy (below): a group of another
@@ -726,10 +732,6 @@ class CiscoIOSXECodec(CodecBase):
                 reason="Phase 0.5 stub render emits only interfaces; intent.domain dropped on render.",
             ),
             UnsupportedPath(
-                path="/system/timezone",
-                reason="Phase 0.5 stub render emits only interfaces; intent.timezone dropped on render.",
-            ),
-            UnsupportedPath(
                 path="/system/syslog-server",
                 reason="Phase 0.5 stub render emits only interfaces; intent.syslog_servers dropped on render.",
             ),
@@ -890,14 +892,6 @@ class CiscoIOSXECodec(CodecBase):
             UnsupportedPath(
                 path="/ntp_servers",
                 reason="Top-level field marker — see /system/ntp-server.",
-            ),
-            UnsupportedPath(
-                path="/timezone",
-                reason=(
-                    "Phase 0.5 stub render emits no "
-                    "`<system><clock>`.  intent.timezone dropped "
-                    "on render."
-                ),
             ),
             UnsupportedPath(
                 path="/syslog_servers",
@@ -1121,10 +1115,14 @@ class CiscoIOSXECodec(CodecBase):
         # SNMP, from the native ``snmp-server`` container (:mod:`.snmp`):
         # what it leaves out is counted in rows that show no value.
         intent.snmp, snmp_rows = read_snmp(root)
+        # The time zone, from the native ``clock`` container
+        # (:mod:`.clock`): an offset from UTC, or a row.
+        intent.timezone, zone_rows = read_timezone(root)
         intent.dropped_tier3_sections = (
             detect_tier3_sections_iosxe_xml(raw)
             + not_read_rows(root, interfaces_el)
             + snmp_rows
+            + zone_rows
         )
         if vrrp_not_read:
             intent.dropped_tier3_sections.append(
@@ -1242,7 +1240,7 @@ class CiscoIOSXECodec(CodecBase):
         raw_xml = (
             f'<config xmlns="{_NS_NC}">'
             + ET.tostring(root, encoding="unicode")
-            + native_xml(intent.snmp)
+            + native_xml(intent.snmp, intent.timezone)
             + "</config>"
         )
         from xml.dom.minidom import parseString

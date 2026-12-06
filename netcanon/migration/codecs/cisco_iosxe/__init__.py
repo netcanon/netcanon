@@ -36,10 +36,15 @@ Module layout:
                 ``/native/snmp-server``, with a row for what is left
                 out) and ``native_xml`` (the same, written, with an XML
                 comment where the CLI sibling writes a comment line).
+    * clock.py — the time zone in the native model: ``read_timezone``
+                (``/native/clock/timezone``, an offset from UTC, or a
+                row) and ``put_timezone`` (the same, written, and a
+                review comment for a named zone).
 
 Direction: ``bidirectional``.
 Certainty: ``best_effort`` — Phase-0.5 NETCONF stub; render covers
-    the ``openconfig-interfaces`` subtree and the v1/v2c SNMP only.  See
+    the ``openconfig-interfaces`` subtree, the v1/v2c SNMP and the time
+    zone only.  See
     ``tests/fixtures/real/RESULTS.md`` for the under-development matrix.
 """
 

@@ -37,8 +37,8 @@ _PATH = "/system/timezone"
 #: The codecs that read and write a zone.  Compared for equality with
 #: what the capability matrices declare.
 WIRED = frozenset({
-    "arista_eos", "aruba_aoscx", "aruba_aoss", "cisco_iosxe_cli", "cisco_iosxr",
-    "cisco_nxos", "dell_os10",
+    "arista_eos", "aruba_aoscx", "aruba_aoss", "cisco_iosxe", "cisco_iosxe_cli",
+    "cisco_iosxr", "cisco_nxos", "dell_os10",
     "fortigate_cli", "juniper_junos", "mikrotik_routeros", "opnsense",
     "vyos",
 })
@@ -46,14 +46,18 @@ WIRED = frozenset({
 #: The wired codecs that state a zone as an offset from UTC and take no
 #: name: they read and write UTC and the ``Etc/GMT`` names, and are
 #: given any other name as a review line that holds the job.
-OFFSETS_ONLY = frozenset({"aruba_aoss", "cisco_iosxe_cli", "cisco_nxos"})
+OFFSETS_ONLY = frozenset({
+    "aruba_aoss", "cisco_iosxe", "cisco_iosxe_cli", "cisco_nxos",
+})
 
 #: How each of those writes the review line for a name it does not
-#: take: its comment mark and the command.
+#: take: its comment mark, the command, and the mark of the review
+#: (in an XML comment no ``--`` is written).
 _REVIEWED = {
-    "aruba_aoss": "; time timezone",
-    "cisco_iosxe_cli": "! clock timezone",
-    "cisco_nxos": "! clock timezone",
+    "aruba_aoss": "; time timezone -- review:",
+    "cisco_iosxe": "<!-- clock timezone - - review:",
+    "cisco_iosxe_cli": "! clock timezone -- review:",
+    "cisco_nxos": "! clock timezone -- review:",
 }
 
 
@@ -277,6 +281,28 @@ _OS10 = "hostname r1\nclock timezone {}\n!\n"
 _IOS = "hostname r1\n!\nclock timezone {}\n!\n"
 _SUMMER = "clock summer-time EDT recurring\n"
 _AOSS = 'hostname "r1"\ntime timezone {}\n'
+#: A NETCONF document of one interface and the native ``clock``
+#: container, whose body is the format's argument.
+_XE = (
+    '<data xmlns="urn:ietf:params:xml:ns:netconf:base:1.0">'
+    '<interfaces xmlns="http://openconfig.net/yang/interfaces">'
+    "<interface><name>GigabitEthernet1</name>"
+    "<config><name>GigabitEthernet1</name></config></interface>"
+    "</interfaces>"
+    '<native xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-native">'
+    "<clock>{}</clock></native></data>"
+)
+
+
+def _xe_zone(label: str, hours: str, minutes: str | None = None) -> str:
+    """A native ``<timezone>`` of *label*, *hours* and *minutes*."""
+    body = f"<zone>{label}</zone><hours>{hours}</hours>"
+    if minutes is not None:
+        body += f"<minutes>{minutes}</minutes>"
+    return f"<timezone>{body}</timezone>"
+
+
+_XE_SUMMER = "<summer-time><zone>EDT</zone><recurring/></summer-time>"
 _DAYLIGHT = "time daylight-time-rule continental-us-and-canada\n"
 
 #: (codec, the text, the tree's name).
@@ -309,6 +335,13 @@ SOURCES = [
     ("cisco_iosxe_cli", _IOS.format("NZST 12 0"), "Etc/GMT-12"),
     ("cisco_nxos", _IOS.format("EST -5 0"), "Etc/GMT+5"),
     ("cisco_nxos", _IOS.format("UTC 0 0"), "UTC"),
+    # IOS-XE over NETCONF: the native leaves, the label not read (a
+    # label with a space in it included).
+    ("cisco_iosxe", _XE.format(_xe_zone("UTC", "0", "0")), "UTC"),
+    ("cisco_iosxe", _XE.format(_xe_zone("NZST", "12", "0")), "Etc/GMT-12"),
+    ("cisco_iosxe", _XE.format(_xe_zone("Central European", "1", "0")), "Etc/GMT-1"),
+    ("cisco_iosxe", _XE.format(_xe_zone("EST", "-5")), "Etc/GMT+5"),
+    ("cisco_iosxe", _XE.format(_xe_zone("EST", "-5", "0")), "Etc/GMT+5"),
     # IOS XR 7.x: a label and a region; 32-bit IOS XR: an offset.
     ("cisco_iosxr", _IOS.format("CET Europe/Berlin"), "Europe/Berlin"),
     ("cisco_iosxr", _IOS.format("IST Asia/Calcutta"), "Asia/Calcutta"),
@@ -372,6 +405,18 @@ UNREAD = [
     ("cisco_nxos", _IOS.format("IST 5 30"), "an offset the tz database has no name for"),
     ("cisco_nxos", _IOS.format("EST -5"), "not a form this parser reads"),
     ("cisco_nxos", _IOS.format("EST -5 0") + _SUMMER, "a summer-time rule"),
+    ("cisco_iosxe", _XE.format(_xe_zone("IST", "5", "30")),
+     "an offset the tz database has no name for"),
+    ("cisco_iosxe", _XE.format(_xe_zone("X", "15", "0")),
+     "an offset the tz database has no name for"),
+    ("cisco_iosxe", _XE.format(_xe_zone("EST", "five")), "not a form this parser reads"),
+    ("cisco_iosxe", _XE.format("<timezone><zone>EST</zone></timezone>"),
+     "not a form this parser reads"),
+    ("cisco_iosxe", _XE.format(
+        "<timezone><zone>EST</zone><offset>-</offset><hours>5</hours></timezone>",
+    ), "not a form this parser reads"),
+    ("cisco_iosxe", _XE.format(_xe_zone("EST", "-5", "0") + _XE_SUMMER),
+     "a summer-time rule"),
     ("cisco_iosxr", _IOS.format("X Mars/Olympus"), "not a name of the tz database"),
     ("cisco_iosxr", _IOS.format("NST -3 30"), "an offset the tz database has no name for"),
     ("cisco_iosxr", _IOS.format("PDT"), "not a form this parser reads"),
@@ -439,7 +484,8 @@ def test_the_last_line_wins() -> None:
     assert tree.timezone == "" and len(_zone_rows(tree)) == 1
     tree = iosxr.parse(_IOS.format("PDT") + "clock timezone CET Europe/Berlin\n")
     assert tree.timezone == "Europe/Berlin" and _zone_rows(tree) == []
-    for name in sorted(OFFSETS_ONLY - {"aruba_aoss"}):
+    # A line at a time: the NETCONF codec reads one element, not lines.
+    for name in sorted(OFFSETS_ONLY - {"aruba_aoss", "cisco_iosxe"}):
         codec = get_codec(name)
         tree = codec.parse(_IOS.format("EST -5 0") + "clock timezone IST 5 30\n")
         assert tree.timezone == "" and len(_zone_rows(tree)) == 1
@@ -455,6 +501,21 @@ def test_iosxr_takes_its_zone_line_and_no_other() -> None:
     assert not [r for r in tree.dropped_tier3_sections if r.startswith("clock")]
     tree = iosxr.parse(_IOS.format("PST -8") + _SUMMER)
     assert [r for r in tree.dropped_tier3_sections if r.startswith("clock summer-time")]
+
+
+def test_iosxe_netconf_takes_its_zone_element_and_no_other() -> None:
+    """The native ``timezone`` is read, so no row counts it among the
+    elements nothing reads; ``summer-time`` beside it is such an
+    element, and so is a second ``timezone``."""
+    xe = get_codec("cisco_iosxe")
+    tree = xe.parse(_XE.format(_xe_zone("EST", "-5", "0")))
+    assert tree.timezone == "Etc/GMT+5"
+    assert not [r for r in tree.dropped_tier3_sections if "clock" in r]
+    tree = xe.parse(_XE.format(_xe_zone("EST", "-5", "0") + _XE_SUMMER))
+    assert [r for r in tree.dropped_tier3_sections if r.endswith("<clock><summer-time>")]
+    tree = xe.parse(_XE.format(_xe_zone("UTC", "0", "0") + _xe_zone("EST", "-5", "0")))
+    assert tree.timezone == "UTC"
+    assert [r for r in tree.dropped_tier3_sections if r.endswith("<clock><timezone>")]
 
 
 def test_routeros_says_detection_is_not_translated() -> None:
@@ -537,6 +598,18 @@ def _read_ios(text: str) -> str | None:
     return _one(r"^clock timezone (\S+ \S+ \S+)$", text)
 
 
+def _read_iosxe_xml(text: str) -> str | None:
+    # The three leaves of the native ``timezone``, given as the CLI's
+    # line gives them.
+    found = re.findall(
+        r"<timezone>\s*<zone>([^<]*)</zone>\s*<hours>([^<]*)</hours>"
+        r"\s*<minutes>([^<]*)</minutes>\s*</timezone>",
+        text,
+    )
+    assert len(found) <= 1, found
+    return " ".join(found[0]) if found else None
+
+
 def _read_iosxr(text: str) -> str | None:
     # The line's label and name, given whole.
     return _one(r"^clock timezone (\S+ \S+)$", text)
@@ -551,6 +624,7 @@ _READERS = {
     "arista_eos": _read_eos,
     "aruba_aoscx": _read_aoscx,
     "aruba_aoss": _read_aoss,
+    "cisco_iosxe": _read_iosxe_xml,
     "cisco_iosxe_cli": _read_ios,
     "cisco_iosxr": _read_iosxr,
     "cisco_nxos": _read_ios,
@@ -588,6 +662,9 @@ WRITTEN = [
     ("cisco_iosxe_cli", "UTC", "UTC 0 0"),
     ("cisco_iosxe_cli", "Etc/GMT+5", "UTC-5 -5 0"),
     ("cisco_iosxe_cli", "Etc/GMT-14", "UTC+14 14 0"),
+    ("cisco_iosxe", "UTC", "UTC 0 0"),
+    ("cisco_iosxe", "Etc/GMT+5", "UTC-5 -5 0"),
+    ("cisco_iosxe", "Etc/GMT-14", "UTC+14 14 0"),
     ("cisco_nxos", "UTC", "UTC 0 0"),
     ("cisco_nxos", "Etc/GMT+5", "UTC-5 -5 0"),
     ("cisco_nxos", "Etc/GMT-12", "UTC+12 12 0"),
@@ -611,7 +688,7 @@ WRITTEN = [
 
 def _review_line(name: str, target: str) -> re.Pattern[str]:
     return re.compile(
-        rf"^{re.escape(_REVIEWED[target])} -- review: the zone {re.escape(name)} "
+        rf"^[^\S\n]*{re.escape(_REVIEWED[target])} the zone {re.escape(name)} "
         r"is not written: ",
         re.MULTILINE,
     )
@@ -670,7 +747,7 @@ def _carried_or_reviewed(target: str, name: str, job: object) -> None:
         assert _READERS[target](rendered) is None
         assert _review_line(name, target).search(rendered)
         assert job.status.value == "partial"
-        command = _REVIEWED[target][2:]
+        command = " ".join(_REVIEWED[target].split()[1:3])
         assert any(
             w.startswith(f"Review: {command} -- the zone {name} is not written")
             for w in job.warnings
@@ -745,6 +822,7 @@ _STATED = {
     "aruba_aoscx": re.compile(r"^clock timezone \S", re.MULTILINE),
     "aruba_aoss": re.compile(r"^time timezone \S", re.MULTILINE),
     "dell_os10": re.compile(r"^clock timezone \S", re.MULTILINE),
+    "cisco_iosxe": re.compile(r"<timezone>"),
     "cisco_iosxe_cli": re.compile(r"^clock timezone \S", re.MULTILINE),
     "cisco_nxos": re.compile(r"^clock timezone \S", re.MULTILINE),
     "cisco_iosxr": re.compile(r"^clock timezone \S", re.MULTILINE),

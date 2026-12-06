@@ -134,15 +134,16 @@ per_field_expectation:
     references: [iosxr-iosxe-surface]
 
   timezone:
-    disposition: unsupported
-    reason: >
+    disposition: good
+    note: >
       The cisco_iosxr parser reads the zone a config states in `clock
       timezone`, a label and a name, or a fixed offset from UTC with no
       `clock summer-time` beside it, as a name of the tz database (since
-      2026-12-06); the cisco_iosxe matrix declares `/system/timezone`
-      unsupported, its renderer writes no zone, and the zone is dropped
-      under the cross-vendor banner.  Measured over 12 cells: drifted on
-      0, preserved on 0, both sides empty on 12.
+      2026-12-06), and the cisco_iosxe renderer writes UTC and a fixed
+      offset in the native `/native/clock/timezone` container, read back
+      by its parser, and any other name as an XML comment that holds the
+      job (since 2026-12-06).  Measured over 12 cells: drifted on 0,
+      preserved on 0, both sides empty on 12.
     references: [iosxr-iosxe-surface]
 
   syslog_servers:

@@ -22,6 +22,8 @@ codec                   where the config states it                  UTC as
                         ``clock timezone standard-timezone``
                         ``<name>``
 ``cisco_iosxe_cli``     ``clock timezone <label> <h> [<m>]``        ``UTC 0 0``
+``cisco_iosxe``         ``/native/clock/timezone``: ``zone``,       ``UTC 0 0``
+                        ``hours``, [``minutes``] (NETCONF)
 ``cisco_nxos``          ``clock timezone <label> <h> <m>``          ``UTC 0 0``
 ``cisco_iosxr``         ``clock timezone <label> <name>``, or       ``UTC UTC``
                         ``clock timezone <label> <h> [<m>]``

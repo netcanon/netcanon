@@ -200,7 +200,12 @@ def _populate_kitchen_sink_intent() -> CanonicalIntent:
 _RENDERED_TOP_LEVEL_FIELDS: frozenset[str] = frozenset({
     "interfaces",
     "snmp",
+    "timezone",
 })
+
+#: The paths outside an interface and SNMP the render writes: the
+#: time zone (``clock.py``), an offset from UTC.
+_RENDERED_SYSTEM: frozenset[str] = frozenset({"/system/timezone"})
 
 #: The SNMP leaves the render writes (``snmp.py``): every other leaf of
 #: ``/snmp`` -- an SNMPv3 user, a host sent SNMPv3 notifications, a
@@ -227,7 +232,6 @@ _DROPPED_TOP_LEVEL_FIELDS: frozenset[str] = frozenset({
     "domain",
     "dns_servers",
     "ntp_servers",
-    "timezone",
     "syslog_servers",
     "vlans",
     "static_routes",
@@ -253,8 +257,8 @@ class TestRenderCoverageHonesty:
 
     def test_render_emits_only_interfaces_and_snmp(self):
         """Walk a kitchen-sink CanonicalIntent through the render and
-        confirm every sentinel but those of the interfaces and the
-        v1/v2c SNMP is absent from the output.  Regression guard against
+        confirm every sentinel but those of the interfaces, the v1/v2c
+        SNMP and the time zone is absent from the output.  Regression guard against
         a partial render expansion landing without a matrix update."""
         intent = _populate_kitchen_sink_intent()
         rendered = CiscoIOSXECodec().render(intent)
@@ -269,6 +273,8 @@ class TestRenderCoverageHonesty:
         assert "10.255.0.53" not in rendered
         assert "10.255.0.123" not in rendered
         assert "10.255.0.514" not in rendered
+        # The time zone is written, in the native model.
+        assert "<zone>UTC</zone>" in rendered
         # VLAN sentinel name.
         assert "USERS" not in rendered
         # Static-route sentinel.
@@ -379,14 +385,15 @@ def _said_translated_but_dropped(caps: CapabilityMatrix) -> list[str]:
 
 
 def _outside_an_interface_not_unsupported(caps: CapabilityMatrix) -> list[str]:
-    """Every walkable path outside an interface's record and the SNMP
-    leaves the render writes that *caps* does not classify
-    ``unsupported``.  The render writes no other record, so nothing
+    """Every walkable path outside an interface's record, the SNMP
+    leaves and the time zone the render writes that *caps* does not
+    classify ``unsupported``.  The render writes no other record, so nothing
     else survives, even in part."""
     return sorted(
         p for p in _WALKABLE
         if not p.startswith("/interfaces/")
         and p not in _RENDERED_SNMP
+        and p not in _RENDERED_SYSTEM
         and caps.classify(p) != "unsupported"
     )
 
@@ -510,5 +517,7 @@ class TestGranularXpathDeclarations:
         as ``supported``, and each is a path the walker yields."""
         caps = CiscoIOSXECodec().capabilities
         assert _RENDERED_SNMP <= _WALKABLE
+        assert _RENDERED_SYSTEM <= _WALKABLE
+        assert caps.classify("/system/timezone") == "supported"
         for xp in sorted(_RENDERED_SNMP):
             assert caps.classify(xp) == "supported", (xp, caps.classify(xp))

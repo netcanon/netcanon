@@ -1068,7 +1068,8 @@ rule that a test holds to every name of the database.  An IOS XR
 line states a label and the name (`clock timezone CET
 Europe/Berlin`, the form of IOS XR 7.x), and is written so under a
 label of the renderer's own; the offset form of 32-bit IOS XR is
-read as IOS-XE's.  A value of
+read as IOS-XE's, and so are the elements of IOS-XE's native
+`/native/clock/timezone` over NETCONF.  A value of
 another shape is a row that names the path and never the value.
 What a platform does with a zone it is not given is not read: a
 config that states none gives the output none.

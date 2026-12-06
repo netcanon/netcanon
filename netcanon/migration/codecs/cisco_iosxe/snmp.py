@@ -67,6 +67,7 @@ from .._helpers import (
     trap_only_community_said,
     v3_trap_user_why,
 )
+from .clock import put_timezone
 
 #: The namespace of the native model, and of the SNMP nodes it is
 #: augmented with (Cisco-IOS-XE-native, Cisco-IOS-XE-snmp).
@@ -269,19 +270,26 @@ def _said(parent: ET.Element, text: str) -> None:
     parent.append(ET.Comment(f" {comment_text(text, 'xml')} "))
 
 
-def native_xml(snmp: Any) -> str:
-    """The native ``<native><snmp-server>`` element of the tree's SNMP
-    block *snmp*, serialised, or ``""`` where there is nothing to write.
+def native_xml(snmp: Any, timezone: str = "") -> str:
+    """The native ``<native>`` element of the tree's SNMP block *snmp*
+    (``<snmp-server>``) and of its zone *timezone* (``<clock>``,
+    :func:`.clock.put_timezone`), serialised, or ``""`` where there is
+    nothing to write.
 
     Each element carries its own default namespace, as Cisco's examples
     print it, so the elements are made without one and are given an
     ``xmlns`` of their own.
     """
-    if snmp is None or not (
+    has_snmp = snmp is not None and bool(
         snmp.communities or snmp.location or snmp.contact or snmp.trap_hosts
-    ):
+    )
+    if not has_snmp and not timezone:
         return ""
     native = ET.Element("native", xmlns=NS_NATIVE)
+    if timezone:
+        put_timezone(native, timezone)
+    if not has_snmp:
+        return ET.tostring(native, encoding="unicode")
     server = ET.SubElement(native, "snmp-server")
     for c in snmp.communities:
         entry = ET.SubElement(server, "community-config", xmlns=NS_SNMP)
