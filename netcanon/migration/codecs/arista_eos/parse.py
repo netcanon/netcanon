@@ -19,8 +19,10 @@ IPv4 + IPv6 addresses (with global / link-local scope classification +
 ``auth-port`` / ``acct-port`` / ``key`` modifiers), SNMP (community /
 location / contact / trap-host / v3 USM users), local users, static
 routes, **classic VRRP groups** (modern multi-line + legacy single-
-line forms; ``ipv4 / priority / preempt / track / timers / description
-/ mac-address / authentication-md5 / authentication-text``), and
+line forms; ``ipv4 / priority / preempt / track / tracked-object /
+timers / description / mac-address / authentication-md5 /
+authentication-text``; a tracking decrement and any other ``vrrp``
+statement are said in a row, :func:`_vrrp_rows`), and
 **VARP anycast-gateway** (``ip address virtual X/Y [secondary]`` and
 ``ipv6 address virtual``; system-wide ``ip virtual-router
 mac-address`` populates :attr:`CanonicalIntent.anycast_gateway_mac`),
@@ -1397,6 +1399,7 @@ def _parse_stanzas(raw: str, intent: CanonicalIntent) -> None:
     # the order of the lines does not matter.
     varp: dict[str, list[tuple[str, list[str]]]] = {}
     unread_ends: dict[str, dict[str, None]] = {}
+    vrrp_said = _VrrpSaid()
     if tags_every_native_vlan(raw):
         trunks.native_is_tagged()
     # GAP-EVPN-2: switch-level VXLAN settings are captured inside
@@ -1502,7 +1505,7 @@ def _parse_stanzas(raw: str, intent: CanonicalIntent) -> None:
         if current_iface is not None:
             _apply_iface_subcommand(
                 current_iface, stripped, lag_members, lag_modes, intent,
-                vxlan_state, once, trunks, varp, unread_ends,
+                vxlan_state, once, trunks, varp, unread_ends, vrrp_said,
             )
         elif current_vlan is not None and stripped.startswith("name "):
             current_vlan.name = stripped.split(None, 1)[1].strip()
@@ -1524,6 +1527,9 @@ def _parse_stanzas(raw: str, intent: CanonicalIntent) -> None:
         _bind_virtual_router_addresses(iface_by_name, varp)
     )
     intent.dropped_tier3_sections.extend(_unread_end_rows(unread_ends))
+    intent.dropped_tier3_sections.extend(
+        _tracked_objects_resolved(raw, vrrp_said, once)
+    )
 
     # GAP-EVPN-2 post-pass: stamp every CanonicalVxlan record we
     # produced with the switch-level source-interface + udp-port we
@@ -1932,6 +1938,130 @@ def _unread_end_rows(unread_ends: dict[str, dict[str, None]]) -> list[str]:
     return rows
 
 
+class _VrrpSaid:
+    """What the ``vrrp`` lines of the interfaces state that the tree
+    does not hold, for the rows (:func:`_vrrp_rows`), and the objects
+    the groups track, for :func:`_tracked_objects_resolved`."""
+
+    def __init__(self) -> None:
+        #: Group names (``Vlan30 vrrp 10``) by kind (:data:`_VRRP_WHY`).
+        self.rows: dict[str, dict[str, None]] = {}
+        #: Each ``tracked-object`` line: its group, the group's name,
+        #: the object and whether the line states a decrement.
+        self.objects: list[tuple[CanonicalVRRPGroup, str, str, bool]] = []
+
+    def say(self, kind: str, where: str) -> None:
+        """Name the group *where* in the row of *kind*."""
+        self.rows.setdefault(kind, {})[where] = None
+
+
+#: ``track <object> interface <name> line-protocol`` in column 0, the
+#: line Arista's AVD writes for an object (``trackers.j2``): an object
+#: that is up while the interface's line protocol is up.  A VRRP group
+#: names the object (``vrrp <id> tracked-object <object> decrement
+#: <n>`` or ``shutdown``, AVD's ``vlan-interfaces.j2``); the tree holds
+#: the interface (:func:`_tracked_objects_resolved`).
+_TRACK_LINE_PROTOCOL_RE = re.compile(
+    r"^track[^\S\n]+(?P<object>\S+)[^\S\n]+interface[^\S\n]+(?P<name>\S+)"
+    r"[^\S\n]+line-protocol[^\S\n]*$",
+    re.MULTILINE,
+)
+
+#: A group id a ``tracked-object`` line is read for: the digits of
+#: one :class:`CanonicalVRRPGroup` can hold (0-4095).  Another is a
+#: statement of another kind, said in a row.
+_GROUP_ID_RE = re.compile(r"[0-9]{1,3}|[0-3][0-9]{3}|40[0-8][0-9]|409[0-5]")
+
+#: A decrement: a number of at most three digits (a priority is at
+#: most 255).
+_DECREMENT_RE = re.compile(r"[0-9]{1,3}")
+
+#: The rows of :class:`_VrrpSaid`, by kind: what a row's statement is
+#: and what the groups it names lose.  The tree records what a group
+#: tracks, not by how much, and has no form for a group that gives up
+#: when what it tracks goes down.
+_VRRP_WHY: dict[str, tuple[str, str]] = {
+    "decrement": (
+        "track ... decrement",
+        "track by a decrement the tree does not hold: what is tracked is "
+        "translated, the decrement is not",
+    ),
+    "shutdown": (
+        "tracked-object ... shutdown",
+        "give the group up when the object goes down, which the tree has "
+        "no form for: the tracking is not translated",
+    ),
+    "object": (
+        "tracked-object",
+        "name an object that tracks no interface's line protocol, or one "
+        "the config does not define: the tracking is not translated",
+    ),
+    "other": (
+        "of another kind",
+        "state a vrrp statement this parser does not read: it is not "
+        "translated",
+    ),
+}
+
+
+def _tracked_objects_resolved(
+    raw: str, said: _VrrpSaid, once: Uniques,
+) -> list[str]:
+    """Give each VRRP group the interfaces it tracks, from the objects
+    its ``tracked-object`` lines name; return the rows of
+    ``dropped_tier3_sections`` for what the ``vrrp`` lines leave out.
+
+    An object that tracks an interface's line protocol
+    (:data:`_TRACK_LINE_PROTOCOL_RE`) stands for that interface, which
+    is what ``track_interfaces`` holds and what the VRRP of the other
+    platforms tracks.  Any other object, or a name the config defines
+    no object for, is no interface: the group is left without it, and
+    a row names the group.  Where the config defines an object twice,
+    the later line is the object.  The ``track`` line itself stays in
+    the row of the lines no reader takes: the object is not written as
+    an object.  Up to 0.8.1 no ``tracked-object`` line was read, nor a
+    decrement, and nothing said so.
+
+    Args:
+        raw: The configuration text.
+        said: What the ``vrrp`` lines left, from the stanza reader.
+        once: The parse's :class:`.._helpers.Uniques`.
+
+    Returns:
+        The rows (:func:`_vrrp_rows`).
+    """
+    objects: dict[str, str] = {}
+    for m in ticked(_TRACK_LINE_PROTOCOL_RE.finditer(raw)):
+        objects[m.group("object")] = m.group("name")
+    for group, where, name, decrement in ticked(said.objects):
+        tracked = objects.get(name)
+        if tracked is None:
+            said.say("object", where)
+            continue
+        once.add(group.track_interfaces, tracked)
+        if decrement:
+            said.say("decrement", where)
+    return _vrrp_rows(said.rows)
+
+
+def _vrrp_rows(rows: dict[str, dict[str, None]]) -> list[str]:
+    """One row of ``dropped_tier3_sections`` for each kind of ``vrrp``
+    statement that is not translated (:data:`_VRRP_WHY`): the first
+    few groups and how many there are, never a value."""
+    out = []
+    for kind, (label, why) in _VRRP_WHY.items():
+        listed = list(rows.get(kind, {}))
+        if not listed:
+            continue
+        shown = ", ".join(listed[:_NAMED_IN_A_ROW])
+        if len(listed) > _NAMED_IN_A_ROW:
+            shown += ", ..."
+        out.append(
+            f"interface vrrp {label}: {len(listed)} group(s) ({shown}) {why}"
+        )
+    return out
+
+
 def _bind_one_gateway(
     iface: CanonicalInterface,
     family: str,
@@ -2000,6 +2130,7 @@ def _apply_iface_subcommand(  # noqa: C901
     trunks: TrunksByName | None = None,
     varp: dict[str, list[tuple[str, list[str]]]] | None = None,
     unread_ends: dict[str, dict[str, None]] | None = None,
+    vrrp_said: _VrrpSaid | None = None,
 ) -> None:
     """Apply one indented sub-command to *iface*.
 
@@ -2027,6 +2158,12 @@ def _apply_iface_subcommand(  # noqa: C901
     not read (:func:`_read_tunnel_end`), for the rows
     (:func:`_unread_end_rows`).  A caller that has none may leave it
     out.
+
+    ``vrrp_said`` is given each ``tracked-object`` line, and each
+    ``vrrp`` statement the tree does not hold (a decrement, a
+    ``shutdown`` action, a statement of another kind), for
+    :func:`_tracked_objects_resolved`.  A caller that has none may leave
+    it out; such a line is then not read.
     """
     words = line.split()
     if (
@@ -2394,18 +2531,47 @@ def _apply_iface_subcommand(  # noqa: C901
                 text = text[1:-1]
             g.description = text
             return
-        # ``vrrp <gid> track <iface> [decrement <N>]`` — the decrement
-        # value drops to Lossy in v0.2.0 (the canonical schema only
-        # carries the interface name).
+        # ``vrrp <gid> track <iface> [decrement <N>]``: the tree
+        # carries the interface, and a row says the decrement is not
+        # translated (:func:`_vrrp_rows`).
         m = re.match(
             r"^vrrp\s+(\d+)\s+track\s+(\S+)"
-            r"(?:\s+decrement\s+\d+)?\s*$",
+            r"(\s+decrement\s+\d+)?\s*$",
             line,
         )
         if m:
             g = _vrrp_group_for(iface, int(m.group(1)), mode="vrrp")
             tracked = m.group(2)
             (once if once is not None else Uniques()).add(g.track_interfaces, tracked)
+            if m.group(3) and vrrp_said is not None:
+                vrrp_said.say("decrement", f"{iface.name} vrrp {m.group(1)}")
+            return
+        # ``vrrp <gid> tracked-object <object> [decrement <N> |
+        # shutdown]``, the form Arista's AVD writes: the object is
+        # resolved to the interface it tracks once the whole config is
+        # read (:func:`_tracked_objects_resolved`).  A decrement is said
+        # in a row; a group that gives up when the object goes down
+        # tracks nothing in the tree, and a row says so.
+        if (
+            len(words) >= 4
+            and words[0] == "vrrp"
+            and _GROUP_ID_RE.fullmatch(words[1])
+            and words[2] == "tracked-object"
+            and vrrp_said is not None
+        ):
+            where = f"{iface.name} vrrp {words[1]}"
+            g = _vrrp_group_for(iface, int(words[1]), mode="vrrp")
+            action = words[4:]
+            if action == ["shutdown"]:
+                vrrp_said.say("shutdown", where)
+            elif not action or (
+                len(action) == 2
+                and action[0] == "decrement"
+                and _DECREMENT_RE.fullmatch(action[1])
+            ):
+                vrrp_said.objects.append((g, where, words[3], bool(action)))
+            else:
+                vrrp_said.say("other", where)
             return
         # ``vrrp <gid> timers advertise <N>`` (VRRPv2 seconds form).
         m = re.match(
@@ -2444,11 +2610,18 @@ def _apply_iface_subcommand(  # noqa: C901
             g = _vrrp_group_for(iface, int(m.group(1)), mode="vrrp")
             g.authentication = f"md5:{m.group(2)}"
             return
-        # Any other ``vrrp <gid> ...`` sub-command (shutdown, session
-        # description, version, timers-learn, etc.) drops through as
-        # parse-and-ignore — the canonical schema only covers the
-        # cross-vendor-stable surface.  Eat the line so it doesn't
-        # hit the catch-all unrecognised-command tolerance below.
+        # Any other ``vrrp <gid> ...`` sub-command (``shutdown``, a
+        # secondary address, a version, a delay) is not translated, and
+        # a row names its group.  Up to 0.8.1 such a line was eaten
+        # here, and nothing said so: a group that was shut down came
+        # out as a group that runs.
+        if vrrp_said is not None:
+            gid = words[2] if words[0] == "no" and len(words) > 2 else words[1]
+            where = (
+                f"{iface.name} vrrp {gid}" if _GROUP_ID_RE.fullmatch(gid)
+                else f"{iface.name} vrrp"
+            )
+            vrrp_said.say("other", where)
         return
     # GAP 6: Vxlan interface sub-commands — VLAN↔VNI mappings and
     # VRF↔L3-VNI mappings live here.  ``iface.name`` starts with

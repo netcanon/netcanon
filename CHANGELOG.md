@@ -159,6 +159,16 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **What an EOS VRRP group tracks is read, and what is not is said.**
+  The EOS parser read `vrrp <id> track <interface>` only.  The
+  decrement was dropped, a `vrrp <id> tracked-object <object>` line --
+  the form Arista's AVD writes -- was not read, and every other `vrrp`
+  statement (a `shutdown`, a secondary address) was eaten, in jobs
+  that said nothing.  The object is now resolved through its `track
+  <object> interface <name> line-protocol` line to the interface the
+  group tracks.  A decrement, a `shutdown` action, an object that
+  tracks anything else, and each other `vrrp` statement are named in a
+  row of the job.
 - **A BGP AS the IOS XR renderer makes up is said.**  IOS XR keeps a
   VRF's route distinguisher under `router bgp <asn> / vrf <name>`, so
   the renderer writes a `router bgp` block to carry it, and the tree

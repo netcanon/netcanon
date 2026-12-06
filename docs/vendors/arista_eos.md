@@ -193,13 +193,27 @@ interface Vlan30
 
 Sub-commands handled: `ipv4` / `ip` (legacy) / `ipv6` (VRRPv3),
 `priority`, `preempt` (+ `no` form), `description`, `track <iface>`
-(the tracked interface only: its `decrement` is not written, and
-the job does not say so; a `tracked-object` line is not read
-either), `timers advertise <S>`, `mac-address`
+and `tracked-object <object>` (the form Arista's AVD writes: the
+object is read through its `track <object> interface <name>
+line-protocol` line, and the group tracks that interface), `timers
+advertise <S>`, `mac-address`
 (per-group override), `authentication text` / `authentication md5
 key-string`.  Multiple `vrrp <gid> ...` lines on the same interface
 converge onto one `CanonicalVRRPGroup` keyed by VRID; multiple VRIDs
 on the same SVI surface as multiple records.
+
+The tree records which interface a group tracks, not by how much: a
+`decrement` is not translated, and a row of the job names the groups
+that state one.  A row also names each group whose `tracked-object`
+line has a `shutdown` action, or names an object that tracks anything
+other than an interface's line protocol (or no object the config
+defines), and each group with a `vrrp` statement of another kind (a
+`shutdown`, a secondary address, a version): none of those is
+translated.  ⚠️ Up to 0.8.1 the decrement was dropped, a
+`tracked-object` line was not read, the other statements were eaten,
+and nothing said so.  The renderer writes a tracked interface as
+`vrrp <id> track <iface>`, a form Arista's AVD does not write; whether
+EOS takes it is not established.
 
 ### VARP (Virtual ARP) anycast-gateway
 
