@@ -1,7 +1,7 @@
 {
-  "started_utc": "2026-12-06T20:01:06+00:00",
-  "mesh_json": "tests/fixtures/real/_cross_mesh_runs/20261206T200104Z.json",
-  "mesh_run_started_utc": "2026-12-06T20:00:50+00:00",
+  "started_utc": "2026-12-06T20:10:30+00:00",
+  "mesh_json": "tests/fixtures/real/_cross_mesh_runs/20261206T201027Z.json",
+  "mesh_run_started_utc": "2026-12-06T20:10:13+00:00",
   "cells_total": 1469,
   "expectation_yamls_loaded": 156,
   "covered_codecs": [
@@ -603,14 +603,14 @@
   ],
   "cells_without_expectation_yaml": [],
   "aggregate": {
-    "ALIGNED": 8804,
+    "ALIGNED": 8828,
     "CODEC_BUG": 4,
     "EXPECTED_LOSSY": 4147,
-    "EXPECTED_UNSUPPORTED": 2381,
+    "EXPECTED_UNSUPPORTED": 2369,
     "METHODOLOGY_ISSUE_under": 1719,
     "METHODOLOGY_ISSUE_over": 18,
     "STRUCTURAL_ONLY": 5872,
-    "TRIVIAL_EMPTY": 35722,
+    "TRIVIAL_EMPTY": 35710,
     "fields_total": 58667,
     "severity_high": 4,
     "severity_medium": 49,
@@ -748,7 +748,7 @@
         },
         "timezone": {
           "actual": "trivially_preserved",
-          "expected": "lossy",
+          "expected": "unsupported",
           "variance": "TRIVIAL_EMPTY",
           "severity": "ok"
         },
@@ -1664,7 +1664,7 @@
         },
         "timezone": {
           "actual": "trivially_preserved",
-          "expected": "lossy",
+          "expected": "unsupported",
           "variance": "TRIVIAL_EMPTY",
           "severity": "ok"
         },
