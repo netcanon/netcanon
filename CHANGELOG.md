@@ -177,6 +177,36 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An NX-OS port profile and an IOS-XE interface template are the
+  lines of each interface that takes one.**  An interface takes a
+  profile's lines by one line of its own -- `inherit port-profile
+  <name>` (NX-OS), `source template <name>` (IOS-XE) -- and the
+  running config prints that line under the interface, not the lines
+  it gives.  Neither parser read it: a port that took its mode and its
+  VLANs from a profile was an access port in no VLAN, or a trunk of
+  every VLAN where its own stanza said only the mode, on every target,
+  in jobs that said `completed`; and the profile's header was a row of
+  a line no reader takes.  Now each profile is written out into the
+  stanza of each interface that takes it, ahead of the interface's own
+  lines, which hold: on NX-OS a command entered under the interface
+  takes precedence over the profile's, and on IOS-XE a template bound
+  by `source template` is below the interface's own configuration.  An
+  NX-OS profile that inherits another is that one's lines and then its
+  own, its own holding, up to four profiles in a chain.  What is not
+  written out is a row: a profile the text does not define (IOS-XE
+  prints a built-in template only once it is changed), an NX-OS profile
+  that is not `state enabled` (a `disabled:` row: NX-OS applies such a
+  profile to no interface), a fifth profile in a chain or one that
+  closes a loop, and an IOS-XE template that sources another (whether
+  IOS-XE reads that is not established).  The lines written out are
+  counted before they are made (`copies`): a profile's lines times the
+  interfaces that take it, and a profile that inherits another many
+  times over multiplies again.  Not established, and so taken as the
+  interface's: whether NX-OS gives a profile's `description` line to
+  the interfaces that inherit it.  No committed capture uses either.
+  Guarded by `tests/unit/migration/test_a_profile_is_written_out.py`
+  and, for the count, `tests/unit/migration/test_limits.py`.
+
 - **An IOS-XE tunnel's mode is read by its words, and a tunnel with
   no mode line is GRE.**  The IOS-XE CLI parser read `tunnel mode`
   by its first word: `gre multipoint` (a tunnel with no one
@@ -11845,7 +11875,8 @@ timestamp if your timezone matters for an audit.
   line, and AOS-S tagged in every VLAN the output declares, where
   release 0.7.7 wrote it with none.  No committed capture has either
   shape.  (Mended after 0.8.1 for a LAG member whose port-channel
-  states its mode; see `[Unreleased]`, Fixed.)
+  states its mode, and for a port that takes its list from a profile
+  or a template the text defines; see `[Unreleased]`, Fixed.)
 - **A stanza met twice is one interface for its allowed list only.**
   Its lines are applied to one list, in order.  Everything else is
   still read a stanza at a time, and each stanza is written: two

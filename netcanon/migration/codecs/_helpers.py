@@ -2461,6 +2461,168 @@ def keyword_stanza_rows(headers: Iterable[str]) -> list[str]:
     return [*left_out_rows(held, rest=_HELD_KEYWORD), *sections]
 
 
+#: What a refusal calls the lines a profile is written out as
+#: (:func:`with_profiles_written_out`).
+_PROFILE_LINES = (
+    "lines of a port profile or an interface template written out for "
+    "each interface that takes it"
+)
+
+
+def with_profiles_written_out(
+    raw: str,
+    *,
+    keyword: str,
+    opens: Callable[[str], str | None],
+    takes: Callable[[str], str | None],
+    absent: str,
+    in_force: Callable[[list[str]], bool] | None = None,
+    own: Callable[[str], bool] | None = None,
+    depth: int = 0,
+) -> tuple[str, list[str]]:
+    """*raw* with each profile an interface takes written out into the
+    interface's stanza, and the rows of what was not.
+
+    An NX-OS ``port-profile`` and an IOS-XE ``template`` are stanzas in
+    column 0 whose lines an interface takes by one line of its own
+    (``inherit port-profile <name>``, ``source template <name>``), and
+    the running config prints that line under the interface, not the
+    lines it gives.  Unread, a port that took its mode and its VLANs
+    from one had neither in the output, in jobs that said
+    ``completed``.  So an ``interface`` stanza that takes one is given
+    the profile's lines AHEAD of its own, and every reader reads them
+    in turn: a line the interface states itself comes later and is the
+    one that holds, as it holds on the device (NX-OS: commands entered
+    under the interface take precedence; IOS-XE: a template bound by
+    ``source template`` is below the interface's own lines).  A profile
+    that takes another (NX-OS, up to *depth* levels) is that one's
+    lines and then its own, its own holding.  The profiles' stanzas are
+    taken out of the text.
+
+    What is not written out is said: a profile the text does not define
+    is a section row (*absent* says why); a profile not in force
+    (*in_force*: NX-OS applies one only under ``state enabled``) is a
+    left-out row; and a line that takes a profile from a profile, past
+    *depth* levels or round a loop, is a section row.
+
+    The lines written out are counted before they are made
+    (``copies``): a profile of many lines taken by many interfaces is
+    their product, and a profile that takes another many times over
+    multiplies again.
+
+    Args:
+        raw: The text, a stanza ending at the next line in column 0
+            (an empty line is of the stanza, as the interface readers
+            read one).
+        keyword: What the platform calls a profile, for the rows.
+        opens: The name of the profile a line in column 0 opens, or
+            ``None``.
+        takes: The name of the profile an indented line takes, or
+            ``None``.
+        absent: Why a profile an interface takes is not in the text.
+        in_force: Whether a profile's lines put it in force; ``None``
+            where every profile is.
+        own: Whether a line of a profile is the profile's own (NX-OS
+            ``state enabled``), not a line it gives an interface.
+        depth: How many profiles a chain of them may hold, the one an
+            interface takes counted; 0 where a profile takes none.
+
+    Returns:
+        ``(text, rows)``: *raw* itself and no rows where no profile is
+        opened or taken.
+
+    Raises:
+        LimitExceeded: The lines written out pass the limit in force.
+    """
+    end = "\r\n" if "\r\n" in raw else "\n"
+    blocks: list[tuple[str | None, list[str]]] = [(None, [])]
+    for line in ticked(raw.splitlines(keepends=True)):
+        if not line.endswith(("\n", "\r")):
+            line += end
+        if line[:1].isspace():
+            blocks[-1][1].append(line)
+        else:
+            blocks.append((line, []))
+    profiles: dict[str, list[str]] = {}
+    taking = False
+    for header, body in ticked(blocks):
+        name = None if header is None else opens(header)
+        if name is not None:
+            # A profile opened twice is one, its lines in turn.
+            profiles.setdefault(name, []).extend(body)
+        elif header is not None and _HEADER_WORD_RE.match(header):
+            taking = taking or any(takes(line) is not None for line in body)
+    if not profiles and not taking:
+        return raw, []
+
+    sections: dict[str, None] = {}
+    held: dict[str, None] = {}
+    # Whether each profile is in force, asked of its lines once and not
+    # once for every interface that takes it.
+    in_force_by_name = {
+        name: in_force is None or in_force(body) for name, body in ticked(profiles.items())
+    }
+    # A profile's lines, by its name and how deep in a chain it was
+    # met: each is made once, however many interfaces take it.
+    made: dict[tuple[str, int], list[str]] = {}
+
+    def lines_of(name: str, chain: tuple[str, ...]) -> list[str]:
+        key = (name, len(chain))
+        if key in made:
+            return made[key]
+        parts: list[list[str]] = []
+        mine: list[str] = []
+        for line in ticked(profiles[name]):
+            inner = takes(line)
+            if inner is None:
+                if own is None or not own(line):
+                    mine.append(line)
+            elif inner in profiles and inner not in chain and len(chain) < depth:
+                parts.append(lines_of(inner, (*chain, inner)))
+            else:
+                sections[f"{keyword} {name} {' '.join(line.split())} (not read)"] = None
+        charge(
+            "copies", sum(len(part) for part in parts) + len(mine),
+            f"{keyword} {name}", _PROFILE_LINES,
+        )
+        made[key] = [line for part in parts for line in part] + mine
+        return made[key]
+
+    out: list[str] = []
+    for header, body in ticked(blocks):
+        if header is not None and opens(header) is not None:
+            continue
+        if header is not None:
+            out.append(header)
+        if header is None or not _HEADER_WORD_RE.match(header):
+            out.extend(body)
+            continue
+        given: list[list[str]] = []
+        kept: list[str] = []
+        for line in ticked(body):
+            name = takes(line)
+            if name is None:
+                kept.append(line)
+            elif name not in profiles:
+                sections[f"{keyword} {name} ({absent})"] = None
+            elif not in_force_by_name[name]:
+                held[name] = None
+            else:
+                given.append(lines_of(name, (name,)))
+        if given:
+            charge(
+                "copies", sum(len(part) for part in given),
+                " ".join(header.split()), _PROFILE_LINES,
+            )
+            for part in given:
+                out.extend(part)
+        out.extend(kept)
+    rows = left_out_rows(
+        (("profile-off", [keyword, name]) for name in held), rest="profile-off",
+    )
+    return "".join(out), [*rows, *sections]
+
+
 #: The tags of a routed sub-interface, as its tag statement states them
 #: when the statement is read whole: the outer 802.1Q tag, and the inner
 #: one or ``None``.

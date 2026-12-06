@@ -718,6 +718,32 @@ class TestEveryExpanderCountsFirst:
             )
         assert [port.description for port in tree.interfaces] == ["d"] * 48
 
+    def test_a_profile_is_counted_before_it_is_written_out(self) -> None:
+        """An NX-OS port profile is written out into each interface that
+        inherits it, and a profile that inherits another many times over
+        is that one's lines as many times: the lines are counted before
+        they are made, the interfaces' and the profiles' alike."""
+        def text(ports: int) -> str:
+            body = "".join(f"  description line{n}\n" for n in range(10))
+            return (
+                "hostname n1\nport-profile type ethernet P\n" + body + "  state enabled\n"
+                + "".join(f"interface Ethernet1/{n}\n  inherit port-profile P\n" for n in range(1, ports + 1))
+            )
+        exc = _refused("cisco_nxos", text(60), TINY)
+        assert exc.kind == "copies"
+        assert "port profile" in str(exc)
+        with L.limits_scope(TINY):
+            tree = get_codec("cisco_nxos").parse(text(40))
+        assert [port.description for port in tree.interfaces] == ["line9"] * 40
+        # Each profile inherits the next thirty times: 1, 30, 900 lines.
+        nested = "hostname n1\nport-profile type ethernet P3\n  description d\n"
+        for at in (2, 1, 0):
+            nested += f"port-profile type ethernet P{at}\n" + f"  inherit port-profile P{at + 1}\n" * 30
+        nested += "  state enabled\ninterface Ethernet1/1\n  inherit port-profile P0\n"
+        exc = _refused("cisco_nxos", nested, TINY)
+        assert exc.kind == "copies"
+        assert "port-profile P1" in str(exc)
+
     def test_block_form_junos_is_counted_in_words(self) -> None:
         """The handler round the conversion turned any error into
         advice to run ``display set``: a refusal has to pass it."""

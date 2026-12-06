@@ -111,6 +111,7 @@ from .._helpers import (
     v3_groups_of,
     vrf_named,
     vtep_source_by_its_interface,
+    with_profiles_written_out,
     without_keyword_stanzas,
     without_unread_tags,
 )
@@ -1086,6 +1087,21 @@ def parse_intent(raw: str) -> CanonicalIntent:
     # before any stanza is taken out so that a row's line number is the
     # line's in the text that was pasted; the rows go after every other.
     top_level = _rows_for_what_no_reader_takes(raw)
+    # An interface template an interface binds (``source template``) is
+    # written out into the interface's stanza, ahead of the interface's
+    # own lines, which hold; the template's stanza goes, and a template
+    # the text does not define is a row.  Unread, a port that took its
+    # mode and its VLANs from a template had neither on any target.
+    raw, profile_rows = with_profiles_written_out(
+        raw,
+        keyword="template",
+        opens=_template_opened,
+        takes=_template_sourced,
+        absent=(
+            "an interface sources it, and the text does not define it: a "
+            "built-in template is printed only once it is changed; not translated"
+        ),
+    )
 
     intent = CanonicalIntent(
         source_vendor="cisco_iosxe",
@@ -1104,7 +1120,9 @@ def parse_intent(raw: str) -> CanonicalIntent:
     # tag alone it was another sub-interface on every target.  Its row
     # says the statement.
     raw, unread = without_unread_tags(raw, _is_tag_statement, _tags_read)
-    intent.dropped_tier3_sections = [*keyword_stanza_rows(headers), *unread]
+    intent.dropped_tier3_sections = [
+        *profile_rows, *keyword_stanza_rows(headers), *unread,
+    ]
 
     # System-level fields
     intent.hostname = _extract_hostname(raw)
@@ -3532,12 +3550,34 @@ def _a_syslog_line(line: str) -> bool:
     return m is not None and _syslog_host(m.group(1)) is not None
 
 
+def _template_opened(line: str) -> str | None:
+    """The name of the interface template a line in column 0 opens
+    (``template <name>``), or ``None``."""
+    words = line.split()
+    if line[:1].isspace() or len(words) != 2 or words[0].lower() != "template":
+        return None
+    return words[1]
+
+
+def _template_sourced(line: str) -> str | None:
+    """The name of the template an indented ``source template <name>``
+    line binds, or ``None``."""
+    words = line.split()
+    if not line[:1].isspace() or len(words) != 3:
+        return None
+    if [word.lower() for word in words[:2]] != ["source", "template"]:
+        return None
+    return words[2]
+
+
 #: The lines in column 0 a reader of this module takes, every one of
 #: them, by what each reader asks of a line: a pattern's ``match``, or
 #: a function that says whether the line is read.  An ``interface``
 #: header is a record, the VXLAN container (``interface nve1``) or a
 #: row of its own (``interface range``, a sub-interface whose tag is
-#: not read); a ``vlan``, ``vlan configuration``, ``vrf definition``,
+#: not read); a ``template`` header opens an interface template,
+#: written out into the interfaces that bind it or a row
+#: (``with_profiles_written_out``); a ``vlan``, ``vlan configuration``, ``vrf definition``,
 #: ``ip dhcp pool`` or ``radius server`` line is the header of a stanza
 #: whose lines are read; an ``ip route`` line is a route, or counted in
 #: the row for routes the router does not install or whose next hop is
@@ -3549,6 +3589,7 @@ def _a_syslog_line(line: str) -> bool:
 #: the parse is added to one of them, and the other way round.
 _TOP_LEVEL_READERS: tuple[Callable[[str], object], ...] = (
     _IFACE_RE.match,
+    _template_opened,
     _VRF_DEFINITION_RE.match,
     _VLAN_RE.match,
     _VLAN_CONFIG_RE.match,

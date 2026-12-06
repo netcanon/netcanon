@@ -3727,7 +3727,7 @@ a job too, since there is no job to make of a request nobody read:
 | `ports` | different ports that port ranges name; ports that only a VLAN's or a LAG's list names | 2,048 | 8,192 | 32,768 |
 | `interfaces` | interface records, wherever one is made | 2,500 | 50,000 | 200,000 |
 | `routes` | static routes, wherever one is made; a RouterOS route with a list of gateways is one for each gateway | 50,000 | 500,000 | 2,000,000 |
-| `copies` | entries a Junos `interface-range` copies onto its members; statements a Junos group's wildcard gives to each name it matches, and a Junos group applied below the top level to each level that names it; lines an OS10 `interface range` of Ethernet ports is written out as, for each of its ports | 10,000 | 100,000 | 400,000 |
+| `copies` | entries a Junos `interface-range` copies onto its members; statements a Junos group's wildcard gives to each name it matches, and a Junos group applied below the top level to each level that names it; lines an OS10 `interface range` of Ethernet ports is written out as, for each of its ports; lines of an NX-OS port profile or an IOS-XE interface template, for each interface that takes it | 10,000 | 100,000 | 400,000 |
 | `words` | words of set commands written out from block-form Junos, or from a Junos set line's bracket list | 250,000 | 4,000,000 | 16,000,000 |
 | `text` | characters of an output; of the nested blocks VyOS set lines are written out as | 8,000,000 | 64,000,000 | 256,000,000 |
 | `seconds` | the time one request may take | 20 | 120 | 600 |
@@ -4046,9 +4046,10 @@ matter; the matrix is honest about both.
     line: should the port become a trunk, it carries more than the
     source would.
   * **A trunk whose list is stated where the parser does not read it
-    is a trunk of every VLAN:** a port that takes its list from
-    `inherit port-profile` (NX-OS) or `source template` (IOS-XE),
-    and a port-channel member that states the mode and no list
+    is a trunk of every VLAN:** a port that takes its list from an
+    `inherit port-profile` (NX-OS) or a `source template` (IOS-XE)
+    the text does not define (a row names it; a profile the text
+    defines is read), and a port-channel member that states the mode and no list
     where its port-channel states no mode or has no stanza.  (A
     member of a port-channel that states its mode carries the
     port-channel's list.)  Check `vlan members all`, OS10's

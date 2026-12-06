@@ -109,6 +109,7 @@ from .._helpers import (
     untags_its_native_vlan,
     vrf_named,
     vtep_source_by_its_interface,
+    with_profiles_written_out,
     without_stanzas_of_no_one_interface,
     without_unread_tags,
 )
@@ -877,6 +878,42 @@ def _a_feature_read(line: str) -> bool:
     return words[:1] == ["feature"] and " ".join(words[1:]) in _FEATURES_READ
 
 
+def _port_profile_opened(line: str) -> str | None:
+    """The name of the port profile a line in column 0 opens
+    (``port-profile [type <type>] <name>``), or ``None``."""
+    words = line.split()
+    if line[:1].isspace() or not words or words[0].lower() != "port-profile":
+        return None
+    if len(words) == 2:
+        return words[1]
+    if len(words) == 4 and words[1].lower() == "type":
+        return words[3]
+    return None
+
+
+def _port_profile_inherited(line: str) -> str | None:
+    """The name of the port profile an indented ``inherit port-profile
+    <name>`` line takes, or ``None``."""
+    words = line.split()
+    if not line[:1].isspace() or len(words) != 3:
+        return None
+    if [word.lower() for word in words[:2]] != ["inherit", "port-profile"]:
+        return None
+    return words[2]
+
+
+def _port_profile_in_force(body: list[str]) -> bool:
+    """Whether a port profile's lines say ``state enabled``: NX-OS
+    applies a profile to the interfaces that inherit it only then."""
+    return any([word.lower() for word in line.split()] == ["state", "enabled"] for line in body)
+
+
+def _port_profile_own_line(line: str) -> bool:
+    """Whether a line of a port profile is the profile's own
+    (``state enabled``), not a line it gives an interface."""
+    return line.split()[:1] == ["state"]
+
+
 #: The lines in column 0 a reader of this module takes, every one of
 #: them, by what each reader asks of a line: a pattern's ``match``, or
 #: a function that gives what the line holds and nothing where it is
@@ -884,7 +921,9 @@ def _a_feature_read(line: str) -> bool:
 #: (``interface nve1``) or a row of its own (one that names no one
 #: interface, or whose tag statement is not read); an ``ip route`` line
 #: is a route, or counted in the row for routes whose next hop is in
-#: another VRF.  The readers that read one line of a kind are
+#: another VRF; a ``port-profile`` header opens a profile, written out
+#: into the interfaces that inherit it or a row
+#: (``with_profiles_written_out``).  The readers that read one line of a kind are
 #: :data:`_READ_ONCE`, and the local users are read one line a name
 #: (:func:`_rows_for_what_no_reader_takes`).  A reader that is added to
 #: the parse is added to one of them, and the other way round.
@@ -902,6 +941,7 @@ _TOP_LEVEL_READERS: tuple[Callable[[str], object], ...] = (
     _snmp_host_of,
     _SNMP_V3_USER_RE.match,
     _a_feature_read,
+    _port_profile_opened,
 )
 
 #: The readers that read the first line of their kind and no other,
@@ -1088,6 +1128,22 @@ def parse_intent(raw: str) -> CanonicalIntent:
     # before any stanza is taken out so that a row's line number is the
     # line's in the text that was pasted; the rows go after every other.
     top_level = _rows_for_what_no_reader_takes(raw)
+    # A port profile an interface inherits is written out into the
+    # interface's stanza, ahead of the interface's own lines, which
+    # hold; the profile's stanza goes, and what is not written out (a
+    # profile not in the text, one not ``state enabled``) is a row.
+    # Unread, a port that took its mode and its VLANs from a profile
+    # had neither on any target.
+    raw, profile_rows = with_profiles_written_out(
+        raw,
+        keyword="port-profile",
+        opens=_port_profile_opened,
+        takes=_port_profile_inherited,
+        absent="an interface inherits it, and the text does not define it; not translated",
+        in_force=_port_profile_in_force,
+        own=_port_profile_own_line,
+        depth=4,
+    )
 
     intent = CanonicalIntent(
         source_vendor="cisco_nxos",
@@ -1108,7 +1164,9 @@ def parse_intent(raw: str) -> CanonicalIntent:
     # every target.
     raw, headers = without_stanzas_of_no_one_interface(raw)
     raw, unread = without_unread_tags(raw, _is_tag_statement, _tag_read)
-    intent.dropped_tier3_sections = [*keyword_stanza_rows(headers), *unread]
+    intent.dropped_tier3_sections = [
+        *profile_rows, *keyword_stanza_rows(headers), *unread,
+    ]
 
     intent.hostname = _extract_hostname(raw)
     intent.source_version = _extract_version(raw)

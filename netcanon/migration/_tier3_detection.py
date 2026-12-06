@@ -1202,6 +1202,11 @@ _LEFT_OUT: dict[str, tuple[str, str]] = {
         "`ipv4 enable` under `router vrrp`), so it backs up no address; "
         "not translated",
     ),
+    "profile-off": (
+        "disabled: ",
+        "a profile that is not in force (no `state enabled`), which the "
+        "source applies to no interface; not translated",
+    ),
 }
 
 #: A word of a path that names a secret.  What follows it is the
@@ -1283,7 +1288,10 @@ def left_out_row(kind: str, path: Sequence[str]) -> str:
             AOS-CX VRRP family of a
             switch with no ``router vrrp enable``) or
             ``"vrrp-ipv4-off"`` (an AOS-S VRRP group of a switch with
-            no ``ipv4 enable`` under ``router vrrp``).
+            no ``ipv4 enable`` under ``router vrrp``) or
+            ``"profile-off"`` (an NX-OS ``port-profile`` that an
+            interface inherits and that is not ``state enabled``; the
+            path is ``port-profile <name>``).
         path: The words of the statement's path, outermost first.
 
     Returns:

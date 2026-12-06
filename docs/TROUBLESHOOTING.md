@@ -525,8 +525,10 @@ its own form for it.  What you may see:
   or AOS-CX port that states the trunk mode and no list is a trunk
   of every VLAN.  If its list is stated somewhere that is not read —
   on the port-channel it is a member of, in an `inherit
-  port-profile` or a `source template` — the output is every VLAN
-  where the switch has that list.  **Action:** write the list on the
+  port-profile` or a `source template` the text does not define (a
+  row of the sections not translated names it; IOS-XE prints a
+  built-in template only once it is changed) — the output is every
+  VLAN where the switch has that list.  **Action:** write the list on the
   port.
 * **A port that has `switchport trunk` lines and no `switchport mode
   trunk` is not a trunk in the output** (IOS-XE, NX-OS, EOS
@@ -2010,6 +2012,7 @@ means, and what to do:
 | interfaces | Interface records | A router with that many sub-interfaces is real: allow more |
 | static routes | Static routes: a line each on most platforms; on RouterOS a route with a list of gateways is one for each gateway, and the sentence names the destination of the line it stopped at | A list of thousands of gateways is rarely meant: check the line the sentence names.  A router with that many routes is real: allow more |
 | entries copied from an interface-range onto its members | A Junos `interface-range` with addresses on it: every address goes onto every member | Rarely meant; check the range the sentence names |
+| lines of a port profile or an interface template written out for each interface that takes it | An NX-OS `port-profile` or an IOS-XE `template`, written into each interface that inherits or sources it: its lines times those interfaces, and an NX-OS profile that inherits another many times over multiplies again | Almost always a profile that inherits another many times: check the profile the sentence names.  A real config of many interfaces on a long profile: allow more |
 | lines of an interface range written out for each of its ports | An OS10 `interface range` of Ethernet ports, read as each port it names with every line of the stanza: the ports it names times its lines | Almost always a range that names ports the switch does not have: check the range the sentence quotes.  A real config of many long ranges: allow more |
 | words of set commands written out from block-form text / words of set commands written out from a bracket list | Block-form Junos is converted to set commands, and the whole path is written again for each statement; or a Junos set line's bracket list (`vlan members [ A B ]`), which is one statement a value, each with the line's path | Paste `show configuration \| display set` instead: it is not converted, prints a list one value a line, and is not counted in words |
 | characters of rendered config / characters of nested blocks written out from set lines | The output would be longer than the limit; or VyOS set lines, each written out as nested blocks | A wide VLAN list written to IOS-XE or EOS is a line of every id: allow more, or translate to a target that writes ranges |

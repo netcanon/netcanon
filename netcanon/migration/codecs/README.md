@@ -1427,6 +1427,19 @@ the policy locally:
   only where its body sets something.  (`aruba_aoscx` and
   `dell_os10` read their headers themselves.)
 
+* **`netcanon/migration/codecs/_helpers.py::with_profiles_written_out`**
+  -- a profile an interface takes by one line of its own (NX-OS
+  `inherit port-profile`, IOS-XE `source template`) written out into
+  the interface's stanza, ahead of the interface's own lines, which
+  hold.  The parser says how its platform opens a profile, how an
+  interface takes one, whether a profile must be in force (NX-OS
+  `state enabled`) and how deep a chain of profiles may go; what is
+  not written out (a profile the text does not define, one not in
+  force, one past the chain's depth or round a loop) is a row, and the
+  lines are counted (`copies`) before they are made.  A platform
+  whose interfaces take lines from a named stanza goes through it
+  rather than a reader of its own.
+
 * **`netcanon/migration/codecs/_helpers.py::next_hop_elsewhere_rows`**
   -- the one row a parser adds for the static routes it leaves out
   because their next hop is in another VRF (IOS XR `<prefix> vrf

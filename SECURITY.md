@@ -733,7 +733,7 @@ VLANs" against a device.
 | `ports` | different ports that port ranges name; ports that only a VLAN's or a LAG's list names | 2,048 | 8,192 | 32,768 |
 | `interfaces` | interface records, wherever one is made | 2,500 | 50,000 | 200,000 |
 | `routes` | static routes, wherever one is made; a RouterOS route with a list of gateways is one for each gateway | 50,000 | 500,000 | 2,000,000 |
-| `copies` | entries a Junos `interface-range` copies onto its members; statements a Junos group's wildcard gives to each name it matches, and a Junos group applied below the top level to each level that names it; lines an OS10 `interface range` of Ethernet ports is written out as, for each of its ports | 10,000 | 100,000 | 400,000 |
+| `copies` | entries a Junos `interface-range` copies onto its members; statements a Junos group's wildcard gives to each name it matches, and a Junos group applied below the top level to each level that names it; lines an OS10 `interface range` of Ethernet ports is written out as, for each of its ports; lines of an NX-OS port profile or an IOS-XE interface template, for each interface that takes it | 10,000 | 100,000 | 400,000 |
 | `words` | words of set commands written out from block-form Junos, or from a Junos set line's bracket list | 250,000 | 4,000,000 | 16,000,000 |
 | `text` | characters of an output; of the nested blocks VyOS set lines are written out as | 8,000,000 | 64,000,000 | 256,000,000 |
 | `seconds` | the time one request may take | 20 | 120 | 600 |
@@ -808,6 +808,11 @@ What the texts measured above do now:
   each (55 KB) are refused under `small` at the 19th range (10,032 lines),
   using under half a megabyte, and under `standard` at the 171st (8,208
   ports), using under two, in a few hundredths of a second.
+* An NX-OS port profile or an IOS-XE interface template is written out
+  into each interface that takes it, and an NX-OS profile that inherits
+  another is that one's lines as many times as it inherits it: the
+  lines are counted (`copies`) before they are made, the profile's and
+  then each interface's.
 
 Counting found more of the same, each bounded now.  **The cap on the text
 does not bound memory**: 50,000 interface stanzas of one line each are 0.9

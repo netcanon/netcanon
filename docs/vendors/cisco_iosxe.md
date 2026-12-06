@@ -975,8 +975,16 @@ translate it again from `show running-config` as the device prints it.
   a dynamic mode that states `switchport trunk allowed vlan none`
   comes back with no allowed line, and carries every VLAN if it
   negotiates a trunk.  A port that says `switchport mode trunk` and
-  takes its list from `source template`, which is not read, is a
-  trunk of every VLAN.  A port-channel member (`channel-group N`)
+  takes its list from a `source template` the text does not define
+  (a built-in template, printed only once it is changed) is a trunk
+  of every VLAN, and a row names the template.  A template the text
+  defines (`template <name>`) is written out into each interface that
+  binds it, ahead of the interface's own lines, which hold ("followed
+  by configuration applied directly on the interface", Cisco's
+  interface templates guide, on the order a static template is
+  applied in); a template that sources another is a row, since
+  whether IOS-XE reads that is not established.  Up to 0.8.1 no
+  template was read.  A port-channel member (`channel-group N`)
   that says `switchport mode trunk` and states no list carries its
   port-channel's list, where the port-channel states its mode; where
   it states none, or has no stanza, the member is a trunk of every

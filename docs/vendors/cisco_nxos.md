@@ -20,6 +20,21 @@ IPv4 Distributed Anycast Gateway.
 [Tier 1](../CAPABILITIES.md#tier-1--auto-translatable-cross-vendor-stable)
 — auto-translatable:
 
+- A port profile (`port-profile [type <type>] <name>`) is written out
+  into each interface that inherits it (`inherit port-profile
+  <name>`), ahead of the interface's own lines, which hold ("Commands
+  that you enter under the interface mode take precedence", Cisco
+  Nexus 9000 NX-OS Interfaces Configuration Guide, Port Profiles).  A
+  profile that inherits another is that one's lines and then its own,
+  its own holding, up to four profiles in a chain ("Four levels of
+  inheritance are supported"); a fifth, or one that closes a loop, is
+  a row.  A profile an interface inherits is applied only where it
+  says `state enabled`; one that does not is a `disabled:` row, and so
+  is not applied.  A profile the text does not define is a row.  Not
+  established: whether NX-OS gives a profile's `description` line to
+  the interfaces that inherit it; it is taken as theirs.  Up to 0.8.1
+  no profile was read: a port that took its mode and its VLANs from
+  one had neither in the output.
 - `hostname`, or `switchname`, which NX-OS takes for the same setting
   ("The switchname command performs the same function as the hostname
   command", Cisco Nexus 9000 NX-OS Fundamentals Configuration Guide,
