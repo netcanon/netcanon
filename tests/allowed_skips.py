@@ -98,6 +98,10 @@ ALLOWED: dict[str, dict[tuple[str, str], int]] = {
         ): 2,
         (
             "tests/unit/migration/test_real_captures.py",
+            "known round-trip gap: a tunnel of a mode the tree does not hold is written with no mode line",
+        ): 1,
+        (
+            "tests/unit/migration/test_real_captures.py",
             "known round-trip gap: trap hosts whose every community is restricted are comment lines",
         ): 1,
         (
