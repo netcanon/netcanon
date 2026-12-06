@@ -856,6 +856,13 @@ _REGISTERED_SECRET_FIELDS = {
     ("CanonicalVRRPGroup", "authentication"),
 }
 
+#: Fields whose name looks like a credential's and that hold none.
+#: An OPNsense zone key is the element an interface is configured under
+#: (``lan``, ``wan``, ``opt1``): a name of the platform's, not a secret.
+_NAMED_LIKE_A_SECRET = {
+    ("CanonicalInterface", "zone_key"),
+}
+
 # A field name that looks like it holds a credential.
 _SECRET_NAME_RE = re.compile(
     r"passphrase|password|secret|community|^authentication$|(^|_)key$",
@@ -932,7 +939,9 @@ class TestSecretRedactionCoverage:
                 if str in _flatten_annotation(fld.annotation):
                     found.add((model.__name__, fname))
 
-        unregistered = found - _REGISTERED_SECRET_FIELDS
+        # An exception is a field the model still has.
+        assert found >= _NAMED_LIKE_A_SECRET
+        unregistered = found - _REGISTERED_SECRET_FIELDS - _NAMED_LIKE_A_SECRET
         stale = _REGISTERED_SECRET_FIELDS - found
         assert not unregistered, (
             "Secret-bearing canonical field(s) with no known redaction "
