@@ -1076,10 +1076,10 @@ class TestRenameModalNamesNotSettled:
         # written as one holds a job, a dropped port waits for a
         # decision.
         assert ink(page.locator(_tid("migrate-rename-names-fused"))) == token_ink(
-            page, "--badge-failed-fg",
+            page, "--feedback-danger-text",
         )
         assert ink(page.locator(_tid("migrate-rename-names-dropped"))) == token_ink(
-            page, "--badge-partial-fg",
+            page, "--feedback-warn-text",
         )
 
         # The rows it is about.  The two the job wrote as one

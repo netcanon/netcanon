@@ -316,6 +316,10 @@ _BUILT_ELSEWHERE: dict[tuple[str, str], str] = {
         "an ET.Comment of an SNMP setting the IOS-XE NETCONF output does "
         "not write, whose text is comment_text(..., 'xml') from _comments"
     ),
+    ("netcanon/migration/codecs/cisco_iosxe/clock.py", "put_timezone"): (
+        "an ET.Comment of a time zone the IOS-XE NETCONF output does not "
+        "write, whose text is comment_text(..., 'xml') from _comments"
+    ),
 }
 
 

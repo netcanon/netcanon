@@ -820,7 +820,7 @@ class TestWhatIsPainted:
         blocking = flags.filter(has_text="no line of the output finds this port")
         expect(blocking).to_be_visible()
         expect(blocking).to_have_attribute("data-level", "block")
-        assert ink(blocking) == red
+        assert ink(blocking) == token_ink(page, "--feedback-danger-text")
         assert _contrast_of(blocking) >= ON_THE_SURFACE, mode
         remark = flags.filter(has_text="in the device model")
         expect(remark).to_be_visible()
