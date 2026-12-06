@@ -26,7 +26,9 @@ nowhere.
 A ``delete <path>`` line takes out what the lines before it stated at
 that path and under it, as the device does; a ``set`` after it states
 it again (:class:`_Deletes`).  A ``wildcard`` command, which acts on
-the statements a regular expression matches, is refused in words.  An
+the statements a regular expression matches, is refused in words, and
+so is a ``rename``, ``copy``, ``replace`` or ``insert`` line, which
+changes what the lines before it stated.  An
 ``apply-groups`` below the top level gives its level what the group
 holds under the level's path (:class:`.group_wildcards.Levels`), after
 the groups of the top; it is named by its path in a row only where it
@@ -522,6 +524,11 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         elif line == "wildcard" or line.startswith("wildcard "):
             raise ParseError(
                 WILDCARD_MESSAGE.format(line=at(number)),
+                path=f"line {at(number)}", snippet="",
+            )
+        elif line and line.split(maxsplit=1)[0] in _CHANGES_WHAT_WAS_STATED:
+            raise ParseError(
+                CHANGES_MESSAGE.format(line=at(number), command=line.split(maxsplit=1)[0]),
                 path=f"line {at(number)}", snippet="",
             )
         elif line and not line.startswith(_A_STATEMENT_OR_A_COMMENT):
@@ -2163,6 +2170,23 @@ def _groups_named(tokens: Sequence[str]) -> tuple[str, ...]:
 #: The sentence a set-form text with a ``wildcard`` command is refused
 #: in.  It names the line and quotes nothing of the text: a parse
 #: failure is logged.
+#: The commands of a typed script that change what the lines before
+#: them stated -- move it (``rename``), state it again elsewhere
+#: (``copy``), rewrite what a pattern matches (``replace pattern``), or
+#: reorder a list (``insert``).  No device prints one; this parser
+#: applies none of them, and refuses the text rather than translate
+#: what the device would no longer hold.
+_CHANGES_WHAT_WAS_STATED = frozenset({"rename", "copy", "replace", "insert"})
+
+CHANGES_MESSAGE = (
+    "juniper_junos: line {line} is a `{command}` command, which changes "
+    "what the lines before it stated.  This parser does not apply it, "
+    "so it cannot tell what the configuration holds once the command "
+    "is committed, and it does not read the text.  Paste the "
+    "configuration as the device prints it once the command is "
+    "committed (`show configuration | display set`)."
+)
+
 WILDCARD_MESSAGE = (
     "juniper_junos: line {line} is a `wildcard` command, which acts on "
     "every statement its pattern or range matches.  This parser does "

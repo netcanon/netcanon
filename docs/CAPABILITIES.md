@@ -1493,7 +1493,8 @@ and true of the same sentence — they are not in the output:
   and takes out what the lines before it stated (the statement and
   everything under it, by whole words), so a deleted statement is in
   no output and no row, and a `set` after it states it again.  A
-  `wildcard` command is refused in words
+  `wildcard`, `rename`, `copy`, `replace` or `insert` command is
+  refused in words
   ([`TROUBLESHOOTING.md`](TROUBLESHOOTING.md#the-job-says-parse-failed-for-a-junos-wildcard-line)).
   A job onto Junos that
   moves no name writes an applied group's body as it was, its unread

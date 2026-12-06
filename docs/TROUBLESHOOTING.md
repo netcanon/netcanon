@@ -1664,7 +1664,10 @@ the text is read, and the sentence names the line and quotes nothing
 of it.  **Action:** commit the script on a device (or a lab
 instance) and paste what it prints: `show configuration | display
 set`.  A plain `delete <path>` line is read, and takes out what the
-lines before it stated.  See
+lines before it stated.  The same holds for **`juniper_junos: line <n> is a `rename`
+command ...`** and its siblings for `copy`, `replace` and `insert`:
+each changes what the lines before it stated, which the parser does
+not apply.  See
 [`vendors/juniper_junos.md`](vendors/juniper_junos.md) § "Common
 gotchas".
 

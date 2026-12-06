@@ -190,6 +190,14 @@ timestamp if your timezone matters for an audit.
   `tests/unit/migration/codecs/juniper_junos/test_a_group_applied_below_the_top.py`,
   which types what each port is given by hand and reads every target's
   output for what the group gave.
+- **A Junos `rename`, `copy`, `replace` or `insert` line is refused in
+  words.**  Such a line of a typed set-form script changes what the
+  lines before it stated, and the parser counted it as a line in no
+  hierarchy level and translated the lines as if it were not there: a
+  port renamed in the script kept its old name on every target.  The
+  text is now refused, as a `wildcard` command is, in a sentence that
+  names the line and the command and quotes nothing of the text.  No
+  device prints one of these lines, and no committed input has one.
 - **An IPv6 MTU of its own was lost, or written for IPv4 too.**
   IOS-XE and IOS XR `ipv6 mtu` and Junos `family inet6 mtu` state the
   largest IPv6 packet apart from the interface MTU, and the tree had
@@ -1817,9 +1825,7 @@ timestamp if your timezone matters for an audit.
   `apply-groups-except` keeps its level from a group applied at the
   top.  Two committed Junos inputs each gain one `unapplied:` row; the
   others give the rows they gave.  Not reached: `${node}` writes no
-  `node0` / `node1` body onto a Junos target; and `rename`, `copy`,
-  `replace pattern` and `insert` are counted as lines in no hierarchy
-  level.
+  `node0` / `node1` body onto a Junos target.
 
 - **An OPNsense element that nothing reads is said, by its path.**
   The parser reads the interfaces, VLANs, LAGGs, virtual IPs, DHCP

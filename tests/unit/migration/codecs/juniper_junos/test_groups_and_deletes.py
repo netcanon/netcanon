@@ -295,6 +295,34 @@ def test_a_wildcard_command_is_refused_in_words(line: str) -> None:
     assert "ge-0/0/" not in message and "r1" not in message
 
 
+@pytest.mark.parametrize(
+    ("line", "command"),
+    [
+        ("rename interfaces ge-0/0/2 to ge-0/0/7", "rename"),
+        ("copy interfaces ge-0/0/2 to ge-0/0/7", "copy"),
+        ("replace pattern ge-0/0/2 with ge-0/0/7", "replace"),
+        ("insert policy-options policy-statement P term B before term A", "insert"),
+        ("rename", "rename"),
+    ],
+)
+def test_a_command_that_changes_what_was_stated_is_refused_in_words(line: str, command: str) -> None:
+    with pytest.raises(ParseError) as refused:
+        _parse("set system host-name r1", TWO, line)
+    message = str(refused.value)
+    assert f"line 3 is a `{command}` command" in message
+    # It names the line and quotes nothing of the text.
+    assert "ge-0/0/" not in message and "r1" not in message
+
+
+@pytest.mark.parametrize("line", [
+    "set interfaces ge-0/0/2 description rename",
+    "set system login message \"copy this\"",
+    "set policy-options policy-statement insert term A then accept",
+])
+def test_the_words_inside_a_statement_are_not_commands(line: str) -> None:
+    _parse("set system host-name r1", TWO, line)
+
+
 # ---------------------------------------------------------------------------
 # A group no apply-groups names
 # ---------------------------------------------------------------------------

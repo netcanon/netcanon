@@ -1077,10 +1077,13 @@ EVPN-Type-5 and MPLS L3VPN snapshots).
   statement its pattern matches, which this parser does not match as
   Junos does: the text is refused in words, naming the line and
   quoting nothing of it.  Paste `show configuration | display set`
-  from the device once the command is committed.  **Not read:**
-  `rename`, `copy`, `replace pattern` and `insert`, which no device
-  prints either; each is counted in the row of lines in no hierarchy
-  level.
+  from the device once the command is committed.  A `rename`,
+  `copy`, `replace pattern` or `insert` line, which no device prints
+  either, changes what the lines before it stated, and this parser
+  applies none of them: the text is refused the same way, the
+  sentence naming the line and the command.  (Up to 0.8.1 each was
+  counted in the row of lines in no hierarchy level, and the lines
+  were translated as if it were not there.)
 - **Groups applied nowhere, and `apply-groups` below the top.**  A
   group no `apply-groups` names is in force nowhere: nothing of it is
   translated, and it is one row, `unapplied: groups <name>`, which
