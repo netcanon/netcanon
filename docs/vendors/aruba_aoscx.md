@@ -105,6 +105,22 @@ translatable with caveats:
 - SNMP v2c communities + v3 USM (communities, location, contact, v3
   users, trap hosts).  A community is read-only unless its context says
   `access-level rw`; one with a `view` is left out, with a row.
+  The switch enables SNMP on no VRF until `snmp-server vrf <name>`
+  names one (HPE, AOS-CX SNMP/MIB Guide of 10.13, "Configuring SNMP",
+  and the AOS-CX 10.01 command reference, `snmp-server vrf`, as their
+  text is indexed: the pages refuse an automated read), and the tree
+  holds no VRF for it: every output answers a community or a user, and
+  sends a trap, in the global table.  So the communities, the SNMPv3
+  users and the trap hosts are read only where a line names `default`;
+  where the lines name only other VRFs a row counts them (`snmp-server
+  community`, `snmp-server vrf`); and where no line names a VRF each
+  is left out and listed as `disabled: snmp-server community`,
+  `disabled: snmpv3 user` or `disabled: snmp-server host`, a row that
+  names none of them.  The location and the contact are read in each
+  case.  An AOS-CX output writes `snmp-server vrf default` before its
+  communities, users and trap hosts.  ⚠️ Up to 0.8.1 the lines were
+  passed over: a switch that answered no one came out on every target
+  as one that answers, and an AOS-CX output answered no one.
 - Local users — named AOS-CX `group` (administrators / operators /
   auditors / custom) + `password ciphertext` blob.  Onto AOS-CX an
   account that holds no password is not written: a `!` comment
@@ -332,10 +348,11 @@ came out shut.
 is visible, not silent):
 
 - **Management plane** — `timezone`, syslog servers, DHCP server
-  pools, RADIUS servers (host + secret), and the `snmp-server vrf`
-  binding.  The domain, the resolvers, the time servers and the SNMP
-  trap hosts are translated (see What translates well and the trap
-  hosts above).
+  pools, RADIUS servers (host + secret), and SNMP enabled on a VRF
+  other than `default` (`snmp-server vrf <name>`: a row, see the SNMP
+  bullet above).  The domain, the resolvers, the time servers and the
+  SNMP trap hosts are translated (see What translates well and the
+  trap hosts above).
 - **VRF detail** — VRF description, route-distinguisher and
   route-target (these live under the deferred `evpn` / `router bgp`
   blocks; only the bare `vrf <name>` is wired)

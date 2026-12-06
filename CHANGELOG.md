@@ -172,6 +172,34 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **AOS-CX SNMP answers only on the VRFs `snmp-server vrf` names,
+  and an AOS-CX output names the default one.**  An AOS-CX switch
+  enables SNMP on no VRF until `snmp-server vrf <name>` names one (HPE,
+  AOS-CX SNMP/MIB Guide of 10.13, "Configuring SNMP", and the AOS-CX
+  10.01 command reference, `snmp-server vrf`, as their text is
+  indexed).  Up to 0.8.1 the parser passed those lines over and the
+  renderer wrote none: a switch that answered no one came out on every
+  target as one that answers, in a job that said `completed`, and every
+  AOS-CX output answered no one.  Now the communities, SNMPv3 users and
+  trap hosts are read only where a line names `default`, the global
+  table every output answers in; where the lines name only other VRFs a
+  row counts them (`snmp-server community`, `snmp-server vrf`); and
+  where no line names a VRF each is left out and listed as
+  `disabled: snmp-server community`, `disabled: snmpv3 user` or
+  `disabled: snmp-server host` (a new kind of left-out row,
+  `snmp-off`), never a name or an address.  The location and the
+  contact are read in each case.  An AOS-CX output writes `snmp-server
+  vrf default` before its communities, users and trap hosts.  The one
+  committed AOS-CX input with SNMP names `default`; its tree loses only
+  the row that named that line.  The synthetic AOS-CX input and the
+  test texts that mean SNMP to answer now say so.  Guarded by
+  `tests/unit/migration/codecs/aruba_aoscx/test_snmp_where_it_is_enabled.py`,
+  which sends each form, typed by hand, onto every public codec, reads
+  the output as text and an AOS-CX output by the switch's rule, and is
+  handed the parser and the renderer with the rule taken out; the
+  trap-host readers of `test_a_trap_host_keeps_its_community.py` apply
+  the same rule.
+
 - **An AOS-S VRRP group runs only where the switch enables VRRP,
   and an AOS-S output enables it.**  HPE's AOS-S 16.08 Multicast and
   Routing Guide enables VRRP on each router with `router vrrp ipv4

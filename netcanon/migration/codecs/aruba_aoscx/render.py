@@ -556,8 +556,9 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
     or a protocol for a key (:func:`snmpv3_keys_missing`); a user with no
     privacy is written under a review line, since the switch's default
     ``snmpv3 security-level`` disables it.  The trap hosts follow the
-    users (:func:`.snmp_trap_hosts.trap_host_lines`); the ``snmp-server
-    vrf`` binding is not emitted (the tree holds none).
+    users (:func:`.snmp_trap_hosts.trap_host_lines`).  They are the
+    global table's, and the switch enables SNMP on no VRF until a line
+    names one, so ``snmp-server vrf default`` is written before them.
 
     ⚠️ The v3 key keyword is a CLAIM about the value.  ``auth-pass
     ciphertext <blob>`` says the value is encrypted under THIS device's key,
@@ -575,6 +576,13 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
     lines: list[str] = []
     #: Each user written, by name, with the level of its keys.
     written: dict[str, str] = {}
+    # The switch enables SNMP on no VRF until ``snmp-server vrf``
+    # names one (HPE, AOS-CX SNMP/MIB Guide of 10.13, "Configuring
+    # SNMP", as its text is indexed), and the tree's communities,
+    # users and trap hosts are answered in the global table.  Up to
+    # 0.8.1 the line was not written, and the output answered no one.
+    if snmp.communities or snmp.v3_users or snmp.trap_hosts:
+        lines.append("snmp-server vrf default")
     # A community is one word ("spaces are not allowed").  Its access is
     # a line of its context, read-only where the context has none.
     for c in snmp.communities:

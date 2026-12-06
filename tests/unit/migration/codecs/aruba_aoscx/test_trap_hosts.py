@@ -45,7 +45,11 @@ _A = "192.0.2.40"
 
 
 def _cx(*lines: str) -> str:
-    return "\n".join(["hostname s1", _USER, _NO_PRIV, *lines]) + "\n"
+    """An AOS-CX text whose SNMP agent is enabled on the default VRF
+    (the switch enables it on none until a line names one)."""
+    return "\n".join(
+        ["hostname s1", "snmp-server vrf default", _USER, _NO_PRIV, *lines],
+    ) + "\n"
 
 
 #: Each host line, typed by hand, and the ``(address, community, user,
@@ -261,6 +265,7 @@ _V3 = ("192.0.2.41", "", "fakeV3User")
 #: user with both).
 _SOURCE = "\n".join([
     "hostname s1",
+    "snmp-server vrf default",
     _USER,
     "snmp-server community fakeComm",
     f"snmp-server host {_A} trap version v2c community fakeComm",

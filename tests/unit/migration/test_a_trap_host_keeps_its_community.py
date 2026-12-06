@@ -138,6 +138,20 @@ def _is_comment(codec: str, line: str) -> bool:
     return bool(marker) and line.startswith(marker)
 
 
+def _agent_on(codec: str, out: str) -> bool:
+    """Whether the SNMP agent *out* configures answers and sends in the
+    global table.  An AOS-CX switch enables it on no VRF until
+    ``snmp-server vrf <name>`` names one (HPE, AOS-CX SNMP/MIB Guide,
+    "Configuring SNMP", as its text is indexed), and ``default`` is the
+    global table; every other grammar here runs it there unless told."""
+    if codec != "aruba_aoscx":
+        return True
+    return any(
+        ln.split() == ["snmp-server", "vrf", "default"]
+        for ln in _lines(out) if not _is_comment(codec, ln)
+    )
+
+
 def _joined(codec: str, out: str) -> str:
     """The lines of *out* that are not comments, stripped and joined: an
     XML output read as one text, whatever its line breaks."""
@@ -196,7 +210,9 @@ _HOST_LINE = {
 def _sent_with(codec: str, out: str, host: str) -> str | None:
     """The community *out* sends *host* its traps with, read from its
     text in *codec*'s grammar, or ``None`` where no line in force that
-    this reader knows names the host."""
+    this reader knows names the host, or none that is sent anything."""
+    if not _agent_on(codec, out):
+        return None
     a = re.escape(host)
     lines = [ln for ln in _lines(out) if not _is_comment(codec, ln)]
     found: list[str] = []
@@ -258,8 +274,9 @@ def _sent_with(codec: str, out: str, host: str) -> str | None:
 def _how(codec: str, out: str, host: str) -> str:
     """How *out* writes *host*: the community a line in force sends it,
     ``review``, ``none``, or -- what no row of the table says --
-    ``comment`` (a comment that is not a review line) or ``unread`` (a
-    line in force this reader does not know)."""
+    ``comment`` (a comment that is not a review line), ``off`` (a line
+    of an agent that is enabled nowhere, :func:`_agent_on`) or
+    ``unread`` (a line in force this reader does not know)."""
     sent = _sent_with(codec, out, host)
     if sent is not None:
         return sent
@@ -267,7 +284,7 @@ def _how(codec: str, out: str, host: str) -> str:
     if not lines:
         return "none"
     if not all(_is_comment(codec, ln) for ln in lines):
-        return "unread"
+        return "unread" if _agent_on(codec, out) else "off"
     if all("review:" in ln for ln in lines):
         return "review"
     return "comment"
@@ -276,6 +293,8 @@ def _how(codec: str, out: str, host: str) -> str:
 def _answers(codec: str, out: str, community: str) -> bool:
     """Whether *out* makes *community* one the device answers queries
     with, read from its text."""
+    if not _agent_on(codec, out):
+        return False
     compiled = re.compile(_ANSWERS[codec].format(c=re.escape(community)))
     if codec == "cisco_iosxe":
         return compiled.search(_joined(codec, out)) is not None
@@ -368,6 +387,10 @@ def test_the_tree_as_it_was_fails_the_table() -> None:
 # Each reader, handed what it is for
 # ---------------------------------------------------------------------------
 
+#: The line that enables an AOS-CX agent on the global table
+#: (:func:`_agent_on`).
+_CX_ON = "snmp-server vrf default\n"
+
 _FORTIOS_UNDER_FIRST = (
     "config system snmp community\n"
     "    edit 1\n"
@@ -388,10 +411,17 @@ _FORTIOS_UNDER_FIRST = (
     ("cisco_nxos", "snmp-server host 192.0.2.32 traps version 2c fakeFirst\n", FIRST),
     ("dell_os10", "snmp-server host 192.0.2.32 traps version 2c fakeFirst\n", FIRST),
     ("aruba_aoss", 'snmp-server host 192.0.2.32 community "fakeFirst"\n', FIRST),
-    ("aruba_aoscx", "snmp-server host 192.0.2.32 trap version v2c community fakeFirst\n", FIRST),
+    ("aruba_aoscx", _CX_ON + "snmp-server host 192.0.2.32 trap version v2c community fakeFirst\n",
+     FIRST),
     ("aruba_aoscx",
-     "snmp-server host 192.0.2.32 inform version v2c community fakeFirst port 1 vrf X\n", FIRST),
-    ("aruba_aoscx", "snmp-server host 192.0.2.32 trap version v3 user fakeFirst\n", "unread"),
+     _CX_ON + "snmp-server host 192.0.2.32 inform version v2c community fakeFirst port 1 vrf X\n",
+     FIRST),
+    ("aruba_aoscx", _CX_ON + "snmp-server host 192.0.2.32 trap version v3 user fakeFirst\n",
+     "unread"),
+    ("aruba_aoscx", "snmp-server host 192.0.2.32 trap version v2c community fakeFirst\n", "off"),
+    ("aruba_aoscx",
+     "snmp-server vrf mgmt\nsnmp-server host 192.0.2.32 trap version v2c community fakeFirst\n",
+     "off"),
     ("aruba_aoscx", "! snmp-server host 192.0.2.32 -- review: why\n", "review"),
     ("juniper_junos", "set snmp trap-group fakeFirst targets 192.0.2.32\n", FIRST),
     ("vyos", "trap-target 192.0.2.32 {\n    community fakeFirst\n}\n", FIRST),
@@ -441,8 +471,8 @@ def test_each_reader_reads_what_it_is_handed(codec: str, text: str, expected: st
 @pytest.mark.parametrize(("codec", "answers", "sends"), [
     ("arista_eos", "snmp-server community fakeTrapOnly ro",
      "snmp-server host 192.0.2.33 version 2c fakeTrapOnly"),
-    ("aruba_aoscx", "snmp-server community fakeTrapOnly",
-     "snmp-server host 192.0.2.33 trap version v2c community fakeTrapOnly"),
+    ("aruba_aoscx", _CX_ON + "snmp-server community fakeTrapOnly",
+     _CX_ON + "snmp-server host 192.0.2.33 trap version v2c community fakeTrapOnly"),
     ("aruba_aoss", 'snmp-server community "fakeTrapOnly" Operator',
      'snmp-server host 192.0.2.33 community "fakeTrapOnly"'),
     ("cisco_iosxe",
@@ -547,6 +577,7 @@ SOURCES: dict[str, tuple[str, str, list[tuple[str, str]]]] = {
     # read (a row): the tree holds neither.
     "AOS-CX": ("aruba_aoscx", (
         "hostname r1\n"
+        "snmp-server vrf default\n"
         "snmp-server community fakeFirst\n"
         "snmp-server community fakeSecond\n"
         "snmp-server host 192.0.2.41 trap version v2c community fakeFirst\n"

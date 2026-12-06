@@ -1113,20 +1113,23 @@ class TestRowsForStatementsLeftOut:
     #: gateway held disabled is used by nothing, a RouterOS address
     #: or VRRP instance held disabled answers on nothing, and so does
     #: an AOS-CX VRRP group of a switch that does not run VRRP, and an
-    #: AOS-S group of a switch that does not run it for IPv4; each is
-    #: said with the same word and a reason of its own.
+    #: AOS-S group of a switch that does not run it for IPv4, and an
+    #: AOS-CX community, SNMPv3 user or trap host of a switch whose SNMP
+    #: agent is enabled on no VRF; each is said with the same word and a
+    #: reason of its own.
     _WORD = {
         "disabled-subnet": "disabled", "disabled-route": "disabled", "distance-255": "disabled",
         "unpolled": "disabled", "disabled-user": "disabled", "disabled-gateway": "disabled",
         "snmpv3-off": "disabled", "disabled-address": "disabled", "disabled-vrrp": "disabled",
-        "vrrp-off": "disabled", "vrrp-ipv4-off": "disabled",
+        "vrrp-off": "disabled", "vrrp-ipv4-off": "disabled", "snmp-off": "disabled",
     }
 
     def test_the_kinds(self) -> None:
         assert self._KINDS == [
             "delete", "disabled", "disabled-address", "disabled-gateway", "disabled-route",
             "disabled-subnet", "disabled-user", "disabled-vrrp", "distance-255", "inactive",
-            "incomplete", "preconfigure", "shutdown", "snmpv3-off", "unapplied", "unpolled",
+            "incomplete", "preconfigure", "shutdown", "snmp-off", "snmpv3-off", "unapplied",
+            "unpolled",
             "untagged", "vrrp-ipv4-off", "vrrp-off",
         ]
 

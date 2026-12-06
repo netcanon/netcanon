@@ -133,6 +133,9 @@ def _read_by_hand(words: list[str], domain_listed: bool = False) -> bool:
     * ``snmp-server community <name> ...``: every line with a name is a
       community, or counted in the row of the restricted ones
       (:func:`_communities_by_hand`).
+    * ``snmp-server vrf default``: the agent is enabled on the global
+      table, and the communities, users and trap hosts are read; a line
+      that names another VRF is a row.
     * ``router vrrp enable``, alone on its line: whether the VRRP
       groups are run (``test_a_vrrp_group_is_read.py``).
     """
@@ -174,6 +177,8 @@ def _read_by_hand(words: list[str], domain_listed: bool = False) -> bool:
         )
     if words[:2] == ["snmp-server", "community"]:
         return len(words) >= 3
+    if words == ["snmp-server", "vrf", "default"]:
+        return True
     return words == ["router", "vrrp", "enable"]
 
 
@@ -259,8 +264,9 @@ CONFIG = (
     "frobnicate 1\n"
     "frobnicate 2\n"
     "42 is no command\n"
-    "configure terminal\n"
-    "end\n"  # 60
+    "snmp-server vrf default\n"
+    "configure terminal\n"  # 60
+    "end\n"
 )
 
 #: What CONFIG's lines in column 0 that nothing reads are, in the order
@@ -300,6 +306,7 @@ DISCARD_ROW = (
 #: Every row the committed AOS-CX inputs give, together: typed by hand.
 #: Their other lines in column 0 are read (``hostname``, ``user``,
 #: ``vlan``, ``vrf``, ``interface``, ``ip route``, ``snmpv3 user``,
+#: ``snmp-server vrf default``,
 #: every community, the first location and contact, ``ntp``, ``ip dns
 #: server-address``; ``ip dns`` is a domain of the ``mgmt`` VRF) or a
 #: detector's
@@ -317,7 +324,6 @@ COMMITTED_ROWS = {
     "ip prefix-list",
     "no ip icmp",
     "profile",
-    "snmp-server vrf",
     "spanning-tree",
     "spanning-tree config-name",
     "spanning-tree config-revision",
@@ -397,7 +403,11 @@ def _communities_by_hand(text: str) -> tuple[list[tuple[str, bool]], int]:
     read-write and ``access-level ro`` read-only (read-only where no
     line says, HPE's default); any other line of the context (a
     ``view``, an ``access-list``), or a word after the name on its own
-    line, restricts it."""
+    line, restricts it.
+
+    None is read where no line ``snmp-server vrf default`` enables the
+    agent on the global table: the switch enables it on no VRF until a
+    line names one, and the texts here name no other."""
     access: dict[str, bool] = {}
     restricted: set[str] = set()
     open_name: str | None = None
@@ -420,6 +430,8 @@ def _communities_by_hand(text: str) -> tuple[list[tuple[str, bool]], int]:
         else:
             restricted.add(open_name)
     read = [(name, rw) for name, rw in access.items() if name not in restricted]
+    if not any(line.split() == ["snmp-server", "vrf", "default"] for line in text.splitlines()):
+        read = []
     return read, len(restricted)
 
 
@@ -583,6 +595,7 @@ def test_the_check_fails_with_logging_a_family(
 #: view restricts; a fourth whose access is stated and then an ACL.
 TWO_COMMUNITIES = (
     "hostname leaf1\n"
+    "snmp-server vrf default\n"
     "snmp-server community fakeCommunityA\n"
     "snmp-server community fakeCommunityB\n"
     "    access-level rw\n"

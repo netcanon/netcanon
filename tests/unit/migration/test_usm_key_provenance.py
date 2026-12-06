@@ -143,10 +143,12 @@ def test_nxos_localised_key_is_still_refused(target: str) -> None:
 # --- AOS-CX: the keyword is a claim about the device key ---
 
 _AOSCX_CIPHER = (
+    "snmp-server vrf default\n"
     f"snmpv3 user monitor auth md5 auth-pass ciphertext {_KEY} "
     f"priv aes priv-pass ciphertext {_PRIVKEY}"
 )
 _AOSCX_PLAIN = (
+    "snmp-server vrf default\n"
     f"snmpv3 user monitor auth md5 auth-pass plaintext {_PASS} "
     f"priv aes priv-pass plaintext {_PRIVPASS}"
 )

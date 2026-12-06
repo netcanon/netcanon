@@ -128,6 +128,7 @@ SOURCES: dict[str, tuple[str, list[tuple[str, bool]], list[str]]] = {
     # restricts.
     "aruba_aoscx": (
         "hostname r1\n"
+        "snmp-server vrf default\n"
         "snmp-server community fakeRO\n"
         "snmp-server community fakeRW\n"
         "    access-level rw\n"

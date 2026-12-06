@@ -312,7 +312,8 @@ def test_the_check_fails_for_servers_with_no_client(monkeypatch: pytest.MonkeyPa
 
 def test_the_plane_sits_after_snmp_and_before_the_vrfs() -> None:
     out = _CX.render(_CX.parse(
-        PLANE + "snmp-server community fakeCommunity\nvrf blue\n" + PORT,
+        PLANE + "snmp-server vrf default\nsnmp-server community fakeCommunity\nvrf blue\n"
+        + PORT,
     )).splitlines()
     plane = [n for n, line in enumerate(out) if _WRITTEN.match(line)]
     assert plane == list(range(plane[0], plane[0] + len(plane)))

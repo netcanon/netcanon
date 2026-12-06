@@ -1337,7 +1337,11 @@ BEFORE: dict[str, str] = {
     "real/aruba_aoscx/canu_csm17_spine001_ipv6_vrf.cfg": "c6c0276349ce",
     # Its `admin` secret is read by its `ciphertext` keyword, not by its
     # shape (test_a_typed_password_is_not_a_hash.py): was "48321a06dd41".
-    "real/aruba_aoscx/netutils_aoscx_snmpv3_glcx1009.cfg": "40f4fe449bdd",
+    # And again, by one row and nothing else: its `snmp-server vrf
+    # default` is read as enabling the SNMP agent, and the row that named
+    # the line went (codecs/aruba_aoscx/test_snmp_where_it_is_enabled.py):
+    # was "40f4fe449bdd".
+    "real/aruba_aoscx/netutils_aoscx_snmpv3_glcx1009.cfg": "371c26e1121e",
     "synthetic/aruba_aoscx/kitchen_sink.cfg": "788b562a1a59",
     "real/aruba_aoss/aruba_central_5memberstack_rendered.cfg": "b4aba345d4cb",
     # Moved on purpose: `snmp-server contact "IT" location "1OG"` is read

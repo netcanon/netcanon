@@ -1185,6 +1185,12 @@ _LEFT_OUT: dict[str, tuple[str, str]] = {
         "an SNMPv3 user of a source that does not run SNMPv3 (no "
         "`snmpv3 enable`), so it answers no one as this user; not translated",
     ),
+    "snmp-off": (
+        "disabled: ",
+        "a community, an SNMPv3 user or a trap host of a source whose "
+        "SNMP agent is enabled on no VRF (no `snmp-server vrf`), so it "
+        "answers no one and sends nothing; not translated",
+    ),
     "vrrp-off": (
         "disabled: ",
         "a VRRP group of a source that does not run VRRP (no `router "
@@ -1271,7 +1277,10 @@ def left_out_row(kind: str, path: Sequence[str]) -> str:
             AOS-S SNTP or NTP server whose client the switch does
             not run) or ``"snmpv3-off"`` (an AOS-S SNMPv3 user of a
             switch with no ``snmpv3 enable``; the path names no
-            user) or ``"vrrp-off"`` (an AOS-CX VRRP family of a
+            user) or ``"snmp-off"`` (an AOS-CX community, SNMPv3
+            user or trap host of a switch whose agent is enabled on
+            no VRF; the path names none) or ``"vrrp-off"`` (an
+            AOS-CX VRRP family of a
             switch with no ``router vrrp enable``) or
             ``"vrrp-ipv4-off"`` (an AOS-S VRRP group of a switch with
             no ``ipv4 enable`` under ``router vrrp``).

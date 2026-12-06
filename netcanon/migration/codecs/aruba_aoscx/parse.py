@@ -141,7 +141,7 @@ from .._input_shape import detect_input_shape
 from .._scanner import Body, _lines, first_flat_stanza, scan_stanzas, without_text_bodies
 from ..base import ParseError
 from . import port_names as _port_names
-from .management_plane import read_management_plane
+from .management_plane import DEFAULT_VRF, read_management_plane
 
 logger = logging.getLogger(__name__)
 
@@ -280,6 +280,32 @@ _SNMPV3_USER_RE = re.compile(
     r"[^\S\n]+(\S+))?",
     re.IGNORECASE | re.MULTILINE,
 )
+#: ``snmp-server vrf <name>``: a VRF the SNMP agent is enabled on.
+#: SNMP is enabled on no VRF until such a line names one (HPE, AOS-CX
+#: SNMP/MIB Guide of 10.13, "Configuring SNMP", and the AOS-CX 10.01
+#: command reference, ``snmp-server vrf``, as their text is indexed:
+#: the pages refuse an automated read).  ``default`` is the global
+#: table (:func:`_parse_snmp`).
+_SNMP_VRF_RE = re.compile(
+    r"^snmp-server[^\S\n]+vrf[^\S\n]+(\S+)[^\S\n]*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def _enables_snmp_on_the_default_vrf(line: str) -> bool:
+    """Whether *line* is ``snmp-server vrf default``, which the parse
+    reads (:func:`_parse_snmp`).  A line that names another VRF is a
+    row: the tree holds no agent's VRF."""
+    m = _SNMP_VRF_RE.match(line)
+    return m is not None and m.group(1) == DEFAULT_VRF
+
+
+def _snmp_vrfs(raw: str) -> set[str]:
+    """The VRFs the ``snmp-server vrf`` lines of *raw* enable the SNMP
+    agent on: none where no line names one."""
+    return {m.group(1) for m in ticked(_SNMP_VRF_RE.finditer(raw))}
+
+
 #: A trap host: ``snmp-server host <address> trap version {v1 | v2c}
 #: [community <string>] [port <udp-port>] [vrf <vrf>]``, the same with
 #: ``inform version v2c``, and ``snmp-server host <address> {trap |
@@ -892,6 +918,7 @@ _TOP_LEVEL_READERS: tuple[Callable[[str], object], ...] = (
     _ROUTE_LINE_RE.match,
     _SNMPV3_USER_RE.match,
     _SNMP_COMMUNITY_RE.match,
+    _enables_snmp_on_the_default_vrf,
 )
 
 #: The readers that read the first line of their kind and no other,
@@ -2237,6 +2264,21 @@ def _parse_trap_hosts(raw: str) -> TrapHosts:
     return read
 
 
+#: Why a community of an agent enabled only on VRFs other than
+#: ``default`` is not read, as its row of ``snmp-server community``
+#: says it.
+_ANSWERED_IN_ANOTHER_VRF = (
+    "answered only in the VRFs the SNMP agent is enabled on (snmp-server "
+    "vrf <name>), none of them default: the tree holds no agent's VRF, "
+    "and every output answers a community in the global table"
+)
+
+#: The kind of :func:`netcanon.migration._tier3_detection.left_out_rows`
+#: a community, an SNMPv3 user or a trap host of a switch whose agent
+#: is enabled on no VRF is left out as.
+_SNMP_OFF = "snmp-off"
+
+
 def _parse_snmp(
     raw: str, trap_hosts: TrapHosts | None = None,
 ) -> tuple[CanonicalSNMP | None, list[str]]:
@@ -2247,8 +2289,25 @@ def _parse_snmp(
     user`` block whose auth / priv keys are ``<ciphertext|plaintext>
     <blob>``.  The auth protocol is lower-cased; the privacy cipher is
     lower-cased too (``des`` / ``aes``).  The trap hosts are
-    :func:`_parse_trap_hosts`; the ``snmp-server vrf`` binding is a row.
-    The communities are :func:`_parse_communities`.
+    :func:`_parse_trap_hosts`.  The communities are
+    :func:`_parse_communities`.
+
+    The SNMP agent is enabled on the VRFs ``snmp-server vrf`` names
+    (:data:`_SNMP_VRF_RE`), and on none where no line names one.  The
+    tree holds no agent's VRF, and every output answers a community or
+    a user, and sends a trap, in the global table, so:
+
+    * where a line names ``default``, the communities, the users and
+      the trap hosts are read;
+    * where the lines name only other VRFs, none of them is read, and
+      a row counts each (as VyOS's ``service snmp vrf``);
+    * where no line names a VRF, the switch answers no one and sends
+      nothing: each is a statement it holds and does not run, left
+      out and said in a row of its own (kind ``snmp-off``).
+
+    The location and the contact are read in each case.  Up to 0.8.1
+    the lines were passed over, and an agent enabled on no VRF was
+    written as one that answers.
 
     Args:
         raw: The text.
@@ -2270,7 +2329,17 @@ def _parse_snmp(
     v3_matches = list(_SNMPV3_USER_RE.finditer(raw))
     if not (read or location_m or contact_m or v3_matches or trap_hosts.hosts):
         return None, rows
-    snmp = CanonicalSNMP(communities=read, trap_hosts=trap_hosts.hosts)
+    vrfs = _snmp_vrfs(raw)
+    hosts = trap_hosts.hosts
+    left_out: list[tuple[str, tuple[str, ...]]] = []
+    if vrfs and DEFAULT_VRF not in vrfs:
+        communities.set_aside(_ANSWERED_IN_ANOTHER_VRF)
+        rows = communities.rows("snmp-server community")
+        read = []
+    elif not vrfs:
+        left_out = [(_SNMP_OFF, ("snmp-server", "community"))] * len(read)
+        read = []
+    snmp = CanonicalSNMP(communities=read, trap_hosts=hosts)
     if location_m:
         snmp.location = location_m.group(1).strip().strip('"')
     if contact_m:
@@ -2295,6 +2364,23 @@ def _parse_snmp(
             priv_passphrase=priv_pw or "",
             priv_kind=_kind(priv_mark),
         ))
+    if DEFAULT_VRF not in vrfs:
+        users, hosts = len(snmp.v3_users), len(snmp.trap_hosts)
+        if vrfs and (users or hosts):
+            rows.append(
+                f"snmp-server vrf: {hosts} trap host(s) and {users} "
+                "SNMPv3 user(s) of an SNMP agent enabled only on VRFs "
+                "other than default (snmp-server vrf <name>): the tree "
+                "holds no agent's VRF, and every output answers a user "
+                "and sends a trap in the global table; not translated"
+            )
+        elif not vrfs:
+            left_out += [(_SNMP_OFF, ("snmpv3", "user"))] * users
+            left_out += [(_SNMP_OFF, ("snmp-server", "host"))] * hosts
+        snmp.v3_users, snmp.trap_hosts = [], []
+        rows += left_out_rows(left_out, rest=_SNMP_OFF)
+        if not (snmp.location or snmp.contact):
+            return None, rows
     return snmp, rows
 
 

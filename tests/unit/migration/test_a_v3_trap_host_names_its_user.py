@@ -210,6 +210,8 @@ HOST_TEXT = {name: LINE[name] for name in LINE} | {
 
 #: The first line of a text in each grammar.
 HEAD = {
+    # The switch enables its SNMP agent on no VRF until a line names one.
+    "aruba_aoscx": "hostname r1\nsnmp-server vrf default",
     "aruba_aoss": 'hostname "r1"',
     "fortigate_cli": 'config system global\n    set hostname "r1"\nend',
     "juniper_junos": "set system host-name r1",

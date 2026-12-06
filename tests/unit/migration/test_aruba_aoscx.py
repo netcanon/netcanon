@@ -45,6 +45,7 @@ _SAMPLE = """\
 hostname Leaf1
 user admin group administrators password ciphertext AQBFAKECIPHERTEXTBLOBADMIN
 user netops group operators password ciphertext AQBFAKECIPHERTEXTBLOBNETOPS
+snmp-server vrf default
 snmp-server community FAKECOMMUNITY
 snmp-server system-location Data Center 1
 snmp-server system-contact noc@example.net
@@ -492,6 +493,7 @@ def test_parse_snmp(codec: ArubaAOSCXCodec) -> None:
 
 def test_render_snmp_grammar(codec: ArubaAOSCXCodec) -> None:
     out = codec.render(codec.parse(_SAMPLE))
+    assert "snmp-server vrf default" in out
     assert "snmp-server community FAKECOMMUNITY" in out
     assert "snmp-server system-location Data Center 1" in out
     assert "snmp-server system-contact noc@example.net" in out

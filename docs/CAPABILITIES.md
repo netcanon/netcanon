@@ -297,7 +297,13 @@ lossy where vendors disagree on representation.
   <name>`, other than `default`): the agent runs in that VRF, so
   none of its communities, SNMPv3 users and trap targets is read, a
   row counts each, and the location and contact are (up to 0.8.1
-  the binding was passed over).  In 0.8.0 and 0.8.1
+  the binding was passed over).  Nor is anything an AOS-CX switch
+  answers or sends where `snmp-server vrf` names only VRFs other than
+  `default` (a row counts each), or where no such line enables SNMP on
+  any VRF: the switch answers no one, and each community, SNMPv3 user
+  and trap host is listed as `disabled:` (up to 0.8.1 the lines were
+  passed over, and an AOS-CX output wrote none, so it answered no one;
+  it writes `snmp-server vrf default` now).  In 0.8.0 and 0.8.1
   every host line that sends SNMPv3 notifications was a row, and
   before 0.8.0 it was read as a v2c host.  Up to 0.8.1 the
   tree held one community: a second was in no output and a
@@ -1264,7 +1270,11 @@ server`.  An AOS-CX time server of a client that is not enabled (no
 `ntp enable`) is listed as `disabled: ntp server`.  An AOS-S SNMPv3
 user of a config with no `snmpv3 enable`, which the switch does not
 answer, is listed as `disabled: snmpv3 user`, a row that names no
-user.  An OPNsense
+user.  An AOS-CX community, SNMPv3 user or trap host of a switch that
+enables SNMP on no VRF (no `snmp-server vrf`), which answers no one
+and sends nothing, is listed as `disabled: snmp-server community`,
+`disabled: snmpv3 user` or `disabled: snmp-server host`, a row that
+names none of them.  An OPNsense
 account whose `<disabled>` is set, which OPNsense locks, is listed as
 `disabled: system user`, a row that names no account; a `<dhcpd>`
 zone with no `<enable>`, which OPNsense does not serve (it is the

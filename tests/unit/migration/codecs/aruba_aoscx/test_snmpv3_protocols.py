@@ -175,6 +175,7 @@ def test_the_parser_reads_each_keyword(field: str, value: str) -> None:
     auth = value if field == "auth" else "sha"
     priv = value if field == "priv" else "des"
     tree = get_codec("aruba_aoscx").parse(
+        "snmp-server vrf default\n"
         f"snmpv3 user fakeUser auth {auth} auth-pass plaintext fakeAuthPass "
         f"priv {priv} priv-pass plaintext fakePrivPass\n",
     )
