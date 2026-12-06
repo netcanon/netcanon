@@ -531,6 +531,24 @@ def tunnel_written_as_gre(kind: str, platform: str) -> str:
     return f"{held}: it is written as a GRE tunnel"
 
 
+def tunnel_of_no_kind(platform: str) -> str:
+    """Why a review line stands beside a tunnel that the tree holds no
+    kind for, written onto a platform whose kind for a tunnel with no
+    mode line is not established (Arista EOS, IOS XR).
+
+    Args:
+        platform: The target platform, as its vendor page names it.
+
+    Returns:
+        The words of the line, naming no value of the tunnel.
+    """
+    return (
+        "the tunnel's kind is not in the tree: it is written with no mode "
+        f"line, and what {platform} makes of a tunnel with none is not "
+        "established"
+    )
+
+
 def unstated_trunk_list(codec: str, where: str = "") -> list[int]:
     """The allowed list of a trunk of *codec* that states none.
 

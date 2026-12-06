@@ -268,7 +268,12 @@ than GRE over IPv4, a source that is neither an interface nor an IPv4
 address, and a destination that is not an IPv4 address are each a
 `! interface <name> -- review: ...` comment line, written before the
 `interface` line (a `!` inside the stanza would end it), and the job
-is `partial`.  The other `tunnel` lines (`tunnel key`, `tunnel
+is `partial`.  What IOS XR makes of a `tunnel-ip` with no mode line
+is not established (no Cisco page found says), so a tunnel the tree
+holds no kind for from another platform (a mode its parser does not
+read) is such a line as well; between two IOS XR configs a tunnel
+with no mode line is written back as it was, with nothing said.
+⚠️ Up to 0.8.1 nothing said so.  The other `tunnel` lines (`tunnel key`, `tunnel
 path-mtu-discovery`, `tunnel bandwidth`, a protection profile) are not
 read.  Onto IOS-XE CLI and EOS, the two other codecs that write a
 tunnel's ends, the mode and ends are carried.

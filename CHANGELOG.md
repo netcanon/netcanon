@@ -237,9 +237,15 @@ timestamp if your timezone matters for an audit.
   guide: "GRE mode is the default tunnel mode."), and RouterOS
   wrote such a tunnel under `/interface gre`, in jobs that said
   `completed`.  Each now writes a `review:` line beside it that says
-  so, and the job is `partial`.  Still open: what EOS and IOS XR
-  take for a tunnel with no mode line is not established, and onto
-  them such a tunnel is written with none and nothing said.
+  so, and the job is `partial`.  What EOS and IOS XR take for a
+  tunnel with no mode line is not established (no vendor page found
+  says), and onto them such a tunnel was written with none and
+  nothing said: each now writes a `review:` line that says the kind
+  is not in the tree and what the platform makes of a tunnel with no
+  mode line is not established, and the job is `partial`.  Between
+  two EOS configs, or two IOS XR configs, nothing is said: the
+  platform's own parser reads no mode line as no kind, and the stanza
+  is written back as it was read.
 
 - **NX-OS and EOS read a tunnel's mode by its words, and an NX-OS
   tunnel with no mode line is GRE.**  Both parsers read `tunnel mode

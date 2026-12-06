@@ -127,7 +127,12 @@ captures of one are welcome (see
   to 0.8.1, or more words than the mode) leaves the tunnel with no
   kind, and a row says so.  What EOS takes for a tunnel that states
   no mode line is not established -- no Arista page read here says --
-  so such a tunnel has no kind in the tree
+  so such a tunnel has no kind in the tree, and is written back with
+  no mode line between two EOS configs.  As a target, a tunnel the
+  tree holds no kind for from another platform (a mode its parser
+  does not read, such as IOS-XE `tunnel mode gre multipoint`) is
+  written with no mode line under a `review:` line that says so, and
+  the job is `partial`.  ⚠️ Up to 0.8.1 nothing said so.
 - VXLAN — `interface Vxlan1` + `vxlan vlan <id> vni <vni>` mappings
   (ship-before-wire path stabilised).  As a target, a VTEP whose
   source no record states (a VyOS one that states none, one whose

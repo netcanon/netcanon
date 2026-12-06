@@ -73,6 +73,7 @@ from .._helpers import (
     second_host_line_doubted,
     switchport_trunk_allowed_value,
     switchport_trunk_native_value,
+    tunnel_of_no_kind,
     v3_group_lines,
     v3_group_not_declared,
     v3_groups_declared,
@@ -1084,12 +1085,21 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 f"equivalent",
                 f"interface {iface.name}",
             ))
-        # Tunnel-mode discriminator on ``Tunnel<N>`` stanzas.  Empty
-        # tunnel_type falls through to the EOS platform default
-        # (GRE), so we suppress the redundant ``tunnel mode gre ip``.
-        if iface.tunnel_type and iface.interface_type == "ianaift:tunnel":
+        # Tunnel-mode discriminator on ``Tunnel<N>`` stanzas.  What
+        # EOS takes for a tunnel with no mode line is not established
+        # (no Arista page says), so a tunnel the tree holds no kind for
+        # is written with none under a review line -- unless the tree
+        # is EOS's own, whose parser reads no mode line as no kind, and
+        # a stanza written as it was read is no claim.
+        if iface.interface_type == "ianaift:tunnel":
             tt = iface.tunnel_type.lower()
-            if tt == "gre":
+            if not tt:
+                if not same_platform(tree.source_vendor, "arista_eos"):
+                    out.append("   ! review: " + review(
+                        tunnel_of_no_kind("Arista EOS"),
+                        f"interface {iface.name}",
+                    ))
+            elif tt == "gre":
                 out.append("   tunnel mode gre")
             elif tt == "ipip":
                 out.append("   tunnel mode ipip")

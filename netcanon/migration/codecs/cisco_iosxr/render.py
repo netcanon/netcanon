@@ -41,7 +41,7 @@ import ipaddress
 import re
 
 from ..._one_value import left_out, one_value_tree, splits
-from ..._roles import own_role
+from ..._roles import own_role, same_platform
 from ..._said import review, review_line
 from ..._user_secrets import (
     classify_hash,
@@ -51,7 +51,13 @@ from ..._user_secrets import (
     is_migratable,
 )
 from ...canonical.intent import CanonicalIntent, CanonicalRoutingInstance
-from .._helpers import _prefix_to_mask, ip_mtu_written, mtu_written, same_vendor_version
+from .._helpers import (
+    _prefix_to_mask,
+    ip_mtu_written,
+    mtu_written,
+    same_vendor_version,
+    tunnel_of_no_kind,
+)
 from . import port_names as _port_names
 from .snmp import snmp_lines
 
@@ -169,7 +175,7 @@ def render_intent(tree: CanonicalIntent) -> str:
     # ── Interfaces (XR show-output-ish order) ──
     lag_mode_by_name = {lag.name: lag.mode for lag in tree.lags}
     for iface in _sort_interfaces_iosxr(tree.interfaces):
-        lines.extend(_render_interface(iface, lag_mode_by_name))
+        lines.extend(_render_interface(iface, lag_mode_by_name, tree.source_vendor))
 
     # ── Static routes (default VRF + per-VRF) ──
     lines.extend(_render_router_static(tree.static_routes))
@@ -425,7 +431,7 @@ def _stated_mtu(iface) -> int:
     return mtu_written("cisco_iosxr", iface.mtu, tags=tags)
 
 
-def _render_interface(iface, lag_mode_by_name: dict) -> list[str]:
+def _render_interface(iface, lag_mode_by_name: dict, source_vendor: str) -> list[str]:
     """Render one ``interface <name>`` stanza (``!``-terminated).
 
     IPv4 emits the dotted-mask form (``ipv4 address X Y``); IPv6 emits
@@ -440,8 +446,17 @@ def _render_interface(iface, lag_mode_by_name: dict) -> list[str]:
     (:func:`_tunnel_lines`); a review line for what of them is not
     written goes before the stanza, since a ``!`` inside it ends the
     mode it is in.
+
+    Args:
+        iface: The interface.
+        lag_mode_by_name: Each bundle's mode, by its name.
+        source_vendor: The tree's ``source_vendor``, for whether a
+            tunnel of no kind is said (:func:`_tunnel_lines`).
+
+    Returns:
+        The stanza's lines, its review lines first.
     """
-    tunnel, said = _tunnel_lines(iface)
+    tunnel, said = _tunnel_lines(iface, source_vendor)
     block = [*said, f"interface {iface.name}"]
     if iface.description:
         block.append(f" description {iface.description}")
@@ -498,7 +513,7 @@ def _is_ipv4(value: str) -> bool:
     return True
 
 
-def _tunnel_lines(iface) -> tuple[list[str], list[str]]:
+def _tunnel_lines(iface, source_vendor: str) -> tuple[list[str], list[str]]:
     """The lines of a tunnel's mode and two ends, and the review lines
     for what of them is not written.
 
@@ -509,7 +524,15 @@ def _tunnel_lines(iface) -> tuple[list[str], list[str]]:
     address (an IPv6 address, a host name IOS-XE takes), have no form
     this codec writes: the tunnel is written without it, under a review
     line that says so.  Up to 0.8.1 no line of them was written, and the
-    matrix listed the ends unsupported and the mode lossy.
+    matrix listed the ends unsupported and the mode lossy.  What IOS XR
+    makes of a tunnel with no mode line is not established, so a tunnel
+    the tree holds no kind for is written with none under a review line
+    as well -- unless the tree is IOS XR's own, whose parser reads no
+    mode line as no kind.
+
+    Args:
+        iface: The tunnel interface.
+        source_vendor: The tree's ``source_vendor``.
 
     Returns:
         The stanza's lines, then the review lines.
@@ -519,6 +542,12 @@ def _tunnel_lines(iface) -> tuple[list[str], list[str]]:
     where = f"interface {iface.name}"
     if iface.tunnel_type == "gre":
         lines.append(" tunnel mode gre ipv4")
+    elif (
+        not iface.tunnel_type
+        and iface.interface_type == "ianaift:tunnel"
+        and not same_platform(source_vendor, "cisco_iosxr")
+    ):
+        said.append("! " + review_line(where, tunnel_of_no_kind("IOS XR")))
     elif iface.tunnel_type:
         said.append("! " + review_line(
             where,
