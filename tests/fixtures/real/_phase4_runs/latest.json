@@ -1,7 +1,7 @@
 {
-  "started_utc": "2026-12-06T21:18:08+00:00",
-  "mesh_json": "tests/fixtures/real/_cross_mesh_runs/20261206T210432Z.json",
-  "mesh_run_started_utc": "2026-12-06T21:04:05+00:00",
+  "started_utc": "2026-12-06T21:33:31+00:00",
+  "mesh_json": "tests/fixtures/real/_cross_mesh_runs/20261206T213251Z.json",
+  "mesh_run_started_utc": "2026-12-06T21:32:26+00:00",
   "cells_total": 1469,
   "expectation_yamls_loaded": 156,
   "covered_codecs": [
@@ -603,19 +603,19 @@
   ],
   "cells_without_expectation_yaml": [],
   "aggregate": {
-    "ALIGNED": 8860,
+    "ALIGNED": 8872,
     "CODEC_BUG": 4,
-    "EXPECTED_LOSSY": 4147,
-    "EXPECTED_UNSUPPORTED": 2361,
-    "METHODOLOGY_ISSUE_under": 1719,
+    "EXPECTED_LOSSY": 4171,
+    "EXPECTED_UNSUPPORTED": 2321,
+    "METHODOLOGY_ISSUE_under": 1735,
     "METHODOLOGY_ISSUE_over": 18,
     "STRUCTURAL_ONLY": 5872,
-    "TRIVIAL_EMPTY": 35686,
+    "TRIVIAL_EMPTY": 35674,
     "fields_total": 58667,
     "severity_high": 4,
     "severity_medium": 49,
-    "severity_low": 7560,
-    "severity_ok": 51054
+    "severity_low": 7576,
+    "severity_ok": 51038
   },
   "severity_matrix": {
     "arista_eos": {
@@ -748,7 +748,7 @@
         },
         "timezone": {
           "actual": "trivially_preserved",
-          "expected": "unsupported",
+          "expected": "lossy",
           "variance": "TRIVIAL_EMPTY",
           "severity": "ok"
         },
@@ -1664,7 +1664,7 @@
         },
         "timezone": {
           "actual": "trivially_preserved",
-          "expected": "unsupported",
+          "expected": "lossy",
           "variance": "TRIVIAL_EMPTY",
           "severity": "ok"
         },
@@ -2555,7 +2555,7 @@
         },
         "timezone": {
           "actual": "trivially_preserved",
-          "expected": "unsupported",
+          "expected": "lossy",
           "variance": "TRIVIAL_EMPTY",
           "severity": "ok"
         },
@@ -3446,7 +3446,7 @@
         },
         "timezone": {
           "actual": "trivially_preserved",
-          "expected": "not_applicable",
+          "expected": "unsupported",
           "variance": "TRIVIAL_EMPTY",
           "severity": "ok"
         },
