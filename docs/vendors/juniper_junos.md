@@ -308,14 +308,18 @@ set interfaces ge-0/0/0 unit 0 family inet address 10.1.1.5/24 vrrp-group 10 aut
 set interfaces ge-0/0/0 unit 0 family inet address 10.1.1.5/24 vrrp-group 10 track interface ge-0/0/1
 ```
 
-Sub-commands handled: `virtual-address`, `priority`, `preempt` /
-`no-preempt`, `description`, `authentication-type` +
-`authentication-key` (merged into the canonical
-`<scheme>:<value>` form), `track interface` (per-iface `priority-cost`
-decrement is lossy, and a row of the job names the groups),
-`fast-interval` (sub-second; drops to lossy as
-canonical `advertisement_interval` is integer-seconds).  Multiple
-groups can attach to the same address.
+Sub-commands handled: `virtual-address`, `priority` and
+`advertise-interval` (up to 255), `preempt` / `no-preempt`,
+`accept-data` (no canonical form), `description`,
+`authentication-type` + `authentication-key` (merged into the
+canonical `<scheme>:<value>` form), `track interface` (per-iface
+`priority-cost` decrement is lossy, and a row of the job names the
+groups).  Any other statement of a group -- `fast-interval`
+(sub-second, where the tree holds whole seconds), `preempt hold-time`,
+`track route`, `track priority-hold-time` -- is not read, and a row
+names the group; the group is translated without it.  ⚠️ Up to 0.8.1
+such a statement was dropped with nothing said.  Multiple groups can
+attach to the same address.
 
 ### Anycast-gateway (virtual-gateway-address)
 

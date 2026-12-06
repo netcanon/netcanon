@@ -3580,17 +3580,24 @@ def _apply_interfaces(  # noqa: C901
                             gid = int(tokens[8])
                         except ValueError:
                             gid = None
-                        if gid is not None:
+                        # The id is named where it is a number; a
+                        # word of the config that is not is not quoted.
+                        at = (
+                            (name if unit_num == 0 else f"{name}.{unit_num}")
+                            + " vrrp-group"
+                            + ("" if gid is None else f" {gid}")
+                        )
+                        if gid is None:
+                            _say_a_vrrp_statement(_VRRP6_NO_ID, found, at)
+                        elif _a_vrrp_statement_read(tokens[9:]):
                             _apply_vrrp_group_sub(
                                 target_state, gid, "vrrp",
                                 tokens[9:],
                                 addr_anchor=pair, once=once,
                             )
-                            _say_a_priority_cost(
-                                tokens[9:], found,
-                                (name if unit_num == 0 else f"{name}.{unit_num}")
-                                + f" vrrp-group {gid}",
-                            )
+                            _say_a_priority_cost(tokens[9:], found, at)
+                        else:
+                            _say_a_vrrp_statement(_VRRP6_UNREAD, found, at)
                 except ValueError:
                     pass
         # ``unit <N> family inet dhcp`` — parser symmetry for the
@@ -5820,7 +5827,8 @@ def _apply_vrrp_group_sub(
       <val>`` — combined into the canonical
       ``<scheme>:<value>`` form.
 
-    Unknown sub-tokens parse-and-ignore (Tier-3 tolerance).
+    The caller hands this only a statement it reads whole
+    (:func:`_a_vrrp_statement_read`); any other is named in a row.
 
     ``once`` appends a value to a list of the group unless the list
     has it (:class:`.._helpers.Uniques`); the caller's own is handed
@@ -6107,6 +6115,56 @@ _VRRP_PRIORITY_COST = (
     "tracks and not by how much, so the interface is tracked and the "
     "cost is not translated"
 )
+
+
+#: A priority or an ``advertise-interval`` of a ``vrrp-group``, in
+#: ASCII digits; Juniper's range for each is within 0 through 255.
+_VRRP_NUMBER_RE = re.compile(r"[0-9]{1,3}")
+
+
+def _a_vrrp_statement_read(words: list[str]) -> bool:
+    """Whether :func:`_apply_vrrp_group_sub` reads *words*, the words
+    after a ``vrrp-group`` id under ``family inet``, whole.
+
+    Read: ``virtual-address``, ``virtual-inet6-address``, ``priority``
+    and ``advertise-interval`` (a number up to 255),
+    ``preempt`` / ``no-preempt``, ``accept-data`` (no canonical form),
+    ``track interface <name>`` (its ``priority-cost`` is said by
+    :func:`_say_a_priority_cost`), ``authentication-type``,
+    ``authentication-key`` and ``description``.  Anything else --
+    ``preempt hold-time``, ``fast-interval``, ``track route``,
+    ``track priority-hold-time``, a priority that is not a number --
+    the caller names in a row (:func:`_vrrp6_rows`).  Up to 0.8.1 such
+    a statement was dropped and nothing said so, in a job that said
+    ``completed``.
+    """
+    if not words or words in (
+        ["preempt"], ["no-preempt"], ["preempt-disable"], ["accept-data"],
+    ):
+        return True
+    sub = words[0]
+    if len(words) == 2 and sub in (
+        "virtual-address", "virtual-inet6-address", "authentication-type",
+        "authentication-key", "description",
+    ):
+        return True
+    if (
+        len(words) == 2 and sub in ("priority", "advertise-interval")
+        and _VRRP_NUMBER_RE.fullmatch(words[1]) is not None
+        and int(words[1]) <= 255
+    ):
+        return True
+    return (
+        sub == "track" and len(words) in (3, 5) and words[1] == "interface"
+        and (len(words) == 3 or words[3] == "priority-cost")
+    )
+
+
+def _say_a_vrrp_statement(label: str, found: _Found | None, where: str) -> None:
+    """Say, in a row of *found* (:func:`_vrrp6_rows`), the group
+    *where* for a ``vrrp-group`` statement that is not read."""
+    if found is not None:
+        found.vrrp6_unread.setdefault(label, {})[where] = None
 
 
 def _say_a_priority_cost(

@@ -196,6 +196,18 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A Junos `vrrp-group` statement the parser does not read is named.**
+  Under `family inet` the parser read the statements of a group it
+  knows and dropped the rest -- `fast-interval`, `preempt hold-time`,
+  `track route`, `track priority-hold-time`, a priority that is not a
+  number or is over 255 -- with no row, in jobs that said `completed`;
+  the Junos vendor page listed `fast-interval` as handled.  Each is now
+  named in a row, as the `vrrp-inet6-group` reader already named one,
+  and the group is translated without it; a group id that is not a
+  number is a row too.  No committed input has a `vrrp-group`.
+  Guarded by
+  `tests/unit/migration/codecs/juniper_junos/test_a_vrrp_statement_not_read.py`.
+
 - **Onto IOS-XE and EOS an allowed-VLAN list is written as ranges.**
   Both renderers wrote a list id by id: a trunk of `1-99,101-4094` --
   a line whose whole point is VLAN 100 -- came out as one line of
