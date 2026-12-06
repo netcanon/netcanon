@@ -9,7 +9,11 @@ and a DHCP interface with no address, on every target, EOS included, in
 jobs that said ``completed``.  The parser reads them now, any other form
 of a tunnel's end is a row, and the renderer writes them back.  A
 destination that is a host name (IOS-XE takes one) is a review line
-onto EOS.
+onto EOS.  A ``tunnel mode`` is read by its words: one the tree does
+not hold (more words than the mode, or ``ipv6ip``, IPv6 over IPv4,
+which was read as ``ipip`` up to 0.8.1) leaves the tunnel with no
+kind and is a row.  What EOS takes for a tunnel that states no mode
+line is not established, and such a tunnel keeps no kind.
 
 The IOS-XE side of the same three fields is pinned in
 ``tests/unit/migration/codecs/cisco_iosxe_cli/test_a_tunnels_two_ends.py``.
@@ -202,6 +206,39 @@ class TestTheParser:
 # ---------------------------------------------------------------------------
 # EOS onto EOS
 # ---------------------------------------------------------------------------
+
+
+class TestTheMode:
+    @pytest.mark.parametrize("mode", ["gre", "ipip", "ipsec", "vxlan", "GRE"])
+    def test_a_mode_the_tree_holds(self, mode: str) -> None:
+        tree = get_codec(EOS).parse(_one_tunnel(f"tunnel mode {mode}"))
+        assert _kind(tree) == mode.lower()
+        assert _rows(tree) == []
+
+    @pytest.mark.parametrize("mode", ["ipv6ip", "gre multipoint", "ipip decapsulate-any"])
+    def test_a_mode_the_tree_does_not_hold_is_said(self, mode: str) -> None:
+        tree = get_codec(EOS).parse(_one_tunnel(f"tunnel mode {mode}"))
+        assert _kind(tree) == ""
+        assert _rows(tree) == [
+            "interface tunnel mode: 1 interface(s) (Tunnel0) state it in a "
+            "form this parser does not read, so the tunnel is translated "
+            "without it",
+        ]
+
+    def test_the_last_mode_line_is_the_mode(self) -> None:
+        tree = get_codec(EOS).parse(_one_tunnel("tunnel mode gre", "tunnel mode ipv6ip"))
+        assert _kind(tree) == ""
+        tree = get_codec(EOS).parse(_one_tunnel("tunnel mode ipv6ip", "tunnel mode gre"))
+        assert _kind(tree) == "gre"
+
+    def test_a_tunnel_with_no_mode_line_keeps_no_kind(self) -> None:
+        # Not established for EOS: no default is filled in.
+        tree = get_codec(EOS).parse(_one_tunnel("tunnel source 192.0.2.9"))
+        assert _kind(tree) == ""
+
+
+def _kind(tree) -> str:
+    return next(i.tunnel_type for i in tree.interfaces if i.name == "Tunnel0")
 
 
 class TestOntoItself:

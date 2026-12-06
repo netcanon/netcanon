@@ -44,7 +44,14 @@ IPv4 Distributed Anycast Gateway.
   was read or written: a tunnel came out with no ends on every
   target, NX-OS included, in jobs that said `completed`, and
   `decapsulate-any` was read as a plain `ipip`.  Translate such a
-  config again.
+  config again.  A tunnel that states no mode line is GRE (the
+  guide: "GRE mode is the default tunnel mode."), and is written
+  `tunnel mode gre ip`, where its name is `Tunnel` and a number (a
+  name that only begins with those letters is given no kind); one
+  whose mode is not read has no kind.
+  ⚠️ Up to 0.8.1 a tunnel with no mode line had no kind, and
+  `tunnel mode ipv6ip` (IPv6 over IPv4) was read as `ipip`; it is a
+  row now.
 - L2 switchport — access / trunk mode, access-VLAN, trunk allowed-VLAN
   list, trunk native VLAN, port-channel (`channel-group <N> [force]
   [mode <m>]`) membership: a line with no mode is `on` (static), as

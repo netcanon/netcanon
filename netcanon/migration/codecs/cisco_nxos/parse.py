@@ -203,15 +203,17 @@ _MTU_RE = re.compile(r"^\s+mtu\s+(\d+)\s*$", re.IGNORECASE)
 #: The modes a ``tunnel mode`` line is read as, by the words after
 #: ``mode``: GRE and IP-in-IP over IPv4, as Cisco's Nexus 9000 NX-OS
 #: Interfaces Configuration Guide gives them (``tunnel mode {gre ip |
-#: ipip [ip]}``), and the one-word forms read before this table
-#: (``ipv6ip`` collapses to the canonical ``ipip``).  Any other words --
-#: ``ipip decapsulate-any``, a tunnel that carries no outbound traffic,
-#: or a carrier other than IPv4 -- are a row (:func:`_read_tunnel_line`).
+#: ipip [ip]}``), and the one-word forms read before this table.  Any
+#: other words -- ``ipip decapsulate-any``, a tunnel that carries no
+#: outbound traffic; ``ipv6ip``, IPv6 over IPv4, which is not
+#: ``ipip`` and was read as it up to 0.8.1; or a carrier other than
+#: IPv4 -- leave the tunnel with no kind, and are a row
+#: (:func:`_read_tunnel_line`).  A tunnel that states no mode line is
+#: GRE: the same guide says "GRE mode is the default tunnel mode."
 _TUNNEL_MODES: dict[tuple[str, ...], str] = {
     ("gre", "ip"): "gre",
     ("ipip",): "ipip",
     ("ipip", "ip"): "ipip",
-    ("ipv6ip",): "ipip",
     ("ipsec",): "ipsec",
     ("vxlan",): "vxlan",
 }
@@ -621,6 +623,13 @@ _TYPE_HINTS: tuple[tuple[str, str], ...] = (
 #: (OOBM) VRF.  NX-OS convention is the literal ``management`` VRF;
 #: ``mgmt`` / ``management`` are accepted case-insensitively.
 _MGMT_VRF_RE = re.compile(r"^(?:management|mgmt)$", re.IGNORECASE)
+
+
+#: The name of an NX-OS tunnel interface: ``Tunnel`` and its number.
+#: A tunnel that states no mode line is GRE only under such a name: a
+#: name that only begins with the letters (``tunnel-te1``) is no tunnel
+#: NX-OS has, and is given no kind.
+_NUMBERED_TUNNEL_RE = re.compile(r"tunnel\d+", re.IGNORECASE)
 
 
 def _infer_type(iface_name: str) -> str:
@@ -1778,7 +1787,17 @@ def _build_canonical_interface(raw: dict) -> CanonicalInterface:
         description=raw.get("description", ""),
         enabled=raw.get("enabled", True),
         interface_type=raw.get("type", ""),
-        tunnel_type=raw.get("tunnel_type", ""),
+        # A ``Tunnel<N>`` that states no mode line is GRE, NX-OS's
+        # default (``_TUNNEL_MODES``); one that states a mode the tree
+        # does not hold keeps no kind, and its row says so.  An
+        # ``nve`` interface is a tunnel of another sort, and is given
+        # nothing.
+        tunnel_type=raw.get("tunnel_type", "") or (
+            "gre"
+            if _NUMBERED_TUNNEL_RE.fullmatch(name)
+            and not raw.get("tunnel_mode_stated")
+            else ""
+        ),
         tunnel_source_address=raw.get("tunnel_source_address", ""),
         tunnel_source_interface=raw.get("tunnel_source_interface", ""),
         tunnel_destination=raw.get("tunnel_destination", ""),
@@ -1856,11 +1875,13 @@ def _read_tunnel_line(current: dict, words: list[str]) -> bool:
     """
     statement, rest = words[0].lower(), words[1:]
     if statement == "mode":
+        # A later mode line replaces an earlier one, as on the switch;
+        # a stanza that states one is not given the default
+        # (:func:`_build_canonical_interface`).
+        current["tunnel_mode_stated"] = True
         mode = _TUNNEL_MODES.get(tuple(word.lower() for word in rest))
-        if mode is None:
-            return False
-        current["tunnel_type"] = mode
-        return True
+        current["tunnel_type"] = mode or ""
+        return mode is not None
     if not rest:
         return False
     if statement == "destination":

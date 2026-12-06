@@ -121,7 +121,13 @@ captures of one are welcome (see
   destination that is a host name (IOS-XE takes one) is a `review:`
   line: no Arista source found shows that EOS takes one.  ⚠️ Up to
   0.8.1 neither end was read or written: a tunnel came out with no
-  ends, in a job that said `completed` when EOS was the source
+  ends, in a job that said `completed` when EOS was the source.
+  The mode is read by its words (`gre`, `ipip`, `ipsec`, `vxlan`);
+  any other (`ipv6ip`, IPv6 over IPv4, which was read as `ipip` up
+  to 0.8.1, or more words than the mode) leaves the tunnel with no
+  kind, and a row says so.  What EOS takes for a tunnel that states
+  no mode line is not established -- no Arista page read here says --
+  so such a tunnel has no kind in the tree
 - VXLAN — `interface Vxlan1` + `vxlan vlan <id> vni <vni>` mappings
   (ship-before-wire path stabilised).  As a target, a VTEP whose
   source no record states (a VyOS one that states none, one whose

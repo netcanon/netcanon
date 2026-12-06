@@ -13,7 +13,10 @@ parser reads them now, any other form or statement is a row, and the
 renderer writes them back.  An end that is an IPv6 address is a review
 line onto NX-OS.  A ``tunnel mode`` line with words the parser does not
 read (``ipip decapsulate-any``, a tunnel that carries no outbound
-traffic) is a row too, where it used to be read as a plain mode.
+traffic; ``ipv6ip``, IPv6 over IPv4) is a row too, where it used to
+be read as a plain mode, and leaves the tunnel with no kind.  A tunnel
+that states no mode line is GRE: the guide says "GRE mode is the
+default tunnel mode."
 
 The IOS-XE, EOS and IOS XR side of the same fields is pinned in
 ``tests/unit/migration/codecs/cisco_iosxe_cli/test_a_tunnels_two_ends.py``
@@ -65,10 +68,11 @@ interface Tunnel2
 """
 
 #: What each tunnel of :data:`_TUNNELS` states, typed by hand: mode,
-#: source address, source interface, destination.
+#: source address, source interface, destination.  ``Tunnel1`` states
+#: no mode line, and is GRE.
 _STATED = {
     "Tunnel0": ("gre", "", "loopback0", "198.51.100.7"),
-    "Tunnel1": ("", "192.0.2.1", "", "vpn.example.test"),
+    "Tunnel1": ("gre", "192.0.2.1", "", "vpn.example.test"),
     "Tunnel2": ("ipip", "", "ethernet1/2", "198.51.100.9"),
 }
 
@@ -78,7 +82,10 @@ _LINES = {
         "  tunnel mode gre ip", "  tunnel source loopback0",
         "  tunnel destination 198.51.100.7",
     ],
-    "Tunnel1": ["  tunnel source 192.0.2.1", "  tunnel destination vpn.example.test"],
+    "Tunnel1": [
+        "  tunnel mode gre ip", "  tunnel source 192.0.2.1",
+        "  tunnel destination vpn.example.test",
+    ],
     "Tunnel2": [
         "  tunnel mode ipip", "  tunnel source ethernet1/2",
         "  tunnel destination 198.51.100.9",
@@ -155,12 +162,13 @@ class TestTheParser:
             "tunnel source loopback0", "tunnel source 192.0.2.9",
             "tunnel destination 198.51.100.1", "tunnel destination 198.51.100.2",
         ))
-        assert _tunnels(tree) == {"Tunnel0": ("", "192.0.2.9", "", "198.51.100.2")}
+        assert _tunnels(tree) == {"Tunnel0": ("gre", "192.0.2.9", "", "198.51.100.2")}
 
     @pytest.mark.parametrize(("line", "label"), [
         ("tunnel mode ipip decapsulate-any", "tunnel mode"),
         ("tunnel mode gre", "tunnel mode"),
         ("tunnel mode gre ipv6", "tunnel mode"),
+        ("tunnel mode ipv6ip", "tunnel mode"),
         ("tunnel source direct", "tunnel source"),
         ("tunnel source 2001:db8::1", "tunnel source"),
         ("tunnel source loopback0 extra", "tunnel source"),
@@ -173,7 +181,10 @@ class TestTheParser:
     ])
     def test_a_line_not_read_is_said(self, line: str, label: str) -> None:
         tree = get_codec(NXOS).parse(_one_tunnel(line))
-        assert _tunnels(tree) == {"Tunnel0": ("", "", "", "")}
+        # A tunnel with no mode line is GRE; one with a mode line that
+        # is not read has no kind.
+        kind = "" if label == "tunnel mode" else "gre"
+        assert _tunnels(tree) == {"Tunnel0": (kind, "", "", "")}
         assert _rows(tree) == [
             f"interface {label}: 1 interface(s) (Tunnel0) state it in a form "
             "this parser does not read, so the tunnel is translated without it",
@@ -197,6 +208,43 @@ class TestTheParser:
 # ---------------------------------------------------------------------------
 # NX-OS onto NX-OS
 # ---------------------------------------------------------------------------
+
+
+class TestTheMode:
+    def test_a_tunnel_with_no_mode_line_is_gre(self) -> None:
+        tree = get_codec(NXOS).parse(_one_tunnel("tunnel source 192.0.2.9"))
+        assert _tunnels(tree)["Tunnel0"][0] == "gre"
+
+    @pytest.mark.parametrize(("name", "kind"), [
+        ("Tunnel7", "gre"), ("tunnel12", "gre"), ("tunnel-te1", ""), ("tunnel-ip6", ""),
+    ])
+    def test_the_default_is_for_a_tunnel_nxos_has(self, name: str, kind: str) -> None:
+        # A name that only begins with the letters is a guess of the
+        # type, and a default is not given to a guess.
+        tree = get_codec(NXOS).parse(
+            f"hostname n1\nfeature tunnel\ninterface {name}\n  description x\n"
+        )
+        assert next(i for i in tree.interfaces if i.name == name).tunnel_type == kind
+
+    @pytest.mark.parametrize("mode", [
+        "ipv6ip", "ipip decapsulate-any", "gre ipv6", "gre",
+    ])
+    def test_a_mode_the_tree_does_not_hold_leaves_no_kind(self, mode: str) -> None:
+        # Not the default: the tunnel states a mode, and not GRE.
+        tree = get_codec(NXOS).parse(_one_tunnel(f"tunnel mode {mode}"))
+        assert _tunnels(tree)["Tunnel0"][0] == ""
+
+    def test_the_last_mode_line_is_the_mode(self) -> None:
+        tree = get_codec(NXOS).parse(_one_tunnel("tunnel mode gre ip", "tunnel mode ipv6ip"))
+        assert _tunnels(tree)["Tunnel0"][0] == ""
+        tree = get_codec(NXOS).parse(_one_tunnel("tunnel mode ipv6ip", "tunnel mode ipip"))
+        assert _tunnels(tree)["Tunnel0"][0] == "ipip"
+
+    def test_an_nve_interface_is_given_no_kind(self) -> None:
+        tree = get_codec(NXOS).parse(
+            "hostname n1\ninterface nve1\n  source-interface loopback0\n"
+        )
+        assert all(i.tunnel_type == "" for i in tree.interfaces)
 
 
 class TestOntoItself:

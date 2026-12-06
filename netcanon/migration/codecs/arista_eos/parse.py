@@ -1927,10 +1927,15 @@ def _is_an_address(word: str) -> bool:
     return True
 
 
+#: A ``tunnel mode`` the tree holds, by its words, as the tree's kind.
+#: Any other is a row (:func:`_unread_end_rows`).
+_TUNNEL_MODES = {"gre": "gre", "ipip": "ipip", "ipsec": "ipsec", "vxlan": "vxlan"}
+
+
 def _unread_end_rows(unread_ends: dict[str, dict[str, None]]) -> list[str]:
-    """One row of ``dropped_tier3_sections`` for each end of a tunnel
-    stated in a form that is not read: the statement, the first few
-    interfaces and how many there are, never a value."""
+    """One row of ``dropped_tier3_sections`` for each end of a tunnel,
+    or its mode, stated in a form that is not read: the statement, the
+    first few interfaces and how many there are, never a value."""
     rows = []
     for statement, names in unread_ends.items():
         listed = list(names)
@@ -2162,8 +2167,9 @@ def _apply_iface_subcommand(  # noqa: C901
     may leave it out; such a line is then not read.
 
     ``unread_ends`` is given, by statement, each interface with a
-    ``tunnel source`` or ``tunnel destination`` line of a form that is
-    not read (:func:`_read_tunnel_end`), for the rows
+    ``tunnel source``, ``tunnel destination`` or ``tunnel mode`` line
+    of a form that is not read (:func:`_read_tunnel_end`,
+    :data:`_TUNNEL_MODES`), for the rows
     (:func:`_unread_end_rows`).  A caller that has none may leave it
     out.
 
@@ -2347,19 +2353,19 @@ def _apply_iface_subcommand(  # noqa: C901
         except (ValueError, IndexError):
             pass
         return
-    # Tunnel-mode discriminator on ``Tunnel<N>`` stanzas.  Arista EOS
-    # accepts ``tunnel mode {gre|ipsec|vxlan|...}`` mirroring Cisco
-    # IOS-XE.  Populates the canonical ``tunnel_type`` field so the
-    # MikroTik renderer can pick the right ``/interface <encap>``
-    # section instead of always defaulting to GRE.
+    # Tunnel-mode discriminator on ``Tunnel<N>`` stanzas, read by its
+    # words (:data:`_TUNNEL_MODES`): the one-word forms read before.
+    # Any other -- more words (``gre multipoint``), or ``ipv6ip``
+    # (IPv6 over IPv4, which is not ``ipip`` and was read as it up to
+    # 0.8.1) -- leaves the tunnel with no kind and is said in a row.
+    # What EOS takes for a tunnel that states no mode line is not
+    # established (no Arista page was read that says), so such a
+    # tunnel keeps no kind.
     if line.startswith("tunnel mode "):
-        parts = line.split()
-        if len(parts) >= 3:
-            mode = parts[2].lower()
-            if mode in ("gre", "ipip", "ipsec", "vxlan"):
-                iface.tunnel_type = mode
-            elif mode == "ipv6ip":
-                iface.tunnel_type = "ipip"
+        mode = _TUNNEL_MODES.get(" ".join(line.lower().split()[2:]))
+        iface.tunnel_type = mode or ""
+        if mode is None and unread_ends is not None:
+            unread_ends.setdefault("tunnel mode", {})[iface.name] = None
         return
     if line.startswith(("tunnel source ", "tunnel destination ")):
         _read_tunnel_end(iface, line.split()[1:], unread_ends)

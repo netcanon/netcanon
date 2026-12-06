@@ -30,8 +30,9 @@ Cisco's Interface and Hardware Component Command Reference, of
 
 What the target then writes for a tunnel of no kind is the target's:
 onto IOS-XE it is a tunnel with no mode line, which IOS takes for GRE,
-and the row is what says so.  The NX-OS and EOS parsers still read
-``ipv6ip`` as IP-in-IP.  Each is a change of its own.
+and the row is what says so.  The NX-OS and EOS side, read the same
+way, is pinned in ``cisco_nxos/test_a_tunnels_two_ends.py`` and
+``arista_eos/test_a_tunnels_ends_and_a_dhcp_address.py``.
 """
 
 from __future__ import annotations

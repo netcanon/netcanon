@@ -198,9 +198,23 @@ timestamp if your timezone matters for an audit.
   ...), which was left out with nothing said.  Still open: onto
   IOS-XE a tunnel of no kind is written with no mode line, which IOS
   reads as GRE, and only the row says so -- a comment line in the
-  stanza waits for the NX-OS, EOS and IOS-XE NETCONF parsers to give
-  a tunnel with no mode line their platform's kind, and the NX-OS
-  and EOS parsers still read `ipv6ip` as IP-in-IP.
+  stanza waits for the EOS and IOS-XE NETCONF parsers to give a
+  tunnel with no mode line their platform's kind.
+
+- **NX-OS and EOS read a tunnel's mode by its words, and an NX-OS
+  tunnel with no mode line is GRE.**  Both parsers read `tunnel mode
+  ipv6ip` (IPv6 over IPv4) as `ipip` (IPv4 over IPv4), so a target
+  that writes a tunnel's kind wrote the wrong one, in a job that
+  said `completed`; and the EOS parser read a mode by its first
+  word, so a mode of more words was read as the mode it begins
+  with.  Each now reads a mode by its words, and any other leaves
+  the tunnel with no kind and is a row of the sections not
+  translated, which names the interfaces and quotes nothing of the
+  mode.  An NX-OS `Tunnel<N>` that states no mode line is GRE, as
+  Cisco's Nexus 9000 guide says ("GRE mode is the default tunnel
+  mode."), and is written `tunnel mode gre ip`.  What EOS takes for
+  a tunnel with no mode line is not established, and such a tunnel
+  still has no kind.
 
 - **A VyOS GRE or IP-IP tunnel is read, and written, with its two
   ends.**  The VyOS parser read no `interfaces tunnel` stanza (it
