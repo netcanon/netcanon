@@ -11,7 +11,10 @@ or ``tunnel protection`` line was left out with nothing said.
 Cisco's Interface and Hardware Component Command Reference, of
 ``tunnel mode``: "The default is GRE tunneling."  So:
 
-* a tunnel that states no mode line is GRE;
+* a tunnel that states no mode line is GRE -- under a name IOS gives a
+  tunnel, ``Tunnel`` and its number; a name the parser takes for a
+  tunnel by its first letters alone (``tunnel-ip6``, which IOS has no
+  interface for) is given no kind;
 * a mode line is read by its words: ``gre``, ``gre ip`` and ``gre
   ipv6`` are GRE, ``ipip`` is IP-in-IP, ``ipsec ipv4`` and ``ipsec
   ipv6`` are IPsec, and ``vxlan`` is VXLAN (the tree's kind holds no
@@ -92,6 +95,19 @@ class TestTheMode:
     def test_an_interface_that_is_not_a_tunnel_has_no_kind(self) -> None:
         tree = _parse(_one_tunnel())
         assert _by_name(tree, "Loopback0").tunnel_type == ""
+
+    @pytest.mark.parametrize(("name", "kind"), [
+        ("Tunnel7", "gre"),
+        ("tunnel12", "gre"),
+        ("tunnel-ip6", ""),
+        ("Tunnel-te1", ""),
+        ("Tunnel", ""),
+    ])
+    def test_the_default_is_for_a_tunnel_ios_has(self, name: str, kind: str) -> None:
+        # The batfish interface input has ``interface tunnel-ip6`` with
+        # nothing under it: GRE there was a default given to a guess.
+        tree = _parse(f"hostname sw\n!\ninterface {name}\n description x\n!\nend\n")
+        assert _by_name(tree, name).tunnel_type == kind
 
     @pytest.mark.parametrize(
         ("mode", "kind"),

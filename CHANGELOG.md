@@ -188,8 +188,11 @@ timestamp if your timezone matters for an audit.
   tunneling."), so no target was given its kind.  A mode
   is now read by its words (`gre`, `gre ip`, `gre ipv6`, `ipip`,
   `ipsec ipv4`, `ipsec ipv6`, `vxlan`) and a tunnel with no mode
-  line is GRE.  Any other mode leaves the tunnel with no kind and is
-  a row of the sections not translated, which names the interface
+  line is GRE -- a `Tunnel` and its number, the name IOS gives a
+  tunnel; a name the parser takes for a tunnel by its first letters
+  alone (`tunnel-ip6`) is given no kind.  Any other mode leaves the
+  tunnel with no kind and is a row of the sections not translated,
+  which names the interface
   and quotes nothing of the mode; so is a `tunnel` setting the tree
   does not hold (`key`, `protection`, `vrf`, `path-mtu-discovery`,
   ...), which was left out with nothing said.  Still open: onto

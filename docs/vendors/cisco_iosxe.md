@@ -130,7 +130,10 @@ vendors (or vice versa), use `cisco_iosxe_cli`.
 - A tunnel's mode, read by its words: `gre`, `gre ip` and `gre ipv6`
   as GRE, `ipip` as IP-in-IP, `ipsec ipv4` and `ipsec ipv6` as
   IPsec, `vxlan` as VXLAN; and a tunnel that states no mode line is
-  GRE (Cisco's command reference: "The default is GRE tunneling.").
+  GRE (Cisco's command reference: "The default is GRE tunneling."),
+  where its name is `Tunnel` and a number; a name such as
+  `tunnel-ip6`, which IOS has no tunnel interface for, is given no
+  kind.
   Any other mode (`gre multipoint`, `ipv6ip`, `ipip
   decapsulate-any`, ...) leaves the tunnel with no kind, and is a row
   of the sections not translated; so is a `tunnel` setting the tree

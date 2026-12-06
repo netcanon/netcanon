@@ -460,6 +460,13 @@ _TYPE_HINTS: dict[str, str] = {
 }
 
 
+#: The name of an IOS tunnel interface: ``Tunnel`` and its number.  A
+#: tunnel that states no mode line is GRE only under such a name: the
+#: type a prefix gives (:data:`_TYPE_HINTS`) is a guess, and a name IOS
+#: has no tunnel interface for (``tunnel-ip6``) is given no kind.
+_NUMBERED_TUNNEL_RE = re.compile(r"tunnel\d+", re.IGNORECASE)
+
+
 def _infer_type(iface_name: str) -> str:
     """Best-effort IANA ifType from the interface name prefix."""
     lower = iface_name.lower()
@@ -2655,11 +2662,13 @@ def _build_canonical_interface(raw: dict[str, Any]) -> CanonicalInterface:
         dhcp_client=raw.get("dhcp_client", False),
         dhcp_client_v6=raw.get("dhcp_client_v6", ""),
         # A tunnel that states no mode line is GRE, Cisco's default
-        # (``_TUNNEL_MODES``); one that states a mode the tree does not
-        # hold keeps no kind, and its row says so.
+        # (``_TUNNEL_MODES``), under a name IOS gives a tunnel
+        # (:data:`_NUMBERED_TUNNEL_RE`); one that states a mode the tree
+        # does not hold keeps no kind, and its row says so.
         tunnel_type=raw.get("tunnel_type", "") or (
             "gre"
-            if raw.get("type") == "ianaift:tunnel" and not raw.get("tunnel_mode_stated")
+            if _NUMBERED_TUNNEL_RE.fullmatch(raw["name"])
+            and not raw.get("tunnel_mode_stated")
             else ""
         ),
         tunnel_source_address=raw.get("tunnel_source_address", ""),

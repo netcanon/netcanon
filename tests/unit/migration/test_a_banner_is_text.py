@@ -1375,13 +1375,13 @@ BEFORE: dict[str, str] = {
     # stanza and nothing else: the null interface is no record of the
     # tree, and an empty stanza is no row
     # (test_the_null_interface_is_not_a_port.py): was "ea32b3609fe4".
-    # And again, by its two tunnels' kinds and four rows and nothing
-    # else: `tunnel-ip6`, which states no mode line, is GRE, and
+    # And again, by a tunnel's kind and four rows and nothing else:
     # `tunnel0`'s `gre multipoint` is a mode the tree does not hold,
-    # said with its `key`, `bandwidth` and `path-mtu-discovery`
-    # (codecs/cisco_iosxe_cli/test_a_tunnels_mode_is_read.py): was
-    # "5c31657f5445".
-    "real/cisco_iosxe/batfish_cisco_interface.txt": "a866c5797b0e",
+    # said with its `key`, `bandwidth` and `path-mtu-discovery`, and
+    # `tunnel-ip6`, a name IOS has no tunnel interface for, is given
+    # no kind (codecs/cisco_iosxe_cli/test_a_tunnels_mode_is_read.py):
+    # was "5c31657f5445".
+    "real/cisco_iosxe/batfish_cisco_interface.txt": "0003eada8c7b",
     # Moved on purpose, by its two VRF routes and a row and nothing
     # else: the next hop of each is in the global table (`global`), so
     # it is left out and counted (test_a_next_hop_in_another_vrf.py):

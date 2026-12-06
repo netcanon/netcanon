@@ -2222,7 +2222,7 @@ One section per non-OK real-capture cell (1151 total).  Sections are ordered by 
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "Async1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_addresses":... | [{"name": "Ethernet0", "default_name": "", "description": "description-goes-here", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1500, "ip_mtu": null, "ipv6_mtu": null, "ipv4_... | count drift: 23 → 7 (interfaces) |
+| interfaces | DRIFT | [{"name": "Async1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_addresses":... | [{"name": "Ethernet0", "default_name": "", "description": "description-goes-here", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1500, "ip_mtu": null, "ipv6_mtu": null, "ipv4_... | count drift: 23 → 6 (interfaces) |
 | lags | DRIFT | [{"name": "Port-channel1", "members": ["Ethernet0"], "mode": "active"}] | [{"name": "Port-Channel1", "members": ["Ethernet0"], "mode": "active"}] | {"lags[0] {'name': 'Port-channel1'}": {"name": {"source": "Port-channel1", "target": "Port-Channel1"}}} |
 
 ### cisco_iosxe/batfish_cisco_interface.txt → aruba_aoscx  (WARN 18/21)
