@@ -98,9 +98,13 @@ _SHAPES = pytest.mark.parametrize("tree", [_lists_only, _as_parsed], ids=["lists
 def test_the_two_shapes_are_what_they_say() -> None:
     """Guard the guard.
 
-    The capture has no ``interface`` stanza, so every record in its
-    tree was made for a port a list names: taking the records away
-    takes nothing a stanza said.  If the capture ever grows stanzas,
+    The capture has no ``interface`` stanza, so every port record in
+    its tree was made for a port a list names: taking the records
+    away takes nothing a stanza said.  The other records are the
+    VLAN interfaces of the VLANs that take their address from a DHCP
+    server (``ip address dhcp-bootp`` in a ``vlan`` stanza; the same
+    line under ``oobm`` makes none), one for each such line, counted
+    in the text.  If the capture ever grows stanzas,
     or the lists-only tree stops being lists only, the assertions
     below stop exercising the reported defect and start passing for
     the wrong reason.
@@ -116,7 +120,16 @@ def test_the_two_shapes_are_what_they_say() -> None:
         "fixture no longer names both an access port and its "
         "letter-slot twin"
     )
-    assert {iface.name for iface in parsed.interfaces} == named_in_vlans
+    vlan_ifaces = [i for i in parsed.interfaces if i.name.startswith("Vlan")]
+    assert {i.name for i in parsed.interfaces} - {i.name for i in vlan_ifaces} == named_in_vlans
+    assert all(i.dhcp_client and not i.ipv4_addresses for i in vlan_ifaces)
+    header, in_vlans = "", 0
+    for line in _raw().splitlines():
+        if line and not line[0].isspace():
+            header = line
+        elif line.strip() == "ip address dhcp-bootp" and header.startswith("vlan "):
+            in_vlans += 1
+    assert in_vlans and len(vlan_ifaces) == in_vlans
     assert [vlan.model_dump() for vlan in parsed.vlans] == [vlan.model_dump() for vlan in bare.vlans]
 
 
