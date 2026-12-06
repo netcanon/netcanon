@@ -401,7 +401,6 @@ _WHOLE_FIELD_MARKERS = frozenset(
 #: the reverse-parity guard enforces.
 _SYNTHETIC_NONWALKABLE = frozenset({
     "/interfaces/interface/4th-port-segment",                  # IOS-XR 4-segment port id
-    "/interfaces/interface/vrrp-groups/group/address-family",  # IOS-XE-CLI modern-AF VRRP
     "/interfaces/interface/subinterfaces/subinterface",        # Junos dot1q sub-iface unit
     "/interfaces/interface/subinterfaces/subinterface/ipv6",   # IOS-XE-CLI sub-iface IPv6
     "/routing-instances/instance/table",                       # VyOS per-VRF route table

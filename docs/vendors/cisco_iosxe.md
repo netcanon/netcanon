@@ -375,6 +375,53 @@ the line is valid at the default.  A device leaves it out of its own
 printout at the default (the capture above has none), so an output
 can hold a `preempt` line its source did not.
 
+### VRRPv3 (`fhrp version vrrp v3`)
+
+Under `fhrp version vrrp v3` a group is a block: `vrrp <id>
+address-family ipv4|ipv6`, the group's statements indented under it,
+and `exit-vrrp`.  Cisco's VRRPv3 examples show `address <ip>
+primary`, `priority`, `timers advertise` in milliseconds, `track
+<object> decrement <n>` and `vrrpv2` there.
+
+```text
+fhrp version vrrp v3
+!
+interface Vlan20
+ ip address 10.0.20.2 255.255.255.0
+ ipv6 address 2001:DB8:20::2/64
+ vrrp 20 address-family ipv4
+  address 10.0.20.1 primary
+  priority 150
+  timers advertise 2000
+ exit-vrrp
+ vrrp 20 address-family ipv6
+  address FE80::1 primary
+  address 2001:DB8:20::1/64
+ exit-vrrp
+!
+```
+
+Every line of the block is the group's.  The addresses (the primary
+first), priority, preemption, the group's description, an interval
+of whole seconds and the tracked objects are read.  An IPv6 address
+is held without the prefix length it is written with, as every
+parser holds a virtual IPv6 address, and a row says so.  The two
+families of one group are one group in the tree: a setting the two
+state differently is held as the first states it, under a row.  A
+family under `shutdown` backs up none of its addresses: they are
+left out, under a left-out row, and a group shut in every family it
+has is not in the tree.  A preempt delay, an interval that is not
+whole seconds and any other line are said in a row, by keyword and
+never by value.  A block typed with `exit` in place of `exit-vrrp`
+is read the same, and a line that begins `!` in it is a comment.
+The renderer writes the classic form.  The tree holds no VRRP
+version: the `fhrp version vrrp v3` line is said in a row as a line
+not read.  ⚠️ Up to 0.8.1 the header was read and the block was not:
+each group came out with no address, and the block's `description`
+and `shutdown` were read as the interface's -- its description
+replaced and the interface down on every target -- in a job that
+said nothing of it.
+
 ### SD-Access anycast-gateway
 
 Catalyst 9000 fabric-mode anycast: per-SVI marker plus a chassis-wide

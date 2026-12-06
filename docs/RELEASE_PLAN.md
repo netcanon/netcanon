@@ -226,8 +226,9 @@ remain Design complete pending v0.3.0+ implementation.
   wire-up — VRRP shipped (`openconfig-if-ip`); anycast stays
   `unsupported`, since OpenConfig has no anycast-gateway leaf.
 * **Modern Arista + IOS-XE VRRP address-family multi-line form**
-  with full per-AF priority / preempt round-trip — declared
-  `lossy` for now (group-ID-only shell parses, AF body drops).
+  — IOS-XE shipped: the VRRPv3 block is read into the group (see
+  `docs/vendors/cisco_iosxe.md` § "VRRPv3"), and the renderer
+  writes the classic form.  The Arista form is not part of it.
 * **Junos `/routing/static-route/vrf`** — shipped: a route under
   `set routing-instances <NAME> routing-options static` is read onto
   the route's VRF and written back there, and the path is declared

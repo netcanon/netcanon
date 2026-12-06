@@ -208,10 +208,9 @@ _TUNNEL_END_RE = re.compile(
 # IOS-XE supports two surfaces:
 #   * Classic (v15.x onward): ``vrrp <VRID> <sub-cmd>`` lines under an
 #     ``interface`` stanza.  Each sub-cmd carries one attribute.
-#   * Modern (17.12+): nested ``vrrp <VRID> address-family ipv4`` block
-#     with indented sub-commands.  Declared lossy in the capability
-#     matrix; the parser flags the surface via the ``_VRRP_AF_RE``
-#     match but doesn't deep-populate the address-family branch.
+#   * VRRPv3 (``fhrp version vrrp v3``): a ``vrrp <VRID> address-family
+#     {ipv4|ipv6}`` block with the group's statements indented under
+#     it, to ``exit-vrrp`` (:func:`_vrrp_af_body`).
 # See docs/v0.2.0-planning/01-vrrp-canonical/02-per-vendor-grammar.md
 # § "Cisco IOS-XE" for the full grammar reference.
 _VRRP_IP_RE = re.compile(
@@ -275,13 +274,12 @@ _VRRP_TIMERS_RE = re.compile(
     r"(?P<msec>msec\s+)?(?P<value>\d+)\s*$",
     re.IGNORECASE,
 )
-# Modern address-family form discriminator.  IOS-XE 17.12+ wraps VRRP
-# config in a nested ``vrrp <VRID> address-family {ipv4|ipv6}`` block.
-# We DETECT the surface so the capability matrix's lossy declaration is
-# justified, but do not deep-populate the nested attributes — the
-# classic form covers every documented field today and is the form
-# real captures emit.  See LossyPath declaration in codec.py for the
-# rationale.
+# The header of a VRRPv3 group's block: ``vrrp <VRID> address-family
+# {ipv4|ipv6}``, its statements indented under it, to ``exit-vrrp``
+# (Cisco's VRRPv3 guides and the TAC example: ``address <ip>
+# primary``, ``priority``, ``timers advertise`` in milliseconds,
+# ``track <object> decrement <n>``, ``vrrpv2``).  Read by
+# :func:`_vrrp_af_body`.
 _VRRP_AF_RE = re.compile(
     r"^\s+vrrp\s+(?P<group>\d+)\s+address-family\s+(?P<af>ipv4|ipv6)\s*$",
     re.IGNORECASE,
@@ -1095,8 +1093,9 @@ def parse_intent(raw: str) -> CanonicalIntent:
     standby_unread = Unread("standby")
     unread_ends: dict[str, list[str]] = {}
     decremented: dict[tuple[str, int], set[str]] = {}
+    vrrp_blocks = _VrrpBlocks()
     intent.interfaces = _parse_interfaces(
-        raw, standby_unread, unread_ends, decremented,
+        raw, standby_unread, unread_ends, decremented, vrrp_blocks,
     )
     intent.dropped_tier3_sections.extend(
         _tracked_objects_resolved(raw, intent.interfaces, decremented),
@@ -1104,6 +1103,10 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.dropped_tier3_sections.extend(_one_native_per_port(intent.interfaces))
     intent.dropped_tier3_sections.extend(standby_unread.rows())
     intent.dropped_tier3_sections.extend(_unread_end_rows(unread_ends))
+    intent.dropped_tier3_sections.extend(vrrp_blocks.rows())
+    intent.dropped_tier3_sections.extend(
+        left_out_rows(vrrp_blocks.left_out, rest="disabled-vrrp"),
+    )
 
     # VLANs (top-level `vlan N / name X` stanzas)
     intent.vlans = _parse_vlans(raw)
@@ -1493,6 +1496,7 @@ def _parse_interfaces(  # noqa: C901
     standby_unread: Unread | None = None,
     unread_ends: dict[str, list[str]] | None = None,
     decremented: dict[tuple[str, int], set[str]] | None = None,
+    vrrp_blocks: _VrrpBlocks | None = None,
 ) -> list[CanonicalInterface]:
     """Extract interface stanzas from IOS config text.
 
@@ -1507,6 +1511,10 @@ def _parse_interfaces(  # noqa: C901
         decremented: Given, by interface and VRRP group, the objects
             the group tracks by a decrement it states, for the row
             :func:`_tracked_objects_resolved` makes of it.
+        vrrp_blocks: Given what the VRRPv3 blocks did not read, and
+            the groups shut in them, for the rows the caller makes
+            of it (:class:`_VrrpBlocks`).  A shut group is left out
+            whether or not it is given.
     """
     if unread_ends is None:
         unread_ends = {}
@@ -1580,6 +1588,9 @@ def _parse_interfaces(  # noqa: C901
             # The indent of the stanza's first body line: the
             # interface's own lines are there, a submode's deeper.
             "body_indent": None,
+            # The VRRPv3 group whose ``address-family`` block is open
+            # (:func:`_vrrp_af_body`), or ``None``.
+            "vrrp_af": None,
         }
 
     def _native_line(line: str, current: dict[str, Any]) -> bool:
@@ -1596,6 +1607,21 @@ def _parse_interfaces(  # noqa: C901
             return True
         if untags_its_native_vlan(line):
             trunks.native_is_tagged(current["trunk_key"], tagged=False)
+            return True
+        return False
+
+    def _state_line(line: str, current: dict[str, Any]) -> bool:
+        """The interface's ``description``, ``shutdown`` or ``no
+        shutdown``.  ``True`` if *line* was one."""
+        dm = _DESC_RE.match(line)
+        if dm:
+            current["description"] = dm.group(1).strip()
+            return True
+        if _SHUTDOWN_RE.match(line):
+            current["enabled"] = False
+            return True
+        if _NO_SHUTDOWN_RE.match(line):
+            current["enabled"] = True
             return True
         return False
 
@@ -1641,17 +1667,10 @@ def _parse_interfaces(  # noqa: C901
 
     def _on_line(line: str, current: dict[str, Any]) -> None:
         _note_body_indent(line, current)
-        dm = _DESC_RE.match(line)
-        if dm:
-            current["description"] = dm.group(1).strip()
-            return
-
-        if _SHUTDOWN_RE.match(line):
-            current["enabled"] = False
-            return
-
-        if _NO_SHUTDOWN_RE.match(line):
-            current["enabled"] = True
+        # A line of a VRRPv3 group's block is the group's, whatever
+        # its words: ``description`` and ``shutdown`` there are not
+        # the interface's.
+        if _vrrp_af_body(line, current) or _state_line(line, current):
             return
 
         mm = _MTU_RE.match(line)
@@ -1813,6 +1832,10 @@ def _parse_interfaces(  # noqa: C901
     # non-indented line closes the stanza).  Behaviour-identical to the
     # previous loop.
     def _build(scratch: dict[str, Any]) -> CanonicalInterface:
+        if vrrp_blocks is not None:
+            vrrp_blocks.add(scratch)
+        _primaries_first(scratch)
+        _shut_families_left_out(scratch)
         if standby_unread is not None:
             standby_unread.add(scratch["name"], scratch["hsrp"])
         if decremented is not None:
@@ -1954,20 +1977,7 @@ def _dispatch_vrrp_line(line: str, current: dict[str, Any]) -> bool:
     current interface stanza; mutation happens in place.
     """
     def _group(gid: int) -> dict[str, Any]:
-        """Get-or-create the scratch sub-dict for ``gid``."""
-        return current["vrrp_groups"].setdefault(gid, {
-            "group_id": gid,
-            "mode": "vrrp",
-            "virtual_ips": [],
-            "virtual_ipv6s": [],
-            "virtual_mac": "",
-            "priority": 100,
-            "preempt": True,
-            "advertisement_interval": 1,
-            "authentication": "",
-            "track_interfaces": [],
-            "description": "",
-        })
+        return _vrrp_group(current, gid)
 
     # ipv6 first — ``vrrp N ipv6 X`` would otherwise be greedy-matched
     # by ``vrrp N ip X`` (both regexes anchor on ``\s+ip``).
@@ -2028,21 +2038,277 @@ def _dispatch_vrrp_line(line: str, current: dict[str, Any]) -> bool:
         else:
             g["advertisement_interval"] = int(m.group("value"))
         return True
-    # Modern address-family form discriminator.  We acknowledge the
-    # surface so the caller can stop processing it as a generic
-    # sub-command, but don't deep-populate — the capability matrix
-    # declares this form lossy.  Lines inside the AF block use
-    # different indentation; the next non-matching indented line
-    # closes the outer interface stanza naturally.
+    # A VRRPv3 group's block opens here; :func:`_vrrp_af_body` reads
+    # the lines under it.
     m = _VRRP_AF_RE.match(line)
     if m:
-        # Touch the group to record its existence even though we drop
-        # the AF-nested attributes.  Without this, a config that uses
-        # ONLY the modern form would silently disappear; flagging the
-        # group ID makes the lossiness visible on the round-trip.
-        _group(int(m.group("group")))
+        gid = int(m.group("group"))
+        af = m.group("af").lower()
+        _group(gid).setdefault("families", {}).setdefault(af, [])
+        current["vrrp_af"] = {
+            "group": gid, "af": af, "indent": len(line) - len(line.lstrip()),
+        }
         return True
     return False
+
+
+def _vrrp_group(current: dict[str, Any], gid: int) -> dict[str, Any]:
+    """Get-or-create the scratch sub-dict of VRRP group *gid* on the
+    interface scratch *current*."""
+    return current["vrrp_groups"].setdefault(gid, {
+        "group_id": gid,
+        "mode": "vrrp",
+        "virtual_ips": [],
+        "virtual_ipv6s": [],
+        "virtual_mac": "",
+        "priority": 100,
+        "preempt": True,
+        "advertisement_interval": 1,
+        "authentication": "",
+        "track_interfaces": [],
+        "description": "",
+    })
+
+
+#: The first word of a statement under a VRRPv3 group that is named in
+#: a row: a keyword, never a value.
+_A_KEYWORD_RE = re.compile(r"[a-z][a-z0-9-]{0,31}")
+#: A number a VRRPv3 statement gives: ASCII digits, few enough to read
+#: (``str.isdigit`` takes digits ``int`` refuses, and ``int`` refuses
+#: a run of thousands).
+_A_NUMBER_RE = re.compile(r"[0-9]{1,6}")
+
+
+def _vrrp_af_body(line: str, current: dict[str, Any]) -> bool:
+    """Read *line* into the VRRPv3 group whose block is open on the
+    interface scratch *current*; ``True`` if it was a line of the
+    block.
+
+    The block is the lines indented under ``vrrp <VRID>
+    address-family {ipv4|ipv6}``, to ``exit-vrrp`` (as the device
+    prints it; ``exit`` as one types it) or to a line no deeper than
+    the header.  A line that begins ``!`` is a comment.  Every other
+    line of it is the group's: when the block's header was read and
+    its lines were not, a group came out with no address, and a
+    group's ``description`` or ``shutdown`` was read as the
+    INTERFACE's -- its description replaced, the interface down on
+    every target -- in a job that said nothing of it.
+
+    What is read: ``address <ip> [primary|secondary]`` (the primary
+    first; an IPv6 address without a prefix length it is written
+    with), ``priority``, ``preempt`` and ``no preempt`` (preemption
+    is on where nothing is stated), ``description``, ``timers
+    advertise <ms>`` (milliseconds in this mode: Cisco's TAC example
+    reads ``timers advertise 1000`` back as "Advertisement interval
+    is 1000 msec"; the tree holds whole seconds), ``track <object>
+    [decrement <n>]`` as the classic form's, ``vrrpv2`` (the classic
+    form a renderer writes is version 2), and ``shutdown``: a group
+    shut in a family backs up none of that family's addresses, and is
+    left out and said where it is shut in every family it has.  A
+    preempt delay, a prefix length, an interval that is not whole
+    seconds, a setting the two families of one group state
+    differently, and any other statement are said in rows
+    (:class:`_VrrpBlocks`).
+    """
+    block = current.get("vrrp_af")
+    stripped = line.strip()
+    if block is None or not stripped:
+        return False
+    if stripped.lower() in ("exit-vrrp", "exit"):
+        current["vrrp_af"] = None
+        return True
+    if len(line) - len(line.lstrip()) <= block["indent"]:
+        current["vrrp_af"] = None
+        return False
+    if stripped.startswith("!"):
+        return True
+    gid, af = block["group"], block["af"]
+    group = _vrrp_group(current, gid)
+    seen = current.setdefault("vrrp_af_seen", [])
+
+    def _say(kind: str, word: str = "") -> None:
+        seen.append(((kind, word), gid))
+
+    words = stripped.split()
+    head = words[0].lower()
+    rest = [w.lower() for w in words[1:]]
+
+    def _set(key: str, value: Any) -> None:
+        # One record holds both families of a group: the first
+        # family to state a setting keeps it, and a row says where
+        # the other states it otherwise.
+        stated = group.setdefault("stated", {})
+        if key in stated and stated[key][0] != af and stated[key][1] != value:
+            _say("differs", key.replace("_", " "))
+            return
+        stated[key] = (af, value)
+        group[key] = value
+
+    if head == "address" and _vrrp_address(words[1:], af, group):
+        if "/" in words[1]:
+            _say("address prefix")
+        return True
+    if head == "priority" and len(rest) == 1 and _A_NUMBER_RE.fullmatch(rest[0]) \
+            and int(rest[0]) <= 255:
+        _set("priority", int(rest[0]))
+        return True
+    if head == "preempt":
+        _set("preempt", True)
+        if rest:
+            _say("preempt delay")
+        return True
+    if head == "no" and rest[:1] == ["preempt"]:
+        _set("preempt", False)
+        return True
+    if head == "description" and len(words) > 1:
+        _set("description", stripped.split(None, 1)[1].strip())
+        return True
+    if head == "timers" and rest[:1] == ["advertise"]:
+        value = [w for w in rest[1:] if w != "msec"]
+        if len(value) == 1 and _A_NUMBER_RE.fullmatch(value[0]) \
+                and int(value[0]) % 1000 == 0 and int(value[0]) >= 1000:
+            _set("advertisement_interval", int(value[0]) // 1000)
+        else:
+            _say("timers advertise")
+        return True
+    if head == "track" and len(rest) in (1, 3) and (
+        len(rest) == 1 or (rest[1] == "decrement" and _A_NUMBER_RE.fullmatch(rest[2]))
+    ):
+        group["track_interfaces"].append(words[1])
+        if len(rest) == 3:
+            group.setdefault("decremented", []).append(words[1])
+        return True
+    if head == "shutdown" and not rest:
+        group.setdefault("shut", {})[af] = None
+        return True
+    if head == "no" and rest == ["shutdown"]:
+        group.get("shut", {}).pop(af, None)
+        return True
+    if head == "vrrpv2" and not rest:
+        return True
+    word = head if _A_KEYWORD_RE.fullmatch(head) else "a statement"
+    _say("another", word)
+    return True
+
+
+def _vrrp_address(words: list[str], af: str, group: dict[str, Any]) -> bool:
+    """Read ``address <ip> [primary|secondary]`` of family *af* into
+    *group*: the primary first.  ``False`` where the words are not
+    such an address (the line is then said, not read).  An IPv6
+    address written with a prefix length is held without it, as
+    every parser holds a virtual IPv6 address; the caller says so.
+    """
+    if not words or len(words) > 2 or (len(words) == 2 and words[1].lower() not in (
+        "primary", "secondary",
+    )):
+        return False
+    try:
+        if af == "ipv4":
+            ipaddress.IPv4Address(words[0])
+        else:
+            ipaddress.IPv6Interface(words[0])
+    except ValueError:
+        return False
+    address = words[0].split("/", 1)[0]
+    group.setdefault("families", {}).setdefault(af, []).append(address)
+    if len(words) == 2 and words[1].lower() == "primary":
+        group.setdefault("primaries", {})[af] = address
+    # A set beside the list: a list read for every line that adds
+    # to it costs the square of its lines.
+    held = group.setdefault("held", set())
+    if (af, address) not in held:
+        held.add((af, address))
+        group["virtual_ips" if af == "ipv4" else "virtual_ipv6s"].append(address)
+    return True
+
+
+#: What a row of :class:`_VrrpBlocks` says of each kind it names.
+_VRRP_BLOCK_WHY = {
+    "preempt delay": "the delay is not translated; the group preempts at once",
+    "address prefix": (
+        "the prefix length of a virtual IPv6 address is not translated; "
+        "the address is"
+    ),
+    "timers advertise": (
+        "an interval that is not whole seconds is not translated; "
+        "the group is translated with the default of 1 second"
+    ),
+    "differs": (
+        "the ipv4 and ipv6 families of the group state it "
+        "differently; the tree holds one group, with the first"
+    ),
+    "another": "not translated",
+}
+
+
+class _VrrpBlocks:
+    """What the VRRPv3 blocks of a config left out or did not read,
+    for ``dropped_tier3_sections``: a row a kind, a few of the groups
+    and how many more, never a value.
+    """
+
+    def __init__(self) -> None:
+        self._places: dict[str, dict[str, None]] = {}
+        self._words: dict[str, dict[str, None]] = {}
+        self.left_out: list[tuple[str, tuple[str, ...]]] = []
+
+    def add(self, scratch: dict[str, Any]) -> None:
+        """Take what the interface *scratch* did not read, and the
+        families shut in it, for the rows (the shut families are
+        taken out by :func:`_shut_families_left_out`)."""
+        name = scratch["name"]
+        for (kind, word), gid in scratch.get("vrrp_af_seen", []):
+            self._places.setdefault(kind, {})[f"{name} vrrp {gid}"] = None
+            if word:
+                self._words.setdefault(kind, {})[word] = None
+        for gid, group in scratch["vrrp_groups"].items():
+            for af in group.get("shut", {}):
+                self.left_out.append(("disabled-vrrp", (
+                    "interface", name, "vrrp", str(gid), "address-family", af,
+                )))
+
+    def rows(self) -> list[str]:
+        """One row a kind."""
+        rows = []
+        for kind, places in self._places.items():
+            words = list(self._words.get(kind, {}))
+            what = f"vrrp address-family {a_few_named(words)}" if words else (
+                f"vrrp address-family {kind}"
+            )
+            rows.append(
+                f"{what}: {a_few_named(list(places))} -- {_VRRP_BLOCK_WHY[kind]}"
+            )
+        return rows
+
+
+def _primaries_first(scratch: dict[str, Any]) -> None:
+    """Put the primary address of each VRRPv3 family of *scratch*
+    first, once its interface has been read: moved at each line, a
+    list costs the square of its lines.  The last ``primary`` a
+    family states is its primary."""
+    for group in scratch["vrrp_groups"].values():
+        for af, primary in group.get("primaries", {}).items():
+            held = group["virtual_ips" if af == "ipv4" else "virtual_ipv6s"]
+            held.remove(primary)
+            held.insert(0, primary)
+
+
+def _shut_families_left_out(scratch: dict[str, Any]) -> None:
+    """Take out of *scratch*, in place, the addresses of each VRRPv3
+    family that is shut, and each group shut in every family it has.
+    """
+    for gid, group in list(scratch["vrrp_groups"].items()):
+        shut = group.get("shut")
+        if not shut:
+            continue
+        families = group.get("families", {})
+        if all(af in shut for af in families):
+            del scratch["vrrp_groups"][gid]
+            continue
+        for af in shut:
+            key = "virtual_ips" if af == "ipv4" else "virtual_ipv6s"
+            gone = set(families.get(af, ()))
+            group[key] = [address for address in group[key] if address not in gone]
 
 
 def _standby_line(line: str, hsrp: Groups) -> bool:

@@ -1606,40 +1606,32 @@ class TestVRRPGroups:
         )
         assert gi2_round.vrrp_groups == gi2.vrrp_groups
 
-    def test_modern_address_family_form_declared_lossy(self):
-        """IOS-XE 17.12+ ``vrrp N address-family ipv4`` modern form is
-        declared lossy on the capability matrix — every sibling codec
-        must recognise the surface exists even though the parser
-        intentionally does not deep-populate the nested attributes."""
+    def test_the_address_family_form_is_read(self):
+        """The VRRPv3 ``vrrp N address-family ipv4`` block is read into
+        the group, so the matrix declares nothing lossy for it (the
+        whole form is pinned in
+        ``codecs/cisco_iosxe_cli/test_a_vrrpv3_block.py``)."""
         codec = CiscoIOSXECLICodec()
         lossy_paths = {l.path for l in codec.capabilities.lossy}
         assert (
             "/interfaces/interface/vrrp-groups/group/address-family"
-            in lossy_paths
-        ), (
-            "Capability matrix must declare the modern address-family "
-            "form as lossy — see codec.py LossyPath."
+            not in lossy_paths
         )
-        # Surface acknowledgement: the AF discriminator creates an
-        # empty group shell when no classic sub-commands appear.  The
-        # group ID surfaces even though the nested attributes are
-        # lossy.
         raw = (
             "interface GigabitEthernet0/2\n"
             " ip address 192.168.1.1 255.255.255.0\n"
             " vrrp 12 address-family ipv4\n"
             "  address 192.168.1.254 primary\n"
             "  priority 110\n"
-            " exit-address-family\n"
+            " exit-vrrp\n"
             "!\n"
         )
         tree = codec.parse(raw)
         groups = tree.interfaces[0].vrrp_groups
-        # The group ID is captured (lossiness is visible) but the
-        # nested address-family attributes (address / priority) are
-        # NOT populated — declared lossy by the matrix.
         assert len(groups) == 1
         assert groups[0].group_id == 12
+        assert groups[0].virtual_ips == ["192.168.1.254"]
+        assert groups[0].priority == 110
 
 
 # ---------------------------------------------------------------------------

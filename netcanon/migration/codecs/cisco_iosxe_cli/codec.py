@@ -453,25 +453,6 @@ class CiscoIOSXECLICodec(CodecBase):
                 severity="warn",
             ),
             LossyPath(
-                path="/interfaces/interface/vrrp-groups/group/address-family",
-                reason=(
-                    "IOS-XE 17.12+ supports the modern multi-line "
-                    "``vrrp <VRID> address-family ipv4`` nested block "
-                    "with indented ``address`` / ``priority`` / "
-                    "``preempt`` sub-commands.  The parser detects the "
-                    "surface (so the lossiness is visible) but does "
-                    "not deep-populate the nested attributes.  Render "
-                    "always emits the classic single-line per-"
-                    "attribute form, which is accepted by every IOS-"
-                    "XE release from 15.x onward and is the form real "
-                    "captures emit.  A config that uses ONLY the "
-                    "modern AF form round-trips as an empty group "
-                    "shell — the lossiness is intentional and "
-                    "operator-visible."
-                ),
-                severity="warn",
-            ),
-            LossyPath(
                 path="/routing-instances/instance",
                 reason=(
                     "VRF declarations (``vrf definition <name>`` "

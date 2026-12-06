@@ -172,6 +172,28 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An IOS-XE VRRPv3 group's block is read, every line of it.**
+  Under `fhrp version vrrp v3` a group is a block: `vrrp <id>
+  address-family ipv4|ipv6`, the group's statements indented under
+  it, to `exit-vrrp`.  Up to 0.8.1 the parser read the header and not
+  the block: each group came out with no address, and the block's
+  `description` and `shutdown` were read as the interface's, so the
+  interface's description was replaced and the interface was down
+  on every target, in a job that said nothing of it.  Every line of
+  the block is now the group's: its addresses (the primary first;
+  an IPv6 address without the prefix length it is written with),
+  priority, preemption, description, an interval of whole seconds
+  (the block states milliseconds) and tracked objects are read.  A
+  family under `shutdown` backs up none of its addresses: they are
+  left out, under a left-out row, and a group shut in every family
+  it has is not in the tree.  A preempt delay, a prefix length, an
+  interval that is not whole seconds, a setting the two families of
+  a group state differently, and any other line are said in a row,
+  by keyword.  The renderer writes the classic form as before; the
+  tree holds no VRRP version, and the `fhrp version vrrp v3` line is
+  said in a row as a line not read.  The matrix no longer declares
+  `/interfaces/interface/vrrp-groups/group/address-family`.
+
 - **The HSRP version is kept.**  `standby version 2` (IOS-XE) and
   `hsrp version 2` (NX-OS) are statements of the interface, and the
   tree had no place for them: both renderers wrote version 2 only
