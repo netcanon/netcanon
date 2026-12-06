@@ -531,6 +531,7 @@ drift.
 | Path (granular) | Class |
 |---|---|
 | `/interfaces/interface/config/mtu` | Lossy (the interface is written; its MTU is not) |
+| `/interfaces/interface/dot1q-vlan` | Unsupported (the parser reads a sub-interface's `<vlan><config><vlan-id>`; the renderer writes no sub-interface's tag) |
 | `/interfaces/interface/config/ip-mtu` | Unsupported (no IP MTU is carried between OpenConfig and the tree) |
 | `/interfaces/interface/config/ipv6-mtu` | Unsupported (no IPv6 MTU is carried between OpenConfig and the tree) |
 | `/interfaces/interface/{config/vrf,dhcp-client,dhcp-client-v6,lag-member-of}` | Unsupported (the interface is written without them, as without its switchport fields) |
@@ -1542,7 +1543,8 @@ and true of the same sentence — they are not in the output:
   row, and only at the top: every other statement was in no output
   and no row, and a line in no hierarchy level was dropped with
   nothing said.
-* **An element's path** (OPNsense) — each element at the top of the
+* **An element's path** (OPNsense, and IOS-XE over NETCONF) — each
+  element at the top of the
   document, under `<system>` or under `<OPNsense>`, that no reader of
   the parser takes: `<unbound>`, `<dnsmasq>`, `<cert>`, `<hasync>`,
   `<system><ssh>`, `<system><webgui>`, `<system><group>`,
@@ -1571,6 +1573,15 @@ and true of the same sentence — they are not in the output:
   row, wherever their tag appeared in the text and whether or not they
   held anything: every other element was in no output and no row; and
   before a later change that day nothing a reader skipped had a row.
+  The IOS-XE NETCONF parser makes the same rows: each element of the
+  document no reader takes, above the OpenConfig `<interfaces>` it
+  reads and the native `<snmp-server>` (whose own rows are below), and
+  each child of an interface, a sub-interface or an address that its
+  reader does not take -- a switchport (`<ethernet>`), a VLAN
+  interface's `<routed-vlan>`, an interface's `<mtu>`, the native host
+  name and routing.  A `<state>` container is the device's state and
+  has no row, nor does the native `<version>`.  Up to 0.8.1 none of
+  these had a row.
 * **`<virtualip><vip>: a Proxy ARP address ...`**, **`... an address
   of type Other ...`**, **`... a virtual IP of a mode this parser does
   not read ...`** (OPNsense) — a virtual IP that no interface holds.
@@ -1757,7 +1768,7 @@ Per-vendor detection patterns
 | `mikrotik_routeros` | `/ip firewall {filter\|nat\|mangle\|raw\|address-list}`, `/ipv6 firewall …`, `/queue`, `/ip ipsec`, `/routing {filter\|bgp\|ospf}`; and the parser's row for every other menu no handler reads (§ B, "A menu's path") |
 | `vyos` (the curly-brace form, and the `set` form as it is read: converted to curly braces first) | A node by its place in the tree, whatever its indentation: at the top, `nat`, `nat66`, `firewall`, `policy` or `vpn`; under `protocols` -- at the top or in a VRF -- `bgp`, `ospf`, `ospfv3`, `rip` or `isis`.  The same word anywhere else is another node (`qos policy`, a `redistribute bgp` setting), and no section; and the parser's row for every other node in the top two levels that no reader takes (§ B, "A node's path") |
 | `opnsense` | XML elements: `<filter>`, `<nat>`, `<ipsec>`, `<openvpn>`, `<wireguard>`, `<shaper>`, `<load_balancer>`, `<captiveportal>`, where the parser's walk does not meet them; and the parser's row for every other element at the top, under `<system>` and under `<OPNsense>` that no reader takes (§ B, "An element's path") |
-| `cisco_iosxe` (NETCONF) | No-op (NETCONF input rarely carries Tier-3 stanzas — retained for codec-hook symmetry) |
+| `cisco_iosxe` (NETCONF) | No pattern; the parser's row for every element no reader takes, above the OpenConfig interfaces and the native SNMP and below each interface (§ B, "An element's path") |
 
 Detection is intentionally heuristic on stanza headers — not a
 parse.  False positives are preferred to false negatives.  The

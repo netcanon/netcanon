@@ -159,6 +159,34 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **IOS-XE over NETCONF says what it does not read, and a
+  sub-interface is an interface of its own.**  Up to 0.8.1 the NETCONF
+  parser (`cisco_iosxe`) said nothing of what a document stated and it
+  did not read: a switchport (`<ethernet><switched-vlan>`), a LAG
+  member's `aggregate-id`, a VLAN interface's `<routed-vlan>`
+  addresses, an interface's MTU and every native element but SNMP (the
+  host name, the routing, the users, the VLANs) were in no output, in
+  jobs that said `completed`.  Each element no reader takes is now a
+  row, by its path of tags, which shows no value; where a reader takes
+  the first (or the last) of several elements of one name, each other
+  one is a row.  And the addresses of every sub-interface were put on
+  its port, beside the port's own: a sub-interface whose index is not 0
+  is now an interface of its own, `<port>.<index>`, with its addresses,
+  its VRRP groups and the 802.1Q tag the document states
+  (`<vlan><config><vlan-id>`); a tag that is not a VLAN id from 1 to
+  4094 is refused in words.  The renderer still writes no
+  sub-interface's tag, as the codec's matrix declares.  A document the
+  parser does not know is given no row, so its job still says the input
+  was not recognised.  Guarded by
+  `tests/unit/migration/codecs/cisco_iosxe/test_what_netconf_does_not_read.py`,
+  which types a document by hand with the rows it makes and takes each
+  of its elements out in turn: an element with no row must change the
+  tree, and one with a row must not.  The cross-mesh audit no longer
+  compares two VLANs of different ids as one VLAN renamed
+  (`tools/run_full_mesh.py`): a VLAN the target lost was compared with
+  a VLAN of another id the target held, and drifted in its name and
+  addresses.
+
 - **An OPNsense zone keeps its key between two OPNsense configs.**
   The parser names an interface by its device (`<if>`) and kept no
   record of the key it was assigned under (`wan`, `lan`, `optN`), and

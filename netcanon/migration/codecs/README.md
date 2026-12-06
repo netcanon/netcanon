@@ -831,7 +831,14 @@ the policy locally:
   table) and registers each element it reads, and every other child
   of such an element is a row by its path (`_what_readers_skip`),
   bounded with the rows above: a reader that starts to take a child
-  adds it to its table in the same change.)  A
+  adds it to its table in the same change.  The IOS-XE NETCONF parser
+  makes such rows too, by `unread_element_rows`: each element above
+  the interfaces and the native SNMP it reads, and each child below an
+  interface that no reader takes, against the table `_TAKES` in
+  `cisco_iosxe/not_read.py`, which says of each kind of element which
+  children its reader takes (all, the first or the last of a name); a
+  reader that starts to take an element adds it there in the same
+  change.)  A
   row shows a path
   and never a value: a detector's
   whole-line label is cut after a word that names a secret

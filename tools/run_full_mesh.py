@@ -264,8 +264,22 @@ def _addresses(rec: dict[str, Any]) -> tuple[str, ...]:
     return tuple(sorted(held))
 
 
+#: Lists whose records are their identity: a VLAN is its id, and a
+#: VLAN of another id is another VLAN, never this one back under another
+#: name.  A record of such a list that no record of its identity answers
+#: is not paired with a record left over on the other side.  Paired, the
+#: VLAN 10 an IOS XR output cannot hold was compared with the VLAN 100
+#: the IOS XR parser reads from a sub-interface's tag, and drifted in its
+#: name and its addresses as if a VLAN had come back renamed.
+_AN_ID_IS_THE_RECORD = frozenset({"vlans"})
+
+
 def _paired_by_identity(
-    src: list[dict[str, Any]], tgt: list[dict[str, Any]], id_keys: list[str],
+    src: list[dict[str, Any]],
+    tgt: list[dict[str, Any]],
+    id_keys: list[str],
+    *,
+    pair_left_over: bool = True,
 ) -> list[tuple[int, dict[str, Any], dict[str, Any]]]:
     """Pair the records of two sorted lists of one length, each source
     record with the first target record of its identity
@@ -291,10 +305,13 @@ def _paired_by_identity(
         src: The source records, sorted by :func:`_normalise_records`.
         tgt: The target records, sorted the same way; as many as *src*.
         id_keys: The list's identity keys (:data:`_LIST_ID_KEYS`).
+        pair_left_over: Whether a record no record of its identity
+            answers is paired at all (:data:`_AN_ID_IS_THE_RECORD`).
 
     Returns:
         ``(index of the source record in src, source record, target
-        record)`` for every source record, in the order of *src*.
+        record)`` for every source record that is paired, in the order
+        of *src*: every one, unless *pair_left_over* is false.
     """
     waiting: dict[str, deque[int]] = {}
     for j, rec in enumerate(tgt):
@@ -304,6 +321,8 @@ def _paired_by_identity(
         queue = waiting.get(_identity(rec, id_keys))
         if queue:
             partner[i] = queue.popleft()
+    if not pair_left_over:
+        return [(i, src[i], tgt[partner[i]]) for i in sorted(partner)]
     taken = set(partner.values())
     by_addresses: dict[tuple[str, ...], deque[int]] = {}
     for j, rec in enumerate(tgt):
@@ -1092,7 +1111,28 @@ def _list_drift_summary(
         per_record: dict[str, Any] = {}
         norm_src = _normalise_records(src, id_keys)
         norm_tgt = _normalise_records(tgt, id_keys)
-        for i, s, t in _paired_by_identity(norm_src, norm_tgt, id_keys):
+        pairs = _paired_by_identity(
+            norm_src, norm_tgt, id_keys,
+            pair_left_over=field not in _AN_ID_IS_THE_RECORD,
+        )
+        if len(pairs) < len(norm_src):
+            # As many records, and not the same ones: a loss of the
+            # whole record, which no sub-field of it can be said to keep.
+            paired_src = {i for i, _, _ in pairs}
+            paired_tgt = {id(t) for _, _, t in pairs}
+            gone = [
+                _identity(s, id_keys)
+                for i, s in enumerate(norm_src) if i not in paired_src
+            ]
+            new = [
+                _identity(t, id_keys)
+                for t in norm_tgt if id(t) not in paired_tgt
+            ]
+            return (
+                f"{field} {', '.join(gone)} not in the target; "
+                f"{', '.join(new)} in the target only"
+            )
+        for i, s, t in pairs:
             if s != t:
                 diff_fields = sorted(set(s.keys()) | set(t.keys()))
                 diffs: dict[str, Any] = {}

@@ -129,7 +129,7 @@ One hand-authored fixture per codec exercising every field the codec's :class:`C
 | arista_eos/kitchen_sink.txt | WARN 20/21 | WARN 14/21 | WARN 17/21 | WARN 19/21 | WARN 16/21 | WARN 14/21 | WARN 16/21 | WARN 14/21 | WARN 17/21 | WARN 17/21 | WARN 15/21 | WARN 16/21 | WARN 13/21 |
 | aruba_aoscx/kitchen_sink.cfg | WARN 15/21 | OK 21/21 | WARN 15/21 | WARN 18/21 | WARN 15/21 | WARN 15/21 | WARN 15/21 | WARN 15/21 | WARN 16/21 | WARN 14/21 | WARN 16/21 | WARN 15/21 | WARN 14/21 |
 | aruba_aoss/kitchen_sink.cfg | WARN 18/21 | WARN 14/21 | OK 21/21 | WARN 19/21 | WARN 18/21 | WARN 15/21 | WARN 17/21 | WARN 16/21 | WARN 16/21 | WARN 17/21 | WARN 15/21 | WARN 16/21 | WARN 14/21 |
-| cisco_iosxe/kitchen_sink.xml | WARN 19/21 | WARN 18/21 | WARN 20/21 | OK 21/21 | WARN 18/21 | WARN 18/21 | WARN 17/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 18/21 |
+| cisco_iosxe/kitchen_sink.xml | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 17/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 18/21 |
 | cisco_iosxe_cli/kitchen_sink.txt | WARN 15/21 | WARN 12/21 | WARN 14/21 | WARN 19/21 | OK 21/21 | WARN 14/21 | WARN 15/21 | WARN 13/21 | WARN 14/21 | WARN 16/21 | WARN 12/21 | WARN 13/21 | WARN 12/21 |
 | cisco_iosxr/kitchen_sink.cfg | WARN 17/21 | WARN 17/21 | WARN 16/21 | WARN 20/21 | WARN 18/21 | OK 21/21 | WARN 18/21 | WARN 16/21 | WARN 17/21 | WARN 16/21 | WARN 16/21 | WARN 17/21 | WARN 16/21 |
 | cisco_nxos/kitchen_sink.cfg | WARN 15/21 | WARN 15/21 | WARN 14/21 | WARN 18/21 | WARN 17/21 | WARN 14/21 | OK 21/21 | WARN 15/21 | WARN 15/21 | WARN 15/21 | WARN 15/21 | WARN 15/21 | WARN 13/21 |
@@ -10002,7 +10002,7 @@ One section per non-OK real-capture cell (1149 total).  Sections are ordered by 
 
 ## Per-cell drill-downs — synthetic kitchen-sinks
 
-One section per non-OK synthetic cell (159 total).  Sections are ordered by source fixture then target codec.
+One section per non-OK synthetic cell (160 total).  Sections are ordered by source fixture then target codec.
 
 ### arista_eos/kitchen_sink.txt → arista_eos  (WARN 20/21)
 
@@ -10432,7 +10432,7 @@ One section per non-OK synthetic cell (159 total).  Sections are ordered by sour
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "GigabitEthernet0/0/0", "default_name": "", "description": "WAN uplink to upstream carrier", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv... | [{"name": "GigabitEthernet0/0/0", "default_name": "", "description": "WAN uplink to upstream carrier", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_ad... | count drift: 10 → 9 (interfaces) |
+| interfaces | DRIFT | [{"name": "GigabitEthernet0/0/0", "default_name": "", "description": "WAN uplink to upstream carrier", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv... | [{"name": "GigabitEthernet0/0/0", "default_name": "", "description": "WAN uplink to upstream carrier", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_ad... | count drift: 11 → 10 (interfaces) |
 | vlans | DRIFT | [{"id": 10, "name": "User VLAN 10 SVI", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": [{"ip": "10.10.10.1", "prefix_length": 24, "is_secondary": false, "virtual_gat... | [{"id": 10, "name": "User_VLAN_10_SVI", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": [{"ip": "10.10.10.1", "prefix_length": 24, "is_secondary": false, "virtual_gat... | {"vlans[0] {'id': 10, 'name': 'User VLAN 10 SVI'}": {"name": {"source": "User VLAN 10 SVI", "target": "User_VLAN_10_SVI"}}} |
 
 ### cisco_iosxe/kitchen_sink.xml → aruba_aoscx  (WARN 18/21)
@@ -10443,11 +10443,18 @@ One section per non-OK synthetic cell (159 total).  Sections are ordered by sour
 | interfaces | DRIFT | [{"name": "GigabitEthernet0/0/0", "default_name": "", "description": "WAN uplink to upstream carrier", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv... | [{"name": "GigabitEthernet0/0/0", "default_name": "", "description": "WAN uplink to upstream carrier", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": n... | {"interfaces[0] {'name': 'GigabitEthernet0/0/0'}": {"interface_type": {"source": "ianaift:ethernetCsmacd", "target": "ianaift:other"}}, "interfaces[1] {'name': 'GigabitEthernet0/0/1'}": {"interface... |
 | vlans | DRIFT | [{"id": 10, "name": "User VLAN 10 SVI", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": [{"ip": "10.10.10.1", "prefix_length": 24, "is_secondary": false, "virtual_gat... | [{"id": 10, "name": "User VLAN 10 SVI", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}] | {"vlans[0] {'id': 10, 'name': 'User VLAN 10 SVI'}": {"ipv4_addresses": {"source": [{"ip": "10.10.10.1", "prefix_length": 24, "is_secondary": false, "virtual_gateway_address": "", "virtual_gateway_m... |
 
-### cisco_iosxe/kitchen_sink.xml → aruba_aoss  (WARN 20/21)
+### cisco_iosxe/kitchen_sink.xml → aruba_aoss  (WARN 19/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "GigabitEthernet0/0/0", "default_name": "", "description": "WAN uplink to upstream carrier", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv... | [{"name": "GigabitEthernet0/0/0", "default_name": "", "description": "WAN uplink to upstream carrier", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv... | count drift: 10 → 9 (interfaces) |
+| interfaces | DRIFT | [{"name": "GigabitEthernet0/0/0", "default_name": "", "description": "WAN uplink to upstream carrier", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv... | [{"name": "GigabitEthernet0/0/0", "default_name": "", "description": "WAN uplink to upstream carrier", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv... | count drift: 11 → 10 (interfaces) |
+| vlans | DRIFT | [{"id": 10, "name": "User VLAN 10 SVI", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": [{"ip": "10.10.10.1", "prefix_length": 24, "is_secondary": false, "virtual_gat... | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 10, "name": "User VLAN 10 SVI", "description": "", "tagged_ports": [], "untagged_po... | count drift: 1 → 3 (vlans) |
+
+### cisco_iosxe/kitchen_sink.xml → cisco_iosxe  (WARN 20/21)
+
+| Field | Disposition | Source | Target | Drift |
+|---|---|---|---|---|
+| interfaces | DRIFT | [{"name": "GigabitEthernet0/0/0", "default_name": "", "description": "WAN uplink to upstream carrier", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv... | [{"name": "GigabitEthernet0/0/0", "default_name": "", "description": "WAN uplink to upstream carrier", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv... | {"interfaces[4] {'name': 'GigabitEthernet0/0/3.100'}": {"dot1q_vlan": {"source": 100, "target": null}}} |
 
 ### cisco_iosxe/kitchen_sink.xml → cisco_iosxe_cli  (WARN 18/21)
 
@@ -10462,8 +10469,8 @@ One section per non-OK synthetic cell (159 total).  Sections are ordered by sour
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | hostname | DRIFT |  | Router | hostname: '' → 'Router' |
-| interfaces | DRIFT | [{"name": "GigabitEthernet0/0/0", "default_name": "", "description": "WAN uplink to upstream carrier", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv... | [{"name": "GigabitEthernet0/0/0", "default_name": "", "description": "WAN uplink to upstream carrier", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv... | {"interfaces[7] {'name': 'Port-channel1'}": {"interface_type": {"source": "ianaift:ieee8023adLag", "target": "ianaift:other"}}, "interfaces[8] {'name': 'Tunnel100'}": {"interface_type": {"source": ... |
-| vlans | DRIFT | [{"id": 10, "name": "User VLAN 10 SVI", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": [{"ip": "10.10.10.1", "prefix_length": 24, "is_secondary": false, "virtual_gat... | [] | all 1 vlans dropped |
+| interfaces | DRIFT | [{"name": "GigabitEthernet0/0/0", "default_name": "", "description": "WAN uplink to upstream carrier", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv... | [{"name": "GigabitEthernet0/0/0", "default_name": "", "description": "WAN uplink to upstream carrier", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv... | {"interfaces[4] {'name': 'GigabitEthernet0/0/3.100'}": {"interface_type": {"source": "", "target": "ianaift:ethernetCsmacd"}}, "interfaces[8] {'name': 'Port-channel1'}": {"interface_type": {"source... |
+| vlans | DRIFT | [{"id": 10, "name": "User VLAN 10 SVI", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": [{"ip": "10.10.10.1", "prefix_length": 24, "is_secondary": false, "virtual_gat... | [{"id": 100, "name": "", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}] | vlans 10 not in the target; 100 in the target only |
 
 ### cisco_iosxe/kitchen_sink.xml → cisco_nxos  (WARN 17/21)
 
@@ -10486,27 +10493,27 @@ One section per non-OK synthetic cell (159 total).  Sections are ordered by sour
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "GigabitEthernet0/0/0", "default_name": "", "description": "WAN uplink to upstream carrier", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv... | [{"name": "GigabitEthernet0/0/0", "default_name": "", "description": "WAN uplink to upstream ca", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu... | {"interfaces[0] {'name': 'GigabitEthernet0/0/0'}": {"description": {"source": "WAN uplink to upstream carrier", "target": "WAN uplink to upstream ca"}}, "interfaces[1] {'name': 'GigabitEthernet0/0/... |
-| vlans | DRIFT | [{"id": 10, "name": "User VLAN 10 SVI", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": [{"ip": "10.10.10.1", "prefix_length": 24, "is_secondary": false, "virtual_gat... | [{"id": 10, "name": "Vlan10", "description": "User VLAN 10 SVI", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}] | {"vlans[0] {'id': 10, 'name': 'User VLAN 10 SVI'}": {"description": {"source": "", "target": "User VLAN 10 SVI"}, "ipv4_addresses": {"source": [{"ip": "10.10.10.1", "prefix_length": 24, "is_seconda... |
+| vlans | DRIFT | [{"id": 10, "name": "User VLAN 10 SVI", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": [{"ip": "10.10.10.1", "prefix_length": 24, "is_secondary": false, "virtual_gat... | [{"id": 10, "name": "Vlan10", "description": "User VLAN 10 SVI", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 100, "name": "GigabitEthernet0/0/3.100", "description": "", ... | count drift: 1 → 2 (vlans) |
 | snmp | DRIFT | {"communities": [{"community": "<hidden 81969033>", "read_write": false, "clients": null}, {"community": "<hidden 1b5302f1>", "read_write": true, "clients": null}], "location": "Lab rack 4", "conta... | {"communities": [{"community": "<hidden 81969033>", "read_write": false, "clients": null}, {"community": "<hidden 1b5302f1>", "read_write": false, "clients": null}], "location": "Lab rack 4", "cont... | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["communities"]} |
 
 ### cisco_iosxe/kitchen_sink.xml → juniper_junos  (WARN 20/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "GigabitEthernet0/0/0", "default_name": "", "description": "WAN uplink to upstream carrier", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv... | [{"name": "GigabitEthernet0/0/0", "default_name": "", "description": "WAN uplink to upstream carrier", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_ad... | count drift: 10 → 9 (interfaces) |
+| interfaces | DRIFT | [{"name": "GigabitEthernet0/0/0", "default_name": "", "description": "WAN uplink to upstream carrier", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv... | [{"name": "GigabitEthernet0/0/0", "default_name": "", "description": "WAN uplink to upstream carrier", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_ad... | count drift: 11 → 10 (interfaces) |
 
 ### cisco_iosxe/kitchen_sink.xml → mikrotik_routeros  (WARN 19/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "GigabitEthernet0/0/0", "default_name": "", "description": "WAN uplink to upstream carrier", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv... | [{"name": "GigabitEthernet0/0/0", "default_name": "", "description": "WAN uplink to upstream carrier", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_ad... | count drift: 10 → 11 (interfaces) |
+| interfaces | DRIFT | [{"name": "GigabitEthernet0/0/0", "default_name": "", "description": "WAN uplink to upstream carrier", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv... | [{"name": "GigabitEthernet0/0/0", "default_name": "", "description": "WAN uplink to upstream carrier", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_ad... | count drift: 11 → 12 (interfaces) |
 | vlans | DRIFT | [{"id": 10, "name": "User VLAN 10 SVI", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": [{"ip": "10.10.10.1", "prefix_length": 24, "is_secondary": false, "virtual_gat... | [{"id": 10, "name": "Vlan10", "description": "User VLAN 10 SVI", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}] | {"vlans[0] {'id': 10, 'name': 'User VLAN 10 SVI'}": {"description": {"source": "", "target": "User VLAN 10 SVI"}, "ipv4_addresses": {"source": [{"ip": "10.10.10.1", "prefix_length": 24, "is_seconda... |
 
 ### cisco_iosxe/kitchen_sink.xml → opnsense  (WARN 18/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "GigabitEthernet0/0/0", "default_name": "", "description": "WAN uplink to upstream carrier", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv... | [{"name": "GigabitEthernet0/0/0", "default_name": "", "description": "WAN uplink to upstream carrier", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_ad... | count drift: 10 → 11 (interfaces) |
+| interfaces | DRIFT | [{"name": "GigabitEthernet0/0/0", "default_name": "", "description": "WAN uplink to upstream carrier", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv... | [{"name": "GigabitEthernet0/0/0", "default_name": "", "description": "WAN uplink to upstream carrier", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_ad... | count drift: 11 → 12 (interfaces) |
 | vlans | DRIFT | [{"id": 10, "name": "User VLAN 10 SVI", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": [{"ip": "10.10.10.1", "prefix_length": 24, "is_secondary": false, "virtual_gat... | [] | all 1 vlans dropped |
 | snmp | DRIFT | {"communities": [{"community": "<hidden 81969033>", "read_write": false, "clients": null}, {"community": "<hidden 1b5302f1>", "read_write": true, "clients": null}], "location": "Lab rack 4", "conta... | {"communities": [{"community": "<hidden 81969033>", "read_write": false, "clients": null}], "location": "Lab rack 4", "contact": "noc team", "trap_hosts": [{"address": "192.0.2.50", "community": "<... | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["communities"]} |
 

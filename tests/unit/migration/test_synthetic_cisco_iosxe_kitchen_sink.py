@@ -95,8 +95,10 @@ class TestPopulatesEveryExpectedCanonicalField:
     # ── Positive surface: fields the codec DOES populate ──
 
     def test_interface_count(self, parsed: CanonicalIntent) -> None:
-        """Ten interfaces of varied flavours are declared in the fixture."""
-        assert len(parsed.interfaces) == 10
+        """Ten interfaces of varied flavours are declared in the fixture,
+        and one of them has a sub-interface of index 100, which is an
+        interface of its own."""
+        assert len(parsed.interfaces) == 11
 
     def test_interface_name(self, parsed: CanonicalIntent) -> None:
         """Every interface carries its OpenConfig <name> verbatim."""
@@ -106,6 +108,7 @@ class TestPopulatesEveryExpectedCanonicalField:
             "GigabitEthernet0/0/1",
             "GigabitEthernet0/0/2",
             "GigabitEthernet0/0/3",
+            "GigabitEthernet0/0/3.100",
             "Loopback0",
             "Loopback1",
             "Tunnel100",
@@ -189,16 +192,19 @@ class TestPopulatesEveryExpectedCanonicalField:
         for addr in lan.ipv4_addresses:
             assert addr.prefix_length == 24
 
-    def test_ipv4_addresses_collapse_across_subinterfaces(
+    def test_a_sub_interface_is_an_interface_of_its_own(
         self, parsed: CanonicalIntent
     ) -> None:
-        """The canonical bridge flattens addresses across ALL
-        ``<subinterface>`` entries into the parent's flat list — one
-        with index=0 plus one with index=100 yield two entries."""
+        """Sub-interface 0 is the port's own addressing; sub-interface
+        100 is ``GigabitEthernet0/0/3.100``, with its own address and
+        its 802.1Q tag.  The bridge once put both addresses on the port,
+        and read no tag."""
         by_name = {i.name: i for i in parsed.interfaces}
         port3 = by_name["GigabitEthernet0/0/3"]
-        ips = sorted(a.ip for a in port3.ipv4_addresses)
-        assert ips == ["172.16.0.1", "172.16.100.1"]
+        assert [a.ip for a in port3.ipv4_addresses] == ["172.16.0.1"]
+        unit = by_name["GigabitEthernet0/0/3.100"]
+        assert [a.ip for a in unit.ipv4_addresses] == ["172.16.100.1"]
+        assert unit.dot1q_vlan == 100
 
     def test_ipv4_loopback_host_route(self, parsed: CanonicalIntent) -> None:
         """``/32`` is a valid YANG inet:ipv4-prefix length and
@@ -461,12 +467,19 @@ def test_round_trip_stable(raw_xml: str) -> None:
     survives the parse must come back identically.  The rows of what
     the first parse left out (an SNMP community restricted to a view, a
     host in a VRF) are of the source; what they count is not in the
-    output, so the second parse has none.
+    output, so the second parse has none.  And a routed sub-interface's
+    802.1Q tag is read and not written (``/interfaces/interface/dot1q-vlan``
+    is declared unsupported in the codec's matrix), so the second parse
+    has none either -- and nothing else is lost with it.
     """
     codec = CiscoIOSXECodec()
     first_parse = codec.parse(raw_xml)
     assert first_parse.dropped_tier3_sections
+    assert any(iface.dot1q_vlan for iface in first_parse.interfaces)
     rendered = codec.render(first_parse)
     second_parse = codec.parse(rendered)
     assert second_parse.dropped_tier3_sections == []
-    assert second_parse == first_parse.model_copy(update={"dropped_tier3_sections": []})
+    expected = first_parse.model_copy(update={"dropped_tier3_sections": []}, deep=True)
+    for iface in expected.interfaces:
+        iface.dot1q_vlan = None
+    assert second_parse == expected

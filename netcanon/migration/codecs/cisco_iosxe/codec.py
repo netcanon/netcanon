@@ -120,6 +120,7 @@ from .._helpers import Uniques, address_key
 from ..base import CodecBase, ParseError, RenderError
 from ..cisco_iosxe_cli import port_names as _cli_port_names
 from ..registry import register
+from .not_read import not_read_rows
 from .snmp import native_xml, read_snmp
 
 if TYPE_CHECKING:
@@ -582,11 +583,12 @@ class CiscoIOSXECodec(CodecBase):
                 path="/interfaces/interface/dot1q-vlan",
                 reason=(
                     "Routed sub-interface 802.1Q tag (Cisco "
-                    "`encapsulation dot1Q N` / Junos `unit N vlan-id`) is "
-                    "not yet wired for this codec.  Declared unsupported "
-                    "(ship-before-wire, GAP 7) so a routed sub-interface "
-                    "tag is flagged as a drop, not silently mis-rendered "
-                    "as an L2 access-mode VLAN."
+                    "`encapsulation dot1Q N` / Junos `unit N vlan-id`): the "
+                    "parser reads it (`<subinterface><vlan><config>"
+                    "<vlan-id>`), and the renderer writes no routed "
+                    "sub-interface's tag.  Declared unsupported so a routed "
+                    "sub-interface tag is flagged as a drop, not silently "
+                    "mis-rendered as an L2 access-mode VLAN."
                 ),
             ),
             UnsupportedPath(
@@ -1084,6 +1086,7 @@ class CiscoIOSXECodec(CodecBase):
         for idx, iface_el in ticked(enumerate(interfaces_el.findall(_q("interface")))):
             raw_iface = _parse_interface(iface_el, idx=idx)
             intent.interfaces.append(_iface_dict_to_canonical(raw_iface))
+            intent.interfaces.extend(_units_to_canonical(raw_iface))
             vrrp_not_read += _vrrp_not_read(raw_iface)
         # Synthesise CanonicalVlan records from ``Vlan<N>`` SVI
         # interfaces.  OpenConfig models a routed SVI as a regular
@@ -1098,18 +1101,19 @@ class CiscoIOSXECodec(CodecBase):
         # so behaviour stays consistent regardless of which wire-format
         # the operator captured from.
         _synthesize_vlans_from_svis(intent)
-        # Surface Tier-3 sections detected in the NETCONF input.
-        # Currently a no-op — NETCONF input is the OpenConfig
-        # ``<interfaces>`` subtree this codec is wired to consume, not
-        # a vehicle for firewall / QoS / NAT XML.  Hook is wired for
-        # parity with the CLI codecs so future XML extensions get the
-        # banner for free without changing the call site.
+        # What the document states that no reader takes is a row each
+        # (:mod:`.not_read`): a switchport, a LAG member's aggregate
+        # id, a VLAN interface's routed-vlan addresses, every native
+        # element but SNMP.  The substring hook is kept for parity with
+        # the CLI codecs, and finds nothing.
         from ..._tier3_detection import detect_tier3_sections_iosxe_xml
         # SNMP, from the native ``snmp-server`` container (:mod:`.snmp`):
         # what it leaves out is counted in rows that show no value.
         intent.snmp, snmp_rows = read_snmp(root)
         intent.dropped_tier3_sections = (
-            detect_tier3_sections_iosxe_xml(raw) + snmp_rows
+            detect_tier3_sections_iosxe_xml(raw)
+            + not_read_rows(root, interfaces_el)
+            + snmp_rows
         )
         if vrrp_not_read:
             intent.dropped_tier3_sections.append(
@@ -1479,6 +1483,27 @@ def _parse_subinterface(el: ET.Element, iface_idx: int = 0) -> dict[str, Any]:
                 snippet=(idx_el.text or "")[:120],
             ) from e
 
+    # <vlan><config><vlan-id>: the 802.1Q tag of a routed sub-interface
+    # (openconfig-vlan), IOS-XE ``encapsulation dot1Q <tag>``.
+    vlan_el = _first_child_by_tag(el, "vlan")
+    vlan_cfg = _first_child_by_tag(vlan_el, "config") if vlan_el is not None else None
+    tag_el = _first_child_by_tag(vlan_cfg, "vlan-id") if vlan_cfg is not None else None
+    if tag_el is not None:
+        tag_text = (tag_el.text or "").strip()
+        if not (
+            tag_text.isascii() and tag_text.isdigit() and len(tag_text) <= 4
+            and 1 <= int(tag_text) <= 4094
+        ):
+            raise ParseError(
+                "cisco_iosxe: a subinterface <vlan-id> is not a VLAN id "
+                "from 1 to 4094",
+                path=(
+                    f"/interfaces/interface[{iface_idx}]"
+                    "/subinterfaces/subinterface/vlan/config/vlan-id"
+                ),
+            )
+        out["vlan"] = {"config": {"vlan-id": int(tag_text)}}
+
     # <ipv4> block — IP augment namespace, but we strip and treat uniformly.
     ipv4_el = None
     ipv6_el = None
@@ -1718,11 +1743,8 @@ def _iface_dict_to_canonical(raw: dict[str, Any]) -> CanonicalInterface:
     Lives here as a helper so the public ``parse()`` call remains a
     one-liner.
     """
-    from ...canonical.intent import (
-        CanonicalInterface,
-        CanonicalIPv4Address,
-        CanonicalIPv6Address,
-    )
+    from ...canonical.intent import CanonicalInterface
+
     cfg = raw.get("config", {})
     iface = CanonicalInterface(
         name=raw.get("name", ""),
@@ -1730,7 +1752,52 @@ def _iface_dict_to_canonical(raw: dict[str, Any]) -> CanonicalInterface:
         enabled=bool(cfg.get("enabled", True)),
         interface_type=cfg.get("type", ""),
     )
-    subifs = raw.get("subinterfaces", {}).get("subinterface", [])
+    _put_addresses(iface, [
+        subif for subif in raw.get("subinterfaces", {}).get("subinterface", [])
+        if subif.get("index", 0) == 0
+    ])
+    return iface
+
+
+def _units_to_canonical(raw: dict[str, Any]) -> list[CanonicalInterface]:
+    """Each sub-interface of one parsed-interface dict whose index is not
+    0, as an interface of its own: ``<name>.<index>``, as IOS-XE names
+    the sub-interface, with its 802.1Q tag where the document states one
+    (``dot1q_vlan``) and its addresses and VRRP groups.
+
+    Until this, the addresses of every sub-interface were put on the
+    port itself, beside the port's own, and the tag was not read.
+    Sub-interface 0 is the port's own addressing (OpenConfig), and stays
+    on the port (:func:`_iface_dict_to_canonical`).  Two sub-interfaces
+    of one index are one interface.
+    """
+    from ...canonical.intent import CanonicalInterface
+
+    by_index: dict[int, list[dict[str, Any]]] = {}
+    for subif in raw.get("subinterfaces", {}).get("subinterface", []):
+        index = subif.get("index", 0)
+        if index != 0:
+            by_index.setdefault(index, []).append(subif)
+    units: list[CanonicalInterface] = []
+    for index, subifs in by_index.items():
+        unit = CanonicalInterface(name=f"{raw.get('name', '')}.{index}")
+        unit.dot1q_vlan = next(
+            (
+                subif["vlan"]["config"]["vlan-id"]
+                for subif in subifs if "vlan" in subif
+            ),
+            None,
+        )
+        _put_addresses(unit, subifs)
+        units.append(unit)
+    return units
+
+
+def _put_addresses(iface: CanonicalInterface, subifs: list[dict[str, Any]]) -> None:
+    """Put the addresses and the VRRP groups of the sub-interface dicts
+    *subifs* on *iface*."""
+    from ...canonical.intent import CanonicalIPv4Address, CanonicalIPv6Address
+
     for subif in subifs:
         ipv4 = subif.get("ipv4", {})
         addresses = ipv4.get("addresses", {}).get("address", [])
@@ -1759,7 +1826,6 @@ def _iface_dict_to_canonical(raw: dict[str, Any]) -> CanonicalInterface:
                 scope="global",
             ))
     iface.vrrp_groups = _vrrp_groups(subifs)
-    return iface
 
 
 #: The ``openconfig-if-ip`` VRRP leaves this codec reads, with their

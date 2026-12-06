@@ -150,12 +150,11 @@
 
       <!--
         4. Subinterface on the parent ethernet (dot1q tag 100) — same
-           OpenConfig shape, just a non-zero index.  Exercises the parser's
-           ability to walk multiple <subinterface> entries under the SAME
-           parent <interface>; canonical bridge collapses every sub's
-           addresses up onto the parent CanonicalInterface, so this both
-           adds another v4 to the GigabitEthernet0/0/3 record AND
-           exercises the index!=0 code path on the wire.
+           OpenConfig shape, a non-zero index and an openconfig-vlan tag.
+           Exercises the parser's walk of several <subinterface> entries
+           under the SAME parent <interface>: sub-interface 0 is the
+           port's own address, and index 100 is GigabitEthernet0/0/3.100,
+           an interface of its own with dot1q_vlan 100.
       -->
       <interface>
         <name>GigabitEthernet0/0/3</name>
@@ -182,6 +181,11 @@
           </subinterface>
           <subinterface>
             <index>100</index>
+            <vlan xmlns="http://openconfig.net/yang/vlan">
+              <config>
+                <vlan-id>100</vlan-id>
+              </config>
+            </vlan>
             <ipv4 xmlns="http://openconfig.net/yang/interfaces/ip">
               <addresses>
                 <address>

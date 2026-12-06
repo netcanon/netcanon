@@ -30,6 +30,18 @@ Two codecs ship for the IOS-XE family:
   > `cisco_iosxe` to mean nothing was lost, re-run it and read the
   > report.
 
+  > ⚠️ **Up to 0.8.1 the NETCONF parser said nothing of what it did
+  > not read, and put each sub-interface's addresses on its port.**  A
+  > switchport, a LAG member's `aggregate-id`, a VLAN interface's
+  > `<routed-vlan>` addresses, an interface's MTU and every native
+  > element but SNMP were in no output, in jobs that said `completed`.
+  > Each element no reader takes is a row now, by its path of tags
+  > (never a value), and a sub-interface whose index is not 0 is an
+  > interface of its own, `<port>.<index>`, with the 802.1Q tag the
+  > document states (`<vlan><config><vlan-id>`).  The renderer writes no
+  > sub-interface's tag.  If you translated a NETCONF document before,
+  > re-run it and read the rows.
+
   > **Fixed in #482 — re-check any NETCONF output produced before it.**
   > Used as a migration **target**, this codec previously dropped
   > foreign port names instead of translating them, and because

@@ -398,19 +398,24 @@ def test_a_junos_config_as_printed() -> None:
     assert _found(tree.dropped_tier3_sections, markers) == set()
 
 
-def test_a_netconf_documents_rows_are_its_snmp() -> None:
+def test_a_netconf_documents_rows_are_its_snmp_and_its_paths() -> None:
     """The NETCONF detector reads no text: every row of a committed
-    NETCONF document is the SNMP reader's, and each planted element is
-    counted in one."""
+    NETCONF document is the SNMP reader's, or the path of tags of an
+    element no reader takes (``cisco_iosxe/not_read.py``), which holds no
+    value; and each planted element is counted in an SNMP row."""
     documents = [path for codec, _label, path in _captures() if codec == "cisco_iosxe"]
     assert documents
+    kinds = ("snmp-server", "<")
     for path in documents:
         raw = path.read_text(encoding="utf-8")
         rows = get_codec("cisco_iosxe").parse(raw).dropped_tier3_sections
-        assert all(row.startswith("snmp-server") for row in rows), rows
+        assert all(row.startswith(kinds) for row in rows), rows
         planted = get_codec("cisco_iosxe").parse(_planted("cisco_iosxe", raw)).dropped_tier3_sections
-        assert len(planted) > len(rows)
-        assert all(row.startswith("snmp-server") for row in planted), planted
+        assert all(row.startswith(kinds) for row in planted), planted
+        assert len([row for row in planted if row.startswith("snmp-server")]) > len(
+            [row for row in rows if row.startswith("snmp-server")]
+        )
+        assert _found(planted, _markers("cisco_iosxe")) == set()
 
 
 @pytest.mark.parametrize("target", sorted(PUBLIC))

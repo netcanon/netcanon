@@ -475,6 +475,36 @@ def test_a_renamed_record_still_says_what_it_lost() -> None:
     }
 
 
+def test_a_vlan_of_another_id_is_another_vlan() -> None:
+    """A VLAN is its id: a VLAN the target lost is not compared with a
+    VLAN of another id the target holds, as if it had come back renamed.
+    As many VLANs on each side and not the same ones is a loss of the
+    record, said as such."""
+    src = CanonicalIntent(vlans=[
+        CanonicalVlan(id=10, name="users", ipv4_addresses=[_ip("192.0.2.1")]),
+        CanonicalVlan(id=20, name="voice"),
+    ])
+    tgt = CanonicalIntent(vlans=[
+        CanonicalVlan(id=20, name="voice"),
+        CanonicalVlan(id=100),
+    ])
+    drift = compute_field_disposition(src, tgt)["vlans"]["drift"]
+    assert drift == "vlans 10 not in the target; 100 in the target only"
+
+
+def test_a_vlan_of_its_own_id_is_still_compared() -> None:
+    """A VLAN that came back under its own id is compared field by
+    field, its name included."""
+    src = CanonicalIntent(vlans=[CanonicalVlan(id=10, name="users here")])
+    tgt = CanonicalIntent(vlans=[CanonicalVlan(id=10, name="users_here")])
+    drift = compute_field_disposition(src, tgt)["vlans"]["drift"]
+    assert drift == {
+        "vlans[0] {'id': 10, 'name': 'users here'}": {
+            "name": {"source": "users here", "target": "users_here"},
+        },
+    }
+
+
 # ---------------------------------------------------------------------------
 # Unsupported-in-target classification
 # ---------------------------------------------------------------------------

@@ -1063,6 +1063,8 @@ def unread_element_rows(labels: Iterable[str]) -> list[str]:
     that no reader of the parser takes (``opnsense.parse.parse_intent``),
     each given as its :func:`opnsense_element_row` -- an element at the
     top of the document, under ``<system>`` or under ``<OPNsense>``.
+    The IOS-XE NETCONF parser gives its own the same way
+    (``cisco_iosxe/not_read.py``).
 
     One row a label however often it comes; past
     :data:`LEFT_OUT_ROWS_SHOWN` one counts the rest.  There is no row
@@ -1080,12 +1082,12 @@ def unread_element_rows(labels: Iterable[str]) -> list[str]:
 def detect_tier3_sections_iosxe_xml(raw: str) -> list[str]:
     """Detect Tier-3 elements in Cisco IOS-XE NETCONF / OpenConfig XML.
 
-    Currently a no-op — NETCONF input typically contains only the
-    OpenConfig ``<interfaces>`` subtree the codec is wired to consume,
-    so there's nothing Tier-3 to surface.  Retained for parity so every
-    codec's parse() goes through the same one-line hook; if future
-    NETCONF inputs include ``<acl>`` / ``<nat>`` subtrees a substring
-    list can be added here without changing the call site.
+    A no-op, retained for parity so every codec's parse() goes through
+    the same one-line hook.  What a NETCONF document states that the
+    parser does not read is not this hook's to find: each element no
+    reader takes is a row of its own
+    (``netcanon/migration/codecs/cisco_iosxe/not_read.py``, through
+    :func:`unread_element_rows`).
 
     Args:
         raw: Source XML as a single string.
