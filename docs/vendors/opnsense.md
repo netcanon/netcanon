@@ -8,9 +8,12 @@ does for you, this is the page.
 - **`opnsense`** — OPNsense `config.xml` parse + render.
   **Certification: certified.**  Bidirectional.
 
-The codec covers OPNsense 25.x with full operator-contributed
-fixture coverage (8 interfaces, 5 VLANs, DHCP per-zone, Unbound
-DNS, NTP, SNMP, IPsec, WireGuard, self-signed CA + cert chain).
+The codec is certified against the committed OPNsense configs,
+among them an operator-contributed 25.x `config.xml`.  Of that
+config it translates the host name, domain, DNS and time servers,
+time zone, interfaces, VLAN devices and local users; its DHCP (in
+Kea and Dnsmasq), Unbound, IPsec, WireGuard and certificates are
+rows of the banner, not translated.
 
 **Important scope note**: OPNsense's flagship surfaces — firewall
 policy, NAT, web-proxy, IPS — are deliberately deferred (Tier 3).
@@ -29,16 +32,24 @@ Netcanon translates the shared-network-function subset.
   UTC is written `Etc/UTC`, OPNsense's default
 - Interfaces — `<interfaces>` block with per-zone `<descr>`
   (USERVLAN / MGMTVLAN / SERVERVLAN etc.); IPv4 (`<ipaddr>`),
-  IPv6 (`<ipaddrv6>`); track-interface forms
+  IPv6 (`<ipaddrv6>`); track-interface forms; MTU (`<mtu>`)
 - VLANs — `<vlans><vlan>` block: each `<vlan>` is a VLAN device,
   kept on the parent (`<if>`) and tag it states, under its own name
   (`<vlanif>`), which the zone that assigns it names (see "VLAN
   devices" below); one on a port or a LAGG is a sub-interface of it
-- DHCP server pools — `<dhcpd>` with per-zone configuration; a
-  pool is on the device its zone is assigned to
 
 [Tier 2](../CAPABILITIES.md#tier-2--translatable-with-caveats):
 
+- DHCP server pools — ISC DHCP's `<dhcpd>`, with per-zone
+  configuration; a pool is on the device its zone is assigned to
+  (declared lossy: see "A DHCP pool goes with its zone's port"
+  below).  A pool configured in Kea (`<OPNsense><Kea>`) or Dnsmasq
+  (`<dnsmasq>`) is not read: each is a row of the banner, and the
+  pools have to be made again on the target
+- RADIUS servers — `<authserver>` of type `radius`.  A shared secret
+  the source stored encrypted under its own device key is not
+  written: the server is kept, with a `<radius_secret_review>`
+  element in place of the secret
 - Local users — `<user>` blocks with bcrypt `<password>` hash
   form-preserving migration; `<groupname>` mappings.  A `<user>` with
   no `<password>` is a `review:` comment on every target, OPNsense
@@ -50,8 +61,9 @@ Netcanon translates the shared-network-function subset.
   is sent that community, so a trap host its source sends another
   is a `review:` comment, not written, and so is a host another
   platform sends SNMPv3 notifications as a user;
-  **SNMPv3 is Tier-3** for OPNsense (raw `snmpd.conf` snippet
-  carry-through; no canonical model)
+  **SNMPv3 is not translated** for OPNsense: `<snmpd>` is read for
+  its community, contact, location and trap hosts only, and no v3
+  user is written (`/snmp/v3-user` is unsupported)
 
 ## L3 redundancy: CARP (no VRRP, no anycast)
 
@@ -88,8 +100,11 @@ CARP VIPs live under `<virtualip>` → `<vip>` envelopes in
 
 XML element mapping:
 
-- `<mode>carp</mode>` → `mode="carp"` (other modes — `ipalias`,
-  `proxyarp`, `other` — are NOT promoted to redundancy groups).
+- `<mode>carp</mode>` → `mode="carp"`.  `<mode>vrrp</mode>`, which
+  no OPNsense page describes, is read as `mode="vrrp"`, its password
+  as a plain-text key, and is written onto VRRP targets but not back
+  onto OPNsense.  The other modes — `ipalias`, `proxyarp`, `other`
+  — are NOT redundancy groups.
   An `ipalias` is an extra address of its interface: with no `<vhid>`
   it is a secondary address of the zone's interface, of the prefix in
   `<subnet_bits>` (an IPv6 one link-local where the address is), and
@@ -107,14 +122,15 @@ XML element mapping:
   alias's `<advskew>`, `<advbase>` and `<password>`.
 - `<vhid>N` → `group_id=N` (CARP VHID; same numeric range as VRRP
   VRID).
-- `<subnet>` / `<subnet_bits>` → split by literal family — `:` and
-  no `.` routes to `virtual_ipv6s`; otherwise `virtual_ips`.
+- `<subnet>` → split by literal family — `:` and no `.` routes to
+  `virtual_ipv6s`; otherwise `virtual_ips`.  `<subnet_bits>` is not
+  read (above): on render the prefix length is the interface's own.
 - `<advskew>S` + `<advbase>B` → `priority=254-S`,
   `advertisement_interval=B`.  See "Known limitations" below for
   the inversion-lossiness caveat.
-- `<password>HASH` → `authentication="carp-key:HASH"` (opaque,
-  passed through; cross-vendor renders into VRRP devices surface a
-  review comment).
+- `<password>KEY` → `authentication="carp-key:KEY"` (opaque:
+  written back as it was between OPNsense configs, and never onto
+  another vendor; see "Known limitations").
 - `<descr>` → `description`.
 - `<interface>NAME` → back-pointer to `CanonicalInterface.name` via
   the OPNsense zone alias map.
@@ -133,30 +149,43 @@ XML element mapping:
   or `mode="hsrp"` are SKIPPED on OPNsense render — the codec
   doesn't emit pure-VRRP `<virtualip>` envelopes in v0.2.0 (rare in
   practice).  Only `mode="carp"` round-trips.
-- **One VIP per VHID, IPv4 only.**  Each `<vip>` carries one
-  `<subnet>`.  Multi-VIP canonical groups (Junos, IOS-XE
-  secondaries) would need multiple VHIDs on render — same
+- **A CARP group is not written as VRRP onto another vendor.**  Onto
+  EOS, IOS-XE (CLI and NETCONF), FortiOS and RouterOS, and onto
+  AOS-S for a group in a VLAN, a `review:` line says CARP has no
+  equivalent there, a warning says so, and the job is `partial`.  Onto AOS-CX, IOS-XR and VyOS nothing stands in
+  its place, and the job is `partial`, its validation report listing
+  the group as unsupported.  Onto Junos, and onto AOS-S for a group
+  on an interface that is not a VLAN's, nothing stands in its place
+  and the job can say `completed`: only its validation report lists
+  the group, as lossy.  NX-OS writes it as an HSRP group, its
+  authentication a `review:` line, and OS10 as a VRRP group with no
+  authentication.  Make the redundancy again on the target.
+- **One VIP per VHID.**  Each `<vip>` carries one `<subnet>`.
+  Multi-VIP canonical groups (Junos, IOS-XE secondaries, an IP alias
+  on the group's VHID) would need multiple VHIDs on render — same
   constraint as Aruba AOS-S — so the render writes the first IPv4
-  virtual IP and drops the others, and an IPv6 virtual IP with
-  them.  Declared `lossy` (`virtual-ips`, `virtual-ipv6s`).
-- **Password is mandatory and bcrypt-opaque.**  Real CARP
-  deployments always have a password; cross-vendor migration into
-  VRRP targets surfaces a review comment because the bcrypt hash
-  isn't a VRRP authentication-key.  Onto OPNsense a group is written
-  with no `<password>`: set it on the device (`authentication`,
-  declared `lossy`).
+  virtual IP and drops the others, and any IPv6 virtual IP with
+  them; a group with IPv6 virtual IPs only is written with the
+  first of them.  Declared `lossy` (`virtual-ips`, `virtual-ipv6s`).
+- **The password is carried between OPNsense configs only.**  A
+  group's `<password>` is written back as it was.  A group from
+  another vendor is written with no `<password>`, since its
+  authentication is not a CARP key: set it on the device
+  (`authentication`, declared `lossy`).
 - **No tracked interface, no virtual MAC.**  A group is written
   tracking no interface, and CARP takes its MAC from the VHID, so a
   virtual MAC the source set is dropped (both `lossy`).
 - **No anycast-gateway grammar.**  OPNsense is a firewall codec
-  without fabric primitives; all three anycast canonical paths
-  parse-and-ignore as `unsupported`.
-- **Orphan `<vip>` records skip silently.**  A `<vip>` whose
-  `<interface>` doesn't match any parsed zone is dropped — we don't
-  invent phantom `CanonicalInterface` records.
-- **`<vip><mode>other</mode></vip>`** (`ipalias`, `proxyarp`, etc.)
-  are NOT redundancy groups — they're additional IPs or ARP
-  responders.  Parser excludes them from `vrrp_groups`.
+  without fabric primitives: an anycast gateway (its virtual
+  addresses and MAC, and the system-wide anycast-gateway MAC) is not
+  written.
+- **A `<vip>` on a zone the config does not have** is not
+  translated, and is a row of the banner — no interface is made up
+  for it.
+- **`ipalias`, `proxyarp` and `other` virtual IPs** are not
+  redundancy groups: an IP alias is an address of its interface, or
+  one more virtual IP of the group of its VHID (above); a Proxy ARP
+  or Other virtual IP is a row (see "What we don't do").
 
 ### Cross-references
 
@@ -199,8 +228,10 @@ XML element mapping:
   where the VLAN has no description, and drops it where it has one
   (`/vlans/vlan/name` is lossy).  Onto IOS-XE CLI, NX-OS, EOS, AOS-S, Junos and OS10,
   which write one label for a VLAN, the `<descr>` is written as the
-  VLAN's name (`name USER VLAN`; `USER_VLAN` on EOS, quoted on
-  Junos, the SVI's `description` on OS10); onto AOS-CX it is the
+  VLAN's name (`name "USER VLAN"` on AOS-S; `USER_VLAN`, under a
+  comment line about the white space, on IOS-XE CLI, NX-OS and EOS;
+  quoted on Junos; the SVI's `description` on OS10); onto AOS-CX it
+  is the
   VLAN's `description` beside the device's name.  Onto FortiOS and
   RouterOS it is the alias or `comment=` of the VLAN's interface,
   unless the device is assigned to a zone whose `<descr>` the
@@ -228,9 +259,10 @@ XML element mapping:
   OPNsense configs it keeps its name.  A parent no classifier reads
   (`igc0`) is listed, with the device on it, until an entry in the
   port map names it, and the device goes with that entry.  Onto
-  AOS-S, AOS-CX, OS10 and IOS-XE over NETCONF, which have no form
-  for a sub-interface's tag, the job is `partial`, the validation
-  report listing the tag.  ⚠️ Up to 0.7.7 every device was a VLAN
+  AOS-S, OS10 and IOS-XE over NETCONF, which have no form for a
+  sub-interface's tag, the job is `partial`, the validation report
+  listing the tag; AOS-CX writes `encapsulation dot1q <tag>` on the
+  sub-interface.  ⚠️ Up to 0.7.7 every device was a VLAN
   interface and a VLAN: onto IOS-XE, NX-OS, EOS or Junos one on a
   port came out as `interface Vlan10` or `irb.10`, which nothing on
   the port carries.
@@ -376,13 +408,12 @@ Provenance in
 - **`opnsense_acl_test_config.xml`** — ACL model test (4 groups +
   5 users, richest local_users surface in the corpus)
 - **`user_contrib_supergate_opn25.xml`** — operator-contributed
-  real OPNsense 25.x config (2,302-line `/conf/config.xml`; 8
-  interfaces with USERVLAN/MGMTVLAN/SERVERVLAN/CLUSTERVLAN/IOTVLAN
-  zones, 5 VLANs tagged 10/11/20/100/150, 2 local users with
-  bcrypt hashes, per-zone DHCP server config with extensive static
-  MAC reservations, Unbound DNS local overrides, NTP, SNMP,
-  IPsec, WireGuard, routing tables, self-signed CA + server cert
-  chain)
+  real OPNsense 25.x `/conf/config.xml` (8 interfaces with
+  USERVLAN/MGMTVLAN/SERVERVLAN/CLUSTERVLAN/IOTVLAN zones, 5 VLAN
+  devices tagged 10/11/20/100/150, 2 local users with bcrypt hashes,
+  time servers; and, read by nothing and each a row of the banner,
+  DHCP in Kea and Dnsmasq with static reservations, Unbound DNS
+  local overrides, IPsec, WireGuard and certificates)
 - **`opnsense_paramiko_shell_capture.xml`** — regression fixture
   for the paramiko-shell command-echo bug (OPNsense backups
   captured via SSH raw PTY shell originally landed with a literal
@@ -465,6 +496,12 @@ Provenance in
   `untranslated_ports` until an entry of `port_rename_map` gives it
   a name.  See
   [`../CAPABILITIES.md`](../CAPABILITIES.md) § D1.
+- **Between two OPNsense configs a zone is written under its
+  device's name.**  The parser names an interface by its device and
+  keeps no record of the zone it was assigned to, so
+  `<wan><if>igb0</if>` is written `<igb0>`, `<lan>` `<igb1>`, and
+  `<dhcpd>` follows.  The job does not say so: rename the zones
+  (`wan`, `lan`, `optN`) before loading the output.
 - **A DHCP pool goes with its zone's port.**  `<dhcpd>` is keyed
   by zone (`<lan>`), and the pool's interface is the device
   `<interfaces>` assigns to that zone (`<lan><if>igb1</if>`), so on
@@ -573,10 +610,11 @@ Provenance in
   prefix and trailing shell prompt on disk.  The collector now
   strips both; the codec tolerates leading noise on parse for
   legacy backups already on disk.
-- **Bcrypt password hashes** — `$2y$11$...` form preserved
-  through round-trip; cross-vendor migration form-preserves to
-  `$2y$11$fakeBcryptHashValueXXXX` placeholders when targeting
-  vendors without bcrypt support, with review-comment surface.
+- **Bcrypt password hashes** — kept as they are between OPNsense
+  configs.  Onto a target that does not take a bcrypt hash the
+  account is not written: a `review:` comment stands in its place, a
+  warning says so, and the job is `partial`.  Set the password on
+  the target.
 - **Self-signed cert chains** — not read and not kept: `<cert>` and
   `<ca>` are rows of the Tier-3 banner, and a translation or a
   sanitised config, which is written from the parsed tree (see
