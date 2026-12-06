@@ -4,10 +4,11 @@ Three things an AOS-CX config commonly states under an interface were
 read by nothing and named by no row: a VRRP group (``vrrp <id>
 address-family ipv4``, with the lines indented below it), the IPv6
 active gateway (``active-gateway ipv6 <vip>`` and its ``mac`` line), and
-the management port's address (``ip static`` and ``default-gateway``
-under ``interface mgmt``).  Each was lost with nothing said, AOS-CX to
-AOS-CX included, and two of them are in the committed inputs.  And a
-``vrrp`` block's own ``shutdown`` was read as the interface's.
+the management port's gateway (``default-gateway`` under ``interface
+mgmt``).  Each was lost with nothing said, AOS-CX to AOS-CX included,
+and two of them are in the committed inputs.  And a ``vrrp`` block's
+own ``shutdown`` was read as the interface's.  (The management port's
+address, ``ip static``, is read: ``test_the_management_address.py``.)
 
 Read here: each form, with the row it gives typed by hand; the block's
 lines kept from the interface; the lines after the block read as the
@@ -79,7 +80,7 @@ class TestEachForm:
         assert _rows(text) == []
         assert _iface(text, "vlan10").ipv4_addresses[0].virtual_gateway_address == "192.0.2.254"
 
-    def test_the_management_address(self) -> None:
+    def test_the_management_gateway(self) -> None:
         text = (
             "interface mgmt\n"
             "    no shutdown\n"
@@ -87,15 +88,45 @@ class TestEachForm:
             "    default-gateway 198.51.100.1\n"
         )
         assert _rows(text) == [
-            "interface ip static: the address and default gateway of 1 interface(s) "
-            "(mgmt) are not read",
+            "interface default-gateway: the default gateway of 1 interface(s) "
+            "(mgmt) is not read",
+        ]
+        assert [a.ip for a in _iface(text, "mgmt").ipv4_addresses] == ["198.51.100.10"]
+
+    @pytest.mark.parametrize("line", [
+        "ip static 2001:db8::10/64",
+        "ip static 198.51.100.10 255.255.255.0",
+        "ip static 198.51.100.10/33",
+        "ip static 198.51.100.300/24",
+    ])
+    def test_an_ip_static_not_read_is_said(self, line: str) -> None:
+        text = f"interface mgmt\n    no shutdown\n    {line}\n"
+        assert _rows(text) == [
+            "interface ip static: the `ip static` address of 1 interface(s) (mgmt) is not read",
         ]
         assert _iface(text, "mgmt").ipv4_addresses == []
+
+    def test_a_second_ip_static_is_said(self) -> None:
+        text = (
+            "interface mgmt\n    ip static 198.51.100.10/24\n"
+            "    ip static 198.51.100.11/24\n"
+        )
+        assert _rows(text) == [
+            "interface ip static: the `ip static` address of 1 interface(s) (mgmt) is not read",
+        ]
+        assert [a.ip for a in _iface(text, "mgmt").ipv4_addresses] == ["198.51.100.10"]
+
+    def test_an_ip_static_of_another_interface_is_said(self) -> None:
+        text = "interface 1/1/1\n    routing\n    ip static 198.51.100.10/24\n"
+        assert _rows(text) == [
+            "interface ip static: the `ip static` address of 1 interface(s) (1/1/1) is not read",
+        ]
+        assert _iface(text, "1/1/1").ipv4_addresses == []
 
     def test_no_row_is_a_left_out_row(self) -> None:
         # Each is in force on the switch: a section not translated, not
         # a statement the device holds and does not run.
-        text = _VRRP + "interface mgmt\n    ip static 198.51.100.10/24\n"
+        text = _VRRP + "interface mgmt\n    default-gateway 198.51.100.1\n"
         rows = _rows(text)
         assert len(rows) == 2
         assert not any(is_left_out_row(r) for r in rows)
@@ -158,7 +189,7 @@ class TestOneRowAKind:
 _FORMS = {
     "interface vrrp: ": re.compile(r"^[ \t]+vrrp[ \t]+\d+[ \t]", re.MULTILINE),
     "interface active-gateway ipv6: ": re.compile(r"^[ \t]+active-gateway[ \t]+ipv6[ \t]", re.MULTILINE),
-    "interface ip static: ": re.compile(r"^[ \t]+(?:ip[ \t]+static|default-gateway)[ \t]", re.MULTILINE),
+    "interface default-gateway: ": re.compile(r"^[ \t]+default-gateway[ \t]", re.MULTILINE),
 }
 _INPUTS = sorted(FIXTURES.glob("*.cfg"))
 
@@ -175,6 +206,8 @@ def test_each_committed_input_says_what_it_holds(path: Path) -> None:
         held = bool(form.search(text))
         said = any(r.startswith(prefix) for r in rows)
         assert held == said, (prefix, held, said)
+    # Every committed management address is of the form that is read.
+    assert not any(r.startswith("interface ip static: ") for r in rows)
 
 
 def test_the_committed_inputs_hold_two_of_the_forms() -> None:
@@ -185,4 +218,4 @@ def test_the_committed_inputs_hold_two_of_the_forms() -> None:
         for prefix, form in _FORMS.items()
         if form.search(path.read_text(encoding="utf-8", errors="replace"))
     }
-    assert seen == {"interface active-gateway ipv6: ", "interface ip static: "}
+    assert seen == {"interface active-gateway ipv6: ", "interface default-gateway: "}

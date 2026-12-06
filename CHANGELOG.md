@@ -159,6 +159,17 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **The AOS-CX management port's address is read, and written `ip
+  static`.**  The switch prints it as `ip static <address>/<length>`
+  under `interface mgmt`, the form HPE's hardening guide for AOS-CX
+  10.x gives beside `ip dhcp`.  The parser read none, so the address
+  was lost from an AOS-CX source (named by a row since the entry
+  below), and the renderer wrote the management port's addresses
+  `ip address`, a form no HPE page found shows there, in jobs that
+  said `completed`.  The first IPv4 address is now read and written
+  as `ip static`; another address is a comment line with `review:`,
+  and the job is `partial`.  The gateway (`default-gateway`) is
+  still not read, and has a row of its own.
 - **An AOS-CX split port's sub-interface keeps its tag between two
   AOS-CX configs.**  HPE documents a sub-interface of a split child
   of a port (`interface 1/1/1:1.201` with `encapsulation dot1q
@@ -180,7 +191,8 @@ timestamp if your timezone matters for an audit.
   `dropped_tier3_sections`, one a kind, naming the first three
   interfaces and counting them all (`interface vrrp: the VRRP groups
   of 2 interface(s) (vlan10, vlan20) are not translated`).  They are
-  still not translated.  And the lines indented below a `vrrp` line
+  still not translated, but for the management port's address (the
+  first entry above).  And the lines indented below a `vrrp` line
   are the group's: a group's `shutdown` was read as its interface's,
   and a port with a group held shut came out shut.
 - **A RouterOS address or VRRP instance held disabled is not

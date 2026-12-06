@@ -40,12 +40,19 @@ distributed gateway), and VXLAN L2VNI bindings.
   a VLAN interface that is up (inferred from its printout and HPE's
   own templates).  ⚠️ Up to 0.7.7 every VLAN interface was read as
   shut, and written so onto every target.  The management port's
-  address and gateway (`ip static` and `default-gateway` under
-  `interface mgmt`) are not read: `interface mgmt` is translated
-  without them, and a row of `dropped_tier3_sections` names it
-  (`interface ip static: the address and default gateway of 1
-  interface(s) (mgmt) are not read`).  ⚠️ Up to 0.8.1 they were
-  dropped with nothing said.
+  address (`ip static <address>/<length>` under `interface mgmt`,
+  the form the switch prints and HPE's hardening guide for AOS-CX
+  10.x gives) is read as the port's address.  Its gateway
+  (`default-gateway`) is not read, and a row of
+  `dropped_tier3_sections` names it (`interface default-gateway: the
+  default gateway of 1 interface(s) (mgmt) is not read`), as one
+  names an `ip static` of any other form.  `ip dhcp` is not read.
+  Onto AOS-CX the management port is written its first IPv4 address
+  as `ip static`, from any vendor; a second address, or an IPv6 one,
+  is a `!` comment line with `review:`, and the job is `partial`.
+  ⚠️ Up to 0.8.1 the address and gateway were dropped with nothing
+  said, and onto AOS-CX the management port's addresses were
+  written `ip address`, a form no HPE page found shows there.
 - L2 switchport — access / trunk mode, access-VLAN, trunk allowed-VLAN
   list, trunk native VLAN, `lag` membership
 - VLANs — ID, name, description, tagged/untagged port lists, and an

@@ -182,7 +182,7 @@ _MTU_RE = re.compile(r"^\s+mtu\s+(\d+)\s*$", re.IGNORECASE)
 #: (``IP_MTU_THAT_IS_NOT_STATED`` in ``codecs/_helpers.py``).
 _IP_MTU_RE = re.compile(r"^\s+ip\s+mtu\s+(\d+)\s*$", re.IGNORECASE)
 #: ``ip address 10.0.0.1/24`` — CIDR form, never dotted mask.  The mgmt
-#: port's ``ip static`` form is a row (``_MGMT_ADDRESS_RE``) and
+#: port's ``ip static`` form is read by ``_MGMT_STATIC_RE`` and
 #: ``ip dhcp`` is not read (not this regex).
 _IP_CIDR_RE = re.compile(
     r"^\s+ip\s+address\s+(\d+\.\d+\.\d+\.\d+)/(\d+)(?:\s+(secondary))?\s*$",
@@ -329,10 +329,21 @@ _VRRP_GROUP_RE = re.compile(r"^[^\S\n]+vrrp[^\S\n]+\d+\b", re.IGNORECASE)
 _ACTIVE_GW_V6_RE = re.compile(
     r"^[^\S\n]+active-gateway[^\S\n]+ipv6\b", re.IGNORECASE,
 )
-#: The management port's address and gateway (``interface mgmt``:
-#: ``ip static <address>/<length>``, ``default-gateway <address>``).
-_MGMT_ADDRESS_RE = re.compile(
-    r"^[^\S\n]+(?:ip[^\S\n]+static|default-gateway)\b", re.IGNORECASE,
+#: The management port's gateway (``interface mgmt``: ``default-gateway
+#: <address>``), the default route of the ``mgmt`` VRF, which the tree
+#: does not hold as such.
+_MGMT_GATEWAY_RE = re.compile(r"^[^\S\n]+default-gateway\b", re.IGNORECASE)
+#: An ``ip static`` line, read only in the form below; any other is a
+#: row.
+_IP_STATIC_RE = re.compile(r"^[^\S\n]+ip[^\S\n]+static\b", re.IGNORECASE)
+#: The management port's address, ``ip static <address>/<length>``
+#: under ``interface mgmt``: the form the switch prints (both committed
+#: inputs that give the port an address) and the one HPE's hardening
+#: guide for AOS-CX 10.x gives, beside ``ip dhcp``.  It is read as the
+#: port's address, once.
+_MGMT_STATIC_RE = re.compile(
+    r"^[^\S\n]+ip[^\S\n]+static[^\S\n]+([0-9]{1,3}(?:\.[0-9]{1,3}){3})/([0-9]{1,2})[^\S\n]*$",
+    re.IGNORECASE,
 )
 #: Each kind, and what its row says of the interfaces named in it.
 _NOT_READ: dict[str, str] = {
@@ -340,8 +351,9 @@ _NOT_READ: dict[str, str] = {
     "active-gateway ipv6": (
         "the IPv6 active gateway of {count} interface(s) ({names}) is not translated"
     ),
-    "ip static": (
-        "the address and default gateway of {count} interface(s) ({names}) are not read"
+    "ip static": "the `ip static` address of {count} interface(s) ({names}) is not read",
+    "default-gateway": (
+        "the default gateway of {count} interface(s) ({names}) is not read"
     ),
 }
 #: How many interfaces a row names; the rest are counted.
@@ -1290,11 +1302,30 @@ def _on_what_no_reader_takes(
         kind = "vrrp"
     elif _ACTIVE_GW_V6_RE.match(line):
         kind = "active-gateway ipv6"
-    elif _MGMT_ADDRESS_RE.match(line):
+    elif _MGMT_GATEWAY_RE.match(line):
+        kind = "default-gateway"
+    elif _IP_STATIC_RE.match(line):
+        if _read_the_management_address(current, line):
+            return True
         kind = "ip static"
     else:
         return False
     not_read.setdefault(kind, {})[current["name"]] = None
+    return True
+
+
+def _read_the_management_address(current: dict, line: str) -> bool:
+    """Read *line* as the management port's address if it is one
+    (:data:`_MGMT_STATIC_RE`, under ``interface mgmt``, the port's
+    first), and say whether it was.  An ``ip static`` of another
+    form, of another interface, or a second one, is not read."""
+    sm = _MGMT_STATIC_RE.match(line)
+    if sm is None or current["name"].lower() != "mgmt" or current["ipv4"]:
+        return False
+    length = int(sm.group(2))
+    if length > 32 or any(int(octet) > 255 for octet in sm.group(1).split(".")):
+        return False
+    current["ipv4"].append({"ip": sm.group(1), "prefix_length": length})
     return True
 
 
@@ -1332,8 +1363,10 @@ def _parse_interfaces(
         not_read: Filled, where given, with the interfaces that state
             what no reader takes, by kind (a key of ``_NOT_READ``):
             a VRRP group, an IPv6 active gateway, the management
-            port's address.  The lines of a ``vrrp`` block are the
-            group's, and are not read as the interface's.
+            port's gateway, an ``ip static`` that is not the
+            management port's address.  The lines of a ``vrrp``
+            block are the group's, and are not read as the
+            interface's.
 
     Returns:
         The interfaces, in the order their stanzas open.

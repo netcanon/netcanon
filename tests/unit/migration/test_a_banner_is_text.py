@@ -1314,10 +1314,14 @@ def _digest(codec: str, path: str) -> str:
 #: inputs with the management port's ``ip static`` or an IPv6 active
 #: gateway, when what an interface states and no reader takes became a
 #: row, the rest of each tree as it was
-#: (``codecs/aruba_aoscx/test_what_an_interface_states_unread.py``).
+#: (``codecs/aruba_aoscx/test_what_an_interface_states_unread.py``);
+#: and the two of them with the management port's ``ip static``, when
+#: that address was read as the port's and its gateway kept a row of
+#: its own, the rest of each tree as it was
+#: (``codecs/aruba_aoscx/test_the_management_address.py``).
 BEFORE: dict[str, str] = {
-    "real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg": "297e71fd12e7",
-    "real/aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg": "2aa4df7f1b1a",
+    "real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg": "23e2e2282c7e",
+    "real/aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg": "9157d50dcde4",
     "real/aruba_aoscx/aoscx_dcn_arch4_core1_1.cfg": "2f3d2db80f0d",
     "real/aruba_aoscx/aoscx_dcn_arch4_core1_2.cfg": "78716aa0b354",
     "real/aruba_aoscx/canu_csm17_spine001_ipv6_vrf.cfg": "6b54c37cb5dc",

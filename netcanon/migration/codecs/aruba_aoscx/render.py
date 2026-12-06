@@ -305,6 +305,37 @@ def _addresses_written(iface) -> list[str]:
     return held + [f"{a.ip}/{a.prefix_length}" for a in iface.ipv6_addresses]
 
 
+def _mgmt_address_lines(iface) -> list[str]:
+    """The management port's address lines.
+
+    The switch prints the management port's address as ``ip static
+    <address>/<length>`` (both committed inputs that give it one), and
+    HPE's hardening guide for AOS-CX 10.x gives that command under
+    ``interface mgmt``, beside ``ip dhcp``; neither shows ``ip
+    address`` there.  The first IPv4 address is written so.  No form
+    for a second address, or an IPv6 one, is established here, so any
+    other address is a comment line with ``review:``, which holds the
+    job ``partial``.  Up to 0.8.1 every address was written ``ip
+    address``, in a job that said ``completed``.
+    """
+    lines: list[str] = []
+    other: list[str] = []
+    for n, addr in enumerate(iface.ipv4_addresses):
+        if n == 0 and not addr.is_secondary:
+            lines.append(f"    ip static {addr.ip}/{addr.prefix_length}")
+        else:
+            other.append(f"{addr.ip}/{addr.prefix_length}")
+    other += [f"{a.ip}/{a.prefix_length}" for a in iface.ipv6_addresses]
+    if other:
+        lines.append("    ! review: " + review(
+            f"the source gives the management port the address {', '.join(other)}; "
+            "AOS-CX is written one IPv4 address here (`ip static`), and no form "
+            "for another is established -- set it on the device",
+            f"interface {iface.name}",
+        ))
+    return lines
+
+
 def _switched_port_review(iface) -> str:
     """The review line of a port the output writes as a switched port
     (``no routing``) that holds an address in the tree.
@@ -782,6 +813,8 @@ def _render_interface(
             block.append(f"    ip mtu {ip_mtu}")
         if iface.name in carriers and (iface.ipv4_addresses or iface.ipv6_addresses):
             block.append(f"    ! {_carrier_review(iface)}")
+        elif _port_names.classify_port_name(iface.name).kind == "mgmt":
+            block.extend(_mgmt_address_lines(iface))
         else:
             block.extend(_address_lines(iface, anycast_mac))
 
