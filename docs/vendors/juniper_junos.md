@@ -1113,9 +1113,13 @@ EVPN-Type-5 and MPLS L3VPN snapshots).
   gave the level nothing.)  An
   `apply-groups-except G` keeps its level from a group applied at the
   top: `G`'s statements under that level are not given to it, and
-  the statement is a row as well.  **Not handled:** an
-  `apply-groups-except` inside a group's body keeps nothing (it is a
-  row where that group is applied).
+  the statement is a row as well.  An `apply-groups` or
+  `apply-groups-except` inside a group's own body gives or keeps
+  nothing: it is a row where that group is applied, and the groups of
+  the levels above still give that level what they hold.  Juniper's
+  pages do not say whether either statement takes effect there (the
+  `groups` statement's page says its contents "are to be applied
+  elsewhere in the configuration"), so neither is read.
 
 ## See also
 

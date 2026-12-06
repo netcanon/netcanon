@@ -184,7 +184,10 @@ timestamp if your timezone matters for an audit.
   states itself over every group.  An `apply-groups` that is deactivated
   or deleted gives nothing; one that names a group holding nothing, or a
   level deeper than a group's pattern is followed, is still a row and
-  gives nothing.  What the groups give is counted before it is made
+  gives nothing.  An `apply-groups` or `apply-groups-except` inside a
+  group's own body is a row where the group is applied, and gives or
+  keeps nothing: Juniper's pages do not say whether either takes effect
+  there.  What the groups give is counted before it is made
   (`copies`).  No committed input applies a group below the top, and the
   reconciliation counts do not move.  Guarded by
   `tests/unit/migration/codecs/juniper_junos/test_a_group_applied_below_the_top.py`,

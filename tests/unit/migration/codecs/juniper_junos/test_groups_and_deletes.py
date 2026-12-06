@@ -505,6 +505,20 @@ def test_in_a_groups_body_as_well() -> None:
     assert tree.dropped_tier3_sections == ["set interfaces apply-groups", "set interfaces ge-0/0/2 apply-groups"]
 
 
+def test_an_except_in_a_groups_body_keeps_nothing_and_is_a_row() -> None:
+    """Juniper's pages do not say whether ``apply-groups-except``
+    inside a group's body takes effect, so it is not read: a row where
+    the group is applied, and the group it names still gives the level
+    what it holds."""
+    tree = _parse(
+        "set groups G interfaces ge-0/0/2 apply-groups-except H",
+        "set groups H interfaces <*> description from-h",
+        "set apply-groups G", "set apply-groups H", TWO,
+    )
+    assert "set interfaces ge-0/0/2 apply-groups-except" in tree.dropped_tier3_sections
+    assert _port(tree, "ge-0/0/2").description == "from-h"
+
+
 def test_a_value_that_is_the_word_is_a_value() -> None:
     tree = _parse(TWO, "set interfaces ge-0/0/2 description apply-groups")
     assert _port(tree, "ge-0/0/2").description == "apply-groups"
