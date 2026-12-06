@@ -4361,7 +4361,7 @@ class TestWhatElseADroppedPortTakes:
         job = run_plan_with_models(ios, ios, _IOS_TRACK, same, same)
         assert job.port_mapping_plan.lost_tracking == []
         assert "track 1 interface GigabitEthernet1/0/30 line-protocol" in job.rendered
-        assert " vrrp 20 track 1" in job.rendered.splitlines()
+        assert " vrrp 20 track 1 decrement 20" in job.rendered.splitlines()
 
     def test_a_vtep_source(self) -> None:
         """The operator drops the loopback the VTEP is bound to.
