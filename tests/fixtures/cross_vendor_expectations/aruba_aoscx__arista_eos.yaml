@@ -163,13 +163,20 @@ per_field_expectation:
     references: [aoscx-arista-surface]
 
   "interfaces[].ipv4_addresses":
-    disposition: lossy
-    reason: >
+    disposition: good
+    note: >
       Routed-port addressing is declared supported on both sides
-      (`/interfaces/interface/ipv4/address/ip` + `prefix-length`) but rides
-      on the interface record.  AOS-CX additionally declares
-      `.../virtual-gateway-mac` LOSSY, so active-gateway VARP-style
-      addressing on a routed port degrades independently of the record drop.
+      (`/interfaces/interface/ipv4/address/ip` + `prefix-length`) and rides
+      on the interface record; every cell whose records line up keeps
+      each address.  An active-gateway address beside the interface's own
+      is written `ip address <own>` and then `ip virtual-router address
+      <gateway>`, and reads back as the one record it was (up to 0.8.1 it
+      was written `ip address virtual` and read back as two).  The
+      AOS-CX parser reads one active-gateway MAC for the switch
+      (`anycast_gateway_mac`; the AOS-CX matrix declares the per-address
+      MAC lossy), a loss of the source parse that no cell of this pair
+      can show.  The cells that drift are those whose interface count
+      differs (the loss of `interfaces[].name`).
     references: [aoscx-arista-surface]
 
   "interfaces[].ipv6_addresses":
@@ -241,9 +248,10 @@ per_field_expectation:
       carried the address back until `synthesize_svis_from_vlan_l3` knew the
       AOS-CX spelling for a VLAN interface; it was one SVI written twice.)
       With port names translated, as the API and the demo do, the SVI is
-      written `interface Vlan101` with `ip address virtual` and `ip address`
-      lines, and the address arrives; read back, the active-gateway address
-      is not kept on the VLAN.  This is the field most likely to break
+      written `interface Vlan101` with `ip address` and `ip virtual-router
+      address` lines, and both arrive on the interface; read back, the VLAN
+      keeps the address and not the gateway (the EOS parser puts no gateway
+      on a VLAN record).  This is the field most likely to break
       first-hop reachability on cutover — check the SVI addresses and
       re-author the EOS-side virtual-router addressing explicitly.
     references: [aoscx-arista-surface]
