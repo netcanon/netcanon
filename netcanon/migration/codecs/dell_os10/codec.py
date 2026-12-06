@@ -346,15 +346,6 @@ class DellOS10Codec(CodecBase):
                 severity="warn",
             ),
             LossyPath(
-                path="/interfaces/interface/dhcp-client",
-                reason=(
-                    "OS10 spells this `ip address dhcp`, which the parser "
-                    "reads and the renderer does not write.  The "
-                    "interface renders; the DHCP-client flag is dropped."
-                ),
-                severity="warn",
-            ),
-            LossyPath(
                 path="/interfaces/interface/dhcp-client-v6",
                 reason=(
                     "OS10 spells this `ipv6 address autoconfig` / `ipv6 "

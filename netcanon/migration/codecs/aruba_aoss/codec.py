@@ -149,9 +149,10 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
         ("/interfaces/interface/address-beside-sub-interfaces",),
     ),
     (
-        "AOS-S spells a DHCP client `ip address dhcp-bootp` in a VLAN, "
-        "which this codec reads (the VLAN's interface is a DHCP client) "
-        "and does not write: the interface is written without one.",
+        "AOS-S takes an address from a DHCP server in a VLAN (`ip address "
+        "dhcp-bootp`) or in oobm: a DHCP client there is written.  One on "
+        "an interface that is not a VLAN's, or beside a static address, is "
+        "not, and a review line in the stanza says so.",
         ("/interfaces/interface/dhcp-client",),
     ),
     (

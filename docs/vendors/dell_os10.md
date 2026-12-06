@@ -416,10 +416,14 @@ distributed-anycast-gateway concept at all:
   inet mtu`) is not in the output.
 - **`/interfaces/interface/tunnel-type`** — the port survives as an
   `interface <name>` stanza; its encapsulation does not.
-- **`dhcp-client`** / **`dhcp-client-v6`** — OS10 spells these
-  `ip address dhcp` / `ipv6 address autoconfig`.  The parser reads
-  `ip address dhcp` (up to 0.8.1 it was not read and nothing said
-  so); neither is written.
+- **`dhcp-client-v6`** — OS10 spells this `ipv6 address autoconfig`
+  or `ipv6 address dhcp`; it is not written.  The IPv4 client, `ip
+  address dhcp`, is read and written (Dell's OS10 guide gives it in
+  INTERFACE mode, from 10.3.0E), and a routed port that is one is
+  written `no switchport`; beside a static address it is not
+  written, and a review line in the stanza says so, which holds the
+  job.  Up to 0.8.1 it was neither read nor written, and nothing
+  said so.
 - **`/interfaces/…/ipv6/address/secondary-ip`** — the IPv4 render
   re-emits `secondary`, the IPv6 form does not.
 - **`/vlans/vlan/description`** — OS10 carries exactly one human label

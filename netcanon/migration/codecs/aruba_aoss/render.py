@@ -464,6 +464,24 @@ _NATIVE_NOT_CARRIED_REVIEW = (
     "carry untagged"
 )
 
+#: Said in a VLAN stanza (or ``oobm``) whose interface has a static
+#: IPv4 address and takes one from a DHCP server as well: the static
+#: address is written, and the client is not.
+_DHCP_BESIDE_AN_ADDRESS = (
+    "the source takes an address for this interface from a DHCP server "
+    "as well as the static one written here; `ip address dhcp-bootp` is "
+    "not written beside it -- choose one"
+)
+
+#: Said in the stanza of an interface that is not a VLAN's and takes
+#: its address from a DHCP server: AOS-S takes one in a VLAN or in
+#: ``oobm``, not on a port.
+_DHCP_NOT_IN_A_VLAN = (
+    "the source takes an address for this interface from a DHCP server; "
+    "AOS-S takes one in a VLAN (`ip address dhcp-bootp`) or in oobm, so "
+    "it is not written -- put the address in a VLAN"
+)
+
 #: For a name the output takes out of VLAN 1 (:func:`_out_of_vlan_1`):
 #: what the output does, and no more.
 _TAKEN_OUT_OF_VLAN_1 = " and it is taken out of the default VLAN"
@@ -1185,6 +1203,19 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             lines.append(
                 f"   ip address {addr.ip}/{addr.prefix_length}"
             )
+        # ``ip address dhcp-bootp``: the VLAN's interface takes its
+        # address from a DHCP server, the form a switch's factory
+        # configuration has in VLAN 1, which the parser reads back.
+        # Up to 0.8.1 it was not written, and the VLAN came out with
+        # no address.  A VLAN takes one or the other: beside a static
+        # address it is said instead.
+        if svi_iface is not None and svi_iface.dhcp_client:
+            if addrs:
+                lines.append("   ; review: " + review(
+                    _DHCP_BESIDE_AN_ADDRESS, f"vlan {vlan.id}",
+                ))
+            else:
+                lines.append("   ip address dhcp-bootp")
         # (#10) SVI IPv6 — CanonicalVlan is IPv4-only, so a vlan-context
         # ``ipv6 address`` rides on the sibling ``Vlan<N>`` (or vlan-id-
         # encoding) interface.  Emit it inside the vlan stanza so the
@@ -1325,6 +1356,15 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             lines.append(
                 f"   ip address {addr.ip}/{addr.prefix_length}"
             )
+        # The management port's DHCP client, as a 2930M prints it
+        # in ``oobm``.
+        if oobm_iface.dhcp_client:
+            if oobm_iface.ipv4_addresses:
+                lines.append("   ; review: " + review(
+                    _DHCP_BESIDE_AN_ADDRESS, "oobm",
+                ))
+            else:
+                lines.append("   ip address dhcp-bootp")
         # IPv6 on OOBM: the `oobm ipv6 default-gateway` form is
         # documented at the top level.  An `ipv6 address` inside
         # the oobm context is unverified against AOS-S docs as of
@@ -1447,6 +1487,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             and not iface.description
             and not iface.ipv4_addresses
             and not iface.ipv6_addresses
+            and not iface.dhcp_client
             and _is_a_port_of_the_device(iface.name)
             and one_spelling(iface.name) in given_back
         ):
@@ -1493,6 +1534,13 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     lines.append(
                         f"   ipv6 address {v6.ip}/{v6.prefix_length}"
                     )
+        # A DHCP client on an interface that is not a VLAN's has no
+        # place either: AOS-S takes an address from a DHCP server in a
+        # VLAN (``ip address dhcp-bootp``) or in ``oobm``.
+        if iface.dhcp_client and not _LOOPBACK_NAME_RE.fullmatch(iface.name):
+            lines.append("   ; review: " + review(
+                _DHCP_NOT_IN_A_VLAN, f"interface {_stanza_name(iface.name)}",
+            ))
         # A group of an interface that is not a VLAN's has no place:
         # AOS-S configures VRRP in a VLAN context (the vlan stanza
         # above), so each is said here, and the job is held.

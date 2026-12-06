@@ -2689,7 +2689,11 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # And from (8, 0, 0, 0, 0, 0): a job whose target writes a review line for a
     # record it leaves out, or writes otherwise, is `partial` for that
     # before a name is checked (-2).
-    "opnsense": (6, 0, 0, 0, 0, 0, 0),
+    # And from (6, 0, 0, 0, 0, 0): AOS-S writes a DHCP client in a VLAN
+    # or in oobm, and a review line for one on a port; onto AOS-S the
+    # service test config, whose WAN port is a client, is `partial`
+    # for that line before a name is checked (-1).
+    "opnsense": (5, 0, 0, 0, 0, 0, 0),
     # From (17, 0, 0, 0, 0, 0): EOS counts a port from 1, and `eth0`
     # is written `Ethernet1` there, as `eth1` is: two ports on one name
     # (+9).  Onto AOS-CX and OS10 the same pair is on one name, in jobs
@@ -2815,8 +2819,8 @@ class TestEveryCommittedCapture:
     def test_the_totals(self) -> None:
         """What the documents say moved, kept true by the table."""
         by_reason = [sum(row[i] for row in _MOVES.values()) for i in range(7)]
-        assert by_reason == [43, 0, 36, 2, 23, 14, 0]
-        assert sum(by_reason) == 118
+        assert by_reason == [42, 0, 36, 2, 23, 14, 0]
+        assert sum(by_reason) == 117
         assert sum(sum(row.values()) for row in _STANDS.values()) == 111
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))

@@ -1,7 +1,7 @@
 {
-  "started_utc": "2026-12-06T14:54:55+00:00",
-  "mesh_json": "tests/fixtures/real/_cross_mesh_runs/20261206T145452Z.json",
-  "mesh_run_started_utc": "2026-12-06T14:54:39+00:00",
+  "started_utc": "2026-12-06T15:30:12+00:00",
+  "mesh_json": "tests/fixtures/real/_cross_mesh_runs/20261206T153010Z.json",
+  "mesh_run_started_utc": "2026-12-06T15:29:56+00:00",
   "cells_total": 1469,
   "expectation_yamls_loaded": 156,
   "covered_codecs": [
@@ -659,7 +659,7 @@
     {
       "source_codec": "aruba_aoss",
       "target_codec": "aruba_aoss",
-      "drifted_total": 3
+      "drifted_total": 2
     },
     {
       "source_codec": "cisco_iosxe",
@@ -684,7 +684,7 @@
     {
       "source_codec": "dell_os10",
       "target_codec": "dell_os10",
-      "drifted_total": 1
+      "drifted_total": 0
     },
     {
       "source_codec": "fortigate_cli",

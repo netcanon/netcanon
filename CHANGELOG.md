@@ -186,6 +186,20 @@ timestamp if your timezone matters for an audit.
   line of the context is a row by its words.  The renderer writes
   the context with `ipv4 enable`.  No committed input has an AOS-S
   VRRP group, and the cross-mesh results do not move.
+- **A DHCP client is written on AOS-S and OS10.**  Both parsers read
+  one (below), and neither renderer wrote it: a client came out with
+  no address.  OS10 writes `ip address dhcp` in the interface (a
+  routed port that is a client is written `no switchport`), and
+  AOS-S `ip address dhcp-bootp` in the VLAN's stanza or in `oobm`.
+  AOS-S takes such an address nowhere else, and a VLAN or an OS10
+  interface takes a static address or a client: a client on an
+  AOS-S port, or beside a static address, is not written, and a
+  review line in the stanza says so, which holds the job.  OS10's
+  matrix lists the path as supported now.  NX-OS still writes none:
+  that its interfaces take one by this command is not established
+  in a document of Cisco's that could be read.  On the committed
+  inputs, the 2930M fixture onto AOS-S and an OS10 leaf onto OS10
+  round-trip whole now.
 - **A DHCP client is read on AOS-S, NX-OS and OS10.**  An interface
   that takes its IPv4 address from a DHCP server is `ip address dhcp`
   on NX-OS and OS10, and `ip address dhcp-bootp` in a `vlan` stanza

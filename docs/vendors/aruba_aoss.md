@@ -611,10 +611,14 @@ surface.
   of a VLAN (`jumbo`) or of the whole switch, not of a port: an
   interface's MTU is not written.
 - **`/interfaces/interface/dhcp-client`** — AOS-S spells a DHCP
-  client `ip address dhcp-bootp` in a VLAN.  The codec reads it (the
-  VLAN's `Vlan<N>` interface is a DHCP client; up to 0.8.1 the line
-  was not read and nothing said so) and does not write it: the
-  interface is written without one.
+  client `ip address dhcp-bootp` in a VLAN (and in `oobm`, as a 2930M
+  prints it).  The codec reads it in a VLAN (the VLAN's `Vlan<N>`
+  interface is a DHCP client) and writes it in a VLAN and in `oobm`.
+  AOS-S takes such an address in no other place, and a VLAN takes a
+  static address or a client: a client on an interface that is not
+  a VLAN's, or beside a static address, is not written, and a review
+  line in the stanza says so, which holds the job.  Up to 0.8.1 the
+  line was neither read nor written, and nothing said so.
 - **`/interfaces/interface/dhcp-client-v6`** — AOS-S has no DHCPv6 or
   SLAAC client on a routed interface: the interface is written
   without one.

@@ -876,6 +876,28 @@ def _fhrp_groups_a_target_writes_no_line_for() -> CanonicalIntent:
     )
 
 
+def _dhcp_clients_a_target_writes_no_line_for() -> CanonicalIntent:
+    """A DHCP client beside a static address, in a VLAN's interface and
+    in AOS-S ``oobm``, and one on a port: AOS-S and OS10 write the
+    static address and say the client, and AOS-S says the port's.  No
+    committed input holds either."""
+    return CanonicalIntent(
+        hostname="s22",
+        interfaces=[
+            CanonicalInterface(
+                name="Vlan20", dhcp_client=True,
+                ipv4_addresses=[_address("192.0.2.20", 24)],
+            ),
+            CanonicalInterface(
+                name="oobm", dhcp_client=True,
+                ipv4_addresses=[_address("192.0.2.30", 24)],
+            ),
+            CanonicalInterface(name="1", dhcp_client=True),
+        ],
+        vlans=[CanonicalVlan(id=20, name="v20")],
+    )
+
+
 _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "each kind": _each_kind,
     "a VLAN alone": _a_vlan_alone,
@@ -908,6 +930,9 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "two gateway MACs on one interface": _two_gateway_macs_on_one_interface,
     "FHRP groups a target writes no line for": (
         _fhrp_groups_a_target_writes_no_line_for
+    ),
+    "DHCP clients a target writes no line for": (
+        _dhcp_clients_a_target_writes_no_line_for
     ),
 }
 

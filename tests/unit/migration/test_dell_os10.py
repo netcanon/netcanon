@@ -1401,6 +1401,7 @@ def _loss_declared(codec) -> set[str]:
 #: proved by a counter-case in
 #: :class:`TestUndeclaredPathsGenuinelyRoundTrip`.
 _ROUND_TRIPPING_UNDECLARED = {
+    "/interfaces/interface/dhcp-client",
     "/interfaces/interface/ipv4/address/secondary-ip",
     "/interfaces/interface/ipv6/address/scope",
     "/routing-instances/instance",
@@ -1423,6 +1424,20 @@ class TestUndeclaredPathsGenuinelyRoundTrip:
     shortcut.  Each leaf below is left undeclared BECAUSE it survives,
     and these prove it.
     """
+
+    def test_a_dhcp_client_survives(self, codec):
+        """``ip address dhcp`` is written and read back, on a VLAN
+        interface, a routed port and the management port."""
+        text = (
+            "interface vlan20\n no shutdown\n ip address dhcp\n!\n"
+            "interface ethernet1/1/1\n no switchport\n ip address dhcp\n!\n"
+            "interface mgmt1/1/1\n no shutdown\n ip address dhcp\n!\n"
+        )
+        first = codec.parse(text)
+        clients = sorted(i.name for i in first.interfaces if i.dhcp_client)
+        assert clients == ["ethernet1/1/1", "mgmt1/1/1", "vlan20"]
+        second = codec.parse(codec.render(first))
+        assert sorted(i.name for i in second.interfaces if i.dhcp_client) == clients
 
     def test_ipv6_link_local_scope_is_reinferred(self, codec):
         """Render emits no `link-local` keyword; the parser recovers the

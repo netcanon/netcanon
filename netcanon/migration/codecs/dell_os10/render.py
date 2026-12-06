@@ -732,6 +732,16 @@ def _sort_interfaces(interfaces: list[CanonicalInterface]):
     return sorted(interfaces, key=_key)
 
 
+#: Written in a stanza whose interface has a static IPv4 address
+#: and takes one from a DHCP server as well: the static address is
+#: written, and the client is not.
+_DHCP_BESIDE_AN_ADDRESS_REVIEW = (
+    "the source takes an address for this interface from a DHCP "
+    "server as well as the static one written here; `ip address "
+    "dhcp` is not written beside it -- choose one"
+)
+
+
 #: Written above the allowed line of a trunk of every VLAN.
 _EVERY_VLAN_REVIEW = (
     "the source trunk allows every VLAN; OS10 has no word "
@@ -855,9 +865,10 @@ def _render_switchport_lines(
             out.append(f" switchport access vlan {iface.access_vlan}")
         else:
             out.append(" switchport mode access")
-    elif iface.ipv4_addresses or iface.ipv6_addresses:
+    elif iface.ipv4_addresses or iface.ipv6_addresses or iface.dhcp_client:
         # Routed physical / LAG port — OS10 defaults switched ports to
-        # L2, so the routed intent must be stated explicitly.
+        # L2, so the routed intent must be stated explicitly.  A DHCP
+        # client is routed as well.
         out.append(" no switchport")
     return out
 
@@ -924,6 +935,17 @@ def _render_interface(
         if addr.is_secondary:
             line += " secondary"
         block.append(line)
+    # ``ip address dhcp``: the interface takes its IPv4 address from
+    # a DHCP server (Dell's OS10 guide gives it in INTERFACE mode,
+    # from 10.3.0E; the parser reads it back).  Up to 0.8.1 it was
+    # not written, and the interface came out with no address.
+    if iface.dhcp_client:
+        if iface.ipv4_addresses:
+            block.append(" ! review: " + review(
+                _DHCP_BESIDE_AN_ADDRESS_REVIEW, f"interface {iface.name}",
+            ))
+        else:
+            block.append(" ip address dhcp")
     for addr in iface.ipv6_addresses:
         block.append(f" ipv6 address {addr.ip}/{addr.prefix_length}")
 
