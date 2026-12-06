@@ -31,8 +31,11 @@ distributed gateway), and VXLAN L2VNI bindings.
   `ip mtu` was not read: a VLAN interface's `ip mtu 9198` was an IP
   MTU of 1500 on every target.  See the [vendor reference](../vendor-references/cisco_iosxe_cli_to_juniper_junos/mtu.md).
   A VLAN interface (`interface vlan N`) and a loopback are up unless
-  they say `shutdown`; a port, a LAG, `interface mgmt` and `interface
-  vxlan` are down unless they say `no shutdown`.  AOS-CX prints the
+  they say `shutdown`; a port, a LAG, a sub-interface of either,
+  `interface mgmt` and `interface vxlan` are down unless they say
+  `no shutdown` (for a sub-interface that is the parser's reading:
+  what the switch makes of one that states neither is not
+  established here).  AOS-CX prints the
   state of each of the latter whichever it is, and prints none under
   a VLAN interface that is up (inferred from its printout and HPE's
   own templates).  ⚠️ Up to 0.7.7 every VLAN interface was read as
@@ -87,7 +90,9 @@ translatable with caveats:
   users, trap hosts).  A community is read-only unless its context says
   `access-level rw`; one with a `view` is left out, with a row.
 - Local users — named AOS-CX `group` (administrators / operators /
-  auditors / custom) + `password ciphertext` blob
+  auditors / custom) + `password ciphertext` blob.  Onto AOS-CX an
+  account that holds no password is not written: a `!` comment
+  line with `review:` names it, and the job is `partial`
 - VXLAN — VLAN↔VNI binding (`interface vxlan 1 / vni <VNI>` with
   nested `vlan <VLAN>`).  A VTEP that is down (`shutdown`, or no
   `no shutdown`) carries none of its VNIs: it is left out with
@@ -143,6 +148,13 @@ interface's: a port with a group held shut came out shut.
 
 ## Lossy paths
 
+- **`/lags/lag/mode`**, **`/routing-instances/instance/instance-type`**,
+  **`/vxlan-vnis/{mcast-group,flood-list,udp-port}`** — a LAG's
+  mode is written only for a LAG the tree holds, a VRF is a bare
+  `vrf <name>`, and a VTEP's BUM replication and UDP port are not
+  written (the job's validation gives each reason).
+- **`/interfaces/interface/tunnel-type`** — no generic GRE or IPsec
+  tunnel (`Tunnel<N>`) is written, nor its source and destination.
 - **`/routing/static-route/description`** — render emits destination +
   next-hop only; the static-route name / description drops.
 - **`/interfaces/interface/config/type`** — AOS-CX declares no IANA
@@ -275,7 +287,10 @@ is visible, not silent):
   and the MAC of an IPv6 gateway.  From an AOS-CX source neither is
   read, and each is a row (see the anycast section above)
 - **DHCP server pool fields** — no pool is written, so neither is its
-  gateway, its DNS servers, its domain or its lease
+  range, its interface, its gateway, its DNS servers, its domain or
+  its lease
+- **Per-port voice VLAN**, and **the sub-interface that takes a
+  port's untagged frames** (IOS-XE `encapsulation dot1Q <n> native`)
 - **VXLAN control plane** — per-VLAN L2VNI RD/RT (almost always
   `auto`-derived), symmetric-IRB **L3VNI** (`vni N / vrf <name>`) and
   EVPN Type-5 routes; the L2 VLAN↔VNI binding itself IS supported
@@ -337,9 +352,11 @@ them or pair Netcanon with a complementary tool — see
 
 Provenance + per-fixture detail in
 [`../../tests/fixtures/real/NOTICE.md`](../../tests/fixtures/real/NOTICE.md).
-Four configs from Aruba's published `aruba/aoscx-ansible-dcn-workflows`
-reference fabric (Apache-2.0), spanning two grammar families and two
-AOS-CX majors:
+Six configs from three sources (AOS-CX GL.10.04 to GL.10.13, where
+a config states its release): four from Aruba's published
+`aruba/aoscx-ansible-dcn-workflows` reference fabric (Apache-2.0),
+one from HPE Cray's `canu` config generator (MIT) and one from
+Network to Code's `netutils` (Apache-2.0):
 
 - **`aoscx_dcn_arch3_ibgp_leaf1a.cfg`** / **`…ebgp_leaf1a.cfg`** —
   EVPN-VXLAN leaves (iBGP + eBGP), `interface vxlan` L2VNI, `rd auto`
@@ -350,10 +367,14 @@ AOS-CX majors:
   anycast surface was synthetic-only through Phase 3) — the
   `core1_2` VSX-secondary peer has a dense 42-interface table
   (GL.10.13.1000)
+- **`canu_csm17_spine001_ipv6_vrf.cfg`** — a VSX spine with IPv6
+  and VRFs, and no `!Version` banner (it is detected by its own
+  lines)
+- **`netutils_aoscx_snmpv3_glcx1009.cfg`** — SNMPv3 users and
+  per-interface VRFs (GL.10.09)
 
-The corpus is single-source; an operator capture from a different
-source, plus configs exercising symmetric-IRB **L3VNI**, **VSX**, and
-**VRRP**, are welcomed via
+An operator's own config, and configs exercising symmetric-IRB
+**L3VNI** and **VRRP**, are welcomed via
 [`WANTED.md`](../../tests/fixtures/real/WANTED.md).
 
 ## A banner is text
@@ -652,8 +673,10 @@ translate it again from `show running-config` as the switch prints it.
   not translated: onto any target, AOS-CX included, the output has no
   `vsf` line, and the job lists each among the sections it did not
   translate (`vsf member 1`, `vsf split-detect mgmt`).  Another AOS-CX
-  switch (a 6400, an 8xxx) is declared
-  through a target profile.  The shipped 6300M profile lists `mgmt`,
+  switch (a 6400, an 8xxx) has no shipped family or profile: describe
+  it in a target profile of your own (see
+  [`../adding-a-target-profile.md`](../adding-a-target-profile.md)).
+  The shipped 6300M profile lists `mgmt`,
   and is graded `inferred` for the reason its family's JL661A is.
   See [`../CAPABILITIES.md`](../CAPABILITIES.md) § G.
 - **A routed sub-interface's tag is read and written.**  HPE's form is `interface 1/1/1.201` with
@@ -669,7 +692,8 @@ translate it again from `show running-config` as the switch prints it.
   `4095`, `10 20`) leaves its sub-interface out of the output, and a
   row of the job says the statement.  Onto AOS-CX, from AOS-CX
   itself as from another vendor, the renderer writes `encapsulation
-  dot1q <id>` first in the stanza; up to 0.7.7 it wrote none, and
+  dot1q <id>` ahead of the sub-interface's VRF and address; up to
+  0.7.7 it wrote none, and
   nothing said so.  HPE numbers a sub-interface 1 to 4094, so from
   another vendor a unit numbered above that goes by its tag
   (`GigabitEthernet0/0/1.4095` with `encapsulation dot1Q 11` is
@@ -679,9 +703,13 @@ translate it again from `show running-config` as the switch prints it.
   where its LAG goes (`Port-Channel1.201` on EOS).  Up to 0.7.7 its
   header was read as `lag 1`: the sub-interface was a second record
   of the LAG, its address on the LAG itself, in jobs that said
-  `completed`.  A split port's sub-interface (`1/1/1:1.201`) is not
-  read as one, since the split port's name is not read: the job
-  lists the name and is `partial`.  A source's sub-interface of two
+  `completed`.  A split port's sub-interface (`1/1/1:1.201`) is read
+  with its tag, but the split port's name is not read: onto another
+  vendor the job lists the name and is `partial`, and onto AOS-CX
+  the stanza is written as it stands, its tag with it.  ⚠️ Up to
+  0.8.1 the tag was not read there, and AOS-CX to AOS-CX the stanza
+  came out with no `encapsulation dot1q` line, in a job that said
+  `completed`.  A source's sub-interface of two
   tags (IOS-XE `second-dot1q`, EOS `inner`, Junos `vlan-tags`) has
   no form here -- HPE documents one tag -- and is left out under a
   `! interface <name> (inner tag <n>) -- review:` line, which holds
@@ -731,10 +759,15 @@ translate it again from `show running-config` as the switch prints it.
   its VLANs are not written (the job lists the name).
 - **`active-gateway` is the anycast, not VRRP.**  The supported
   distributed-gateway surface is `active-gateway ip` / `active-gateway
-  ip mac`; classic VRRP (`vrrp <vrid>`) is a later phase and drops.
+  ip mac`; classic VRRP (`vrrp <vrid>`) is not read: from an AOS-CX
+  source the interfaces that hold a group are named in an
+  `interface vrrp:` row, and onto AOS-CX no group is written.
 - **Distinct from `aruba_aoss`.**  AOS-CX (10.x) and AOS-Switch /
-  ProVision (16.x, the `aruba_aoss` codec) are different NOSes — the
-  `!Version ArubaOS-CX` banner is the probe discriminator.  Pick the
+  ProVision (16.x, the `aruba_aoss` codec) are different NOSes.  The
+  `!Version ArubaOS-CX` banner decides detection at once, and a
+  config pasted without it is recognised by lines only AOS-CX
+  writes (`interface 1/1/1`-style ports, `interface lag`, `vlan
+  access` / `vlan trunk`, `vrf attach`, `no routing`).  Pick the
   right vendor in the target dropdown.
 - **Most management services don't carry.**  Syslog / DHCP / RADIUS
   / timezone are render-dropped on an AOS-CX target — the validation

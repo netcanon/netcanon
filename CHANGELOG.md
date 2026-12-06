@@ -159,6 +159,16 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An AOS-CX split port's sub-interface keeps its tag between two
+  AOS-CX configs.**  HPE documents a sub-interface of a split child
+  of a port (`interface 1/1/1:1.201` with `encapsulation dot1q
+  10`).  The classifier does not read the split child's name, and
+  the tag was read and written only under a name it reads, so
+  AOS-CX to AOS-CX, where the name stands as it was and nothing
+  lists it, the stanza came out with no `encapsulation dot1q` line,
+  in a job that said `completed`.  Such a sub-interface's tag is
+  now read and written; onto another vendor the job still lists the
+  name and is `partial`.
 - **What an AOS-CX interface states and no reader takes is said.**
   Three things an AOS-CX config commonly states under an interface
   were read by nothing and named by no row: a VRRP group (`vrrp <id>

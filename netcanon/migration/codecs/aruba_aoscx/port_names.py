@@ -28,7 +28,9 @@ Recognised port-name forms (matching is case-insensitive)::
 Deferred (not classified in v1):
 
 * The ``<m>/<s>/<p>:<lane>`` breakout-lane form — classifies as
-  ``unknown`` (verbatim fallback) until a fixture needs it.
+  ``unknown`` (verbatim fallback) until a fixture needs it.  A
+  sub-interface of such a lane is still a sub-interface
+  (:func:`is_a_sub_interface`), so its tag is read and written.
 
 Unrecognised names return ``kind="unknown"`` (verbatim fallback with a
 warning).
@@ -63,6 +65,11 @@ _LOGICAL_PATTERNS: tuple[tuple[str, str], ...] = (
 _LOGICAL_RES: tuple[tuple[re.Pattern[str], str], ...] = tuple(
     (re.compile(p, re.IGNORECASE), k) for p, k in _LOGICAL_PATTERNS
 )
+
+#: A split child of a physical port (``1/1/49:1``), which
+#: :func:`classify_port_name` does not read: HPE documents a
+#: sub-interface of one (``1/1/49:1.201``).
+_SPLIT_CHILD_RE = re.compile(r"[0-9]{1,4}/[0-9]{1,4}/[0-9]{1,4}:[0-9]{1,4}")
 
 #: The single out-of-band management port — no numeric index.
 _MGMT_RE = re.compile(r"^mgmt$", re.IGNORECASE)
@@ -102,21 +109,25 @@ def classify_port_name(name: str) -> PortIdentity:
 
 
 def is_a_sub_interface(name: str) -> bool:
-    """Whether *name* is a sub-interface of a port or a LAG:
-    ``<parent>.<n>``, the part before the dot a name the classifier
-    reads as a port or a LAG (``1/1/1.201``, ``lag 1.201``).
+    """Whether *name* is a sub-interface of a port, a split child of
+    a port, or a LAG: ``<parent>.<n>`` (``1/1/1.201``, ``1/1/1:1.201``,
+    ``lag 1.201``).
 
     HPE documents sub-interfaces of physical ports, of split children
-    of physical ports and of L3 LAGs.  A split child's
-    (``1/1/1:1.201``) is not read as one: the classifier does not read
-    the port's name, so the tag is not read onto it, and the name is
-    left to the port translator, which says so.  The parser reads a
-    tag, and the renderer writes one, under such a name only.
+    of physical ports and of L3 LAGs.  The parser reads a tag, and the
+    renderer writes one, under such a name only.  The classifier does
+    not read a split child's name, so onto another vendor its
+    sub-interface is left to the port translator, which lists it; but
+    between two AOS-CX configs the name stands as it was and nothing
+    lists it, so its tag is read and written all the same.  Up to
+    0.8.1 it was not, and the tag was lost there with nothing said.
     """
     port, dot, unit = name.rpartition(".")
+    if not (dot and unit.isascii() and unit.isdigit()):
+        return False
     return (
-        bool(dot) and unit.isascii() and unit.isdigit()
-        and classify_port_name(port).kind in ("physical", "lag")
+        classify_port_name(port).kind in ("physical", "lag")
+        or _SPLIT_CHILD_RE.fullmatch(port.strip()) is not None
     )
 
 

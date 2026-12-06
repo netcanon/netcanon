@@ -44,6 +44,7 @@ import pytest
 
 from netcanon.migration.canonical import xpath_walker
 from netcanon.migration.codecs.aruba_aoscx import parse as aoscx_parse
+from netcanon.migration.codecs.aruba_aoscx import port_names as aoscx_port_names
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.models.migration import MigrationJob, MigrationJobStatus
 from netcanon.services.migration_pipeline import run_plan_with_checked_names
@@ -247,20 +248,45 @@ def test_a_lags_unit_holds_a_target_with_no_form(target: str) -> None:
     assert TAG in [u.path for u in job.validation.unsupported_paths]
 
 
+SPLIT = (
+    "hostname sw1\n"
+    "interface 1/1/1:1\n    no shutdown\n    routing\n"
+    "interface 1/1/1:1.201\n    no shutdown\n    encapsulation dot1q 10\n"
+    "    ip address 198.51.100.1/24\n"
+)
+
+
 def test_a_split_ports_sub_interface_is_said() -> None:
     """HPE documents a sub-interface of a split child of a port too
     (``1/1/1:1.201``).  The classifier does not read the split child's
-    name, so its tag is not read onto it, and the name is left to the
-    port translator: the job lists it, and is ``partial``."""
-    text = (
-        "hostname sw1\n"
-        "interface 1/1/1:1\n    no shutdown\n    routing\n"
-        "interface 1/1/1:1.201\n    no shutdown\n    encapsulation dot1q 10\n"
-        "    ip address 198.51.100.1/24\n"
-    )
-    job = _job("arista_eos", text)
+    name, so onto another vendor the name is left to the port
+    translator: the job lists it, and is ``partial``."""
+    job = _job("arista_eos", SPLIT)
     assert job.status == MigrationJobStatus.partial
     assert "1/1/1:1.201" in job.untranslated_ports
+
+
+def test_a_split_ports_sub_interface_keeps_its_tag_onto_aoscx() -> None:
+    """Between two AOS-CX configs the name stands as it was and the
+    port translator lists nothing, so a tag that is not read is lost
+    with nothing said: up to 0.8.1 the stanza came out with no
+    ``encapsulation dot1q`` line, in a job that said ``completed``."""
+    tree = get_codec("aruba_aoscx").parse(SPLIT)
+    assert {i.name: i.dot1q_vlan for i in tree.interfaces}["1/1/1:1.201"] == 10
+    job = _job("aruba_aoscx", SPLIT)
+    lines = (job.rendered or "").splitlines()
+    at = lines.index("interface 1/1/1:1.201")
+    stanza = lines[at + 1:next(
+        (n for n in range(at + 1, len(lines)) if not lines[n].startswith(" ")), len(lines),
+    )]
+    assert "    encapsulation dot1q 10" in stanza
+    assert "    ip address 198.51.100.1/24" in stanza
+    assert job.status == MigrationJobStatus.completed
+
+
+@pytest.mark.parametrize("name", ["1/1/1:1", "1/1/1:1.", "1/1/1:1.2a", "1/1/1:.5", "x1/1/1:1.5"])
+def test_what_is_not_a_split_childs_sub_interface(name: str) -> None:
+    assert not aoscx_port_names.is_a_sub_interface(name)
 
 
 # -- Each check is handed the defect it is for ---------------------------
