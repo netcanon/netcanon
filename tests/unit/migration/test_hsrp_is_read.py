@@ -11,8 +11,10 @@ What each form means is typed here by hand from Cisco's HSRP guides
 (the IOS "Configuring HSRP" guide; the Nexus "Configuring HSRP" guide),
 never from the reader: the group is 0 where no number is given,
 priority 100, preemption off and version 1 where nothing is stated, and
-version 2 is what a group above 255 or an IPv6 address needs.  Every
-key and name below is synthetic.
+version 2 is what a group above 255 or an IPv6 address needs.  A
+version a config states is kept: a version 1 router and a version 2
+router of one group do not talk.  Every key and name below is
+synthetic.
 """
 
 from __future__ import annotations
@@ -64,6 +66,7 @@ def _groups(tree: CanonicalIntent) -> dict[int, dict]:
             "priority": g.priority,
             "preempt": g.preempt,
             "authentication": g.authentication,
+            "hsrp_version": g.hsrp_version,
         }
         for g in iface.vrrp_groups
     }
@@ -110,7 +113,7 @@ def _group(**fields) -> dict:
     return {
         "mode": "hsrp", "virtual_ips": [], "virtual_ipv6s": [],
         "virtual_mac": "", "priority": 100, "preempt": False,
-        "authentication": "", **fields,
+        "authentication": "", "hsrp_version": 1, **fields,
     }
 
 
@@ -159,11 +162,15 @@ IOSXE_FORMS = [
     (" standby 10 ipv6 2001:db8::1/64\n", {10: _group()}, {"ipv6"}),
     (" standby 10 ipv6 autoconfig\n", {10: _group()}, {"ipv6 autoconfig"}),
     (" standby version 2\n standby 10 ipv6 FE80::1\n",
-     {10: _group(virtual_ipv6s=["FE80::1"])}, set()),
+     {10: _group(virtual_ipv6s=["FE80::1"], hsrp_version=2)}, set()),
     (f" standby version 2\n standby 300 ip {P}\n",
-     {300: _group(virtual_ips=[P])}, set()),
-    (f" standby version 2\n standby 10 ip {P}\n",
-     {10: _group(virtual_ips=[P])}, {"version 2"}),
+     {300: _group(virtual_ips=[P], hsrp_version=2)}, set()),
+    # Kept where no group needs it, and on every group of the interface.
+    (f" standby version 2\n standby 10 ip {P}\n standby 11 ip {S}\n",
+     {10: _group(virtual_ips=[P], hsrp_version=2),
+      11: _group(virtual_ips=[S], hsrp_version=2)}, set()),
+    (f" standby version 1\n standby 10 ip {P}\n",
+     {10: _group(virtual_ips=[P])}, set()),
     (f" standby 4095 ip {P}\n", {4095: _group(virtual_ips=[P])}, set()),
     (f" standby 010 ip {P}\n", {10: _group(virtual_ips=[P])}, set()),
     (f" standby 4096 ip {P}\n", {}, {"a group number above 4095"}),
@@ -196,9 +203,9 @@ NXOS_FORMS = [
     (f"  hsrp 10\n    ip {P}\n  hsrp 11 ipv6\n    ip autoconfig\n    priority 120\n",
      {10: _group(virtual_ips=[P])}, {"ipv6 group"}),
     (f"  hsrp version 2\n  hsrp 10\n    ip {P}\n",
-     {10: _group(virtual_ips=[P])}, {"version 2"}),
+     {10: _group(virtual_ips=[P], hsrp_version=2)}, set()),
     (f"  hsrp version 2\n  hsrp 300\n    ip {P}\n",
-     {300: _group(virtual_ips=[P])}, set()),
+     {300: _group(virtual_ips=[P], hsrp_version=2)}, set()),
     (f"  hsrp 5000\n    ip {P}\n    priority 120\n", {}, {"a group number above 4095"}),
     ("  hsrp 10\n    timers 1 3\n    preempt delay minimum 60\n",
      {10: _group(preempt=True)}, {"timers", "preempt delay"}),
@@ -336,6 +343,47 @@ def test_iosxe_writes_version_2_for_an_ipv6_address() -> None:
     assert _lines_with(out, "standby")[:3] == [
         " standby version 2", f" standby 10 ip {P}", " standby 10 ipv6 fe80::1",
     ]
+
+
+@pytest.mark.parametrize("source", [
+    (IOSXE, _iosxe(f" standby version 2\n standby 10 ip {P}\n")),
+    (NXOS, _nxos(f"  hsrp version 2\n  hsrp 10\n    ip {P}\n")),
+], ids=["iosxe", "nxos"])
+@pytest.mark.parametrize(("target", "version_line"), [
+    (IOSXE, " standby version 2"), (NXOS, "  hsrp version 2"),
+], ids=["iosxe", "nxos"])
+def test_a_version_no_group_needs_is_kept(source, target, version_line) -> None:
+    """A version 2 that no group of the interface needs is written
+    all the same, before the first group, and read back: written for
+    version 1, the group would not talk to its version 2 peers.  Up
+    to 0.8.1 it was left out, and a row said so."""
+    codec, text = source
+    tree = codec.parse(text)
+    assert tree.dropped_tier3_sections == []
+    out = target.render(tree)
+    lines = out.splitlines()
+    assert lines.count(version_line) == 1
+    first_group = next(
+        n for n, ln in enumerate(lines)
+        if ln.strip().startswith(("standby 10", "hsrp 10"))
+    )
+    assert lines.index(version_line) < first_group
+    assert _groups(target.parse(out)) == {
+        10: _group(virtual_ips=[P], hsrp_version=2),
+    }
+    assert _rows_read_back(target, out) == []
+
+
+@pytest.mark.parametrize("target", list_public_codecs())
+def test_no_other_target_writes_a_version(target) -> None:
+    """No codec but the two Cisco ones writes HSRP, and each says it
+    does not write the version (``hsrp-version``)."""
+    path = "/interfaces/interface/vrrp-groups/group/hsrp-version"
+    got = get_codec(target).capabilities.classify(path)
+    if target in (IOSXE.name, NXOS.name):
+        assert got == "supported"
+    else:
+        assert got in ("lossy", "unsupported")
 
 
 @pytest.mark.parametrize("codec", [IOSXE, NXOS])

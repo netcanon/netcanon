@@ -176,14 +176,14 @@ authentication (up to 0.7.7 the parser read `key-string 7 <key>` as
 the key `7`).  A `!` line inside a block is a comment, not a
 statement.
 
-The interface's `hsrp version 2` is not kept: the renderer writes it
-where a group needs it (a group above 255), and a row says so where
-the source states it and no group of the interface needs it.  So a
-same-vendor round trip keeps a group's
-addresses, priority, preemption and key, and a version-2 pair whose
-groups are all 255 or below comes out for version 1 -- set the
-version on the target (Cisco's HSRP guides: "Version 1 is the default
-version of HSRP").
+The interface's `hsrp version 2` is read onto each group of the
+interface, and the renderer writes it where a group holds it, as
+well as where a group needs it (a group above 255).  So a
+same-vendor round trip keeps a group's addresses, priority,
+preemption, key and version; nothing states version 1, which is
+the default (Cisco's HSRP guides: "Version 1 is the default version
+of HSRP").  Up to 0.8.1 a version 2 that no group needed was not
+kept, and a row said so.
 
 ### IPv4 Distributed Anycast Gateway
 

@@ -82,10 +82,11 @@ Preserved on every populated cell: `interfaces[].name` (13),
   an MD5 key); the IOS-XE CLI codec writes it as `standby <group> ...` lines
   and reads them back as the same group. What the NX-OS parser does not read
   of a group (a type-7 key, on one cell; timers; a preempt delay) is said in
-  a row of the job and is in neither tree. Nor is the HSRP version kept: a
-  row says so where the source states `hsrp version 2` and no group of the
-  interface needs it, and `standby version
-  2` is written only for a group above 255 or an IPv6 address. (Up to the
+  a row of the job and is in neither tree. The HSRP version is kept: an
+  `hsrp version 2` is read onto each group of the interface, and `standby
+  version 2` is written where a group holds it (up to 0.8.1 it was
+  written only for a group above 255 or an IPv6 address, and a row said
+  so where the source stated it and no group needed it). (Up to the
   change that taught the IOS-XE CLI codec `standby`, the group was written as
   a review comment and the record vanished on all 4 cells.)
 * **`interfaces[].interface_type`** — drifts on 12 of 13 cells, always on the

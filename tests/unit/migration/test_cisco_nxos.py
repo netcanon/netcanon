@@ -365,16 +365,12 @@ class TestRoundTrip:
         rendered = codec.render(first)
         second = codec.parse(rendered)
         a, b = _canonical(first), _canonical(second)
-        # The fixture's ``hsrp version 2`` is not kept (no group of it
-        # needs version 2), and a row of the source's parse says so; the
-        # output has no such line to say it of.  The ``vdc``, ``line``
-        # and ``boot`` lines are a row each in both parses: nothing
-        # translates them, and the renderer writes its own, which are
-        # not the source's.
+        # The ``vdc``, ``line`` and ``boot`` lines are a row each in both
+        # parses: nothing translates them, and the renderer writes its
+        # own, which are not the source's.  The fixture's ``hsrp version
+        # 2`` is kept, on the group of its interface, and written back.
         wrapper = ["vdc", "line console", "line vty", "boot nxos"]
-        rows = a.pop("dropped_tier3_sections")
-        assert rows[0].startswith("hsrp version 2: Vlan10 -- ")
-        assert rows[1:] == wrapper
+        assert a.pop("dropped_tier3_sections") == wrapper
         assert b.pop("dropped_tier3_sections") == wrapper
         assert a == b
 

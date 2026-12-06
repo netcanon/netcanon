@@ -135,6 +135,12 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
 #: test_a_supported_path_is_written.py`` holds the matrix to the render.
 _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
+        "No HSRP is written, so neither is the version of an HSRP "
+        "group (`standby version 2` on IOS-XE, `hsrp version 2` on "
+        "NX-OS).",
+        ("/interfaces/interface/vrrp-groups/group/hsrp-version",),
+    ),
+    (
         "FortiOS writes IETF VRRP only: a group of another protocol (HSRP, "
         "CARP) is not written, a `# review:` line in its `config vrrp` says "
         "so, and the redundancy has to be made again on the target.",

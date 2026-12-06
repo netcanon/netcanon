@@ -24,7 +24,7 @@ _BASE = "/interfaces/interface/vrrp-groups/group/"
 _SUBPATHS = [
     _BASE + leaf for leaf in (
         "mode", "priority", "preempt", "advertisement-interval",
-        "authentication", "virtual-ipv6s", "description",
+        "authentication", "virtual-ipv6s", "description", "hsrp-version",
     )
 ]
 
@@ -74,6 +74,15 @@ _EXPECTED: dict[str, dict[str, str]] = {
         "aruba_aoss": "lossy", "cisco_iosxe": "unsupported", "cisco_nxos": "lossy", "dell_os10": "lossy",
         "fortigate_cli": "lossy", "mikrotik_routeros": "lossy",
     },
+    # Only the two Cisco codecs write HSRP; the others write no HSRP
+    # group, so neither its version.
+    _BASE + "hsrp-version": dict.fromkeys(_NO_FHRP, "unsupported") | dict.fromkeys(
+        (
+            "arista_eos", "aruba_aoss", "cisco_iosxe", "dell_os10",
+            "fortigate_cli", "juniper_junos", "mikrotik_routeros", "opnsense",
+        ),
+        "lossy",
+    ),
 }
 
 

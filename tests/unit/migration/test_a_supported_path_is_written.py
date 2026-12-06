@@ -393,6 +393,14 @@ def vrrp_hsrp(at):
     return _tree(at, interfaces=[_routed(at, vrrp_groups=[group])])
 
 
+@_probe(f"{_G}/hsrp-version")
+def vrrp_hsrp_v2(at):
+    """An HSRP group of version 2 that version 1 could hold."""
+    group = CanonicalVRRPGroup(group_id=7, mode="hsrp", virtual_ips=["10.7.7.254"],
+                               hsrp_version=2)
+    return _tree(at, interfaces=[_routed(at, vrrp_groups=[group])])
+
+
 @_probe(_G, f"{_G}/mode")
 def vrrp_carp(at):
     group = CanonicalVRRPGroup(group_id=7, mode="carp", virtual_ips=["10.7.7.254"], priority=120)

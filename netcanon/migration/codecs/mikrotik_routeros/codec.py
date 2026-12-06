@@ -153,6 +153,12 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
 #: test_a_supported_path_is_written.py`` holds the matrix to the render.
 _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
+        "No HSRP is written, so neither is the version of an HSRP "
+        "group (`standby version 2` on IOS-XE, `hsrp version 2` on "
+        "NX-OS).",
+        ("/interfaces/interface/vrrp-groups/group/hsrp-version",),
+    ),
+    (
         "RouterOS keeps a DHCP client in `/ip dhcp-client`, which this "
         "codec neither reads nor writes: the interface is written without a "
         "DHCP client.",

@@ -26,10 +26,12 @@ is not the key, and written into another device's key slot it would be
 a key the group's other routers do not have; the group is kept with no
 authentication, and its row says so.
 
-The version is a statement of the interface, not of a group.  Version 2
-is what a group above 255, or a group with an IPv6 address, needs, and
-a renderer that writes HSRP writes it for such a group; stated where no
-group needs it, it is not kept, and said.
+The version is a statement of the interface, not of a group: it is
+held on each group of the interface (``hsrp_version``), 1 where
+nothing states it.  A renderer that writes HSRP writes version 2 where
+a group holds it, and for a group above 255 or with an IPv6 address,
+which version 1 cannot hold.  (Up to 0.8.1 a version 2 that no group
+needed was not kept, and a row said so.)
 
 The hello time is not read (``timers`` is said), and a group's
 ``advertisement_interval`` keeps the tree's default: neither renderer
@@ -103,11 +105,6 @@ _LEFT_OUT: dict[str, str] = {
         "target's own"
     ),
     "track": "the priority tracking is not translated",
-    "version 2": (
-        "the version is not kept: it is written only where a group needs "
-        "version 2 (a group above 255, or an IPv6 address), and a group "
-        "written for version 1 does not talk to a version 2 peer"
-    ),
     "bfd": "BFD for the groups is not translated",
     "delay": "the delay before the groups start is not translated",
     "mac-refresh": "the statement is not translated",
@@ -237,17 +234,13 @@ class Groups:
                 priority=g.priority,
                 preempt=g.preempt,
                 authentication=g.authentication,
+                hsrp_version=2 if self._version_2 else 1,
             )
             for gid, g in sorted(self._groups.items())
         ]
 
     def kinds_left_out(self) -> list[tuple[str, int | None]]:
-        """Each statement not read, and version 2 where no group needs it."""
-        needs_2 = any(
-            gid > V1_GROUP_MAX or g.ipv6s for gid, g in self._groups.items()
-        )
-        if self._version_2 and not needs_2:
-            return [*self.unread, ("version 2", None)]
+        """Each statement not read."""
         return list(self.unread)
 
 

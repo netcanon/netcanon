@@ -444,12 +444,11 @@ Canonical mapping:
   holds that HSRP has no line for here (a description, tracked
   interfaces, an advertisement interval) is named in a `! review:`
   line.  Up to 0.7.7 no `standby` line was read, and nothing said so.
-- **The HSRP version is not kept.**  `standby version 2` is written
-  only where a group needs it (a group above 255, or an IPv6
-  address).  A group of a version-2 pair that needs neither is written
-  for version 1, which does not talk to a version-2 peer: set the
-  version on the target.  A row says so where the source states
-  version 2 and no group of the interface needs it.
+- **The HSRP version is kept.**  `standby version 2` is read onto
+  each group of the interface, and written before the first group
+  where a group holds it, as well as where a group needs it (a group
+  above 255, or an IPv6 address).  Up to 0.8.1 a version 2 that no
+  group needed was not kept, and a row said so.
 - **A virtual gateway beside the SVI's own address.**  IOS-XE
   SD-Access has no form for a gateway address that differs from the
   SVI's own (the Junos and Arista VARP shape).  Where the gateway is

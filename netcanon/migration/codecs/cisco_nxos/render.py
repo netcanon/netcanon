@@ -901,10 +901,15 @@ def _render_interface(iface, lag_mode_by_name: dict, may_review: bool = False) -
     # NX-OS ``hsrp`` block (the mode discriminator is declared lossy).
     # "HSRP version 1 supports group numbers from 0 to 255" (Cisco's
     # Nexus HSRP guide), so a group above it needs ``hsrp version 2``,
-    # a statement of the interface; and a second address of a group is
+    # a statement of the interface, which is written as well where a
+    # group holds it (``hsrp_version``: version 1 and version 2 routers
+    # of one group do not talk); and a second address of a group is
     # a ``secondary`` one -- ``ip <address>`` again sets the group's
     # one primary address.
-    if any(g.group_id > V1_GROUP_MAX for g in iface.vrrp_groups):
+    if any(
+        g.hsrp_version == 2 or g.group_id > V1_GROUP_MAX
+        for g in iface.vrrp_groups
+    ):
         block.append("  hsrp version 2")
     for group in iface.vrrp_groups:
         block.append(f"  hsrp {group.group_id}")

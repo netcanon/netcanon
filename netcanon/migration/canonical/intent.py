@@ -1036,6 +1036,13 @@ class CanonicalVRRPGroup(BaseModel):
             ``vrrp N track Ethernet1 decrement 10``.  The
             priority-decrement value is per-vendor lossy.
         description: Operator-supplied description.
+        hsrp_version: The HSRP version of the group's interface, 1 or
+            2: a statement of the interface in both Cisco grammars
+            (``standby version 2``, ``hsrp version 2``), held on each
+            of its groups.  1, Cisco's default, where the config
+            states none, and for a group of another protocol.  A
+            version 1 router and a version 2 router of one group do
+            not talk to each other.
         virtual_ip_prefix: Prefix length (0-32) of the IPv4 VIP when the
             vendor carries the VIP with its own mask (MikroTik ``/ip address
             add address=X/Y interface=vrrpN``).  ``0`` = unset; the renderer
@@ -1068,6 +1075,7 @@ class CanonicalVRRPGroup(BaseModel):
     # parent interface prefix.  Walked only when non-zero (see xpath_walker).
     virtual_ip_prefix: int = Field(default=0, ge=0, le=32)
     virtual_ip6_prefix: int = Field(default=0, ge=0, le=128)
+    hsrp_version: int = Field(default=1, ge=1, le=2)
 
 
 class CanonicalLocalUser(BaseModel):

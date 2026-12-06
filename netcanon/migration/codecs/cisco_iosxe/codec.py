@@ -478,6 +478,15 @@ class CiscoIOSXECodec(CodecBase):
                 severity="warn",
             ),
             LossyPath(
+                path="/interfaces/interface/vrrp-groups/group/hsrp-version",
+                reason=(
+                    "No HSRP is written, so neither is the version of an "
+                    "HSRP group (`standby version 2` on IOS-XE, `hsrp "
+                    "version 2` on NX-OS)."
+                ),
+                severity="warn",
+            ),
+            LossyPath(
                 path="/interfaces/interface/vrrp-groups/group/priority",
                 reason=(
                     "OpenConfig's priority is 1-254: a priority of 0 or 255 "

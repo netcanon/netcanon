@@ -1415,14 +1415,18 @@ BEFORE: dict[str, str] = {
     # `key-string 7` is a type-7 key that is not read (the "7" was read
     # as the key), and the statements of the group that are not
     # translated are rows (test_hsrp_is_read.py): was "d0775abcee6e".
-    "real/cisco_nxos/busterswt_spine_leaf_xk32_1_nxos9312.txt": "1f4ef3b24b35",
+    # And again, by its `hsrp version 2` and nothing else: the version
+    # is kept on the group, and its row is gone (test_hsrp_is_read.py):
+    # was "1f4ef3b24b35".
+    "real/cisco_nxos/busterswt_spine_leaf_xk32_1_nxos9312.txt": "c88e607e0fe7",
     "real/cisco_nxos/nautobot_gc_nxos_snmp_spine01_nxos933.txt": "aeee05bb7bc6",
     "real/cisco_nxos/networklessons_clab_dag_symmetric_irb_leaf1_nxos1027.cfg": "40407e7c1d55",
     "real/cisco_nxos/networklessons_clab_vxlan_mcast_leaf2_nxos.cfg": "37f3d591b64b",
     # Moved on purpose, by a row and nothing else: its `hsrp version 2`
     # is not kept, and a row says so (test_hsrp_is_read.py): was
-    # "f3cb7a5a89f3".
-    "synthetic/cisco_nxos/kitchen_sink.cfg": "be3e0f89a37a",
+    # "f3cb7a5a89f3".  And back, by the same statement: the version is
+    # kept on the group, and the row is gone: was "be3e0f89a37a".
+    "synthetic/cisco_nxos/kitchen_sink.cfg": "65682e2705ae",
     # Moved on purpose, by its `interface range` rows and nothing else: each
     # such stanza is listed among the sections not translated
     # (test_a_header_names_one_interface.py): was "254896e1a85a".  And

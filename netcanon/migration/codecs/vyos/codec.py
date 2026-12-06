@@ -80,6 +80,12 @@ from .render import render_intent
 #: test_a_supported_path_is_written.py`` holds the matrix to the render.
 _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
+        "No HSRP is written, so neither is the version of an HSRP "
+        "group (`standby version 2` on IOS-XE, `hsrp version 2` on "
+        "NX-OS).",
+        ("/interfaces/interface/vrrp-groups/group/hsrp-version",),
+    ),
+    (
         "No tunnel is written (`/interfaces/interface/tunnel-type` is "
         "unsupported), so neither is either end of one: its source and "
         "its destination.",

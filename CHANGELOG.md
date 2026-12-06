@@ -172,6 +172,21 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **The HSRP version is kept.**  `standby version 2` (IOS-XE) and
+  `hsrp version 2` (NX-OS) are statements of the interface, and the
+  tree had no place for them: both renderers wrote version 2 only
+  where a group needed it (a group above 255, or on IOS-XE an IPv6
+  address), so a group of a version 2 pair that needed neither came
+  out for version 1, which does not talk to a version 2 peer, under
+  a row that said so.  An HSRP group now holds its interface's
+  version (`hsrp_version`, 1 where nothing states it); both parsers
+  read it, both renderers write `version 2` before the first group
+  where a group holds it, and the row is gone.  The other codecs
+  write no HSRP and declare
+  `/interfaces/interface/vrrp-groups/group/hsrp-version` as they
+  declare the group's `mode` (`lossy`, or `unsupported` where they
+  write no FHRP group at all).
+
 - **A Junos or VyOS set-form line whose quoted value does not close
   on it is refused in words.**  Both parsers read the set form a
   statement a line.  Up to 0.8.1 a line that opened a quote and did
@@ -11049,13 +11064,6 @@ timestamp if your timezone matters for an audit.
   middle of what it hands out); the tree holds one range, so the
   largest run is kept, and a row of the sections not translated says
   so.
-- **The HSRP version is not kept.**  The tree has no field for it:
-  the IOS-XE CLI and NX-OS renderers write version 2 only where a
-  group needs it (a group above 255, or on IOS-XE an IPv6 address),
-  so a group of a version-2 pair that needs neither is written for
-  version 1, which does not talk to a version-2 peer.  A row of the
-  sections not translated says so where the source states version 2
-  and no group of the interface needs it; set it on the target.
 - **AOS-S credentials.**  As a target, an output does not write
   `include-credentials` or `password non-plaintext-sha256`, which a
   hashed account line needs; a review line says so.  As a source, a

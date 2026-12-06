@@ -786,7 +786,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # matrix; cross-vendor groups round-trip through the classic
         # form.  An HSRP group is written as ``standby`` lines
         # (:func:`_standby_lines`), after ``standby version 2`` where a
-        # group needs it.  A mode that has no IOS-XE equivalent
+        # group holds or needs it.  A mode that has no IOS-XE equivalent
         # (``carp``) surfaces as a review comment.
         if any(_needs_hsrp_version_2(g) for g in iface.vrrp_groups):
             body.append(" standby version 2")
@@ -1306,7 +1306,9 @@ def _trap_host_lines(snmp: Any, users_written: set[str]) -> list[str]:
 
 
 def _needs_hsrp_version_2(group: Any) -> bool:
-    """Whether *group* is an HSRP group that version 1 cannot hold.
+    """Whether *group* is an HSRP group to be written for version 2:
+    one whose interface states it (``hsrp_version``), or one that
+    version 1 cannot hold.
 
     "The group number range is from 0 to 255 for HSRP version 1 and
     from 0 to 4095 for HSRP version 2", and "HSRP version 2 must be
@@ -1314,7 +1316,8 @@ def _needs_hsrp_version_2(group: Any) -> bool:
     (Cisco's HSRP guides).
     """
     return group.mode == "hsrp" and (
-        group.group_id > V1_GROUP_MAX or bool(group.virtual_ipv6s)
+        group.hsrp_version == 2
+        or group.group_id > V1_GROUP_MAX or bool(group.virtual_ipv6s)
     )
 
 

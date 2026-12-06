@@ -4302,9 +4302,11 @@ into routinely:
 * **HSRP → any other target.**  The NX-OS parser reads `hsrp N` and
   the IOS-XE CLI parser `standby N` as a group with `mode="hsrp"`,
   and those two codecs write HSRP (NX-OS writes every group as
-  HSRP).  Between them the group goes across; what neither parser
-  reads of it is said in rows, and the version is written only where
-  a group needs version 2.  EOS, AOS-S, FortiOS and RouterOS do not
+  HSRP).  Between them the group goes across with its interface's
+  version (`hsrp-version`: `version 2` is written where a group holds
+  it or needs it); what neither parser reads of it is said in rows.
+  The other codecs declare `hsrp-version` as they declare the group's
+  `mode`.  EOS, AOS-S, FortiOS and RouterOS do not
   write such a group, and a review line in the output says so; Junos and
   OPNsense do not write it, and nothing in the output says so; OS10
   writes it as VRRP.  Each of those declares the group `lossy` (OS10

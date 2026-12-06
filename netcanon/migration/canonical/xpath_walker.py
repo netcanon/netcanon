@@ -255,6 +255,10 @@ def _walk_canonical(intent: CanonicalIntent) -> Iterable[str]:  # noqa: C901
                 yield "/interfaces/interface/vrrp-groups/group/virtual-mac"
             if grp.track_interfaces:
                 yield "/interfaces/interface/vrrp-groups/group/track-interfaces"
+            # Version 1 is Cisco's default and every other protocol's
+            # nothing: walked where the group states version 2.
+            if grp.hsrp_version == 2:
+                yield "/interfaces/interface/vrrp-groups/group/hsrp-version"
     for vlan in intent.vlans:
         yield "/vlans/vlan/id"
         yield "/vlans/vlan/name"
