@@ -324,10 +324,29 @@ _ACTIVE_GW_IP_RE = re.compile(
 #: A VRRP group (``vrrp <id> address-family ipv4``).  The lines
 #: indented below it are the group's, its ``no shutdown`` included.
 _VRRP_GROUP_RE = re.compile(r"^[^\S\n]+vrrp[^\S\n]+\d+\b", re.IGNORECASE)
-#: ``active-gateway ipv6 <vip>`` and ``active-gateway ipv6 mac <mac>``:
-#: only the IPv4 form is read.
+#: Any ``active-gateway ipv6`` line.  The two forms below are read
+#: (:func:`_on_an_ipv6_gateway`); any other, a second address, or an
+#: address no global address of the interface holds, is a row.
 _ACTIVE_GW_V6_RE = re.compile(
     r"^[^\S\n]+active-gateway[^\S\n]+ipv6\b", re.IGNORECASE,
+)
+#: ``active-gateway ipv6 mac <mac>``, the MAC of the IPv6 active
+#: gateway.  Like the IPv4 one it is taken for the switch's
+#: (:func:`_switch_gateway_mac`); one that is not is a row.
+_ACTIVE_GW_V6_MAC_RE = re.compile(
+    r"^[^\S\n]+active-gateway[^\S\n]+ipv6[^\S\n]+mac[^\S\n]+(\S+)[^\S\n]*$",
+    re.IGNORECASE,
+)
+#: MULTILINE variant for the switch's MAC (:func:`_switch_gateway_mac`).
+_ACTIVE_GW_V6_MAC_TOP_RE = re.compile(
+    r"^[^\S\n]+active-gateway[^\S\n]+ipv6[^\S\n]+mac[^\S\n]+(\S+)[^\S\n]*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+#: ``active-gateway ipv6 <vip>``: the word after ``ipv6`` is read as an
+#: IPv6 address, or the line is a row.
+_ACTIVE_GW_V6_IP_RE = re.compile(
+    r"^[^\S\n]+active-gateway[^\S\n]+ipv6[^\S\n]+(\S+)[^\S\n]*$",
+    re.IGNORECASE,
 )
 #: The management port's gateway (``interface mgmt``: ``default-gateway
 #: <address>``), the default route of the ``mgmt`` VRF, which the tree
@@ -355,6 +374,10 @@ _NOT_READ: dict[str, str] = {
     "vrrp": "the VRRP groups of {count} interface(s) ({names}) are not translated",
     "active-gateway ipv6": (
         "the IPv6 active gateway of {count} interface(s) ({names}) is not translated"
+    ),
+    "active-gateway mac": (
+        "the active-gateway MAC of {count} interface(s) ({names}) is not the "
+        "switch's first and is not translated"
     ),
     "ip static": "the `ip static` address of {count} interface(s) ({names}) is not read",
     "ip dhcp": "the DHCP client (`ip dhcp`) of {count} interface(s) ({names}) is not read",
@@ -1047,11 +1070,9 @@ def parse_intent(raw: str) -> CanonicalIntent:
     # mac` (first occurrence) is the chassis-wide anycast MAC.  The
     # per-SVI `active-gateway ip <vip>` is harvested into
     # virtual_gateway_address by :func:`_parse_interfaces`.
-    agm = _ACTIVE_GW_MAC_TOP_RE.search(raw)
-    if agm:
-        normalised = _normalise_mac_to_colon_hex(agm.group(1))
-        if normalised:
-            intent.anycast_gateway_mac = normalised
+    switch_mac = _switch_gateway_mac(raw)
+    if switch_mac:
+        intent.anycast_gateway_mac = switch_mac
 
     # VRF declarations (``vrf <name>`` top-level).  Harvests the name only;
     # per-interface ``vrf attach`` membership is set by
@@ -1276,6 +1297,9 @@ def _new_iface_scratch(name: str) -> dict:
         # mirrors into virtual_gateway_address in
         # _build_canonical_interface.
         "active_gw_ip": None,
+        # ``active-gateway ipv6 <vip>``: on the first global IPv6
+        # address that holds it (_build_canonical_interface).
+        "active_gw_ip6": None,
     }
 
 
@@ -1306,8 +1330,6 @@ def _on_what_no_reader_takes(
     if _VRRP_GROUP_RE.match(line):
         current["vrrp_depth"] = len(line) - len(line.lstrip())
         kind = "vrrp"
-    elif _ACTIVE_GW_V6_RE.match(line):
-        kind = "active-gateway ipv6"
     elif _MGMT_GATEWAY_RE.match(line):
         kind = "default-gateway"
     elif _IP_STATIC_RE.match(line):
@@ -1384,6 +1406,8 @@ def _parse_interfaces(
         The interfaces, in the order their stanzas open.
     """
     noted: dict[str, dict[str, None]] = {} if not_read is None else not_read
+    # The MAC every active gateway of the switch is written with.
+    switch_mac = _switch_gateway_mac(raw)
 
     # What each interface states about its trunk, by the name its
     # header writes: a stanza can be met twice, and the list is the
@@ -1477,11 +1501,7 @@ def _parse_interfaces(
         # The `active-gateway ip mac` line is consumed here (the MAC is
         # harvested at intent level); `active-gateway ip <vip>` sets the
         # SVI's virtual gateway.
-        if _ACTIVE_GW_MAC_RE.match(line):
-            return
-        agi = _ACTIVE_GW_IP_RE.match(line)
-        if agi:
-            current["active_gw_ip"] = agi.group(1)
+        if _on_a_gateway_line(current, line, switch_mac, noted):
             return
 
         # ── L2 switchport (Phase 2) ──
@@ -1552,9 +1572,7 @@ def _parse_interfaces(
         is_header=_IFACE_RE.match,
         open_scratch=_open,
         on_line=_first_what_no_reader_takes(_on_line, noted),
-        build=lambda scratch: trunks.made(
-            scratch["trunk_key"], _build_canonical_interface(scratch),
-        ),
+        build=_building(trunks, noted),
         is_terminator=lambda line: bool(line) and not line[0].isspace(),
     )
     # A trunk with no ``vlan trunk allowed`` line (``vlan trunk native
@@ -1569,6 +1587,122 @@ def _parse_interfaces(
     return interfaces
 
 
+def _switch_gateway_mac(raw: str) -> str:
+    """The MAC the switch's active gateways are written with: the
+    first ``active-gateway ip mac``, else the first ``active-gateway
+    ipv6 mac``, as colon hex; ``""`` where there is none.  The tree
+    holds one MAC for every virtual gateway of a device
+    (``anycast_gateway_mac``)."""
+    for pattern in (_ACTIVE_GW_MAC_TOP_RE, _ACTIVE_GW_V6_MAC_TOP_RE):
+        found = pattern.search(raw)
+        if found:
+            normalised = _normalise_mac_to_colon_hex(found.group(1))
+            if normalised:
+                return normalised
+    return ""
+
+
+def _on_a_gateway_mac(
+    current: dict, mac: str, switch_mac: str,
+    noted: dict[str, dict[str, None]],
+) -> None:
+    """Note the interface *current* in *noted* if its active-gateway
+    MAC *mac* is not the switch's (:func:`_switch_gateway_mac`): the
+    tree holds one MAC for every virtual gateway, so another is not
+    translated."""
+    if _normalise_mac_to_colon_hex(mac) != switch_mac:
+        noted.setdefault("active-gateway mac", {})[current["name"]] = None
+
+
+def _on_a_gateway_line(
+    current: dict, line: str, switch_mac: str,
+    noted: dict[str, dict[str, None]],
+) -> bool:
+    """Read *line* of the interface *current* if it is an
+    ``active-gateway`` line, and say whether it was: the IPv4 MAC
+    (:func:`_on_a_gateway_mac`) and virtual address, or an IPv6 line
+    (:func:`_on_an_ipv6_gateway`)."""
+    agm = _ACTIVE_GW_MAC_RE.match(line)
+    if agm:
+        _on_a_gateway_mac(current, agm.group(1), switch_mac, noted)
+        return True
+    agi = _ACTIVE_GW_IP_RE.match(line)
+    if agi:
+        current["active_gw_ip"] = agi.group(1)
+        return True
+    if _ACTIVE_GW_V6_RE.match(line):
+        _on_an_ipv6_gateway(current, line, switch_mac, noted)
+        return True
+    return False
+
+
+def _building(
+    trunks: TrunksByName, noted: dict[str, dict[str, None]],
+) -> Callable[[dict], CanonicalInterface]:
+    """The build step of :func:`_parse_interfaces`: the interface of
+    a stanza's scratch, its trunk kept by *trunks*, and its IPv6
+    active gateway noted in *noted* where no address of it holds the
+    gateway (:func:`_gateway_of_v6`)."""
+
+    def build(scratch: dict) -> CanonicalInterface:
+        iface = _build_canonical_interface(scratch)
+        if scratch.get("active_gw_ip6") and not any(
+            a.virtual_gateway_address for a in iface.ipv6_addresses
+        ):
+            noted.setdefault("active-gateway ipv6", {})[scratch["name"]] = None
+        return trunks.made(scratch["trunk_key"], iface)
+
+    return build
+
+
+def _on_an_ipv6_gateway(
+    current: dict, line: str, switch_mac: str,
+    noted: dict[str, dict[str, None]],
+) -> None:
+    """Read an ``active-gateway ipv6`` *line* of the interface
+    *current*: its MAC (:func:`_on_a_gateway_mac`), or its virtual
+    address, the first only.  A line of another form, an address that
+    is not IPv6, or a second address, is noted in *noted*."""
+    mac = _ACTIVE_GW_V6_MAC_RE.match(line)
+    if mac:
+        _on_a_gateway_mac(current, mac.group(1), switch_mac, noted)
+        return
+    vip = _ACTIVE_GW_V6_IP_RE.match(line)
+    if vip and current.get("active_gw_ip6") is None:
+        try:
+            address = ipaddress.IPv6Address(vip.group(1))
+        except ValueError:
+            address = None
+        if address is not None:
+            current["active_gw_ip6"] = str(address)
+            return
+    noted.setdefault("active-gateway ipv6", {})[current["name"]] = None
+
+
+def _gateway_of_v6(raw: dict) -> int | None:
+    """The index of the IPv6 address of the interface *raw* that its
+    active gateway goes on: the first global address whose network
+    holds the gateway.  ``None`` where there is no gateway or no such
+    address -- the gateway is then not translated, and a row says so
+    (:func:`_parse_interfaces`)."""
+    vip = raw.get("active_gw_ip6")
+    if not vip:
+        return None
+    gateway = ipaddress.IPv6Address(vip)
+    for idx, a in enumerate(raw.get("ipv6", [])):
+        if a.get("scope", "global") != "global":
+            continue
+        try:
+            network = ipaddress.IPv6Interface(
+                f"{a['ip']}/{a['prefix_length']}"
+            ).network
+        except ValueError:
+            continue
+        if gateway in network:
+            return idx
+    return None
+
+
 def _build_canonical_interface(raw: dict) -> CanonicalInterface:
     """Convert the parse-time scratch dict into a CanonicalInterface.
 
@@ -1577,6 +1711,7 @@ def _build_canonical_interface(raw: dict) -> CanonicalInterface:
     :func:`_parse_interfaces` gives it when every stanza has been
     read (:class:`.._helpers.TrunksByName`).
     """
+    v6_gateway_at = _gateway_of_v6(raw)
     return CanonicalInterface(
         name=raw["name"],
         description=raw.get("description", ""),
@@ -1608,8 +1743,13 @@ def _build_canonical_interface(raw: dict) -> CanonicalInterface:
                 ip=a["ip"],
                 prefix_length=a["prefix_length"],
                 scope=a.get("scope", "global"),
+                # ``active-gateway ipv6 <vip>``: on the first global
+                # address that holds it (_gateway_of_v6).
+                virtual_gateway_address=(
+                    raw["active_gw_ip6"] if idx == v6_gateway_at else ""
+                ),
             )
-            for a in raw.get("ipv6", [])
+            for idx, a in enumerate(raw.get("ipv6", []))
         ],
         vrf=raw.get("vrf", ""),
         switchport_mode=raw.get("switchport_mode"),

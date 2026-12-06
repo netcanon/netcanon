@@ -440,6 +440,8 @@ class TestShipBeforeWireUnsupportedDeclarations:
         # graduated; VRRP / IPv6-anycast stay unsupported.
         "aruba_aoscx": {
             "/interfaces/interface/ipv4/address/virtual-gateway-address",
+            # `active-gateway ipv6 <vip>` with its `mac` line.
+            "/interfaces/interface/ipv6/address/virtual-gateway-address",
             "/anycast-gateway-mac",
             "/interfaces/interface/dot1q-vlan",
             "/routing/static-route/vrf",

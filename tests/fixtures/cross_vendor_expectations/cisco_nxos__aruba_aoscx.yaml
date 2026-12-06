@@ -195,13 +195,11 @@ per_field_expectation:
   "interfaces[].ipv6_addresses":
     disposition: good
     note: >
-      Preserved on all 3 cells that populate it.  Stated rather than left
-      implicit: the target declares
+      Preserved on all 3 cells that populate it.  No cell in this corpus
+      carries an IPv6 anycast gateway, so this row covers plain addressing
+      on the evidence available.  (The target declared
       `/interfaces/interface/ipv6/address/virtual-gateway-address`
-      UNSUPPORTED — "IPv4 active-gateway is supported; the IPv6 anycast
-      companion parses-and-ignores in v1" — so an IPv6 anycast gateway WOULD
-      be dropped.  No cell in this corpus carries one, so that declared loss
-      is not reachable here and this row stays good on the evidence available.
+      unsupported until it read and wrote `active-gateway ipv6`.)
     references: [nxos-aoscx-surface]
 
   "interfaces[].interface_type":

@@ -185,10 +185,10 @@ per_field_expectation:
     note: >
       Preserved on both cells that populate IPv6 (one management interface
       on one cell; four interfaces on the kitchen-sink), zero drift rows.
-      Note the boundary: aruba_aoscx declares
-      `/interfaces/interface/ipv6/address/virtual-gateway-address`
-      unsupported, so IPv6 anycast gateways would drop — no committed cell
-      exercises that, so this `good` covers ordinary IPv6 addressing only.
+      No committed cell carries an IPv6 anycast gateway
+      (`ipv6 virtual-router address`), so this `good` covers ordinary IPv6
+      addressing only; aruba_aoscx reads and writes one
+      (`active-gateway ipv6`), declared supported.
     references: [arista-aoscx-surface]
 
   "interfaces[].ipv4_addresses":

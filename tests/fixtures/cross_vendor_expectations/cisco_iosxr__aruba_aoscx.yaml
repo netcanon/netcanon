@@ -174,8 +174,8 @@ per_field_expectation:
       Preserved on all 3 cells that carry IPv6 on an interface.  Both sides
       declare `/interfaces/interface/ipv6/address/ip` + `prefix-length`
       supported.  Scope note: this covers the interface address only — the
-      IPv6 anycast companion `.../ipv6/address/virtual-gateway-address` is
-      declared unsupported on the target, and no committed cell exercises it.
+      IPv6 anycast companion `.../ipv6/address/virtual-gateway-address`
+      is exercised by no committed cell.
     references: [iosxr-aoscx-surface]
 
   "interfaces[].ipv4_addresses":

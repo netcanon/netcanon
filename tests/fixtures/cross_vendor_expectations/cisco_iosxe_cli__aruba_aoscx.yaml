@@ -212,7 +212,7 @@ per_field_expectation:
       loopback addresses all round-trip.  Narrow sample, stated as such.  Note
       separately that the IPv6 anycast companion
       (`/interfaces/interface/ipv6/address/virtual-gateway-address`) is
-      declared unsupported by BOTH codecs and is exercised by no cell, so this
+      declared unsupported by the source and is exercised by no cell, so this
       `good` covers plain addressing only.
     references: [iosxecli-aoscx-surface]
 

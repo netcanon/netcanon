@@ -138,22 +138,36 @@ Canonical mapping:
 
 - `active-gateway ip <vip>` mirrors into
   `CanonicalIPv4Address.virtual_gateway_address`.
+- `active-gateway ipv6 <vip>` goes on the first global IPv6 address
+  of the interface whose network holds it
+  (`CanonicalIPv6Address.virtual_gateway_address`), and is written
+  after that address.
 - `active-gateway ip mac <mac>` lands on
-  `CanonicalIntent.anycast_gateway_mac`.
+  `CanonicalIntent.anycast_gateway_mac`, the one MAC the tree holds
+  for every virtual gateway of a device; where no interface states
+  one, the first `active-gateway ipv6 mac <mac>` does.  It is written
+  beside each gateway, IPv4 and IPv6 alike.
+
+An IPv6 gateway that no global address of its interface holds (a
+link-local one included), a second IPv6 gateway on one interface, a
+word that is not an IPv6 address, and an `active-gateway` MAC that
+is not the switch's are each a row of `dropped_tier3_sections`, one
+a kind, naming the first three interfaces and counting them all
+(`interface active-gateway ipv6: ...`, `interface active-gateway
+mac: ...`).  ⚠️ Up to 0.8.1 `active-gateway ipv6` was not read: it
+was a row, and the gateway reached no target, AOS-CX included.
 
 This co-exists with — and is the inverse of — classic FHRP: **VRRP**
 (`vrrp <vrid> address-family` under an interface) is not read, and
 onto AOS-CX no group is written (`unsupported`); the
 `active-gateway` anycast surface IS the supported
-distributed-gateway path.  **IPv6 active-gateway** (`active-gateway
-ipv6`) is not read either.  From an AOS-CX source each is a row of
-`dropped_tier3_sections`, one a kind, naming the first three
-interfaces and counting them all (`interface vrrp: the VRRP groups
-of 2 interface(s) (vlan10, vlan20) are not translated`, `interface
-active-gateway ipv6: ...`).  The lines indented below a `vrrp` line
-are the group's.  ⚠️ Up to 0.8.1 both were lost from an AOS-CX
-source with nothing said, and a group's `shutdown` was read as its
-interface's: a port with a group held shut came out shut.
+distributed-gateway path.  From an AOS-CX source the interfaces that
+hold a group are a row (`interface vrrp: the VRRP groups of 2
+interface(s) (vlan10, vlan20) are not translated`).  The lines
+indented below a `vrrp` line are the group's.  ⚠️ Up to 0.8.1 a group
+was lost from an AOS-CX source with nothing said, and a group's
+`shutdown` was read as its interface's: a port with a group held shut
+came out shut.
 
 ## Lossy paths
 
@@ -295,10 +309,11 @@ is visible, not silent):
 - **VRF detail** — VRF description, route-distinguisher and
   route-target (these live under the deferred `evpn` / `router bgp`
   blocks; only the bare `vrf <name>` is wired)
-- **VRRP** (FHRP) and **IPv6 active-gateway** — and so no field of
-  either: a group's virtual IPs, tracked interfaces and virtual MAC,
-  and the MAC of an IPv6 gateway.  From an AOS-CX source neither is
-  read, and each is a row (see the anycast section above)
+- **VRRP** (FHRP) — and so no field of a group: its virtual IPs,
+  tracked interfaces and virtual MAC.  From an AOS-CX source it is
+  not read, and is a row (see the anycast section above).  Nor is a
+  gateway's own MAC, IPv4 or IPv6, where it is not the switch's one
+  MAC (a Junos source states one a unit)
 - **DHCP server pool fields** — no pool is written, so neither is its
   range, its interface, its gateway, its DNS servers, its domain or
   its lease

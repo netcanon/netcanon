@@ -37,7 +37,8 @@ password ciphertext <blob>``).  **Phase 2b**: SNMP — v2c community,
 (``auth-pass`` / ``priv-pass`` ciphertext).  **Phase 3**: the
 ``active-gateway`` anycast surface (the VSX/EVPN distributed gateway —
 ``active-gateway ip <vip>`` mirrors into ``virtual_gateway_address`` +
-``active-gateway ip mac <mac>`` -> ``anycast_gateway_mac``; reuses the
+``active-gateway ip mac <mac>`` -> ``anycast_gateway_mac``, and
+``active-gateway ipv6 <vip>`` onto the IPv6 address that holds it; reuses the
 certified NX-OS DAG / IOS-XE SD-Access canonical surface).  **Phase 4**
 (this commit): the L2 VXLAN VLAN↔VNI binding (``interface vxlan 1`` /
 ``source ip <X>`` / ``vni <VNI>`` / nested ``vlan <VLAN>`` ->
@@ -102,12 +103,6 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
             "/dhcp-servers/pool/domain-name",
             "/dhcp-servers/pool/lease-time",
         ),
-    ),
-    (
-        "No IPv6 virtual gateway is written "
-        "(`ipv6/address/virtual-gateway-address` is unsupported), so "
-        "neither is the MAC that goes with one.",
-        ("/interfaces/interface/ipv6/address/virtual-gateway-mac",),
     ),
     (
         "No VRRP group is written (`vrrp-groups/group` is unsupported), so "
@@ -279,6 +274,9 @@ class ArubaAOSCXCodec(CodecBase):
             # gateway) — `active-gateway ip <vip>` mirrors into
             # virtual_gateway_address + `active-gateway ip mac <mac>`. ──
             "/interfaces/interface/ipv4/address/virtual-gateway-address",
+            # `active-gateway ipv6 <vip>`, on the first global address
+            # that holds it, with `active-gateway ipv6 mac <mac>`.
+            "/interfaces/interface/ipv6/address/virtual-gateway-address",
             "/anycast-gateway-mac",
             # ── Phase 4: VXLAN L2 VLAN↔VNI binding (`interface vxlan 1`
             # / `vni <VNI>` / nested `vlan <VLAN>`). ──
@@ -357,6 +355,16 @@ class ArubaAOSCXCodec(CodecBase):
                     "ip+prefix_length, so an anycast virtual-gateway MAC on a "
                     "VLAN-record address is not written. Declared lossy "
                     "(blind-audit f92e97a T0-2)."
+                ),
+                severity="warn",
+            ),
+            LossyPath(
+                path="/interfaces/interface/ipv6/address/virtual-gateway-mac",
+                reason=(
+                    "Mirror of the IPv4 case: render writes the IPv6 "
+                    "active gateway with the switch-wide MAC "
+                    "(`active-gateway ipv6 mac <mac>`, canonical "
+                    "anycast_gateway_mac), so a per-address MAC drops."
                 ),
                 severity="warn",
             ),
@@ -761,14 +769,6 @@ class ArubaAOSCXCodec(CodecBase):
                     "SVI) is a later phase; the `active-gateway` anycast "
                     "surface (the VSX/EVPN distributed gateway) IS "
                     "supported."
-                ),
-            ),
-            UnsupportedPath(
-                path="/interfaces/interface/ipv6/address/virtual-gateway-address",
-                reason=(
-                    "IPv4 active-gateway is supported; the IPv6 anycast "
-                    "companion parses-and-ignores in v1 (parity with the "
-                    "NX-OS / IOS-XE IPv6-anycast deferral)."
                 ),
             ),
             # ── VXLAN / EVPN — L2 VLAN↔VNI binding IS supported (Phase 4);

@@ -214,18 +214,15 @@ per_field_expectation:
     disposition: lossy
     reason: >
       Preserved on 5 cells, drifting on one — the same qfx10k2 cell and the
-      same 6 `irb.<vlan>` records as `interfaces[].ipv4_addresses`, but a
-      DIFFERENT and more severe sub-loss, so it is measured separately
-      rather than inferred from its IPv4 sibling.  The IPv6 address and
-      prefix length survive; both the anycast `virtual_gateway_address` and
-      its MAC are blanked.  aruba_aoscx declares
-      `/interfaces/interface/ipv6/address/virtual-gateway-address`
-      UNSUPPORTED — "IPv4 active-gateway is supported; the IPv6 anycast
-      companion parses-and-ignores in v1" — so IPv6 first-hop redundancy
-      does not migrate at all, while IPv4's VIP does.  Recorded `lossy`
-      rather than `unsupported` because the address records themselves
-      survive intact; only the anycast companion vanishes.  Any dual-stack
-      SVI will come up IPv4-redundant and IPv6-not.
+      same 6 `irb.<vlan>` records as `interfaces[].ipv4_addresses`, for the
+      same reason.  The IPv6 address, its prefix length and its anycast
+      `virtual_gateway_address` survive (`active-gateway ipv6 <vip>`); the
+      per-unit MAC is blanked, since the tree holds one MAC a device and the
+      Junos source states one a unit (aruba_aoscx declares
+      `/interfaces/interface/ipv6/address/virtual-gateway-mac` lossy).  Up
+      to 0.8.1 the gateway address was blanked as well, aruba_aoscx then
+      declaring it unsupported, and a dual-stack SVI came up IPv4-redundant
+      and IPv6-not.
     references: [junos-aoscx-surface]
 
   "interfaces[].interface_type":

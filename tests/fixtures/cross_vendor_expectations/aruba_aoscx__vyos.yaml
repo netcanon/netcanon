@@ -203,8 +203,8 @@ per_field_expectation:
       both matrices declare `/interfaces/interface/ipv6/address/ip` and
       `.../prefix-length` supported.  Note separately that vyos declares
       `/interfaces/interface/ipv6/address/virtual-gateway-address`
-      unsupported, the IPv6 twin of the IPv4 anycast loss recorded below; no
-      committed cell reaches that path.
+      unsupported, the IPv6 twin of the IPv4 anycast loss recorded below:
+      the CANU spine's `active-gateway ipv6` is not written.
     references: [aoscx-vyos-surface]
 
   "interfaces[].ipv4_addresses":

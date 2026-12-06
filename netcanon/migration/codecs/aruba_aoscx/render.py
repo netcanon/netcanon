@@ -281,7 +281,7 @@ def _is_ipv4(value: str) -> bool:
 
 def _address_lines(iface, anycast_mac: str) -> list[str]:
     """The ``ip address`` and ``ipv6 address`` lines of a routed
-    interface, each IPv4 address with its active gateway."""
+    interface, each address with its active gateway."""
     lines: list[str] = []
     for addr in iface.ipv4_addresses:
         line = f"    ip address {addr.ip}/{addr.prefix_length}"
@@ -296,6 +296,12 @@ def _address_lines(iface, anycast_mac: str) -> list[str]:
             lines.append(f"    active-gateway ip {addr.virtual_gateway_address}")
     for addr in iface.ipv6_addresses:
         lines.append(f"    ipv6 address {addr.ip}/{addr.prefix_length}")
+        # The IPv6 active gateway, with the same chassis-wide MAC
+        # (``active-gateway ipv6 mac``), as the switch prints it.
+        if addr.virtual_gateway_address:
+            if anycast_mac:
+                lines.append(f"    active-gateway ipv6 mac {anycast_mac}")
+            lines.append(f"    active-gateway ipv6 {addr.virtual_gateway_address}")
     return lines
 
 

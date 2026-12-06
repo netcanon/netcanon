@@ -8,7 +8,9 @@ the management port's gateway (``default-gateway`` under ``interface
 mgmt``).  Each was lost with nothing said, AOS-CX to AOS-CX included,
 and two of them are in the committed inputs.  And a ``vrrp`` block's
 own ``shutdown`` was read as the interface's.  (The management port's
-address, ``ip static``, is read: ``test_the_management_address.py``.)
+address, ``ip static``, is read: ``test_the_management_address.py``;
+and so is the IPv6 active gateway, ``test_an_ipv6_active_gateway.py``,
+so that only one no address of the interface holds is a row here.)
 
 Read here: each form, with the row it gives typed by hand; the block's
 lines kept from the interface; the lines after the block read as the
@@ -58,12 +60,14 @@ class TestEachForm:
             "interface vrrp: the VRRP groups of 1 interface(s) (vlan10) are not translated",
         ]
 
-    def test_an_ipv6_active_gateway(self) -> None:
+    def test_an_ipv6_active_gateway_no_address_holds(self) -> None:
+        # The gateway is read (``test_an_ipv6_active_gateway.py``); one
+        # that no global address of the interface holds is not placed.
         text = (
             "interface vlan10\n"
             "    ipv6 address 2001:db8::1/64\n"
             "    active-gateway ipv6 mac 12:00:00:00:00:01\n"
-            "    active-gateway ipv6 2001:db8::fe\n"
+            "    active-gateway ipv6 2001:db8:1::fe\n"
         )
         assert _rows(text) == [
             "interface active-gateway ipv6: the IPv6 active gateway of 1 interface(s) "
@@ -201,7 +205,6 @@ class TestOneRowAKind:
 # This module's own reading of the text: an indented line of each form.
 _FORMS = {
     "interface vrrp: ": re.compile(r"^[ \t]+vrrp[ \t]+\d+[ \t]", re.MULTILINE),
-    "interface active-gateway ipv6: ": re.compile(r"^[ \t]+active-gateway[ \t]+ipv6[ \t]", re.MULTILINE),
     "interface default-gateway: ": re.compile(r"^[ \t]+default-gateway[ \t]", re.MULTILINE),
 }
 _INPUTS = sorted(FIXTURES.glob("*.cfg"))
@@ -223,7 +226,7 @@ def test_each_committed_input_says_what_it_holds(path: Path) -> None:
     assert not any(r.startswith("interface ip static: ") for r in rows)
 
 
-def test_the_committed_inputs_hold_two_of_the_forms() -> None:
+def test_the_committed_inputs_hold_one_of_the_forms() -> None:
     # Pinned so that the walk above is known to see a form at all.
     seen = {
         prefix
@@ -231,4 +234,4 @@ def test_the_committed_inputs_hold_two_of_the_forms() -> None:
         for prefix, form in _FORMS.items()
         if form.search(path.read_text(encoding="utf-8", errors="replace"))
     }
-    assert seen == {"interface active-gateway ipv6: ", "interface default-gateway: "}
+    assert seen == {"interface default-gateway: "}

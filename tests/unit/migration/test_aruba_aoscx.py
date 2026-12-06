@@ -727,7 +727,6 @@ def test_snmpv3_protocol_reasons_say_what_is_written(
     "/vxlan-vnis/l2vni-route-target",
     "/routing-instances/instance/l3-vni",
     "/routing-protocols/bgp",
-    "/interfaces/interface/ipv6/address/virtual-gateway-address",
     "/routing-instances/instance/route-distinguisher",
 ])
 def test_matrix_unsupported(codec: ArubaAOSCXCodec, path: str) -> None:

@@ -1,5 +1,8 @@
 # Junos → AOS-CX: measured canonical surface
 
+<!-- aoscx-ipv6-active-gateway -->
+> **Update 2026-12-06 — AOS-CX reads and writes its IPv6 active gateway.**  This page was measured when aruba_aoscx declared `/interfaces/interface/ipv6/address/virtual-gateway-address` unsupported, so the IPv6 anycast gateway of the 6 `irb` records below was blanked.  It is now written (`active-gateway ipv6 <vip>`, after the address that holds it) and read back; the per-unit MAC still drifts, as on IPv4, since the tree holds one MAC a device.  The `ipv6_addresses` row of the table below keeps the measurement of its date; `tests/fixtures/cross_vendor_expectations/juniper_junos__aruba_aoscx.yaml` holds the current one.
+
 <!-- aoscx-trap-hosts -->
 > **Update 2026-12-05 — AOS-CX reads and writes its trap hosts.**  This page was measured when aruba_aoscx declared `/snmp/trap-host` unsupported: its parser gave every `snmp-server host` line a row, and its renderer wrote no host line.  It now writes a host sent v1 / v2c traps `snmp-server host <address> trap version v2c community <community>`, with the community its source sends it, and a host sent SNMPv3 notifications `snmp-server host <address> trap version v3 user <user>` beside a user whose keys are at the host's level (HPE, AOS-CX SNMP/MIB Guide; the line states no level).  A host it cannot write (no community, not an IP address, another level, past the thirtieth) is a `!` comment line that says why, and the job is `partial`.  Every trap host this page says is dropped now arrives, but for a host line whose community is not known; the expectation file of this pair has the measured disposition.  What the page says below of trap hosts describes the codec before that change.
 

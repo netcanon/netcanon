@@ -325,9 +325,23 @@ timestamp if your timezone matters for an audit.
   interfaces and counting them all (`interface vrrp: the VRRP groups
   of 2 interface(s) (vlan10, vlan20) are not translated`).  They are
   still not translated, but for the management port's address (the
-  first entry above).  And the lines indented below a `vrrp` line
-  are the group's: a group's `shutdown` was read as its interface's,
-  and a port with a group held shut came out shut.
+  first entry above) and the IPv6 active gateway (the next entry).
+  And the lines indented below a `vrrp` line are the group's: a
+  group's `shutdown` was read as its interface's, and a port with a
+  group held shut came out shut.
+- **An AOS-CX IPv6 active gateway is read and written.**  AOS-CX
+  states an interface's IPv6 distributed gateway as `active-gateway
+  ipv6 <vip>`, with `active-gateway ipv6 mac <mac>`, as it states the
+  IPv4 one, and only the IPv4 form was read: the IPv6 gateway reached
+  no target, AOS-CX to AOS-CX included, and the codec declared it
+  unsupported.  It is now read onto the first global IPv6 address of
+  the interface whose network holds it, and written after that
+  address with the switch's MAC (the first `active-gateway ip mac`,
+  else the first `active-gateway ipv6 mac`); from EOS and Junos it
+  arrives as well.  A gateway no such address holds, a second one on
+  an interface, a word that is not an IPv6 address and a MAC that is
+  not the switch's are each a row.  Onto a target that declares the
+  IPv6 gateway unsupported it is still not written.
 - **A RouterOS address or VRRP instance held disabled is not
   translated, and is said.**  RouterOS holds an entry of
   `disabled=yes` and does not run it, and the parser did not read the

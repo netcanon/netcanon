@@ -1045,7 +1045,7 @@ mis-parsed, as on IOS-XE CLI (see
 without its indentation").
 
 Broad supported surface (Tier-1 + L2 switchport/LAG + local users + SNMP
-v2c/v3 + IPv4 active-gateway anycast + VXLAN L2VNI VLAN↔VNI binding).
+v2c/v3 + IPv4 and IPv6 active-gateway anycast + VXLAN L2VNI VLAN↔VNI binding).
 Distinct from the campus `aruba_aoss` (AOS-S) codec.  An address held
 on a VLAN record (the address of a Junos `irb` unit a VLAN binds) is
 written as `interface vlan <N>`; its anycast virtual gateway is not.
@@ -1087,8 +1087,9 @@ undetected (see [`vendors/aruba_aoscx.md`](vendors/aruba_aoscx.md) §
 | `/interfaces/interface/vrrp-groups/group` (and every field of one) | Unsupported | AOS-CX VRRP (`vrrp <vrid> address-family` under an interface) is not read and not written; from an AOS-CX source the interfaces that hold a group are named in an `interface vrrp:` row of `dropped_tier3_sections`.  The `active-gateway` distributed-gateway anycast surface IS supported.  ⚠️ Up to 0.7.7 a group's virtual IPs, tracked interfaces and virtual MAC were declared supported. |
 | `/interfaces/interface/dhcp-client` | Lossy (warn) | The codec reads and writes a DHCP client on the management port only (`ip dhcp` under `interface mgmt`): another interface is written without one. |
 | `/interfaces/interface/dhcp-client-v6` | Lossy (warn) | The codec reads and writes no IPv6 DHCP client: the interface is written without one. |
-| Fields of records the codec does not write: `/dhcp-servers/pool/*`, `/interfaces/interface/ipv6/address/virtual-gateway-mac`, `/evpn-type5-routes/route` | Unsupported | No DHCP pool, IPv6 virtual gateway or EVPN route is written, so no field of one is.  Each field is declared on its own (`_NOT_RENDERED`). |
-| `/interfaces/interface/ipv6/address/virtual-gateway-address` | Unsupported | IPv4 active-gateway is supported; `active-gateway ipv6` is not read and not written, and from an AOS-CX source the interfaces that state it are named in an `interface active-gateway ipv6:` row. |
+| Fields of records the codec does not write: `/dhcp-servers/pool/*`, `/evpn-type5-routes/route` | Unsupported | No DHCP pool or EVPN route is written, so no field of one is.  Each field is declared on its own (`_NOT_RENDERED`). |
+| `/interfaces/interface/ipv6/address/virtual-gateway-address` | Supported | `active-gateway ipv6 <vip>` is read onto the first global IPv6 address of the interface whose network holds it, and written after that address.  A gateway no such address holds (a link-local one included), a second one on an interface, or a word that is not an IPv6 address is an `interface active-gateway ipv6:` row.  ⚠️ Up to 0.8.1 it was not read and not written. |
+| `/interfaces/interface/{ipv4,ipv6}/address/virtual-gateway-mac` | Lossy (warn) | The tree holds one MAC for every virtual gateway of a device (`anycast_gateway_mac`): the first `active-gateway ip mac`, else the first `active-gateway ipv6 mac`, written beside each gateway.  A per-address MAC (a Junos unit states one) is not written, and an AOS-CX MAC that is not the switch's is an `interface active-gateway mac:` row. |
 | `/vxlan-vnis/l2vni-route-target` | Unsupported | The per-VLAN L2VNI RD/RT (`evpn / vlan N / rd auto / route-target …`) is almost always `auto`-derived and has no cross-vendor canonical home; the VLAN↔VNI binding IS translated, the RD/RT is re-derived on the target. |
 | `/routing-instances/instance/l3-vni` | Unsupported | EVPN symmetric-IRB L3VNI (`vni N / vrf <name>` under the VTEP + `router bgp / vrf`) is a later phase; the L2VNI binding IS supported. |
 | `/routing-protocols/bgp` | Unsupported | `router bgp <asn>` (incl. the EVPN address-family) is Tier-3 — captured for the dropped-Tier-3 banner, never auto-rendered cross-vendor. |

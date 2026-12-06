@@ -214,12 +214,12 @@ per_field_expectation:
       `canu_csm17_spine001_ipv6_vrf` and one on the kitchen sink — 5 of 7 cells
       are empty on both sides, and neither populated record loses an address.
       Both are single global addresses on an SVI, so nothing here exercises
-      link-local, dual-stack-with-secondary, or IPv6 on a physical port.  Two caveats this corpus
-      does NOT exercise: opnsense declares
+      link-local, dual-stack-with-secondary, or IPv6 on a physical port.  opnsense declares
       `/interfaces/interface/ipv6/address/secondary-ip` and
       `.../ipv6/address/virtual-gateway-address` unsupported, so a second IPv6
-      on one interface, or an IPv6 anycast companion, would be dropped.  No
-      committed cell has either.
+      on one interface, or an IPv6 anycast companion, is dropped.  No
+      committed cell has the first; the CANU spine's `active-gateway ipv6`
+      is the second, and is not written.
     references: [aoscx-opnsense-surface]
 
   "interfaces[].ipv4_addresses":

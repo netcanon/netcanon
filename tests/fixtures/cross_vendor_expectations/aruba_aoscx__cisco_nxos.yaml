@@ -214,10 +214,10 @@ per_field_expectation:
       Preserved on both cells that populate IPv6 (the CANU spine fixture's
       `2001:db8:100::2/64` SVI address survives intact); trivially empty on
       the other 5.  Both matrices declare the IPv6 address path supported.
-      Note cisco_nxos declares the IPv6 virtual-gateway-address path
-      UNSUPPORTED, so an IPv6 anycast gateway would be dropped — no committed
-      cell exercises that, so it is a declaration rather than an observation
-      here.
+      The CANU spine's IPv6 anycast gateway (`active-gateway ipv6`) is not
+      written: cisco_nxos declares the IPv6 virtual-gateway-address path
+      UNSUPPORTED, and the phase-4 run holds that record's drift as expected
+      on that declaration.
     references: [aoscx-nxos-surface]
 
   "interfaces[].interface_type":
