@@ -54,7 +54,8 @@ from netcanon.migration.canonical.intent import (
     CanonicalInterface,
     CanonicalIPv4Address,
 )
-from netcanon.migration.canonical.port_names import names_a_target
+from netcanon.migration.canonical.port_names import PortIdentity, names_a_target
+from netcanon.migration.codecs.aruba_aoss.codec import ArubaAOSSCodec
 from netcanon.migration.codecs.base import CodecBase, RenderError
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.migration.device_models import inventory_from_profile
@@ -574,8 +575,8 @@ _IOS_UNREAD = "\n".join([
 ])
 
 #: An AOS-S switch whose VLAN has an address.  Its parser carries the
-#: address on an interface it names ``Vlan20``, and its classifier
-#: does not read that name.
+#: address on an interface it names ``Vlan20``, which its classifier
+#: reads as VLAN 20's interface (and, up to 0.8.1, did not read).
 _AOSS_VLAN_ADDRESS = """; JL322A Configuration Editor; Created on release #WC.16.11.0001
 hostname "sw"
 module 1 type jl322a
@@ -1494,10 +1495,11 @@ class TestANameLeftAsItWas:
         job = _checked("cisco_iosxe_cli", "arista_eos", text)
         assert [w for w in job.warnings if "null0" in w.lower()]
 
+    @pytest.mark.usefixtures("aoss_leaves_vlan_names")
     def test_a_logical_name_counts_too(self) -> None:
         """An AOS-S VLAN's address is carried on an interface its
-        parser names ``Vlan20``, which its classifier does not read.
-        On Junos that is an interface named ``Vlan20``."""
+        parser names ``Vlan20``, which its classifier did not read up
+        to 0.8.1.  On Junos that was an interface named ``Vlan20``."""
         job = _checked("aruba_aoss", "juniper_junos", _AOSS_VLAN_ADDRESS)
         assert "Vlan20" not in job.source_ports and "Vlan20" in job.source_other_names
         assert (
@@ -1551,12 +1553,31 @@ _AOSS_VLAN_AND_PORT = _AOSS_VLAN_ADDRESS.replace(
 _LEFT_VLAN20 = "aruba_aoss: could not classify port name 'Vlan20'; left verbatim"
 
 
+@pytest.fixture
+def aoss_leaves_vlan_names(monkeypatch):
+    """The AOS-S classifier as it was up to 0.8.1, when it did not
+    read ``Vlan<id>``, the name its parser gives a VLAN's interface.
+    It reads it now, and no committed source leaves a name of its
+    parser's own making that another platform writes itself; the
+    rule is for such a name all the same, and this source makes one."""
+    read = ArubaAOSSCodec.classify_port_name
+
+    def unread(self, name: str) -> PortIdentity:
+        if re.fullmatch(r"(?i)vlan[0-9]+", name.strip()):
+            return PortIdentity(kind="unknown", original=name)
+        return read(self, name)
+
+    monkeypatch.setattr(ArubaAOSSCodec, "classify_port_name", unread)
+
+
+@pytest.mark.usefixtures("aoss_leaves_vlan_names")
 class TestANameTheTargetWritesItself:
     """Not every name the translator left is a foreign name on the
     target.  An AOS-S VLAN's address is carried on an interface the
-    AOS-S parser names ``Vlan20``; its classifier does not read that
-    name, the translator leaves it -- and on EOS, IOS-XE and NX-OS
-    that is exactly what the interface is called."""
+    AOS-S parser names ``Vlan20``; up to 0.8.1 its classifier did not
+    read that name (the fixture puts that classifier back), the
+    translator left it -- and on EOS, IOS-XE and NX-OS that is
+    exactly what the interface is called."""
 
     @pytest.mark.parametrize(
         ("target_name", "line"),
@@ -1783,6 +1804,56 @@ class TestANameTheTargetWritesItself:
         assert not migration_pipeline._the_targets_own(
             "Vlan20", {"svi"}, get_codec("aruba_aoss"), target,
         )
+
+
+class TestAnAossVlanInterface:
+    """The AOS-S classifier reads ``Vlan<id>``, the name its parser
+    gives a VLAN's interface, as that VLAN's interface.  Up to 0.8.1
+    it did not, and onto every target but the four that call the
+    interface that, the name was written as it stands --
+    ``set interfaces Vlan20`` on Junos, ``interface Vlan20`` on
+    OS10 -- and the job held for it."""
+
+    @pytest.mark.parametrize(
+        ("target_name", "line"),
+        [
+            ("arista_eos", "interface Vlan20\n"),
+            ("aruba_aoscx", "interface vlan 20\n"),
+            ("dell_os10", "interface vlan20\n"),
+            ("juniper_junos", "set interfaces irb unit 20 family inet address 10.0.20.1/24\n"),
+        ],
+    )
+    def test_written_as_the_target_names_it(self, target_name: str, line: str) -> None:
+        source, target = get_codec("aruba_aoss"), get_codec(target_name)
+        job = _checked("aruba_aoss", target_name, _AOSS_VLAN_ADDRESS)
+        assert line in job.rendered and "10.0.20.1" in job.rendered
+        assert _LEFT_VLAN20 not in job.warnings
+        assert job.untranslated_ports == [] and job.unresolved_ports == []
+        assert job.status == COMPLETED
+        assert read_back(source, target, _AOSS_VLAN_ADDRESS, job, {}) == []
+
+    @pytest.mark.parametrize("target_name", ["cisco_iosxr", "vyos"])
+    def test_listed_where_the_target_has_no_name_for_it(self, target_name: str) -> None:
+        """IOS XR and VyOS write no VLAN's interface: the name is
+        dropped, not written as the source has it, and the job is
+        held for it."""
+        job = _checked("aruba_aoss", target_name, _AOSS_VLAN_ADDRESS, force=True)
+        assert "Vlan20" not in job.rendered and "10.0.20.1" not in job.rendered
+        assert job.unresolved_ports == ["Vlan20"] and job.untranslated_ports == []
+        assert job.status == PARTIAL and NOT_SETTLED in job.error
+
+    @pytest.mark.parametrize(
+        ("name", "read"),
+        [
+            ("Vlan20", ("svi", 20)), ("vlan4094", ("svi", 4094)),
+            ("Vlan0", ("unknown", None)), ("Vlan4095", ("unknown", None)),
+            ("Vlan20.1", ("unknown", None)), ("Vlan 20", ("unknown", None)),
+        ],
+    )
+    def test_what_the_classifier_reads(self, name: str, read: tuple) -> None:
+        """A VLAN id is 1 to 4094; no other name is read as one."""
+        identity = get_codec("aruba_aoss").classify_port_name(name)
+        assert (identity.kind, identity.index) == read
 
 
 # ---------------------------------------------------------------------------
@@ -2218,6 +2289,7 @@ class TestTheReadBackItself:
             get_codec("cisco_iosxe_cli"), get_codec("arista_eos"), _IOS_UNREAD, job, entries,
         ) == []
 
+    @pytest.mark.usefixtures("aoss_leaves_vlan_names")
     def test_a_name_left_that_is_the_targets_own(self) -> None:
         """An AOS-S VLAN's interface on EOS is called what the AOS-S
         parser calls it, and the oracle reads that from the text.
@@ -2415,7 +2487,11 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # And from (7, 0, 0, 0, 7, 2): a job whose target refuses a credential
     # (a password, an SNMPv3 key, a RADIUS secret) is `partial` for
     # that before a name is checked (-9).
-    "aruba_aoss": (0, 0, 0, 0, 7, 0, 0),
+    # And from (0, 0, 0, 0, 7, 0): the classifier reads `Vlan<id>` as a
+    # VLAN's interface, and onto Junos the DHCP-server capture's four
+    # VLAN interfaces are `irb.<id>`: the job is `completed` (-1 left
+    # as the source has it).
+    "aruba_aoss": (0, 0, 0, 0, 6, 0, 0),
     # From (10, 0, 0, 0, 3, 20): the IOSv capture whose every line is
     # at column 0 is refused by the IOS-XE CLI parser now, and is no
     # longer among the captures (it is under `refused/`); two of its
@@ -2727,24 +2803,14 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
 #: Names the translator left as the source config has them that a
 #: job does NOT list, because they are the target's own as they
 #: stand: counted over every job (jobs x names), by source codec and
-#: target codec.  An AOS-S VLAN's interface (``Vlan<id>``) on the
-#: four targets that call it that, and every name of IOS-XE between
-#: its two codecs.  A number that moves, or a pair that appears, is
+#: target codec.  Every name of IOS-XE between its two codecs.  (Up
+#: to 0.8.1 an AOS-S VLAN's interface, ``Vlan<id>``, stood on the
+#: four targets that call it that, 22 times on each; its classifier reads
+#: it now, and the translator moves it to each target's own name.)
+#: A number that moves, or a pair that appears, is
 #: a name that left the list: read the output line it is on before
 #: changing this table.
 _STANDS: dict[str, dict[str, int]] = {
-    # 19, from 14: an AOS-S stanza ends at its `exit`, so the VLAN
-    # addresses of the KB.15.15 capture (`Vlan2`, `Vlan3`) and of the
-    # template render (`Vlan1`, `Vlan20`, `Vlan30`) are read.  Each is
-    # `interface Vlan<N>` in the output of the four.
-    # 22, from 19: `ip address dhcp-bootp` is read, and the three
-    # VLANs of the 2930M capture that state it (`Vlan1`, `Vlan2`,
-    # `Vlan10`) are given their interface, a DHCP client: `interface
-    # Vlan<N>` in the output of the four (with `ip address dhcp` on
-    # EOS and IOS-XE CLI; NX-OS and NETCONF write none, and say so).
-    "aruba_aoss": {
-        "arista_eos": 22, "cisco_iosxe": 22, "cisco_iosxe_cli": 22, "cisco_nxos": 22,
-    },
     # 18, from 19: `ethernet` of batfish_cisco_interface.txt was one
     # of them while `interface ethernet 1/11` was read as that word.
     # Read as `ethernet1/11` and `ethernet1/12` the two are ports the
@@ -2819,9 +2885,9 @@ class TestEveryCommittedCapture:
     def test_the_totals(self) -> None:
         """What the documents say moved, kept true by the table."""
         by_reason = [sum(row[i] for row in _MOVES.values()) for i in range(7)]
-        assert by_reason == [42, 0, 36, 2, 23, 14, 0]
-        assert sum(by_reason) == 117
-        assert sum(sum(row.values()) for row in _STANDS.values()) == 111
+        assert by_reason == [42, 0, 36, 2, 22, 14, 0]
+        assert sum(by_reason) == 116
+        assert sum(sum(row.values()) for row in _STANDS.values()) == 23
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))
     def test_what_moves_and_what_is_read_back(self, codec_name: str) -> None:

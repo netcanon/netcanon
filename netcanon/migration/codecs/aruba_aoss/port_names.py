@@ -24,6 +24,9 @@ AOS-S does NOT have:
     * Loopback interfaces.
     * Tunnel interfaces.
     * Separate SVI interface stanzas — see :mod:`._svi_absorption`.
+      The parser names a VLAN's interface ``Vlan<id>`` all the same
+      (for a VRRP group, a DHCP client, a route or a relay out of
+      it), and that name is classified as the VLAN's interface.
 
 Unrecognised names return ``kind="unknown"`` so the orchestrator
 leaves the source name verbatim with a warning rather than
@@ -49,6 +52,12 @@ _TRUNK_RE = re.compile(r"^trk(\d+)$", re.IGNORECASE)
 #: loopback <n>``.  AOS-S has loopbacks 0 to 7; three digits is room
 #: enough for a number that is not one of them.
 _LOOPBACK_RE = re.compile(r"^loopback(\d{1,3})$", re.IGNORECASE)
+
+#: A VLAN's interface: ``Vlan<id>``, the name the parser gives the
+#: interface of a VLAN that holds a VRRP group or a DHCP client, or
+#: that a route or a relay goes out of.  AOS-S has no such stanza of
+#: its own; a VLAN id is 1 to 4094.
+_VLAN_RE = re.compile(r"^vlan(\d{1,4})$", re.IGNORECASE)
 
 
 def trunk_number(name: str) -> str | None:
@@ -117,6 +126,13 @@ def classify_port_name(name: str) -> PortIdentity:
     if m:
         return PortIdentity(
             kind="loopback", index=int(m.group(1)), original=name
+        )
+
+    # A VLAN's interface, as the parser names it.
+    m = _VLAN_RE.match(stripped)
+    if m and 1 <= int(m.group(1)) <= 4094:
+        return PortIdentity(
+            kind="svi", index=int(m.group(1)), original=name
         )
 
     # Stacked VSF with letter-slot uplink module (must precede the

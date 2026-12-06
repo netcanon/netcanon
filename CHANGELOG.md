@@ -186,6 +186,20 @@ timestamp if your timezone matters for an audit.
   line of the context is a row by its words.  The renderer writes
   the context with `ipv4 enable`.  No committed input has an AOS-S
   VRRP group, and the cross-mesh results do not move.
+- **An AOS-S VLAN's interface takes the target's own name.**  The
+  AOS-S codec carries a VLAN's address, VRRP group and DHCP client on
+  an interface it names `Vlan<id>`, and a route or a relay out of the
+  VLAN names it so too; its port classifier did not read that name,
+  and the translator wrote it as it stands onto every target -- `set
+  interfaces Vlan10 ...` on Junos, `interface Vlan10` on OS10 and
+  AOS-CX, `edit "Vlan10"` on FortiOS -- with the job held for it
+  everywhere but on EOS, IOS-XE and NX-OS.  The classifier reads it
+  as the VLAN's interface now, and each target writes its own name
+  for it (`irb.10`, `vlan10`, `interface vlan 10`, `vlan0.10`).
+  IOS-XR and VyOS have none: there the interface is dropped and
+  listed in `unresolved_ports`, and the job is held as before.  On
+  the committed inputs, the DHCP-server capture onto Junos is
+  `completed`.
 - **A DHCP client is written on AOS-S and OS10.**  Both parsers read
   one (below), and neither renderer wrote it: a client came out with
   no address.  OS10 writes `ip address dhcp` in the interface (a

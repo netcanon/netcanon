@@ -2469,10 +2469,11 @@ What is not counted:
   itself writes exactly that name for the kind of thing the source
   config says it is.  The kinds are the logical ones a parser reads
   from the config around a name: a VLAN's interface, a loopback, an
-  aggregate, a tunnel.  The case that occurs: the `Vlan<id>`
-  interface an AOS-S VLAN's address is carried on is `interface
-  Vlan10` on EOS, IOS-XE and NX-OS, and such a job is not held for
-  it.  The rule is narrow on purpose:
+  aggregate, a tunnel.  No committed input has such a name now:
+  the case it was made for, the `Vlan<id>` interface an AOS-S
+  VLAN's address is carried on, is read by the AOS-S classifier
+  now (up to 0.8.1 it was not), and moved to each target's own
+  name.  The rule is narrow on purpose:
   - never a hardware port — which port of another device a port
     is, is what a declared device answers (an IOS `Ethernet0` is
     listed onto EOS, though EOS reads the name);
@@ -2482,8 +2483,8 @@ What is not counted:
     RouterOS interface called `vlan100` may carry VLAN 20);
   - never a name that says which port it is on (`agg1.100`);
   - only the spelling the target writes itself: OS10 reads
-    `Vlan10` and prints `vlan10`, so an AOS-S VLAN's interface is
-    still listed there.
+    `Vlan10` and prints `vlan10`, so a name `Vlan10` left by the
+    translator is still listed there.
 
   The translator's `could not classify port name ...; left
   verbatim` warning names every name it left, listed or not.

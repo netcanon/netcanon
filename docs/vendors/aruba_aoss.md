@@ -1264,17 +1264,19 @@ no row; a banner's lines are text, and have no row.
   D1); declaring both devices pairs each uplink with an uplink.
 - **A VLAN's address onto another vendor** — AOS-S writes a VLAN's
   address in the `vlan` stanza, and the codec carries it on an
-  interface it names `Vlan<id>`.  The port translator does not read
-  that name, so it is left as it is on every target: `interface
-  Vlan10`.  On EOS, IOS-XE and NX-OS that is what the interface is
-  called, and the job is not held for it.  On Junos (`set
-  interfaces Vlan10 ...`), AOS-CX, IOS-XR, VyOS, OPNsense, FortiOS
-  and RouterOS it is not, and OS10 prints the name as `vlan10`:
-  onto those, with no devices declared, the job is `partial` and
-  lists each in `untranslated_ports` until you give it the
-  target's own name (`{"Vlan10": "irb.10"}` for Junos), or — if
-  you know the target takes it — keep it (`{"Vlan10": "Vlan10"}`,
-  or *keep this name* on its row).  See
+  interface it names `Vlan<id>` (as it does a VLAN's VRRP group or
+  DHCP client, and a route or a relay out of the VLAN).  The port
+  translator reads that name as the VLAN's interface and writes
+  each target's own name for it: `interface Vlan10` on EOS, IOS-XE
+  and NX-OS, `interface vlan 10` on AOS-CX, `vlan10` on OS10,
+  `irb.10` on Junos, `vlan0.10` on OPNsense.  IOS-XR and VyOS have
+  no name for a VLAN's interface: there the interface is dropped,
+  and the job is `partial` and lists it in `unresolved_ports` until
+  an entry of the port map gives it a name, or `null`.  Up to 0.8.1
+  the translator did not read the
+  name, and wrote it as it stands onto every target (`set
+  interfaces Vlan10 ...` on Junos), with the job held for it
+  everywhere but on EOS, IOS-XE and NX-OS.  See
   [CAPABILITIES.md](../CAPABILITIES.md) section D1.
 - **Moving between AOS-S models** — an AOS-S port's name depends on
   the model, its uplink module and whether stacking or VSF is on, and
