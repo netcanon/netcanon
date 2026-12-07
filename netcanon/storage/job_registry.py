@@ -84,7 +84,8 @@ class BackupJobRegistry:
             (~5 MB).  Setting this to 0 disables caching entirely
             (every read hits disk).
         warm_cache: When True (default), the constructor preloads the
-            ``max_memory_jobs`` most-recent jobs from disk so the API
+            ``max_memory_jobs`` most-recent jobs from disk (the records
+            written last: :meth:`FileJobStore.load_newest`) so the API
             is fast on the common case (recent jobs) post-restart.
             When False, the cache starts empty and warms lazily.
             Disable for tests that want deterministic starting state.
@@ -129,29 +130,21 @@ class BackupJobRegistry:
     def _warm_from_disk(self) -> None:
         """Preload up to ``max_memory_jobs`` most-recent jobs at startup.
 
-        Uses the disk's full ``load_all()`` then trims — for installs
-        with <10k jobs this is fast.  For installs that have run the
-        server long enough to accumulate 100k+ jobs, startup will take
-        proportional time (one JSON parse per job); the v0.2.0
-        optimisation path is to stat-sort by mtime and parse only the
-        newest N.
+        Parses only those jobs (:meth:`FileJobStore.load_newest`, which
+        orders the records by their file times), not every record on
+        disk: however many jobs the server has kept, startup parses no
+        more than ``max_memory_jobs`` of them, and lists the directory.
         """
-        all_jobs = self._store.load_all()
-        # Sort newest-first by created_at, take the most-recent N.
-        sorted_jobs = sorted(
-            all_jobs.values(),
-            key=lambda j: j.created_at,
-            reverse=True,
-        )[: self._max]
+        recent = self._store.load_newest(self._max)
         # Insert oldest-first so the newest end up at the OrderedDict
         # tail (the LRU "most recent" position).
-        for job in reversed(sorted_jobs):
+        for job in reversed(recent):
             self._cache[job.id] = job
         logger.info(
             "BackupJobRegistry warmed: %d job(s) in memory "
             "(disk has %d, cap=%d)",
             len(self._cache),
-            len(all_jobs),
+            self.total_disk_count(),
             self._max,
         )
 

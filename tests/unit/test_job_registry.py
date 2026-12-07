@@ -302,6 +302,20 @@ class TestWarmCache:
         assert len(reg) == 3
         assert set(reg.keys()) == {jobs[2].id, jobs[3].id, jobs[4].id}
 
+    def test_warm_reads_only_the_newest_records(
+        self, store: FileJobStore, monkeypatch: pytest.MonkeyPatch,
+    ):
+        """Startup does not parse every record on disk."""
+        for _ in range(3):
+            store.save(_make_job())
+
+        def every_record():
+            raise AssertionError("the warm start parsed every record")
+
+        monkeypatch.setattr(store, "load_all", every_record)
+        reg = BackupJobRegistry(store, max_memory_jobs=2, warm_cache=True)
+        assert len(reg) == 2
+
     def test_warm_disabled_starts_empty(self, store: FileJobStore):
         for _ in range(3):
             store.save(_make_job())

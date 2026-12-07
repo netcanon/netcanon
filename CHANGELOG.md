@@ -194,6 +194,16 @@ timestamp if your timezone matters for an audit.
 
 ### Changed
 
+- **A server starts without parsing every backup job it has kept.**
+  The memory-resident job list was filled at startup by parsing every
+  `jobs/<id>.json` and keeping the newest `max_memory_jobs` (1,000 by
+  default), so startup grew with the history kept.  It now orders the
+  records by their file times and parses only that many: the jobs
+  started or finished last (a long job that finished last is among
+  them, ahead of a short one started after it), and any other record
+  written at the same instant as the last one taken, which the times
+  cannot order.  The list is still ordered by when each job began.
+
 - **Every pull request runs the release gate's secret scan.**  The
   forge's release gate runs trufflehog over the commits it is asked to
   promote and refuses the promote over any result, verified or not;

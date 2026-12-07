@@ -102,12 +102,7 @@ class FileJobStore:
             return []
         removed: list[str] = []
         with self._prune_lock:
-            files: list[tuple[int, str, Path]] = []
-            for path in self._dir.glob("*.json"):
-                try:
-                    files.append((path.stat().st_mtime_ns, path.name, path))
-                except OSError:
-                    continue  # removed between the listing and the stat
+            files = self._records()
             excess = len(files) - self._max
             if excess <= 0:
                 return []
@@ -152,6 +147,52 @@ class FileJobStore:
         logger.debug("Persisted job %s", job.id)
         if new and self._max is not None:
             self.prune(spare=job.id)
+
+    def _records(self) -> list[tuple[int, str, Path]]:
+        """Each record's file time (ns), file name and path, in no order."""
+        files: list[tuple[int, str, Path]] = []
+        for path in self._dir.glob("*.json"):
+            try:
+                files.append((path.stat().st_mtime_ns, path.name, path))
+            except OSError:
+                continue  # removed between the listing and the stat
+        return files
+
+    def load_newest(self, count: int) -> list[BackupJob]:
+        """Load the *count* jobs whose records were written last.
+
+        Reads the file times of the directory and parses only the newest
+        *count* records -- and every other record whose file has the
+        time of the last one taken, since the times cannot order those
+        -- rather than every record (:meth:`load_all`): opening a store
+        costs a look at each file and a parse of each job taken.  A job's
+        file is written when the job starts and when it ends, so these
+        are the jobs started or finished last; a long job that finished
+        last is among them, ahead of a short one started after it.  A
+        file that does not parse is logged and skipped, and the next one
+        is taken.
+
+        Args:
+            count: How many jobs to load; 0 or less loads none.
+
+        Returns:
+            Up to *count* jobs, newest first by ``created_at``.
+        """
+        if count <= 0:
+            return []
+        jobs: list[BackupJob] = []
+        last: int | None = None
+        for changed, _name, path in sorted(self._records(), reverse=True):
+            if last is not None and changed != last:
+                break
+            job = self.load_one(path.stem)
+            if job is None:
+                continue
+            jobs.append(job)
+            if len(jobs) == count:
+                last = changed
+        jobs.sort(key=lambda j: j.created_at, reverse=True)
+        return jobs[:count]
 
     def load_all(self) -> dict[str, BackupJob]:
         """Load all job records from disk.

@@ -354,6 +354,100 @@ class TestFileJobStoreCap:
 
 
 # ---------------------------------------------------------------------------
+# FileJobStore — load_newest() (the registry's warm start)
+# ---------------------------------------------------------------------------
+
+
+def _reads(store: FileJobStore, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """The ids of the records *store* parses from now on."""
+    read: list[str] = []
+    real = store.load_one
+
+    def load_one(job_id: str) -> BackupJob | None:
+        read.append(job_id)
+        return real(job_id)
+
+    monkeypatch.setattr(store, "load_one", load_one)
+    return read
+
+
+class TestFileJobStoreLoadNewest:
+    def test_only_the_newest_records_are_parsed(self, tmp_path: Path, monkeypatch):
+        store = FileJobStore(tmp_path)
+        jobs = [_make_job(created_at=_ts(hour=h)) for h in range(5)]
+        for when, job in enumerate(jobs, start=1):
+            _record(store, tmp_path, job, when)
+        read = _reads(store, monkeypatch)
+        newest = store.load_newest(2)
+        assert [j.id for j in newest] == [jobs[4].id, jobs[3].id]
+        assert sorted(read) == sorted([jobs[4].id, jobs[3].id])
+
+    def test_records_of_one_time_are_ordered_by_creation(
+        self, tmp_path: Path, monkeypatch,
+    ):
+        """The file times cannot order them, so each of them is read."""
+        store = FileJobStore(tmp_path)
+        jobs = [_make_job(created_at=_ts(hour=h)) for h in range(5)]
+        for job in reversed(jobs):
+            _record(store, tmp_path, job, 7)
+        read = _reads(store, monkeypatch)
+        newest = store.load_newest(2)
+        assert [j.id for j in newest] == [jobs[4].id, jobs[3].id]
+        assert len(read) == 5
+
+    def test_a_tie_with_the_last_taken_is_read_and_older_ones_are_not(
+        self, tmp_path: Path, monkeypatch,
+    ):
+        store = FileJobStore(tmp_path)
+        jobs = [_make_job(created_at=_ts(hour=h)) for h in range(5)]
+        for job, when in zip(jobs, [5, 5, 8, 8, 9], strict=True):
+            _record(store, tmp_path, job, when)
+        read = _reads(store, monkeypatch)
+        newest = store.load_newest(2)
+        assert [j.id for j in newest] == [jobs[4].id, jobs[3].id]
+        assert sorted(read) == sorted(j.id for j in jobs[2:])
+
+    def test_the_record_written_last_is_taken_whenever_its_job_began(
+        self, tmp_path: Path,
+    ):
+        """A long job that finished last is among the newest."""
+        store = FileJobStore(tmp_path)
+        long_job = _make_job(created_at=_ts(hour=0))
+        jobs = [_make_job(created_at=_ts(hour=h)) for h in range(1, 5)]
+        for when, job in enumerate(jobs, start=1):
+            _record(store, tmp_path, job, when)
+        _record(store, tmp_path, long_job, 9)
+        newest = store.load_newest(2)
+        assert [j.id for j in newest] == [jobs[3].id, long_job.id]
+
+    def test_a_file_that_does_not_parse_is_skipped_and_the_next_taken(
+        self, tmp_path: Path,
+    ):
+        store = FileJobStore(tmp_path)
+        jobs = [_make_job(created_at=_ts(hour=h)) for h in range(3)]
+        for when, job in enumerate(jobs, start=1):
+            _record(store, tmp_path, job, when)
+        (tmp_path / "broken.json").write_text("{not json", encoding="utf-8")
+        os.utime(tmp_path / "broken.json", ns=(10**10, 10**10))
+        newest = store.load_newest(2)
+        assert [j.id for j in newest] == [jobs[2].id, jobs[1].id]
+
+    def test_fewer_records_than_asked_are_all_taken(self, tmp_path: Path):
+        store = FileJobStore(tmp_path)
+        jobs = [_make_job(created_at=_ts(hour=h)) for h in range(2)]
+        for when, job in enumerate(jobs, start=1):
+            _record(store, tmp_path, job, when)
+        assert [j.id for j in store.load_newest(5)] == [jobs[1].id, jobs[0].id]
+
+    def test_none_asked_none_read(self, tmp_path: Path, monkeypatch):
+        store = FileJobStore(tmp_path)
+        store.save(_make_job())
+        read = _reads(store, monkeypatch)
+        assert store.load_newest(0) == []
+        assert read == []
+
+
+# ---------------------------------------------------------------------------
 # FileScheduleStore — save()
 # ---------------------------------------------------------------------------
 

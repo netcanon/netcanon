@@ -259,7 +259,10 @@ once this file is finally retired:
     prune the job records when a job is recorded and at start; the
     configs are not touched, and their retention is still open.)
   - Stat-sort warm-cache so startup stays sub-second even at 100k+
-    jobs (today's `load_all` parses every JSON file).
+    jobs (today's `load_all` parses every JSON file).  (After 0.8.1
+    the warm start orders the records by file time and parses only
+    `max_memory_jobs` of them; it still lists the directory, and no
+    start at 100k jobs has been timed.)
   - `/diagnostics` endpoint exposing `jobs_memory` vs `jobs_disk`
     counts for operators who want to monitor cache state.
 * **Backup retention / rolling delete on scheduled jobs.**  Today
