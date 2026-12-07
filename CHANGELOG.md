@@ -28,6 +28,21 @@ timestamp if your timezone matters for an audit.
 
 ### Added
 
+- **Stored configs can be pruned by a retention rule.**
+  `POST /api/v1/configs/prune` deletes the stored configs a rule does
+  not keep.  A device is a `device_type` and a host.  A config is kept
+  when it is one of its device's `keep_newest` newest, or when it is
+  younger than `keep_days` days, and the newest config of each device
+  is always kept, so no rule leaves a device with no backup.
+  `device_type` and `host` narrow the rule.  A request is a dry run
+  unless it says `"dry_run": false`: the answer lists what a real run
+  would delete, and nothing is deleted.  A rule that gives neither
+  `keep_newest` nor `keep_days` is refused (422).  A deleted config's
+  sidecar metadata goes with it, as on `DELETE`.  The embedded server
+  of the desktop app serves it the same.  There is no control for it
+  on the Configs page yet, and a schedule cannot yet prune after its
+  own runs.
+
 - **The Jobs page shows 50 jobs a page.**  It drew a card for every
   job held in memory (up to `max_memory_jobs`, 1,000 by default), all
   on one page.  It now pages them, newest first, with **Newer** and

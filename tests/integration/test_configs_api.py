@@ -4,11 +4,13 @@ Integration tests for ``/api/v1/configs/`` endpoints.
 Tests cover the full config lifecycle:
 list (empty) → backup creates a file → list (populated) → get content → delete.
 
-Also covers ``POST /{filename}/open`` (open-in-editor endpoint).
+Also covers ``POST /{filename}/open`` (open-in-editor endpoint) and
+``POST /prune`` (delete what a retention rule does not keep).
 """
 from __future__ import annotations
 
 import sys
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -140,6 +142,85 @@ class TestDeleteConfig:
         remaining = client.get("/api/v1/configs/").json()
         assert len(remaining) == 1
         assert remaining[0]["host"] == "2.2.2.2"
+
+
+def _stored(client, host: str, days_ago: int, profile: str | None = None) -> str:
+    """Save a config of *host* dated *days_ago* days back; its filename."""
+    record = client.app.state.storage.save(
+        "Cisco", host, datetime.now(UTC) - timedelta(days=days_ago), "cfg",
+        f"hostname {host}\n", device_profile_id=profile,
+    )
+    return record.filename
+
+
+def _listed(client) -> set[str]:
+    return {c["filename"] for c in client.get("/api/v1/configs/").json()}
+
+
+class TestPruneConfigs:
+    """Tests for ``POST /api/v1/configs/prune``."""
+
+    def test_a_dry_run_lists_and_deletes_nothing(self, client):
+        names = [_stored(client, "1.1.1.1", d) for d in (0, 1, 2)]
+        resp = client.post("/api/v1/configs/prune", json={"keep_newest": 1})
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["dry_run"] is True
+        assert body["selected"] == names[1:]
+        assert body["deleted"] == []
+        assert body["kept"] == 1
+        assert _listed(client) == set(names)
+
+    def test_a_real_run_deletes_what_it_selected(self, client):
+        names = [_stored(client, "1.1.1.1", d) for d in (0, 1, 2)]
+        other = _stored(client, "2.2.2.2", 30)
+        resp = client.post(
+            "/api/v1/configs/prune", json={"keep_newest": 1, "dry_run": False},
+        )
+        body = resp.json()
+        assert body["dry_run"] is False
+        assert body["deleted"] == names[1:]
+        assert body["missing"] == [] and body["failed"] == []
+        assert _listed(client) == {names[0], other}
+
+    def test_keep_days_and_the_newest_of_each_device(self, client):
+        recent = _stored(client, "1.1.1.1", 0)
+        old = _stored(client, "1.1.1.1", 20)
+        only = _stored(client, "2.2.2.2", 50)
+        body = client.post(
+            "/api/v1/configs/prune", json={"keep_days": 7, "dry_run": False},
+        ).json()
+        assert body["deleted"] == [old]
+        assert _listed(client) == {recent, only}
+
+    def test_a_host_narrows_the_rule(self, client):
+        a = [_stored(client, "1.1.1.1", d) for d in (0, 1)]
+        b = [_stored(client, "2.2.2.2", d) for d in (0, 1)]
+        body = client.post(
+            "/api/v1/configs/prune",
+            json={"keep_newest": 1, "host": "2.2.2.2", "dry_run": False},
+        ).json()
+        assert body["deleted"] == [b[1]]
+        assert _listed(client) == {a[0], a[1], b[0]}
+
+    def test_the_sidecar_goes_with_its_config(self, client, test_settings):
+        keep = _stored(client, "1.1.1.1", 0, profile="11111111-1111-4111-8111-111111111111")
+        gone = _stored(client, "1.1.1.1", 1, profile="11111111-1111-4111-8111-111111111111")
+        client.post("/api/v1/configs/prune", json={"keep_newest": 1, "dry_run": False})
+        sidecars = {p.name for p in Path(test_settings.configs_dir).rglob("*.meta.json")}
+        assert sidecars == {f"{keep}.meta.json"}
+        assert gone not in _listed(client)
+
+    def test_a_rule_that_keeps_nothing_named_is_refused(self, client):
+        _stored(client, "1.1.1.1", 3)
+        resp = client.post("/api/v1/configs/prune", json={"dry_run": False})
+        assert resp.status_code == 422
+        assert "keep_newest, keep_days or both" in resp.text
+        assert len(_listed(client)) == 1
+
+    def test_out_of_range_values_are_refused(self, client):
+        for body in ({"keep_newest": 0}, {"keep_days": -1}, {"keep_newest": 1, "host": ""}):
+            assert client.post("/api/v1/configs/prune", json=body).status_code == 422
 
 
 class TestOpenConfig:
@@ -312,8 +393,8 @@ class TestDiffCompatibility:
     or file_extension unless the caller explicitly passes ``force=true``."""
 
     def test_same_type_returns_200(self, client):
-        a = _seed_config_of_type(client, "Cisco", "10.1.1.1")
-        b = _seed_config_of_type(client, "Cisco", "10.1.1.2")
+        a = _seed_config_of_type(client, "Cisco", "1.1.1.1")
+        b = _seed_config_of_type(client, "Cisco", "2.2.2.2")
         resp = client.post(
             "/api/v1/configs/diff", json={"left": a, "right": b}
         )

@@ -266,7 +266,12 @@ once this file is finally retired:
     start at 100k jobs has been timed.)
   - `/diagnostics` endpoint exposing `jobs_memory` vs `jobs_disk`
     counts for operators who want to monitor cache state.
-* **Backup retention / rolling delete on scheduled jobs.**  Today
+* **Backup retention / rolling delete on scheduled jobs.**  The
+  one-shot manual cleanup has shipped as `POST /api/v1/configs/prune`
+  (keep the N newest of each device, or the last D days, or both; a
+  dry run by default; the newest of each device always kept), with no
+  control on the Configs page yet.  The rest of this item is still
+  wanted.  Today
   every scheduled-job run lands a fresh `configs/<host>_<ts>.<ext>`
   file with no automatic cleanup; long-running scheduled jobs grow
   the backup directory unbounded.  Want: a per-schedule retention

@@ -13,6 +13,10 @@ Endpoints:
     POST   /api/v1/configs/diff
         → Diff two stored configs by filename and return a
           :class:`DiffReport`.  Used by the UI's compare view.
+    POST   /api/v1/configs/prune
+        → Select the stored configs a retention rule does not keep
+          (:class:`ConfigPruneRequest`) and, unless the request is a
+          dry run, delete them.  A dry run is the default.
     POST   /api/v1/configs/{filename}/open
         → Desktop-only: open a stored config in the OS default text
           editor via :func:`os.startfile`.  Gated behind
@@ -20,7 +24,7 @@ Endpoints:
           :data:`_OPEN_ALLOWED_EXTENSIONS` allowlist.  No-op /
           unavailable on the web platform.
 
-Provides read, delete, diff, and (when enabled) open-in-editor access
+Provides read, delete, prune, diff, and (when enabled) open-in-editor access
 to configuration files stored by the backup engine.  Files are served
 as plain text so clients can diff, display, or parse them without an
 extra encoding step.
@@ -30,6 +34,7 @@ from __future__ import annotations
 
 import logging
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -37,6 +42,8 @@ from fastapi.responses import PlainTextResponse
 
 from ...models.backup import ConfigRecord
 from ...models.diff import DiffReport, DiffRequest
+from ...models.prune import ConfigPruneRequest, ConfigPruneResult
+from ...services.config_prune import prune_configs as run_prune
 from ...services.diff import compute_diff
 from ...storage.base import BaseConfigStore
 from ..deps import get_storage
@@ -294,6 +301,40 @@ def _resolve_record(
             detail=f"{side.capitalize()} config not found: {filename!r}",
         )
     return record
+
+
+@router.post(
+    "/prune",
+    response_model=ConfigPruneResult,
+    summary="Delete the stored configs a retention rule does not keep",
+)
+def prune_configs(
+    body: ConfigPruneRequest,
+    storage: BaseConfigStore = Depends(get_storage),
+) -> ConfigPruneResult:
+    """Select the stored configs *body*'s rule does not keep, and delete
+    them unless the request is a dry run.
+
+    A device is a ``device_type`` and a host.  A config is kept when it is
+    one of its device's ``keep_newest`` newest or is younger than
+    ``keep_days`` days, and the newest config of each device is always
+    kept.  ``device_type`` and ``host`` narrow the rule to one kind of
+    device or one host.  ``dry_run`` defaults to ``true``: the answer lists
+    what a real run would delete and nothing is deleted.  A deleted
+    config's sidecar metadata goes with it, as on ``DELETE``.
+
+    Args:
+        body: The retention rule.
+
+    Returns:
+        What the rule selected and, unless it was a dry run, what was
+        deleted, what was already gone and what could not be deleted.
+
+    Raises:
+        HTTPException 422: The rule gives neither ``keep_newest`` nor
+            ``keep_days``, or a value is out of range.
+    """
+    return run_prune(storage, body, datetime.now(UTC))
 
 
 @router.post(
