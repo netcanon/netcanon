@@ -95,6 +95,7 @@ from .._helpers import (
     _mask_to_prefix,
     _normalise_mac_to_colon_hex,
     a_few_named,
+    a_mode_read,
     a_tag,
     address_key,
     community_access,
@@ -1176,7 +1177,8 @@ def parse_intent(raw: str) -> CanonicalIntent:
     decremented: dict[tuple[str, int], dict[str, int]] = {}
     vrrp_blocks = _VrrpBlocks()
     modes = ModesNotHeld(
-        "the port is written in no mode, and on most targets in no VLAN"
+        "the port is written in no mode, and on most targets in no VLAN",
+        "cisco_iosxe_cli",
     )
     intent.interfaces = _parse_interfaces(
         raw, standby_unread, unread_tunnel, decremented, vrrp_blocks, modes,
@@ -1610,7 +1612,7 @@ def _parse_interfaces(  # noqa: C901
     if unread_tunnel is None:
         unread_tunnel = {}
     if modes is None:
-        modes = ModesNotHeld("")
+        modes = ModesNotHeld("", "cisco_iosxe_cli")
     # What each interface states about its trunk, by the name its
     # header writes: a stanza can be met twice, and the list is the
     # interface's.  So is its native VLAN, and the words that say a
@@ -1842,12 +1844,16 @@ def _parse_interfaces(  # noqa: C901
 
         sm = _SWITCHPORT_MODE_RE.match(line)
         if sm:
-            current["switchport_mode"] = sm.group(1).lower()
+            # A mode the tree holds is held whole (``dynamic auto``,
+            # ``dot1q-tunnel``).  Another (``private-vlan``) stays in
+            # the tree as its first word, which no renderer writes;
+            # the row says it is not translated.
+            stated = line.split(None, 2)[2]
+            current["switchport_mode"] = (
+                a_mode_read("cisco_iosxe_cli", stated) or sm.group(1).lower()
+            )
             trunks.mode_line(current["trunk_key"], current["switchport_mode"])
-            # Another mode (``dynamic``, ``dot1q-tunnel``,
-            # ``private-vlan``) stays in the tree as its word, which no
-            # renderer writes; the row says it is not translated.
-            modes.mode_line(current["name"], line.split(None, 2)[2])
+            modes.mode_line(current["name"], stated)
             return
 
         am = _SWITCHPORT_ACCESS_RE.match(line)

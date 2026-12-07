@@ -438,6 +438,26 @@ def _a_switched_port_with_an_address() -> CanonicalIntent:
     )
 
 
+def _ports_in_modes_a_target_writes_no_line_for() -> CanonicalIntent:
+    """A Q-in-Q port and a port that negotiates whether it is a trunk:
+    a target that has no such mode writes a review line for each
+    (``mode_not_written_review``).  No committed input has either."""
+    return CanonicalIntent(
+        hostname="s5",
+        interfaces=[
+            CanonicalInterface(
+                name="GigabitEthernet1/0/5", switchport_mode="dot1q-tunnel",
+                access_vlan=100,
+            ),
+            CanonicalInterface(
+                name="GigabitEthernet1/0/6", switchport_mode="dynamic auto",
+                access_vlan=10,
+            ),
+        ],
+        vlans=[CanonicalVlan(id=10, name="ten"), CanonicalVlan(id=100, name="outer")],
+    )
+
+
 def _a_v3_user_of_protocols_a_target_lacks() -> CanonicalIntent:
     """An SNMPv3 user of SHA-224 and 3DES whose keys are passphrases:
     RouterOS, OS10 and AOS-S have neither protocol, AOS-CX, FortiOS and
@@ -933,6 +953,9 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "a trap host by its name": _a_trap_host_by_its_name,
     "trap hosts of their own": _trap_hosts_of_their_own,
     "a switched port with an address": _a_switched_port_with_an_address,
+    "ports in modes a target writes no line for": (
+        _ports_in_modes_a_target_writes_no_line_for
+    ),
     "a v3 user of protocols a target lacks": _a_v3_user_of_protocols_a_target_lacks,
     "v3 users not whole": _v3_users_not_whole,
     "a v3 user in a group named as a role": _a_v3_user_in_a_group_named_as_a_role,

@@ -47,8 +47,9 @@ switch(config-if-Et4)# switchport trunk native vlan 99
 ```
 
 EOS documents five switching modes: `access`, `trunk`, `dot1q-tunnel`,
-`tap`, `tool`.  The first two are the cross-vendor surface; the latter
-three are EOS-specific (DANZ tap aggregation).
+`tap`, `tool`.  The first three are the cross-vendor surface (IOS-XE
+has `dot1q-tunnel` too); `tap` and `tool` are EOS-specific (DANZ tap
+aggregation).
 
 ## Cross-vendor mapping
 
@@ -62,8 +63,10 @@ Round-trips lossless on:
 - `CanonicalInterface.trunk_allowed_vlans`
 - `CanonicalInterface.trunk_native_vlan`
 
-EOS-only modes (`dot1q-tunnel`, `tap`, `tool`) are out of canonical
-scope.  Cisco `switchport voice vlan` round-trips via
+EOS-only modes (`tap`, `tool`) are out of canonical scope.  A Q-in-Q
+port (`dot1q-tunnel`) is held by `CanonicalInterface.switchport_mode`
+and written by both codecs, its outer VLAN as the access VLAN.  Cisco
+`switchport voice vlan` round-trips via
 `CanonicalInterface.voice_vlan`.
 
 Disposition: **good**.

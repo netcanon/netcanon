@@ -2133,7 +2133,7 @@ WITH_A_TRUNK_LINE: dict[tuple[str, str], tuple[str, tuple[str | None, int | None
     ("cisco_iosxe_cli", "an access VLAN, then the list"): (
         _no_mode_line(_iosxe(_AN_ACCESS_VLAN, _THE_LIST)), (None, 10, None)),
     ("cisco_iosxe_cli", "mode dynamic auto, then the list"): (
-        _no_mode_line(_iosxe("switchport mode dynamic auto", _THE_LIST)), ("dynamic", None, None)),
+        _no_mode_line(_iosxe("switchport mode dynamic auto", _THE_LIST)), ("dynamic auto", None, None)),
     ("cisco_iosxe_cli", "the list alone"): (_no_mode_line(_iosxe(_THE_LIST)), (None, None, None)),
     ("aruba_aoscx", "`vlan trunk allowed` alone"): (_aoscx("vlan trunk allowed 1,10,20"), ("trunk", None, 1)),
 }
@@ -2223,18 +2223,21 @@ def test_a_port_with_a_trunk_line_onto_each_target(source: str, what: str, targe
 def test_a_port_that_is_no_trunk_keeps_its_lines() -> None:
     """IOS-XE keeps trunk lines on a port in another mode.  Its record
     has its list and NO native VLAN -- the default is a trunk's -- is
-    put on no VLAN's member list, and the same text comes back."""
+    put on no VLAN's member list, and the same text comes back, its
+    mode line with it (up to 0.8.1 the mode was not written)."""
     text = _iosxe("switchport trunk allowed vlan 1,20,30").replace(
         " switchport mode trunk\n", " switchport mode dynamic auto\n", 1,
     )
     tree = get_codec("cisco_iosxe_cli").parse(text)
     port = next(iface for iface in tree.interfaces if iface.name == "GigabitEthernet1/0/1")
-    assert (port.switchport_mode, port.trunk_native_vlan, port.trunk_allowed_vlans) == ("dynamic", None, [1, 20, 30])
+    assert (port.switchport_mode, port.trunk_native_vlan, port.trunk_allowed_vlans) == (
+        "dynamic auto", None, [1, 20, 30],
+    )
     assert not [vlan.id for vlan in tree.vlans if port.name in (*vlan.tagged_ports, *vlan.untagged_ports)]
     assert left_unfilled(tree, "cisco_iosxe_cli", text) == [] == put_unasked(tree, "cisco_iosxe_cli", text)
     job = _run("cisco_iosxe_cli", "cisco_iosxe_cli", text)
     stanza = dict(_stanzas(job.rendered, "interface "))[port.name]
-    assert stanza == ["switchport trunk allowed vlan 1,20,30"], stanza
+    assert stanza == ["switchport mode dynamic auto", "switchport trunk allowed vlan 1,20,30"], stanza
     for target in SWITCHES:
         assert judge(get_codec("cisco_iosxe_cli"), get_codec(target), text, _run("cisco_iosxe_cli", target, text))[
             "wrong"

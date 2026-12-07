@@ -285,14 +285,14 @@ class TestAPortThatDoesNotSayItIsATrunk:
         """IOS-XE keeps trunk lines on a port in any mode.  The record
         has its list and NO native VLAN, and the port is on no VLAN's
         member list: it is no trunk."""
-        for mode_line, mode in (("switchport mode dynamic auto", "dynamic"), (None, None),
+        for mode_line, mode in (("switchport mode dynamic auto", "dynamic auto"), (None, None),
                                 ("switchport mode access", "access")):
             lines = tuple(line for line in (mode_line, allowed(IOSXE, "1,10,20")) if line)
             ports, one, _tree = read(IOSXE, config(IOSXE, lines))
             assert ports == [(mode, None, True)], mode_line
             assert one is None, mode_line
         ports, one, _tree = read(IOSXE, config(IOSXE, ("switchport mode dynamic auto",)))
-        assert ports == [("dynamic", None, False)] and one is None
+        assert ports == [("dynamic auto", None, False)] and one is None
         # A second stanza of the name that says it is a trunk makes a
         # trunk of the INTERFACE: the record of the stanza that states
         # its list and no mode is that trunk too, and has the default.

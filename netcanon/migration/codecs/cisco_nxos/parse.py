@@ -95,6 +95,7 @@ from .._helpers import (
     _is_link_local_v6,
     _normalise_mac_to_colon_hex,
     _parse_vlan_list,
+    a_mode_read,
     a_tag,
     address_key,
     community_access,
@@ -1219,7 +1220,8 @@ def parse_intent(raw: str) -> CanonicalIntent:
     hsrp_unread = Unread("hsrp")
     unread_tunnel: dict[str, dict[str, None]] = {}
     modes = ModesNotHeld(
-        "the port is written in no mode, and on most targets in no VLAN"
+        "the port is written in no mode, and on most targets in no VLAN",
+        "cisco_nxos",
     )
     intent.interfaces = _parse_interfaces(raw, hsrp_unread, unread_tunnel, modes)
     intent.dropped_tier3_sections.extend(hsrp_unread.rows())
@@ -1628,7 +1630,7 @@ def _parse_interfaces(  # noqa: C901
         The interfaces, in the order of their stanzas.
     """
     if modes is None:
-        modes = ModesNotHeld("")
+        modes = ModesNotHeld("", "cisco_nxos")
     # What each interface states about its trunk, by the name its
     # header writes: a stanza can be met twice, and the list is the
     # interface's.  So is its native VLAN, and the words that say a
@@ -1757,12 +1759,16 @@ def _parse_interfaces(  # noqa: C901
             return
         sm = _SWITCHPORT_MODE_RE.match(line)
         if sm:
-            current["switchport_mode"] = sm.group(1).lower()
+            # A mode the tree holds is held whole (``dot1q-tunnel``).
+            # Another (``fex-fabric``, ``private-vlan``) stays in the
+            # tree as its first word, which no renderer writes; the row
+            # says it is not translated.
+            stated = line.split(None, 2)[2]
+            current["switchport_mode"] = (
+                a_mode_read("cisco_nxos", stated) or sm.group(1).lower()
+            )
             trunks.mode_line(current["trunk_key"], current["switchport_mode"])
-            # Another mode (``dynamic``, ``dot1q-tunnel``,
-            # ``private-vlan``) stays in the tree as its word, which no
-            # renderer writes; the row says it is not translated.
-            modes.mode_line(current["name"], line.split(None, 2)[2])
+            modes.mode_line(current["name"], stated)
             return
         am = _SWITCHPORT_ACCESS_RE.match(line)
         if am:

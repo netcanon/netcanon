@@ -228,7 +228,13 @@ class CanonicalInterface(BaseModel):
         ipv4_addresses: IPv4 address records on this interface.
         ipv6_addresses: IPv6 address records on this interface.
         switchport_mode: Switchport state.  ``"access"`` | ``"trunk"`` |
-            ``None`` (means "not a switchport" — routed port).
+            ``"dot1q-tunnel"`` (a Q-in-Q port, whose ``access_vlan`` is
+            its outer VLAN) | ``"dynamic auto"`` | ``"dynamic
+            desirable"`` (a port that negotiates whether it is a trunk)
+            | ``None`` (means "not a switchport" — routed port).  An
+            IOS-XE or NX-OS parser keeps the first word of a mode the
+            tree does not hold (``private-vlan``), which no renderer
+            writes (``codecs/_helpers.py``, ``SWITCHPORT_MODES``).
         access_vlan: VLAN ID for an L2 access-mode switchport.  This is
             the layer-2 access-port membership — NOT the 802.1Q tag on a
             routed sub-interface (see ``dot1q_vlan``).  ``switchport_mode``

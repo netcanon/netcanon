@@ -122,6 +122,8 @@ from ..._usm_keys import (
 from ...canonical.intent import CanonicalIntent, CanonicalInterface
 from .._helpers import (
     TRUNK_ALL,
+    a_mode_not_written,
+    mode_not_written_review,
     mtu_written,
     native_vlan_stated,
     no_trap_community,
@@ -886,6 +888,8 @@ def _render_switchport_lines(
             out.append(f" switchport access vlan {iface.access_vlan}")
         else:
             out.append(" switchport mode access")
+    elif a_mode_not_written("dell_os10", iface.switchport_mode):
+        out.append(" ! review: " + mode_not_written_review("OS10", iface))
     elif iface.ipv4_addresses or iface.ipv6_addresses or iface.dhcp_client:
         # Routed physical / LAG port — OS10 defaults switched ports to
         # L2, so the routed intent must be stated explicitly.  A DHCP

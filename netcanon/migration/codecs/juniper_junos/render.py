@@ -110,6 +110,8 @@ from ...canonical.transforms import (
 )
 from ...limits import charge
 from .._helpers import (
+    a_mode_not_written,
+    mode_not_written_review,
     mtu_written,
     no_trap_community,
     no_vtep_source,
@@ -2091,6 +2093,10 @@ def _layer2_lines(
                 f"set interfaces {name} native-vlan-id "
                 f"{iface.trunk_native_vlan}"
             )
+    elif a_mode_not_written("juniper_junos", iface.switchport_mode):
+        out.append("# review: " + mode_not_written_review(
+            "Junos", iface, name, f"set interfaces {name}",
+        ))
     return out
 
 

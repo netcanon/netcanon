@@ -82,7 +82,9 @@ from .._helpers import (
     TRUNK_NONE,
     TRUNK_THAT_STATES_NO_NATIVE,
     _coalesce_vlan_ids,
+    a_mode_not_written,
     ip_mtu_written,
+    mode_not_written_review,
     native_vlan_stated,
     same_vendor_version,
     trunk_list_says,
@@ -810,6 +812,8 @@ def _render_interface(
         or (kind == "unknown" and not holds_an_address)
     )
 
+    if a_mode_not_written("aruba_aoscx", iface.switchport_mode):
+        block.append("    ! review: " + mode_not_written_review("AOS-CX", iface))
     if is_l2:
         # ── L2 switchport ── (the AOS-CX inverse of NX-OS: state ``no
         # routing`` then the VLAN membership).

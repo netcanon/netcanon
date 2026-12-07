@@ -59,11 +59,13 @@ from ...canonical.intent import (
 from ...canonical.transforms import synthesize_svis_from_vlan_l3
 from .._helpers import (
     _coalesce_vlan_ids,
+    a_mode_not_written,
     every_native_vlan_tagged,
     is_a_host_name,
     is_a_numbered_tunnel,
     kept_access_line,
     kept_trunk_lines,
+    mode_not_written_review,
     native_vlan_stated,
     no_trap_community,
     no_vtep_source,
@@ -874,6 +876,13 @@ def _render_switchport_lines(iface, may_review: bool = False) -> list[str]:
         # An access line on a trunk: NX-OS keeps it without acting on
         # it, and so does the output.  Up to 0.8.1 it was dropped.
         out.extend(kept_access_line(iface.access_vlan, indent="  "))
+    elif iface.switchport_mode == "dot1q-tunnel":
+        # A Q-in-Q port: its access VLAN is its outer VLAN.
+        out.append("  switchport mode dot1q-tunnel")
+        if iface.access_vlan is not None:
+            out.append(f"  switchport access vlan {iface.access_vlan}")
+    elif a_mode_not_written("cisco_nxos", iface.switchport_mode):
+        out.append("  ! review: " + mode_not_written_review("NX-OS", iface))
     elif iface.ipv4_addresses or iface.ipv6_addresses or iface.dhcp_client:
         # Routed physical / LAG port — state the L3 intent explicitly.
         # A DHCP client is routed as well.

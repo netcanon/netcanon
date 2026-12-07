@@ -726,9 +726,13 @@ def native_vlan_stated(interfaces: Iterable[CanonicalInterface]) -> frozenset[st
     return frozenset(iface.name for iface in interfaces if iface.trunk_native_vlan is not None)
 
 
-#: The modes a ``switchport`` renderer writes a mode line for.  A
-#: port the tree has in another (``dynamic``, ``private-vlan``) is
-#: written none, and is left in its target's own default mode.
+#: The modes :func:`every_native_vlan_tagged` reads a port by: access,
+#: which is no trunk, and trunk, whose list and native VLAN it reads.
+#: A port in another mode stands in the way: one that negotiates
+#: (``dynamic auto``) can become a trunk, a Q-in-Q port
+#: (``dot1q-tunnel``) is one no vendor page found says the line leaves
+#: alone, and a mode the tree does not hold (``private-vlan``) is
+#: written none and left in its target's own default mode.
 _MODES_WRITTEN = frozenset({"access", "trunk"})
 
 
@@ -745,8 +749,9 @@ def every_native_vlan_tagged(
 
     It is a statement about every trunk of the switch.  It is decided
     over the ports in trunk mode, the ports that hold trunk lines in
-    no mode, and the ports in a mode that negotiates (``dynamic``) or
-    another mode the renderer writes no line for; it is written where:
+    no mode, and the ports in any other mode (one that negotiates,
+    ``dynamic``, a Q-in-Q port, or one the renderer writes no line
+    for); it is written where:
 
     * at least one trunk wants it (:func:`wants_no_untagged_vlan`);
     * no port in trunk mode carries a VLAN untagged
@@ -755,12 +760,12 @@ def every_native_vlan_tagged(
       port like the others, and so is a member that repeats its
       LAG's lines; a member that states only its membership has no
       mode of its own, and is the LAG's;
-    * no port is in a mode the renderer writes no line for, or holds
-      trunk lines in no mode at all.  Such a port is left in its
-      target's default mode -- on a Catalyst a port that can become
-      a trunk -- and its tree says nothing of what it would carry
-      untagged then: a native VLAN is filled in only for a port
-      that says it is a trunk.
+    * no port is in another mode (:data:`_MODES_WRITTEN`), or holds
+      trunk lines in no mode at all.  Such a port can become a trunk
+      -- one in no mode is left in its target's default mode, on a
+      Catalyst a port that can -- and its tree says nothing of what
+      it would carry untagged then: a native VLAN is filled in only
+      for a port that says it is a trunk.
 
     A port in access mode is not looked at.  Nor is a port in no mode
     with no trunk line (a member that states only its LAG among
@@ -2780,8 +2785,102 @@ def a_few_named(names: Sequence[str]) -> str:
 
 
 #: The modes of a port the tree holds
-#: (``CanonicalInterface.switchport_mode``).
-_MODES_THE_TREE_HOLDS = ("access", "trunk")
+#: (``CanonicalInterface.switchport_mode``): access and trunk, a Q-in-Q
+#: port (``dot1q-tunnel``, whose access VLAN is its outer VLAN) and a
+#: port that negotiates whether it is a trunk (``dynamic auto``,
+#: ``dynamic desirable``).  A port in another mode (``private-vlan
+#: host``, ``fex-fabric``, ``tap``) needs lines the tree has no place
+#: for, and is said in a row (:class:`ModesNotHeld`).
+_MODES_THE_TREE_HOLDS = (
+    "access", "trunk", "dot1q-tunnel", "dynamic auto", "dynamic desirable",
+)
+
+#: A mode every codec that writes a switchport has.
+_ACCESS_OR_TRUNK = frozenset({"access", "trunk"})
+
+#: The modes of the tree a codec's parser reads and its renderer
+#: writes, where they are more than access and trunk: the platform
+#: has the mode, with the same words (Cisco's ``switchport mode``
+#: page for the Catalyst 9300 lists ``dot1q-tunnel`` and ``dynamic``;
+#: the Nexus 9000 and EOS pages list ``dot1q-tunnel`` and no
+#: ``dynamic``).  Every other codec writes a port in such a mode with
+#: a review line (:func:`mode_not_written_review`), or declares the
+#: mode ``unsupported`` in its matrix.
+SWITCHPORT_MODES: dict[str, frozenset[str]] = {
+    "cisco_iosxe_cli": frozenset(_MODES_THE_TREE_HOLDS),
+    "cisco_nxos": _ACCESS_OR_TRUNK | {"dot1q-tunnel"},
+    "arista_eos": _ACCESS_OR_TRUNK | {"dot1q-tunnel"},
+}
+
+
+def switchport_modes(codec: str) -> frozenset[str]:
+    """The modes of the tree *codec* reads and writes
+    (:data:`SWITCHPORT_MODES`; access and trunk for a codec not in it)."""
+    return SWITCHPORT_MODES.get(codec, _ACCESS_OR_TRUNK)
+
+
+def a_mode_read(codec: str, mode: str) -> str | None:
+    """The mode the tree holds for a port of *codec* whose ``switchport
+    mode`` line says *mode* (the text after ``switchport mode``), or
+    ``None`` where the tree does not hold it for *codec*.
+
+    ``access`` and ``trunk`` are read by their first word, as every
+    parser read them before; any other mode by all its words, in lower
+    case, one space apart.
+    """
+    words = mode.lower().split()
+    if not words:
+        return None
+    if words[0] in _ACCESS_OR_TRUNK:
+        return words[0]
+    whole = " ".join(words)
+    return whole if whole in switchport_modes(codec) else None
+
+
+def a_mode_not_written(codec: str, mode: str | None) -> bool:
+    """Whether a port in *mode* is in a mode the tree holds and
+    *codec*'s renderer has no line for (:func:`mode_not_written_review`)."""
+    return mode in _MODES_THE_TREE_HOLDS and mode not in switchport_modes(codec)
+
+
+#: What a mode beyond access and trunk is, for a review line.
+_A_MODE_IS = {
+    "dot1q-tunnel": "a Q-in-Q port",
+    "dynamic auto": "a port that negotiates whether it is a trunk",
+    "dynamic desirable": "a port that negotiates whether it is a trunk",
+}
+
+
+def mode_not_written_review(
+    platform: str, iface: Any, name: str = "", where: str = "",
+) -> str:
+    """The words of the review line of a port in a mode the tree holds
+    and the target has no line for (:func:`a_mode_not_written`), said
+    as a warning of the job (:func:`.._said.review`): the job is held.
+
+    The port is written in no mode, and its access VLAN -- a Q-in-Q
+    port's outer VLAN -- is not written: every renderer writes it
+    under an access port alone.
+
+    Args:
+        platform: The target, as the line names it (``AOS-CX``).
+        iface: The port.
+        name: Its name in the output, where that is not ``iface.name``.
+        where: What the line is in, for the warning; ``interface
+            <name>`` if not given.
+    """
+    name = name or iface.name
+    mode = iface.switchport_mode
+    vlan = iface.access_vlan
+    outer = f", outer VLAN {vlan}" if mode == "dot1q-tunnel" and vlan is not None else ""
+    access = "" if vlan is None else f", and VLAN {vlan} is not written for it"
+    return review(
+        f"{name} is in switchport mode {mode} in the source "
+        f"({_A_MODE_IS[mode]}{outer}), which this {platform} output has "
+        f"no line for: the port is written in no mode{access}; check what "
+        "it is to carry",
+        where or f"interface {name}",
+    )
 
 #: A mode a row names: a word or two of letters, digits and hyphens.
 #: Any other text after ``switchport mode`` is named "(a mode)", and
@@ -2793,11 +2892,13 @@ class ModesNotHeld:
     """The ports whose ``switchport mode`` line states a mode the tree
     does not hold, for one row of ``dropped_tier3_sections``.
 
-    The tree holds a port's mode as ``access`` or ``trunk``.  A port in
-    another mode (``dynamic auto``, ``dot1q-tunnel``, ``private-vlan
-    host``, ``fex-fabric``, ``tap`` and the like) was translated, up to
-    0.8.1, in no mode and on most targets in no VLAN (IOS-XE, NX-OS),
-    or as an access port (EOS), in a job that said nothing of it.  The
+    The tree holds a port's mode as ``access`` or ``trunk``, and as
+    ``dot1q-tunnel`` or ``dynamic auto|desirable`` where the parser's
+    platform has them (:func:`a_mode_read`).  A port in another mode
+    (``private-vlan host``, ``fex-fabric``, ``tap`` and the like) was
+    translated, up to 0.8.1, in no mode and on most targets in no VLAN
+    (IOS-XE, NX-OS), or as an access port (EOS), in a job that said
+    nothing of it.  The
     parser tells this record each mode line, and the row names the
     ports and their modes (a few named, the rest counted): one row
     however many ports.  The mode line met last on a port stands, as
@@ -2806,10 +2907,14 @@ class ModesNotHeld:
     Args:
         written_as: What the parser makes of such a port, for the row
             (it is the end of the row's sentence).
+        codec: The parser's codec, for the modes the tree holds of its
+            platform (:func:`a_mode_read`); access and trunk alone if
+            not given.
     """
 
-    def __init__(self, written_as: str) -> None:
+    def __init__(self, written_as: str, codec: str = "") -> None:
         self._written_as = written_as
+        self._codec = codec
         self._mode: dict[str, str] = {}
 
     def held(self, port: str) -> None:
@@ -2823,10 +2928,9 @@ class ModesNotHeld:
         self._mode[port] = words if _A_MODE_RE.fullmatch(words) else "(a mode)"
 
     def mode_line(self, port: str, mode: str) -> None:
-        """A mode line of *port* that states *mode*, read by its first
-        word, as the IOS-XE CLI and NX-OS parsers read it."""
-        first = mode.split(None, 1)[0].lower() if mode.strip() else ""
-        if first in _MODES_THE_TREE_HOLDS:
+        """A mode line of *port* that states *mode*, read as the
+        IOS-XE CLI and NX-OS parsers read it (:func:`a_mode_read`)."""
+        if a_mode_read(self._codec, mode) is not None:
             self.held(port)
         else:
             self.not_held(port, mode)
@@ -2836,10 +2940,13 @@ class ModesNotHeld:
         if not self._mode:
             return []
         named = [f"{port} {mode}" for port, mode in self._mode.items()]
+        modes = switchport_modes(self._codec)
+        held = [mode for mode in _MODES_THE_TREE_HOLDS if mode in modes]
         return [
             f"switchport mode: {len(named)} port(s) ({a_few_named(named)}) "
-            "in a mode the tree does not hold (it holds access and "
-            f"trunk): the mode is not translated; {self._written_as}"
+            "in a mode the tree does not hold (it holds "
+            f"{', '.join(held[:-1])} and {held[-1]}): the mode is not "
+            f"translated; {self._written_as}"
         ]
 
 

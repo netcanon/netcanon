@@ -345,10 +345,12 @@ Canonical mapping:
 - **NAT**
 - **IPsec VPN**
 - **QoS**
-- **A port mode other than access and trunk** — `switchport mode
-  dot1q-tunnel`, `tap`, `tool` and the like.  Such ports are named in
-  one row of the sections not translated; each is read without its
-  mode line, an access port where it states an access VLAN
+- **A port mode other than access, trunk and Q-in-Q** — `switchport
+  mode tap`, `tool` and the like.  Such ports are named in one row of
+  the sections not translated; each is read without its mode line, an
+  access port where it states an access VLAN.  A Q-in-Q port
+  (`switchport mode dot1q-tunnel`) keeps its mode: it is written as one
+  on IOS-XE CLI and NX-OS, and under a review line elsewhere
 - **Routing protocols** — `router bgp`, `router ospf`, EVPN
   redistribution policies (`address-family evpn`, route-map in/out
   filters) are not auto-rendered to other vendors.  `router bgp` is

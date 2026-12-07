@@ -108,6 +108,7 @@ from .._helpers import (
     no_trap_community,
     no_vtep_source,
     second_host_line_said,
+    switchport_modes,
     switchport_trunk_allowed_value,
     switchport_trunk_native_value,
     trap_only_community,
@@ -700,7 +701,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # before deployment) — gating the render by mode would
         # silently drop the inactive-mode declarations and break
         # canonical-stable round-trip on those captures.
-        if iface.switchport_mode in ("access", "trunk"):
+        # Every mode the tree holds is an IOS-XE mode, in the same
+        # words (``dot1q-tunnel``, ``dynamic auto``).
+        if iface.switchport_mode in switchport_modes("cisco_iosxe_cli"):
             body.append(f" switchport mode {iface.switchport_mode}")
         if iface.access_vlan is not None:
             body.append(

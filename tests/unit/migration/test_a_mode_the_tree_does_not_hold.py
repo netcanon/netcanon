@@ -1,15 +1,17 @@
 """A port in a mode the tree does not hold is said, on every target.
 
 The tree holds a port's mode as ``access`` or ``trunk``
-(``CanonicalInterface.switchport_mode``).  The IOS-XE CLI, NX-OS and
-EOS parsers read a ``switchport mode`` line of another mode -- IOS-XE
-``dynamic auto``, ``dot1q-tunnel`` or ``private-vlan host``, NX-OS
-``fex-fabric``, EOS ``tap`` or ``tool`` -- and up to 0.8.1 the port
-came out in no mode, and on most targets in no VLAN, in a job that said
-``completed`` and nothing of the mode: an IOS-XE or NX-OS Q-in-Q port
-lost its outer VLAN on eleven of the thirteen targets, NX-OS itself
-among them, and an EOS one was an access port.  No committed input has
-such a port, so no check that reads the inputs met one.
+(``CanonicalInterface.switchport_mode``), and as ``dot1q-tunnel`` or
+``dynamic auto|desirable`` where the parser's platform has them
+(``test_a_mode_beyond_access_and_trunk.py``).  The IOS-XE CLI, NX-OS
+and EOS parsers read a ``switchport mode`` line of another mode --
+IOS-XE ``private-vlan host``, NX-OS ``fex-fabric``, EOS ``tap`` or
+``tool`` -- and up to 0.8.1 the port came out in no mode, and on most
+targets in no VLAN, in a job that said ``completed`` and nothing of the
+mode: an IOS-XE or NX-OS Q-in-Q port lost its outer VLAN on eleven of
+the thirteen targets, NX-OS itself among them, and an EOS one was an
+access port.  No committed input has such a port, so no check that
+reads the inputs met one.
 
 Each parser now names such ports in one row of
 ``dropped_tier3_sections`` (:class:`.._helpers.ModesNotHeld`): a few
@@ -25,7 +27,7 @@ from __future__ import annotations
 import pytest
 
 from netcanon.migration._tier3_detection import is_left_out_row
-from netcanon.migration.codecs._helpers import NAMES_SHOWN, ModesNotHeld
+from netcanon.migration.codecs._helpers import NAMES_SHOWN, ModesNotHeld, switchport_modes
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.services.migration_pipeline import run_plan_with_checked_names
 
@@ -35,16 +37,15 @@ from netcanon.services.migration_pipeline import run_plan_with_checked_names
 _SOURCES = {
     "cisco_iosxe_cli": (
         "interface GigabitEthernet1/0/{n}", " ",
-        ("dynamic auto", "dynamic desirable", "dot1q-tunnel",
-         "private-vlan host", "private-vlan promiscuous"),
+        ("private-vlan host", "private-vlan promiscuous", "dynamic"),
     ),
     "cisco_nxos": (
         "interface Ethernet1/{n}", "  ",
-        ("dot1q-tunnel", "fex-fabric", "private-vlan host"),
+        ("fex-fabric", "private-vlan host", "dynamic auto"),
     ),
     "arista_eos": (
         "interface Ethernet{n}", "   ",
-        ("dot1q-tunnel", "tap", "tool"),
+        ("tap", "tool", "dynamic desirable"),
     ),
 }
 
@@ -93,8 +94,10 @@ def test_a_mode_the_tree_does_not_hold_is_said(codec: str, mode: str) -> None:
     assert not is_left_out_row(rows[0])
 
 
-@pytest.mark.parametrize("codec", sorted(_SOURCES))
-@pytest.mark.parametrize("mode", ["access", "trunk"])
+@pytest.mark.parametrize(
+    ("codec", "mode"),
+    [(codec, mode) for codec in sorted(_SOURCES) for mode in sorted(switchport_modes(codec))],
+)
 def test_a_mode_the_tree_holds_is_not_said(codec: str, mode: str) -> None:
     tree = get_codec(codec).parse(_config(codec, (f"switchport mode {mode}",)))
     assert _rows(tree) == []
@@ -161,14 +164,14 @@ def test_without_the_row_the_job_says_nothing_of_the_mode(monkeypatch) -> None:
     nothing in the job names the mode (the defect the row is for)."""
     monkeypatch.setattr(ModesNotHeld, "rows", lambda self: [])
     text = _config(
-        "cisco_iosxe_cli", ("switchport mode dot1q-tunnel", "switchport access vlan 10"),
+        "cisco_iosxe_cli", ("switchport mode private-vlan host", "switchport access vlan 10"),
     )
     job = run_plan_with_checked_names(
         get_codec("cisco_iosxe_cli"), get_codec("juniper_junos"), text,
         port_rename_map={},
     )
     said = " ".join([*job.dropped_tier3_sections, *(job.warnings or []), job.error or ""])
-    assert "dot1q-tunnel" not in said
+    assert "private-vlan" not in said
     assert job.status.value == "completed"
 
 
@@ -177,16 +180,16 @@ def test_the_cisco_parsers_keep_the_word(codec: str) -> None:
     """The IOS-XE and NX-OS trees keep the mode's word, as before: the
     IOS-XE renderer reads it to keep ``vlan dot1q tag native`` off a
     switch with such a port."""
-    tree = get_codec(codec).parse(_config(codec, ("switchport mode dot1q-tunnel",)))
+    tree = get_codec(codec).parse(_config(codec, ("switchport mode private-vlan host",)))
     port = next(i for i in tree.interfaces if i.name == _port(codec, 1))
-    assert port.switchport_mode == "dot1q-tunnel"
+    assert port.switchport_mode == "private-vlan"
     assert "written in no mode" in _rows(tree)[0]
 
 
 @pytest.mark.parametrize(("lines", "mode"), [
-    (("switchport mode dot1q-tunnel", "switchport access vlan 10"), "access"),
-    (("switchport access vlan 10", "switchport mode dot1q-tunnel"), "access"),
-    (("switchport mode dot1q-tunnel",), None),
+    (("switchport mode tap", "switchport access vlan 10"), "access"),
+    (("switchport access vlan 10", "switchport mode tap"), "access"),
+    (("switchport mode tap",), None),
 ])
 def test_eos_reads_the_port_without_its_mode_line(lines: tuple[str, ...], mode: str | None) -> None:
     """What the EOS row says: the port is read as one that states no

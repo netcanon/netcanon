@@ -599,8 +599,29 @@ timestamp if your timezone matters for an audit.
   IOS-XE and NX-OS ports are written in no mode, and on most targets
   in no VLAN; an EOS one is read without its mode line, an access
   port where it states an access VLAN.  The mode itself is still not
-  translated.  No committed input has such a port; the forms are
-  tested from each of the three grammars onto every target.
+  translated, apart from the three the next entry adds.  No committed
+  input has such a port; the forms are tested from each of the three
+  grammars onto every target.
+
+- **A Q-in-Q port and a port that negotiates keep their mode.**  The
+  tree now holds `switchport mode dot1q-tunnel` from IOS-XE, NX-OS
+  and EOS, and `dynamic auto` and `dynamic desirable` from IOS-XE,
+  whole.  Up to 0.8.1 a Q-in-Q port lost its outer VLAN on most
+  targets, NX-OS itself among them, and an IOS-XE port that
+  negotiates came back from IOS-XE in no mode, in jobs that said
+  `completed`.  A target that has the mode writes it: a Q-in-Q port
+  as `switchport mode dot1q-tunnel` with its outer VLAN as the access
+  VLAN on IOS-XE CLI, NX-OS and EOS, a port that negotiates on IOS-XE
+  CLI.  Every other target writes the port in no mode under a review
+  line that names the mode and the outer VLAN, and the job is
+  `partial` (AOS-CX, AOS-S, OS10 and Junos, and NX-OS and EOS for a
+  port that negotiates); the six whose matrix declares the switchport
+  mode `unsupported` say so in the validation report.  A Q-in-Q port
+  is on no VLAN's member list, and `private-vlan`, `fex-fabric`,
+  `tap` and `tool` are still named in the row.  No committed input has
+  such a port; each mode is tested from each grammar onto every
+  public target, the output read as text and with the target's
+  parser.
 
 - **A LAG member that says it is a trunk and states no list carries
   its port-channel's list.**  An IOS-XE, NX-OS or EOS port that says

@@ -63,9 +63,11 @@ from ..._usm_keys import (
 )
 from ...canonical.intent import CanonicalIntent
 from .._helpers import (
+    a_mode_not_written,
     charge_id_lines,
     kept_access_line,
     kept_trunk_lines,
+    mode_not_written_review,
     native_vlan_stated,
     no_trap_community,
     no_vtep_source,
@@ -886,6 +888,13 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             # An access line on a trunk: EOS keeps it without acting
             # on it, and so does the output.
             out.extend(kept_access_line(iface.access_vlan, indent="   "))
+        elif iface.switchport_mode == "dot1q-tunnel":
+            # A Q-in-Q port: its access VLAN is its outer VLAN.
+            out.append("   switchport mode dot1q-tunnel")
+            if iface.access_vlan is not None:
+                out.append(f"   switchport access vlan {iface.access_vlan}")
+        elif a_mode_not_written("arista_eos", iface.switchport_mode):
+            out.append("   ! review: " + mode_not_written_review("EOS", iface))
         if iface.switchport_mode != "trunk" and not routed:
             # Trunk lines on a port that is not a trunk: EOS keeps
             # them without acting on them, and so does the output.

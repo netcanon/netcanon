@@ -84,7 +84,7 @@ from ...canonical.transforms import (
 )
 from ...limits import ticked
 from .._dhcp_pools import OwnAddresses
-from .._helpers import no_trap_community
+from .._helpers import a_mode_not_written, mode_not_written_review, no_trap_community
 from ..base import RenderError
 from .accounts import account_lines
 from .dhcp_pools import Rendered, Stanza, render_pools
@@ -1495,6 +1495,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             and not iface.dhcp_client
             and _is_a_port_of_the_device(iface.name)
             and one_spelling(iface.name) in given_back
+            and not a_mode_not_written("aruba_aoss", iface.switchport_mode)
         ):
             continue
         # A loopback is ``interface loopback <N>``, with a space, and
@@ -1520,6 +1521,12 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 lines.append("   enable")
             else:
                 lines.append("   disable")
+        # A port in a mode AOS-S is not written in: it is in none of
+        # the output's VLANs (:func:`.._helpers.mode_not_written_review`).
+        if a_mode_not_written("aruba_aoss", iface.switchport_mode):
+            lines.append("   ; review: " + mode_not_written_review(
+                "AOS-S", iface, _stanza_name(iface.name),
+            ))
         if _LOOPBACK_NAME_RE.fullmatch(iface.name):
             lines.extend(_loopback_addresses(iface)[0])
         elif iface.ipv4_addresses or iface.ipv6_addresses:

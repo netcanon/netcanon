@@ -89,6 +89,7 @@ from .._helpers import (
     Tags,
     TrunksByName,
     Uniques,
+    a_mode_read,
     a_tag,
     community_access,
     host_line_trap_host,
@@ -2514,10 +2515,21 @@ def _apply_iface_subcommand(  # noqa: C901
             trunks.mode_line(iface.name, "access")
         return
     if line.startswith("switchport mode "):
-        # A mode the tree does not hold (``dot1q-tunnel``, ``tap``,
-        # ``tool``): not read, as up to 0.8.1, and now said in a row.
+        stated = line[len("switchport mode "):]
+        held = a_mode_read("arista_eos", stated)
+        if held is not None:
+            # A Q-in-Q port (``dot1q-tunnel``): its access VLAN, a line
+            # before this one or after it, is its outer VLAN.
+            iface.switchport_mode = held
+            if modes is not None:
+                modes.held(iface.name)
+            if trunks is not None:
+                trunks.mode_line(iface.name, held)
+            return
+        # A mode the tree does not hold (``tap``, ``tool``): not read,
+        # as up to 0.8.1, and now said in a row.
         if modes is not None:
-            modes.not_held(iface.name, line[len("switchport mode "):])
+            modes.not_held(iface.name, stated)
         return
     if line == "no switchport":
         # Explicit L2→L3.  We don't model L2/L3 state on

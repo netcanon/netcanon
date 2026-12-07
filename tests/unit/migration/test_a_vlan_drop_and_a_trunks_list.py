@@ -1052,8 +1052,8 @@ def _a_port(*lines: str) -> str:
 #: What a port that is not `switchport mode trunk` can say first, and
 #: the mode its record then has.
 _NOT_A_TRUNK = [
-    (("switchport mode dynamic desirable",), "dynamic"),
-    (("switchport mode dynamic auto",), "dynamic"),
+    (("switchport mode dynamic desirable",), "dynamic desirable"),
+    (("switchport mode dynamic auto",), "dynamic auto"),
     ((), None),
 ]
 
