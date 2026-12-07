@@ -240,7 +240,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # settings.max_memory_jobs (default 1000, ~5 MB) and falls
         # through to disk lazy-load on get-by-id misses, so historical
         # jobs remain queryable without the unbounded memory cost.
-        _app.state.job_store = FileJobStore(data_root / "jobs")
+        _app.state.job_store = FileJobStore(
+            data_root / "jobs", max_jobs=settings.max_disk_jobs,
+        )
         _app.state.jobs = BackupJobRegistry(
             _app.state.job_store,
             max_memory_jobs=settings.max_memory_jobs,

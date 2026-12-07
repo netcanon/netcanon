@@ -254,7 +254,10 @@ once this file is finally retired:
     past the cap is still open.)
   - `max_disk_jobs` setting + daily cleanup task that prunes
     ``jobs/*.json`` past the cap (and the corresponding ``configs/``
-    files if cross-referenced).
+    files if cross-referenced).  (After 0.8.1 `max_disk_jobs` /
+    `NETCANON_MAX_DISK_JOBS` and the desktop's **Backup jobs kept**
+    prune the job records when a job is recorded and at start; the
+    configs are not touched, and their retention is still open.)
   - Stat-sort warm-cache so startup stays sub-second even at 100k+
     jobs (today's `load_all` parses every JSON file).
   - `/diagnostics` endpoint exposing `jobs_memory` vs `jobs_disk`

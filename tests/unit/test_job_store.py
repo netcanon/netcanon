@@ -6,6 +6,7 @@ All I/O is directed to pytest's ``tmp_path`` — no network, no shared state.
 """
 from __future__ import annotations
 
+import os
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -240,6 +241,116 @@ class TestFileJobStoreListJobIds:
         store.save(_make_job())
         result = store.list_job_ids()
         assert len(result) == 1
+
+
+# ---------------------------------------------------------------------------
+# FileJobStore — the cap (max_jobs, the setting max_disk_jobs)
+# ---------------------------------------------------------------------------
+
+
+def _record(store: FileJobStore, jobs_dir: Path, job: BackupJob, when: int) -> None:
+    """Save *job* and say its file last changed at *when* (seconds): the
+    order the cap removes in, made exact for the test."""
+    store.save(job)
+    os.utime(jobs_dir / f"{job.id}.json", ns=(when * 10**9, when * 10**9))
+
+
+def _on_disk(jobs_dir: Path) -> set[str]:
+    return {p.stem for p in jobs_dir.glob("*.json")}
+
+
+class TestFileJobStoreCap:
+    def test_no_cap_keeps_every_record(self, tmp_path: Path):
+        store = FileJobStore(tmp_path)
+        jobs = [_make_job() for _ in range(5)]
+        for when, job in enumerate(jobs, start=1):
+            _record(store, tmp_path, job, when)
+        assert store.max_jobs is None
+        assert _on_disk(tmp_path) == {j.id for j in jobs}
+        assert store.prune() == []
+
+    def test_a_new_job_removes_the_oldest_finished(self, tmp_path: Path):
+        store = FileJobStore(tmp_path, max_jobs=2)
+        a, b, c = (_make_job() for _ in range(3))
+        _record(store, tmp_path, a, 1)
+        _record(store, tmp_path, b, 2)
+        assert _on_disk(tmp_path) == {a.id, b.id}
+        _record(store, tmp_path, c, 3)
+        assert _on_disk(tmp_path) == {b.id, c.id}
+
+    def test_an_update_removes_nothing(self, tmp_path: Path):
+        """Only a new record prunes: a status update writes a file that
+        is already there."""
+        store = FileJobStore(tmp_path, max_jobs=1)
+        running = _make_job(status=JobStatus.running)
+        _record(store, tmp_path, running, 1)
+        done = _make_job()
+        _record(store, tmp_path, done, 2)  # kept: the job it records
+        running.status = JobStatus.completed
+        _record(store, tmp_path, running, 3)
+        assert _on_disk(tmp_path) == {running.id, done.id}
+
+    def test_opening_the_store_applies_the_cap(self, tmp_path: Path):
+        plain = FileJobStore(tmp_path)
+        jobs = [_make_job() for _ in range(5)]
+        for when, job in enumerate(jobs, start=1):
+            _record(plain, tmp_path, job, when)
+        FileJobStore(tmp_path, max_jobs=3)
+        assert _on_disk(tmp_path) == {j.id for j in jobs[2:]}
+
+    def test_a_job_that_is_not_finished_is_kept(self, tmp_path: Path):
+        plain = FileJobStore(tmp_path)
+        pending = _make_job(status=JobStatus.pending)
+        running = _make_job(status=JobStatus.running)
+        done = [_make_job(status=s) for s in (
+            JobStatus.completed, JobStatus.partial, JobStatus.failed,
+        )]
+        for when, job in enumerate([pending, running, *done], start=1):
+            _record(plain, tmp_path, job, when)
+        removed = FileJobStore(tmp_path, max_jobs=2).prune()
+        assert removed == []  # the prune on opening took them already
+        # Of five records past a cap of 2, the two that are not finished
+        # stay; the three finished go, oldest first, until two are left.
+        assert _on_disk(tmp_path) == {pending.id, running.id}
+
+    def test_a_file_that_does_not_parse_is_kept_and_counted(self, tmp_path: Path):
+        """It is the oldest, and it stays; it is one of the records the
+        cap counts, so the oldest finished job goes in its place."""
+        plain = FileJobStore(tmp_path)
+        (tmp_path / "broken.json").write_text("{not json", encoding="utf-8")
+        os.utime(tmp_path / "broken.json", ns=(1, 1))
+        jobs = [_make_job() for _ in range(2)]
+        for when, job in enumerate(jobs, start=2):
+            _record(plain, tmp_path, job, when)
+        FileJobStore(tmp_path, max_jobs=2)
+        assert _on_disk(tmp_path) == {"broken", jobs[1].id}
+
+    def test_the_listener_hears_what_was_removed(self, tmp_path: Path):
+        store = FileJobStore(tmp_path, max_jobs=1)
+        heard: list[list[str]] = []
+        store.on_removed(heard.append)
+        a, b = _make_job(), _make_job()
+        _record(store, tmp_path, a, 1)
+        _record(store, tmp_path, b, 2)
+        assert heard == [[a.id]]
+
+    def test_the_registry_forgets_a_removed_job(self, tmp_path: Path):
+        from netcanon.storage.job_registry import BackupJobRegistry
+
+        store = FileJobStore(tmp_path, max_jobs=1)
+        registry = BackupJobRegistry(store, max_memory_jobs=10, warm_cache=False)
+        a, b = _make_job(), _make_job()
+        for when, job in ((1, a), (2, b)):
+            registry[job.id] = job
+            _record(store, tmp_path, job, when)
+        assert [j.id for j in registry.values()] == [b.id]
+        with pytest.raises(KeyError):
+            registry[a.id]
+
+    @pytest.mark.parametrize("cap", [0, -1])
+    def test_a_cap_below_one_is_refused(self, tmp_path: Path, cap: int):
+        with pytest.raises(ValueError):
+            FileJobStore(tmp_path, max_jobs=cap)
 
 
 # ---------------------------------------------------------------------------

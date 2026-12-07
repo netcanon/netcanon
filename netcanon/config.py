@@ -273,6 +273,15 @@ class Settings(BaseSettings):
             caching entirely: get-by-id still works (it hits disk), but the
             ``GET /backups`` LIST endpoint reflects only the cache and so
             returns empty at 0 (#29) — jobs are still persisted.
+        max_disk_jobs: How many backup-job records to keep on disk
+            (``jobs/{id}.json``), or ``None`` (the default) to keep every
+            one.  Where it is set, recording a new job removes the
+            finished jobs whose records changed longest ago, past the
+            cap, and so does starting the server; a job that is pending
+            or running is never removed, and no config file a job saved
+            is removed with its record (``FileJobStore.prune``).
+            ``NETCANON_MAX_DISK_JOBS``; on the desktop, the Preferences
+            dialog.
         block_private_egress: When ``True``, the backup entry points
             reject targets that resolve to loopback (``127.0.0.0/8``,
             ``::1``) or link-local (``169.254.0.0/16`` — which includes the
@@ -332,6 +341,7 @@ class Settings(BaseSettings):
     backup_concurrency: int = Field(default=MAX_BACKUP_CONCURRENCY,
                                     ge=1, le=MAX_BACKUP_CONCURRENCY)
     max_memory_jobs: int = Field(default=1000, ge=0)
+    max_disk_jobs: int | None = Field(default=None, ge=1)
     block_private_egress: bool = False
     ssh_host_key_checking: Literal["auto_add", "tofu", "reject"] = "tofu"
     # ── SEC-01 — opt-in API auth + bind safety ──

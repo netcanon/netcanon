@@ -83,6 +83,9 @@ def desktop_settings() -> Settings:
         # The desktop's twin of NETCANON_CONFIG_LIMITS: what one config
         # may expand to and how long one translation may take.
         config_limits=prefs.config_limits,
+        # The desktop's twin of NETCANON_MAX_DISK_JOBS: how many backup
+        # jobs are kept on disk (None keeps every one).
+        max_disk_jobs=prefs.max_disk_jobs,
     )
 
 

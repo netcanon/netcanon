@@ -2069,6 +2069,19 @@ for the full list.
 
 ---
 
+### "A backup job I ran before is gone" — fetching it by id is a 404
+
+The server keeps a number of backup-job records on disk where it is
+told to: `NETCANON_MAX_DISK_JOBS` on the web platform, **Backup jobs
+kept** in the desktop's Preferences dialog.  Past it, the finished jobs
+whose records changed longest ago are removed when a new job is
+recorded and when the server starts, and a removed job is in no list
+and is a 404 by id.  The configs it saved are still under **Configs**.
+Unset (the default) keeps every job.  A job missing from the job list
+and still found by id is another matter: the list holds only the jobs
+in memory (`max_memory_jobs`), and its `X-Jobs-Recorded` header says
+how many are on disk.
+
 ## Where to look for help, in order
 
 1. **The migrate page banners** — Step 1 above.  Reading the

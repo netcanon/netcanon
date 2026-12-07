@@ -33,6 +33,23 @@ class TestDesktopPreferencesDefaults:
         assert DesktopPreferences().open_browser_on_start is False
 
 
+class TestBackupJobsKept:
+    """The desktop twin of ``NETCANON_MAX_DISK_JOBS``."""
+
+    def test_every_job_is_kept_by_default(self):
+        assert DesktopPreferences().max_disk_jobs is None
+
+    @pytest.mark.parametrize("cap", [0, -5, 2**31])
+    def test_a_cap_the_dialog_cannot_show_is_refused(self, cap):
+        with pytest.raises(ValidationError):
+            DesktopPreferences(max_disk_jobs=cap)
+
+    def test_it_survives_the_file(self, tmp_path):
+        path = tmp_path / "preferences.json"
+        DesktopPreferences(max_disk_jobs=200).save(path)
+        assert DesktopPreferences.load(path).max_disk_jobs == 200
+
+
 class TestDesktopPreferencesValidation:
     def test_port_below_unprivileged_range_rejected(self):
         with pytest.raises(ValidationError):

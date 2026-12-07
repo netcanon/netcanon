@@ -346,6 +346,53 @@ class TestTheConfigSizeLimit:
         assert set(LIMITS_OFFERED) == set(PROFILES) - {"small"}
 
 
+class TestBackupJobsKept:
+    """The desktop twin of ``NETCANON_MAX_DISK_JOBS``: a spinner whose 0
+    keeps every job."""
+
+    def _dialog(self, tmp_path, **prefs):
+        from netcanon_desktop.preferences_dialog import PreferencesDialog
+
+        d = PreferencesDialog(
+            prefs=DesktopPreferences(**prefs),
+            prefs_path=tmp_path / "preferences.json",
+            configs_dir_default=tmp_path / "default_configs",
+        )
+        d.create()
+        return d
+
+    def _saved(self, tmp_path) -> dict:
+        return json.loads((tmp_path / "preferences.json").read_text(encoding="utf-8"))
+
+    def test_the_control_has_its_object_name(self, mock_qt_dialog, tmp_path):
+        d = self._dialog(tmp_path)
+        d._jobs_spin.setObjectName.assert_called_once_with(
+            "pref-dialog-max-disk-jobs-spinner"
+        )
+        d._jobs_spin.setSpecialValueText.assert_called_once_with("Keep every job")
+
+    def test_it_is_seeded_from_the_preferences(self, mock_qt_dialog, tmp_path):
+        assert self._dialog(tmp_path)._jobs_spin.value() == 0
+        assert self._dialog(tmp_path, max_disk_jobs=300)._jobs_spin.value() == 300
+
+    def test_a_number_is_saved_as_the_cap(self, mock_qt_dialog, tmp_path):
+        d = self._dialog(tmp_path)
+        d._jobs_spin.setValue(25)
+        d._on_save()
+        assert self._saved(tmp_path)["max_disk_jobs"] == 25
+
+    def test_zero_is_saved_as_every_job(self, mock_qt_dialog, tmp_path):
+        d = self._dialog(tmp_path, max_disk_jobs=40)
+        d._jobs_spin.setValue(0)
+        d._on_save()
+        assert self._saved(tmp_path)["max_disk_jobs"] is None
+
+    def test_saving_untouched_keeps_what_was_in_force(self, mock_qt_dialog, tmp_path):
+        for stored in (None, 1, 5000):
+            self._dialog(tmp_path, max_disk_jobs=stored)._on_save()
+            assert self._saved(tmp_path)["max_disk_jobs"] == stored, stored
+
+
 class TestOpenConfigsFolder:
     def test_open_configs_uses_default_when_field_empty(
         self, mock_qt_dialog, dialog, tmp_path

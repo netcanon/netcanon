@@ -4,8 +4,8 @@ Preferences dialog — operator-facing UI for editing
 
 Surfaces the operator's three path overrides (configs / definitions /
 data root), the embedded server port, the config size limit, the
-open-in-editor toggle, and two convenience buttons (Open Configs Folder
-/ Save / Cancel).
+backup jobs kept on disk, the open-in-editor toggle, and two
+convenience buttons (Open Configs Folder / Save / Cancel).
 
 The dialog NEVER restarts the embedded server itself.  All changes
 are persisted to ``preferences.json`` via ``DesktopPreferences.save``;
@@ -41,6 +41,12 @@ LIMITS_LABELS: dict[str, str] = {
     "large": "Large (four times Standard)",
     "unlimited": "Unlimited (no limit and no time limit)",
 }
+
+
+#: The largest number of backup jobs kept on disk the dialog offers:
+#: the largest a QSpinBox holds (a 32-bit int), so that a number typed
+#: into the file is shown as it is.  0 on the spinner keeps every job.
+MAX_DISK_JOBS_CHOICE = 2**31 - 1
 
 
 def limits_choices(stored: str) -> list[str]:
@@ -93,6 +99,7 @@ class PreferencesDialog:
         self._port_spin = None
         self._limits_combo = None
         self._limits_choices: list[str] = []
+        self._jobs_spin = None
         self._open_in_editor_check = None
         self._open_browser_check = None
 
@@ -195,6 +202,23 @@ class PreferencesDialog:
         )
         form.addRow(QLabel("Config size limit (restart required):"), limits_combo)
         self._limits_combo = limits_combo
+
+        # ---- Backup jobs kept on disk ----
+        # 0 is "keep every job" (the special value text); any other
+        # number is the cap (DesktopPreferences.max_disk_jobs).
+        jobs_spin = QSpinBox()
+        jobs_spin.setObjectName("pref-dialog-max-disk-jobs-spinner")
+        jobs_spin.setRange(0, MAX_DISK_JOBS_CHOICE)
+        jobs_spin.setSpecialValueText("Keep every job")
+        jobs_spin.setValue(self._prefs.max_disk_jobs or 0)
+        jobs_spin.setToolTip(
+            "How many backup jobs to keep on disk.  Past it, the finished "
+            "jobs that ended longest ago are removed when a new job is "
+            "recorded and when the app starts; the configs they saved are "
+            "kept.  A job that is still running is never removed."
+        )
+        form.addRow(QLabel("Backup jobs kept (restart required):"), jobs_spin)
+        self._jobs_spin = jobs_spin
 
         # ---- Toggles ----
         open_in_editor_check = QCheckBox("Enable 'Open in editor' button")
@@ -316,6 +340,7 @@ class PreferencesDialog:
                 data_dir=self._path_from(self._data_edit),
                 port=self._port_spin.value() if self._port_spin else 8765,
                 config_limits=self._limits_from_form(),
+                max_disk_jobs=self._max_disk_jobs_from_form(),
                 open_in_editor=(
                     self._open_in_editor_check.isChecked()
                     if self._open_in_editor_check
@@ -345,6 +370,12 @@ class PreferencesDialog:
         )
         if self._dialog is not None:
             self._dialog.accept()
+
+    def _max_disk_jobs_from_form(self) -> int | None:
+        """The spinner's value as a preference: 0 keeps every job."""
+        if self._jobs_spin is None:
+            return self._prefs.max_disk_jobs
+        return self._jobs_spin.value() or None
 
     def _limits_from_form(self) -> str:
         """The config size limit the combo box shows."""

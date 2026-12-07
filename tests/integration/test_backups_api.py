@@ -622,6 +622,26 @@ class TestBackgroundDispatchContract:
 # ---------------------------------------------------------------------------
 
 
+class TestTheDiskCap:
+    """``max_disk_jobs``: a new job removes the finished ones past the
+    cap, and the list and get-by-id say the same."""
+
+    @pytest.fixture()
+    def test_settings(self, test_settings):
+        return test_settings.model_copy(update={"max_disk_jobs": 2})
+
+    def test_the_oldest_finished_job_goes(self, client):
+        ids = [_post_backup(client).json()["id"] for _ in range(3)]
+        jobs_dir = client.app.state.settings.effective_data_dir / "jobs"
+        assert {p.stem for p in jobs_dir.glob("*.json")} == set(ids[1:])
+        resp = client.get("/api/v1/backups/")
+        assert [j["id"] for j in resp.json()] == [ids[2], ids[1]]
+        assert resp.headers["X-Total-Count"] == "2"
+        assert resp.headers["X-Jobs-Recorded"] == "2"
+        assert client.get(f"/api/v1/backups/{ids[0]}").status_code == 404
+        assert client.get(f"/api/v1/backups/{ids[1]}").status_code == 200
+
+
 class TestListJobs:
     def test_empty_registry_returns_200(self, client):
         resp = client.get("/api/v1/backups/")

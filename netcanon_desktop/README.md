@@ -143,6 +143,7 @@ document:
 | `data_dir` | Override the data root for `jobs/` / `schedules/` / `devices/` |
 | `port` | Embedded server TCP port (1024–65535; restart required) |
 | `config_limits` | How much one config may expand to and how long one translation may take: `standard` (default), `large` or `unlimited` in the dialog (**Config size limit**; restart required).  None of the three makes a request wait for another; `small`, which only a file edited by hand can hold, does.  The desktop twin of the web platform's `NETCANON_CONFIG_LIMITS`; the numbers are in [`docs/CAPABILITIES.md`](../docs/CAPABILITIES.md) § H |
+| `max_disk_jobs` | How many backup-job records to keep on disk (**Backup jobs kept**; 0 in the dialog, `null` in the file, keeps every one, the default; restart required).  Past it the finished jobs that ended longest ago are removed; the twin of `NETCANON_MAX_DISK_JOBS` |
 | `open_in_editor` | Enable the "Open in editor" UI surface |
 | `open_browser_on_start` | Reserved — currently no-op, kept forward-compatible |
 

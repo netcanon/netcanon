@@ -41,6 +41,18 @@ timestamp if your timezone matters for an audit.
   yet.  The desktop's embedded server serves the same, and a test
   says so.
 
+- **How many backup jobs are kept on disk can be chosen.**  Every
+  backup job's record (`jobs/<id>.json` under the data root) was kept
+  for ever, and the directory grew by one file a job, schedules
+  included.  `NETCANON_MAX_DISK_JOBS` (on the desktop, **Backup jobs
+  kept** in the Preferences dialog) keeps that many: when a new job is
+  recorded, and when the server starts, the finished jobs whose records
+  changed longest ago are removed past it.  Unset, as by default, every
+  job is kept, as before.  A job that is pending or running is never
+  removed, nor a file that does not parse (both count toward the cap);
+  a removed job leaves the job list too, and fetching it by id is a
+  404.  The configs a job saved are not removed with its record.
+
 - **EOS reads and writes the time zone.**  An EOS config's `clock
   timezone` line was a row and nothing more, and a zone from any other
   platform was in no EOS output: the matrix declared `/system/timezone`

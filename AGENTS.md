@@ -93,7 +93,8 @@ cross-platform equivalents:
   **View** button (`config-view-link`) which renders the file in the browser.
 - **Preferences dialog** (`netcanon_desktop/preferences_dialog.py`) — operator-
   configurable paths (configs / definitions / data dir), embedded-server port,
-  the config size limit (the twin of `NETCANON_CONFIG_LIMITS`), and toggles.
+  the config size limit (the twin of `NETCANON_CONFIG_LIMITS`), the backup
+  jobs kept on disk (the twin of `NETCANON_MAX_DISK_JOBS`), and toggles.
   Persisted to `%APPDATA%\Netcanon\preferences.json`.  Equivalent
   to the web platform's `NETCANON_*` env-var / `.env` configuration surface;
   desktop operators have no shell-level knob, so the dialog is the equivalent

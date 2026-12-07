@@ -138,6 +138,7 @@ class TestDesktopSettingsPreferencesOverlay:
         assert settings.port == DESKTOP_PORT
         assert settings.open_in_editor is True
         assert settings.data_dir is None
+        assert settings.max_disk_jobs is None  # every job is kept
 
     def test_preferences_overrides_paths_and_port(self, tmp_path):
         fake_exe, fake_appdata = self._frozen_env(tmp_path)
@@ -153,6 +154,7 @@ class TestDesktopSettingsPreferencesOverlay:
                 "data_dir": str(custom_data),
                 "port": 9100,
                 "open_in_editor": False,
+                "max_disk_jobs": 50,
             }),
             encoding="utf-8",
         )
@@ -169,6 +171,7 @@ class TestDesktopSettingsPreferencesOverlay:
         assert settings.data_dir == custom_data
         assert settings.port == 9100
         assert settings.open_in_editor is False
+        assert settings.max_disk_jobs == 50
 
     def test_partial_preferences_overlay_keeps_other_defaults(self, tmp_path):
         """Only fields present in the file should override; the rest

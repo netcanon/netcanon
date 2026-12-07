@@ -113,8 +113,18 @@ class BackupJobRegistry:
         # brief in-memory operations — NEVER across the disk ``load_one`` in
         # ``__getitem__`` — so it can't serialise the backup/disk hot path.
         self._lock = threading.Lock()
+        # A record the store removes (its cap, ``max_disk_jobs``) leaves
+        # the memory-resident list too: the list names no job that is
+        # gone, and a get-by-id of it is a 404.
+        job_store.on_removed(self._forget)
         if warm_cache and max_memory_jobs > 0:
             self._warm_from_disk()
+
+    def _forget(self, job_ids: list[str]) -> None:
+        """Drop *job_ids* from memory: the store removed their records."""
+        with self._lock:
+            for job_id in job_ids:
+                self._cache.pop(job_id, None)
 
     def _warm_from_disk(self) -> None:
         """Preload up to ``max_memory_jobs`` most-recent jobs at startup.

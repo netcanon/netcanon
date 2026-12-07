@@ -75,6 +75,13 @@ class DesktopPreferences(BaseModel):
             file edited by hand is honoured, and one the dialog shows
             only when it is the stored value.  Takes effect on the
             next start.
+        max_disk_jobs: How many backup-job records the embedded server
+            keeps on disk, or ``None`` (the default) to keep every one.
+            The desktop twin of the web platform's
+            ``NETCANON_MAX_DISK_JOBS``: past it, the finished jobs whose
+            records changed longest ago are removed when a new job is
+            recorded and when the server starts.  Takes effect on the
+            next start.
     """
 
     configs_dir: Path | None = None
@@ -84,6 +91,7 @@ class DesktopPreferences(BaseModel):
     open_in_editor: bool = True
     open_browser_on_start: bool = False
     config_limits: Literal["small", "standard", "large", "unlimited"] = "standard"
+    max_disk_jobs: int | None = Field(default=None, ge=1, le=2**31 - 1)
 
     @classmethod
     def load(cls, path: Path) -> DesktopPreferences:
