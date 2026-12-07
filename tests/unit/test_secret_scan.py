@@ -19,6 +19,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import re
+import subprocess
 from pathlib import Path
 
 import yaml
@@ -182,3 +183,49 @@ def test_the_job_reads_and_writes_nothing_else() -> None:
     checkout = _steps()[0]
     assert checkout["uses"].startswith("actions/checkout@")
     assert checkout["with"] == {"persist-credentials": False, "fetch-depth": 0}
+
+
+# ---------------------------------------------------------------------------
+# What the scan is told not to report
+# ---------------------------------------------------------------------------
+
+# trufflehog does not report a line that carries its ignore marker, so the
+# marker is spelled here in two pieces: no line of this module carries it.
+_IGNORE_MARKER = "trufflehog" + ":ignore"
+
+# Every line that carries it, by file and the key the line sets.  An image
+# name of 20 characters, this close after the registry's host name, reads to
+# trufflehog's GitLab detector as a token; nothing else is kept from the scan.
+_IGNORED_LINES = {
+    ("deploy/demo.env.example", "WARDEN_IMAGE"),
+    ("deploy/demo.env.example", "WARDEN_SHIM_IMAGE"),
+}
+
+
+def test_the_ignore_marker_is_on_the_lines_that_need_it_and_no_others() -> None:
+    """A marker on any other line fails, and so does one on these lines
+    once a line holds more than a placeholder: an image path and a digest
+    still to be written.  Read from every tracked file; a checkout this
+    cannot list fails, since a guard that read nothing would pass."""
+    listed = subprocess.run(
+        ["git", "ls-files", "-z"], cwd=_ROOT, capture_output=True, check=True,
+    ).stdout
+    tracked = [p for p in listed.decode("utf-8").split("\0") if p]
+    assert "deploy/demo.env.example" in tracked
+    marked: set[tuple[str, str]] = set()
+    for rel in tracked:
+        path = _ROOT / rel
+        if not path.is_file():
+            continue
+        data = path.read_bytes()
+        if _IGNORE_MARKER.encode() not in data:
+            continue
+        for line in data.decode("utf-8", errors="replace").splitlines():
+            if _IGNORE_MARKER not in line:
+                continue
+            placeholder = re.fullmatch(
+                r"([A-Z_]+)=[a-z0-9./-]+@sha256:REPLACE[ \t]+# " + re.escape(_IGNORE_MARKER),
+                line.strip(),
+            )
+            marked.add((rel, placeholder.group(1) if placeholder else line.strip()))
+    assert marked == _IGNORED_LINES

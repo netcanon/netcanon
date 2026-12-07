@@ -746,6 +746,57 @@ def test_every_printed_serve_command_actually_starts(relpath):
         f"as pasted: {bad}"
     )
 
+
+# ---------------------------------------------------------------------------
+# Releases from 0.8.0 on are published to registry.gitlab.com/netcanon/netcanon
+# (and copied to Docker Hub); GHCR's newest is 0.7.7, and the project's home is
+# gitlab.com/netcanon/netcanon.  The demo's pages went on printing
+# `docker run ... ghcr.io/netcanon/netcanon:latest` -- a release behind the one
+# the visitor had just used -- and linking a repository that no longer
+# answers.  The demo's own pages and deploy documents name neither.  The
+# documents that say what GHCR holds (README, site, VERIFY.md) say it of the
+# releases up to 0.7.7, and are held to their commands only.
+
+_LEFT_HOMES = ("ghcr.io/netcanon/", "github.com/netcanon/netcanon")
+
+_DEMO_SURFACES = (
+    "frontend/index.html",
+    "frontend/whitepaper.html",
+    "demo/warden/pages.py",
+    "demo/warden/README.md",
+    "docs/DEMO_WHITEPAPER.md",
+    "tools/render_whitepaper.py",
+    "deploy/README.md",
+    "deploy/demo.env.example",
+    "docs/demo-plan/02-deployment.md",
+)
+
+
+@pytest.mark.parametrize("relpath", _DEMO_SURFACES)
+def test_the_demo_names_the_project_where_it_is_published(relpath):
+    text = (REPO_ROOT / relpath).read_text(encoding="utf-8")
+    left = [home for home in _LEFT_HOMES if home in text]
+    assert not left, (
+        f"{relpath} names {left}: releases from 0.8.0 on are on "
+        "registry.gitlab.com/netcanon/netcanon, and the project is "
+        "gitlab.com/netcanon/netcanon"
+    )
+
+
+@pytest.mark.parametrize("relpath", _SERVE_COMMAND_SURFACES)
+def test_no_printed_command_pulls_from_the_registry_releases_left(relpath):
+    text = (REPO_ROOT / relpath).read_text(encoding="utf-8")
+    joined = re.sub(r"\\[ \t]*\n", " ", text)
+    bad = [
+        m.group(0).strip()
+        for m in re.finditer(r"docker (?:run|pull)[^\n`<]*", joined)
+        if "ghcr.io/netcanon/" in m.group(0)
+    ]
+    assert not bad, (
+        f"{relpath}: printed command(s) pull from GHCR, whose newest release "
+        f"is 0.7.7: {bad}"
+    )
+
 # ---------------------------------------------------------------------------
 # The landing page prints a capability-matrix excerpt and calls it "verbatim".
 # That word is a claim, and a claim on that page must not outlive its truth:

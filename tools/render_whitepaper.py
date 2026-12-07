@@ -381,7 +381,7 @@ _NAV_HTML = '<nav class="topnav"><a href="/">← Back to the demo</a></nav>\n'
 
 _FOOTER_HTML = (
     '<footer class="footer">netcanon is open source: '
-    '<a href="https://github.com/netcanon/netcanon">github.com/netcanon/netcanon</a>'
+    '<a href="https://gitlab.com/netcanon/netcanon">gitlab.com/netcanon/netcanon</a>'
     "</footer>\n"
 )
 

@@ -110,7 +110,7 @@ items:
 ## Image supply chain
 
 - Pin the netcanon image **by digest** in the warden's config
-  (`ghcr.io/netcanon/netcanon@sha256:…`), not `:latest`. The digest is printed
+  (`registry.gitlab.com/netcanon/netcanon@sha256:…`), not `:latest`. The digest is printed
   in the whitepaper's reproducibility section and bumped deliberately (**I6**).
 - Base image stays **`python:3.14-slim-bookworm`** with a hash-locked
   `requirements.lock`; that digest + hash-lock chain is itself a whitepaper
@@ -123,7 +123,7 @@ items:
   only the warden + Caddy images (the only ones the compose file references); the
   netcanon instance image is created **directly by the warden** and is not in the
   compose file, so the deploy flow adds an explicit
-  `docker pull ghcr.io/netcanon/netcanon@sha256:<PINNED_DIGEST>`, and the warden
+  `docker pull registry.gitlab.com/netcanon/netcanon@sha256:<PINNED_DIGEST>`, and the warden
   **refuses to start if that pinned digest is absent locally**
   ([03](03-warden-spec.md)) — no silent pull-on-demand at the first pool-refill,
   on a fresh host or after any digest bump.
@@ -146,7 +146,7 @@ Metadata-only, and consistent with the whitepaper ("no visitor tracking" is not
 
 ## Update/redeploy flow
 
-`git pull && docker compose pull && docker pull ghcr.io/netcanon/netcanon@sha256:<PINNED_DIGEST> && docker compose up -d`
+`git pull && docker compose pull && docker pull registry.gitlab.com/netcanon/netcanon@sha256:<PINNED_DIGEST> && docker compose up -d`
 — the explicit instance-image pull is required because the compose file
 references only warden + Caddy (see Image supply chain above).
 

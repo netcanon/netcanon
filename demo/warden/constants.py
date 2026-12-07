@@ -64,7 +64,7 @@ LABEL_INSTANCE = "demo.instance"
 LABEL_SELECTOR = LABEL_INSTANCE
 
 # ── Instance image + network (I1/I4/I5) ─────────────────────────────────────
-# Digest-pinned in deploy (``NETCANON_INSTANCE_IMAGE=ghcr.io/netcanon/netcanon@sha256:...``).
+# Digest-pinned in deploy (``NETCANON_INSTANCE_IMAGE=registry.gitlab.com/netcanon/netcanon@sha256:...``).
 # The warden refuses to start if this is unset or the image is absent locally.
 INSTANCE_IMAGE = os.environ.get("NETCANON_INSTANCE_IMAGE", "")
 INSTANCE_NETWORK = os.environ.get("NETCANON_INSTANCE_NETWORK", "demo-int")

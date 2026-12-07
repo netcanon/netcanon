@@ -33,7 +33,7 @@ socket (root-equivalent on the host); the socket-proxy (verbs) **and** the shim
 Requires the full stack (warden + socket-proxy + `demo-int`/`warden-sock`
 networks + a pinned instance image). The `deploy/` compose that wires this is
 the next PR; until then the warden refuses to start unless
-`NETCANON_INSTANCE_IMAGE=ghcr.io/netcanon/netcanon@sha256:<digest>` is set and
+`NETCANON_INSTANCE_IMAGE=registry.gitlab.com/netcanon/netcanon@sha256:<digest>` is set and
 that image is present locally.
 
 ## Status

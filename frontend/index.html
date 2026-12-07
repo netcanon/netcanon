@@ -145,7 +145,7 @@ footer nav { display: flex; gap: 1.25rem; flex-wrap: wrap; margin-bottom: 1rem; 
 
     <div class="promise">
       <p>Your session runs in an isolated instance that <strong>self-destructs within 15 minutes</strong> &mdash; usually the moment you leave. A tab left open but untouched is reclaimed after about 10 minutes of inactivity (<strong>sooner under heavy load</strong>), so keep translating to hold your session to the full 15. Nothing you paste is stored.</p>
-      <p>The demo runs the <code>small</code> config limits, so a large real config may be refused, in a sentence that says why. The image you run yourself defaults to <code>standard</code> (<a href="https://github.com/netcanon/netcanon/blob/main/docs/CAPABILITIES.md#h-config-size-limits-a-job-that-says-refused">the limits</a>).</p>
+      <p>The demo runs the <code>small</code> config limits, so a large real config may be refused, in a sentence that says why. The image you run yourself defaults to <code>standard</code> (<a href="https://gitlab.com/netcanon/netcanon/-/blob/main/docs/CAPABILITIES.md#h-config-size-limits-a-job-that-says-refused">the limits</a>).</p>
       <p><a href="/whitepaper">Read how we prove that &rarr;</a></p>
     </div>
 
@@ -155,7 +155,7 @@ footer nav { display: flex; gap: 1.25rem; flex-wrap: wrap; margin-bottom: 1rem; 
     <noscript>
       <p class="promise"><strong>JavaScript is off</strong> &mdash; the live demo needs it, but
          everything else about netcanon doesn&rsquo;t. Grab it from
-         <a href="https://github.com/netcanon/netcanon">GitHub</a> or
+         <a href="https://gitlab.com/netcanon/netcanon">GitLab</a> or
          <a href="https://pypi.org/project/netcanon/">PyPI</a> and run it locally.</p>
     </noscript>
   </div>
@@ -164,13 +164,13 @@ footer nav { display: flex; gap: 1.25rem; flex-wrap: wrap; margin-bottom: 1rem; 
     <div class="wrap">
       <nav aria-label="Project links">
         <a href="https://netcanon.net">netcanon.net</a>
-        <a href="https://github.com/netcanon/netcanon">GitHub</a>
+        <a href="https://gitlab.com/netcanon/netcanon">GitLab</a>
         <a href="https://pypi.org/project/netcanon/">PyPI</a>
         <a href="/whitepaper">Whitepaper</a>
       </nav>
       <p class="muted" style="margin-bottom:.5rem">Prefer to run it yourself? One line, no sign-up:</p>
       <div class="docker-line" style="justify-content:flex-start">
-        <code id="docker-cmd">docker run --rm -p 8000:8000 -e NETCANON_ALLOW_INSECURE_BIND=1 ghcr.io/netcanon/netcanon:latest</code>
+        <code id="docker-cmd">docker run --rm -p 8000:8000 -e NETCANON_ALLOW_INSECURE_BIND=1 registry.gitlab.com/netcanon/netcanon:latest</code>
         <button class="btn btn-ghost btn-sm copy-btn" type="button" data-copy="docker-cmd">Copy</button>
       </div>
       <p class="muted" style="margin-top:.5rem;font-size:.85rem">&hellip;then open <code>http://localhost:8000</code>.
@@ -240,11 +240,11 @@ footer nav { display: flex; gap: 1.25rem; flex-wrap: wrap; margin-bottom: 1rem; 
        <a href="/whitepaper">the whitepaper</a> &mdash; and the command below runs
        the same image locally, with no wait:</p>
     <div class="docker-line" style="justify-content:flex-start">
-      <code id="docker-cmd-cap">docker run --rm -p 8000:8000 -e NETCANON_ALLOW_INSECURE_BIND=1 ghcr.io/netcanon/netcanon:latest</code>
+      <code id="docker-cmd-cap">docker run --rm -p 8000:8000 -e NETCANON_ALLOW_INSECURE_BIND=1 registry.gitlab.com/netcanon/netcanon:latest</code>
       <button class="btn btn-ghost btn-sm copy-btn" type="button" data-copy="docker-cmd-cap">Copy</button>
     </div>
     <p class="muted" style="font-size:.85rem">amd64/x86-64 image.</p>
-    <p style="margin-top:1rem"><a href="https://github.com/netcanon/netcanon">netcanon on GitHub &rarr;</a></p>
+    <p style="margin-top:1rem"><a href="https://gitlab.com/netcanon/netcanon">netcanon on GitLab &rarr;</a></p>
   </div>
 </section>
 

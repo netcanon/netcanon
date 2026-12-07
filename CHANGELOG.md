@@ -345,6 +345,18 @@ timestamp if your timezone matters for an audit.
   Docker picks on the loopback, and the clean-up removes both
   (`tests/unit/test_ci_smoke_is_its_runs_own.py`).
 
+- **The demo's pages name the registry releases are published to.**
+  The demo's start page, its two refusal pages and its whitepaper
+  printed `docker run ... ghcr.io/netcanon/netcanon:latest` -- GHCR,
+  whose newest release is 0.7.7 -- and linked the project's GitHub
+  repository.  They print `registry.gitlab.com/netcanon/netcanon:latest`
+  and link `gitlab.com/netcanon/netcanon`, as the site and the README
+  already did, and so do the deploy README, the env template, the
+  warden's README and the deployment plan, which named GHCR for the
+  pinned image (the deploy README also gave a pin long since bumped).
+  The pages reach the live demo with its next deploy.  Guarded by two
+  tests in `tests/demo/test_demo_docs_truth.py`.
+
 - **Text in a feedback colour meets WCAG AA contrast in every theme.**
   A badge, a toast, a banner, a note of the migrate page or a flag in
   a tinted row of its rename table drew its text in the theme's

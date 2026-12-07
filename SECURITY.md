@@ -1679,7 +1679,12 @@ hardening.
   throw-away repository lacks to fail; a scan whose log does not say
   it finished fails; and a
   finding is printed as commit, file, line and detector, never the
-  matched text.  A URI in a fixture that holds a user and a password is
+  matched text.  trufflehog does not report a line that carries its
+  ignore marker, so the marker is held to the two lines that need it:
+  the demo images in `deploy/demo.env.example`, whose names its GitLab
+  detector reads as a token, each a placeholder with no digest.  The
+  marker on any other line fails the test.
+  A URI in a fixture that holds a user and a password is
   a finding even when the password is a placeholder: build such a
   string at run time.  The image moves when the gate's does, not on its
   own (Renovate does not read it).  Guarded by
