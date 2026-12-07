@@ -226,7 +226,7 @@ Two things to know when reading it:
 [`.github/workflows/demo-uptime.yml`](../.github/workflows/demo-uptime.yml) runs
 **off-host** — a monitor on the box cannot tell you the box is down. Two tiers:
 
-- **Liveness**, on a cron: `/`, `/whitepaper`, `/healthz` (including a warm-pool
+- **Liveness**: `/`, `/whitepaper`, `/healthz` (including a warm-pool
   check, since a 200 with `pool: 0` means the site answers but no visitor can be
   served promptly) plus TLS days-remaining, which is really an ACME-failure
   alarm — you want to hear about a broken renewal *before* expiry. GETs only.
@@ -239,15 +239,19 @@ one incident is one thread rather than one issue per probe. The alert step also
 runs on a manual dispatch: alerting is the least-exercised code in any monitor,
 so a healthy dispatch proves auth, permissions and the issue lookup work — with
 no side effect — rather than leaving the first real execution to an incident.
-The issue is a GitHub issue, so the alert job runs only on GitHub. Another
-forge that holds a copy of the repository runs its workflows on shared CI
-runners, so there the probe does not run on the cron at all: only a run
-started by hand probes, and its own status is the signal — red when a probe
-failed. Off GitHub, nothing watches the demo on a schedule.
+The issue is a GitHub issue, so the alert job runs only on GitHub; elsewhere
+the run's own status is the signal — red when a probe failed.
 
-⚠️⚠️ **The cron does not run on its cadence — measured on this workflow, over
-its first 11 hours.** It fires, and every run so far has succeeded, but GitHub
-drops most invocations:
+**The workflow has no schedule: it runs only when started by hand.** It ran
+on a 15-minute cron on GitHub, and the repository is no longer run there.
+Another forge that holds a copy of the repository runs its workflows on
+shared CI runners, where the jobs skip the cron, so the cron there only
+started runs that did nothing (about 96 a day). Nothing in this repository
+watches the demo on a schedule: for that, use a hosted checker (below).
+
+⚠️⚠️ **GitHub's cron did not run on its cadence — measured on this workflow,
+over its first 11 hours, while it had one.** It fired, and every run
+succeeded, but GitHub dropped most invocations:
 
 | | configured | actual |
 |---|---|---|
@@ -263,12 +267,12 @@ low-frequency cron sees that as delay (`zizmor.yml` on `17 4 * * 1` has run
 successor to skip to); a 15-minute cron sees it as ~86% of slots silently
 vanishing.
 
-So treat the cadence as **aspirational**: worst-case detection here is a couple
-of hours, not fifteen minutes. That is a GitHub scheduling property, not a defect
+So the cadence was **aspirational**: worst-case detection was a couple of
+hours, not fifteen minutes. That is a GitHub scheduling property, not a defect
 in this workflow — the same file via `workflow_dispatch` completes in ~30 s.
 
-**If you want timely outage detection, put a hosted checker on the liveness
-tier** and keep this workflow for what a hosted service cannot express: the
+**For outage detection, put a hosted checker on the liveness tier** and keep
+this workflow, run by hand, for what a hosted service cannot express: the
 synthetic mint → translate → end probe, and the alert plumbing.
 
 ### Hosted checker — the configuration to create
@@ -303,12 +307,10 @@ already serve public, aggregate, visitor-free data. It sees nothing a visitor
 could not `curl` themselves, and nothing that needs disclosing in the
 whitepaper's *What we do see* beyond what is already there.
 
-Once it is running, the GitHub cron becomes free redundancy rather than the
-primary signal — leave it enabled; it costs nothing and an eventual check beats
-none. Scheduled workflows also **auto-disable after 60 days of repository
-inactivity** — a monitor dying silently. If you ever want dependable fast
-detection, add a hosted checker alongside; the two compose, and this one keeps
-the synthetic probe a hosted service cannot express.
+The hosted checker is the only thing that watches the demo on a schedule:
+the workflow has none (above). The two compose: the checker sees an outage
+within its interval, and a run of the workflow started by hand exercises the
+synthetic probe a hosted service cannot express.
 
 ⚠️ **The monitor shows up in its own metrics.** Liveness adds ~12 requests/hour
 of 200s to the Caddy counters, on top of the sampler's own ~12/hour against

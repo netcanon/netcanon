@@ -18,16 +18,21 @@ name: Demo — uptime & synthetic probe
 # and gh are all present on GitHub's runner, and the one job that needs gh
 # runs only on GitHub (see `alert`).
 #
-# ── On another forge ──────────────────────────────────────────────────────────
-# A forge that holds a copy of this repository runs its workflows too, and its
-# runners are shared CI machines, not a monitor: the cron there was two jobs
-# every fifteen minutes on a tier that builds and tests, with no one to alert.
-# Off GitHub the probe therefore runs only by hand (`liveness` skips the cron
-# there), and `alert` runs only on GitHub.
+# ── No schedule ───────────────────────────────────────────────────────────────
+# This ran on a 15-minute cron on GitHub, and the repository is no longer run
+# there.  A forge that holds a copy runs its workflows on shared CI runners,
+# which are not a monitor: off GitHub `liveness` skips the cron and `alert`
+# runs only on GitHub, so the cron there started a run every fifteen minutes
+# whose every job skipped, about 96 a day, each one rows in the forge's
+# database and lines in the run listings its tools read.  So the workflow has
+# no schedule: it runs by hand (`workflow_dispatch`), and timely detection is
+# a hosted checker's job (deploy/README.md).  The `if:` conditions stay, so a
+# cron added back runs its jobs on GitHub only.
 #
 # ── Known limitations. Read these before trusting it ──────────────────────────
-# 1. THE CADENCE BELOW IS FICTION — measured on this workflow over its first 11
-#    hours: 5 runs of ~37 expected slots (14%), effective interval 138 min
+# 1. GITHUB'S CRON DID NOT KEEP ITS CADENCE — measured on this workflow, while it
+#    had a 15-minute cron, over its first 11 hours: 5 runs of ~37 expected
+#    slots (14%), effective interval 138 min
 #    against the 15 configured, gaps of 169/129/105/151 min. The failure mode is
 #    SKIPPING, not lateness: a run that fires is punctual (0.1-6.9 min after its
 #    slot). GitHub documents this — scheduled workflows may be delayed under load
@@ -62,8 +67,7 @@ name: Demo — uptime & synthetic probe
 # Run it by hand after `make deploy`, or whenever the pool is suspect.
 
 on:
-  schedule:
-    - cron: '7,22,37,52 * * * *'   # offset: top-of-hour crons queue worst
+  # No schedule: see "No schedule" above.
   workflow_dispatch:
     inputs:
       deep:

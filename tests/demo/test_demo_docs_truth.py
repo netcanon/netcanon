@@ -309,8 +309,18 @@ def test_off_github_the_probe_runs_only_by_hand():
     So off GitHub `liveness` skips the cron (a run started by hand still
     probes) and `alert` does not run; on GitHub both run as before, and
     `alert` still runs after a probe failed (`always()`), or an outage
-    would file no issue."""
+    would file no issue.
+
+    And the workflow has no cron at all: the repository is no longer run
+    on GitHub, and on the forge a cron started a run every fifteen
+    minutes whose every job skipped.  The `if:` conditions stay, so a
+    cron added back would still run its jobs on GitHub only."""
     wf = yaml.safe_load((REPO_ROOT / ".github/workflows/demo-uptime.yml").read_text(encoding="utf-8"))
+    # PyYAML reads the bare key `on` as the boolean True.
+    triggers = wf.get("on", wf.get(True))
+    assert set(triggers) == {"workflow_dispatch"}, (
+        f"the uptime probe is started by something other than a hand: {sorted(triggers)}"
+    )
     probe = str(wf["jobs"]["liveness"].get("if", ""))
     assert probe == "github.server_url == 'https://github.com' || github.event_name != 'schedule'", (
         f"the liveness probe's cron is not limited to GitHub: {probe!r}"

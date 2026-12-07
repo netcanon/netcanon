@@ -301,6 +301,20 @@ timestamp if your timezone matters for an audit.
   then waits.  A test now holds the line and those lines to one shape,
   so such an edit fails in CI instead.
 
+- **The demo's uptime probe has no schedule.**  `demo-uptime.yml`
+  ran on a 15-minute cron on GitHub, and the repository is no longer
+  run there.  On the forge, where its jobs skip the cron (the liveness
+  probe runs on a schedule only on GitHub, and the alert job, which
+  files a GitHub issue, only there), the cron started a run every
+  fifteen minutes whose every job skipped: about 96 runs a day, each
+  rows in the forge's database and lines in the run listings its
+  tools read.  The workflow now runs only when started by hand.
+  Nothing it did is lost, since no cron run of it did anything
+  anywhere.  `deploy/README.md` says that nothing in the repository
+  watches the demo on a schedule, and points at the hosted checker
+  it already describes.  `tests/demo/test_demo_docs_truth.py` holds
+  the workflow to the one trigger.
+
 - **Guards that had set a closed gap aside now judge it.**  A password
   typed at FortiOS is checked on its target, written bare or between
   FortiOS's quotes; a value written onto RouterOS is held to one value,
