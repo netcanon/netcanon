@@ -12484,6 +12484,10 @@ timestamp if your timezone matters for an audit.
   character, and no target is kept from one; it can make a line on a
   terminal or in an editor read otherwise than it is.  Read an output
   with an editor that shows such characters before you review it.
+  (Mended after 0.8.1 for a bidirectional control, which is written
+  as a space as a control character is, the job saying where: see
+  `[Unreleased]`, Fixed.  A zero-width space or a joiner is part of
+  text in several scripts and is still written as it stands.)
 - **The renderers whose lines a device reads a word at a time have not
   been read for a value with white space in it written bare.**  The
   RouterOS renderer writes such a value as one string (Security,
