@@ -4,8 +4,8 @@ Renovate replaced Dependabot when development moved to the forge, and
 ``renovate.json`` carries over the policy ``.github/dependabot.yml`` held.  A
 bare ``config:recommended`` would not have: it has no cooldown, opens a PR at
 any time, and reads more than Dependabot did (a workflow's runner label, a
-setup action's ``python-version``, the Dockerfile's ``# syntax=`` line, the
-demo's files).  SECURITY.md ("Renovate cooldown") states what the config
+setup action's ``python-version``, the Dockerfile's ``# syntax=`` line, every
+file of the demo).  SECURITY.md ("Renovate cooldown") states what the config
 promises; this module holds the config to it.
 
 What it does not prove: that Renovate reads the config the way the schema
@@ -34,7 +34,7 @@ _SKIP = {"node_modules", "__pycache__", "venv", "local", "build", "dist"}
 #: Dockerfile's.  ``pyproject.toml`` is read by the ``poetry`` manager: the
 #: ``pep621`` one does not accept this file, so pinning ``pep621`` here would
 #: leave the Python dependencies unwatched with nothing reporting it.
-_MANAGERS = {"poetry", "github-actions", "dockerfile", "custom.regex"}
+_MANAGERS = {"poetry", "github-actions", "dockerfile", "pip_requirements", "custom.regex"}
 
 #: A manager that reads more than Dependabot did is turned off whole, then
 #: turned on for these dependency types only.
@@ -42,6 +42,18 @@ _ONLY = {
     "github-actions": {"action", "workflow"},
     "dockerfile": {"stage", "final"},
 }
+
+#: A manager turned off whole, then turned on for these files only.  The
+#: demo warden's requirements are the one pip requirements file Renovate
+#: reads; Dependabot read none.
+_ONLY_FILES = {
+    "pip_requirements": {"demo/warden/requirements.txt"},
+}
+
+#: Renovate's own default pattern for the files ``pip_requirements`` reads.
+#: A file named in ``_ONLY_FILES`` that this does not match is read by
+#: nothing, with nothing saying so.
+_PIP_REQUIREMENTS_DEFAULT = re.compile(r"(^|/)[\w-]*requirements([-._]\w+)?\.(txt|pip)$")
 
 #: Keys that would weaken the cooldown, or merge without review, for whatever a
 #: rule matches.  The cooldown is set once, at the top, for everything.
@@ -103,6 +115,36 @@ def test_a_wide_manager_is_off_but_for_what_dependabot_read(manager: str) -> Non
     assert ons, f"{manager} is never turned back on"
     for rule in ons:
         assert set(rule.get("matchDepTypes", [])) == _ONLY[manager]
+
+
+@pytest.mark.parametrize("manager", sorted(_ONLY_FILES))
+def test_a_manager_for_one_file_is_off_but_for_that_file(manager: str) -> None:
+    rules = [r for r in _config()["packageRules"] if r.get("matchManagers") == [manager]]
+    switches = [r for r in rules if "enabled" in r]
+    assert switches, f"{manager} is never turned off, so it reads every file it matches"
+    off = switches[0]
+    assert off["enabled"] is False
+    assert set(off) <= {"description", "matchManagers", "enabled"}
+    ons = [r for r in switches[1:] if r["enabled"]]
+    assert ons, f"{manager} is never turned back on"
+    for rule in ons:
+        assert set(rule.get("matchFileNames", [])) == _ONLY_FILES[manager]
+    for name in _ONLY_FILES[manager]:
+        assert (_ROOT / name).is_file(), f"{name} is gone: the rule reads nothing"
+        assert _PIP_REQUIREMENTS_DEFAULT.search(name), name
+
+
+def test_the_warden_pins_are_exact() -> None:
+    """Renovate moves an exact pin to the new version; a range it would
+    widen or leave, and the warden image would install whatever the range
+    let in on the day it was built."""
+    lines = [
+        ln.strip() for ln in (_ROOT / "demo/warden/requirements.txt").read_text(encoding="utf-8").splitlines()
+        if ln.strip() and not ln.lstrip().startswith("#")
+    ]
+    assert lines
+    for ln in lines:
+        assert re.fullmatch(r"[A-Za-z0-9._-]+(\[[A-Za-z0-9,._-]+\])?==[0-9][A-Za-z0-9.]*", ln), ln
 
 
 def _tree() -> list[Path]:

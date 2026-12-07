@@ -3,7 +3,7 @@
   "description": "The policy .github/dependabot.yml held, carried over: SECURITY.md (Supply-Chain Integrity, 'Renovate cooldown') says what it promises, and tests/unit/test_renovate_policy.py holds the two together.",
   "extends": ["config:recommended"],
   "timezone": "Etc/UTC",
-  "enabledManagers": ["poetry", "github-actions", "dockerfile", "custom.regex"],
+  "enabledManagers": ["poetry", "github-actions", "dockerfile", "pip_requirements", "custom.regex"],
   "minimumReleaseAge": "7 days",
   "minimumReleaseAgeBehaviour": "timestamp-required",
   "internalChecksFilter": "strict",
@@ -58,6 +58,19 @@
       "matchFileNames": ["Dockerfile"],
       "matchDepTypes": ["stage", "final"],
       "enabled": true
+    },
+    {
+      "description": "pip requirements files: the demo warden's alone, whose exact pins the warden image installs. Weekly, on Monday, in one PR.",
+      "matchManagers": ["pip_requirements"],
+      "enabled": false
+    },
+    {
+      "matchManagers": ["pip_requirements"],
+      "matchFileNames": ["demo/warden/requirements.txt"],
+      "enabled": true,
+      "schedule": ["* * * * 1"],
+      "groupName": "demo-warden",
+      "addLabels": ["python"]
     },
     {
       "description": "Docker images, monthly, on the 1st.",

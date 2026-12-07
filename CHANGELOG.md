@@ -3573,6 +3573,18 @@ timestamp if your timezone matters for an audit.
 
 ### Security
 
+- **Renovate proposes updates of the demo warden's pins.**  The
+  warden image installs four exact pins from
+  `demo/warden/requirements.txt` (FastAPI, uvicorn, httpx and the
+  Docker SDK), and no bot had ever proposed a bump of them: Dependabot
+  never read the file, and Renovate read only `pyproject.toml` for
+  Python.  Renovate's pip requirements manager now reads that file
+  and no other, weekly on Monday, in one PR, under the same 7-day
+  cooldown.  `tests/unit/test_renovate_policy.py` holds the rule to
+  the one file and the file's pins to exact versions; SECURITY.md's
+  "Renovate cooldown" says so.  The warden's base image is still
+  moved by hand.
+
 - **The PII guard reads a binary file instead of passing it over.**
   The tree scan that the PII guard runs on every pull request and
   before a release skipped any file with a NUL byte in its first 8 KB,

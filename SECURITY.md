@@ -1651,14 +1651,19 @@ hardening.
   - The `FROM` lines of `Dockerfile`, monthly.  It does not touch the
     `# syntax=` line or `demo/`.
 
-  It reads one thing Dependabot did not: the `PYTHON_IMAGE` pin in
-  `.gitlab-ci.yml` and the `BASE=` pin in
-  `tools/gen_requirements_lock.sh`, each held equal to the
-  `Dockerfile`'s base by a test, so the three move in one branch.
+  It reads two things Dependabot did not:
+  - The `PYTHON_IMAGE` pin in `.gitlab-ci.yml` and the `BASE=` pin in
+    `tools/gen_requirements_lock.sh`, each held equal to the
+    `Dockerfile`'s base by a test, so the three move in one branch.
+  - The demo warden's `demo/warden/requirements.txt`, weekly on
+    Monday, in one PR.  Its pins are exact, and a test holds them so.
+    No other requirements file is read.
+
   Every other pin in `.gitlab-ci.yml` (the Docker and release-CLI
   images, cosign, syft, Trivy) is moved by hand, each by version and
   digest or sha256.  So are `requirements.lock`, regenerated with
-  `tools/gen_requirements_lock.sh`, and the demo's pins.
+  `tools/gen_requirements_lock.sh`, and the demo's other pins (the
+  warden's base image among them).
   `tests/unit/test_renovate_policy.py` holds the config to this
   paragraph: the cooldown, the managers, what each reads, and that no
   rule sets the cooldown or automerge for itself.
