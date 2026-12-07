@@ -311,6 +311,15 @@ timestamp if your timezone matters for an audit.
   end is still not established.  The known limitation of 0.8.0 and
   the OPNsense vendor page say so.
 
+- **The demo's tests run on every pull request.**  `tests/demo` (the
+  demo's warden, bundle and documents) ran only when a demo release
+  was published, so a pull request that broke one of its tests
+  passed CI and the break showed at the next demo release.  `ci.yml`
+  now runs the tier in the Python 3.14 leg of its Tests job (its
+  result does not depend on the version), and the GitLab release
+  pipeline runs it for a product tag as well as a demo tag.
+  `tests/README.md` says so.
+
 - **The demo's uptime probe has no schedule.**  `demo-uptime.yml`
   ran on a 15-minute cron on GitHub, and the repository is no longer
   run there.  On the forge, where its jobs skip the cron (the liveness

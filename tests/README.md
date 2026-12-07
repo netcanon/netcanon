@@ -1,8 +1,9 @@
 # Netcanon Test Suite
 
 Four-layer test infrastructure: **unit → integration → E2E → desktop**,
-plus `tests/demo/` (the public demo's own checks, run when a demo release
-is published rather than on every pull request) and `tests/support/`
+plus `tests/demo/` (the public demo's own checks, run on every pull
+request in one leg of the test matrix, and when a release is
+published) and `tests/support/`
 (helpers shared between tiers).
 
 ## Layout
@@ -74,8 +75,8 @@ pytest tests/e2e -m e2e -v
 # Desktop tests (no display needed — PySide6/pystray fully mocked)
 pytest tests/desktop/ -v
 
-# Demo tier (the public demo's warden, bundle and documents).  Not part
-# of pull-request CI: run it by hand after touching README.md, site/,
+# Demo tier (the public demo's warden, bundle and documents).  CI runs
+# it on Python 3.14 only; run it after touching README.md, site/,
 # frontend/, deploy/ or docs/DEMO_WHITEPAPER.md
 pytest tests/demo -q
 

@@ -41,11 +41,12 @@ in PR CI can execute them.  Ordering is therefore checked directly, and checked
 against the parsed document rather than the raw text so that reformatting,
 re-indentation or comment edits cannot make it pass vacuously.
 
-Deliberately in ``tests/unit`` and not ``tests/demo``: CI runs ``tests/unit``,
-``tests/integration``, ``tests/e2e`` and ``tests/desktop``.  ``tests/demo`` runs
-only inside ``demo-publish.yml``, so a guard placed there would not gate a
-single pull request — and would not have caught this drift either, since it
-would only have run at the moment it was already too late.
+Deliberately in ``tests/unit`` and not ``tests/demo``: when this guard was
+written ``tests/demo`` ran only inside ``demo-publish.yml``, so a guard placed
+there would not have gated a single pull request — nor caught this drift,
+since it would only have run at the moment it was already too late.  CI now
+runs ``tests/demo`` in one leg of its Tests job as well; the guard stays where
+every leg reads it.
 """
 
 from __future__ import annotations

@@ -293,10 +293,9 @@ gate:
       python -m pip install "${RUFF_PIN}"
       ruff check netcanon netcanon_desktop tools tests demo
     - pytest tests/unit -q --no-header -p no:cacheprovider --pin-skips=unit
-    - |
-      if [[ "$CI_COMMIT_TAG" == demo-v* ]]; then
-        pytest tests/demo -q --no-header -p no:cacheprovider
-      fi
+    # The demo's own tier, for a tag of either kind, as ci.yml runs it
+    # for every pull request.
+    - pytest tests/demo -q --no-header -p no:cacheprovider
 
 # -- Product (v<semver>) ----------------------------------------------------------
 

@@ -15,9 +15,9 @@ releases (a first version of this test read ``app.routes`` and saw one
 route on the version CI installs).  A path the application does not
 serve answers 404, and one it serves by another method answers 405.
 
-It lives in the unit tier because ``tests/demo`` is not part of pull
-request CI.  It reads the warden's constants only -- a module with no
-dependency of its own -- and never starts the warden.
+It lives in the unit tier, which every leg of the test matrix runs
+(``tests/demo`` runs in one).  It reads the warden's constants only --
+a module with no dependency of its own -- and never starts the warden.
 """
 
 from __future__ import annotations

@@ -137,6 +137,15 @@ jobs:
       - name: Run integration tests
         run: pytest tests/integration -q --no-header --pin-skips=integration
 
+      # The public demo's own tier (its warden, bundle and documents),
+      # so that a pull request that breaks it fails here and not at the
+      # next demo release.  Its result does not depend on the Python
+      # version, so it runs in one leg.  The tests that need a running
+      # demo stack and Docker skip.
+      - name: Run demo tests
+        if: matrix.python-version == '3.14'
+        run: pytest tests/demo -q --no-header
+
   e2e:
     name: E2E (Playwright)
     runs-on: ${{ fromJSON(vars.NETCANON_RUNS_ON || '"ubuntu-latest"') }}
