@@ -359,14 +359,18 @@ class TestAcceptedDecisionsAreForOnePairing:
     def test_they_are_not_remembered_across_a_page_load(
         self, aoss_2930f: MigratePage, page: Page, live_server_url: str,
     ) -> None:
-        """The devices are not remembered across a reload, so a verdict
-        on their pairing is not either: it came back as four drops for
-        a job with no device declared at all."""
+        """A verdict on one plan is not kept across a reload, though the
+        devices it was made with are: it came back as four drops for a
+        job no plan had been made for, once for a job with no device
+        declared at all."""
         self._accept_four_dropped_uplinks(page)
         assert [record["ports"] for record in _saved_overrides(page).values()] in ([], [{}])
         _translate(page, live_server_url, "aruba_aoss", "aruba_aoss", CAPTURE_2930F)
         page.locator(_tid("migrate-rename-open-btn")).click()
         expect(_source_note(page)).to_be_visible()
+        expect(page.locator(_tid("migrate-rename-target-model-select"))).to_have_value(
+            TARGET_2930M_48G
+        )
         expect(page.locator(_tid("migrate-rename-status"))).not_to_contain_text("Restored")
         expect(page.locator(_tid("migrate-rename-row-49"))).not_to_have_class(
             re.compile(r"\bhas-drop\b")

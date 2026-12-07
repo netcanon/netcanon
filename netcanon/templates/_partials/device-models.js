@@ -43,6 +43,11 @@
    *   _devicePlanKey     — the declarations the last plan was made with
    *   _deviceTargetPick  — the last target vendor / model / module
    *                        pick, for the job's target codec
+   *   _deviceKept        — { source, target } a declaration kept from
+   *                        before the page loaded, not yet put back
+   *                        (saveDeviceDecl, in localStorage)
+   *   _deviceRestored    — { source, target } when the declaration that
+   *                        was put back had been made; '' once edited
    *   _deviceMembersOpen — { source, target } a long member list, unfolded
    *   _planAccepted      — entries "Accept as shown" recorded, for the
    *                        plan on screen
@@ -736,6 +741,7 @@
   function deviceDeclChanged(side, rebuild, fallback) {
     var decl = _deviceDecl[side];
     if (decl) decl.fromConfig = false;
+    saveDeviceDecl(side);
     if (rebuild) {
       renderDeviceControls(side, fallback || 'migrate-device-' + side + '-add-member');
     }
@@ -831,6 +837,7 @@
     } else {
       _deviceDecl.source = null;
     }
+    saveDeviceDecl('source');
     renderDeviceControls('source');
     refreshDeviceInventory('source');
   }
@@ -861,19 +868,31 @@
     } else {
       _deviceDecl.target = _newFamilyDecl(vendor, fam.family, fam.model);
     }
+    saveDeviceDecl('target');
     renderDeviceControls('target');
     refreshDeviceInventory('target');
   }
 
   /** Put the last target pick back after the model list was rebuilt
-   *  (it is rebuilt every time the modal opens). */
+   *  (it is rebuilt every time the modal opens).  A pick kept from
+   *  before the page loaded brings its vendor, and -- for a family
+   *  model -- the declaration made with it: mode, members, modules.
+   *  It waits while the lists do not offer its model yet. */
   function restoreDeviceTargetPick() {
     var vsel = document.getElementById('mig-rename-target-vendor');
     var msel = document.getElementById('mig-rename-target-model');
     var modsel = document.getElementById('mig-rename-target-module');
     var pick = _deviceTargetPick;
-    if (!pick || !vsel || !msel || !pick.model || vsel.value !== pick.vendor) {
-      return;
+    var kept = _deviceKept.target;
+    if (!pick || !vsel || !msel || !pick.model) return;
+    if (vsel.value !== pick.vendor) {
+      // In the page's own life the vendor select holds the pick's
+      // vendor; only a pick kept from before may set it.
+      if (!kept) return;
+      var was = vsel.value;
+      vsel.value = pick.vendor;
+      if (vsel.value !== pick.vendor) { vsel.value = was; return; }
+      populateRenameModelDropdown(pick.vendor);
     }
     msel.value = pick.model;
     if (msel.value !== pick.model) { msel.value = ''; return; }
@@ -881,6 +900,17 @@
     if (pick.module && modsel && modsel.style.display !== 'none') {
       modsel.value = pick.module;
     }
+    if (!kept) return;
+    _deviceKept.target = null;
+    _deviceRestored.target = kept.ts || 'earlier';
+    var fam = _parseFamilyValue(pick.model);
+    if (!fam) return;
+    var decl = kept.decl;
+    var same = !!decl && decl.kind === 'family' && decl.family === fam.family
+      && decl.members[0].model === fam.model
+      && _keptDeclOffered(decl, pick.vendor) === true;
+    _deviceDecl.target = same
+      ? _plainCopy(decl) : _newFamilyDecl(pick.vendor, fam.family, fam.model);
   }
 
   /* ── compiling a declaration ── */
@@ -1029,8 +1059,10 @@
   /** A new translation: a different source text starts with no source
    *  device, a different target codec with no target device.  A
    *  preview or a detection still in flight for the old job is
-   *  disowned, so its answer is not drawn for the new one. */
-  function resetDevicesForJob(body) {
+   *  disowned, so its answer is not drawn for the new one.  The side
+   *  that starts afresh is given what was kept for *job*'s host from
+   *  before the page loaded, if anything was (see saveDeviceDecl). */
+  function resetDevicesForJob(body, job) {
     var key = _sourceTextKey(body);
     if (key !== _deviceSourceKey) {
       _deviceSourceKey = key;
@@ -1046,6 +1078,12 @@
       _deviceDetectError = '';
       _deviceMembersOpen.source = false;
       _deviceSourceTouched = false;
+      _deviceRestored.source = '';
+      // A source the operator chose is put back when the modal opens
+      // (_putBackKeptSource); what the config states is then offered,
+      // not applied, as after any choice of theirs.
+      _deviceKept.source = _loadKeptDevice('source', job);
+      if (_deviceKept.source) _deviceSourceTouched = true;
     }
     var targetCodec = (body && body.target) || '';
     if (targetCodec !== _deviceTargetCodec) {
@@ -1066,7 +1104,138 @@
       if (typeof populateRenameModelDropdown === 'function') {
         populateRenameModelDropdown('');
       }
+      _deviceRestored.target = '';
+      // Put back by restoreDeviceTargetPick when the modal opens.
+      _deviceKept.target = _loadKeptDevice('target', job);
+      if (_deviceKept.target) _deviceTargetPick = _deviceKept.target.pick;
     }
+  }
+
+  /* ── declarations kept across a page load ──
+   * Beside the operator's own overrides (saveRenameAck), and for the
+   * same host name: the source device by source codec, the target
+   * device by both codecs, as the overrides are.  Only what the
+   * operator chose is kept -- a source read from the config is read
+   * from it again -- and nothing "Accept as shown" recorded, which is
+   * a verdict on one plan.  Best-effort, like the overrides: without
+   * localStorage nothing is kept. */
+
+  var _DEVICE_KEEP_PREFIX = 'netcanon.device-decl.v1:';
+
+  function _deviceKeepKey(side, job) {
+    if (!job) return '';
+    return _DEVICE_KEEP_PREFIX + side + ':' + (job.source_codec || '') + ':'
+      + (side === 'target' ? (job.target_codec || '') + ':' : '')
+      + (job.source_hostname || '');
+  }
+
+  function _plainCopy(value) {
+    return (value === null || value === undefined)
+      ? null : JSON.parse(JSON.stringify(value));
+  }
+
+  /** What was kept for *side* of *job*, or null.  A record of another
+   *  shape -- an older page's, or one edited by hand -- is a miss. */
+  function _loadKeptDevice(side, job) {
+    var key = _deviceKeepKey(side, job);
+    if (!key) return null;
+    var kept = null;
+    try {
+      kept = JSON.parse(window.localStorage.getItem(key) || 'null');
+    } catch (_) {
+      return null;
+    }
+    if (!kept || typeof kept !== 'object') return null;
+    var decl = kept.decl;
+    if (decl !== null && (typeof decl !== 'object' || Array.isArray(decl))) return null;
+    if (decl && decl.kind === 'family'
+        && !(Array.isArray(decl.members) && decl.members.length)) return null;
+    var ts = (typeof kept.ts === 'string') ? kept.ts : '';
+    if (side === 'source') return { decl: decl, ts: ts };
+    var pick = kept.pick;
+    if (!pick || typeof pick.model !== 'string' || !pick.model
+        || typeof pick.vendor !== 'string') return null;
+    return {
+      pick: {
+        vendor: pick.vendor, model: pick.model,
+        module: (typeof pick.module === 'string') ? pick.module : '',
+      },
+      decl: decl, ts: ts,
+    };
+  }
+
+  /** Keep what the operator has declared for *side* of the job on the
+   *  page, or forget it when they have declared nothing.  Called after
+   *  every choice and edit; a choice clears what was put back. */
+  function saveDeviceDecl(side) {
+    _deviceKept[side] = null;
+    _deviceRestored[side] = '';
+    var key = _deviceKeepKey(side, _lastJob);
+    if (!key) return;
+    var record = null;
+    if (side === 'source') {
+      var src = _deviceDecl.source;
+      // A device read from the config is read from it again.
+      // "(not declared)" is a choice too: kept as no device.
+      if (src ? !src.fromConfig : _deviceSourceTouched) {
+        record = { decl: _plainCopy(src) };
+      }
+    } else if (_deviceTargetPick && _deviceTargetPick.model) {
+      record = { pick: _plainCopy(_deviceTargetPick), decl: _plainCopy(_deviceDecl.target) };
+    }
+    try {
+      if (!record) {
+        window.localStorage.removeItem(key);
+        return;
+      }
+      record.ts = new Date().toISOString();
+      window.localStorage.setItem(key, JSON.stringify(record));
+    } catch (_) {
+      // Private browsing, a full quota: nothing is kept.
+    }
+  }
+
+  /** Whether a kept *decl* is one the lists on the page offer for
+   *  *vendor*: true, false, or null while they have not arrived. */
+  function _keptDeclOffered(decl, vendor) {
+    if (!decl || decl.vendor !== vendor) return false;
+    if (decl.kind === 'profile') {
+      if (!_renameProfiles.length) return null;
+      return !!_profileOf(decl);
+    }
+    if (decl.kind !== 'family') return false;
+    if (!_modelFamilies.length) return null;
+    var fam = _familyOf(vendor, decl.family);
+    if (!fam || !(fam.modes || {})[decl.mode]) return false;
+    return decl.members.every(function(m) {
+      return m && typeof m === 'object' && !!(fam.models || {})[m.model]
+        && (m.id === null || typeof m.id === 'number')
+        && m.modules !== null && typeof m.modules === 'object';
+    });
+  }
+
+  /** Put back a source device kept from before the page loaded, once
+   *  the lists it was chosen from are on the page.  One they no longer
+   *  offer is dropped, and what the config states is used as if
+   *  nothing had been kept. */
+  function _putBackKeptSource() {
+    var kept = _deviceKept.source;
+    if (!kept) return;
+    if (kept.decl === null) {
+      _deviceKept.source = null;
+      return;
+    }
+    var offered = _keptDeclOffered(kept.decl, _codecVendor(_deviceCodec('source')));
+    if (offered === null) return;
+    _deviceKept.source = null;
+    if (!offered) {
+      _deviceSourceTouched = false;
+      return;
+    }
+    var decl = _plainCopy(kept.decl);
+    decl.fromConfig = false;
+    _deviceDecl.source = decl;
+    _deviceRestored.source = kept.ts || 'earlier';
   }
 
   /** Ask the server what the config says about its own hardware --
@@ -1174,6 +1343,9 @@
       fromConfig: true, aside: null,
     };
     _deviceMembersOpen.source = false;
+    // Read from the config, so nothing is kept for it: a choice kept
+    // from before is forgotten.
+    saveDeviceDecl('source');
     populateDeviceSourceModels();
     renderDeviceControls('source');
     refreshDeviceInventory('source');
@@ -1324,6 +1496,15 @@
         (inv.caveats || []).length + ' note'
           + ((inv.caveats || []).length === 1 ? '' : 's') + ' on this device',
         inv.caveats || [], false);
+    }
+
+    if (decl && _deviceRestored[side]) {
+      // Put back from before the page loaded: said, so that a device
+      // nobody chose on this page is not taken for one they did.
+      var when = _deviceRestored[side];
+      _notePart(el, base + '-restored', 'Kept from before this page was loaded'
+        + (isNaN(Date.parse(when)) ? '' : ' (chosen ' + _friendlyTime(when) + ')')
+        + ' — choose again to change it');
     }
 
     if (side === 'source' && !_deviceChecking.source) {
@@ -2491,6 +2672,7 @@
     // Families that did not load are asked for again; when they come
     // the lists are rebuilt (see _modelFamiliesArrived).
     if (!_modelFamilies.length && _modelFamiliesFailed) loadModelFamilies();
+    _putBackKeptSource();
     populateDeviceSourceModels();
     restoreDeviceTargetPick();
     renderDeviceControls('source');
@@ -2526,6 +2708,7 @@
       sourceModule.addEventListener('change', function() {
         if (_deviceDecl.source && _deviceDecl.source.kind === 'profile') {
           _deviceDecl.source.module = sourceModule.value;
+          saveDeviceDecl('source');
           refreshDeviceInventory('source');
         }
       });

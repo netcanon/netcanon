@@ -2292,6 +2292,8 @@
   var _deviceSourceTouched = false;  // the operator chose in the source select, for this text
   var _devicePlanKey = '';           // the declarations the plan on screen was made with
   var _deviceTargetPick = null;      // last target { vendor, model, module } pick
+  var _deviceKept = { source: null, target: null };      // kept from before the page loaded, not yet put back
+  var _deviceRestored = { source: '', target: '' };      // when the declaration put back was made (ISO)
   var _deviceMembersOpen = { source: false, target: false };  // a long member list, unfolded
   var _planAccepted = Object.create(null);  // name -> what "Accept as shown" recorded, for the plan on screen
   var _planReportOpen = null;        // the report under the strip, as the operator left it
@@ -2618,10 +2620,10 @@
    *  browsing, quota exceeded) — persistence is a nice-to-have. */
   function saveRenameAck() {
     if (!_lastJob) return;
-    // What "Accept as shown" recorded is a verdict on one pairing of
-    // two devices, and the devices are not remembered across a page
-    // load: it is not the operator's standing decision about this
-    // host, and is not stored as one.
+    // What "Accept as shown" recorded is a verdict on one plan, made
+    // with one pairing of two devices: it is not the operator's
+    // standing decision about this host, and is not stored as one.
+    // (The devices they chose are kept apart: saveDeviceDecl.)
     // Entry by entry, as Apply sends them: a port named ``__proto__``
     // is an entry like any other.
     var ownPorts = _plainMap(_renameUserMap);
@@ -3033,9 +3035,9 @@
     _renameSnmpV3UserMap = Object.create(null);
     _renameVlanRefused = Object.create(null);
     // A new translation: a different source text starts with no
-    // source device declared, and nothing accepted for the last plan
-    // is this job's.
-    if (typeof resetDevicesForJob === 'function') resetDevicesForJob(body);
+    // source device declared but the one kept for its host, and
+    // nothing accepted for the last plan is this job's.
+    if (typeof resetDevicesForJob === 'function') resetDevicesForJob(body, job);
     _devicePlanKey = '';
     _planAccepted = Object.create(null);
     _planReportOpen = null;

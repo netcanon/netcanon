@@ -357,6 +357,20 @@ timestamp if your timezone matters for an audit.
   The pages reach the live demo with its next deploy.  Guarded by two
   tests in `tests/demo/test_demo_docs_truth.py`.
 
+- **The devices declared on the migrate page are kept across a page
+  load.**  The target device had to be chosen again after a reload,
+  with its mode, its stack members and their modules, and a source
+  device chosen by hand was replaced by the one read from the config.
+  What the operator chose is now kept in the browser beside their own
+  overrides, for the same host name: the target by both codecs, as
+  the overrides are, and a source chosen or edited by hand by the
+  source codec.  It is put back when that host is translated between
+  those codecs again, and the device's note says it was kept
+  ("Kept from before this page was loaded"); a source read from the
+  config is read from it again.  What **Accept as shown** recorded is
+  still not kept: it is a verdict on one plan, and the plan is made
+  again by Apply.
+
 - **Text in a feedback colour meets WCAG AA contrast in every theme.**
   A badge, a toast, a banner, a note of the migrate page or a flag in
   a tinted row of its rename table drew its text in the theme's
@@ -12183,7 +12197,9 @@ timestamp if your timezone matters for an audit.
   source device is read from the config again; the target device has to
   be chosen again.  Your own overrides are remembered, as before;
   decisions recorded by **Accept as shown** are not, since they are
-  about a pairing of devices that is no longer declared.
+  about a pairing of devices that is no longer declared.  (Not so after
+  0.8.1: the devices the operator chose are kept and put back; what
+  Accept as shown recorded is still not.  See `[Unreleased]`, Fixed.)
 - **A source device chosen or edited by hand is not checked against the
   config before Apply.**  Only a device read from the config is (the
   note says which is the case).  After Apply the strip counts the names

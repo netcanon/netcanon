@@ -1357,6 +1357,118 @@ class TestWhatApplySends:
 
 
 # ---------------------------------------------------------------------------
+# Across a page load
+# ---------------------------------------------------------------------------
+
+
+def _kept_devices(page: Page) -> dict:
+    """Every device declaration the page keeps across a reload."""
+    return page.evaluate(
+        """() => {
+            const out = {};
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (key.startsWith('netcanon.device-decl.')) out[key] = JSON.parse(localStorage.getItem(key));
+            }
+            return out;
+        }"""
+    )
+
+
+class TestDevicesAreKeptAcrossAPageLoad:
+    """What the operator chose comes back when the same host is
+    translated between the same two codecs after the page has been
+    loaded again, as their own overrides do, and the note says it was
+    kept.  A source read from the config is read from it again."""
+
+    def test_a_stacked_target_comes_back_whole(
+        self, aoss_2930f: MigratePage, page: Page, live_server_url: str,
+    ) -> None:
+        expect(_source_note(page)).to_be_visible()
+        _pick_target(page, TARGET_2930M_48G, bay_a="JL083A")
+        page.locator(_tid("migrate-device-target-add-member")).click()
+        expect(page.locator(_tid("migrate-device-target-note-ports"))).to_have_text(
+            re.compile(r"^104 ports: 1/1 . 2/A4$")
+        )
+        # A device chosen on this page is not said to be kept.
+        expect(page.locator(_tid("migrate-device-target-note-restored"))).to_have_count(0)
+        _open(page, live_server_url, CAPTURE_2930F)
+        expect(page.locator(_tid("migrate-rename-target-model-select"))).to_have_value(
+            TARGET_2930M_48G
+        )
+        expect(page.locator(_tid("migrate-device-target-member-1-id"))).to_have_value("2")
+        expect(page.locator(_tid("migrate-device-target-member-1-bay-A"))).to_have_value("JL083A")
+        expect(page.locator(_tid("migrate-device-target-note-ports"))).to_have_text(
+            re.compile(r"^104 ports: 1/1 . 2/A4$")
+        )
+        expect(page.locator(_tid("migrate-device-target-note-restored"))).to_contain_text(
+            "Kept from before this page was loaded"
+        )
+        # The source is the config's own, read again: nothing was kept
+        # for it.
+        expect(page.locator(_tid("migrate-device-source-model-select"))).to_have_value(
+            SOURCE_2930F_48G
+        )
+        expect(page.locator(_tid("migrate-device-source-note-read-from"))).to_be_visible()
+        expect(page.locator(_tid("migrate-device-source-note-restored"))).to_have_count(0)
+        body = _apply(page)
+        assert [m["id"] for m in body["target_deployment"]["members"]] == [1, 2]
+        assert body["source_deployment"]["members"][0]["model"] == "2930F-48G-4SFP"
+        # An edit is a choice made on this page.
+        page.locator(_tid("migrate-device-target-member-1-remove")).click()
+        expect(page.locator(_tid("migrate-device-target-note-restored"))).to_have_count(0)
+
+    def test_a_target_taken_away_is_not_brought_back(
+        self, aoss_2930f: MigratePage, page: Page, live_server_url: str,
+    ) -> None:
+        expect(_source_note(page)).to_be_visible()
+        _pick_target(page, TARGET_2930M_48G)
+        assert len(_kept_devices(page)) == 1
+        page.locator(_tid("migrate-rename-target-model-select")).select_option(value="")
+        assert _kept_devices(page) == {}
+        _open(page, live_server_url, CAPTURE_2930F)
+        expect(page.locator(_tid("migrate-device-source-note-read-from"))).to_be_visible()
+        expect(page.locator(_tid("migrate-rename-target-model-select"))).to_have_value("")
+        expect(page.locator(_tid("migrate-device-target-note-restored"))).to_have_count(0)
+
+    def test_a_source_chosen_by_hand_comes_back_with_the_configs_offered(
+        self, aoss_2930f: MigratePage, page: Page, live_server_url: str,
+    ) -> None:
+        select = page.locator(_tid("migrate-device-source-model-select"))
+        expect(select).to_have_value(SOURCE_2930F_48G)
+        select.select_option(value="fam:2930F:2930F-24G-4SFP")
+        expect(page.locator(_tid("migrate-device-source-note-ports"))).to_contain_text("28 ports")
+        _open(page, live_server_url, CAPTURE_2930F)
+        expect(select).to_have_value("fam:2930F:2930F-24G-4SFP")
+        expect(page.locator(_tid("migrate-device-source-note-ports"))).to_contain_text("28 ports")
+        expect(page.locator(_tid("migrate-device-source-note-restored"))).to_be_visible()
+        # Kept, it is still a device chosen by hand: what the config
+        # states is offered beside it, not applied over it.
+        expect(page.locator(_tid("migrate-device-source-note-config-says"))).to_contain_text("JL260A")
+        page.locator(_tid("migrate-device-source-use-detected")).click()
+        expect(select).to_have_value(SOURCE_2930F_48G)
+        expect(page.locator(_tid("migrate-device-source-note-restored"))).to_have_count(0)
+        # Read from the config, it is read from it again next time.
+        assert _kept_devices(page) == {}
+
+    def test_another_target_codec_has_its_own(
+        self, aoss_2930f: MigratePage, page: Page, live_server_url: str,
+    ) -> None:
+        expect(_source_note(page)).to_be_visible()
+        _pick_target(page, TARGET_2930M_48G, bay_a="JL083A")
+        _translate(page, live_server_url, "aruba_aoss", "arista_eos", CAPTURE_2930F)
+        page.locator(_tid("migrate-rename-open-btn")).click()
+        expect(_source_note(page)).to_be_visible()
+        expect(page.locator(_tid("migrate-rename-target-model-select"))).to_have_value("")
+        expect(page.locator(_tid("migrate-device-target-note-restored"))).to_have_count(0)
+        _open(page, live_server_url, CAPTURE_2930F)
+        expect(page.locator(_tid("migrate-rename-target-model-select"))).to_have_value(
+            TARGET_2930M_48G
+        )
+        expect(page.locator(_tid("migrate-device-target-member-0-bay-A"))).to_have_value("JL083A")
+
+
+# ---------------------------------------------------------------------------
 # Ports pane only
 # ---------------------------------------------------------------------------
 
