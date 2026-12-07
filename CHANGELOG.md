@@ -360,7 +360,11 @@ timestamp if your timezone matters for an audit.
   default product image from the GitLab registry: the live-stack
   smoke test's default, a 0.6.1 image on GHCR, can no longer be
   pulled.  The test of the hosts the demo's pages may link to allows
-  GitLab where it allowed GitHub.
+  GitLab where it allowed GitHub.  `deploy/VERIFY.md` titled its
+  GHCR recipe for the product image "works today" and had it verify
+  the tag `deploy/demo.env` pins, which is now on the GitLab registry
+  alone: the recipe says it is for the releases up to 0.7.7, and
+  points at the GitLab one.
 
 - **The devices declared on the migrate page are kept across a page
   load.**  The target device had to be chosen again after a reload,

@@ -41,11 +41,13 @@ the whitepaper. If they match, the repo you are reading is the recipe for the
 stack the whitepaper describes. (This attests the *recipe*; proof 7 below
 covers what it does and does not say about the live host.)
 
-### Cosign — netcanon instance image (works today)
+### Cosign — netcanon instance image, releases up to 0.7.7 (GHCR)
 
-The published netcanon image on GHCR is signed keyless via Sigstore, using
-GitHub Actions OIDC. Resolve the digest, then verify against the digest — never
-against a mutable tag:
+The netcanon images on GHCR, the releases up to 0.7.7, are signed keyless via
+Sigstore, using GitHub Actions OIDC. Releases from 0.8.0 on, the one
+`deploy/demo.env.example` pins among them, are on the GitLab registry only:
+verify those with the next section. Resolve the digest, then verify against
+the digest — never against a mutable tag:
 
 ```bash
 # Resolve the immutable digest for the pinned release
@@ -59,9 +61,10 @@ cosign verify ghcr.io/netcanon/netcanon@sha256:${DIGEST#sha256:} \
 
 Notes:
 
-- Replace `vX.Y.Z` with the exact release tag pinned in `deploy/demo.env`
-  (`NETCANON_INSTANCE_IMAGE`), and `X.Y.Z` with the same tag without its `v`:
-  the registry's tags carry none.
+- Replace `vX.Y.Z` with the exact release tag of the image you verify (for a
+  bundle, the one its `deploy/demo.env` pins in `NETCANON_INSTANCE_IMAGE`),
+  and `X.Y.Z` with the same tag without its `v`: the registry's tags carry
+  none.
 - Verify the **digest**, not the tag. Tags are mutable; digests are not.
 - `--certificate-identity` is the **full pinned signer identity** — the exact
   workflow file at the exact tag ref — not a regexp. It must match
