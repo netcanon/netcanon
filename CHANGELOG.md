@@ -336,6 +336,15 @@ timestamp if your timezone matters for an audit.
   the number of its first LAG (`first`, 1 when unset), and the Junos
   profiles state 0.
 
+- **Two Docker smoke runs on one runner no longer collide.**  The CI
+  smoke job named its container `smoke`, tagged its image
+  `netcanon-smoke:pr` and published host port 8000.  A run cancelled
+  mid-job left its container behind, and the next run on that runner
+  failed with "the container name is already in use".  The name and
+  the tag now carry the run's id and attempt, the host port is one
+  Docker picks on the loopback, and the clean-up removes both
+  (`tests/unit/test_ci_smoke_is_its_runs_own.py`).
+
 - **Text in a feedback colour meets WCAG AA contrast in every theme.**
   A badge, a toast, a banner, a note of the migrate page or a flag in
   a tinted row of its rename table drew its text in the theme's

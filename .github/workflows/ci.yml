@@ -18,7 +18,7 @@ env:
 
 # Default-deny GITHUB_TOKEN scope.  All ci.yml jobs are read-only:
 # pytest, sdist+wheel build (artefacts stay on the runner), and a
-# Docker build smoke test (image stays on the runner).  None push
+# Docker build smoke test (the image is never pushed).  None push
 # to registries, write to the repo, or upload to releases.  Child
 # jobs inherit; no per-job override needed.
 permissions:
@@ -356,6 +356,18 @@ jobs:
     # boots and serves /health.  Catches Dockerfile-side regressions
     # (base image bumps, COPY mistakes, entrypoint breakage) on PRs
     # rather than at tag-time when docker-publish.yml fires.
+    #
+    # The container, the image tag and the host port are the run's own.
+    # A runner takes more than one job at a time, and a fixed name was
+    # once left behind by a cancelled run (its clean-up never ran), so
+    # the next run on that runner failed with "name already in use";
+    # removing a fixed name first would instead kill the container of a
+    # run going on beside it.  The port is one Docker picks on the
+    # loopback, read back with `docker port`.  Guarded by
+    # tests/unit/test_ci_smoke_is_its_runs_own.py.
+    env:
+      SMOKE_NAME: smoke-${{ github.run_id }}-${{ github.run_attempt }}
+      SMOKE_IMAGE: netcanon-smoke:${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -369,7 +381,7 @@ jobs:
           persist-credentials: false
 
       - name: Build image
-        run: docker build -t netcanon-smoke:pr .
+        run: docker build -t "$SMOKE_IMAGE" .
 
       # Trivy is installed here, not by trivy-action, so that its install
       # script comes from the server the workflow runs on.  setup-trivy
@@ -402,7 +414,7 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
         with:
           skip-setup-trivy: true
-          image-ref: netcanon-smoke:pr
+          image-ref: ${{ env.SMOKE_IMAGE }}
           format: table
           severity: CRITICAL
           ignore-unfixed: true
@@ -412,13 +424,16 @@ jobs:
         run: |
           # SEC-01: the smoke container binds 0.0.0.0 with no API key;
           # opt out of the fail-closed bind guard for this throwaway run.
-          docker run -d --name smoke -e NETCANON_ALLOW_INSECURE_BIND=1 -p 8000:8000 netcanon-smoke:pr
+          docker run -d --name "$SMOKE_NAME" -e NETCANON_ALLOW_INSECURE_BIND=1 -p 127.0.0.1::8000 "$SMOKE_IMAGE"
+          addr=$(docker port "$SMOKE_NAME" 8000/tcp | head -n 1)
+          base="http://127.0.0.1:${addr##*:}"
+          echo "The container serves on ${base}."
           # Poll /health for up to 60 seconds.  HEALTHCHECK in the
           # Dockerfile has start-period 10s, so ~12s is the typical
           # ready time; budget extra for slow CI runners.
           health_ready=0
           for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8000/health; then
+            if curl -fsS "${base}/health"; then
               health_ready=1
               break
             fi
@@ -427,7 +442,7 @@ jobs:
           if [ "${health_ready}" -ne 1 ]; then
             echo "Smoke test FAILED — container never became healthy."
             echo "--- container logs ---"
-            docker logs smoke
+            docker logs "$SMOKE_NAME"
             exit 1
           fi
           echo
@@ -435,7 +450,7 @@ jobs:
           echo "renders (catches packaging-bug class where /health"
           echo "works but Jinja templates are missing from the wheel —"
           echo "the v0.1.0-rc1/rc2 regression that motivated this check)."
-          if ! curl -fsS -o /dev/null http://127.0.0.1:8000/; then
+          if ! curl -fsS -o /dev/null "${base}/"; then
             echo "FAIL: /health returned 200 but / did not."
             echo "Likely cause: a template file (or partial under"
             echo "templates/_partials/) is missing from the built wheel"
@@ -443,7 +458,7 @@ jobs:
             echo "and confirm every templates/* path the renderer needs"
             echo "is covered by the glob list."
             echo "--- container logs ---"
-            docker logs smoke
+            docker logs "$SMOKE_NAME"
             exit 1
           fi
           echo "Dashboard renders."
@@ -452,13 +467,13 @@ jobs:
           echo "partials under templates/_partials/, which no other page"
           echo "does -- so it is the page one of those missing from the"
           echo "wheel breaks."
-          if ! curl -fsS -o /dev/null http://127.0.0.1:8000/migrate; then
+          if ! curl -fsS -o /dev/null "${base}/migrate"; then
             echo "FAIL: / rendered but /migrate did not."
             echo "Likely cause: a file under templates/_partials/ is missing"
             echo "from the built wheel -- check the package-data globs in"
             echo "pyproject.toml."
             echo "--- container logs ---"
-            docker logs smoke
+            docker logs "$SMOKE_NAME"
             exit 1
           fi
           echo "Translator page renders."
@@ -471,7 +486,7 @@ jobs:
           echo "setuptools_scm's file-finder can't backfill them — only the"
           echo "package-data globs ship). load_vendors() then logs 'Loaded 0"
           echo "vendor(s)' and the codec<->vendor grouping is dead."
-          adapters=$(curl -fsS http://127.0.0.1:8000/api/v1/migration/adapters)
+          adapters=$(curl -fsS "${base}/api/v1/migration/adapters")
           if echo "${adapters}" | grep -qE '"vendor_display_name" *: *"[^"]'; then
             echo "Smoke test passed (health + dashboard + non-empty vendor registry)."
             exit 0
@@ -485,9 +500,11 @@ jobs:
           echo "--- adapters response ---"
           echo "${adapters}"
           echo "--- container logs ---"
-          docker logs smoke
+          docker logs "$SMOKE_NAME"
           exit 1
 
       - name: Clean up
         if: always()
-        run: docker rm -f smoke || true
+        run: |
+          docker rm -f "$SMOKE_NAME" || true
+          docker rmi -f "$SMOKE_IMAGE" || true
