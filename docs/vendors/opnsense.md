@@ -584,6 +584,13 @@ Provenance in
   no default lease was read as a lease of a day, and a lease over a
   day was written as `<defaultleasetime>` alone, which OPNsense
   hands out as a day.
+- **A lease that does not end, onto OPNsense**, is written as
+  4294967295 seconds, the number the tree holds it as.  OPNsense's
+  DHCP page takes it: it checks a lease only to be a number of at
+  least 60 seconds, the maximum to be higher than the default, and
+  writes both into `dhcpd.conf` as they stand (`services_dhcp.php`
+  and `dhcpd.inc`, 24.7).  Whether ISC dhcpd hands it out as a
+  lease that does not end is not established.
 - **A pool with no range, onto OPNsense.**  OPNsense's ISC DHCP
   plugin (`opnsense/plugins`,
   `net/isc-dhcp/src/etc/inc/plugins.inc.d/dhcpd.inc`) serves an

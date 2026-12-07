@@ -301,6 +301,16 @@ timestamp if your timezone matters for an audit.
   then waits.  A test now holds the line and those lines to one shape,
   so such an edit fails in CI instead.
 
+- **What is established of a lease that does not end, onto
+  OPNsense.**  OPNsense's DHCP page checks a lease only to be a
+  number of at least 60 seconds, the maximum to be higher than the
+  default, and writes both into `dhcpd.conf` as they stand
+  (`services_dhcp.php` and `dhcpd.inc`, 24.7), so the 4294967295
+  seconds the output writes for such a lease is a value the page
+  takes.  Whether ISC dhcpd hands it out as a lease that does not
+  end is still not established.  The known limitation of 0.8.0 and
+  the OPNsense vendor page say so.
+
 - **The demo's uptime probe has no schedule.**  `demo-uptime.yml`
   ran on a 15-minute cron on GitHub, and the repository is no longer
   run there.  On the forge, where its jobs skip the cron (the liveness
@@ -11683,8 +11693,11 @@ timestamp if your timezone matters for an audit.
   `lease-time=`, under a `review:` line.  (After 0.8.1 the OPNsense
   zone's `<maxleasetime>` is written as the lease as well, without
   which OPNsense's own maximum cut it to a day: see `[Unreleased]`,
-  Fixed.  Whether OPNsense takes the number is still not
-  established.)
+  Fixed.  OPNsense's DHCP page takes the number: it checks a
+  lease only to be a number of at least 60 seconds, and writes it
+  into `dhcpd.conf` as it stands (`services_dhcp.php` and
+  `dhcpd.inc`, 24.7).  Whether ISC dhcpd hands it out as a lease
+  that does not end is still not established.)
 - **What a RouterOS DHCP server has beyond its pool is not
   translated.**  Static leases, `/ip dhcp-server option` and option
   sets, and the keys of a server or a network entry the tree has no
