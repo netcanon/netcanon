@@ -34,7 +34,7 @@ ports:
   - {range: "et-0/0/48-55", kind: uplink, speed: 100gig, sfp: true, notes: "100G QSFP28 uplink (channelisable)"}
   - {id: "em0", kind: mgmt, speed: gig, notes: "OOBM, jack C0"}
   - {id: "em1", kind: mgmt, speed: gig, notes: "OOBM, jack C1"}
-lags: {max: 80, prefix: ae}
+lags: {max: 80, prefix: ae, first: 0}
 
 # 80 LAGs and 4093 VLAN ids per Juniper's QFX5120 datasheet.  That
 # document was read on a reseller mirror (juniper.net now redirects),

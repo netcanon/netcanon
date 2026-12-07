@@ -512,7 +512,7 @@
               {% if p.lags %}
               <dt>LAGs</dt>
               <dd>max {{ p.lags.max }}
-                  {% if p.lags.prefix %}· prefix <code>{{ p.lags.prefix }}</code>{% endif %}
+                  {% if p.lags.prefix %}· prefix <code>{{ p.lags.prefix }}</code>, from <code>{{ p.lags.prefix }}{{ p.lags.first }}</code>{% endif %}
               </dd>
               {% endif %}
               {% if p.max_vlans is not none %}

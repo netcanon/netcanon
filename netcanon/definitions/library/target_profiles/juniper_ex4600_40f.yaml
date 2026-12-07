@@ -30,7 +30,7 @@ ports:
   - {range: "et-0/0/24-27", kind: uplink, speed: 40gig, sfp: true, notes: "40G QSFP+ fixed (4x10G breakout capable)"}
   - {id: "em0", kind: mgmt, speed: gig, notes: "OOBM RJ-45, jack C0"}
   - {id: "em1", kind: mgmt, speed: gig, sfp: true, notes: "OOBM SFP, jack C1"}
-lags: {max: 128, prefix: ae}
+lags: {max: 128, prefix: ae, first: 0}
 
 max_vlans: 4091
 max_vlans_source: "Juniper EX4600 datasheet 1000511: VLAN IDs 4,091"

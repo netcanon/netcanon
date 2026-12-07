@@ -321,6 +321,25 @@ class TestRenameModalTargetProfileTwoStage:
         assert "1/1/1" in access_values and "1/1/48" in access_values
         assert "1/A1" not in access_values
 
+    def test_junos_profile_offers_lags_from_ae0(
+        self, migrate_with_cisco_to_aruba: MigratePage, page: Page,
+    ):
+        """Junos numbers its LAGs from 0 (``ae0``), and its profiles say
+        so with ``first: 0``.  Offered from 1, ``ae0`` was not among the
+        options and was marked as a name the profile does not have."""
+        page.locator('[data-testid="migrate-rename-open-btn"]').click()
+        page.locator(
+            '[data-testid="migrate-rename-target-vendor-select"]'
+        ).select_option(value="juniper_junos")
+        page.locator(
+            '[data-testid="migrate-rename-target-model-select"]'
+        ).select_option(value="EX4300-48T")
+        values = [value for value, _text in override_options(page, "Port-channel1")]
+        lags = {v for v in values if re.fullmatch(r"ae\d+", v)}
+        assert {"ae0", "ae127"} <= lags, sorted(lags)[:3]
+        assert "ae128" not in lags
+        assert len(lags) == 128
+
 
 class TestRenameModalOrphanedOverride:
     """When the operator sets an override under one target profile,

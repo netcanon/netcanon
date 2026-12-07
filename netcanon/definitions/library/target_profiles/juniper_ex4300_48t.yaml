@@ -34,7 +34,7 @@ ports:
   - {range: "ge-0/0/0-47", kind: physical, speed: gig, notes: "10/100/1000BASE-T"}
   - {range: "xe-0/2/0-3", kind: uplink, speed: 10gig, sfp: true, notes: "10G SFP+ uplink cage (optional EX-UM-4X4SFP module)"}
   - {id: "me0", kind: mgmt, speed: gig, notes: "OOBM"}
-lags: {max: 128, prefix: ae}
+lags: {max: 128, prefix: ae, first: 0}
 
 # 4093 VLANs supported (the VLAN-id range is 1-4094); 128 LAGs.
 # max_local_users unset — Junos's ``system login user`` table is

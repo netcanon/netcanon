@@ -250,6 +250,17 @@ class TargetLAGCaps(BaseModel):
     trailing space.
     """
 
+    first: int = Field(default=1, ge=0, le=4096)
+    """The number of the first LAG.  The rename modal offers ``max``
+    names numbered from it: ``prefix + first`` to
+    ``prefix + (first + max - 1)``.  Most platforms number LAGs from 1
+    (``Trk1``, ``Port-channel1``, ``lag 1``).  Junos numbers them from
+    0 (the committed QFX5100 config states ``ae0`` beside ``ae1``), so
+    a Junos profile states ``first: 0``; offered from 1, ``ae0`` was
+    flagged as a name the profile does not have.  A profile states
+    ``first`` only where the platform's own text shows it.
+    """
+
 
 class TargetProfile(BaseModel):
     """A target device profile — the UI's source of truth for

@@ -247,6 +247,36 @@ class TestRealProfilesShipped:
             name = f"{p.lags.prefix}{n}"
             assert codec.classify_port_name(name).kind == "lag", name
 
+    @pytest.mark.parametrize(
+        "model,count",
+        [("EX4300-48T", 128), ("EX4600-40F", 128), ("QFX5120-48Y", 80)],
+    )
+    def test_junos_lags_are_numbered_from_ae0(self, model, count):
+        """Junos numbers its aggregated Ethernet interfaces from 0: the
+        committed QFX5100 config states ``ae0`` beside ``ae1``.  The
+        modal offers ``prefix + first`` to ``prefix + (first + max - 1)``,
+        so a Junos profile offers ``ae0`` and stops one short of
+        ``ae<max>``."""
+        profiles = load_profiles_dir(self.REPO_PROFILES_DIR)
+        p = profiles[f"juniper_junos/{model}"]
+        assert (p.lags.prefix, p.lags.first, p.lags.max) == ("ae", 0, count)
+
+        capture = (
+            LIBRARY_DIR.parents[2]
+            / "tests/fixtures/real/junos/ksator_labmgmt_qfx5100_junos173.set"
+        ).read_text(encoding="utf-8")
+        assert "set interfaces ae0 " in capture
+
+    def test_every_other_profile_numbers_its_lags_from_1(self):
+        """``first`` is stated only where the platform's own text shows
+        it: every profile but the Junos ones keeps the default."""
+        profiles = load_profiles_dir(self.REPO_PROFILES_DIR)
+        for key, p in profiles.items():
+            if p.lags is None:
+                continue
+            want = 0 if p.vendor == "juniper_junos" else 1
+            assert p.lags.first == want, key
+
     #: Canonical allowlist imported from
     #: :mod:`tests.fixtures.module_variants` — single source of
     #: truth shared with the API-tier integration tests.

@@ -588,8 +588,11 @@
       if (kind === 'mgmt') return idsOfKind('mgmt');
       if (kind === 'lag') {
         if (!selectedProfile.lags || !selectedProfile.lags.prefix) return null;
+        // Numbered from the platform's first LAG: Junos has ae0.
+        var first = (typeof selectedProfile.lags.first === 'number')
+          ? selectedProfile.lags.first : 1;
         var opts = [];
-        for (var i = 1; i <= selectedProfile.lags.max; i++) {
+        for (var i = first; i < first + selectedProfile.lags.max; i++) {
           opts.push(selectedProfile.lags.prefix + i);
         }
         return opts;

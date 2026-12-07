@@ -316,6 +316,12 @@ profiles used to carry turned out not to be a vendor figure at all, and
 was removed.  `lags.max` had the same problem: those profiles said 24
 where every HPE document says 60.
 
+The rename modal offers `lags.max` LAG names, `prefix` followed by a
+number counted from `lags.first` (1 when unset).  Junos numbers its
+aggregated Ethernet interfaces from 0, so its profiles state
+`first: 0` and offer `ae0`; state `first` only where the platform's own
+text shows its first LAG.
+
 For FortiGate profiles populate `max_vlans_source` too — caps drift
 between FortiOS minors and the provenance string makes future
 re-verification grep-able.  Other vendors do it opportunistically.

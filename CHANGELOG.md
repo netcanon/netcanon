@@ -328,6 +328,14 @@ timestamp if your timezone matters for an audit.
   on the page, and in the note of a deployment read from a config; a
   single device, which has no member id, is refused as before.
 
+- **A Junos target offers its LAGs from `ae0`.**  The rename modal
+  offered a target profile's LAG names numbered from 1, and Junos
+  numbers its aggregated Ethernet interfaces from 0, so `ae0` was not
+  among the options for any Junos model and a source `ae0` was marked
+  as a name the profile does not have.  A profile's `lags` now states
+  the number of its first LAG (`first`, 1 when unset), and the Junos
+  profiles state 0.
+
 - **Text in a feedback colour meets WCAG AA contrast in every theme.**
   A badge, a toast, a banner, a note of the migrate page or a flag in
   a tinted row of its rename table drew its text in the theme's
