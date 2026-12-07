@@ -1469,7 +1469,14 @@ def _resolve_in_family(
     ids = _assign_member_ids(members, mode_name, mode_def)
     resolved = []
     for member, model, member_id in zip(members, models, ids, strict=True):
-        fitted, unstated = _fitted_modules(family, model, member)
+        try:
+            fitted, unstated = _fitted_modules(family, model, member)
+        except DeploymentError as exc:
+            if member_id is None:
+                raise
+            # A stack of one model is several members of one name: the
+            # model alone does not say which of them holds the bay.
+            raise DeploymentError(f"member {member_id}: {exc}") from exc
         resolved.append(_ResolvedMember(member_id, family, model, fitted, unstated))
     return mode_name, resolved
 
@@ -1703,7 +1710,9 @@ def compile_deployment(
         DeploymentError: the deployment names a model, mode, bay,
             module or member id the registry does not allow, or mixes
             families.  The message says what was wrong and, for a
-            mode, bay, module or member id, what is allowed.
+            mode, bay, module or member id, what is allowed; for a
+            bay or a module of a member that has an id, it begins
+            with the member (``member 2: ...``).
     """
     family, mode_name, members = _resolve(deployment, registry)
     return _compile(deployment.vendor, family, mode_name, members,

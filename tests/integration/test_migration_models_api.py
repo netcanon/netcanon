@@ -250,6 +250,13 @@ class TestInventory:
             ({"codec": "aruba_aoss",
               "deployment": {"members": [{"model": "JL322A", "modules": {"A": "JL079A"}}]}},
              "does not take 'JL079A'"),
+            # Two members of one model: the refusal says which.
+            ({"codec": "aruba_aoss",
+              "deployment": {"mode": "stacked", "members": [
+                  {"model": "JL322A"},
+                  {"model": "JL322A", "modules": {"A": "JL079A"}},
+              ]}},
+             "deployment: member 2: "),
             ({"codec": "aruba_aoss",
               "deployment": {"mode": "standalone",
                              "members": [{"model": "JL322A"}, {"model": "JL322A"}]}},

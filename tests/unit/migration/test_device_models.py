@@ -1601,6 +1601,31 @@ class TestCompileRefusals:
             _compile(registry, mode, *members)
         assert needle in str(exc.value)
 
+    @pytest.mark.parametrize(
+        ("modules", "needle"),
+        [
+            ({"A": "MOD9"}, "member 3: Testbox 4M (TB004M) bay A does not take 'MOD9'"),
+            ({"B": "MOD4"}, "member 3: Testbox 4M (TB004M) has no bay 'B'"),
+            ({"A": "MOD4", "a": "MOD1"}, "member 3: Testbox 4M (TB004M): bay A is stated twice"),
+        ],
+    )
+    def test_a_refused_module_names_its_member(self, registry, modules, needle):
+        # Three members of one model: the model alone does not say
+        # which of them the operator has to put right.
+        with pytest.raises(DeploymentError) as exc:
+            _compile(
+                registry, "stacked",
+                {"model": "TB-4M", "id": 1, "modules": {"A": "MOD4"}},
+                {"model": "TB-4M", "id": 2},
+                {"model": "TB-4M", "id": 3, "modules": modules},
+            )
+        assert str(exc.value).startswith(needle), str(exc.value)
+
+    def test_a_single_device_has_no_member_to_name(self, registry):
+        with pytest.raises(DeploymentError) as exc:
+            _compile(registry, None, {"model": "TB-4M", "modules": {"A": "MOD9"}})
+        assert not str(exc.value).startswith("member"), str(exc.value)
+
     def test_models_of_different_families_cannot_share_a_deployment(self, registry):
         with pytest.raises(DeploymentError, match="cannot share a deployment"):
             _compile(registry, "stacked", {"model": "TB-8"}, {"model": "OB-2"})

@@ -318,6 +318,16 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A declared stack whose module is refused says which member.**  A
+  deployment of several members of one model that named a bay the
+  model has not, a module the bay does not take, or a bay twice was
+  refused with the model's name alone (`<model> bay A does not take
+  'JL079A'`), the same for every member, so the operator could not
+  tell which line of the declaration to put right.  Such a refusal now
+  begins with the member's id (`member 2: ...`), in the 422 of the API,
+  on the page, and in the note of a deployment read from a config; a
+  single device, which has no member id, is refused as before.
+
 - **Text in a feedback colour meets WCAG AA contrast in every theme.**
   A badge, a toast, a banner, a note of the migrate page or a flag in
   a tinted row of its rename table drew its text in the theme's
