@@ -194,6 +194,15 @@ timestamp if your timezone matters for an audit.
 
 ### Changed
 
+- **The check that ties each release tag to a CHANGELOG section fails
+  on the GitLab leg too when no tag is visible.**  It failed, rather
+  than skipped, only where `GITHUB_ACTIONS` was set, so on the GitLab
+  release leg a checkout that had lost its tags would have turned the
+  release's own check into a skip, which the pinned skips allow.  It
+  now fails on any CI (`CI`, `GITLAB_CI` or `GITHUB_ACTIONS`), and a
+  test holds every GitLab job that runs the unit tier to the whole
+  history (`GIT_DEPTH: "0"`, and no `GIT_STRATEGY: none`).
+
 - **A server starts without parsing every backup job it has kept.**
   The memory-resident job list was filled at startup by parsing every
   `jobs/<id>.json` and keeping the newest `max_memory_jobs` (1,000 by
