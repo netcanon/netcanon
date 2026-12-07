@@ -11628,6 +11628,9 @@ timestamp if your timezone matters for an audit.
 - **A tunnel's ends are carried between IOS-XE CLI configs only.**
   No other parser reads a tunnel end, and no other renderer writes
   one: onto any other target the three paths are listed unsupported.
+  (Not so after 0.8.1: Junos, NX-OS, IOS XR, EOS, VyOS and RouterOS
+  read and write a tunnel's two ends as well, and AOS-CX says them.
+  See `[Unreleased]`, Fixed.)
 - **A LAG's hashing is not carried, and an OPNsense `none` lagg is a
   static aggregate.**  A LAG is translated as what its peer must be
   (LACP, a static aggregate, or nothing), not as how it spreads
@@ -11718,7 +11721,10 @@ timestamp if your timezone matters for an audit.
   subinterfaces does not say), so the two parsers keep it, and a
   target that names a sub-interface by its tag writes its number for
   one: VyOS `vif <number>`.  Read the source for sub-interfaces with
-  no `encapsulation dot1Q` before you load the output.
+  no `encapsulation dot1Q` before you load the output.  (After
+  0.8.1 such a unit holds the job when it goes to another vendor:
+  the job is `partial` and lists it in `untagged_units`.  See
+  `[Unreleased]`, Fixed.)
 - **A shut VLAN interface arrives up on AOS-S.**  AOS-S states a
   VLAN's address on the VLAN and holds no admin state for it, so an
   AOS-CX `interface vlan N` that says `shutdown` (or another
