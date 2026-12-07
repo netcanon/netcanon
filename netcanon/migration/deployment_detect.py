@@ -611,7 +611,7 @@ def _check_the_ports(
         if len(missing) > 8:
             shown += f" and {len(missing) - 8} more"
         result.notes.append(
-            f"The config uses {len(missing)} port name(s) the "
+            f"The config uses {len(missing)} port name(s) "
             f"{words.device} does not have ({shown}).  Possible causes: "
             f"{words.causes}.  Check before relying on this."
         )

@@ -2069,7 +2069,7 @@ class TestADeclaredSourceIsChecked:
         assert declared["missing_port_count"] == len(declared["missing_ports"]) > 0
         # The 24-port model has ports 1 to 28; every name past them is listed.
         assert all(int(name) > 28 for name in declared["missing_ports"])
-        assert "the declared device does not have" in declared["notes"][-1]
+        assert " port name(s) the declared device does not have " in declared["notes"][-1]
         assert "the config is from another device" in declared["notes"][-1]
         # The proposal's own notes do not take the declared device's.
         assert not [n for n in proposal["notes"] if "declared device" in n]
