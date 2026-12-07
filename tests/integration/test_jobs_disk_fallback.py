@@ -74,8 +74,65 @@ class TestBoundedMemory:
         listed_ids = [j["id"] for j in resp.json()]
         # The 3 most-recent inserts survived; the 2 oldest are evicted.
         assert set(listed_ids) == {j.id for j in jobs[-3:]}
+        # The headers say what the list leaves out: it holds 3, and 5
+        # are on disk, the 2 older ones by id only.
+        assert resp.headers["X-Total-Count"] == "3"
+        assert resp.headers["X-Jobs-Recorded"] == "5"
         # Restore the registry so other tests aren't affected.
         client.app.state.jobs = registry
+
+
+class TestPagingTheList:
+    """``GET /api/v1/backups/?limit=&offset=`` returns the list a page
+    at a time, newest first, and ``X-Total-Count`` says how many jobs
+    the whole list holds."""
+
+    @pytest.fixture()
+    def five(self, client):
+        """Five jobs an hour apart, in memory and on disk; their ids,
+        newest first."""
+        registry = client.app.state.jobs
+        store = client.app.state.job_store
+        from netcanon.storage.job_registry import BackupJobRegistry
+        client.app.state.jobs = BackupJobRegistry(
+            store, max_memory_jobs=10, warm_cache=False,
+        )
+        base = datetime(2026, 5, 1, tzinfo=UTC)
+        jobs = [_make_job(created_at=base + timedelta(hours=i)) for i in range(5)]
+        for j in jobs:
+            store.save(j)
+            client.app.state.jobs[j.id] = j
+        yield [j.id for j in reversed(jobs)]
+        client.app.state.jobs = registry
+
+    def test_each_page_is_the_next_of_the_newest(self, client, five):
+        pages = []
+        for offset in (0, 2, 4):
+            resp = client.get(f"/api/v1/backups/?limit=2&offset={offset}")
+            assert resp.status_code == 200
+            assert resp.headers["X-Total-Count"] == "5"
+            pages.append([j["id"] for j in resp.json()])
+        assert pages == [five[0:2], five[2:4], five[4:5]]
+
+    def test_no_limit_is_the_whole_list(self, client, five):
+        resp = client.get("/api/v1/backups/?offset=1")
+        assert [j["id"] for j in resp.json()] == five[1:]
+        resp = client.get("/api/v1/backups/")
+        assert [j["id"] for j in resp.json()] == five
+        assert resp.headers["X-Total-Count"] == "5"
+
+    def test_past_the_end_is_empty(self, client, five):
+        resp = client.get("/api/v1/backups/?limit=2&offset=5")
+        assert resp.status_code == 200
+        assert resp.json() == []
+        assert resp.headers["X-Total-Count"] == "5"
+
+    @pytest.mark.parametrize("query", [
+        "limit=0", "limit=1001", "limit=-1", "offset=-1", "limit=two",
+    ])
+    def test_a_value_out_of_range_is_refused(self, client, query):
+        resp = client.get(f"/api/v1/backups/?{query}")
+        assert resp.status_code == 422, query
 
 
 class TestDiskFallback:

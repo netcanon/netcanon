@@ -26,7 +26,7 @@ inner layers.
 
 | File | Mount prefix | Concern |
 |---|---|---|
-| `backups.py` | `/api/v1/backups` | Device backup orchestration on a dedicated executor (`backup_runner.submit_backup_job`); job creation + polling |
+| `backups.py` | `/api/v1/backups` | Device backup orchestration on a dedicated executor (`backup_runner.submit_backup_job`); job creation + polling; the job list a page at a time (`limit` / `offset`) |
 | `configs.py` | `/api/v1/configs` | Stored config CRUD + plain-text viewer + open-in-editor (desktop only) |
 | `definitions.py` | `/api/v1/definitions` | Vendor definition browsing + `POST /reload` |
 | `device_profiles.py` | `/api/v1/devices` | Device-class metadata (saved connection profiles) |

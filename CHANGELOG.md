@@ -28,6 +28,19 @@ timestamp if your timezone matters for an audit.
 
 ### Added
 
+- **The backup-job list comes a page at a time, and says what it leaves
+  out.**  `GET /api/v1/backups/` returned every job held in memory
+  (up to `max_memory_jobs`, 1000 by default) in one answer, and nothing
+  in it said that older jobs were on disk, reachable only by id.  It
+  now takes `limit` (1 to 1000) and `offset`, newest first as before;
+  with neither, the answer is the whole list, as it was.  Two headers
+  give the counts: `X-Total-Count`, how many jobs the list holds before
+  the page is cut from it, and `X-Jobs-Recorded`, how many are on disk.
+  Where the second is larger, the older jobs are fetched by id
+  (`GET /api/v1/backups/{job_id}`); browsing them in pages is not built
+  yet.  The desktop's embedded server serves the same, and a test
+  says so.
+
 - **EOS reads and writes the time zone.**  An EOS config's `clock
   timezone` line was a row and nothing more, and a zone from any other
   platform was in no EOS output: the matrix declared `/system/timezone`

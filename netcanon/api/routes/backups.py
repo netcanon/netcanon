@@ -13,8 +13,11 @@ Endpoints:
           point — the job runs in the background; see test-mocking note
           below).
 
-    GET  /api/v1/backups/
-        → List every :class:`BackupJob` in memory, newest first.
+    GET  /api/v1/backups/?limit=&offset=
+        → List the :class:`BackupJob` records in memory, newest first,
+          a page at a time where ``limit`` is given.  ``X-Total-Count``
+          says how many the list holds, ``X-Jobs-Recorded`` how many
+          are on disk (an older job is fetched by id).
 
     GET  /api/v1/backups/{job_id}
         → Fetch one job's current state.  Callers poll this endpoint
@@ -59,7 +62,9 @@ from fastapi import (
     Depends,
     HTTPException,
     Path,
+    Query,
     Request,
+    Response,
 )
 from pydantic import SecretStr
 
@@ -338,13 +343,30 @@ def create_backup(
     return pending_snapshot
 
 
+#: The most jobs one page of ``GET /api/v1/backups/`` returns: the
+#: default size of the memory-resident list (``max_memory_jobs``).
+MAX_JOBS_PER_PAGE = 1000
+
+
 @router.get(
     "/",
     response_model=list[BackupJob],
     summary="List recent (memory-resident) backup jobs",
 )
 def list_jobs(
+    response: Response,
     jobs: BackupJobRegistry = Depends(get_jobs),
+    limit: int | None = Query(
+        default=None, ge=1, le=MAX_JOBS_PER_PAGE,
+        description=(
+            "The most jobs to return; every memory-resident job when "
+            "not given."
+        ),
+    ),
+    offset: int = Query(
+        default=0, ge=0,
+        description="How many of the newest jobs to skip first.",
+    ),
 ) -> list[BackupJob]:
     """Return the most-recent memory-resident backup jobs, newest-first (#29).
 
@@ -353,8 +375,28 @@ def list_jobs(
     list but remain retrievable by ID via ``GET /{job_id}`` (disk lazy-load).
     With ``max_memory_jobs=0`` the cache is disabled, so this list is always
     empty even though jobs are still persisted and get-by-id works.
+
+    Two headers say what the list leaves out.  ``X-Total-Count`` is how
+    many jobs the list holds before *offset* and *limit* are applied, so a
+    client can page through it; ``X-Jobs-Recorded`` is how many jobs are
+    on disk, so a client can tell that older jobs exist which only
+    ``GET /{job_id}`` returns.
+
+    Args:
+        response: The response, whose headers carry the two counts.
+        jobs: The job registry.
+        limit: The most jobs to return (1 to :data:`MAX_JOBS_PER_PAGE`),
+            or ``None`` for every memory-resident job.
+        offset: How many of the newest jobs to skip first.
+
+    Returns:
+        The page of jobs, newest first: empty past the end of the list.
     """
-    return sorted(jobs.values(), key=lambda j: j.created_at, reverse=True)
+    ordered = sorted(jobs.values(), key=lambda j: j.created_at, reverse=True)
+    response.headers["X-Total-Count"] = str(len(ordered))
+    response.headers["X-Jobs-Recorded"] = str(jobs.total_disk_count())
+    end = None if limit is None else offset + limit
+    return ordered[offset:end]
 
 
 @router.get(
