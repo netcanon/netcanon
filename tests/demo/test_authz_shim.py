@@ -15,7 +15,7 @@ import os
 
 import pytest
 
-os.environ.setdefault("NETCANON_INSTANCE_IMAGE", "ghcr.io/netcanon/netcanon@sha256:test")
+os.environ.setdefault("NETCANON_INSTANCE_IMAGE", "registry.gitlab.com/netcanon/netcanon@sha256:test")
 os.environ.setdefault("NETCANON_INSTANCE_NETWORK", "demo-int")
 
 from demo.warden import authz_shim

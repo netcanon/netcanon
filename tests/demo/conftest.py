@@ -34,7 +34,7 @@ import types
 import pytest
 
 # constants.py reads these at import time — they must be set first.
-os.environ.setdefault("NETCANON_INSTANCE_IMAGE", "ghcr.io/netcanon/netcanon@sha256:test")
+os.environ.setdefault("NETCANON_INSTANCE_IMAGE", "registry.gitlab.com/netcanon/netcanon@sha256:test")
 os.environ.setdefault("NETCANON_INSTANCE_NETWORK", "demo-int")
 
 from demo.warden import constants as C

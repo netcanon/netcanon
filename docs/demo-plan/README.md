@@ -1,7 +1,7 @@
 # Netcanon Ephemeral Demo — Implementation Plan
 
 One-shot plan for a public-facing, **provably ephemeral** live demo of
-[netcanon](https://github.com/netcanon/netcanon). Per-visitor instanced
+[netcanon](https://gitlab.com/netcanon/netcanon). Per-visitor instanced
 execution; no demo persists past the **15-minute hard TTL** (`HARD_TTL = 900 s`;
 ≤ ~23 min from creation even if the session manager crashes) or browser close; no
 demo data is ever retained; architecture claims are backed by a verifiable
@@ -35,7 +35,9 @@ invariant, the invariant wins.
 
 ## Upstream facts this plan relies on
 
-- netcanon ships on GHCR: `ghcr.io/netcanon/netcanon:latest`; default
+- netcanon ships on the GitLab registry:
+  `registry.gitlab.com/netcanon/netcanon:latest` (GHCR holds the releases
+  up to 0.7.7, the ones this plan was first written against); default
   entrypoint `netcanon serve` binds `0.0.0.0:8000` (`config.py` `port = 8000`,
   `Dockerfile` `EXPOSE 8000` — **not** 8080).
 - **As of 0.4.0 the container fails closed on a public bind**: it refuses to

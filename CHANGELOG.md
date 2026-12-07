@@ -355,7 +355,12 @@ timestamp if your timezone matters for an audit.
   warden's README and the deployment plan, which named GHCR for the
   pinned image (the deploy README also gave a pin long since bumped).
   The pages reach the live demo with its next deploy.  Guarded by two
-  tests in `tests/demo/test_demo_docs_truth.py`.
+  tests in `tests/demo/test_demo_docs_truth.py`.  The demo plan's
+  README is held to the same, and the demo's tests take their
+  default product image from the GitLab registry: the live-stack
+  smoke test's default, a 0.6.1 image on GHCR, can no longer be
+  pulled.  The test of the hosts the demo's pages may link to allows
+  GitLab where it allowed GitHub.
 
 - **The devices declared on the migrate page are kept across a page
   load.**  The target device had to be chosen again after a reload,

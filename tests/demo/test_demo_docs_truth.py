@@ -469,12 +469,12 @@ def test_frontend_makes_no_third_party_requests():
 
 
 def test_frontend_offsite_links_are_only_the_documented_ones():
-    """Anchor links off-origin are fine (GitHub/PyPI/our own landing page) —
+    """Anchor links off-origin are fine (GitLab/PyPI/our own landing page) —
     but only those. netcanon.net joined the list with the at-capacity screen's
     "everything else still works" line (launch gate G8): the 503 surface must
     route overflow somewhere that is up when the demo box is full or down."""
     hosts = set(re.findall(r"https://([a-z0-9.\-]+)", frontend_code()))
-    assert hosts <= {"github.com", "pypi.org", "netcanon.net"}, (
+    assert hosts <= {"gitlab.com", "pypi.org", "netcanon.net"}, (
         f"unexpected off-origin hosts: {hosts}"
     )
 
@@ -769,6 +769,7 @@ _DEMO_SURFACES = (
     "deploy/README.md",
     "deploy/demo.env.example",
     "docs/demo-plan/02-deployment.md",
+    "docs/demo-plan/README.md",
 )
 
 
