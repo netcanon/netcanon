@@ -24,7 +24,7 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, FastAPI, Request
+from fastapi import APIRouter, FastAPI, Query, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, Response
@@ -239,20 +239,53 @@ def index(request: Request) -> HTMLResponse:
 # ---------------------------------------------------------------------------
 
 
+#: How many job cards one page of ``/jobs`` shows.
+JOBS_PER_PAGE = 50
+
+
 @router.get("/jobs", response_class=HTMLResponse)
-def jobs_page(request: Request) -> HTMLResponse:
-    """Full job history: all backup jobs with per-device config file links."""
-    jobs = sorted(
-        request.app.state.jobs.values(),
-        key=lambda j: j.created_at,
-        reverse=True,
-    )
+def jobs_page(
+    request: Request,
+    page: int = Query(1, ge=1),
+    job: str | None = Query(None, max_length=64),
+) -> HTMLResponse:
+    """Job history, newest first, :data:`JOBS_PER_PAGE` jobs a page.
+
+    Lists the jobs held in memory (``max_memory_jobs``); how many more
+    are recorded on disk is said on the page.  A page past the last
+    shows the last.
+
+    Args:
+        request: The incoming request.
+        page: Which page to show, from 1.
+        job: The id of a job held in memory: its page is shown in place
+            of *page*.  The dashboard's progress panel and the schedules
+            page link to a job this way, with the id in the fragment as
+            well so the page opens its card.  An id that is not held is
+            ignored, and the page says so.
+    """
+    registry = request.app.state.jobs
+    jobs = sorted(registry.values(), key=lambda j: j.created_at, reverse=True)
+    pages = max(1, math.ceil(len(jobs) / JOBS_PER_PAGE))
+    if job is not None:
+        index = next((i for i, j in enumerate(jobs) if j.id == job), None)
+        if index is not None:
+            page = index // JOBS_PER_PAGE + 1
+    page = min(page, pages)
+    start = (page - 1) * JOBS_PER_PAGE
+    shown = jobs[start:start + JOBS_PER_PAGE]
     return _templates.TemplateResponse(
         request,
         "jobs.html",
         {
             "active_page": "jobs",
-            "jobs": jobs,
+            "jobs": shown,
+            "job_count": len(jobs),
+            "recorded": registry.total_disk_count(),
+            "page": page,
+            "pages": pages,
+            "first": start + 1,
+            "last": start + len(shown),
             "open_in_editor": request.app.state.settings.open_in_editor,
         },
     )

@@ -11,11 +11,15 @@ Covers:
 """
 from __future__ import annotations
 
+import re
+from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
 import pytest
 
+from netcanon.api.routes.ui import JOBS_PER_PAGE
 from netcanon.main import create_app
+from netcanon.models.backup import BackupJob, JobStatus
 from tests.conftest import CISCO_FAKE_OUTPUT, FakeCollector
 
 # #27: backup dispatch is now async on a dedicated executor, so a POST returns
@@ -87,6 +91,125 @@ class TestJobsUIRoute:
         _post_backup(client)
         resp = client.get("/jobs")
         assert 'data-testid="no-jobs-msg"' not in resp.text
+
+
+class TestJobsPages:
+    """``/jobs`` shows the newest :data:`JOBS_PER_PAGE` jobs a page, and
+    ``?job=<id>`` shows the page that holds that job."""
+
+    _START = datetime(2026, 1, 1, tzinfo=UTC)
+
+    def _held(self, client: TestClient, count: int) -> list[str]:
+        """Put *count* finished jobs in memory, one second apart; their
+        ids, newest first."""
+        ids = []
+        for n in range(count):
+            job_id = f"page-job-{n:04d}"
+            client.app.state.jobs[job_id] = BackupJob(
+                id=job_id,
+                status=JobStatus.completed,
+                created_at=self._START + timedelta(seconds=n),
+                completed_at=self._START + timedelta(seconds=n, milliseconds=500),
+                total_devices=1,
+            )
+            ids.append(job_id)
+        return ids[::-1]
+
+    @staticmethod
+    def _cards(html: str) -> list[str]:
+        """The ids of the job cards a page draws, in order."""
+        return re.findall(r'data-testid="job-card" data-job-id="([^"]+)"', html)
+
+    @staticmethod
+    def _status(html: str, where: str = "top") -> str:
+        found = re.search(
+            rf'data-testid="jobs-page-status-{where}">([^<]*)</span>', html,
+        )
+        assert found, f"no {where} page status"
+        return found.group(1)
+
+    def test_the_card_pattern_is_what_the_page_draws(self, client: TestClient) -> None:
+        """The reader above finds the cards, or every test below would
+        pass on a page it reads nothing of."""
+        ids = self._held(client, 3)
+        assert self._cards(client.get("/jobs").text) == ids
+
+    def test_one_page_has_no_pager(self, client: TestClient) -> None:
+        ids = self._held(client, JOBS_PER_PAGE)
+        html = client.get("/jobs").text
+        assert self._cards(html) == ids
+        assert "jobs-pager-" not in html
+
+    def test_the_first_page_holds_the_newest(self, client: TestClient) -> None:
+        ids = self._held(client, 2 * JOBS_PER_PAGE + 20)
+        html = client.get("/jobs").text
+        assert self._cards(html) == ids[:JOBS_PER_PAGE]
+        for where in ("top", "bottom"):
+            assert self._status(html, where) == (
+                f"Jobs 1&ndash;{JOBS_PER_PAGE} of {len(ids)} &middot; page 1 of 3"
+            )
+            assert f'href="/jobs?page=2" data-testid="jobs-page-older-{where}"' in html
+            assert f"jobs-page-newer-{where}" not in html
+        assert f"{len(ids)} jobs</span>" in html
+
+    def test_a_middle_page(self, client: TestClient) -> None:
+        ids = self._held(client, 2 * JOBS_PER_PAGE + 20)
+        html = client.get("/jobs?page=2").text
+        assert self._cards(html) == ids[JOBS_PER_PAGE:2 * JOBS_PER_PAGE]
+        assert 'href="/jobs?page=1" data-testid="jobs-page-newer-top"' in html
+        assert 'href="/jobs?page=3" data-testid="jobs-page-older-top"' in html
+
+    def test_the_last_page_holds_the_rest(self, client: TestClient) -> None:
+        ids = self._held(client, 2 * JOBS_PER_PAGE + 20)
+        html = client.get("/jobs?page=3").text
+        assert self._cards(html) == ids[2 * JOBS_PER_PAGE:]
+        assert self._status(html) == (
+            f"Jobs {2 * JOBS_PER_PAGE + 1}&ndash;{len(ids)} of {len(ids)} "
+            "&middot; page 3 of 3"
+        )
+        assert "jobs-page-older-top" not in html
+
+    def test_a_page_past_the_last_shows_the_last(self, client: TestClient) -> None:
+        ids = self._held(client, JOBS_PER_PAGE + 1)
+        html = client.get("/jobs?page=99").text
+        assert self._cards(html) == ids[JOBS_PER_PAGE:]
+
+    def test_page_zero_is_refused(self, client: TestClient) -> None:
+        assert client.get("/jobs?page=0").status_code == 422
+
+    def test_a_job_opens_its_own_page(self, client: TestClient) -> None:
+        ids = self._held(client, 2 * JOBS_PER_PAGE + 20)
+        for index in (0, JOBS_PER_PAGE - 1, JOBS_PER_PAGE, len(ids) - 1):
+            html = client.get(f"/jobs?job={ids[index]}&page=1").text
+            assert ids[index] in self._cards(html), index
+            page = index // JOBS_PER_PAGE + 1
+            assert f"page {page} of 3" in self._status(html), index
+
+    def test_a_job_not_held_shows_the_page_asked_for(self, client: TestClient) -> None:
+        ids = self._held(client, JOBS_PER_PAGE + 1)
+        html = client.get("/jobs?job=no-such-job&page=2").text
+        assert self._cards(html) == ids[JOBS_PER_PAGE:]
+
+    def test_the_jobs_kept_on_disk_and_not_listed_are_said(
+        self, client: TestClient,
+    ) -> None:
+        self._held(client, 2)
+        assert 'data-testid="jobs-older-on-disk"' not in client.get("/jobs").text
+        for n in range(5):
+            client.app.state.job_store.save(BackupJob(
+                id=f"disk-job-{n}",
+                status=JobStatus.completed,
+                created_at=self._START - timedelta(days=1, seconds=n),
+                total_devices=1,
+            ))
+        html = client.get("/jobs").text
+        note = re.search(
+            r'data-testid="jobs-older-on-disk">(.*?)</p>', html, re.DOTALL,
+        )
+        assert note, "no note of the jobs on disk"
+        assert " ".join(note.group(1).split()).startswith(
+            "3 more job records are kept on disk and not listed here"
+        )
 
 
 # ---------------------------------------------------------------------------

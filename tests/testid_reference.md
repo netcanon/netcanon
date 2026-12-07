@@ -202,7 +202,7 @@ dispatches `CustomEvent`s on `document` that page-level code can listen for:
 | `job-progress-device-duration`   | `<span>`   | "N.Ns" once device reaches terminal state |
 | `job-progress-device-error`      | `<div>`    | Only rendered when `data-status="failed"`; truncated error with `title` |
 | `job-progress-footer`            | `<div>`    | Appears only after job reaches terminal state |
-| `job-progress-view-link`         | `<a>`      | Deep link to `/jobs#<full-job-id>` |
+| `job-progress-view-link`         | `<a>`      | Deep link to `/jobs?job=<full-job-id>#<full-job-id>`: the query picks the page that holds the job, the fragment opens its card |
 | `job-progress-dismiss`           | `<button>` | Hides panel AND clears the localStorage key |
 
 ## Config viewer modal (`base.html` — global)
@@ -322,6 +322,11 @@ The page exposes four sections — one `section-*` testid per container.
 |---------------------------|---------|-------|
 | `jobs-refresh-btn`        | `<button>` | Reloads the page (`window.location.reload()`); the list does not update by itself |
 | `no-jobs-msg`             | `<p>`   | Shown when no jobs exist |
+| `jobs-older-on-disk`      | `<p>`   | How many more job records are kept on disk than the page lists (the page lists the jobs held in memory); only when there are more |
+| `jobs-pager-top` / `jobs-pager-bottom` | `<nav>` | The pager above and below the cards; only when there is more than one page (50 jobs a page) |
+| `jobs-page-status-top` / `-bottom` | `<span>` | "Jobs 51–100 of 230 · page 2 of 5" |
+| `jobs-page-newer-top` / `-bottom` | `<a>` | `/jobs?page=<n-1>`; absent on the first page |
+| `jobs-page-older-top` / `-bottom` | `<a>` | `/jobs?page=<n+1>`; absent on the last page |
 | `job-card`                | `<div>` | One collapsible card per job; also has `data-job-id` and `id="job-{full-id}"` for anchor linking |
 | `job-card-header`         | `<div>` | Disclosure header row (`role="button"`, focusable, `aria-expanded`); click or Enter/Space calls `toggleJob()` to expand/collapse body |
 | `job-id-text`             | `<span>`| First 8 chars of job UUID + "…" |
@@ -401,7 +406,7 @@ exist yet.
 | `schedule-toggle-btn`          | `<button>` | Styled badge; click to toggle enabled/disabled; reloads page |
 | `schedule-next-run`            | `<td>`  | Next scheduled run (localised by JS); also has `data-utc` |
 | `schedule-last-run`            | `<td>`  | Last run timestamp (localised by JS); "Never" when never run; also has `data-utc` |
-| `schedule-last-job`            | `<td>`  | Link to last job card (`/jobs#{full-id}`, shows first 8 chars); "—" if none |
+| `schedule-last-job`            | `<td>`  | Link to last job card (`/jobs?job={full-id}#{full-id}`, shows first 8 chars); "—" if none |
 | `schedule-delete-btn`          | `<button>` | Shows inline confirm — does NOT call `confirm()` |
 | `schedule-delete-confirm-btn`  | `<button>` | "Yes" — confirms deletion |
 | `schedule-delete-cancel-btn`   | `<button>` | "No" — cancels and restores Delete button |

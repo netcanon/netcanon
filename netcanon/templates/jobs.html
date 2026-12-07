@@ -32,16 +32,41 @@
                   background:var(--btn-secondary-bg); color:var(--btn-secondary-fg); border:none; cursor:pointer;
                   margin-right:.25rem; font-weight:normal; }
   .btn-link-btn:hover { background:var(--btn-secondary-bg-hover); }
+  .jobs-pager { display:flex; align-items:center; gap:.75rem; flex-wrap:wrap;
+                font-size:.85rem; color:var(--text-muted); margin:.25rem 0 1rem; }
+  .jobs-older-note { font-size:.82rem; color:var(--text-muted); margin:-.75rem 0 1rem; }
 </style>
+
+{#- The pager, drawn above the cards and below them.  `where` is "top"
+    or "bottom" and ends each test id, so the two are told apart. -#}
+{% macro pager(where) %}
+<nav class="jobs-pager" aria-label="Job pages" data-testid="jobs-pager-{{ where }}">
+  {% if page > 1 %}
+  <a class="btn-link" href="/jobs?page={{ page - 1 }}" data-testid="jobs-page-newer-{{ where }}">&larr; Newer</a>
+  {% endif %}
+  <span data-testid="jobs-page-status-{{ where }}">Jobs {{ first }}&ndash;{{ last }} of {{ job_count }} &middot; page {{ page }} of {{ pages }}</span>
+  {% if page < pages %}
+  <a class="btn-link" href="/jobs?page={{ page + 1 }}" data-testid="jobs-page-older-{{ where }}">Older &rarr;</a>
+  {% endif %}
+</nav>
+{% endmacro %}
 
 <div style="display:flex;align-items:baseline;gap:1rem;margin-bottom:1.25rem;flex-wrap:wrap">
   <h1 style="margin-bottom:0">Backup Jobs</h1>
-  <span style="font-size:.85rem;color:var(--text-faint)">{{ jobs|length }} job{{ 's' if jobs|length != 1 else '' }}</span>
+  <span style="font-size:.85rem;color:var(--text-faint)">{{ job_count }} job{{ 's' if job_count != 1 else '' }}</span>
   <button type="button" class="btn-secondary" data-testid="jobs-refresh-btn"
           onclick="window.location.reload()"
           style="font-size:.8rem;padding:.25rem .7rem">&#8635; Refresh</button>
   <span style="font-size:.78rem;color:var(--text-faint)">This list does not auto-update &mdash; refresh to see new results.</span>
 </div>
+
+{% if recorded > job_count %}
+<p class="jobs-older-note" data-testid="jobs-older-on-disk">
+  {{ recorded - job_count }} more job record{{ 's are' if recorded - job_count != 1 else ' is' }}
+  kept on disk and not listed here; fetch one by its id at
+  <code>/api/v1/backups/&lt;id&gt;</code>.
+</p>
+{% endif %}
 
 {% if not jobs %}
 <p class="empty-msg" data-testid="no-jobs-msg">
@@ -49,6 +74,8 @@
   or set up a recurring <a href="/schedules">Schedule</a>.
 </p>
 {% else %}
+
+{% if pages > 1 %}{{ pager("top") }}{% endif %}
 
 {% for job in jobs %}
 {% set success_count = job.results | selectattr('status','eq','success') | list | length %}
@@ -151,6 +178,8 @@
 
 </div>
 {% endfor %}
+
+{% if pages > 1 %}{{ pager("bottom") }}{% endif %}
 {% endif %}
 {% endblock %}
 
@@ -165,10 +194,11 @@ function toggleJob(header) {
   header.setAttribute('aria-expanded', open ? 'true' : 'false');
 }
 
-/* Open the job that matches the URL hash (e.g. /jobs#<full-job-id>).
- * The fragment carries the FULL id so it is unambiguous; a miss means
- * the job aged out of the in-memory store, so we say so rather than
- * silently no-op. */
+/* Open the job that matches the URL hash (/jobs?job=<id>#<id>: the
+ * query picks the page that holds the job, the fragment opens its
+ * card).  The fragment carries the FULL id so it is unambiguous; a miss
+ * means the job aged out of the in-memory store, so we say so rather
+ * than silently no-op. */
 document.addEventListener('DOMContentLoaded', function() {
   var hash = window.location.hash.replace('#', '');
   if (hash) {
@@ -177,6 +207,10 @@ document.addEventListener('DOMContentLoaded', function() {
       var header = card.querySelector('[data-testid="job-card-header"]');
       if (header) toggleJob(header);
       card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (!new URLSearchParams(window.location.search).has('job')) {
+      // A link of the older form (/jobs#<id>) to a job on another page:
+      // ask the server once for the page that holds it.
+      window.location.replace('/jobs?job=' + encodeURIComponent(hash) + '#' + hash);
     } else {
       showToast('Job ' + hash.substring(0, 8) + '… not found — it may have '
         + 'aged out of the in-memory job store.', 'info');

@@ -18,14 +18,18 @@ without a display::
 """
 from __future__ import annotations
 
+import re
+
 import pytest
 from playwright.sync_api import Page, expect
 
+from netcanon.api.routes.ui import JOBS_PER_PAGE
 from tests.e2e.helpers import (
     BackupFormPage,
     JobsPage,
     NavBar,
     SchedulesPage,
+    _wait_for_job,
 )
 
 pytestmark = pytest.mark.e2e
@@ -129,6 +133,66 @@ class TestJobsPageWithJob:
         jobs.toggle_first_card()
         result_rows = jobs.card_body(0).locator('[data-testid="job-result-row"]')
         expect(result_rows.first).to_be_visible(timeout=5_000)
+
+
+class TestJobsPagePager:
+    """More jobs than one page holds: the pager pages, and a job's own
+    link (``/jobs?job=<id>#<id>``) opens the page that holds it with its
+    card open."""
+
+    @staticmethod
+    def _backup(page: Page) -> str:
+        resp = page.request.post(
+            "/api/v1/backups/",
+            data={
+                "devices": [
+                    {
+                        "type_key": "Cisco",
+                        "host": "192.168.77.77",
+                        "credentials": {"username": "admin", "password": "pw"},
+                    }
+                ]
+            },
+        )
+        job_id = resp.json()["id"]
+        _wait_for_job(page, job_id)
+        return job_id
+
+    def test_older_and_a_jobs_own_page(self, page: Page, base_url: str):
+        ids = [self._backup(page) for _ in range(JOBS_PER_PAGE + 1)]
+
+        page.goto("/jobs")
+        status = page.locator('[data-testid="jobs-page-status-top"]')
+        expect(status).to_be_visible()
+        assert re.search(rf"Jobs 1.{JOBS_PER_PAGE} of \d+ \S page 1 of \d+", status.inner_text())
+        expect(JobsPage(page).cards()).to_have_count(JOBS_PER_PAGE)
+
+        page.locator('[data-testid="jobs-page-older-top"]').click()
+        page.wait_for_url(re.compile(r"/jobs\?page=2$"))
+        expect(
+            page.locator('[data-testid="jobs-page-status-top"]')
+        ).to_contain_text("page 2 of")
+
+        # The first of the jobs made here is past the first page.
+        oldest = ids[0]
+        page.goto(f"/jobs?job={oldest}#{oldest}")
+        card = page.locator(f'[data-testid="job-card"][data-job-id="{oldest}"]')
+        expect(card).to_be_visible()
+        expect(card.locator('[data-testid="job-card-header"]')).to_have_attribute(
+            "aria-expanded", "true",
+        )
+        expect(
+            page.locator('[data-testid="jobs-page-status-top"]')
+        ).not_to_contain_text("page 1 of")
+
+        # A link of the older form, /jobs#<id>, finds the same page.
+        page.goto("/jobs?page=1")
+        page.goto(f"/jobs#{oldest}")
+        page.wait_for_url(re.compile(r"/jobs\?job="))
+        expect(card).to_be_visible()
+        expect(card.locator('[data-testid="job-card-header"]')).to_have_attribute(
+            "aria-expanded", "true",
+        )
 
 
 # ---------------------------------------------------------------------------

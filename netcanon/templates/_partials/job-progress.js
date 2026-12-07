@@ -117,7 +117,9 @@
 
       if (isTerminal(job.status)) {
         footEl.style.display = 'flex';
-        viewEl.href = '/jobs#' + job.id;  // full id — the /jobs deep-link matches on the complete job id
+        // ?job= picks the page that holds the job; the fragment (the full
+        // id, which the /jobs deep-link matches on) opens its card.
+        viewEl.href = '/jobs?job=' + encodeURIComponent(job.id) + '#' + job.id;
       } else {
         footEl.style.display = 'none';
       }

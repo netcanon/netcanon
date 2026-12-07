@@ -140,4 +140,6 @@ class TestJobProgressPanel:
         form.fill_first_device()
         form.submit_and_wait()
         href = panel.view_link.get_attribute("href") or ""
-        assert href.startswith("/jobs#")
+        assert href.startswith("/jobs?job=")
+        job_id = href.split("#", 1)[1]
+        assert href == f"/jobs?job={job_id}#{job_id}"

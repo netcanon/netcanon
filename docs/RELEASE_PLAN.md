@@ -250,8 +250,9 @@ once this file is finally retired:
     UI updates so operators can browse history past the in-memory
     cap.  (After 0.8.1 the list takes `limit` and `offset` over the
     jobs held in memory, and `X-Total-Count` / `X-Jobs-Recorded`
-    give the list's count and the count on disk; browsing the jobs
-    past the cap is still open.)
+    give the list's count and the count on disk, and the Jobs page
+    shows the jobs held in memory 50 a page and says how many more
+    are on disk; browsing the jobs past the cap is still open.)
   - `max_disk_jobs` setting + daily cleanup task that prunes
     ``jobs/*.json`` past the cap (and the corresponding ``configs/``
     files if cross-referenced).  (After 0.8.1 `max_disk_jobs` /

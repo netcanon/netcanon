@@ -28,6 +28,18 @@ timestamp if your timezone matters for an audit.
 
 ### Added
 
+- **The Jobs page shows 50 jobs a page.**  It drew a card for every
+  job held in memory (up to `max_memory_jobs`, 1,000 by default), all
+  on one page.  It now pages them, newest first, with **Newer** and
+  **Older** above and below the cards; `/jobs?page=<n>` names a page,
+  and a page past the last shows the last.  The links to one job (the
+  progress panel's **View full job details** and a schedule's last job) are now
+  `/jobs?job=<id>#<id>`, which shows the page that holds the job and
+  opens its card; a link of the older form, `/jobs#<id>`, is sent on
+  to it once.  Where more job records are kept on disk than the
+  page lists, it says how many, and that one is fetched by its id
+  through the API.
+
 - **The backup-job list comes a page at a time, and says what it leaves
   out.**  `GET /api/v1/backups/` returned every job held in memory
   (up to `max_memory_jobs`, 1000 by default) in one answer, and nothing

@@ -156,7 +156,7 @@
       </td>
       <td data-testid="schedule-last-job">
         {% if sched.last_job_id %}
-          <a href="/jobs#{{ sched.last_job_id }}"
+          <a href="/jobs?job={{ sched.last_job_id|urlencode }}#{{ sched.last_job_id }}"
              style="font-family:monospace;font-size:.82rem">
             {{ sched.last_job_id[:8] }}&hellip;
           </a>
