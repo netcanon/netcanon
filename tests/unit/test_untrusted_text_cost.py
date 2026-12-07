@@ -2684,7 +2684,7 @@ LOOKED_THROUGH: dict[tuple[str, str, str], str] = {
     ("migration/codecs/juniper_junos/parse.py", "_blockform_convert", "words"): (
         "the words of one statement, looked through once when the statement ends"
     ),
-    ("migration/deployment_detect.py", "propose_deployment", "proposal.unknown_parts"): (
+    ("migration/deployment_detect.py", "_propose", "proposal.unknown_parts"): (
         "the part numbers of one deployment, refused above 64 members before this is reached"
     ),
 }
