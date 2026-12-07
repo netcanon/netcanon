@@ -853,6 +853,16 @@ class TestOneAtATimeUnderSmall:
                     assert (job["source_codec"], job["target_codec"]) == ("cisco_iosxe_cli", "juniper_junos")
                     assert job["completed_at"]
                 assert L.in_flight() == (1, 0), f"{path}: the request that gave up left something behind"
+            # A device the request declared is said to be unchecked, for the same reason:
+            # a missing check would read as one that was not asked for.
+            resp = small_client.post("/api/v1/migration/detect-deployment", json={
+                **TAKES_CONFIG_TEXT["/api/v1/migration/detect-deployment"]["json"], "deployment": SOURCE_2930F,
+            })
+            assert resp.status_code == 200
+            assert resp.json()["declared"] == {
+                "used_port_count": 0, "missing_ports": [], "missing_port_count": 0, "consistent": None,
+                "notes": ["The declared device was not checked: " + sentence],
+            }
         lines = [record.getMessage() for record in caplog.records if "before any stage" in record.getMessage()]
         assert len(lines) == len(JOB_ENDPOINTS)
         assert lines[0].endswith(

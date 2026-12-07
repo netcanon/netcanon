@@ -29,7 +29,10 @@ Two halves, kept apart on purpose:
   (RouterOS), the device's port is the config's name for it, and
   where the names do not say which port is which, nothing is checked
   and a note says why -- the reason the plan gives for pairing no
-  port by position.
+  port by position.  A device the operator declared is checked the
+  same way, when the request names one (``declared``): a device
+  chosen by hand is checked before Apply, as one read from the config
+  is.
 
 What a proposal carries is capped, whatever the text holds: a config
 that states more devices than a declaration may list is answered with
@@ -62,6 +65,7 @@ from pydantic import ValidationError
 
 from ..models.port_inventory import (
     MAX_DEPLOYMENT_MEMBERS,
+    DeclaredDeviceCheck,
     Deployment,
     DeploymentProposal,
     DeploymentSpec,
@@ -225,7 +229,9 @@ def _mode_for(family: FamilyDef, fabric: str) -> tuple[str | None, str]:
     )
 
 
-def unread_proposal(codec: CodecBase, refusal: LimitExceeded) -> DeploymentProposal:
+def unread_proposal(
+    codec: CodecBase, refusal: LimitExceeded, declared: bool = False,
+) -> DeploymentProposal:
     """The answer to a request that was refused before any of the
     config was read: the server was busy, and the request's time ran
     out while it waited its turn.
@@ -238,15 +244,25 @@ def unread_proposal(codec: CodecBase, refusal: LimitExceeded) -> DeploymentPropo
         codec: The source codec the request named.
         refusal: What was raised where the request's scope was
             opened.
+        declared: The request declared a device to check.  Its check
+            is answered too, with nothing checked and the same reason,
+            so that no client reads a missing check as one that was
+            not asked for.
     """
-    return DeploymentProposal(
+    proposal = DeploymentProposal(
         vendor=codec.capabilities.vendor_id,
         notes=[f"Nothing was proposed: {refusal}"],
     )
+    if declared:
+        proposal.declared = DeclaredDeviceCheck(
+            notes=[f"The declared device was not checked: {refusal}"],
+        )
+    return proposal
 
 
 def propose_deployment(
     codec: CodecBase, raw_text: str, registry: DeviceModelRegistry,
+    declared: Inventory | None = None,
 ) -> DeploymentProposal:
     """Propose the deployment *raw_text* came from.
 
@@ -255,6 +271,12 @@ def propose_deployment(
             the families a part number is looked up in.
         raw_text: The source configuration.
         registry: The loaded model families.
+        declared: A device the operator declared for the source, as
+            compiled.  It is checked against the port names the
+            config uses as a proposal is, whatever was proposed, and
+            the answer is :attr:`DeploymentProposal.declared` (the
+            config is parsed once for both).  ``None``: nothing
+            declared, and ``declared`` is ``None``.
 
     Returns:
         A proposal.  ``deployment`` is set — and can be sent as a plan
@@ -276,6 +298,20 @@ def propose_deployment(
         what was large and the limit
         (:mod:`netcanon.migration.limits`).
     """
+    reading = _Reading(codec, raw_text)
+    proposal = _propose(codec, raw_text, registry, reading)
+    if declared is not None:
+        check = DeclaredDeviceCheck()
+        _check_the_ports(check, reading, declared, _DECLARED)
+        proposal.declared = check
+    return proposal
+
+
+def _propose(
+    codec: CodecBase, raw_text: str, registry: DeviceModelRegistry,
+    reading: _Reading,
+) -> DeploymentProposal:
+    """:func:`propose_deployment` without the declared device's check."""
     vendor = codec.capabilities.vendor_id
     proposal = DeploymentProposal(vendor=vendor)
     detector = _detectors().get(vendor)
@@ -428,40 +464,92 @@ def propose_deployment(
         return proposal
     proposal.deployment = spec
     proposal.inventory = inventory.summary()
-    _check_the_ports(proposal, codec, raw_text, inventory)
+    _check_the_ports(proposal, reading, inventory, _PROPOSED)
     return proposal
 
 
+class _Reading:
+    """The config, parsed when a check first needs it and not again:
+    the proposal and the declared device are checked against the same
+    text."""
+
+    def __init__(self, codec: CodecBase, raw_text: str) -> None:
+        self.codec = codec
+        self.raw_text = raw_text
+        self.refusal: LimitExceeded | None = None
+        self._done = False
+        self._tree = None
+
+    def tree(self):
+        """The parsed config, or ``None`` -- with :attr:`refusal` set
+        when the text was refused for size or time."""
+        from .canonical.intent import CanonicalIntent
+
+        if not self._done:
+            self._done = True
+            try:
+                tree = self.codec.parse(self.raw_text)
+            except LimitExceeded as exc:
+                self.refusal = exc
+                tree = None
+            except Exception:
+                tree = None
+            self._tree = tree if isinstance(tree, CanonicalIntent) else None
+        return self._tree
+
+
+class _Words:
+    """How a check's notes name what was checked, and the causes they
+    offer for a port name the device does not have."""
+
+    def __init__(self, checked: str, device: str, causes: str) -> None:
+        self.checked = checked
+        self.device = device
+        self.causes = causes
+
+
+_PROPOSED = _Words(
+    "the proposal", "the proposed device",
+    "a module is fitted that the config does not state; the text is from "
+    "more than one device; a name that is not a port of the hardware",
+)
+_DECLARED = _Words(
+    "the declared device", "the declared device",
+    "the config is from another device; a module is fitted that the "
+    "declaration does not state; the text is from more than one device; "
+    "a name that is not a port of the hardware",
+)
+
+
 def _check_the_ports(
-    proposal: DeploymentProposal, codec: CodecBase, raw_text: str,
-    inventory: Inventory,
+    result: DeploymentProposal | DeclaredDeviceCheck, reading: _Reading,
+    inventory: Inventory, words: _Words,
 ) -> None:
-    """Check *proposal* against the port names *raw_text* uses, as a
-    translation with *inventory* declared for the source reads them:
-    sets ``used_port_count``, ``missing_ports``, ``missing_port_count``
-    and ``consistent``, or says in a note why it could not."""
+    """Check *inventory* against the port names the config in
+    *reading* uses, as a translation with *inventory* declared for the
+    source reads them: sets ``used_port_count``, ``missing_ports``,
+    ``missing_port_count`` and ``consistent`` on *result*, or says in
+    a note of *result* why it could not, in *words*."""
     # The check that makes a proposal worth more than a regex: the
     # ports the config actually uses should all be ports of the device
     # the config says it is.
-    from .canonical.intent import CanonicalIntent
     from .canonical.port_names import collect_hardware_port_names, factory_names
     from .port_mapping import why_the_names_do_not_say_which_port
 
-    try:
-        tree = codec.parse(raw_text)
-    except LimitExceeded as exc:
+    codec = reading.codec
+    checked = words.checked[0].upper() + words.checked[1:]
+    tree = reading.tree()
+    if reading.refusal is not None:
         # Too large is not unreadable: say which, and the limit.
-        proposal.notes.append(
-            f"The proposal was not checked against the port names the "
-            f"config uses: {exc}"
+        result.notes.append(
+            f"{checked} was not checked against the port names the "
+            f"config uses: {reading.refusal}"
         )
         return
-    except Exception:
-        tree = None
-    if not isinstance(tree, CanonicalIntent):
-        proposal.notes.append(
-            "The config could not be parsed, so the proposal was not "
-            "checked against the port names it uses."
+    if tree is None:
+        result.notes.append(
+            f"The config could not be parsed, so {words.checked} was not "
+            f"checked against the port names it uses."
         )
         return
     # The names a translation with this device declared reads, read
@@ -484,12 +572,12 @@ def _check_the_ports(
     # port of its own.  One the device lacks is listed by the name the
     # config uses, as the plan's ``off_inventory`` lists it.
     used = {_port_of(name) for name in named}
-    proposal.used_port_count = len(used)
+    result.used_port_count = len(used)
     if not used:
         # Nothing to check against is not a check that passed.
-        proposal.notes.append(
-            "The config names no port, so the proposal could not be "
-            "checked against the port names it uses."
+        result.notes.append(
+            f"The config names no port, so {words.checked} could not be "
+            f"checked against the port names it uses."
         )
         return
     why = why_the_names_do_not_say_which_port(
@@ -501,20 +589,20 @@ def _check_the_ports(
         # The reason names what the config calls its ports, which has
         # no length of its own: the note is cut as a detector's are.
         note = (
-            f"The proposal was not checked against the port names the "
+            f"{checked} was not checked against the port names the "
             f"config uses: {why}.  A translation with this device "
             f"declared pairs no port by position either."
         )
-        proposal.notes.append(
+        result.notes.append(
             note if len(note) <= MAX_NOTE_LENGTH else note[: MAX_NOTE_LENGTH - 2] + " …"
         )
         return
     missing = [name for name in named if _port_of(name) not in names]
-    proposal.missing_port_count = len(missing)
+    result.missing_port_count = len(missing)
     # A port name is the config's own text and has no length of its
     # own: each is cut to a length a list can be read at.
-    proposal.missing_ports = [_clipped(name) for name in missing[:MAX_MISSING_PORTS]]
-    proposal.consistent = not missing
+    result.missing_ports = [_clipped(name) for name in missing[:MAX_MISSING_PORTS]]
+    result.consistent = not missing
     if missing:
         # This note is written here, after the detector's own were
         # capped: the names in it are cut short, so that it stays
@@ -522,10 +610,8 @@ def _check_the_ports(
         shown = ", ".join(_clipped(name, 32) for name in missing[:8])
         if len(missing) > 8:
             shown += f" and {len(missing) - 8} more"
-        proposal.notes.append(
+        result.notes.append(
             f"The config uses {len(missing)} port name(s) the "
-            f"proposed device does not have ({shown}).  Possible causes: "
-            f"a module is fitted that the config does not state; the text "
-            f"is from more than one device; a name that is not a port of "
-            f"the hardware.  Check before relying on this."
+            f"{words.device} does not have ({shown}).  Possible causes: "
+            f"{words.causes}.  Check before relying on this."
         )

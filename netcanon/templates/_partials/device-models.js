@@ -48,6 +48,10 @@
    *                        (saveDeviceDecl, in localStorage)
    *   _deviceRestored    — { source, target } when the declaration that
    *                        was put back had been made; '' once edited
+   *   _deviceSourceCheck — a source chosen or edited by hand, checked
+   *                        against the port names the config uses:
+   *                        { key, answer, error } (checkSourceAgainstConfig)
+   *   _deviceSourceChecking — the text and declaration being checked now
    *   _deviceMembersOpen — { source, target } a long member list, unfolded
    *   _planAccepted      — entries "Accept as shown" recorded, for the
    *                        plan on screen
@@ -1030,6 +1034,9 @@
     _deviceUnchecked[side] = verdict.unchecked;
     if (verdict.inventory) _adoptMemberNumbers(side, decl, verdict.inventory);
     _afterDeviceChange(side);
+    if (side === 'source' && verdict.inventory && !decl.fromConfig) {
+      checkSourceAgainstConfig(decl);
+    }
   }
 
   function _afterDeviceChange(side) {
@@ -1310,6 +1317,105 @@
     renderDeviceNote('source');
   }
 
+  /** What checking *decl* against the job's config asks the server,
+   *  and what tells that question from another: the text and the
+   *  declaration.  Null when there is no job, or *decl* was read from
+   *  the config (the proposal is checked already). */
+  function _sourceCheckRequest(decl) {
+    if (!_lastJobBody || !decl || decl.fromConfig) return null;
+    var request = { source: _lastJobBody.source };
+    if (typeof _lastJobBody.raw_text === 'string') {
+      request.raw_text = _lastJobBody.raw_text;
+    } else {
+      request.source_filename = _lastJobBody.source_filename;
+    }
+    var declared;
+    if (decl.kind === 'family') {
+      request.deployment = _deploymentSpec(decl);
+      declared = ['deployment', request.deployment];
+    } else {
+      request.profile = decl.profile;
+      if (decl.module) request.module = decl.module;
+      declared = ['profile', decl.profile, decl.module || ''];
+    }
+    return {
+      request: request,
+      key: _sourceTextKey(_lastJobBody) + '\n\ndeclared\n\n' + JSON.stringify(declared),
+    };
+  }
+
+  /** Check a source device chosen or edited by hand against the port
+   *  names the config uses -- the check a device read from the config
+   *  is given -- once per text and declaration.  The server answers it
+   *  beside its proposal (POST /migration/detect-deployment with the
+   *  declaration: ``declared``).  Apply does not wait for it: the plan
+   *  lists, as before, the names the device does not have. */
+  async function checkSourceAgainstConfig(decl) {
+    var asked = _sourceCheckRequest(decl);
+    if (!asked) return;
+    // An answer that checked is kept for this text and declaration; one
+    // that could not check (no answer, the server busy) is asked again
+    // the next time the device is chosen.
+    var kept = _deviceSourceCheck && _deviceSourceCheck.key === asked.key
+      && _deviceSourceCheck.answer
+      && typeof _deviceSourceCheck.answer.consistent === 'boolean';
+    if (kept || _deviceSourceChecking === asked.key) return;
+    _deviceSourceChecking = asked.key;
+    renderDeviceNote('source');
+    var answer = null;
+    var failed = '';
+    var silent = false;
+    var abort = (typeof AbortController === 'function') ? new AbortController() : null;
+    var limit = abort ? setTimeout(function() {
+      silent = true;
+      abort.abort();
+    }, _DEVICE_COMPILE_TIMEOUT_MS) : null;
+    try {
+      var resp = await fetch('/api/v1/migration/detect-deployment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(asked.request),
+        signal: abort ? abort.signal : undefined,
+      });
+      var data = await resp.json().catch(function() { return null; });
+      if (resp.ok && data && data.declared && typeof data.declared === 'object') {
+        answer = data.declared;
+      } else if (resp.status === 422 || resp.status === 400) {
+        failed = formatApiError(data || {}, resp.statusText);
+      } else {
+        failed = resp.ok
+          ? 'the server’s answer could not be read'
+          : 'the server answered ' + resp.status
+            + (resp.statusText ? ' ' + resp.statusText : '');
+      }
+    } catch (e) {
+      failed = silent
+        ? 'no answer from the server in '
+          + Math.round(_DEVICE_COMPILE_TIMEOUT_MS / 1000) + ' seconds'
+        : ((e && e.message) ? e.message : 'no answer');
+    } finally {
+      if (limit) clearTimeout(limit);
+    }
+    // Another check was asked for since: this answer is not for it.
+    if (_deviceSourceChecking !== asked.key) return;
+    _deviceSourceChecking = '';
+    _deviceSourceCheck = { key: asked.key, answer: answer, error: failed };
+    renderDeviceNote('source');
+  }
+
+  /** "N port names the config uses are not on this device: ...", for
+   *  a check that found some: a proposal's, or a declared device's. */
+  function _missingPortsPart(el, base, checked) {
+    // The list is capped by the server; the count is not.
+    var missing = checked.missing_ports || [];
+    var howMany = checked.missing_port_count || missing.length;
+    _notePart(el, base + '-inconsistent',
+      howMany + ' port name' + (howMany === 1 ? '' : 's')
+      + ' the config uses ' + (howMany === 1 ? 'is' : 'are')
+      + ' not on this device: ' + missing.slice(0, 8).join(', ')
+      + (howMany > 8 ? ' …' : ''));
+  }
+
   /** The members of a proposal as a declaration would hold them, or
    *  null when a model family does not describe every one of them. */
   function _proposalMembers(p) {
@@ -1515,14 +1621,7 @@
             + ((proposal.evidence || []).length === 1 ? '' : 's') + ')',
           proposal.evidence || [], true);
         if (proposal.consistent === false) {
-          // The list is capped by the server; the count is not.
-          var missing = proposal.missing_ports || [];
-          var howMany = proposal.missing_port_count || missing.length;
-          _notePart(el, base + '-inconsistent',
-            howMany + ' port name' + (howMany === 1 ? '' : 's')
-            + ' the config uses ' + (howMany === 1 ? 'is' : 'are')
-            + ' not on this device: ' + missing.slice(0, 8).join(', ')
-            + (howMany > 8 ? ' …' : ''));
+          _missingPortsPart(el, base, proposal);
           warn = true;
         } else if (proposal.consistent !== true) {
           // null: nothing was checked (the text names no port,
@@ -1537,12 +1636,34 @@
       } else {
         // Chosen or edited by hand, or not declared at all.
         if (decl && inv) {
-          // Only a device read from the config was checked against
-          // the port names the config uses; saying nothing here would
-          // read as a check that passed.
-          _notePart(el, base + '-not-checked',
-            'Not checked against the port names the config uses — Apply '
-            + 'lists any the device does not have');
+          // Checked as a device read from the config is, once the
+          // server has answered for this text and this declaration.
+          // Until then -- or if it cannot answer -- saying nothing
+          // would read as a check that passed.
+          var asked = _sourceCheckRequest(decl);
+          var check = (asked && _deviceSourceCheck
+                       && _deviceSourceCheck.key === asked.key) ? _deviceSourceCheck : null;
+          var answer = check ? check.answer : null;
+          if (asked && _deviceSourceChecking === asked.key) {
+            _notePart(el, base + '-config-checking',
+              'Checking it against the port names the config uses …');
+          } else if (answer && answer.consistent === true) {
+            _notePart(el, base + '-consistent',
+              'Every port name the config uses (' + (answer.used_port_count || 0)
+              + ') is a port of this device');
+          } else if (answer && answer.consistent === false) {
+            _missingPortsPart(el, base, answer);
+            warn = true;
+          } else {
+            _notePart(el, base + '-not-checked',
+              'Not checked against the port names the config uses'
+              + (check && check.error ? ' (' + check.error + ')' : '')
+              + ' — Apply lists any the device does not have');
+            warn = warn || !!check;
+          }
+          ((answer && answer.notes) || []).forEach(function(note, i) {
+            _notePart(el, base + '-check-note-' + i, note);
+          });
         }
         if (proposal && proposal.deployment) {
           // The config states a device.  Say which, and offer it --

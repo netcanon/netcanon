@@ -2294,6 +2294,8 @@
   var _deviceTargetPick = null;      // last target { vendor, model, module } pick
   var _deviceKept = { source: null, target: null };      // kept from before the page loaded, not yet put back
   var _deviceRestored = { source: '', target: '' };      // when the declaration put back was made (ISO)
+  var _deviceSourceCheck = null;     // a hand-chosen source checked against the config: { key, answer, error }
+  var _deviceSourceChecking = '';    // the text and declaration being checked now
   var _deviceMembersOpen = { source: false, target: false };  // a long member list, unfolded
   var _planAccepted = Object.create(null);  // name -> what "Accept as shown" recorded, for the plan on screen
   var _planReportOpen = null;        // the report under the strip, as the operator left it

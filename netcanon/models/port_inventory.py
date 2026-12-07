@@ -402,6 +402,49 @@ class DetectedDeployment(BaseModel):
     cuts a long note and keeps the first few."""
 
 
+class DeclaredDeviceCheck(BaseModel):
+    """A device the operator declared, checked against the port names
+    the config uses -- the check a proposal is given, made of the
+    device the request names instead of the one the config states."""
+
+    used_port_count: int = 0
+    """How many hardware ports the config uses names of, read as for a
+    proposal.  ``0`` when the config could not be parsed."""
+
+    missing_ports: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Port names the config uses that the declared device does not "
+            "have.  A port name is whatever text the config has where a port "
+            "name goes: escape it before showing it.  Capped; "
+            "missing_port_count is the whole number."
+        ),
+    )
+    """As :attr:`DeploymentProposal.missing_ports`, for the declared
+    device."""
+
+    missing_port_count: int = 0
+    """How many port names the config uses that the declared device
+    does not have."""
+
+    consistent: bool | None = Field(
+        default=None,
+        description=(
+            "true: every port name the config uses is a port of the declared "
+            "device.  false: missing_ports lists the ones that are not.  "
+            "null: nothing was checked, and notes says why."
+        ),
+    )
+    """``None`` when nothing was checked: the config could not be
+    parsed, it asks for more than the limits in force allow, it names
+    no port, or its names do not say which port is which.  The notes
+    say which."""
+
+    notes: list[str] = Field(default_factory=list)
+    """Why nothing was checked, or what to make of the names that are
+    missing."""
+
+
 class DeploymentProposal(BaseModel):
     """A source deployment proposed from the config, for an operator to
     confirm.  Never applied by itself."""
@@ -502,6 +545,18 @@ class DeploymentProposal(BaseModel):
             "deployment is null, the FIRST note says what stood in the way."
         ),
     )
+
+    declared: DeclaredDeviceCheck | None = Field(
+        default=None,
+        description=(
+            "The device the request declared (deployment or profile), checked "
+            "against the port names the config uses as a proposal is.  null "
+            "when the request declared none."
+        ),
+    )
+    """The device the request declared, checked against the config the
+    way a proposal is -- whether or not anything could be proposed.
+    ``None`` when the request declared no device."""
 
 
 # ---------------------------------------------------------------------------

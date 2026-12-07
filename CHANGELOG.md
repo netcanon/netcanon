@@ -371,6 +371,21 @@ timestamp if your timezone matters for an audit.
   still not kept: it is a verdict on one plan, and the plan is made
   again by Apply.
 
+- **A source device chosen or edited by hand is checked against the
+  config before Apply.**  Only a device read from the config was
+  checked against the port names the config uses; one chosen by hand,
+  or read and then edited (a module taken out, a member added), said
+  "Not checked" until Apply counted the names it does not have.  The
+  modal now asks the server the same question for it, and the note
+  says the answer: every port name the config uses is a port of the
+  device, or how many are not and the first of them, or why nothing
+  could be checked.  The check is not a gate: Apply does not wait for
+  it.  `POST /api/v1/migration/detect-deployment` takes the declared
+  device (`deployment`, or `profile` and `module`) beside the text and
+  answers it in `declared`, from the one parse that checks its own
+  proposal; a declaration that does not compile is a 422, as on
+  `/inventory`.
+
 - **Text in a feedback colour meets WCAG AA contrast in every theme.**
   A badge, a toast, a banner, a note of the migrate page or a flag in
   a tinted row of its rename table drew its text in the theme's
@@ -12203,7 +12218,9 @@ timestamp if your timezone matters for an audit.
 - **A source device chosen or edited by hand is not checked against the
   config before Apply.**  Only a device read from the config is (the
   note says which is the case).  After Apply the strip counts the names
-  that are not ports of the declared source device.
+  that are not ports of the declared source device.  (Not so after
+  0.8.1: such a device is checked as one read from the config is.  See
+  `[Unreleased]`, Fixed.)
 - **Tinted notes and strips are below WCAG AA contrast, in the light
   theme and for red in the dark one.**  The amber, green and red
   banners of the modal — the device notes and the plan strip, like

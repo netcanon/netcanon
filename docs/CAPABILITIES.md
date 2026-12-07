@@ -3045,6 +3045,17 @@ confirm, never applied by itself, and it tells you how far to trust it:
   parsed, or it names no port (only its top was pasted).  `null` is
   not a pass.
 
+A device you declare yourself is checked the same way.  Send it beside
+the text — `"deployment": {...}` as for `/inventory`, or `"profile"`
+and `"module"` — and the answer's `declared` holds the same check for
+it: `used_port_count`, `missing_ports`, `missing_port_count`,
+`consistent` and `notes`.  It is `null` when nothing was declared; a
+declaration that does not compile is a 422, as on `/inventory`, and so
+is a request that sends both `deployment` and `profile`.  The check runs whether or not the vendor
+has a detector, so a Junos or NX-OS device chosen by hand is checked
+too.  The rename modal asks it for a source device chosen or edited by
+hand, and its note says the answer.
+
 `deployment` is `null` unless every device the config names is a model
 of one family, in a mode that is not in doubt, and the result compiles.
 So it is `null` when the config does not state its device (only part of

@@ -94,7 +94,9 @@ Device models (model-to-model port mapping):
           resolved against the model families and checked against
           the port names the config uses.  A proposal to confirm,
           with the hardware lines it was read from, each as far as
-          its part number; never applied by itself.
+          its part number; never applied by itself.  A device the
+          request declares (``deployment`` or ``profile``) is
+          checked against the same port names (``declared``).
 
 Declaring both devices on a plan request — ``source_deployment`` or
 ``source_profile``, with ``target_deployment`` or ``target_profile`` —
@@ -227,6 +229,18 @@ class DeploymentDetectRequest(BaseModel):
     # text too.
     raw_text: str | None = Field(default=None, max_length=10_000_000)
     source_filename: str | None = None
+
+    deployment: DeploymentSpec | None = None
+    """A source device the operator declared, to be checked against
+    the port names the config uses as a proposal is: the answer's
+    ``declared``.  At most one of this and ``profile``."""
+
+    profile: str | None = None
+    """``vendor/model`` key of a flat target profile, declared as the
+    source device and checked as ``deployment`` is."""
+
+    module: str | None = None
+    """Module SKU within ``profile``, as ``POST /inventory`` takes it."""
 
 
 class InventoryRequest(BaseModel):
@@ -1138,14 +1152,39 @@ def detect_source_deployment(
     and when no detector exists for the vendor yet.  The first of
     ``notes`` says which.  That is a 200, not an error: "the config does not say" is an
     answer.  Nothing is translated and nothing is stored.
+
+    A request that declares a source device -- ``deployment``, or a
+    target profile's key as ``profile`` (with ``module``), as ``POST
+    /inventory`` takes them -- has it checked against the same port
+    names, whatever was proposed: ``declared`` says, as ``missing_ports``
+    and ``consistent`` do for the proposal, with notes of its own.  So
+    a device chosen by hand is checked before a plan is asked for, as
+    one read from the config is.  A declaration that does not compile
+    is a 422, as on ``/inventory``; ``declared`` is ``null`` when the
+    request declares none.
     """
     codec = resolve_adapter_or_422(body.source, side="source")
+    declared = None
+    if body.deployment is not None and body.profile is not None:
+        raise HTTPException(
+            status_code=422,
+            detail="At most one of `deployment` or `profile` may be declared.",
+        )
+    if body.deployment is not None or body.profile is not None:
+        # Compiled before any of the text is read: a declaration that
+        # does not compile is the request's error, not the config's.
+        declared = compile_declared_device(
+            "", codec, body.deployment, body.profile, body.module,
+            get_target_profiles(request), get_model_families(request),
+        )
     raw_text = resolve_input_text(body, storage)
     try:
         with server_scope(request_limits(request), answer=request_answer(request)):
-            return propose_deployment(codec, raw_text, get_model_families(request))
+            return propose_deployment(
+                codec, raw_text, get_model_families(request), declared,
+            )
     except LimitExceeded as exc:
         # propose_deployment answers a refusal of the text itself.  What
         # reaches here was raised where the scope is opened: the request
         # did not get a turn.  An answer, as everything here is.
-        return unread_proposal(codec, exc)
+        return unread_proposal(codec, exc, declared=declared is not None)

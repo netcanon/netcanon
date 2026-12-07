@@ -2039,6 +2039,98 @@ CAPTURE_2930M = (
 ).read_text(encoding="utf-8")
 
 
+class TestADeclaredSourceIsChecked:
+    """A device chosen by hand is checked against the config before a
+    plan is asked for, as a proposal is: the request declares it, and
+    ``declared`` says what the check found."""
+
+    URL = "/api/v1/migration/detect-deployment"
+
+    def _post(self, client: TestClient, **declared: object) -> dict:
+        resp = client.post(self.URL, json={
+            "source": "aruba_aoss", "raw_text": CAPTURE_2930F, **declared,
+        })
+        assert resp.status_code == 200, resp.text
+        return resp.json()
+
+    def test_nothing_declared_is_nothing_checked(self, client: TestClient) -> None:
+        assert self._post(client)["declared"] is None
+
+    def test_another_model_than_the_configs_is_found_out(self, client: TestClient) -> None:
+        proposal = self._post(client, deployment={
+            "mode": "standalone", "members": [{"model": "2930F-24G-4SFP"}],
+        })
+        # The proposal is what the config states, as without one.
+        assert proposal["deployment"]["members"][0]["model"] == "2930F-48G-4SFP"
+        assert proposal["consistent"] is True
+        declared = proposal["declared"]
+        assert declared["consistent"] is False
+        assert declared["used_port_count"] == proposal["used_port_count"] > 28
+        assert declared["missing_port_count"] == len(declared["missing_ports"]) > 0
+        # The 24-port model has ports 1 to 28; every name past them is listed.
+        assert all(int(name) > 28 for name in declared["missing_ports"])
+        assert "the declared device does not have" in declared["notes"][-1]
+        assert "the config is from another device" in declared["notes"][-1]
+        # The proposal's own notes do not take the declared device's.
+        assert not [n for n in proposal["notes"] if "declared device" in n]
+
+    def test_the_configs_own_model_passes(self, client: TestClient) -> None:
+        declared = self._post(client, deployment=SOURCE_2930F)["declared"]
+        assert (declared["consistent"], declared["missing_ports"], declared["notes"]) == (True, [], [])
+
+    def test_a_profile_is_checked_as_a_deployment_is(self, client: TestClient) -> None:
+        declared = self._post(client, profile="aruba_aoss/2930F-24G")["declared"]
+        assert declared["consistent"] is False and declared["missing_port_count"] > 0
+
+    def test_a_vendor_with_no_detector_is_checked_all_the_same(self, client: TestClient) -> None:
+        resp = client.post(self.URL, json={
+            "source": "juniper_junos",
+            "raw_text": "set interfaces ge-0/0/1 description a\n"
+                        "set interfaces ge-0/0/60 description b\n",
+            "profile": "juniper_junos/EX4300-48T",
+        })
+        assert resp.status_code == 200, resp.text
+        proposal = resp.json()
+        assert proposal["deployment"] is None and "No detector" in proposal["notes"][0]
+        declared = proposal["declared"]
+        assert (declared["consistent"], declared["missing_ports"]) == (False, ["ge-0/0/60"])
+
+    def test_text_the_parser_refuses_is_said_for_both(self, client: TestClient) -> None:
+        raw = (
+            '{"a": 1}\n; JL322A Configuration Editor; Created on release #WC.16.07.0003\n'
+            "module 1 type jl322a\nvlan 1\n   untagged 1-4\n   exit\n"
+        )
+        resp = client.post(self.URL, json={
+            "source": "aruba_aoss", "raw_text": raw, "deployment": SOURCE_2930F,
+        })
+        assert resp.status_code == 200
+        proposal = resp.json()
+        assert proposal["notes"][-1].startswith("The config could not be parsed, so the proposal")
+        assert proposal["declared"] == {
+            "used_port_count": 0, "missing_ports": [], "missing_port_count": 0,
+            "consistent": None,
+            "notes": [
+                "The config could not be parsed, so the declared device was "
+                "not checked against the port names it uses.",
+            ],
+        }
+
+    @pytest.mark.parametrize(("extra", "said"), [
+        ({"deployment": SOURCE_2930F, "profile": "aruba_aoss/2930F-48G"}, "At most one of"),
+        ({"deployment": {"mode": "standalone", "members": [{"model": "NOPE"}]}}, "deployment:"),
+        ({"profile": "aruba_aoss/NOPE"}, "profile: unknown target profile"),
+        ({"profile": "juniper_junos/EX4300-48T"}, "is a juniper_junos profile"),
+    ])
+    def test_a_declaration_that_does_not_compile_is_refused(
+        self, client: TestClient, extra: dict, said: str,
+    ) -> None:
+        resp = client.post(self.URL, json={
+            "source": "aruba_aoss", "raw_text": CAPTURE_2930F, **extra,
+        })
+        assert resp.status_code == 422
+        assert said in resp.json()["detail"], resp.json()
+
+
 class TestDetectDeployment:
     URL = "/api/v1/migration/detect-deployment"
 

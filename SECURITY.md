@@ -472,7 +472,10 @@ the definitions directory.
   for another model is a different claim, is logged, and grants nothing.
 
 `POST /api/v1/migration/detect-deployment` reads a pasted or stored config
-and proposes the device it came from.  It only reads: nothing is translated
+and proposes the device it came from, and checks a device the request
+declares (`declared`).  A declaration is compiled before the text is read,
+with the bounds `/inventory` holds it to, and its check is capped as the
+proposal's is.  It only reads: nothing is translated
 or stored, the pasted text is capped like a plan request's, and it runs the
 same parser a translation would — after a detector of its own, a set of
 line-anchored patterns over the whole text.  The text is not vouched for, so

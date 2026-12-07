@@ -2080,7 +2080,10 @@ pane has a source-device row and a target-device row.  A device is a
 model from a model family — with its mode, the module in each bay
 and, in a stacking mode, its members — or a flat profile where no
 family describes it.  The source row is pre-filled from the config
-(`/detect-deployment`) and shows the lines it was read from.  The
+(`/detect-deployment`) and shows the lines it was read from; a source
+chosen or edited by hand is sent back to the same endpoint, which
+checks it against the port names the config uses (`declared`) from
+the one parse that checks its own proposal.  The
 source declaration, and a target family model, are compiled by the
 server (`/inventory`) as they are edited, and the note under each
 says what it resolved to, how well its port names are established,

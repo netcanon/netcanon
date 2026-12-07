@@ -217,6 +217,15 @@ class TestModelTranslationServedByEmbeddedServer:
                 unstated = _post(port, "/api/v1/migration/detect-deployment", {
                     "source": "aruba_aoss", "raw_text": 'hostname "sw"\n',
                 })
+                # A source device chosen by hand, checked as the
+                # proposal is: the 24-port model, against a 48-port
+                # config.
+                declared = _post(port, "/api/v1/migration/detect-deployment", {
+                    "source": "aruba_aoss", "raw_text": CAPTURE_2930F,
+                    "deployment": {
+                        "mode": "standalone", "members": [{"model": "2930F-24G-4SFP"}],
+                    },
+                })["declared"]
                 job = _post(port, "/api/v1/migration/plan", {
                     "source": "aruba_aoss",
                     "target": "aruba_aoss",
@@ -259,6 +268,11 @@ class TestModelTranslationServedByEmbeddedServer:
         # is the reason.
         assert unstated["deployment"] is None and unstated["consistent"] is None
         assert "does not say which device" in unstated["notes"][0]
+        # The declared device: ports 1 to 28, and the config uses more.
+        assert proposal["declared"] is None
+        assert declared["consistent"] is False and declared["used_port_count"] == 52
+        assert declared["missing_port_count"] == len(declared["missing_ports"]) > 0
+        assert all(int(name) > 28 for name in declared["missing_ports"])
 
         # A plan with both devices declared pairs ports by position.
         # It is ``partial`` for the manager account alone, which holds

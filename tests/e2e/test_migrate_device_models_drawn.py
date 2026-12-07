@@ -2078,7 +2078,7 @@ class TestWhatWasReadAndWhatWasChosen:
         requests: list[str] = []
         page.on(
             "request",
-            lambda request: requests.append(request.url)
+            lambda request: requests.append(request.post_data or "")
             if request.url.endswith("/detect-deployment") else None,
         )
         _open(page, live_server_url, CAPTURE_2930M)
@@ -2088,12 +2088,16 @@ class TestWhatWasReadAndWhatWasChosen:
         page.locator(_tid("migrate-device-source-member-0-bay-A")).select_option(value="__empty__")
         expect(page.locator(_tid("migrate-device-source-note-ports"))).to_contain_text("48 ports")
         expect(read).to_have_count(0)
-        # Edited by hand, it has not been checked against the config:
-        # saying nothing would read as a check that passed.
-        expect(page.locator(_tid("migrate-device-source-note-not-checked"))).to_have_text(
-            "Not checked against the port names the config uses — Apply lists any the "
-            "device does not have"
+        # Edited by hand, it is checked against the port names the
+        # config uses, as a device read from the config is: with its
+        # bay empty, the module's ports are not on it.
+        expect(page.locator(_tid("migrate-device-source-note-inconsistent"))).to_have_text(
+            re.compile(r"^\d+ port names? the config uses (is|are) not on this device: 1/A1")
         )
+        expect(page.locator(_tid("migrate-device-source-note-not-checked"))).to_have_count(0)
+        expect(_source_note(page)).to_have_class(re.compile(r"\bnotice-warn\b"))
+        assert len(requests) == 2 and '"deployment"' in requests[1]
+        assert '"deployment"' not in requests[0]
         expect(page.locator(_tid("migrate-device-source-note-config-says"))).to_have_text(
             "The config states: JL323A"
         )
@@ -2109,7 +2113,49 @@ class TestWhatWasReadAndWhatWasChosen:
         page.locator(_tid("migrate-rename-open-btn")).click()
         expect(page.locator(_tid("migrate-device-source-note-config-says"))).to_be_visible()
         expect(page.locator(_tid("migrate-device-source-model-select"))).to_have_value("")
-        assert len(requests) == 1
+        assert len(requests) == 2
+
+    def test_a_device_chosen_by_hand_is_checked_against_the_config(
+        self, page: Page, live_server_url: str,
+    ) -> None:
+        """A source device chosen by hand is checked against the port
+        names the config uses, as one read from the config is (the
+        server answers it beside its proposal: ``declared``).  A check
+        that could not be had is said with its reason, and is asked
+        again the next time the device is chosen."""
+        declared: list[str] = []
+
+        def refuse_a_declared_check(route) -> None:
+            body = route.request.post_data or ""
+            if '"deployment"' in body or '"profile"' in body:
+                declared.append(body)
+                route.abort()
+            else:
+                route.continue_()
+
+        page.route("**/api/v1/migration/detect-deployment", refuse_a_declared_check)
+        _translate(page, live_server_url, "aruba_aoss", "aruba_aoss", _NO_DEVICE_STATED)
+        with page.expect_response("**/api/v1/migration/detect-deployment"):
+            page.locator(_tid("migrate-rename-open-btn")).click()
+        source = page.locator(_tid("migrate-device-source-model-select"))
+        expect(source).to_have_value("")
+        source.select_option(value=SOURCE_2930F_48G)
+        not_checked = page.locator(_tid("migrate-device-source-note-not-checked"))
+        expect(not_checked).to_contain_text(
+            "Not checked against the port names the config uses ("
+        )
+        expect(not_checked).to_contain_text("Apply lists any the device does not have")
+        expect(_source_note(page)).to_have_class(re.compile(r"\bnotice-warn\b"))
+        assert len(declared) == 1
+        page.unroute("**/api/v1/migration/detect-deployment")
+        # Chosen again: asked again, and answered.
+        source.select_option(value="")
+        source.select_option(value=SOURCE_2930F_48G)
+        expect(page.locator(_tid("migrate-device-source-note-consistent"))).to_have_text(
+            "Every port name the config uses (1) is a port of this device"
+        )
+        expect(not_checked).to_have_count(0)
+        expect(page.locator(_tid("migrate-device-source-note-inconsistent"))).to_have_count(0)
 
     def test_a_vendor_with_no_device_to_choose_is_not_told_to_choose_one(
         self, page: Page, live_server_url: str,
