@@ -63,6 +63,7 @@ from .._helpers import (
     every_native_vlan_tagged,
     is_a_host_name,
     is_a_numbered_tunnel,
+    its_list_is_a_trunks,
     kept_access_line,
     kept_trunk_lines,
     mode_not_written_review,
@@ -894,6 +895,7 @@ def _render_switchport_lines(iface, may_review: bool = False) -> list[str]:
         out.extend(kept_trunk_lines(
             iface.trunk_allowed_vlans, iface.trunk_native_vlan,
             indent="  ", coalesce=True,
+            as_a_trunk=its_list_is_a_trunks(iface.switchport_mode),
         ))
     return out
 

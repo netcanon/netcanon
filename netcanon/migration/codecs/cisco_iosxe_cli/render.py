@@ -104,6 +104,7 @@ from .._helpers import (
     every_native_vlan_tagged,
     ip_mtu_written,
     is_a_numbered_tunnel,
+    its_list_is_a_trunks,
     native_vlan_stated,
     no_trap_community,
     no_vtep_source,
@@ -737,9 +738,10 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             body.append(" ! review: " + review(
                 _NO_UNTAGGED_REVIEW, f"interface {iface.name}",
             ))
-        if iface.switchport_mode == "trunk":
-            # On a trunk the list means what it says.  No VLAN is
-            # ``none``.  Every VLAN is no line at all: it is the
+        if its_list_is_a_trunks(iface.switchport_mode):
+            # On a trunk -- and on a port that negotiates one, which
+            # carries the list once it is a trunk -- the list means
+            # what it says.  No VLAN is ``none``.  Every VLAN is no line at all: it is the
             # default, it is what the device prints, and the ids
             # spelled out are one line of some 19,000 characters.
             # Any other list is written as ranges, as IOS prints it

@@ -563,7 +563,11 @@ Every VLAN that trunk carried was dropped, so it is written as a
 trunk of no VLAN (it is not removed, and the job is not failed by
 it).  If that is not what you meant, keep one of its VLANs, or drop
 the port as well.  A trunk of every VLAN is not touched by a drop or
-a renumber: it is still every VLAN.
+a renumber: it is still every VLAN.  An IOS-XE port in `dynamic auto`
+or `dynamic desirable` carries its list once it negotiates a trunk,
+and the warning names it so (`... 'GigabitEthernet1/0/1' negotiates
+a trunk that allowed only ...`): it is written with `allowed vlan
+none`.
 
 When you drop the VLAN a trunk carries untagged:
 

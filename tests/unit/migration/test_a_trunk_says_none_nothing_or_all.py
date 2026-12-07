@@ -924,12 +924,11 @@ def test_a_list_on_a_port_that_is_no_trunk(stated: str, kept: str | None) -> Non
     statement at all.
 
     KNOWN LIMITATION, pinned by the last case: `none` does NOT come
-    back.  On a port that is not `switchport mode trunk` the tree has
-    one value, an empty list, for `none` and for no list at all, and
-    no line is written for it.  For an access port that is a
-    statement lost; for a port in a dynamic mode it is more, because
-    a port that negotiates a trunk then carries every VLAN
-    (`test_none_on_a_dynamic_port_is_lost`)."""
+    back.  On an access port, or one in no mode, the tree has one
+    value, an empty list, for `none` and for no list at all, and no
+    line is written for it (`test_none_on_a_port_in_no_mode_is_lost`).
+    A port that negotiates a trunk keeps it
+    (`test_a_port_that_negotiates_keeps_what_it_carries`)."""
     text = _iosxe().replace(
         " switchport access vlan 10\n", f" switchport access vlan 10\n {_ALLOWED} {stated}\n", 1,
     )
@@ -939,23 +938,120 @@ def test_a_list_on_a_port_that_is_no_trunk(stated: str, kept: str | None) -> Non
     assert [line for line in access if line.startswith(_ALLOWED)] == ([f"{_ALLOWED} {kept}"] if kept else [])
 
 
-def test_none_on_a_dynamic_port_is_lost() -> None:
+def _one_port(*lines: str) -> str:
+    """An IOS-XE config of VLANs 10 and 20 and one port of *lines*."""
+    return "\n".join([
+        "hostname sw1", "!", "vlan 10", " name users", "!", "vlan 20", " name voice", "!",
+        "interface GigabitEthernet1/0/1", " switchport", *(f" {line}" for line in lines), "!", "end", "",
+    ])
+
+
+#: The modes in which an IOS-XE port negotiates whether it is a trunk
+#: (Cisco's `switchport mode` page for the Catalyst 9300), by hand.
+_NEGOTIATES = ("dynamic auto", "dynamic desirable")
+
+#: What an IOS-XE port that negotiates a trunk states -> what it
+#: carries once it is a trunk, and the allowed line IOS-XE prints for
+#: it, by hand.  Such a port's list is a trunk's: no line is every
+#: VLAN, the platform's default (the line Catalyst prints for neither).
+_A_PORT_THAT_NEGOTIATES: dict[str | None, tuple[str, str | None]] = {
+    "none": ("none", f"{_ALLOWED} none"),
+    None: ("all", None),
+    "all": ("all", None),
+    "1-4094": ("all", None),
+    "10,20": ("10,20", f"{_ALLOWED} 10,20"),
+}
+
+
+def _carried(allowed: list[int]) -> str:
+    """What a list the tree holds says, in the words of the table."""
+    if not allowed:
+        return "none"
+    if is_every_vlan(allowed):
+        return "all"
+    return ",".join(str(vid) for vid in allowed)
+
+
+@pytest.mark.parametrize("stated", sorted(_A_PORT_THAT_NEGOTIATES, key=str))
+@pytest.mark.parametrize("mode", _NEGOTIATES)
+def test_a_port_that_negotiates_keeps_what_it_carries(mode: str, stated: str | None) -> None:
+    """A port that negotiates whether it is a trunk carries its list
+    once it is one, so its list means what a trunk's means.  Up to
+    0.8.1 its `none` was read as no list at all -- every VLAN, the
+    day it negotiated a trunk -- and was written as no line, onto
+    IOS-XE as well."""
+    carried, line = _A_PORT_THAT_NEGOTIATES[stated]
+    lines = [f"switchport mode {mode}"] + ([f"{_ALLOWED} {stated}"] if stated else [])
+    codec = get_codec("cisco_iosxe_cli")
+    parsed = codec.parse(_one_port(*lines))
+    (port,) = parsed.interfaces
+    assert (port.switchport_mode, _carried(port.trunk_allowed_vlans)) == (mode, carried)
+    rendered = codec.render(parsed)
+    (stanza,) = [stanza for stanza in _stanzas(rendered) if stanza[0] == "interface GigabitEthernet1/0/1"]
+    assert f"switchport mode {mode}" in stanza
+    assert [entry for entry in stanza if entry.startswith(_ALLOWED)] == ([line] if line else [])
+    (again,) = codec.parse(rendered).interfaces
+    assert (again.switchport_mode, _carried(again.trunk_allowed_vlans)) == (mode, carried)
+
+
+#: The targets that write a port that negotiates in no mode and keep
+#: its trunk lines, in their grammar: on both a port in no mode is an
+#: access port, which keeps a trunk line without acting on it, and a
+#: trunk with no allowed line carries every VLAN.
+_KEEP_THE_LINES = {"cisco_nxos": "Ethernet1/0/1", "arista_eos": "Ethernet1"}
+
+
+@pytest.mark.parametrize("stated", sorted(_A_PORT_THAT_NEGOTIATES, key=str))
+@pytest.mark.parametrize("target", sorted(_KEEP_THE_LINES))
+def test_what_it_carries_is_kept_where_its_mode_is_not(target: str, stated: str | None) -> None:
+    """NX-OS and EOS have no mode that negotiates: the port is written
+    in no mode under a review line, and its list as a trunk's, so that
+    `none` is still no VLAN should the port be made a trunk."""
+    _carried_words, line = _A_PORT_THAT_NEGOTIATES[stated]
+    lines = ["switchport mode dynamic desirable"] + ([f"{_ALLOWED} {stated}"] if stated else [])
+    job = run_plan_with_overrides(
+        get_codec("cisco_iosxe_cli"), get_codec(target), _one_port(*lines), port_rename_map={}, force=True,
+    )
+    (stanza,) = [
+        stanza for stanza in _stanzas(job.rendered)
+        if stanza[0] == f"interface {_KEEP_THE_LINES[target]}"
+    ]
+    assert [entry for entry in stanza if entry.startswith(_ALLOWED)] == ([line] if line else []), stanza
+    assert not [entry for entry in stanza if entry.startswith("switchport mode")], stanza
+
+
+@pytest.mark.parametrize("mode", _NEGOTIATES)
+def test_a_drop_that_empties_it_is_said(mode: str) -> None:
+    """A VLAN drop that empties the list of a port that negotiates a
+    trunk leaves it `none`, and the job says so, as it does for a
+    trunk.  Up to 0.8.1 the list was then no line at all."""
+    text = _one_port(f"switchport mode {mode}", f"{_ALLOWED} 10")
+    job = run_plan_with_overrides(
+        get_codec("cisco_iosxe_cli"), get_codec("cisco_iosxe_cli"), text,
+        port_rename_map={}, vlan_rename_map={10: None}, force=True,
+    )
+    (stanza,) = [stanza for stanza in _stanzas(job.rendered) if stanza[0] == "interface GigabitEthernet1/0/1"]
+    assert f"{_ALLOWED} none" in stanza, stanza
+    said = [str(text) for text in job.warnings if "now allows no VLAN" in str(text)]
+    assert said == [
+        "vlan_rename: interface 'GigabitEthernet1/0/1' negotiates a trunk that allowed only "
+        "VLAN 10 which was dropped — the trunk now allows no VLAN",
+    ], job.warnings
+
+
+def test_none_on_a_port_in_no_mode_is_lost() -> None:
     """KNOWN LIMITATION, pinned, and in the CHANGELOG.  `switchport
-    trunk allowed vlan none` on a port that is not `switchport mode
-    trunk` is dropped, same vendor included.  The change that keeps
-    it fails here."""
-    for mode in ("switchport mode dynamic desirable", "switchport mode dynamic auto", None):
-        lines = [f" {mode}"] if mode else []
-        text = "\n".join([
-            "hostname sw1", "!", "vlan 10", " name users", "!",
-            "interface GigabitEthernet1/0/1", *lines, f" {_ALLOWED} none", "!", "end", "",
-        ])
-        codec = get_codec("cisco_iosxe_cli")
-        parsed = codec.parse(text)
-        assert [(iface.switchport_mode == "trunk", iface.trunk_allowed_vlans) for iface in parsed.interfaces] == [
-            (False, []),
-        ], mode
-        assert _ALLOWED not in codec.render(parsed), mode
+    trunk allowed vlan none` on a port that states no mode is
+    dropped, same vendor included: the tree has one value, an empty
+    list, for `none` and for no list at all on a port that is neither
+    a trunk nor a port that negotiates one, and the parser cannot hold
+    a mode the text does not state (a Catalyst port in no mode is in
+    `dynamic auto`; a router's is routed).  The change that keeps it
+    fails here."""
+    codec = get_codec("cisco_iosxe_cli")
+    parsed = codec.parse(_one_port(f"{_ALLOWED} none"))
+    assert [(iface.switchport_mode, iface.trunk_allowed_vlans) for iface in parsed.interfaces] == [(None, [])]
+    assert _ALLOWED not in codec.render(parsed)
 
 
 # ---------------------------------------------------------------------------

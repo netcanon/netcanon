@@ -1336,7 +1336,9 @@ the policy locally:
     out.  The IOS-XE, NX-OS and EOS renderers also write the trunk
     lines of a port in another mode, or in none (`kept_trunk_lines`),
     and write the native line of such a port as it stands: the parser
-    puts no default back for it.  The other way round, the access
+    puts no default back for it.  The list of a port that negotiates
+    a trunk (`its_list_is_a_trunks`) is written as a trunk's is: no
+    line for every VLAN, `none` for no VLAN.  The other way round, the access
     line a trunk keeps is written under it (`kept_access_line`, for
     NX-OS and EOS; the IOS-XE renderer writes an access VLAN in any
     mode).

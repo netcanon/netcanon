@@ -649,7 +649,9 @@ Deliberately deferred to [Tier
   written in no mode, and on most targets in no VLAN.  A Q-in-Q port
   (`dot1q-tunnel`) keeps its mode, written as one on NX-OS and EOS;
   a port in `dynamic auto` or `dynamic desirable` keeps it onto
-  IOS-XE CLI.  Elsewhere each is written under a review line
+  IOS-XE CLI, and its allowed list means what a trunk's means: no
+  list is every VLAN, and `allowed vlan none` is no VLAN, kept onto
+  IOS-XE CLI, NX-OS and EOS.  Elsewhere each is written under a review line
 - **Routing protocols** — BGP / OSPF / EIGRP stanzas (informational
   only; not auto-rendered to other vendors)
 - **PKI / crypto** material — trustpoints, certificate chains, keys

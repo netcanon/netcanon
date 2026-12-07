@@ -4108,13 +4108,15 @@ matter; the matrix is honest about both.
     write the port in no mode under a review line, and the job is
     `partial`; the targets whose matrix declares the switchport mode
     `unsupported` say so in the validation report.
-  * **`none` on a port that is not `switchport mode trunk` is
-    dropped.**  On such a port an empty list and no list are one
-    value, and no line is written for it, same vendor included.  An
-    IOS-XE port in a dynamic mode that states `switchport trunk
-    allowed vlan none` comes back with no allowed line, and carries
-    every VLAN if it negotiates a trunk.  A VLAN drop that empties
-    the list kept on such a port gives no line and no warning.
+  * **`none` on an access port, or one in no mode, is dropped.**
+    On such a port an empty list and no list are one value, and no
+    line is written for it, same vendor included; on a Catalyst a
+    port in no mode is in `dynamic auto`, and carries every VLAN if
+    it negotiates a trunk.  A VLAN drop that empties the list kept on
+    such a port gives no line and no warning.  A port that states
+    `dynamic auto` or `dynamic desirable` keeps its `none`: its list
+    means what a trunk's means, written `none` on IOS-XE CLI and on
+    NX-OS and EOS, and a drop that empties it is said.
   * **On a port that is not a trunk, `add` and `remove` start from
     nothing.**  `cisco_iosxe_cli`, `cisco_nxos` and `arista_eos` keep
     a trunk line on a port that does not say `switchport mode trunk`

@@ -95,6 +95,7 @@ from pydantic import BaseModel, Field
 from .transforms import (
     TRUNK_ALLOWED_SPECIFICITY_BOUND,
     is_every_vlan,
+    its_list_is_a_trunks,
     trunk_untagged_vlan,
 )
 
@@ -504,12 +505,15 @@ def translate_vlan_ids(  # noqa: C901
                     seen.add(new_vid)
                     new_list.append(new_vid)
             iface.trunk_allowed_vlans = new_list
-            if not new_list and iface.switchport_mode == "trunk":
+            if not new_list and its_list_is_a_trunks(iface.switchport_mode):
                 # Every VLAN the trunk allowed was dropped.  An empty
                 # list is a trunk that allows NO VLAN, and that is
                 # what every target is now told -- so the operator is
-                # told as well.
-                result.warnings.append(_emptied_trunk_warning(iface.name, gone))
+                # told as well.  So for a port that negotiates a
+                # trunk, whose list is what it carries as one.
+                result.warnings.append(_emptied_trunk_warning(
+                    iface.name, gone, negotiates=iface.switchport_mode != "trunk",
+                ))
             # A native VLAN the port stated and did not carry, which
             # the map has brought into the port's list.  The list is
             # what a trunk carries, so the port would now carry that
@@ -660,8 +664,12 @@ def translate_vlan_ids(  # noqa: C901
     return result
 
 
-def _emptied_trunk_warning(name: str, gone: list[int]) -> str:
-    """The warning for a trunk whose every allowed VLAN was dropped.
+def _emptied_trunk_warning(
+    name: str, gone: list[int], *, negotiates: bool = False,
+) -> str:
+    """The warning for a trunk whose every allowed VLAN was dropped,
+    or a port that *negotiates* a trunk (whose list is what it carries
+    as one).
 
     Names the first few ids and counts the rest: a trunk can list
     thousands.
@@ -673,8 +681,9 @@ def _emptied_trunk_warning(name: str, gone: list[int]) -> str:
         what = f"VLANs {shown} which were dropped"
     else:
         what = f"VLANs {shown} and {len(gone) - 8} more which were dropped"
+    what_it_is = "negotiates a trunk" if negotiates else "is a trunk"
     return (
-        f"vlan_rename: interface {name!r} is a trunk that allowed only "
+        f"vlan_rename: interface {name!r} {what_it_is} that allowed only "
         f"{what} — the trunk now allows no VLAN"
     )
 

@@ -348,6 +348,23 @@ def is_every_vlan(allowed: Sequence[int]) -> bool:
     return _TRUNK_ALL_RANGE_FULL.issubset(allowed)
 
 
+#: The modes in which an IOS-XE port negotiates with its peer whether
+#: it is a trunk (``switchport mode dynamic auto`` and ``dynamic
+#: desirable``).  What such a port carries once it is a trunk is its
+#: allowed list, so the list means there what it means on a trunk.
+NEGOTIATES_A_TRUNK = frozenset({"dynamic auto", "dynamic desirable"})
+
+
+def its_list_is_a_trunks(mode: str | None) -> bool:
+    """Whether the allowed list of a port in *mode* means what a
+    trunk's means: ``[]`` no VLAN, every id every VLAN, any other list
+    the list.  True for a trunk and for a port that negotiates one
+    (:data:`NEGOTIATES_A_TRUNK`).  On a port in another mode, or in
+    none, the list is one stated for later, or empty, and an empty
+    list there is both ``none`` and no list at all."""
+    return mode == "trunk" or mode in NEGOTIATES_A_TRUNK
+
+
 def trunk_untagged_vlan(
     allowed: Sequence[int], native: int | None,
 ) -> int | None:

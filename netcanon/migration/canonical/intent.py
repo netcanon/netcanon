@@ -297,8 +297,12 @@ class CanonicalInterface(BaseModel):
             ``untagged`` -- has that VLAN put into the list by its
             parser and taken out again by its renderer
             (``NATIVE_VLAN_AND_THE_LIST`` in ``codecs/_helpers.py``).
-            On a port that is not a trunk it is a list stated for
-            later, or empty.
+            On a port that NEGOTIATES a trunk (IOS-XE ``dynamic
+            auto`` and ``dynamic desirable``) it is what the port
+            carries once it is one, and means what it means on a
+            trunk (``its_list_is_a_trunks`` in
+            ``canonical/transforms.py``).  On a port in another mode,
+            or in none, it is a list stated for later, or empty.
         trunk_native_vlan: Native (untagged) VLAN ID on trunk: which
             of the VLANs of ``trunk_allowed_vlans`` goes without a
             tag.  In a tree a parser made, ``None`` says the port

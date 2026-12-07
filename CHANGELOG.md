@@ -623,6 +623,22 @@ timestamp if your timezone matters for an audit.
   public target, the output read as text and with the target's
   parser.
 
+- **A port that negotiates a trunk keeps `allowed vlan none`.**  An
+  IOS-XE port in `dynamic auto` or `dynamic desirable` carries its
+  allowed list once it negotiates a trunk, and the tree had one value
+  for its `none` and for no list at all: `switchport trunk allowed
+  vlan none` came back from IOS-XE as no line, and the port carried
+  every VLAN the day it became a trunk, in a job that said
+  `completed`.  Its list now means what a trunk's means: no list is
+  every VLAN (the platform's default, written as no line), `none` is
+  no VLAN and is written `none` on IOS-XE CLI, and on NX-OS and EOS
+  under the review line that names the mode.  A VLAN drop that
+  empties such a port's list says so in a `vlan_rename:` warning, as
+  it does for a trunk.  An access port, or one in no mode, still
+  loses its `none` (the known limitation of 0.8.0 says so).  No
+  committed input has such a port; each form is tested onto IOS-XE,
+  NX-OS and EOS, read as text and parsed again.
+
 - **A LAG member that says it is a trunk and states no list carries
   its port-channel's list.**  An IOS-XE, NX-OS or EOS port that says
   `switchport mode trunk`, states no allowed list and is a member of
@@ -12245,7 +12261,11 @@ timestamp if your timezone matters for an audit.
   stanza with no allowed line; if it negotiates a trunk, it carries
   every VLAN.  A VLAN drop that empties the list kept on such a port
   writes no line and gives no warning either: the warning is for
-  trunks.  Older than this release; pinned by a test.
+  trunks.  Older than this release; pinned by a test.  (Mended after
+  0.8.1 for a port in `dynamic auto` or `dynamic desirable`, whose
+  list now means what a trunk's means: see `[Unreleased]`, Fixed.
+  An access port, or one that states no mode -- on a Catalyst such a
+  port is in `dynamic auto` -- still loses it.)
 - **A trunk whose list is stated where the parser does not read it is
   a trunk of every VLAN.**  A Cisco, Arista or AOS-CX port that
   states the trunk mode and no allowed list is every VLAN, which is

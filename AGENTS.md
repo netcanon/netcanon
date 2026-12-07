@@ -1512,7 +1512,10 @@ tests use these exclusively — never CSS classes or element structure.  See
   `test_a_vlan_drop_and_a_trunks_list.py` and
   `test_the_trunk_that_names_a_vlan.py`.  Still open, and in the
   CHANGELOG's known limitations: on a port that is NOT a trunk an
-  empty list is still two statements, `none` and no list at all.
+  empty list is still two statements, `none` and no list at all --
+  but for a port that NEGOTIATES one (IOS-XE `dynamic auto` and
+  `dynamic desirable`), which carries its list once it is a trunk
+  and so has it as a trunk does (`its_list_is_a_trunks`).
   (Whether a trunk's list holds its native VLAN was a third thing
   the tree did not state; the next rule is what it cost.)
 - **Never** let two fields of the tree hold one fact each in its own

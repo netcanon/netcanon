@@ -29,7 +29,7 @@ from typing import TYPE_CHECKING, Any, Generic, NamedTuple, TypeVar
 from .._said import review, review_line
 from .._tier3_detection import left_out_rows
 from ..canonical.intent import is_discard_hop
-from ..canonical.transforms import is_every_vlan
+from ..canonical.transforms import is_every_vlan, its_list_is_a_trunks
 from ..canonical.transforms import trunk_untagged_vlan as trunk_untagged_vlan
 from ..limits import charge, ticked
 from .base import ParseError, RenderError
@@ -906,6 +906,7 @@ def switchport_trunk_allowed_value(
 
 def kept_trunk_lines(
     allowed: Sequence[int], native: int | None, *, indent: str, coalesce: bool,
+    as_a_trunk: bool = False,
 ) -> list[str]:
     """The ``switchport trunk`` lines of a port that is NOT a trunk, as
     they stand, for EOS and NX-OS.
@@ -921,13 +922,17 @@ def kept_trunk_lines(
     any other list is written as ranges with *coalesce*, as the ids in
     their order without.  An empty list is no line: on a port that is
     not a trunk the tree does not tell ``none`` from no list at all (a
-    known limitation).
+    known limitation).  On a port that NEGOTIATES a trunk it does
+    (:func:`its_list_is_a_trunks`), and with *as_a_trunk* the list is
+    written as a trunk's is on EOS and NX-OS: every VLAN is no line,
+    no VLAN is ``none``.
 
     Args:
         allowed: The port's ``trunk_allowed_vlans``.
         native: The port's ``trunk_native_vlan``.
         indent: What each line begins with.
         coalesce: Write a list as ranges.
+        as_a_trunk: The list means what a trunk's means.
 
     Returns:
         The lines, native first; none for a port that keeps no trunk line.
@@ -936,7 +941,9 @@ def kept_trunk_lines(
     if native is not None:
         lines.append(f"{indent}switchport trunk native vlan {native}")
     says = trunk_list_says(allowed)
-    if says == TRUNK_ALL:
+    if as_a_trunk and says == TRUNK_NONE:
+        lines.append(f"{indent}switchport trunk allowed vlan none")
+    elif says == TRUNK_ALL and not as_a_trunk:
         lines.append(f"{indent}switchport trunk allowed vlan all")
     elif says == TRUNK_SOME:
         value = (
@@ -1638,6 +1645,12 @@ class TrunksByName:
       states none, and an ``add`` or a ``remove`` on its first allowed
       line starting from nothing.  That is fewer VLANs than a trunk
       would carry, and never more.
+    * A port that NEGOTIATES whether it is a trunk (IOS-XE ``dynamic
+      auto`` and ``dynamic desirable``) is given its list as a trunk
+      is, the platform's where it states none: the list is what it
+      carries once it is a trunk, and ``none`` there is no VLAN.  Up
+      to 0.8.1 such a port's ``none`` was no list at all, and a port
+      that negotiated a trunk carried every VLAN.
     * A port that is not a trunk has the list its own stanza states
       (IOS-XE, NX-OS and EOS keep one on such a port), and none
       otherwise.
@@ -1755,9 +1768,11 @@ class TrunksByName:
 
     def mode_line(self, key: str, mode: str) -> None:
         """Interface *key* states ``switchport mode <mode>``, in lower
-        case: :meth:`says_trunk` where the mode is ``trunk``.  The
-        mode stated last is the interface's (:meth:`settle`)."""
-        if mode == "trunk":
+        case: :meth:`says_trunk` where the mode is ``trunk``, and the
+        same for the list where it is a mode that negotiates a trunk
+        (:func:`its_list_is_a_trunks`).  The mode stated last is the
+        interface's (:meth:`settle`)."""
+        if its_list_is_a_trunks(mode):
             self._said_trunk.add(key)
         self._last_mode[key] = mode
 
@@ -1919,7 +1934,7 @@ class TrunksByName:
             if (
                 iface.switchport_mode is None
                 and (in_its_stanza or iface.trunk_native_vlan is not None)
-                and self._last_mode.get(key) == "trunk"
+                and its_list_is_a_trunks(self._last_mode.get(key))
             ):
                 # Trunk lines in a stanza that states no mode, of an
                 # interface whose mode line -- in another stanza --
@@ -1928,9 +1943,11 @@ class TrunksByName:
                 # this record is that trunk too.  (An access VLAN its
                 # stanza keeps stays, as a trunk keeps one: not acted
                 # on, and written back -- :func:`kept_access_line`.)
-                iface.switchport_mode = "trunk"
-            if iface.switchport_mode != "trunk":
-                # No trunk: the list its own stanza states, if any.
+                # So for a port that negotiates one.
+                iface.switchport_mode = self._last_mode[key]
+            if not its_list_is_a_trunks(iface.switchport_mode):
+                # No trunk, and no port that negotiates one: the list
+                # its own stanza states, if any.
                 if not in_its_stanza or allowed is None:
                     continue
             else:
@@ -2070,7 +2087,9 @@ def charge_id_lines(
     total = ports = 0
     for iface in interfaces:
         ids = iface.trunk_allowed_vlans
-        if iface.switchport_mode == "trunk":
+        if its_list_is_a_trunks(iface.switchport_mode) and (
+            iface.switchport_mode == "trunk" or kept(iface)
+        ):
             says = trunk_list_says(ids)
             if says == unwritten:
                 continue

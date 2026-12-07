@@ -291,8 +291,11 @@ class TestAPortThatDoesNotSayItIsATrunk:
             ports, one, _tree = read(IOSXE, config(IOSXE, lines))
             assert ports == [(mode, None, True)], mode_line
             assert one is None, mode_line
+        # A port that negotiates a trunk and states no list has the
+        # platform's list, every VLAN, as a trunk does: what it would
+        # carry as one.  No native VLAN, and on no member list.
         ports, one, _tree = read(IOSXE, config(IOSXE, ("switchport mode dynamic auto",)))
-        assert ports == [("dynamic auto", None, False)] and one is None
+        assert ports == [("dynamic auto", None, True)] and one is None
         # A second stanza of the name that says it is a trunk makes a
         # trunk of the INTERFACE: the record of the stanza that states
         # its list and no mode is that trunk too, and has the default.

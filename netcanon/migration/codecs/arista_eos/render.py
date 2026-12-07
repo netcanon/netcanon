@@ -65,6 +65,7 @@ from ...canonical.intent import CanonicalIntent
 from .._helpers import (
     a_mode_not_written,
     charge_id_lines,
+    its_list_is_a_trunks,
     kept_access_line,
     kept_trunk_lines,
     mode_not_written_review,
@@ -901,6 +902,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             out.extend(kept_trunk_lines(
                 iface.trunk_allowed_vlans, iface.trunk_native_vlan,
                 indent="   ", coalesce=True,
+                as_a_trunk=its_list_is_a_trunks(iface.switchport_mode),
             ))
         # ``ip address dhcp``: the interface takes its address from a
         # DHCP server (Arista's AVD writes it as the interface's ``ip
