@@ -121,8 +121,14 @@ output is the EX / QFX form: a bundle's members are written under
   is held, and an output declares the group with it (as `set snmp v3
   vacm access group <g> default-context-prefix security-model usm
   security-level <level> read-view all-objects`, and `write-view` where
-  it writes, beside `set snmp view all-objects oid .1 include`).  Onto
-  another platform a user whose group grants it nothing to read is
+  it writes, beside `set snmp view all-objects oid .1 include`).  A
+  user that meets no access entry of its group (none at its level or a
+  weaker one, or only one of `v1` or `v2c`), or that is in no group,
+  reads nothing, and the tree says so: an output that has groups writes
+  it into its group and declares no entry it meets, with no line; onto
+  NX-OS, whose group is a role, and RouterOS a `review:` line says so.
+  Onto another platform a user whose access entry names no read view
+  -- it reads nothing on Junos, which the tree does not hold -- is
   written into its group under a `review:` line, and the job is
   `partial`; between two Junos configs no line is written, since the
   output keeps the user reading nothing.  Up to 0.8.1 every kept user

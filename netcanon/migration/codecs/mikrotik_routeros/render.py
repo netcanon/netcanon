@@ -80,11 +80,13 @@ from ...canonical.transforms import is_every_vlan
 from .._helpers import (
     ONE_TRAP_COMMUNITY_ROUTEROS,
     TRAP_ONLY_ROUTEROS,
+    V3_NO_ACCESS,
     another_trap_community_said,
     one_mtu_written,
     same_vendor_version,
     trap_only_community,
     tunnel_written_as_gre,
+    v3_grant_stated,
 )
 from ..base import RenderError
 from .dhcp_pools import render_pools
@@ -1205,14 +1207,19 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 if u.group_access == "read-write":
                     add_parts.append("write-access=yes")
                 elif (
-                    not u.group_access and u.auth_protocol
+                    not v3_grant_stated(u) and u.auth_protocol
                     and tree.source_vendor != "mikrotik_routeros"
                 ):
                     lines.append("# " + review_line(
                         f"snmpv3 user {u.name}",
-                        "the source states no grant of its group that the "
-                        "tree can carry, and RouterOS lets this user read "
-                        "every object; check what it may read",
+                        (
+                            "the source's group grants it no access"
+                            if u.group_access == V3_NO_ACCESS else
+                            "the source states no grant of its group that "
+                            "the tree can carry"
+                        )
+                        + ", and RouterOS lets this user read every "
+                        "object; check what it may read",
                     ))
                 lines.append(" ".join(add_parts))
                 if u.auth_protocol:

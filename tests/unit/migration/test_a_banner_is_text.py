@@ -1505,7 +1505,11 @@ BEFORE: dict[str, str] = {
     # again, by the ranges' ports and nothing else (the same): was
     # "36d87c78fda1".
     "real/dell_os10/dellgeos_S5212F-TOR2-Universal.cfg": "635f162610d4",
-    "synthetic/dell_os10/kitchen_sink.cfg": "83e3fd3f9e68",
+    # Moved on purpose, by its two SNMPv3 users and nothing else: each is
+    # in a group the config does not declare, which grants it no access,
+    # and the tree says so (`group_access` "none",
+    # test_a_v3_users_group_is_declared.py): was "83e3fd3f9e68".
+    "synthetic/dell_os10/kitchen_sink.cfg": "fcac4226f0cf",
     "real/arista_eos/batfish_duplicateprivate_eos4211.txt": "9212a11c378b",
     "real/arista_eos/batfish_eos_evpn_vlan_based_leaf.txt": "eae1bfcebc23",
     "real/arista_eos/batfish_labval_dc1_leaf2a_eos4230.txt": "2d6a763da423",
@@ -1513,8 +1517,11 @@ BEFORE: dict[str, str] = {
     "real/arista_eos/ksator_dcs_7150s64_eos4224.txt": "f529e8644519",
     # Moved on purpose: its pools are written in EOS's `dhcp server`
     # grammar, and one is served on `Vlan100` (dhcp_pools.py): was
-    # "5f8ca989330b".
-    "synthetic/arista_eos/kitchen_sink.txt": "ed0b7291a135",
+    # "5f8ca989330b".  And again, by its two SNMPv3 users and nothing
+    # else: each is in a group the config does not declare, which grants
+    # it no access, and the tree says so (`group_access` "none",
+    # test_a_v3_users_group_is_declared.py): was "ed0b7291a135".
+    "synthetic/arista_eos/kitchen_sink.txt": "cc2805598237",
     "real/cisco_iosxr/batfish_ebgp_border01.txt": "cc14bfa1bb77",
     "real/cisco_iosxr/batfish_ebgp_border02.txt": "18026db9c1da",
     "real/cisco_iosxr/batfish_ibgp_border01.txt": "9cdd850814e4",

@@ -77,6 +77,7 @@ from .._helpers import (
     switchport_trunk_native_value,
     tunnel_written_as_gre,
     two_tags_left_out,
+    v3_grant_stated,
     v3_group_not_declared,
     v3_trap_host_words,
     v3_trap_user_not_written,
@@ -631,17 +632,20 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
         # user of none, which nothing says the source gave, and a line
         # says so.
         role = _V3_ACCESS_ROLE.get(user.group_access, user.group)
-        if not user.group_access and user.group in _V3_ACCESS_ROLE.values():
+        if not v3_grant_stated(user) and user.group in _V3_ACCESS_ROLE.values():
             lines.append("! " + review_line(
                 f"snmpv3 user {user.name}",
                 f"its group is named {user.group}, a role NX-OS has built "
                 f"in, and the source states no grant of the group that the "
-                f"tree can carry: written in it, the user would have the "
-                f"role's access; re-create this user in a role on the target",
+                f"tree can carry, or that it grants no access: written in "
+                f"it, the user would have the role's access; re-create this "
+                f"user in a role on the target",
             ))
             continue
-        if user.group and not user.group_access:
-            lines.append("! " + v3_group_not_declared(user, user.group, "Cisco NX-OS"))
+        if user.group and not v3_grant_stated(user):
+            lines.append("! " + v3_group_not_declared(
+                user, user.group, "Cisco NX-OS", no_entry_is_no_access=False,
+            ))
         elif not user.group and source_vendor != "cisco_nxos":
             lines.append("! " + review_line(
                 f"snmpv3 user {user.name}",

@@ -98,8 +98,9 @@ translatable with caveats:
   grant; another role is one the config defines, whose grant the tree
   does not hold.  As a target, a user whose group reads and writes
   every object is written in `network-admin`, one whose group reads it
-  in `network-operator`.  A user whose grant the tree does not hold is
-  written into its group under a `review:` line, and the job is
+  in `network-operator`.  A user whose grant the tree does not hold, or
+  whose group grants it no access (NX-OS has no role that grants none),
+  is written into its group under a `review:` line, and the job is
   `partial`; where that group is named as one of NX-OS's built-in
   roles, the line is in the user's place, since written the user would
   have the role's access.  A user of no group from another platform is
@@ -345,8 +346,8 @@ identical IPv6-anycast deferral).
   chosen from the privilege level; the source's role is not carried.
 - **`/snmp/v3-user/group`** — an NX-OS user's group is a role
   (above), so the source's group name is not kept; a user whose
-  group's grant the tree does not hold is written in its own group
-  under a `review:` comment line.
+  group's grant the tree does not hold, or whose group grants it no
+  access, is written in its own group under a `review:` comment line.
 - **SNMPv3 `auth-passphrase` / `priv-passphrase` / `engine-id`** — the 10.x
   `localizedV2key` digest normalises to the older `localizedkey`
   form, and engineIDs are colon-decimal; cross-vendor / cross-version

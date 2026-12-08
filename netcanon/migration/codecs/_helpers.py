@@ -3723,11 +3723,15 @@ class V3Groups:
     strongest level the user's keys give meets.  A target writes the
     group at that level: a request at a weaker level, which on the
     source may meet a weaker entry, meets none there, the narrower
-    side.  Nothing is given for a group the config does not declare, or
-    whose entry at the user's level names no read view or is not there
-    (such a user reads nothing, or the platform's default view, on the
-    source); a target writes such a user under a line that asks for a
-    check.
+    side.  A user that meets no entry of its group -- a group the config
+    does not declare, or one with no entry at the user's level or a
+    weaker one -- is given ``none``: RFC 3415 refuses such a request
+    every object (``noAccessEntry``), and a target that declares groups
+    writes the user into a group of which the output declares no entry
+    it meets, which refuses it the same.  Nothing is given for an entry
+    that names no read view (the user reads the platform's default view
+    on IOS-XE, EOS and OS10, and nothing on Junos); a target writes such
+    a user under a line that asks for a check.
 
     Each line is one dictionary lookup, and :meth:`keep` reads each
     view, each group and each user once.  (Asked of each user, whether
@@ -3810,7 +3814,8 @@ class V3Groups:
 
     def _access(self, group: str, user: CanonicalSNMPv3User) -> str:
         """What *group* grants *user*, as the tree writes it: ``read``,
-        ``read-write``, or ``""`` (:class:`V3Groups`)."""
+        ``read-write``, ``none`` where the user meets no entry of the
+        group, or ``""`` (:class:`V3Groups`)."""
         strongest = _V3_LEVEL_RANK[v3_user_level(user)]
         met: _V3Entry | None = None
         for held in self._entries.get(group, {}).values():
@@ -3820,7 +3825,9 @@ class V3Groups:
                 met is None or (rank, held.own_model) > (met.rank, met.own_model)
             ):
                 met = held
-        if met is None or "read" not in met.kinds:
+        if met is None:
+            return V3_NO_ACCESS
+        if "read" not in met.kinds:
             return ""
         return "read-write" if "write" in met.kinds else "read"
 
@@ -3972,11 +3979,11 @@ def v3_groups_declared(
 
     A user meets the strongest entry of its group at its own level or a
     weaker one (RFC 3415), so an entry is not declared at a level that a
-    user of the group whose grant the tree does NOT state would meet --
-    its own level or a weaker one: declared, it would grant that user
-    what the source did not.  Such a user is counted in the group the
-    target writes it into, which for a user with no group is the
-    target's own default.
+    user of the group whose grant the tree does NOT state, or states as
+    ``none``, would meet -- its own level or a weaker one: declared, it
+    would grant that user what the source did not.  Such a user is
+    counted in the group the target writes it into, which for a user
+    with no group is the target's own default.
 
     Args:
         users: The users the target writes.
@@ -3997,12 +4004,12 @@ def v3_groups_declared(
     blank: dict[str, int] = {}
     for user in ticked(pool):
         group = user.group or default
-        if group and not user.group_access:
+        if group and not v3_grant_stated(user):
             rank = _V3_LEVEL_RANK.get(v3_user_level(user), 3)
             blank[group] = max(rank, blank.get(group, rank))
 
     def stated(user: CanonicalSNMPv3User) -> tuple[str, str] | None:
-        if not user.group or not user.group_access:
+        if not user.group or not v3_grant_stated(user):
             return None
         key = (user.group, v3_user_level(user))
         if _V3_LEVEL_RANK.get(key[1], 3) <= blank.get(user.group, -1):
@@ -4065,6 +4072,18 @@ _V3_GRANT_WORDS = {
     "read-write": "read and write access to every object",
 }
 
+#: ``group_access`` of a user that meets no entry of its group: RFC
+#: 3415 refuses such a request every object (``noAccessEntry``).
+V3_NO_ACCESS = "none"
+
+
+def v3_grant_stated(user: CanonicalSNMPv3User) -> bool:
+    """Whether the tree states a grant of *user*'s group that a target
+    declares an entry for: ``read`` or ``read-write``.  Not so for
+    ``none``, the grant of nothing, for which no entry is declared, nor
+    for ``""``, which states no grant."""
+    return user.group_access in _V3_GRANT_WORDS
+
 
 def v3_grant_met(
     user: CanonicalSNMPv3User, group: str, declared: Iterable[tuple[str, str, str]],
@@ -4090,6 +4109,7 @@ def v3_group_not_declared(
     *,
     as_the_source: bool = False,
     declared: Iterable[tuple[str, str, str]] | None = None,
+    no_entry_is_no_access: bool = True,
 ) -> str | None:
     """The review line for a user a target writes into the group
     *group* where what it meets there is not what the source granted
@@ -4115,8 +4135,33 @@ def v3_group_not_declared(
             read view, and the user reads the platform's default view
             (IOS-XE, EOS, OS10), nor for a role the config defines
             (NX-OS): the definition is not written.
+        no_entry_is_no_access: Whether a user written into a group of
+            which the output declares no entry it meets is refused every
+            object, as RFC 3415 has it: a user whose group grants it
+            nothing (``none``) is then written with no line.  ``False``
+            for a target whose group is not a VACM group (NX-OS, whose
+            group is a role).
     """
     grant = user.group_access
+    if grant == V3_NO_ACCESS:
+        # No entry such a user meets is declared
+        # (:func:`v3_groups_declared`); what it meets is asked all the
+        # same, since a user that met one would be granted it.
+        met = "" if declared is None else v3_grant_met(user, group, declared)
+        if no_entry_is_no_access and group and not met:
+            return None
+        return review_line(
+            f"snmpv3 user {user.name}",
+            "the source's group grants it no access (it meets no entry of "
+            "the group), and "
+            + (
+                f"what this output declares of the group {group} grants it "
+                f"{_V3_GRANT_WORDS[met]}"
+                if met else
+                f"{target} has no form written here that grants none"
+            )
+            + "; check what the user may read",
+        )
     met = grant if declared is None else v3_grant_met(user, group, declared)
     if grant and met != grant:
         return review_line(

@@ -153,9 +153,10 @@ export's hostname and users were in no output.
   So a user whose group reads every object on the source is written as
   the entry is by default, and one whose group reads and writes it
   with `write-access=yes`.  A user whose grant the tree does not state
-  (a group the source does not declare, an entry with no read view, a
-  platform with no groups) is written under a `review:` line, and the
-  job is `partial`: RouterOS would let it read every object.  Between
+  (an entry with no read view, a platform with no groups), or whose
+  group grants it no access (a group the source does not declare, or
+  no entry at the user's level), is written under a `review:` line, and
+  the job is `partial`: RouterOS would let it read every object.  Between
   two RouterOS configs no line is written, and an entry's own
   `write-access` is not kept there yet (the parser reads no grant).
   Up to 0.8.1 every user was written with RouterOS's default access,

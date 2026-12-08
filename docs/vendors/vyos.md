@@ -143,9 +143,11 @@ translatable with caveats:
   user meets the group's `seclevel` -- is held, and a VyOS output
   declares the group with it (`group <g> { mode ...; seclevel ...;
   view all-objects }`, beside `view all-objects { oid 1 { } }`).
-  Onto another platform a user whose group the config does not state
-  is written into its group under a `review:` line, and the job is
-  `partial`; between two VyOS configs no line is written.  Up to 0.8.1
+  A user whose group the config does not state, or whose group's
+  `seclevel` it does not meet, reads nothing, and the tree says so:
+  an output that has groups writes it into its group and declares no
+  entry it meets, with no line, between two VyOS configs as well; onto
+  NX-OS, whose group is a role, and RouterOS a `review:` line says so.  Up to 0.8.1
   every kept user was written into a group the output did not declare.
   In the `set` form, `group <g>` and `view <v> oid <o>` under `service
   snmp v3` are read as the nodes VyOS prints them as (up to 0.8.1 a

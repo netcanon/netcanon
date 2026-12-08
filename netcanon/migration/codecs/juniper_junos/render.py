@@ -110,6 +110,7 @@ from ...canonical.transforms import (
 )
 from ...limits import charge
 from .._helpers import (
+    V3_NO_ACCESS,
     a_mode_not_written,
     mode_not_written_review,
     mtu_written,
@@ -1352,7 +1353,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     f"{_quote_if_needed(u.name)} group "
                     f"{_quote_if_needed(u.group)}"
                 )
-            elif not as_the_source:
+            elif not as_the_source and u.group_access != V3_NO_ACCESS:
+                # A user in no group meets no entry, and is refused
+                # every object, as one whose group grants it none is.
                 out.append("# " + review_line(
                     f"snmpv3 user {u.name}",
                     "the source states no group for it, and this output "

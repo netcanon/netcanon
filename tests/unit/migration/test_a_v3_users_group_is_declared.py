@@ -107,12 +107,13 @@ CISCO_FORMS: dict[str, tuple[list[str], str, str]] = {
     # default view, which the tree cannot say.
     "write and no read view": ([_VIEW, "snmp-server group G {v3} priv write ALL"], "priv", ""),
     "no read view": (["snmp-server group G {v3} priv"], "priv", ""),
-    "no group line": ([], "priv", ""),
+    # No entry the user meets: RFC 3415 refuses it every object.
+    "no group line": ([], "priv", "none"),
     # An entry of a weaker level is met by a stronger user.
     "an entry of a weaker level": ([_VIEW, "snmp-server group G {v3} auth read ALL"], "priv", "read"),
     # An entry of a stronger level is met by no weaker user.
     "an entry of a stronger level alone": (
-        [_VIEW, "snmp-server group G {v3} priv read ALL"], "auth", "",
+        [_VIEW, "snmp-server group G {v3} priv read ALL"], "auth", "none",
     ),
     "the strongest entry a user at privacy meets": ([
         _VIEW,
@@ -198,12 +199,12 @@ JUNOS_FORMS: dict[str, tuple[list[str], str, str]] = {
     "a notify view and no read view": (
         [_JUNOS_VIEW, _access("usm", "privacy", "notify-view ALL")], "priv", "",
     ),
-    "no access entry": ([], "priv", ""),
+    "no access entry": ([], "priv", "none"),
     "an entry of a weaker level": (
         [_JUNOS_VIEW, _access("usm", "authentication", "read-view ALL")], "priv", "read",
     ),
     "an entry of a stronger level alone": (
-        [_JUNOS_VIEW, _access("usm", "privacy", "read-view ALL")], "auth", "",
+        [_JUNOS_VIEW, _access("usm", "privacy", "read-view ALL")], "auth", "none",
     ),
     "the strongest entry a user meets": ([
         _JUNOS_VIEW,
@@ -223,7 +224,7 @@ JUNOS_FORMS: dict[str, tuple[list[str], str, str]] = {
         _access("usm", "privacy", "read-view ALL"),
     ], "priv", "read"),
     # An entry of v2c is a community's.
-    "an entry of v2c": ([_JUNOS_VIEW, _access("v2c", "none", "read-view ALL")], "priv", ""),
+    "an entry of v2c": ([_JUNOS_VIEW, _access("v2c", "none", "read-view ALL")], "priv", "none"),
 }
 
 
@@ -275,8 +276,8 @@ VYOS_FORMS: dict[str, tuple[list[str], str, str]] = {
         "set service snmp v3 group G seclevel priv",
         "set service snmp v3 group G view ALL",
         _VYOS_VIEW,
-    ], "auth", ""),
-    "no group statement": ([], "priv", ""),
+    ], "auth", "none"),
+    "no group statement": ([], "priv", "none"),
 }
 
 
@@ -428,7 +429,16 @@ def _problems(target: str, text: str, grant: str, group: str = GROUP) -> list[st
     named, grants = READERS[target](text)
     said = _said(text)
     problems = []
-    if grant:
+    if grant == "none" and target != "cisco_nxos":
+        # In its group, of which the output declares nothing: refused
+        # every object there as on the source, and nothing to check.
+        if named != group:
+            problems.append(f"the user is in {named!r}")
+        if named in grants:
+            problems.append(f"the group {named!r} is declared, granting {grants[named]}")
+        if said:
+            problems.append(f"a line asks for a check: {said}")
+    elif grant in KINDS:
         if named != (group if target != "cisco_nxos" else named):
             problems.append(f"the user is in {named!r}")
         if grants.get(named) != KINDS[grant]:
@@ -460,16 +470,19 @@ def _rendered(target: str, grant: str, group: str = GROUP) -> str:
     return get_codec(target).render(_tree(grant, group))
 
 
-@pytest.mark.parametrize("grant", ["read", "read-write", ""])
+@pytest.mark.parametrize("grant", ["read", "read-write", "none", ""])
 @pytest.mark.parametrize("target", TARGETS)
 def test_each_target_declares_the_grant_or_says_it_cannot(target: str, grant: str) -> None:
     assert _problems(target, _rendered(target, grant), grant) == []
 
 
-@pytest.mark.parametrize("grant", ["read", "read-write"])
+@pytest.mark.parametrize("grant", ["read", "read-write", "none"])
 @pytest.mark.parametrize("target", TARGETS)
 def test_each_target_reads_its_own_output_back(target: str, grant: str) -> None:
-    assert _users(target, _rendered(target, grant)) == [(USER, grant)]
+    """NX-OS's group is a role, and a role the config does not define
+    states no grant: a user that meets no entry comes back as that."""
+    back = "" if (target, grant) == ("cisco_nxos", "none") else grant
+    assert _users(target, _rendered(target, grant)) == [(USER, back)]
 
 
 @pytest.mark.parametrize("role", sorted(_ROLES))
@@ -544,21 +557,24 @@ _AT_AUTH = {
 }
 
 
+@pytest.mark.parametrize("grant", ["", "none"])
 @pytest.mark.parametrize("target", sorted(_AT_AUTH))
-def test_no_entry_is_declared_that_a_user_of_no_grant_meets(target: str) -> None:
+def test_no_entry_is_declared_that_a_user_of_no_grant_meets(target: str, grant: str) -> None:
     """A user that writes at the privacy level, one at the
-    authentication level whose grant the tree does not state, and one at
-    the authentication level that writes, in one group: an entry at the
-    authentication level would grant the second what the source did
-    not.  It is not declared; the first keeps its own, and the third
+    authentication level whose grant the tree does not state, or states
+    as none, and one at the authentication level that writes, in one
+    group: an entry at the authentication level would grant the second
+    what the source did not.  It is not declared; the first keeps its
+    own, the second is said where its grant is not stated, and the third
     meets nothing, and says so.  VyOS writes no user without privacy
     and says each in its place."""
     text = get_codec(target).render(_of(
-        _user("w1", "read-write", "priv"), _user("u1", "", "auth"), _user("w2", "read-write", "auth"),
+        _user("w1", "read-write", "priv"), _user("u1", grant, "auth"), _user("w2", "read-write", "auth"),
     ))
     assert _AT_AUTH[target] not in text
-    assert [len(_said(text, name)) for name in ("w1", "u1", "w2")] == [0, 1, 1]
-    expected = {"w1": "read-write"} if target == "vyos" else {"w1": "read-write", "u1": "", "w2": ""}
+    u1_said = 1 if grant == "" or target == "vyos" else 0
+    assert [len(_said(text, name)) for name in ("w1", "u1", "w2")] == [0, u1_said, 1]
+    expected = {"w1": "read-write"} if target == "vyos" else {"w1": "read-write", "u1": "none", "w2": "none"}
     assert dict(_users(target, text)) == expected
 
 
@@ -588,6 +604,31 @@ def test_a_user_that_meets_a_narrower_grant_says_so() -> None:
     assert v3_group_not_declared(writer, GROUP, "VyOS", declared=[(GROUP, "auth", "read")])
     assert v3_group_not_declared(writer, GROUP, "VyOS", declared=[(GROUP, "priv", "read-write")]) is None
     assert v3_group_not_declared(writer, GROUP, "VyOS", declared=[(GROUP + "2", "priv", "read-write")])
+
+
+def test_a_user_that_meets_no_entry_is_said_only_where_it_would_meet_one() -> None:
+    """A user whose group grants it no access is written with no line
+    into a group of which the output declares nothing it meets; handed
+    an entry it would meet, or a target whose group is not a VACM
+    group, or no group to be written into, a line says so."""
+    nobody = _user("n1", "none", "priv")
+    assert v3_group_not_declared(nobody, GROUP, "VyOS", declared=[]) is None
+    assert v3_group_not_declared(nobody, GROUP, "VyOS", declared=[(GROUP + "2", "priv", "read")]) is None
+    met = v3_group_not_declared(nobody, GROUP, "VyOS", declared=[(GROUP, "auth", "read")])
+    assert met and "grants it no access" in met and "read access to every object" in met
+    assert v3_group_not_declared(nobody, GROUP, "Cisco NX-OS", no_entry_is_no_access=False)
+    assert v3_group_not_declared(nobody, "", "VyOS", declared=[])
+
+
+@pytest.mark.parametrize(("grant", "said"), [("", 1), ("none", 0)])
+def test_onto_junos_a_user_in_no_group(grant: str, said: int) -> None:
+    """Junos writes a user of no group in none (no ``vacm
+    security-to-group`` line), which meets no entry: a user whose group
+    grants it no access is as the source had it, and one whose grant the
+    tree does not state is said."""
+    text = get_codec("juniper_junos").render(_of(_user("u1", grant, "priv", group="")))
+    assert len(_said(text, "u1")) == said
+    assert not re.search(r"^set snmp v3 vacm security-to-group ", text, re.M)
 
 
 @pytest.mark.parametrize(("source", "said"), [("cisco_iosxe_cli", 1), ("cisco_nxos", 0)])
@@ -690,6 +731,42 @@ def test_every_source_onto_every_target(source: str, target: str, grant: str) ->
     assert _users(target, rendered) == [(USER, grant)]
 
 
+#: A user whose group grants it no access, in each grammar that can say
+#: so: a group the config does not declare.  (An NX-OS group is a role,
+#: and every role grants something.)
+NO_ACCESS_TEXTS = {
+    **{codec: _cisco_text(codec, "no group line") for codec in _CISCO_USERS},
+    "juniper_junos": _junos_text("no access entry"),
+    "vyos": _vyos_text("no group statement"),
+}
+
+
+@pytest.mark.parametrize("target", TARGETS)
+@pytest.mark.parametrize("source", sorted(NO_ACCESS_TEXTS))
+def test_a_user_that_meets_no_entry_onto_every_target(source: str, target: str) -> None:
+    """Written into its group, which the output does not declare, the
+    user is refused every object as it was on the source: no line, and
+    the job is not held for it.  NX-OS writes it in a role, which
+    grants something, and says so."""
+    job = _plan(source, NO_ACCESS_TEXTS[source], target)
+    rendered = job.rendered or ""
+    assert _problems(target, rendered, "none") == []
+    back = "" if target == "cisco_nxos" else "none"
+    assert _users(target, rendered) == [(USER, back)]
+
+
+@pytest.mark.parametrize("codec", sorted(_CISCO_USERS))
+def test_between_two_configs_of_one_grammar_the_tree_tells_the_two_apart(codec: str) -> None:
+    """A user in a group the config does not declare is written as it
+    was, with no line; one whose group's entry names no read view reads
+    the platform's default view, which the tree cannot say, and is
+    still said."""
+    for form, said in (("no group line", 0), ("no read view", 1)):
+        rendered = _plan(codec, _cisco_text(codec, form), codec).rendered or ""
+        assert len(_said(rendered)) == said, form
+        assert f"snmp-server user {USER} {GROUP} " in rendered, form
+
+
 # ---------------------------------------------------------------------------
 # (d) Each check, handed what it is for
 # ---------------------------------------------------------------------------
@@ -760,6 +837,16 @@ class TestEachCheckFails:
         assert _problems(target, f"{line}\n{text}", "read")
 
     @pytest.mark.parametrize("target", sorted(set(TARGETS) - {"cisco_nxos"}))
+    def test_a_line_beside_a_user_that_meets_no_entry(self, target: str) -> None:
+        text = _rendered(target, "none")
+        line = f"! snmpv3 user {USER} -- review: a line no grant needs"
+        assert _problems(target, f"{line}\n{text}", "none")
+
+    @pytest.mark.parametrize("target", sorted(set(TARGETS) - {"cisco_nxos"}))
+    def test_a_group_declared_for_a_user_that_meets_no_entry(self, target: str) -> None:
+        assert _problems(target, _rendered(target, "read"), "none")
+
+    @pytest.mark.parametrize("target", sorted(set(TARGETS) - {"cisco_nxos"}))
     def test_a_group_declared_for_a_user_with_no_grant(self, target: str) -> None:
         declared = _rendered(target, "read")
         assert _problems(target, f"{_said(_rendered(target, ''))[0]}\n{declared}", "")
@@ -777,18 +864,18 @@ class TestEachCheckFails:
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures"
 
 #: How many users the committed inputs of each source state each grant
-#: for ("" for none).  NX-OS states a role for most of its users
-#: (``network-admin``), and no group for the others; two Junos users'
-#: group reads the root view, and two are in a group with no access
-#: entry; and the other sources' users are in a group the config does
-#: not state, or states with no read view.
+#: for ("" where the source does not say).  NX-OS states a role for
+#: most of its users (``network-admin``), and no group for the others;
+#: two Junos users' group reads the root view, and two are in a group
+#: with no access entry; and the other sources' users are in a group
+#: the config does not state, which grants them no access.
 GRANTS = {
-    "arista_eos": {"": 2},
+    "arista_eos": {"none": 2},
     "cisco_iosxe_cli": {"read": 2},
     "cisco_nxos": {"read-write": 8, "": 4},
-    "dell_os10": {"": 2},
-    "juniper_junos": {"read": 2, "": 2},
-    "vyos": {"": 2},
+    "dell_os10": {"none": 2},
+    "juniper_junos": {"read": 2, "none": 2},
+    "vyos": {"none": 2},
 }
 
 
@@ -863,7 +950,7 @@ def _routeros_problems(text: str, grant: str) -> list[str]:
         return ["no entry names the user"]
     said = _said(text)
     problems = []
-    if grant:
+    if grant in KINDS:
         if kinds != KINDS[grant]:
             problems.append(f"the entry grants {kinds}, not {KINDS[grant]}")
         if said:
@@ -876,7 +963,7 @@ def _routeros_problems(text: str, grant: str) -> list[str]:
     return problems
 
 
-@pytest.mark.parametrize("grant", ["read", "read-write", ""])
+@pytest.mark.parametrize("grant", ["read", "read-write", "none", ""])
 def test_onto_routeros_the_entry_grants_what_the_group_did(grant: str) -> None:
     text = _rendered("mikrotik_routeros", grant)
     assert _routeros_problems(text, grant) == []
@@ -911,10 +998,11 @@ class TestTheRouterOSCheckFails:
         [line] = [ln for ln in text.splitlines() if f"name={USER} " in ln]
         assert _routeros_problems(text.replace(line, f"{line} write-access=yes", 1), "read")
 
-    def test_the_line_that_asks_for_a_check_taken_out(self) -> None:
-        text = _rendered("mikrotik_routeros", "")
+    @pytest.mark.parametrize("grant", ["", "none"])
+    def test_the_line_that_asks_for_a_check_taken_out(self, grant: str) -> None:
+        text = _rendered("mikrotik_routeros", grant)
         [line] = _said(text)
-        assert _routeros_problems(_without(text, line), "")
+        assert _routeros_problems(_without(text, line), grant)
 
     def test_the_entry_taken_out(self) -> None:
         text = _rendered("mikrotik_routeros", "read")

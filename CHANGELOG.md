@@ -1707,18 +1707,22 @@ timestamp if your timezone matters for an audit.
   grants it (`group_access`): read access to every object, or read and
   write access to it, from the entry of the group the user meets (the
   one of the strongest level the user's own level reaches, and of the
-  user's own security model before `any`: RFC 3415), and nothing where
-  the source states no grant the tree can carry (a group it does not
-  declare, an entry at the user's level that names no read view, a
-  role the config defines).  NX-OS's `network-admin` reads and writes,
+  user's own security model before `any`: RFC 3415), no access where
+  the user meets no entry of its group (a group the config does not
+  declare, or no entry at the user's level or a weaker one, which RFC
+  3415 refuses every object), and nothing where the source states no
+  grant the tree can carry (an entry at the user's level that names no
+  read view, a role the config defines).  NX-OS's `network-admin` reads and writes,
   `network-operator` reads.  Each target that has groups declares one
   that grants it, with a view of every object of its own
   (`all-objects`): IOS-XE, EOS and OS10 an `snmp-server view` line and
   an `snmp-server group` line at the user's level, Junos a `vacm
   access` entry and an `snmp view`, VyOS a `group` block and a `view`,
   NX-OS the role (so the source's group name is not kept there, and
-  the NX-OS matrix now declares `/snmp/v3-user/group` lossy).  Where
-  the tree states no grant, the user is written into its group under a
+  the NX-OS matrix now declares `/snmp/v3-user/group` lossy).  A user
+  of no access is written into its group, of which the output declares
+  no entry it meets, with no line, as the source had it.  Where the
+  tree states no grant, the user is written into its group under a
   line that asks for a check, and the job is `partial`; on NX-OS a
   group named as a built-in role is such a line in the user's place,
   and a user of no group from another platform, written in no role,
@@ -1726,7 +1730,7 @@ timestamp if your timezone matters for an audit.
   configs, no line is written: from those parsers no stated grant
   means the group grants the user nothing to read, which the output
   keeps.  Where the users of one group differ, no entry is declared
-  that a user of no stated grant would meet (it would grant that user
+  that a user of no stated grant, or of no access, would meet (it would grant that user
   what the source did not), an entry two users share is given the
   narrower grant (a user the target does not write included, so that
   what is declared is what each user is checked against), and a user
@@ -1737,17 +1741,15 @@ timestamp if your timezone matters for an audit.
   where it says `write-access=yes` (MikroTik, SNMP).  A user whose
   group reads and writes every object is written with that, one whose
   group reads it as the entry is by default, and one whose grant the
-  tree does not state under the line, since RouterOS would let it read
-  every object (not between two RouterOS configs, whose parser states
+  tree does not state, or whose group grants it no access, under the
+  line, since RouterOS would let it read every object (not between two RouterOS configs, whose parser states
   no grant; an entry's own `write-access` is not kept there yet).
-  Over the committed inputs one job's status
-  moves: the synthetic OS10 input onto OS10, `completed` to `partial`,
-  its users in a group the config does not declare.  Still open:
-  between two IOS-XE, EOS or OS10 configs such a user is written as
-  it was, under the line, since the tree does not tell a group the
-  config does not declare from one whose entry names no read view;
-  what AOS-S's own groups grant is not read; and what AOS-CX, AOS-S
-  and FortiOS give a user is not established.
+  NX-OS has no role that grants nothing, so a user of no access is
+  written there under the line too, and the cross-mesh expectation of
+  EOS onto NX-OS now says `snmp.v3_users` is lossy.  Over the
+  committed inputs no job's status moves.  Still open: what AOS-S's
+  own groups grant is not read; and what AOS-CX, AOS-S and FortiOS
+  give a user is not established.
 
 - **A Junos member link is written with no logical unit.**  A port
   that has `ether-options 802.3ad ae<N>` is a member link, and the

@@ -348,16 +348,22 @@ per_field_expectation:
     references: [eos-nxos-surface]
 
   "snmp.v3_users":
-    disposition: good
-    note: >
-      `snmp` preserves on both populated cells with no sub-attribute drift, so
-      `good` is what the corpus supports.  The caveat is real but unexercised:
-      the NX-OS matrix declares `/snmp/v3-user/auth-passphrase` and
-      `/priv-passphrase` lossy (the codec normalises to the older
-      `localizedkey` digest form rather than NX-OS 10.x `localizedV2key`), and
-      `/snmp/v3-user/engine-id` lossy (NX-OS emits colon-decimal where
-      cross-vendor sources use hex).  Budget for re-keying SNMPv3 users if
-      your source carries them; v1/v2c is unaffected.
+    disposition: lossy
+    reason: >
+      NX-OS's SNMPv3 group is a role, and a role grants something: a user
+      whose EOS group grants it no access -- a group the config does not
+      declare, as both users of the synthetic kitchen sink are -- has no
+      form on NX-OS.  It is written in the role named as its group under a
+      `review:` line, and the job is `partial`; read back, a role the
+      config does not define states no grant, so the user's
+      `group_access` drifts from `none` to empty.  The keys carry a caveat
+      of their own: the NX-OS matrix declares
+      `/snmp/v3-user/auth-passphrase` and `/priv-passphrase` lossy (the
+      codec normalises to the older `localizedkey` digest form rather than
+      NX-OS 10.x `localizedV2key`), and `/snmp/v3-user/engine-id` lossy
+      (NX-OS emits colon-decimal where cross-vendor sources use hex).
+      Budget for re-keying SNMPv3 users, and for putting each in a role,
+      if your source carries them; v1/v2c is unaffected.
     references: [eos-nxos-surface]
 
   # -- LAGs.  Top-level key omitted: the bundle, its members and its LACP mode

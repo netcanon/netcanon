@@ -260,14 +260,14 @@ class TestJuniperJunosSNMPv3:
         # render sends them back out through the same leaf.  User "b" has no
         # privacy key at all, so its priv kind is never set.
         assert by_name["a"].model_dump() == {
-            "name": "a", "group": "G1", "group_access": "", "auth_protocol": "sha",
+            "name": "a", "group": "G1", "group_access": "none", "auth_protocol": "sha",
             "auth_passphrase": "h1", "auth_kind": "localised",
             "priv_protocol": "aes128",
             "priv_passphrase": "h2", "priv_kind": "localised",
             "engine_id": "",
         }
         assert by_name["b"].model_dump() == {
-            "name": "b", "group": "G2", "group_access": "", "auth_protocol": "md5",
+            "name": "b", "group": "G2", "group_access": "none", "auth_protocol": "md5",
             "auth_passphrase": "h3", "auth_kind": "localised",
             "priv_protocol": "",
             "priv_passphrase": "", "priv_kind": "",

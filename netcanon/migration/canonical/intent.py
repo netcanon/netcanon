@@ -663,23 +663,29 @@ class CanonicalSNMPv3User(BaseModel):
             source states that in a form every target that declares
             a group can write: ``"read"`` (the group reads every
             object) or ``"read-write"`` (it reads and writes every
-            object).  ``""`` where the source does not say: a group
-            the config does not declare, one whose entry at the
-            strongest level the user's keys give names no read view
-            (the platform's default view) or is not there, a role the
-            parser does not know, a platform with no groups.
+            object).  ``"none"`` where the user meets no entry of its
+            group -- a group the config does not declare, or one with
+            no entry at the strongest level the user's keys give or a
+            weaker one -- which RFC 3415 refuses every object
+            (``noAccessEntry``).  ``""`` where the source does not say:
+            an entry that names no read view (the platform's default
+            view), a role the parser does not know, a platform with no
+            groups.
             A user whose group restricts it to some objects is not in
             the tree at all (``V3Groups`` in
             ``netcanon/migration/codecs/_helpers.py``).  A target that
             declares groups writes, for a stated access, the group and
             a view of every object at the user's own level; for
-            ``""`` it writes the user under a review line that holds
-            the job, the group being one the output does not declare.
+            ``"none"`` the group, and no entry the user meets, which
+            refuses it the same; for ``""`` it writes the user under a
+            review line that holds the job, the group being one the
+            output does not declare.  A target with no group that
+            grants nothing says so in a review line for ``"none"`` too.
     """
 
     name: str
     group: str = ""
-    group_access: str = ""                          # "" | "read" | "read-write"
+    group_access: str = ""                          # "" | "none" | "read" | "read-write"
     auth_protocol: str = ""                         # "" | "md5" | "sha" | ...
     auth_passphrase: str = ""                       # opaque hash, never plaintext
     auth_kind: str = ""                             # "" = infer from source codec

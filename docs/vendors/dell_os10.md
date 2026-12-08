@@ -149,10 +149,16 @@ translatable with caveats:
   meets -- is held, and an output declares the group with it
   (`snmp-server view all-objects iso included`, `snmp-server group <g>
   3 <level> read all-objects`, with `write all-objects` where it
-  writes).  A user whose group's grant the tree does not hold (a group
-  the config does not declare, an entry at the user's level that names
-  no read view) is written into its group under a `review:` line, and
-  the job is `partial`, between two configs of this platform as well.
+  writes).  A user that meets no entry of its group (a group the
+  config does not declare, or no entry at the user's level or a weaker
+  one) reads nothing (RFC 3415), and the tree says so: an output that
+  has groups writes it into its group and declares no entry it meets,
+  with no line, between two configs of this platform as well; onto
+  NX-OS, whose group is a role, and RouterOS a `review:` line says so.
+  A user whose group's entry at its level names no read view reads the
+  platform's default view, which the tree does not hold: it is written
+  into its group under a `review:` line, and the job is `partial`,
+  between two configs of this platform as well.
   Up to 0.8.1 every kept user was written into a group the output did
   not declare.
   The committed inputs that have a v3 user give its group the
