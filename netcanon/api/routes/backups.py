@@ -17,7 +17,8 @@ Endpoints:
         → List the :class:`BackupJob` records in memory, newest first,
           a page at a time where ``limit`` is given.  ``X-Total-Count``
           says how many the list holds, ``X-Jobs-Recorded`` how many
-          are on disk (an older job is fetched by id).
+          are on disk.  With ``recorded=true`` the list is every job
+          recorded on disk, the newest file first, a page at a time.
 
     GET  /api/v1/backups/{job_id}
         → Fetch one job's current state.  Callers poll this endpoint
@@ -351,7 +352,7 @@ MAX_JOBS_PER_PAGE = 1000
 @router.get(
     "/",
     response_model=list[BackupJob],
-    summary="List recent (memory-resident) backup jobs",
+    summary="List backup jobs: those in memory, or every one recorded on disk",
 )
 def list_jobs(
     response: Response,
@@ -367,6 +368,14 @@ def list_jobs(
         default=0, ge=0,
         description="How many of the newest jobs to skip first.",
     ),
+    recorded: bool = Query(
+        default=False,
+        description=(
+            "List every job recorded on disk, the most recently written "
+            "first, in place of the jobs held in memory; a page is at most "
+            f"{MAX_JOBS_PER_PAGE} jobs, the default size."
+        ),
+    ),
 ) -> list[BackupJob]:
     """Return the most-recent memory-resident backup jobs, newest-first (#29).
 
@@ -379,8 +388,14 @@ def list_jobs(
     Two headers say what the list leaves out.  ``X-Total-Count`` is how
     many jobs the list holds before *offset* and *limit* are applied, so a
     client can page through it; ``X-Jobs-Recorded`` is how many jobs are
-    on disk, so a client can tell that older jobs exist which only
-    ``GET /{job_id}`` returns.
+    on disk, so a client can tell that older jobs exist.
+
+    With *recorded*, the list is every job recorded on disk, ordered by
+    the time its file was last written, newest first (a job's file is
+    written when it starts and when it ends), and only the page asked for
+    is read from disk: :data:`MAX_JOBS_PER_PAGE` jobs when *limit* is not
+    given.  Both headers are then the number of records on disk.  A record
+    that does not parse is left out of its page.
 
     Args:
         response: The response, whose headers carry the two counts.
@@ -388,10 +403,17 @@ def list_jobs(
         limit: The most jobs to return (1 to :data:`MAX_JOBS_PER_PAGE`),
             or ``None`` for every memory-resident job.
         offset: How many of the newest jobs to skip first.
+        recorded: List every job recorded on disk in place of the jobs
+            held in memory.
 
     Returns:
         The page of jobs, newest first: empty past the end of the list.
     """
+    if recorded:
+        page, total = jobs.recorded_page(offset, limit or MAX_JOBS_PER_PAGE)
+        response.headers["X-Total-Count"] = str(total)
+        response.headers["X-Jobs-Recorded"] = str(total)
+        return page
     ordered = sorted(jobs.values(), key=lambda j: j.created_at, reverse=True)
     response.headers["X-Total-Count"] = str(len(ordered))
     response.headers["X-Jobs-Recorded"] = str(jobs.total_disk_count())

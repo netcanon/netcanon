@@ -2080,7 +2080,9 @@ and is a 404 by id.  The configs it saved are still under **Configs**.
 Unset (the default) keeps every job.  A job missing from the job list
 and still found by id is another matter: the list holds only the jobs
 in memory (`max_memory_jobs`), and its `X-Jobs-Recorded` header says
-how many are on disk.
+how many are on disk.  **Browse every recorded job** on the Jobs page
+(`/jobs?recorded=1`), or `GET /api/v1/backups/?recorded=true`, lists
+the jobs on disk, the most recently written record first.
 
 ### "Older configs of a device are gone from Configs"
 

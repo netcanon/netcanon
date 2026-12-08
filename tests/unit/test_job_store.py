@@ -530,3 +530,63 @@ class TestFileScheduleStoreLoadAll:
         # must not raise
         result = store.load_all()
         assert result == {}
+
+
+# ---------------------------------------------------------------------------
+# FileJobStore — load_page() (browsing every record on disk)
+# ---------------------------------------------------------------------------
+
+
+class TestFileJobStoreLoadPage:
+    def test_a_page_is_ordered_by_file_time_not_by_creation(self, tmp_path: Path):
+        """A long job whose record was written last heads the first page."""
+        store = FileJobStore(tmp_path)
+        jobs = [_make_job(created_at=_ts(hour=h)) for h in range(5)]
+        for job, when in zip(jobs, [3, 1, 5, 2, 4], strict=True):
+            _record(store, tmp_path, job, when)
+        page, total = store.load_page(0, 5)
+        assert [j.id for j in page] == [jobs[i].id for i in (2, 4, 0, 3, 1)]
+        assert total == 5
+
+    def test_only_the_page_is_parsed(self, tmp_path: Path, monkeypatch):
+        store = FileJobStore(tmp_path)
+        jobs = [_make_job(created_at=_ts(hour=h)) for h in range(5)]
+        for when, job in enumerate(jobs, start=1):
+            _record(store, tmp_path, job, when)
+        read = _reads(store, monkeypatch)
+        page, total = store.load_page(1, 2)
+        assert [j.id for j in page] == [jobs[3].id, jobs[2].id]
+        assert sorted(read) == sorted([jobs[3].id, jobs[2].id])
+        assert total == 5
+
+    def test_records_of_one_time_are_in_one_order_across_pages(self, tmp_path: Path):
+        """Two pages neither show a record twice nor leave one out."""
+        store = FileJobStore(tmp_path)
+        jobs = [_make_job() for _ in range(5)]
+        for job in jobs:
+            _record(store, tmp_path, job, 7)
+        first, _total = store.load_page(0, 3)
+        second, _total = store.load_page(3, 3)
+        ids = [j.id for j in first + second]
+        assert ids == sorted((j.id for j in jobs), reverse=True)
+
+    def test_a_record_that_does_not_parse_is_left_out_of_its_page(
+        self, tmp_path: Path,
+    ):
+        store = FileJobStore(tmp_path)
+        jobs = [_make_job(created_at=_ts(hour=h)) for h in range(3)]
+        for when, job in enumerate(jobs, start=1):
+            _record(store, tmp_path, job, when)
+        (tmp_path / "broken.json").write_text("{not json", encoding="utf-8")
+        os.utime(tmp_path / "broken.json", ns=(10**10, 10**10))
+        page, total = store.load_page(0, 2)
+        assert [j.id for j in page] == [jobs[2].id]
+        assert total == 4
+
+    def test_past_the_end_and_none_asked_read_nothing(self, tmp_path: Path, monkeypatch):
+        store = FileJobStore(tmp_path)
+        store.save(_make_job())
+        read = _reads(store, monkeypatch)
+        assert store.load_page(1, 5) == ([], 1)
+        assert store.load_page(0, 0) == ([], 1)
+        assert read == []

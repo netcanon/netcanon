@@ -320,6 +320,28 @@ class BackupJobRegistry:
                 if j.status not in _TERMINAL_STATUSES
             )
 
+    def recorded_page(
+        self, offset: int, count: int,
+    ) -> tuple[list[BackupJob], int]:
+        """One page of every job recorded on disk, the newest file first.
+
+        The order and the page are :meth:`FileJobStore.load_page`'s.  A
+        job held in memory is returned as memory holds it, since a running
+        job's file is written only when it starts and when it ends.  The
+        jobs read from disk are not put into memory, so browsing the
+        history evicts none of the jobs the memory list holds.
+
+        Args:
+            offset: How many of the newest records to skip first.
+            count: How many records to read.
+
+        Returns:
+            The jobs of the page and how many records are on disk.
+        """
+        jobs, total = self._store.load_page(offset, count)
+        with self._lock:
+            return [self._cache.get(job.id, job) for job in jobs], total
+
     def total_disk_count(self) -> int:
         """Total number of jobs persisted to disk.
 

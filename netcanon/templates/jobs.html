@@ -42,11 +42,11 @@
 {% macro pager(where) %}
 <nav class="jobs-pager" aria-label="Job pages" data-testid="jobs-pager-{{ where }}">
   {% if page > 1 %}
-  <a class="btn-link" href="/jobs?page={{ page - 1 }}" data-testid="jobs-page-newer-{{ where }}">&larr; Newer</a>
+  <a class="btn-link" href="/jobs?{{ 'recorded=1&' if recorded_mode else '' }}page={{ page - 1 }}" data-testid="jobs-page-newer-{{ where }}">&larr; Newer</a>
   {% endif %}
   <span data-testid="jobs-page-status-{{ where }}">Jobs {{ first }}&ndash;{{ last }} of {{ job_count }} &middot; page {{ page }} of {{ pages }}</span>
   {% if page < pages %}
-  <a class="btn-link" href="/jobs?page={{ page + 1 }}" data-testid="jobs-page-older-{{ where }}">Older &rarr;</a>
+  <a class="btn-link" href="/jobs?{{ 'recorded=1&' if recorded_mode else '' }}page={{ page + 1 }}" data-testid="jobs-page-older-{{ where }}">Older &rarr;</a>
   {% endif %}
 </nav>
 {% endmacro %}
@@ -60,11 +60,18 @@
   <span style="font-size:.78rem;color:var(--text-faint)">This list does not auto-update &mdash; refresh to see new results.</span>
 </div>
 
-{% if recorded > job_count %}
+{% if recorded_mode %}
+<p class="jobs-older-note" data-testid="jobs-recorded-note">
+  Every job recorded on disk, the most recently written first (a job's
+  record is written when it starts and when it ends).
+  <a href="/jobs" data-testid="jobs-in-memory-link">Back to the jobs in memory</a>
+</p>
+{% elif recorded > job_count %}
 <p class="jobs-older-note" data-testid="jobs-older-on-disk">
   {{ recorded - job_count }} more job record{{ 's are' if recorded - job_count != 1 else ' is' }}
-  kept on disk and not listed here; fetch one by its id at
-  <code>/api/v1/backups/&lt;id&gt;</code>.
+  kept on disk and not listed here;
+  <a href="/jobs?recorded=1" data-testid="jobs-browse-recorded-link">browse every recorded job</a>,
+  or fetch one by its id at <code>/api/v1/backups/&lt;id&gt;</code>.
 </p>
 {% endif %}
 

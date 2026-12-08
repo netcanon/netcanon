@@ -195,6 +195,20 @@ class TestJobsPagePager:
         )
 
 
+class TestJobsRecordedOnDisk:
+    """``/jobs?recorded=1`` lists every job recorded on disk and links
+    back to the jobs held in memory."""
+
+    def test_the_recorded_view_links_back_to_the_jobs_in_memory(
+        self, page: Page, base_url: str,
+    ):
+        page.goto("/jobs?recorded=1")
+        expect(page.locator('[data-testid="jobs-recorded-note"]')).to_be_visible()
+        page.locator('[data-testid="jobs-in-memory-link"]').click()
+        page.wait_for_url(re.compile(r"/jobs$"))
+        expect(page.locator('[data-testid="jobs-recorded-note"]')).to_have_count(0)
+
+
 # ---------------------------------------------------------------------------
 # Schedules page — navigation
 # ---------------------------------------------------------------------------

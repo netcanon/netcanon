@@ -194,6 +194,35 @@ class FileJobStore:
         jobs.sort(key=lambda j: j.created_at, reverse=True)
         return jobs[:count]
 
+    def load_page(self, offset: int, count: int) -> tuple[list[BackupJob], int]:
+        """Load one page of every record on disk, the newest file first.
+
+        Orders the records by the time each file was last written (and by
+        file name where two times are the same), skips *offset* of them
+        and parses the next *count*: a page costs a look at each file and
+        a parse of the jobs on it, never a parse of every record.  A job's
+        file is written when the job starts and when it ends, so a job
+        that finished last comes ahead of one started after it.  A file
+        that does not parse is logged and left out, so a page can hold
+        fewer than *count* jobs.
+
+        Args:
+            offset: How many of the newest records to skip first.
+            count: How many records to read; 0 or less reads none.
+
+        Returns:
+            The jobs of the page, newest file first, and how many records
+            the directory holds.
+        """
+        records = sorted(self._records(), reverse=True)
+        jobs: list[BackupJob] = []
+        start = max(offset, 0)
+        for _changed, _name, path in records[start:start + max(count, 0)]:
+            job = self.load_one(path.stem)
+            if job is not None:
+                jobs.append(job)
+        return jobs, len(records)
+
     def load_all(self) -> dict[str, BackupJob]:
         """Load all job records from disk.
 

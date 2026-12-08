@@ -323,6 +323,9 @@ The page exposes four sections — one `section-*` testid per container.
 | `jobs-refresh-btn`        | `<button>` | Reloads the page (`window.location.reload()`); the list does not update by itself |
 | `no-jobs-msg`             | `<p>`   | Shown when no jobs exist |
 | `jobs-older-on-disk`      | `<p>`   | How many more job records are kept on disk than the page lists (the page lists the jobs held in memory); only when there are more |
+| `jobs-browse-recorded-link` | `<a>` | Inside `jobs-older-on-disk`: `/jobs?recorded=1`, every job recorded on disk |
+| `jobs-recorded-note`      | `<p>`   | Shown on `/jobs?recorded=1`: the page lists every job recorded on disk, the most recently written first |
+| `jobs-in-memory-link`     | `<a>`   | Inside `jobs-recorded-note`: back to `/jobs`, the jobs held in memory |
 | `jobs-pager-top` / `jobs-pager-bottom` | `<nav>` | The pager above and below the cards; only when there is more than one page (50 jobs a page) |
 | `jobs-page-status-top` / `-bottom` | `<span>` | "Jobs 51–100 of 230 · page 2 of 5" |
 | `jobs-page-newer-top` / `-bottom` | `<a>` | `/jobs?page=<n-1>`; absent on the first page |

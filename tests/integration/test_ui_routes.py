@@ -11,6 +11,7 @@ Covers:
 """
 from __future__ import annotations
 
+import os
 import re
 from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
@@ -210,6 +211,31 @@ class TestJobsPages:
         assert " ".join(note.group(1).split()).startswith(
             "3 more job records are kept on disk and not listed here"
         )
+
+    def test_every_recorded_job_is_paged_by_its_file(
+        self, client: TestClient,
+    ) -> None:
+        store = client.app.state.job_store
+        ids = []
+        for n in range(JOBS_PER_PAGE + 3):
+            job = BackupJob(
+                id=f"disk-page-{n:04d}",
+                status=JobStatus.completed,
+                created_at=self._START - timedelta(seconds=n),
+                total_devices=1,
+            )
+            store.save(job)
+            when = (n + 1) * 10**9
+            os.utime(store._dir / f"{job.id}.json", ns=(when, when))
+            ids.append(job.id)
+        ids.reverse()  # the record written last first
+        html = client.get("/jobs?recorded=1").text
+        assert self._cards(html) == ids[:JOBS_PER_PAGE]
+        assert 'href="/jobs?recorded=1&amp;page=2"' in html
+        html = client.get("/jobs?recorded=1&page=2").text
+        assert self._cards(html) == ids[JOBS_PER_PAGE:]
+        assert "page 2 of 2" in self._status(html)
+        assert 'href="/jobs?recorded=1&amp;page=1"' in html
 
 
 # ---------------------------------------------------------------------------

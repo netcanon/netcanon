@@ -248,12 +248,13 @@ def jobs_page(
     request: Request,
     page: int = Query(1, ge=1),
     job: str | None = Query(None, max_length=64),
+    recorded: bool = Query(False),
 ) -> HTMLResponse:
     """Job history, newest first, :data:`JOBS_PER_PAGE` jobs a page.
 
     Lists the jobs held in memory (``max_memory_jobs``); how many more
-    are recorded on disk is said on the page.  A page past the last
-    shows the last.
+    are recorded on disk is said on the page, with a link to *recorded*.
+    A page past the last shows the last.
 
     Args:
         request: The incoming request.
@@ -263,8 +264,33 @@ def jobs_page(
             page link to a job this way, with the id in the fragment as
             well so the page opens its card.  An id that is not held is
             ignored, and the page says so.
+        recorded: List every job recorded on disk, the most recently
+            written first, in place of the jobs held in memory; only the
+            page shown is read from disk.  *job* is not looked for there.
     """
     registry = request.app.state.jobs
+    if recorded:
+        total = registry.total_disk_count()
+        pages = max(1, math.ceil(total / JOBS_PER_PAGE))
+        page = min(page, pages)
+        start = (page - 1) * JOBS_PER_PAGE
+        shown, total = registry.recorded_page(start, JOBS_PER_PAGE)
+        return _templates.TemplateResponse(
+            request,
+            "jobs.html",
+            {
+                "active_page": "jobs",
+                "jobs": shown,
+                "job_count": total,
+                "recorded": total,
+                "recorded_mode": True,
+                "page": page,
+                "pages": max(1, math.ceil(total / JOBS_PER_PAGE)),
+                "first": start + 1,
+                "last": start + len(shown),
+                "open_in_editor": request.app.state.settings.open_in_editor,
+            },
+        )
     jobs = sorted(registry.values(), key=lambda j: j.created_at, reverse=True)
     pages = max(1, math.ceil(len(jobs) / JOBS_PER_PAGE))
     if job is not None:
@@ -282,6 +308,7 @@ def jobs_page(
             "jobs": shown,
             "job_count": len(jobs),
             "recorded": registry.total_disk_count(),
+            "recorded_mode": False,
             "page": page,
             "pages": pages,
             "first": start + 1,

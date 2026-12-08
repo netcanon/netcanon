@@ -28,6 +28,19 @@ timestamp if your timezone matters for an audit.
 
 ### Added
 
+- **Every job recorded on disk can be browsed.**  The job list held
+  only the jobs in memory (`max_memory_jobs`), and an older job was
+  reached by its id alone.  `GET /api/v1/backups/?recorded=true` now
+  lists every job on disk a page at a time (`limit`, `offset`), and the
+  Jobs page links to the same list (`/jobs?recorded=1`) where it says
+  how many more jobs are on disk.  The jobs are ordered by the time
+  their record was last written, newest first: a job's record is
+  written when it starts and when it ends, so a long job that finished
+  last is ahead of a short one started after it.  Ordering by file
+  time lets a page be read without parsing every record; a record
+  that does not parse is left out of its page.  A job held in memory
+  is shown as memory holds it, and browsing puts no job into memory,
+  so it evicts none.
 - **A schedule can keep only the newest of its own configs.**  Every
   run of a schedule saved a config and none was ever deleted, so a
   schedule left running grew the backup directory without bound.  A

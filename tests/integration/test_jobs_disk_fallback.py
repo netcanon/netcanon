@@ -21,6 +21,8 @@ swap didn't break any of the contracts they relied on.
 
 from __future__ import annotations
 
+import os
+import re
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -185,3 +187,78 @@ class TestRegistryWiredCorrectly:
         """The registry's cap should reflect the Settings value
         (default 1000) — not a hardcoded literal."""
         assert client.app.state.jobs.max_memory_jobs == 1000
+
+
+class TestBrowsingEveryRecordedJob:
+    """``GET /api/v1/backups/?recorded=true`` and ``/jobs?recorded=1``
+    page through every job on disk, the most recently written record
+    first, past the jobs held in memory."""
+
+    @pytest.fixture()
+    def on_disk(self, client):
+        """Five jobs on disk, the last three written held in memory; their
+        ids in the order their records were written, newest first."""
+        registry = client.app.state.jobs
+        store = client.app.state.job_store
+        from netcanon.storage.job_registry import BackupJobRegistry
+        client.app.state.jobs = BackupJobRegistry(
+            store, max_memory_jobs=3, warm_cache=False,
+        )
+        base = datetime(2026, 5, 1, tzinfo=UTC)
+        jobs = [_make_job(created_at=base + timedelta(hours=i)) for i in range(5)]
+        # The records are written in another order than the jobs began.
+        written = [jobs[i] for i in (1, 0, 3, 2, 4)]
+        for when, job in enumerate(written, start=1):
+            store.save(job)
+            os.utime(store._dir / f"{job.id}.json", ns=(when * 10**9, when * 10**9))
+            client.app.state.jobs[job.id] = job
+        yield [j.id for j in reversed(written)]
+        client.app.state.jobs = registry
+
+    def test_every_record_is_listed_newest_file_first(self, client, on_disk):
+        resp = client.get("/api/v1/backups/?recorded=true")
+        assert resp.status_code == 200
+        assert [j["id"] for j in resp.json()] == on_disk
+        assert resp.headers["X-Total-Count"] == "5"
+        assert resp.headers["X-Jobs-Recorded"] == "5"
+        assert len(client.get("/api/v1/backups/").json()) == 3
+
+    def test_each_page_is_the_next_of_the_records(self, client, on_disk):
+        pages = [
+            [
+                j["id"]
+                for j in client.get(
+                    f"/api/v1/backups/?recorded=true&limit=2&offset={offset}"
+                ).json()
+            ]
+            for offset in (0, 2, 4, 6)
+        ]
+        assert pages == [on_disk[0:2], on_disk[2:4], on_disk[4:5], []]
+
+    def test_browsing_evicts_none_of_the_jobs_in_memory(self, client, on_disk):
+        before = [j["id"] for j in client.get("/api/v1/backups/").json()]
+        assert client.get("/api/v1/backups/?recorded=true").status_code == 200
+        assert client.get("/jobs?recorded=1").status_code == 200
+        assert [j["id"] for j in client.get("/api/v1/backups/").json()] == before
+
+    def test_a_job_in_memory_is_shown_as_memory_holds_it(self, client, on_disk):
+        job_id = on_disk[0]
+        held = client.app.state.jobs[job_id]
+        client.app.state.jobs[job_id] = held.model_copy(
+            update={"status": JobStatus.running},
+        )
+        listed = {
+            j["id"]: j for j in client.get("/api/v1/backups/?recorded=true").json()
+        }
+        assert listed[job_id]["status"] == "running"
+
+    def test_the_jobs_page_links_to_every_record_and_lists_them(
+        self, client, on_disk,
+    ):
+        html = client.get("/jobs").text
+        assert 'href="/jobs?recorded=1" data-testid="jobs-browse-recorded-link"' in html
+        html = client.get("/jobs?recorded=1").text
+        cards = re.findall(r'data-testid="job-card" data-job-id="([^"]+)"', html)
+        assert cards == on_disk
+        assert 'data-testid="jobs-recorded-note"' in html
+        assert 'data-testid="jobs-older-on-disk"' not in html
