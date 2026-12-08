@@ -134,6 +134,21 @@ def test_a_manager_for_one_file_is_off_but_for_that_file(manager: str) -> None:
         assert _PIP_REQUIREMENTS_DEFAULT.search(name), name
 
 
+def test_the_warden_bumps_come_as_one_pr() -> None:
+    """Every update of the warden's pins lands in one weekly PR, a major
+    one included: each PR is a full CI run on the shared runners, and the
+    first pass over four pins is not to open a PR for each."""
+    rules = [
+        r for r in _config()["packageRules"]
+        if r.get("matchManagers") == ["pip_requirements"] and r.get("enabled")
+    ]
+    assert rules
+    for rule in rules:
+        assert rule.get("groupName") == "demo-warden"
+        assert rule.get("separateMajorMinor") is False
+        assert rule.get("schedule") == ["* * * * 1"]
+
+
 def test_the_warden_pins_are_exact() -> None:
     """Renovate moves an exact pin to the new version; a range it would
     widen or leave, and the warden image would install whatever the range

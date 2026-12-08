@@ -70,6 +70,7 @@
       "enabled": true,
       "schedule": ["* * * * 1"],
       "groupName": "demo-warden",
+      "separateMajorMinor": false,
       "addLabels": ["python"]
     },
     {
