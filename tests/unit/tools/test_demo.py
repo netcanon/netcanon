@@ -63,9 +63,11 @@ class TestDemoModule:
         # and nothing is left.  (Up to 0.8.1 the classifier did not
         # read it, and the demo listed both names under its advisories.)
         "aruba__arista": ("completed", [], []),
-        # FreeBSD driver names, which no classifier reads and Junos
-        # does not have.
-        "opnsense__junos": ("partial", ["igc0", "igc1"], ["igc0", "igc1"]),
+        # Every NX-OS name the leaf has (``Ethernet1/49``, ``Vlan10``,
+        # ``port-channel10``) has an OS10 name.  (``opnsense__junos``,
+        # the scenario this one replaced, left ``igc0`` and ``igc1``,
+        # and the API called it ``partial``.)
+        "nxos__os10": ("completed", [], []),
     }
 
     def test_every_scenario_is_pinned(self):
@@ -78,9 +80,8 @@ class TestDemoModule:
         the translator left under its advisories and goes on, the
         endpoints hold the job until an entry of the port map
         decides each that is a foreign name there.  No scenario has
-        two names on one name or a name dropped.  The two
-        landing-page pairs are ``completed`` on both, and so is
-        ``aruba__arista``."""
+        two names on one name or a name dropped.  Every scenario
+        is ``completed`` on both."""
         from netcanon.migration.codecs.registry import get_codec
         from netcanon.models.migration import MigrationJobStatus
         from netcanon.services.migration_pipeline import (

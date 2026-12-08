@@ -22,7 +22,7 @@ python tools/demo.py --pair cisco__junos    # run a specific scenario
 | [Cisco IOS-XE → Juniper Junos](cisco_iosxe_to_junos.md) | `cisco__junos` | Data-center leaf migration: VLANs + interfaces + static routes |
 | [FortiGate → MikroTik RouterOS](fortigate_to_mikrotik.md) | `fortigate__mikrotik` | Branch-firewall consolidation: DNS + interfaces + DHCP pools |
 | [Aruba AOS-S → Arista EOS](aruba_to_arista.md) | `aruba__arista` | Switch refresh: VLAN-centric → port-centric grammar |
-| [OPNsense → Juniper Junos](opnsense_to_junos.md) | `opnsense__junos` | Edge-firewall migration with explicit Tier-3 boundary |
+| [Cisco NX-OS → Dell OS10](cisco_nxos_to_dell_os10.md) | `nxos__os10` | Data-centre leaf refresh: LACP trunk, routed uplink, vPC left for VLT |
 
 ## Walkthrough format
 
@@ -46,12 +46,20 @@ capability matrix.
 The four scenarios were picked to span:
 
 * **Different paradigms** — Cisco's per-interface vs Junos's
-  VLAN-centric; AOS-S banner-positional vs Arista per-port; OPNsense
-  XML vs Junos set-form.
-* **Different scope** — switch / firewall / edge router; Tier-1 only
-  vs heavy Tier-3 deferral.
-* **Different operator workflows** — DC leaf, branch firewall, switch
-  refresh, edge migration.
+  VLAN-centric; AOS-S banner-positional vs Arista per-port; FortiOS
+  nested `config` blocks vs RouterOS `/path` form; NX-OS's trunk
+  native VLAN vs OS10's access VLAN on a trunk.
+* **Different scope** — access switch / branch firewall / data-centre
+  leaf; Tier-1 only vs a Tier-3 section left for the operator.
+* **Different operator workflows** — campus access, branch firewall,
+  switch refresh, data-centre leaf refresh.
+
+At most one of the four has a firewall at either end (the scope rule
+in `AGENTS.md`, held by `tests/unit/migration/test_scope_boundary.py`):
+Netcanon translates a firewall's L2/L3 layer only.  The OPNsense →
+Junos walkthrough was retired for the NX-OS → OS10 one; see
+[`../vendors/opnsense.md`](../vendors/opnsense.md) for what the
+OPNsense codec translates.
 
 If your migration doesn't match one of these four exactly, the closest
 walkthrough still applies — the matrix-honesty discipline (what's

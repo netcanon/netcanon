@@ -35,12 +35,10 @@ not read and left as the source config has it — and calls such a job
 
 The demo does not: it prints the output, and lists such a name under
 its advisories.  The two scenarios on the landing page
-(``cisco__junos``, ``fortigate__mikrotik``) have none, nor has
-``aruba__arista``, and the API calls the three ``completed``.
-``opnsense__junos`` leaves two names as the source has them: ``igc0``
-and ``igc1`` are no names of Junos, one output, which the API calls
-``partial``.
-``tests/unit/tools/test_demo.py`` pins which is which.
+(``cisco__junos``, ``fortigate__mikrotik``) have none, nor have
+``aruba__arista`` and ``nxos__os10``, and the API calls all four
+``completed``.  ``tests/unit/tools/test_demo.py`` pins what it calls
+each.
 """
 
 from __future__ import annotations
@@ -179,31 +177,50 @@ snmp-server community "monitoring" operator
 """
 
 
-_OPNSENSE = """\
-<?xml version="1.0"?>
-<opnsense>
-    <system>
-        <hostname>edge-fw-01</hostname>
-        <domain>example.test</domain>
-        <dnsserver>192.168.1.10</dnsserver>
-        <dnsserver>192.168.1.11</dnsserver>
-    </system>
-    <interfaces>
-        <wan>
-            <if>igc0</if>
-            <enable>1</enable>
-            <descr>WAN</descr>
-            <ipaddr>dhcp</ipaddr>
-        </wan>
-        <lan>
-            <if>igc1</if>
-            <enable>1</enable>
-            <descr>LAN</descr>
-            <ipaddr>192.168.10.1</ipaddr>
-            <subnet>24</subnet>
-        </lan>
-    </interfaces>
-</opnsense>
+_CISCO_NXOS = """\
+hostname dc-leaf-01
+feature interface-vlan
+feature lacp
+feature vpc
+!
+vlan 10
+  name WEB
+vlan 20
+  name APP
+!
+vpc domain 1
+  peer-keepalive destination 192.0.2.2 source 192.0.2.1
+!
+interface Vlan10
+  no shutdown
+  ip address 10.10.10.2/24
+!
+interface Vlan20
+  no shutdown
+  ip address 10.10.20.2/24
+!
+interface port-channel10
+  description server-01 bond
+  switchport mode trunk
+  switchport trunk native vlan 10
+  switchport trunk allowed vlan 10,20
+!
+interface Ethernet1/1
+  description server-01 nic1
+  channel-group 10 mode active
+!
+interface Ethernet1/2
+  description web-host
+  switchport access vlan 10
+!
+interface Ethernet1/49
+  description spine-01
+  no switchport
+  ip address 10.0.0.1/31
+!
+ip route 0.0.0.0/0 10.0.0.0
+ntp server 192.0.2.10
+snmp-server community monitoring group network-operator
 """
 
 
@@ -249,17 +266,22 @@ SCENARIOS: dict[str, Scenario] = {
         ),
         source_text=_ARUBA_AOSS,
     ),
-    "opnsense__junos": Scenario(
-        name="OPNsense -> Juniper Junos",
-        source_codec="opnsense",
-        target_codec="juniper_junos",
+    "nxos__os10": Scenario(
+        name="Cisco NX-OS -> Dell OS10",
+        source_codec="cisco_nxos",
+        target_codec="dell_os10",
         description=(
-            "Translate OPNsense's XML config (system / interfaces / DNS) "
-            "into Junos set-form.  Demonstrates the Tier-3 boundary: "
-            "OPNsense's firewall, NAT, and IPsec stanzas are deliberately "
-            "deferred (see docs/CAPABILITIES.md)."
+            "Data-centre leaf refresh: translate an NX-OS leaf (VLANs, "
+            "VLAN interfaces, a server-facing LACP port-channel trunk, a "
+            "routed spine uplink, a static route, NTP and SNMP) into Dell "
+            "OS10 - including interface-name translation (Ethernet1/49 -> "
+            "ethernet1/1/49) and the trunk's native VLAN, which OS10 "
+            "states as the port's access VLAN.  The source also carries a "
+            "vPC domain, which is detected and deliberately NOT translated "
+            "(the Tier-3 boundary) - OS10's counterpart, VLT, is set up by "
+            "hand."
         ),
-        source_text=_OPNSENSE,
+        source_text=_CISCO_NXOS,
     ),
 }
 

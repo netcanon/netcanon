@@ -124,7 +124,7 @@ not just the surrounding scalar config.
 Same canonical pipeline drives the HTTP API and the browser UI.  Run
 `netcanon demo --list` (or `python tools/demo.py --list` from a source
 checkout) to see all four embedded scenarios (Cisco→Junos,
-FortiGate→MikroTik, Aruba→Arista, OPNsense→Junos).
+FortiGate→MikroTik, Aruba→Arista, NX-OS→OS10).
 
 ---
 
@@ -343,7 +343,7 @@ the actual translation.
 | [Cisco IOS-XE → Juniper Junos](docs/walkthroughs/cisco_iosxe_to_junos.md) | `cisco__junos` | DC leaf migration: VLANs + interfaces + routes |
 | [FortiGate → MikroTik RouterOS](docs/walkthroughs/fortigate_to_mikrotik.md) | `fortigate__mikrotik` | Branch-firewall consolidation: DNS + interfaces + DHCP pools |
 | [Aruba AOS-S → Arista EOS](docs/walkthroughs/aruba_to_arista.md) | `aruba__arista` | Switch refresh: VLAN-centric → port-centric grammar |
-| [OPNsense → Juniper Junos](docs/walkthroughs/opnsense_to_junos.md) | `opnsense__junos` | Edge-firewall migration with explicit Tier-3 boundary |
+| [Cisco NX-OS → Dell OS10](docs/walkthroughs/cisco_nxos_to_dell_os10.md) | `nxos__os10` | Data-centre leaf refresh: LACP trunk, routed uplink, vPC left for VLT |
 
 Each walkthrough ends in a manual-review checklist — what to verify
 on the device after the rendered config lands, before you apply it.

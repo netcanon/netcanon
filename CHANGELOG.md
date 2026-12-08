@@ -272,6 +272,22 @@ timestamp if your timezone matters for an audit.
 
 ### Changed
 
+- **The demo's fourth scenario is a data-centre leaf, Cisco NX-OS onto
+  Dell OS10 (`netcanon demo --pair nxos__os10`), in place of OPNsense
+  onto Junos.**  The scope rule allows at most one of the four demo
+  scenarios to have a firewall at either end, and two did
+  (`fortigate__mikrotik`, `opnsense__junos`).  The new scenario is a
+  leaf with two VLANs and their gateway addresses, a server-facing
+  LACP trunk whose native VLAN OS10 writes as the trunk's access VLAN,
+  a routed uplink, a static route, NTP, SNMP, and a vPC domain the
+  Tier-3 banner lists; the plan endpoints call it `completed`.  Its
+  walkthrough, `docs/walkthroughs/cisco_nxos_to_dell_os10.md`, replaces
+  `opnsense_to_junos.md`, and the README, the walkthrough index and
+  the landing page's walkthrough links follow.  The landing page's two
+  hero panes are not touched.  `tests/unit/migration/test_scope_boundary.py`
+  now holds the count at one.  The OPNsense codec itself is unchanged
+  (see `docs/vendors/opnsense.md`).
+
 - **The check that ties each release tag to a CHANGELOG section fails
   on the GitLab leg too when no tag is visible.**  It failed, rather
   than skipped, only where `GITHUB_ACTIONS` was set, so on the GitLab

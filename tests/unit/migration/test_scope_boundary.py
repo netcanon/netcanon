@@ -43,15 +43,12 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 # see the two-clause test in AGENTS.md § Hard Rules before changing it.
 _FIREWALL_PRIMARY = {"fortigate_cli", "opnsense"}
 
-# Firewall-primary scenarios in `netcanon/tools/demo.py`.  The rule's target is
-# AT MOST ONE of the four; HEAD carries two (`fortigate__mikrotik`,
-# `opnsense__junos`).  Closing that gap means re-authoring a demo scenario,
-# which drags the landing-page hero pane + og.png + the paired walkthrough with
-# it (AGENTS.md doc-sync, "a demo-scenario change alters the rendered OUTPUT"),
-# so it is deliberately a separate wave.  This is a RATCHET: it may only ever
-# be lowered.  Raising it re-opens the dilution this rule exists to close.
-_MAX_FIREWALL_PRIMARY_SCENARIOS = 2
-_TARGET_FIREWALL_PRIMARY_SCENARIOS = 1
+# Firewall-primary scenarios in `netcanon/tools/demo.py`.  The rule allows AT
+# MOST ONE of the four, and that is what the tree carries
+# (`fortigate__mikrotik`): `opnsense__junos` was retired for a switch scenario,
+# `nxos__os10`.  This is a RATCHET: it may only ever be lowered.  Raising it
+# re-opens the dilution this rule exists to close.
+_MAX_FIREWALL_PRIMARY_SCENARIOS = 1
 
 
 def _primary_class(codec_name: str) -> DeviceClass | None:
@@ -151,6 +148,5 @@ class TestFirewallPrimaryIsNotTheFaceOfTheProduct:
         assert len(firewall_scenarios) <= _MAX_FIREWALL_PRIMARY_SCENARIOS, (
             f"{len(firewall_scenarios)} of {len(SCENARIOS)} demo scenarios are "
             f"firewall-primary ({firewall_scenarios}); the ratchet allows at most "
-            f"{_MAX_FIREWALL_PRIMARY_SCENARIOS} and the target is "
-            f"{_TARGET_FIREWALL_PRIMARY_SCENARIOS}.  This ratchet only lowers."
+            f"{_MAX_FIREWALL_PRIMARY_SCENARIOS}.  This ratchet only lowers."
         )
