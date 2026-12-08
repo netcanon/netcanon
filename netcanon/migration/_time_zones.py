@@ -59,7 +59,10 @@ What each of those platforms takes, from its vendor:
   into FortiOS's own table of zones, "from an Integer to an Internet
   Assigned Numbers Authority (IANA) time zone Datasource" from 7.4.2
   (Fortinet Community, "Technical Tip: Setting the system time").  An
-  index is not read.
+  index is read where the config's ``#config-version`` line names
+  7.0.0 to 7.4.1 and Fortinet's table and Unicode CLDR's name one
+  zone for it (:mod:`netcanon.migration.codecs.fortigate_cli.zone_index`);
+  any other index is not read.
 * EOS: ``clock timezone <name>``, a zoneinfo name (``clock timezone
   US/Pacific``; Arista, EOS 4.36.0F "System Clock and Time Protocols",
   kept in ``docs/vendor-references/arista_eos_to_cisco_iosxe_cli/``).

@@ -120,6 +120,7 @@ from .snmp_notify import (
 )
 from .snmp_notify import rows as notify_rows
 from .vlan_heuristics import infer_iface_type as _infer_iface_type
+from .zone_index import zone_of_index
 
 logger = logging.getLogger(__name__)
 
@@ -592,19 +593,23 @@ def _apply_system_global(block: _ConfigBlock, intent: CanonicalIntent) -> None:
     if hostname:
         intent.hostname = hostname[0]
     # ``set timezone``: a name of the tz database from FortiOS 7.4.2,
-    # an index into FortiOS's own table of zones before it -- not read,
-    # and said (:mod:`netcanon.migration._time_zones`).
+    # an index into FortiOS's own table of zones before it -- read where
+    # the config says its release and two published tables name one zone
+    # for the index (:mod:`.zone_index`), and otherwise said
+    # (:mod:`netcanon.migration._time_zones`).
     timezone = block.settings.get("timezone")
     if timezone:
-        zone = zone_name(timezone[0]) if len(timezone) == 1 else None
+        written = timezone[0] if len(timezone) == 1 else ""
+        if written.isascii() and written.isdigit():
+            zone, why = zone_of_index(written, intent.source_version)
+        else:
+            zone = zone_name(written) if written else None
+            why = "not a name of the tz database"
         intent.timezone = zone or ""
         if zone is None:
-            intent.dropped_tier3_sections.append(unread_zone_row(
-                "system global timezone",
-                "an index into FortiOS's own table of zones (before "
-                "FortiOS 7.4.2)" if timezone[0].isdigit()
-                else "not a name of the tz database",
-            ))
+            intent.dropped_tier3_sections.append(
+                unread_zone_row("system global timezone", why),
+            )
 
 
 #: The resolver slots of ``config system dns`` by the address family

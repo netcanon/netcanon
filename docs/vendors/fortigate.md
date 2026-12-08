@@ -38,7 +38,8 @@ firewall translation is your primary need, see
 - The time zone (`set timezone "<name>"` in `config system global`),
   a name of the tz database: the form FortiOS takes from 7.4.2.
   Before 7.4.2 the value is an index into FortiOS's own table of
-  zones, which is not read, and a row says so (see the gotchas)
+  zones, read as a zone where two published tables name one for it,
+  and otherwise a row (see the gotchas)
 - Interfaces — physical (`port1`-`portN`, `wan1`/`wan2`,
   `internal1`-`internalN`), VLAN sub-interfaces (`VL_<id>`,
   `LAN_TRUNK`), aggregate (`fortilink`, `LAG_INTERNAL`), tunnel
@@ -681,8 +682,31 @@ was a statement in no block.
   7.4.2.**  The renderer writes `set timezone "<name>"` and cannot
   tell the target's release; a FortiGate before 7.4.2 takes an index
   into its own table of zones instead (Fortinet Community, "Technical
-  Tip: Setting the system time"), so set the zone there by hand.  A
-  source that states an index is read as no zone, and a row says so.
+  Tip: Setting the system time"), so set the zone there by hand.
+
+- **A FortiOS time-zone index is read only where two tables agree.**
+  Before 7.4.2, `set timezone` holds a "Number corresponding to your
+  time zone from 00 to 86" (FortiOS CLI Reference, `config system
+  global`; the list under it runs to 87), and Fortinet publishes no
+  table from an index to a name of the tz database.  So an index is
+  read as a zone only where (1) Fortinet's table prints the same label
+  for it in the CLI reference for 7.0.0, 7.2.0, 7.2.13 and 7.4.1, and
+  (2) that label, with `GMT` written `UTC` and the hour in two digits,
+  is a Windows display name in Unicode CLDR 48's `windowsZones.xml`,
+  whose zone is then the tree's, by the IANA name CLDR's
+  `bcp47/timezone.xml` gives it.  `04`, `(GMT-8:00) Pacific Time (US &
+  Canada)`, is `America/Los_Angeles`.  The tables are not the same in
+  every release: 7.2.13 prints Almaty and Astana at GMT+5:00 under
+  index 49 and Dhaka alone under 50, and both 7.2.13 and 7.4.1 add
+  Kyiv to 31, so those rows are not read.  That a FortiOS label means
+  the Windows zone of the same name is inferred from the two labels
+  being the same, and whether FortiOS kept the tz database's
+  summer-time rule for a row is not established.  An index is read
+  only where the config's `#config-version` line names a release from
+  7.0.0 to 7.4.1: the tables of earlier releases were not read, and a
+  config with no such line does not say which table it was written
+  against.  Any other index is no zone, and a row says why.  The table
+  is `netcanon/migration/codecs/fortigate_cli/zone_index.py`.
 
 - **A RADIUS secret typed without `ENC` migrates; an `ENC` secret goes
   to FortiOS only.**  FortiOS prints a stored secret as `set secret

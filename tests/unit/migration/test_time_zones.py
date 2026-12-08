@@ -842,7 +842,7 @@ def test_every_committed_zone_is_read_or_said() -> None:
         else:
             said += 1
             assert any("time zone" in r for r in tree.dropped_tier3_sections), path.name
-    # The committed inputs hold both: zones read, and an index not read.
+    # The committed inputs hold both: zones read, and zones not read.
     assert read and said
 
 

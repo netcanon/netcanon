@@ -28,6 +28,25 @@ timestamp if your timezone matters for an audit.
 
 ### Added
 
+- **A FortiOS time-zone index is read as its zone.**  Before FortiOS
+  7.4.2, `set timezone` in `config system global` holds an index into
+  FortiOS's own table of zones, and every index was a row and no zone.
+  An index is now read as a name of the tz database where the config's
+  `#config-version` line names a release from 7.0.0 to 7.4.1 and two
+  published tables name one zone for it: Fortinet's own table, printed
+  the same in the CLI reference for 7.0.0, 7.2.0, 7.2.13 and 7.4.1, and
+  Unicode CLDR's table of Windows time zones, whose display names
+  FortiOS's labels match.  `04`, `(GMT-8:00) Pacific Time (US &
+  Canada)`, is `America/Los_Angeles`, which the committed FortiOS
+  7.2.13 config states.  A row Fortinet prints otherwise in another
+  release (49, 50 and 53 in 7.2.13; 31 in 7.2.13 and 7.4.1), a label
+  CLDR does not hold, an index in a config of another release or of
+  none, and digits in a release that takes a name, stay a row that
+  says which.  That a FortiOS label means the Windows zone of the same
+  name is inferred from the two labels being the same; the vendor page
+  says so, and that FortiOS's summer-time rule for a row is the tz
+  database's is not established.
+
 - **Stored configs can be pruned by a retention rule.**
   `POST /api/v1/configs/prune` deletes the stored configs a rule does
   not keep.  A device is a `device_type` and a host.  A config is kept

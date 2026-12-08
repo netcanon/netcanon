@@ -836,7 +836,7 @@ warning of the job (see [`vendors/fortigate.md`](vendors/fortigate.md)
 | `/interfaces/interface/ipv4/address/virtual-gateway-address` | Unsupported | FortiGate is an edge firewall with no native anycast surface (HA is delivered via VRRP groups, not anycast-MAC fabrics).  **Cross-vendor consequence:** the gateway is dropped and the job is `partial`, the validation report listing it; the interface's own address beside it (Junos `address X virtual-gateway-address Y`, AOS-CX `active-gateway`) is written.  ⚠️ Up to 0.7.7 the address was dropped with it. |
 | `/interfaces/interface/ipv6/address/virtual-gateway-address` | Unsupported | Same as IPv4 — FortiGate has no anycast grammar. |
 | `/anycast-gateway-mac` | Unsupported | No chassis-wide anycast MAC concept. |
-| `/system/timezone` | Supported | `set timezone "<name>"` in `config system global`, a name of the tz database: the form FortiOS takes from 7.4.2.  Before 7.4.2 the value is an index into FortiOS's own table of zones, which is a row and no zone; and the renderer cannot tell the target's release, so onto a FortiGate before 7.4.2 set the zone by hand. |
+| `/system/timezone` | Supported | `set timezone "<name>"` in `config system global`, a name of the tz database: the form FortiOS takes from 7.4.2.  Before 7.4.2 the value is an index into FortiOS's own table of zones, read as a zone where the config's `#config-version` line names 7.0.0 to 7.4.1 and Fortinet's table and Unicode CLDR name one zone for it (see `docs/vendors/fortigate.md`), and otherwise a row and no zone; and the renderer cannot tell the target's release, so onto a FortiGate before 7.4.2 set the zone by hand. |
 | `/routing/static-route/vrf` | Unsupported | No VRF is read or written.  A FortiOS route of a VRF other than 0 (`set vrf <id>` on the route, or on the interface its `set device` names) is left out, with a row; a route of another vendor's VRF is left out under a `# review:` line, since the output puts nothing in a VRF.  ⚠️ Up to 0.7.7 a FortiOS route of `set vrf <id>` was read as a route of the global table, and a route of another vendor's VRF was written into it. |
 | `/interfaces/interface/config/description` | Lossy | FortiOS limits the interface alias to 25 characters; longer descriptions from other vendors are truncated. |
 | `/vlans/vlan/id` | Lossy | FortiOS has no VLAN apart from a VLAN interface on a parent (`set vlanid` / `set interface`).  A VLAN on a switch interface (`set type switch`) is read back as a VLAN; one another platform carries on a port or a LAG is written as a VLAN interface on it, which the parser reads back as a routed sub-interface of the port (its tag the VLAN's id), with no VLAN record. |
@@ -1727,7 +1727,9 @@ and true of the same sentence — they are not in the output:
   in a form that
   is not a name of the tz database: a Junos abbreviation (`PDT`) or an
   offset outside -14 to +12, a FortiOS index into its own table of
-  zones (before FortiOS 7.4.2), RouterOS `manual`, an OS10 offset that
+  zones (before FortiOS 7.4.2) that two published tables do not name
+  one zone for, or in a config whose release is not 7.0.0 to 7.4.1,
+  RouterOS `manual`, an OS10 offset that
   no name of the database is (`IST 5 30`, or past -12 to +14 hours),
   the same of IOS-XE (over NETCONF too, where the obsolete `offset`
   leaf is not read), IOS XR, NX-OS and AOS-S (an AOS-S offset in minutes
