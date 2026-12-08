@@ -85,7 +85,7 @@ Real configs from carriers, Batfish parser tests, and vendor-published examples.
 | dell_os10/dellgeos_S5212F-TOR2-Universal.cfg | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | OK 21/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 |
 | fortigate/kevinguenay_fgt_70g_branch.conf | WARN 18/21 | WARN 17/21 | WARN 15/21 | WARN 19/21 | WARN 17/21 | WARN 16/21 | WARN 16/21 | WARN 17/21 | OK 21/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 | WARN 17/21 |
 | fortigate/kevinguenay_fgt_vm_hub.conf | WARN 18/21 | WARN 17/21 | WARN 15/21 | WARN 20/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 | WARN 17/21 | OK 21/21 | WARN 17/21 | WARN 19/21 | WARN 18/21 | WARN 17/21 |
-| fortigate/user_contrib_fg100e_fos7213.conf | WARN 16/21 | WARN 15/21 | WARN 15/21 | WARN 19/21 | WARN 16/21 | WARN 14/21 | WARN 15/21 | WARN 15/21 | WARN 20/21 | WARN 17/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 |
+| fortigate/user_contrib_fg100e_fos7213.conf | WARN 16/21 | WARN 15/21 | WARN 14/21 | WARN 18/21 | WARN 15/21 | WARN 14/21 | WARN 14/21 | WARN 15/21 | WARN 20/21 | WARN 17/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 |
 | junos/batfish_evpntype5_router1_junos2541.set | WARN 19/21 | WARN 18/21 | WARN 18/21 | WARN 20/21 | WARN 19/21 | WARN 17/21 | WARN 19/21 | WARN 18/21 | WARN 17/21 | OK 21/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 |
 | junos/batfish_l3vpn_pe1_junos2541.set | WARN 19/21 | WARN 18/21 | WARN 18/21 | WARN 20/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 | WARN 18/21 | OK 21/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 |
 | junos/buraglio_netlab_junos184.set | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 |
@@ -134,7 +134,7 @@ One hand-authored fixture per codec exercising every field the codec's :class:`C
 | cisco_iosxr/kitchen_sink.cfg | WARN 17/21 | WARN 17/21 | WARN 16/21 | WARN 20/21 | WARN 18/21 | OK 21/21 | WARN 18/21 | WARN 16/21 | WARN 17/21 | WARN 16/21 | WARN 16/21 | WARN 17/21 | WARN 16/21 |
 | cisco_nxos/kitchen_sink.cfg | WARN 15/21 | WARN 15/21 | WARN 14/21 | WARN 18/21 | WARN 17/21 | WARN 14/21 | OK 21/21 | WARN 15/21 | WARN 15/21 | WARN 15/21 | WARN 15/21 | WARN 15/21 | WARN 13/21 |
 | dell_os10/kitchen_sink.cfg | WARN 17/21 | WARN 16/21 | WARN 16/21 | WARN 19/21 | WARN 17/21 | WARN 16/21 | WARN 18/21 | OK 21/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 |
-| fortigate_cli/kitchen_sink.conf | WARN 15/21 | WARN 15/21 | WARN 12/21 | WARN 19/21 | WARN 16/21 | WARN 14/21 | WARN 15/21 | WARN 15/21 | OK 21/21 | WARN 15/21 | WARN 16/21 | WARN 15/21 | WARN 15/21 |
+| fortigate_cli/kitchen_sink.conf | WARN 15/21 | WARN 15/21 | WARN 11/21 | WARN 18/21 | WARN 15/21 | WARN 14/21 | WARN 14/21 | WARN 15/21 | OK 21/21 | WARN 15/21 | WARN 16/21 | WARN 15/21 | WARN 15/21 |
 | juniper_junos/kitchen_sink.set | WARN 13/21 | WARN 12/21 | WARN 12/21 | WARN 16/21 | WARN 12/21 | WARN 12/21 | WARN 12/21 | WARN 13/21 | WARN 13/21 | WARN 20/21 | WARN 12/21 | WARN 12/21 | WARN 10/21 |
 | mikrotik_routeros/kitchen_sink.rsc | WARN 14/21 | WARN 14/21 | WARN 12/21 | WARN 18/21 | WARN 14/21 | WARN 13/21 | WARN 13/21 | WARN 13/21 | WARN 18/21 | WARN 15/21 | WARN 20/21 | WARN 17/21 | WARN 14/21 |
 | opnsense/kitchen_sink.xml | WARN 17/21 | WARN 15/21 | WARN 14/21 | WARN 20/21 | WARN 17/21 | WARN 14/21 | WARN 15/21 | WARN 15/21 | WARN 17/21 | WARN 16/21 | WARN 18/21 | OK 21/21 | WARN 15/21 |
@@ -164,10 +164,10 @@ Same roll-up but restricted to the synthetic kitchen-sink cells.  These pairs se
 | Rank | Source codec | Target codec | Σ drifted fields |
 |---:|---|---|---:|
 | 1 | juniper_junos | vyos | 11 |
-| 2 | cisco_iosxe_cli | aruba_aoscx | 9 |
-| 3 | cisco_iosxe_cli | mikrotik_routeros | 9 |
-| 4 | cisco_iosxe_cli | vyos | 9 |
-| 5 | fortigate_cli | aruba_aoss | 9 |
+| 2 | fortigate_cli | aruba_aoss | 10 |
+| 3 | cisco_iosxe_cli | aruba_aoscx | 9 |
+| 4 | cisco_iosxe_cli | mikrotik_routeros | 9 |
+| 5 | cisco_iosxe_cli | vyos | 9 |
 | 6 | juniper_junos | aruba_aoscx | 9 |
 | 7 | juniper_junos | aruba_aoss | 9 |
 | 8 | juniper_junos | cisco_iosxe_cli | 9 |
@@ -6682,10 +6682,11 @@ One section per non-OK real-capture cell (1152 total).  Sections are ordered by 
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 01fd7d36>", "role": "super_admin"}, {"name": "admin-01", "privilege_level": 1, "hashed_password": "", "role": "fortigate_admins... | [] | all 3 local_users dropped |
 | radius_servers | DRIFT | [{"host": "192.168.20.20", "key": "<hidden 01fd7d36>", "auth_port": 1812, "acct_port": 1813}] | [] | all 1 radius_servers dropped |
 
-### fortigate/user_contrib_fg100e_fos7213.conf → aruba_aoss  (WARN 15/21)
+### fortigate/user_contrib_fg100e_fos7213.conf → aruba_aoss  (WARN 14/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
+| timezone | DRIFT | America/Los_Angeles |  | timezone: 'America/Los_Angeles' → '' |
 | interfaces | DRIFT | [{"name": "cluster-vlan", "default_name": "", "description": "cluster-vlan", "enabled": true, "interface_type": "ianaift:ieee8023adLag", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_address... | [{"name": "dmz", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.10.... | count drift: 34 → 10 (interfaces) |
 | dhcp_servers | DRIFT | [{"interface": "fortilink", "network": "10.255.1.0/24", "start_ip": "10.255.1.2", "end_ip": "10.255.1.254", "gateway": "10.255.1.1", "dns_servers": [], "lease_time": 604800, "domain_name": ""}, {"i... | [{"interface": "", "network": "10.255.1.0/24", "start_ip": "10.255.1.2", "end_ip": "10.255.1.254", "gateway": "10.255.1.1", "dns_servers": [], "lease_time": 604800, "domain_name": ""}, {"interface"... | {"dhcp_servers[0] {'network': '10.255.1.0/24'}": {"interface": {"source": "fortilink", "target": ""}}, "dhcp_servers[1] {'network': '192.168.10.0/24'}": {"interface": {"source": "user-vlan", "targe... |
 | snmp | DRIFT | {"communities": [{"community": "<hidden efa1f375>", "read_write": false, "clients": ["192.168.20.2/32"]}], "location": "public", "contact": "public", "trap_hosts": [{"address": "192.168.20.2", "com... | {"communities": [], "location": "public", "contact": "public", "trap_hosts": [{"address": "192.168.20.2", "community": "<hidden efa1f375>", "v3_user": "", "security_level": ""}], "v3_users": []} | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["communities"]} |
@@ -6693,13 +6694,14 @@ One section per non-OK real-capture cell (1152 total).  Sections are ordered by 
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 01fd7d36>", "role": "super_admin"}, {"name": "admin-01", "privilege_level": 1, "hashed_password": "", "role": "fortigate_admins... | [] | all 3 local_users dropped |
 | radius_servers | DRIFT | [{"host": "192.168.20.20", "key": "<hidden 01fd7d36>", "auth_port": 1812, "acct_port": 1813}] | [{"host": "192.168.20.20", "key": "", "auth_port": 1812, "acct_port": 1813}] | {"radius_servers[0] {'host': '192.168.20.20'}": {"key": {"source": "<hidden 01fd7d36>", "target": ""}}} |
 
-### fortigate/user_contrib_fg100e_fos7213.conf → cisco_iosxe  (WARN 19/21)
+### fortigate/user_contrib_fg100e_fos7213.conf → cisco_iosxe  (WARN 18/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | hostname | UNSUPPORTED (by design) | FGT100E-LAB |  | hostname: 'FGT100E-LAB' → '' |
 | domain | UNSUPPORTED (by design) | example.test |  | domain: 'example.test' → '' |
 | dns_servers | UNSUPPORTED (by design) | ["1.1.1.1", "8.8.8.8"] | [] | all 2 dns_servers dropped |
+| timezone | DRIFT | America/Los_Angeles |  | timezone: 'America/Los_Angeles' → '' |
 | interfaces | DRIFT | [{"name": "cluster-vlan", "default_name": "", "description": "cluster-vlan", "enabled": true, "interface_type": "ianaift:ieee8023adLag", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_address... | [{"name": "cluster-vlan", "default_name": "", "description": "cluster-vlan", "enabled": true, "interface_type": "ianaift:ieee8023adLag", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_address... | {"interfaces[0] {'name': 'cluster-vlan'}": {"dot1q_vlan": {"source": 100, "target": null}, "vlan_parent": {"source": "lacp trunk", "target": null}}, "interfaces[6] {'name': 'int-mgmt-vlan'}": {"dot... |
 | dhcp_servers | UNSUPPORTED (by design) | [{"interface": "fortilink", "network": "10.255.1.0/24", "start_ip": "10.255.1.2", "end_ip": "10.255.1.254", "gateway": "10.255.1.1", "dns_servers": [], "lease_time": 604800, "domain_name": ""}, {"i... | [] | all 6 dhcp_servers dropped |
 | snmp | DRIFT | {"communities": [{"community": "<hidden efa1f375>", "read_write": false, "clients": ["192.168.20.2/32"]}], "location": "public", "contact": "public", "trap_hosts": [{"address": "192.168.20.2", "com... | {"communities": [], "location": "public", "contact": "public", "trap_hosts": [], "v3_users": []} | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["communities", "trap_hosts"]} |
@@ -6707,10 +6709,11 @@ One section per non-OK real-capture cell (1152 total).  Sections are ordered by 
 | local_users | UNSUPPORTED (by design) | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 01fd7d36>", "role": "super_admin"}, {"name": "admin-01", "privilege_level": 1, "hashed_password": "", "role": "fortigate_admins... | [] | all 3 local_users dropped |
 | radius_servers | UNSUPPORTED (by design) | [{"host": "192.168.20.20", "key": "<hidden 01fd7d36>", "auth_port": 1812, "acct_port": 1813}] | [] | all 1 radius_servers dropped |
 
-### fortigate/user_contrib_fg100e_fos7213.conf → cisco_iosxe_cli  (WARN 16/21)
+### fortigate/user_contrib_fg100e_fos7213.conf → cisco_iosxe_cli  (WARN 15/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
+| timezone | DRIFT | America/Los_Angeles |  | timezone: 'America/Los_Angeles' → '' |
 | interfaces | DRIFT | [{"name": "cluster-vlan", "default_name": "", "description": "cluster-vlan", "enabled": true, "interface_type": "ianaift:ieee8023adLag", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_address... | [{"name": "cluster-vlan", "default_name": "", "description": "cluster-vlan", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"... | count drift: 34 → 14 (interfaces) |
 | snmp | DRIFT | {"communities": [{"community": "<hidden efa1f375>", "read_write": false, "clients": ["192.168.20.2/32"]}], "location": "public", "contact": "public", "trap_hosts": [{"address": "192.168.20.2", "com... | {"communities": [], "location": "public", "contact": "public", "trap_hosts": [], "v3_users": []} | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["communities", "trap_hosts"]} |
 | lags | DRIFT | [{"name": "fortilink", "members": [], "mode": "active"}, {"name": "lacp trunk", "members": ["port1", "port2", "port3", "port4"], "mode": "active"}] | [] | all 2 lags dropped |
@@ -6729,10 +6732,11 @@ One section per non-OK real-capture cell (1152 total).  Sections are ordered by 
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 01fd7d36>", "role": "super_admin"}, {"name": "admin-01", "privilege_level": 1, "hashed_password": "", "role": "fortigate_admins... | [] | all 3 local_users dropped |
 | radius_servers | DRIFT | [{"host": "192.168.20.20", "key": "<hidden 01fd7d36>", "auth_port": 1812, "acct_port": 1813}] | [] | all 1 radius_servers dropped |
 
-### fortigate/user_contrib_fg100e_fos7213.conf → cisco_nxos  (WARN 15/21)
+### fortigate/user_contrib_fg100e_fos7213.conf → cisco_nxos  (WARN 14/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
+| timezone | DRIFT | America/Los_Angeles |  | timezone: 'America/Los_Angeles' → '' |
 | interfaces | DRIFT | [{"name": "cluster-vlan", "default_name": "", "description": "cluster-vlan", "enabled": true, "interface_type": "ianaift:ieee8023adLag", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_address... | [{"name": "cluster-vlan", "default_name": "", "description": "cluster-vlan", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"... | count drift: 34 → 33 (interfaces) |
 | dhcp_servers | DRIFT | [{"interface": "fortilink", "network": "10.255.1.0/24", "start_ip": "10.255.1.2", "end_ip": "10.255.1.254", "gateway": "10.255.1.1", "dns_servers": [], "lease_time": 604800, "domain_name": ""}, {"i... | [] | all 6 dhcp_servers dropped |
 | snmp | DRIFT | {"communities": [{"community": "<hidden efa1f375>", "read_write": false, "clients": ["192.168.20.2/32"]}], "location": "public", "contact": "public", "trap_hosts": [{"address": "192.168.20.2", "com... | {"communities": [], "location": "public", "contact": "public", "trap_hosts": [{"address": "192.168.20.2", "community": "<hidden efa1f375>", "v3_user": "", "security_level": ""}], "v3_users": []} | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["communities"]} |
@@ -11036,11 +11040,12 @@ One section per non-OK synthetic cell (159 total).  Sections are ordered by sour
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden bd2a1668>", "role": "super_admin"}, {"name": "auditor", "privilege_level": 1, "hashed_password": "<hidden 997191ec>", "role": "... | [] | all 3 local_users dropped |
 | radius_servers | DRIFT | [{"host": "10.50.0.20", "key": "<hidden 6b0eac26>", "auth_port": 1812, "acct_port": 1813}, {"host": "10.50.0.21", "key": "<hidden a4090c9d>", "auth_port": 1645, "acct_port": 1813}] | [] | all 2 radius_servers dropped |
 
-### fortigate_cli/kitchen_sink.conf → aruba_aoss  (WARN 12/21)
+### fortigate_cli/kitchen_sink.conf → aruba_aoss  (WARN 11/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | ntp_servers | DRIFT | ["0.pool.ntp.org", "time.google.com"] | [] | all 2 ntp_servers dropped |
+| timezone | DRIFT | America/Los_Angeles |  | timezone: 'America/Los_Angeles' → '' |
 | interfaces | DRIFT | [{"name": "VL_200", "default_name": "", "description": "voice-vlan-200", "enabled": true, "interface_type": "ianaift:ieee8023adLag", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses":... | [{"name": "Vlan100", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:l3ipvlan", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.100.0... | count drift: 12 → 11 (interfaces) |
 | vlans | DRIFT | [] | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 100, "name": "", "description": "", "tagged_ports": ["agg1"], "untagged_ports": [],... | 3 vlans appeared in target (parser bug?) |
 | static_routes | DRIFT | [{"destination": "0.0.0.0/0", "gateway": "198.51.100.1", "interface": "port1", "metric": 0, "description": "", "vrf": ""}, {"destination": "10.99.0.0/16", "gateway": "10.20.0.254", "interface": "ag... | [{"destination": "0.0.0.0/0", "gateway": "198.51.100.1", "interface": "", "metric": 0, "description": "", "vrf": ""}, {"destination": "10.99.0.0/16", "gateway": "10.20.0.254", "interface": "", "met... | {"static_routes[0] {'destination': '0.0.0.0/0'}": {"interface": {"source": "port1", "target": ""}}, "static_routes[1] {'destination': '10.99.0.0/16'}": {"interface": {"source": "agg1", "target": ""}}} |
@@ -11050,13 +11055,14 @@ One section per non-OK synthetic cell (159 total).  Sections are ordered by sour
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden bd2a1668>", "role": "super_admin"}, {"name": "auditor", "privilege_level": 1, "hashed_password": "<hidden 997191ec>", "role": "... | [] | all 3 local_users dropped |
 | radius_servers | DRIFT | [{"host": "10.50.0.20", "key": "<hidden 6b0eac26>", "auth_port": 1812, "acct_port": 1813}, {"host": "10.50.0.21", "key": "<hidden a4090c9d>", "auth_port": 1645, "acct_port": 1813}] | [{"host": "10.50.0.20", "key": "", "auth_port": 1812, "acct_port": 1813}, {"host": "10.50.0.21", "key": "", "auth_port": 1645, "acct_port": 1813}] | {"radius_servers[0] {'host': '10.50.0.20'}": {"key": {"source": "<hidden 6b0eac26>", "target": ""}}, "radius_servers[1] {'host': '10.50.0.21'}": {"key": {"source": "<hidden a4090c9d>", "target": ""}}} |
 
-### fortigate_cli/kitchen_sink.conf → cisco_iosxe  (WARN 19/21)
+### fortigate_cli/kitchen_sink.conf → cisco_iosxe  (WARN 18/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | hostname | UNSUPPORTED (by design) | fgt-kitchensink |  | hostname: 'fgt-kitchensink' → '' |
 | dns_servers | UNSUPPORTED (by design) | ["1.1.1.1", "8.8.8.8"] | [] | all 2 dns_servers dropped |
 | ntp_servers | UNSUPPORTED (by design) | ["0.pool.ntp.org", "time.google.com"] | [] | all 2 ntp_servers dropped |
+| timezone | DRIFT | America/Los_Angeles |  | timezone: 'America/Los_Angeles' → '' |
 | interfaces | DRIFT | [{"name": "VL_200", "default_name": "", "description": "voice-vlan-200", "enabled": true, "interface_type": "ianaift:ieee8023adLag", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses":... | [{"name": "VL_200", "default_name": "", "description": "voice-vlan-200", "enabled": true, "interface_type": "ianaift:ieee8023adLag", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses":... | {"interfaces[0] {'name': 'VL_200'}": {"dot1q_vlan": {"source": 200, "target": null}, "vlan_parent": {"source": "agg1", "target": null}}, "interfaces[2] {'name': 'agg1.100'}": {"vlan_parent": {"sour... |
 | static_routes | UNSUPPORTED (by design) | [{"destination": "0.0.0.0/0", "gateway": "198.51.100.1", "interface": "port1", "metric": 0, "description": "", "vrf": ""}, {"destination": "10.99.0.0/16", "gateway": "10.20.0.254", "interface": "ag... | [] | all 2 static_routes dropped |
 | dhcp_servers | UNSUPPORTED (by design) | [{"interface": "port4", "network": "10.10.0.0/24", "start_ip": "10.10.0.100", "end_ip": "10.10.0.200", "gateway": "10.10.0.1", "dns_servers": ["1.1.1.1", "8.8.8.8"], "lease_time": 86400, "domain_na... | [] | all 2 dhcp_servers dropped |
@@ -11065,10 +11071,11 @@ One section per non-OK synthetic cell (159 total).  Sections are ordered by sour
 | local_users | UNSUPPORTED (by design) | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden bd2a1668>", "role": "super_admin"}, {"name": "auditor", "privilege_level": 1, "hashed_password": "<hidden 997191ec>", "role": "... | [] | all 3 local_users dropped |
 | radius_servers | UNSUPPORTED (by design) | [{"host": "10.50.0.20", "key": "<hidden 6b0eac26>", "auth_port": 1812, "acct_port": 1813}, {"host": "10.50.0.21", "key": "<hidden a4090c9d>", "auth_port": 1645, "acct_port": 1813}] | [] | all 2 radius_servers dropped |
 
-### fortigate_cli/kitchen_sink.conf → cisco_iosxe_cli  (WARN 16/21)
+### fortigate_cli/kitchen_sink.conf → cisco_iosxe_cli  (WARN 15/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
+| timezone | DRIFT | America/Los_Angeles |  | timezone: 'America/Los_Angeles' → '' |
 | interfaces | DRIFT | [{"name": "VL_200", "default_name": "", "description": "voice-vlan-200", "enabled": true, "interface_type": "ianaift:ieee8023adLag", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses":... | [{"name": "VL_200", "default_name": "", "description": "voice-vlan-200", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip":... | {"interfaces[0] {'name': 'VL_200'}": {"interface_type": {"source": "ianaift:ieee8023adLag", "target": "ianaift:other"}, "vlan_parent": {"source": "agg1", "target": null}}, "interfaces[1] {'name': '... |
 | snmp | DRIFT | {"communities": [{"community": "<hidden 74786710>", "read_write": false, "clients": ["10.50.0.10/32", "10.50.0.11/32"]}], "location": "data-center-rack-7", "contact": "noc@example.org", "trap_hosts... | {"communities": [], "location": "data-center-rack-7", "contact": "noc@example.org", "trap_hosts": [], "v3_users": []} | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["communities", "trap_hosts", "v3_users"]} |
 | lags | DRIFT | [{"name": "agg1", "members": ["port2", "port3"], "mode": "active"}, {"name": "agg2", "members": ["port5", "port6"], "mode": "passive"}] | [{"name": "Port-channel1", "members": ["port2", "port3"], "mode": "active"}, {"name": "Port-channel2", "members": ["port5", "port6"], "mode": "passive"}] | {"lags[0] {'name': 'agg1'}": {"name": {"source": "agg1", "target": "Port-channel1"}}, "lags[1] {'name': 'agg2'}": {"name": {"source": "agg2", "target": "Port-channel2"}}} |
@@ -11087,10 +11094,11 @@ One section per non-OK synthetic cell (159 total).  Sections are ordered by sour
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden bd2a1668>", "role": "super_admin"}, {"name": "auditor", "privilege_level": 1, "hashed_password": "<hidden 997191ec>", "role": "... | [] | all 3 local_users dropped |
 | radius_servers | DRIFT | [{"host": "10.50.0.20", "key": "<hidden 6b0eac26>", "auth_port": 1812, "acct_port": 1813}, {"host": "10.50.0.21", "key": "<hidden a4090c9d>", "auth_port": 1645, "acct_port": 1813}] | [] | all 2 radius_servers dropped |
 
-### fortigate_cli/kitchen_sink.conf → cisco_nxos  (WARN 15/21)
+### fortigate_cli/kitchen_sink.conf → cisco_nxos  (WARN 14/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
+| timezone | DRIFT | America/Los_Angeles |  | timezone: 'America/Los_Angeles' → '' |
 | interfaces | DRIFT | [{"name": "VL_200", "default_name": "", "description": "voice-vlan-200", "enabled": true, "interface_type": "ianaift:ieee8023adLag", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses":... | [{"name": "VL_200", "default_name": "", "description": "voice-vlan-200", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip":... | {"interfaces[0] {'name': 'VL_200'}": {"interface_type": {"source": "ianaift:ieee8023adLag", "target": "ianaift:other"}, "vlan_parent": {"source": "agg1", "target": null}}, "interfaces[1] {'name': '... |
 | dhcp_servers | DRIFT | [{"interface": "port4", "network": "10.10.0.0/24", "start_ip": "10.10.0.100", "end_ip": "10.10.0.200", "gateway": "10.10.0.1", "dns_servers": ["1.1.1.1", "8.8.8.8"], "lease_time": 86400, "domain_na... | [] | all 2 dhcp_servers dropped |
 | snmp | DRIFT | {"communities": [{"community": "<hidden 74786710>", "read_write": false, "clients": ["10.50.0.10/32", "10.50.0.11/32"]}], "location": "data-center-rack-7", "contact": "noc@example.org", "trap_hosts... | {"communities": [], "location": "data-center-rack-7", "contact": "noc@example.org", "trap_hosts": [{"address": "10.50.0.10", "community": "<hidden 74786710>", "v3_user": "", "security_level": ""}, ... | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["communities", "v3_users"]} |

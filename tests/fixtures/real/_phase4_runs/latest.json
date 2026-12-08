@@ -1,7 +1,7 @@
 {
-  "started_utc": "2026-12-06T22:58:36+00:00",
-  "mesh_json": "tests/fixtures/real/_cross_mesh_runs/20261206T225802Z.json",
-  "mesh_run_started_utc": "2026-12-06T22:57:49+00:00",
+  "started_utc": "2026-12-08T06:08:12+00:00",
+  "mesh_json": "tests/fixtures/real/_cross_mesh_runs/20261208T060801Z.json",
+  "mesh_run_started_utc": "2026-12-08T06:07:47+00:00",
   "cells_total": 1469,
   "expectation_yamls_loaded": 156,
   "covered_codecs": [
@@ -603,14 +603,14 @@
   ],
   "cells_without_expectation_yaml": [],
   "aggregate": {
-    "ALIGNED": 8940,
+    "ALIGNED": 8956,
     "CODEC_BUG": 4,
-    "EXPECTED_LOSSY": 4203,
+    "EXPECTED_LOSSY": 4211,
     "EXPECTED_UNSUPPORTED": 2229,
     "METHODOLOGY_ISSUE_under": 1751,
     "METHODOLOGY_ISSUE_over": 18,
     "STRUCTURAL_ONLY": 5872,
-    "TRIVIAL_EMPTY": 35650,
+    "TRIVIAL_EMPTY": 35626,
     "fields_total": 58667,
     "severity_high": 4,
     "severity_medium": 49,
