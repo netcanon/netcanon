@@ -276,14 +276,12 @@ once this file is finally retired:
   file with no automatic cleanup; long-running scheduled jobs grow
   the backup directory unbounded.  Want: a per-schedule retention
   policy (keep N most recent, OR keep configs newer than D days,
-  OR both) configurable at schedule-creation time, plus a one-shot
-  manual-cleanup endpoint for operators who want to prune existing
-  backups.  Touches `netcanon/storage/file_store.py` (a
-  `prune_older_than` / `keep_n_newest` helper), the schedule model
-  (`netcanon/models/schedule.py`), the schedule-creation form
-  (`netcanon/templates/schedules.html`), the desktop equivalent in
-  the preferences dialog, and a new `DELETE /api/v1/configs` (or
-  `POST /api/v1/configs/prune`) endpoint.  Keep operator-explicit:
+  OR both) configurable at schedule-creation time, applied with the
+  same selection the endpoint uses (`netcanon/services/config_prune.py`),
+  and a control for it on the Configs page.  Touches the schedule
+  model (`netcanon/models/schedule.py`), the schedule-creation form
+  (`netcanon/templates/schedules.html`), and the desktop equivalent
+  in the preferences dialog.  Keep operator-explicit:
   default policy is "keep everything" so existing operators don't
   see backups vanish on upgrade.
 
