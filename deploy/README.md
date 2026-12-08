@@ -92,7 +92,8 @@ ssh root@<ip>
 grep -i fatal /var/log/cloud-init-output.log        # expect no output
 systemctl is-active demo-ttl-backstop.timer demo-firewall.service
 swapon --show                                        # expect empty (I2)
-cat /proc/sys/kernel/core_pattern                    # expect |/bin/false
+cat /proc/sys/kernel/core_pattern                    # expect |/bin/false, after any reboot too
+systemctl is-enabled apport                          # expect disabled: it rewrites core_pattern when it starts
 nft list table inet host_fw                          # 80/443 open, SSH pinned
 docker --version && docker compose version
 ```

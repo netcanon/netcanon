@@ -441,6 +441,22 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **The demo host keeps core dumps discarded after a reboot, and runs no
+  cloud-init hotplug for its containers.**  `deploy/cloud-init.yaml` set
+  `kernel.core_pattern=|/bin/false` and left apport running.  apport's
+  service writes its own handler there each time it starts, which is at
+  every boot after the sysctl step, so the setting held until the first
+  reboot and not after, and apport wrote a host tool's crash file to
+  `/var/crash`.  The recipe now disables apport before it applies the
+  sysctl, and says at the end of the first boot if the value did not
+  hold; the README's first-boot check reads apport too.  The crash was
+  cloud-init's network hotplug hook, which runs for a new interface whose
+  MAC starts `86:` (the NICs of a Hetzner Cloud Network): Docker gives each
+  container interface a random MAC, some of which start `86:`, and each
+  such container was a cloud-init run that fetched the metadata and
+  failed.  The recipe turns network hotplug off; the box has one fixed
+  NIC.  The running demo host was mended the same way.
+
 - **A declared stack whose module is refused says which member.**  A
   deployment of several members of one model that named a bay the
   model has not, a module the bay does not take, or a bay twice was

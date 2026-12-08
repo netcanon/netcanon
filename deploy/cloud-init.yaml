@@ -24,6 +24,16 @@ packages:
   - chrony              # time sync (TTL enforcement + audit timestamps depend on it)
   - jq                  # `make whitepaper` fills the deploy date with it
 
+# No network hotplug.  cloud-init's hook (a udev rule it installs) runs for
+# each new interface whose MAC starts 86: -- the NICs of a Hetzner Cloud Network --
+# and Docker gives each container interface a random MAC, about 1 in 64 of
+# which start 86:.  Each such container was a cloud-init run that fetched the
+# metadata and user-data and failed.  The box has one fixed NIC, whose
+# network config still runs at boot.
+updates:
+  network:
+    when: ["boot-new-instance", "boot"]
+
 write_files:
   # I2: swap-off is not the only RAM->disk path — discard core dumps too.
   - path: /etc/sysctl.d/99-demo-hardening.conf
@@ -98,6 +108,13 @@ runcmd:
   - swapoff -a
   - sed -i.bak '/\sswap\s/d' /etc/fstab
   - modprobe br_netfilter || true
+  # I2: apport's service writes its own handler into kernel.core_pattern
+  # each time it starts, which is at every boot AFTER the sysctl step, so the
+  # |/bin/false above held until the first reboot and not after.  Disable it
+  # first (stopping it writes `core` there), then let sysctl --system set
+  # |/bin/false; the check at the end says if it did not hold.
+  - systemctl disable --now apport.service apport-autoreport.timer apport-autoreport.path apport-forward.socket
+  - sed -i 's/^enabled=1$/enabled=0/' /etc/default/apport
   - sysctl --system
   - systemctl restart systemd-journald
   - systemctl enable --now chrony fail2ban nftables docker
@@ -130,3 +147,5 @@ runcmd:
   # /var/log/cloud-init-output.log — check it before trusting the host.
   - systemctl is-active --quiet demo-ttl-backstop.timer || echo "FATAL demo-ttl-backstop.timer inactive"
   - systemctl is-enabled --quiet demo-firewall.service || echo "FATAL demo-firewall.service not enabled"
+  - bash -c '! systemctl is-enabled --quiet apport.service || echo "FATAL apport.service is enabled, and rewrites kernel.core_pattern at the next boot"'
+  - bash -c 'test "$(cat /proc/sys/kernel/core_pattern)" = "|/bin/false" || echo "FATAL kernel.core_pattern is not |/bin/false"'
