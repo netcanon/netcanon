@@ -18,17 +18,17 @@ grammar.
 
 | Codec | Fixtures | OS versions covered | Notable gaps |
 |---|---|---|---|
-| **cisco_iosxe** | 13 (+1 refused: an IOSv 15.x capture with no indentation) | 16.9 / 17.3 / 17.9 / 17.12 / **17.15** | tag-VLAN trunk on physical with sub-interfaces *(17.13+ branch gap closed 2026-06-15 via `ciscolive_brkops1104_evpn_leaf` 17.15)* |
+| **cisco_iosxe** | 13 (one, an IOSv 15.x capture with no indentation, is refused) | 16.9 / 17.3 / 17.9 / 17.12 / **17.15** | tag-VLAN trunk on physical with sub-interfaces *(17.13+ branch gap closed 2026-06-15 via `ciscolive_brkops1104_evpn_leaf` 17.15)* |
 | **arista_eos** | 7 | 4.20 / 4.21 / 4.22 / 4.23 / 4.26 / 4.32 | a 7280R3 or 7050X switch (a model family with no capture); a QSFP port broken out into lanes; MLAG + EVPN VxLAN-multihoming |
 | **aruba_aoss** | 6 | WB.16.08 / WC.16.07-11 / KB.15.15 | YA branch (2530), RA branch (2620), YC branch (2540); KA branch (3800 / 5400zl gen-1) |
 | **fortigate** | 3 | FortiOS 7.2.13 / 7.6.6 | 6.4.x (still common); 7.0.x / 7.4.x bridge versions; SD-WAN multi-link with health-check |
-| **junos** | 9 | 15.1 / **17.2** / 17.3 / 18.4 / **23.2** / 25.4 | SRX security platform; vJunos / cMX from CML *(19–22.x bridge now partly covered by `tsg8139_evpn_leaf_dhcpv6` 23.2, added 2026-06-15)* |
+| **junos** | 10 | 15.1 / **17.2** / 17.3 / 18.4 / **23.2** / 25.4 | SRX security platform; vJunos / cMX from CML *(19–22.x bridge now partly covered by `tsg8139_evpn_leaf_dhcpv6` 23.2, added 2026-06-15)* |
 | **mikrotik** | 4 | RouterOS 6.48.1 / 6.48.6 / 7.18.2 | RouterOS 7.0-7.10 (early v7); CHR (cloud-hosted router); CCR variants |
 | **opnsense** | 7 | OPNsense 25.x + config-schema 11.2 CARP HA pair | 22.x / 23.x / 24.x branches (HA-pair gap closed in commit 4686198 via `opnsense/docs` CARP examples; production-deployed HA pairs still welcome) |
-| **cisco_nxos** | 6 | NX-OS 9.2(3) | newer **10.x** major; a 2nd source (corpus is all `batfish/lab-validation`); `nxos_ebgp_loop_prevention` |
-| **cisco_iosxr** | 10 | IOS-XR (2 sources: `batfish/lab-validation` + `ios-xr/xrd-tools`) | flex-algo; L2VPN bridge-groups; ACL extended; QoS class-maps (remaining `xrd-tools` topos `simple-bgp` / `ospf-bgp-rr` / 8-node `segment-routing` are easy pulls) |
-| **aruba_aoscx** | 4 | AOS-CX 10.04 / 10.13 | symmetric-IRB **L3VNI** (`vni N / vrf`); **VSX** stanza; **VRRP**; an operator capture from a non-Aruba-published source |
-| **vyos** | 10 | VyOS 1.3 / 1.4 / 1.5 | a **permissive + curly-brace** real capture exercising **`vrf name`** (VRF stays synthetic-validated — see below); a permissive real **set-form** capture |
+| **cisco_nxos** | 12 | NX-OS 9.2(3) / 9.3(3) / 9.3(9) / 9.3(12) / 10.2(7) / 10.3(9) | `nxos_ebgp_loop_prevention` |
+| **cisco_iosxr** | 11 | IOS-XR (3 sources: `batfish/lab-validation` + `ios-xr/xrd-tools` + `ios-xr/design`) | flex-algo; L2VPN bridge-groups; ACL extended; QoS class-maps (remaining `xrd-tools` topos `simple-bgp` / `ospf-bgp-rr` / 8-node `segment-routing` are easy pulls) |
+| **aruba_aoscx** | 6 | AOS-CX 10.04 / 10.09 / 10.13 | symmetric-IRB **L3VNI** (`vni N / vrf`); **VSX** stanza; **VRRP**; an operator capture from a non-Aruba-published source |
+| **vyos** | 12 | VyOS 1.3 / 1.4 / 1.5 | a **permissive + curly-brace** real capture exercising **`vrf name`** (VRF stays synthetic-validated — see below); a permissive real **set-form** capture |
 | **dell_os10** | **9** | — (none states a release) | **a permissively-licensed OS10 `show running-configuration` WITH ITS `! Version` BANNER INTACT.** ⚠️ The ask is now NARROWER than it was: nine MIT-licensed captures landed 2026-09-23, so "any licence-clean OS10 capture" is **no longer** the gap. What is still missing is a licence-clean capture that *states its release*. The blocker is a near-perfect **inverse correlation**, verified against each repository's licence metadata rather than assumed: every source that pins a version (`segusaro/OS10_BGP_EVPN_ansible`, `dell-tsb/dell-mec`, `dell-tsb/dell-dme`, `install-safe-press/gb10-playbooks`) carries **no licence file at all**, while every MIT source (`canu`, `azsupport`, `azlocal`, `dellgeos`, `msnetcfg`) ships its configs banner-stripped. One versioned licence-clean capture promotes the codec to `certified`. Also wanted: **OS9 / FTOS** material (a different grammar this codec deliberately refuses, now also declined by `cisco_iosxe_cli`'s probe) |
 
 ---
@@ -171,7 +171,7 @@ has a vendor-native grammar for it.
 | Vendor | Grammar | Where in corpus | Wire-up state |
 |---|---|---|---|
 | Cisco IOS-XE | `interface ... / vrrp N ip X / vrrp N priority P` | `batfish_iosxe_basic_vrrp.txt` | shipped (classic + modern AF group-id shell, lossy on AF priority) |
-| Cisco NX-OS | `interface Vlan10 / hsrp N { preempt; ip X }` | (Tier-D — see above) | queued (lands with NX-OS codec, v0.3.0) |
+| Cisco NX-OS | `interface Vlan10 / hsrp N { preempt; ip X }` | `batfish_nxos_hsrp_nxos1.txt` + `batfish_nxos_hsrp_nxos2.txt` | shipped (read as a group whose `mode` is hsrp; NX-OS renders every group as `hsrp`, declared lossy) |
 | Arista EOS | `interface Vlan10 / ip address virtual X/Y` (VARP) | indirectly in `batfish_labval_dc1_leaf2a_eos4230.txt` + `batfish_eos_evpn_vlan_based_leaf.txt` | shipped (classic + modern multi-line + VARP) |
 | Juniper Junos | `set interfaces irb unit N family inet address X virtual-gateway-address Y` (anycast) **or** `vrrp-group N virtual-address X` (classic) | `ksator_labmgmt_qfx10k2_junos173.set` (anycast form) | shipped (classic + anycast + per-unit MAC overrides) |
 | Aruba AOS-S | `router vrrp / ipv4 enable` + `vlan N / vrrp vrid N / owner\|priority / virtual-ip-address X / enable` | not in corpus | shipped (parse + render); parser now accepts the **real** `vrrp vrid` grammar (no `ip` prefix) per AOS-S 16.10 CLI ref — a real forum-share capture can now be imported (donor-blocked: forum snippets only, no full running-config) |
@@ -200,7 +200,7 @@ migration.  The DC-fabric audience cares most.
 |---|---|---|
 | Arista EOS | `ip address virtual X/Y` (VARP) | shipped (system MAC + IPv4/IPv6 VARP + `secondary` trailer) |
 | Juniper Junos | `family inet address X virtual-gateway-address Y` + `virtual-gateway-v4-mac Z` | shipped (per-unit MAC overrides, IRB-to-VLAN fold preserves new fields) |
-| Cisco NX-OS | `fabric forwarding anycast-gateway-mac X` (system) + per-SVI `ip address X anycast` + `fabric forwarding mode anycast-gateway` | queued (lands with NX-OS codec, v0.3.0) |
+| Cisco NX-OS | `fabric forwarding anycast-gateway-mac X` (system) + per-SVI `ip address X anycast` + `fabric forwarding mode anycast-gateway` | shipped (system MAC + per-SVI marker, which mirrors the SVI's IPv4 address as the anycast address; IPv6 anycast is read and ignored) |
 | Cisco IOS-XE | `fabric forwarding mode anycast-gateway` (SD-Access) | shipped (per-SVI mirror semantics + system anycast-gateway-mac in 3 MAC formats) |
 
 Resolution: independent per-address fields (NOT merged with VRRP)

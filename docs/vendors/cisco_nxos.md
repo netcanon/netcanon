@@ -468,10 +468,12 @@ them or pair Netcanon with a complementary tool — see
 
 ## Real-world fixtures we've validated against
 
-Provenance + per-fixture detail in
-[`../../tests/fixtures/real/NOTICE.md`](../../tests/fixtures/real/NOTICE.md).
-Six `batfish/lab-validation` configs (Apache-2.0), all NX-OS 9.2(3),
-spanning four scenarios:
+Provenance + per-fixture detail, for every committed capture, in
+[`../../tests/fixtures/real/NOTICE.md`](../../tests/fixtures/real/NOTICE.md);
+the releases they state are in
+[`RESULTS.md`](../../tests/fixtures/real/RESULTS.md).  The
+`batfish/lab-validation` NX-OS 9.2(3) configs (Apache-2.0) among them
+span four scenarios:
 
 - **`batfish_nxos_hsrp_nxos1.txt`** / **`…nxos2.txt`** — HSRP (FHRP)
   HA pair + port-channel LAG
@@ -484,8 +486,7 @@ spanning four scenarios:
 
 (The high interface counts in these captures reflect batfish's full
 chassis dumps — every Ethernet port appears, most unconfigured.)
-Operator captures from a **newer NX-OS major** (10.x) and a second
-source are the highest-value contributions — see
+What is still wanted is in
 [`WANTED.md`](../../tests/fixtures/real/WANTED.md).
 
 ## A banner is text

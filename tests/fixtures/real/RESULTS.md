@@ -907,13 +907,13 @@ re-parsing with **zero errors**.
 | **aruba_aoss** | **6** (5 real + 1 rendered) | **5** (WC.16.07 + WB.16.08 + WC.16.10 + WC.16.11 + **KB.15.15**) | 2 (port-range slot drop; LAG-member link ordering) | **certified** ✅ | — |
 | **arista_eos** | **7** real | **6** (EOS 4.20.14M + 4.21.1F + 4.22.4M + 4.23.0.1F + 4.26.0.1F + 4.32.1F) | 3 (username regex line-bleed; render hash-delimiter drift; LAG render dropped channel-group lines) | **certified** ✅ | — |
 | **juniper_junos** | **10** real | **6** (Junos 15.1R6 + 17.2R3 + 17.3R1 + 18.4R1 + 23.2R1 + 25.4R1) + a vSRX that states none | 1 (render dropped bare interfaces) | **certified** ✅ | — |
-| **cisco_nxos** | **6** real | **1** (NX-OS 9.2(3)) | 0 | **certified** ✅ | — (nice-to-have: newer NX-OS 10.x major + a 2nd source) |
+| **cisco_nxos** | **12** real | **6** (NX-OS 9.2(3) + 9.3(3) + 9.3(9) + 9.3(12) + 10.2(7) + 10.3(9)) + one that states none | 0 | **certified** ✅ | — |
 | **cisco_iosxr** | **11** real | **3 sources** (batfish/lab-validation + ios-xr/xrd-tools + ios-xr/design) | 0 | **certified** ✅ | — (nice-to-have: flex-algo / L2VPN bridge-groups / QoS) |
-| **aruba_aoscx** | **4** real | **2** (AOS-CX 10.04 + 10.13) | 0 | **certified** ✅ | — (nice-to-have: non-Aruba-published source; L3VNI / VSX / VRRP) |
-| **vyos** | **10** real | **3** (VyOS 1.3 + 1.4 + 1.5) | 0 | **certified** ✅ | — (VRF round-trip remains synthetic-validated; real `vrf name` capture wanted) |
+| **aruba_aoscx** | **6** real | **3** (AOS-CX 10.04 + 10.09 + 10.13) + one that states none | 0 | **certified** ✅ | — (nice-to-have: non-Aruba-published source; L3VNI / VSX / VRRP) |
+| **vyos** | **12** real | **3** (VyOS 1.3 + 1.4 + 1.5) | 0 | **certified** ✅ | — (VRF round-trip remains synthetic-validated; real `vrf name` capture wanted) |
 | **dell_os10** | **9** real | none stated (no committed capture keeps its `! Version` banner) | — | **best_effort** ⚠️ | a licence-clean capture that states its OS10 release |
 | **cisco_iosxe** (NETCONF) | 0 real (1 synthetic) | — | — | **best_effort** ⚠️ | render is a Phase 0.5 stub; no real `<rpc-reply>` capture (`cisco_iosxe_cli` is the certified IOS-XE codec) |
-| **TOTAL** | **90** | — | **17** | — | — |
+| **TOTAL** | **100** | — | **17** | — | — |
 
 > **Note (2026-05-21 docs-audit):** the per-codec **Coverage matrix
 > tables above** in this file are pending a row-level refresh for 5
