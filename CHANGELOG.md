@@ -3625,7 +3625,9 @@ timestamp if your timezone matters for an audit.
   two many times over together.  With that parser's mend taken out it
   finds the SNMPv3 users; with the parser as it is, nothing.  Two kinds
   inside one block are still not reached, and so no pair is made of a
-  config written all in braces (the committed VyOS inputs).
+  config written all in braces (the committed VyOS inputs).  A full
+  run over the committed inputs, both modes and four workers, took 18
+  minutes and flagged nothing.
 
 - **The cross-mesh results show no secret.**  A drifted cell of
   `tests/fixtures/real/CROSS_MESH_RESULTS.md` and of the reconciliation
