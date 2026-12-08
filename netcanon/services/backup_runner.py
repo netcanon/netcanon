@@ -533,6 +533,7 @@ def _process_one_device(
             extension=definition.file_extension,
             content=raw_output,
             device_profile_id=device.device_profile_id,
+            schedule_id=job.schedule_id,
         )
         result.config_record = record
         result.duration_seconds = time.monotonic() - start

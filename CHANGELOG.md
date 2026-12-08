@@ -28,6 +28,25 @@ timestamp if your timezone matters for an audit.
 
 ### Added
 
+- **A schedule can keep only the newest of its own configs.**  Every
+  run of a schedule saved a config and none was ever deleted, so a
+  schedule left running grew the backup directory without bound.  A
+  schedule now takes a retention rule when it is made (`retention` in
+  `POST /api/v1/schedules/`, and **Keep** on the Schedules page, which
+  the desktop window shows as well): keep each device's N newest, the
+  configs of the last D days, or both.  After each run the schedule
+  deletes the configs its own runs saved that the rule does not keep,
+  with the selection `POST /api/v1/configs/prune` makes, so the newest
+  config of each device is always kept.  A config of a manual backup or
+  of another schedule is never in scope: the store now records the
+  schedule that saved a config in the config's `.meta.json` sidecar,
+  and `GET /api/v1/configs` returns it as `schedule_id`.  A config saved
+  before this release records no schedule, so no rule deletes it; the
+  prune endpoint reaches it.  A schedule with no rule (the default, and
+  every schedule made before) keeps every config.  A rule is set when
+  the schedule is made: there is no route that changes a schedule, so
+  to change the rule, make the schedule again.
+
 - **A FortiOS time-zone index is read as its zone.**  Before FortiOS
   7.4.2, `set timezone` in `config system global` holds an index into
   FortiOS's own table of zones, and every index was a row and no zone.

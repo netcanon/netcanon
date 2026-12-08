@@ -14,7 +14,13 @@ from pydantic import ValidationError
 
 from netcanon.models.backup import ConfigRecord
 from netcanon.models.prune import ConfigPruneRequest
-from netcanon.services.config_prune import select_for_pruning, stored_host
+from netcanon.models.schedule import BackupSchedule, ScheduleCreate, ScheduleRetention
+from netcanon.services.config_prune import (
+    prune_schedule_configs,
+    select_for_pruning,
+    stored_host,
+)
+from netcanon.storage.file_store import FileConfigStore
 
 pytestmark = pytest.mark.unit
 
@@ -112,3 +118,78 @@ def test_a_rule_must_say_what_to_keep() -> None:
 
 def test_a_rule_is_a_dry_run_unless_it_says_otherwise() -> None:
     assert ConfigPruneRequest(keep_newest=3).dry_run is True
+
+
+# ---------------------------------------------------------------------------
+# A schedule's own rule: prune_schedule_configs
+# ---------------------------------------------------------------------------
+
+
+def _save(
+    store: FileConfigStore,
+    days_ago: int,
+    *,
+    schedule_id: str | None = None,
+    profile_id: str | None = None,
+) -> str:
+    return store.save(
+        "Cisco", "192.168.1.1", NOW - timedelta(days=days_ago), "cfg", "hostname a\n",
+        device_profile_id=profile_id, schedule_id=schedule_id,
+    ).filename
+
+
+def test_a_schedule_deletes_only_the_configs_its_own_runs_saved(tmp_path) -> None:
+    store = FileConfigStore(tmp_path)
+    own = [_save(store, d, schedule_id="sched-a") for d in (0, 1, 2)]
+    other = [_save(store, d, schedule_id="sched-b") for d in (3, 4)]
+    manual = [_save(store, d) for d in (5, 6)]
+    # A profile's backup saved before the store recorded the schedule.
+    unrecorded = [_save(store, d, profile_id="profile-1") for d in (7, 8)]
+
+    result = prune_schedule_configs(
+        store, "sched-a", ScheduleRetention(keep_newest=1), NOW,
+    )
+
+    assert result.dry_run is False
+    assert result.selected == own[1:] and result.deleted == own[1:]
+    assert result.kept == 1
+    assert {r.filename for r in store.list_configs()} == {
+        own[0], *other, *manual, *unrecorded,
+    }
+
+
+def test_a_schedule_keeps_the_newest_of_a_device_too(tmp_path) -> None:
+    store = FileConfigStore(tmp_path)
+    own = [_save(store, d, schedule_id="sched-a") for d in (40, 50)]
+
+    result = prune_schedule_configs(
+        store, "sched-a", ScheduleRetention(keep_days=7), NOW,
+    )
+
+    assert result.deleted == own[1:]
+
+
+def test_the_schedule_is_kept_beside_the_config(tmp_path) -> None:
+    store = FileConfigStore(tmp_path)
+    name = _save(store, 0, schedule_id="sched-a", profile_id="profile-1")
+
+    (record,) = store.list_configs()
+    assert (record.filename, record.schedule_id, record.device_profile_id) == (
+        name, "sched-a", "profile-1",
+    )
+    store.delete(name)
+    assert list(tmp_path.rglob("*.meta.json")) == []
+
+
+def test_a_schedule_rule_must_say_what_to_keep() -> None:
+    with pytest.raises(ValidationError):
+        ScheduleRetention()
+    with pytest.raises(ValidationError):
+        ScheduleRetention(keep_newest=0)
+
+
+def test_a_schedule_keeps_every_config_unless_it_has_a_rule() -> None:
+    targets = {"name": "n", "interval_minutes": 60, "target_type_keys": ["Cisco"]}
+    assert BackupSchedule(**ScheduleCreate(**targets).model_dump()).retention is None
+    ruled = ScheduleCreate(**targets, retention={"keep_days": 30})
+    assert BackupSchedule(**ruled.model_dump()).retention == ScheduleRetention(keep_days=30)

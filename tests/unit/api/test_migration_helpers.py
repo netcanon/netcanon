@@ -58,6 +58,7 @@ class _DictStore(BaseConfigStore):
         extension: str,
         content: str,
         device_profile_id: str | None = None,
+        schedule_id: str | None = None,
     ) -> ConfigRecord:  # pragma: no cover - unused
         raise NotImplementedError
 

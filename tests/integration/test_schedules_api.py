@@ -401,3 +401,86 @@ class TestScheduledJobCreationPersist:
         assert captured, "runner never dispatched (no resolvable target?)"
         # ``settings`` is the last positional arg after ``job``.
         assert captured[0][-1] is app.state.settings
+
+
+class TestScheduleRetention:
+    """A schedule's retention rule: given at creation, and applied after each
+    of its runs to the configs its own runs saved, and to no other.
+
+    The run is driven directly (not via APScheduler) through the real
+    runner; the ``client`` fixture's ``FakeCollector`` stands in for SSH.
+    """
+
+    @staticmethod
+    def _payload(**retention) -> dict:
+        payload = _schedule_payload()
+        payload["retention"] = retention
+        return payload
+
+    @staticmethod
+    def _seed(app, sid: str) -> dict[str, list[str]]:
+        """Older configs of the profile's device: two saved by this schedule,
+        one by another schedule and one by hand."""
+        from datetime import UTC, datetime, timedelta
+
+        storage = app.state.storage
+
+        def save(days: int, schedule_id: str | None) -> str:
+            return storage.save(
+                "Cisco", "10.0.0.1", datetime.now(UTC) - timedelta(days=days),
+                "cfg", "hostname sw\n", schedule_id=schedule_id,
+            ).filename
+
+        return {
+            "own": [save(1, sid), save(2, sid)],
+            "other": [save(3, "another-schedule")],
+            "manual": [save(4, None)],
+        }
+
+    def test_a_rule_is_returned_as_given(self, client):
+        body = _create_schedule(client, self._payload(keep_newest=2))
+        assert body["retention"] == {"keep_newest": 2, "keep_days": None}
+        (listed,) = client.get("/api/v1/schedules/").json()
+        assert listed["retention"] == {"keep_newest": 2, "keep_days": None}
+
+    def test_a_schedule_without_a_rule_has_none(self, client):
+        assert _create_schedule(client)["retention"] is None
+
+    @pytest.mark.parametrize(
+        "retention", [{}, {"keep_newest": 0}, {"keep_days": 36_501}],
+    )
+    def test_a_rule_that_keeps_nothing_named_is_refused(self, client, retention):
+        assert _post_schedule(client, self._payload(**retention)).status_code == 422
+
+    async def test_a_run_deletes_its_own_older_configs_and_no_other(self, client):
+        from netcanon.api.routes.schedules import _run_scheduled_backup_inner
+
+        app = client.app
+        TestScheduleDeleteResurrection._cisco_profile(app)
+        sid = _create_schedule(client, self._payload(keep_newest=1))["id"]
+        seeded = self._seed(app, sid)
+
+        await _run_scheduled_backup_inner(sid, app)
+
+        left = {r.filename: r for r in app.state.storage.list_configs()}
+        # The run's own config is the newest of the schedule's, so both
+        # older ones go -- which holds only if the runner recorded the
+        # schedule on the config it saved.
+        assert not set(seeded["own"]) & set(left)
+        assert set(seeded["other"]) | set(seeded["manual"]) <= set(left)
+        saved = [r for r in left.values() if r.schedule_id == sid]
+        assert len(saved) == 1 and saved[0].filename not in seeded["own"]
+
+    async def test_a_run_of_a_schedule_without_a_rule_deletes_nothing(self, client):
+        from netcanon.api.routes.schedules import _run_scheduled_backup_inner
+
+        app = client.app
+        TestScheduleDeleteResurrection._cisco_profile(app)
+        sid = _create_schedule(client)["id"]
+        seeded = self._seed(app, sid)
+
+        await _run_scheduled_backup_inner(sid, app)
+
+        left = {r.filename for r in app.state.storage.list_configs()}
+        assert {name for names in seeded.values() for name in names} <= left
+        assert len(left) == 5

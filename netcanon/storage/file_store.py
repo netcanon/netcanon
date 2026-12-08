@@ -41,7 +41,7 @@ second a numeric suffix is appended (``…_1.cfg``, ``…_2.cfg``, …) so no fi
 is ever silently overwritten.
 
 **Sidecar metadata**: when the saving call provides a
-``device_profile_id``, the store writes a ``<...>.meta.json`` sidecar
+``device_profile_id`` or a ``schedule_id``, the store writes a ``<...>.meta.json`` sidecar
 alongside the config file, recording the profile linkage and any
 fields not recoverable from the filename grammar (provenance hints
 such as the resolved definition + detected facts at capture time).
@@ -147,6 +147,7 @@ class FileConfigStore(BaseConfigStore):
         extension: str,
         content: str,
         device_profile_id: str | None = None,
+        schedule_id: str | None = None,
     ) -> ConfigRecord:
         """Write *content* to ``{device_type}/{safe_host}/`` and return its record.
 
@@ -156,9 +157,12 @@ class FileConfigStore(BaseConfigStore):
         If a file with the same name already exists (two backups within the
         same second), a numeric suffix is appended so no file is overwritten.
 
-        If *device_profile_id* is not ``None``, a sidecar
+        If *device_profile_id* or *schedule_id* is not ``None``, a sidecar
         ``{filename}.meta.json`` is written alongside the config file
-        containing ``{"device_profile_id": "..."}``.
+        holding each of the two that is given
+        (``{"device_profile_id": "...", "schedule_id": "..."}``).  A
+        schedule's retention rule reads ``schedule_id`` back to find the
+        configs its own runs saved.
 
         Raises:
             ValueError: If *content* exceeds :data:`MAX_CONFIG_SIZE`
@@ -205,13 +209,18 @@ class FileConfigStore(BaseConfigStore):
             size = path.stat().st_size
             logger.info("Saved config %r (%d bytes) → %s", filename, size, subdir)
 
-            if device_profile_id is not None:
+            meta = {
+                key: value
+                for key, value in (
+                    ("device_profile_id", device_profile_id),
+                    ("schedule_id", schedule_id),
+                )
+                if value is not None
+            }
+            if meta:
                 meta_path = subdir / f"{filename}.meta.json"
                 meta_tmp = meta_path.with_suffix(".tmp")
-                meta_tmp.write_text(
-                    json.dumps({"device_profile_id": device_profile_id}),
-                    encoding="utf-8",
-                )
+                meta_tmp.write_text(json.dumps(meta), encoding="utf-8")
                 meta_tmp.replace(meta_path)
                 logger.debug("Wrote sidecar metadata %s", meta_path.name)
 
@@ -223,6 +232,7 @@ class FileConfigStore(BaseConfigStore):
             file_extension=extension,
             size_bytes=size,
             device_profile_id=device_profile_id,
+            schedule_id=schedule_id,
         )
 
     def list_configs(self) -> list[ConfigRecord]:
@@ -233,8 +243,8 @@ class FileConfigStore(BaseConfigStore):
         temp files, sidecar ``.meta.json`` files, etc.) are silently skipped.
 
         For each config file, if a sidecar ``{filename}.meta.json`` exists
-        alongside it, the ``device_profile_id`` is read from it and set on
-        the returned record.
+        alongside it, the ``device_profile_id`` and the ``schedule_id`` are
+        read from it and set on the returned record.
         """
         records: list[ConfigRecord] = []
         for path in self._dir.rglob("*"):
@@ -251,6 +261,9 @@ class FileConfigStore(BaseConfigStore):
                         try:
                             meta = json.loads(meta_path.read_text(encoding="utf-8"))
                             record.device_profile_id = meta.get("device_profile_id")
+                            schedule_id = meta.get("schedule_id")
+                            if isinstance(schedule_id, str):
+                                record.schedule_id = schedule_id
                         except Exception:
                             logger.warning(
                                 "Could not read sidecar metadata %s", meta_path.name,

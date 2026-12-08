@@ -3,6 +3,8 @@
 
 Schedules define recurring automatic backup jobs.  Each schedule is
 persisted to disk as JSON and re-registered with APScheduler on startup.
+After each run, a schedule that has a retention rule deletes the configs
+its own runs saved that the rule does not keep (``_apply_retention``).
 
 The APScheduler ``AsyncIOScheduler`` executes ``_run_scheduled_backup``
 as an async coroutine.  The actual SSH work runs in a thread pool via
@@ -352,6 +354,51 @@ async def _run_scheduled_backup_inner(schedule_id: str, app) -> None:
         if ap_job and ap_job.next_run_time:
             schedule.next_run_at = ap_job.next_run_time
         app.state.schedule_store.save(schedule)
+
+    if schedule.retention is not None:
+        await _apply_retention(schedule, app)
+
+
+async def _apply_retention(schedule: BackupSchedule, app) -> None:
+    """Delete the configs *schedule*'s own runs saved that its rule does not keep.
+
+    Runs after each of the schedule's runs, on the backup-job executor: it
+    walks the store and deletes files, which is not work for the event
+    loop.  Only configs that record this schedule's id are in scope (see
+    :class:`~netcanon.models.schedule.ScheduleRetention`).  A failure is
+    logged and leaves the configs as they are: the run it follows has
+    already been recorded, and the next run applies the rule again.
+    """
+    from ...services.backup_runner import _job_executor
+    from ...services.config_prune import prune_schedule_configs
+
+    loop = asyncio.get_running_loop()
+    try:
+        result = await loop.run_in_executor(
+            _job_executor(),
+            prune_schedule_configs,
+            app.state.storage,
+            schedule.id,
+            schedule.retention,
+            datetime.now(UTC),
+        )
+    except Exception:
+        logger.warning(
+            "Schedule '%s': its retention rule was not applied this run",
+            schedule.name,
+            exc_info=True,
+        )
+        return
+    if result.selected:
+        logger.info(
+            "Schedule '%s' retention: deleted %d config(s), %d already gone, "
+            "%d not deleted; kept %d of its own",
+            schedule.name,
+            len(result.deleted),
+            len(result.missing),
+            len(result.failed),
+            result.kept,
+        )
 
 
 # ---------------------------------------------------------------------------

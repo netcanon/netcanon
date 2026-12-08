@@ -258,7 +258,8 @@ once this file is finally retired:
     files if cross-referenced).  (After 0.8.1 `max_disk_jobs` /
     `NETCANON_MAX_DISK_JOBS` and the desktop's **Backup jobs kept**
     prune the job records when a job is recorded and at start; the
-    configs are not touched, and their retention is still open.)
+    configs are not touched there: a schedule's retention rule, below,
+    deletes its own.)
   - Stat-sort warm-cache so startup stays sub-second even at 100k+
     jobs (today's `load_all` parses every JSON file).  (After 0.8.1
     the warm start orders the records by file time and parses only
@@ -269,21 +270,15 @@ once this file is finally retired:
 * **Backup retention / rolling delete on scheduled jobs.**  The
   one-shot manual cleanup has shipped as `POST /api/v1/configs/prune`
   (keep the N newest of each device, or the last D days, or both; a
-  dry run by default; the newest of each device always kept), with no
-  control on the Configs page yet.  The rest of this item is still
-  wanted.  Today
-  every scheduled-job run lands a fresh `configs/<host>_<ts>.<ext>`
-  file with no automatic cleanup; long-running scheduled jobs grow
-  the backup directory unbounded.  Want: a per-schedule retention
-  policy (keep N most recent, OR keep configs newer than D days,
-  OR both) configurable at schedule-creation time, applied with the
-  same selection the endpoint uses (`netcanon/services/config_prune.py`),
-  and a control for it on the Configs page.  Touches the schedule
-  model (`netcanon/models/schedule.py`), the schedule-creation form
-  (`netcanon/templates/schedules.html`), and the desktop equivalent
-  in the preferences dialog.  Keep operator-explicit:
-  default policy is "keep everything" so existing operators don't
-  see backups vanish on upgrade.
+  dry run by default; the newest of each device always kept), and so
+  has a retention rule per schedule: given when the schedule is made
+  (`retention`, and **Keep** on the Schedules page, which the desktop
+  window shows, so no preference is needed), applied after each run
+  with the endpoint's selection to the configs that schedule's own
+  runs saved and to no other, and "keep everything" by default, so
+  no operator sees backups vanish on upgrade.  Still wanted: a
+  control for the endpoint on the Configs page, and a way to change a
+  schedule's rule once it is made (no route changes a schedule).
 
 * **Pinned dependency manifest** (`requirements.lock` / `uv.lock`).
   Production builds currently resolve from `pyproject.toml`

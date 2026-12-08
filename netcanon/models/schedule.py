@@ -13,6 +13,8 @@ from datetime import UTC, datetime
 
 from pydantic import BaseModel, Field, model_validator
 
+from .prune import MAX_KEEP_DAYS, MAX_KEEP_NEWEST
+
 
 class ScheduleDevice(BaseModel):
     """A device entry stored inside a schedule definition.
@@ -39,6 +41,40 @@ class ScheduleDevice(BaseModel):
     enable_password: str | None = None
 
 
+class ScheduleRetention(BaseModel):
+    """Which of a schedule's own configs it keeps after each of its runs.
+
+    After a run, the schedule deletes the configs ITS OWN runs saved that
+    this rule does not keep.  A config is kept when it is one of its
+    device's ``keep_newest`` newest of them, or when it is younger than
+    ``keep_days`` days, and the newest of each device is always kept: the
+    selection is the one ``POST /api/v1/configs/prune`` makes
+    (:func:`netcanon.services.config_prune.select_for_pruning`).  A config
+    of a manual backup, of another schedule, or saved before the store
+    recorded which schedule saved it is never in scope; the manual
+    endpoint reaches those.
+
+    Attributes:
+        keep_newest: Keep this many of each device's newest configs.
+        keep_days: Keep every config from the last this-many days.
+
+    At least one must be given: a schedule that keeps every config has no
+    rule (``BackupSchedule.retention`` is ``None``).
+    """
+
+    keep_newest: int | None = Field(None, ge=1, le=MAX_KEEP_NEWEST)
+    keep_days: int | None = Field(None, ge=1, le=MAX_KEEP_DAYS)
+
+    @model_validator(mode="after")
+    def _says_what_to_keep(self) -> ScheduleRetention:
+        if self.keep_newest is None and self.keep_days is None:
+            raise ValueError(
+                "give keep_newest, keep_days or both: a schedule that keeps "
+                "every config has no retention rule"
+            )
+        return self
+
+
 class BackupSchedule(BaseModel):
     """A recurring backup schedule.
 
@@ -58,6 +94,9 @@ class BackupSchedule(BaseModel):
         next_run_at: UTC time APScheduler will next fire this schedule;
             updated after each registration and each run.
         last_job_id: ID of the most recently triggered ``BackupJob``.
+        retention: Which of its own configs the schedule keeps after each
+            run (:class:`ScheduleRetention`); ``None``, the default, keeps
+            every config its runs save.
     """
 
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
@@ -73,6 +112,7 @@ class BackupSchedule(BaseModel):
     last_run_at: datetime | None = None
     next_run_at: datetime | None = None
     last_job_id: str | None = None
+    retention: ScheduleRetention | None = None
 
 
 class ScheduleCreate(BaseModel):
@@ -84,6 +124,8 @@ class ScheduleCreate(BaseModel):
         target_type_keys: Back up all profiles whose ``type_key`` is in
             this list.
         target_device_ids: Back up the specific profile UUIDs in this list.
+        retention: Which of its own configs the schedule keeps after each
+            run; omit it to keep every one.
 
     At least one of ``target_type_keys`` or ``target_device_ids`` must be
     non-empty.
@@ -93,6 +135,7 @@ class ScheduleCreate(BaseModel):
     interval_minutes: int = Field(ge=1, description="Interval between runs, in minutes")
     target_type_keys: list[str] = []
     target_device_ids: list[str] = []
+    retention: ScheduleRetention | None = None
 
     @model_validator(mode="after")
     def _at_least_one_target(self) -> ScheduleCreate:
@@ -145,3 +188,4 @@ class BackupSchedulePublic(BaseModel):
     last_run_at: datetime | None = None
     next_run_at: datetime | None = None
     last_job_id: str | None = None
+    retention: ScheduleRetention | None = None

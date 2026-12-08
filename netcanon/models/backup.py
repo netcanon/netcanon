@@ -47,6 +47,10 @@ class ConfigRecord(BaseModel):
         size_bytes: File size at the time of writing.
         device_profile_id: UUID of the linked DeviceProfile, or None for
             ad-hoc backups.
+        schedule_id: UUID of the schedule whose run saved this config, or
+            None for a manual backup and for a config saved before the
+            store recorded it.  A schedule's retention rule deletes only
+            configs that carry its own id.
     """
 
     device_type: str
@@ -56,6 +60,7 @@ class ConfigRecord(BaseModel):
     file_extension: str
     size_bytes: int
     device_profile_id: str | None = None  # UUID of the linked DeviceProfile, or None for ad-hoc backups.
+    schedule_id: str | None = None  # UUID of the schedule whose run saved it, or None.
 
 
 class BackupResult(BaseModel):

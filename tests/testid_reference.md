@@ -366,6 +366,8 @@ The page exposes four sections — one `section-*` testid per container.
 | `sched-name-input`             | `<input>` | Schedule name |
 | `sched-interval-select`        | `<select>` | Preset interval: 1h / 6h / 12h / 24h (default) / 7d / Custom |
 | `sched-custom-interval-input`  | `<input type="number">` | Custom interval in minutes; shown only when "Custom…" is selected |
+| `sched-keep-newest-input`      | `<input type="number">` | Retention: keep this many of each device's newest configs that this schedule saved.  Empty with `sched-keep-days-input` empty: no rule, every config is kept.  Bounds are `MAX_KEEP_NEWEST` in `netcanon/models/prune.py` |
+| `sched-keep-days-input`        | `<input type="number">` | Retention: keep every config this schedule saved in the last this-many days.  Bounds are `MAX_KEEP_DAYS` in `netcanon/models/prune.py` |
 | `sched-submit-btn`             | `<button type="submit">` | Create schedule; disabled while request is in flight |
 
 > **Inline-device-list subsection removed** — the `sched-device-*`
@@ -403,6 +405,7 @@ exist yet.
 | `schedule-row`                 | `<tr>`  | One row per schedule; also has `data-schedule-id` |
 | `schedule-name`                | `<td>`  | Schedule name (bold) with short UUID below |
 | `schedule-interval`            | `<td>`  | Human-readable interval (e.g. "Every 24 hours") |
+| `schedule-retention`           | `<td>`  | What the schedule keeps of its own configs: `5 newest a device`, `the last 30 days`, the two joined by `, and `, or `every config` (no rule) |
 | `schedule-toggle-btn`          | `<button>` | Styled badge; click to toggle enabled/disabled; reloads page |
 | `schedule-next-run`            | `<td>`  | Next scheduled run (localised by JS); also has `data-utc` |
 | `schedule-last-run`            | `<td>`  | Last run timestamp (localised by JS); "Never" when never run; also has `data-utc` |

@@ -30,6 +30,7 @@ class BaseConfigStore(ABC):
         extension: str,
         content: str,
         device_profile_id: str | None = None,
+        schedule_id: str | None = None,
     ) -> ConfigRecord:
         """Persist a configuration string and return its metadata record.
 
@@ -41,6 +42,9 @@ class BaseConfigStore(ABC):
             content: Raw configuration text to store.
             device_profile_id: UUID of the linked DeviceProfile, or None
                 for ad-hoc backups.
+            schedule_id: UUID of the schedule whose run saved it, or None
+                for a manual backup.  A schedule's retention rule reads it
+                back from :meth:`list_configs` to find its own configs.
 
         Returns:
             A ``ConfigRecord`` describing the stored file.

@@ -280,6 +280,27 @@ class TestScheduleCreateAndDelete:
         sched.submit_form()
         expect(sched.rows().first).to_be_visible(timeout=5_000)
 
+    def test_a_created_schedule_says_what_it_keeps(self, page: Page, base_url: str):
+        """The keep fields reach the schedule, and its row says what it keeps."""
+        page.goto("/schedules")
+        sched = SchedulesPage(page)
+        sched.fill_form(name="Test E2E Schedule", interval_value="1440")
+        page.locator('[data-testid="sched-keep-newest-input"]').fill("5")
+        page.locator('[data-testid="sched-keep-days-input"]').fill("30")
+        sched.submit_form()
+        cell = sched.rows().first.locator('[data-testid="schedule-retention"]')
+        expect(cell).to_have_text("5 newest a device, and the last 30 days", timeout=5_000)
+
+    def test_a_schedule_with_both_keep_fields_empty_keeps_every_config(
+        self, page: Page, base_url: str,
+    ):
+        page.goto("/schedules")
+        sched = SchedulesPage(page)
+        sched.fill_form(name="Test E2E Schedule", interval_value="1440")
+        sched.submit_form()
+        cell = sched.rows().first.locator('[data-testid="schedule-retention"]')
+        expect(cell).to_have_text("every config", timeout=5_000)
+
     def test_created_schedule_name_cell(self, page: Page, base_url: str):
         """The schedule-name cell of the created row contains the schedule name."""
         page.goto("/schedules")

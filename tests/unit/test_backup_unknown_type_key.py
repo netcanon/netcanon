@@ -42,7 +42,7 @@ class _OkCollector:
 
 class _StubStorage:
     def save(self, *, device_type, host, timestamp, extension, content,
-             device_profile_id=None) -> ConfigRecord:
+             device_profile_id=None, schedule_id=None) -> ConfigRecord:
         return ConfigRecord(
             device_type=device_type, host=host, timestamp=timestamp,
             filename=f"{host}.{extension}", file_extension=extension,

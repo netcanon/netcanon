@@ -95,6 +95,29 @@
       {% endif %}
     </div>
 
+    <!-- ── Retention ───────────────────────────────────────────────── -->
+    <h3 style="font-size:.95rem;font-weight:600;margin:.9rem 0 .5rem;color:var(--text-primary)"
+        title="After each run, the schedule deletes the configs its own runs saved that these do not keep. The newest config of each device is always kept. Configs of manual backups and of other schedules are never touched.">
+      Keep
+      <span style="font-size:.8rem;font-weight:normal;color:var(--text-faint)">&mdash; of the configs this schedule saves; leave both empty to keep every one</span>
+    </h3>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="sched-keep-newest">Newest per device</label>
+        <input id="sched-keep-newest" type="number" min="1" max="100000"
+               placeholder="all" style="width:110px"
+               data-testid="sched-keep-newest-input"
+               title="Keep this many of each device's newest configs from this schedule. A config either field keeps is kept.">
+      </div>
+      <div class="form-group">
+        <label for="sched-keep-days">From the last (days)</label>
+        <input id="sched-keep-days" type="number" min="1" max="36500"
+               placeholder="all" style="width:110px"
+               data-testid="sched-keep-days-input"
+               title="Keep every config this schedule saved in the last this-many days. A config either field keeps is kept.">
+      </div>
+    </div>
+
     <div class="form-row" style="margin-top:.75rem">
       <button type="submit" id="sched-submit-btn" class="btn-primary"
               data-testid="sched-submit-btn">Create Schedule</button>
@@ -116,6 +139,7 @@
       <tr>
         <th scope="col">Name</th>
         <th scope="col">Interval</th>
+        <th scope="col">Keeps</th>
         <th scope="col">Status</th>
         <th scope="col">Next run</th>
         <th scope="col">Last run</th>
@@ -130,6 +154,13 @@
         <div style="font-size:.75rem;color:var(--text-faint);font-family:monospace">{{ sched.id[:8] }}&hellip;</div>
       </td>
       <td data-testid="schedule-interval">{{ format_interval(sched.interval_minutes) }}</td>
+      <td data-testid="schedule-retention">
+        {%- if sched.retention -%}
+          {%- if sched.retention.keep_newest -%}{{ sched.retention.keep_newest }} newest a device{%- endif -%}
+          {%- if sched.retention.keep_newest and sched.retention.keep_days %}, and {% endif -%}
+          {%- if sched.retention.keep_days -%}the last {{ sched.retention.keep_days }} days{%- endif -%}
+        {%- else -%}every config{%- endif -%}
+      </td>
       <td>
         <button onclick="toggleSchedule('{{ sched.id }}', this)"
                 data-testid="schedule-toggle-btn"
@@ -227,16 +258,27 @@ schedForm.addEventListener('submit', async function(e) {
     return;
   }
 
+  var body = {
+    name: document.getElementById('sched-name').value,
+    interval_minutes: intervalMins,
+    target_type_keys: targetTypeKeys,
+    target_device_ids: targetDeviceIds,
+  };
+  // Both empty: no rule, every config is kept.
+  var keepNewest = document.getElementById('sched-keep-newest').value.trim();
+  var keepDays = document.getElementById('sched-keep-days').value.trim();
+  if (keepNewest || keepDays) {
+    body.retention = {
+      keep_newest: keepNewest ? parseInt(keepNewest, 10) : null,
+      keep_days: keepDays ? parseInt(keepDays, 10) : null,
+    };
+  }
+
   try {
     var res = await fetch('/api/v1/schedules/', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name: document.getElementById('sched-name').value,
-        interval_minutes: intervalMins,
-        target_type_keys: targetTypeKeys,
-        target_device_ids: targetDeviceIds,
-      }),
+      body: JSON.stringify(body),
     });
     if (!res.ok) {
       var err = await res.json().catch(function() { return {}; });

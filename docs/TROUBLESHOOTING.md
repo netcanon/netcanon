@@ -2082,6 +2082,19 @@ and still found by id is another matter: the list holds only the jobs
 in memory (`max_memory_jobs`), and its `X-Jobs-Recorded` header says
 how many are on disk.
 
+### "Older configs of a device are gone from Configs"
+
+A schedule with a retention rule deletes, after each of its runs, the
+configs its own runs saved that the rule does not keep.  The **Keeps**
+column on the Schedules page says what each schedule keeps; "every
+config" is a schedule with no rule.  The newest config of each device
+is always kept, and no rule touches a config of a manual backup or of
+another schedule.  The server log names the schedule and how many
+configs its rule deleted.  A rule is set when the schedule is made: to
+keep more, make the schedule again with another rule, or none, and
+delete the old one.  `POST /api/v1/configs/prune` deletes nothing
+unless it is told `dry_run: false`.
+
 ## Where to look for help, in order
 
 1. **The migrate page banners** — Step 1 above.  Reading the
