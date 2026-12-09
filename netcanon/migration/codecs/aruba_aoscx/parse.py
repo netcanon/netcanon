@@ -271,15 +271,31 @@ _SNMP_CONTACT_RE = re.compile(
 #: blob is device-key-encrypted (preserved verbatim; lossy cross-vendor /
 #: cross-device).  The ``ciphertext`` / ``plaintext`` keyword is CAPTURED:
 #: it is the switch's own statement of what the value is, and each token
-#: carries its own, so auth and priv are read independently.
+#: carries its own, so auth and priv are read independently.  The line
+#: ends with the user's ``access-level ro|rw`` where it names one (HPE,
+#: AOS-CX SNMP/MIB Guide of 10.13 and 10.16, ``snmpv3 user``: the
+#: syntax and the guide's example put it last on the line).
 _SNMPV3_USER_RE = re.compile(
     r"^snmpv3[^\S\n]+user[^\S\n]+(\S+)"
     r"[^\S\n]+auth[^\S\n]+(\S+)[^\S\n]+auth-pass[^\S\n]+(ciphertext|plaintext)"
     r"[^\S\n]+(\S+)"
     r"(?:[^\S\n]+priv[^\S\n]+(\S+)[^\S\n]+priv-pass[^\S\n]+(ciphertext|plaintext)"
-    r"[^\S\n]+(\S+))?",
+    r"[^\S\n]+(\S+))?"
+    r"(?:[^\S\n]+access-level[^\S\n]+(ro|rw)(?!\S))?",
     re.IGNORECASE | re.MULTILINE,
 )
+#: ``snmpv3 user <name> view <view>``: the MIB view a user reads, which
+#: narrows what it may reach (the same guides, from 10.10).  The line
+#: itself is not translated, and stays a row of what no reader takes.
+_SNMPV3_USER_VIEW_RE = re.compile(
+    r"^snmpv3[^\S\n]+user[^\S\n]+(\S+)[^\S\n]+view[^\S\n]+\S",
+    re.IGNORECASE | re.MULTILINE,
+)
+#: What the source's group grants a user, for each ``access-level``
+#: (``group_access``): ``ro`` reads, ``rw`` reads and writes, and a
+#: user with no view reads every object.  A line that names no level
+#: states no grant: no guide says which a user has by default.
+_V3_GRANT_OF_LEVEL = {"ro": "read", "rw": "read-write"}
 #: ``snmp-server vrf <name>``: a VRF the SNMP agent is enabled on.
 #: SNMP is enabled on no VRF until such a line names one (HPE, AOS-CX
 #: SNMP/MIB Guide of 10.13, "Configuring SNMP", and the AOS-CX 10.01
@@ -2354,10 +2370,16 @@ def _parse_snmp(
             return ""
         return PLAINTEXT if marker.lower() == "plaintext" else CIPHERTEXT
 
+    # A user given a view reads that view, which the tree cannot say.
+    viewed = {m.group(1) for m in ticked(_SNMPV3_USER_VIEW_RE.finditer(raw))}
     for m in v3_matches:
-        name, auth_p, auth_mark, auth_pw, priv_p, priv_mark, priv_pw = m.groups()
+        name, auth_p, auth_mark, auth_pw, priv_p, priv_mark, priv_pw, level = m.groups()
         snmp.v3_users.append(CanonicalSNMPv3User(
             name=name,
+            group_access=(
+                "" if name in viewed
+                else _V3_GRANT_OF_LEVEL.get((level or "").lower(), "")
+            ),
             auth_protocol=(auth_p or "").lower(),
             auth_passphrase=auth_pw or "",
             auth_kind=_kind(auth_mark),

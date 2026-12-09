@@ -46,8 +46,11 @@ def _render(source_vendor: str, auth=_KEY, priv=_PRIV) -> str:
         source_vendor=source_vendor,
         snmp=CanonicalSNMP(
             communities=[CanonicalSNMPCommunity(community="public")],
+            # The group grants read and write, so that the only line
+            # these tests can meet is one about the keys.
             v3_users=[CanonicalSNMPv3User(
-                name="monitor", group="ops", auth_protocol="sha",
+                name="monitor", group="ops", group_access="read-write",
+                auth_protocol="sha",
                 auth_passphrase=auth, priv_protocol="aes128",
                 priv_passphrase=priv,
             )],

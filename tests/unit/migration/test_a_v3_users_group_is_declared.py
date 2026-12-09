@@ -1114,3 +1114,294 @@ class TestTheRouterOSCheckFails:
         text = _rendered("mikrotik_routeros", "read")
         [line] = [ln for ln in text.splitlines() if f"name={USER} " in ln]
         assert _routeros_problems(_without(text, line.strip()), "read")
+
+
+# ---------------------------------------------------------------------------
+# (h) AOS-CX: no group, and a level
+# ---------------------------------------------------------------------------
+#
+# An AOS-CX v3 user has no group.  Its line ends with ``access-level ro``
+# (it reads) or ``access-level rw`` (it reads and writes), and a user
+# given no MIB view reaches every object (HPE, AOS-CX SNMP/MIB Guide of
+# 10.13 and 10.16, ``snmpv3 user`` and "SNMP MIB view").  No guide says
+# which a line that names no level has.  A group that reads is written
+# ``ro``, one that writes ``rw``; a group that grants no access, or a
+# grant the tree does not state, is written ``ro`` under a line.  Up to
+# 0.8.1 no level was written, and a user that could write could not, in
+# a job that said nothing.
+
+#: The level written for each grant, typed from the guide.
+_AOSCX_LEVEL = {"read": "ro", "read-write": "rw"}
+
+
+def _aoscx_level(text: str, user: str = USER) -> str | None:
+    """The ``access-level`` of *user*'s ``snmpv3 user`` line, read from
+    *text* by hand (``""`` for a line that names none), or ``None``
+    where no line names the user."""
+    found = None
+    for line in text.splitlines():
+        words = line.split()
+        if words[:3] != ["snmpv3", "user", user]:
+            continue
+        if found is not None:
+            raise AssertionError(f"two lines name the user: {line!r}")
+        if "view" in words[3:4]:
+            raise AssertionError(f"a view this reader does not know: {line!r}")
+        found = words[words.index("access-level") + 1] if "access-level" in words else ""
+    return found
+
+
+def _aoscx_problems(text: str, grant: str) -> list[str]:
+    """What is wrong with *text*, AOS-CX's output for a user whose group
+    grants it *grant*."""
+    level = _aoscx_level(text)
+    if level is None:
+        return ["no line names the user"]
+    said = _said(text)
+    want = _AOSCX_LEVEL.get(grant, "ro")
+    problems = []
+    if level != want:
+        problems.append(f"the user is written {level!r}, not {want!r}")
+    if grant in _AOSCX_LEVEL:
+        if said:
+            problems.append(f"a line asks for a check: {said}")
+    elif len(said) != 1:
+        problems.append(f"the lines that ask for a check are {said}")
+    return problems
+
+
+@pytest.mark.parametrize("grant", ["read", "read-write", "none", ""])
+def test_onto_aoscx_the_level_is_the_grant(grant: str) -> None:
+    text = _rendered("aruba_aoscx", grant)
+    assert _aoscx_problems(text, grant) == []
+    # Read back as what the output grants: a user written ``ro`` reads.
+    assert _users("aruba_aoscx", text) == [(USER, grant if grant in KINDS else "read")]
+
+
+@pytest.mark.parametrize("grant", ["read", "read-write"])
+@pytest.mark.parametrize("source", sorted(SOURCE_TEXTS))
+def test_every_source_onto_aoscx(source: str, grant: str) -> None:
+    text, _ = SOURCE_TEXTS[source][grant]
+    rendered = _plan(source, text, "aruba_aoscx").rendered or ""
+    assert _aoscx_problems(rendered, grant) == []
+
+
+@pytest.mark.parametrize("source", sorted(NO_ACCESS_TEXTS))
+def test_a_user_that_meets_no_entry_onto_aoscx(source: str) -> None:
+    """AOS-CX has no user that reads nothing: it is written ``ro``, and
+    said."""
+    job = _plan(source, NO_ACCESS_TEXTS[source], "aruba_aoscx")
+    assert _aoscx_problems(job.rendered or "", "none") == []
+    assert job.status.value == "partial"
+
+
+_AOSCX_USER = (
+    f"snmpv3 user {USER} auth sha auth-pass plaintext fakeAuthWord1 "
+    f"priv aes priv-pass plaintext fakePrivWord1"
+)
+
+#: Each AOS-CX form of a user, typed by hand, with the grant it states:
+#: a level reads or writes every object, and a user given a view, or a
+#: line that names no level (or one the switch has none of), states
+#: none the tree can carry.
+AOSCX_FORMS = {
+    "ro": (f"{_AOSCX_USER} access-level ro", "read"),
+    "rw": (f"{_AOSCX_USER} access-level rw", "read-write"),
+    "no level": (_AOSCX_USER, ""),
+    "a level and a view": (
+        f"{_AOSCX_USER} access-level rw\nsnmpv3 user {USER} view fakeView1", "",
+    ),
+    "an unknown level": (f"{_AOSCX_USER} access-level rx", ""),
+}
+
+
+@pytest.mark.parametrize("form", sorted(AOSCX_FORMS))
+def test_each_aoscx_form_states_its_grant(form: str) -> None:
+    line, grant = AOSCX_FORMS[form]
+    text = f"hostname s1\nsnmp-server vrf default\n{line}\n"
+    assert _users("aruba_aoscx", text) == [(USER, grant)]
+
+
+@pytest.mark.parametrize("form", sorted(AOSCX_FORMS))
+def test_between_two_aoscx_configs_no_line_is_written(form: str) -> None:
+    """A user from AOS-CX is written at the level it was read with, or
+    with none, as it was."""
+    line, grant = AOSCX_FORMS[form]
+    text = f"hostname s1\nsnmp-server vrf default\n{line}\n"
+    rendered = _plan("aruba_aoscx", text, "aruba_aoscx").rendered or ""
+    assert _said(rendered) == []
+    assert _aoscx_level(rendered) == _AOSCX_LEVEL.get(grant, "")
+
+
+class TestTheAOSCXCheckFails:
+    def test_the_level_taken_out(self) -> None:
+        text = _rendered("aruba_aoscx", "read-write")
+        assert _aoscx_problems(text.replace(" access-level rw", "", 1), "read-write")
+
+    def test_a_write_given_to_a_user_that_reads(self) -> None:
+        text = _rendered("aruba_aoscx", "read")
+        assert _aoscx_problems(text.replace(" access-level ro", " access-level rw", 1), "read")
+
+    @pytest.mark.parametrize("grant", ["", "none"])
+    def test_the_line_that_asks_for_a_check_taken_out(self, grant: str) -> None:
+        text = _rendered("aruba_aoscx", grant)
+        [line] = _said(text)
+        assert _aoscx_problems(_without(text, line), grant)
+
+    @pytest.mark.parametrize("grant", ["", "none"])
+    def test_a_write_given_to_a_user_of_no_grant(self, grant: str) -> None:
+        text = _rendered("aruba_aoscx", grant)
+        assert _aoscx_problems(text.replace(" access-level ro", " access-level rw", 1), grant)
+
+    def test_the_user_taken_out(self) -> None:
+        text = _rendered("aruba_aoscx", "read")
+        assert _aoscx_problems(text.replace(f"snmpv3 user {USER} ", "snmpv3 user someone-else ", 1), "read")
+
+
+# ---------------------------------------------------------------------------
+# (i) AOS-S: four groups of its own
+# ---------------------------------------------------------------------------
+#
+# AOS-S has four groups for SNMPv3 users and no way to add or change one
+# (Aruba, AOS-S 16.10 and 16.11 Management and Configuration Guide,
+# "Group access levels").  ``managerpriv`` (authentication and privacy)
+# and ``managerauth`` (authentication) read every object and write every
+# object but three VACM tables; ``operatorauth`` (authentication) and
+# ``operatornoauth`` (none) read every object but the security MIB, the
+# TFTP mode, the USM user table, the community table and the VACM
+# tables, and write the samplingProbe MIB.  No group reads every object
+# and writes nothing, and no group writes the VACM tables.  A group that
+# reads and writes is written as the manager group of the user's level;
+# one that reads, as the operator group of its level, under a line; a
+# user with no authentication, in ``operatornoauth`` under a line; a
+# group that grants no access, or a grant the tree does not state, in no
+# group, under a line, since what the switch gives a user in no group is
+# not in the guide.  Up to 0.8.1 every user from another platform was in
+# no group.
+
+#: Each group of the switch, and the level a user of it must have,
+#: typed from the guide's table.
+_AOSS_GROUPS = {
+    "managerpriv": "priv",
+    "managerauth": "auth",
+    "operatorauth": "auth",
+    "operatornoauth": "noauth",
+}
+
+#: For each level of a user and each grant, the group it is written in
+#: and whether a line asks for a check, typed by hand.
+AOSS_GROUP_OF = {
+    ("priv", "read-write"): ("managerpriv", False),
+    ("auth", "read-write"): ("managerauth", False),
+    ("noauth", "read-write"): ("operatornoauth", True),
+    ("priv", "read"): ("operatorauth", True),
+    ("auth", "read"): ("operatorauth", True),
+    ("noauth", "read"): ("operatornoauth", True),
+    **{(level, grant): ("", True) for level in ("priv", "auth", "noauth") for grant in ("none", "")},
+}
+
+
+def _aoss_groups(text: str, user: str = USER) -> list[str]:
+    """Each group *text* binds *user* to, read by hand."""
+    return [
+        m.group(1) for m in re.finditer(
+            rf'^snmpv3 group "([^"]+)" user "{re.escape(user)}" sec-model ver3$', text, re.M,
+        )
+    ]
+
+
+def _aoss_problems(text: str, grant: str, level: str = "priv") -> list[str]:
+    """What is wrong with *text*, AOS-S's output for a user of *level*
+    whose group grants it *grant*."""
+    if not re.search(rf'^snmpv3 user "{re.escape(USER)}"', text, re.M):
+        return ["no line names the user"]
+    group, asks = AOSS_GROUP_OF[(level, grant)]
+    groups = _aoss_groups(text)
+    said = _said(text)
+    problems = []
+    if groups != ([group] if group else []):
+        problems.append(f"the user is in {groups}, not {group or 'none'}")
+    for name in groups:
+        if name not in _AOSS_GROUPS:
+            problems.append(f"{name!r} is no group of the switch")
+    if len(said) != asks:
+        problems.append(f"the lines that ask for a check are {said}")
+    if said and group.startswith("operator") and "samplingProbe" not in said[0]:
+        problems.append(f"the line does not say what the operator group writes: {said[0]}")
+    return problems
+
+
+def _aoss_tree(level: str, grant: str) -> CanonicalIntent:
+    user = CanonicalSNMPv3User(name=USER, group=GROUP, group_access=grant)
+    if level != "noauth":
+        user = _user(USER, grant, level)
+    return _of(user)
+
+
+@pytest.mark.parametrize(("level", "grant"), sorted(AOSS_GROUP_OF))
+def test_onto_aoss_the_group_is_the_grant_at_the_users_level(level: str, grant: str) -> None:
+    text = get_codec("aruba_aoss").render(_aoss_tree(level, grant))
+    assert _aoss_problems(text, grant, level) == []
+
+
+@pytest.mark.parametrize("grant", ["read", "read-write"])
+@pytest.mark.parametrize("source", sorted(SOURCE_TEXTS))
+def test_every_source_onto_aoss(source: str, grant: str) -> None:
+    text, _ = SOURCE_TEXTS[source][grant]
+    rendered = _plan(source, text, "aruba_aoss").rendered or ""
+    assert _aoss_problems(rendered, grant) == []
+
+
+@pytest.mark.parametrize("source", sorted(NO_ACCESS_TEXTS))
+def test_a_user_that_meets_no_entry_onto_aoss(source: str) -> None:
+    job = _plan(source, NO_ACCESS_TEXTS[source], "aruba_aoss")
+    assert _aoss_problems(job.rendered or "", "none") == []
+    assert job.status.value == "partial"
+
+
+@pytest.mark.parametrize("group", sorted(_AOSS_GROUPS))
+def test_the_aoss_parser_states_no_grant_for_its_groups(group: str) -> None:
+    """No group of the switch reads or writes every object, so a user
+    from AOS-S is said on another platform rather than given more than
+    it had."""
+    text = (
+        'hostname "s1"\nsnmpv3 enable\n'
+        f'snmpv3 user "{USER}" auth sha "fakeAuthWord1" priv aes "fakePrivWord1"\n'
+        f'snmpv3 group "{group}" user "{USER}" sec-model ver3\n'
+    )
+    assert _users("aruba_aoss", text) == [(USER, "")]
+
+
+class TestTheAOSSCheckFails:
+    def test_the_group_taken_out(self) -> None:
+        text = get_codec("aruba_aoss").render(_aoss_tree("priv", "read-write"))
+        [line] = [ln for ln in text.splitlines() if ln.startswith("snmpv3 group ")]
+        assert _aoss_problems(_without(text, line), "read-write")
+
+    def test_a_manager_group_given_to_a_user_that_reads(self) -> None:
+        text = get_codec("aruba_aoss").render(_aoss_tree("priv", "read"))
+        assert _aoss_problems(text.replace('"operatorauth"', '"managerpriv"', 1), "read")
+
+    def test_a_group_of_another_level(self) -> None:
+        text = get_codec("aruba_aoss").render(_aoss_tree("auth", "read-write"))
+        assert _aoss_problems(text.replace('"managerauth"', '"managerpriv"', 1), "read-write", "auth")
+
+    def test_a_group_the_switch_does_not_have(self) -> None:
+        text = get_codec("aruba_aoss").render(_aoss_tree("priv", "read-write"))
+        assert _aoss_problems(text.replace('"managerpriv"', f'"{GROUP}"', 1), "read-write")
+
+    @pytest.mark.parametrize("grant", ["read", "", "none"])
+    def test_the_line_that_asks_for_a_check_taken_out(self, grant: str) -> None:
+        text = get_codec("aruba_aoss").render(_aoss_tree("priv", grant))
+        [line] = _said(text)
+        assert _aoss_problems(_without(text, line), grant)
+
+    def test_a_line_that_does_not_say_what_the_operator_group_writes(self) -> None:
+        text = get_codec("aruba_aoss").render(_aoss_tree("priv", "read"))
+        [line] = _said(text)
+        assert _aoss_problems(text.replace(line, line.replace("samplingProbe", "fakeMib"), 1), "read")
+
+    def test_a_group_given_to_a_user_of_no_grant(self) -> None:
+        text = get_codec("aruba_aoss").render(_aoss_tree("priv", ""))
+        added = f'snmpv3 group "operatorauth" user "{USER}" sec-model ver3'
+        assert _aoss_problems(f"{text}\n{added}\n", "")

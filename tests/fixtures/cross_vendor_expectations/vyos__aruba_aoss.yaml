@@ -477,8 +477,11 @@ per_field_expectation:
       has no representation for aes192 / aes256 at all.
       User name and auth protocol are preserved on both records.  The group
       is not: AOS-S has four SNMPv3 groups and no way to add one, so a user
-      from VyOS is written in no group, with a `review:` line naming the
-      four (the target's `/snmp/v3-user/group` declaration).  The
+      from VyOS is put in the one that gives what its VyOS group granted,
+      as near as the switch has one, and where that is not the grant, or
+      the tree states none, a `review:` line says so (the target's
+      `/snmp/v3-user/group` and `/snmp/v3-user/group-access`
+      declarations).  The
       auth and privacy passphrases are opaque per-vendor material that the
       mesh blanks on both sides before comparing; no passphrase or digest body
       is reproduced in this file or its reference doc.  Recorded `lossy`

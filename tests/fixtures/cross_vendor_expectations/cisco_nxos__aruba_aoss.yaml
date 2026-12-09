@@ -406,9 +406,12 @@ per_field_expectation:
       Phase-1 dict diff names `v3_users` as the only value-drift key).  The
       USM user survives with its name and auth protocol.  Its group does
       not: AOS-S has four SNMPv3 groups and no way to add one, so a user
-      from NX-OS is written in no group, with a `review:` line naming the
-      four (the target's own `/snmp/v3-user/group` declaration), and the
-      operator chooses the group by the access the NX-OS role gave.  The
+      from NX-OS is put in the one that gives what its role granted, as
+      near as the switch has one -- a `network-admin` user in the manager
+      group of its level, a `network-operator` user in an operator group
+      under a `review:` line, a user of any other role in none under a
+      `review:` line (the target's own `/snmp/v3-user/group` and
+      `/snmp/v3-user/group-access` declarations).  The
       per-user `engine_id` is blanked, matching the target's own
       `/snmp/v3-user/engine-id` declaration — AOS-S treats the engineID as
       device-assigned rather than per-user.  A v3 manager whose credentials

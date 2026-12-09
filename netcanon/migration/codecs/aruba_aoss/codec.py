@@ -493,11 +493,18 @@ class ArubaAOSSCodec(CodecBase):
             LossyPath(
                 path="/snmp/v3-user/group-access",
                 reason=(
-                    "AOS-S has four SNMPv3 groups and no way to add one: "
-                    "the user is written under a line that asks for a "
-                    "check, and what the source's group grants it (to "
-                    "read every object, or to read and write it) is not "
-                    "written."
+                    "AOS-S has four SNMPv3 groups and no way to add one.  "
+                    "A user whose group reads and writes every object is "
+                    "put in the manager group of its level (`managerpriv` "
+                    "or `managerauth`, which write every object but three "
+                    "VACM tables); one whose group reads, in the operator "
+                    "group of its level (which reads less and writes the "
+                    "samplingProbe MIB), under a `review:` line, as is a "
+                    "user with no authentication; one whose group grants "
+                    "no access, or whose grant the source states in no "
+                    "form the tree carries, in no group, under a "
+                    "`review:` line.  What AOS-S's own groups grant is "
+                    "not read: none reads or writes every object."
                 ),
                 severity="warn",
             ),

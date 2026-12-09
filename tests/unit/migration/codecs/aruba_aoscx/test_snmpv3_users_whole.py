@@ -46,11 +46,17 @@ pytestmark = pytest.mark.unit
 AUTH = {"auth_passphrase": "fakeAuthPass", "auth_kind": "plaintext"}
 PRIV = {"priv_passphrase": "fakePrivPass", "priv_kind": "plaintext"}
 
+#: Each user's group grants it read and write access, so that the line
+#: ends with its level and nothing is said of the grant
+#: (``test_a_v3_users_group_is_declared.py``).
 WHOLE = (
     "snmpv3 user fakeUser auth sha auth-pass plaintext fakeAuthPass "
-    "priv aes priv-pass plaintext fakePrivPass"
+    "priv aes priv-pass plaintext fakePrivPass access-level rw"
 )
-NO_PRIVACY = "snmpv3 user fakeUser auth sha auth-pass plaintext fakeAuthPass"
+NO_PRIVACY = (
+    "snmpv3 user fakeUser auth sha auth-pass plaintext fakeAuthPass "
+    "access-level rw"
+)
 
 #: Each shape of user: its fields, and what the output holds for it --
 #: ``("left out", <words of the review line>)``, ``("said", <the line
@@ -103,7 +109,7 @@ def _job(shape: str) -> Any:
     """A job onto AOS-CX, from IOS-XE, of a user of *shape*."""
     fields, _ = SHAPES[shape]
     tree = CanonicalIntent(hostname="r1", snmp=CanonicalSNMP(v3_users=[
-        CanonicalSNMPv3User(name="fakeUser", **fields),
+        CanonicalSNMPv3User(name="fakeUser", group_access="read-write", **fields),
     ]))
     return run_plan(
         _Gives(get_codec("cisco_iosxe_cli"), tree), get_codec("aruba_aoscx"), "x\n",
@@ -156,13 +162,15 @@ def test_each_user_is_written_whole_or_said(shape: str) -> None:
 
 def _empty_slots(text: str) -> list[str]:
     """Each line of *text* that names a key keyword (``auth-pass
-    plaintext``) with no value, or another keyword, after it."""
+    plaintext``) with no value, or another keyword, after it (the
+    user's ``access-level`` is the last)."""
     empty = []
     for line in text.splitlines():
         words = line.split()
         for i, word in enumerate(words):
             if word in {"auth-pass", "priv-pass"} and (
-                len(words) < i + 3 or words[i + 2] in {"priv", "auth"}
+                len(words) < i + 3
+                or words[i + 2] in {"priv", "auth", "access-level"}
             ):
                 empty.append(line)
     return empty

@@ -527,8 +527,25 @@ timestamp if your timezone matters for an audit.
   it no access, or whose grant the source's parser does not state, was
   written as any other, in a job that said nothing.  It is now written
   under a `#` comment line that asks for a check (not between two
-  FortiOS configs), as RouterOS already did.  What AOS-CX and AOS-S
-  give such a user is still open.
+  FortiOS configs), as RouterOS already did.  AOS-CX and AOS-S: the
+  next entry.
+
+- **Onto AOS-CX and AOS-S, an SNMPv3 user is given what its group
+  granted, or it is said.**  Neither has a group an operator can
+  declare.  AOS-CX wrote every user with no `access-level`, so a user
+  whose group could write could not; AOS-S wrote a user from another
+  platform in no group.  Both in jobs that did not say what the user
+  had been granted.  AOS-CX now writes `access-level ro` for a group
+  that reads every object and `access-level rw` for one that writes
+  it, and reads the level back; a user whose group grants no access,
+  or whose grant the tree does not state, is written `ro` under a
+  `review:` line.  AOS-S puts a user whose group writes in
+  `managerpriv` or `managerauth` by its level, and a user whose group
+  reads in `operatorauth` or `operatornoauth` under a `review:` line,
+  since no AOS-S group reads every object and writes nothing (Aruba,
+  "Group access levels"); a user of no stated grant stays in no group
+  under a `review:` line.  Between two configs of one of them nothing
+  changes.
 
 - **The demo host keeps core dumps discarded after a reboot, and runs no
   cloud-init hotplug for its containers.**  `deploy/cloud-init.yaml` set

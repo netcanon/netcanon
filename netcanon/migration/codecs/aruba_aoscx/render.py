@@ -81,6 +81,7 @@ from .._helpers import (
     TRUNK_ALL,
     TRUNK_NONE,
     TRUNK_THAT_STATES_NO_NATIVE,
+    V3_NO_ACCESS,
     _coalesce_vlan_ids,
     a_mode_not_written,
     ip_mtu_written,
@@ -132,6 +133,44 @@ _SNMPV3_PRIV = {
     "des": "des", "aes": "aes", "aes128": "aes", "aes192": "aes192",
     "aes256": "aes256",
 }
+
+
+#: The ``access-level`` of an AOS-CX SNMPv3 user for each grant of its
+#: source group the tree carries (``group_access``): ``ro`` reads,
+#: ``rw`` reads and writes (HPE, AOS-CX SNMP/MIB Guide of 10.13 and
+#: 10.16, ``snmpv3 user``; dated 10.09 by the guides' command history).
+#: A user with no MIB view reads every object: a view is what narrows it
+#: (the same guides, "SNMP MIB view"), and this output writes none.
+_SNMPV3_ACCESS_LEVEL = {"read": "ro", "read-write": "rw"}
+
+
+def snmpv3_access_level(user, source_vendor: str) -> tuple[str, str | None]:
+    """The ``access-level`` *user* is written with (``""`` for none) and
+    the review line written above it, or ``None``.
+
+    AOS-CX has no SNMPv3 group: a user reads (``ro``) or reads and
+    writes (``rw``), and no guide says which a user that names neither
+    has.  A grant to read every object is ``ro``, one to read and write
+    it ``rw``.  A user whose group grants it no access, or whose grant
+    the tree does not state, is written ``ro``, the narrower of the two,
+    and said -- except between two AOS-CX configs, whose user is written
+    as it was read (the parser states a grant only from a level the
+    line names).
+    """
+    level = _SNMPV3_ACCESS_LEVEL.get(user.group_access, "")
+    if level or source_vendor == "aruba_aoscx":
+        return level, None
+    return "ro", review_line(
+        f"snmpv3 user {user.name}",
+        (
+            "the source's group grants it no access"
+            if user.group_access == V3_NO_ACCESS else
+            "the source states no grant of its group that the tree can carry"
+        )
+        + ", and an AOS-CX user has no group and reads or writes "
+        "(access-level ro or rw), so it is written read-only; check what "
+        "it may read",
+    )
 
 
 def snmpv3_protocols_lacked(user) -> list[str]:
@@ -674,6 +713,13 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
             lines.append("! " + fit.doubted)
         # A user with no privacy is written as the source holds it, and
         # said: at the switch's default level it is disabled.
+        # What the source's group grants the user, as an access level
+        # (:func:`snmpv3_access_level`).  Up to 0.8.1 no level was
+        # written, and a user that could write could not, in a job that
+        # said nothing.
+        access, said = snmpv3_access_level(user, source_vendor)
+        if said:
+            lines.append("! " + said)
         if not user.priv_protocol:
             lines.append("! " + review_line(
                 f"snmpv3 user {user.name}",
@@ -711,6 +757,8 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
             line += (
                 f" priv {priv} priv-pass {priv_kw} {user.priv_passphrase}"
             )
+        if access:
+            line += f" access-level {access}"
         lines.append(line)
         written[user.name] = "priv" if user.priv_protocol else "auth"
     # The trap hosts after the users, whom a v3 host line names.

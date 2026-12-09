@@ -127,14 +127,32 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
   `managerauth`, `operatorauth` and `operatornoauth`, and none can be
   added (AOS-S Management and Configuration Guide, "Group access
   levels").  A user's `snmpv3 group` line from AOS-S is written as it
-  was.  A user from any other platform is written in no group, with a
-  `review:` line naming the four, and the job is `partial`: its group,
-  whatever its name, is the operator's and reads what that platform
-  gives it, so choosing the AOS-S group is the operator's.  Up to
-  0.8.1 the source's group was written by its name, a group the switch
-  does not have.  What the source's group granted the user (read
-  access to every object, or read and write access to it) is not
-  written, and what AOS-S's own four groups grant is not read.
+  was.  A user from another platform is not bound by its group's
+  name, which is the operator's and reads what that platform gives
+  it; it is put in the group that gives what its source group
+  grants, as near as the switch has one.  `managerpriv` and
+  `managerauth` read every object and write every object but the
+  three VACM tables (`vacmContextTable`, `vacmAccessTable`,
+  `vacmViewTreeFamilyTable`); `operatorauth` and `operatornoauth`
+  read every object but the security MIB, the TFTP mode, the USM user
+  table, the community table and those three tables, and write the
+  `samplingProbe` MIB (the same guide, the views listed after its
+  table).  So a user whose group reads and writes every object is in
+  the manager group of its level (`managerpriv` with privacy,
+  `managerauth` without), with no line, since no group of the switch
+  writes those tables.  A user whose group reads every object is in
+  the operator group of its level under a `review:` line, since no
+  group reads every object and writes nothing, and so is a user with
+  no authentication, which only `operatornoauth` takes.  A user whose
+  group grants it no access, or whose grant the source states in no
+  form the tree carries, is in no group under a `review:` line naming
+  the four: what the switch gives a user in no group is not in the
+  guide.  The job is `partial` wherever a line is written.  Up to
+  0.8.1 the source's group was written by its name, a group the
+  switch does not have, and after it every user from another platform
+  was in no group.  What AOS-S's own four groups grant is not read,
+  since none reads or writes every object: a user from AOS-S is said
+  on a target that declares a grant.
   The switch answers SNMPv3 only after `snmpv3 enable`, which the
   HP ProCurve Management and Configuration Guide ("Configuring
   SNMPv3") says enables the switch to receive SNMPv3 messages; `no

@@ -84,7 +84,12 @@ from ...canonical.transforms import (
 )
 from ...limits import ticked
 from .._dhcp_pools import OwnAddresses
-from .._helpers import a_mode_not_written, mode_not_written_review, no_trap_community
+from .._helpers import (
+    V3_NO_ACCESS,
+    a_mode_not_written,
+    mode_not_written_review,
+    no_trap_community,
+)
 from ..base import RenderError
 from .accounts import account_lines
 from .dhcp_pools import Rendered, Stanza, render_pools
@@ -976,14 +981,24 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 snmpv3_enabled = True
             lines.append(" ".join(parts))
             users_written[u.name] = u
-            # A group of the switch's own, from AOS-S, is bound; any other
-            # user is in no group of the switch, and is said
+            # A group of the switch's own, from AOS-S, is bound; a user
+            # from another platform is put in the group that gives what
+            # its source group grants, as near as the switch has one
+            # (:func:`snmpv3_group_granting`), and where that is not the
+            # grant, or there is none, it is said
             # (:func:`snmpv3_group_said`).
             if binds_snmpv3_group(u, tree.source_vendor):
                 lines.append(
                     f'snmpv3 group "{u.group}" user "{u.name}" '
                     f'sec-model ver3'
                 )
+            else:
+                granting = snmpv3_group_granting(u, tree.source_vendor)
+                if granting:
+                    lines.append(
+                        f'snmpv3 group "{granting}" user "{u.name}" '
+                        f'sec-model ver3'
+                    )
             said = snmpv3_group_said(u, tree.source_vendor)
             if said:
                 lines.append("; " + said)
@@ -1692,15 +1707,85 @@ def binds_snmpv3_group(user, source_vendor: str) -> bool:
     )
 
 
-def snmpv3_group_said(user, source_vendor: str) -> str | None:
-    """The review line written in place of *user*'s group, or ``None``
-    where the output states the group as the source does: bound
-    (:func:`binds_snmpv3_group`), or an AOS-S user in no group, as it was.
+#: The group a user from another platform is put in, for what its source
+#: group grants it (``group_access``) and the level of the line written
+#: for it (:func:`_written_level`).  What each group grants (Aruba, AOS-S 16.10
+#: and 16.11 Management and Configuration Guide, "Group access levels",
+#: the table of predefined groups and the views listed after it):
+#: ``managerpriv`` and ``managerauth`` read the ManagerReadView (every
+#: object) and write the ManagerWriteView (every object but
+#: ``vacmContextTable``, ``vacmAccessTable`` and
+#: ``vacmViewTreeFamilyTable``); ``operatorauth`` and ``operatornoauth``
+#: read the OperatorReadView (every object but ``icfSecurityMIB``,
+#: ``hpSwitchIpTftpMode``, those three tables, ``usmUserTable`` and
+#: ``snmpCommunityTable``) and write the DiscoveryView (the
+#: ``samplingProbe`` MIB alone).  A ``managerpriv`` user must have
+#: authentication and privacy, a ``managerauth`` or ``operatorauth``
+#: user authentication; ``operatornoauth`` takes a user with neither,
+#: and is the only group that does.
+#:
+#: A grant to read and write is put in the manager group of the user's
+#: level with no line: no group of the switch writes the three VACM
+#: tables, nor can one be added, so the ManagerWriteView is all the
+#: switch lets any user write, as ``access-level rw`` is on AOS-CX.  No
+#: group reads every object and writes nothing, so a grant to read is
+#: put in the operator group of the user's level, which reads less and
+#: writes the ``samplingProbe`` MIB, and is said.  So is a user with no
+#: authentication, which only ``operatornoauth`` takes.
+_SNMPV3_GROUP_GRANTING = {
+    ("read-write", "priv"): "managerpriv",
+    ("read-write", "auth"): "managerauth",
+    ("read-write", "noauth"): "operatornoauth",
+    ("read", "priv"): "operatorauth",
+    ("read", "auth"): "operatorauth",
+    ("read", "noauth"): "operatornoauth",
+}
 
-    Any other user is in no group of the switch: its source group is not
-    one of the switch's, or it has none, which on a source of another
-    platform is not what "no group" is on AOS-S.  Up to 0.8.1 the source's
-    group was written by its name, a group the switch does not have.
+#: What an operator group grants, as a sentence says it.
+_OPERATOR_GRANTS = (
+    "reads every object but the security MIB, the TFTP mode, the USM "
+    "user table, the community table and the VACM tables, and writes "
+    "the samplingProbe MIB"
+)
+
+
+def _written_level(user) -> str:
+    """The level of the ``snmpv3 user`` line written for *user*: it
+    names a protocol only where the user has one, so a key with no
+    protocol gives it no level."""
+    if user.auth_protocol and user.priv_protocol:
+        return "priv"
+    return "auth" if user.auth_protocol else "noauth"
+
+
+def snmpv3_group_granting(user, source_vendor: str) -> str:
+    """The group of the switch a user from another platform is put in,
+    for what its source group grants it (:data:`_SNMPV3_GROUP_GRANTING`),
+    or ``""`` where it is put in none: a user from AOS-S (its own group
+    is bound as it was, :func:`binds_snmpv3_group`), and a user whose
+    group grants it nothing, or whose grant the tree does not state.
+    """
+    if source_vendor == "aruba_aoss":
+        return ""
+    return _SNMPV3_GROUP_GRANTING.get((user.group_access, _written_level(user)), "")
+
+
+def snmpv3_group_said(user, source_vendor: str) -> str | None:
+    """The review line written beside *user*'s group, or ``None`` where
+    the output gives the user what the source does: a group of the
+    switch's own, bound (:func:`binds_snmpv3_group`); an AOS-S user in no
+    group, as it was; and a user from another platform whose group
+    reads and writes, put in a manager group
+    (:data:`_SNMPV3_GROUP_GRANTING`).
+
+    Any other user is said, with the four groups: one whose group
+    reads, put in an operator group, which reads less and writes the
+    ``samplingProbe`` MIB; one with no authentication, which only
+    ``operatornoauth`` takes; and one put in no group -- its source
+    group is not one of the switch's, or grants it nothing, or the tree
+    states no grant of it -- since what the switch gives a user in no
+    group is not in HPE's guide.  Up to 0.8.1 the source's group was
+    written by its name, a group the switch does not have.
     """
     if binds_snmpv3_group(user, source_vendor):
         return None
@@ -1710,11 +1795,38 @@ def snmpv3_group_said(user, source_vendor: str) -> str | None:
         f"snmpv3 group {user.group} user {user.name}" if user.group
         else f"snmpv3 user {user.name}"
     )
+    groups = f"AOS-S has four SNMPv3 groups, {', '.join(_SNMPV3_GROUPS)}, and no way to add one"
+    granting = snmpv3_group_granting(user, source_vendor)
+    if granting in ("managerpriv", "managerauth"):
+        return None
+    if granting:
+        grant = (
+            "read access to every object" if user.group_access == "read"
+            else "read and write access to every object"
+        )
+        why = (
+            "none reads every object and writes nothing"
+            if granting == "operatorauth" else
+            "only operatornoauth takes a user with no authentication"
+        )
+        return review_line(
+            place,
+            f"the source's group grants it {grant}; {groups}, and {why}, "
+            f"so it is in {granting}, which {_OPERATOR_GRANTS}; check what "
+            f"it may read and write",
+        )
+    if user.group_access == V3_NO_ACCESS:
+        return review_line(
+            place,
+            f"the source's group grants it no access; {groups}, each "
+            f"granting some, so this user is in none, and what the switch "
+            f"gives a user in no group is not established; check what it "
+            f"may read",
+        )
     return review_line(
         place,
-        f"AOS-S has four SNMPv3 groups, {', '.join(_SNMPV3_GROUPS)}, and "
-        f"no way to add one, so this user is in none; put it in the one "
-        f"that gives the access it had on the source, on the target",
+        f"{groups}, so this user is in none; put it in the one that "
+        f"gives the access it had on the source, on the target",
     )
 
 

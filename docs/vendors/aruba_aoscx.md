@@ -287,9 +287,19 @@ came out shut.
   with such a pair is written under a `!` comment line that asks for
   a check on the device, and the job is not held.
 - **`/snmp/v3-user/group-access`** — AOS-CX's `snmpv3 user` carries no
-  group, so what the source's group grants a user (read access to
-  every object, or read and write access to it) is not written; what
-  the switch gives an SNMPv3 user in its place is not established here.
+  group: the line ends with `access-level ro` (the user reads) or
+  `access-level rw` (it reads and writes), and a user given no MIB
+  view reaches every object (HPE, AOS-CX SNMP/MIB Guide of 10.13 and
+  10.16, `snmpv3 user`).  A user whose group reads every object is
+  written `ro`, one whose group writes it `rw`; `rw` writes only the
+  objects the switch lets SNMP set.  A user whose group grants it no
+  access, or whose grant the source states in no form the tree
+  carries, is written `ro` under a `!` comment line with `review:`,
+  and the job is `partial`.  As a source, `ro` and `rw` are read as
+  the two grants; a line with no level states none (no guide says
+  which a user has by default), and neither does a user given a view,
+  whose `view` line is a row of what is not translated.  Up to 0.8.1
+  no level was written, and a user whose group wrote could not.
 - **SNMPv3 users the switch admits** — which users an AOS-CX switch
   admits is a setting of the whole switch, `snmpv3 security-level`:
   at its default, `auth-privacy`, only a user with authentication and

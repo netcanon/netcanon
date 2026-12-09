@@ -87,10 +87,12 @@ class _Gives:
 
 def _job(auth: str, priv: str) -> Any:
     """A job onto AOS-CX of a user of *auth* and *priv*, whose keys are
-    passphrases (which AOS-CX takes from any source, as ``plaintext``)."""
+    passphrases (which AOS-CX takes from any source, as ``plaintext``),
+    and whose group grants it read and write access, so that nothing
+    is said of the grant."""
     tree = CanonicalIntent(hostname="r1", snmp=CanonicalSNMP(v3_users=[
         CanonicalSNMPv3User(
-            name="fakeUser",
+            name="fakeUser", group_access="read-write",
             auth_protocol=auth, auth_passphrase="fakeAuthPass", auth_kind="plaintext",
             priv_protocol=priv,
             priv_passphrase="fakePrivPass" if priv else "",
