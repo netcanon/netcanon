@@ -31,6 +31,7 @@ class BaseConfigStore(ABC):
         content: str,
         device_profile_id: str | None = None,
         schedule_id: str | None = None,
+        translated_from: str | None = None,
     ) -> ConfigRecord:
         """Persist a configuration string and return its metadata record.
 
@@ -45,6 +46,9 @@ class BaseConfigStore(ABC):
             schedule_id: UUID of the schedule whose run saved it, or None
                 for a manual backup.  A schedule's retention rule reads it
                 back from :meth:`list_configs` to find its own configs.
+            translated_from: The adapter of the config a translation's
+                output was translated from, or None for a config read
+                from a device.
 
         Returns:
             A ``ConfigRecord`` describing the stored file.

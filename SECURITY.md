@@ -273,6 +273,16 @@ All config file access is gated through `resolve_path()`, which:
 Covered by `tests/unit/test_storage.py` → `TestResolvePathSecurity` and
 `tests/integration/test_configs_api.py` → `TestPathTraversal`.
 
+The one request that says where a config is WRITTEN is the save of a
+translation's output (`POST /api/v1/configs/`).  Its device type and
+extension come from the server's own table (`STORED_AS` in
+`netcanon/api/routes/configs.py`), never from the request, and its host
+must begin with a letter or digit and hold only letters, digits, dots,
+colons and hyphens, which the store writes with dots and colons as
+hyphens: no separator and no `..` reach a path.  The hosts refused are
+in `tests/integration/test_save_translation_api.py`.  The public demo's
+proxy does not pass the request, so the demo stores nothing.
+
 ---
 
 ## Open-in-Editor Endpoint
@@ -852,7 +862,8 @@ at once add up: under `small`, two of the largest requests at once ended a
 under no other set -- a server works on one request that reads config text
 at a time.  Every handler that takes config text opens the server's scope
 (`limits.server_scope`): the seven endpoints that return a job, the
-sanitiser, `detect` and `detect-deployment`; a test finds such handlers by
+sanitiser, `detect`, `detect-deployment` and the save of a translation's
+output (`POST /api/v1/configs/`); a test finds such handlers by
 what they take and fails for one that does not.  The scope takes the
 request's turn:
 

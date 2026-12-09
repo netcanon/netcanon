@@ -28,6 +28,18 @@ timestamp if your timezone matters for an audit.
 
 ### Added
 
+- **A translation's output can be kept as a stored config.**  **Save as
+  stored config** beside Copy and Download on the Migrate page asks for
+  the host of the device the output is for, and `POST /api/v1/configs/`
+  does the same.  The config is stored under the device type and
+  extension of the backups of the platform it was rendered for (a
+  FortiOS or Junos output is `.cfg`, as their backups are, though it
+  downloads as `.conf`), so it can be compared with the device's backup
+  once the device runs it.  The Configs page marks it **translated**:
+  its text was never read from a device.  Output for Dell OS10 and for
+  IOS-XE over NETCONF is refused in words, since no device definition
+  backs up that kind of text.  The public demo saves nothing.
+
 - **A schedule's retention rule can be changed.**  A rule was set when
   the schedule was made, and keeping more meant making the schedule
   again.  `PUT /api/v1/schedules/{id}/retention` takes a new rule, or

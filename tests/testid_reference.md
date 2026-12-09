@@ -97,6 +97,7 @@ E2E tests and helpers.
 | `configs-table`            | `<table>` | Visible when configs exist |
 | `config-row`               | `<tr>` | One row per config; also has `data-filename` |
 | `config-filename`          | `<td>` | Filename (plain text) |
+| `config-translated-badge`  | `<span>` | Inside `config-filename`, only for a translation's output saved from the Migrate page (`translated_from` set); its title names the source adapter |
 | `config-device-type`       | `<td>` | Device type |
 | `config-host`              | `<td>` | Source device host |
 | `config-timestamp`         | `<td>` | Capture time (localised by JS); also has `data-utc` |
@@ -603,6 +604,13 @@ diff page's banner severity palette (`diff-banner-*` / `mig-banner-*`).
 | `data-testid`                         | Element    | Notes |
 |---------------------------------------|------------|-------|
 | `migrate-download-output-btn`         | `<button>` | Downloads the rendered text as a file (uses the extension from the target codec's `output_extension`) |
+| `migrate-save-output-btn`             | `<button>` | "Save as stored config": shows `migrate-save-output-form` |
+| `migrate-save-output-form`            | `<div>`    | The host input and the Save / Cancel buttons; hidden until `migrate-save-output-btn` is pressed and again after each new translation |
+| `migrate-save-host-input`             | `<input>`  | The host of the device the output is for |
+| `migrate-save-confirm-btn`            | `<button>` | `POST /api/v1/configs/` with the job's output, its source and target adapters and the host |
+| `migrate-save-cancel-btn`             | `<button>` | Hides the form; nothing is saved |
+| `migrate-save-result`                 | `<p>`      | After a save: "Saved as" and `migrate-save-config-link` |
+| `migrate-save-config-link`            | `<a>`      | `/configs#<filename>`: the Configs page with the saved config's row picked out |
 | `migrate-output-review-note`          | `<p>`      | The "Review before applying" note above the rendered output |
 
 ### Validation-details headings

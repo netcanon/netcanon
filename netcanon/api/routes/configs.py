@@ -10,6 +10,12 @@ Endpoints:
         → Return the raw text of a stored config (``text/plain``).
     DELETE /api/v1/configs/{filename}
         → Remove a stored config from the storage backend.
+    POST   /api/v1/configs/
+        → Keep a translation's output as a stored config
+          (:class:`ConfigSaveRequest`), under the device type of the
+          platform it was rendered for (:data:`STORED_AS`) and the host
+          given, marked as translated.  Answers its
+          :class:`ConfigRecord`.
     POST   /api/v1/configs/diff
         → Diff two stored configs by filename and return a
           :class:`DiffReport`.  Used by the UI's compare view.
@@ -24,7 +30,8 @@ Endpoints:
           :data:`_OPEN_ALLOWED_EXTENSIONS` allowlist.  No-op /
           unavailable on the web platform.
 
-Provides read, delete, prune, diff, and (when enabled) open-in-editor access
+Provides read, save (of a translation's output), delete, prune, diff, and
+(when enabled) open-in-editor access
 to configuration files stored by the backup engine.  Files are served
 as plain text so clients can diff, display, or parse them without an
 extra encoding step.
@@ -40,13 +47,16 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 
-from ...models.backup import ConfigRecord
+from ...migration.codecs.registry import list_public_codecs
+from ...migration.limits import LimitExceeded, server_scope
+from ...models.backup import ConfigRecord, ConfigSaveRequest
 from ...models.diff import DiffReport, DiffRequest
 from ...models.prune import ConfigPruneRequest, ConfigPruneResult
 from ...services.config_prune import prune_configs as run_prune
 from ...services.diff import compute_diff
 from ...storage.base import BaseConfigStore
 from ..deps import get_storage
+from ._migration_helpers import refusal_as_http, request_answer, request_limits
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/configs", tags=["configs"])
@@ -73,6 +83,110 @@ def list_configs(
     configs = storage.list_configs()
     logger.debug("Listed %d stored config(s)", len(configs))
     return configs
+
+
+#: The device type and extension a translation's output is stored under,
+#: by the adapter it was rendered for: the ``type_key`` and the
+#: ``file_extension`` of the shipped device definition of that platform.
+#: Stored so, the output sits beside the backups of such a device and can
+#: be compared with one (a diff takes two configs of one device type and
+#: one extension).  The extension is the backup's, not the download's:
+#: FortiOS and Junos output downloads as ``.conf``, and their backups are
+#: ``.cfg``.  An adapter that is not here has no definition whose backups
+#: are the same kind of text as its output -- no Dell OS10 definition
+#: ships, and the IOS-XE NETCONF adapter writes XML where the Cisco
+#: definition backs up CLI text -- and its output is refused in words.
+STORED_AS: dict[str, tuple[str, str]] = {
+    "arista_eos": ("Arista", "cfg"),
+    "aruba_aoscx": ("ArubaCX", "cfg"),
+    "aruba_aoss": ("Aruba", "cfg"),
+    "cisco_iosxe_cli": ("Cisco", "cfg"),
+    "cisco_iosxr": ("CiscoIOSXR", "cfg"),
+    "cisco_nxos": ("CiscoNXOS", "cfg"),
+    "fortigate_cli": ("Fortigate", "cfg"),
+    "juniper_junos": ("Juniper", "cfg"),
+    "mikrotik_routeros": ("MikroTik", "rsc"),
+    "opnsense": ("OPNsense", "xml"),
+    "vyos": ("VyOS", "conf"),
+}
+
+
+@router.post(
+    "/",
+    response_model=ConfigRecord,
+    summary="Keep a translation's output as a stored config",
+    responses={
+        408: {
+            "description": (
+                "The request's body had not arrived inside the time a request "
+                "may take.  Only on a server whose limits say how many requests "
+                "work at once."
+            ),
+        },
+        413: {"description": "The request ran past its time limit"},
+        422: {
+            "description": (
+                "An adapter that is not known, an adapter whose output has no "
+                "device type to be stored under, or a host that is not a host "
+                "name or address"
+            ),
+        },
+        500: {"description": "The config could not be written to disk."},
+        503: {
+            "description": (
+                "The server works on a set number of requests at once and "
+                "this one did not get a turn in the time it may take; send it "
+                "again (`Retry-After`)"
+            ),
+        },
+    },
+)
+def save_translation(
+    body: ConfigSaveRequest,
+    request: Request,
+    storage: BaseConfigStore = Depends(get_storage),
+) -> ConfigRecord:
+    """Store *body*'s rendered output as a config of the device it is for.
+
+    It is filed under the device type and extension of the platform it was
+    rendered for (:data:`STORED_AS`) and the host given, at
+    the time it is saved, and marked with the adapter it was translated
+    from.  It is then listed, viewed, compared and pruned as any stored
+    config is.  Nothing is sent to a device.
+    """
+    public = list_public_codecs()
+    for field, name in (("target", body.target), ("source", body.source)):
+        if name not in public:
+            raise HTTPException(
+                status_code=422, detail=f"No adapter is called {name!r} ({field}).",
+            )
+    stored_as = STORED_AS.get(body.target)
+    if stored_as is None:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"Output rendered for {body.target!r} has no device type to be "
+                "stored under: no device definition backs up that kind of text."
+            ),
+        )
+    type_key, extension = stored_as
+    # Under the server's limits, as everything that takes config text is:
+    # the request's turn where the server works on a set number at once.
+    try:
+        with server_scope(request_limits(request), answer=request_answer(request)):
+            record = storage.save(
+                type_key, body.host, datetime.now(UTC), extension, body.raw_text,
+                translated_from=body.source,
+            )
+    except LimitExceeded as exc:
+        raise refusal_as_http(exc) from exc
+    except OSError as exc:
+        logger.exception("Failed to write a translation's output to disk")
+        raise HTTPException(
+            status_code=500, detail="Failed to write the config to disk.",
+        ) from exc
+    logger.info("Stored a translation's output as %s", record.filename)
+    return record
 
 
 @router.get(

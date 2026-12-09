@@ -151,6 +151,7 @@ READS_CONFIG_TEXT = frozenset({
     "/api/v1/migration/detect",
     "/api/v1/migration/detect-deployment",
     "/api/v1/sanitize",
+    "/api/v1/configs/",
 })
 
 #: The most bytes of an answer that are handed to the server at a

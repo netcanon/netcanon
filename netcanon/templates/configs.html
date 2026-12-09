@@ -71,7 +71,14 @@
   <tbody>
   {% for cfg in configs %}
   <tr data-testid="config-row" data-filename="{{ cfg.filename }}">
-    <td data-testid="config-filename">{{ cfg.filename }}</td>
+    <td data-testid="config-filename">{{ cfg.filename }}
+      {%- if cfg.translated_from %}
+      <span data-testid="config-translated-badge"
+            title="Translated from {{ cfg.translated_from }} on the Migrate page: this text was never read from a device"
+            style="font-size:.72rem;padding:.05rem .4rem;margin-left:.4rem;
+                   border:1px solid var(--border);border-radius:4px;
+                   color:var(--text-muted);white-space:nowrap">translated</span>
+      {%- endif %}</td>
     <td data-testid="config-device-type">{{ cfg.device_type }}</td>
     <td data-testid="config-host">{{ cfg.host }}</td>
     <td data-testid="config-timestamp"

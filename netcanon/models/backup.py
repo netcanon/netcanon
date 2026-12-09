@@ -51,6 +51,10 @@ class ConfigRecord(BaseModel):
             None for a manual backup and for a config saved before the
             store recorded it.  A schedule's retention rule deletes only
             configs that carry its own id.
+        translated_from: The adapter of the config a saved translation
+            was translated from (``POST /api/v1/configs/``), or None for
+            a config read from a device.  The text of such a config was
+            never on a device.
     """
 
     device_type: str
@@ -61,6 +65,32 @@ class ConfigRecord(BaseModel):
     size_bytes: int
     device_profile_id: str | None = None  # UUID of the linked DeviceProfile, or None for ad-hoc backups.
     schedule_id: str | None = None  # UUID of the schedule whose run saved it, or None.
+    translated_from: str | None = None  # Source adapter of a saved translation, or None.
+
+
+class ConfigSaveRequest(BaseModel):
+    """A translation's output to keep as a stored config
+    (``POST /api/v1/configs/``).
+
+    Attributes:
+        raw_text: The rendered output, as the translation returned it.
+        target: The adapter it was rendered for, which decides the
+            device type and the extension it is stored under.
+        source: The adapter of the config it was translated from.  It
+            is recorded beside the stored config, which is marked as a
+            translation: its text was never on a device.
+        host: The host name or address of the device the output is
+            for: letters, digits, dots, colons and hyphens.
+    """
+
+    raw_text: str = Field(min_length=1, max_length=10_000_000)
+    target: str = Field(min_length=1, max_length=64)
+    source: str = Field(min_length=1, max_length=64)
+    host: str = Field(
+        min_length=1,
+        max_length=253,
+        pattern=r"^[A-Za-z0-9][A-Za-z0-9.:-]*$",
+    )
 
 
 class BackupResult(BaseModel):

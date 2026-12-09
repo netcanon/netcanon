@@ -703,8 +703,30 @@
                 onclick="downloadMigrateOutput()"
                 style="font-size:.78rem;padding:.25rem .6rem"
                 title="Download as file">&#8595; Download</button>
+        <button type="button" class="btn-secondary"
+                data-testid="migrate-save-output-btn"
+                onclick="openSaveOutput()"
+                style="font-size:.78rem;padding:.25rem .6rem"
+                title="Keep this output on the Configs page, beside the backups of the device it is for">&#128190; Save as stored config</button>
       </div>
     </div>
+    <div id="mig-save-output" data-testid="migrate-save-output-form"
+         style="display:none;gap:.4rem;align-items:center;flex-wrap:wrap;
+                margin:0 0 .5rem;font-size:.85rem">
+      <label for="mig-save-host">Host of the device it is for</label>
+      <input type="text" id="mig-save-host" data-testid="migrate-save-host-input"
+             maxlength="253" placeholder="host name or address" autocomplete="off">
+      <button type="button" class="btn-primary"
+              data-testid="migrate-save-confirm-btn"
+              onclick="saveMigrateOutput()"
+              style="font-size:.78rem;padding:.25rem .6rem">Save</button>
+      <button type="button" class="btn-secondary"
+              data-testid="migrate-save-cancel-btn"
+              onclick="closeSaveOutput()"
+              style="font-size:.78rem;padding:.25rem .6rem">Cancel</button>
+    </div>
+    <p id="mig-save-result" data-testid="migrate-save-result" aria-live="polite"
+       style="display:none;font-size:.85rem;margin:0 0 .5rem"></p>
     <p data-testid="migrate-output-review-note"
        style="color:var(--text-muted);font-size:.8rem;margin:0 0 .5rem">
       Review before applying — Netcanon translates configs but does not
@@ -1858,6 +1880,7 @@
     // Rendered output panel (syntax-highlighted via the viewer helper).
     if (job.rendered) {
       outputSec.style.display = '';
+      resetSaveOutput();
       var ext = guessExtension(job);
       if (typeof _cvRenderHighlighted === 'function') {
         output.innerHTML = _cvRenderHighlighted(job.rendered, ext);
@@ -2200,6 +2223,65 @@
     a.href = url; a.download = fname; a.style.display = 'none';
     document.body.appendChild(a); a.click();
     setTimeout(function() { document.body.removeChild(a); URL.revokeObjectURL(url); }, 100);
+  };
+
+  /** "Save as stored config": keep the output on the Configs page
+   *  (POST /api/v1/configs/), under the target platform's device type
+   *  and the host the operator gives, marked as a translation.  The
+   *  text saved is the job's own output, with the adapters of the
+   *  request that made it, not what the selects say now. */
+  function resetSaveOutput() {
+    var form = document.getElementById('mig-save-output');
+    var said = document.getElementById('mig-save-result');
+    if (form) form.style.display = 'none';
+    if (said) { said.style.display = 'none'; said.textContent = ''; }
+  }
+  window.openSaveOutput = function() {
+    resetSaveOutput();
+    document.getElementById('mig-save-output').style.display = 'flex';
+    document.getElementById('mig-save-host').focus();
+  };
+  window.closeSaveOutput = function() {
+    document.getElementById('mig-save-output').style.display = 'none';
+  };
+  window.saveMigrateOutput = async function() {
+    var text = (_lastJob && _lastJob.rendered) || '';
+    var host = document.getElementById('mig-save-host').value.trim();
+    if (!text || !_lastJobBody) { showToast('No output to save.', 'error'); return; }
+    if (!host) { showToast('Give the host of the device the output is for.', 'error'); return; }
+    var body = {
+      raw_text: text, host: host,
+      target: _lastJobBody.target, source: _lastJobBody.source,
+    };
+    try {
+      var r = await fetch('/api/v1/configs/', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      var data = await r.json().catch(function() { return {}; });
+      if (!r.ok) {
+        var why = data && data.detail;
+        if (Array.isArray(why)) why = why[0] && why[0].msg;
+        // A proxy that passes no save (the public demo's) answers 404, unexplained.
+        if (!why && r.status === 404) why = 'This server does not store configs (HTTP 404).';
+        showToast(typeof why === 'string' && why ? why
+          : 'The server did not save it (HTTP ' + r.status + ').', 'error');
+        return;
+      }
+      var said = document.getElementById('mig-save-result');
+      document.getElementById('mig-save-output').style.display = 'none';
+      said.textContent = 'Saved as ';
+      var link = document.createElement('a');
+      link.href = '/configs#' + encodeURIComponent(data.filename);
+      link.textContent = data.filename;
+      link.setAttribute('data-testid', 'migrate-save-config-link');
+      said.appendChild(link);
+      said.appendChild(document.createTextNode(
+        ' on the Configs page, marked as translated: it was never read from a device.'));
+      said.style.display = '';
+    } catch (err) {
+      showToast('Save failed: ' + err.message, 'error');
+    }
   };
 
   /* ───────────────────────────────────────────────────────────────

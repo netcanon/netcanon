@@ -148,6 +148,7 @@ class FileConfigStore(BaseConfigStore):
         content: str,
         device_profile_id: str | None = None,
         schedule_id: str | None = None,
+        translated_from: str | None = None,
     ) -> ConfigRecord:
         """Write *content* to ``{device_type}/{safe_host}/`` and return its record.
 
@@ -157,12 +158,13 @@ class FileConfigStore(BaseConfigStore):
         If a file with the same name already exists (two backups within the
         same second), a numeric suffix is appended so no file is overwritten.
 
-        If *device_profile_id* or *schedule_id* is not ``None``, a sidecar
-        ``{filename}.meta.json`` is written alongside the config file
-        holding each of the two that is given
+        If *device_profile_id*, *schedule_id* or *translated_from* is not
+        ``None``, a sidecar ``{filename}.meta.json`` is written alongside
+        the config file holding each of them that is given
         (``{"device_profile_id": "...", "schedule_id": "..."}``).  A
         schedule's retention rule reads ``schedule_id`` back to find the
-        configs its own runs saved.
+        configs its own runs saved; ``translated_from`` marks a
+        translation's output, whose text was never on a device.
 
         Raises:
             ValueError: If *content* exceeds :data:`MAX_CONFIG_SIZE`
@@ -214,6 +216,7 @@ class FileConfigStore(BaseConfigStore):
                 for key, value in (
                     ("device_profile_id", device_profile_id),
                     ("schedule_id", schedule_id),
+                    ("translated_from", translated_from),
                 )
                 if value is not None
             }
@@ -233,6 +236,7 @@ class FileConfigStore(BaseConfigStore):
             size_bytes=size,
             device_profile_id=device_profile_id,
             schedule_id=schedule_id,
+            translated_from=translated_from,
         )
 
     def list_configs(self) -> list[ConfigRecord]:
@@ -243,8 +247,8 @@ class FileConfigStore(BaseConfigStore):
         temp files, sidecar ``.meta.json`` files, etc.) are silently skipped.
 
         For each config file, if a sidecar ``{filename}.meta.json`` exists
-        alongside it, the ``device_profile_id`` and the ``schedule_id`` are
-        read from it and set on the returned record.
+        alongside it, the ``device_profile_id``, the ``schedule_id`` and the
+        ``translated_from`` are read from it and set on the returned record.
         """
         records: list[ConfigRecord] = []
         for path in self._dir.rglob("*"):
@@ -264,6 +268,9 @@ class FileConfigStore(BaseConfigStore):
                             schedule_id = meta.get("schedule_id")
                             if isinstance(schedule_id, str):
                                 record.schedule_id = schedule_id
+                            translated_from = meta.get("translated_from")
+                            if isinstance(translated_from, str):
+                                record.translated_from = translated_from
                         except Exception:
                             logger.warning(
                                 "Could not read sidecar metadata %s", meta_path.name,

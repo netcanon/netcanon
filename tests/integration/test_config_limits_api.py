@@ -504,7 +504,13 @@ TAKES_CONFIG_TEXT: dict[str, dict[str, Any]] = {
         "data": {"source_vendor": "cisco_iosxe_cli"},
         "files": {"config": ("c.cfg", b"hostname A\n", "text/plain")},
     },
+    "/api/v1/configs/": {
+        "json": {"raw_text": "hostname A\n", "target": "cisco_iosxe_cli", "source": "aruba_aoss", "host": "sw1"},
+    },
 }
+
+#: The handlers that answer a refusal as an HTTP error, not as a job.
+_ANSWER_IN_AN_ERROR = ("/api/v1/sanitize", "/api/v1/migration/detect", "/api/v1/configs/")
 
 
 _METHODS = ("get", "post", "put", "patch", "delete")
@@ -839,7 +845,7 @@ class TestOneAtATimeUnderSmall:
                     assert resp.status_code == 200
                     assert proposal["notes"] == ["Nothing was proposed: " + sentence]
                     assert (proposal["deployment"], proposal["consistent"], proposal["stated"]) == (None, None, False)
-                elif path in ("/api/v1/sanitize", "/api/v1/migration/detect"):
+                elif path in _ANSWER_IN_AN_ERROR:
                     # Not 413: nothing is too large, and the same request can be sent again.
                     assert resp.status_code == 503, (path, resp.text[:200])
                     assert resp.headers["Retry-After"] == "5"
@@ -892,7 +898,7 @@ class TestOneAtATimeUnderSmall:
                 if path == "/api/v1/migration/detect-deployment":
                     assert resp.status_code == 200
                     assert resp.json()["notes"] == ["Nothing was proposed: " + sentence]
-                elif path in ("/api/v1/sanitize", "/api/v1/migration/detect"):
+                elif path in _ANSWER_IN_AN_ERROR:
                     assert resp.status_code == 503 and resp.headers["Retry-After"] == "5", path
                     assert resp.json() == {"detail": "Refused: " + sentence}, path
                 else:
@@ -2245,6 +2251,11 @@ class TestOutOfTimeAfterAWaitIsBusy:
             time.sleep(0.3)
         posts.all_answered()
         resp = posts.answers["late"]
+        if path == "/api/v1/configs/":
+            # A save makes nothing and reads no line: given its turn in
+            # time, it is written, however late.
+            assert resp.status_code == 200, resp.text[:200]
+            return
         assert "passed the" not in resp.text and "allows 120" not in resp.text, resp.text[:300]
         assert "parse failed" not in resp.text and "unexpectedly" not in resp.text
         if path == "/api/v1/migration/detect-deployment":
@@ -2254,7 +2265,7 @@ class TestOutOfTimeAfterAWaitIsBusy:
                 "The proposal was not checked against the port names the config uses: " + self._WAITED
                 + r" before reading the config as aruba_aoss began\.  Send it again\.  " + re.escape(_BUSY_HINT), said,
             )
-        elif path in ("/api/v1/sanitize", "/api/v1/migration/detect"):
+        elif path in _ANSWER_IN_AN_ERROR:
             assert resp.status_code == 503 and resp.headers["Retry-After"] == "5", (resp.status_code, resp.text[:200])
             said = resp.json()["detail"]
             when = "" if path.endswith("/detect") else r" before reading the config as cisco_iosxe_cli began"
@@ -2286,9 +2297,11 @@ class TestOutOfTimeAfterAWaitIsBusy:
         resp = small_client.post(path, **TAKES_CONFIG_TEXT[path])
         passed = "the request passed the 1.5 seconds it may take"
         assert "waited" not in resp.text and "Send it again" not in resp.text, resp.text[:300]
-        if path == "/api/v1/migration/detect-deployment":
+        if path == "/api/v1/configs/":
+            assert resp.status_code == 200, resp.text[:200]  # no work of its own to be slow
+        elif path == "/api/v1/migration/detect-deployment":
             assert resp.status_code == 200 and passed in resp.json()["notes"][-1]
-        elif path in ("/api/v1/sanitize", "/api/v1/migration/detect"):
+        elif path in _ANSWER_IN_AN_ERROR:
             assert resp.status_code == 413 and "Retry-After" not in resp.headers
             assert resp.json()["detail"].startswith("Refused: " + passed)
         else:
