@@ -66,6 +66,7 @@ from ....models.migration import (
 )
 from ..._snmp_clients import CLIENTS_NOT_WRITTEN
 from ...canonical.intent import CanonicalIntent
+from .._helpers import a_member_line_is_written_for
 from .._input_shape import detect_input_shape
 from ..base import CodecBase
 from ..registry import register
@@ -771,6 +772,12 @@ class CiscoIOSXRCodec(CodecBase):
 
     def render(self, tree: Any) -> str:
         return render_intent(tree)
+
+    def aggregate_written_for(self, lag_name: str) -> bool:
+        """A member is written into the aggregate numbered by the digits
+        the LAG's name ends in, and into none where it ends in none
+        (:func:`.._helpers.a_member_line_is_written_for`)."""
+        return a_member_line_is_written_for(lag_name)
 
     # -----------------------------------------------------------------
     # Cross-vendor port-name translation (delegated to .port_names)

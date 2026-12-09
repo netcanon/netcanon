@@ -749,7 +749,9 @@ class CodecBase(ABC):
         of a LAG the renderer writes.  The default is True: the
         renderer writes every LAG of the tree.  A renderer that writes
         a member's aggregate line only for a LAG whose name it reads
-        (EOS, OS10) answers from the same function it renders by, and
+        (EOS, OS10), or only for one whose name ends in the number of
+        its aggregate (IOS-XE CLI, NX-OS, IOS XR, AOS-CX), answers
+        from the same rule it renders by, and
         a LAG it writes no aggregate for -- a name no entry has given
         the target's form, which the job lists -- is warned of by
         nothing that says it was written.

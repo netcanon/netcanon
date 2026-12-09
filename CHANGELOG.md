@@ -535,10 +535,18 @@ timestamp if your timezone matters for an audit.
   onto Junos, `lag 1` onto AOS-CX, `Trk1` onto AOS-S, `bond1` onto
   RouterOS and VyOS, with its addresses and its sub-interfaces, in
   a job that says `completed` where nothing else holds it.  An
-  aggregate whose name ends in no digit is listed as before.
+  aggregate whose name ends in no digit is listed as before.  And
+  where such a LAG is an active-backup bond (FortiOS `redundant`),
+  onto IOS-XE, NX-OS, IOS XR and AOS-CX the job no longer says it
+  is written as a static aggregate: those renderers number a
+  member's aggregate by the digits the LAG's name ends in, and
+  write its members into none where it ends in none, as EOS and
+  OS10 already answered.
   Guarded by `tests/unit/migration/test_a_lag_member_has_a_record.py`
-  (the LAG onto every target, its pin of names not read now empty)
-  and the FortiOS sub-interface tests.
+  (the LAG onto every target, its pin of names not read now empty),
+  `tests/unit/migration/test_a_bond_needs_of_its_peer.py` (a bond
+  of each kind of name onto every switch) and the FortiOS
+  sub-interface tests.
 
 - **Onto FortiOS, an SNMPv3 user that loses or gains access is said.**
   FortiOS writes a v3 user in no group, and the user answers queries

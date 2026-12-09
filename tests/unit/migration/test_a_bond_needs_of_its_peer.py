@@ -521,13 +521,17 @@ _MEMBER_LINE = {
 _SWITCHES = sorted(t for t in _TARGETS if t not in HOSTS and t not in WRITES_NO_LAG)
 
 #: A FortiOS redundant interface under a name no switch reads as a LAG
-#: of its own, sent with no entry: the job is ``partial`` and lists the
-#: name.  Its members are written into an aggregate on some targets and
-#: into none on others (EOS and OS10).
-_UNREAD_NAME = _fortigate("redundant").replace('"bond1"', '"red1"')
+#: of its own, and that ends in no digit, sent with no entry: the job
+#: is ``partial`` and lists the name.  Its members are written into an
+#: aggregate on some targets and into none on others (EOS and OS10).
+#: ``red1`` was such a name up to 0.8.1; a LAG of the tree whose name
+#: ends in digits is now the LAG of that number on every target
+#: (``a_lag_by_its_number``), which is :data:`_NUMBERED_NAME`.
+_UNREAD_NAME = _fortigate("redundant").replace('"bond1"', '"red"')
+_NUMBERED_NAME = _fortigate("redundant").replace('"bond1"', '"red1"')
 
 
-def check_unread(target: str) -> None:
+def check_unread(target: str, text: str = _UNREAD_NAME) -> None:
     """Onto *target*, the job says the bond is written as a static
     aggregate exactly where the output writes its members into one.
 
@@ -535,7 +539,7 @@ def check_unread(target: str) -> None:
     aggregate, and on AOS-CX the members of a LAG whose name it does not
     read are written into a ``lag <N>`` that has no stanza for it."""
     job = run_plan_with_checked_names(
-        get_codec("fortigate_cli"), get_codec(target), _UNREAD_NAME, port_rename_map={},
+        get_codec("fortigate_cli"), get_codec(target), text, port_rename_map={},
     )
     written = bool(_MEMBER_LINE[target].search(job.rendered or ""))
     said = [w for w in job.warnings if SAID in w]
@@ -550,6 +554,7 @@ def test_every_switch_has_a_member_reader():
 @pytest.mark.parametrize("target", _SWITCHES)
 def test_the_job_says_an_aggregate_only_where_one_is_written(target):
     check_unread(target)
+    check_unread(target, _NUMBERED_NAME)
 
 
 def test_the_member_readers_read_the_lines():
@@ -563,8 +568,9 @@ def test_the_member_readers_read_the_lines():
 
 def test_the_check_fails_where_every_lag_is_said_to_be_written(monkeypatch):
     """Up to 0.7.7 the warning was given for every active-backup LAG:
-    EOS and OS10 wrote the members of ``red1`` into no aggregate, and
-    the job said it was one."""
+    EOS and OS10 wrote the members of a LAG whose name they could not
+    read (``red1`` then, ``red`` now) into no aggregate, and the job
+    said it was one."""
     for target in ("arista_eos", "dell_os10"):
         check_unread(target)
         monkeypatch.setattr(

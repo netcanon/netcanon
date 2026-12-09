@@ -3928,6 +3928,22 @@ class _V3Entry:
         return _V3_LEVEL_RANK.get(self.level, 3) if self.level else 0
 
 
+#: The number at the end of a LAG's name, as the IOS-XE CLI, NX-OS,
+#: IOS XR and AOS-CX renderers read it for a member's line
+#: (``channel-group N``, ``bundle id N``, ``lag N``).
+_ENDS_IN_ITS_NUMBER = re.compile(r"(?<!\d)\d+\s*$")
+
+
+def a_member_line_is_written_for(lag_name: str) -> bool:
+    """Whether a renderer that numbers a member's aggregate by the
+    digits the LAG's name ends in writes one for *lag_name*: only
+    where the name ends in digits.  A LAG whose name ends in none (a
+    FortiOS ``red`` the port-name translator left as it was) has its
+    members written into no aggregate, and a warning that says it is
+    one is false (:meth:`CodecBase.aggregate_written_for`)."""
+    return _ENDS_IN_ITS_NUMBER.search(lag_name or "") is not None
+
+
 def v3_user_level(user: CanonicalSNMPv3User) -> str:
     """The strongest level *user*'s keys can give: ``priv``, ``auth``
     or ``noauth``."""
