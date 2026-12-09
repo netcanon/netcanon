@@ -154,12 +154,41 @@
         <div style="font-size:.75rem;color:var(--text-faint);font-family:monospace">{{ sched.id[:8] }}&hellip;</div>
       </td>
       <td data-testid="schedule-interval">{{ format_interval(sched.interval_minutes) }}</td>
-      <td data-testid="schedule-retention">
+      <td>
+        <span data-testid="schedule-retention">
         {%- if sched.retention -%}
           {%- if sched.retention.keep_newest -%}{{ sched.retention.keep_newest }} newest a device{%- endif -%}
           {%- if sched.retention.keep_newest and sched.retention.keep_days %}, and {% endif -%}
           {%- if sched.retention.keep_days -%}the last {{ sched.retention.keep_days }} days{%- endif -%}
         {%- else -%}every config{%- endif -%}
+        </span>
+        <button type="button" class="btn-secondary"
+                data-testid="schedule-retention-edit-btn"
+                data-keep-newest="{{ sched.retention.keep_newest or '' if sched.retention else '' }}"
+                data-keep-days="{{ sched.retention.keep_days or '' if sched.retention else '' }}"
+                onclick="editRetention(this)"
+                title="Change what this schedule keeps of its own configs. The new rule applies from its next run."
+                style="font-size:.75rem;padding:.15rem .45rem;margin-left:.35rem">Edit</button>
+        <span class="sched-keep-editor" data-testid="schedule-retention-editor"
+              style="display:none;gap:.3rem;align-items:center;flex-wrap:wrap;margin-top:.3rem">
+          <input type="number" min="1" max="100000" step="1"
+                 data-testid="schedule-retention-newest-input"
+                 aria-label="Keep the newest, per device" placeholder="newest"
+                 style="width:5.5rem">
+          <input type="number" min="1" max="36500" step="1"
+                 data-testid="schedule-retention-days-input"
+                 aria-label="Keep the last, in days" placeholder="days"
+                 style="width:5.5rem">
+          <button type="button" class="btn-primary"
+                  data-testid="schedule-retention-save-btn"
+                  onclick="saveRetention('{{ sched.id }}', this)"
+                  title="Leave both empty to keep every config"
+                  style="font-size:.8rem">Save</button>
+          <button type="button" class="btn-secondary"
+                  data-testid="schedule-retention-cancel-btn"
+                  onclick="cancelRetention(this)"
+                  style="font-size:.8rem">Cancel</button>
+        </span>
       </td>
       <td>
         <button onclick="toggleSchedule('{{ sched.id }}', this)"
@@ -310,6 +339,53 @@ async function toggleSchedule(schedId, btn) {
   } catch (err) {
     showToast('Network error: ' + err.message, 'error');
     if (btn) btn.disabled = false;
+  }
+}
+
+/* ── Change what a schedule keeps (PUT /api/v1/schedules/{id}/retention) ──
+ * Both fields empty is "keep every config" (retention null).  The new rule
+ * deletes nothing now: it applies after the schedule's next run.
+ */
+function editRetention(btn) {
+  var td = btn.closest('td');
+  var editor = td.querySelector('.sched-keep-editor');
+  editor.querySelector('[data-testid="schedule-retention-newest-input"]').value = btn.dataset.keepNewest || '';
+  editor.querySelector('[data-testid="schedule-retention-days-input"]').value = btn.dataset.keepDays || '';
+  btn.style.display = 'none';
+  editor.style.display = 'inline-flex';
+}
+
+function cancelRetention(btn) {
+  var td = btn.closest('td');
+  td.querySelector('.sched-keep-editor').style.display = 'none';
+  td.querySelector('[data-testid="schedule-retention-edit-btn"]').style.display = '';
+}
+
+async function saveRetention(schedId, btn) {
+  var editor = btn.closest('.sched-keep-editor');
+  var newest = editor.querySelector('[data-testid="schedule-retention-newest-input"]').value.trim();
+  var days = editor.querySelector('[data-testid="schedule-retention-days-input"]').value.trim();
+  var retention = (newest || days) ? {
+    keep_newest: newest ? parseInt(newest, 10) : null,
+    keep_days: days ? parseInt(days, 10) : null,
+  } : null;
+  btn.disabled = true;  // guard against double-click while in flight
+  try {
+    var res = await fetch('/api/v1/schedules/' + encodeURIComponent(schedId) + '/retention', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ retention: retention }),
+    });
+    if (!res.ok) {
+      var d = await res.json().catch(function() { return {}; });
+      showToast('Error: ' + formatApiError(d, res.statusText), 'error');
+      btn.disabled = false;
+      return;
+    }
+    window.location.reload();  // success path reloads; no need to re-enable
+  } catch (err) {
+    showToast('Network error: ' + err.message, 'error');
+    btn.disabled = false;
   }
 }
 

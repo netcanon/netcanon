@@ -432,7 +432,13 @@ exist yet.
 | `schedule-row`                 | `<tr>`  | One row per schedule; also has `data-schedule-id` |
 | `schedule-name`                | `<td>`  | Schedule name (bold) with short UUID below |
 | `schedule-interval`            | `<td>`  | Human-readable interval (e.g. "Every 24 hours") |
-| `schedule-retention`           | `<td>`  | What the schedule keeps of its own configs: `5 newest a device`, `the last 30 days`, the two joined by `, and `, or `every config` (no rule) |
+| `schedule-retention`           | `<span>` | What the schedule keeps of its own configs: `5 newest a device`, `the last 30 days`, the two joined by `, and `, or `every config` (no rule) |
+| `schedule-retention-edit-btn` | `<button>` | "Edit" beside the rule; opens the inline editor, filled from its `data-keep-newest` / `data-keep-days` |
+| `schedule-retention-editor`   | `<span>` | The inline editor; hidden until Edit is pressed |
+| `schedule-retention-newest-input` | `<input type=number>` | `keep_newest`; empty = not part of the rule |
+| `schedule-retention-days-input` | `<input type=number>` | `keep_days`; empty = not part of the rule |
+| `schedule-retention-save-btn` | `<button>` | `PUT /api/v1/schedules/{id}/retention`; both fields empty sends `null` (keep every config); reloads page |
+| `schedule-retention-cancel-btn` | `<button>` | Closes the editor and restores Edit |
 | `schedule-toggle-btn`          | `<button>` | Styled badge; click to toggle enabled/disabled; reloads page |
 | `schedule-next-run`            | `<td>`  | Next scheduled run (localised by JS); also has `data-utc` |
 | `schedule-last-run`            | `<td>`  | Last run timestamp (localised by JS); "Never" when never run; also has `data-utc` |

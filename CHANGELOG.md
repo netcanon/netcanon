@@ -28,6 +28,15 @@ timestamp if your timezone matters for an audit.
 
 ### Added
 
+- **A schedule's retention rule can be changed.**  A rule was set when
+  the schedule was made, and keeping more meant making the schedule
+  again.  `PUT /api/v1/schedules/{id}/retention` takes a new rule, or
+  `null` to keep every config, and **Edit** beside the rule in the
+  Schedules page's Keeps column does the same.  Nothing is deleted when
+  the rule changes: it applies after the schedule's next run, to the
+  configs its own runs saved.  A body without `retention` is refused,
+  so a request cannot clear a rule by leaving the field out.
+
 - **Old configs can be cleaned up from the Configs page.**  A **Clean
   up old configs** panel takes the rule `POST /api/v1/configs/prune`
   takes (keep the newest N of each device, the last D days, or both;

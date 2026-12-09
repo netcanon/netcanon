@@ -79,3 +79,39 @@ class TestScheduleRetentionServedByEmbeddedServer:
         assert listed_status == 200
         assert [s["retention"] for s in listed] == [rule]
         assert refused == 422
+
+    def test_a_rule_is_changed_cleared_and_a_bodiless_change_refused(
+        self, tmp_path: Path,
+    ) -> None:
+        settings = Settings(
+            data_dir=tmp_path / "data", configs_dir=tmp_path / "configs",
+            backup_concurrency=1,
+        )
+        app = create_app(settings)
+        port = _free_port()
+        server = ServerThread(app, port=port, log_level="critical")
+        payload = {
+            "name": "nightly", "interval_minutes": 1440, "target_type_keys": ["Cisco"],
+            "retention": {"keep_days": 30},
+        }
+        server.start()
+        try:
+            server.wait_ready(timeout=10.0)
+            _made, body = _request(port, "POST", "/api/v1/schedules/", payload)
+            path = f"/api/v1/schedules/{body['id']}/retention"
+            changed, changed_body = _request(
+                port, "PUT", path, {"retention": {"keep_newest": 3}},
+            )
+            refused, _body = _request(port, "PUT", path, {})
+            cleared, cleared_body = _request(port, "PUT", path, {"retention": None})
+            _status, listed = _request(port, "GET", "/api/v1/schedules/")
+        finally:
+            server.stop()
+            server.join(timeout=5.0)
+
+        assert changed == 200
+        assert changed_body["retention"] == {"keep_newest": 3, "keep_days": None}
+        assert refused == 422
+        assert cleared == 200
+        assert cleared_body["retention"] is None
+        assert [s["retention"] for s in listed] == [None]

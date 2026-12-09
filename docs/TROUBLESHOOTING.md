@@ -2089,12 +2089,12 @@ the jobs on disk, the most recently written record first.
 A schedule with a retention rule deletes, after each of its runs, the
 configs its own runs saved that the rule does not keep.  The **Keeps**
 column on the Schedules page says what each schedule keeps; "every
-config" is a schedule with no rule.  The newest config of each device
+config" is a schedule with no rule.  **Edit** beside it changes the rule
+(`PUT /api/v1/schedules/{id}/retention`), and both fields left empty
+keep every config; the new rule applies from the schedule's next run.  The newest config of each device
 is always kept, and no rule touches a config of a manual backup or of
 another schedule.  The server log names the schedule and how many
-configs its rule deleted.  A rule is set when the schedule is made: to
-keep more, make the schedule again with another rule, or none, and
-delete the old one.  To delete older configs by hand, **Clean up old
+configs its rule deleted.  To delete older configs by hand, **Clean up old
 configs** on the Configs page previews a rule and deletes only when you
 press Delete; `POST /api/v1/configs/prune`, which it calls, deletes
 nothing unless it is told `dry_run: false`.

@@ -315,6 +315,58 @@ class TestScheduleCreateAndDelete:
         cell = sched.rows().first.locator('[data-testid="schedule-retention"]')
         expect(cell).to_have_text("every config", timeout=5_000)
 
+    def test_a_schedules_rule_is_changed_and_cleared_from_its_row(
+        self, page: Page, base_url: str,
+    ):
+        page.goto("/schedules")
+        sched = SchedulesPage(page)
+        sched.fill_form(name="Test E2E Schedule", interval_value="1440")
+        page.locator('[data-testid="sched-keep-newest-input"]').fill("5")
+        sched.submit_form()
+        row = sched.rows().first
+        cell = row.locator('[data-testid="schedule-retention"]')
+        expect(cell).to_have_text("5 newest a device", timeout=5_000)
+
+        row.locator('[data-testid="schedule-retention-edit-btn"]').click()
+        newest = row.locator('[data-testid="schedule-retention-newest-input"]')
+        expect(newest).to_have_value("5")
+        newest.fill("")
+        row.locator('[data-testid="schedule-retention-days-input"]').fill("14")
+        row.locator('[data-testid="schedule-retention-save-btn"]').click()
+        row = sched.rows().first
+        expect(row.locator('[data-testid="schedule-retention"]')).to_have_text(
+            "the last 14 days", timeout=5_000,
+        )
+
+        row.locator('[data-testid="schedule-retention-edit-btn"]').click()
+        row.locator('[data-testid="schedule-retention-days-input"]').fill("")
+        row.locator('[data-testid="schedule-retention-save-btn"]').click()
+        row = sched.rows().first
+        expect(row.locator('[data-testid="schedule-retention"]')).to_have_text(
+            "every config", timeout=5_000,
+        )
+
+    def test_cancel_leaves_the_rule_as_it_was(self, page: Page, base_url: str):
+        page.goto("/schedules")
+        sched = SchedulesPage(page)
+        sched.fill_form(name="Test E2E Schedule", interval_value="1440")
+        page.locator('[data-testid="sched-keep-days-input"]').fill("30")
+        sched.submit_form()
+        row = sched.rows().first
+        expect(row.locator('[data-testid="schedule-retention"]')).to_have_text(
+            "the last 30 days", timeout=5_000,
+        )
+        edit = row.locator('[data-testid="schedule-retention-edit-btn"]')
+        edit.click()
+        row.locator('[data-testid="schedule-retention-days-input"]').fill("2")
+        row.locator('[data-testid="schedule-retention-cancel-btn"]').click()
+        expect(edit).to_be_visible()
+        expect(row.locator('[data-testid="schedule-retention-editor"]')).to_be_hidden()
+        page.reload()
+        expect(sched.rows().first.locator('[data-testid="schedule-retention"]')).to_have_text(
+            "the last 30 days",
+        )
+
     def test_created_schedule_name_cell(self, page: Page, base_url: str):
         """The schedule-name cell of the created row contains the schedule name."""
         page.goto("/schedules")

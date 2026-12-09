@@ -484,3 +484,81 @@ class TestScheduleRetention:
         left = {r.filename for r in app.state.storage.list_configs()}
         assert {name for names in seeded.values() for name in names} <= left
         assert len(left) == 5
+
+    # ── PUT /{id}/retention: a rule changed after the schedule is made ──
+
+    def test_a_rule_can_be_changed_and_cleared(self, client):
+        sid = _create_schedule(client, self._payload(keep_newest=2))["id"]
+
+        resp = client.put(
+            f"/api/v1/schedules/{sid}/retention", json={"retention": {"keep_days": 7}},
+        )
+        assert resp.status_code == 200
+        rule = {"keep_newest": None, "keep_days": 7}
+        assert resp.json()["retention"] == rule
+        (listed,) = client.get("/api/v1/schedules/").json()
+        assert listed["retention"] == rule
+        # On disk too: a restart loads the new rule.
+        stored = client.app.state.schedule_store.load_all()[sid]
+        assert stored.retention.model_dump() == rule
+
+        resp = client.put(f"/api/v1/schedules/{sid}/retention", json={"retention": None})
+        assert resp.status_code == 200
+        assert resp.json()["retention"] is None
+        assert client.app.state.schedule_store.load_all()[sid].retention is None
+
+    @pytest.mark.parametrize(
+        "body",
+        [{}, {"retention": {}}, {"retention": {"keep_newest": 0}},
+         {"retention": {"keep_days": 36_501}}],
+    )
+    def test_a_body_that_names_no_rule_is_refused_and_changes_nothing(
+        self, client, body,
+    ):
+        sid = _create_schedule(client, self._payload(keep_newest=2))["id"]
+        resp = client.put(f"/api/v1/schedules/{sid}/retention", json=body)
+        assert resp.status_code == 422
+        (listed,) = client.get("/api/v1/schedules/").json()
+        assert listed["retention"] == {"keep_newest": 2, "keep_days": None}
+
+    def test_an_unknown_schedule_is_404(self, client):
+        resp = client.put(
+            "/api/v1/schedules/no-such-schedule/retention", json={"retention": None},
+        )
+        assert resp.status_code == 404
+
+    def test_a_failed_save_leaves_the_old_rule(self, client, monkeypatch):
+        sid = _create_schedule(client, self._payload(keep_newest=2))["id"]
+
+        def _raise(*_a, **_k):
+            raise OSError("simulated disk failure")
+
+        monkeypatch.setattr(client.app.state.schedule_store, "save", _raise)
+        resp = client.put(
+            f"/api/v1/schedules/{sid}/retention", json={"retention": {"keep_days": 7}},
+        )
+        assert resp.status_code == 500
+        assert client.app.state.schedules[sid].retention.keep_newest == 2
+        assert client.app.state.schedules[sid].retention.keep_days is None
+
+    async def test_a_changed_rule_applies_at_the_next_run(self, client):
+        from netcanon.api.routes.schedules import _run_scheduled_backup_inner
+
+        app = client.app
+        TestScheduleDeleteResurrection._cisco_profile(app)
+        sid = _create_schedule(client)["id"]
+        seeded = self._seed(app, sid)
+        resp = client.put(
+            f"/api/v1/schedules/{sid}/retention", json={"retention": {"keep_newest": 1}},
+        )
+        assert resp.status_code == 200
+        # Nothing is deleted when the rule changes ...
+        left = {r.filename for r in app.state.storage.list_configs()}
+        assert {name for names in seeded.values() for name in names} <= left
+
+        await _run_scheduled_backup_inner(sid, app)
+
+        # ... and the next run applies it, to the schedule's own configs only.
+        left = {r.filename for r in app.state.storage.list_configs()}
+        assert not set(seeded["own"]) & left
+        assert set(seeded["other"]) | set(seeded["manual"]) <= left

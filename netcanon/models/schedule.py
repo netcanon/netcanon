@@ -146,6 +146,18 @@ class ScheduleCreate(BaseModel):
         return self
 
 
+class ScheduleRetentionUpdate(BaseModel):
+    """Request body for ``PUT /api/v1/schedules/{schedule_id}/retention``.
+
+    Attributes:
+        retention: The schedule's new rule, or ``null`` to keep every
+            config.  The field is required, so that a body that leaves it
+            out is refused rather than read as "keep every config".
+    """
+
+    retention: ScheduleRetention | None
+
+
 class ScheduleDevicePublic(BaseModel):
     """Read-side view of :class:`ScheduleDevice` with credentials removed.
 

@@ -5,6 +5,8 @@ Schedules define recurring automatic backup jobs.  Each schedule is
 persisted to disk as JSON and re-registered with APScheduler on startup.
 After each run, a schedule that has a retention rule deletes the configs
 its own runs saved that the rule does not keep (``_apply_retention``).
+``PUT /{schedule_id}/retention`` changes the rule, or clears it; the new
+rule applies from the schedule's next run.
 
 The APScheduler ``AsyncIOScheduler`` executes ``_run_scheduled_backup``
 as an async coroutine.  The actual SSH work runs in a thread pool via
@@ -25,6 +27,7 @@ from ...models.schedule import (
     BackupSchedule,
     BackupSchedulePublic,
     ScheduleCreate,
+    ScheduleRetentionUpdate,
 )
 from ...storage.job_store import FileJobStore
 from ...storage.schedule_store import (
@@ -520,6 +523,67 @@ def delete_schedule(
         if scheduler.get_job(schedule_id):
             scheduler.remove_job(schedule_id)
     logger.info("Deleted schedule %s", schedule_id)
+
+
+@router.put(
+    "/{schedule_id}/retention",
+    response_model=BackupSchedulePublic,
+    summary="Change which of its own configs a schedule keeps",
+    responses={**_SCHEDULE_404, **_PERSIST_500},
+)
+def set_schedule_retention(
+    schedule_id: str,
+    body: ScheduleRetentionUpdate,
+    schedules: dict[str, BackupSchedule] = Depends(get_schedules),
+    schedule_store: FileScheduleStore = Depends(get_schedule_store),
+) -> BackupSchedule:
+    """Replace a schedule's retention rule; ``null`` keeps every config.
+
+    The rule is the one ``POST /`` takes (``retention``).  Nothing is
+    deleted when it changes: the new rule applies after the schedule's next
+    run, to the configs its own runs saved, as any rule does.
+
+    Args:
+        schedule_id: The schedule's id.
+        body: The new rule, or ``null``.
+
+    Returns:
+        The schedule, with its new rule.
+
+    Raises:
+        HTTPException 404: No schedule has *schedule_id*.
+        HTTPException 422: The body has no ``retention`` field, or the rule
+            names nothing to keep or a value out of range.
+        HTTPException 500: The schedule could not be saved; its rule is
+            left as it was.
+    """
+    # The same lock as create / delete / toggle: the registry, the disk and
+    # a run's post-completion save are changed together or not at all.
+    with SCHEDULE_REGISTRY_LOCK:
+        if schedule_id not in schedules:
+            raise HTTPException(
+                status_code=404, detail=f"Schedule not found: {schedule_id!r}"
+            )
+        schedule = schedules[schedule_id]
+        before = schedule.retention
+        schedule.retention = body.retention
+        try:
+            schedule_store.save(schedule)
+        except OSError as exc:
+            # Roll back, or the rule in memory would differ from the one a
+            # restart loads.
+            schedule.retention = before
+            logger.error("Failed to persist schedule retention: %s", exc)
+            raise HTTPException(
+                status_code=500,
+                detail="Failed to persist schedule to disk.",
+            ) from exc
+    logger.info(
+        "Changed the retention rule of schedule %s (%s)",
+        schedule_id[:8],
+        "a rule" if body.retention else "every config kept",
+    )
+    return schedule
 
 
 @router.post(
