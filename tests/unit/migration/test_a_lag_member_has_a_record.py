@@ -109,16 +109,14 @@ set name=r1
 #: Targets with no LAG in their output at all.
 WRITES_NO_LAG = {"cisco_iosxe"}
 
-#: Jobs whose LAG the port-name translator cannot read: FortiOS
-#: ``agg1`` keeps its name on a target that has no LAG of that name,
-#: which writes none.  The job says so (``untranslated_ports``), and it
-#: is pinned here by equality, so a translator that comes to read the
-#: name fails until the pin is taken out.
-NAME_NOT_READ = {
-    ("fortigate_cli", "arista_eos"),
-    ("fortigate_cli", "dell_os10"),
-    ("fortigate_cli", "vyos"),
-}
+#: Jobs whose LAG the port-name translator cannot read, so that the
+#: LAG keeps the source's name on a target that has no LAG of that
+#: name, and writes none; the job says so (``untranslated_ports``).
+#: None now: FortiOS ``agg1`` was such a LAG onto EOS, OS10 and VyOS,
+#: and is the LAG numbered by the digits its name ends in
+#: (``a_lag_by_its_number``).  Compared by equality, so a translator
+#: that loses the name again fails until it is pinned here.
+NAME_NOT_READ: set[tuple[str, str]] = set()
 
 #: Targets that write a member from its interface record, measured by
 #: handing them a tree with the records taken out (below): the targets

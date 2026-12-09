@@ -149,6 +149,12 @@ _ON_AN_AGGREGATE = """config system interface
 end
 """
 
+#: The sub-interface of :data:`_ON_AN_AGGREGATE` as EOS writes it on
+#: LAG 1.
+_ON_PORT_CHANNEL_1 = (
+    "interface Port-Channel1.20\n   encapsulation dot1q vlan 20\n   ip address 10.20.0.1/24\n"
+)
+
 #: Targets that have no form for a sub-interface's tag (its
 #: ``/interfaces/interface/dot1q-vlan`` is unsupported there).  Typed
 #: by hand, and compared with what the jobs report.
@@ -255,19 +261,27 @@ class TestOntoAnotherVendor:
             assert f"set interfaces {port} unit {tag} family inet address 10.{tag}.0.1/24" in lines
         assert not [line for line in lines if line.startswith(("set vlans", "set interfaces irb"))]
 
-    def test_an_aggregate_is_said_until_it_is_named(self) -> None:
-        """No classifier reads ``agg1``: its sub-interface went where it
-        went, under ``agg1``, and the job says both names.  An entry for
-        the aggregate takes the sub-interface with it."""
+    def test_an_aggregate_is_the_lag_of_its_number(self) -> None:
+        """No classifier reads ``agg1``, a name FortiOS leaves to the
+        operator; its parser read it as an aggregate, so it is the LAG
+        numbered by the digits its name ends in, the LAG its members
+        join on the target, and its sub-interface goes with it."""
         job = _job("arista_eos", _ON_AN_AGGREGATE)
+        assert job.status == MigrationJobStatus.completed, (job.error, job.untranslated_ports)
+        assert _ON_PORT_CHANNEL_1 in job.rendered
+
+    def test_an_aggregate_of_no_number_is_said_until_it_is_named(self) -> None:
+        """An aggregate whose name ends in no digit has no number to be
+        given: its sub-interface went where it went, under its name,
+        and the job says both names.  An entry for the aggregate takes
+        the sub-interface with it."""
+        text = _ON_AN_AGGREGATE.replace('"agg1"', '"core"')
+        job = _job("arista_eos", text)
         assert job.status == MigrationJobStatus.partial
-        assert {"agg1", "VL_20"} <= set(job.untranslated_ports)
-        job = _job("arista_eos", _ON_AN_AGGREGATE, {"agg1": "Port-Channel1"})
+        assert {"core", "VL_20"} <= set(job.untranslated_ports)
+        job = _job("arista_eos", text, {"core": "Port-Channel1"})
         assert job.status == MigrationJobStatus.completed, job.error
-        assert (
-            "interface Port-Channel1.20\n   encapsulation dot1q vlan 20\n   ip address 10.20.0.1/24\n"
-            in job.rendered
-        )
+        assert _ON_PORT_CHANNEL_1 in job.rendered
 
     def test_where_the_target_has_no_form_for_the_tag(self) -> None:
         reported, a_vlan, beside = set(), set(), set()

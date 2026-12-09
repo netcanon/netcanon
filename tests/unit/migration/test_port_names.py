@@ -37,8 +37,10 @@ from netcanon.migration.canonical.intent import (
     CanonicalVxlan,
 )
 from netcanon.migration.canonical.port_names import (
+    LAG_NUMBER_MAX_DIGITS,
     PortRenameResult,
     _only_referred_to,
+    a_lag_by_its_number,
     build_port_rename_transform,
     translate_port_names,
 )
@@ -1452,3 +1454,49 @@ class TestAUnitOfAPortThatWasLeft:
         result = translate_port_names(intent, CiscoIOSXECLICodec(), ArubaAOSSCodec())
         assert intent.interfaces == []
         assert (result.untranslated, result.dropped) == ([], ["FortyGigabitEthernet1/1/1.5"])
+
+
+class TestALagByItsNumber:
+    """A LAG of the tree whose name the source classifier cannot read
+    (a FortiOS aggregate) is the LAG of the digits its name ends in."""
+
+    def test_the_number_is_the_digits_it_ends_in(self):
+        assert [
+            (i.kind, i.index) for i in map(a_lag_by_its_number, ["agg1", "LAG_12", "7"])
+        ] == [("lag", 1), ("lag", 12), ("lag", 7)]
+
+    def test_no_number_where_it_ends_in_none_or_in_too_many(self):
+        assert a_lag_by_its_number("core") is None
+        assert a_lag_by_its_number("agg1x") is None
+        assert a_lag_by_its_number("agg" + "1" * LAG_NUMBER_MAX_DIGITS).index == int("1" * LAG_NUMBER_MAX_DIGITS)
+        assert a_lag_by_its_number("agg" + "1" * (LAG_NUMBER_MAX_DIGITS + 1)) is None
+
+    def _tree(self, lag: str, other: str):
+        return CanonicalIntent(
+            interfaces=[
+                CanonicalInterface(name="port1", lag_member_of=lag),
+                CanonicalInterface(name="port2", lag_member_of=lag),
+                CanonicalInterface(name=lag),
+                CanonicalInterface(name=other),
+            ],
+            lags=[CanonicalLAG(name=lag, members=["port1", "port2"])],
+        )
+
+    def test_only_a_lag_of_the_tree_is_read_so(self):
+        """``agg1`` is the tree's LAG and goes to LAG 1 with its members;
+        ``zone3``, no LAG of the tree, is left and listed though its name
+        ends in a digit too."""
+        intent = self._tree("agg1", "zone3")
+        result = translate_port_names(intent, FortiGateCLICodec(), CiscoIOSXECLICodec())
+        assert [i.name for i in intent.interfaces][2:] == ["Port-channel1", "zone3"]
+        assert [(lag.name, lag.members) for lag in intent.lags] == [
+            ("Port-channel1", ["GigabitEthernet0/1", "GigabitEthernet0/2"])
+        ]
+        assert {i.lag_member_of for i in intent.interfaces[:2]} == {"Port-channel1"}
+        assert result.untranslated == ["zone3"]
+
+    def test_a_lag_of_no_number_is_left_and_listed(self):
+        intent = self._tree("core", "zone3")
+        result = translate_port_names(intent, FortiGateCLICodec(), CiscoIOSXECLICodec())
+        assert [lag.name for lag in intent.lags] == ["core"]
+        assert sorted(result.untranslated) == ["core", "zone3"]

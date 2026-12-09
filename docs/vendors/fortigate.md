@@ -120,10 +120,14 @@ firewall translation is your primary need, see
   (`gn-mgmt` on `port3` onto EOS is `interface Ethernet3.11` with
   `encapsulation dot1q vlan 11`); between two FortiOS configs it
   keeps its name.  An aggregate's name is your own, which no
-  classifier reads: the job lists it, and the sub-interfaces on it,
-  until an entry in the port map names it, and they go with that
-  entry (`{"LAG_INTERNAL": "Port-Channel1"}` onto EOS puts `VL_100`
-  on `interface Port-Channel1.100`).  Onto AOS-S, AOS-CX, OS10 and
+  classifier reads.  One whose name ends in digits (`agg1`) is the
+  target's LAG of that number (`Port-Channel1` onto EOS, `ae1` onto
+  Junos, `lag 1` onto AOS-CX), which is the LAG its members join
+  there, and its sub-interfaces go with it.  For one whose name ends
+  in no digit the job lists it, and the sub-interfaces on it, until
+  an entry in the port map names it, and they go with that entry
+  (`{"LAG_INTERNAL": "Port-Channel1"}` onto EOS puts `VL_100` on
+  `interface Port-Channel1.100`).  Onto AOS-S, AOS-CX, OS10 and
   IOS-XE over NETCONF, which have no form for a sub-interface's tag,
   the job is `partial`, the validation report listing the tag.
   ⚠️ Up to 0.7.7 every VLAN interface was a VLAN interface and a

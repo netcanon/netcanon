@@ -520,6 +520,26 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A FortiGate aggregate is the target's LAG of the number its name
+  ends in.**  FortiOS leaves an aggregate's name to the operator, so
+  no classifier reads `agg1`, and the port-name translator left it
+  as it was.  Every renderer already put its members in the LAG of
+  the digits its name ends in (`channel-group 1`, `ae1`, `lag 1`),
+  so onto IOS-XE, NX-OS, AOS-CX and Junos the addresses were on an
+  interface `agg1` beside LAG 1, and onto EOS, OS10 and VyOS
+  `agg1` was an interface that was no LAG, its members plain ports;
+  each job was `partial` and listed the name.  A LAG of the tree
+  whose name the source classifier cannot read is now the LAG
+  numbered by the digits its name ends in (at most five), the LAG
+  its members join: `interface Port-channel1` onto IOS-XE, `ae1`
+  onto Junos, `lag 1` onto AOS-CX, `Trk1` onto AOS-S, `bond1` onto
+  RouterOS and VyOS, with its addresses and its sub-interfaces, in
+  a job that says `completed` where nothing else holds it.  An
+  aggregate whose name ends in no digit is listed as before.
+  Guarded by `tests/unit/migration/test_a_lag_member_has_a_record.py`
+  (the LAG onto every target, its pin of names not read now empty)
+  and the FortiOS sub-interface tests.
+
 - **Onto FortiOS, an SNMPv3 user that loses or gains access is said.**
   FortiOS writes a v3 user in no group, and the user answers queries
   and never writes, since FortiGate SNMP is read-only (Fortinet,
@@ -12639,7 +12659,9 @@ timestamp if your timezone matters for an audit.
   write it under the name `agg1`, which none of them gives a LAG.
   Each such job is `partial` and lists the name
   (`untranslated_ports`).  Give the aggregate a name in the port
-  map.
+  map.  (Mended after 0.8.1 for a name that ends in digits: such an
+  aggregate is the target's LAG of that number; see `[Unreleased]`,
+  Fixed.  A name that ends in no digit is still listed.)
 - **AOS-CX writes no VLAN line for a port under a name it cannot
   read as a port.**  A port left under its source name, or given a
   name of the operator's own (`{"1": "uplink-x"}`), has its stanza

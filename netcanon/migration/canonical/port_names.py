@@ -950,6 +950,32 @@ def factory_names(intent: CanonicalIntent) -> FactoryNames:
 #: is handed nothing it was not handed already.
 UNIT_MAX_DIGITS = 10
 
+#: The most digits at the end of a LAG's name that are taken for its
+#: number (:func:`a_lag_by_its_number`).  No platform numbers a LAG
+#: past five digits (IOS XR's ``Bundle-Ether`` goes to 65535); a
+#: longer run is no LAG number, and the name is left as it was.
+LAG_NUMBER_MAX_DIGITS = 5
+
+
+def a_lag_by_its_number(name: str) -> PortIdentity | None:
+    """*name*, a LAG the source config states, as the LAG numbered
+    by the digits at the end of its name; ``None`` where it ends in
+    none, or in more than :data:`LAG_NUMBER_MAX_DIGITS`.
+
+    For a LAG whose name its platform leaves to the operator (a
+    FortiOS aggregate, ``agg1``), so that its classifier reads no
+    kind in it.  That number is the one every renderer already
+    gives the lines of its members (``channel-group 1``, ``ae1``,
+    ``lag 1``), so the LAG's own interface, and what is configured
+    on it, goes where its members go; left as it was, the address
+    was on an interface of the source's name, which the target does
+    not have.  The digits are read as text first, as a unit is."""
+    body = name.rstrip("0123456789")
+    digits = name[len(body):]
+    if not digits or len(digits) > LAG_NUMBER_MAX_DIGITS:
+        return None
+    return PortIdentity(kind="lag", index=int(digits), original=name)
+
 
 def split_unit(name: str) -> tuple[str, str] | None:
     """``("ge-0/0/1", "54")`` for ``ge-0/0/1.54``: a name and the
@@ -1295,7 +1321,11 @@ def translate_port_names(  # noqa: C901
            declared device could justify another.
         5. Else run ``source_codec.classify_port_name(name)`` →
            ``target_codec.format_port_identity(ident)`` and use the
-           target's native formatting.  A name the classifier does
+           target's native formatting.  A LAG of the tree whose name
+           the classifier does not know (a FortiOS aggregate) is the
+           LAG numbered by the digits its name ends in
+           (:func:`a_lag_by_its_number`), the number its members'
+           lines are given.  Any other name the classifier does
            not know stays as it is, with a warning, and the result
            says so as data: ``untranslated`` where the config
            configures something under the name, and
@@ -1493,6 +1523,18 @@ def translate_port_names(  # noqa: C901
         for iface in intent.interfaces
         if getattr(iface, "kind", "")
     }
+    # The LAGs the source parser read, by the name the config gives
+    # them: a name the classifier cannot read is still a LAG here.
+    lags_of_the_tree = {lag.name for lag in intent.lags if lag.name}
+
+    def classified(name: str) -> PortIdentity | None:
+        """What the source classifier reads of *name*; a LAG of the
+        tree that it cannot read is the LAG numbered by the digits
+        its name ends in (:func:`a_lag_by_its_number`)."""
+        ident = source_codec.classify_port_name(name)
+        if (ident is None or ident.kind == "unknown") and name in lags_of_the_tree:
+            return a_lag_by_its_number(name) or ident
+        return ident
 
     same_codec = source_codec.name == target_codec.name
     # Ports a unit was sent after.  The config may name such a port
@@ -1773,7 +1815,7 @@ def translate_port_names(  # noqa: C901
             # ``ge-0/0/1.54`` became ``ge-0/0/1``.
             memo[name] = name
             return name
-        ident = source_codec.classify_port_name(name)
+        ident = classified(name)
         if ident is None or ident.kind == "unknown":
             warnings.append(
                 f"{source_codec.name}: could not classify port name "

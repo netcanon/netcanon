@@ -2570,12 +2570,14 @@ What is not counted:
 What still says `completed`, and is yours to check:
 
 * **A LAG under a name the target does not read as a LAG.**  A
-  FortiGate aggregate keeps its own name (`agg1`) where the
-  translator cannot read it, and EOS, OS10 and VyOS then write an
-  interface of that name that is no LAG, its members beside it as
-  plain ports, in a `partial` job that lists the name
-  (`untranslated_ports`).  Give the aggregate a name in the port
-  map.  A member the config has no interface for — an OPNsense
+  FortiGate aggregate whose name ends in digits (`agg1`) is the
+  target's LAG of that number (`Port-channel1`, `ae1`, `lag 1`),
+  the LAG its members join there.  One whose name ends in no digit
+  (`core`) keeps its name, and the job is `partial` and lists the
+  name (`untranslated_ports`): onto EOS, OS10 and VyOS that is an
+  interface that is no LAG, its members beside it as plain ports,
+  and elsewhere the addresses are on an interface the target does
+  not have.  Give the aggregate a name in the port map.  A member the config has no interface for — an OPNsense
   lagg's, which OPNsense assigns to no zone, one a FortiGate
   aggregate names with no `edit` of its own, an AOS-S port named only
   on a `trunk` line — was no member on seven targets in release 0.7.7
