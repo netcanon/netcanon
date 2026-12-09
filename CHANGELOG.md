@@ -28,6 +28,16 @@ timestamp if your timezone matters for an audit.
 
 ### Added
 
+- **Old configs can be cleaned up from the Configs page.**  A **Clean
+  up old configs** panel takes the rule `POST /api/v1/configs/prune`
+  takes (keep the newest N of each device, the last D days, or both;
+  one device type or host, or all), previews what it would delete, and
+  deletes only when Delete is pressed.  Changing the rule after a
+  preview takes Delete away until the rule is previewed again, and the
+  answer says if the configs changed between the preview and the
+  delete.  The newest config of each device is always kept.  The
+  desktop window shows the same page.
+
 - **Every job recorded on disk can be browsed.**  The job list held
   only the jobs in memory (`max_memory_jobs`), and an older job was
   reached by its id alone.  `GET /api/v1/backups/?recorded=true` now

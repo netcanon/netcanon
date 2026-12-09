@@ -110,6 +110,30 @@ E2E tests and helpers.
 | `no-configs-msg`           | `<p>` | Shown when no configs exist |
 | `config-compare-btn`       | `<button>` | Opens the compare target-picker for that row; carries `data-filename`, `data-type-key`, `data-ext` |
 
+### Clean up old configs (panel on `/configs`, `POST /api/v1/configs/prune`)
+
+Rendered only when configs exist.  Preview is a dry run; Delete posts the
+rule last previewed, and any change to the rule after a preview hides it.
+
+| `data-testid`                 | Element | Notes |
+|-------------------------------|---------|-------|
+| `prune-panel`                 | `<details>` | Collapsed by default |
+| `prune-toggle`                | `<summary>` | "Clean up old configs" |
+| `prune-keep-newest`           | `<input type=number>` | `keep_newest`: keep this many of each device's newest |
+| `prune-keep-days`             | `<input type=number>` | `keep_days`: keep every config from the last this-many days |
+| `prune-device-type`           | `<select>` | `device_type`; blank = every device type |
+| `prune-device-type-any`       | `<option>` | "Every device type" (value blank) |
+| `prune-device-type-option`    | `<option>` | One per device type on the page |
+| `prune-host`                  | `<select>` | `host`; blank = every host |
+| `prune-host-any`              | `<option>` | "Every host" (value blank) |
+| `prune-host-option`           | `<option>` | One per host on the page |
+| `prune-preview-btn`           | `<button>` | Posts the rule with `dry_run: true` |
+| `prune-result`                | `<div>` | Hidden until a preview or a delete answers |
+| `prune-summary`               | `<p>` | What the rule keeps and selects, or what was deleted |
+| `prune-selected-list`         | `<ul>` | The selected filenames (after a delete: those that could not be deleted) |
+| `prune-selected-item`         | `<li>` | One filename |
+| `prune-delete-btn`            | `<button>` | "Delete N configs"; shown only after a preview that selected something |
+
 ### Compare target picker (modal on `/configs`)
 
 Lightweight picker opened by `config-compare-btn`.  By default lists only

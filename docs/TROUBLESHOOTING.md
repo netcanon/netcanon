@@ -2094,8 +2094,10 @@ is always kept, and no rule touches a config of a manual backup or of
 another schedule.  The server log names the schedule and how many
 configs its rule deleted.  A rule is set when the schedule is made: to
 keep more, make the schedule again with another rule, or none, and
-delete the old one.  `POST /api/v1/configs/prune` deletes nothing
-unless it is told `dry_run: false`.
+delete the old one.  To delete older configs by hand, **Clean up old
+configs** on the Configs page previews a rule and deletes only when you
+press Delete; `POST /api/v1/configs/prune`, which it calls, deletes
+nothing unless it is told `dry_run: false`.
 
 ## Where to look for help, in order
 

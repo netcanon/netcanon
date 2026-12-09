@@ -278,9 +278,10 @@ once this file is finally retired:
   window shows, so no preference is needed), applied after each run
   with the endpoint's selection to the configs that schedule's own
   runs saved and to no other, and "keep everything" by default, so
-  no operator sees backups vanish on upgrade.  Still wanted: a
-  control for the endpoint on the Configs page, and a way to change a
-  schedule's rule once it is made (no route changes a schedule).
+  no operator sees backups vanish on upgrade.  The Configs page has
+  a control for the endpoint (**Clean up old configs**: preview, then
+  delete).  Still wanted: a way to change a schedule's rule once it is
+  made (no route changes a schedule).
 
 * **Pinned dependency manifest** (`requirements.lock` / `uv.lock`).
   Production builds currently resolve from `pyproject.toml`

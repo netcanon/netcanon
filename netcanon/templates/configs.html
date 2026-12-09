@@ -10,6 +10,57 @@
 </p>
 
 {% if configs %}
+<style>
+  .prune-panel { border:1px solid var(--border); border-radius:6px; padding:.5rem .8rem; margin:0 0 1rem; }
+  .prune-panel summary { cursor:pointer; font-weight:600; }
+  .prune-panel [hidden] { display:none !important; }
+  .prune-help { color:var(--text-muted); font-size:.85rem; margin:.5rem 0; }
+  .prune-fields { display:flex; flex-wrap:wrap; gap:.6rem 1rem; align-items:flex-end; font-size:.85rem; }
+  .prune-fields label { display:flex; flex-direction:column; gap:.2rem; }
+  .prune-fields input { width:7rem; }
+  #prune-selected-list { font-family:monospace; font-size:.8rem; max-height:14rem; overflow:auto; margin:.4rem 0; }
+</style>
+<details class="prune-panel" data-testid="prune-panel">
+  <summary data-testid="prune-toggle">Clean up old configs</summary>
+  <p class="prune-help">
+    Delete the stored configs a rule does not keep.  A device is a device
+    type and a host.  A config is kept when it is one of its device's
+    newest, or when it is younger than the days given, and the newest
+    config of each device is always kept.  Preview shows what the rule
+    would delete; nothing is deleted until you press Delete.
+  </p>
+  <div class="prune-fields">
+    <label>Keep the newest, per device
+      <input type="number" min="1" max="100000" step="1" id="prune-keep-newest"
+             data-testid="prune-keep-newest" inputmode="numeric"></label>
+    <label>Keep the last, in days
+      <input type="number" min="1" max="36500" step="1" id="prune-keep-days"
+             data-testid="prune-keep-days" inputmode="numeric"></label>
+    <label>Device type
+      <select id="prune-device-type" data-testid="prune-device-type">
+        <option value="" data-testid="prune-device-type-any">Every device type</option>
+        {% for t in configs | map(attribute='device_type') | unique | sort %}
+        <option value="{{ t }}" data-testid="prune-device-type-option">{{ t }}</option>
+        {% endfor %}
+      </select></label>
+    <label>Host
+      <select id="prune-host" data-testid="prune-host">
+        <option value="" data-testid="prune-host-any">Every host</option>
+        {% for h in configs | map(attribute='host') | unique | sort %}
+        <option value="{{ h }}" data-testid="prune-host-option">{{ h }}</option>
+        {% endfor %}
+      </select></label>
+    <button type="button" class="btn-secondary" id="prune-preview-btn"
+            data-testid="prune-preview-btn">Preview</button>
+  </div>
+  <div id="prune-result" data-testid="prune-result" aria-live="polite" hidden>
+    <p id="prune-summary" data-testid="prune-summary"></p>
+    <ul id="prune-selected-list" data-testid="prune-selected-list"></ul>
+    <button type="button" class="btn-danger" id="prune-delete-btn"
+            data-testid="prune-delete-btn" hidden>Delete</button>
+  </div>
+</details>
+
 <table data-testid="configs-table">
   <thead>
     <tr>
@@ -275,6 +326,138 @@ document.addEventListener('keydown', function(e) {
     if (picker && picker.style.display === 'flex') closeComparePicker();
   }
 });
+
+/* ── Clean up old configs (POST /api/v1/configs/prune) ─────────────
+ * Preview posts the rule as a dry run and lists what it selects; Delete
+ * posts the rule last previewed with dry_run false.  Any change to the
+ * rule after a preview takes Delete away, so the rule that deletes is
+ * the one whose preview the operator read.  Filenames are written as
+ * text, never as HTML.
+ */
+(function() {
+  if (!document.querySelector('[data-testid="prune-panel"]')) return;
+  var newest  = document.getElementById('prune-keep-newest');
+  var days    = document.getElementById('prune-keep-days');
+  var type    = document.getElementById('prune-device-type');
+  var host    = document.getElementById('prune-host');
+  var preview = document.getElementById('prune-preview-btn');
+  var result  = document.getElementById('prune-result');
+  var summary = document.getElementById('prune-summary');
+  var list    = document.getElementById('prune-selected-list');
+  var del     = document.getElementById('prune-delete-btn');
+  var previewed = null;       // the rule of the last preview that selected something
+  var previewedFiles = [];
+
+  function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
+
+  function rule() {
+    var body = {};
+    if (newest.value.trim() !== '') body.keep_newest = Number(newest.value);
+    if (days.value.trim() !== '') body.keep_days = Number(days.value);
+    if (type.value) body.device_type = type.value;
+    if (host.value) body.host = host.value;
+    return body;
+  }
+
+  function forget() {
+    previewed = null;
+    previewedFiles = [];
+    del.hidden = true;
+    result.hidden = true;
+  }
+  [newest, days, type, host].forEach(function(el) {
+    el.addEventListener('input', forget);
+    el.addEventListener('change', forget);
+  });
+
+  function showFiles(files) {
+    list.textContent = '';
+    files.forEach(function(fn) {
+      var li = document.createElement('li');
+      li.setAttribute('data-testid', 'prune-selected-item');
+      li.textContent = fn;
+      list.appendChild(li);
+    });
+  }
+
+  async function post(body) {
+    var res = await fetch('/api/v1/configs/prune', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    var data = await res.json().catch(function() { return {}; });
+    if (!res.ok) throw new Error(formatApiError(data, res.statusText));
+    return data;
+  }
+
+  preview.addEventListener('click', async function() {
+    var body = rule();
+    forget();
+    if (body.keep_newest === undefined && body.keep_days === undefined) {
+      showToast('Say what to keep: the newest per device, the last days, or both.', 'error');
+      return;
+    }
+    preview.disabled = true;
+    try {
+      var data = await post(Object.assign({}, body, { dry_run: true }));
+      var n = data.selected.length;
+      showFiles(data.selected);
+      summary.textContent = n === 0
+        ? 'The rule keeps every config in scope (' + data.kept + '): nothing to delete.'
+        : 'The rule keeps ' + plural(data.kept, 'config') + ' and would delete '
+          + plural(n, 'config') + ':';
+      result.hidden = false;
+      if (n > 0) {
+        previewed = body;
+        previewedFiles = data.selected.slice();
+        del.textContent = 'Delete ' + plural(n, 'config');
+        del.hidden = false;
+      }
+    } catch (err) {
+      showToast('Preview failed: ' + err.message, 'error');
+    } finally {
+      preview.disabled = false;
+    }
+  });
+
+  del.addEventListener('click', async function() {
+    if (!previewed) return;
+    var body = previewed;
+    var expected = previewedFiles;
+    del.disabled = true;
+    try {
+      var data = await post(Object.assign({}, body, { dry_run: false }));
+      var gone = data.deleted.concat(data.missing);
+      gone.forEach(function(fn) {
+        var row = document.querySelector(
+          '[data-testid="config-row"][data-filename="' + CSS.escape(fn) + '"]');
+        if (row) row.remove();
+      });
+      var msg = 'Deleted ' + plural(data.deleted.length, 'config') + '.';
+      var unseen = data.deleted.filter(function(fn) { return expected.indexOf(fn) < 0; });
+      if (unseen.length) {
+        msg += ' ' + plural(unseen.length, 'config') + ' of them were not in the preview:'
+          + ' the stored configs changed after it was made.';
+      }
+      if (data.missing.length) msg += ' ' + data.missing.length + ' were already gone.';
+      if (data.failed.length) {
+        msg += ' ' + plural(data.failed.length, 'config')
+          + ' could not be deleted and are still stored.';
+      }
+      forget();
+      showFiles(data.failed);
+      summary.textContent = msg;
+      result.hidden = false;
+      showToast(msg, data.failed.length ? 'error' : 'success');
+      if (!document.querySelector('[data-testid="config-row"]')) location.reload();
+    } catch (err) {
+      showToast('Delete failed: ' + err.message, 'error');
+    } finally {
+      del.disabled = false;
+    }
+  });
+})();
 
 /* ── Hash navigation: /configs#{filename} scrolls to row and opens viewer ── */
 document.addEventListener('DOMContentLoaded', function() {
