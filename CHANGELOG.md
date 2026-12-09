@@ -508,6 +508,16 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **Onto FortiOS, an SNMPv3 user that loses or gains access is said.**
+  FortiOS writes a v3 user in no group, and the user answers queries
+  and never writes, since FortiGate SNMP is read-only (Fortinet,
+  "SNMP").  A user whose group on the source could write, or granted
+  it no access, or whose grant the source's parser does not state, was
+  written as any other, in a job that said nothing.  It is now written
+  under a `#` comment line that asks for a check (not between two
+  FortiOS configs), as RouterOS already did.  What AOS-CX and AOS-S
+  give such a user is still open.
+
 - **The demo host keeps core dumps discarded after a reboot, and runs no
   cloud-init hotplug for its containers.**  `deploy/cloud-init.yaml` set
   `kernel.core_pattern=|/bin/false` and left apport running.  apport's

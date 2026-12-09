@@ -258,6 +258,14 @@ firewall translation is your primary need, see
   on the device.  Every community record is read, and
   read-only: FortiOS has no write access for a community, so a
   read-write community from another platform is written read-only.
+  The same holds for an SNMPv3 user, which FortiOS writes in no
+  group: "The FortiGate SNMP implementation is read-only" (Fortinet,
+  "SNMP"), and a user answers queries unless it says `set queries
+  disable`.  A user whose group on the source reads is written as it
+  is; one whose group could also write, or grants it no access, or
+  whose grant the source's parser does not state, is written under a
+  `#` comment line that asks for a check (not between two FortiOS
+  configs).
   A record with `status disable` is left out, with a row.  A
   record's `config hosts` table is two lists, by each entry's
   `host-type` (`any` where none is set): FortiOS answers a
@@ -524,7 +532,8 @@ parse.
   and read back as a routed sub-interface of the port with no VLAN
   record.
 - **SNMP** — a read-write community is written read-only; an SNMPv3
-  user's group and what it grants are not written, nor its engine ID
+  user's group and what it grants are not written (a user that could
+  write, or had no access, is written under a comment line), nor its engine ID
   (engine IDs are the device's own); a user of AES-192 or 3DES is a
   comment line (see the SNMP paragraphs above).  An `auth-pwd` or
   `priv-pwd` written `ENC` claims a value this device encrypted, so a

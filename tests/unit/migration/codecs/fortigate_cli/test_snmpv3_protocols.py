@@ -87,10 +87,12 @@ class _Gives:
 
 def _job(auth: str, priv: str) -> Any:
     """A job onto FortiOS of a user of *auth* and *priv*, whose keys are
-    passphrases (which FortiOS takes from any source, and encrypts)."""
+    passphrases (which FortiOS takes from any source, and encrypts).  Its
+    group reads, which FortiOS gives every user, so that no line is about
+    the grant."""
     tree = CanonicalIntent(hostname="r1", snmp=CanonicalSNMP(v3_users=[
         CanonicalSNMPv3User(
-            name="fakeUser",
+            name="fakeUser", group="G", group_access="read",
             auth_protocol=auth, auth_passphrase="fakeAuthPass", auth_kind="plaintext",
             priv_protocol=priv,
             priv_passphrase="fakePrivPass" if priv else "",

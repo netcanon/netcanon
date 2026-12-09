@@ -93,9 +93,11 @@ from ...canonical.intent import (
 from ...canonical.transforms import is_every_vlan
 from .._helpers import (
     TRAP_ONLY_RECORD,
+    V3_NO_ACCESS,
     no_trap_community,
     one_mtu_written,
     trap_only_community,
+    v3_grant_stated,
     v3_trap_user_not_written,
     vlan_carriers,
 )
@@ -1587,6 +1589,35 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     continue
                 if fit.doubted:
                     out.append("# " + fit.doubted)
+                # What the source's group grants the user.  FortiOS has no
+                # group: a user answers queries (``queries`` is ``enable`` by
+                # default), and FortiGate SNMP is read-only (Fortinet,
+                # "SNMP").  A group that reads is written as the user is; one
+                # that could write, or grants no access, or a grant the tree
+                # does not state, is said -- except between two FortiOS
+                # configs, whose parser states no grant.
+                if u.group_access == "read-write":
+                    out.append("# " + review_line(
+                        f"snmpv3 user {u.name}",
+                        "the source's group grants it write access, and "
+                        "FortiGate SNMP is read-only, so this user can only "
+                        "read; check what its manager sets",
+                    ))
+                elif (
+                    not v3_grant_stated(u)
+                    and tree.source_vendor not in ("fortigate", "fortigate_cli")
+                ):
+                    out.append("# " + review_line(
+                        f"snmpv3 user {u.name}",
+                        (
+                            "the source's group grants it no access"
+                            if u.group_access == V3_NO_ACCESS else
+                            "the source states no grant of its group that "
+                            "the tree can carry"
+                        )
+                        + ", and FortiOS lets this user query as any user "
+                        "may; check what it may read",
+                    ))
                 out.append(f'    edit "{_esc(u.name)}"')
                 if u.auth_protocol and u.priv_protocol:
                     out.append("        set security-level auth-priv")

@@ -987,6 +987,112 @@ def test_between_two_routeros_configs_no_line_is_written() -> None:
     assert _routeros_access(text) == {"read"}
 
 
+# ---------------------------------------------------------------------------
+# (g) FortiOS: no group, and read-only
+# ---------------------------------------------------------------------------
+#
+# A FortiOS v3 user is an entry of ``config system snmp user``.  It
+# answers queries unless it says ``set queries disable`` (``enable`` by
+# default), and it never writes: "The FortiGate SNMP implementation is
+# read-only" (Fortinet, "SNMP").  A group that reads is written as the
+# user is; one that could write, or grants no access, or a grant the
+# tree does not state, is written under a line.
+
+
+def _fortios_access(text: str, user: str = USER) -> set[str] | None:
+    """What the ``config system snmp user`` entry of *user* grants, read
+    from *text* by hand, or ``None`` where no entry names it."""
+    inside = False
+    kinds: set[str] | None = None
+    for line in text.splitlines():
+        words = line.split()
+        if line == "config system snmp user":
+            inside = True
+            continue
+        if not inside:
+            continue
+        if line == "end":
+            break
+        if words == ["edit", f'"{user}"']:
+            kinds = {"read"}
+        elif kinds is not None:
+            if words == ["next"]:
+                break
+            if words == ["set", "queries", "disable"]:
+                kinds = set()
+            if words[:2] == ["set", "queries"] and words[2:] not in (["enable"], ["disable"]):
+                raise AssertionError(f"a queries line this reader does not know: {line!r}")
+    return kinds
+
+
+def _fortios_problems(text: str, grant: str) -> list[str]:
+    """What is wrong with *text*, FortiOS's output for a user whose group
+    grants it *grant*."""
+    kinds = _fortios_access(text)
+    if kinds is None:
+        return ["no entry names the user"]
+    said = _said(text)
+    problems = []
+    if kinds != {"read"}:
+        problems.append(f"the entry grants {kinds}, not a read")
+    if grant == "read":
+        if said:
+            problems.append(f"a line asks for a check: {said}")
+    elif len(said) != 1:
+        problems.append(f"the lines that ask for a check are {said}")
+    elif grant == "read-write" and "read-only" not in said[0]:
+        problems.append(f"the line does not say FortiGate SNMP is read-only: {said[0]}")
+    return problems
+
+
+@pytest.mark.parametrize("grant", ["read", "read-write", "none", ""])
+def test_onto_fortios_a_grant_it_cannot_give_is_said(grant: str) -> None:
+    text = _rendered("fortigate_cli", grant)
+    assert _fortios_problems(text, grant) == []
+    back = get_codec("fortigate_cli").parse(text)
+    assert [u.name for u in back.snmp.v3_users] == [USER]
+
+
+@pytest.mark.parametrize("grant", ["read", "read-write"])
+@pytest.mark.parametrize("source", sorted(SOURCE_TEXTS))
+def test_every_source_onto_fortios(source: str, grant: str) -> None:
+    text, _ = SOURCE_TEXTS[source][grant]
+    rendered = _plan(source, text, "fortigate_cli").rendered or ""
+    assert _fortios_problems(rendered, grant) == []
+
+
+def test_between_two_fortios_configs_no_line_is_written() -> None:
+    """The FortiOS parser states no grant, so a user from it is written
+    as the entry was read, with no line."""
+    text = get_codec("fortigate_cli").render(_tree("", source="fortigate"))
+    assert _said(text) == []
+    assert _fortios_access(text) == {"read"}
+
+
+class TestTheFortiOSCheckFails:
+    @pytest.mark.parametrize("grant", ["read-write", "", "none"])
+    def test_the_line_that_asks_for_a_check_taken_out(self, grant: str) -> None:
+        text = _rendered("fortigate_cli", grant)
+        [line] = _said(text)
+        assert _fortios_problems(_without(text, line), grant)
+
+    def test_a_line_given_to_a_user_that_reads(self) -> None:
+        text = _rendered("fortigate_cli", "read")
+        line = f"# snmpv3 user {USER} -- review: check it"
+        assert _fortios_problems(text.replace(f'    edit "{USER}"', f'{line}\n    edit "{USER}"', 1), "read")
+
+    def test_the_queries_turned_off(self) -> None:
+        text = _rendered("fortigate_cli", "read")
+        assert _fortios_problems(
+            text.replace(f'    edit "{USER}"', f'    edit "{USER}"\n        set queries disable', 1),
+            "read",
+        )
+
+    def test_the_entry_taken_out(self) -> None:
+        text = _rendered("fortigate_cli", "read")
+        assert _fortios_problems(text.replace(f'edit "{USER}"', 'edit "someone-else"', 1), "read")
+
+
 class TestTheRouterOSCheckFails:
     def test_the_write_taken_out(self) -> None:
         text = _rendered("mikrotik_routeros", "read-write")
