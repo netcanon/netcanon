@@ -211,8 +211,16 @@ XML element mapping:
   `failover` sends on one port and accepts traffic "only ... through
   the active port" (lagg(4)): its peer needs no aggregate, and it is
   read and written as such.  `loadbalance`, `fec`, `roundrobin` and
-  `broadcast` are a static aggregate, whose peer groups its ports too,
-  and are written `loadbalance`.  `none` passes no traffic at all
+  `broadcast` are a static aggregate, whose peer groups its ports too.
+  How it spreads its traffic is kept beside that
+  (`/lags/lag/balancing`): `roundrobin` and `broadcast` are written as
+  they were, and `loadbalance` and `fec` (which lagg(4) makes an alias
+  of `loadbalance`) are written `loadbalance`.  lagg(4) has no bond
+  that balances what it sends by load, so a Linux `balance-tlb` or
+  `balance-alb` bond (VyOS `transmit-load-balance`,
+  `adaptive-load-balance`) is written `failover`, and the job says
+  so.  ⚠️ Up to 0.8.1 `roundrobin` and `broadcast` came back
+  `loadbalance`.  `none` passes no traffic at all
   (lagg(4)), and the tree has no value for a LAG that carries
   nothing: it is read as a static aggregate that is shut, the LAG
   and the zone that assigns it down, which carries nothing on

@@ -208,8 +208,10 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
     ),
     (
         "The OpenConfig render writes no openconfig-if-aggregate "
-        "augment: every LAG is dropped, with its mode and members.",
-        ("/lags/lag/name", "/lags/lag/mode", "/lags/lag/members"),
+        "augment: every LAG is dropped, with its mode, its balancing "
+        "and its members.",
+        ("/lags/lag/name", "/lags/lag/mode", "/lags/lag/members",
+         "/lags/lag/balancing"),
     ),
     (
         "The OpenConfig render writes no DHCP pool: every pool is "

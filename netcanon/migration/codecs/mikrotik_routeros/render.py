@@ -52,6 +52,7 @@ import ipaddress
 import re
 from typing import Any
 
+from ..._bonds import bond_word
 from ..._radius_secrets import (
     format_review_comment as format_radius_review_comment,
 )
@@ -116,12 +117,18 @@ _LABEL_NOT_WRITTEN_REVIEW = (
 #: A static aggregate is ``balance-xor``, which MikroTik calls a static
 #: LAG mode that "can work together with static Link Aggregation Group
 #: (LAG) interfaces"; ``active-backup`` needs no aggregate on the peer
-#: (:mod:`netcanon.migration._bonds`).
+#: (:mod:`netcanon.migration._bonds`).  Keyed by mode and balancing:
+#: each Linux bonding mode RouterOS has is one pair of the two.
 _CANONICAL_MODE_TO_ROUTEROS_BONDING = {
-    "active": "802.3ad",
-    "passive": "802.3ad",    # RouterOS doesn't distinguish LACP passive
-    "static": "balance-xor",
-    "active-backup": "active-backup",
+    ("active", "hash"): "802.3ad",
+    # RouterOS doesn't distinguish LACP passive.
+    ("passive", "hash"): "802.3ad",
+    ("static", "hash"): "balance-xor",
+    ("static", "round-robin"): "balance-rr",
+    ("static", "broadcast"): "broadcast",
+    ("active-backup", "hash"): "active-backup",
+    ("active-backup", "transmit-load-balance"): "balance-tlb",
+    ("active-backup", "adaptive-load-balance"): "balance-alb",
 }
 
 
@@ -670,7 +677,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             if lag.members:
                 parts.append(f"slaves={_quote_if_needed(','.join(lag.members))}")
             parts.append(
-                f"mode={_CANONICAL_MODE_TO_ROUTEROS_BONDING.get(lag.mode, '802.3ad')}"
+                "mode=" + (bond_word(
+                    _CANONICAL_MODE_TO_ROUTEROS_BONDING, lag.mode, lag.balancing,
+                ) or "802.3ad")
             )
             parts.append(f"name={_quote_if_needed(lag.name)}")
             desc = _lag_desc.get(lag.name)

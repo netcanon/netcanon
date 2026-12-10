@@ -50,6 +50,7 @@ import ipaddress
 import logging
 import re
 
+from ..._bonds import bond_word
 from ..._comments import comment
 from ..._one_value import breaks_its_quotes, left_out, one_value_tree, splits
 from ..._roles import below_admin, format_below_admin_comment
@@ -642,10 +643,15 @@ def _render_interfaces(interfaces: list, lags: list | None = None) -> list[str]:
 #: ``xor-hash``, which "distributes traffic and handles failover
 #: identically to 802.3ad, but operates without the LACP" (VyOS
 #: bonding); with no line a bond is 802.3ad (netcanon.migration._bonds).
+#: Keyed by mode and balancing: each VyOS mode is one pair of the two.
 _CANONICAL_TO_VYOS_BOND_MODE = {
-    "active": "802.3ad",
-    "static": "xor-hash",
-    "active-backup": "active-backup",
+    ("active", "hash"): "802.3ad",
+    ("static", "hash"): "xor-hash",
+    ("static", "round-robin"): "round-robin",
+    ("static", "broadcast"): "broadcast",
+    ("active-backup", "hash"): "active-backup",
+    ("active-backup", "transmit-load-balance"): "transmit-load-balance",
+    ("active-backup", "adaptive-load-balance"): "adaptive-load-balance",
 }
 
 
@@ -659,7 +665,7 @@ def _bond_extra(lag, indent: str) -> list[str]:
     if lag is None:
         return []
     out: list[str] = []
-    mode = _CANONICAL_TO_VYOS_BOND_MODE.get(lag.mode)
+    mode = bond_word(_CANONICAL_TO_VYOS_BOND_MODE, lag.mode, lag.balancing)
     if mode:
         out.append(f"{indent}mode {mode}")
     if lag.members:

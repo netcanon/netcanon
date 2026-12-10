@@ -275,7 +275,8 @@ def _maximal_intent() -> CanonicalIntent:
                 auth_passphrase="$9$a", priv_protocol="aes",
                 priv_passphrase="$9$p", engine_id="80000009ff")]),
         lags=[CanonicalLAG(
-            name="Port-Channel1", members=["Ethernet1"], mode="active")],
+            name="Port-Channel1", members=["Ethernet1"], mode="static",
+            balancing="round-robin")],
         local_users=[CanonicalLocalUser(
             name="admin", privilege_level=15, hashed_password="$9$h",
             role="admin")],

@@ -51,6 +51,7 @@ from ....models.migration import (
     LossyPath,
     UnsupportedPath,
 )
+from ..._bonds import BALANCING_NOT_WRITTEN
 from ..._snmp_clients import CLIENTS_NOT_WRITTEN
 from ...canonical.intent import CanonicalIntent
 from ..base import CodecBase
@@ -321,6 +322,11 @@ class OPNsenseCodec(CodecBase):
         ],
         lossy=[
             LossyPath(
+                path="/lags/lag/balancing",
+                reason=BALANCING_NOT_WRITTEN,
+                severity="warn",
+            ),
+            LossyPath(
                 path="/routing/static-route/metric",
                 reason=(
                     "An OPNsense static route has no distance (a gateway's "
@@ -398,10 +404,11 @@ class OPNsenseCodec(CodecBase):
                     "OPNsense `lagg` uses a single `lacp` proto with no "
                     "active/passive distinction, so a `passive` LACP bundle "
                     "re-parses as `active` (audit bb47f21 T0-1, verified by "
-                    "round-trip probe).  A static aggregate is written "
-                    "`loadbalance`, so `roundrobin`, `fec` and `broadcast` "
-                    "come back `loadbalance`, and `none`, which passes no "
-                    "traffic, is read as a static aggregate."
+                    "round-trip probe).  `fec`, which lagg(4) makes an "
+                    "alias of `loadbalance`, comes back `loadbalance`, and "
+                    "`none`, which passes no traffic, is read as a static "
+                    "aggregate that is shut.  `roundrobin` and `broadcast` "
+                    "are kept, as /lags/lag/balancing."
                 ),
                 severity="warn",
             ),

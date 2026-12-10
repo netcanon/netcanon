@@ -76,7 +76,7 @@ a time; the peer's ports need no aggregate).
 | `trunk` | `balance-xor` | `static` |
 | `fec` | `balance-xor` (with banner) | `static` |
 | `dt-lacp` | `802.3ad` (with banner — RouterOS has no MC-LAG) | `active` |
-| (no Aruba equivalent) | `balance-rr` / `broadcast` / no `mode` (come back `balance-xor`) | `static` |
+| (no Aruba equivalent) | `balance-rr` / `broadcast` / no `mode` (`balancing` `round-robin` / `broadcast`, written as they were) | `static` |
 | (no Aruba equivalent; the inverse writes `trunk` with a review line) | `active-backup` / `balance-tlb` / `balance-alb` (come back `active-backup`) | `active-backup` |
 
 Aruba `dt-lacp` (multi-chassis distributed-trunk) has no native

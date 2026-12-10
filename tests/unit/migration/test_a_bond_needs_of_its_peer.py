@@ -443,11 +443,13 @@ def test_the_check_fails_on_the_old_render_maps(monkeypatch):
     from netcanon.migration.codecs.vyos import render as vy
 
     assert not _fails(_STATIC, "opnsense")
-    monkeypatch.setitem(opn._CANONICAL_MODE_TO_OPNSENSE_PROTO, "static", "failover")
+    monkeypatch.setitem(
+        opn._CANONICAL_MODE_TO_OPNSENSE_PROTO, ("static", "hash"), "failover")
     assert _fails(_STATIC, "opnsense")
-    monkeypatch.setitem(ros._CANONICAL_MODE_TO_ROUTEROS_BONDING, "static", "active-backup")
+    monkeypatch.setitem(
+        ros._CANONICAL_MODE_TO_ROUTEROS_BONDING, ("static", "hash"), "active-backup")
     assert _fails(_STATIC, "mikrotik_routeros")
-    monkeypatch.delitem(vy._CANONICAL_TO_VYOS_BOND_MODE, "static")
+    monkeypatch.delitem(vy._CANONICAL_TO_VYOS_BOND_MODE, ("static", "hash"))
     assert _fails(_STATIC, "vyos")
 
 
@@ -455,7 +457,8 @@ def test_the_check_fails_on_the_old_parse_maps(monkeypatch):
     from netcanon.migration.codecs.mikrotik_routeros import parse as ros
 
     assert not _fails(_BACKUP, "mikrotik_routeros")
-    monkeypatch.setitem(ros._ROUTEROS_BONDING_MODE_TO_CANONICAL, "active-backup", "static")
+    monkeypatch.setitem(
+        ros._ROUTEROS_BONDING_MODE_TO_CANONICAL, "active-backup", ("static", "hash"))
     assert _fails(_BACKUP, "mikrotik_routeros")
     assert _fails(_BACKUP, "arista_eos")
 

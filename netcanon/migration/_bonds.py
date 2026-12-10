@@ -56,6 +56,38 @@ line beside it (:func:`active_backup_review`) and a warning in the job
 (:func:`active_backup_warnings`), for a LAG whose members it writes
 into the aggregate
 (:meth:`~netcanon.migration.codecs.base.CodecBase.aggregate_written_for`).
+
+How a LAG spreads its traffic
+-----------------------------
+``mode`` says what the peer has to be; ``balancing`` says how this end
+shares what it sends among the members, where the LAG's kind leaves a
+choice.  An aggregate sends each flow down one member, chosen by a
+hash of its headers, unless it says otherwise (``hash``), and so does
+every switch's LAG.  The hosts that bond ports have more (Linux
+bonding, Bonding Driver Options; lagg(4)):
+
+=========================  ============================================
+``round-robin``            A static aggregate that sends each frame on
+                           the next member: Linux ``balance-rr`` (the
+                           RouterOS default), VyOS ``round-robin``,
+                           FreeBSD ``roundrobin``.
+``broadcast``              A static aggregate that sends every frame
+                           on every member.
+``transmit-load-balance``  An active-backup bond that spreads what it
+                           sends by each member's load, and receives on
+                           one: Linux ``balance-tlb``.
+``adaptive-load-balance``  The same, receiving on every member as
+                           well: Linux ``balance-alb``.
+=========================  ============================================
+
+Up to 0.8.1 the tree had no such value: RouterOS ``balance-rr`` and
+``broadcast`` came back ``balance-xor``, and ``balance-tlb`` and
+``balance-alb`` came back ``active-backup`` (VyOS and OPNsense the
+same).  The RouterOS, VyOS and OPNsense codecs read and write it from
+one table each, keyed by mode and balancing (:func:`bond_word`);
+OPNsense has no bond of the last two, and writes them ``failover``.
+Every other codec writes a LAG as its ``mode`` says, and declares
+``/lags/lag/balancing`` lossy (:data:`BALANCING_NOT_WRITTEN`).
 """
 
 from __future__ import annotations
@@ -64,6 +96,46 @@ from collections.abc import Iterable
 
 #: The tree's word for a bond whose peer needs no aggregate.
 ACTIVE_BACKUP = "active-backup"
+
+#: The tree's words for how a LAG spreads its traffic
+#: (``CanonicalLAG.balancing``); the first is every LAG's unless it
+#: says otherwise.
+HASH = "hash"
+ROUND_ROBIN = "round-robin"
+BROADCAST = "broadcast"
+TRANSMIT_LOAD_BALANCE = "transmit-load-balance"
+ADAPTIVE_LOAD_BALANCE = "adaptive-load-balance"
+
+#: Why a codec that writes a LAG as its mode says declares its
+#: balancing lossy.
+BALANCING_NOT_WRITTEN = (
+    "How a LAG spreads its traffic beyond hashing is written by "
+    "RouterOS and VyOS (OPNsense: round-robin and broadcast).  Here "
+    "a static aggregate that takes turns over its members or sends "
+    "on every one is written as a static aggregate, which hashes, "
+    "and a bond that balances what it sends without its peer (Linux "
+    "balance-tlb, balance-alb) as this platform writes an "
+    "active-backup bond."
+)
+
+
+def bond_word(
+    words: dict[tuple[str, str], str], mode: str, balancing: str
+) -> str | None:
+    """The word a platform writes for a LAG of *mode* and *balancing*.
+
+    Args:
+        words: The platform's table, keyed by (mode, balancing).
+        mode: The LAG's ``mode``.
+        balancing: The LAG's ``balancing``.
+
+    Returns:
+        The platform's word for the pair, or where it has none, its
+        word for the mode with :data:`HASH` (a balancing the platform
+        cannot say is written as its plain bond of that mode, and
+        its matrix says so); ``None`` where it has neither.
+    """
+    return words.get((mode, balancing)) or words.get((mode, HASH))
 
 
 def active_backup_review(lag_name: str) -> str:

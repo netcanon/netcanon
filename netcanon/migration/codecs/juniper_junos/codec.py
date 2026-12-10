@@ -63,6 +63,7 @@ from ....models.migration import (
     LossyPath,
     UnsupportedPath,
 )
+from ..._bonds import BALANCING_NOT_WRITTEN
 from ..._snmp_clients import is_network
 from ...canonical.intent import CanonicalIntent
 from .._input_shape import detect_input_shape
@@ -279,6 +280,11 @@ class JunosCodec(CodecBase):
             "/interfaces/interface/ipv6/address/virtual-gateway-mac",
         ],
         lossy=[
+            LossyPath(
+                path="/lags/lag/balancing",
+                reason=BALANCING_NOT_WRITTEN,
+                severity="warn",
+            ),
             LossyPath(
                 path="/local-users/user/role",
                 reason=(

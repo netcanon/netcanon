@@ -520,6 +520,24 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A bond that takes turns, broadcasts or balances by load stays
+  so between RouterOS, VyOS and OPNsense.**  A LAG was translated as
+  what its peer must be (LACP, a static aggregate, or nothing), not
+  as how it spreads what it sends: RouterOS `balance-rr` (its
+  default, so every bond that states no `mode`) and `broadcast`
+  came back `balance-xor`, `balance-tlb` and `balance-alb` came back
+  `active-backup`, VyOS and OPNsense the same, in jobs that said
+  `completed` and said nothing.  The tree holds it now
+  (`CanonicalLAG.balancing`: `hash`, `round-robin`, `broadcast`,
+  `transmit-load-balance`, `adaptive-load-balance`), the three read
+  and write each word they have, and the job says it where a target
+  has none: OPNsense writes a load-balancing bond `failover`
+  (lagg(4) has no such bond), and every other codec writes the LAG
+  as its mode says and lists `/lags/lag/balancing` lossy (IOS-XE
+  NETCONF, which writes no LAG, unsupported).  A LAG that hashes,
+  which is every switch's, says nothing.  No
+  committed input has a bond, so no committed output moves.
+  Still not carried: which headers a LAG hashes on.
 - **An OPNsense lagg of protocol `none` carries nothing on the
   target, and a shut LAG is shut on RouterOS.**  `none` "disables
   any traffic without disabling the lagg interface itself" (FreeBSD
@@ -12038,8 +12056,11 @@ timestamp if your timezone matters for an audit.
   passes no traffic at all (lagg(4)), and the tree has no value for a
   LAG that carries nothing: it is read as a static aggregate.
   (Mended after 0.8.1 for `none`: it is read as a static aggregate
-  that is shut, which carries nothing on every target; see
-  `[Unreleased]`, Fixed.)
+  that is shut, which carries nothing on every target; and for
+  `balance-rr`, `broadcast`, `balance-tlb`, `balance-alb` and their
+  VyOS and OPNsense words, which are kept between those three and
+  said elsewhere; see `[Unreleased]`, Fixed.  Which headers a LAG
+  hashes on is still not carried.)
 - **A local user's role is a target's built-in role, or its own
   platform's.**  A role the source config defines for itself (a Junos
   login class, an EOS or NX-OS custom role, an AOS-CX or OS10 user

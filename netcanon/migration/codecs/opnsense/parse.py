@@ -666,9 +666,11 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             proto_el = lagg_el.find("proto")
             proto = (proto_el.text.strip().lower()
                      if proto_el is not None and proto_el.text else "lacp")
-            mode = _OPNSENSE_PROTO_TO_CANONICAL.get(proto, "active")
+            mode, balancing = _OPNSENSE_PROTO_TO_CANONICAL.get(
+                proto, ("active", "hash"),
+            )
             intent.lags.append(CanonicalLAG(
-                name=name, members=members, mode=mode,
+                name=name, members=members, mode=mode, balancing=balancing,
             ))
             if proto == "none":
                 # lagg(4): ``none`` "disables any traffic without
@@ -2137,20 +2139,20 @@ def _parse_opnsense_vip(
 # LAG proto map — parse direction (forward).  Render owns the inverse.
 # ---------------------------------------------------------------------------
 
-# OPNsense LAG proto values -> canonical CanonicalLAG.mode
+# OPNsense LAG proto values -> (CanonicalLAG.mode, balancing)
 # (netcanon.migration._bonds).  ``failover`` sends and receives through
 # one port and needs no aggregate on the peer; ``loadbalance`` and
-# ``fec`` are "a static setup", and ``roundrobin`` and ``broadcast``
-# send over every port (lagg(4)).  ``none`` passes no traffic at all,
-# which the tree has no word for: it is read as a static aggregate (a
-# known limitation, docs/vendors/opnsense.md).
+# ``fec`` are "a static setup" that hashes, ``roundrobin`` takes
+# turns over the ports and ``broadcast`` sends on all of them
+# (lagg(4)).  ``none`` passes no traffic at all, and is read as a
+# static aggregate that is shut (below).
 _OPNSENSE_PROTO_TO_CANONICAL = {
-    "lacp": "active",
-    "failover": "active-backup",
-    "fec": "static",
-    "loadbalance": "static",
-    "roundrobin": "static",
-    "broadcast": "static",
+    "lacp": ("active", "hash"),
+    "failover": ("active-backup", "hash"),
+    "fec": ("static", "hash"),
+    "loadbalance": ("static", "hash"),
+    "roundrobin": ("static", "round-robin"),
+    "broadcast": ("static", "broadcast"),
     # Its LAG is also read as shut (``none`` passes no traffic).
-    "none": "static",
+    "none": ("static", "hash"),
 }

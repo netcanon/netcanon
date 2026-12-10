@@ -186,16 +186,17 @@ logger = logging.getLogger(__name__)
 #: ``system host-name <name>`` leaf (matched by path + this value regex).
 _HOSTNAME_KEY = "host-name"
 
-#: VyOS bonding ``mode`` -> canonical LAG mode (netcanon.migration._bonds).
-#: A mode not listed is read as a static aggregate.
+#: VyOS bonding ``mode`` -> (canonical LAG mode, balancing)
+#: (netcanon.migration._bonds).  A mode not listed is read as a static
+#: aggregate that hashes.
 _VYOS_BOND_MODE_TO_CANONICAL = {
-    "802.3ad": "active",
-    "active-backup": "active-backup",
-    "transmit-load-balance": "active-backup",
-    "adaptive-load-balance": "active-backup",
-    "round-robin": "static",
-    "xor-hash": "static",
-    "broadcast": "static",
+    "802.3ad": ("active", "hash"),
+    "active-backup": ("active-backup", "hash"),
+    "transmit-load-balance": ("active-backup", "transmit-load-balance"),
+    "adaptive-load-balance": ("active-backup", "adaptive-load-balance"),
+    "round-robin": ("static", "round-robin"),
+    "xor-hash": ("static", "hash"),
+    "broadcast": ("static", "broadcast"),
 }
 
 #: Interface block types that materialise a :class:`CanonicalInterface`
@@ -953,7 +954,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         if lg is None:
             # A bond with no ``mode`` line is 802.3ad: "The default
             # is 802.3ad" (VyOS bonding, 1.3 to current).
-            lg = {"mode": "active", "members": []}
+            lg = {"mode": "active", "balancing": "hash", "members": []}
             lags[name] = lg
             lag_order.append(name)
         return lg
@@ -1511,15 +1512,17 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         # aggregate (active-backup, transmit-load-balance,
         # adaptive-load-balance) -> "active-backup"; the rest
         # (round-robin, xor-hash, broadcast) -> "static", a static
-        # aggregate (netcanon.migration._bonds; declared lossy).
+        # aggregate; each with how it spreads its traffic
+        # (netcanon.migration._bonds).
         if (
             key == "mode" and value
             and len(stack) == 2
             and stack[0][0] == "interfaces"
             and stack[1][0] == "bonding"
         ):
-            _touch_lag(stack[1][1])["mode"] = _VYOS_BOND_MODE_TO_CANONICAL.get(
-                value, "static",
+            lg = _touch_lag(stack[1][1])
+            lg["mode"], lg["balancing"] = _VYOS_BOND_MODE_TO_CANONICAL.get(
+                value, ("static", "hash"),
             )
             continue
 
@@ -1830,6 +1833,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             name=name,
             members=list(lags[name]["members"]),
             mode=lags[name]["mode"],
+            balancing=lags[name]["balancing"],
         )
         for name in lag_order
     ]

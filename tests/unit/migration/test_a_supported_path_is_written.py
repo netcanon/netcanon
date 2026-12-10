@@ -465,6 +465,15 @@ def lag(at):
                  lags=[CanonicalLAG(name="Port-Channel1", members=["Ethernet1", "Ethernet2"], mode="active")])
 
 
+@_probe("/lags/lag/balancing")
+def lag_balancing(at):
+    return _tree(at, interfaces=[_port("Ethernet1", lag_member_of="Port-Channel1"),
+                                 _port("Ethernet2", lag_member_of="Port-Channel1"),
+                                 _routed(at, "Port-Channel1", interface_type="ianaift:ieee8023adLag")],
+                 lags=[CanonicalLAG(name="Port-Channel1", members=["Ethernet1", "Ethernet2"],
+                                    mode="static", balancing="round-robin")])
+
+
 @_probe("/local-users/user/name", "/local-users/user/privilege-level", "/local-users/user/role",
         "/local-users/user/hashed-password")
 def users(at):

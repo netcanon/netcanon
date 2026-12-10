@@ -36,7 +36,7 @@ from ....models.migration import (
     LossyPath,
     UnsupportedPath,
 )
-from ..._bonds import active_backup_warnings
+from ..._bonds import BALANCING_NOT_WRITTEN, active_backup_warnings
 from ..._snmp_clients import CLIENTS_NOT_WRITTEN
 from ...canonical.intent import CanonicalIntent
 from .._input_shape import detect_input_shape
@@ -324,6 +324,11 @@ class ArubaAOSSCodec(CodecBase):
             # /interfaces/interface/vrrp-groups/group: written only in some cases, see _DROPPED.
         ],
         lossy=[
+            LossyPath(
+                path="/lags/lag/balancing",
+                reason=BALANCING_NOT_WRITTEN,
+                severity="warn",
+            ),
             LossyPath(
                 path="/local-users/user/role",
                 reason=(

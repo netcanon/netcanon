@@ -379,11 +379,10 @@ class MikroTikRouterOSCodec(CodecBase):
                 reason=(
                     "MikroTik bonding `mode=802.3ad` (LACP) has no passive "
                     "variant, so a `passive` bundle re-parses as `active` "
-                    "(audit bb47f21 T0-1, verified by round-trip probe).  A "
-                    "static aggregate is written `balance-xor`, so "
-                    "`balance-rr` and `broadcast` come back `balance-xor`; "
-                    "`balance-tlb` and `balance-alb` come back "
-                    "`active-backup`."
+                    "(audit bb47f21 T0-1, verified by round-trip probe).  How "
+                    "a bond spreads its traffic (`balance-rr`, `broadcast`, "
+                    "`balance-tlb`, `balance-alb`) is kept, as "
+                    "/lags/lag/balancing."
                 ),
                 severity="warn",
             ),

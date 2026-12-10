@@ -215,10 +215,15 @@ translatable with caveats:
   `mode` line ("The default is 802.3ad", VyOS), is LACP; a passive
   LACP bundle is written with no `mode` line.  `round-robin`,
   `xor-hash` and `broadcast` are a static aggregate, whose peer groups
-  its ports too, and are written `mode xor-hash`; `active-backup`,
-  `transmit-load-balance` and `adaptive-load-balance` need nothing of
-  their peer and are written `mode active-backup`.  The balancing
-  algorithm is not carried — re-select it on the target.  Onto a
+  its ports too; `active-backup`, `transmit-load-balance` and
+  `adaptive-load-balance` need nothing of their peer.  How the bond
+  spreads its traffic is kept beside that (`/lags/lag/balancing`),
+  and each mode is written as it was; a static aggregate of another
+  vendor, which hashes, is `mode xor-hash`.  Onto another target
+  that has no bond of the kind, a `round-robin`, `broadcast`,
+  `transmit-load-balance` or `adaptive-load-balance` bond is written
+  as the target's plain bond of its mode, and the job says so (⚠️ up
+  to 0.8.1 they came back `xor-hash` and `active-backup`).  Onto a
   switch, which has no bond that needs nothing of its peer, an
   `active-backup` bond is a static aggregate with a review line beside
   it and a warning in the job.  ⚠️ Up to 0.7.7 a bond with no `mode`

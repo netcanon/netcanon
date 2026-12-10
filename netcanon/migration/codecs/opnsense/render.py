@@ -40,6 +40,7 @@ from typing import Any
 from xml.etree import ElementTree as ET
 from xml.parsers import expat
 
+from ..._bonds import bond_word
 from ..._comments import comment_text
 from ..._radius_secrets import (
     format_review_comment as format_radius_review_comment,
@@ -519,7 +520,9 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
             if members:
                 ET.SubElement(lagg_el, "members").text = ",".join(members)
             ET.SubElement(lagg_el, "proto").text = (
-                _CANONICAL_MODE_TO_OPNSENSE_PROTO.get(lag.mode, "lacp")
+                bond_word(
+                    _CANONICAL_MODE_TO_OPNSENSE_PROTO, lag.mode, lag.balancing,
+                ) or "lacp"
             )
             for member in members:
                 record = lagg_members[member][1]
@@ -1397,9 +1400,15 @@ def _write_element(element: ET.Element, indent: str, out: list[str]) -> None:
 #: not negotiate aggregation with the peer" (lagg(4)); ``failover``
 #: accepts traffic on its active port only, so it is written only for a
 #: bond whose peer needs no aggregate (netcanon.migration._bonds).
+#: Keyed by mode and balancing.  lagg(4) has no bond that balances
+#: what it sends without its peer: Linux balance-tlb and balance-alb
+#: are written ``failover`` (declared lossy).
 _CANONICAL_MODE_TO_OPNSENSE_PROTO = {
-    "active": "lacp",
-    "passive": "lacp",   # OPNsense doesn't distinguish active/passive at this layer
-    "static": "loadbalance",
-    "active-backup": "failover",
+    ("active", "hash"): "lacp",
+    # OPNsense doesn't distinguish active/passive at this layer.
+    ("passive", "hash"): "lacp",
+    ("static", "hash"): "loadbalance",
+    ("static", "round-robin"): "roundrobin",
+    ("static", "broadcast"): "broadcast",
+    ("active-backup", "hash"): "failover",
 }

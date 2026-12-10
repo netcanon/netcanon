@@ -63,6 +63,7 @@ from ....models.migration import (
     LossyPath,
     UnsupportedPath,
 )
+from ..._bonds import BALANCING_NOT_WRITTEN
 from ..._snmp_clients import CLIENTS_NOT_WRITTEN
 from ...canonical.intent import CanonicalIntent
 from .._helpers import a_member_line_is_written_for
@@ -297,6 +298,11 @@ class ArubaAOSCXCodec(CodecBase):
             "/vxlan-vnis/source-address",
         ],
         lossy=[
+            LossyPath(
+                path="/lags/lag/balancing",
+                reason=BALANCING_NOT_WRITTEN,
+                severity="warn",
+            ),
             LossyPath(
                 path="/local-users/user/role",
                 reason=(

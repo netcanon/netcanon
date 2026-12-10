@@ -947,11 +947,25 @@ class CanonicalLAG(BaseModel):
             ``balance-tlb`` / ``balance-alb``, FreeBSD ``failover``, a
             FortiOS redundant interface).
             See :mod:`netcanon.migration._bonds`.
+        balancing: How this end shares what it sends among the
+            members, where the LAG's kind leaves a choice
+            (:mod:`netcanon.migration._bonds`).  ``"hash"``
+            (default): an aggregate sends each flow down one
+            member, chosen by a hash of its headers, and an
+            active-backup bond sends through one member at a
+            time.  A static aggregate may instead take turns
+            (``"round-robin"``) or send every frame on every
+            member (``"broadcast"``); an active-backup bond may
+            spread what it sends by each member's load
+            (``"transmit-load-balance"``, Linux ``balance-tlb``),
+            and what it receives as well
+            (``"adaptive-load-balance"``, ``balance-alb``).
     """
 
     name: str
     members: list[str] = Field(default_factory=list)
     mode: str = "active"
+    balancing: str = "hash"
 
 
 class CanonicalVRRPGroup(BaseModel):

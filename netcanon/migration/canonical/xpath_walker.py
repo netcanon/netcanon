@@ -410,10 +410,12 @@ def _walk_canonical(intent: CanonicalIntent) -> Iterable[str]:  # noqa: C901
                 yield "/snmp/v3-user/engine-id"
     for pool in intent.dhcp_servers:
         yield from _walk_dhcp_pool(pool)
-    for _ in intent.lags:
+    for lag in intent.lags:
         yield "/lags/lag/name"
         yield "/lags/lag/members"
         yield "/lags/lag/mode"
+        if lag.balancing != "hash":
+            yield "/lags/lag/balancing"
     for user in intent.local_users:
         yield "/local-users/user/name"
         if user.role:

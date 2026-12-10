@@ -1252,6 +1252,11 @@ def _parse_interface_bonding(
             bonding: none of the three does)
         balance-rr / balance-xor / broadcast, and no ``mode`` (the
             default is balance-rr) -> "static"
+    and each is read with how it spreads its traffic (``balancing``):
+    balance-rr (and no ``mode``) round-robin, broadcast broadcast,
+    balance-tlb and balance-alb transmit- and adaptive-load-balance,
+    the rest hash.  Up to 0.8.1 the second half was not read, and
+    balance-rr came back balance-xor.
     """
     for line in ticked(lines):
         if not line.startswith("add"):
@@ -1262,10 +1267,12 @@ def _parse_interface_bonding(
             continue
         slaves_raw = kv.get("slaves", "")
         members = [s.strip() for s in slaves_raw.split(",") if s.strip()]
-        mode = _ROUTEROS_BONDING_MODE_TO_CANONICAL.get(
-            kv.get("mode", "").lower(), "static"
+        mode, balancing = _ROUTEROS_BONDING_MODE_TO_CANONICAL.get(
+            kv.get("mode", "balance-rr").lower(), ("static", "hash")
         )
-        lag = CanonicalLAG(name=name, members=members, mode=mode)
+        lag = CanonicalLAG(
+            name=name, members=members, mode=mode, balancing=balancing,
+        )
         intent.lags.append(lag)
 
         # Also materialise the LAG as a CanonicalInterface so the
@@ -1297,14 +1304,17 @@ def _parse_interface_bonding(
                 m_iface.lag_member_of = name
 
 
+#: RouterOS bonding ``mode`` -> (canonical mode, balancing)
+#: (:mod:`netcanon.migration._bonds`).  A word not listed is read as
+#: a static aggregate that hashes.
 _ROUTEROS_BONDING_MODE_TO_CANONICAL = {
-    "802.3ad": "active",
-    "active-backup": "active-backup",
-    "balance-rr": "static",
-    "balance-xor": "static",
-    "balance-tlb": "active-backup",
-    "balance-alb": "active-backup",
-    "broadcast": "static",
+    "802.3ad": ("active", "hash"),
+    "active-backup": ("active-backup", "hash"),
+    "balance-rr": ("static", "round-robin"),
+    "balance-xor": ("static", "hash"),
+    "balance-tlb": ("active-backup", "transmit-load-balance"),
+    "balance-alb": ("active-backup", "adaptive-load-balance"),
+    "broadcast": ("static", "broadcast"),
 }
 
 

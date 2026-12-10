@@ -36,6 +36,7 @@ from ....models.migration import (
     LossyPath,
     UnsupportedPath,
 )
+from ..._bonds import BALANCING_NOT_WRITTEN
 from ..._snmp_clients import IPV6 as CLIENTS_IPV6
 from ...canonical.intent import CanonicalIntent
 from .._input_shape import detect_input_shape
@@ -325,6 +326,11 @@ class FortiGateCLICodec(CodecBase):
             # /interfaces/interface/vrrp-groups/group: written only in some cases, see _DROPPED.
         ],
         lossy=[
+            LossyPath(
+                path="/lags/lag/balancing",
+                reason=BALANCING_NOT_WRITTEN,
+                severity="warn",
+            ),
             LossyPath(
                 path="/local-users/user/role",
                 reason=(

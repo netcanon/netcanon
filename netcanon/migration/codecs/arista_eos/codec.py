@@ -48,6 +48,7 @@ from ....models.migration import (
     LossyPath,
     UnsupportedPath,
 )
+from ..._bonds import BALANCING_NOT_WRITTEN
 from ..._snmp_clients import CLIENTS_NOT_WRITTEN
 from ...canonical.intent import (
     CanonicalEvpnType5Route,  # noqa: F401 — reserved for GAP 6+ follow-up
@@ -200,6 +201,11 @@ class AristaEOSCodec(CodecBase):
             "/anycast-gateway-mac",
         ],
         lossy=[
+            LossyPath(
+                path="/lags/lag/balancing",
+                reason=BALANCING_NOT_WRITTEN,
+                severity="warn",
+            ),
             LossyPath(
                 path="/local-users/user/role",
                 reason=(

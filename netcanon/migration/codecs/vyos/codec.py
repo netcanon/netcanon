@@ -295,6 +295,7 @@ class VyOSCodec(CodecBase):
             # ── Phase 2: bonding LAGs (`interfaces bonding bondN`) ──
             "/lags/lag/name",
             "/lags/lag/members",
+            "/lags/lag/balancing",
             "/interfaces/interface/lag-member-of",
             # ── Phase 3: SNMP (`service snmp`) — v1/v2c + v3 USM ──
             "/snmp/community",
@@ -436,9 +437,8 @@ class VyOSCodec(CodecBase):
                     "`transmit-load-balance` and `adaptive-load-balance` need "
                     "no aggregate on the peer and map to `active-backup`; "
                     "`round-robin`, `xor-hash` and `broadcast` are a static "
-                    "aggregate, `static`, written `xor-hash`.  The specific "
-                    "balancing algorithm is dropped — re-select it on the "
-                    "target."
+                    "aggregate, `static`.  How each spreads its traffic is "
+                    "kept, as /lags/lag/balancing."
                 ),
                 severity="warn",
             ),

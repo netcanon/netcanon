@@ -395,11 +395,18 @@ can appear BEFORE `/interface vrrp` in the source.
   written `802.3ad` and comes back active).  `balance-rr`,
   `balance-xor`, `broadcast` and a bond with no `mode` (RouterOS's
   default is `balance-rr`) are a static aggregate, whose peer groups
-  its ports too, and are written `mode=balance-xor`, which MikroTik
-  says works with a static LAG; `active-backup`, `balance-tlb` and
-  `balance-alb` "do not require any specific configuration of the
-  switch" (Linux bonding) and are written `mode=active-backup`.  The
-  balancing algorithm is not carried — re-select it on the target.
+  its ports too; `active-backup`, `balance-tlb` and `balance-alb`
+  "do not require any specific configuration of the switch" (Linux
+  bonding).  How the bond spreads its traffic is kept beside that
+  (`/lags/lag/balancing`), and each mode is written as it was: a
+  static aggregate of another vendor, which hashes, is
+  `mode=balance-xor`, which MikroTik says works with a static LAG.
+  Onto another target that has no bond of the kind, a `balance-rr`,
+  `broadcast`, `balance-tlb` or `balance-alb` bond is written as the
+  target's plain bond of its mode, and the job says so.  ⚠️ Up to
+  0.8.1 `balance-rr` (and a bond with no `mode`) and `broadcast` came
+  back `balance-xor`, and `balance-tlb` and `balance-alb`
+  `active-backup`.
   Onto a switch such a bond is a static aggregate with a review line
   beside it and a warning in the job.  ⚠️ Up to 0.7.7 a static
   aggregate of another vendor was written `mode=active-backup`, and
