@@ -2551,7 +2551,11 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # no kind for is written under a review line, so the batfish
     # interface capture's job onto EOS is `partial` for its `Tunnel0`
     # before a name is checked (-1 a name left as the source has it).
-    "cisco_iosxe_cli": (6, 0, 0, 0, 11, 5, 0),
+    # And from (6, 0, 0, 0, 11, 5, 0): AOS-S holds no address on a port,
+    # and writes one under a review line, so the batfish interface
+    # capture's job onto AOS-S is `partial` for that before a name is
+    # checked (-1 several).
+    "cisco_iosxe_cli": (6, 0, 0, 0, 11, 4, 0),
     # From (4, 0, 13, 0, 1, 2): batfish_ibgp_rr has two loopbacks in
     # the global table; onto Junos `Loopback123` was `lo123` (+1).
     # And onto RouterOS a sub-interface is a VLAN interface on its
@@ -2599,7 +2603,11 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # of the border router of the iBGP design, `partial` for that path
     # alone, passes the validation report, and its loopbacks, which the
     # Junos output has no name for, hold it (+1 a logical name dropped).
-    "cisco_iosxr": (14, 0, 11, 2, 0, 0, 0),
+    # And from (14, 0, 11, 2, 0, 0, 0): AOS-S holds no address on a port,
+    # and writes one under a review line, so the job of the XRd IS-IS
+    # router onto AOS-S is `partial` for that before a name is checked
+    # (-1 a name shared with a hardware port).
+    "cisco_iosxr": (13, 0, 11, 2, 0, 0, 0),
     # And from (0, 0, 11, 0, 0, 0): a job whose target refuses a credential
     # (a password, an SNMPv3 key, a RADIUS secret) is `partial` for
     # that before a name is checked (-9).
@@ -2916,8 +2924,8 @@ class TestEveryCommittedCapture:
     def test_the_totals(self) -> None:
         """What the documents say moved, kept true by the table."""
         by_reason = [sum(row[i] for row in _MOVES.values()) for i in range(7)]
-        assert by_reason == [46, 0, 36, 2, 22, 18, 0]
-        assert sum(by_reason) == 124
+        assert by_reason == [45, 0, 36, 2, 22, 17, 0]
+        assert sum(by_reason) == 122
         assert sum(sum(row.values()) for row in _STANDS.values()) == 23
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))

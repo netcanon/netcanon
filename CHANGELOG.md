@@ -520,6 +520,20 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An address on a port or a LAG says, on AOS-S, where it has to go.**
+  AOS-S configures an address in a VLAN's context, on a loopback or
+  on the OOBM port.  A routed port of another vendor (IOS-XE `no
+  switchport` with an address, a Junos `unit 0` address, an IOS XR or
+  EOS routed port) or a routed LAG (a FortiGate aggregate, written as
+  `Trk<N>`) is written as `routing` and `ip address` in the port's
+  stanza -- lines no committed AOS-S capture has -- and a job could
+  say `completed` with nothing said.  The lines are still written, so
+  that the address stays in front of the operator, and a `; review:`
+  line ahead of them names each address and says to move it to the
+  stanza of a VLAN the port is untagged in; the job's warnings say the
+  same, and the job is `partial`.  An address on a VLAN interface, a
+  routed sub-interface (the VLAN of its tag) or a loopback is written
+  as it was.  The capability matrix is unchanged.
 - **An entry of the port map that the output does not show holds the
   job.**  A rename or a drop entered for a name of the source config
   (a row of "Other names in the config", or `port_rename_map`) was

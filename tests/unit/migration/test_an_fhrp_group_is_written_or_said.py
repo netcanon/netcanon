@@ -66,8 +66,11 @@ _V6 = ("2001:db8:1::1",)
 #: target and kind, typed by hand: a VLAN interface IOS-XE over
 #: NETCONF, IOS XR, VyOS and FortiOS have no form for (a name left as
 #: it was, a VLAN with no parent).  The guard can read the output
-#: there, but not the status.
+#: there, but not the status.  And a routed port onto AOS-S, which
+#: holds no address on a port: the address is written under a review
+#: line, which holds the job.
 _HELD_WITHOUT_THE_GROUP = {
+    ("aruba_aoss", "routed"),
     ("cisco_iosxe", "vlan"),
     ("cisco_iosxr", "vlan"),
     ("fortigate_cli", "vlan"),

@@ -5008,8 +5008,7 @@ end
 _IOS_TUNNEL = """\
 hostname r1
 interface GigabitEthernet1/0/1
- no switchport
- ip address 192.0.2.1 255.255.255.252
+ description uplink
 interface Tunnel0
  ip address 172.16.0.1 255.255.255.252
  tunnel source GigabitEthernet1/0/1
@@ -5344,7 +5343,6 @@ set [ find default-name=ether1 ] name=oob-mgmt comment="oob"
 set [ find default-name=sfp-sfpplus1 ] comment="up"
 /ip address
 add address=192.0.2.10/24 interface=oob-mgmt
-add address=10.0.0.1/30 interface=sfp-sfpplus1
 """
 
 _ROUTEROS_NAMED_LIKE_A_LAG = """/interface ethernet

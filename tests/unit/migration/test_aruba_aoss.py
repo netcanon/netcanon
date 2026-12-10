@@ -757,7 +757,11 @@ class TestCrossAdapter:
             "!\nend\n"
         )
         job = run_plan(CiscoIOSXECLICodec(), ArubaAOSSCodec(), ios_cli)
-        assert job.status is MigrationJobStatus.completed
+        # AOS-S holds no address on a port: the address is written, and
+        # a review line ahead of it says where it has to go.
+        assert job.status is MigrationJobStatus.partial
+        assert "; review: address 10.0.0.2/30: AOS-S holds an address" in (job.rendered or "")
+        assert "ip address 10.0.0.2/30" in (job.rendered or "")
         assert 'hostname "iostoaruba"' in (job.rendered or "")
         assert "vlan 10" in (job.rendered or "")
 

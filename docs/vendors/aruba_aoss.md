@@ -622,6 +622,18 @@ surface.
   platform that defines it.  AOS-S has two accounts, `manager` and
   `operator`, and chooses between them by the privilege level (15 is
   `manager`) from any source; a role the source names is not carried.
+- **An address on a port or a LAG** — AOS-S configures an address
+  in a VLAN's context, on a loopback or on the OOBM port.  An
+  address of a routed port or a routed LAG of another vendor is
+  written as `routing` and `ip address` in the port's stanza, which
+  no committed AOS-S capture has, and a `; review:` line ahead of
+  them names it (`address 10.1.1.1/24: AOS-S holds an address in a
+  VLAN, ...`); the job's warnings say the same, and the job is
+  `partial`.  Move it to the stanza of a VLAN the port is untagged
+  in.  ⚠️ Up to 0.8.1 nothing in the output said so, and the job
+  could say `completed`.  The capability matrix declares the address
+  paths supported, for the VLAN interfaces and loopbacks that hold
+  one.
 - **`/interfaces/interface/config/vrf`** — AOS-S has no VRF.  A
   management port of another vendor that lands on `oobm` is written
   in the out-of-band context, which HPE documents as a management

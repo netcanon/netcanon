@@ -31,36 +31,38 @@ from tests.unit.migration.test_vlan_members_reach_the_output import _captures
 
 pytestmark = pytest.mark.unit
 
-#: A routed port of member (or slot) 0 in each grammar that numbers
-#: them from 0, with an address, and the AOS-S name it is written as.
+#: A port of member (or slot) 0 in each grammar that numbers them
+#: from 0, with a description, and the AOS-S name it is written as.
+#: (Not an address: AOS-S holds none on a port, and the review line
+#: that says so holds the job.)
 _MEMBER_0: dict[str, tuple[str, str, str]] = {
     "juniper_junos": (
         "ge-0/0/2",
-        "set system host-name r1\nset interfaces ge-0/0/2 unit 0 family inet address 198.51.100.1/24\n",
+        "set system host-name r1\nset interfaces ge-0/0/2 description uplink\n",
         "1/2",
     ),
     "cisco_iosxr": (
         "GigabitEthernet0/0/0/2",
-        "hostname r1\ninterface GigabitEthernet0/0/0/2\n ipv4 address 198.51.100.1 255.255.255.0\n!\nend\n",
+        "hostname r1\ninterface GigabitEthernet0/0/0/2\n description uplink\n!\nend\n",
         "1/2",
     ),
     "cisco_iosxe_cli": (
         "GigabitEthernet0/0/2",
-        "hostname r1\ninterface GigabitEthernet0/0/2\n ip address 198.51.100.1 255.255.255.0\n!\nend\n",
+        "hostname r1\ninterface GigabitEthernet0/0/2\n description uplink\n!\nend\n",
         "1/2",
     ),
 }
 
-#: The same port of member 0 and of member 1, each with an address.
+#: The same port of member 0 and of member 1, each with a description.
 _TWO_MEMBERS: dict[str, tuple[tuple[str, str], str]] = {
     "juniper_junos": (("ge-0/0/2", "ge-1/0/2"), (
         "set system host-name r1\n"
-        "set interfaces ge-0/0/2 unit 0 family inet address 198.51.100.1/24\n"
-        "set interfaces ge-1/0/2 unit 0 family inet address 203.0.113.1/24\n"
+        "set interfaces ge-0/0/2 description a\n"
+        "set interfaces ge-1/0/2 description b\n"
     )),
     "cisco_iosxr": (("GigabitEthernet0/0/0/2", "GigabitEthernet0/1/0/2"), (
-        "hostname r1\ninterface GigabitEthernet0/0/0/2\n ipv4 address 198.51.100.1 255.255.255.0\n!\n"
-        "interface GigabitEthernet0/1/0/2\n ipv4 address 203.0.113.1 255.255.255.0\n!\nend\n"
+        "hostname r1\ninterface GigabitEthernet0/0/0/2\n description a\n!\n"
+        "interface GigabitEthernet0/1/0/2\n description b\n!\nend\n"
     )),
 }
 
@@ -91,7 +93,7 @@ def test_a_port_of_member_0_is_written_on_member_1(source: str) -> None:
     assert job.status == MigrationJobStatus.completed
     # The AOS-S parser reads it back as a port of member 1.
     tree = get_codec("aruba_aoss").parse(job.rendered)
-    (port,) = [i for i in tree.interfaces if i.ipv4_addresses]
+    (port,) = [i for i in tree.interfaces if i.description]
     assert port.name == written and aoss_identity(port.name).stack == 1
 
 

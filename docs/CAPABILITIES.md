@@ -663,6 +663,13 @@ a text whose quotes leave no such line is not seen (see
 [`vendors/aruba_aoss.md`](vendors/aruba_aoss.md) § "A banner is
 text").
 
+An address on a port or a LAG of another vendor (a routed port, a
+routed aggregate) is written in the port's stanza with a `; review:`
+line ahead of it, which says to move it to a VLAN: AOS-S configures
+an address in a VLAN, on a loopback or on the OOBM port.  The job is
+`partial` (see [`vendors/aruba_aoss.md`](vendors/aruba_aoss.md)
+§ "Lossy paths").
+
 | Path | Class | Reason |
 |---|---|---|
 | `/interfaces/interface/vrrp-groups/group` | Lossy (warn) | Parses + renders the global `router vrrp` / `ipv4 enable` / `exit` context (a group of a switch that does not enable VRRP for IPv4 is left out, in a left-out row; ⚠️ up to 0.8.1 the context was not read, and the renderer wrote `router vrrp` alone, which runs no group) + `vrrp vrid <N> / owner\|priority / virtual-ip-address <Y> / preempt / enable` inside `vlan N` stanzas (AOS-S binds VRRP to the SVI's VLAN, not the L3 interface).  The VLAN interface of any grammar is one: `Vlan<id>` (IOS-XE, NX-OS, EOS), `vlan <id>` (AOS-CX) or `vlan<id>` (OS10), in any letter case; one that is shut down is not written, its groups with it, under a `; review:` line.  ⚠️ Up to 0.7.7 the renderer looked for `Vlan<id>` alone, and the groups of an OS10 VLAN interface were dropped. The `vrrp vrid` header carries **no** `ip` prefix per the AOS-S 16.10 CLI reference; the legacy `ip vrrp vrid` form is still accepted on parse. `owner` maps to the canonical priority 255 (the RFC 5798 address-owner value — the full 0-255 range is now representable, and render inverts 255 back to `owner`).  IETF VRRP only, and only in a VLAN: a group of another protocol (HSRP, CARP) is not written, and a `; review:` line in the VLAN says so; a group on an interface that is not a VLAN's is not written, and a `; review:` line in the interface's stanza says so, which holds the job `partial` (⚠️ up to 0.8.1 nothing said so).  No tracked interface and no virtual MAC is written (`…/group/{track-interfaces,virtual-mac}`, lossy).  ⚠️ Up to 0.7.7 the group was declared supported. |

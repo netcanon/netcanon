@@ -101,6 +101,15 @@ def test_an_unlisted_port_keeps_its_stanza() -> None:
     assert _stanzas(ArubaAOSSCodec().render(tree)) == {"2": ["enable"]}
 
 
+#: AOS-S holds no address on a port: a review line ahead of the
+#: address says so (typed here, not asked of the renderer).
+_SAID = (
+    "; review: address {}: AOS-S holds an address in a VLAN, on a "
+    "loopback or on the OOBM port, not on this interface -- move it to "
+    "the stanza of a VLAN this interface is untagged in"
+)
+
+
 @pytest.mark.parametrize(
     ("port", "body"),
     [
@@ -108,11 +117,11 @@ def test_an_unlisted_port_keeps_its_stanza() -> None:
         (CanonicalInterface(name="1", description="uplink"), ['name "uplink"', "enable"]),
         (
             CanonicalInterface(name="1", ipv4_addresses=[CanonicalIPv4Address(ip="10.0.0.1", prefix_length=24)]),
-            ["enable", "routing", "ip address 10.0.0.1/24"],
+            ["enable", _SAID.format("10.0.0.1/24"), "routing", "ip address 10.0.0.1/24"],
         ),
         (
             CanonicalInterface(name="1", ipv6_addresses=[CanonicalIPv6Address(ip="2001:db8::1", prefix_length=64)]),
-            ["enable", "routing", "ipv6 address 2001:db8::1/64"],
+            ["enable", _SAID.format("2001:db8::1/64"), "routing", "ipv6 address 2001:db8::1/64"],
         ),
     ],
     ids=["disabled", "described", "ipv4", "ipv6"],

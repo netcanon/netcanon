@@ -206,8 +206,7 @@ interface Loopback0
 interface Loopback1
  ip address 10.9.9.1 255.255.255.255
 interface GigabitEthernet1/0/1
- no switchport
- ip address 10.1.1.1 255.255.255.0
+ description uplink
 end
 """
 

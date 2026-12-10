@@ -248,7 +248,13 @@ class TestAossRefusesIt:
     def test_one_that_is_up_is_written_in_its_vlan(self) -> None:
         out = aoss_render.render_intent(self._tree(enabled=True))
         assert f"   ip address {_ADDR}/24" in out.splitlines()
-        assert "; review:" not in out
+        assert f"; review: {self._WHY}" not in out
+        # This tree also writes ``irb.10`` under its own name, with the
+        # address and the review line any port with one gets: no parser
+        # gives an ``irb.10`` that is up a record of its own (Junos
+        # holds its address on the VLAN alone), and no committed
+        # capture's output onto AOS-S has an address both in a VLAN
+        # and in an interface stanza.
 
     def test_a_disabled_loopback_is_refused_too(self) -> None:
         """``lo0`` and its unit 1 are loopbacks 0 and 1, both down."""

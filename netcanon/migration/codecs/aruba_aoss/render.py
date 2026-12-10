@@ -1545,6 +1545,26 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         if _LOOPBACK_NAME_RE.fullmatch(iface.name):
             lines.extend(_loopback_addresses(iface)[0])
         elif iface.ipv4_addresses or iface.ipv6_addresses:
+            # AOS-S configures an address in a VLAN's context, on a
+            # loopback or on the OOBM port, and on no other
+            # interface: a routed port or a routed LAG of another
+            # vendor has no form.  Its lines are written as they
+            # stand, so that the address stays in front of the
+            # operator, and a review line ahead of them says where it
+            # has to go, which holds the job (with none, the job said
+            # ``completed``).  Which VLAN, and the port untagged in
+            # it, is the operator's to choose.  A VLAN interface and
+            # a routed sub-interface are written as their VLAN and
+            # never reach here.
+            where = f"interface {_stanza_name(iface.name)}"
+            for written in _addresses_as_said(iface):
+                lines.append("   ; review: " + review(
+                    f"address {written}: AOS-S holds an address in a "
+                    f"VLAN, on a loopback or on the OOBM port, not on "
+                    f"this interface -- move it to the stanza of a VLAN "
+                    f"this interface is untagged in",
+                    where,
+                ))
             if not is_logical:
                 lines.append("   routing")
             for addr in iface.ipv4_addresses:
@@ -1591,6 +1611,16 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     lines.extend(dhcp.lines)
 
     return "\n".join(lines) + "\n"
+
+
+def _addresses_as_said(iface: Any) -> list[str]:
+    """Each address of *iface* as a review line names it: ``<ip>/<len>``,
+    and an IPv6 link-local one with ``link-local`` after it."""
+    said = [f"{addr.ip}/{addr.prefix_length}" for addr in iface.ipv4_addresses]
+    for v6 in iface.ipv6_addresses:
+        link_local = " link-local" if v6.scope == "link-local" else ""
+        said.append(f"{v6.ip}/{v6.prefix_length}{link_local}")
+    return said
 
 
 def _is_address(value: str) -> bool:
