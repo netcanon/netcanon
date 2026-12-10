@@ -2343,7 +2343,7 @@ writes what the source holds -- asking for a check on the device, or
 saying what its own form refuses when the record is edited there --
 does not hold the job: the output has the value the source had.
 
-### D1. Port names that are not settled (`fused_ports` / `unresolved_ports` / `untranslated_ports` / `untagged_units` / `unbound_ports`)
+### D1. Port names that are not settled (`fused_ports` / `unresolved_ports` / `untranslated_ports` / `untagged_units` / `unbound_ports` / `unshown_entries`)
 
 A warning is not a status.  Unless you declare both devices (section
 G), every port name is translated by the shape of the name, and
@@ -2422,6 +2422,17 @@ are on the job as data:
   the `qsfpplus48` the translator makes of Junos `et-0/0/48`), is a
   port no device has.  Read from the output with RouterOS's own
   parser.
+* **`unshown_entries`** — each entry of yours the output does not
+  show, with what it has instead.  Read back with the target's own
+  parser, an interface an entry dropped still carries an address
+  only it held in the source, or one an entry renamed is under its
+  old name as well, or under another.  A target writes such an
+  interface from something the entry does not change: EOS, OS10,
+  IOS-XE and NX-OS write a VLAN interface for its VLAN, AOS-S
+  writes a VLAN's address in the `vlan` stanza by its id, and
+  RouterOS takes a VLAN interface's VLAN id from its name.  Found
+  by the addresses, so an interface with no address of its own is
+  not followed.  With devices declared or none.
 
 Nothing else about the job moves: the output is the one it always
 rendered, and the warning lines (`port_rename: multiple source ports
@@ -2447,7 +2458,11 @@ classify port name ...`) are the ones it always carried.
   An entry for its PORT does not settle it: the unit moves with the
   port, still with no tag, and is listed under its new name;
 * a port not found by its hardware — the name the target device
-  gives that port (`{"et-0/0/48": "qsfpplus1-1"}`), or `null`.
+  gives that port (`{"et-0/0/48": "qsfpplus1-1"}`), or `null`;
+* an entry the output does not show — not another entry: remove
+  it, or make the change where the target takes the interface
+  from.  A VLAN interface moves or goes with its VLAN
+  (`vlan_rename_map`, the VLANs pane).
 
 A value is a name or `null`.  A blank one — `""`, only white
 space, or only characters that draw nothing (control and format

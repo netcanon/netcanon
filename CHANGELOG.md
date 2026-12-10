@@ -520,6 +520,33 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An entry of the port map that the output does not show holds the
+  job.**  A rename or a drop entered for a name of the source config
+  (a row of "Other names in the config", or `port_rename_map`) was
+  recorded in `port_renames` or `port_drops` and changed the tree,
+  and a target that writes the interface from something the entry
+  does not change wrote it all the same: EOS, OS10, IOS-XE and NX-OS
+  write a VLAN interface for its VLAN, so a renamed one came out
+  under both names and a dropped one kept its address; AOS-S writes
+  a VLAN's address in the `vlan` stanza, by its id, and the output
+  did not change by a byte; RouterOS took the VLAN id of a renamed
+  VLAN interface from its new name, and the address went onto that
+  VLAN.  Each such job said `completed`.  The job now reads its
+  output back with the target's own parser, finds each entry's
+  interface by the addresses it alone held in the source, and lists
+  an entry the output does not show (`unshown_entries`, each with
+  what the output has instead), with or without devices declared;
+  the job is `partial` and its message says to remove the entry or
+  make the change where the target takes the interface from (a VLAN
+  interface moves or goes with its VLAN: `vlan_rename_map`).  The
+  rename modal draws it on the row and in the strip.  An interface
+  that holds no address of its own is not followed (Known
+  limitations).
+  Guarded by `tests/unit/migration/test_entries_the_output_shows.py`
+  (each case above held; a port moved to another port, and an entry
+  that says what the translator wrote anyway, left alone on every
+  public codec; both paths).
+
 - **A FortiGate aggregate is the target's LAG of the number its name
   ends in.**  FortiOS leaves an aggregate's name to the operator, so
   no classifier reads `agg1`, and the port-name translator left it
@@ -12710,28 +12737,20 @@ timestamp if your timezone matters for an audit.
   is `partial` until each has an entry, one row at a time.  The
   translator does not give it the target's own name
   (`{"Vlan10": "irb.10"}` is yours to send).
-- **A rename or a drop entered on a row of "Other names in the
-  config" is recorded by the job and not always shown by the
-  output.**  The job lists the entry in `port_renames` or
-  `port_drops` and warns about nothing; the output shows it only
-  where the target writes that interface by that name.  With every
-  such name of the committed inputs renamed and dropped in turn,
-  each config onto its own vendor, the output showed both for most
-  of them and not for all.  Not shown: a VLAN interface on AOS-S
-  (the output does not change by a byte: AOS-S writes a VLAN's
-  address in the `vlan` stanza, by its id); a VLAN interface on
-  OS10, EOS and RouterOS,
-  and some on IOS-XE CLI (the target writes one from the VLAN
-  itself, so a renamed one is written under both names and a
-  dropped one comes back; on RouterOS the renamed one also takes
-  its VLAN id from its new name); and a dropped loopback that a
-  VXLAN source line still names (EOS, NX-OS).
-  This is not new to the API, which answered the same request the
-  same way before; the rows are new.  Read the output after such an
-  entry.  To move or remove a VLAN interface, renumber or drop its
-  VLAN (the VLANs pane, `vlan_rename_map`), which takes the
-  interface with it on EOS, IOS-XE and AOS-S; make any other such
-  change in the output by hand.
+- **An entry on a row of "Other names in the config" that the
+  output does not show is found by the interface's addresses, and by
+  nothing else.**  The job reads its output back and lists such an
+  entry (`unshown_entries`, `partial`) where the interface held an
+  address of its own in the source: a VLAN interface written for its
+  VLAN under both names, or kept after a drop, and on RouterOS one
+  that took its VLAN id from its new name.  An interface with no
+  address of its own is not followed, so an entry for one is still
+  recorded and not always shown; and a parser that reads a name
+  otherwise than it was written holds a job that need not be held.
+  Read the output after such an entry.  To move or remove a VLAN
+  interface, renumber or drop its VLAN (the VLANs pane,
+  `vlan_rename_map`), which takes the interface with it on EOS,
+  IOS-XE and AOS-S; make any other such change in the output by hand.
 - **A Junos next hop that names a unit with no interface of its own
   is not followed across vendors.**  `next-hop ge-0/0/1.7`, beside a
   `ge-0/0/1` the config gives no unit 7, keeps that name on every

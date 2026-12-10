@@ -1450,6 +1450,19 @@ names it uses — on a RouterOS target an entry that gives each such
 port its old name (`{"ether3": "ether3"}`) leaves the route right,
 since a name does not decide a port's hardware there.
 
+The message can also say **"N entry(ies) of port_rename_map are not
+what the output shows"** — with devices declared or none.
+`unshown_entries` on the job lists each entry, with what the output
+has instead.  The job read its output back with the target's own
+parser and found an interface you dropped still carrying its
+address, or one you renamed under its old name as well, or under
+another: the target writes it from something the entry does not
+change, most often a VLAN interface written for its VLAN.  Another
+entry does not settle it.  Remove the entry, or make the change
+where the target takes the interface from: renumber or drop the
+VLAN (`vlan_rename_map`, the VLANs pane), which takes its
+interface with it.
+
 The message can also say **"N port(s) are not looked up by their
 hardware in the output"** — on a RouterOS target only, with both
 devices declared.  (With none declared it says **"N port(s) are

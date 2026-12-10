@@ -2013,7 +2013,13 @@
    *  And the ports the output does not find by their hardware, on a
    *  target that finds a port so (RouterOS: ``unbound_ports``, each
    *  with the name it has in the output, in ``unboundTo``).  With
-   *  devices declared the plan says it of the ports it pairs. */
+   *  devices declared the plan says it of the ports it pairs.
+   *
+   *  And the operator's own entries the output does not show
+   *  (``unshown_entries``, each with what the output has instead,
+   *  in ``unshownTo``): a VLAN interface a target writes from its
+   *  VLAN is still there when dropped, or under two names when
+   *  renamed.  With devices declared or none. */
   function jobNamesNotSettled() {
     var job = _lastJob || {};
     var fused = (job.fused_ports && typeof job.fused_ports === 'object')
@@ -2024,6 +2030,9 @@
     var unboundTo = (job.unbound_ports && typeof job.unbound_ports === 'object'
         && !Array.isArray(job.unbound_ports))
       ? job.unbound_ports : {};
+    var unshownTo = (job.unshown_entries && typeof job.unshown_entries === 'object'
+        && !Array.isArray(job.unshown_entries))
+      ? job.unshown_entries : {};
     return {
       fused: fused,
       dropped: Array.isArray(job.unresolved_ports) ? job.unresolved_ports : [],
@@ -2032,6 +2041,8 @@
       untaggedTo: untaggedTo,
       unbound: Object.keys(unboundTo),
       unboundTo: unboundTo,
+      unshown: Object.keys(unshownTo),
+      unshownTo: unshownTo,
     };
   }
 
@@ -2093,6 +2104,9 @@
     // reads as a bridge or a VLAN -- which one it is, the page cannot
     // tell, so it is among what needs a decision either way.
     if (open.unbound.length) rest = true;
+    // An entry the output does not show is settled where the
+    // target takes the interface from, which no pairing changes.
+    if (open.unshown.length) rest = true;
     return {
       some: some, rest: rest,
       choose: _modelsKnown('source') && _modelsKnown('target'),
@@ -2228,17 +2242,19 @@
     var left = open.left.length;
     var untagged = open.untagged.length;
     var unbound = open.unbound.length;
-    if (!fused && !dropped && !left && !untagged && !unbound) return null;
+    var unshown = open.unshown.length;
+    if (!fused && !dropped && !left && !untagged && !unbound && !unshown) return null;
     var ports = new Set((_lastJob && _lastJob.source_ports) || []);
     return {
       fused: fused, dropped: dropped, left: left, untagged: untagged,
-      unbound: unbound,
+      unbound: unbound, unshown: unshown,
       // Whether every dropped name is a hardware port: only then are
       // they called ports.  A loopback or a tunnel is not one.
       droppedArePorts: open.dropped.every(function(name) { return ports.has(name); }),
       devices: _devicesWouldSettle(open),
-      // A port no line finds holds the job as the plan's own does.
-      look: (fused || unbound) ? 'plan-block' : 'plan-warn',
+      // A port no line finds, or an entry the output does not
+      // show, holds the job as the plan's own does.
+      look: (fused || unbound || unshown) ? 'plan-block' : 'plan-warn',
     };
   }
 
@@ -2329,6 +2345,12 @@
         + (open.unbound === 1 ? 'its' : 'their') + ' hardware in the output',
         'chip-block');
     }
+    if (open.unshown) {
+      // The operator's own entry, which the output does not show.
+      _planChip(el, 'migrate-rename-names-unshown',
+        _plural(open.unshown, 'entry', 'entries')
+        + ' the output does not show', 'chip-block');
+    }
   }
 
   /** What settles the names in *open*, in words, ending with *then*. */
@@ -2349,6 +2371,10 @@
       + (open.unbound
         ? 'Give each port not found by its hardware the name the target '
           + 'device gives it, or drop it. ' : '')
+      + (open.unshown
+        ? 'Remove each entry the output does not show, or make the '
+          + 'change where the target takes the interface from: a VLAN '
+          + 'interface moves or goes with its VLAN (VLANs). ' : '')
       + then;
     el.appendChild(how);
   }

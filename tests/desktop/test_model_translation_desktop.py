@@ -572,6 +572,45 @@ class TestModelTranslationServedByEmbeddedServer:
         ):
             assert needed in migrate_page, needed
 
+    def test_an_entry_the_output_does_not_show(self, tmp_path: Path) -> None:
+        """Through the embedded server, an entry that drops a VLAN
+        interface EOS writes for its VLAN holds the job, and the page
+        has what draws it."""
+        app = create_app(_settings(tmp_path))
+        port = _free_port()
+        body = {
+            "source": "cisco_iosxe_cli", "target": "arista_eos",
+            "raw_text": (
+                "hostname r1\nvlan 10\n!\ninterface Vlan10\n"
+                " ip address 10.10.0.1 255.255.255.0\n!\n"
+            ),
+            "port_rename_map": {"Vlan10": None},
+        }
+        kept = {**body, "port_rename_map": {"Vlan10": "Vlan10"}}
+        with patch(
+            "netcanon.api.routes.backups.get_collector",
+            return_value=FakeCollector(output="! noop\n"),
+        ):
+            server = ServerThread(app, port=port, log_level="critical")
+            server.start()
+            try:
+                server.wait_ready(timeout=10.0)
+                migrate_page = _get_text(port, "/migrate")
+                said, job = _post_job(port, "/api/v1/migration/plan/ports", body)
+                kept_said, kept_job = _post_job(port, "/api/v1/migration/plan/ports", kept)
+            finally:
+                server.stop()
+                server.join(timeout=5.0)
+
+        assert said == "partial" and list(job["unshown_entries"]) == ["Vlan10"]
+        assert "are not what the output shows" in job["error"]
+        assert kept_said == "completed" and kept_job["unshown_entries"] == {}
+        for needed in (
+            "job.unshown_entries", "'migrate-rename-names-unshown'",
+            "jobOpen.unshownTo", "'migrate-rename-unshown-'",
+        ):
+            assert needed in migrate_page, needed
+
     def test_with_both_devices_the_names_no_pairing_decides(self, tmp_path: Path) -> None:
         """The pairing decides hardware ports.  Through the embedded
         server, two VLAN interfaces on one and an aggregate left under

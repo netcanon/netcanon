@@ -588,6 +588,12 @@ class MigrationJob(BaseModel):
             devices are declared; with both declared,
             ``port_mapping_plan.unbound_ports`` says it.  The job is
             ``partial`` while it is not empty.
+        unshown_entries: Entries of ``port_rename_map`` the output,
+            read back with the target's own parser, does not show:
+            an interface an entry dropped is still there, or one it
+            renamed is under another name or under two, each with
+            what the output has instead.  The job is ``partial``
+            while it is not empty.
         dropped_tier3_sections: Tier-3 stanza headers detected in
             the source bytes that the codec parser deliberately
             drops (firewall rules, NAT, QoS, route-maps, IPsec,
@@ -1028,6 +1034,23 @@ class MigrationJob(BaseModel):
         ),
     )
 
+    unshown_entries: dict[str, str] = Field(
+        default_factory=dict,
+        description=(
+            "Entries of port_rename_map the output does not show, each "
+            "with what the output has instead: read back with the "
+            "target's own parser, an interface an entry dropped is "
+            "still there (by an address it held alone, or by its name), "
+            "or one an entry renamed is under another name or under "
+            "two.  A target writes such an interface from something the "
+            "entry does not change, such as its VLAN.  The job is "
+            "partial while it is not empty.  To settle one, remove the "
+            "entry, or make the change where the target takes the "
+            "interface from (a VLAN interface moves or goes with its "
+            "VLAN: vlan_rename_map).  Escape a name before showing it."
+        ),
+    )
+
     #: What the port translator reported leaving under its source
     #: name (``PortRenameResult.untranslated``, then
     #: ``.untranslated_references``), handed from
@@ -1055,6 +1078,12 @@ class MigrationJob(BaseModel):
     #: over the same way, to whichever entry asks which port a unit
     #: is on.
     _stated_units: dict[str, str] = PrivateAttr(default_factory=dict)
+
+    #: Each interface of the source config with the addresses it
+    #: holds, recorded before any entry renames or drops it, handed
+    #: over the same way: an entry the output does not show is
+    #: found by them (:attr:`unshown_entries`).
+    _source_addresses: dict[str, set[str]] = PrivateAttr(default_factory=dict)
 
     #: The positional port pairing made when the request declared both
     #: device models (:func:`run_plan_with_models`): every pair, every

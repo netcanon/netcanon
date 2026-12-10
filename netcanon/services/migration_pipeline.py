@@ -843,6 +843,18 @@ def run_plan_with_overrides(  # noqa: C901
             captured["other_names"] = [
                 name for name in collect_port_names(tree) if name not in hardware
             ]
+            # Each interface's own addresses, before any entry
+            # renames or drops it: what an entry the output does
+            # not show is found by (_entries_not_shown).
+            own: dict[str, set[str]] = {}
+            for iface in tree.interfaces:
+                if iface.name:
+                    own.setdefault(iface.name, set()).update(
+                        _addresses_of(iface),
+                    )
+            captured["addresses"] = {
+                name: held for name, held in own.items() if held
+            }
             captured["stated_units"] = {
                 name: port for name, (port, _unit) in stated_sub_interfaces(tree).items()
             }
@@ -991,6 +1003,7 @@ def run_plan_with_overrides(  # noqa: C901
     job.source_ports = list(captured.get("ports", []))
     job.source_other_names = list(captured.get("other_names", []))
     job._stated_units = dict(captured.get("stated_units", {}))
+    job._source_addresses = dict(captured.get("addresses", {}))
 
     # Post-run DEBUG summary — mirrors the per-category outcome
     # fields the UI will read.  Useful for post-hoc debugging when
@@ -1646,6 +1659,157 @@ def _fused_in_the_output(
     return {name: list(sources) for name, sources in found.items()}
 
 
+def _lenient(name: str) -> str:
+    """A name as two readings of one interface compare: no white
+    space, no letter case, and unit 0 as the interface itself (Junos
+    reads the address of ``ge-0/0/1`` on ``ge-0/0/1.0``)."""
+    key = "".join(name.split()).casefold()
+    return key[:-2] if key.endswith(".0") else key
+
+
+def _entries_not_shown(
+    job: MigrationJob,
+    target: CodecBase,
+    operator_map: Mapping[str, str | None] | None,
+    fold_source: bool,
+    fold_target: bool,
+    read: Any = _NOT_READ,
+) -> tuple[dict[str, str], Any]:
+    """Entries of *operator_map* the output does not show, read from
+    the output itself, and the output as read.
+
+    An entry renames or drops a name of the source config, the tree
+    is changed as it says, and the job lists it in ``port_renames``
+    or ``port_drops``.  The output does not always show it.  A target
+    that writes an interface from something the entry does not change
+    writes it all the same: EOS, OS10 and RouterOS write a VLAN
+    interface from the VLAN, so a renamed one is written under both
+    names and a dropped one comes back; AOS-S writes a VLAN's address
+    in its ``vlan`` stanza, by its id, and the output did not change
+    by a byte; EOS and NX-OS wrote a VXLAN source line that still
+    named a dropped loopback.  Each such job said ``completed``.
+
+    Read back with the target's own parser, an entry is not shown
+    where:
+
+    * it drops a name, and an interface of the output carries an
+      address that name held alone in the source.  Its name alone
+      is no sign: on RouterOS a VLAN interface IS the VLAN, and is
+      written for the VLAN with the dropped address gone;
+    * it renames a name, and the addresses that name held alone are
+      on more than one interface of the output, or on one whose name
+      is not the entry's, or the output still names it under its old
+      name -- an interface or a reference, what
+      :func:`~netcanon.migration.canonical.port_names.collect_port_names`
+      finds -- and no other source name ended there.  A sub-interface
+      on one interface of another name is not held: a target may
+      write a unit in its own form (AOS-S: VLAN <tag>, tagged on its
+      port, which the job says).  Names are
+      compared as two readings of one interface compare
+      (:func:`_lenient`): RouterOS writes ``Vlan10`` as ``vlan10``,
+      and renamed ``vlan20`` it wrote a VLAN interface for VLAN 20
+      with the address on it, ``vlan10`` beside it for the VLAN.
+
+    The source's addresses are each interface's own, recorded before
+    the rename (``MigrationJob._source_addresses``); an address two
+    names hold says which interface it came from no more than it does
+    in :func:`_fused_in_the_output`.  What an address does not show is
+    not seen here: an interface with no address of its own, or the
+    VLAN id RouterOS takes from a VLAN interface's new name.  A parser
+    that reads a name otherwise than it was written, beyond white
+    space, case and unit 0, holds a job that need not be held: the
+    safe side.
+
+    Args:
+        job: The finished run.
+        target: The target codec, whose parser reads the output.
+        operator_map: The port map as it was applied: each key a name
+            of the source config, each value a name or ``None``.
+        fold_source: Source names compare without regard to case.
+        fold_target: Target names do.
+        read: The output as the target's parser read it, where the
+            caller has read it already; read here otherwise, and only
+            where an entry names an interface of the source config.
+
+    Returns:
+        Each such entry's source name, with what the output has
+        instead; ``{}`` where there is none.  And the output as read:
+        ``_NOT_READ`` where it was not, ``None`` where it could not
+        be, which is said in the job's warnings.
+    """
+    from ..migration.canonical.port_names import collect_port_names, names_a_target
+    from ..migration.port_mapping import name_key
+
+    held = job._source_addresses
+    if not operator_map or not held:
+        return {}, read
+    by_key = {name_key(name, fold_source): name for name in held}
+    entries: dict[str, str | None] = {}
+    for key, value in operator_map.items():
+        name = by_key.get(name_key(key, fold_source))
+        # A blank value is no entry: the translator sets it aside.
+        if name is not None and names_a_target(value):
+            entries[name] = value.strip() if isinstance(value, str) else None
+    if not entries:
+        return {}, read
+    if read is _NOT_READ:
+        read = _read_the_output(target, job, "port names")
+    if read is None:
+        job.warnings.append(
+            "port names: the output could not be read back with the target "
+            "codec, so no entry of port_rename_map was looked for in it"
+        )
+        return {}, read
+    owner = _owned_addresses(held, fold_source)
+    carriers: dict[str, set[str]] = {}
+    for iface in getattr(read, "interfaces", None) or []:
+        for ip in _addresses_of(iface):
+            if ip in owner:
+                carriers.setdefault(owner[ip], set()).add(iface.name)
+    named = {_lenient(name) for name in collect_port_names(read)}
+    gone = set(job.port_drops)
+    renames = job.port_renames
+    # Each name of the output a source name ended on, to the source
+    # names that ended there.
+    ended: dict[str, set[str]] = {}
+    for name in dict.fromkeys([*job.source_ports, *job.source_other_names, *held]):
+        if name not in gone:
+            ended.setdefault(_lenient(renames.get(name, name)), set()).add(name)
+    found: dict[str, str] = {}
+    for name, value in entries.items():
+        on = sorted(carriers.get(name_key(name, fold_source), ()))
+        if value is None:
+            if on:
+                found[name] = (
+                    f"dropped, and its address is on {', '.join(on)} in the output"
+                )
+            continue
+        old = _lenient(name)
+        still_named = (
+            old != _lenient(value)
+            and old in named
+            and not (ended.get(old, set()) - {name})
+        )
+        if len(on) > 1:
+            found[name] = (
+                f"renamed {value}, and its address is on {', '.join(on)} "
+                f"in the output"
+            )
+        elif (
+            on and _lenient(on[0]) != _lenient(value)
+            # A unit goes where its port goes, and a target may write
+            # it in its own form: AOS-S makes VLAN <tag> of a routed
+            # sub-interface, tagged on its port, and says so.
+            and _port_of_unit(name, job._stated_units) is None
+        ):
+            found[name] = (
+                f"renamed {value}, and its address is on {on[0]} in the output"
+            )
+        elif still_named:
+            found[name] = f"renamed {value}, and the output still has it under its old name"
+    return found, read
+
+
 def _with_groups(
     fused: dict[str, list[str]],
     found: Mapping[str, list[str]],
@@ -1909,6 +2073,7 @@ def _names_message(
     devices_known: bool = True,
     untagged: Mapping[str, str] | None = None,
     unbound: Mapping[str, str] | None = None,
+    unshown: Mapping[str, str] | None = None,
 ) -> str:
     """The sentence a job's ``error`` carries when the port translator
     left names unsettled, or ``""``.
@@ -1955,6 +2120,9 @@ def _names_message(
             for a name the target reads as another kind of interface
             (``bridge1``) -- so the devices are never offered for one
             alone.
+        unshown: ``MigrationJob.unshown_entries``.  Not settled by
+            an entry, being one: the entry goes, or the change is
+            made where the target takes the interface from.
     """
     from ..migration.canonical.port_names import split_unit
 
@@ -2032,11 +2200,24 @@ def _names_message(
         settled_by.append(
             "for such a port, the name the target device gives it, or null"
         )
-    if not said:
+    if not said and not unshown:
         return ""
-    said.append(
-        "An entry in port_rename_map settles each: " + "; ".join(settled_by) + "."
-    )
+    if settled_by:
+        said.append(
+            "An entry in port_rename_map settles each: "
+            + "; ".join(settled_by) + "."
+        )
+    if unshown:
+        said.append(
+            f"{len(unshown)} entry(ies) of port_rename_map are not what "
+            f"the output shows: read back with the target codec, it still "
+            f"has an interface an entry dropped, or has one an entry "
+            f"renamed under another name or under two.  The target writes "
+            f"that interface from something the entry does not change, "
+            f"such as its VLAN.  Remove such an entry, or make the change "
+            f"where the target takes the interface from: a VLAN interface "
+            f"moves or goes with its VLAN (vlan_rename_map)."
+        )
     # What a pair of declared devices would decide, and what it would not.
     for_devices = devices_known and (
         any(paired_apart(names) for names in fused.values())
@@ -2049,6 +2230,7 @@ def _names_message(
         or any(name not in ports for name in untranslated)
         or bool(untagged)
         or bool(unbound)
+        or bool(unshown)
     )
     if for_devices and beyond_devices:
         said.append(
@@ -2134,10 +2316,19 @@ def run_plan_with_checked_names(
       device has.  Read from the output with the target's own parser.
       With devices declared the plan lists such a port
       (``MappingPlan.unbound_ports``).
+    * **an entry of *port_rename_map* the output does not show**
+      (:func:`_entries_not_shown`): read back with the target's own
+      parser, an interface an entry dropped still carries an address
+      it alone held, or one an entry renamed is under its old name
+      as well, or under another -- a VLAN interface its target
+      writes from the VLAN.  Not settled by another entry: the entry
+      goes, or the change is made where the target takes the
+      interface from.  So with devices declared.
 
     Such a job is ``partial``, ``job.error`` says so, and the names
     are on the job as data: ``fused_ports``, ``unresolved_ports``,
-    ``untranslated_ports``, ``untagged_units`` and ``unbound_ports``.
+    ``untranslated_ports``, ``untagged_units``, ``unbound_ports`` and
+    ``unshown_entries``.
     A job already ``partial`` for
     another reason has the sentence appended.  It is settled by
     entries of *port_rename_map*: a name of its own for one of two
@@ -2269,11 +2460,16 @@ def run_plan_with_checked_names(
             **job._taken_with_drops.model_dump(),
         ))
 
+    # An entry the output does not show, read from the output; read
+    # once for this and for the next.
+    unshown, read = _entries_not_shown(
+        job, target, port_rename_map, fold_source, fold_target,
+    )
     fused = _shared_final_names(job, rendered, fold_source, fold_target, source)
     # And two names the TARGET reads as one, which no comparison of
     # names here can say: read from the output.
     fused = _with_groups(fused, _fused_in_the_output(
-        job, target, addresses, fold_source, fold_target,
+        job, target, addresses, fold_source, fold_target, read=read,
     ))
     dropped = _undecided_drops(job, port_rename_map, fold_source)
     # The translator lists a name only where no entry decided it.
@@ -2294,9 +2490,11 @@ def run_plan_with_checked_names(
     message = _names_message(
         fused, dropped, untranslated, job.source_ports,
         devices_known=devices_known, untagged=untagged, unbound=unbound,
+        unshown=unshown,
     )
     if not message:
         return job
+    job.unshown_entries = unshown
     job.fused_ports = fused
     job.unresolved_ports = dropped
     job.untranslated_ports = untranslated
@@ -3870,6 +4068,10 @@ def run_plan_with_models(
     job.warnings.extend(plan.warnings)
     job.warnings.extend(spellings_aside)
 
+    # An entry the output does not show, read from the output.
+    unshown, output = _entries_not_shown(
+        job, target, operator_map, fold_source, fold_target, output,
+    )
     # And what the translator made of the names the pairing does not
     # decide: a logical name is as lost, or as foreign, as a port.
     fused_names, dropped_names, left_names, untagged_names = (
@@ -3883,9 +4085,10 @@ def run_plan_with_models(
     )
     names = _names_message(
         fused_names, dropped_names, left_names, job.source_ports,
-        devices_known=False, untagged=untagged_names,
+        devices_known=False, untagged=untagged_names, unshown=unshown,
     )
     if names:
+        job.unshown_entries = unshown
         job.fused_ports = fused_names
         job.unresolved_ports = dropped_names
         job.untranslated_ports = left_names

@@ -505,7 +505,7 @@
     var jobOpen = (typeof jobNamesNotSettled === 'function')
       ? jobNamesNotSettled()
       : { fused: {}, dropped: [], left: [], untagged: [], untaggedTo: {},
-          unbound: [], unboundTo: {} };
+          unbound: [], unboundTo: {}, unshown: [], unshownTo: {} };
     var jobFused = jobFusedRows();
     var jobLeft = new Set(jobOpen.left);
     var jobUntagged = new Set(jobOpen.untagged);
@@ -748,6 +748,14 @@
             && Object.prototype.hasOwnProperty.call(jobOpen.unboundTo, row.source))
           ? jobOpen.unboundTo[row.source] : null;
         if (unboundTo !== null) tr.classList.add('has-block');
+        // The job read the output back and did not find there what
+        // this row's entry says (a VLAN interface its target writes
+        // from the VLAN).  The account stands while the entry is the
+        // one the job was made with.
+        var unshownBy = (portRowAsSent(row.source)
+            && Object.prototype.hasOwnProperty.call(jobOpen.unshownTo, row.source))
+          ? jobOpen.unshownTo[row.source] : null;
+        if (unshownBy !== null) tr.classList.add('has-block');
         if (row.warning) tr.classList.add('has-warning');
         if (hasCollision) tr.classList.add('has-collision');
         if (hasOverride) tr.classList.add('has-override');
@@ -1144,6 +1152,12 @@
               : 'no line of the output finds this port (' + unboundTo
                 + ') — give it the name the target device gives it',
             'migrate-rename-block-' + row.source));
+        } else if (unshownBy !== null) {
+          warnCell.appendChild(mark('mig-rename-collision-icon', '⛔',
+            'The output does not show this entry: ' + unshownBy
+              + ' — remove it, or make the change where the target '
+              + 'takes the interface from',
+            'migrate-rename-unshown-' + row.source));
         } else if (row.warning) {
           warnCell.appendChild(mark('mig-rename-warn-icon', '⚠', row.warning));
         } else if (offProfile) {
