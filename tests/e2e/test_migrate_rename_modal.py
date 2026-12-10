@@ -988,13 +988,15 @@ set interfaces lo0 unit 0 family inet address 192.0.2.1/32
 """
 
 #: A port the IOS-XE classifier does not read, and a tunnel AOS-S has
-#: no form for.
+#: no form for.  (The port has a description, not an address: AOS-S
+#: holds no address on a port, and the line that says so would hold
+#: the job whatever the names.)
 _IOS_UNREAD_AND_A_TUNNEL = """!
 version 17.9
 hostname r1
 !
 interface GigabitEthernet1
- ip address 10.2.0.1 255.255.255.0
+ description uplink
 !
 interface Tunnel7
  ip address 10.77.0.1 255.255.255.0
