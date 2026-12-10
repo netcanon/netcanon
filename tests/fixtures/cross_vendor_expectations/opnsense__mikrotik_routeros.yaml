@@ -500,8 +500,9 @@ per_field_expectation:
       ``lacp`` -> ``802.3ad``, ``failover`` -> ``active-backup``,
       and the static ``loadbalance`` / ``fec`` / ``roundrobin`` ->
       ``balance-xor``; ``<proto>none</proto>``, which passes no
-      traffic, has no clean RouterOS analogue (read as static and
-      written ``balance-xor``).  Naming convention differs
+      traffic, has no clean RouterOS analogue (read as a static
+      aggregate that is shut, and written ``balance-xor`` with
+      ``disabled=yes``).  Naming convention differs
       (``lagg<N>`` vs ``bond<N>``: the port translator keeps the
       number, and writes ``lagg0`` as ``bond1``).  The OPNsense and
       RouterOS matrices classify ``/lags/lag/name`` and

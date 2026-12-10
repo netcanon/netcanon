@@ -670,6 +670,21 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             intent.lags.append(CanonicalLAG(
                 name=name, members=members, mode=mode,
             ))
+            if proto == "none":
+                # lagg(4): ``none`` "disables any traffic without
+                # disabling the lagg interface itself".  The tree has
+                # no LAG that carries nothing, and a static aggregate
+                # carries everything: a LAG that is shut carries
+                # nothing on every target, so that is what is read --
+                # the LAG, and the zone that assigns it, down.  Read
+                # as an aggregate that is up, it carried traffic on
+                # every target, in a job that said ``completed``.
+                if name not in named:
+                    record = CanonicalInterface(name=name)
+                    intent.interfaces.append(record)
+                    named[name] = [record]
+                for iface in named[name]:
+                    iface.enabled = False
             # Reverse-link members to this LAG.  OPNsense adds only an
             # UNASSIGNED interface to a LAGG ("Only unassigned
             # interfaces can be added to LAGG", docs.opnsense.org,
@@ -2136,5 +2151,6 @@ _OPNSENSE_PROTO_TO_CANONICAL = {
     "loadbalance": "static",
     "roundrobin": "static",
     "broadcast": "static",
+    # Its LAG is also read as shut (``none`` passes no traffic).
     "none": "static",
 }

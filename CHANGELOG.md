@@ -520,6 +520,22 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An OPNsense lagg of protocol `none` carries nothing on the
+  target, and a shut LAG is shut on RouterOS.**  `none` "disables
+  any traffic without disabling the lagg interface itself" (FreeBSD
+  lagg(4)).  The tree has no LAG that carries nothing, and the
+  parser read such a lagg as a static aggregate: every target got a
+  LAG that carries traffic, in a job that said `completed`.  It is
+  read as a static aggregate that is shut -- the LAG, and the zone
+  that assigns it, down -- which carries nothing on every target.
+  RouterOS wrote every bond up whatever its record said, and read
+  `disabled=yes` on a bond as nothing, so a shut LAG from any source
+  (an IOS-XE `interface Port-channel1` with `shutdown`, say) came out
+  up there; a bond is now written and read `disabled=yes` as a bridge
+  or a VLAN is.  No committed input has either shape.  Guarded by
+  `tests/unit/migration/codecs/opnsense/test_a_lagg_of_protocol_none.py`,
+  which reads each output back with the target's own parser.
+
 - **An address on a port or a LAG says, on AOS-S, where it has to go.**
   AOS-S configures an address in a VLAN's context, on a loopback or
   on the OOBM port.  A routed port of another vendor (IOS-XE `no
@@ -12021,6 +12037,9 @@ timestamp if your timezone matters for an audit.
   `adaptive-load-balance` (VyOS) `active-backup`.  OPNsense `none`
   passes no traffic at all (lagg(4)), and the tree has no value for a
   LAG that carries nothing: it is read as a static aggregate.
+  (Mended after 0.8.1 for `none`: it is read as a static aggregate
+  that is shut, which carries nothing on every target; see
+  `[Unreleased]`, Fixed.)
 - **A local user's role is a target's built-in role, or its own
   platform's.**  A role the source config defines for itself (a Junos
   login class, an EOS or NX-OS custom role, an AOS-CX or OS10 user

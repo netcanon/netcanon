@@ -107,4 +107,4 @@ modelled canonically; cross-pair emits RouterOS defaults on render.
 |---|---|
 | `lags[].name` | lossy (rename-mesh canonicalises) |
 | `lags[].members` | lossy (rename-mesh canonicalises member identities) |
-| `lags[].mode` | lossy (`roundrobin`, `fec` and `none` come back as `balance-xor`; `<proto>none</proto>` has no clean RouterOS analogue) |
+| `lags[].mode` | lossy (`roundrobin`, `fec` and `none` come back as `balance-xor`; `<proto>none</proto>` has no clean RouterOS analogue, and is written `disabled=yes`, which carries nothing either) |

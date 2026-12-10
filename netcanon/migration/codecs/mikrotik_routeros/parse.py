@@ -1280,6 +1280,10 @@ def _parse_interface_bonding(
         )
         if "comment" in kv:
             iface.description = kv["comment"]
+        # Admin state, as the bridge and VLAN handlers read it: a
+        # bond added ``disabled=yes`` is shut.
+        if "disabled" in kv:
+            iface.enabled = kv["disabled"].lower() == "no"
         # Reverse-link members.
         for m in members:
             m_iface = iface_by_name.setdefault(

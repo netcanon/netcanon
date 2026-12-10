@@ -33,8 +33,8 @@ the active port and needs no aggregate on the peer, to
 ``active-backup``; ``fec``, ``loadbalance`` and ``roundrobin``
 (static: ``loadbalance`` "does not negotiate aggregation with the
 peer", lagg(4)) to ``static``; and ``none``, which passes no
-traffic, to ``static`` as well (a known limitation: the tree has no
-value for it).
+traffic, to ``static`` as well, with the LAG and its zone shut,
+which carries nothing either.
 
 ## Cisco IOS-XE
 

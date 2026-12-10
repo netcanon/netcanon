@@ -214,8 +214,12 @@ XML element mapping:
   `broadcast` are a static aggregate, whose peer groups its ports too,
   and are written `loadbalance`.  `none` passes no traffic at all
   (lagg(4)), and the tree has no value for a LAG that carries
-  nothing: it is read as a static aggregate (a known limitation —
-  look at what such a lagg is for before translating it).  Onto a
+  nothing: it is read as a static aggregate that is shut, the LAG
+  and the zone that assigns it down, which carries nothing on
+  every target (and comes back to OPNsense as `loadbalance` in a
+  zone that is not enabled).  ⚠️ Up to 0.8.1 it was read as a
+  static aggregate that is up, and carried traffic on every
+  target: translate a config with such a lagg again.  Onto a
   switch a `failover` lagg is a static aggregate with a review line
   beside it and a warning in the job.  ⚠️ Up to 0.7.7 a static
   aggregate of another vendor was written `failover`, a `failover`

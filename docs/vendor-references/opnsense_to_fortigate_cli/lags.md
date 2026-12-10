@@ -76,7 +76,8 @@ name, members, mode   # mode: active | passive | static | active-backup
   FortiGate target gets `active` rather than `passive`).  OPNsense
   `loadbalance` / `fec` / `roundrobin` → FortiGate `set lacp-mode
   static`; so does `<proto>none</proto>`, which passes no traffic on
-  OPNsense (a known limitation: the tree has no value for it).
+  OPNsense, with the aggregate written down, which carries nothing
+  either.
   OPNsense `failover` needs no aggregate on the peer, and is
   written as a FortiOS redundant interface (`set type redundant`),
   which sends through one member at a time as `failover` does.

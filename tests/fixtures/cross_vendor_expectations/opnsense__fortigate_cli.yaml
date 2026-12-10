@@ -560,7 +560,7 @@ per_field_expectation:
       actively); OPNsense's ``loadbalance`` / ``fec`` /
       ``roundrobin`` protos are static aggregates and are written
       ``set lacp-mode static``, and so is ``<proto>none</proto>``,
-      which passes no traffic (read as static: a known limitation).
+      which passes no traffic (read as a static aggregate that is shut).
       ``failover`` needs no aggregate on the peer and is written
       as a FortiOS redundant interface (``set type redundant``),
       one member at a time as on OPNsense.  The OPNsense

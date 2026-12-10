@@ -660,6 +660,10 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         _lag_desc = {
             i.name: i.description for i in tree.interfaces if i.description
         }
+        # And its admin state, on the same record: a LAG that is
+        # shut is ``disabled=yes``, as a bridge or a VLAN is.  With
+        # none, a shut LAG from any source came out up.
+        _lag_shut = {i.name for i in tree.interfaces if not i.enabled}
         lines.append("/interface bonding")
         for lag in tree.lags:
             parts = ["add"]
@@ -672,6 +676,8 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             desc = _lag_desc.get(lag.name)
             if desc:
                 parts.append(f'comment="{_escape(desc)}"')
+            if lag.name in _lag_shut:
+                parts.append("disabled=yes")
             lines.append(" ".join(parts))
         lines.append("")
 
