@@ -97,6 +97,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from itertools import islice
 
+from ..._bonds import HASH_NOT_READ
 from ..._tier3_detection import (
     is_an_aoscx_section_line,
     left_out_rows,
@@ -432,6 +433,9 @@ _IP_STATIC_RE = re.compile(r"^[^\S\n]+ip[^\S\n]+static\b", re.IGNORECASE)
 #: AOS-CX 10.x, beside ``ip static``).  Under another interface it
 #: is a row.
 _IP_DHCP_RE = re.compile(r"^[^\S\n]+ip[^\S\n]+dhcp[^\S\n]*$", re.IGNORECASE)
+#: ``hash <headers>`` in an ``interface lag`` stanza: which headers the
+#: LAG hashes on, which the tree has no field for (a row).
+_LAG_HASH_RE = re.compile(r"^[^\S\n]+hash[^\S\n]+\S", re.IGNORECASE)
 _MGMT_STATIC_RE = re.compile(
     r"^[^\S\n]+ip[^\S\n]+static[^\S\n]+([0-9]{1,3}(?:\.[0-9]{1,3}){3})/([0-9]{1,2})[^\S\n]*$",
     re.IGNORECASE,
@@ -458,6 +462,9 @@ _NOT_READ: dict[str, str] = {
     "default-gateway": (
         "the default gateway of {count} interface(s) ({names}) is not read"
     ),
+    # ``hash l2-src-dst|l3-src-dst|l4-src-dst`` in an ``interface lag``
+    # stanza (netcanon.migration._bonds).
+    "hash": HASH_NOT_READ,
 }
 #: How many interfaces a row names; the rest are counted.
 _NAMED_IN_A_ROW = 3
@@ -1441,6 +1448,8 @@ def _on_what_no_reader_takes(
             current["dhcp_client"] = True
             return True
         kind = "ip dhcp"
+    elif _LAG_HASH_RE.match(line):
+        kind = "hash"
     else:
         return False
     not_read.setdefault(kind, {})[current["name"]] = None

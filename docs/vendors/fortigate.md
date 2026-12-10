@@ -568,6 +568,11 @@ These are the FortiGate flagship surfaces deliberately deferred to
 - **Routing protocols** — BGP / OSPF stanzas (informational only)
 - **Certificates / PKI**
 
+Which headers a LAG hashes on (`set algorithm`, in an aggregate's edit) the tree has no field for.
+It is named in a `config system interface / set algorithm:` row of the job's Tier-3 list -- the LAGs,
+never the value -- and the target hashes by its own default.  Up
+to 0.8.1 the line was left out and nothing said it.
+
 Declared `unsupported` as a target, so a job onto FortiOS that holds
 one is `partial` and lists it:
 

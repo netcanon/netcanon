@@ -220,6 +220,12 @@ is visible, not silent):
   — the codec writes a plain `vrf <name>`, so an EVPN MAC-VRF comes
   out as an L3 VRF
 
+Which headers a LAG hashes on (`bundle load-balancing hash`, under `interface
+Bundle-Ether`) the tree has no field for.
+It is named in an `interface bundle load-balancing hash:` row of the job's Tier-3 list -- the LAGs,
+never the value -- and the target hashes by its own default.  Up
+to 0.8.1 the line was left out and nothing said it.
+
 Deliberately deferred to [Tier
 3](../CAPABILITIES.md#tier-3--opaque-carry--not-auto-rendered):
 

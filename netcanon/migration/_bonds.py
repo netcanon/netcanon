@@ -118,6 +118,25 @@ BALANCING_NOT_WRITTEN = (
     "active-backup bond."
 )
 
+#: Which headers a LAG hashes its traffic on, where the LAG's own
+#: stanza states it -- AOS-CX ``hash``, IOS XR ``bundle
+#: load-balancing hash``, FortiOS ``set algorithm``, RouterOS
+#: ``transmit-hash-policy``, VyOS ``hash-policy``.  The tree has no
+#: field for it, so the parser says the line in a row
+#: (:func:`hash_not_read_row`), and the target hashes by its own
+#: default.  Up to 0.8.1 those five parsers left it out and said
+#: nothing.  A setting of the whole switch (IOS-XE ``port-channel
+#: load-balance`` and the like) is in the rows a parser makes for a
+#: line it does not read.
+HASH_NOT_READ = (
+    "{count} LAG(s) ({names}) state which headers they hash their "
+    "traffic on, which is not translated: the target hashes by its "
+    "own default"
+)
+
+#: How many LAGs a row names; the rest are counted.
+_NAMED_IN_A_ROW = 3
+
 
 def bond_word(
     words: dict[tuple[str, str], str], mode: str, balancing: str
@@ -136,6 +155,25 @@ def bond_word(
         its matrix says so); ``None`` where it has neither.
     """
     return words.get((mode, balancing)) or words.get((mode, HASH))
+
+
+def hash_not_read_row(head: str, lags: Iterable[str]) -> str:
+    """The row of ``dropped_tier3_sections`` for the LAGs whose own
+    stanza states which headers they hash on (:data:`HASH_NOT_READ`).
+
+    Args:
+        head: The words of the line, as the platform writes them.
+        lags: The LAGs that state it, in the order they were met.
+
+    Returns:
+        One row: *head*, the first few LAGs and how many there
+        are, never the value.
+    """
+    names = list(lags)
+    shown = ", ".join(names[:_NAMED_IN_A_ROW])
+    if len(names) > _NAMED_IN_A_ROW:
+        shown += ", ..."
+    return f"{head}: " + HASH_NOT_READ.format(count=len(names), names=shown)
 
 
 def active_backup_review(lag_name: str) -> str:

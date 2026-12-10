@@ -137,6 +137,7 @@ import ipaddress
 import logging
 import re
 
+from ..._bonds import hash_not_read_row
 from ..._tier3_detection import (
     VYOS_SECTION_DEPTH,
     left_out_rows,
@@ -665,6 +666,9 @@ _SETFORM_LEAVES = frozenset({
     # ``system time-zone <name>``: read as a container, a set form's
     # zone was a block named by the value.
     "time-zone",
+    # A bond's ``hash-policy <policy>``: read as a container, the
+    # policy was a block named by the value, and no row said it.
+    "hash-policy",
 })
 
 
@@ -879,6 +883,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     static_routes: list[dict] = []
     cur_route: dict | None = None  # the route whose next-hop block is open
     route_depth = 0                # how deep that block is on the stack
+    # The bonds that state which headers they hash on (``hash-policy``),
+    # which the tree has no field for: a row.
+    bonds_hashed: dict[str, None] = {}
     # The routes the tree has no form for, by kind, each once for
     # its VRF (or table) and destination.
     routes_not_held: dict[str, dict[tuple[str, str], None]] = {
@@ -1507,6 +1514,17 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                     routes_not_held["dhcp-interface"][where] = None
                 continue
 
+        # Which headers a bond hashes on (interfaces / bonding bondN /
+        # hash-policy <p>): no field of the tree holds it, so a row.
+        if (
+            key == "hash-policy" and value
+            and len(stack) == 2
+            and stack[0][0] == "interfaces"
+            and stack[1][0] == "bonding"
+        ):
+            bonds_hashed[stack[1][1]] = None
+            continue
+
         # ── Phase 2: bond mode (interfaces / bonding bondN / mode <m>) ──
         # `802.3ad` is LACP -> "active"; a bond whose peer needs no
         # aggregate (active-backup, transmit-load-balance,
@@ -1965,6 +1983,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             "next-hop <address> vrf <name>, or interface <name> vrf <name>",
         ),
         *_routes_not_held_rows(routes_not_held, routes_srv6),
+        *(
+            [hash_not_read_row("interfaces bonding hash-policy", bonds_hashed)]
+            if bonds_hashed else []
+        ),
         *(
             row for root in ("system", "service")
             for row in server_elsewhere_rows(

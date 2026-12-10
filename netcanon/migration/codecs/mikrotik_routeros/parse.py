@@ -39,6 +39,7 @@ from collections.abc import Iterable, Iterator
 from itertools import groupby, islice
 from typing import Any, NamedTuple
 
+from ..._bonds import hash_not_read_row
 from ..._tier3_detection import left_out_rows, unread_menu_rows
 from ..._time_zones import unread_zone_row, zone_name
 from ...canonical.intent import (
@@ -166,6 +167,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # The keys of a tunnel's ``add`` line the parser does not read, by
     # menu and tunnel: a row each menu (:func:`_tunnel_rows`).
     tunnel_unread: dict[str, dict[str, set[str]]] = {}
+    # The bonds that state which headers they hash on
+    # (``transmit-hash-policy``), which the tree has no field for: a
+    # row.
+    bonds_hashed: dict[str, None] = {}
     # The addresses the source holds disabled (``disabled=yes``): left
     # out, a row each (:func:`left_out_rows`).
     addresses_held_disabled: list[tuple[str, list[str]]] = []
@@ -203,7 +208,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         elif section == "/interface bridge":
             _parse_interface_bridge(lines, iface_by_name)
         elif section == "/interface bonding":
-            _parse_interface_bonding(lines, iface_by_name, intent)
+            _parse_interface_bonding(lines, iface_by_name, intent, bonds_hashed)
         elif section == "/interface gre":
             _parse_interface_tunnel(lines, iface_by_name, "gre", tunnel_unread)
         elif section == "/interface eoip":
@@ -274,6 +279,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     ))
     intent.dropped_tier3_sections.extend(_vrrp_script_rows(vrrp_scratch))
     intent.dropped_tier3_sections.extend(_tunnel_rows(tunnel_unread))
+    if bonds_hashed:
+        intent.dropped_tier3_sections.append(hash_not_read_row(
+            "/interface bonding transmit-hash-policy", bonds_hashed,
+        ))
     _a_vlan_on_a_port_is_a_sub_interface(
         vlan_ifaces, iface_by_name, ethernet_names, intent,
     )
@@ -1236,6 +1245,7 @@ def _parse_interface_bonding(
     lines: list[str],
     iface_by_name: dict[str, CanonicalInterface],
     intent: CanonicalIntent,
+    hashed: dict[str, None],
 ) -> None:
     """Parse ``/interface bonding`` section into :class:`CanonicalLAG`
     records plus a synthetic LAG interface.
@@ -1257,6 +1267,11 @@ def _parse_interface_bonding(
     balance-tlb and balance-alb transmit- and adaptive-load-balance,
     the rest hash.  Up to 0.8.1 the second half was not read, and
     balance-rr came back balance-xor.
+
+    Which headers a bond hashes on (``transmit-hash-policy``) the
+    tree has no field for: the bond is noted in *hashed*, and the
+    caller says it in a row
+    (:func:`netcanon.migration._bonds.hash_not_read_row`).
     """
     for line in ticked(lines):
         if not line.startswith("add"):
@@ -1274,6 +1289,8 @@ def _parse_interface_bonding(
             name=name, members=members, mode=mode, balancing=balancing,
         )
         intent.lags.append(lag)
+        if "transmit-hash-policy" in kv:
+            hashed[name] = None
 
         # Also materialise the LAG as a CanonicalInterface so the
         # rest of the canonical model treats it uniformly (IP

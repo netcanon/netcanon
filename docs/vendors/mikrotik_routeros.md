@@ -535,6 +535,11 @@ can appear BEFORE `/interface vrrp` in the source.
 - **MPLS** — `/mpls`
 - **PKI** — `/certificate`
 
+Which headers a LAG hashes on (`transmit-hash-policy=` on a bond's `add` line) the tree has no field for.
+It is named in a `/interface bonding transmit-hash-policy:` row of the job's Tier-3 list -- the LAGs,
+never the value -- and the target hashes by its own default.  Up
+to 0.8.1 the line was left out and nothing said it.
+
 Every menu the parser does not read is a row of the banner, by its
 path and never a value (`/ip service`, `/interface bridge port`,
 `/interface wireless security-profiles`, `/ppp secret`, `/system

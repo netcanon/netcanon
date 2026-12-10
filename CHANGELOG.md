@@ -537,7 +537,21 @@ timestamp if your timezone matters for an audit.
   NETCONF, which writes no LAG, unsupported).  A LAG that hashes,
   which is every switch's, says nothing.  No
   committed input has a bond, so no committed output moves.
-  Still not carried: which headers a LAG hashes on.
+  Still not carried: which headers a LAG hashes on (said in a
+  row, the next entry).
+- **Which headers a LAG hashes on is said where it is not
+  carried.**  AOS-CX `hash` under `interface lag`, IOS XR `bundle
+  load-balancing hash` on a Bundle-Ether, FortiOS `set algorithm`
+  on an aggregate, RouterOS `transmit-hash-policy=` on a bond and
+  VyOS `hash-policy` under a bond (in either form) were left out by
+  their parsers and said nowhere: the target hashed by its own
+  default, in a job that said `completed`.  The tree has no field
+  for it yet; each of the five parsers now names the line in a row
+  of the job's Tier-3 list, with the LAGs and never the value.  A
+  setting of the whole switch (IOS-XE and EOS `port-channel
+  load-balance`, and the NX-OS, AOS-S, OS10, Junos and OPNsense
+  forms) was already in a row.  One committed FortiGate capture
+  gains a row, for its two aggregates; no output moves.
 - **An OPNsense lagg of protocol `none` carries nothing on the
   target, and a shut LAG is shut on RouterOS.**  `none` "disables
   any traffic without disabling the lagg interface itself" (FreeBSD

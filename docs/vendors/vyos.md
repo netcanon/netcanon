@@ -373,6 +373,12 @@ visible, not silent):
   either (see `/vxlan-vnis/vlan-id` above): bind the `vxlan` device
   to a `bridge` by hand
 
+Which headers a LAG hashes on (`hash-policy`, under `interfaces bonding`, in either
+form) the tree has no field for.
+It is named in an `interfaces bonding hash-policy:` row of the job's Tier-3 list -- the LAGs,
+never the value -- and the target hashes by its own default.  Up
+to 0.8.1 the line was left out and nothing said it.
+
 Deliberately deferred to [Tier
 3](../CAPABILITIES.md#tier-3--opaque-carry--not-auto-rendered):
 

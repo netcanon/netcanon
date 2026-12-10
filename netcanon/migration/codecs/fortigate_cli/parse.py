@@ -83,7 +83,7 @@ import shlex
 from collections.abc import Collection, Iterator
 from typing import ClassVar, NamedTuple
 
-from ..._bonds import ACTIVE_BACKUP
+from ..._bonds import ACTIVE_BACKUP, hash_not_read_row
 from ..._radius_secrets import FORTIOS_ENVELOPE
 from ..._tier3_detection import left_out_rows, unread_block_rows
 from ..._time_zones import unread_zone_row, zone_name
@@ -679,6 +679,9 @@ def _apply_system_interface(  # noqa: C901
     iface_by_name: dict[str, CanonicalInterface] = {}
     # The VRRP groups that watch a destination (``set vrdst``).
     watching: list[str] = []
+    # The aggregates that state which headers they hash on (``set
+    # algorithm``), which the tree has no field for: a row.
+    hashed: list[str] = []
     for edit in ticked(block.edits):
         name = edit.edit_id
         iface = CanonicalInterface(name=name, enabled=True)
@@ -875,6 +878,8 @@ def _apply_system_interface(  # noqa: C901
                 members=members,
                 mode=mode,
             ))
+            if edit.settings.get("algorithm"):
+                hashed.append(name)
             # Reverse-link on members we already know about.  Members
             # defined later in the same block will be wired up on the
             # second-pass below.  O(1) name lookup — see iface_by_name.
@@ -983,6 +988,10 @@ def _apply_system_interface(  # noqa: C901
 
         intent.interfaces.append(iface)
         iface_by_name[name] = iface
+    if hashed:
+        intent.dropped_tier3_sections.append(
+            hash_not_read_row("config system interface / set algorithm", hashed),
+        )
     if watching:
         intent.dropped_tier3_sections.append(
             "config system interface / config vrrp (on "

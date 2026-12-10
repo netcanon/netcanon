@@ -146,6 +146,7 @@ import logging
 import re
 from collections.abc import Callable
 
+from ..._bonds import hash_not_read_row
 from ..._tier3_detection import (
     is_an_iosxr_section_line,
     unread_top_level_rows,
@@ -368,6 +369,12 @@ def _tags_read(statement: str) -> Tags | None:
 #: ``bundle id <N> mode <active|passive|on>`` → member of Bundle-Ether<N>.
 _BUNDLE_ID_RE = re.compile(
     r"^\s+bundle\s+id\s+(\d+)\s+mode\s+(\S+)", re.IGNORECASE,
+)
+#: ``bundle load-balancing hash <headers>`` on a Bundle-Ether: which
+#: headers the bundle hashes on, which the tree has no field for (a
+#: row, :func:`_parse_lags`).
+_BUNDLE_HASH_RE = re.compile(
+    r"^[^\S\n]+bundle[^\S\n]+load-balancing[^\S\n]+hash\b", re.IGNORECASE,
 )
 #: IOS-XR LACP mode vocab → canonical LAG mode (``on`` is static
 #: aggregation).  Inverse map lives in :mod:`.render`.
@@ -1253,7 +1260,12 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.dropped_tier3_sections.extend(route_rows)
 
     # Bundle-Ether LAGs + local users (Phase 2).
-    intent.lags = _parse_lags(raw)
+    hashed: dict[str, None] = {}
+    intent.lags = _parse_lags(raw, hashed)
+    if hashed:
+        intent.dropped_tier3_sections.append(
+            hash_not_read_row("interface bundle load-balancing hash", hashed),
+        )
     intent.local_users = _parse_local_users(raw)
     # SNMP: the communities, the location, the contact and the v1/v2c
     # hosts sent to port 162; what is left out is counted in rows
@@ -2051,7 +2063,9 @@ def _lag_sort_key(name: str) -> tuple[int, int, str]:
     return (0, int(m.group(1)), name) if m else (1, 0, name)
 
 
-def _parse_lags(raw: str) -> list[CanonicalLAG]:
+def _parse_lags(
+    raw: str, hashed: dict[str, None] | None = None,
+) -> list[CanonicalLAG]:
     """Build :class:`CanonicalLAG` records from IOS-XR bundle config.
 
     Two signals, either sufficient (mirrors cisco_nxos / cisco_iosxe_cli):
@@ -2064,6 +2078,11 @@ def _parse_lags(raw: str) -> list[CanonicalLAG]:
 
     Mode is the first member's mode (XR ``on`` → canonical ``static``);
     an empty bundle keeps :attr:`CanonicalLAG.mode` default.
+
+    A bundle's ``bundle load-balancing hash`` line says which headers
+    it hashes on, which the tree has no field for: the bundle is
+    noted in *hashed*, and the caller says it in a row
+    (:func:`netcanon.migration._bonds.hash_not_read_row`).
     """
     members_by_lag: dict[str, list[str]] = {}
     once = Uniques()
@@ -2096,6 +2115,13 @@ def _parse_lags(raw: str) -> list[CanonicalLAG]:
                 depth["body_indent"] = None
             continue
         if _in_a_submode(line, depth):
+            continue
+        if (
+            hashed is not None
+            and current_iface in declared
+            and _BUNDLE_HASH_RE.match(line)
+        ):
+            hashed[current_iface] = None
             continue
         bm = _BUNDLE_ID_RE.match(line)
         if bm:
