@@ -151,6 +151,7 @@ _NON_SENSITIVE: dict[tuple[str, str], tuple[str, str]] = {
     ("CanonicalInterface", "vlan_parent"): ("IFACE_REF", "interface a VLAN interface rides on"),
     ("CanonicalInterface", "zone_key"): ("IDENTIFIER", "OPNsense zone key (wan / lan / optN)"),
     ("CanonicalInterface", "tunnel_source_interface"): ("IFACE_REF", "interface a tunnel leaves from"),
+    ("CanonicalLAG", "balancing"): ("ENUM", "hash | round-robin | broadcast | transmit-/adaptive-load-balance"),
     ("CanonicalLAG", "members"): ("IFACE_REF", "member interface names"),
     ("CanonicalLAG", "mode"): ("ENUM", "active | passive | on"),
     ("CanonicalLAG", "name"): ("IDENTIFIER", "LAG name"),
