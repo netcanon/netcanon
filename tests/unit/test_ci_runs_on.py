@@ -37,11 +37,13 @@ _LIGHT = (
     """${{ fromJSON(vars.NETCANON_LIGHT_RUNS_ON || vars.NETCANON_RUNS_ON"""
     """ || '"ubuntu-latest"') }}"""
 )
-# The short jobs: lint, the sdist and wheel build, the PII scan.  The test
+# The short jobs: lint, the sdist and wheel build, the check whether a
+# push's commit was already tested, the PII scan.  The test
 # matrix, E2E and the desktop tests (which install Qt) stay on the general
 # variable.
 _LIGHT_JOBS = {
     ("ci.yml", "lint"),
+    ("ci.yml", "already-tested"),
     ("ci.yml", "build-distribution"),
     ("pii-guard.yml", "scan-tracked-files"),
 }

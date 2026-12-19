@@ -20,7 +20,8 @@ env:
 # pytest, sdist+wheel build (artefacts stay on the runner), and a
 # Docker build smoke test (the image is never pushed).  None push
 # to registries, write to the repo, or upload to releases.  Child
-# jobs inherit; no per-job override needed.
+# jobs inherit, except that `already-tested` adds `statuses: read`
+# to read the commit's statuses.
 permissions:
   contents: read
 
@@ -32,7 +33,8 @@ permissions:
 # for `ubuntu-latest` which runner it got was luck; NETCANON_DOCKER_RUNS_ON
 # for a job that runs Docker, which needs a runner that exposes it; and
 # NETCANON_LIGHT_RUNS_ON for the short jobs that fit a small runner (lint,
-# the sdist and wheel build, and pii-guard.yml's scan), so that they do not
+# the sdist and wheel build, the check whether a push's commit was already
+# tested, and pii-guard.yml's scan), so that they do not
 # wait behind the test matrix on the fast one -- unset, they ask for
 # NETCANON_RUNS_ON, as before.  The desktop tests install Qt and stay on the
 # general variable until a small runner's time for them is known.
@@ -41,6 +43,57 @@ permissions:
 # would run pull requests from forks on that machine.  Guarded by
 # tests/unit/test_ci_runs_on.py.
 jobs:
+  # On a push to main, a commit its pull request's run already tested
+  # green is not tested again.  The forge merges a pull request by
+  # fast-forward only, so the commit a push to main brings is the
+  # commit that run tested, and testing it twice held the fast runner
+  # every other pull request was waiting for.  This job asks the forge
+  # for the commit's statuses (tools/ci_already_tested.py says how it
+  # decides), and the test matrix, E2E and the desktop tests run unless
+  # it says `tested=true` -- which it says only where every one of
+  # those six statuses of the pull request's run is `success` on this
+  # very commit, in this repository, and its answer names that run.
+  # A repository that takes no pull requests has no such status and
+  # always tests.  On a pull request it asks nothing.  Every step may
+  # fail without failing the job, a failure says nothing, and the jobs
+  # that wait for it run even if it fails (`!cancelled()`), so
+  # whatever goes wrong runs everything.  Guarded by
+  # tests/unit/test_ci_already_tested.py.
+  already-tested:
+    name: Already tested
+    runs-on: ${{ fromJSON(vars.NETCANON_LIGHT_RUNS_ON || vars.NETCANON_RUNS_ON || '"ubuntu-latest"') }}
+    timeout-minutes: 5
+    # Reads the commit's statuses; writes nothing.
+    permissions:
+      contents: read
+      statuses: read
+    outputs:
+      tested: ${{ steps.seen.outputs.tested }}
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+        if: github.event_name == 'push'
+        continue-on-error: true
+        with:
+          # The script alone: a shallow checkout, and this job never
+          # pushes.
+          persist-credentials: false
+
+      - name: Set up Python
+        if: github.event_name == 'push'
+        continue-on-error: true
+        uses: actions/setup-python@v7.0.0
+        with:
+          python-version: "3.13"
+
+      - name: Was this commit tested green by its pull request?
+        id: seen
+        if: github.event_name == 'push'
+        continue-on-error: true
+        env:
+          CI_STATUS_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python tools/ci_already_tested.py
+
   lint:
     name: Lint (ruff)
     runs-on: ${{ fromJSON(vars.NETCANON_LIGHT_RUNS_ON || vars.NETCANON_RUNS_ON || '"ubuntu-latest"') }}
@@ -99,6 +152,8 @@ jobs:
   test:
     name: Tests (Python ${{ matrix.python-version }})
     runs-on: ${{ fromJSON(vars.NETCANON_RUNS_ON || '"ubuntu-latest"') }}
+    needs: already-tested
+    if: ${{ !cancelled() && needs.already-tested.outputs.tested != 'true' }}
     # A pattern that is exponential rather than quadratic does not fail
     # the cost guard: it hangs it, with no test named.  The job is then
     # stopped here, not at GitHub's own limit of six hours.
@@ -154,6 +209,8 @@ jobs:
   e2e:
     name: E2E (Playwright)
     runs-on: ${{ fromJSON(vars.NETCANON_RUNS_ON || '"ubuntu-latest"') }}
+    needs: already-tested
+    if: ${{ !cancelled() && needs.already-tested.outputs.tested != 'true' }}
     timeout-minutes: 45
 
     steps:
@@ -196,6 +253,8 @@ jobs:
   desktop:
     name: Desktop (PySide6)
     runs-on: ${{ fromJSON(vars.NETCANON_RUNS_ON || '"ubuntu-latest"') }}
+    needs: already-tested
+    if: ${{ !cancelled() && needs.already-tested.outputs.tested != 'true' }}
     timeout-minutes: 30
 
     # Exercises the PySide6/pystray desktop shell (netcanon_desktop) on a

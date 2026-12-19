@@ -480,7 +480,9 @@ in pytest's `addopts` stops a local run at its first failure; CI
 passes `--maxfail=25` instead, so a failing tier shows up to 25
 failures in one round, and `--durations=25`, so each run prints its
 slowest tests (see `SECURITY.md` for the authoritative required merge
-checks).
+checks).  A push to main whose commit its pull request's run already
+tested green does not run those tiers again; lint, the distribution
+build and the Docker smoke run on every push.
 
 ### Layout
 

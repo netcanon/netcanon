@@ -642,6 +642,24 @@ timestamp if your timezone matters for an audit.
   to 25 failures in one round, not only the first.  `-x` stays in
   `addopts` for a local run.  `README.md` says so.
 
+- **A push to main does not test again what its pull request's run
+  tested.**  The forge merges a pull request by fast-forward only,
+  so the commit a push to main brings is the commit its pull
+  request's run had just tested, and the push ran the four-Python
+  test matrix, E2E and the desktop tests on it a second time, on
+  the runner every other pull request was waiting for.  A short
+  job, `already-tested`, now asks the forge for the commit's
+  statuses (`tools/ci_already_tested.py`), and those six jobs run
+  unless every one of their six statuses from the pull request's
+  run is `success` on that very commit, in the repository the run
+  is in; its answer names the run it relied on.  It fails safe: a
+  status missing, pending or red, an error of any kind, an answer
+  of another shape, or the check failing outright runs everything,
+  and a repository that takes no pull requests has no such status
+  and always tests.  Lint, the distribution build and the Docker
+  smoke still run on every push.  Guarded by
+  `tests/unit/test_ci_already_tested.py`; `README.md` says so.
+
 - **The demo's uptime probe has no schedule.**  `demo-uptime.yml`
   ran on a 15-minute cron on GitHub, and the repository is no longer
   run there.  On the forge, where its jobs skip the cron (the liveness
