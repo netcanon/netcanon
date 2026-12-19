@@ -7,6 +7,11 @@ live, a ``dns-server`` of ``0.0.0.0`` was a DNS server, and none of it
 was said.  Each test states what Fortinet's CLI reference and
 administration guide say the server does (see the docstring of
 ``fortigate_cli/dhcp_pools.py``) and asks the tree for it.
+
+Every run a server hands out is held: the largest as the pool's range,
+the others beside it (``more_ranges``), each written back as an
+``ip-range`` entry of its own.  Up to 0.8.1 the others were a row of the
+sections not translated, which does not hold a job.
 """
 
 from __future__ import annotations
@@ -18,12 +23,17 @@ import pytest
 from netcanon.migration._tier3_detection import is_left_out_row
 from netcanon.migration.canonical.intent import (
     CanonicalDHCPPool,
+    CanonicalDHCPRange,
     CanonicalIntent,
     CanonicalInterface,
     CanonicalIPv4Address,
 )
+from netcanon.migration.codecs._dhcp_pools import MORE_RANGES
 from netcanon.migration.codecs.fortigate_cli import FortiGateCLICodec
 from netcanon.migration.codecs.fortigate_cli.dhcp_pools import DEFAULT_LEASE, INFINITE_LEASE
+from netcanon.migration.codecs.registry import get_codec
+from netcanon.services.migration_pipeline import run_plan
+from tests.unit.migration.test_a_pool_of_several_runs import WRITES_EVERY_RUN, WRITES_ONE_RUN
 
 pytestmark = pytest.mark.unit
 
@@ -52,6 +62,11 @@ def _parse(pool_body: str, *, before: str = _INTERFACE, after: str = "") -> Cano
     return FortiGateCLICodec().parse(raw)
 
 
+def _beside(pool: CanonicalDHCPPool) -> list[tuple[str, str]]:
+    """The runs *pool* hands out beside its range."""
+    return [(run.start_ip, run.end_ip) for run in pool.more_ranges]
+
+
 def _pool_rows(tree: CanonicalIntent) -> list[str]:
     return [row for row in tree.dropped_tier3_sections if "dhcp server" in row]
 
@@ -72,19 +87,35 @@ set interface "port2"
 
 
 class TestTheAddressesItHandsOut:
-    def test_two_ranges_keep_the_larger_and_say_the_other(self) -> None:
+    def test_two_ranges_are_both_held(self) -> None:
         # The administration guide's own shape: a range on either side
-        # of the default gateway.
+        # of the default gateway.  The larger is the pool's range and
+        # the other is beside it; no row is left to say it.
         tree = _parse(
             _HEAD + _ranges(("192.0.2.2", "192.0.2.99"), ("192.0.2.101", "192.0.2.200"))
         )
         (pool,) = tree.dhcp_servers
         assert (pool.start_ip, pool.end_ip) == ("192.0.2.101", "192.0.2.200")
+        assert _beside(pool) == [("192.0.2.2", "192.0.2.99")]
         assert pool.network == "192.0.2.0/24"
-        (row,) = _pool_rows(tree)
-        assert row.startswith("config system dhcp server edit 1: config ip-range -- ")
-        assert "outside the largest run" in row
-        assert row.endswith("; not translated")
+        assert _pool_rows(tree) == []
+
+    def test_several_runs_are_beside_the_largest_in_address_order(self) -> None:
+        tree = _parse(
+            _HEAD
+            + _ranges(
+                ("192.0.2.200", "192.0.2.250"), ("192.0.2.10", "192.0.2.20"),
+                ("192.0.2.100", "192.0.2.180"),
+            )
+            + _ranges(("192.0.2.150", "192.0.2.159"), table="exclude-range")
+        )
+        (pool,) = tree.dhcp_servers
+        assert (pool.start_ip, pool.end_ip) == ("192.0.2.200", "192.0.2.250")
+        assert _beside(pool) == [
+            ("192.0.2.10", "192.0.2.20"), ("192.0.2.100", "192.0.2.149"),
+            ("192.0.2.160", "192.0.2.180"),
+        ]
+        assert _pool_rows(tree) == []
 
     def test_of_two_as_large_the_lower_is_kept(self) -> None:
         tree = _parse(
@@ -92,6 +123,7 @@ class TestTheAddressesItHandsOut:
         )
         (pool,) = tree.dhcp_servers
         assert (pool.start_ip, pool.end_ip) == ("192.0.2.51", "192.0.2.100")
+        assert _beside(pool) == [("192.0.2.151", "192.0.2.200")]
 
     def test_ranges_that_overlap_or_touch_are_one_run(self) -> None:
         tree = _parse(
@@ -103,6 +135,7 @@ class TestTheAddressesItHandsOut:
         )
         (pool,) = tree.dhcp_servers
         assert (pool.start_ip, pool.end_ip) == ("192.0.2.10", "192.0.2.90")
+        assert _beside(pool) == []
         assert _pool_rows(tree) == []
 
     def test_an_excluded_range_inside_splits_the_run(self) -> None:
@@ -113,7 +146,8 @@ class TestTheAddressesItHandsOut:
         )
         (pool,) = tree.dhcp_servers
         assert (pool.start_ip, pool.end_ip) == ("192.0.2.60", "192.0.2.200")
-        assert len(_pool_rows(tree)) == 1
+        assert _beside(pool) == [("192.0.2.10", "192.0.2.49")]
+        assert _pool_rows(tree) == []
 
     def test_an_excluded_range_at_an_end_shortens_it(self) -> None:
         tree = _parse(
@@ -124,6 +158,7 @@ class TestTheAddressesItHandsOut:
         )
         (pool,) = tree.dhcp_servers
         assert (pool.start_ip, pool.end_ip) == ("192.0.2.20", "192.0.2.189")
+        assert _beside(pool) == []
         assert _pool_rows(tree) == []
 
     def test_one_excluded_range_over_two_ranges(self) -> None:
@@ -134,6 +169,7 @@ class TestTheAddressesItHandsOut:
         )
         (pool,) = tree.dhcp_servers
         assert (pool.start_ip, pool.end_ip) == ("192.0.2.71", "192.0.2.200")
+        assert _beside(pool) == [("192.0.2.10", "192.0.2.29")]
 
     @pytest.mark.parametrize(
         "ranges",
@@ -539,3 +575,173 @@ class TestWhatFortiOSIsToldOtherwise:
         codec = FortiGateCLICodec()
         text = codec.render(tree)
         assert len(_reviews(text)) == len(codec.render_warnings(tree)) == 5
+
+
+def _with_runs(*runs: tuple[str, str], **fields: object) -> CanonicalIntent:
+    """A tree of one pool of 192.0.2.0/24 whose range is .100-.199,
+    with *runs* beside it."""
+    base: dict[str, object] = {
+        "interface": "port2", "network": "192.0.2.0/24", "start_ip": "192.0.2.100",
+        "end_ip": "192.0.2.199", "gateway": "192.0.2.1",
+    }
+    base.update(fields)
+    return _tree(CanonicalDHCPPool(
+        **base, more_ranges=[CanonicalDHCPRange(start_ip=a, end_ip=b) for a, b in runs],
+    ))
+
+
+def _entries(text: str) -> list[tuple[str, str, str]]:
+    """The ``ip-range`` entries of the output's one pool, as written:
+    ``(edit, start-ip, end-ip)``."""
+    block = _dhcp_block(text)
+    start = block.index("        config ip-range")
+    end = block.index("        end", start)
+    entries: list[tuple[str, str, str]] = []
+    for n in range(start + 1, end, 4):
+        edit, low, high, close = block[n:n + 4]
+        assert close == "            next"
+        entries.append((edit.split()[1], low.split()[2], high.split()[2]))
+    return entries
+
+
+class TestTheRunsBeside:
+    """Each run beside a pool's range is an ``ip-range`` entry of its
+    own after the pool's, in address order; one FortiOS cannot be
+    given is a review line in the pool, and a warning of the job."""
+
+    def test_each_is_an_entry_after_the_pools_own(self) -> None:
+        tree = _with_runs(("192.0.2.20", "192.0.2.29"), ("192.0.2.2", "192.0.2.9"))
+        codec = FortiGateCLICodec()
+        text = codec.render(tree)
+        assert _entries(text) == [
+            ("1", "192.0.2.100", "192.0.2.199"), ("2", "192.0.2.2", "192.0.2.9"),
+            ("3", "192.0.2.20", "192.0.2.29"),
+        ]
+        assert _reviews(text) == []
+        assert codec.render_warnings(tree) == []
+        (pool,) = codec.parse(text).dhcp_servers
+        assert (pool.start_ip, pool.end_ip) == ("192.0.2.100", "192.0.2.199")
+        assert _beside(pool) == [("192.0.2.2", "192.0.2.9"), ("192.0.2.20", "192.0.2.29")]
+
+    @pytest.mark.parametrize(
+        ("run", "why"),
+        [
+            pytest.param(("192.0.2.2", ""), "it does not state both its ends", id="no last"),
+            pytest.param(("", "192.0.2.9"), "it does not state both its ends", id="no first"),
+            pytest.param(
+                ("0.0.0.0", "192.0.2.9"), "an end of it is not an address a client can be given",
+                id="0.0.0.0",
+            ),
+            pytest.param(
+                ("192.0.2.2", "two"), "an end of it is not an address a client can be given",
+                id="not an address",
+            ),
+            pytest.param(
+                ("192.0.2.9", "192.0.2.2"), "its first address is above its last",
+                id="out of order",
+            ),
+            pytest.param(
+                ("198.51.100.2", "198.51.100.9"), "it is not inside the network 192.0.2.0/24",
+                id="another network",
+            ),
+            pytest.param(
+                ("192.0.2.0", "192.0.2.9"), "it is not inside the network 192.0.2.0/24",
+                id="the network address",
+            ),
+            pytest.param(
+                ("192.0.2.150", "192.0.2.249"),
+                "it shares an address with another range of this pool", id="over the range",
+            ),
+            pytest.param(
+                ("192.0.2.90", "192.0.2.100"),
+                "it shares an address with another range of this pool", id="onto its first",
+            ),
+        ],
+    )
+    def test_one_fortios_cannot_be_given_is_said(self, run: tuple[str, str], why: str) -> None:
+        tree = _with_runs(run)
+        codec = FortiGateCLICodec()
+        text = codec.render(tree)
+        assert _entries(text) == [("1", "192.0.2.100", "192.0.2.199")]
+        shown = f"{run[0] or '(none)'}-{run[1] or '(none)'}"
+        assert _reviews(text) == [
+            f"        # review: the range {shown} of this pool is not written: {why}",
+        ]
+        assert codec.render_warnings(tree) == [
+            f"FortiOS DHCP pool port2: a range of it is not written, since {why}; "
+            "a review line in the output says so.",
+        ]
+        (pool,) = codec.parse(text).dhcp_servers
+        assert _beside(pool) == []
+
+    def test_of_two_that_share_an_address_the_first_is_written(self) -> None:
+        tree = _with_runs(("192.0.2.30", "192.0.2.49"), ("192.0.2.20", "192.0.2.39"))
+        text = FortiGateCLICodec().render(tree)
+        assert _entries(text) == [
+            ("1", "192.0.2.100", "192.0.2.199"), ("2", "192.0.2.20", "192.0.2.39"),
+        ]
+        (review,) = _reviews(text)
+        assert "the range 192.0.2.30-192.0.2.49 of this pool is not written" in review
+
+    def test_a_network_that_states_none_is_not_asked(self) -> None:
+        # FortiOS writes no netmask then, and a run is not refused for
+        # a network nobody stated.
+        tree = _with_runs(("198.51.100.2", "198.51.100.9"), network="")
+        text = FortiGateCLICodec().render(tree)
+        assert _entries(text) == [
+            ("1", "192.0.2.100", "192.0.2.199"), ("2", "198.51.100.2", "198.51.100.9"),
+        ]
+        assert _reviews(text) == []
+
+    def test_a_pool_that_states_one_end_has_its_runs_after_the_range_it_is_given(self) -> None:
+        tree = _with_runs(("192.0.2.2", "192.0.2.9"), end_ip="")
+        codec = FortiGateCLICodec()
+        text = codec.render(tree)
+        assert _entries(text) == [
+            ("1", "192.0.2.100", "192.0.2.254"), ("2", "192.0.2.2", "192.0.2.9"),
+        ]
+        (review,) = _reviews(text)
+        assert "one end of its range" in review
+        (pool,) = codec.parse(text).dhcp_servers
+        assert (pool.start_ip, pool.end_ip) == ("192.0.2.100", "192.0.2.254")
+        assert _beside(pool) == [("192.0.2.2", "192.0.2.9")]
+
+    def test_a_run_inside_what_a_pool_of_no_range_is_given_is_said(self) -> None:
+        # Such a pool hands out its network's hosts, every run beside
+        # it among them.
+        tree = _with_runs(("192.0.2.2", "192.0.2.9"), start_ip="", end_ip="")
+        text = FortiGateCLICodec().render(tree)
+        assert _entries(text) == [("1", "192.0.2.1", "192.0.2.254")]
+        assert any(
+            "192.0.2.2-192.0.2.9 of this pool is not written: it shares an address" in line
+            for line in _reviews(text)
+        )
+
+
+_TWO_RANGES = (
+    _INTERFACE
+    + "config system dhcp server\n    edit 1\n"
+    + textwrap.indent(
+        _HEAD + _ranges(("192.0.2.2", "192.0.2.99"), ("192.0.2.101", "192.0.2.200")), " " * 8,
+    )
+    + "    next\nend\n"
+)
+
+
+@pytest.mark.parametrize("target", sorted(WRITES_EVERY_RUN))
+def test_every_run_reaches_every_target_that_writes_them(target: str) -> None:
+    codec = get_codec(target)
+    job = run_plan(FortiGateCLICodec(), codec, _TWO_RANGES, force=True)
+    assert job.status in ("completed", "partial"), job.error
+    assert MORE_RANGES not in {u.path for u in job.validation.unsupported_paths}
+    pools = codec.parse(job.rendered or "").dhcp_servers
+    assert [(p.start_ip, p.end_ip, _beside(p)) for p in pools] == [
+        ("192.0.2.101", "192.0.2.200", [("192.0.2.2", "192.0.2.99")]),
+    ]
+
+
+@pytest.mark.parametrize("target", sorted(WRITES_ONE_RUN - WRITES_EVERY_RUN))
+def test_onto_a_target_that_writes_one_run_the_job_is_held(target: str) -> None:
+    job = run_plan(FortiGateCLICodec(), get_codec(target), _TWO_RANGES, force=True)
+    assert job.status == "partial"
+    assert MORE_RANGES in {u.path for u in job.validation.unsupported_paths}

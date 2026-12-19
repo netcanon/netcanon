@@ -724,11 +724,11 @@ with the network of the address of its interface that holds the
 range, under a `# review:` line, and is not written, with one, where
 no address of its interface holds it.  Each review line is a warning
 of the job too.  A pool with several ranges is read as
-the largest run they make, and a row of the sections not translated
-names the pool where the others are left out; what a pool excludes
+the runs they make, the largest being the pool's range and the
+others held beside it; what a pool excludes
 (`excluded-address`, `excluded-range`, the older `exclude-address`)
 is taken out of it, with the device's own addresses, and a row names
-a pool its exclusions split, empty, or state in a form that cannot be
+a pool its exclusions empty, or state in a form that cannot be
 read (see
 [`vendors/juniper_junos.md`](vendors/juniper_junos.md)).
 
@@ -814,8 +814,9 @@ IPv6 resolver before an IPv4 one, since which family FortiOS asks
 first is not established.
 
 A DHCP server is read as it hands addresses out: every `config
-ip-range` less every `config exclude-range`, of which the tree keeps
-the largest run (any other is a row of the sections not translated);
+ip-range` less every `config exclude-range`, as the runs that leaves
+(the largest is the pool's range, and each other is held beside it
+and written as an `ip-range` entry of its own);
 the DNS servers its `dns-service` names (`local`, `default` or
 `specify`; `0.0.0.0` is none); a lease of 604800 seconds where none
 is stated, and `0` as a lease that does not end, which the renderer
@@ -837,7 +838,7 @@ warning of the job (see [`vendors/fortigate.md`](vendors/fortigate.md)
 
 | Path | Class | Reason |
 |---|---|---|
-| `/dhcp-servers/pool/more-ranges` | Unsupported | One run of a pool's addresses is written, its largest (`start_ip` to `end_ip`); the runs the pool hands out beside it are left out, and the job is `partial` for them.  The parser does not fill the path yet: a server of several `ip-range` entries is read as its largest run (the lower of two as large), and a row says the others. |
+| `/dhcp-servers/pool/more-ranges` | Supported | Every run a server hands out is read and written: its `config ip-range` entries (ranges that meet or overlap are one run), less its `config exclude-range` entries.  The largest is the pool's range, written as `edit 1` of `config ip-range`, and the others as `edit 2` and on, in address order.  A run that states one end, has an end that is not an address a client can be given, is outside the network or shares an address with a range written before it is not written; a `# review:` line says so.  ⚠️ Up to 0.8.1 a server of several runs was read as its largest, and a row said the others. |
 | `/interfaces/interface/vrrp-groups/group` | Lossy (warn) | Nested-edit form: `config system interface / edit X / config vrrp / edit <N> / set vrip Y / set priority / set preempt enable`.  A `set vrdst` (the destinations whose route the group watches) is not read, and a row says so: it names addresses, not interfaces.  IETF VRRP only: a group of another protocol (HSRP, CARP) is not written, a `# review:` line in its `config vrrp` says so, and the redundancy has to be made again on the target.  ⚠️ Up to 0.7.7 the group was declared supported. |
 | `/interfaces/interface/vrrp-groups/group/virtual-ipv6s` | Lossy (warn) | An IPv6 virtual IP is written as `set vrip6` in the interface's `config vrrp`, beside `set version 3`.  Fortinet documents IPv6 VRRP in the interface's `config ipv6` / `config vrrp6`, so that line is not one the device takes; and the parser reads no group that has no `vrip`, so a group with IPv6 virtual IPs only does not come back. |
 | `/interfaces/interface/config/vrf` + `/routing-instances/instance/*` | Unsupported | No VRF is written (`/routing-instances/instance` is unsupported), so no field of one is, and no interface is placed in one.  No VRF is read either: a FortiOS interface in a VRF other than 0 (`set vrf <id>`) is kept without its addresses, DHCP client and VRRP groups, and the DHCP pools on it and the routes out it are left out, each with a row.  ⚠️ Up to 0.7.7 each interface's VRF and each field of a VRF were declared supported, and a FortiOS interface in a VRF other than 0 was written with its addresses, pools and routes into the global table. |

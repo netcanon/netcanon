@@ -349,8 +349,17 @@ firewall translation is your primary need, see
 - RADIUS servers — `config user radius` with shared secret
 - DHCP servers — `config system dhcp server`, read as the server
   hands addresses out: every `config ip-range` less every `config
-  exclude-range`, of which the tree keeps the largest run (any other
-  is a row of the sections not translated); the DNS servers of
+  exclude-range`, as the runs that leaves (ranges that meet or
+  overlap are one run): the largest is the pool's range (of two as
+  large, the lower), and the others are held beside it and written
+  as `ip-range` entries of their own after it (`edit 2` and on, in
+  address order).  ⚠️ Up to 0.8.1 such a server was read as its
+  largest run, and a row said the others.  A run beside a pool's
+  range that states one end, has an end that is not an address a
+  client can be given, whose first address is above its last, that
+  is outside the pool's network or that shares an address with a
+  range written before it is not written, under a `# review:` line;
+  the DNS servers of
   `dns-service local` (the interface's own address), `default` (the
   FortiGate's own, from `config system dns`, with a row where it does
   not state both — a FortiGate does not print one it has by default)

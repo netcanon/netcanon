@@ -56,7 +56,7 @@ pytestmark = pytest.mark.unit
 #: The public codecs that read and write every run of a pool.  Each is
 #: added by the change that teaches it.
 WRITES_EVERY_RUN: frozenset[str] = frozenset({
-    "arista_eos", "aruba_aoss", "cisco_iosxe_cli", "juniper_junos",
+    "arista_eos", "aruba_aoss", "cisco_iosxe_cli", "fortigate_cli", "juniper_junos",
 })
 
 #: The public codecs that write a DHCP pool at all, with one run of it.
@@ -186,6 +186,55 @@ def _iosxe_runs(text: str) -> list[tuple[str, str]]:
     return runs
 
 
+def _fortios_runs(text: str) -> list[tuple[str, str]]:
+    """The runs an output's FortiOS DHCP servers hand out: every
+    ``config ip-range`` entry of an ``edit`` of ``config system dhcp
+    server``, less every ``config exclude-range`` entry of it
+    (Fortinet's *FortiOS CLI Reference*, ``system dhcp server``),
+    grouped into runs of addresses that follow one another.  An entry
+    that states one end hands out nothing."""
+    runs: list[tuple[str, str]] = []
+    in_server = False
+    table: str | None = None
+    ends: dict[str, str] = {}
+    spans: dict[str, set[int]] = {"ip-range": set(), "exclude-range": set()}
+
+    def close_pool() -> None:
+        handed = sorted(spans["ip-range"] - spans["exclude-range"])
+        for address in handed:
+            if runs and int(ipaddress.IPv4Address(runs[-1][1])) == address - 1:
+                runs[-1] = (runs[-1][0], str(ipaddress.IPv4Address(address)))
+            else:
+                runs.append((str(ipaddress.IPv4Address(address)),) * 2)
+        for kept in spans.values():
+            kept.clear()
+
+    for line in text.splitlines():
+        words = line.split()
+        if line == "config system dhcp server":
+            in_server = True
+        elif not in_server or not words:
+            continue
+        elif line == "end":
+            in_server = False
+        elif words in (["config", "ip-range"], ["config", "exclude-range"]):
+            table = words[1]
+        elif table is None:
+            if words == ["next"]:
+                close_pool()
+        elif words == ["end"]:
+            table = None
+        elif words[:1] == ["edit"]:
+            ends = {}
+        elif len(words) == 3 and words[:2] in (["set", "start-ip"], ["set", "end-ip"]):
+            ends[words[1]] = words[2]
+        elif words == ["next"] and {"start-ip", "end-ip"} <= set(ends):
+            low = int(ipaddress.IPv4Address(ends["start-ip"]))
+            high = int(ipaddress.IPv4Address(ends["end-ip"]))
+            spans[table].update(range(low, high + 1))
+    return runs
+
+
 #: A reader of each codec of :data:`WRITES_EVERY_RUN` that finds the
 #: runs of a pool in its output's TEXT, typed by hand from the vendor's
 #: grammar.  Kept equal to that set by a test.
@@ -193,6 +242,7 @@ _RUNS_IN_TEXT: dict[str, Callable[[str], list[tuple[str, str]]]] = {
     "arista_eos": _eos_runs,
     "aruba_aoss": _aoss_runs,
     "cisco_iosxe_cli": _iosxe_runs,
+    "fortigate_cli": _fortios_runs,
     "juniper_junos": _junos_runs,
 }
 

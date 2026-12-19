@@ -96,10 +96,10 @@ netcanon/migration/codecs/<vendor>/
 │                       # assignment pool and its dhcp-local-server
 │                       # group, a whole range for a pool that states
 │                       # one end, a review line for one with no
-│                       # address to write; and the one range the
-│                       # parser reads a pool of several as (their
-│                       # largest run, a row for the rest), less what
-│                       # the pool excludes; every writer
+│                       # address to write; and the runs the parser
+│                       # reads a pool of several ranges as (the
+│                       # largest its range, the rest beside it),
+│                       # less what the pool excludes; every writer
 │                       # reads what a pool hands out from
 │                       # codecs/_dhcp_pools.py
 ├── vlan_interfaces.py  # (aruba_aoss) what an interface that stands

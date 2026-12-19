@@ -39,7 +39,7 @@ from ....models.migration import (
 from ..._bonds import BALANCING_NOT_WRITTEN
 from ..._snmp_clients import IPV6 as CLIENTS_IPV6
 from ...canonical.intent import CanonicalIntent
-from .._dhcp_pools import MORE_RANGES, MORE_RANGES_NOT_WRITTEN
+from .._dhcp_pools import MORE_RANGES
 from .._input_shape import detect_input_shape
 from ..base import CodecBase
 from ..registry import register
@@ -250,6 +250,9 @@ class FortiGateCLICodec(CodecBase):
             "/interfaces/interface/config/ip-mtu",  # written as the one `mtu` where the tree states no payload
             "/interfaces/interface/config/ipv6-mtu",  # the one `mtu` where no payload or IP MTU is stated
             "/system/hostname",
+            # Every run a pool hands out is read, and each run beside a
+            # pool's range is an ``ip-range`` entry of its own (.dhcp_pools).
+            MORE_RANGES,
             "/system/dns-server",
             "/system/ntp-server",
             # ``config system global`` / ``set timezone``, a tz name
@@ -590,7 +593,6 @@ class FortiGateCLICodec(CodecBase):
             ),
         ],
         unsupported=[
-            UnsupportedPath(path=MORE_RANGES, reason=MORE_RANGES_NOT_WRITTEN),
             UnsupportedPath(
                 path="/interfaces/interface/vrrp-groups/group/track-decrements",
                 reason=(

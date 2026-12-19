@@ -756,6 +756,31 @@ timestamp if your timezone matters for an audit.
   every run back from the IOS-XE output twice, through the parser and
   from the text.
 
+- **A FortiOS DHCP server of several ranges is read and written
+  whole.**  A FortiOS server hands out every `config ip-range` entry
+  less every `config exclude-range` entry (Fortinet's *FortiOS CLI
+  Reference*, `system dhcp server`), and the administration guide's
+  own example states two ranges, one on either side of the default
+  gateway.  The parser kept the largest run of them and said the
+  others in a row of the sections not translated, which does not hold
+  a job: the output handed out fewer addresses than the source, in a
+  job that said `completed`.  The parser now holds every run
+  (`more_ranges`; the largest is the pool's range), and the renderer
+  writes each run beside a pool's range as an `ip-range` entry of its
+  own after it, in address order, so a Junos, EOS, AOS-S or IOS-XE
+  pool of several runs is no longer held (`partial`) onto FortiOS.  A
+  run that states one end, has an end that is not an address a client
+  can be given, whose first address is above its last, that is not
+  inside the pool's network or that shares an address with another
+  range of the pool is not written, and a `review:` line in the pool
+  and a warning say so.  Onto a target that writes one run of a pool,
+  the job is `partial` for the others.  No committed configuration has
+  such a server.  Tests read every run back from the FortiOS output
+  twice, through the parser and from the text.  Two places that still
+  said a Junos pool of several ranges is read as its largest run
+  (`docs/CAPABILITIES.md` and the codec layout in
+  `netcanon/migration/codecs/README.md`) say what it is read as now.
+
 - **A new demo host clones the repository from GitLab.com.**  The
   demo host's first boot (`deploy/cloud-init.yaml`) clones the
   repository to install its systemd units and firewall rules, and it

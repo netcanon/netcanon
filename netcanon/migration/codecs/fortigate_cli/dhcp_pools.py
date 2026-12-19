@@ -24,11 +24,13 @@ Fortinet, *FortiOS CLI Reference*, ``config system dhcp server`` (6.2,
   established: the guide's GUI offers "Same as Interface IP", and no
   page says how the CLI keeps it.
 
-The tree holds a pool as ONE run of addresses.  So the parser reads
-what the server hands out -- every range, less every excluded range --
-and keeps the largest run, the lower of two as large; ``0.0.0.0`` is
-never an address a client is given; and the pool's network is the
-subnet of its netmask around the run.  What the tree has no place for
+The tree holds a pool as the runs of addresses it hands out: the
+largest (``start_ip`` .. ``end_ip``, the lower of two as large) and
+the others beside it (``more_ranges``).  So the parser reads what the
+server hands out -- every range, less every excluded range, ranges
+that meet or overlap one run -- as its runs; ``0.0.0.0`` is never an
+address a client is given; and the pool's network is the subnet of
+its netmask around the largest run.  What the tree has no place for
 is a row of the sections not translated, one a kind, naming a few
 pools by their ``edit`` and never a value.  A pool that is not in
 force is left out and said (``disabled``).  A pool that hands out no
@@ -36,7 +38,10 @@ address from a range -- none is stated, every one is excluded, or it
 assigns addresses by user group -- is not translated, since a target
 given a pool with no range hands out its whole network.
 
-The writer (:func:`render_pools`) reads the tree the same way, so a
+The writer (:func:`render_pools`) writes the pool's range as its
+first ``ip-range`` entry and each run beside it as an entry after it,
+in address order; a run it cannot write is a ``review:`` line
+(:func:`_more_runs`).  It reads the tree the same way, so a
 pool that states no range, or one end of it, is its network's hosts,
 less the addresses this output gives its own interfaces (written as
 ``config exclude-range``): a FortiOS server with no ``ip-range`` hands
@@ -57,9 +62,17 @@ from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from ...canonical.intent import CanonicalDHCPPool, CanonicalInterface
+from ...canonical.intent import CanonicalDHCPPool, CanonicalDHCPRange, CanonicalInterface
 from ...limits import tick, ticked
-from .._dhcp_pools import Handed, OwnAddresses, as_text, network_of, what_it_hands_out
+from .._dhcp_pools import (
+    Handed,
+    OwnAddresses,
+    as_int,
+    as_text,
+    hosts,
+    network_of,
+    what_it_hands_out,
+)
 from .._helpers import a_few_named
 
 if TYPE_CHECKING:
@@ -80,9 +93,6 @@ _SHOWN = 40
 #: What the tree has no place for, by kind: the words a row names it
 #: by, what it stands for, and whether the pool is left out with it.
 _KINDS: dict[str, tuple[str, str, bool]] = {
-    "range": (
-        "config ip-range", "addresses the pool hands out outside the largest run of them", False,
-    ),
     "range form": ("config ip-range", "a range in a form this parser does not read", False),
     "exclude form": (
         "config exclude-range",
@@ -461,9 +471,8 @@ def _pool(
     if not runs:
         kinds["no range"] = None
         return None
-    if len(runs) > 1:
-        kinds["range"] = None
-    # The largest run; of two as large, the one of the lower addresses.
+    # The largest run is the pool's range; of two as large, the one of
+    # the lower addresses.  The others are beside it, in address order.
     low, high = max(runs, key=lambda run: run[1] - run[0])
     interface = settings["interface"][0] if settings.get("interface") else ""
     return CanonicalDHCPPool(
@@ -475,6 +484,13 @@ def _pool(
         dns_servers=_dns_servers(settings, addresses.get(interface, ""), system_dns, kinds, unread),
         lease_time=_lease(settings, unread),
         domain_name=settings["domain"][0] if settings.get("domain") else "",
+        more_ranges=[
+            CanonicalDHCPRange(
+                start_ip=str(ipaddress.IPv4Address(run_low)),
+                end_ip=str(ipaddress.IPv4Address(run_high)),
+            )
+            for run_low, run_high in ticked(runs) if (run_low, run_high) != (low, high)
+        ],
     )
 
 
@@ -637,11 +653,88 @@ def _lease_lines(pool: CanonicalDHCPPool, label: str, written: _Written) -> None
     written.lines.append(f"        set lease-time {nearest}")
 
 
-def _range_lines(handed: Handed, label: str, written: _Written) -> None:
+def _more_runs(
+    pool: CanonicalDHCPPool, network: ipaddress.IPv4Network | None,
+    own_run: tuple[int, int] | None, label: str, written: _Written,
+) -> list[tuple[int, int]]:
+    """The runs *pool* hands out beside its own range that are written,
+    in address order, each an ``ip-range`` entry after the pool's own.
+
+    ``more_ranges`` states both ends of each run, inside the network,
+    none meeting another or the pool's own range; but a tree the
+    sanitiser has readdressed, or one made by hand, is not held to
+    that, and no Fortinet page says what a server makes of a range
+    outside its netmask or of two ranges that share an address.  So a
+    run that states one end, an end that is not an address a client
+    can be given, a first address above the last, a run outside the
+    network (where the pool states one), or one that shares an address
+    with the range written as the pool's own (*own_run*, where it reads
+    as addresses) or a run written before it is not written, and a
+    review line says so.  The runs are sorted by their first address,
+    so that one that overlaps an earlier one is found by how far those
+    reach."""
+    first, last = hosts(network) if network is not None else (1, 0xFFFFFFFE)
+    stated: list[tuple[int, int, CanonicalDHCPRange]] = []
+    for run in ticked(pool.more_ranges):
+        low, high = as_int(run.start_ip) or 0, as_int(run.end_ip) or 0
+        if not run.start_ip or not run.end_ip:
+            why = "it does not state both its ends"
+        elif not low or not high:
+            # FortiOS prints an address it is not given as 0.0.0.0.
+            why = "an end of it is not an address a client can be given"
+        elif low > high:
+            why = "its first address is above its last"
+        elif not first <= low <= high <= last:
+            why = f"it is not inside the network {network}"
+        else:
+            stated.append((low, high, run))
+            continue
+        _not_written(run, why, label, written)
+    own_low, own_high = own_run if own_run is not None else (0, -1)
+    more: list[tuple[int, int]] = []
+    reach = -1
+    for low, high, run in ticked(sorted(stated, key=lambda entry: (entry[0], entry[1]))):
+        if low <= reach or (low <= own_high and high >= own_low):
+            _not_written(run, "it shares an address with another range of this pool", label, written)
+            continue
+        reach = high
+        more.append((low, high))
+    return more
+
+
+def _not_written(run: CanonicalDHCPRange, why: str, label: str, written: _Written) -> None:
+    """The review line and the warning for a run beside a pool's range
+    that is not written."""
+    written.review(
+        f"        # review: the range {run.start_ip or '(none)'}-{run.end_ip or '(none)'} "
+        f"of this pool is not written: {why}",
+        label,
+        f"a range of it is not written, since {why}",
+    )
+
+
+def _more_entries(more: list[tuple[int, int]]) -> list[str]:
+    """The ``ip-range`` entries of the runs beside a pool's range, after
+    the pool's own (``edit 1``)."""
+    lines: list[str] = []
+    for index, (low, high) in enumerate(ticked(more), start=2):
+        lines += [
+            f"            edit {index}",
+            f"                set start-ip {as_text(low)}",
+            f"                set end-ip {as_text(high)}",
+            "            next",
+        ]
+    return lines
+
+
+def _range_lines(
+    handed: Handed, more: list[tuple[int, int]], label: str, written: _Written,
+) -> None:
     """The ``ip-range`` of a pool that states no range, or states one
     end of it: the network's addresses a client can be given, which
-    is what such a pool hands out, and an ``exclude-range`` for the
-    output's own addresses among them."""
+    is what such a pool hands out, then the runs beside it (*more*),
+    and an ``exclude-range`` for the output's own addresses among the
+    first."""
     written.review(
         f"        # review: the source states {handed.stated} for this pool, which hands "
         f"out its network's addresses; written as {handed.span}, less this "
@@ -657,6 +750,7 @@ def _range_lines(handed: Handed, label: str, written: _Written) -> None:
         f"                set start-ip {as_text(handed.low)}",
         f"                set end-ip {as_text(handed.high)}",
         "            next",
+        *_more_entries(more),
         "        end",
     ]
     if handed.excluded:
@@ -727,16 +821,21 @@ def _write_pool(
     if pool.domain_name:
         written.lines.append(f'        set domain "{esc(pool.domain_name)}"')
     if why is None:
+        start, end = as_int(pool.start_ip), as_int(pool.end_ip)
+        own_run = (start, end) if start is not None and end is not None else None
+        more = _more_runs(pool, network, own_run, label, written)
         written.lines += [
             "        config ip-range",
             "            edit 1",
             f"                set start-ip {pool.start_ip}",
             f"                set end-ip {pool.end_ip}",
             "            next",
+            *_more_entries(more),
             "        end",
         ]
     else:
-        _range_lines(why, label, written)
+        more = _more_runs(pool, network, (why.low, why.high), label, written)
+        _range_lines(why, more, label, written)
     written.lines.append("    next")
     return True
 
@@ -748,7 +847,9 @@ def render_pools(
     """The ``config system dhcp server`` block for *pools*, and the
     job's warnings.
 
-    A pool that states a range is written with it.  One that states no
+    A pool that states a range is written with it, and each run beside
+    it as an ``ip-range`` entry of its own (one that cannot be written
+    is a review line: :func:`_more_runs`).  One that states no
     range, or one end of one, hands out its network's addresses, and
     FortiOS has to be told them (:mod:`.._dhcp_pools`): the network's
     addresses a client can be given, less the output's own, which an
