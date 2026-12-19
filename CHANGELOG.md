@@ -462,8 +462,21 @@ timestamp if your timezone matters for an audit.
   The Protectli VP4630/4650/4670 and VP6650/6670 profiles are
   graded from the port-numbering table of Protectli's knowledge
   base, which gives each port its name (`igc0` to `igc5`; `igc0` to
-  `igc3`, `ixl0` and `ixl1`).  The other OPNsense profiles stay
-  ungraded: no page read prints their names port by port.
+  `igc3`, `ixl0` and `ixl1`).
+
+- **Three Deciso Netboard target profiles take their port names
+  from output of the board itself.**  The A10 Gen2 (`igb0` to
+  `igb3`), the A10 Gen3 (`igb0` to `igb2`, `ax0`, `ax1`) and the
+  A20 with 2.5G ports (`igc0` to `igc3`, `ax0`, `ax1`) are graded
+  `vendor-doc` from a public hardware probe of each board, whose
+  `ifconfig` prints those names; the A20's also from Deciso's
+  OPNsense hardware quickstart, which gives the DEC8XX series igc
+  and ax and numbers a port as its driver does.  Each caveat says
+  what the probe does not show: which jack is which, and for the
+  A10 Gen3 that the quickstart gives the DEC7XX series igc, not
+  igb, so a DEC750 whose copper ports are igc has other names.
+  The other OPNsense profiles stay ungraded: no page read prints
+  their names port by port.
 
 - **A backup job that a stopped server left unfinished is recorded as
   finished at the next start.**  A job that was `pending` or `running`

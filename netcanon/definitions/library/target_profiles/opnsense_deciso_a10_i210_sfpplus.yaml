@@ -18,10 +18,16 @@
 # (not currently modelled).
 #
 # Validation: bsd-hardware.info probe 272dd56725 shows the full
-# iface set igb0..igb2 + ax0/ax1 on a real DEC750.  HIGH
+# iface set igb0..igb2 + ax0/ax1 on a real NetBoard-A10 Gen.3
+# (I211 copper, OPNsense 24.7.2).  The probe names the board, not
+# the appliance, and Deciso's hardware quickstart lists igc and ax
+# as the DEC7XX series' drivers: see the caveat.  HIGH
 # confidence on interface naming.
 vendor: opnsense
 model: Netboard-A10-I210-SFPPlus
+evidence: vendor-doc
+evidence_ref: "Public device output: bsd-hardware.info probe 272dd56725, a Deciso NetBoard-A10 Gen.3 on OPNsense 24.7.2, three Intel I211 ports on the igb driver and two AMD XGMAC 10GbE ports on the ax driver; its ifconfig prints igb0 to igb2, ax0 and ax1"
+caveat: "The names are from one public probe of an A10 Gen.3 whose copper ports are Intel I211 (igb).  Deciso's OPNsense hardware quickstart lists igc and ax as the drivers of its DEC7XX series, so on a DEC750 whose copper ports attach to igc they are igc0 to igc2, not these."
 display_name: "Deciso Netboard A10 (3x I210 GbE + 2x 10G — Gen3 / DEC750)"
 device_class: firewall
 stacking: ""

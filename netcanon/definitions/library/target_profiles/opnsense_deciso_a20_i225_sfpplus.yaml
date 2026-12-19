@@ -18,6 +18,9 @@
 # interface naming.
 vendor: opnsense
 model: Netboard-A20-I225-SFPPlus
+evidence: vendor-doc
+evidence_ref: "Public device output: bsd-hardware.info probe 06e5f53429, the ifconfig of a Deciso NetBoard-A20, which prints igc0 to igc3, ax0 and ax1.  Deciso's OPNsense documentation, Hardware, Quickstart: drivers igc and ax for the DEC8XX series, and a port's number corresponds with the driver's numbering"
+caveat: "Which jack is which rests on Deciso's quickstart, which says port 0 is usually igc0.  An A20 whose copper ports are Intel I210 has igb names: that is the Netboard-A20-I210-SFPPlus profile."
 display_name: "Deciso Netboard A20 (4x I225 2.5GbE + 2x 10G — DEC850)"
 device_class: firewall
 stacking: ""

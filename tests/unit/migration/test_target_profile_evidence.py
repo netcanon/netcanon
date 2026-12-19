@@ -130,6 +130,12 @@ EXPECTED_VENDOR_DOC_GRADED = {
     "opnsense/Netgate-SG5100",
     "opnsense/Protectli-VP4600-IGC",
     "opnsense/Protectli-VP6600-IGC-IXL",
+    # These three name their ports from public output of the board
+    # itself (a hardware probe's ifconfig); the DEC850's also from
+    # Deciso's hardware quickstart.
+    "opnsense/Netboard-A10-I210",
+    "opnsense/Netboard-A10-I210-SFPPlus",
+    "opnsense/Netboard-A20-I225-SFPPlus",
 }
 
 #: Profiles whose port names cannot be vouched for on the target they

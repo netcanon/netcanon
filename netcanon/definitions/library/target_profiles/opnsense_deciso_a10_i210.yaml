@@ -17,6 +17,9 @@
 # confirms the <if>igbN</if> XML naming pattern.
 vendor: opnsense
 model: Netboard-A10-I210
+evidence: vendor-doc
+evidence_ref: "Public device output: bsd-hardware.info probe e0b8ceecae, a Deciso Netboard A10 GEN2 Model G on OPNsense 22.4.3, four Intel I210 ports on the igb driver; its ifconfig prints igb0 to igb3"
+caveat: "No Deciso page names these ports: the names are from one public probe of the board, which does not show which jack is which.  They are listed in the driver's numbering."
 display_name: "Deciso Netboard A10 (4x I210 GbE — Gen2)"
 device_class: firewall
 stacking: ""
