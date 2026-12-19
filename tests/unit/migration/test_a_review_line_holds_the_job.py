@@ -67,6 +67,7 @@ from netcanon.migration.canonical.intent import (
     CanonicalStaticRoute,
     CanonicalVlan,
     CanonicalVRRPGroup,
+    CanonicalVxlan,
 )
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.migration.fixture_dirs import DIR_TO_CODEC_NAME
@@ -960,6 +961,20 @@ def _two_vrfs_of_one_l3_vni() -> CanonicalIntent:
     )
 
 
+def _a_flood_peer_of_ipv6() -> CanonicalIntent:
+    """An L2 VNI whose flood list holds an IPv4 and an IPv6 peer:
+    AOS-CX ``vtep-peer`` takes an IPv4 address, so it writes the first
+    and says the second.  No committed input floods to an IPv6 peer."""
+    return CanonicalIntent(
+        hostname="s24",
+        vlans=[CanonicalVlan(id=30, name="v30")],
+        vxlan_vnis=[CanonicalVxlan(
+            vlan_id=30, vni=10030, source_address="192.0.2.1",
+            flood_list=["192.0.2.2", "2001:db8::2"],
+        )],
+    )
+
+
 _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "each kind": _each_kind,
     "a VLAN alone": _a_vlan_alone,
@@ -1003,6 +1018,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
         _dhcp_clients_a_target_writes_no_line_for
     ),
     "two VRFs of one L3 VNI": _two_vrfs_of_one_l3_vni,
+    "a flood peer of IPv6": _a_flood_peer_of_ipv6,
 }
 
 
