@@ -311,3 +311,54 @@ class TestAJobAStoppedServerLeft:
         finally:
             other.stop_serving()
         assert got.json()["status"] == "pending"
+
+    def test_a_job_the_server_never_ran_is_finished_device_by_device(
+        self, test_app, test_settings,
+    ):
+        """The record the route writes, for a server that stopped before
+        the job ran: a queued row for each device, each finished with the
+        reason at the next start.  The answer to the POST is what it was:
+        no rows."""
+        from unittest.mock import patch
+
+        from fastapi.testclient import TestClient
+
+        from netcanon.services import backup_runner
+        from netcanon.storage.job_store import FileJobStore
+
+        # No executor, so the first server lets go of the records as it
+        # stops rather than from a thread that waits for its jobs.
+        backup_runner.reset_job_executor()
+        devices = [
+            {
+                "type_key": "Cisco",
+                "host": host,
+                "credentials": {"username": "admin", "password": "testpass"},
+            }
+            for host in ("192.0.2.1", "192.0.2.2")
+        ]
+        with (
+            patch("netcanon.api.routes.backups.submit_backup_job"),
+            TestClient(test_app) as c,
+        ):
+            posted = c.post("/api/v1/backups", json={"devices": devices})
+        assert posted.status_code == 202
+        assert posted.json()["results"] == []
+        job_id = posted.json()["id"]
+        written = FileJobStore(
+            test_settings.effective_data_dir / "jobs"
+        ).load_one(job_id)
+        assert written is not None
+        assert written.status is JobStatus.pending
+        assert [(r.host, r.status) for r in written.results] == [
+            ("192.0.2.1", "queued"), ("192.0.2.2", "queued"),
+        ]
+        with TestClient(test_app) as c:
+            got = c.get(f"/api/v1/backups/{job_id}").json()
+        assert got["status"] == "failed"
+        assert [r["status"] for r in got["results"]] == ["failed", "failed"]
+        assert all(
+            "the server stopped before this device's backup finished"
+            in r["error"]
+            for r in got["results"]
+        )

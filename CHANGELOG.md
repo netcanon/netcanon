@@ -457,7 +457,14 @@ timestamp if your timezone matters for an audit.
   marked failed; one that starts beside another logs a warning and
   leaves every record as it is.  A server that starts while another is
   finishing the records waits for its hold, and logs a warning every
-  30 s while it waits.
+  30 s while it waits.  So that the next start knows which devices a
+  job had finished, the job is written with a `queued` row for each
+  of its devices as it is made, and again as each device finishes
+  (the answer to `POST /api/v1/backups` is unchanged: `pending`, with
+  no rows).  Until now the record on disk was the job as it was made,
+  with no rows, until the job had run to its end.  A job recorded by
+  an earlier version has no rows to finish: it reads `failed` with
+  none, and the warning in the log names it.
 
 - **`detect-deployment` says when a configuration does not state its
   device.**  For Junos, NX-OS, OS10 and IOS XR the proposal's first note

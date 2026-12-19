@@ -27,7 +27,7 @@ import pytest
 
 from netcanon.config import Settings
 from netcanon.main import create_app
-from netcanon.models.backup import BackupJob, JobStatus
+from netcanon.models.backup import BackupJob, BackupResult, JobStatus
 from netcanon_desktop.server import ServerThread
 
 pytestmark = pytest.mark.desktop
@@ -98,6 +98,10 @@ class TestAJobAStoppedServerLeftDesktop:
         left = BackupJob(
             id=str(uuid.uuid4()), status=JobStatus.pending,
             created_at=datetime(2026, 5, 1, tzinfo=UTC), total_devices=1,
+            results=[BackupResult(
+                device_type="Cisco", host="192.0.2.1", status="queued",
+                duration_seconds=0.0,
+            )],
         )
         FileJobStore(settings.effective_data_dir / "jobs").save(left)
         app = create_app(settings)
@@ -111,3 +115,8 @@ class TestAJobAStoppedServerLeftDesktop:
             server.stop()
         assert status == 200
         assert json.loads(body)["status"] == "failed"
+        row = json.loads(body)["results"][0]
+        assert row["status"] == "failed"
+        assert "the server stopped before this device's backup finished" in (
+            row["error"]
+        )

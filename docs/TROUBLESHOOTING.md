@@ -2139,7 +2139,10 @@ had saved are under **Configs**.  If the log says instead that another
 process uses the job records, a server started while another was
 running on the same data directory, and it left every record as it
 was: a job that reads `pending` there is finished by the next server
-that starts alone.
+that starts alone.  A job recorded by a version before the one that
+writes a row for each device as the job is made has no rows to
+finish: it reads `failed` with none, and the warning in the log is
+the only thing that names it.
 
 ### "Older configs of a device are gone from Configs"
 

@@ -59,8 +59,13 @@ import inspect
 import logging
 import threading
 import time
-from collections.abc import Callable
-from concurrent.futures import CancelledError, Future, ThreadPoolExecutor, wait
+from collections.abc import Callable, Sequence
+from concurrent.futures import (
+    CancelledError,
+    Future,
+    ThreadPoolExecutor,
+    as_completed,
+)
 from datetime import UTC, datetime
 
 from ..config import (
@@ -598,6 +603,58 @@ def _process_one_device(
         )
 
 
+def queue_devices(job: BackupJob, devices: Sequence[DeviceTarget]) -> None:
+    """Give *job* a ``queued`` row for each of *devices*, in their order.
+
+    The route and the scheduler call it before the job is first written
+    to disk, so a server that stops before the job runs, or while it
+    runs, leaves a row for each device for the next start to finish
+    (:meth:`~netcanon.storage.job_store.FileJobStore.finish_interrupted`).
+    :func:`run_backup_job` calls it as well, for a caller that did not.
+    Rows that are already one for each device, in order, are kept: each
+    worker updates the row at its device's index.  Any other rows are
+    made again.
+
+    Args:
+        job: The job, not yet running.
+        devices: Its devices, in the order the job runs them.
+    """
+    if [(r.device_type, r.host) for r in job.results] == [
+        (d.type_key, d.host) for d in devices
+    ]:
+        return
+    job.results[:] = [
+        BackupResult(
+            device_type=device.type_key,
+            host=device.host,
+            status="queued",
+            duration_seconds=0.0,
+        )
+        for device in devices
+    ]
+
+
+def _record_progress(job: BackupJob, job_store: FileJobStore | None) -> None:
+    """Write *job* as it stands, once one of its devices has finished.
+
+    A server that stops mid-job then leaves each finished device's
+    outcome on disk, and the next start finishes only the devices that
+    had not finished (:meth:`~netcanon.storage.job_store.FileJobStore.
+    finish_interrupted`).  Called from the thread that runs the job,
+    never from a device's worker, so two writes of one job never meet.
+    A write that fails is logged and the job runs on: the write at the
+    end is the one that matters.
+    """
+    if job_store is None:
+        return
+    try:
+        job_store.save(job)
+    except OSError as exc:
+        logger.warning(
+            "Could not record the progress of job %s: %s", job.id, exc,
+        )
+
+
 def run_backup_job(
     job: BackupJob,
     request: BackupRequest,
@@ -641,8 +698,9 @@ def run_backup_job(
         request: Original backup request containing device targets.
         definitions: Loaded definition registry.
         storage: Config storage backend.
-        job_store: Optional persistence store; called once after all
-            devices complete.
+        job_store: Optional persistence store.  The job is written to it
+            as each device finishes (:func:`_record_progress`) and once
+            every device has been attempted.
         max_workers: Maximum concurrent device workers for this job.
             Clamped to ``[1, MAX_BACKUP_CONCURRENCY]`` (10).  Jobs with
             a single device bypass the pool entirely.
@@ -671,19 +729,13 @@ def run_backup_job(
     # consistent snapshot even if the environment changes mid-run.
     job_settings = settings or Settings()
 
-    # Pre-populate every device as "queued" so polling clients see the full
+    # A "queued" row for every device, so polling clients see the full
     # device list immediately — they can render placeholder rows before any
-    # collection has started.  Each result is mutated in place (never
-    # replaced) so indexed references stay valid across threads.
-    for device in request.devices:
-        job.results.append(
-            BackupResult(
-                device_type=device.type_key,
-                host=device.host,
-                status="queued",
-                duration_seconds=0.0,
-            )
-        )
+    # collection has started.  The route and the scheduler made the rows
+    # before the job was first written (queue_devices).  Each result is
+    # mutated in place (never replaced) so indexed references stay valid
+    # across threads.
+    queue_devices(job, request.devices)
 
     # Clamp max_workers defensively; callers should already enforce this
     # via pydantic validation on Settings.backup_concurrency.
@@ -708,6 +760,7 @@ def run_backup_job(
                 definition_loader, device_profiles, device_profile_store,
                 job_settings,
             )
+            _record_progress(job, job_store)
     else:
         # Parallel path: up to `workers` devices in flight at once; the
         # executor itself queues the rest and drains FIFO.  The global
@@ -725,10 +778,12 @@ def run_backup_job(
                 )
                 for idx, device in enumerate(request.devices)
             ]
-            # Wait for ALL to finish. Per-device exceptions are caught
-            # inside _process_one_device; anything that surfaces here is
-            # a bug in the runner itself and we want it to propagate.
-            wait(futures)
+            # Wait for ALL to finish, writing the job as each device
+            # finishes. Per-device exceptions are caught inside
+            # _process_one_device; anything that surfaces here is a bug
+            # in the runner itself and we want it to propagate.
+            for _finished in as_completed(futures):
+                _record_progress(job, job_store)
             for f in futures:
                 exc = f.exception()
                 if exc is not None:

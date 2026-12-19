@@ -171,6 +171,7 @@ async def _run_scheduled_backup_inner(schedule_id: str, app) -> None:
     from ...services.backup_runner import (
         _job_executor,
         finalize_crashed_job,
+        queue_devices,
         run_backup_job,
     )
     from ...storage.device_profile_store import DEVICE_PROFILE_REGISTRY_LOCK
@@ -289,7 +290,11 @@ async def _run_scheduled_backup_inner(schedule_id: str, app) -> None:
     # save.  Without it a scheduled job LRU-evicted mid-run — or EVERY
     # scheduled run when max_memory_jobs=0 — disk-misses and GET /{id} 404s
     # while the job is genuinely running (the tool's primary unattended mode).
-    # run_backup_job's terminal save overwrites this pending snapshot.
+    # With a queued row for each device (queue_devices), so a server that
+    # stops before or during the run leaves the next start a row to finish
+    # for each.  run_backup_job writes the job again as each device
+    # finishes, and once at the end.
+    queue_devices(job, devices)
     try:
         job_store.save(job)
     except OSError as exc:

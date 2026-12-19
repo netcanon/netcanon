@@ -80,7 +80,7 @@ from ...definitions.schema import DeviceDefinition
 from ...models.backup import BackupJob, JobStatus
 from ...models.device import BackupRequest, DeviceCredentials, DeviceTarget
 from ...models.device_profile import DeviceProfile
-from ...services.backup_runner import submit_backup_job
+from ...services.backup_runner import queue_devices, submit_backup_job
 from ...services.egress import EgressBlocked, assert_egress_allowed
 from ...storage.base import BaseConfigStore
 from ...storage.device_profile_store import FileDeviceProfileStore
@@ -281,33 +281,39 @@ def create_backup(
         total_devices=len(resolved_request.devices),
     )
     jobs[job.id] = job
+    # (#27) Snapshot the pending job for the response BEFORE handing the live
+    # object to the executor.  The worker thread flips job.status to `running`
+    # and updates results the instant it is scheduled — which can happen before
+    # FastAPI finishes serialising the response — so returning the live `job`
+    # would race a non-deterministic pending/running/completed status into the
+    # POST body.  The registry + disk hold the LIVE object (GET /{id} reflects
+    # real-time state); the response is a frozen `pending` acknowledgement,
+    # preserving the documented "POST always returns pending" contract.  It
+    # is taken before the job is given its device rows, so the answer is
+    # the acknowledgement it always was.
+    pending_snapshot = job.model_copy(deep=True)
+    # A queued row for each device before the job is first written: a
+    # server that stops before the job runs, or while it runs, leaves the
+    # next start a row to finish for each device
+    # (FileJobStore.finish_interrupted).
+    queue_devices(job, resolved_request.devices)
     # Persist the pending job to disk immediately so it survives an LRU
-    # eviction from the in-memory cache during its run.  The runner only
-    # saves on completion (backup_runner terminal save), so without this a
-    # job evicted while still running would disk-miss and poll as a 404
-    # for an active job (CONC-5).  The runner's terminal save later
-    # overwrites this pending snapshot with the final state.
+    # eviction from the in-memory cache during its run.  Without this a
+    # job evicted before the runner first wrote it would disk-miss and
+    # poll as a 404 for an active job (CONC-5).  The runner writes the job
+    # again as each device finishes, and once at the end.
     try:
         job_store.save(job)
     except OSError as exc:
-        # Non-fatal: the job still runs and is saved on completion — we
-        # only lose the mid-run disk fallback for this one.  Don't fail
-        # the request over it.
+        # Non-fatal: the job still runs and the runner writes it as it
+        # goes — we only lose the disk fallback until its first device
+        # finishes.  Don't fail the request over it.
         logger.warning(
             "Could not persist pending job %s at creation: %s", job.id, exc
         )
     max_workers = getattr(
         request.app.state.settings, "backup_concurrency", MAX_BACKUP_CONCURRENCY
     )
-    # (#27) Snapshot the pending job for the response BEFORE handing the live
-    # object to the executor.  The worker thread flips job.status to `running`
-    # and appends results the instant it is scheduled — which can happen before
-    # FastAPI finishes serialising the response — so returning the live `job`
-    # would race a non-deterministic pending/running/completed status into the
-    # POST body.  The registry + disk hold the LIVE object (GET /{id} reflects
-    # real-time state); the response is a frozen `pending` acknowledgement,
-    # preserving the documented "POST always returns pending" contract.
-    pending_snapshot = job.model_copy(deep=True)
     # Dispatch onto the dedicated backup-job executor rather than FastAPI
     # BackgroundTasks.  BackgroundTasks ran the minutes-long, blocking
     # run_backup_job on one of anyio's ~40 shared worker-thread tokens — the
