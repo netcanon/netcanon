@@ -1546,6 +1546,17 @@ def _os10_ranges_beside_a_ports_stanzas(count: int) -> str:
     )
 
 
+def _vyos_vxlans_with_no_vni(count: int) -> str:
+    """*count* VXLAN devices that state a description and no VNI: the
+    row that names the devices with settings not translated asked,
+    for each device, whether it was in the LIST of the devices with
+    no VNI."""
+    return _config(
+        "set system host-name r1",
+        *(f"set interfaces vxlan vxlan{number} description d" for number in range(count)),
+    )
+
+
 #: What was slow, by the handler that was fixed: codec, the smaller
 #: count, the text.  Each was read in time that grew with the square of
 #: the count -- measured before the fix at four times the count here:
@@ -1593,6 +1604,10 @@ STANZAS: dict[str, tuple[str, int, Callable[[int], str]]] = {
     # Found by reading, before it shipped: 0.25 s at this count and
     # 2.3 s at four times it, against 0.14 s and 0.53 s once mended.
     "dell_os10: ranges beside a port's own stanzas": ("dell_os10", 3000, _os10_ranges_beside_a_ports_stanzas),
+    # Found by reading, after it shipped: 0.57 s at 8,000 devices and
+    # 3.7 s at 24,000, against 0.29 s and 0.81 s for devices that each
+    # state a VNI.
+    "vyos: VXLAN devices that state no VNI": ("vyos", 3000, _vyos_vxlans_with_no_vni),
 }
 
 
@@ -1678,6 +1693,12 @@ class TestParseFitsTheNumberOfItsStanzas:
             "mikrotik_routeros: pools over many networks": lambda t: len(t.dhcp_servers),
             "dell_os10: ranges beside a port's own stanzas": (
                 lambda t: [i.description for i in t.interfaces].count("from-a-range")
+            ),
+            # The row counts the devices: "interfaces vxlan: <n> VXLAN
+            # device(s) ... state no VNI".
+            "vyos: VXLAN devices that state no VNI": lambda t: max(
+                (int(row.split()[2]) for row in t.dropped_tier3_sections if "state no VNI" in row),
+                default=0,
             ),
         }
         assert set(made) == set(STANZAS)

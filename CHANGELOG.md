@@ -689,6 +689,18 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A VyOS config of many VXLAN devices that state no VNI is read in
+  time.**  The row that names the VXLAN devices whose settings are not
+  translated asked, for each device, whether it was in the LIST of
+  the devices that state no VNI, so the cost was the square of the
+  devices: 24,000 such devices, a megabyte of text, took four seconds
+  to read, and 48,000 fifteen.  The list is asked as a set.  The
+  stanza search had not reached it, since no committed configuration
+  has a VXLAN device with no VNI: it now writes each block of a
+  configuration again with the lines under its first that hold a
+  number left out (`D`), and a text of such devices is pinned with
+  the others in `tests/unit/test_untrusted_text_cost.py`.
+
 - **A VyOS VXLAN device's own settings are said, and a disabled one
   is left out.**  The VyOS parser read a `vxlan` device for its VNI
   (or its `vlan-to-vni` map), its source, its remote ends or group

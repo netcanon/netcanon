@@ -2218,10 +2218,14 @@ def _vxlan_device_rows(
         Up to two rows.
     """
     rows: list[str] = []
+    # A set, asked once a device: the list itself, asked for every
+    # device, cost the square of the devices (24,000 that state no VNI,
+    # a megabyte of text, took four seconds to read).
+    no_vni = set(with_no_vni)
     names = [
         name for name in order
         if vxlans[name]["unread"] and not vxlans[name]["disabled"]
-        and name not in with_no_vni
+        and name not in no_vni
     ]
     if names:
         words = list(dict.fromkeys(

@@ -92,6 +92,21 @@ class TestAUnitWrittenAgain:
         assert [f"switchport access vlan {n + 1}" in text for n in (1, 2, 3)] == [True, True, True]
         assert text.count("description uplink") == 4
 
+    def test_with_the_lines_that_have_a_number_left_out(self) -> None:
+        text = tool.written_again(self.LINES, self.BLOCK, 3, "D")
+        assert text.split("\n")[2:11] == [
+            "interface Ethernet1", "   description uplink", "!",
+            "interface Ethernet2", "   description uplink", "!",
+            "interface Ethernet3", "   description uplink", "!",
+        ]
+        # Ethernet2's own stanza, after the unit, is as it was.
+        assert text.count("switchport access vlan") == 1
+
+    def test_the_variants_of_a_line_and_of_a_block(self) -> None:
+        assert tool._variants(["route 1"]) == ("A", "B")
+        assert tool._variants(["interface Ethernet1", "   description uplink", "!"]) == ("A", "B", "C")
+        assert tool._variants(["interface Ethernet1", "   vlan 10", "!"]) == ("A", "B", "C", "D")
+
     def test_a_line_with_no_number_gets_one_after_its_last_word(self) -> None:
         lines = ["set system login user ops class operator"]
         assert tool.written_again(lines, (0, 1), 2, "B").split("\n") == [
@@ -145,6 +160,33 @@ class TestTheSearchFindsWhatItIsFor:
         quick for this reader, and only the counter makes it slow."""
         found = list(tool.search(self._reads_its_list_for_every_line, self.TEXTS, small=400, floor=self.FLOOR))
         assert "A" not in {finding.variant for finding in found}
+
+    def test_a_reader_that_looks_through_the_records_that_lack_a_number_is_reported(self) -> None:
+        """Records that each state a number are quick; records that
+        state none are gathered in a list, and the list is asked once a
+        record.  Only ``D`` writes such records: the VyOS VXLAN devices
+        that state no VNI, which no capture has."""
+
+        def reads_the_list_of_records_with_no_number(text: str) -> None:
+            if text.count("{") != text.count("}"):
+                return
+            has_a_number: dict[str, bool] = {}
+            record = ""
+            for line in text.split("\n"):
+                if line.startswith("dev"):
+                    record = line
+                    has_a_number[record] = False
+                elif record and any(c.isdigit() for c in line):
+                    has_a_number[record] = True
+            lacking = [name for name, has in has_a_number.items() if not has]
+            _ = [name for name in has_a_number if name not in lacking]
+
+        texts = [("sample", "dev 0 {\n  vni 5\n  name x\n}\n")]
+        for _attempt in range(3):
+            found = list(tool.search(reads_the_list_of_records_with_no_number, texts, small=400, floor=self.FLOOR))
+            if found:
+                break
+        assert {(f.variant, f.first_line, f.lines) for f in found} == {("D", 1, 4)}
 
     def test_a_reader_that_finds_by_key_is_not(self) -> None:
         assert list(tool.search(self._finds_by_key, self.TEXTS, small=400, floor=self.FLOOR)) == []

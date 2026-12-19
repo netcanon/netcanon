@@ -21,7 +21,13 @@ unit written N times in place:
 * ``B`` -- with a counter in the unit's first line (many records of
   one kind);
 * ``C`` -- with a counter in the first line and in every line under
-  it that holds a number.
+  it that holds a number;
+* ``D`` -- with a counter in the first line, and every line under it
+  that holds a number left out: records that lack what the captures'
+  records state (a VXLAN device with no VNI), which a handler can
+  gather in a list of their own.  A block whose nested block opens on
+  a line with a number is then unbalanced, and refused quickly: the
+  variant finds nothing there.
 
 And it grows two KINDS of line together, since a handler that looks,
 for each line of one kind, through what the lines of another made
@@ -80,7 +86,8 @@ unit was flagged.  It takes minutes: it parses every unit of every
 capture, and every pair of kinds, several times.  A full run (every
 public codec, ``--kinds both``, the default four workers) over the
 committed inputs took 18 minutes on 2026-12-08, at a peak of about half a
-gigabyte across its processes, and flagged nothing.  ``--kinds one``
+gigabyte across its processes, and flagged nothing (before ``D`` was
+added).  ``--kinds one``
 grows one unit at a time only, ``--kinds two`` pairs only.
 """
 
@@ -230,9 +237,22 @@ def _written(unit: list[str], count: int, variant: str) -> list[str]:
                 body.append(_numbered(line, number))
             elif variant == "C" and re.search(r"\d", line):
                 body.append(_numbered(line, number, 250))
+            elif variant == "D" and re.search(r"\d", line):
+                continue
             else:
                 body.append(line)
     return body
+
+
+def _variants(unit: list[str]) -> tuple[str, ...]:
+    """The ways *unit* is written again: ``A`` and ``B`` for a line;
+    ``C`` as well for a block, and ``D`` for a block a line of which,
+    under its first, holds a number (for any other, ``D`` is ``B``)."""
+    if len(unit) == 1:
+        return ("A", "B")
+    if any(re.search(r"\d", line) for line in unit[1:]):
+        return ("A", "B", "C", "D")
+    return ("A", "B", "C")
 
 
 def written_again(lines: list[str], span: tuple[int, int], count: int, variant: str) -> str:
@@ -381,7 +401,7 @@ def search(
             if shape in seen:
                 continue
             seen.add(shape)
-            for variant in ("A", "B", "C") if span[1] - span[0] > 1 else ("A", "B"):
+            for variant in _variants(lines[span[0]:span[1]]):
                 seconds = _judged(
                     read, lambda count, lines=lines, span=span, variant=variant: written_again(
                         lines, span, count, variant,

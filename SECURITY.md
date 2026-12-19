@@ -647,7 +647,8 @@ every regex the product holds, texts from that pattern's own structure, and
 times every public codec's `probe` and `parse` on a real capture with a run
 put into it.  The fifth shape has a search of its own,
 `tools/stanza_cost_search.py`, which writes every line and block of every
-committed capture many times over, and every two kinds of top-level line whose
+committed capture many times over (a block again with the lines under its
+first that hold a number left out, too), and every two kinds of top-level line whose
 first words agree and then part (a view and a user, a pool and a DHCP network)
 many times over together; it takes minutes and is run by hand, and
 the handlers it found are pinned in that test module, each with a text of its
