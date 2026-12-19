@@ -66,6 +66,7 @@ from ...canonical.intent import CanonicalIntent, is_discard_hop
 from ...limits import ticked
 from .._helpers import (
     V3_EVERY_OBJECT_VIEW,
+    inform_host_why,
     no_trap_community_said,
     one_mtu_written,
     same_vendor_version,
@@ -1310,6 +1311,13 @@ def _render_trap_targets(snmp) -> list[str]:
         # its user's keys, not this one sent v2c traps with a community
         # (:func:`_render_snmp_v3`).
         if trap_host.v3_user:
+            continue
+        # A trap target is sent v2c traps (``trap2sink``); VyOS sends an
+        # inform only to a ``v3 trap-target`` (`inform_host_why`).
+        if trap_host.notification == "inform":
+            out.append("        " + _review(review_line(
+                f"service snmp trap-target {host}", inform_host_why("VyOS"),
+            )))
             continue
         community = snmp.community_of(trap_host)
         try:

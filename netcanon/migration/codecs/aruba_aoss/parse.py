@@ -239,8 +239,9 @@ _SNMPV3_ENABLE_RE = re.compile(r'^(no\s+)?snmpv3\s+enable\s*$', re.IGNORECASE)
 # lines no reader takes, and say so.  The guides print
 # ``msg-processing`` in the syntax and a switch's printout
 # ``message-processing``: both are read.  A notify entry of ``type
-# inform`` is no line a reader takes: the tree holds no host's kind
-# of notification, and every output writes a host sent traps.
+# inform`` is no line a reader takes: an SNMPv3 inform is sent as a
+# user of the receiver's engine (the receiver is authoritative for an
+# acknowledged notification, RFC 3414), which the tree does not hold.
 _SNMPV3_NOTIFY_RE = re.compile(
     r'^snmpv3[ \t]+notify[ \t]+"?([^"\s]+)"?[ \t]+tagvalue[ \t]+"?([^"\s]+)"?'
     r'(?:[ \t]+type[ \t]+(trap|inform))?[ \t]*$',
@@ -276,6 +277,9 @@ _HOST_SETTINGS = frozenset({
     "trap-level", "inform", "none", "all", "not-info",
     "critical", "debug", "community",
 })
+#: The settings of an inform after ``inform`` (``retries <n>``,
+#: ``timeout <n>``), which the tree does not hold.
+_INFORM_SETTINGS = re.compile(r"(?<!\S)(?:retries|timeout)(?!\S)", re.IGNORECASE)
 
 
 def _sends_informs(line: str, host: re.Match[str]) -> bool:
@@ -283,9 +287,9 @@ def _sends_informs(line: str, host: re.Match[str]) -> bool:
     :data:`_SNMP_HOST_RE`, sends its host informs: the word ``inform``
     after what the host is sent with, or where it goes (``[inform
     [retries <n>] [timeout <n>]]``).  An inform is acknowledged by the
-    host, and the switch sends it again until it is; the tree holds no
-    host's kind of notification, and every output writes a host sent
-    traps, so such a line is no host, and its row says so."""
+    host, and the switch sends it again until it is: such a line is a
+    host sent informs (``notification``).  Its retries and timeout are
+    not held by the tree; a line that states either is a row."""
     words = [host.group(3) or "", *line[host.end():].split()]
     return any(word.lower() == "inform" for word in words)
 
@@ -3061,7 +3065,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             continue
 
         snmp_host = _SNMP_HOST_RE.match(stripped_line)
-        if snmp_host and _sends_informs(stripped_line, snmp_host):
+        if snmp_host and _sends_informs(stripped_line, snmp_host) and (
+            _INFORM_SETTINGS.search(stripped_line[snmp_host.end():])
+        ):
             unread.append(i)
             i += 1
             continue
@@ -3077,6 +3083,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                 community = ""
             intent.snmp.trap_hosts.append(CanonicalSNMPTrapHost(
                 address=snmp_host.group(1), community=community,
+                notification=(
+                    "inform" if _sends_informs(stripped_line, snmp_host)
+                    else "trap"
+                ),
             ))
             i += 1
             continue

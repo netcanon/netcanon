@@ -193,13 +193,17 @@ translatable with caveats:
   <name>`) or a UDP port other than 162 (`udp-port <n>`) is not
   read, and a row says so: the tree holds no host's VRF or port,
   and every output writes a host in the global table, to port 162.
-  Up to 0.8.1 such a line was read as a host there.  Nor is a host
-  sent informs (`informs`, which the host acknowledges and the
-  device sends again until it does): the tree holds no host's kind of
-  notification, and every output writes a host sent traps, which
-  nothing acknowledges.  Up to
-  0.8.1 it was read as a trap host, and a host sent traps and
-  informs with one community was two equal trap hosts.
+  Up to 0.8.1 such a line was read as a host there.  A host sent
+  v1/v2c informs (`informs`, which the host acknowledges and the
+  device sends again until it does) is read as one, and written
+  `snmp-server host <address> informs version 2c <community>`; an
+  `informs version 3` line is a row, since an SNMPv3 inform is sent
+  as a user of the receiver's engine, which the tree does not hold.
+  Onto Junos, VyOS, FortiOS, RouterOS, OPNsense and IOS-XE over
+  NETCONF such a host is a `review:` line naming `informs`, no
+  host, and the job is `partial`.  Up to 0.8.1 an informs line was
+  read as a trap host, and a host sent traps and informs with one
+  community was two equal trap hosts.
   Up to 0.7.7 such a host was written `public` under a review
   line, and a host line that sends SNMPv3 notifications
   (`... version 3 ...`) was read as a v2c host, and in 0.8.0 and
@@ -279,10 +283,13 @@ translatable with caveats:
   (`encryption` other than `0`), one with a setting the codec does
   not read; a host in a VRF (`ip-vrf-community`, `vrf`), one sent to
   another UDP port, one stored encrypted, one sent SNMPv3
-  notifications, one sent informs (an `informs` leaf; up to 0.8.1 it
-  was read as a trap host); and every other element of `snmp-server` (an
+  notifications; and every other element of `snmp-server` (an
   SNMPv3 user or group, a view, a trap setting).  No SNMPv3 user is
-  read or written over NETCONF.  What the CLI codec writes as a
+  read or written over NETCONF.  A v1/v2c host with an `informs`
+  leaf is read as a host sent informs (up to 0.8.1 it was read as a
+  trap host); as a target it is an XML comment with `review:`, not
+  an entry, and the job is `partial`, since where an `informs` leaf
+  goes in an `ip-community` entry is not established.  What the CLI codec writes as a
   `review:` line -- a host with no community, one whose community is
   none of the device's, a second host of one address, one sent
   SNMPv3 notifications -- is an XML comment that says the same, and

@@ -216,6 +216,9 @@ export's hostname and users were in no output.
   another is
   a `review:` line, and so is a host sent a community the tree does
   not hold, since a record made for it would answer queries.  A
+  host another platform sends v1/v2c informs is a `review:` line,
+  not a `trap-target`, and the job is `partial`: no RouterOS form for
+  one is written by the codec.  A
   host another platform sends SNMPv3 notifications as a user is a
   `trap-target` under `set trap-community=<user> ... trap-version=3`,
   after the user's record, where every trap host of the tree is one

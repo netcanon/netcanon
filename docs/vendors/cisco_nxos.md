@@ -122,12 +122,13 @@ translatable with caveats:
   NX-OS system management guide says a switch can have more than
   one host receiver, and no page found says whether a second host
   line for one address adds a receiver or replaces the first.  The
-  line does not hold the job.  A host sent informs (`informs`, which
-  the host acknowledges and the switch sends again until it does) is
-  not read, and a row says so: the tree holds no host's kind of
-  notification, and every output writes a host sent traps, which
-  nothing acknowledges; up to 0.8.1 it
-  was read as a trap host.  Up to 0.8.1 every
+  line does not hold the job.  A host sent v1/v2c informs (`informs`,
+  which the host acknowledges and the switch sends again until it
+  does) is read as one, and written `snmp-server host <address>
+  informs version 2c <community>` (a trap host `traps version 2c`);
+  an `informs version 3` line is a row, since an SNMPv3 inform is sent
+  as a user of the receiver's engine, which the tree does not hold.
+  Up to 0.8.1 an informs line was read as a trap host.  Up to 0.8.1 every
   host was written with the tree's first community.
   Up to 0.7.7 such a host was written `public` under a review
   line, and a host line that sends SNMPv3 notifications

@@ -50,9 +50,8 @@ FORMS: dict[str, list[tuple[str, str | None]]] = {
     "cisco_iosxe_cli": [
         ("version 2c fakeComm", "fakeComm"),
         ("traps version 2c fakeComm udp-port 162 config", "fakeComm"),
-        # A host sent informs is no host (the tree holds no host's kind
-        # of notification).
-        ("informs version 2c fakeComm udp-port 162", None),
+        # A host sent v2c informs is read as one.
+        ("informs version 2c fakeComm udp-port 162", "fakeComm"),
         ("vrf Mgmt-intf version 2c fakeComm", None),
         ("VRF Mgmt-intf version 2c fakeComm", None),
         # IOS-XE gives the global table no name on a host line.
@@ -69,7 +68,7 @@ FORMS: dict[str, list[tuple[str, str | None]]] = {
         ("version 2c fakeComm", "fakeComm"),
         ("vrf default version 2c fakeComm", "fakeComm"),
         ("vrf DEFAULT traps version 2c fakeComm", "fakeComm"),
-        ("vrf DEFAULT informs version 2c fakeComm", None),
+        ("vrf DEFAULT informs version 2c fakeComm", "fakeComm"),
         ("version 2c fakeComm udp-port 162", "fakeComm"),
         ("vrf MGMT version 2c fakeComm", None),
         ("vrf MGMT informs version 3 auth fakeV3User", None),

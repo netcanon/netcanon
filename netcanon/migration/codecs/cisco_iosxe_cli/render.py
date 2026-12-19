@@ -1300,7 +1300,9 @@ _IS_CISCO_PHYSICAL_PORT_RE = re.compile(
 
 def _trap_host_lines(snmp: Any, users_written: set[str]) -> list[str]:
     """The ``snmp-server host`` lines of *snmp*'s trap hosts, one for
-    each address (:data:`ONE_HOST_LINE_IOS`).
+    each address and kind of notification (:data:`ONE_HOST_LINE_IOS`):
+    a host sent informs is written ``informs`` ("If no keyword is
+    specified, traps are sent").
 
     Args:
         snmp: The tree's SNMP block.
@@ -1309,9 +1311,13 @@ def _trap_host_lines(snmp: Any, users_written: set[str]) -> list[str]:
             (:func:`v3_trap_user_not_written`).
     """
     lines: list[str] = []
-    written: dict[str, str] = {}
+    written: dict[tuple[str, str], str] = {}
     for host in snmp.trap_hosts:
-        where = f"snmp-server host {host.address}"
+        # A host sent informs is `informs` after its address, in its
+        # line and in any review line that stands for it.
+        where = f"snmp-server host {host.address}" + (
+            " informs" if host.notification == "inform" else ""
+        )
         if host.v3_user:
             if host.v3_user not in users_written:
                 lines.append(v3_trap_user_not_written("!", where, host.v3_user))
@@ -1329,7 +1335,8 @@ def _trap_host_lines(snmp: Any, users_written: set[str]) -> list[str]:
                 lines.append(trap_only_community("!", where, TRAP_ONLY_IOS))
                 continue
             sent = f"version 2c {community}"
-        if written.setdefault(host.address, sent) != sent:
+        key = (host.address, host.notification)
+        if written.setdefault(key, sent) != sent:
             lines.append("! " + second_host_line_said(where, ONE_HOST_LINE_IOS))
             continue
         lines.append(f"{where} {sent}")

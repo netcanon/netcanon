@@ -293,6 +293,7 @@ class ArubaAOSCXCodec(CodecBase):
             # (:mod:`.snmp_trap_hosts`); a community the switch answers
             # no query with is on the host line alone.
             "/snmp/trap-host",
+            "/snmp/trap-host/inform",
             "/snmp/trap-host/community",
             "/snmp/trap-host/trap-only-community",
             # ── Phase 3: active-gateway anycast (VSX/EVPN distributed

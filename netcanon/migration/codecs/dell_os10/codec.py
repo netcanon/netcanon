@@ -202,6 +202,7 @@ class DellOS10Codec(CodecBase):
             "/snmp/location",
             "/snmp/contact",
             "/snmp/trap-host",
+            "/snmp/trap-host/inform",
             "/snmp/trap-host/community",
             "/snmp/trap-host/trap-only-community",
             "/snmp/trap-host/v3-user",

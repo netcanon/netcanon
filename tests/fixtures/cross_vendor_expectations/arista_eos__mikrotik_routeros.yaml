@@ -349,6 +349,10 @@ per_field_expectation:
       first-class RouterOS equivalent (RouterOS gates v3 access via
       read-access= / write-access= flags on the same ``/snmp
       community add v3=yes`` entry); group field drops on render.
+      A host the source sends v1/v2c informs is a review line on
+      RouterOS, not a host (no RouterOS form for one is written by the
+      codec); the job is partial, and the operator re-creates it on the
+      device.  No committed input of this pair sends one.
     references: [arista_snmp_cg, mikrotik_snmp]
 
   lags:

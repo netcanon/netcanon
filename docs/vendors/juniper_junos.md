@@ -175,7 +175,10 @@ output is the EX / QFX form: a bundle's members are written under
   for (every output writes a host in the global table, to port
   162): its hosts are left out, and the row `snmp trap-group`
   counts them.  Up to 0.8.1 they were read as hosts of the global
-  table.
+  table.  A host another platform sends v1/v2c informs is a
+  `review:` comment, not a target: a trap group sends its targets
+  traps, and Junos sends an inform only through SNMPv3 (`type
+  inform`), of which the tree holds none.  The job is `partial`.
   A host sent SNMPv3 notifications as a user is never a trap group,
   whose name is a v1 / v2c community.  Junos sends such a host
   notifications through four statements together

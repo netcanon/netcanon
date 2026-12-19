@@ -1,29 +1,27 @@
-"""A host sent SNMP informs is not read as a host sent traps.
+"""A host sent SNMP informs is carried as one, and is never a trap host.
 
 A host line says which kind of notification its host is sent: traps,
 which the device sends once and nothing acknowledges, or informs, which
 the host acknowledges and the device sends again until it does (Cisco:
 ``[traps | informs]``, "If no keyword is specified, traps are sent";
 AOS-CX ``{trap | inform}``; AOS-S ``[inform ...]`` after the community).
-The tree holds a host as an address and what it is sent with, and no kind
-of notification.  Up to 0.8.1 eight parsers -- IOS-XE (CLI and NETCONF),
-NX-OS, EOS, IOS XR, AOS-CX, AOS-S and OS10 -- read an inform host as a
-trap host, and every target wrote it as one, in jobs that said nothing:
-the receiver was then sent traps nothing acknowledged, where the source
-sent informs until the receiver had them.  And a device that sends one
-host traps and informs with one community (a committed IOS-XE config
-does) was two equal trap hosts.  The Junos and VyOS parsers already left
-an inform out, in a row.
+Up to 0.8.1 the tree held no kind, eight parsers read an inform host as
+a trap host, and every target wrote it as one, in jobs that said
+nothing.  Then each of them left an inform out, in a row.  Now the tree
+holds the kind (``CanonicalSNMPTrapHost.notification``): a v1/v2c host
+sent informs is read as one, written as one by every target that has a
+form for it, and said in a review line, with no host written, by every
+target that has none -- the job is then ``partial``.
 
-Now each of those parsers leaves an inform host out, and a row of the
-parse says so (``host_line_sends_informs`` in
-``netcanon/migration/codecs/_helpers.py`` for the Cisco-style lines).
-Each grammar's lines are typed below by hand: a host sent traps and a
-host sent informs, with one community.  Each source is parsed, and goes
-onto every public codec, whose OUTPUT is read as text for the inform
-host's address.  The check is handed the parser that reads an inform as
-a trap, and has to fail.  Carrying an inform as an inform is another
-change: the tree would need the kind of notification.
+An SNMPv3 inform is not in the tree: it is sent as a user of the
+RECEIVER's engine (the receiver is authoritative for a notification it
+acknowledges, RFC 3414), whose keys the tree does not hold, so a v3
+inform line stays a row on every parser, and the model refuses one.
+
+Each grammar's lines are typed below by hand, and so is each target's
+line for a host sent informs: the OUTPUT is read as text for that line,
+and with the target's own parser.  The checks are handed a reader that
+reads an inform as a trap, and have to fail.
 """
 
 from __future__ import annotations
@@ -33,6 +31,7 @@ from pathlib import Path
 
 import pytest
 
+from netcanon.migration.canonical.intent import CanonicalSNMPTrapHost
 from netcanon.migration.codecs import _helpers
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.services.migration_pipeline import run_plan
@@ -68,7 +67,7 @@ _NETCONF = (
 )
 
 #: Each grammar that names a host's kind of notification on its host
-#: line, typed by hand: a host sent traps, then a host sent informs.
+#: line, typed by hand: a host sent traps, then a host sent v2c informs.
 SOURCES: dict[str, str] = {
     "cisco_iosxe_cli": (
         "hostname r1\n"
@@ -114,71 +113,134 @@ SOURCES: dict[str, str] = {
         'hostname "r1"\n'
         f'snmp-server community "{COMMUNITY}" operator\n'
         f'snmp-server host {TRAPS} community "{COMMUNITY}"\n'
-        f'snmp-server host {INFORMS} community "{COMMUNITY}" inform retries 3\n'
+        f'snmp-server host {INFORMS} community "{COMMUNITY}" inform\n'
     ),
 }
 
-#: The parsers that read a host's kind of notification elsewhere and
-#: already left an inform out, each in a row of its own tests.
-ALREADY_LEFT_OUT = {
-    "juniper_junos": "a `type inform` notify entry (test_a_v3_trap_host_is_read_whole)",
-    "vyos": "a `trap-target` of type inform (test_a_v3_trap_target_is_read_whole)",
+#: Each target's own line for the host sent informs, typed by hand from
+#: its vendor's grammar.
+INFORM_LINE: dict[str, str] = {
+    "cisco_iosxe_cli": f"snmp-server host {INFORMS} informs version 2c {COMMUNITY}",
+    "cisco_nxos": f"snmp-server host {INFORMS} informs version 2c {COMMUNITY}",
+    "arista_eos": f"snmp-server host {INFORMS} informs version 2c {COMMUNITY}",
+    "dell_os10": f"snmp-server host {INFORMS} informs version 2c {COMMUNITY}",
+    "cisco_iosxr": (
+        f"snmp-server host {INFORMS} informs version 2c {COMMUNITY} udp-port 162"
+    ),
+    "aruba_aoscx": (
+        f"snmp-server host {INFORMS} inform version v2c community {COMMUNITY}"
+    ),
+    "aruba_aoss": f'snmp-server host {INFORMS} community "{COMMUNITY}" inform',
+}
+
+#: The targets with no form for a host sent v1/v2c informs, each with
+#: why: the host is a review line, and no host is written.
+NO_INFORM: dict[str, str] = {
+    "cisco_iosxe": "where an informs leaf goes in an ip-community entry is not established",
+    "fortigate_cli": "a community's hosts are sent traps",
+    "juniper_junos": "a trap group's targets are sent traps; an inform is SNMPv3 only",
+    "mikrotik_routeros": "a trap target is sent traps",
+    "opnsense": "no form is written",
+    "vyos": "a v2c trap target is sent traps; an inform is SNMPv3 only",
+}
+
+#: SNMPv3 inform lines, which every parser leaves out: an SNMPv3 inform
+#: is sent as a user of the receiver's engine.
+V3_INFORMS: dict[str, str] = dict.fromkeys(
+    ("cisco_iosxe_cli", "cisco_nxos", "arista_eos", "dell_os10"),
+    f"snmp-server host {INFORMS} informs version 3 priv fakeUser\n",
+) | {
+    "aruba_aoscx": f"snmp-server host {INFORMS} inform version v3 user fakeUser\n",
 }
 
 
-def _hosts(codec: str, text: str) -> list[str]:
+def _hosts(codec: str, text: str) -> list[tuple[str, str]]:
     tree = get_codec(codec).parse(text)
-    return [host.address for host in (tree.snmp.trap_hosts if tree.snmp else [])]
+    hosts = tree.snmp.trap_hosts if tree.snmp else []
+    return [(host.address, host.notification) for host in hosts]
 
 
-def _rows(codec: str, text: str) -> list[str]:
-    return list(get_codec(codec).parse(text).dropped_tier3_sections)
+def _rendered(source: str, target: str) -> str:
+    job = run_plan(get_codec(source), get_codec(target), SOURCES[source])
+    assert job.rendered is not None, job.error
+    return job.rendered
 
 
-def test_the_grammars_are_the_ones_that_name_the_kind() -> None:
-    assert sorted(SOURCES) == sorted({
-        "arista_eos", "aruba_aoscx", "aruba_aoss", "cisco_iosxe",
-        "cisco_iosxe_cli", "cisco_iosxr", "cisco_nxos", "dell_os10",
-    })
-    assert not set(SOURCES) & set(ALREADY_LEFT_OUT)
-
-
-@pytest.mark.parametrize("codec", sorted(SOURCES))
-def test_the_trap_host_is_read_and_the_inform_host_is_not(codec: str) -> None:
-    assert _hosts(codec, SOURCES[codec]) == [TRAPS]
+def test_the_tables_cover_every_public_codec() -> None:
+    assert sorted(SOURCES) == sorted(INFORM_LINE.keys() | {"cisco_iosxe"})
+    assert sorted(INFORM_LINE.keys() | NO_INFORM.keys()) == PUBLIC
+    assert not INFORM_LINE.keys() & NO_INFORM.keys()
 
 
 @pytest.mark.parametrize("codec", sorted(SOURCES))
-def test_the_inform_host_is_said_in_a_row_that_shows_no_value(codec: str) -> None:
-    text = SOURCES[codec]
-    without = re.sub(rf"^.*{re.escape(INFORMS)}.*\n", "", text, flags=re.MULTILINE)
-    rows = _rows(codec, text)
-    said = [row for row in rows if row.startswith("snmp-server host")]
-    assert said, rows
-    assert said != [row for row in _rows(codec, without) if row.startswith("snmp-server host")]
+def test_the_inform_host_is_read_as_one(codec: str) -> None:
+    assert _hosts(codec, SOURCES[codec]) == [(TRAPS, "trap"), (INFORMS, "inform")]
+
+
+@pytest.mark.parametrize("codec", sorted(V3_INFORMS))
+def test_a_v3_inform_is_a_row_and_no_host(codec: str) -> None:
+    text = SOURCES[codec] + V3_INFORMS[codec]
+    assert _hosts(codec, text) == [(TRAPS, "trap"), (INFORMS, "inform")]
+    rows = get_codec(codec).parse(text).dropped_tier3_sections
+    plain = get_codec(codec).parse(SOURCES[codec]).dropped_tier3_sections
+    assert rows != plain
     assert not [row for row in rows if INFORMS in row or COMMUNITY in row]
 
 
-@pytest.mark.parametrize("target", PUBLIC)
+def test_the_model_refuses_a_v3_inform() -> None:
+    with pytest.raises(TypeError, match="receiver's engine"):
+        CanonicalSNMPTrapHost(
+            address=INFORMS, v3_user="fakeUser", security_level="priv",
+            notification="inform",
+        )
+
+
+@pytest.mark.parametrize("target", sorted(INFORM_LINE))
 @pytest.mark.parametrize("source", sorted(SOURCES))
-def test_no_target_writes_the_inform_host(source: str, target: str) -> None:
+def test_a_target_with_a_form_writes_the_inform(source: str, target: str) -> None:
+    out = _rendered(source, target)
+    lines = out.splitlines()
+    assert INFORM_LINE[target] in [line.strip() for line in lines], out
+    # The host sent traps is not written as an inform.
+    assert not [
+        line for line in lines
+        if TRAPS in line and re.search(r"(?<!\S)informs?(?!\S)", line)
+    ]
+    assert _hosts(target, out) == [(TRAPS, "trap"), (INFORMS, "inform")]
+
+
+@pytest.mark.parametrize("target", sorted(NO_INFORM))
+@pytest.mark.parametrize("source", sorted(SOURCES))
+def test_a_target_with_no_form_says_it_and_writes_no_host(
+    source: str, target: str,
+) -> None:
     job = run_plan(get_codec(source), get_codec(target), SOURCES[source])
     assert job.rendered is not None, job.error
-    assert INFORMS not in job.rendered
+    said = [line for line in job.rendered.splitlines() if INFORMS in line]
+    assert said, job.rendered
+    assert all("review" in line and "informs" in line for line in said), said
+    assert (INFORMS, "trap") not in _hosts(target, job.rendered)
+    assert (INFORMS, "inform") not in _hosts(target, job.rendered)
+    assert job.status == "partial"
 
 
 @pytest.mark.parametrize("codec", ["cisco_iosxe_cli", "cisco_nxos", "arista_eos", "dell_os10"])
 def test_the_check_fails_where_an_inform_is_read_as_a_trap(
     codec: str, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Handed the shared reader as it was, the check sees the inform."""
+    """Handed the shared reader as it was before the kind, the output
+    has no inform line for the host, and the reading of it a trap."""
     monkeypatch.setattr(_helpers, "host_line_sends_informs", lambda rest: False)
-    assert _hosts(codec, SOURCES[codec]) == [TRAPS, INFORMS]
+    out = _rendered(codec, codec)
+    assert INFORM_LINE[codec] not in [line.strip() for line in out.splitlines()]
+    assert _hosts(codec, out) == [(TRAPS, "trap"), (INFORMS, "trap")]
 
 
-def test_a_committed_config_that_sends_one_host_both_is_one_host() -> None:
+def test_a_committed_config_that_sends_one_host_both_is_two_hosts() -> None:
     """A committed IOS-XE config sends one host traps and informs with
-    one community: one host, sent traps, and the inform line a row."""
+    one community: two hosts, one of each kind.  The community is none
+    of the device's, so IOS-XE says each host in a review line, the
+    inform's naming ``informs``; NX-OS writes each."""
     path = Path(__file__).parents[2] / "fixtures/real/cisco_iosxe/batfish_cisco_snmp.txt"
     text = path.read_text(encoding="utf-8")
     both = re.findall(
@@ -186,10 +248,23 @@ def test_a_committed_config_that_sends_one_host_both_is_one_host() -> None:
     )
     assert both
     tree = get_codec("cisco_iosxe_cli").parse(text)
-    hosts = [(host.address, host.community) for host in tree.snmp.trap_hosts]
-    for pair in both:
-        traps = re.findall(
-            rf"^snmp-server host {re.escape(pair[0])} version 2c {re.escape(pair[1])}[ \t]*$",
-            text, re.MULTILINE,
-        )
-        assert hosts.count(pair) == len(traps) == 1
+    community = tree.snmp.community_of
+    hosts = [
+        (host.address, community(host), host.notification)
+        for host in tree.snmp.trap_hosts
+    ]
+    for address, sent in both:
+        assert hosts.count((address, sent, "inform")) == 1
+        assert hosts.count((address, sent, "trap")) == 1
+    ios = run_plan(get_codec("cisco_iosxe_cli"), get_codec("cisco_iosxe_cli"), text)
+    nxos = run_plan(get_codec("cisco_iosxe_cli"), get_codec("cisco_nxos"), text)
+    assert ios.rendered is not None and nxos.rendered is not None
+    ios_lines = ios.rendered.splitlines()
+    nxos_lines = nxos.rendered.splitlines()
+    for address, sent in both:
+        assert [
+            line for line in ios_lines
+            if line.startswith(f"! snmp-server host {address} informs -- review:")
+        ]
+        assert f"snmp-server host {address} informs version 2c {sent}" in nxos_lines
+        assert f"snmp-server host {address} traps version 2c {sent}" in nxos_lines

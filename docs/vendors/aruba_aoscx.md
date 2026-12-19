@@ -364,13 +364,17 @@ came out shut.
   community is also one the switch answers queries with is not
   established; the switch's own communities are `snmp-server
   community` lines.  The tree does not say whether a host is sent v1
-  or v2c, traps or informs, nor its port or its VRF: the output writes
-  v2c traps to the default port in the default VRF, and as a source a
-  line that names a port or a VRF is not read (a row), nor is an
-  `inform` line (the host acknowledges an inform and the switch sends
-  it again until it does; up to 0.8.1 a v2c or v3 one was read as a
-  trap host), a line with no community, or a `version v3`
-  line whose user no `snmpv3 user` line states.  A host at another
+  or v2c, nor its port or its VRF: the output writes v2c to the
+  default port in the default VRF, and as a source a line that names
+  a port or a VRF is not read (a row), nor is a v1 or v3 `inform`
+  line (SNMPv1 has no inform, and an SNMPv3 one is sent as a user
+  of the receiver's engine, which the tree does not hold), a line
+  with no community, or a `version v3` line whose user no
+  `snmpv3 user` line states.  An `inform version v2c` line (the host
+  acknowledges an inform and the switch sends it again until it
+  does) is a host sent informs, written `snmp-server host <address>
+  inform version v2c community <community>`; up to 0.8.1 a v2c or v3
+  one was read as a trap host.  A host at another
   level, of a user the output does not write, that is not an IP
   address, with no community, or past the thirtieth (the most AOS-CX
   takes) is a `!` comment line with `review:`, and the job is

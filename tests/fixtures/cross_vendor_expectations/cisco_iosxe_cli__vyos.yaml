@@ -485,6 +485,11 @@ per_field_expectation:
       supported.  Up to 0.8.1 no trap target was written onto VyOS at all.
       Re-enter each commented host on the target with the community it
       should be sent.
+      A host the source sends v1/v2c informs is a review line on VyOS,
+      not a host (a VyOS v2c `trap-target` is sent traps, and VyOS sends
+      an inform only to an SNMPv3 target); the job is partial, and the
+      operator re-creates it on the device.  One committed input sends
+      one (`batfish_cisco_snmp.txt`).
     references: [iosxecli-vyos-surface]
 
   "snmp.v3_users":

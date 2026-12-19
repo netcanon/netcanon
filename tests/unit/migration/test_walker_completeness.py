@@ -121,6 +121,8 @@ _SEGMENT_OVERRIDE: dict[tuple[str, str], str] = {
     ("CanonicalInterface", "interface_type"): "type",
     ("CanonicalIPv4Address", "is_secondary"): "secondary-ip",
     ("CanonicalIPv6Address", "is_secondary"): "secondary-ip",
+    # Walked where it is not the default: a host sent informs.
+    ("CanonicalSNMPTrapHost", "notification"): "inform",
 }
 
 #: Structured reason codes (no free text "I didn't want to walk this" door).

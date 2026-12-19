@@ -70,8 +70,11 @@ COMMUNITY_ENTRIES: list[tuple[str, tuple[str, bool] | None]] = [
      "</community-config>", None),
 ]
 
-#: The hosts that are read.
+#: The hosts that are read as hosts sent traps.
 READ_HOSTS = ["192.0.2.101", "192.0.2.102", "192.0.2.103"]
+#: The host that is read as a host sent informs, which the NETCONF
+#: renderer says in a comment and every other target writes or says.
+INFORM_HOST = "192.0.2.113"
 
 
 def _in_host_config(entry: str) -> str:
@@ -91,10 +94,9 @@ HOST_ENTRIES: list[tuple[str, bool]] = [
         "</ip-community-port>"), True),
     (f'<host xmlns="{S}"><ip-address>192.0.2.103</ip-address>'
      "<community-or-user>fakeRo</community-or-user></host>", True),
-    # A host sent informs is no host: the tree holds no host's kind of
-    # notification, and every output writes a host sent traps.
+    # A host sent informs is read as one (``notification``).
     (f'<host xmlns="{S}"><ip-address>192.0.2.113</ip-address>'
-     "<community-or-user>fakeRo</community-or-user><informs/></host>", False),
+     "<community-or-user>fakeRo</community-or-user><informs/></host>", True),
     (_in_host_config(
         "<ip-community-port><ip-address>192.0.2.104</ip-address>"
         "<community-or-user>fakeRo</community-or-user><udp-port>2000</udp-port>"
@@ -198,7 +200,9 @@ def test_the_whole_config() -> None:
     ]
     assert snmp.location == "fake lab"
     assert snmp.contact == "fakeContact"
-    assert [h.address for h in snmp.trap_hosts] == READ_HOSTS
+    assert [(h.address, h.notification) for h in snmp.trap_hosts] == [
+        *((a, "trap") for a in READ_HOSTS), (INFORM_HOST, "inform"),
+    ]
     assert {snmp.community_of(h) for h in snmp.trap_hosts} == {"fakeRo"}
 
 
@@ -315,7 +319,10 @@ def _problems(target: str) -> list[str]:
     out = job.rendered
     found = [f"{w} is in the output" for w in (*LEFT_OUT_HOSTS, *LEFT_OUT_COMMUNITIES)
              if _naming(out, w)]
-    found += [f"{a} is not in the output" for a in READ_HOSTS if not _naming(out, a)]
+    found += [
+        f"{a} is not in the output" for a in (*READ_HOSTS, INFORM_HOST)
+        if not _naming(out, a)
+    ]
     return found
 
 

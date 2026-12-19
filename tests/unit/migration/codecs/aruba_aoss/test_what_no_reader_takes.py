@@ -149,9 +149,10 @@ def _a_line_of_the_top(words: list[str]) -> bool:
     * ``snmp-server community <name> ...`` (a community, or counted
       in the row of the restricted ones: :func:`_communities_by_hand`),
       ``snmp-server location|contact <text>``,
-      ``snmp-server host <IPv4 address> ...`` that does not send its
-      host informs (the word ``inform``: the tree holds no host's
-      kind of notification).
+      ``snmp-server host <IPv4 address> ...``, one that sends its
+      host informs (the word ``inform``) among them, unless it states
+      the inform's ``retries`` or ``timeout``, which the tree does
+      not hold.
     * ``[no] snmpv3 enable``; ``snmpv3 user <name> [auth <algorithm> <key>]
       [priv <algorithm> <key>]``; ``snmpv3 group <group> user <name>
       sec-model ver3``; the lines of a host sent SNMPv3 notifications
@@ -179,7 +180,9 @@ def _a_line_of_the_top(words: list[str]) -> bool:
     if pair in (["snmp-server", "community"], ["snmp-server", "location"], ["snmp-server", "contact"]):
         return n >= 3
     if pair == ["snmp-server", "host"]:
-        return n >= 3 and _IPV4.match(words[2]) is not None and "inform" not in words[3:]
+        return n >= 3 and _IPV4.match(words[2]) is not None and not (
+            "inform" in words[3:] and {"retries", "timeout"} & set(words[3:])
+        )
     if words in (["snmpv3", "enable"], ["no", "snmpv3", "enable"]):
         return True
     if pair == ["snmpv3", "user"]:
@@ -511,6 +514,7 @@ CONFIG = (
     "configure terminal\n"  # 75
     "write memory\n"
     'snmp-server host 192.0.2.163 community "fakeCommunityA" inform\n'
+    'snmp-server host 192.0.2.164 community "fakeCommunityA" inform retries 3\n'
 )
 
 #: What CONFIG's lines in column 0 that nothing reads are, in the order
@@ -626,7 +630,9 @@ def test_what_the_parser_reads_is_still_read() -> None:
         ("fakeCommunityA", False), ("fakeCommunityB", True),
     ]
     assert tree.snmp.location == "lab"
-    assert [h.address for h in tree.snmp.trap_hosts] == ["192.0.2.162"]
+    assert [(h.address, h.notification) for h in tree.snmp.trap_hosts] == [
+        ("192.0.2.162", "trap"), ("192.0.2.163", "inform"),
+    ]
     assert [u.name for u in tree.snmp.v3_users] == ["v3u"]
     assert [(r.destination, r.gateway) for r in tree.static_routes] == [
         ("10.9.0.0/16", "192.0.2.254"),

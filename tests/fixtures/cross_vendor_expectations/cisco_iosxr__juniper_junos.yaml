@@ -373,6 +373,11 @@ per_field_expectation:
       port, so a host line with no port, or another port, is left out
       and counted in a row.  Up to 0.8.1 the cisco_iosxr parser read no
       `snmp-server` line, and this key recorded a source-side gap.
+      A host the source sends v1/v2c informs would be a review line on
+      Junos, not a host (a Junos trap group sends its targets traps, and
+      Junos sends an inform only as SNMPv3 (`type inform`), of which the
+      tree holds none), and the job partial; no committed input of this
+      pair sends one.
     references: [iosxr-junos-surface]
 
   "snmp.v3_users":

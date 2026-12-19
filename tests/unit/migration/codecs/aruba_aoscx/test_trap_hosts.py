@@ -82,9 +82,13 @@ FORMS: dict[str, tuple[str, tuple[str, str, str, str] | None]] = {
     # The tree holds neither a host's port nor its VRF.
     "with a port": (f"snmp-server host {_A} trap version v2c community fakeComm port 1162", None),
     "in a VRF": (f"snmp-server host {_A} trap version v3 user fakeV3User vrf mgmt", None),
-    # An inform host is no host: the tree holds no host's kind of
-    # notification, and every output writes a host sent traps.
-    "v2c informs": (f"snmp-server host {_A} inform version v2c community fakeComm", None),
+    # A host sent v2c informs is read as one (its kind is in the tree,
+    # and `_read` leaves it out); an SNMPv3 inform is sent as a user
+    # of the receiver's engine, and a v1 host is sent no inform.
+    "v2c informs": (
+        f"snmp-server host {_A} inform version v2c community fakeComm",
+        (_A, "fakeComm", "", ""),
+    ),
     "v3 informs": (f"snmp-server host {_A} inform version v3 user fakeV3User", None),
     "v1 informs": (f"snmp-server host {_A} inform version v1 community fakeComm", None),
     # What the switch sends a host with no community is not established.

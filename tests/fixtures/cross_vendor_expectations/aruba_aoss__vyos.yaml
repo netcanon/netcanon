@@ -484,6 +484,10 @@ per_field_expectation:
       no community to send, or a second community for an address it already
       holds) is a `/* review */` comment, not a target.  Up to 0.8.1 the 3
       records vanished: no trap target was written onto VyOS at all.
+      A host the source sends v1/v2c informs would be a review line on
+      VyOS, not a host (a VyOS v2c `trap-target` is sent traps, and VyOS
+      sends an inform only to an SNMPv3 target), and the job partial; no
+      committed input of this pair sends one.
     references: [aoss-vyos-surface]
 
   "snmp.v3_users":

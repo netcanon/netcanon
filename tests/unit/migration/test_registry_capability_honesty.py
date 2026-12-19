@@ -272,6 +272,8 @@ def _maximal_intent() -> CanonicalIntent:
                 CanonicalSNMPTrapHost(address="10.0.0.11", community="t"),
                 CanonicalSNMPTrapHost(
                     address="10.0.0.12", v3_user="u", security_level="priv"),
+                # One sent informs (/snmp/trap-host/inform).
+                CanonicalSNMPTrapHost(address="10.0.0.13", notification="inform"),
             ],
             v3_users=[CanonicalSNMPv3User(
                 name="u", group="g", group_access="read", auth_protocol="sha",

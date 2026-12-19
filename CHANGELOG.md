@@ -28,6 +28,21 @@ timestamp if your timezone matters for an audit.
 
 ### Added
 
+- **The canonical model says whether a trap host is sent traps or
+  informs.**  `CanonicalSNMPTrapHost` gains `notification` (`"trap"` or
+  `"inform"`, default `"trap"`), and the capability matrices gain the
+  path `/snmp/trap-host/inform`.  An addition to the model for code
+  that builds or reads the tree: a tree made without the field reads
+  as it did, and no stored file changes.  The model now refuses a
+  host that has a `v3_user` and is sent informs (an SNMPv3 inform is
+  sent as a user of the receiver's engine, which the tree does not
+  hold), with a `TypeError` where the record is made.  No HTTP
+  answer carries the tree, so the API's schema and its answers are
+  unchanged but for the content of
+  `GET /api/v1/migration/adapters/{name}/capabilities`, which lists
+  the new path.  What each codec reads and writes is under Fixed ("A
+  host sent SNMP informs is a host sent informs, not traps").
+
 - **AOS-CX reads and writes a VNI's static VTEP peers.**  `vtep-peer
   <address>` under `vni <N>` (HPE, AOS-CX 10.06 VXLAN EVPN Guide) is a
   static peer of the VNI: its head-end flood list.  The parser counted
@@ -745,7 +760,7 @@ timestamp if your timezone matters for an audit.
   route: the later line is the one the switch runs.  Guarded by
   `tests/unit/migration/codecs/aruba_aoss/test_a_gateway_a_router_does_not_use.py`.
 
-- **A host sent SNMP informs is not read as a host sent traps.**  A
+- **A host sent SNMP informs is a host sent informs, not traps.**  A
   host line says which kind of notification its host is sent: traps,
   sent once and acknowledged by nothing, or informs, which the host
   acknowledges and the device sends again until it does.  The tree
@@ -756,16 +771,26 @@ timestamp if your timezone matters for an audit.
   of `type inform`, an `<informs/>` leaf over NETCONF -- as a trap
   host, which every target then wrote as one, in jobs that said
   nothing.  A committed IOS-XE config that sends one host traps and
-  informs with one community was two equal trap hosts.  Such a line is
-  now left out, and a row of the job says so (on IOS XR and NETCONF
-  with the reason, elsewhere as a `snmp-server host` line no reader
-  takes, as a host line in a VRF already was), with no value shown.
-  The Junos and VyOS parsers already left an inform out, in a row.
-  Carrying an inform as an inform needs a field the tree does not
-  have yet.  Guarded by
+  informs with one community was two equal trap hosts.  A trap host
+  now says which it is sent (`notification`, the matrix path
+  `/snmp/trap-host/inform`; an optional field whose default is
+  `trap`, so a tree saved before it loads as it did).  A v1/v2c
+  inform host is read as one and written as one onto IOS-XE, NX-OS,
+  EOS, IOS XR and OS10 (`informs version 2c`), AOS-CX (`inform
+  version v2c`) and AOS-S (`... inform`); onto Junos, VyOS, FortiOS,
+  RouterOS, OPNsense and IOS-XE over NETCONF it is a `review:` line
+  naming `informs`, no host, and the job is `partial`.  An SNMPv3
+  inform is left out, and a row of the job says so with no value
+  shown: it is sent as a user of the receiver's engine (RFC 3414),
+  which the tree does not hold, and the model refuses one.  So is an
+  AOS-S inform line that states `retries` or `timeout`, neither of
+  which the tree holds.  The Junos and VyOS parsers, whose informs
+  are SNMPv3 only, leave one out in a row as they did.  Guarded by
   `tests/unit/migration/test_an_inform_is_not_a_trap.py`, which types
-  each grammar's lines by hand, sends each onto every public codec
-  and reads the output as text for the inform host.
+  each grammar's lines by hand, sends each onto every public codec,
+  reads the output as text for the inform host and back with the
+  target's parser for its kind, and is handed a reader that loses
+  the kind, which it has to fail.
 
 - **An entry a config states twice is one entry, on every target.**  A
   config merged by hand, or pasted with a stanza in it twice, states

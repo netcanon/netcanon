@@ -419,6 +419,11 @@ per_field_expectation:
       Junos writes a v1 / v2c host as a target of a trap group named for
       its community, and a v3 host as the statements it sends one
       through.
+      A host the source sends v1/v2c informs would be a review line on
+      Junos, not a host (a Junos trap group sends its targets traps, and
+      Junos sends an inform only as SNMPv3 (`type inform`), of which the
+      tree holds none), and the job partial; no committed input of this
+      pair sends one.
     references: [aoscx-junos-surface]
 
   "snmp.v3_users":

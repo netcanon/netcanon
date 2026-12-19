@@ -368,6 +368,10 @@ per_field_expectation:
       cell.  Up to 0.8.1 each was a `# review:` comment line
       (fortigate_cli declared `/snmp/trap-host/v3-user` unsupported)
       and the job `partial`.  A v1 / v2c host is written as before.
+      A host the source sends v1/v2c informs would be a review line on
+      FortiOS, not a host (no FortiOS form for one is written by the
+      codec), and the job partial; no committed input of this pair sends
+      one.
     references: [os10-fortigate-surface]
 
   snmp.v3_users:

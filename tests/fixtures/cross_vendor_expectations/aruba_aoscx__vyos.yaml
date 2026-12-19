@@ -474,6 +474,10 @@ per_field_expectation:
       keys (HPE, AOS-CX SNMP/MIB Guide, `snmp-server host`); a line that
       names a port or a VRF is still a row, as the tree holds neither.
       VyOS writes each host a `trap-target`.
+      A host the source sends v1/v2c informs would be a review line on
+      VyOS, not a host (a VyOS v2c `trap-target` is sent traps, and VyOS
+      sends an inform only to an SNMPv3 target), and the job partial; no
+      committed input of this pair sends one.
     references: [aoscx-vyos-surface]
 
   "snmp.v3_users":

@@ -811,12 +811,29 @@ class CanonicalSNMPTrapHost(BaseModel):
         security_level: With ``v3_user``, the level its notifications
             are sent at: ``"noauth"`` (noAuthNoPriv), ``"auth"``
             (authNoPriv) or ``"priv"`` (authPriv).  ``""`` without.
+        notification: The kind of notification the host is sent:
+            ``"trap"``, which the device sends once and nothing
+            acknowledges, or ``"inform"``, which the host
+            acknowledges and the device sends again until it does
+            (Cisco ``snmp-server host <address> informs``, AOS-CX
+            ``inform``, AOS-S ``inform`` after the community).  One
+            address sent both is two hosts.  Only a v1/v2c host is
+            sent informs in the tree: an SNMPv3 inform is sent as a
+            user of the RECEIVER's engine (the receiver is
+            authoritative for a notification it acknowledges, RFC
+            3414), whose keys the tree does not hold, so every
+            parser leaves one out in a row.  Up to 0.8.1 the tree
+            held no kind, and an inform host was read as a trap host
+            and written as one on every target, in jobs that said
+            nothing; a target with no form for an inform says so in
+            a review line and writes no host.
     """
 
     address: str
     community: str = ""
     v3_user: str = ""
     security_level: Literal["", "noauth", "auth", "priv"] = ""
+    notification: Literal["trap", "inform"] = "trap"
 
     @model_validator(mode="after")
     def _a_v3_host_is_sent_no_community(self) -> CanonicalSNMPTrapHost:
@@ -827,6 +844,11 @@ class CanonicalSNMPTrapHost(BaseModel):
         input of a validation error, and the community is a secret.
         """
         if self.v3_user:
+            if self.notification == "inform":
+                raise TypeError(
+                    "an SNMPv3 inform is sent as a user of the receiver's "
+                    "engine, which the tree does not hold"
+                )
             if self.community:
                 raise TypeError(
                     "a trap host sent SNMPv3 notifications as a user is "

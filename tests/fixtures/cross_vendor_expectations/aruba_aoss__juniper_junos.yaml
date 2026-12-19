@@ -545,6 +545,11 @@ per_field_expectation:
       names; Junos render emits ``set snmp trap-group <c> targets <addr>`` —
       a Junos trap group's name is the community its targets' traps are sent
       with, so hosts sent different communities are in groups of their own.
+      A host the source sends v1/v2c informs would be a review line on
+      Junos, not a host (a Junos trap group sends its targets traps, and
+      Junos sends an inform only as SNMPv3 (`type inform`), of which the
+      tree holds none), and the job partial; no committed input of this
+      pair sends one.
     references: [aruba-snmp, junos-snmp-overview]
 
   snmp.v3_users:

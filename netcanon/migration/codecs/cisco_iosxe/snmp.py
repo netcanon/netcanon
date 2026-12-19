@@ -25,8 +25,6 @@ and one with a setting this module does not read; a host in a VRF
 (``ip-vrf-community``, ``ip-vrf-community-port``, ``vrf`` on the older
 list), one sent to a UDP port other than 162, one stored encrypted, one
 sent SNMPv3 notifications (this codec reads and writes no SNMPv3 user),
-one sent informs (an ``informs`` leaf: the tree holds no host's kind of
-notification, and every output writes a host sent traps),
 and one of a list of ``host-config`` this module does not read; and
 every other element of ``snmp-server`` -- an SNMPv3 user or group, a
 view, a trap setting -- named in its row where its name is one of
@@ -37,6 +35,10 @@ Written: each community as a ``community-config`` entry with its
 ``permission``; the location and the contact; each v1/v2c host as an
 ``ip-community`` entry of ``version`` ``2c``, as the IOS-XE CLI
 renderer writes ``snmp-server host <address> version 2c <community>``.
+A v1/v2c host with an ``informs`` leaf is read as a host sent informs
+(``notification``), and written as a comment with ``review:``, not an
+entry: where an ``informs`` leaf goes in an ``ip-community`` entry is
+not established.
 What that renderer writes as a comment line -- a host with no
 community, one whose community is none of the device's, a second host
 of one address sent another, one sent SNMPv3 notifications -- is an XML
@@ -59,12 +61,12 @@ from ..._said import review_line
 from ...canonical.intent import CanonicalSNMP, CanonicalSNMPTrapHost
 from ...limits import ticked
 from .._helpers import (
-    INFORMS_HOST,
     ONE_HOST_LINE_IOS,
     RESTRICTED,
     TRAP_ONLY_IOS,
     TRAP_PORT,
     Communities,
+    inform_host_why,
     no_trap_community_said,
     second_host_line_said,
     trap_only_community_said,
@@ -195,8 +197,6 @@ def _host(list_name: str, entry: ET.Element) -> tuple[CanonicalSNMPTrapHost | No
         return None, _IN_A_VRF
     if _text(children.get("version")) == "3":
         return None, _V3_HOST
-    if "informs" in children:
-        return None, INFORMS_HOST
     if _text(children.get("encryption")) not in ("", "0"):
         return None, _ENCRYPTED_HOST
     port = _text(children.get("udp-port"))
@@ -204,6 +204,7 @@ def _host(list_name: str, entry: ET.Element) -> tuple[CanonicalSNMPTrapHost | No
         return None, _ANOTHER_PORT
     return CanonicalSNMPTrapHost(
         address=address, community=_text(children.get("community-or-user")),
+        notification="inform" if "informs" in children else "trap",
     ), ""
 
 
@@ -320,6 +321,14 @@ def _trap_hosts(snmp: Any, server: ET.Element) -> None:
         if host.v3_user:
             # No SNMPv3 user is written by this codec.
             _said(server, review_line(where, v3_trap_user_why(host.v3_user)))
+            continue
+        if host.notification == "inform":
+            # Where an ``informs`` leaf goes in an ``ip-community``
+            # entry, keyed by address and community, is not
+            # established: the host is said, not written.
+            _said(server, review_line(
+                where, inform_host_why("Cisco IOS-XE NETCONF"),
+            ))
             continue
         community = snmp.community_of(host)
         if not community:

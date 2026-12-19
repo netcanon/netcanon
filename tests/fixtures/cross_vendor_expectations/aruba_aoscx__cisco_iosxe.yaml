@@ -461,6 +461,10 @@ per_field_expectation:
       port or a VRF is a row, as the tree holds neither.  Up to 0.8.1
       cisco_iosxe (NETCONF) wrote no SNMP, and this key recorded the
       whole `snmp` object dropped on the target.
+      A host the source sends v1/v2c informs would be a review line on
+      IOS-XE NETCONF, not a host (where an `informs` leaf goes in an
+      `ip-community` entry is not established), and the job partial; no
+      committed input of this pair sends one.
     references: [aoscx-iosxe-surface]
 
   "snmp.v3_users":

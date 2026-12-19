@@ -112,6 +112,7 @@ from ...limits import charge
 from .._helpers import (
     V3_NO_ACCESS,
     a_mode_not_written,
+    inform_host_not_written,
     mode_not_written_review,
     mtu_written,
     no_trap_community,
@@ -1220,6 +1221,15 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 v3_slots.append(len(host_lines))
                 v3_hosts.append(host)
                 host_lines.append("")
+                continue
+            # A trap group sends its targets traps; Junos sends an
+            # inform only through SNMPv3 (`inform_host_why`).
+            if host.notification == "inform":
+                host_lines.append(inform_host_not_written(
+                    "#",
+                    f"set snmp trap-group <community> targets {host.address}",
+                    "Junos",
+                ))
                 continue
             community = tree.snmp.community_of(host)
             if not community:

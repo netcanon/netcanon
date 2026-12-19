@@ -147,6 +147,11 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
             "/vlans/vlan/ipv4/address/ip",
         ),
     ),
+    (
+        "A host sent v1/v2c informs is a review line, not a host: "
+        "VyOS sends a v2c trap target traps (`trap2sink`), and an inform only to an SNMPv3 target.",
+        ("/snmp/trap-host/inform",),
+    ),
 )
 
 

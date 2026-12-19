@@ -63,16 +63,16 @@ translatable with caveats:
   every output writes a host to port 162, so a host whose line names
   no port is not read rather than sent where its line may not send
   it.  Nor is a host sent to another port, one whose community is
-  printed `encrypted`, one sent SNMPv3 notifications, or one sent
-  informs (`informs`, which the host acknowledges and the router
-  sends again until it does: the tree holds no host's kind of
-  notification, and every output writes a host sent traps; up to
-  0.8.1 it was read as a trap host).  A row of
+  printed `encrypted`, or one sent SNMPv3 notifications.  A row of
   the job counts each, and shows no value; the hosts of a `snmp-server
   vrf` stanza are said by the stanza's row.  As a target each host
   is written `snmp-server host <address> traps version 2c <community>
   udp-port 162`, the port stated so that the line does not rest on
-  the default.  Whether IOS XR, as Cisco documents of IOS, makes a
+  the default.  A host sent v1/v2c informs (`informs`, which the
+  host acknowledges and the router sends again until it does) is
+  read as one, and written `snmp-server host <address> informs
+  version 2c <community> udp-port 162`; up to 0.8.1 an informs line
+  was read as a trap host.  Whether IOS XR, as Cisco documents of IOS, makes a
   host line's community that is no `snmp-server community` a
   community of its own is not established, and a host whose
   community is none of the device's is a comment line.  Nor does

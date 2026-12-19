@@ -433,6 +433,11 @@ per_field_expectation:
       is left out and counted in a row.  Up to 0.8.1 cisco_iosxe
       (NETCONF) wrote no SNMP, and this key recorded the whole `snmp`
       object dropped on the target.
+      A host the source sends v1/v2c informs is a review line on IOS-XE
+      NETCONF, not a host (where an `informs` leaf goes in an `ip-
+      community` entry is not established); the job is partial, and the
+      operator re-creates it on the device.  No committed input of this
+      pair sends one.
     references: [iosxr-iosxe-surface]
 
   "snmp.v3_users":

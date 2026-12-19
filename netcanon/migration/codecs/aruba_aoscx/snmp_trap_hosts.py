@@ -5,10 +5,12 @@ A host is one line (HPE, AOS-CX SNMP/MIB Guide of 10.14 and 10.15,
 automated read; a lab guide's running configuration prints the v3 form):
 ``snmp-server host <address> trap version v2c community <string>`` for a
 host sent v1 / v2c notifications, and ``snmp-server host <address> trap
-version v3 user <name>`` for one sent SNMPv3 notifications as a user.  The
-tree does not say whether a host is sent v1 or v2c traps, nor traps or
-informs, nor its port or its VRF: the output writes v2c traps, to the
-default port, in the default VRF.
+version v3 user <name>`` for one sent SNMPv3 notifications as a user.  A
+host the tree says is sent informs is ``snmp-server host <address> inform
+version v2c community <string>`` (the tree holds no SNMPv3 inform: one is
+sent as a user of the receiver's engine).  The tree does not say whether
+a host is sent v1 or v2c traps, nor its port or its VRF: the output
+writes v2c, to the default port, in the default VRF.
 
 A v3 host line states no level.  The switch admits a user at the level of
 its keys (``snmpv3 security-level``: by default only a user with
@@ -104,7 +106,7 @@ def trap_host_lines(snmp: CanonicalSNMP, written: Mapping[str, str]) -> list[str
             if not community:
                 lines.append(no_trap_community("!", where))
                 continue
-            sent = f"trap version v2c community {community}"
+            sent = f"{host.notification} version v2c community {community}"
         line = f"{where} {sent}"
         if line in taken:
             continue

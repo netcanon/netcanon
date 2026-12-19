@@ -94,6 +94,7 @@ from ...canonical.transforms import is_every_vlan
 from .._helpers import (
     TRAP_ONLY_RECORD,
     V3_NO_ACCESS,
+    inform_host_not_written,
     no_trap_community,
     one_mtu_written,
     trap_only_community,
@@ -1498,6 +1499,13 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             if host.v3_user:
                 v3_hosts.append(host)
                 notify_of.setdefault(host.v3_user, []).append(host)
+                continue
+            # FortiOS sends a community's hosts traps, and has no
+            # inform (`inform_host_why`).
+            if host.notification == "inform":
+                out.append(inform_host_not_written(
+                    "#", f"snmp trap host {host.address}", "FortiOS",
+                ))
                 continue
             community = tree.snmp.community_of(host)
             if not community:

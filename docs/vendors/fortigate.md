@@ -327,7 +327,10 @@ firewall translation is your primary need, see
   names none for it); with no community, each host is a `review:`
   line.  A host sent a community the tree does not hold is a
   `review:` line too: a record made for it would answer queries
-  with a string the source only sent traps with.  A host sent SNMPv3
+  with a string the source only sent traps with.  A host another
+  platform sends v1/v2c informs is a `review:` line too, not a host,
+  and the job is `partial`: no FortiOS form for one is written by
+  the codec.  A host sent SNMPv3
   notifications as a user is an address of that user's `set
   notify-hosts`, both ways: read where FortiOS sends it traps on port
   162 (the user's `status`, `trap-status` and `trap-rport` at their

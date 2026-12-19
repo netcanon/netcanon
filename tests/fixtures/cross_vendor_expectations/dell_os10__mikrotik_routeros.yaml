@@ -358,6 +358,10 @@ per_field_expectation:
       (mikrotik_routeros declares `/snmp/trap-host/v3-user` lossy).  Up
       to 0.8.1 each such host was a `# review:` comment line and the job
       `partial`.
+      A host the source sends v1/v2c informs would be a review line on
+      RouterOS, not a host (no RouterOS form for one is written by the
+      codec), and the job partial; no committed input of this pair sends
+      one.
     references: [os10-routeros-surface]
 
   snmp.v3_users:

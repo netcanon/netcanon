@@ -3207,16 +3207,6 @@ def _sent_elsewhere(words: Sequence[str], default_vrf: str | None) -> bool:
     return False
 
 
-#: Why a host sent informs is not read, as the row of its line says
-#: it.  An inform is acknowledged by the host, and the device sends
-#: it again until it is; a trap is sent once and never acknowledged.
-INFORMS_HOST = (
-    "sent informs, which the host acknowledges and the device sends "
-    "again until it does: the tree holds no host's kind of notification, "
-    "and every output writes a host sent traps, which nothing acknowledges"
-)
-
-
 def host_line_sends_informs(rest: str) -> bool:
     """Whether a Cisco-style ``snmp-server host <address> <rest>``
     line sends its host informs: ``informs`` among the words that
@@ -3252,12 +3242,12 @@ def host_line_trap_host(
     filters by one (``filter-vrf``) or names a UDP port other than 162
     (``udp-port <n>``, anywhere on the line) is not read: read past
     them, such a host was written onto every target where its traps
-    reach nothing, in a job that said nothing.  Nor is a line that
-    sends its host informs (:func:`host_line_sends_informs`): the
-    tree holds no host's kind of notification, and read as a trap
-    host it was written as one on every target, a host the device
-    then sent unacknowledged what the source sent until the host
-    acknowledged it (:data:`INFORMS_HOST`).
+    reach nothing, in a job that said nothing.  A v1/v2c line that
+    sends its host informs (:func:`host_line_sends_informs`) is a host
+    sent informs (``notification``); the tree held no kind up to
+    0.8.1, and such a line was a trap host, then a row.  A ``version
+    3`` line that sends informs is not read: an SNMPv3 inform is sent
+    as a user of the receiver's engine, which the tree does not hold.
 
     The words that may come before what the host is sent with
     (:data:`_BEFORE_THE_COMMUNITY`) are passed over.  A line of
@@ -3283,33 +3273,38 @@ def host_line_trap_host(
         The host: with its community, or ``""`` where the line names
         none (it ends first, or a keyword stands where the community
         goes); or with its v3 user and level.  ``None`` for a ``version
-        3`` line not read, for a line that sends its notifications
-        in another VRF or to another port, and for one that sends
-        informs.
+        3`` line not read (a v3 inform among them), and for a line
+        that sends its notifications in another VRF or to another port.
     """
     from ..canonical.intent import CanonicalSNMPTrapHost  # lazy local import
     words = rest.split()
-    if _sent_elsewhere(words, default_vrf) or host_line_sends_informs(rest):
+    if _sent_elsewhere(words, default_vrf):
         return None
+    kind = "inform" if host_line_sends_informs(rest) else "trap"
     at = 0
     while at < len(words):
         word = words[at].lower()
         if word == "version" and words[at + 1:at + 2] == ["3"]:
             level = " ".join(words[at + 2:at + 3]).lower()
             user = " ".join(words[at + 3:at + 4])
-            if level not in V3_HOST_LEVELS or not user or (
+            # An SNMPv3 inform is sent as a user of the receiver's
+            # engine, which the tree does not hold.
+            if kind == "inform" or level not in V3_HOST_LEVELS or not user or (
                 user.lower() in _NOT_A_COMMUNITY
             ):
                 return None
             return CanonicalSNMPTrapHost(
                 address=address, v3_user=user, security_level=level,
+                notification=kind,
             )
         if word in _BEFORE_THE_COMMUNITY:
             at += _BEFORE_THE_COMMUNITY[word]
             continue
         community = "" if word in _NOT_A_COMMUNITY else words[at]
-        return CanonicalSNMPTrapHost(address=address, community=community)
-    return CanonicalSNMPTrapHost(address=address)
+        return CanonicalSNMPTrapHost(
+            address=address, community=community, notification=kind,
+        )
+    return CanonicalSNMPTrapHost(address=address, notification=kind)
 
 
 def v3_trap_host_words(host: CanonicalSNMPTrapHost) -> str:
@@ -3356,6 +3351,42 @@ def v3_trap_user_why(user: str) -> str:
         f"form the source's parser reads); not written: create the user, "
         f"then the host, on the device"
     )
+
+
+def inform_host_why(vendor: str) -> str:
+    """What a target with no form for a host sent v1/v2c informs says
+    for one after ``review:``, for a target whose comment cannot hold
+    ``--`` (an XML comment) or wraps itself (VyOS's ``/* */``).
+
+    An inform is acknowledged by the host, and the device sends it
+    again until it is; written as a trap host, the receiver would be
+    sent once and nothing would ask whether it had it, so the host is
+    not written.
+
+    Args:
+        vendor: The target's name, as its pages give it.
+    """
+    return (
+        f"this host is sent informs, which it acknowledges and the "
+        f"device sends again until it does, and no {vendor} form for a "
+        f"host sent v1/v2c informs is written by this codec; not "
+        f"written as a trap host: re-create it on the device"
+    )
+
+
+def inform_host_not_written(comment: str, line: str, vendor: str) -> str:
+    """The line a renderer with no form for a host sent informs writes
+    in place of one (:func:`inform_host_why`).
+
+    Args:
+        comment: The target's comment marker (``#``).
+        line: The target's words for the host.
+        vendor: The target's name, as its pages give it.
+
+    Returns:
+        ``<comment> <line> -- review: ...``, a comment on the target.
+    """
+    return f"{comment} " + review_line(line, inform_host_why(vendor))
 
 
 def v3_trap_host_why(user: str, level: str, vendor: str) -> str:

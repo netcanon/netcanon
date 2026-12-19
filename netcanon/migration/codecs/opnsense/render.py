@@ -62,6 +62,7 @@ from ...canonical.intent import CanonicalIntent, CanonicalInterface
 from .._helpers import (
     ONE_TRAP_COMMUNITY_OPNSENSE,
     another_trap_community_why,
+    inform_host_why,
     one_mtu_written,
     v3_trap_host_why,
     vlan_carriers,
@@ -578,6 +579,12 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
                         host.v3_user, host.security_level, "OPNsense",
                     ),
                     place,
+                ) + " "))
+                continue
+            if host.notification == "inform":
+                place = f"snmpd traphost {host.address}"
+                snmpd.append(ET.Comment(" review: " + review(
+                    f"{place}: " + inform_host_why("OPNsense"), place,
                 ) + " "))
                 continue
             community = intent.snmp.community_of(host)

@@ -379,6 +379,10 @@ per_field_expectation:
       were sent as a user send them as one whose group restricts it to
       a MIB view, which the parser leaves out with every host sent as
       it, so no committed cell shows the loss.
+      A host the source sends v1/v2c informs is a review line on
+      OPNsense, not a host (no OPNsense form for one is written by the
+      codec); the job is partial, and the operator re-creates it on the
+      device.  No committed input of this pair sends one.
     references: [os10-opnsense-surface]
 
   snmp.v3_users:

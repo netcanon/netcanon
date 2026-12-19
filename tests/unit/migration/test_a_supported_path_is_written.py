@@ -563,6 +563,16 @@ def snmp_trap_host_v3(at):
     ))
 
 
+@_probe("/snmp/trap-host/inform")
+def snmp_trap_host_inform(at):
+    # A host sent v2c informs with the device's community: a target
+    # with a form for one writes it, and reads it back as one.
+    return _tree(at, snmp=CanonicalSNMP(
+        communities=[CanonicalSNMPCommunity(community="zzcomm")],
+        trap_hosts=[CanonicalSNMPTrapHost(address="10.9.9.5", notification="inform")],
+    ))
+
+
 @_probe("/snmp/v3-user", "/snmp/v3-user/auth-protocol", "/snmp/v3-user/auth-passphrase",
         "/snmp/v3-user/priv-protocol", "/snmp/v3-user/priv-passphrase", "/snmp/v3-user/group",
         "/snmp/v3-user/engine-id")

@@ -578,7 +578,11 @@ def _trap_host_lines(snmp, users_written: set[str]) -> list[str]:
     lines: list[str] = []
     written: dict[str, set[str]] = {}
     for host in snmp.trap_hosts:
-        where = f"snmp-server host {host.address}"
+        # A host sent informs is `informs` after its address, in its
+        # line and in any review line that stands for it.
+        where = f"snmp-server host {host.address}" + (
+            " informs" if host.notification == "inform" else ""
+        )
         if host.v3_user:
             if host.v3_user not in users_written:
                 lines.append(v3_trap_user_not_written("!", where, host.v3_user))
@@ -593,11 +597,16 @@ def _trap_host_lines(snmp, users_written: set[str]) -> list[str]:
                 lines.append(no_trap_community("!", where))
                 continue
             sent = f"version 2c {community}"
+        # `{informs version <v> | traps version <v>}` (OS10 User
+        # Guide 10.5.x, `snmp-server host`: v2c and v3 send informs);
+        # `informs` is in `where`.
+        if host.notification != "inform":
+            sent = f"traps {sent}"
         before = written.setdefault(host.address, set())
         if before and sent not in before:
             lines.append(second_host_line_doubted("!", where, "Dell OS10"))
         before.add(sent)
-        lines.append(f"{where} traps {sent}")
+        lines.append(f"{where} {sent}")
     return lines
 
 

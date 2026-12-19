@@ -28,9 +28,9 @@ no IOS XR page read shows a host printed with its port; the tree holds
 no host's port, and every output writes a host to port 162, so the
 host is left out rather than sent somewhere its line may not send it.
 A host sent to another port.  A host whose community is printed
-``encrypted``.  A host sent ``informs``: the tree holds no host's
-kind of notification, and every output writes a host sent traps.  A host sent SNMPv3 notifications: this codec reads no
-SNMPv3 user.  Every other ``snmp-server`` line (``user``, ``group``,
+``encrypted``.  A host sent SNMPv3 notifications: this codec reads no
+SNMPv3 user.  A v1/v2c host sent ``informs`` is read as one
+(``notification``), and written ``informs``.  Every other ``snmp-server`` line (``user``, ``group``,
 ``traps``, ``view``, a ``vrf`` stanza and the hosts under it) is said by
 the row of the parse that counts the lines no reader takes.
 
@@ -57,11 +57,9 @@ from ..._one_value import left_out, splits
 from ...canonical.intent import CanonicalSNMP, CanonicalSNMPTrapHost
 from ...limits import ticked
 from .._helpers import (
-    INFORMS_HOST,
     RESTRICTED,
     TRAP_PORT,
     Communities,
-    host_line_sends_informs,
     host_line_trap_host,
     no_trap_community,
     second_host_line_doubted,
@@ -157,8 +155,6 @@ def _host(words: list[str]) -> tuple[CanonicalSNMPTrapHost | None, str]:
     for at, word in enumerate(lowered):
         if word == "version" and lowered[at + 1:at + 2] == ["3"]:
             return None, _V3_HOST
-    if host_line_sends_informs(" ".join(rest)):
-        return None, INFORMS_HOST
     if "udp-port" not in lowered:
         return None, _NO_PORT
     host = host_line_trap_host(address, " ".join(rest))
@@ -240,7 +236,11 @@ def _trap_host_lines(snmp: Any) -> list[str]:
     lines: list[str] = []
     written: dict[str, set[str]] = {}
     for host in snmp.trap_hosts:
-        where = f"snmp-server host {host.address}"
+        # A host sent informs is `informs` after its address, in its
+        # line and in any review line that stands for it.
+        where = f"snmp-server host {host.address}" + (
+            " informs" if host.notification == "inform" else ""
+        )
         if host.v3_user:
             # No SNMPv3 user is written on IOS XR.
             lines.append(v3_trap_user_not_written("!", where, host.v3_user))
@@ -255,7 +255,9 @@ def _trap_host_lines(snmp: Any) -> list[str]:
         if not snmp.is_a_read_community(community):
             lines.append(trap_only_community("!", where, TRAP_ONLY_IOSXR))
             continue
-        sent = f"traps version 2c {community} udp-port {TRAP_PORT}"
+        sent = f"version 2c {community} udp-port {TRAP_PORT}"
+        if host.notification != "inform":
+            sent = f"traps {sent}"
         before = written.setdefault(host.address, set())
         if before and sent not in before:
             lines.append(second_host_line_doubted("!", where, "Cisco IOS XR"))

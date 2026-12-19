@@ -2391,10 +2391,12 @@ def _parse_trap_hosts(raw: str) -> TrapHosts:
     (the tree holds neither), a v1 / v2c line that names no community
     (what the switch sends then is not established), a v3 line whose
     user no ``snmpv3 user`` line of the text states, an address that is
-    not an IP address, and every ``inform`` line: the tree holds no
-    host's kind of notification, and read as a trap host an inform
-    host was written as one on every target, sent unacknowledged what
-    the switch sent until the host acknowledged it.
+    not an IP address, and an ``inform`` line of any version but
+    ``v2c``.  An ``inform version v2c`` line is a host sent informs
+    (``notification``), which the host acknowledges and the switch
+    sends again until it does; an SNMPv3 inform is sent as a user of
+    the receiver's engine, which the tree does not hold, so a ``v3``
+    inform line is a row.
 
     Up to 0.8.1 every ``snmp-server host`` line was a row.
     """
@@ -2402,11 +2404,13 @@ def _parse_trap_hosts(raw: str) -> TrapHosts:
     for m in ticked(_SNMPV3_USER_RE.finditer(raw)):
         levels.setdefault(m.group(1), "priv" if m.group(5) else "auth")
     read = TrapHosts()
-    seen: set[tuple[str, str, str]] = set()
+    seen: set[tuple[str, str, str, str]] = set()
     for m in ticked(_SNMP_HOST_RE.finditer(raw)):
         address, kind, version, keyword, value = m.groups()
         kind, version, keyword = kind.lower(), version.lower(), keyword.lower()
-        if not _an_address(address) or kind == "inform":
+        if not _an_address(address) or (
+            kind == "inform" and version != "v2c"
+        ):
             continue
         if version == "v3":
             if keyword != "user" or value not in levels:
@@ -2417,9 +2421,14 @@ def _parse_trap_hosts(raw: str) -> TrapHosts:
         else:
             if keyword != "community":
                 continue
-            host = CanonicalSNMPTrapHost(address=address, community=value)
+            host = CanonicalSNMPTrapHost(
+                address=address, community=value, notification=kind,
+            )
         read.taken.add(_line_at(raw, m.start()))
-        key = (host.address, host.community or host.v3_user, host.security_level)
+        key = (
+            host.address, host.community or host.v3_user,
+            host.security_level, host.notification,
+        )
         if key not in seen:
             seen.add(key)
             read.hosts.append(host)

@@ -83,6 +83,7 @@ from .._helpers import (
     TRAP_ONLY_ROUTEROS,
     V3_NO_ACCESS,
     another_trap_community_said,
+    inform_host_not_written,
     one_mtu_written,
     same_vendor_version,
     trap_only_community,
@@ -1063,15 +1064,26 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # every one is: they are all sent v1 / v2c traps, or all v3
         # (``trap-version``), as one record.  Such hosts are written
         # after the records are made (:mod:`.snmp_v3_traps`).
+        # RouterOS sends a trap target traps, and has no inform
+        # (`inform_host_why`): a host sent informs is a review line.
         sent = ""
-        v2c_hosts = [host for host in tree.snmp.trap_hosts if not host.v3_user]
+        informs = [
+            inform_host_not_written(
+                "#", f"/snmp trap-target {host.address}", "RouterOS",
+            )
+            for host in tree.snmp.trap_hosts if host.notification == "inform"
+        ]
+        v2c_hosts = [
+            host for host in tree.snmp.trap_hosts
+            if not host.v3_user and host.notification != "inform"
+        ]
         v3_hosts = [host for host in tree.snmp.trap_hosts if host.v3_user]
         if v2c_hosts:
             sent = tree.snmp.community_of(v2c_hosts[0])
             if sent and not tree.snmp.is_a_read_community(sent):
                 sent = tree.snmp.trap_community
         targets: list[str] = []
-        held: list[str] = []
+        held: list[str] = list(informs)
         for host in v2c_hosts:
             community = tree.snmp.community_of(host)
             if community == sent or not community:

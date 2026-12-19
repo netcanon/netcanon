@@ -474,6 +474,10 @@ per_field_expectation:
       in a row that shows no value.  Up to 0.8.1 the cisco_iosxe
       (NETCONF) parser read only the interfaces subtree and set no SNMP,
       and this key recorded a source-side gap.
+      A host the source sends v1/v2c informs would be a review line on
+      VyOS, not a host (a VyOS v2c `trap-target` is sent traps, and VyOS
+      sends an inform only to an SNMPv3 target), and the job partial; no
+      committed input of this pair sends one.
     references: [iosxe-vyos-surface]
 
   "snmp.v3_users":

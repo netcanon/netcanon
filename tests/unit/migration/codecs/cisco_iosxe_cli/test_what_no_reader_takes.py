@@ -163,16 +163,17 @@ def _sent_elsewhere(words: list[str]) -> bool:
     return False
 
 
-def _sends_informs(words: list[str]) -> bool:
+def _sends_v3_informs(words: list[str]) -> bool:
     """Whether a host line of *words* (in lower case) sends its host
-    informs: ``snmp-server host <address> [vrf <name>] informs ...``
-    (Cisco: ``[informs | traps]`` after the address and its VRF).  The
-    tree holds no host's kind of notification, so the parser reads no
-    such line."""
+    SNMPv3 informs: ``snmp-server host <address> [vrf <name>] informs
+    version 3 ...`` (Cisco: ``[informs | traps]`` after the address
+    and its VRF).  An SNMPv3 inform is sent as a user of the
+    receiver's engine, which the tree does not hold, so the parser
+    reads no such line; a host sent v1/v2c informs is read, as one."""
     rest = words[3:]
     if rest[:1] == ["vrf"]:
         rest = rest[2:]
-    return rest[:1] == ["informs"]
+    return rest[:3] == ["informs", "version", "3"]
 
 
 def _a_v3_user(words: list[str]) -> bool:
@@ -223,7 +224,7 @@ def _read_by_hand(words: list[str]) -> bool:
     * ``snmp-server host <IPv4 address> ...``, not one that sends
       SNMPv3 notifications (:func:`_sends_v3`), one sent in a VRF
       or to another port (:func:`_sent_elsewhere`) nor one sent
-      informs (:func:`_sends_informs`), and an SNMPv3
+      SNMPv3 informs (:func:`_sends_v3_informs`), and an SNMPv3
       user (:func:`_a_v3_user`).
     * ``ip dhcp pool <name>``, ``ip dhcp excluded-address ...`` and
       ``[no] service dhcp``.
@@ -263,7 +264,7 @@ def _read_by_hand(words: list[str]) -> bool:
         return (
             len(words) >= 3 and _dotted(words[2])
             and not _sends_v3(words) and not _sent_elsewhere(words)
-            and not _sends_informs(words)
+            and not _sends_v3_informs(words)
         )
     if words[:2] == ["snmp-server", "user"]:
         return _a_v3_user(words)
@@ -694,11 +695,12 @@ def test_what_the_parser_reads_is_still_read() -> None:
     ]
     assert tree.snmp.location == "lab"
     assert [
-        (h.address, h.community, h.v3_user, h.security_level)
+        (h.address, h.community, h.v3_user, h.security_level, h.notification)
         for h in tree.snmp.trap_hosts
     ] == [
-        ("192.0.2.20", "", "", ""),
-        ("192.0.2.22", "", "fakeUser", "priv"),
+        ("192.0.2.20", "", "", "", "trap"),
+        ("192.0.2.22", "", "fakeUser", "priv", "trap"),
+        ("192.0.2.25", "", "", "", "inform"),
     ]
     assert [s.host for s in tree.radius_servers] == ["192.0.2.30", "192.0.2.31"]
     assert tree.anycast_gateway_mac == "00:00:22:22:33:33"

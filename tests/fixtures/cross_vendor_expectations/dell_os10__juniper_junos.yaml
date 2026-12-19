@@ -341,6 +341,11 @@ per_field_expectation:
       back: preserved on every cell.  Up to 0.8.1 each was a
       `# review:` comment line (juniper_junos declared
       `/snmp/trap-host/v3-user` unsupported) and the job `partial`.
+      A host the source sends v1/v2c informs would be a review line on
+      Junos, not a host (a Junos trap group sends its targets traps, and
+      Junos sends an inform only as SNMPv3 (`type inform`), of which the
+      tree holds none), and the job partial; no committed input of this
+      pair sends one.
     references: [os10-junos-surface]
 
   snmp.v3_users:

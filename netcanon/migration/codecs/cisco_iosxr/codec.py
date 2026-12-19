@@ -258,6 +258,7 @@ class CiscoIOSXRCodec(CodecBase):
             "/snmp/location",
             "/snmp/contact",
             "/snmp/trap-host",
+            "/snmp/trap-host/inform",
             "/snmp/trap-host/community",
             # Management plane — DNS / NTP / syslog (promotion #13): parse
             # harvest + render (`domain name-server` / `ntp` block / `logging

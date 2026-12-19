@@ -380,8 +380,12 @@ def _walk_canonical(intent: CanonicalIntent) -> Iterable[str]:  # noqa: C901
         # them says so.
         # And one sent SNMPv3 notifications as a user, which a target
         # with no form for a v3 host line cannot carry.
+        # And one sent informs, which a target with no form for an
+        # inform cannot carry.
         for host in intent.snmp.trap_hosts:
             yield "/snmp/trap-host"
+            if host.notification == "inform":
+                yield "/snmp/trap-host/inform"
             if host.v3_user:
                 yield "/snmp/trap-host/v3-user"
                 continue

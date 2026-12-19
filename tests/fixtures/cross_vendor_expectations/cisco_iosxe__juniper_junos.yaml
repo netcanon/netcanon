@@ -509,6 +509,11 @@ per_field_expectation:
       in a row that shows no value.  Up to 0.8.1 the cisco_iosxe
       (NETCONF) parser read only the interfaces subtree and set no SNMP,
       and this key recorded a source-side gap.
+      A host the source sends v1/v2c informs would be a review line on
+      Junos, not a host (a Junos trap group sends its targets traps, and
+      Junos sends an inform only as SNMPv3 (`type inform`), of which the
+      tree holds none), and the job partial; no committed input of this
+      pair sends one.
     references: [oc-system, cisco-snmp-yang, junos-snmp-overview, junos-snmpv3-cg]
 
   "snmp.v3_users":

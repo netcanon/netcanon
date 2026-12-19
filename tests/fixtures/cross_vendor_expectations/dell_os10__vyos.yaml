@@ -331,6 +331,10 @@ per_field_expectation:
       user, and its parser reads it back: preserved on every cell.  Up
       to 0.8.1 each was a `/* review */` comment (vyos declared
       `/snmp/trap-host/v3-user` unsupported) and the job `partial`.
+      A host the source sends v1/v2c informs would be a review line on
+      VyOS, not a host (a VyOS v2c `trap-target` is sent traps, and VyOS
+      sends an inform only to an SNMPv3 target), and the job partial; no
+      committed input of this pair sends one.
     references: [os10-vyos-surface]
 
   snmp.v3_users:

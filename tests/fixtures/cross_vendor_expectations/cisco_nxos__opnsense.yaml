@@ -546,6 +546,10 @@ per_field_expectation:
       (opnsense declares `/snmp/trap-host/community` lossy): the host is a
       `review:` comment, not a `<traphost>`.  Re-create it on the target, or
       give it the read community.
+      A host the source sends v1/v2c informs is a review line on
+      OPNsense, not a host (no OPNsense form for one is written by the
+      codec); the job is partial, and the operator re-creates it on the
+      device.  No committed input of this pair sends one.
     references: [nxos-opnsense-surface]
 
   "snmp.v3_users":

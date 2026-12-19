@@ -92,7 +92,10 @@ translatable with caveats:
   other than 162 (the default) is not read, and the row `service
   snmp trap-target` counts it: the tree holds no host's port, and
   every output writes a host to port 162 (up to 0.8.1 it was read
-  as a host on 162).  An agent bound to a VRF (`service snmp vrf
+  as a host on 162).  A host another platform sends v1/v2c informs
+  is a `/* review */` comment, not a trap target: a v2c trap target
+  is sent traps, and VyOS sends an inform only to an SNMPv3 target.
+  The job is `partial`.  An agent bound to a VRF (`service snmp vrf
   <name>`, other than `default`) runs in it: vyos-1x starts snmpd
   under `ip vrf exec <name>`, so it answers its communities and
   users, and sends its traps, in that VRF only.  The tree holds no

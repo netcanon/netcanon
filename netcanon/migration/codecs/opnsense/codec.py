@@ -148,6 +148,11 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
         "line, not a host: the codec writes no form for one.",
         ("/snmp/trap-host/v3-user",),
     ),
+    (
+        "A host sent v1/v2c informs is a review line, not a host: "
+        "the codec writes no form for one.",
+        ("/snmp/trap-host/inform",),
+    ),
 )
 
 

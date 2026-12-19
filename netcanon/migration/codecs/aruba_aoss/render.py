@@ -910,9 +910,13 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     ";", f"snmp-server host {host.address}",
                 ))
                 continue
+            # A host sent informs ends its line `inform` (HPE,
+            # `snmp-server host ... [inform [retries <n>] [timeout
+            # <n>]]`), the switch's own retries and timeout.
+            inform = " inform" if host.notification == "inform" else ""
             lines.append(
                 f'snmp-server host {host.address} community '
-                f'"{community}"'
+                f'"{community}"{inform}'
             )
         # SNMPv3 users — emit the user line + (if group bound)
         # the group-binding line, each protocol from

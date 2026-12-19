@@ -310,6 +310,11 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
             "/interfaces/interface/lag-member-of",
         ),
     ),
+    (
+        "A host sent v1/v2c informs is a review line, not a host: "
+        "where an `informs` leaf goes in an `ip-community` entry is not established.",
+        ("/snmp/trap-host/inform",),
+    ),
 )
 
 

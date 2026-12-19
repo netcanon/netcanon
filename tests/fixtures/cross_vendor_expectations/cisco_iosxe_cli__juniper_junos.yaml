@@ -538,7 +538,14 @@ per_field_expectation:
     references: [cisco-snmp-cg, junos-snmp-overview]
 
   snmp.trap_hosts:
-    disposition: good
+    disposition: lossy
+    reason: >
+      A host the source sends v1/v2c informs is a review line on Junos,
+      not a host (a Junos trap group sends its targets traps, and Junos
+      sends an inform only as SNMPv3 (`type inform`), of which the tree
+      holds none); the job is partial, and the operator re-creates it on
+      the device.  One committed input sends one
+      (`batfish_cisco_snmp.txt`).
     note: >
       Preserved on the cells that configure a trap receiver.  Cisco's
       ``snmp-server host X version 2c <community>`` maps to Junos's ``set

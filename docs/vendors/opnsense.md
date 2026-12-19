@@ -60,7 +60,9 @@ Netcanon translates the shared-network-function subset.
   comment counts the rest, never quoting them.  Every `<traphost>`
   is sent that community, so a trap host its source sends another
   is a `review:` comment, not written, and so is a host another
-  platform sends SNMPv3 notifications as a user;
+  platform sends SNMPv3 notifications as a user, or v1/v2c informs
+  (no OPNsense form for one is written by the codec; the job is
+  `partial`);
   **SNMPv3 is not translated** for OPNsense: `<snmpd>` is read for
   its community, contact, location and trap hosts only, and no v3
   user is written (`/snmp/v3-user` is unsupported)

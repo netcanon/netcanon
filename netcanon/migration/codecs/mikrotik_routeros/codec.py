@@ -144,6 +144,11 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
         "No EVPN Type-5 route is written: the codec has no form for one.",
         ("/evpn-type5-routes/route",),
     ),
+    (
+        "A host sent v1/v2c informs is a review line, not a host: "
+        "no RouterOS form for one is written by the codec.",
+        ("/snmp/trap-host/inform",),
+    ),
 )
 
 

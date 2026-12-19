@@ -492,6 +492,15 @@ class JunosCodec(CodecBase):
                 ),
             ),
             UnsupportedPath(
+                path="/snmp/trap-host/inform",
+                reason=(
+                    "A host sent v1/v2c informs is a review line, not a "
+                    "host: a trap group sends its targets traps, and Junos "
+                    "sends an inform only through SNMPv3 (`type inform`), "
+                    "which the tree holds no inform of."
+                ),
+            ),
+            UnsupportedPath(
                 path="/interfaces/interface/voice-vlan",
                 reason=(
                     "This codec does not model Junos voice VLAN (VoIP / "
