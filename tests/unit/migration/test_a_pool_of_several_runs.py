@@ -55,7 +55,7 @@ pytestmark = pytest.mark.unit
 
 #: The public codecs that read and write every run of a pool.  Each is
 #: added by the change that teaches it.
-WRITES_EVERY_RUN: frozenset[str] = frozenset({"juniper_junos"})
+WRITES_EVERY_RUN: frozenset[str] = frozenset({"arista_eos", "juniper_junos"})
 
 #: The public codecs that write a DHCP pool at all, with one run of it.
 #: The others write no pool, and declare every field of one unsupported.
@@ -103,10 +103,28 @@ def _junos_runs(text: str) -> list[tuple[str, str]]:
     return [(e.get("low", ""), e.get("high", "")) for e in ends.values()]
 
 
+def _eos_runs(text: str) -> list[tuple[str, str]]:
+    """The runs an EOS output's subnets hand out: each ``range <start>
+    <end>`` a level under a ``subnet`` of a ``dhcp server`` block in
+    column 0 (Arista's *EOS User Manual*, "DHCP Server", and AVD's
+    ``dhcp-servers`` template)."""
+    runs: list[tuple[str, str]] = []
+    in_server = False
+    for line in text.splitlines():
+        if line and line[0] not in " \t":
+            in_server = line.split()[:2] == ["dhcp", "server"]
+            continue
+        m = re.fullmatch(r"[ \t]+range (\S+) (\S+)", line)
+        if in_server and m:
+            runs.append((m.group(1), m.group(2)))
+    return runs
+
+
 #: A reader of each codec of :data:`WRITES_EVERY_RUN` that finds the
 #: runs of a pool in its output's TEXT, typed by hand from the vendor's
 #: grammar.  Kept equal to that set by a test.
 _RUNS_IN_TEXT: dict[str, Callable[[str], list[tuple[str, str]]]] = {
+    "arista_eos": _eos_runs,
     "juniper_junos": _junos_runs,
 }
 

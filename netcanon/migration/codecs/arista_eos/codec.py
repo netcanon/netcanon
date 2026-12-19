@@ -54,7 +54,7 @@ from ...canonical.intent import (
     CanonicalEvpnType5Route,  # noqa: F401 — reserved for GAP 6+ follow-up
     CanonicalIntent,
 )
-from .._dhcp_pools import MORE_RANGES, MORE_RANGES_NOT_WRITTEN
+from .._dhcp_pools import MORE_RANGES
 from .._input_shape import detect_input_shape
 from ..base import CodecBase
 from ..registry import register
@@ -194,6 +194,9 @@ class AristaEOSCodec(CodecBase):
             "/vxlan-vnis/udp-port",              # GAP-EVPN-2
             "/routing-instances/instance",       # GAP 6 demoted
             "/dhcp-servers/pool",                # Cluster E.1-A
+            # Every run of a pool is a ``range`` of its subnet, and a
+            # subnet's ranges are read back as runs.
+            MORE_RANGES,
             # -- v0.2.0 Wave B (VRRP) -- per-codec wire-up landed --
             # /interfaces/interface/vrrp-groups/group: written only in some cases, see _DROPPED.
             # -- v0.2.0 Wave C (VARP / anycast-gateway) --
@@ -473,7 +476,6 @@ class AristaEOSCodec(CodecBase):
             ),
         ],
         unsupported=[
-            UnsupportedPath(path=MORE_RANGES, reason=MORE_RANGES_NOT_WRITTEN),
             *CLIENTS_NOT_WRITTEN,
             UnsupportedPath(
                 path="/interfaces/interface/dot1q-native",

@@ -24,6 +24,7 @@ import pytest
 from netcanon.migration._tier3_detection import is_left_out_row, left_out_row
 from netcanon.migration.canonical.intent import (
     CanonicalDHCPPool,
+    CanonicalDHCPRange,
     CanonicalIntent,
     CanonicalInterface,
     CanonicalIPv4Address,
@@ -207,18 +208,52 @@ class TestParse:
         assert (pool.start_ip, pool.end_ip) == ("10.3.0.10", "10.3.0.30")
         assert _dhcp_rows(intent) == []
 
-    def test_a_run_apart_is_said_and_the_largest_is_kept(self):
+    def test_a_run_apart_is_held_beside_the_largest(self):
         raw = (
             "dhcp server\n   subnet 10.3.0.0/24\n"
             "      !\n      range 10.3.0.50 10.3.0.55\n"
             "      !\n      range 10.3.0.10 10.3.0.30\n"
+            "      !\n      range 10.3.0.2 10.3.0.5\n"
             "      lease time 1 days 0 hours 0 minutes\n!\n"
         )
         intent = EOS.parse(raw)
         pool = intent.dhcp_servers[0]
         assert (pool.start_ip, pool.end_ip) == ("10.3.0.10", "10.3.0.30")
-        rows = _dhcp_rows(intent)
-        assert len(rows) == 1 and rows[0].startswith("dhcp server subnet range (in subnet 10.3.0.0/24")
+        assert [(r.start_ip, r.end_ip) for r in pool.more_ranges] == [
+            ("10.3.0.2", "10.3.0.5"), ("10.3.0.50", "10.3.0.55"),
+        ]
+        assert _dhcp_rows(intent) == []
+
+    def test_of_two_as_large_the_lower_is_the_pools_range(self):
+        raw = (
+            "dhcp server\n   subnet 10.3.0.0/24\n"
+            "      !\n      range 10.3.0.50 10.3.0.59\n"
+            "      !\n      range 10.3.0.10 10.3.0.19\n"
+            "      lease time 1 days 0 hours 0 minutes\n!\n"
+        )
+        pool = EOS.parse(raw).dhcp_servers[0]
+        assert (pool.start_ip, pool.end_ip) == ("10.3.0.10", "10.3.0.19")
+        assert [(r.start_ip, r.end_ip) for r in pool.more_ranges] == [("10.3.0.50", "10.3.0.59")]
+
+    def test_every_run_is_written_and_read_back(self):
+        raw = (
+            "dhcp server\n   subnet 10.3.0.0/24\n"
+            "      !\n      range 10.3.0.50 10.3.0.55\n"
+            "      !\n      range 10.3.0.10 10.3.0.30\n"
+            "      !\n      range 10.3.0.200 10.3.0.254\n"
+            "      lease time 1 days 0 hours 0 minutes\n!\n"
+        )
+        text = EOS.render(EOS.parse(raw))
+        ranges = [line.strip() for line in _blocks(text)["dhcp server"] if line.strip().startswith("range")]
+        assert sorted(ranges) == [
+            "range 10.3.0.10 10.3.0.30", "range 10.3.0.200 10.3.0.254", "range 10.3.0.50 10.3.0.55",
+        ]
+        assert "review" not in text
+        pool = EOS.parse(text).dhcp_servers[0]
+        assert (pool.start_ip, pool.end_ip) == ("10.3.0.200", "10.3.0.254")
+        assert [(r.start_ip, r.end_ip) for r in pool.more_ranges] == [
+            ("10.3.0.10", "10.3.0.30"), ("10.3.0.50", "10.3.0.55"),
+        ]
 
     def test_a_subnet_two_interfaces_serve_is_put_on_the_first_and_said(self):
         raw = (
@@ -490,6 +525,83 @@ class TestRender:
         subnets = [line for line in _blocks(text)["dhcp server"] if line.strip().startswith("subnet")]
         assert subnets == ["   subnet 10.0.0.0/24"]
         assert len(_reviews(text)) == len(warnings) == 2
+
+
+def _ranges(text: str) -> list[str]:
+    return [line.strip() for line in _blocks(text)["dhcp server"] if line.strip().startswith("range")]
+
+
+class TestTheRunsBeside:
+    """``more_ranges`` states both ends of each run, inside the network,
+    none meeting another; a tree the sanitiser has readdressed, or one
+    made by hand, is not held to that, and EOS disables a subnet whose
+    range is outside it or whose ranges overlap."""
+
+    @staticmethod
+    def _pool(*more: tuple[str, str], start: str = "10.0.0.100", end: str = "10.0.0.199"):
+        return CanonicalDHCPPool(
+            network="10.0.0.0/24", start_ip=start, end_ip=end,
+            more_ranges=[CanonicalDHCPRange(start_ip=a, end_ip=b) for a, b in more],
+        )
+
+    def test_each_is_a_range_after_the_pools_own_in_address_order(self):
+        text, warnings = _render([self._pool(("10.0.0.220", "10.0.0.230"), ("10.0.0.10", "10.0.0.20"))], [])
+        assert _ranges(text) == [
+            "range 10.0.0.100 10.0.0.199", "range 10.0.0.10 10.0.0.20", "range 10.0.0.220 10.0.0.230",
+        ]
+        assert _reviews(text) == [] and warnings == []
+
+    @pytest.mark.parametrize("run, why", [
+        (("10.0.0.10", ""), "does not state both its ends"),
+        (("", "10.0.0.20"), "does not state both its ends"),
+        (("10.0.0.10", "not-an-address"), "does not state both its ends"),
+        (("10.0.1.10", "10.0.1.20"), "is not inside the subnet 10.0.0.0/24"),
+        (("10.0.0.30", "10.0.0.20"), "its first address is above its last"),
+        (("10.0.0.150", "10.0.0.160"), "shares an address with a range written above"),
+        (("10.0.0.10", "10.0.0.100"), "shares an address with a range written above"),
+        (("10.0.0.199", "10.0.0.210"), "shares an address with a range written above"),
+    ], ids=["no high", "no low", "not an address", "outside", "low above high",
+            "inside the first", "meets its first address", "meets its last address"])
+    def test_one_eos_would_disable_the_subnet_for_is_not_written(self, run, why):
+        text, warnings = _render([self._pool(run)], [])
+        assert _ranges(text) == ["range 10.0.0.100 10.0.0.199"]
+        reviews = _reviews(text)
+        assert len(reviews) == len(warnings) == 1 and why in reviews[0]
+
+    def test_of_two_that_overlap_the_first_in_address_order_is_written(self):
+        text, warnings = _render(
+            [self._pool(("10.0.0.30", "10.0.0.40"), ("10.0.0.10", "10.0.0.20"), ("10.0.0.15", "10.0.0.35"))],
+            [],
+        )
+        assert _ranges(text) == [
+            "range 10.0.0.100 10.0.0.199", "range 10.0.0.10 10.0.0.20", "range 10.0.0.30 10.0.0.40",
+        ]
+        reviews = _reviews(text)
+        assert len(reviews) == len(warnings) == 1 and "10.0.0.15-10.0.0.35" in reviews[0]
+
+    def test_one_that_overlaps_the_hosts_a_pool_with_no_range_is_given_is_not_written(self):
+        # A pool that states no range is written as its network's hosts
+        # less the output's own addresses: a run beside it is inside them.
+        pool = CanonicalDHCPPool(
+            interface="Vlan10", network="10.0.0.0/24",
+            more_ranges=[CanonicalDHCPRange(start_ip="10.0.0.10", end_ip="10.0.0.20")],
+        )
+        text, warnings = _render([pool], [_iface("Vlan10", "10.0.0.1", 24)])
+        assert _ranges(text) == ["range 10.0.0.2 10.0.0.254"]
+        reviews = _reviews(text)
+        assert len(reviews) == len(warnings) == 2
+        assert "shares an address" in reviews[1]
+
+    def test_what_is_written_is_one_subnet_eos_keeps(self):
+        # Read back, the subnet is a pool: EOS's parser leaves out a
+        # subnet whose ranges overlap, as the switch disables it.
+        text, _ = _render(
+            [self._pool(("10.0.0.10", "10.0.0.20"), ("10.0.0.15", "10.0.0.35"), ("10.0.0.150", "10.0.0.160"))],
+            [],
+        )
+        (pool,) = EOS.parse(text).dhcp_servers
+        assert (pool.start_ip, pool.end_ip) == ("10.0.0.100", "10.0.0.199")
+        assert [(r.start_ip, r.end_ip) for r in pool.more_ranges] == [("10.0.0.10", "10.0.0.20")]
 
 
 # ---------------------------------------------------------------------------

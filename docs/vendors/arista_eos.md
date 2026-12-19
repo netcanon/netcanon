@@ -170,8 +170,12 @@ captures of one are welcome (see
   the sections not translated says so.  A `disabled` server, and a
   subnet EOS disables (a range outside it, ranges that overlap, an
   address reserved twice, subnets that overlap), are left out and
-  said.  Of several ranges the largest is kept; reservations, TFTP
-  settings, vendor options, client classes and DHCPv6 are rows.  A subnet
+  said.  Every run a subnet's ranges hand out is held (ranges that
+  meet end to end are one run): the largest is the pool's range, the
+  others beside it, and each is a `range` of its own onto EOS.  ⚠️ Up
+  to 0.8.1 the largest was kept and a row said the others.  Onto a
+  target that writes one run of a pool the job is `partial` for the
+  others.  Reservations, TFTP settings, vendor options, client classes and DHCPv6 are rows.  A subnet
   whose server states no lease either is given one day, and a row
   says EOS's own default is not established.  Onto EOS each pool is a
   `subnet` of the server of its interface's VRF, with `dhcp server
@@ -179,9 +183,11 @@ captures of one are welcome (see
   network; a domain is written for the server where every subnet has
   that one, and what EOS cannot be given (a domain that differs, DNS
   servers past two, a lease that does not end or is longer than 2000
-  days, a range outside the network, a pool with no network or one
-  that overlaps another) is a `! review:` line and a warning of the
-  job.  A pool that states no whole range is written as what it
+  days, a range outside the network, a run beside it that states one
+  end, is outside the network or shares an address with a range
+  written before it -- EOS disables such a subnet -- a pool with no
+  network or one that overlaps another) is a `! review:` line and a
+  warning of the job.  A pool that states no whole range is written as what it
   hands out: its network's hosts less the output's own addresses.
   `ip dhcp pool` is no form Arista documents for the server: it is
   not read as a pool, and a row says so.  ⚠️ Up to 0.7.7 a pool was

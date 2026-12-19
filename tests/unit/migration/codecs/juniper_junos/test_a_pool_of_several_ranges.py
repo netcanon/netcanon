@@ -30,6 +30,7 @@ from netcanon.migration.codecs._dhcp_pools import MORE_RANGES
 from netcanon.migration.codecs.juniper_junos.dhcp_pools import one_range, pool_rows
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.services.migration_pipeline import run_plan_with_checked_names
+from tests.unit.migration.test_a_pool_of_several_runs import WRITES_EVERY_RUN
 
 pytestmark = pytest.mark.unit
 
@@ -285,15 +286,12 @@ _SOURCE = _config(
     "set system services dhcp-local-server group P interface ge-0/0/1.0",
 )
 
-#: The targets that write every run of a pool.
-_EVERY_RUN = {"juniper_junos"}
-
 
 @pytest.mark.parametrize("target", sorted(list_public_codecs()))
 def test_a_job_that_cannot_write_every_run_is_held(target: str) -> None:
     job = run_plan_with_checked_names(JUNOS, get_codec(target), _SOURCE)
     reported = {path.path for path in job.validation.unsupported_paths}
-    if target in _EVERY_RUN:
+    if target in WRITES_EVERY_RUN:
         assert MORE_RANGES not in reported
         return
     assert MORE_RANGES in reported

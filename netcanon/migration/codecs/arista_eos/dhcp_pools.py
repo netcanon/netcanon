@@ -39,9 +39,11 @@ config as the switch prints it):
   interfaces match this subnet"); for IPv4 it does not say.
 * No default lease is stated.
 
-The tree holds a pool as ONE run of addresses on ONE interface, with
-no name and no VRF.  What it has no place for is a row of the sections
-not translated, one a kind, naming a few subnets by their prefix and
+The tree holds a pool as its runs of addresses -- the ranges of a
+subnet, those that meet end to end joined; the largest is the pool's
+range and the others are held beside it (``more_ranges``) -- on ONE
+interface, with no name and no VRF.  What it has no place for is a row
+of the sections not translated, one a kind, naming a few subnets by their prefix and
 never a value; a subnet that is not in force (one of a ``disabled``
 server, one EOS disables) is left out and said.  ``ip dhcp pool`` is no
 form of EOS's DHCP server as Arista documents it, and is not read as
@@ -49,8 +51,8 @@ one: a row says so.
 
 The renderer writes the server that way: a ``dhcp server`` for each VRF
 of the output's pools (the VRF of the interface that serves the pool),
-a ``subnet`` for each pool, and ``dhcp server ipv4`` under each
-interface that serves one.  What it cannot write as the tree has it is
+a ``subnet`` for each pool, a ``range`` for each run it hands out,
+and ``dhcp server ipv4`` under each interface that serves one.  What it cannot write as the tree has it is
 a ``! review:`` line in the server and a warning of the job
 (``AristaEOSCodec.render_warnings``), read from the same function.
 """
@@ -63,7 +65,7 @@ import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
-from ...canonical.intent import CanonicalDHCPPool, CanonicalInterface
+from ...canonical.intent import CanonicalDHCPPool, CanonicalDHCPRange, CanonicalInterface
 from ...limits import tick, ticked
 from .._dhcp_pools import (
     INFINITE_LEASE,
@@ -93,7 +95,6 @@ _DNS_A_SUBNET = 2
 #: What a row of each kind stands for, said of a subnet.
 _SUBNET_KINDS: dict[str, str] = {
     "": "a line in a form this parser does not read",
-    "range": "addresses the subnet hands out outside the largest run of them",
     "no range": (
         "a subnet that states no range, from which this parser takes no run "
         "of addresses to hand out"
@@ -551,10 +552,11 @@ def pools_of(
             if not runs:
                 kinds.append("no range")
             else:
-                if len(runs) > 1:
-                    kinds.append("range")
-                # The largest run, the first of two as large.
-                low, high = max(runs, key=lambda run: (run[1] - run[0], -run[0]))
+                # The largest run, the first of two as large, is the
+                # pool's range; the others are held beside it, in the
+                # address order ``_runs`` gives them.
+                kept = max(runs, key=lambda run: (run[1] - run[0], -run[0]))
+                low, high = kept
                 dns = subnet.dns_servers if subnet.dns_servers is not None else server.dns_servers
                 pools.append(CanonicalDHCPPool(
                     interface=names[0] if names else "",
@@ -565,6 +567,10 @@ def pools_of(
                     dns_servers=list(dns or []),
                     lease_time=lease if lease is not None else DEFAULT_LEASE,
                     domain_name=server.domain,
+                    more_ranges=[
+                        CanonicalDHCPRange(start_ip=as_text(start), end_ip=as_text(end))
+                        for start, end in ticked(runs) if (start, end) != kept
+                    ],
                 ))
             # Two servers can hold one prefix: a VRF's subnet is named
             # with its VRF.
@@ -730,10 +736,11 @@ def _review(rendered: Rendered, depth: str, pool: CanonicalDHCPPool, line: str, 
     )
 
 
-def _write_range(
+def _first_range(
     rendered: Rendered, pool: CanonicalDHCPPool, network: ipaddress.IPv4Network,
     own: OwnAddresses,
-) -> None:
+) -> list[tuple[int, int]]:
+    """Write the pool's own range; return the runs written, in order."""
     handed = what_it_hands_out(pool, own)
     if handed is None:
         start, end = as_int(pool.start_ip), as_int(pool.end_ip)
@@ -741,21 +748,21 @@ def _write_range(
             int(network.network_address) <= start <= end <= int(network.broadcast_address)
         ):
             rendered.lines += ["      !", f"      range {pool.start_ip} {pool.end_ip}"]
-            return
+            return [(start, end)]
         _review(
             rendered, "      ", pool,
             f"the range {pool.start_ip}-{pool.end_ip} is not written: it is not inside "
             f"the subnet {network}, and EOS disables a subnet whose range is outside it",
             "its range is not written, since it is not inside its network",
         )
-        return
+        return []
     if isinstance(handed, str):
         _review(
             rendered, "      ", pool,
             f"no range is written for this subnet: {handed}",
             f"no range is written for it ({handed})",
         )
-        return
+        return []
     _review(
         rendered, "      ", pool,
         f"the source states {handed.stated} for this pool, which hands out its "
@@ -765,6 +772,77 @@ def _write_range(
     )
     for low, high in ticked(handed.free):
         rendered.lines += ["      !", f"      range {as_text(low)} {as_text(high)}"]
+    return list(handed.free)
+
+
+def _more_ranges(
+    rendered: Rendered, pool: CanonicalDHCPPool, network: ipaddress.IPv4Network,
+    written: list[tuple[int, int]],
+) -> None:
+    """Write each run *pool* hands out beside its own range, in address
+    order, as a ``range`` of its own.
+
+    ``more_ranges`` states both ends of each run, inside the network,
+    none meeting another; but a tree the sanitiser has readdressed, or
+    one made by hand, is not held to that, and EOS disables a subnet
+    whose range is outside it or whose ranges overlap.  So a run that
+    states one end, is outside the network or shares an address with a
+    run written before it is not written, and a review line says so.
+    *written* is the runs of the pool's own range, in order and apart;
+    the runs here are sorted by their first address, so that one that
+    overlaps an earlier one is found by how far those reach, and one
+    that overlaps *written* by the run of it that begins last before it
+    ends.
+    """
+    first, last = int(network.network_address), int(network.broadcast_address)
+    lows = [low for low, _ in written]
+    stated: list[tuple[int, int, CanonicalDHCPRange]] = []
+    for run in ticked(pool.more_ranges):
+        low, high = as_int(run.start_ip), as_int(run.end_ip)
+        if low is None or high is None:
+            _review(
+                rendered, "      ", pool,
+                f"the range {run.start_ip or '(none)'}-{run.end_ip or '(none)'} is not "
+                "written: it does not state both its ends",
+                "a range of it is not written, since it does not state both its ends",
+            )
+        elif low > high:
+            _review(
+                rendered, "      ", pool,
+                f"the range {run.start_ip}-{run.end_ip} is not written: its first address "
+                "is above its last",
+                "a range of it is not written, since its first address is above its last",
+            )
+        elif not first <= low <= high <= last:
+            _review(
+                rendered, "      ", pool,
+                f"the range {run.start_ip}-{run.end_ip} is not written: it is not inside "
+                f"the subnet {network}, and EOS disables a subnet whose range is outside it",
+                "a range of it is not written, since it is not inside its network",
+            )
+        else:
+            stated.append((low, high, run))
+    reach = -1
+    for low, high, run in ticked(sorted(stated, key=lambda entry: (entry[0], entry[1]))):
+        at = bisect.bisect_right(lows, high) - 1
+        if low <= reach or (at >= 0 and written[at][1] >= low):
+            _review(
+                rendered, "      ", pool,
+                f"the range {run.start_ip}-{run.end_ip} is not written: it shares an "
+                "address with a range written above, and EOS disables a subnet whose "
+                "ranges overlap",
+                "a range of it is not written, since it overlaps another of its ranges",
+            )
+            continue
+        reach = high
+        rendered.lines += ["      !", f"      range {run.start_ip} {run.end_ip}"]
+
+
+def _write_range(
+    rendered: Rendered, pool: CanonicalDHCPPool, network: ipaddress.IPv4Network,
+    own: OwnAddresses,
+) -> None:
+    _more_ranges(rendered, pool, network, _first_range(rendered, pool, network, own))
 
 
 def _write_subnet(
@@ -832,7 +910,8 @@ def render_pools(
     default VRF for a pool that names none); a pool that states no
     whole range is written as the hosts of its network less the
     output's own addresses (:func:`.._dhcp_pools.what_it_hands_out`),
-    in as many ranges as that takes.  A domain is written for the
+    in as many ranges as that takes, and each run it hands out beside
+    its own range is a ``range`` of its own.  A domain is written for the
     server where every subnet written in it has that one.  A pool with
     no network, or whose network meets one written before it in the
     same server (EOS disables both), is not written.

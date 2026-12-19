@@ -29,6 +29,7 @@ from netcanon.migration.codecs._dhcp_pools import MORE_RANGES, OwnAddresses
 from netcanon.migration.codecs.juniper_junos.dhcp_pools import exclusion_rows, pool_reading
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.services.migration_pipeline import run_plan_with_checked_names
+from tests.unit.migration.test_a_pool_of_several_runs import WRITES_EVERY_RUN
 
 pytestmark = pytest.mark.unit
 
@@ -320,18 +321,21 @@ _READ_BACK = {
     "mikrotik_routeros",
 }
 
-#: The targets that write every run of a pool, and what each reads back
+#: The run the exclusion leaves above the pool's own, which a target
+#: that writes every run of a pool (``WRITES_EVERY_RUN``) reads back
 #: beside the largest.
-_EVERY_RUN = {"juniper_junos": [("192.0.2.201", "192.0.2.254")]}
+_ABOVE = [("192.0.2.201", "192.0.2.254")]
 
 
 @pytest.mark.parametrize("target", sorted(list_public_codecs()))
 def test_a_job_that_cannot_write_every_run_is_held(target: str) -> None:
     job = run_plan_with_checked_names(JUNOS, get_codec(target), _SOURCE)
     reported = {path.path for path in job.validation.unsupported_paths}
-    if target in _EVERY_RUN:
+    if target in WRITES_EVERY_RUN:
+        # The report holds the job for no run; a target can still hold
+        # it for a reason of its own, which its own tests say.
         assert MORE_RANGES not in reported
-        assert job.status.value == "completed"
+        assert job.validation.severity != "block", target
         return
     assert MORE_RANGES in reported
     assert job.status.value == "partial", target
@@ -346,7 +350,7 @@ def test_no_target_hands_out_an_excluded_address() -> None:
             read_back.add(target)
             assert (pool.start_ip, pool.end_ip) == ("192.0.2.11", "192.0.2.199"), target
             more = [(run.start_ip, run.end_ip) for run in pool.more_ranges]
-            assert more == _EVERY_RUN.get(target, []), target
+            assert more == (_ABOVE if target in WRITES_EVERY_RUN else []), target
             for first, last in [(pool.start_ip, pool.end_ip), *more]:
                 low, high = ipaddress.IPv4Address(first), ipaddress.IPv4Address(last)
                 assert not [a for a in _EXCLUDED if int(low) <= a <= int(high)], target
