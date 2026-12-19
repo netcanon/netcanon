@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from pathlib import Path
 
 import pytest
 
@@ -135,8 +136,10 @@ async def test_empty_pool_below_the_cap_creates_inline_instead_of_refusing(warde
 
 
 async def test_a_burst_larger_than_the_pool_is_fully_served(warden):
-    """The load-sanity scenario, in-process: POOL_SIZE=4 but a 12-session burst
-    must all be granted while far below MAX_ACTIVE."""
+    """The load-sanity scenario, in-process: a 12-session burst, several times
+    POOL_SIZE, must all be granted while below MAX_ACTIVE."""
+    assert C.MAX_ACTIVE > 12, "precondition: the burst fits under the cap"
+    assert C.POOL_SIZE * 2 < 12, "precondition: the burst outruns the pool"
     await warden.fill_pool()
 
     responses = await asyncio.gather(
@@ -408,3 +411,50 @@ async def test_engagement_is_counted_per_session_not_per_visitor(warden):
         token = body_of(await warden.mint(ip=ip))["token"]
         _touch(warden, warden.active[token], "/api/v1/migration/plan")
         assert warden.counters["sessions_that_translated"] == i + 1
+
+
+# ── Host memory guard ───────────────────────────────────────────────────────
+# MemTotal as the kernel reports it: the launch box's, read on it
+# (deploy/VERIFY_RESULTS_2026-07-26.md), and a 4 GB box's, about 3.7 GiB.
+LAUNCH_BOX_MIB = 7745
+FOUR_GB_BOX_MIB = 3780
+APP = Path(__file__).resolve().parents[2] / "demo" / "warden" / "app.py"
+
+
+def meminfo(mib: int) -> str:
+    return f"MemTotal:       {mib * 1024} kB\nMemFree:         524288 kB\n"
+
+
+def test_the_cap_fits_a_four_gigabyte_box():
+    assert C.memory_shortfall(meminfo(FOUR_GB_BOX_MIB)) is None
+
+
+def test_the_cap_fits_the_launch_box_too():
+    """A release for the small box runs on the old one as well, so the move
+    can be made in either order."""
+    assert C.memory_shortfall(meminfo(LAUNCH_BOX_MIB)) is None
+
+
+def test_the_launch_boxs_cap_is_refused_on_a_four_gigabyte_box(monkeypatch):
+    monkeypatch.setattr(C, "MAX_ACTIVE", 32)
+    assert C.memory_shortfall(meminfo(LAUNCH_BOX_MIB)) is None
+    refusal = C.memory_shortfall(meminfo(FOUR_GB_BOX_MIB))
+    assert refusal is not None
+    assert f"{FOUR_GB_BOX_MIB} MiB" in refusal
+    assert "MAX_ACTIVE=32" in refusal
+
+
+@pytest.mark.parametrize(
+    "text", ["", "MemFree: 1024 kB\n", "MemTotal: lots kB\n", "MemTotal:\n", "MemTotal: ²\n"]
+)
+def test_a_meminfo_it_cannot_read_is_a_refusal(text):
+    refusal = C.memory_shortfall(text)
+    assert refusal is not None
+    assert "MemTotal" in refusal
+
+
+def test_the_warden_checks_memory_before_it_starts():
+    source = APP.read_text(encoding="utf-8")
+    check = "if shortfall := C.memory_shortfall():"
+    assert check in source
+    assert source.index(check) < source.index("_docker = docker.from_env()")

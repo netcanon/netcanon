@@ -328,6 +328,8 @@ def _refresh_activity(sess: Session, method: str, path: str) -> None:
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
     global _docker, _http
+    if shortfall := C.memory_shortfall():
+        raise RuntimeError(shortfall)
     _docker = docker.from_env()
     _http = httpx.AsyncClient(
         timeout=httpx.Timeout(30.0, connect=5.0),

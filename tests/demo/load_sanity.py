@@ -28,7 +28,7 @@ what the box needs.
 
 ⚠️ Measure on the REAL target box. Docker Desktop numbers are indicative only:
 its VM accounting, page-cache behaviour and CPU quota differ from a bare Hetzner
-CX32, and 32 instances will contend very differently there.
+box, and MAX_ACTIVE instances will contend very differently there.
 """
 
 from __future__ import annotations

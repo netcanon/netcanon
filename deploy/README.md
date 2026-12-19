@@ -35,10 +35,17 @@ make dev-up
 
 ## Provisioning the host (Hetzner console)
 
-Launch box: **CPX32** (4 shared AMD EPYC vCPU / 8 GB / 160 GB NVMe), **Ubuntu
-24.04**, EU region. CPX rather than the originally-planned CX32 only because the
-CX line was out of stock — identical CPU/RAM class, so `MAX_ACTIVE = 32` is
-unchanged ([07](../docs/demo-plan/07-budget.md#sizing)).
+Box: **CX23** (2 shared vCPU / 4 GB / 40 GB), **Ubuntu 24.04**, EU region, sized
+for `MAX_ACTIVE = 14` ([07](../docs/demo-plan/07-budget.md#sizing)). The demo
+launched on a CPX32 (4 vCPU / 8 GB, a cap of 32) and moved for cost. A release's
+cap is a constant, and the warden refuses to start on a machine whose memory is
+too small for it: deploy a release sized for the box.
+
+**Moving to another box.** Hetzner cannot rescale a server to a plan with a
+smaller disk, and the demo keeps nothing on disk, so a move is a fresh server:
+provision it as below, deploy, run [VERIFY.md](VERIFY.md), point the DNS
+records at the new address, and delete the old server once the records' TTL
+has passed. Both run meanwhile; Hetzner bills by the hour.
 
 ⚠️ **x86 only.** `demo-publish.yml` builds the warden and shim amd64-only, so a
 **CAX (ARM) box will not run them.**
@@ -47,7 +54,7 @@ unchanged ([07](../docs/demo-plan/07-budget.md#sizing)).
 
 | Section | Setting | Why |
 |---|---|---|
-| Type | **CPX32** | 4 vCPU / 8 GB; measured demand is ~2.4 GiB at the full cap |
+| Type | **CX23** | 2 vCPU / 4 GB; the cap of 14 fits with every instance at its measured peak |
 | Location | **EU** (Falkenstein / Nuremberg / Helsinki) | EU hosting is itself on-message for a privacy demo |
 | Image | **Ubuntu 24.04** | What `cloud-init.yaml` targets |
 | Networking | **IPv4 + IPv6** | See the AAAA caveat below |

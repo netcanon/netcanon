@@ -4,18 +4,20 @@
 
 | Item | Cost | Notes |
 |---|---|---|
-| **Hetzner CPX32** (4 shared AMD EPYC vCPU / 8 GB / 160 GB NVMe) | ~€35/mo (confirm in console) | **Launch default.** Chosen because the CX line was out of stock at provisioning time; same 4 vCPU / 8 GB as CX32, so `MAX_ACTIVE = 32` is unchanged |
-| — cheaper swap once CX is back in stock: Hetzner CX32 (4 / 8 GB / 80 GB) | ~€6.80 | Same CPU/RAM class. Confirm the included-traffic allowance for your location when switching |
+| **Hetzner CX23** (2 shared vCPU / 4 GB / 40 GB) | €5.99/mo + €0.50 IPv4, before VAT (Hetzner's price list, 2026-12-19; confirm in the console) | **The current box**, from 2026-12. `MAX_ACTIVE = 14`, sized [below](#sizing) |
+| — the launch box: Hetzner CPX32 (4 shared AMD EPYC vCPU / 8 GB / 160 GB) | €30.49–35.99/mo before VAT | Taken while the CX line was out of stock, with `MAX_ACTIVE = 32`; left for cost |
 | Domain (netcanon.net) | ~$12/yr ≈ $1/mo | Shared with the main site — **not demo-attributable** |
 | TLS | $0 | Let's Encrypt via Caddy |
 | Container registry | $0 | GHCR public |
-| **Total** | **~€35/mo demo-attributable** | The box is the only demo-attributable runtime cost; the ~$1/mo domain is shared with the main site |
+| **Total** | **~€6.50/mo demo-attributable** (before VAT) | The box is the only demo-attributable runtime cost; the ~$1/mo domain is shared with the main site |
 
-Budget headline: **~€35/mo demo-attributable on CPX32** (the domain is shared
-with the main site). That is a deliberate, accepted premium over the ~€6.80 CX32
-while the CX line is out of stock — the operator is carrying it for a few months
-to see whether the demo draws traffic. If it does not, the honest move is to
-take the demo down or move it to CX32, not to shrink the guarantees.
+Budget headline: **~€6.50/mo demo-attributable on CX23** (before VAT; the
+domain is shared with the main site). The demo launched on a CPX32 at ~€35/mo, a
+premium carried while the CX line was out of stock to see whether the demo drew
+traffic, and moved to the CX23 in 2026-12 for cost: half the CPU and memory, so
+a lower instance cap ([sizing](#sizing)). The guarantees did not shrink: the cap
+is what the smaller box holds with every instance at its measured peak, and the
+warden refuses to start on a machine too small for its cap.
 
 ⚠️ **x86 only.** The warden and authz-shim images are built by
 `demo-publish.yml` on `ubuntu-latest` with no `platforms:` set, so they are
@@ -46,7 +48,16 @@ The worked median is **28 % of the 256 MB per-instance cap**, which is exactly
 why the cap is not the sizing basis: sizing off it would imply 8 GB and make an
 8 GB box look exactly full.
 
-- **CPX32 / CX32 (8 GB):** measured demand is ~2.4 GiB at the full cap, against
+- **CX23 (4 GB, the current box):** `MAX_ACTIVE = 14`, warm pool 3 (counted in
+  it). Held sessions need ~1.2 GiB at the full cap, but the cap is set by the
+  worst case instead: every instance at the most one was measured to hold (237 MB
+  under the heaviest pastes `small` admits, in the table below) plus the control
+  plane is 14 × 226 + 256 = 3,420 MiB, inside a 4 GB box's MemTotal of about
+  3.7 GiB, and no fuller than the launch box was at 32 (7,488 of 7,745 MiB). The
+  warden checks it at start (`memory_shortfall` in `demo/warden/constants.py`)
+  and refuses to start on a machine below it: a release sized for a larger box,
+  deployed on a smaller one, fails closed instead of meeting the OOM killer.
+- **CPX32 / CX33 (8 GB, the launch box):** measured demand is ~2.4 GiB at the full cap, against
   ~7.4 GB usable after OS + Docker. `MAX_ACTIVE = 32` (warm pool 4 counts toward
   it) therefore leaves roughly 5 GB of headroom — comfortable even when a
   cluster of translation bursts lands at once.
@@ -235,8 +246,8 @@ Per-box defaults:
 
 | Box | vCPU / RAM | `MAX_ACTIVE` | warm pool | idle / hard TTL |
 |---|---|---|---|---|
-| CX22 | 2 / 4 GB | 14–16 | 3 | 600 / 900 s |
-| **CX32 / CPX32** (launch default) | 4 / 8 GB | **32** | **4** | **600 / 900 s** |
+| **CX23** (the current box) | 2 / 4 GB | **14** | **3** | **600 / 900 s** |
+| CX33 / CPX32 (the launch box) | 4 / 8 GB | 32 | 4 | 600 / 900 s |
 | next tier up (~2x) | 8 / 16 GB | 60–80 | 6 | 600 / 900 s |
 
 The fail-closed story (**I7**) still holds: at cap the pool drains and
@@ -295,10 +306,12 @@ upsize the box last.
    refill) but real, and a burst landing in a refill gap degrades to a sub-3 s
    synchronous create, not a failure. A pooled instance's pre-warmed life is thus
    ≤ `POOL_MAX_AGE`, so the pool is sized for mint latency, not warmth duration.
-4. **Box upsize — last, and reversible.** Rescale to the next CPX tier (~2x
-   CPU/RAM; confirm the current SKU and price at rescale time —
-   `MAX_ACTIVE` 60–80, pool 6) same-day; Hetzner bills hourly and a CPU/RAM-only
-   rescale that leaves the disk untouched is fully reversible.
+4. **Box upsize — last, and reversible.** Rescale to a 4 vCPU / 8 GB box (CX33;
+   confirm the SKU and price at the time) CPU and RAM only, which keeps the
+   40 GB disk so the move back stays possible; Hetzner bills hourly. The cap
+   does not follow the box: `MAX_ACTIVE` is a constant, so the larger cap (32,
+   pool 4) is a demo release, deployed after the rescale. Its warden refuses to
+   start on the smaller box, so the other order fails closed.
 5. **Fly.io Machines port** ([01](01-architecture.md#framework-decision)) for
    burst/geo scale — only if the demo outgrows a single node, which likely means
    the project has bigger problems to enjoy.
@@ -325,7 +338,7 @@ upsize the box last.
 
 ## Deliverables
 
-- `MAX_ACTIVE` (32), warm-pool size (4), `HARD_TTL` (900 s), `IDLE_TTL` (600 s,
+- `MAX_ACTIVE` (14), warm-pool size (3), `HARD_TTL` (900 s), `IDLE_TTL` (600 s,
   tightening to 300 s above 80 % occupancy and loosening back below 70 %), the
   per-IP concurrent-session cap (`PER_IP_MAX_CONCURRENT = 2`), and the occupancy
   tighten/loosen thresholds (80 % / 70 %) as env-configurable warden settings

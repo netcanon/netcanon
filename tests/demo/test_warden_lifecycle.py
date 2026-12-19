@@ -13,6 +13,7 @@ backstop fires with the warden dead — see ``deploy/VERIFY.md`` proofs 2, 4, 11
 from __future__ import annotations
 
 import json
+import math
 
 import pytest
 
@@ -261,14 +262,30 @@ async def test_no_beacon_reclaim_uses_the_reported_visibility(warden, hidden, th
 
 
 # ── Idle-TTL hysteresis under load ──────────────────────────────────────────
+# Session counts either side of the thresholds, from MAX_ACTIVE, so the tests
+# follow the cap when the box changes.
+ABOVE_TIGHTEN = math.floor(C.OCCUPANCY_TIGHTEN * C.MAX_ACTIVE) + 1
+BELOW_LOOSEN = math.ceil(C.OCCUPANCY_LOOSEN * C.MAX_ACTIVE) - 1
+IN_THE_BAND = math.ceil((C.OCCUPANCY_TIGHTEN + C.OCCUPANCY_LOOSEN) / 2 * C.MAX_ACTIVE)
+
+
+def test_the_counts_are_where_they_say():
+    assert ABOVE_TIGHTEN / C.MAX_ACTIVE > C.OCCUPANCY_TIGHTEN
+    assert (ABOVE_TIGHTEN - 1) / C.MAX_ACTIVE <= C.OCCUPANCY_TIGHTEN
+    assert BELOW_LOOSEN / C.MAX_ACTIVE < C.OCCUPANCY_LOOSEN
+    assert (BELOW_LOOSEN + 1) / C.MAX_ACTIVE >= C.OCCUPANCY_LOOSEN
+    assert C.OCCUPANCY_LOOSEN <= IN_THE_BAND / C.MAX_ACTIVE <= C.OCCUPANCY_TIGHTEN
+    assert ABOVE_TIGHTEN <= C.MAX_ACTIVE
+
+
 async def test_idle_ttl_tightens_above_80pc_and_loosens_below_70pc(warden):
     await warden.fill_pool()
-    tokens = await mint_many(warden, 26)  # 26/32 = 81% > 80%
+    tokens = await mint_many(warden, ABOVE_TIGHTEN)
     await warden.tick()
     assert warden.idle_ttl == C.IDLE_TTL_TIGHT
 
-    # Drop to 22/32 = 69% < 70% -> loosen back.
-    for token in tokens[:4]:
+    # Drop below the loosen threshold -> loosen back.
+    for token in tokens[: ABOVE_TIGHTEN - BELOW_LOOSEN]:
         await warden.app._destroy(token, "end")
     await warden.tick()
     assert warden.idle_ttl == C.IDLE_TTL
@@ -277,7 +294,7 @@ async def test_idle_ttl_tightens_above_80pc_and_loosens_below_70pc(warden):
 async def test_idle_ttl_does_not_thrash_in_the_dead_band(warden):
     """70–80% occupancy must leave the current threshold untouched."""
     await warden.fill_pool()
-    await mint_many(warden, 24)  # 24/32 = 75%, inside the dead band
+    await mint_many(warden, IN_THE_BAND)
     await warden.tick()
     assert warden.idle_ttl == C.IDLE_TTL, "must not tighten inside the band"
 

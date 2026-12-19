@@ -85,7 +85,7 @@ flowchart LR
 
 ```mermaid
 stateDiagram-v2
-    [*] --> POOL: warden pre-warms (POOL_SIZE = 4)
+    [*] --> POOL: warden pre-warms (POOL_SIZE = 3)
     POOL --> ASSIGNED: POST /session/new<br/>deadline = now + HARD_TTL (900 s)
     ASSIGNED --> ASSIGNED: served via iframe /i/{token}/migrate<br/>30 s heartbeat
     ASSIGNED --> DESTROYED: hard TTL (900 s)
@@ -98,7 +98,7 @@ stateDiagram-v2
 ```
 
 - The reaper ticks every **10 s** and evaluates all destruction conditions.
-- Caps: **MAX_ACTIVE = 32** concurrent instances, **PER_IP_MAX_CONCURRENT = 2**.
+- Caps: **MAX_ACTIVE = 14** concurrent instances, **PER_IP_MAX_CONCURRENT = 2**.
 - The idle window tightens (600 s → 300 s) once occupancy exceeds 80%, so a busy demo
   reclaims faster instead of queueing.
 

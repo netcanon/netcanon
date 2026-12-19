@@ -40,8 +40,8 @@ HB_STALE_VISIBLE = 75  # stale threshold while the tab reports visible
 HB_STALE_HIDDEN = 180  # ...while hidden (tolerate background-timer throttling)
 
 # ── Caps ────────────────────────────────────────────────────────────────────
-MAX_ACTIVE = 32  # global instance cap (CPX32 4vCPU/8GB; docs/demo-plan/07-budget.md)
-POOL_SIZE = 4  # warm-pool target (counts toward MAX_ACTIVE)
+MAX_ACTIVE = 14  # global instance cap (CX23 2vCPU/4GB; docs/demo-plan/07-budget.md)
+POOL_SIZE = 3  # warm-pool target (counts toward MAX_ACTIVE)
 PER_IP_MAX_CONCURRENT = 2  # concurrent sessions per source IP
 PER_IP_MINT_WINDOW = 600  # sliding window for the per-IP mint rate limit
 PER_IP_MINT_MAX = 30  # <= 30 mints / window / IP
@@ -84,6 +84,48 @@ INSTANCE_TMPFS = {
 INSTANCE_MEM_LIMIT = "256m"  # fail-closed OOM guardrail, NOT the sizing basis
 INSTANCE_NANO_CPUS = 500_000_000  # 0.5 CPU
 INSTANCE_PIDS_LIMIT = 128
+
+# ── Host memory guard ───────────────────────────────────────────────────────
+# Swap is off (I2), so a box whose instances outgrow its memory does not slow
+# down: the kernel kills processes, and the warden can be one of them.  So the
+# warden refuses to start where MAX_ACTIVE instances, each at the most one was
+# measured to hold (237 MB under the heaviest pastes the ``small`` limits admit;
+# docs/demo-plan/07-budget.md), and the control plane would not fit -- a release
+# sized for a larger box, deployed on a smaller one.
+INSTANCE_PEAK_MIB = 226  # 237 MB
+CONTROL_PLANE_MIB = 256  # warden + authz shim + socket proxy (~150 MiB measured)
+MEMINFO = "/proc/meminfo"  # the host's: the warden has no memory limit of its own
+
+
+def memory_shortfall(meminfo: str | None = None) -> str | None:
+    """Why this machine is too small for :data:`MAX_ACTIVE`, or ``None``.
+
+    Args:
+        meminfo: The text of ``/proc/meminfo``; read from :data:`MEMINFO` when
+            omitted.
+
+    Returns:
+        A sentence naming the machine's memory and what the cap needs, or
+        ``None`` when the cap fits.  A text with no readable ``MemTotal`` is a
+        refusal too: the check fails closed.
+    """
+    if meminfo is None:
+        with open(MEMINFO, encoding="ascii") as handle:
+            meminfo = handle.read()
+    fields = dict(line.split(":", 1) for line in meminfo.splitlines() if ":" in line)
+    words = fields.get("MemTotal", "").split()
+    if not words or not (words[0].isascii() and words[0].isdigit()):
+        return f"cannot read MemTotal from {MEMINFO}; the warden will not start"
+    total = int(words[0]) // 1024
+    need = MAX_ACTIVE * INSTANCE_PEAK_MIB + CONTROL_PLANE_MIB
+    if total >= need:
+        return None
+    return (
+        f"this machine has {total} MiB of memory and MAX_ACTIVE={MAX_ACTIVE} needs "
+        f"{need} MiB ({MAX_ACTIVE} instances at {INSTANCE_PEAK_MIB} MiB, plus "
+        f"{CONTROL_PLANE_MIB} MiB for the control plane): deploy a release sized "
+        "for this box (docs/demo-plan/07-budget.md)"
+    )
 
 
 def build_instance_create_kwargs(

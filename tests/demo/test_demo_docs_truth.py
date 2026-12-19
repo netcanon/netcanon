@@ -440,6 +440,26 @@ def test_whitepaper_states_the_real_lifecycle_numbers(constant, label):
     assert str(constant) in text, f"whitepaper never states the real {label}"
 
 
+@pytest.mark.parametrize(
+    "path",
+    [
+        "docs/DEMO_WHITEPAPER.md",
+        "docs/demo-plan/06-privacy-whitepaper.md",
+        "frontend/whitepaper.html",
+        "docs/demo-architecture.md",
+        "docs/demo-plan/03-warden-spec.md",
+        "docs/demo-plan/08-testing-verification.md",
+        "deploy/VERIFY.md",
+    ],
+)
+def test_every_instance_cap_a_document_states_is_the_real_one(path):
+    """The test above passes for a document holding the digits anywhere; this
+    reads the number written beside the name, so a stale cap fails."""
+    stated = re.findall(r"MAX_ACTIVE(?:</code>|`|\))?\s*[=(:]\s*(\d+)", read(path))
+    assert stated, f"{path} no longer states MAX_ACTIVE beside a number"
+    assert set(stated) == {str(C.MAX_ACTIVE)}, f"{path} states MAX_ACTIVE as {sorted(set(stated))}"
+
+
 # ── Frontend claim 10: "no tracking on the demo page" ────────────────────────
 # Claim 10 is one of only two visitor-verifiable rows: anyone can open devtools
 # and check it. That makes it the cheapest claim to falsify by accident, so it is

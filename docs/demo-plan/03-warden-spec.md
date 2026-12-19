@@ -131,7 +131,7 @@ authz shim (see Security posture) — as the Trusted Computing Base.
     action, which also closes the old "a host timer force-removes the whole idle
     pool / races a fresh assignment" hazard — recycling is never a systemd race at
     1200 s.
-- Global cap: `MAX_ACTIVE = 32` (tunable per [07](07-budget.md#sizing); sized off
+- Global cap: `MAX_ACTIVE = 14` (tunable per [07](07-budget.md#sizing); sized off
   real held-session RSS ≈ 90–140 MB + shim, **not** the 256 MB cap). Plus a
   warden-enforced **per-IP concurrent-session cap (`PER_IP_MAX_CONCURRENT = 2`)**
   and a **sliding-window per-IP mint rate limit (≤ 30 mints / 600 s per IP)**.
@@ -360,7 +360,7 @@ verification detail in [08](08-testing-verification.md).
   socket-proxy / authz-filter config
 - Constants block, single source of truth: `INSTANCE_PORT = 8000`,
   `HARD_TTL = 900 s`, `IDLE_TTL = 600 s`, `POOL_MAX_AGE = 300 s`, `HB = 30 s`,
-  `MAX_ACTIVE = 32`, warm-pool size 4, `PER_IP_MAX_CONCURRENT = 2`, per-IP mint
+  `MAX_ACTIVE = 14`, warm-pool size 3, `PER_IP_MAX_CONCURRENT = 2`, per-IP mint
   rate limit, the 120 s at-cap reclaim floor, container spec / `INSTANCE_SPEC`
 - Host `systemd` timer unit (independent hard-ceiling backstop; force-removes any
   `demo.*`-labeled container older than `HARD_TTL + POOL_MAX_AGE + 120 s slack = 1320 s`, swept

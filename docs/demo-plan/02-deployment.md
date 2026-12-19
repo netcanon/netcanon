@@ -2,15 +2,15 @@
 
 ## Host
 
-**Launch default: Hetzner CPX32** (4 shared AMD EPYC vCPU, 8 GB RAM, 160 GB
-NVMe) running **Ubuntu 24.04 LTS**, EU region.
+**Box: Hetzner CX23** (2 shared vCPU, 4 GB RAM, 40 GB disk) running **Ubuntu
+24.04 LTS**, EU region, with `MAX_ACTIVE = 14`.
 
-The originally-planned CX32 is the same 4 vCPU / 8 GB class at a fraction of the
-price (~€6.80 vs ~€35), but **the CX line was out of stock at provisioning
-time**, so CPX32 is the launch box. Because the CPU/RAM class is identical,
-`MAX_ACTIVE = 32` carries over unchanged — no constant, cap, or whitepaper claim
-moves with this substitution. Swap back to CX32 when stock returns if the cost
-matters; confirm the included-traffic allowance for your location when you do.
+The demo launched on a CPX32 (4 vCPU / 8 GB, a cap of 32) because the CX line
+was out of stock at provisioning time, and moved to the CX23 in 2026-12 for
+cost. The cap moved with it, and so did the whitepaper's number: the cap is
+what the box holds with every instance at its measured peak
+([07](07-budget.md#sizing)). Hetzner cannot rescale to a plan with a smaller
+disk, so the move is a fresh server ([deploy/README.md](../../deploy/README.md)).
 
 Two hard constraints on the box choice:
 
@@ -23,12 +23,12 @@ Two hard constraints on the box choice:
   included-traffic allowance for the region before committing.
 
 Rationale: fits the operator's existing Hetzner + hardened cloud-init workflow;
-8 GB comfortably holds warden + Caddy + a warm pool + 32 capped instances. That
-is now **measured, not estimated** — a 32-session `load_sanity.py` run projects
-~2.4 GiB at the full cap ([07](07-budget.md#sizing)). Hetzner bills hourly, so
-the box can be **rescaled up same-day** to the next CPX tier if the launch lands
-— a CPU/RAM-only rescale that leaves the disk alone, so it stays fully
-reversible ([07](07-budget.md#sizing)).
+4 GB holds warden + Caddy + a warm pool + 14 capped instances even with every
+instance at the most one was measured to hold ([07](07-budget.md#sizing)), and
+the warden refuses to start on a machine too small for its cap. Hetzner bills
+hourly, so the box can be **rescaled up same-day** if the demo draws traffic —
+a CPU/RAM-only rescale that keeps the 40 GB disk, so it stays reversible — and
+the larger cap then follows as a release ([07](07-budget.md#sizing)).
 
 ## Provisioning (cloud-init)
 

@@ -316,6 +316,21 @@ timestamp if your timezone matters for an audit.
 
 ### Changed
 
+- **The public demo runs on a smaller box, with a lower instance cap.**
+  The demo moves from a 4 vCPU / 8 GB server to a 2 vCPU / 4 GB one for
+  cost, and the warden's cap on live instances (`MAX_ACTIVE`) goes from
+  32 to 14, with a warm pool of 3.  The cap is what the smaller box holds
+  with every instance at the most one was measured to hold, plus the
+  warden, the shim and the socket proxy, so a full demo is no closer to
+  running out of memory than before; a visitor past the cap gets the busy
+  page, as before.  The whitepaper's number changes with it, and a test
+  now reads the number written beside `MAX_ACTIVE` in every document
+  that states it, where it read only whether the digits appeared at all.
+  And the warden reads the machine's memory when it starts and refuses to
+  start where its cap does not fit, naming both numbers: with swap off, a
+  release sized for a larger box deployed on a smaller one would have let
+  the kernel kill processes under load, the warden's among them.
+
 - **The demo's fourth scenario is a data-centre leaf, Cisco NX-OS onto
   Dell OS10 (`netcanon demo --pair nxos__os10`), in place of OPNsense
   onto Junos.**  The scope rule allows at most one of the four demo

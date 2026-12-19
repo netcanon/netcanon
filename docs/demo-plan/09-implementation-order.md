@@ -93,10 +93,9 @@ idle-reclaim (600 s) destroys each verified once end-to-end.
 
 ## Phase 3 — Host
 
-Cloud-init per [02](02-deployment.md): Hetzner **CPX32** (4 shared AMD EPYC
-vCPU / 8 GB / 160 GB, EU region), **Ubuntu 24.04 LTS**. CPX32 rather than the
-originally-planned CX32 only because the CX line was out of stock — same CPU/RAM
-class, so `MAX_ACTIVE = 32` is unchanged. **x86 only: never a CAX (ARM) box, the
+Cloud-init per [02](02-deployment.md): Hetzner **CX23** (2 shared vCPU / 4 GB /
+40 GB, EU region; launched on a CPX32, moved for cost), **Ubuntu 24.04 LTS**,
+`MAX_ACTIVE = 14`. **x86 only: never a CAX (ARM) box, the
 warden/shim images are amd64-only.** Swap off,
 journald volatile, firewall, DNS, TLS. Also disable **core dumps** host-wide
 (swap-off is not the only RAM→disk path): `kernel.core_pattern` → discard,
@@ -123,13 +122,13 @@ proofs 1–17**); `make verify` output matches the published block.
       launch playbook: HI pitch, Show HN, README badges).
 - [ ] Front-page `docker run` one-liner + sanitize-page pointer (ties into
       BUG_REPORTING flow).
-- [ ] Load sanity: `tests/demo/load_sanity.py` drives `MAX_ACTIVE` (32 on CPX32) concurrent sessions with
+- [ ] Load sanity: `tests/demo/load_sanity.py` drives `MAX_ACTIVE` (14 on CX23) concurrent sessions with
       translations; confirm no OOM-kill of warden/caddy (size the cap off the
       MEASURED held-session RSS, ~72 MiB, not the 256 MB cap), busy-state renders
-      for #33. Idle TTL + reliable teardown is the primary capacity lever
+      for #15. Idle TTL + reliable teardown is the primary capacity lever
       (Little's Law `L = λ·W`; idle dwell 600 s, hard ceiling 900 s); box upsize
       is last. If the launch lands, rescale
-      to the next CPX tier (~2x CPU/RAM, `MAX_ACTIVE` 60–80, pool 6) same-day (Hetzner hourly
+      to a 4 vCPU / 8 GB box (`MAX_ACTIVE` 32, pool 4, a release of its own) same-day (Hetzner hourly
       billing; rescale CPU/RAM only, leave the disk untouched so it stays reversible).
 
 **Gate 5 (launch-ready):** capacity behavior observed under synthetic load;

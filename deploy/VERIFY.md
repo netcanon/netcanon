@@ -287,9 +287,9 @@ forge it, so one session cannot craft its way into another's instance.
 ### 6. Capacity — global cap, per-IP cap, slot reclaim SLO (claim 8) [O, per-IP part V]
 
 ```bash
-# script mints MAX_ACTIVE (32) sessions, then attempts one more
-./scripts/mint_sessions.sh 33
-# expected: sessions 1-32 succeed; mint 33 first reclaims the longest-idle
+# script mints MAX_ACTIVE (14) sessions, then attempts one more
+./scripts/mint_sessions.sh 15
+# expected: sessions 1-14 succeed; mint 15 first reclaims the longest-idle
 #           session that has never translated, else returns 503; UI shows the busy state
 ```
 
