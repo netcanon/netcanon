@@ -100,6 +100,10 @@ live-verified, behaviour-preserving wins (first-paint, honesty copy, contrast) i
 App boot logs ~13 `definitions/target_profiles/opnsense_*.yaml` device-definition files failing schema
 validation (`os`/`type_key`/`connection`/`commands` missing). The Migrate flow's 54 target profiles load
 fine (different loader), so **no UI impact** — but worth a separate data/loader look.
+**[Overtaken, checked 2026-12-06 and again 2026-12-19]** The backup-side loader skips `target_profiles/` and
+`model_families/` (`_RESERVED_SUBDIRS` in `netcanon/definitions/loader.py`; pinned by
+`test_target_profiles_subdir_is_skipped` in `tests/unit/test_loader.py`). Loading the shipped
+library logs no warning or error (11 definitions).
 
 ## Source reports (depth lives here)
 - [`10-ia-navigation.md`](10-ia-navigation.md) · [`11-state-coverage.md`](11-state-coverage.md) ·
