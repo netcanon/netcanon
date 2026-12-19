@@ -714,6 +714,19 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **Every `router static` block of an IOS XR config is read.**  The
+  IOS XR parser read the first block and took the line in column 0
+  that ends it for that alone, so a second `router static` -- a
+  config merged by hand, pasted with the block in it twice, or whose
+  first block is an empty header -- was never read, and every route
+  in it was lost onto every target, in jobs that said `completed`
+  with no row.  Typing `router static` again enters the one static
+  configuration the router holds, so the routes of every block are
+  read as one block's.  No committed configuration has two blocks,
+  so no translation of one changes.  Guarded by
+  `tests/unit/migration/codecs/cisco_iosxr/test_every_router_static_block.py`,
+  which holds each form to the one block that states the same
+  routes, in the tree and in the output of every public codec.
 - **An AOS-S default gateway is read only where the switch uses it.**
   The AOS-S parser read `ip default-gateway` as a route to the default
   whatever the config stated.  HPE's AOS-S routing guide says the

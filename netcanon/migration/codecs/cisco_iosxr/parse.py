@@ -1987,6 +1987,15 @@ def _parse_router_static(raw: str) -> tuple[list[CanonicalStaticRoute], list[str
     counts such routes.  A leaf that names its own VRF is read as
     the route it is.
 
+    Every ``router static`` block is read, a second one included:
+    the line in column 0 that ends a block can open the next, and
+    typing ``router static`` again enters the one static
+    configuration the router holds, so the routes of every block
+    are its routes.  (The line that ended a block was once taken
+    for that alone, and a config whose blocks were merged by hand,
+    or whose first block was an empty header, lost every route
+    after it with nothing said.)
+
     Returns:
         ``(routes, rows)``: the routes, and the row for
         ``dropped_tier3_sections`` that counts the routes left out
@@ -2000,12 +2009,15 @@ def _parse_router_static(raw: str) -> tuple[list[CanonicalStaticRoute], list[str
     in_af = False
 
     for line in ticked(raw.splitlines()):
+        # A header opens a block whether or not one is open: the line
+        # that ends one block is read for the start of the next.
+        if _ROUTER_STATIC_RE.match(line):
+            in_block = True
+            base_indent = _indent(line)
+            current_vrf = ""
+            in_af = False
+            continue
         if not in_block:
-            if _ROUTER_STATIC_RE.match(line):
-                in_block = True
-                base_indent = _indent(line)
-                current_vrf = ""
-                in_af = False
             continue
 
         stripped = line.strip()

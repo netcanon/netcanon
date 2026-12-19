@@ -28,7 +28,9 @@ banner via `dropped_tier3_sections`, **not** translated.
 - Interfaces — name, description, enabled state, MTU, IPv4 + IPv6
   addresses, per-interface VRF membership (bare `vrf <name>`)
 - Static routes — default VRF **and** per-VRF (`router static / vrf
-  <name>`)
+  <name>`), from every `router static` block of the config (a second
+  block, as a config merged by hand has, is the same static
+  configuration)
 
 [Tier 2](../CAPABILITIES.md#tier-2--translatable-with-caveats) —
 translatable with caveats:
