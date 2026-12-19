@@ -113,26 +113,26 @@ variables:
   # same on 2026-11-21).  UNVERIFIED: that this glab version is one the
   # keyword takes.
   RELEASE_IMAGE: "registry.gitlab.com/gitlab-org/cli:v1.130.0@sha256:28e300ff31bc0bb914ca983274177b9a9b12c77a9bd8478d420d4edfb3ec49cd"
-  # -- The signing tools: the versions the GitHub leg runs, so the two legs
-  # sign and describe an image with the same tools.  Read 2026-11-21, none
-  # from memory.  The jobs that need them refuse to start while any is
+  # -- The signing tools: the versions the GitHub leg ran when releases
+  # moved here, so both legs signed and described an image with the same
+  # tools.  Read 2026-11-21, none from memory.  The jobs that need them refuse to start while any is
   # empty, and the two binaries come from this project's package registry,
   # seeded once (see .install-signing-tools); a seeded file whose sha256 is
   # not the one below fails the job.
   # cosign: the default of sigstore/cosign-installer v4.1.2 (6f9f1778, the
-  # pin of docker-publish.yml); the sha256 is the line of the release's
+  # GitHub leg's pin); the sha256 is the line of the release's
   # cosign_checksums.txt for cosign-linux-amd64, and the installer's own
   # bootstrap checksum is the same.
   COSIGN_VERSION: "v3.0.6"
   COSIGN_SHA256: "c956e5dfcac53d52bcf058360d579472f0c1d2d9b69f55209e256fe7783f4c74"
-  # syft: the VERSION of anchore/sbom-action v0.24.3 (66cbf4bc, the pin of
-  # docker-publish.yml); the sha256 is the line of the release's
+  # syft: the VERSION of anchore/sbom-action v0.24.3 (66cbf4bc, the GitHub
+  # leg's pin); the sha256 is the line of the release's
   # syft_1.54.0_checksums.txt for syft_1.54.0_linux_amd64.tar.gz.  No `v`:
   # the version is also the archive's name.
   SYFT_VERSION: "1.54.0"
   SYFT_SHA256: "54a87372498168b2d033e876fd41fa4e8035b872699e525a57046e1f2f09c860"
   # Trivy: the default of aquasecurity/trivy-action v0.36.0 (ed142fd0, the
-  # pin of docker-publish.yml), by the digest Docker Hub gives the tag (the
+  # pin of ci.yml's gating scan), by the digest Docker Hub gives the tag (the
   # multi-platform list).  Scans only; it signs nothing.
   TRIVY_IMAGE: "aquasec/trivy:0.70.0@sha256:be1190afcb28352bfddc4ddeb71470835d16462af68d310f9f4bca710961a41e"
   DEMO_WARDEN_IMAGE: "$CI_REGISTRY_IMAGE/netcanon-demo-warden"
@@ -360,7 +360,7 @@ build-dist:
     # build systems" -- pinned by version and by the SHA-512 that nuget.org's
     # catalog records for that version (read 2026-11-16).  Not Chocolatey:
     # its package and the version it installs float.  The minor version is
-    # setup-python's in desktop-msi-publish.yml (a test holds them equal).
+    # the one the GitHub leg built its MSIs with.
     # UNVERIFIED: that the catalog's hash is the hash of the file the flat
     # container serves (the job stops if it is not), and that this reduced
     # install builds the MSI as setup-python's does.
@@ -640,9 +640,9 @@ release-product:
 # project, a copy of site/.  A job named `pages` deploys Pages for THIS
 # project, and this one was named so until v0.8.0-rc3, whose pipeline its
 # `pages:deploy` failed ("missing pages artifacts"): the check ends
-# `exit "$fail"`, as the GitHub step does, GitLab runs a job's script items
-# in one shell, and the copy into public/ after it never ran.  The check is
-# pages.yml's, word for word (a test holds the two equal).
+# `exit "$fail"`, as the GitHub step did, GitLab runs a job's script items
+# in one shell, and the copy into public/ after it never ran.  The check was
+# the GitHub Pages workflow's, word for word, until that was removed.
 site-check:
   extends: .product
   stage: release
@@ -766,9 +766,9 @@ demo-bundle:
     SIGSTORE_ID_TOKEN:
       aud: sigstore
   variables:
-    # Third-party images the stack runs, resolved to a digest here.  The same
-    # two tags as demo-publish.yml (the socket-proxy one is load-bearing:
-    # tests/demo/test_demo_docs_truth.py, SOCKET_PROXY_TMPFS_SAFE).
+    # Third-party images the stack runs, resolved to a digest here.  The
+    # socket-proxy tag is load-bearing (tests/demo/test_demo_docs_truth.py,
+    # SOCKET_PROXY_TMPFS_SAFE).
     SOCKET_PROXY_TAG: "ghcr.io/tecnativa/docker-socket-proxy:v0.4.2"
     CADDY_TAG: "docker.io/library/caddy:2"
     # Each is copied into this project's registry, digest for digest, and
@@ -828,8 +828,7 @@ demo-bundle:
     - |
       set -eu
       # Render the deploy bundle: the same files, keys and order as the
-      # "Render the deploy bundle" step of demo-publish.yml, with this
-      # registry's references.
+      # bundles released on GitHub, with this registry's references.
       . ./resolved.env
       mkdir -p bundle
       compose_sha="$(sha256sum deploy/docker-compose.yml | cut -d' ' -f1)"
