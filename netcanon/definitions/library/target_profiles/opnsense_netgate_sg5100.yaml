@@ -25,6 +25,9 @@ model: Netgate-SG5100
 display_name: "Netgate SG-5100 (2x igb + 4x ix, all 1GbE)"
 device_class: firewall
 stacking: ""
+evidence: vendor-doc
+evidence_ref: "Netgate 5100 Security Gateway Manual, Input and Output Ports (table of Interface Name, Port Name, Port Type and Port Speed: WAN IGB0, LAN IGB1, OPT1 to OPT4 IX0 to IX3, each RJ-45 at 1 Gbps; a note on the page names the ix(4) driver)"
+caveat: "Netgate's table is in its pfSense manual and prints the names in capitals; this profile writes them as the FreeBSD drivers name them, in lower case, as OPNsense, also FreeBSD, does.  Which jack is which the page shows only in a picture."
 ports:
   - {range: "igb0-1", kind: physical, speed: gig, notes: "Intel I210 discrete 1GbE (WAN/mgmt)"}
   - {range: "ix0-3", kind: physical, speed: gig, notes: "Intel X553 fused to 1G (C3558 SoC)"}

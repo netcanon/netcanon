@@ -14,6 +14,8 @@ model: Protectli-VP4600-IGC
 display_name: "Protectli VP4630/4650/4670 (6x igc 2.5GbE)"
 device_class: firewall
 stacking: ""
+evidence: vendor-doc
+evidence_ref: "Protectli Knowledge Base, FW2B, FW4B, FW4C Series Hardware Overview (last updated February 6, 2026), port numbering table, row VP46XX: Port 1 (igc0) to Port 6 (igc5)"
 ports:
   - {range: "igc0-5", kind: physical, speed: 2.5gig, notes: "Intel I225-V/I226-V 2.5GbE"}
 lags: {max: 6, prefix: lagg}

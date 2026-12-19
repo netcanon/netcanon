@@ -125,6 +125,11 @@ EXPECTED_VENDOR_DOC_GRADED = {
     "juniper_junos/EX4600-40F",
     "juniper_junos/QFX5120-48Y",
     "mikrotik_routeros/CCR2004-1G-12S+2XS",
+    # These three name their ports from the hardware vendor's own
+    # port table: Netgate's manual and Protectli's knowledge base.
+    "opnsense/Netgate-SG5100",
+    "opnsense/Protectli-VP4600-IGC",
+    "opnsense/Protectli-VP6600-IGC-IXL",
 }
 
 #: Profiles whose port names cannot be vouched for on the target they

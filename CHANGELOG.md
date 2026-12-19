@@ -454,6 +454,17 @@ timestamp if your timezone matters for an audit.
   `HundredGigE` for them, so their notice is amber until a
   configuration of either model or a Cisco page settles them.
 
+- **Three OPNsense target profiles take their port names from the
+  hardware vendor's own table.**  The Netgate SG-5100 profile is
+  graded `vendor-doc` from the port table in Netgate's manual for
+  the 5100 (`IGB0`, `IGB1`, `IX0` to `IX3`), with a caveat that the
+  table is in a pfSense manual and prints the names in capitals.
+  The Protectli VP4630/4650/4670 and VP6650/6670 profiles are
+  graded from the port-numbering table of Protectli's knowledge
+  base, which gives each port its name (`igc0` to `igc5`; `igc0` to
+  `igc3`, `ixl0` and `ixl1`).  The other OPNsense profiles stay
+  ungraded: no page read prints their names port by port.
+
 - **A backup job that a stopped server left unfinished is recorded as
   finished at the next start.**  A job that was `pending` or `running`
   when its server stopped (a restart, a crash, a desktop quit while

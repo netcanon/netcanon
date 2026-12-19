@@ -21,6 +21,8 @@ model: Protectli-VP6600-IGC-IXL
 display_name: "Protectli VP6650/6670 (4x igc 2.5GbE + 2x ixl 10G SFP+)"
 device_class: firewall
 stacking: ""
+evidence: vendor-doc
+evidence_ref: "Protectli Knowledge Base, FW2B, FW4B, FW4C Series Hardware Overview (last updated February 6, 2026), port numbering table, row VP66XX: Ports 1 to 4 (igc0 to igc3), SFP+1 (ixl0) and SFP+2 (ixl1)"
 ports:
   - {range: "igc0-3", kind: physical, speed: 2.5gig, notes: "Intel I226-V 2.5GbE copper"}
   - {range: "ixl0-1", kind: uplink, speed: 10gig, sfp: true, notes: "Intel X710-BM2 SFP+ (default WAN/LAN)"}
