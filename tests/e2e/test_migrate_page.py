@@ -17,7 +17,7 @@ from __future__ import annotations
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e.helpers import MigratePage
+from tests.e2e.helpers import MigratePage, ensure_cisco_config
 
 pytestmark = pytest.mark.e2e
 
@@ -479,8 +479,9 @@ class TestStoredConfigCompatWarn:
         selected source codec's expected format must surface the
         filename-mode compatibility warning.
 
-        The e2e session's stored configs are Cisco ``.cfg`` (CLI dumps);
-        ``cisco_iosxe`` is the OpenConfig-NETCONF stub whose
+        The test stores a Cisco ``.cfg`` (a CLI dump) through the backups
+        API before the page is drawn, since the dropdown is filled when it
+        is; ``cisco_iosxe`` is the OpenConfig-NETCONF stub whose
         ``output_extension`` is ``xml`` — so ``.cfg`` ≠ ``.xml`` trips the
         "Translate will almost certainly fail" extension-mismatch warning.
 
@@ -489,18 +490,16 @@ class TestStoredConfigCompatWarn:
         backup store" branch — but mock is now hidden from the dropdown,
         #148, so a real incompatible codec drives the still-live warning.)
         """
+        # Stored here, not taken from whatever an earlier test left: a
+        # session in which no test before this one stored a config had
+        # none, and the test skipped itself, so whether it ran at all
+        # depended on the order the tests ran in.
+        name = ensure_cisco_config(page)
         mig = self._setup(page)
-        # Switch to filename mode; only works if there's at least one config.
         page.locator('[data-testid="migrate-input-mode-filename"]').click()
         mig.pick_source("cisco_iosxe")
         sel = page.locator('[data-testid="migrate-filename-select"]')
-        options = sel.evaluate(
-            "s => Array.from(s.options).map(o => o.value)"
-        )
-        real = [v for v in options if v]
-        if not real:
-            pytest.skip("no stored configs in this session — can't exercise")
-        sel.select_option(value=real[0])
+        sel.select_option(value=name)
         expect(mig.filename_compat_warn).to_be_visible()
         # Accept either warning-text variant — both signal
         # "this combination won't work".
