@@ -1336,13 +1336,23 @@ no row; a banner's lines are text, and have no row.
   A stack's banner names no model, so a stack config pasted without
   its `stacking` or `vsf` stanza states no device; and a proposal
   lists a stack's members lowest number first.
-  The 2920, 2930F and 2930M series are modelled; a 3810M can be
-  declared through its target profile; a switch with neither cannot be
-  declared yet.  A 2920's port names are graded `inferred` -- no HPE
-  document that prints them was read -- except a standalone J9729A
-  with both bays empty, which the committed 2920 config proves; its
-  bays are `A` and `B`, each empty or holding a J9731A (two SFP+) or a
-  J9732A (two 10GBASE-T), and a 2920 stack holds at most four.
+  The 2530, 2540, 2920, 2930F and 2930M series are modelled; a 3810M
+  can be declared through its target profile; a switch with neither
+  cannot be declared yet.  A 2920's port names are graded `inferred`
+  -- no HPE document that prints them was read -- except a standalone
+  J9729A with both bays empty, which the committed 2920 config proves;
+  its bays are `A` and `B`, each empty or holding a J9731A (two SFP+)
+  or a J9732A (two 10GBASE-T), and a 2920 stack holds at most four.
+  A 2530 or a 2540 has no bay and is modelled standalone only: the
+  2530's network "virtual stacking" is a management feature, not a
+  stack that renames ports.  The 2530 numbering is from HPE's
+  installation guides (its 10/100 models have 2 gigabit RJ-45 and 2
+  SFP ports after their access ports; the 8-port ones two
+  dual-personality ports, 9 and 10), except the JL070A's, which the
+  guide gives only by its siblings and which is graded `inferred`.  A
+  2540's names are graded `inferred`: HPE prints its SFP+ port numbers
+  (25-28, or 49-52) only on the faceplate drawings of its installation
+  guide, and one public JL354A configuration agrees with them.
   Only the port names are translated: a config that removes
   ports from VLAN 1 with `no untagged` gets that line back for the
   ports the output tags in some VLAN and lists untagged in none; a

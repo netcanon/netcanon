@@ -1,0 +1,213 @@
+# HP / Aruba 2530: fixed-port access switches with 8, 24 or 48 ports and
+# two or four uplinks, no module bay and no stacking module.
+#
+# A port is named by its number alone (`interface 1`, `untagged 49-52`):
+# the 2530 has no bay letters and no member prefix.  HPE's "virtual
+# stacking" of up to 16 switches manages them through one IP address
+# over ordinary network links; it is not modelled, and a switch is
+# described one at a time.
+#
+# `ports:` lists are in PORT-NUMBER order.  The uplinks follow the
+# access ports in every model.
+#
+# Sources.  Each `ref` field names its document in full, because the
+# refs are served to API clients who cannot read this comment.  The
+# short tags below are used in the comments of this file only:
+#
+#   IG    Aruba 2530 Switch Series Installation and Getting Started
+#         Guide, 5998-7034a, Edition 2, June 2018: each model's ports
+#         and their numbers ("ports 49-52", "ports 9 and 10").
+#   IGP   HP 2530 Switch Series Installation and Getting Started Guide,
+#         5998-5297, August 2014: the four 2SFP+ models.
+#   QS    HPE QuickSpecs, Aruba 2530 Switch Series, c04111414 V28
+#         (15 May 2023): each model's ports.  V28 no longer lists the
+#         2SFP+ models ("Obsolete SKUs were deleted"); V11 (8 January
+#         2016) does.
+#   MCG   Aruba 2530 Management and Configuration Guide for
+#         ArubaOS-Switch 16.05, 5200-4207a, Edition 2, April 2018: an
+#         example configuration of a J9782A, its ports named by number.
+#   C1    HPE community thread "Aruba 2530-48G switch unable to access
+#         to web interface", 27 Aug 2018: a 2530-48G on YA.15.17 with
+#         `interface 1` to `interface 48` and ports 49-52 in a VLAN.
+#   C2    administrator.de thread "Aruba 2530-8G-PoE+ Switch (J9774A)
+#         Konfiguration", 8 Feb 2023: a J9774A on YA.16.10 with ports
+#         1-10.
+#
+# Where the sources are silent: IG numbers the ports of the 2530-8 and
+# 2530-8-PoE+ but does not name the JL070A (8 PoE+, internal power
+# supply) in that sentence, only among the switches it covers; its
+# panel is graded inferred.  No source read says whether a dual-
+# personality port, or a gigabit RJ-45 uplink of a 10/100 model,
+# supplies PoE: those ports are listed without it.
+#
+# Not modelled, and said here so that nobody adds it by guessing:
+#
+#   * The Central-managed ordering numbers QS lists (J9772ACM1 and the
+#     like): QS's ordering list pairs names with numbers out of line,
+#     and these were not read against a second table.
+#   * Virtual stacking, as above.
+schema: 1
+vendor: aruba_aoss
+family: "2530"
+display_name: "HP / Aruba 2530"
+naming: aoss
+default_mode: standalone
+
+modes:
+  standalone:
+    label: "standalone (a 2530 has no stacking module; HPE's virtual stacking is not modelled)"
+    naming:
+      grade: vendor-doc
+      ref: "Aruba 2530 Switch Series Installation and Getting Started Guide (5998-7034a, Edition 2, June 2018), the description of each model's ports (a 2530-48G's SFP slots are ports 49-52, a 2530-8G's dual-personality ports are ports 9 and 10); Aruba 2530 Management and Configuration Guide for ArubaOS-Switch 16.05 (5200-4207a, Edition 2, April 2018), an example configuration of a J9782A whose ports are named by number (untagged 1,3-19,26-28); HPE community thread 'Aruba 2530-48G switch unable to access to web interface' (27 Aug 2018), a 2530-48G with interface 1 to interface 48 and ports 49-52 in a VLAN"
+    caveat: "HPE's virtual stacking manages up to 16 2530s through one IP address over network links; it is not modelled, and each switch is described alone."
+
+models:
+  # --- 10/100/1000 RJ-45 and four 1G SFP: 1-24 + 25-28, 1-48 + 49-52 --------
+  2530-48G-PoEP:
+    skus: [J9772A]
+    display_name: "Aruba 2530-48G-PoE+ (J9772A)"
+    panel: {grade: vendor-doc, ref: "HPE QuickSpecs, Aruba 2530 Switch Series (c04111414, V28, 15 May 2023), J9772A (48 RJ-45 10/100/1000 PoE+ ports, 4 fixed Gigabit SFP ports); Aruba 2530 Switch Series Installation and Getting Started Guide (5998-7034a, Edition 2, June 2018) (the 2530-48G models' four SFP slots are ports 49-52)"}
+    ports:
+      - {role: access, count: 48, speed: gig, cage: rj45, poe: true}
+      - {role: uplink, count: 4, speed: gig, cage: sfp}
+
+  2530-24G-PoEP:
+    skus: [J9773A]
+    display_name: "Aruba 2530-24G-PoE+ (J9773A)"
+    panel: {grade: vendor-doc, ref: "HPE QuickSpecs, Aruba 2530 Switch Series (c04111414, V28, 15 May 2023), J9773A (24 RJ-45 10/100/1000 PoE+ ports, 4 fixed Gigabit SFP ports); Aruba 2530 Switch Series Installation and Getting Started Guide (5998-7034a, Edition 2, June 2018) (the 2530-24G models' four SFP slots are ports 25-28)"}
+    ports:
+      - {role: access, count: 24, speed: gig, cage: rj45, poe: true}
+      - {role: uplink, count: 4, speed: gig, cage: sfp}
+
+  2530-48G:
+    skus: [J9775A]
+    display_name: "Aruba 2530-48G (J9775A)"
+    panel: {grade: vendor-doc, ref: "HPE QuickSpecs, Aruba 2530 Switch Series (c04111414, V28, 15 May 2023), J9775A (48 RJ-45 10/100/1000 ports, 4 fixed Gigabit SFP ports); Aruba 2530 Switch Series Installation and Getting Started Guide (5998-7034a, Edition 2, June 2018) (the 2530-48G models' four SFP slots are ports 49-52)"}
+    ports:
+      - {role: access, count: 48, speed: gig, cage: rj45}
+      - {role: uplink, count: 4, speed: gig, cage: sfp}
+
+  2530-24G:
+    skus: [J9776A]
+    display_name: "Aruba 2530-24G (J9776A)"
+    panel: {grade: vendor-doc, ref: "HPE QuickSpecs, Aruba 2530 Switch Series (c04111414, V28, 15 May 2023), J9776A (24 RJ-45 10/100/1000 ports, 4 fixed Gigabit SFP ports); Aruba 2530 Switch Series Installation and Getting Started Guide (5998-7034a, Edition 2, June 2018) (the 2530-24G models' four SFP slots are ports 25-28)"}
+    ports:
+      - {role: access, count: 24, speed: gig, cage: rj45}
+      - {role: uplink, count: 4, speed: gig, cage: sfp}
+
+  # --- 8 10/100/1000 RJ-45 and two dual-personality: 1-8 + 9-10 -------------
+  2530-8G-PoEP:
+    skus: [J9774A]
+    display_name: "Aruba 2530-8G-PoE+ (J9774A)"
+    panel: {grade: vendor-doc, ref: "HPE QuickSpecs, Aruba 2530 Switch Series (c04111414, V28, 15 May 2023), J9774A (8 RJ-45 10/100/1000 PoE+ ports, 2 dual-personality ports, RJ-45 10/100/1000 or SFP); Aruba 2530 Switch Series Installation and Getting Started Guide (5998-7034a, Edition 2, June 2018) (two Gigabit dual-personality ports, ports 9 and 10); administrator.de thread 'Aruba 2530-8G-PoE+ Switch (J9774A) Konfiguration' (8 Feb 2023), a J9774A configuration naming ports 1 to 10"}
+    caveat: "No source read says whether ports 9 and 10 supply PoE; they are listed without it."
+    ports:
+      - {role: access, count: 8, speed: gig, cage: rj45, poe: true}
+      - {role: uplink, count: 2, speed: gig, cage: combo, notes: "dual-personality: RJ-45 or SFP"}
+
+  2530-8G:
+    skus: [J9777A]
+    display_name: "Aruba 2530-8G (J9777A)"
+    panel: {grade: vendor-doc, ref: "HPE QuickSpecs, Aruba 2530 Switch Series (c04111414, V28, 15 May 2023), J9777A (8 RJ-45 10/100/1000 ports, 2 dual-personality ports, RJ-45 10/100/1000 or SFP); Aruba 2530 Switch Series Installation and Getting Started Guide (5998-7034a, Edition 2, June 2018) (two Gigabit dual-personality ports, ports 9 and 10)"}
+    ports:
+      - {role: access, count: 8, speed: gig, cage: rj45}
+      - {role: uplink, count: 2, speed: gig, cage: combo, notes: "dual-personality: RJ-45 or SFP"}
+
+  # --- 10/100 RJ-45, two gigabit RJ-45 and two 1G SFP: 1-48 + 49-50 + 51-52 --
+  2530-48-PoEP:
+    skus: [J9778A]
+    display_name: "Aruba 2530-48-PoE+ (J9778A)"
+    panel: {grade: vendor-doc, ref: "HPE QuickSpecs, Aruba 2530 Switch Series (c04111414, V28, 15 May 2023), J9778A (48 RJ-45 10/100 PoE+ ports, 2 RJ-45 10/100/1000 ports, 2 fixed Gigabit SFP ports); Aruba 2530 Switch Series Installation and Getting Started Guide (5998-7034a, Edition 2, June 2018) (the 10/100/1000 ports are ports 49 and 50, the SFP slots ports 51 and 52)"}
+    caveat: "No source read says whether ports 49 and 50 supply PoE; they are listed without it."
+    ports:
+      - {role: access, count: 48, speed: fast, cage: rj45, poe: true}
+      - {role: uplink, count: 2, speed: gig, cage: rj45}
+      - {role: uplink, count: 2, speed: gig, cage: sfp}
+
+  2530-48:
+    skus: [J9781A]
+    display_name: "Aruba 2530-48 (J9781A)"
+    panel: {grade: vendor-doc, ref: "HPE QuickSpecs, Aruba 2530 Switch Series (c04111414, V28, 15 May 2023), J9781A (48 RJ-45 10/100 ports, 2 RJ-45 10/100/1000 ports, 2 fixed Gigabit SFP ports); Aruba 2530 Switch Series Installation and Getting Started Guide (5998-7034a, Edition 2, June 2018) (the 10/100/1000 ports are ports 49 and 50, the SFP slots ports 51 and 52)"}
+    ports:
+      - {role: access, count: 48, speed: fast, cage: rj45}
+      - {role: uplink, count: 2, speed: gig, cage: rj45}
+      - {role: uplink, count: 2, speed: gig, cage: sfp}
+
+  2530-24-PoEP:
+    skus: [J9779A]
+    display_name: "Aruba 2530-24-PoE+ (J9779A)"
+    panel: {grade: vendor-doc, ref: "HPE QuickSpecs, Aruba 2530 Switch Series (c04111414, V28, 15 May 2023), J9779A (24 RJ-45 10/100 PoE+ ports, 2 RJ-45 10/100/1000 ports, 2 fixed Gigabit SFP ports); Aruba 2530 Switch Series Installation and Getting Started Guide (5998-7034a, Edition 2, June 2018) (the 10/100/1000 ports are ports 25 and 26, the SFP slots ports 27 and 28)"}
+    caveat: "No source read says whether ports 25 and 26 supply PoE; they are listed without it."
+    ports:
+      - {role: access, count: 24, speed: fast, cage: rj45, poe: true}
+      - {role: uplink, count: 2, speed: gig, cage: rj45}
+      - {role: uplink, count: 2, speed: gig, cage: sfp}
+
+  2530-24:
+    skus: [J9782A]
+    display_name: "Aruba 2530-24 (J9782A)"
+    panel: {grade: vendor-doc, ref: "HPE QuickSpecs, Aruba 2530 Switch Series (c04111414, V28, 15 May 2023), J9782A (24 RJ-45 10/100 ports, 2 RJ-45 10/100/1000 ports, 2 fixed Gigabit SFP ports); Aruba 2530 Switch Series Installation and Getting Started Guide (5998-7034a, Edition 2, June 2018) (the 10/100/1000 ports are ports 25 and 26, the SFP slots ports 27 and 28); Aruba 2530 Management and Configuration Guide for ArubaOS-Switch 16.05 (5200-4207a, Edition 2, April 2018), an example configuration of a J9782A naming ports up to 28"}
+    ports:
+      - {role: access, count: 24, speed: fast, cage: rj45}
+      - {role: uplink, count: 2, speed: gig, cage: rj45}
+      - {role: uplink, count: 2, speed: gig, cage: sfp}
+
+  # --- 8 10/100 RJ-45 and two dual-personality: 1-8 + 9-10 ------------------
+  2530-8-PoEP:
+    skus: [J9780A]
+    display_name: "Aruba 2530-8-PoE+ (J9780A)"
+    panel: {grade: vendor-doc, ref: "HPE QuickSpecs, Aruba 2530 Switch Series (c04111414, V28, 15 May 2023), J9780A (8 RJ-45 10/100 PoE+ ports, 2 dual-personality ports); Aruba 2530 Switch Series Installation and Getting Started Guide (5998-7034a, Edition 2, June 2018) (the 2530-8 and 2530-8-PoE+ dual-personality ports are ports 9 and 10)"}
+    caveat: "No source read says whether ports 9 and 10 supply PoE; they are listed without it."
+    ports:
+      - {role: access, count: 8, speed: fast, cage: rj45, poe: true}
+      - {role: uplink, count: 2, speed: gig, cage: combo, notes: "dual-personality: RJ-45 or SFP"}
+
+  2530-8:
+    skus: [J9783A]
+    display_name: "Aruba 2530-8 (J9783A)"
+    panel: {grade: vendor-doc, ref: "HPE QuickSpecs, Aruba 2530 Switch Series (c04111414, V28, 15 May 2023), J9783A (8 RJ-45 10/100 ports, 2 dual-personality ports); Aruba 2530 Switch Series Installation and Getting Started Guide (5998-7034a, Edition 2, June 2018) (the 2530-8 and 2530-8-PoE+ dual-personality ports are ports 9 and 10)"}
+    ports:
+      - {role: access, count: 8, speed: fast, cage: rj45}
+      - {role: uplink, count: 2, speed: gig, cage: combo, notes: "dual-personality: RJ-45 or SFP"}
+
+  2530-8-PoEP-Internal-PS:
+    skus: [JL070A]
+    display_name: "Aruba 2530-8-PoE+ Internal PS (JL070A)"
+    panel: {grade: inferred, ref: "HPE QuickSpecs, Aruba 2530 Switch Series (c04111414, V28, 15 May 2023), JL070A (8 RJ-45 10/100 PoE+ ports, 2 dual-personality ports); Aruba 2530 Switch Series Installation and Getting Started Guide (5998-7034a, Edition 2, June 2018) (lists the JL070A among the switches it covers; two dual-personality ports on the 2530 8-port switches)", caveat: "That the dual-personality ports are 9 and 10 is read from the 2530-8 and 2530-8-PoE+, which the installation guide numbers; it does not number the JL070A by name, and no configuration of one was seen."}
+    caveat: "No source read says whether ports 9 and 10 supply PoE; they are listed without it."
+    ports:
+      - {role: access, count: 8, speed: fast, cage: rj45, poe: true}
+      - {role: uplink, count: 2, speed: gig, cage: combo, notes: "dual-personality: RJ-45 or SFP"}
+
+  # --- 10/100/1000 RJ-45 and two SFP+: 1-24 + 25-26, 1-48 + 49-50 -----------
+  2530-48G-PoEP-2SFPP:
+    skus: [J9853A]
+    display_name: "HP 2530-48G-PoE+-2SFP+ (J9853A)"
+    panel: {grade: vendor-doc, ref: "HPE QuickSpecs, HP 2530 Switch Series (c04111414, V11, 8 January 2016), J9853A (48 RJ-45 10/100/1000 PoE+ ports, 2 SFP+ fixed 1000/10000 ports); HP 2530 Switch Series Installation and Getting Started Guide (5998-5297, August 2014) (the two SFP+ slots of a 48-port model are ports 49-50)"}
+    ports:
+      - {role: access, count: 48, speed: gig, cage: rj45, poe: true}
+      - {role: uplink, count: 2, speed: 10gig, cage: sfp+}
+
+  2530-24G-PoEP-2SFPP:
+    skus: [J9854A]
+    display_name: "HP 2530-24G-PoE+-2SFP+ (J9854A)"
+    panel: {grade: vendor-doc, ref: "HPE QuickSpecs, HP 2530 Switch Series (c04111414, V11, 8 January 2016), J9854A (24 RJ-45 10/100/1000 PoE+ ports, 2 SFP+ fixed 1000/10000 ports); HP 2530 Switch Series Installation and Getting Started Guide (5998-5297, August 2014) (the two SFP+ slots of a 24-port model are ports 25-26)"}
+    ports:
+      - {role: access, count: 24, speed: gig, cage: rj45, poe: true}
+      - {role: uplink, count: 2, speed: 10gig, cage: sfp+}
+
+  2530-48G-2SFPP:
+    skus: [J9855A]
+    display_name: "HP 2530-48G-2SFP+ (J9855A)"
+    panel: {grade: vendor-doc, ref: "HPE QuickSpecs, HP 2530 Switch Series (c04111414, V11, 8 January 2016), J9855A (48 RJ-45 10/100/1000 ports, 2 SFP+ fixed 1000/10000 ports); HP 2530 Switch Series Installation and Getting Started Guide (5998-5297, August 2014) (the two SFP+ slots of a 48-port model are ports 49-50)"}
+    ports:
+      - {role: access, count: 48, speed: gig, cage: rj45}
+      - {role: uplink, count: 2, speed: 10gig, cage: sfp+}
+
+  2530-24G-2SFPP:
+    skus: [J9856A]
+    display_name: "HP 2530-24G-2SFP+ (J9856A)"
+    panel: {grade: vendor-doc, ref: "HPE QuickSpecs, HP 2530 Switch Series (c04111414, V11, 8 January 2016), J9856A (24 RJ-45 10/100/1000 ports, 2 SFP+ fixed 1000/10000 ports); HP 2530 Switch Series Installation and Getting Started Guide (5998-5297, August 2014) (the two SFP+ slots of a 24-port model are ports 25-26)"}
+    ports:
+      - {role: access, count: 24, speed: gig, cage: rj45}
+      - {role: uplink, count: 2, speed: 10gig, cage: sfp+}

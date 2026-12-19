@@ -1234,7 +1234,9 @@ vendor).  The strip above the table says so -- in amber, with the
 count of names the target does not have -- and the footer says
 "Ports were NOT paired by position".  The source device is filled in
 by itself only where the config states its hardware and a model
-family describes it (an AOS-S 2930F or 2930M today); otherwise the
+family describes it ([CAPABILITIES § G](CAPABILITIES.md) lists the
+vendors whose configs detection reads and the families that ship);
+otherwise the
 line under *Source device* says why not.  Choose the source device,
 then Apply.
 

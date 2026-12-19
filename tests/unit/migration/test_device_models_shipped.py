@@ -547,6 +547,63 @@ for _access, _models in _2920_PANELS.items():
                     _run(1, _access, "1/"), [f"1/{n}" for n in _uplinks],
                 )
 
+#: HP / Aruba 2530.  No bay and no stacking module: bare numbers, the
+#: uplinks numbered on from the access ports.  ``(access count, uplink
+#: port numbers)`` -> the models with that panel.  The numbers are
+#: HPE's: the 2530 Installation and Getting Started Guides (5998-7034a;
+#: 5998-5297 for the 2SFP+ models) number each model's uplinks.  A
+#: 10/100 model's four uplinks are two gigabit RJ-45 ports and then two
+#: SFP, numbered on all the same.
+_2530_PANELS: dict[tuple[int, tuple[str, ...]], list[str]] = {
+    (48, ("49", "50", "51", "52")): [
+        "2530-48G-PoEP",                # J9772A
+        "2530-48G",                     # J9775A
+        "2530-48-PoEP",                 # J9778A
+        "2530-48",                      # J9781A
+    ],
+    (24, ("25", "26", "27", "28")): [
+        "2530-24G-PoEP",                # J9773A
+        "2530-24G",                     # J9776A
+        "2530-24-PoEP",                 # J9779A
+        "2530-24",                      # J9782A
+    ],
+    (8, ("9", "10")): [
+        "2530-8G-PoEP",                 # J9774A
+        "2530-8G",                      # J9777A
+        "2530-8-PoEP",                  # J9780A
+        "2530-8",                       # J9783A
+        "2530-8-PoEP-Internal-PS",      # JL070A, inferred
+    ],
+    (48, ("49", "50")): [
+        "2530-48G-PoEP-2SFPP",          # J9853A
+        "2530-48G-2SFPP",               # J9855A
+    ],
+    (24, ("25", "26")): [
+        "2530-24G-PoEP-2SFPP",          # J9854A
+        "2530-24G-2SFPP",               # J9856A
+    ],
+}
+#: Aruba 2540.  The same shape, with four SFP+ uplinks: the numbers
+#: printed on the faceplates in Figure 1 of the 2540 Installation and
+#: Getting Started Guide (5200-2084), where the SFP+ cages are the
+#: leftmost ports and are numbered last.
+_2540_PANELS: dict[tuple[int, tuple[str, ...]], list[str]] = {
+    (24, ("25", "26", "27", "28")): [
+        "2540-24G-4SFPP",               # JL354A
+        "2540-24G-PoEP-4SFPP",          # JL356A
+    ],
+    (48, ("49", "50", "51", "52")): [
+        "2540-48G-4SFPP",               # JL355A
+        "2540-48G-PoEP-4SFPP",          # JL357A
+    ],
+}
+for _panels in (_2530_PANELS, _2540_PANELS):
+    for (_access, _uplinks), _models in _panels.items():
+        for _model in _models:
+            EXPECTED_INVENTORIES[(_F, _model, "standalone", ())] = (
+                _run(1, _access), list(_uplinks),
+            )
+
 
 #: Cisco Catalyst 9300, the higher-scale models included.  Switch 1 (the
 #: number a member takes when none is stated); the fixed panel is module
@@ -1636,16 +1693,22 @@ class TestExactInventories:
     ) -> None:
         """``48G`` in a product name is 48 gigabit access ports, and
         ``8SR`` is eight Smart Rate (multi-gigabit) ones: a 2930M
-        "40G 8SR" has 40 + 8, not 40.  Catches a count typed against
-        the wrong model."""
+        "40G 8SR" has 40 + 8, not 40.  A number with no letter after
+        the series is that many 10/100 ports: HPE's 2530-48 (J9781A)
+        has 48 of them, its 2530-48G (J9775A) 48 gigabit ones.  Catches
+        a count typed against the wrong model."""
         gig = re.search(r"-(\d+)G\b", model.display_name)
         smart_rate = re.search(r"-(\d+)SR\b", model.display_name)
-        assert gig or smart_rate, model.display_name
+        fast = re.search(r"\b\d{4}-(\d+)(?![\dA-Za-z])", model.display_name)
+        assert gig or smart_rate or fast, model.display_name
         access = [g for g in model.ports if g.role == "access"]
         assert sum(g.count for g in access if g.speed == "gig") == (
             int(gig.group(1)) if gig else 0
         ), model.display_name
-        assert sum(g.count for g in access if g.speed != "gig") == (
+        assert sum(g.count for g in access if g.speed == "fast") == (
+            int(fast.group(1)) if fast else 0
+        ), model.display_name
+        assert sum(g.count for g in access if g.speed not in ("gig", "fast")) == (
             int(smart_rate.group(1)) if smart_rate else 0
         ), model.display_name
 
@@ -2380,6 +2443,29 @@ EXPECTED_PART_NUMBERS: dict[tuple[str, str], str] = {
     ("aruba_aoss", "JL559A"): "2930F-48G-740W-PoEP-4SFPP-TAA",
     ("aruba_aoss", "JL692A"): "2930F-8G-PoEP-2SFPP-TAA",
     ("aruba_aoss", "JL693A"): "2930F-12G-PoEP-2G-2SFPP",
+    # HP / Aruba 2530
+    ("aruba_aoss", "J9772A"): "2530-48G-PoEP",
+    ("aruba_aoss", "J9773A"): "2530-24G-PoEP",
+    ("aruba_aoss", "J9774A"): "2530-8G-PoEP",
+    ("aruba_aoss", "J9775A"): "2530-48G",
+    ("aruba_aoss", "J9776A"): "2530-24G",
+    ("aruba_aoss", "J9777A"): "2530-8G",
+    ("aruba_aoss", "J9778A"): "2530-48-PoEP",
+    ("aruba_aoss", "J9779A"): "2530-24-PoEP",
+    ("aruba_aoss", "J9780A"): "2530-8-PoEP",
+    ("aruba_aoss", "J9781A"): "2530-48",
+    ("aruba_aoss", "J9782A"): "2530-24",
+    ("aruba_aoss", "J9783A"): "2530-8",
+    ("aruba_aoss", "JL070A"): "2530-8-PoEP-Internal-PS",
+    ("aruba_aoss", "J9853A"): "2530-48G-PoEP-2SFPP",
+    ("aruba_aoss", "J9854A"): "2530-24G-PoEP-2SFPP",
+    ("aruba_aoss", "J9855A"): "2530-48G-2SFPP",
+    ("aruba_aoss", "J9856A"): "2530-24G-2SFPP",
+    # Aruba 2540
+    ("aruba_aoss", "JL354A"): "2540-24G-4SFPP",
+    ("aruba_aoss", "JL355A"): "2540-48G-4SFPP",
+    ("aruba_aoss", "JL356A"): "2540-24G-PoEP-4SFPP",
+    ("aruba_aoss", "JL357A"): "2540-48G-PoEP-4SFPP",
     # HP / Aruba 2920
     ("aruba_aoss", "J9726A"): "2920-24G",
     ("aruba_aoss", "J9727A"): "2920-24G-PoEP",
@@ -2635,6 +2721,14 @@ KNOWN_INFERRED_PARTS: set[str] = {
     # J9729A retires that for its own deployment only.
     "aruba_aoss/2920 / mode naming / standalone",
     "aruba_aoss/2920 / mode naming / stacked",
+    # The JL070A: the installation guide numbers the dual-personality
+    # ports of the 2530-8 and 2530-8-PoE+, and lists the JL070A only
+    # among the switches it covers.
+    "aruba_aoss/2530 / panel / 2530-8-PoEP-Internal-PS",
+    # A 2540's names: HPE's installation guide prints the port NUMBERS
+    # on its faceplate drawings, and no HPE document that prints the
+    # names was read.
+    "aruba_aoss/2540 / mode naming / standalone",
 }
 
 

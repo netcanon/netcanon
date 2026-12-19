@@ -1,0 +1,86 @@
+# Aruba 2540: fixed-port access switches with 24 or 48 gigabit RJ-45
+# ports and four SFP+ uplinks, no module bay and no stacking.
+#
+# A port is named by its number alone, as on every ArubaOS-Switch with
+# no bay and no stacking: a public JL354A configuration has `module 1
+# type jl354a` and names its ports by number up to 28.
+#
+# `ports:` lists are in PORT-NUMBER order, not left to right: on every
+# 2540 in IG's Figure 1 the four SFP+ cages are the LEFTMOST ports and
+# are numbered last (25-28, or 49-52), after RJ-45 ports 1, 2, 3 ...
+#
+# Sources.  Each `ref` field names its document in full, because the
+# refs are served to API clients who cannot read this comment.  The
+# short tags below are used in the comments of this file only:
+#
+#   QS    HPE QuickSpecs, Aruba 2540 Switch Series, c05278966 V14
+#         (7 June 2021): each model's ports.
+#   IG    Aruba 2540 Switches Installation and Getting Started Guide,
+#         5200-2084, Edition 1, October 2016: Figure 1 and Table 1, the
+#         front of each model with its printed port numbers (SFP+ 25-28
+#         on the 24-port models, 49-52 on the 48-port ones, under the
+#         legend "10GbE SFP+ Ports"); Table 3, the counts; the
+#         management ports (console only).
+#   C3    HPE community thread "Aruba 2540 InterVLAN Routing",
+#         11 Dec 2019: a JL354A on YC.16.10 (`module 1 type jl354a`,
+#         host name `Aruba-2540-24G-4SFPP`) naming ports up to 28.
+#
+# Where the sources are silent: no HPE document that prints a 2540's
+# port NAMES (a configuration, a command example) was read; IG prints
+# numbers on a drawing.  The mode's naming is graded inferred.
+#
+# A vendor text that must not be used to "correct" this file: IG's
+# prose speaks of "two or four slots" for SFP/SFP+ transceivers, while
+# its own Table 3, its Figure 1 and QS give four SFP+ ports on every
+# model.
+#
+# Not modelled: the Central-managed ordering numbers (JL356ACM and the
+# like), which were not read against a second table.
+schema: 1
+vendor: aruba_aoss
+family: "2540"
+display_name: "Aruba 2540"
+naming: aoss
+default_mode: standalone
+
+modes:
+  standalone:
+    label: "standalone (a 2540 does not stack)"
+    naming:
+      grade: inferred
+      ref: "Aruba 2540 Switches Installation and Getting Started Guide (5200-2084, Edition 1, October 2016), Figure 1 (each model's printed port numbers); HPE community thread 'Aruba 2540 InterVLAN Routing' (11 Dec 2019), a JL354A configuration (module 1 type jl354a, release YC.16.10) naming its ports by number up to 28; HPE QuickSpecs, Aruba 2540 Switch Series (c05278966, V14, 7 June 2021), which lists no stacking feature and no module bay"
+      caveat: "No HPE document that prints a 2540's port names was read; the installation guide prints numbers on a drawing. The bare numbers rest on the ArubaOS-Switch rule HPE documents for its other fixed switches and on one public 2540 configuration that agrees with it."
+
+models:
+  # --- 10/100/1000 RJ-45 and four SFP+: 1-24 + 25-28, 1-48 + 49-52 ----------
+  2540-24G-4SFPP:
+    skus: [JL354A]
+    display_name: "Aruba 2540-24G-4SFP+ (JL354A)"
+    panel: {grade: vendor-doc, ref: "Aruba 2540 Switches Installation and Getting Started Guide (5200-2084, Edition 1, October 2016), Figure 1 item 1 and Table 1 (JL354A: RJ-45 ports from 1, 10GbE SFP+ ports 25-28) and Table 3; HPE QuickSpecs, Aruba 2540 Switch Series (c05278966, V14, 7 June 2021), JL354A (24 RJ-45 10/100/1000 ports, 4 SFP+ 1/10GbE ports); HPE community thread 'Aruba 2540 InterVLAN Routing' (11 Dec 2019), a JL354A configuration naming ports up to 28"}
+    ports:
+      - {role: access, count: 24, speed: gig, cage: rj45}
+      - {role: uplink, count: 4, speed: 10gig, cage: sfp+}
+
+  2540-48G-4SFPP:
+    skus: [JL355A]
+    display_name: "Aruba 2540-48G-4SFP+ (JL355A)"
+    panel: {grade: vendor-doc, ref: "Aruba 2540 Switches Installation and Getting Started Guide (5200-2084, Edition 1, October 2016), Figure 1 item 2 and Table 1 (JL355A: RJ-45 ports from 1, 10GbE SFP+ ports 49-52) and Table 3; HPE QuickSpecs, Aruba 2540 Switch Series (c05278966, V14, 7 June 2021), JL355A (48 RJ-45 10/100/1000 ports, 4 SFP+ 1/10GbE ports)"}
+    ports:
+      - {role: access, count: 48, speed: gig, cage: rj45}
+      - {role: uplink, count: 4, speed: 10gig, cage: sfp+}
+
+  2540-24G-PoEP-4SFPP:
+    skus: [JL356A]
+    display_name: "Aruba 2540-24G-PoE+-4SFP+ (JL356A)"
+    panel: {grade: vendor-doc, ref: "Aruba 2540 Switches Installation and Getting Started Guide (5200-2084, Edition 1, October 2016), Figure 1 item 3 (the 24-port PoE+ model: 10GbE SFP+ ports 25-28) and Table 3; HPE QuickSpecs, Aruba 2540 Switch Series (c05278966, V14, 7 June 2021), JL356A (24 RJ-45 10/100/1000 PoE+ ports, 4 SFP+ 1/10GbE ports)"}
+    ports:
+      - {role: access, count: 24, speed: gig, cage: rj45, poe: true}
+      - {role: uplink, count: 4, speed: 10gig, cage: sfp+}
+
+  2540-48G-PoEP-4SFPP:
+    skus: [JL357A]
+    display_name: "Aruba 2540-48G-PoE+-4SFP+ (JL357A)"
+    panel: {grade: vendor-doc, ref: "Aruba 2540 Switches Installation and Getting Started Guide (5200-2084, Edition 1, October 2016), Figure 1 item 4 (the 48-port PoE+ model: RJ-45 ports from 1, 10GbE SFP+ ports 49-52) and Table 3; HPE QuickSpecs, Aruba 2540 Switch Series (c05278966, V14, 7 June 2021), JL357A (48 RJ-45 10/100/1000 PoE+ ports, 4 SFP+ 1/10GbE ports)"}
+    ports:
+      - {role: access, count: 48, speed: gig, cage: rj45, poe: true}
+      - {role: uplink, count: 4, speed: 10gig, cage: sfp+}

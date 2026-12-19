@@ -3450,9 +3450,13 @@ nothing, as before.
 
 **Known limitations**
 
-* Model families ship for the Aruba 2920, 2930F and 2930M on AOS-S
-  (a 2920's names are graded `inferred`, except those of the
-  standalone J9729A that a committed config proves), and for the
+* Model families ship for the HP / Aruba 2530, the Aruba 2540, and
+  the Aruba 2920, 2930F and 2930M on AOS-S (a 2920's names are graded
+  `inferred`, except those of the standalone J9729A that a committed
+  config proves; so are a 2540's, whose port numbers HPE prints only
+  on its faceplate drawings, and the panel of the 2530-8-PoE+ with an
+  internal power supply, JL070A, which HPE's guide numbers only by
+  its siblings), and for the
   Cisco Catalyst 9300, 9300X, 9200, 9200L, 3850, 3650, 9300L,
   9300LM, 2960-X, 2960-XR, 2960-S, 3750-X and 9500 (UADP 2.0), for
   the Aruba CX 6300 and 6200, for the Arista 7050X, 7050X3,

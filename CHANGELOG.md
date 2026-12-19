@@ -314,6 +314,29 @@ timestamp if your timezone matters for an audit.
   from the measurement.  Guarded by
   `tests/unit/migration/test_time_zones.py`.
 
+- **HP / Aruba 2530 and Aruba 2540 switches can be declared as a
+  source or target device.**  Two model families, each with one mode,
+  `standalone`: neither has a module bay, and a 2530's network
+  "virtual stacking" is a management feature that renames no port.
+  `2530` holds the seventeen models of HP's QuickSpecs and
+  installation guides: the gigabit 48- and 24-port models with four
+  SFP ports after their access ports (49-52, 25-28), the 10/100 48-
+  and 24-port models with two gigabit RJ-45 ports and then two SFP
+  ports, the 8-port models with two dual-personality ports (9 and 10),
+  and the four gigabit models with two SFP+ ports (J9853A to J9856A).
+  Every name is graded `vendor-doc` except the panel of the JL070A
+  (2530-8-PoE+ with an internal power supply), which HPE's guide
+  numbers only by its siblings, and is `inferred`.  `2540` holds the
+  JL354A to JL357A, 24 or 48 gigabit ports and four SFP+ ports
+  numbered after them (25-28, 49-52) though the SFP+ cages are the
+  leftmost on the panel; the panels are graded `vendor-doc` from the
+  installation guide's faceplate drawings and the names `inferred`,
+  since no HPE document that prints a 2540's port names was read.  A
+  config that states `module 1 type <part>` for one of them is now
+  proposed as that device by `detect-deployment`.  The test that reads
+  an AOS-S model's access ports from its name now counts a number with
+  no letter after the series (`2530-48`) as that many 10/100 ports.
+
 ### Changed
 
 - **The public demo runs on a smaller box, with a lower instance cap.**
