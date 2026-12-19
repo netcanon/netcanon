@@ -66,7 +66,7 @@ from ....models.migration import (
 from ..._bonds import BALANCING_NOT_WRITTEN
 from ..._snmp_clients import is_network
 from ...canonical.intent import CanonicalIntent
-from .._dhcp_pools import MORE_RANGES, MORE_RANGES_NOT_WRITTEN
+from .._dhcp_pools import MORE_RANGES
 from .._input_shape import detect_input_shape
 from ..base import CodecBase
 from ..registry import register
@@ -268,6 +268,9 @@ class JunosCodec(CodecBase):
             "/vxlan-vnis/udp-port",              # GAP-EVPN-2
             "/routing-instances/instance",       # GAP 6
             "/dhcp-servers/pool",                # Cluster E.1-B
+            # Every run of a pool is a range of its own (``r1`` the
+            # largest, then ``r2`` and on), read back by its name.
+            MORE_RANGES,
             # LACP mode round-trips: active/passive emit a `lacp` line, and a
             # static (non-LACP) bundle emits none + re-parses as static
             # (promotion #5 — a bundle with no lacp line is static, not active).
@@ -477,7 +480,6 @@ class JunosCodec(CodecBase):
             ),
         ],
         unsupported=[
-            UnsupportedPath(path=MORE_RANGES, reason=MORE_RANGES_NOT_WRITTEN),
             UnsupportedPath(
                 path="/interfaces/interface/tunnel-source-interface",
                 reason=(

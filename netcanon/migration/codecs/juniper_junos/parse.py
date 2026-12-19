@@ -148,6 +148,7 @@ from ..._time_zones import junos_zone, unread_zone_row
 from ...canonical.intent import (
     DISCARD_HOP,
     CanonicalDHCPPool,
+    CanonicalDHCPRange,
     CanonicalIntent,
     CanonicalInterface,
     CanonicalIPv4Address,
@@ -1569,17 +1570,16 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         if (len(_modern_pool_keys) == 1 and _single_group_iface)
         else ""
     )
-    several_ranges: list[str] = []
+    unread_ranges: list[str] = []
     no_addresses: list[str] = []
     # Each pool by whether it is of the older form, and its name.
-    split: list[tuple[bool, str]] = []
     none_left: list[tuple[bool, str]] = []
     unread_exclusions: list[tuple[bool, str]] = []
     own = own_addresses_of(intent)
     for pool_key, entry in ticked(dhcp_pool_state.items()):
-        # A pool's ranges are read by name; the tree holds one run of
+        # A pool's ranges are read by name; the tree holds every run of
         # them, less what the pool excludes
-        # (``dhcp_pools.pool_reading``), and rows say the others.
+        # (``dhcp_pools.pool_reading``), and rows say what is not read.
         reading = pool_reading(
             entry.get("ranges", {}), entry.get("network", ""),
             entry.get("excluded_addresses", {}), entry.get("excluded_ranges", {}), own,
@@ -1587,10 +1587,8 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         start_ip, end_ip = reading.start_ip, reading.end_ip
         legacy = pool_key.startswith("_legacy:")
         name = pool_key[len("_legacy:"):] if legacy else pool_key
-        if reading.several:
-            several_ranges.append(name)
-        if reading.split:
-            split.append((legacy, name))
+        if reading.unread_range:
+            unread_ranges.append(name)
         if reading.unread:
             unread_exclusions.append((legacy, name))
         if reading.none_left:
@@ -1620,6 +1618,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
             dns_servers=list(entry.get("dns_servers", [])),
             domain_name=entry.get("domain_name", ""),
             interface=iface_val,
+            more_ranges=[CanonicalDHCPRange(start_ip=low, end_ip=high) for low, high in reading.more],
         )
         # Preserve the model's lease_time default (86400) when the
         # source didn't declare one explicitly.
@@ -1697,8 +1696,8 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         *_in_several_vlans_row(in_several),
         *_no_native_unit_row(no_native_unit),
         *_older_native_rows(older_native),
-        *pool_rows(several_ranges, no_addresses),
-        *exclusion_rows(split, none_left, unread_exclusions),
+        *pool_rows(unread_ranges, no_addresses),
+        *exclusion_rows(none_left, unread_exclusions),
         *_static_routes_not_held_rows(found.routes_not_held),
         *_routes_of_other_tables_row(found.routes_of_other_tables),
         *server_rows,
@@ -4701,9 +4700,9 @@ def _apply_access(
       the ends of a range, kept by the range's name (a line that sets
       both, ``range <RNAME> low <ip> high <ip>``, as typed, is read
       whole; an end set again replaces the one before, as on the
-      device).  The tree holds one run of a pool: the finished parse
-      keeps the largest run of its ranges and a row says the rest
-      (``dhcp_pools.one_range``).
+      device).  The finished parse holds every run of its ranges, the
+      largest as the pool's range and the others in ``more_ranges``,
+      and a row says a range it cannot read (``dhcp_pools.one_range``).
     * ``excluded-address <ip>`` and ``excluded-range <RNAME> low|high
       <ip>`` - what the pool does not hand out, read as ``range`` is;
       the finished parse takes them out of the pool's range

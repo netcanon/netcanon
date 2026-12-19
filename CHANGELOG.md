@@ -676,6 +676,25 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A Junos pool of several runs is read and written whole.**  A Junos
+  pool can hand out several runs of addresses: several ranges
+  (Juniper's pages say every range of a pool is searched for an address
+  to hand out), or an exclusion in the middle of what it hands out.  The
+  parser kept the largest run, and a row of the sections not translated
+  said the others, which does not hold a job: Junos to Junos and onto
+  every other target, the output handed out fewer addresses than the
+  source, in a job that said `completed`.  The parser now holds every
+  run (`more_ranges`): the largest stays the pool's range, the others
+  are beside it in address order with both their ends stated, and an
+  end no range states is the edge of the network's hosts less the
+  device's own addresses.  The renderer writes each as a range of its
+  own (`r1` the largest, then `r2` and on).  Onto a target that writes
+  one run of a pool, the job is `partial` for the others.  A row now
+  names only a range the parser cannot read.  This closes the known
+  limitation of 0.8.0 on a Junos pool; no committed configuration has
+  such a pool.  Tests read every run back from the Junos output twice,
+  through the parser and from the text.
+
 - **A new demo host clones the repository from GitLab.com.**  The
   demo host's first boot (`deploy/cloud-init.yaml`) clones the
   repository to install its systemd units and firewall rules, and it
@@ -12301,7 +12320,8 @@ timestamp if your timezone matters for an audit.
   can hand out several runs (several ranges, or an exclusion in the
   middle of what it hands out); the tree holds one range, so the
   largest run is kept, and a row of the sections not translated says
-  so.
+  so.  (After 0.8.1 the tree holds every run, and the Junos parser
+  and renderer read and write each: see `[Unreleased]`, Fixed.)
 - **AOS-S credentials.**  As a target, an output does not write
   `include-credentials` or `password non-plaintext-sha256`, which a
   hashed account line needs; a review line says so.  As a source, a

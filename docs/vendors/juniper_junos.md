@@ -236,19 +236,22 @@ output is the EX / QFX form: a bundle's members are written under
   to write (no network and not both ends of a range, a range outside
   its network, no address left) is a `# review:` line in place of its
   lines, with no group.  Each review line is a warning of the job
-  too.  As a source, a pool with several ranges is read as the
-  largest run they make (ranges that meet or overlap are one run; of
-  two as large, the lower), and a row of the sections not translated
-  names the pool where some of its ranges are not in that run; a pool
-  that states neither a network nor a range is such a row too.  What
-  a pool excludes (`excluded-address`, `excluded-range`, and the
-  older form's `exclude-address`) is taken out of what it hands out,
-  with the device's own interface addresses: a pool whose exclusions
-  take out none of it is read as it was, and otherwise as the largest
-  run left, both its ends stated.  A row names a pool whose
-  exclusions leave more than one run, one left with no address (not
-  translated), and one with an exclusion that cannot be read (not
-  taken out).  A
+  too.  As a source, a pool is read as every run it hands out: its
+  ranges (ranges that meet or overlap are one run) or, with none, its
+  network.  What it excludes (`excluded-address`, `excluded-range`,
+  and the older form's `exclude-address`) is taken out of that, with
+  the device's own interface addresses, unless it takes out none of
+  what the pool hands out, when the pool is read as it was.  The
+  largest run (of two as large, the lower) is the pool's range, and
+  the others are held beside it, each with both its ends stated, and
+  written as ranges of their own (`r1` the largest, then `r2` and
+  on); a target that writes one run of a pool is given the largest,
+  and the job is `partial` for the others.  ⚠️ Up to 0.8.1 such a pool
+  was read as its largest run, and a row said the others.  A row of
+  the sections not translated names a pool with a range that cannot
+  be read, one that states neither a network nor a range, one whose
+  exclusions leave it no address (not translated), and one with an
+  exclusion that cannot be read (not taken out).  A
   pool from another vendor with both ends of a range and no network is
   written with the network of the address of its interface that holds
   the range, under a `# review:` line (Juniper's procedure configures

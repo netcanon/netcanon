@@ -25,8 +25,8 @@ which Junos hands out itself.  A pool that states one end of its range
 hands out its network's hosts from that end (:mod:`.._dhcp_pools`), and
 is written as one whole range: from the end it states to the other end
 of the hosts, less the addresses this output gives its own interfaces
--- where those leave several runs, the largest, since the parser reads
-one range of a pool back -- under a ``# review:`` line.  A pool that
+-- where those leave several runs, the largest -- under a ``# review:``
+line.  A pool that
 can be given no address (one that states no network and not both ends
 of a range, an end outside its network, nothing left once the output's
 own addresses are taken out) is a ``# review:`` line in place of its
@@ -45,10 +45,12 @@ config is written as it stands: the device read it so.
 
 A pool can state several ranges (``range <R> low|high``), and Juniper's
 subscriber-management pages say every range of a pool is searched for
-an address to hand out; the tree holds one run of a pool.  The parser
-reads a pool's ranges by name and keeps the largest run their addresses
-make (:func:`one_range`), and a row of the sections not translated
-says the rest (:func:`pool_rows`), as it does a pool that states
+an address to hand out.  The parser reads a pool's ranges by name and
+holds every run their addresses make (:func:`one_range`): the largest
+as the pool's range, the others in ``more_ranges``, and the renderer
+writes each as a range of its own (``r1`` the largest, then ``r2`` and
+on in address order).  A range that cannot be read is a row of the
+sections not translated (:func:`pool_rows`), as is a pool that states
 neither a network nor a range, which the tree has no addresses of.
 
 A pool can also exclude addresses from what it hands out:
@@ -59,11 +61,11 @@ from being allocated from an address pool"), and ``exclude-address
 no place for an exclusion, so the parser takes the excluded addresses
 out of what the pool hands out (:func:`pool_reading`): where they take
 out none of it, the pool is read as it was; otherwise it is read as the
-largest run left once the excluded addresses and the device's own
-interface addresses (which Junos does not hand out either) are taken
-out, with both its ends stated, and a row says the runs left out, a
-pool that is left with no address, and an exclusion that cannot be
-read (:func:`exclusion_rows`).
+runs left once the excluded addresses and the device's own interface
+addresses (which Junos does not hand out either) are taken out, each
+with both its ends stated, the largest as the pool's range; and a row
+says a pool that is left with no address, and an exclusion that cannot
+be read (:func:`exclusion_rows`).
 
 Nothing here reads config text; a loop over what the tree holds is
 ticked all the same, since a pasted config can give an output many
@@ -72,7 +74,6 @@ pools and interfaces.
 
 from __future__ import annotations
 
-import bisect
 import functools
 import ipaddress
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -96,41 +97,66 @@ _EXCLUSION_HEADS = (
 )
 
 
-def one_range(ranges: Mapping[str, Mapping[str, str]], network: str) -> tuple[str, str, bool]:
+def one_range(
+    ranges: Mapping[str, Mapping[str, str]], network: str,
+) -> tuple[str, str, list[list[Any]], bool]:
     """The range the tree holds of a pool whose ranges are *ranges* (by
-    name, each its ``low`` and its ``high`` where it states them), and
-    whether the pool hands out addresses outside it.
+    name, each its ``low`` and its ``high`` where it states them), the
+    other runs the pool hands out, and whether a range cannot be read.
 
     A pool of one range is that range as it stands: an end it does not
     state is left unstated, which the tree reads as the edge of the
     network's hosts (:mod:`.._dhcp_pools`).  Of several, the ranges are
     read as the tree reads one -- an end a range does not state is the
-    edge of the hosts of *network* -- those that meet or overlap are one
-    run, and the largest run is kept (the lower of two as large).  An
-    end of the kept run that no range states is left unstated, so that
+    edge of the hosts of *network* -- and those that meet or overlap are
+    one run.  The largest run is the pool's range (the lower of two as
+    large); an end of it that no range states is left unstated, so that
     a renderer reads it as the tree reads such an end (less the output's
-    own addresses), and not as an address the source wrote.  A range
-    that cannot be read (an end that is not an address, a low above its
-    high, one end and no network) hands out nothing the tree can count.
+    own addresses), and not as an address the source wrote.  The others
+    are returned as they are, for :func:`pool_reading` to state.  A
+    range that cannot be read (an end that is not an address, a low
+    above its high, one end and no network) hands out nothing the tree
+    can count.
 
     Returns:
-        The low and the high the tree holds (``""`` for one not
-        stated), and ``True`` where some of the pool's ranges are not
-        among them, which a row says (:func:`pool_rows`).
+        The low and the high of the pool's range (``""`` for one not
+        stated); the other runs in address order, each ``[low, high, low
+        stated, high stated]``; and ``True`` where a range cannot be
+        read, which a row says (:func:`pool_rows`).
     """
     if len(ranges) <= 1:
         bounds = next(iter(ranges.values()), {})
-        return bounds.get("low", ""), bounds.get("high", ""), False
+        return bounds.get("low", ""), bounds.get("high", ""), [], False
     runs, unread = _runs(ranges, _edge(network))
     if not runs:
         bounds = next(iter(ranges.values()))
-        return bounds.get("low", ""), bounds.get("high", ""), True
-    low, high, low_stated, high_stated = max(runs, key=lambda run: (run[1] - run[0], -run[0]))
+        return bounds.get("low", ""), bounds.get("high", ""), [], True
+    kept = max(runs, key=lambda run: (run[1] - run[0], -run[0]))
+    low, high, low_stated, high_stated = kept
     return (
         as_text(low) if low_stated else "",
         as_text(high) if high_stated else "",
-        len(runs) > 1 or unread,
+        [run for run in runs if run is not kept],
+        unread,
     )
+
+
+def _stated(
+    runs: Sequence[Sequence[Any]], own: Callable[[], OwnAddresses],
+) -> tuple[tuple[str, str], ...]:
+    """The other runs of a pool (:func:`one_range`), each with both its
+    ends stated: a run as its ranges state it, and one with an end no
+    range states from that edge of the network's hosts, less the
+    device's own addresses, which Junos does not hand out (its DHCP
+    guide: "interface addresses ... are not available") and which an
+    end the source did not write would otherwise hold."""
+    stated: list[tuple[int, int]] = []
+    for low, high, low_stated, high_stated in ticked(runs):
+        if low_stated and high_stated:
+            stated.append((low, high))
+        else:
+            stated.extend(_less([(low, high)], own().spans_within(low, high)))
+    return tuple((as_text(low), as_text(high)) for low, high in stated)
 
 
 def _edge(network: str) -> tuple[int, int] | None:
@@ -238,10 +264,10 @@ class Reading:
         start_ip: The low end of the range the tree holds, ``""`` where
             it is not stated.
         end_ip: The high end.
-        several: Some of the pool's ranges are not in that range
-            (:func:`pool_rows`).
-        split: The addresses it excludes leave more than one run of
-            what it hands out, and the others are not in that range.
+        more: The other runs it hands out, in address order, each with
+            both its ends stated (``CanonicalDHCPPool.more_ranges``).
+        unread_range: It states a range that cannot be read
+            (:func:`one_range`), which is not among its runs.
         none_left: It excludes every address it hands out that is not
             the device's own; the tree holds no pool of it.
         unread: It states an exclusion that cannot be read
@@ -250,8 +276,8 @@ class Reading:
 
     start_ip: str
     end_ip: str
-    several: bool
-    split: bool = False
+    more: tuple[tuple[str, str], ...] = ()
+    unread_range: bool = False
     none_left: bool = False
     unread: bool = False
 
@@ -276,24 +302,29 @@ def pool_reading(
 
     The tree has no place for an exclusion.  Where the excluded
     addresses take out nothing the pool hands out, the pool is read as
-    :func:`one_range` reads it, its ends as stated.  Otherwise what it
-    hands out is its ranges -- or, with none, its network's hosts --
-    less the excluded addresses and *own*, the device's own interface
-    addresses (Junos's DHCP guide: "Broadcast addresses, interface
-    addresses, and excluded addresses are not available"); the largest
-    run of that is kept, the lower of two as large, with both its ends
-    stated, since an end no range states would be read as the edge of
-    the hosts, which an excluded address can be.  An address that is
-    the device's own is taken out of what the pool hands out before an
-    exclusion is weighed, so that a pool that excludes only its
-    router's address is read as it was.
+    :func:`one_range` reads it, its range's ends as stated and its other
+    runs with both theirs (:func:`_stated`).  Otherwise what it hands
+    out is its ranges -- or, with none, its network's hosts -- less the
+    excluded addresses and *own*, the device's own interface addresses
+    (Junos's DHCP guide: "Broadcast addresses, interface addresses, and
+    excluded addresses are not available"), and each run of that is
+    held with both its ends stated, since an end no range states would
+    be read as the edge of the hosts, which an excluded address can be:
+    the largest (the lower of two as large) as the pool's range, the
+    others in address order.  An address that is the device's own is
+    taken out of what the pool hands out before an exclusion is weighed,
+    so that a pool that excludes only its router's address is read as
+    it was.
 
     Returns:
         The reading, with what a row says of the pool.
     """
-    start_ip, end_ip, several = one_range(ranges, network)
+    start_ip, end_ip, others, unread_range = one_range(ranges, network)
     excluded, unread = excluded_spans(excluded_addresses, excluded_ranges)
-    as_read = Reading(start_ip, end_ip, several, unread=unread)
+    as_read = Reading(
+        start_ip, end_ip, _stated(others, own) if others else (),
+        unread_range=unread_range, unread=unread,
+    )
     if not excluded:
         return as_read
     edge = _edge(network)
@@ -310,15 +341,12 @@ def pool_reading(
     if left == handed:
         return as_read
     if not left:
-        return Reading("", "", several, none_left=True, unread=unread)
-    low, high = max(left, key=lambda run: (run[1] - run[0], -run[0]))
-    # A run of the ranges that holds two runs of what is left is split
-    # by what is taken out; the other runs are a row of their own.
-    starts = [run_low for run_low, _ in before]
-    holders = [bisect.bisect_right(starts, run_low) - 1 for run_low, _ in left]
+        return Reading("", "", none_left=True, unread_range=unread_range, unread=unread)
+    kept = max(left, key=lambda run: (run[1] - run[0], -run[0]))
     return Reading(
-        as_text(low), as_text(high), several,
-        split=len(set(holders)) < len(holders), unread=unread,
+        as_text(kept[0]), as_text(kept[1]),
+        tuple((as_text(low), as_text(high)) for low, high in left if (low, high) != kept),
+        unread_range=unread_range, unread=unread,
     )
 
 
@@ -328,17 +356,18 @@ def _shown(name: str) -> str:
     return name if len(name) <= _NAME_SHOWN else name[: _NAME_SHOWN - 1] + "…"
 
 
-def pool_rows(several: Sequence[str], no_addresses: Sequence[str]) -> list[str]:
-    """The rows of ``dropped_tier3_sections`` for the pools *several*,
-    some of whose ranges the tree does not hold (:func:`one_range`), and
-    *no_addresses*, which state neither a network nor a range: a few
-    named and the rest counted."""
+def pool_rows(unread_ranges: Sequence[str], no_addresses: Sequence[str]) -> list[str]:
+    """The rows of ``dropped_tier3_sections`` for the pools
+    *unread_ranges*, which state a range that cannot be read
+    (:func:`one_range`), and *no_addresses*, which state neither a
+    network nor a range: a few named and the rest counted."""
     rows: list[str] = []
-    if several:
+    if unread_ranges:
         rows.append(
-            f"access address-assignment pool {a_few_named([_shown(n) for n in several])}: "
-            "family inet range -- more than one range; the tree holds one run of a pool, "
-            "so the largest is kept and the others are not translated",
+            f"access address-assignment pool {a_few_named([_shown(n) for n in unread_ranges])}: "
+            "family inet range -- a range this parser cannot read (an end that is not an "
+            "address, a low above its high, one end and no network) is not translated, so "
+            "the target may hand out fewer addresses than the source",
         )
     if no_addresses:
         rows.append(
@@ -350,7 +379,6 @@ def pool_rows(several: Sequence[str], no_addresses: Sequence[str]) -> list[str]:
 
 
 def exclusion_rows(
-    split: Sequence[tuple[bool, str]],
     none_left: Sequence[tuple[bool, str]],
     unread: Sequence[tuple[bool, str]],
 ) -> list[str]:
@@ -359,15 +387,10 @@ def exclusion_rows(
     few are named in a row and the rest counted.
 
     Args:
-        split: The pools whose excluded addresses leave more than one
-            run, the largest of which is kept.
         none_left: The pools left with no address.
         unread: The pools with an exclusion that cannot be read.
     """
     reasons = (
-        (split, "what the pool hands out, less the addresses it excludes and this "
-                "device's own, is more than one run; the tree holds one run of a pool, "
-                "so the largest is kept and the others are not translated"),
         (none_left, "every address the pool hands out is excluded or this device's "
                     "own, so it hands out none; not translated"),
         (unread, "an exclusion this parser cannot read (an address that is not one, a "
@@ -528,6 +551,12 @@ def render_pools(
             lines.append(f"{path} range r1 low {start}")
         if end:
             lines.append(f"{path} range r1 high {end}")
+        # The other runs the pool hands out, each a range of its own.
+        for number, run in enumerate(ticked(pool.more_ranges), start=2):
+            if run.start_ip:
+                lines.append(f"{path} range r{number} low {run.start_ip}")
+            if run.end_ip:
+                lines.append(f"{path} range r{number} high {run.end_ip}")
         if pool.gateway:
             lines.append(f"{path} dhcp-attributes router {pool.gateway}")
         for dns in pool.dns_servers:

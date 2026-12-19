@@ -22,10 +22,18 @@ write every run, one change at a time: :data:`WRITES_EVERY_RUN` names
 the codecs that do, and is compared for EQUALITY with what each codec's
 matrix says, so a codec that starts to write every run fails here until
 it is named, and one that declares nothing (and so is ``supported`` by
-the default of an exact-string match) fails as well.
+the default of an exact-string match) fails as well.  A codec named
+there has to give every run back from its output twice: through its own
+parser, and from the text by a reader this module keeps for its grammar
+(:data:`_RUNS_IN_TEXT`), since a parser can read back a line that the
+renderer wrote where the device does not take it.
 """
 
 from __future__ import annotations
+
+import ipaddress
+import re
+from collections.abc import Callable
 
 import pytest
 
@@ -45,9 +53,9 @@ from netcanon.tools.sanitize import sanitize_intent
 
 pytestmark = pytest.mark.unit
 
-#: The public codecs that read and write every run of a pool.  None yet:
-#: each is added by the change that teaches it.
-WRITES_EVERY_RUN: frozenset[str] = frozenset()
+#: The public codecs that read and write every run of a pool.  Each is
+#: added by the change that teaches it.
+WRITES_EVERY_RUN: frozenset[str] = frozenset({"juniper_junos"})
 
 #: The public codecs that write a DHCP pool at all, with one run of it.
 #: The others write no pool, and declare every field of one unsupported.
@@ -78,6 +86,33 @@ def _tree(pool: CanonicalDHCPPool) -> CanonicalIntent:
         )],
         dhcp_servers=[pool],
     )
+
+
+def _junos_runs(text: str) -> list[tuple[str, str]]:
+    """The runs a Junos output's ranges hand out, by the range's name:
+    ``set access address-assignment pool <P> family inet range <R>
+    low|high <ip>`` (Juniper's CLI reference of ``range``)."""
+    ends: dict[tuple[str, str], dict[str, str]] = {}
+    for line in text.splitlines():
+        m = re.fullmatch(
+            r"set access address-assignment pool (\S+) family inet range (\S+) (low|high) (\S+)",
+            line,
+        )
+        if m:
+            ends.setdefault((m.group(1), m.group(2)), {})[m.group(3)] = m.group(4)
+    return [(e.get("low", ""), e.get("high", "")) for e in ends.values()]
+
+
+#: A reader of each codec of :data:`WRITES_EVERY_RUN` that finds the
+#: runs of a pool in its output's TEXT, typed by hand from the vendor's
+#: grammar.  Kept equal to that set by a test.
+_RUNS_IN_TEXT: dict[str, Callable[[str], list[tuple[str, str]]]] = {
+    "juniper_junos": _junos_runs,
+}
+
+
+def _in_order(runs: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    return sorted(runs, key=lambda run: int(ipaddress.IPv4Address(run[0])))
 
 
 def _validated(tree: CanonicalIntent, name: str):
@@ -133,6 +168,30 @@ class TestEveryCodecSaysWhatItWrites:
             return
         reasons = [u.reason for u in caps.unsupported if u.path == MORE_RANGES]
         assert reasons == [MORE_RANGES_NOT_WRITTEN]
+
+
+class TestACodecThatWritesEveryRun:
+    def test_each_has_a_reader_of_its_text(self):
+        assert set(_RUNS_IN_TEXT) == WRITES_EVERY_RUN
+
+    @pytest.mark.parametrize("name", sorted(WRITES_EVERY_RUN))
+    @pytest.mark.parametrize("more", [
+        pytest.param([("10.7.7.10", "10.7.7.49")], id="one beside"),
+        pytest.param(
+            [("10.7.7.2", "10.7.7.9"), ("10.7.7.20", "10.7.7.29"), ("10.7.7.220", "10.7.7.254")],
+            id="three beside, on both sides",
+        ),
+    ])
+    def test_every_run_comes_back(self, name, more):
+        tree = _tree(_pool(more_ranges=[CanonicalDHCPRange(start_ip=a, end_ip=b) for a, b in more]))
+        expected = _in_order([("10.7.7.100", "10.7.7.199"), *more])
+        codec = get_codec(name)
+        text = codec.render(tree)
+        (pool,) = codec.parse(text).dhcp_servers
+        # The largest is the pool's own range, read back where it was.
+        assert (pool.start_ip, pool.end_ip) == ("10.7.7.100", "10.7.7.199")
+        assert [(r.start_ip, r.end_ip) for r in pool.more_ranges] == _in_order(more)
+        assert _in_order(_RUNS_IN_TEXT[name](text)) == expected
 
 
 class TestAJobWithSuchAPoolIsHeld:

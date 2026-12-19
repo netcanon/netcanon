@@ -10,11 +10,13 @@ that holds the addresses the source keeps back.
 
 The tree has no place for an exclusion.  The parser now takes the
 excluded addresses, and the device's own, out of what the pool hands out
-and keeps the largest run left, both its ends stated; a pool whose
-exclusions take out nothing it hands out is read as it was; and rows say
-the runs left out, a pool left with no address, and an exclusion that
-cannot be read (:mod:`netcanon.migration.codecs.juniper_junos.dhcp_pools`).
-Every config here is typed by hand.
+and holds every run left, each with both its ends stated: the largest
+as the pool's range, the others beside it (``more_ranges``), which the
+renderer writes as ranges of their own.  A pool whose exclusions take
+out nothing it hands out is read as it was; and rows say a pool left
+with no address, and an exclusion that cannot be read
+(:mod:`netcanon.migration.codecs.juniper_junos.dhcp_pools`).  Every
+config here is typed by hand.
 """
 
 from __future__ import annotations
@@ -23,7 +25,7 @@ import ipaddress
 
 import pytest
 
-from netcanon.migration.codecs._dhcp_pools import OwnAddresses
+from netcanon.migration.codecs._dhcp_pools import MORE_RANGES, OwnAddresses
 from netcanon.migration.codecs.juniper_junos.dhcp_pools import exclusion_rows, pool_reading
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.services.migration_pipeline import run_plan_with_checked_names
@@ -35,11 +37,6 @@ _POOL = "set access address-assignment pool {name} family inet"
 _OWN = "set interfaces ge-0/0/1 unit 0 family inet address 192.0.2.1/24"
 _NETWORK = "{pool} network 192.0.2.0/24"
 
-_SPLIT = (
-    "{head} {names}: {words} -- what the pool hands out, less the addresses it "
-    "excludes and this device's own, is more than one run; the tree holds one run "
-    "of a pool, so the largest is kept and the others are not translated"
-)
 _NONE_LEFT = (
     "{head} {names}: {words} -- every address the pool hands out is excluded or "
     "this device's own, so it hands out none; not translated"
@@ -48,11 +45,6 @@ _UNREAD = (
     "{head} {names}: {words} -- an exclusion this parser cannot read (an address "
     "that is not one, a range without both ends or with its low above its high) is "
     "not translated, so the target may hand out an address the source does not"
-)
-_SEVERAL = (
-    "access address-assignment pool {names}: family inet range -- more than one "
-    "range; the tree holds one run of a pool, so the largest is kept and the "
-    "others are not translated"
 )
 _MODERN = {"head": "access address-assignment pool", "words": "family inet excluded-address or excluded-range"}
 _OLDER = {"head": "system services dhcp pool", "words": "exclude-address"}
@@ -66,6 +58,11 @@ def _config(*lines: str, name: str = "P") -> str:
 
 def _pools(text: str) -> list[tuple[str, str, str]]:
     return [(p.network, p.start_ip, p.end_ip) for p in JUNOS.parse(text).dhcp_servers]
+
+
+def _more(text: str) -> list[tuple[str, str]]:
+    (pool,) = JUNOS.parse(text).dhcp_servers
+    return [(run.start_ip, run.end_ip) for run in pool.more_ranges]
 
 
 def _rows(text: str) -> list[str]:
@@ -130,15 +127,30 @@ class TestTakenOut:
         assert _pools(text) == [("192.0.2.0/24", "192.0.2.12", "192.0.2.50")]
         assert _rows(text) == []
 
-    def test_a_split_keeps_the_largest_run_and_says_the_other(self) -> None:
+    def test_a_split_holds_both_runs(self) -> None:
+        # The largest is the pool's range; the other is beside it, both
+        # its ends stated, the router's own .1 not among them.
         text = _config(_NETWORK, "{pool} excluded-range e1 low 192.0.2.100 high 192.0.2.110")
         assert _pools(text) == [("192.0.2.0/24", "192.0.2.111", "192.0.2.254")]
-        assert _rows(text) == [_SPLIT.format(names="P", **_MODERN)]
+        assert _more(text) == [("192.0.2.2", "192.0.2.99")]
+        assert _rows(text) == []
 
     def test_of_two_runs_as_large_the_lower(self) -> None:
         text = _config(_NETWORK, "{pool} range r1 low 192.0.2.10 high 192.0.2.20", "{pool} excluded-address 192.0.2.15")
         assert _pools(text) == [("192.0.2.0/24", "192.0.2.10", "192.0.2.14")]
-        assert _rows(text) == [_SPLIT.format(names="P", **_MODERN)]
+        assert _more(text) == [("192.0.2.16", "192.0.2.20")]
+        assert _rows(text) == []
+
+    def test_many_runs_in_address_order(self) -> None:
+        text = _config(
+            _NETWORK, "{pool} range r1 low 192.0.2.10 high 192.0.2.60",
+            "{pool} excluded-address 192.0.2.20", "{pool} excluded-address 192.0.2.30",
+            "{pool} excluded-address 192.0.2.40",
+        )
+        assert _pools(text) == [("192.0.2.0/24", "192.0.2.41", "192.0.2.60")]
+        assert _more(text) == [
+            ("192.0.2.10", "192.0.2.19"), ("192.0.2.21", "192.0.2.29"), ("192.0.2.31", "192.0.2.39"),
+        ]
 
     def test_an_end_the_range_does_not_state(self) -> None:
         text = _config(_NETWORK, "{pool} range r1 low 192.0.2.100", "{pool} excluded-address 192.0.2.254")
@@ -149,6 +161,7 @@ class TestTakenOut:
         # address is not in the run kept either.
         text = _config(_NETWORK, "{pool} range r1 low 192.0.2.1 high 192.0.2.50", "{pool} excluded-address 192.0.2.50")
         assert _pools(text) == [("192.0.2.0/24", "192.0.2.2", "192.0.2.49")]
+        assert _more(text) == []
         assert _rows(text) == []
 
     def test_several_ranges_and_an_exclusion(self) -> None:
@@ -158,7 +171,8 @@ class TestTakenOut:
             "{pool} excluded-range e1 low 192.0.2.100 high 192.0.2.140",
         )
         assert _pools(text) == [("192.0.2.0/24", "192.0.2.10", "192.0.2.20")]
-        assert _rows(text) == [_SEVERAL.format(names="P")]
+        assert _more(text) == [("192.0.2.141", "192.0.2.150")]
+        assert _rows(text) == []
 
     def test_the_older_form(self) -> None:
         text = "\n".join([
@@ -168,7 +182,8 @@ class TestTakenOut:
             "",
         ])
         assert _pools(text) == [("198.51.100.0/24", "198.51.100.51", "198.51.100.100")]
-        assert _rows(text) == [_SPLIT.format(names="198.51.100.0/24", **_OLDER)]
+        assert _more(text) == [("198.51.100.10", "198.51.100.49")]
+        assert _rows(text) == []
 
     def test_the_older_form_with_no_range(self) -> None:
         text = "\n".join([
@@ -250,23 +265,26 @@ class TestUnread:
 
 class TestTheRows:
     def test_a_few_named_and_the_rest_counted(self) -> None:
-        rows = exclusion_rows([(False, f"p{n}") for n in range(8)], [], [])
-        assert rows == [_SPLIT.format(names="p0, p1, p2 and 5 more", **_MODERN)]
+        rows = exclusion_rows([(False, f"p{n}") for n in range(8)], [])
+        assert rows == [_NONE_LEFT.format(names="p0, p1, p2 and 5 more", **_MODERN)]
 
     def test_each_form_has_its_row(self) -> None:
-        rows = exclusion_rows([], [(False, "P"), (True, "198.51.100.0/24")], [])
+        rows = exclusion_rows([(False, "P"), (True, "198.51.100.0/24")], [])
         assert rows == [
             _NONE_LEFT.format(names="P", **_MODERN),
             _NONE_LEFT.format(names="198.51.100.0/24", **_OLDER),
         ]
 
     def test_a_long_name_is_cut(self) -> None:
-        (row,) = exclusion_rows([], [], [(False, "x" * 100)])
+        (row,) = exclusion_rows([], [(False, "x" * 100)])
         assert "x" * 39 + "…" in row
         assert "x" * 40 not in row
 
     def test_no_address_is_shown(self) -> None:
-        text = _config(_NETWORK, "{pool} excluded-range e1 low 192.0.2.100 high 192.0.2.110")
+        text = _config(
+            _NETWORK, "{pool} excluded-range e1 low 192.0.2.100", "{pool} excluded-address 192.0.2.254",
+        )
+        assert _rows(text)
         for row in _rows(text):
             assert "192.0.2" not in row
 
@@ -302,11 +320,21 @@ _READ_BACK = {
     "mikrotik_routeros",
 }
 
+#: The targets that write every run of a pool, and what each reads back
+#: beside the largest.
+_EVERY_RUN = {"juniper_junos": [("192.0.2.201", "192.0.2.254")]}
+
 
 @pytest.mark.parametrize("target", sorted(list_public_codecs()))
-def test_every_job_says_the_run_left_out(target: str) -> None:
+def test_a_job_that_cannot_write_every_run_is_held(target: str) -> None:
     job = run_plan_with_checked_names(JUNOS, get_codec(target), _SOURCE)
-    assert _SPLIT.format(names="P", **_MODERN) in job.dropped_tier3_sections
+    reported = {path.path for path in job.validation.unsupported_paths}
+    if target in _EVERY_RUN:
+        assert MORE_RANGES not in reported
+        assert job.status.value == "completed"
+        return
+    assert MORE_RANGES in reported
+    assert job.status.value == "partial", target
 
 
 def test_no_target_hands_out_an_excluded_address() -> None:
@@ -316,7 +344,10 @@ def test_no_target_hands_out_an_excluded_address() -> None:
         pools = get_codec(target).parse(job.rendered).dhcp_servers if job.rendered else []
         for pool in pools:
             read_back.add(target)
-            low, high = ipaddress.IPv4Address(pool.start_ip), ipaddress.IPv4Address(pool.end_ip)
-            assert (str(low), str(high)) == ("192.0.2.11", "192.0.2.199"), target
-            assert not [a for a in _EXCLUDED if int(low) <= a <= int(high)], target
+            assert (pool.start_ip, pool.end_ip) == ("192.0.2.11", "192.0.2.199"), target
+            more = [(run.start_ip, run.end_ip) for run in pool.more_ranges]
+            assert more == _EVERY_RUN.get(target, []), target
+            for first, last in [(pool.start_ip, pool.end_ip), *more]:
+                low, high = ipaddress.IPv4Address(first), ipaddress.IPv4Address(last)
+                assert not [a for a in _EXCLUDED if int(low) <= a <= int(high)], target
     assert read_back == _READ_BACK
