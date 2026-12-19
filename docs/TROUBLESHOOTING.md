@@ -136,6 +136,15 @@ carried none of its VNIs, and is left out with them for that
 reason.  **Action:** none, unless the overlay is to carry traffic
 on the target — then write it there by hand.
 
+A row that begins `stated twice:` counts entries the source states
+more than once, each equal in every field to one before it (a route,
+an address or a server entered again, or a stanza pasted twice), by
+the place in the tree that held them (`static_routes: 1`).  The
+device holds each once, and the output writes each once: nothing is
+missing.  **Action:** none on the target.  On the source the lines
+may be worth tidying: they often mean a config merged by hand from
+two printouts.
+
 A row that ends `-- the time zone is not translated` is a zone the
 source states in a form the parser does not read: a Junos
 abbreviation (`PDT`) or an offset Junos does not take, a FortiOS index

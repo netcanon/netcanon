@@ -51,6 +51,16 @@ _DISABLED_NOTE = (
     "the target by hand only if it is to be in force there."
 )
 
+#: The sentence the page gives a row that begins ``stated twice:``.
+_TWICE_NOTE = (
+    "A line that begins stated twice: counts entries the source states more "
+    "than once, each equal in every field to one stated before it (a route, "
+    "an address or a server entered again), by the part of the "
+    "configuration that holds them. The device holds each once, so each is "
+    "written once here, and nothing is left out. The source has the entry "
+    "more than once, which may be worth tidying there."
+)
+
 
 # ---------------------------------------------------------------------------
 # Navigation + structure
@@ -1046,4 +1056,41 @@ class TestADeactivatedStatement:
         expect(page.locator('[data-testid="migrate-tier3-section-201"]')).to_have_count(0)
         expect(page.locator('[data-testid="migrate-tier3-inactive-note"]')).to_have_text(
             _DISABLED_NOTE
+        )
+
+
+class TestAnEntryStatedTwice:
+    """A route the source states twice is written once, and the row
+    that says so is neither a section to apply by hand nor a statement
+    left out: it has a heading and a sentence of its own."""
+
+    def test_a_route_stated_twice(self, page: Page, base_url: str):
+        page.goto("/migrate")
+        mig = MigratePage(page)
+        page.wait_for_function(
+            """() => document.querySelector(
+                '[data-testid="migrate-source-select"]'
+            ).options.length > 0"""
+        )
+        mig.pick_source("cisco_iosxe_cli")
+        mig.pick_target("arista_eos")
+        route = "ip route 198.51.100.0 255.255.255.0 192.0.2.254\n"
+        mig.fill_raw(
+            "hostname r1\n"
+            "interface GigabitEthernet1\n ip address 192.0.2.1 255.255.255.0\n!\n"
+            + route + route + "!\nend\n"
+        )
+        mig.submit_and_wait()
+        expect(mig.output).to_contain_text("198.51.100.0")
+        assert mig.output.inner_text().count("198.51.100.0") == 1
+        banner = page.locator('[data-testid="migrate-tier3-banner"]')
+        expect(banner).to_contain_text("Entries the source states more than once")
+        expect(page.locator('[data-testid="migrate-tier3-count"]')).to_have_count(0)
+        expect(page.locator('[data-testid="migrate-tier3-section-0"]')).to_have_text(
+            "stated twice: 1 entry(ies) equal in every field to one stated before "
+            "(static_routes: 1): the device holds each once, and each is written once"
+        )
+        expect(page.locator('[data-testid="migrate-tier3-section-1"]')).to_have_count(0)
+        expect(page.locator('[data-testid="migrate-tier3-inactive-note"]')).to_have_text(
+            _TWICE_NOTE
         )

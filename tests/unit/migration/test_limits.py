@@ -55,6 +55,7 @@ import pytest
 from netcanon.migration import limits as L
 from netcanon.migration.canonical.intent import CanonicalIntent, CanonicalInterface, CanonicalVlan
 from netcanon.migration.canonical.transforms import project_switchport_to_vlan, project_vlan_to_switchport
+from netcanon.migration.codecs import base as base_codec
 from netcanon.migration.codecs._helpers import (
     TRUNK_ALL,
     TRUNK_THAT_STATES_NO_LIST,
@@ -945,7 +946,7 @@ class TestATrunkThatStatesNoList:
          "remove 7", 9),
     ])
     def test_a_stanza_met_again_is_counted_again(
-        self, again: str, each: str, said: str, made: int,
+        self, again: str, each: str, said: str, made: int, monkeypatch,
     ) -> None:
         """A parser that makes a record a stanza gives each record a
         list of its own.  The stanza of a trunk of every VLAN, met
@@ -957,6 +958,11 @@ class TestATrunkThatStatesNoList:
         given (the one interface the device has)."""
         first = "interface GigabitEthernet1/0/1\n switchport mode trunk\n switchport trunk allowed vlan 1-4094\n!\n"
         text = "hostname T\n" + first + ("interface GigabitEthernet1/0/1\n" + again + "!\n") * 4
+        # The records the parser makes are equal, and the parse makes
+        # them one once they are counted (`_stated_twice`).
+        with L.limits_scope(UNCOUNTED):
+            assert len(get_codec("cisco_iosxe_cli").parse(text).interfaces) == 1
+        monkeypatch.setattr(base_codec, "each_entry_once_said", lambda tree: 0)
         with L.limits_scope(UNCOUNTED):
             trees: list[CanonicalIntent] = []
             charged = _charges("vlan_ids", lambda: trees.append(get_codec("cisco_iosxe_cli").parse(text)))

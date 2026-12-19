@@ -1371,6 +1371,22 @@ which types each grammar's two stanzas, one combined stanza and what
 the device holds, and pins which parsers and renderers fail with
 each gate taken out.
 
+**An entry stated twice is one entry**
+(`netcanon/migration/_stated_twice.py`).  A config merged by hand, or
+pasted with a stanza in it twice, states a route, an address or a
+server twice, and the device holds it once.  At the boundary every
+parse crosses, after the records of a routing instance are made one,
+each list of the tree keeps the first of entries equal in every
+field -- a record's own lists first, so that two records that differ
+only by an entry one of them states twice are one.  Only there:
+after the parse an operator's map can make two entries equal (two
+ports given one name), which is for the job's checks to see, not to
+fold away.  A row of `dropped_tier3_sections` (`stated twice:`)
+says where, by the path of field names and how many, never a
+value.  The rows of what was not translated and Junos's
+`apply-groups` keep what they hold.  Held by
+`tests/unit/migration/test_an_entry_stated_twice.py`.
+
 When adding a new codec, audit each policy and decide whether to
 opt in.  Most cases: opt in.  Re-implementing the policy locally is
 the wrong call — see `netcanon/migration/codecs/README.md`

@@ -640,6 +640,15 @@ def _check_every_unread_line_is_said(text: str) -> None:
     assert [row for row in rows if _COUNTS_UNKNOWN.search(row)] == expected
 
 
+#: CONFIG's ``ip default-gateway`` is read as the route its ``ip route
+#: 0.0.0.0 0.0.0.0`` states, to the same next hop: one route, said
+#: in a row after the rows of the lines nothing reads.
+STATED_TWICE = (
+    "stated twice: 1 entry(ies) equal in every field to one stated before "
+    "(static_routes: 1): the device holds each once, and each is written once"
+)
+
+
 def test_each_kind_of_line_nothing_reads_is_a_row() -> None:
     """The rows of a config whose lines nothing reads are their kinds, in
     the order they come, and the lines with no command word are counted;
@@ -652,6 +661,7 @@ def test_each_kind_of_line_nothing_reads_is_a_row() -> None:
     assert tree.dropped_tier3_sections == [
         *detect_tier3_sections_iosxe_cli(xe_parse.without_banner_bodies(CONFIG)),
         *CONFIG_ROWS,
+        STATED_TWICE,
     ]
     _check_every_unread_line_is_said(CONFIG)
 
@@ -673,8 +683,10 @@ def test_what_the_parser_reads_is_still_read() -> None:
     assert [r.name for r in tree.routing_instances] == ["blue"]
     assert [v.id for v in tree.vlans] == [10]
     assert "GigabitEthernet1/0/1" in [i.name for i in tree.interfaces]
+    # The default gateway and the route to the default name one next
+    # hop: one route, and a row (STATED_TWICE) says the second.
     assert sorted((r.vrf, r.destination) for r in tree.static_routes) == [
-        ("", "0.0.0.0/0"), ("", "0.0.0.0/0"), ("", "::/0"), ("blue", "10.1.0.0/16"),
+        ("", "0.0.0.0/0"), ("", "::/0"), ("blue", "10.1.0.0/16"),
     ]
     assert tree.snmp is not None
     assert [(c.community, c.read_write) for c in tree.snmp.communities] == [

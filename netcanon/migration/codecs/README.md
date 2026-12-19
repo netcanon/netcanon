@@ -999,6 +999,14 @@ the policy locally:
   that reads VRFs adds a text of its grammar -- the VRF in two
   stanzas and in one, and what the device holds -- to `SOURCES` in
   `tests/unit/migration/test_a_vrf_stated_twice.py`.
+* **`netcanon/migration/_stated_twice.py`** — each entry of a list
+  once.  Public API: `each_entry_once(record)`, and
+  `each_entry_once_said(tree)`, which also adds the `stated twice:`
+  row (`stated_twice_row`) to `dropped_tier3_sections`.  A parser
+  calls nothing: `CodecBase.parse` applies the second to the tree
+  before it returns it.  A new codec adds a text of its grammar with its statements
+  written twice and once to `SOURCES` in
+  `tests/unit/migration/test_an_entry_stated_twice.py`.
 
 * **`netcanon/migration/canonical/transforms.py::project_switchport_to_vlan`**
   — projects per-iface switchport state (`switchport_mode`,

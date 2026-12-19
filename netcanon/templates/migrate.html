@@ -1958,7 +1958,9 @@
    * A row that begins "inactive: ", "delete: ", "preconfigure: ",
    * "untagged: ", "disabled: ", "incomplete: " or "shutdown: " names a
    * statement the parser left out on purpose; it is listed, and not
-   * counted among the sections.
+   * counted among the sections.  Nor is a row that begins
+   * "stated twice: ", which counts entries the source states more
+   * than once (_stated_twice.stated_twice_row): each is written once.
    */
   function renderTier3Banner(job) {
     if (!tier3Banner) return;
@@ -2025,6 +2027,11 @@
       return label.indexOf('unapplied: ') === 0;
     }).length;
     var leftOut = deactivated + held + untagged + unrun + shut + unapplied;
+    // Entries the source states more than once, each equal in every
+    // field to one before it: written once, and nothing left out.
+    var twice = sections.filter(function(label) {
+      return String(label).indexOf('stated twice: ') === 0;
+    }).length;
     var leftOutNotes = [];
     if (deactivated) {
       leftOutNotes.push('A line that '
@@ -2079,7 +2086,16 @@
         + 'reason.  Write what it holds on the target by hand only if it '
         + 'is to be in force there.');
     }
-    var tier3 = sections.length - leftOut;
+    if (twice) {
+      leftOutNotes.push('A line that begins <code>stated twice:</code> '
+        + 'counts entries the source states more than once, each equal '
+        + 'in every field to one stated before it (a route, an address '
+        + 'or a server entered again), by the part of the configuration '
+        + 'that holds them.  The device holds each once, so each is '
+        + 'written once here, and nothing is left out.  The source has '
+        + 'the entry more than once, which may be worth tidying there.');
+    }
+    var tier3 = sections.length - leftOut - twice;
     var rows = sections.map(function(label, idx) {
       return '<li data-testid="migrate-tier3-section-' + idx + '">'
            + '<code>' + escapeHtml(label) + '</code></li>';
@@ -2088,7 +2104,8 @@
     tier3Banner.innerHTML =
       '<div><strong>&#9888; '
       + (tier3 ? 'Tier-3 sections detected in source'
-               : 'Statements the source held and did not run')
+         : leftOut ? 'Statements the source held and did not run'
+         : 'Entries the source states more than once')
       + '</strong></div>'
       + '<div style="margin-top:.25rem;font-size:.82rem">'
       + (tier3
@@ -2099,7 +2116,7 @@
             + 'These will NOT appear in the rendered output.  '
             + 'Operator must apply them manually on the target device.  '
           : '')
-      + (leftOut
+      + (leftOutNotes.length
           ? '<span data-testid="migrate-tier3-inactive-note">'
             + leftOutNotes.join('  ')
             + '</span>'

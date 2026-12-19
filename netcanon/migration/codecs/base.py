@@ -56,6 +56,7 @@ from .._roles import below_admin_warnings
 from .._route_distances import fill_unstated_distances
 from .._routing_instances import one_record_per_name, with_one_record_per_name
 from .._snmp_clients import without_restricted_communities
+from .._stated_twice import each_entry_once_said
 from .._user_secrets import empty_hash_warnings, is_migratable, unmigratable_hash_warnings
 from .._usm_keys import usm_warning
 from ..limits import census, metered
@@ -531,6 +532,12 @@ class CodecBase(ABC):
                     # expander that counts nothing is still held to
                     # the limits here, after the fact.
                     census(tree)
+                    # An entry stated twice is one entry, as on the
+                    # device: a route, an address, a server, a stanza
+                    # entered again -- and a row says where
+                    # (`_stated_twice`).  After the count, which is of
+                    # what the parser made.
+                    each_entry_once_said(tree)
                     return tree
             except ValidationError as exc:
                 raise _validation_error_as_parse_error(codec_name, exc) from exc

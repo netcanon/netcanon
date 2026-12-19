@@ -1230,8 +1230,14 @@ def test_a_stanza_that_is_no_trunk_has_none() -> None:
 
 def test_each_record_has_a_list_of_its_own() -> None:
     """Two records of one interface are not handed one list object: a
-    pass that edits one in place would edit both."""
-    parsed = get_codec("cisco_nxos").parse(_twice("cisco_nxos", "its list, then the mode line again"))
+    pass that edits one in place would edit both.  The second stanza
+    states a description as well, so the two records differ and both
+    are kept: two records equal in every field are one entry stated
+    twice, which the parse makes one (`_stated_twice`), and the hazard
+    is the records that stay two."""
+    first_lines, _second, _carried = TWICE[("cisco_nxos", "its list, then the mode line again")]
+    text = _met_again("cisco_nxos", _WRITERS["cisco_nxos"](*first_lines), _MODE, "description again")
+    parsed = get_codec("cisco_nxos").parse(text)
     first, second = (iface for iface in parsed.interfaces if iface.switchport_mode == "trunk")
     assert first.trunk_allowed_vlans == second.trunk_allowed_vlans == [10]
     assert first.trunk_allowed_vlans is not second.trunk_allowed_vlans

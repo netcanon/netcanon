@@ -479,9 +479,11 @@ def _overlapping(subnets: Sequence[_Subnet]) -> set[str]:
 
 def _runs(ranges: list[tuple[int, int]]) -> list[tuple[int, int]] | None:
     """The runs *ranges* hand out, those that meet end to end joined;
-    ``None`` where two of them overlap (EOS disables the subnet)."""
+    ``None`` where two of them overlap (EOS disables the subnet).  A
+    range stated twice is one range: the device holds a subnet's
+    ranges as a set, so a stanza entered again adds none."""
     runs: list[tuple[int, int]] = []
-    for low, high in ticked(sorted(ranges)):
+    for low, high in ticked(sorted(set(ranges))):
         if runs and low <= runs[-1][1]:
             return None
         if runs and low == runs[-1][1] + 1:

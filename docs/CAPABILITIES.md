@@ -1395,6 +1395,22 @@ anything under it would have been read, so the row is not a sign
 that the text was a config.  The rows of this kind are bounded:
 past the bound, one last row counts the statements not listed.
 
+A row that begins `stated twice:` is not a section either, and
+nothing is left out for it.  A config merged by hand, or pasted with
+a stanza in it twice, states a route, an address or a server more
+than once, and the device holds it once.  Where every parse ends,
+each list of the tree keeps the first of entries equal in every
+field, and the row counts those taken out, by the place in the tree
+that held them and never a value: `stated twice: 1 entry(ies) equal
+in every field to one stated before (static_routes: 1): the device
+holds each once, and each is written once`.  In an ordered list
+(servers tried in turn) an entry is taken out only where every field
+matches one before it, so what goes is an entry the first one
+shadows and nothing moves.  (Access lists and policies, whose
+entries carry sequence numbers, are Tier-3 and not in the tree.)  The
+banner gives the row a sentence of its own, and is headed "Entries
+the source states more than once" when it holds nothing else.
+
 Rows a parser adds itself are sections, counted with the others
 and true of the same sentence — they are not in the output:
 

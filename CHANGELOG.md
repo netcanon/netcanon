@@ -754,6 +754,28 @@ timestamp if your timezone matters for an audit.
   each grammar's lines by hand, sends each onto every public codec
   and reads the output as text for the inform host.
 
+- **An entry a config states twice is one entry, on every target.**  A
+  config merged by hand, or pasted with a stanza in it twice, states
+  nothing the device does not hold from one: a static route entered
+  again is the same route, an address configured again is the same
+  address, an NTP server entered again is the same server.  The
+  AOS-CX, AOS-S, EOS, FortiOS, IOS-XE CLI, IOS XR, NX-OS, OS10 and
+  VyOS parsers made an entry of each statement, and every target
+  wrote what the tree held: each route twice, the address once more
+  (on IOS-XE as a secondary address of itself), one SNTP server at
+  two priorities on AOS-S, one RADIUS server as two on FortiOS, and
+  an interface stanza written twice as a collision to review on
+  AOS-S.  EOS read a DHCP range stated twice as two ranges that
+  overlap, and left the pool out.  Where every parse ends, each list
+  of the tree now keeps the first of entries equal in every field,
+  and EOS holds a subnet's ranges as a set.  A row of the Tier-3
+  banner, `stated twice:`, says where, by the place in the tree and
+  how many, never a value, and the migrate page gives it a heading
+  and a sentence of its own: nothing is left out, and the source
+  has a quirk the operator should see.  Two records of one name
+  that state different things are not made one by this (a VRF's
+  are, by the entry below).
+
 - **A VRF stated in two stanzas is one VRF, on every target.**  A
   hand-merged config writes `vrf context A` twice, and the device
   enters the same VRF each time.  The EOS, IOS-XE CLI, IOS XR and

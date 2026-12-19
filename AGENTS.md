@@ -1821,6 +1821,25 @@ tests use these exclusively — never CSS classes or element structure.  See
   each grammar's two stanzas, one combined stanza and what the
   device holds, and pins which parsers and renderers fail with
   each gate taken out.
+  **And an entry stated twice is one entry.**  A route, an address,
+  a server or a stanza entered again is held once by the device;
+  nine parsers made an entry of each statement, and every target
+  wrote each route twice, IOS-XE the address as a secondary of
+  itself, FortiOS one RADIUS server as two.  Where every parse
+  ends, each list of the tree keeps the first of entries equal in
+  every field, a record's own lists first
+  (`netcanon/migration/_stated_twice.py`) -- and only there: after
+  the parse an operator's map makes equal entries (two ports given
+  one name), and the checks that report such a map have to see
+  them.  And what is taken out is SAID, in one `stated twice:` row
+  of the banner, by path and count and never a value: a config
+  that states a thing twice is a quirk of the source the operator
+  should see, and a fold nobody hears of is a loss nobody can
+  check.  Records of one name that state DIFFERENT things are still
+  two records outside the VRF's rule.  Guarded by
+  `tests/unit/migration/test_an_entry_stated_twice.py`, which types
+  each grammar's statements twice and once and holds the two to one
+  tree and one output on every target.
 - **Never** write a value of the tree on more than one line.  Every
   renderer writes a config a line at a time and puts a value into its
   line as it stands, so a value that held a line break was written as
