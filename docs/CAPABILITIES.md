@@ -3089,8 +3089,9 @@ it was pasted, say); when no model family describes a part number it
 states (`unknown_parts`); when the members it names belong to different
 families; when what it states does not compile — a module the bay does
 not take, a member number outside the mode's range, more members than
-the mode allows; and when the vendor has no detector yet.  The first
-of `notes` says which.  None of these is an error: the answer is a 200
+the mode allows; and when the vendor's configurations do not state
+the model (Junos, NX-OS, OS10 and IOS XR, below) or the vendor has no
+detector yet.  The first of `notes` says which.  None of these is an error: the answer is a 200
 either way.
 Detection reads Aruba AOS-S, Aruba AOS-CX, Cisco Catalyst (IOS-XE),
 Arista EOS, MikroTik RouterOS and FortiGate configs today; no other
@@ -3098,7 +3099,12 @@ vendor has a detector yet.  An NX-OS running-config names no model, so a Nexus i
 declared by hand; nor does a Junos configuration, so an EX or QFX
 switch is declared by hand too, and nor does an OS10 one, so a Dell
 PowerSwitch is as well.  Nor does an IOS XR running-config, so a Cisco
-NCS 540, NCS 5500 or 8200 router is declared by hand.
+NCS 540, NCS 5500 or 8200 router is declared by hand.  For these four
+the proposal's first note says that the configuration does not state
+the model, rather than that a detector is still to come: no committed
+configuration of any of them names a model or a part number of a
+modelled device, and a hostname or a comment that holds one is not
+read.
 
 **An AOS-CX config states each member of its VSF stack.**  A CX 6200
 or 6300 prints a `vsf member N` block for each member, with the

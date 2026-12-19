@@ -43,6 +43,7 @@ from netcanon.migration.deployment_detect import (
     MAX_MISSING_PORTS,
     MAX_NOTE_LENGTH,
     MAX_NOTES,
+    NO_MODEL_STATED,
     detection_vendors,
     propose_deployment,
 )
@@ -432,11 +433,19 @@ class TestProposalsThatStopShort:
         assert not proposal.stated and proposal.deployment is None
         assert "does not say which device" in proposal.notes[0]
 
-    def test_a_vendor_with_no_detector(self) -> None:
+    def test_a_vendor_whose_configs_state_no_model(self) -> None:
         proposal = propose_deployment(get_codec("cisco_nxos"), "hostname x\n", REGISTRY)
         assert not proposal.stated and proposal.deployment is None
         assert proposal.notes == [
-            "No detector reads the hardware lines of cisco_nxos configurations yet; "
+            "A cisco_nxos configuration does not state the model of its device, "
+            "so no device is read from it; declare the device yourself."
+        ]
+
+    def test_a_vendor_with_no_detector(self) -> None:
+        proposal = propose_deployment(get_codec("vyos"), "set system host-name x\n", REGISTRY)
+        assert not proposal.stated and proposal.deployment is None
+        assert proposal.notes == [
+            "No detector reads the hardware lines of vyos configurations yet; "
             "declare the device yourself."
         ]
 
@@ -3704,3 +3713,97 @@ class TestFortiGateProposal:
         proposal = propose_deployment(FORTIGATE, text, REGISTRY)
         assert proposal.deployment.members[0].model == "FG-70G"
         assert proposal.consistent is True and proposal.missing_ports == []
+
+
+# ---------------------------------------------------------------------------
+# The vendors whose configurations state no model
+# ---------------------------------------------------------------------------
+
+#: Where each such vendor's committed inputs are, typed by hand.
+_NO_MODEL_INPUTS = {
+    "cisco_iosxr": "cisco_iosxr", "cisco_nxos": "cisco_nxos",
+    "dell_os10": "dell_os10", "juniper_junos": "junos",
+}
+
+#: A vendor with no detector that is not in ``NO_MODEL_STATED``, and
+#: why.  A new public codec's vendor is in one of the three places.
+_NO_DETECTOR_BECAUSE = {
+    "opnsense": "no model family: OPNsense runs on hardware of any make",
+    "vyos": "no model family: VyOS runs on hardware of any make",
+}
+
+
+def _models_named(vendor: str, text: str) -> list[tuple[int, str]]:
+    """Each line of *text* that names a model or a part number of a
+    family of *vendor*, as a whole word, with the word."""
+    words = set()
+    for key in REGISTRY.model_keys(vendor):
+        _family, model = REGISTRY.resolve(vendor, key)
+        words.add(key)
+        words.update(model.skus)
+    assert words, vendor
+    pattern = re.compile(
+        r"(?<![A-Za-z0-9])(?:"
+        + "|".join(re.escape(w) for w in sorted(words, key=len, reverse=True))
+        + r")(?![A-Za-z0-9])",
+        re.IGNORECASE,
+    )
+    return [
+        (number, found.group(0))
+        for number, line in enumerate(text.splitlines(), 1)
+        if (found := pattern.search(line))
+    ]
+
+
+class TestVendorsWhoseConfigsStateNoModel:
+    def test_each_public_codec_is_read_stated_or_named(self) -> None:
+        from netcanon.migration.codecs.registry import list_public_codecs
+
+        detected = set(detection_vendors())
+        assert not detected & NO_MODEL_STATED
+        assert not detected & set(_NO_DETECTOR_BECAUSE)
+        assert not NO_MODEL_STATED & set(_NO_DETECTOR_BECAUSE)
+        assert set(_NO_MODEL_INPUTS) == NO_MODEL_STATED
+        vendors = {get_codec(name).capabilities.vendor_id for name in list_public_codecs()}
+        unplaced = vendors - detected - NO_MODEL_STATED - set(_NO_DETECTOR_BECAUSE)
+        assert not unplaced, (
+            f"{sorted(unplaced)}: give the vendor a detector, measure that its "
+            f"configurations state no model (NO_MODEL_STATED), or name it here"
+        )
+        assert set(_NO_DETECTOR_BECAUSE) <= vendors
+
+    def test_each_has_a_family_to_declare(self) -> None:
+        """The note sends the operator to declare the device: there is
+        one to declare."""
+        for vendor in NO_MODEL_STATED:
+            assert REGISTRY.model_keys(vendor), vendor
+
+    @pytest.mark.parametrize("vendor", sorted(_NO_MODEL_INPUTS))
+    def test_no_committed_input_names_a_model(self, vendor: str) -> None:
+        """The measurement the set rests on, made again: no line of a
+        committed input names a model or a part number of the vendor's
+        families.  A line that does is a form of the configuration that
+        states the hardware, and its vendor wants a detector."""
+        inputs = sorted(
+            path for path in (REPO_ROOT / "tests/fixtures/real" / _NO_MODEL_INPUTS[vendor]).iterdir()
+            if path.is_file() and path.suffix not in {".md", ".json", ".py"}
+        )
+        assert len(inputs) >= 5, vendor
+        codec = get_codec(next(
+            name for name in ("juniper_junos", "cisco_nxos", "dell_os10", "cisco_iosxr")
+            if get_codec(name).capabilities.vendor_id == vendor
+        ))
+        for path in inputs:
+            text = path.read_text(encoding="utf-8")
+            assert _models_named(vendor, text) == [], path.name
+            proposal = propose_deployment(codec, text, REGISTRY)
+            assert not proposal.stated and proposal.deployment is None, path.name
+            assert proposal.notes[0].startswith(f"A {vendor} configuration does not state"), path.name
+
+    def test_the_check_can_fail(self) -> None:
+        """A line that names a model is found, in any case, and a word
+        that only holds one is not."""
+        assert _models_named("juniper_junos", "set system host-name sw1\n# ex4300-48t\n") == [
+            (2, "ex4300-48t"),
+        ]
+        assert _models_named("juniper_junos", "set system host-name XEX4300-48T9\n") == []

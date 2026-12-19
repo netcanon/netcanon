@@ -393,6 +393,16 @@ timestamp if your timezone matters for an audit.
 
 ### Changed
 
+- **`detect-deployment` says when a configuration does not state its
+  device.**  For Junos, NX-OS, OS10 and IOS XR the proposal's first note
+  said that no detector reads the vendor's hardware lines "yet", as if
+  one were to come.  No committed configuration of these four names a
+  model or a part number of a modelled device, so the note now says the
+  configuration does not state the model, and to declare the device.  A
+  test makes that measurement again on every committed input, and holds
+  each public codec's vendor to a detector, to that set, or to a stated
+  reason (OPNsense and VyOS have no model family).
+
 - **The public demo runs on a smaller box, with a lower instance cap.**
   The demo moves from a 4 vCPU / 8 GB server to a 2 vCPU / 4 GB one for
   cost, and the warden's cap on live instances (`MAX_ACTIVE`) goes from

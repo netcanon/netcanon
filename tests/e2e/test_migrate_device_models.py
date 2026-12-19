@@ -459,7 +459,7 @@ class TestSourceDeviceIsReadFromTheConfig:
     def test_a_vendor_with_no_detector_says_so(
         self, page: Page, live_server_url: str,
     ) -> None:
-        """Nothing reads the hardware lines of a Junos config yet: the
+        """A Junos config does not state its device's model: the
         picker stays empty, lists that vendor's families and profiles,
         and says why."""
         _translate(page, live_server_url, "juniper_junos", "aruba_aoss", _JUNOS_SRC)
@@ -470,8 +470,8 @@ class TestSourceDeviceIsReadFromTheConfig:
         # The whole reason: it names the codec the config was asked
         # about as, and that is the SOURCE's.
         expect(page.locator(_tid("migrate-device-source-note-detect-note-0"))).to_have_text(
-            "No detector reads the hardware lines of juniper_junos configurations yet; "
-            "declare the device yourself."
+            "A juniper_junos configuration does not state the model of its device, "
+            "so no device is read from it; declare the device yourself."
         )
         values = select.locator("option").evaluate_all("els => els.map(e => e.value)")
         assert "profile:EX4300-48T" in values

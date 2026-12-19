@@ -2091,7 +2091,7 @@ class TestADeclaredSourceIsChecked:
         })
         assert resp.status_code == 200, resp.text
         proposal = resp.json()
-        assert proposal["deployment"] is None and "No detector" in proposal["notes"][0]
+        assert proposal["deployment"] is None and "does not state the model" in proposal["notes"][0]
         declared = proposal["declared"]
         assert (declared["consistent"], declared["missing_ports"]) == (False, ["ge-0/0/60"])
 
@@ -2334,7 +2334,7 @@ class TestDetectDeployment:
         assert resp.status_code == 200
         proposal = resp.json()
         assert proposal["stated"] is False and proposal["deployment"] is None
-        assert "No detector" in proposal["notes"][0]
+        assert proposal["notes"][0].startswith("A cisco_nxos configuration does not state the model")
 
     def test_an_arista_config_is_read_from_its_device_line(self, client: TestClient) -> None:
         """The host name of the line is not handed back."""

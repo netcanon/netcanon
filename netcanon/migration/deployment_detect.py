@@ -87,7 +87,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "MAX_EVIDENCE_LINES", "MAX_MISSING_PORTS", "MAX_NOTES", "MAX_NOTE_LENGTH",
-    "MAX_PORT_NAME_SHOWN",
+    "MAX_PORT_NAME_SHOWN", "NO_MODEL_STATED",
     "detection_vendors", "propose_deployment", "unread_proposal",
 ]
 
@@ -185,6 +185,20 @@ def _detectors() -> dict[str, Callable[[str], DetectedDeployment | None]]:
 def detection_vendors() -> list[str]:
     """Vendor ids a detector exists for, sorted."""
     return sorted(_detectors())
+
+
+#: Vendors whose configurations do not state the model of their
+#: device, so that no detector has a line to read.  Measured on every
+#: committed input of each: no line names a model or a part number of
+#: a family of the vendor.  A detector must not read a hostname or a
+#: comment that happens to hold one, and must not infer a model from
+#: the port names.  For these the proposal's note says that the config
+#: does not state the device, not that a detector is still to come.
+#: A vendor leaves this set when a form of its configuration that
+#: states the hardware is found, and a detector for it is written.
+NO_MODEL_STATED: frozenset[str] = frozenset({
+    "cisco_iosxr", "cisco_nxos", "dell_os10", "juniper_junos",
+})
 
 
 def _mode_for(family: FamilyDef, fabric: str) -> tuple[str | None, str]:
@@ -324,6 +338,10 @@ def _propose(
     detector = _detectors().get(vendor)
     if detector is None:
         proposal.notes.append(
+            f"A {vendor} configuration does not state the model of its "
+            f"device, so no device is read from it; declare the device "
+            f"yourself."
+            if vendor in NO_MODEL_STATED else
             f"No detector reads the hardware lines of {vendor} "
             f"configurations yet; declare the device yourself."
         )

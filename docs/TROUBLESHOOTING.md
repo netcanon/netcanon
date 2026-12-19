@@ -1342,8 +1342,9 @@ the configuration (on AOS-S a `banner motd` with no end, with text
 after its closing quote, or whose text holds a quote; on a Catalyst,
 any the IOS-XE parser refuses; on AOS-CX, a banner with no end; see
 [The job says `parse failed:` for a
-banner](#the-job-says-parse-failed-for-a-banner)); or the vendor has
-no detector yet.  A proposal from a C9300 config is `consistent:
+banner](#the-job-says-parse-failed-for-a-banner)); or the vendor's
+configurations do not state the model (Junos, NX-OS, OS10 and IOS XR:
+declare the device by hand), or the vendor has no detector yet.  A proposal from a C9300 config is `consistent:
 false` and lists the module ports: no line of the config states the
 module, so the bay is proposed empty, and the config names the ports
 of every module the bay takes.  Declare the module that is fitted;
