@@ -19,8 +19,12 @@ Surface (Phase 1 = Tier-1; Phase 2 adds the L2 + LAG + users surface):
   (echoed on same-vendor render, #297; a fresh banner otherwise).
 * ``vlan <id>`` stanzas (one id per line) + nested ``name`` / ``description``
   → :class:`CanonicalVlan`, plus SVI synthesis from ``interface vlan N``.
-* ``vrf <name>`` (top-level) → :class:`CanonicalRoutingInstance` (name
-  only).
+* ``vrf <name>`` (top-level) → :class:`CanonicalRoutingInstance`, with
+  the stanza's ``rd <value>`` and ``route-target import|export|both
+  <value> evpn`` lines (HPE, *AOS-CX 10.06 VXLAN EVPN Guide*: the
+  ``route-target {evpn}`` command, context ``config-vrf``, and the
+  printed configuration of its symmetric IRB example).  Any other
+  line of the stanza is counted in a ``vrf:`` row.
 * ``interface <name>`` blocks → :class:`CanonicalInterface` carrying
   ``description`` / admin-state (``no shutdown`` / ``shutdown``) / ``mtu``
   / ``ip address X/N`` (CIDR) / ``ipv6 address X/N`` / ``vrf attach <name>``
@@ -72,6 +76,13 @@ see ``docs/fixture-research-2015/11-aruba_aoscx.md``:
   is, or nothing).  A VTEP that is down (it says
   ``shutdown``, or no ``no shutdown``) carries none of its VNIs: it
   is left out, with them, and said in a ``shutdown:`` row.
+* An L3 VNI (``vni <VNI>`` / ``routing`` / ``vrf <name>``, the same
+  guide's ``routing`` and ``vrf`` commands, context ``config-vni``)
+  → :attr:`CanonicalRoutingInstance.l3_vni` of that VRF.  An L3 VNI
+  of the default VRF (``routing`` and no ``vrf``), a VNI that names
+  a VRF and says no ``routing``, a VNI that holds a VLAN and routing,
+  and any other line of the VTEP are counted in an ``interface
+  vxlan:`` row.
 * The domain, the DNS resolvers and the NTP servers of the ``default``
   VRF (``ip dns domain-name``, ``ip dns server-address``, ``ntp
   server`` with ``ntp enable``): :mod:`.management_plane`, which says
@@ -79,8 +90,8 @@ see ``docs/fixture-research-2015/11-aruba_aoscx.md``:
 
 Deferred to later phases (parse-and-ignore in v1): the per-VLAN L2VNI
 RD / route-target (``evpn / vlan N / rd auto / route-target ...`` —
-almost always ``auto``-derived, no cross-vendor canonical home), the
-symmetric-IRB L3VNI (``vni N / vrf <name>``), VSX (incl. the LAG
+almost always ``auto``-derived, no cross-vendor canonical home), VSX
+(incl. the LAG
 ``multi-chassis`` flag), and the Tier-3 protocol / ACL / QoS blocks.
 A line in column 0 that none of these readers takes is a row of
 ``dropped_tier3_sections`` (:func:`_rows_for_what_no_reader_takes`):
@@ -491,9 +502,13 @@ _NAMED_IN_A_ROW = 3
 # The per-VLAN L2VNI
 # RD / route-target (``evpn / vlan N / rd auto / route-target ...``) is
 # almost always ``auto`` (derived) and has no cross-vendor canonical
-# home — it is parse-and-ignore (declared unsupported).  An L3VNI
-# ``vni <N> / vrf <name>`` sub-block carries no ``vlan`` child, so it is
-# naturally skipped here (symmetric-IRB L3VNI is a later phase).
+# home — it is parse-and-ignore (declared unsupported).  An L3 VNI
+# is a ``vni <N>`` sub-block with ``routing`` and ``vrf <name>`` and
+# no ``vlan`` (HPE, AOS-CX 10.06 VXLAN EVPN Guide: ``routing``
+# "Enables a layer 3 VNI for EVPN VXLAN distributed L3 gateways with
+# symmetric IRB"; ``vrf`` changes its VRF, the default one until
+# then).  Up to 0.8.1 it was not read and nothing said so, and the
+# VRF's ``rd`` and ``route-target ... evpn`` lines with it.
 _VXLAN_SOURCE_IP_RE = re.compile(
     r"^\s+source\s+ip\s+(\d+\.\d+\.\d+\.\d+)\s*$", re.IGNORECASE,
 )
@@ -508,6 +523,34 @@ _VXLAN_VLAN_MAP_RE = re.compile(r"^\s+vlan\s+(\d+)\s*$", re.IGNORECASE)
 _VXLAN_STATE_RE = re.compile(
     r"^([^\S\n]+)(no[^\S\n]+)?shutdown[^\S\n]*$", re.IGNORECASE,
 )
+#: ``routing`` / ``no routing`` under a ``vni``: whether it is an L3 VNI.
+_VXLAN_ROUTING_RE = re.compile(
+    r"^[^\S\n]+(no[^\S\n]+)?routing[^\S\n]*$", re.IGNORECASE,
+)
+#: ``vrf <name>`` under a ``vni``: the VRF of an L3 VNI.
+_VXLAN_VNI_VRF_RE = re.compile(
+    r"^[^\S\n]+vrf[^\S\n]+(\S+)[^\S\n]*$", re.IGNORECASE,
+)
+
+#: What a row says of the VTEP's lines that are not read, by kind.
+_VTEP_NOT_READ: dict[str, str] = {
+    "default": (
+        "{count} L3 VNI(s) of the default VRF (`routing` and no `vrf`); "
+        "not translated"
+    ),
+    "no routing": (
+        "{count} VNI(s) that name a VRF and say no `routing`; not translated"
+    ),
+    "vlan and routing": (
+        "{count} VNI(s) that hold a VLAN and `routing` or a VRF: the "
+        "VLAN's binding is read, the routing is not translated"
+    ),
+    "a second": (
+        "{count} L3 VNI(s) of a VRF that an L3 VNI before it is for; the "
+        "first is read, the rest are not translated"
+    ),
+    "lines": "{count} other line(s) not read; not translated",
+}
 
 
 #: ``vrf <name>`` opens a top-level VRF declaration (single token, whole
@@ -515,6 +558,20 @@ _VXLAN_STATE_RE = re.compile(
 #: from ``ssh server vrf mgmt`` / ``ntp vrf mgmt`` (different leading
 #: keyword), so the anchored single-token match is unambiguous.
 _VRF_DECL_RE = re.compile(r"^vrf\s+(\S+)\s*$", re.IGNORECASE)
+#: ``rd <value>`` in a ``vrf`` stanza: the VRF's route distinguisher.
+_VRF_RD_RE = re.compile(r"^[^\S\n]+rd[^\S\n]+(\S+)[^\S\n]*$", re.IGNORECASE)
+#: ``route-target import|export|both <value> evpn`` in a ``vrf``
+#: stanza (HPE's ``route-target {evpn}``, context ``config-vrf``).
+_VRF_RT_RE = re.compile(
+    r"^[^\S\n]+route-target[^\S\n]+(import|export|both)[^\S\n]+(\S+)"
+    r"[^\S\n]+evpn[^\S\n]*$",
+    re.IGNORECASE,
+)
+#: What a row says of the lines of ``vrf`` stanzas that are not read.
+_VRF_NOT_READ = (
+    "vrf: {count} line(s) of a VRF stanza not read (a setting other than "
+    "`rd` and `route-target ... evpn`); not translated"
+)
 
 #: ``vlan <id>`` — AOS-CX declares one VLAN id per line (no comma / range
 #: list in ``show running-config``).
@@ -1159,10 +1216,11 @@ def parse_intent(raw: str) -> CanonicalIntent:
     if switch_mac:
         intent.anycast_gateway_mac = switch_mac
 
-    # VRF declarations (``vrf <name>`` top-level).  Harvests the name only;
-    # per-interface ``vrf attach`` membership is set by
-    # :func:`_parse_interfaces`.
-    intent.routing_instances = _parse_routing_instances(raw)
+    # VRF declarations (``vrf <name>`` top-level), with their ``rd`` and
+    # ``route-target ... evpn`` lines; per-interface ``vrf attach``
+    # membership is set by :func:`_parse_interfaces`.
+    intent.routing_instances, vrf_rows = _parse_routing_instances(raw)
+    intent.dropped_tier3_sections.extend(vrf_rows)
 
     not_read: dict[str, dict[str, None]] = {}
     vrrp = _VrrpRead(_ROUTER_VRRP_RE.search(raw) is not None)
@@ -1206,10 +1264,12 @@ def parse_intent(raw: str) -> CanonicalIntent:
 
     # VXLAN (Phase 4) — L2 VLAN↔VNI bindings from the ``interface vxlan``
     # VTEP (``vni N / vlan N``) + the switch-level ``source ip``.
-    intent.vxlan_vnis, vteps_left_out = _parse_vxlan(raw)
+    intent.vxlan_vnis, vteps_left_out, l3_by_vrf, vtep_rows = _parse_vxlan(raw)
     intent.dropped_tier3_sections.extend(
         left_out_rows(vteps_left_out, rest="shutdown"),
     )
+    intent.dropped_tier3_sections.extend(vtep_rows)
+    _give_l3_vnis(intent, l3_by_vrf)
     # The VTEP's ``source ip`` is an address: the interface whose first
     # address it is is the source a target that names one writes.
     vtep_source_by_its_address(intent)
@@ -1269,27 +1329,83 @@ def _extract_version(raw: str) -> str:
     return m.group(1) if m else ""
 
 
-def _parse_routing_instances(raw: str) -> list[CanonicalRoutingInstance]:
-    """Extract top-level ``vrf <name>`` declarations.
+def _parse_routing_instances(
+    raw: str,
+) -> tuple[list[CanonicalRoutingInstance], list[str]]:
+    """Extract top-level ``vrf <name>`` stanzas.
 
-    AOS-CX creates a VRF with a bare ``vrf <name>`` line (no nested body
-    in the common case — RD / route-target live under the deferred
-    ``evpn`` / ``router bgp`` stanzas).  Harvests the name only.
-    References such as ``ssh server vrf mgmt`` do NOT match this anchored
-    single-token pattern.
+    A VRF is a ``vrf <name>`` line, with a body where it has an RD or
+    route-targets: ``rd <value>`` and ``route-target import|export|both
+    <value> evpn`` at the body's own depth (HPE, AOS-CX 10.06 VXLAN
+    EVPN Guide, which prints ``vrf VRF1`` / ``rd 65001:1`` /
+    ``route-target export 65001:1 evpn`` / ``route-target import
+    65001:1 evpn``).  ``both`` is an import and an export.  Up to 0.8.1
+    the body was not read, and the RD and the route-targets were in no
+    output and no row, in jobs that said ``completed``.  Any other line
+    of a body (another setting, or one deeper than the body) is counted
+    in a ``vrf:`` row, which shows no VRF's name: a name is the
+    operator's.  A VRF met twice is one record, and a route-target
+    written twice is one.  References such as ``ssh server vrf mgmt``
+    do NOT match this anchored single-token pattern.
+
+    Returns:
+        The VRFs, in the order they are declared, and the rows.
     """
     instances: list[CanonicalRoutingInstance] = []
-    seen: set[str] = set()
+    by_name: dict[str, CanonicalRoutingInstance] = {}
+    current: CanonicalRoutingInstance | None = None
+    depth: str | None = None
+    unread = 0
+    once = Uniques()
     for line in ticked(raw.splitlines()):
         m = _VRF_DECL_RE.match(line)
-        if not m:
+        if m:
+            name = m.group(1)
+            current = by_name.get(name)
+            if current is None:
+                current = by_name[name] = CanonicalRoutingInstance(name=name)
+                instances.append(current)
+            depth = None
             continue
-        name = m.group(1)
-        if name in seen:
+        if current is None:
             continue
-        seen.add(name)
-        instances.append(CanonicalRoutingInstance(name=name))
-    return instances
+        if line and not line[0].isspace():
+            current = None
+            continue
+        stripped = line.strip()
+        if not stripped or stripped.startswith("!"):
+            continue
+        indent = line[: len(line) - len(line.lstrip())]
+        if depth is None:
+            depth = indent
+        rd = _VRF_RD_RE.match(line) if indent == depth else None
+        if rd:
+            current.route_distinguisher = rd.group(1)
+            continue
+        rt = _VRF_RT_RE.match(line) if indent == depth else None
+        if rt:
+            kind = rt.group(1).lower()
+            if kind in ("import", "both"):
+                once.add(current.rt_imports, rt.group(2))
+            if kind in ("export", "both"):
+                once.add(current.rt_exports, rt.group(2))
+            continue
+        unread += 1
+    rows = [_VRF_NOT_READ.format(count=unread)] if unread else []
+    return instances, rows
+
+
+def _give_l3_vnis(intent: CanonicalIntent, l3_by_vrf: dict[str, int]) -> None:
+    """Put each L3 VNI the VTEP holds on its VRF's record, making the
+    record where the config declares no such VRF (as the Arista EOS
+    parser makes one for ``vxlan vrf <name> vni <N>``)."""
+    by_name = {ri.name: ri for ri in intent.routing_instances}
+    for name, vni in ticked(l3_by_vrf.items()):
+        ri = by_name.get(name)
+        if ri is None:
+            ri = CanonicalRoutingInstance(name=name)
+            intent.routing_instances.append(ri)
+        ri.l3_vni = vni
 
 
 def _is_tag_statement(statement: str) -> bool:
@@ -2719,6 +2835,15 @@ def _routes_not_held_rows(not_held: dict[str, set[str]]) -> list[str]:
 
 
 @dataclass
+class _Vni:
+    """One ``vni <N>`` sub-block of a VTEP, as read."""
+
+    vlan: int | None = None
+    routing: bool = False
+    vrf: str = ""
+
+
+@dataclass
 class _Vtep:
     """One ``interface vxlan <N>`` stanza, as read."""
 
@@ -2727,12 +2852,57 @@ class _Vtep:
     depth: str | None = None
     up: bool = False
     source: str = ""
-    vlan_by_vni: dict[int, int] = field(default_factory=dict)
+    vnis: dict[int, _Vni] = field(default_factory=dict)
+    #: Lines of the stanza that are not read.
+    unread: int = 0
+
+
+def _read_a_vni_line(vni: _Vni, line: str, depth: str | None) -> bool:
+    """Read *line*, a line after ``vni <N>``, into *vni*; whether it was
+    one of its lines (``vlan``, ``routing``, ``vrf``), which are deeper
+    than the VTEP's own (*depth*), ``vlan`` aside as before."""
+    vmap = _VXLAN_VLAN_MAP_RE.match(line)
+    if vmap:
+        vni.vlan = int(vmap.group(1))
+        return True
+    if line[: len(line) - len(line.lstrip())] == depth:
+        return False
+    routing = _VXLAN_ROUTING_RE.match(line)
+    if routing:
+        vni.routing = routing.group(1) is None
+        return True
+    vrf = _VXLAN_VNI_VRF_RE.match(line)
+    if vrf:
+        vni.vrf = vrf.group(1)
+        return True
+    return False
+
+
+def _take_a_vni(
+    number: int, vni: _Vni, vlan_by_vni: dict[int, int], l3_by_vrf: dict[str, int],
+) -> str:
+    """Put the ``vni <number>`` sub-block *vni* into *vlan_by_vni* (an L2
+    VNI) or *l3_by_vrf* (an L3 VNI); the kind of row of
+    :data:`_VTEP_NOT_READ` it is counted in, or ``""``."""
+    if vni.vlan is not None:
+        vlan_by_vni[number] = vni.vlan
+        return "vlan and routing" if vni.routing or vni.vrf else ""
+    if not vni.routing:
+        # A bare ``vni`` binds nothing.
+        return "no routing" if vni.vrf else ""
+    if not vni.vrf:
+        return "default"
+    if vni.vrf in l3_by_vrf:
+        return "a second"
+    l3_by_vrf[vni.vrf] = number
+    return ""
 
 
 def _parse_vxlan(
     raw: str,
-) -> tuple[list[CanonicalVxlan], list[tuple[str, list[str]]]]:
+) -> tuple[
+    list[CanonicalVxlan], list[tuple[str, list[str]]], dict[str, int], list[str],
+]:
     """Build :class:`CanonicalVxlan` records from the AOS-CX VTEP stanza.
 
     Scans every ``interface vxlan <N>`` block (a VXLAN config container —
@@ -2745,10 +2915,16 @@ def _parse_vxlan(
     name, so the opaque field carries the address verbatim for the
     same-vendor round-trip.
 
-    A ``vni`` whose sub-block has no ``vlan`` child (an L3VNI ``vni N /
-    vrf <name>``) yields no record — symmetric-IRB L3VNI is a later
-    phase.  Records are returned sorted by ``vlan_id`` so the order is
-    canonical (the real-capture round-trip compares ``vxlan_vnis`` by
+    A ``vni`` with no ``vlan`` child and with ``routing`` and ``vrf
+    <name>`` is the L3 VNI of that VRF (returned by VRF, for
+    :func:`_give_l3_vnis`); one with ``routing`` and no ``vrf`` is the
+    default VRF's, which the tree has no record for, and is counted in
+    a row, as is a ``vni`` that names a VRF with no ``routing`` (HPE:
+    ``vrf`` changes the VRF of an L3 VNI "after symmetric routing is
+    activated using the routing command"), one that holds a VLAN and
+    routing (read as the VLAN's), a second L3 VNI of one VRF, and any
+    other line of the stanza.  Records are returned sorted by
+    ``vlan_id`` so the order is canonical (the real-capture round-trip compares ``vxlan_vnis`` by
     list equality, without re-sorting).
 
     A VTEP is down unless the stanza says ``no shutdown`` at its own
@@ -2760,12 +2936,14 @@ def _parse_vxlan(
     onto every target, onto AOS-CX under ``no shutdown``.
 
     Returns:
-        The records, and ``("shutdown", path)`` for each VTEP
-        left out (:func:`netcanon.migration._tier3_detection.left_out_row`).
+        The records; ``("shutdown", path)`` for each VTEP left out
+        (:func:`netcanon.migration._tier3_detection.left_out_row`); the
+        L3 VNI of each VRF that has one; and the ``interface vxlan:``
+        rows, for the VTEPs that are up.
     """
     vteps: list[_Vtep] = []
     vtep: _Vtep | None = None
-    current_vni: int | None = None
+    current_vni: _Vni | None = None
 
     for line in ticked(raw.splitlines()):
         im = _IFACE_RE.match(line)
@@ -2796,29 +2974,38 @@ def _parse_vxlan(
             continue
         vnim = _VXLAN_VNI_RE.match(line)
         if vnim:
-            current_vni = int(vnim.group(1))
+            current_vni = vtep.vnis.setdefault(int(vnim.group(1)), _Vni())
             continue
-        if current_vni is not None:
-            vmap = _VXLAN_VLAN_MAP_RE.match(line)
-            if vmap:
-                vtep.vlan_by_vni[current_vni] = int(vmap.group(1))
-                continue
-        # Any other indented line (``address-family`` / per-VNI flags)
-        # is parse-and-ignore.
+        if line.lstrip().startswith("!"):
+            continue
+        if current_vni is None or not _read_a_vni_line(current_vni, line, vtep.depth):
+            vtep.unread += 1
 
     source_ip = ""
     vlan_by_vni: dict[int, int] = {}
+    l3_by_vrf: dict[str, int] = {}
+    not_read: dict[str, int] = {}
     left_out: list[tuple[str, list[str]]] = []
     for vtep in ticked(vteps):
         if not vtep.up:
             left_out.append(("shutdown", ["interface", *vtep.name.split()]))
             continue
         source_ip = vtep.source or source_ip
-        vlan_by_vni.update(vtep.vlan_by_vni)
+        if vtep.unread:
+            not_read["lines"] = not_read.get("lines", 0) + vtep.unread
+        for number, vni in ticked(vtep.vnis.items()):
+            kind = _take_a_vni(number, vni, vlan_by_vni, l3_by_vrf)
+            if kind:
+                not_read[kind] = not_read.get(kind, 0) + 1
 
     records = [
         CanonicalVxlan(vlan_id=vlan, vni=vni, source_address=source_ip)
         for vni, vlan in vlan_by_vni.items()
     ]
     records.sort(key=lambda r: r.vlan_id)
-    return records, left_out
+    rows = [
+        "interface vxlan: " + text.format(count=not_read[kind])
+        for kind, text in _VTEP_NOT_READ.items()
+        if not_read.get(kind)
+    ]
+    return records, left_out, l3_by_vrf, rows

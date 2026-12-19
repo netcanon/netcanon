@@ -320,9 +320,10 @@ names. What drops around them, all declared by the target matrix:
 
 - `vxlan_vnis[].source_interface` — `Loopback1` → `""` (19 record-cells).
   AOS-CX states the VTEP source as an IPv4 address, not an interface name.
-- `routing_instances` RD (16 record-cells), `rt_imports` (16), `rt_exports`
-  (16), `l3_vni` (8) and `instance_type` (`mac-vrf` → `vrf`, 8) — all live under
-  AOS-CX's deferred `evpn` block.
+- `routing_instances` of an EOS MAC-VRF (`router bgp` / `vlan N`): its RD and
+  route-targets are left out under a comment line, and `instance_type`
+  (`mac-vrf` → `vrf`) drifts.  An L3 VRF's RD, route-targets and L3 VNI are
+  written and round-trip; up to 0.8.1 all of them drifted to empty.
 
 None of those are keys in the expectation YAML, but they are the reason the
 `routing_instances` and `vxlan_vnis` parents show as drifted while the keys that

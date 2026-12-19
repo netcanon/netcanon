@@ -365,10 +365,9 @@ per_field_expectation:
     disposition: good
     note: >
       VRF names preserved on all 3 cells that populate them (`CSM`,
-      `keepalive`, `test`, `RED`, `BLUE`).  Only the name: AOS-CX declares
-      route-distinguisher, rt-imports, rt-exports and l3-vni unsupported, so
-      the VRF arrives as an empty container and its import/export policy must
-      be re-authored on the target.
+      `keepalive`, `test`, `RED`, `BLUE`).  The AOS-CX parser reads a VRF's
+      `rd`, its `route-target ... evpn` lines and its L3 VNI, but no committed
+      AOS-CX configuration states one, so only the name is exercised here.
     references: [aoscx-iosxecli-surface]
 
   "routing_instances[].description":

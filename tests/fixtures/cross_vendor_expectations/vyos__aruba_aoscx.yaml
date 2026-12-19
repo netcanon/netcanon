@@ -630,8 +630,7 @@ per_field_expectation:
       Stated rather than implied, because the operator advice differs from
       the `vlans[].*` gaps: aruba_aoscx declares
       `/routing-instances/instance/description` UNSUPPORTED — its `vrf
-      <name>` stanza is a bare name in v1, with descriptions, RD and
-      route-targets living under the deferred `evpn` / `router bgp` blocks —
+      <name>` stanza is read and written for its `rd` and `route-target ... evpn` lines only —
       so re-authoring a VRF description on the target will NOT stick either.
     references: [vyos-aoscx-surface]
 

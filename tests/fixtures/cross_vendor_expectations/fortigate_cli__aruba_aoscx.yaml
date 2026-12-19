@@ -335,7 +335,8 @@ per_field_expectation:
       `not_applicable`: the source cannot emit a routing instance at all, AND
       aruba_aoscx separately declares
       `/routing-instances/instance/description` unsupported because the AOS-CX
-      `vrf <name>` stanza is a bare name in v1.  Re-authoring the description
+      `vrf <name>` stanza is read and written for its `rd` and `route-target ... evpn` lines only.
+      Re-authoring the description
       on the target would not stick either.
     references: [fgt-aoscx-surface]
 

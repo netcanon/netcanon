@@ -364,9 +364,8 @@ per_field_expectation:
       Unsupported on both sides: aruba_aoss declares the parent
       `/routing-instances/instance` anchor unsupported, and aruba_aoscx
       declares `/routing-instances/instance/description` unsupported outright
-      (the AOS-CX `vrf <name>` stanza is a bare name in v1; descriptions, RD
-      and route-targets live under the deferred `evpn` / `router bgp`
-      blocks).  A symmetric gap, so no committed cell populates it and the
+      (the AOS-CX `vrf <name>` stanza is read and written for its `rd` and `route-target ... evpn` lines only).
+      A symmetric gap, so no committed cell populates it and the
       disposition rests on the declarations.  Unlike
       `routing_instances[].name`, re-authoring this one through netcanon will
       not help — it has to be set on the device.

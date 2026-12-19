@@ -345,7 +345,7 @@ per_field_expectation:
     disposition: good
     note: >
       VRF names preserved on all 12 cells that populate them; the render emits
-      a bare `vrf <name>` stanza and `vrf attach <name>` on each member
+      a `vrf <name>` stanza and `vrf attach <name>` on each member
       interface, and both round-trip.
     references: [nxos-aoscx-surface]
 
@@ -354,16 +354,14 @@ per_field_expectation:
     reason: >
       Blanked on the one cell that sets it (`kitchen_sink`, 2 VRF
       descriptions -> `''`).  aruba_aoscx declares
-      `/routing-instances/instance/description` UNSUPPORTED — "The AOS-CX
-      `vrf <name>` stanza is a bare name in v1; VRF descriptions / RD /
-      route-target live under the deferred `evpn` / `router bgp` blocks".
+      `/routing-instances/instance/description` UNSUPPORTED — the `vrf
+      <name>` stanza is read and written for its `rd` and `route-target ... evpn` lines only.
       Unsupported rather than lossy because the attribute is discarded
-      outright by a declared target gap, not degraded.  Cosmetic on its own,
-      but worth reading alongside the rest of the VRF surface: the same
-      deferred `evpn` block also drops `route_distinguisher`, `rt_imports`,
-      `rt_exports` and `l3_vni`, so a VRF arrives on the target as a name and
-      a set of attached interfaces and nothing else.  Symmetric-IRB routing
-      must be rebuilt.
+      outright by a declared target gap, not degraded.  The rest of the VRF
+      surface is written: the route-targets and the L3 VNI (`vni <N>` /
+      `routing` / `vrf <name>`) round-trip, and an `rd auto`, which AOS-CX
+      takes for an EVPN VLAN and not for a VRF, is left out under a comment
+      line that holds the job.  Up to 0.8.1 all of it drifted to empty.
     references: [nxos-aoscx-surface]
 
   # -- Services --------------------------------------------------------------
@@ -521,17 +519,29 @@ per_field_expectation:
   # -- Fabric ----------------------------------------------------------------
 
   "vxlan_vnis[].vni":
-    disposition: good
-    note: >
-      VNI preserved on all 8 cells that populate VXLAN; the render emits
-      `interface vxlan 1` with nested `vni <N>` entries.
+    disposition: lossy
+    reason: >
+      An NX-OS L3 VNI is the VNI of a VLAN of its own (`vlan 777` /
+      `vn-segment 100777`) that the VTEP associates with a VRF (`member vni
+      100777 associate-vrf`); an AOS-CX VNI is a VLAN's or a VRF's (HPE,
+      AOS-CX 10.06 VXLAN EVPN Guide), and an L3 VNI takes no VLAN.  The
+      render writes such a VNI as the VRF's L3 VNI (`vni <N>` / `routing` /
+      `vrf <name>`) and the VLAN's binding as a comment line that holds the
+      job, so that VLAN's VLAN-to-VNI record is not in the re-parse: on the
+      4 cells whose source has an L3 VNI
+      (`akarneliuk_evpn_vxlan_mcast_leaf_c1l1`, `batfish_nxos_evpn_l3vni_nx1`,
+      `batfish_nxos_evpn_l3vni_nx2`,
+      `networklessons_clab_dag_symmetric_irb_leaf1`).  Every L2 VNI is
+      preserved, on all 8 cells that populate VXLAN.  Up to 0.8.1 the L3
+      VNI's VLAN was written as an L2 VNI and the VRF had no L3 VNI.
     references: [nxos-aoscx-surface]
 
   "vxlan_vnis[].vlan_id":
     disposition: good
     note: >
       The L2VNI VLAN-to-VNI binding is preserved on all 8 populated cells —
-      the nested `vni <N>` / `vlan <V>` pair round-trips.  This is the part of
+      the nested `vni <N>` / `vlan <V>` pair round-trips — save the VLAN of
+      an L3 VNI (see `vxlan_vnis[].vni`).  This is the part of
       the fabric surface that migrates: the binding survives even where the
       replication underlay (`mcast_group`) and the VTEP source
       (`source_interface`) do not.
@@ -561,9 +571,8 @@ per_field_expectation:
       Not populated on any cell of this pair (13 of 13 trivially empty).  The
       cisco_nxos codec models EVPN Type-5 IP-prefix advertisement as a VRF
       property via `CanonicalRoutingInstance.l3_vni` rather than as standalone
-      route records, so the surface is carried under `routing_instances` — and
-      the target declares `/routing-instances/instance/l3-vni` unsupported
-      there — not here.  aruba_aoscx declares nothing at all for
+      route records, so the surface is carried under `routing_instances` (the
+      target writes it as `vni <N>` / `routing` / `vrf <name>`) — not here.  aruba_aoscx declares nothing at all for
       `/evpn-type5-routes`.
     references: [nxos-aoscx-surface]
 

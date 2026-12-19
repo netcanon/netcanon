@@ -359,10 +359,8 @@ per_field_expectation:
     disposition: good
     note: >
       VRF names preserved on all 6 cells that populate them, rendered as a
-      bare `vrf <name>` stanza.  Read this as "the anchor exists" and
-      nothing more — every other attribute of the instance is dropped or
-      downgraded (see `routing_instances[].description`), so a `good` here
-      does not mean the VRF migrates usefully.
+      `vrf <name>` stanza.  What else of the instance is written, and what
+      is dropped or downgraded, is under `routing_instances[].description`.
     references: [junos-aoscx-surface]
 
   "routing_instances[].description":
@@ -371,15 +369,15 @@ per_field_expectation:
       Drifts on both cells that populate it, 4 records total, and never
       survives: `MANAGEMENT_VRF` and the kitchen sink's three tenant
       descriptions all render as the empty string.  aruba_aoscx declares
-      `/routing-instances/instance/description` unsupported — "The AOS-CX
-      `vrf <name>` stanza is a bare name in v1; VRF descriptions / RD /
-      route-target live under the deferred `evpn` / `router bgp` blocks" —
+      `/routing-instances/instance/description` unsupported — the `vrf
+      <name>` stanza is read and written for its `rd` and `route-target ... evpn` lines only —
       and the drift signal agrees, so this is a total drop rather than a
-      degradation.  The same deferral takes `route_distinguisher`,
-      `rt_imports`, `rt_exports` and `l3_vni` with it (all declared
-      unsupported, all measured empty on the target) and downgrades
-      `instance_type` from `mac-vrf` / `virtual-router` to `vrf`.  Treat VRF
-      configuration on the target as an entirely manual step.
+      degradation.  The RD, the route-targets and the L3 VNI of a Junos
+      `instance-type vrf` are written and round-trip; a `mac-vrf` keeps its
+      name only, its RD and route-targets left out under a comment line that
+      holds the job, and a `mac-vrf` or `virtual-router` arrives as `vrf`
+      (`instance_type`, declared lossy).  Up to 0.8.1 every RD, route-target
+      and L3 VNI drifted to empty on this pair.
     references: [junos-aoscx-surface]
 
   # -- Services -------------------------------------------------------------
@@ -545,10 +543,10 @@ per_field_expectation:
     disposition: good
     note: >
       The VLAN-to-VNI binding is preserved on all 3 populated cells — the
-      nested `vlan <v>` under each `vni <n>`.  Worth reading alongside
-      `routing_instances[].description`: the L2VNI binding survives while the
-      symmetric-IRB L3VNI (`routing_instances[].l3_vni`) does not, so an EVPN
-      source migrates as L2-only.
+      nested `vlan <v>` under each `vni <n>`.  The symmetric-IRB L3 VNI
+      (`routing_instances[].l3_vni`) is written beside it as `vni <n>` /
+      `routing` / `vrf <name>`; up to 0.8.1 it was not, and an EVPN source
+      migrated as L2-only.
     references: [junos-aoscx-surface]
 
   "vxlan_vnis[].mcast_group":

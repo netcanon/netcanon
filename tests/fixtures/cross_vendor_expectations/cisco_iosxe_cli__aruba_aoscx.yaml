@@ -8,8 +8,8 @@
 # a carrier sub-interface aggregation config and an EVPN leaf; aruba_aoscx is
 # a campus access/aggregation switch.  The realistic migration is the Catalyst
 # subset — VLAN database, SVI addressing, uplink LAGs, local users, SNMP — and
-# NOT the router surface (GRE/IPsec tunnels, routed dot1q sub-interfaces, VRF
-# RD/RT, DHCP pools), which has no AOS-CX home at all.
+# NOT the router surface (GRE/IPsec tunnels, routed dot1q sub-interfaces, DHCP
+# pools), which has no AOS-CX home at all.
 #
 # The dominant loss on this pair is NOT the structural record drop seen on
 # aruba_aoscx__arista_eos.  The interface inventory is fully preserved: 144
@@ -369,7 +369,7 @@ per_field_expectation:
     disposition: good
     note: >
       VRF names preserved on all 3 cells that populate them — the render
-      emits a bare `vrf <name>` stanza per instance and `vrf attach <name>`
+      emits a `vrf <name>` stanza per instance and `vrf attach <name>`
       on the bound interfaces.
     references: [iosxecli-aoscx-surface]
 
@@ -378,13 +378,12 @@ per_field_expectation:
     reason: >
       Measured on 1 cell and it is a clean vanish: both VRF descriptions go to
       `''`.  aruba_aoscx declares `/routing-instances/instance/description`
-      unsupported — the AOS-CX `vrf <name>` stanza is a bare name in v1, and
-      descriptions live under the deferred `evpn` / `router bgp` blocks.
+      unsupported — the AOS-CX `vrf <name>` stanza is read and written for its `rd` and `route-target ... evpn` lines only.
       Recorded `unsupported` rather than `lossy` because the render emits
-      nothing for it at all.  Worth knowing that the same deferral takes the
-      route-distinguisher, route-targets and L3VNI with it (all declared
-      unsupported, all measured drifting) — those are not audited keys on this
-      pair, but a tenant-VRF migration loses far more than the description.
+      nothing for it at all.  The route-distinguisher, the route-targets and
+      the L3 VNI of the EVPN leaf's VRF are written (`rd`, `route-target ...
+      evpn`, `vni <N>` / `routing` / `vrf <name>`) and round-trip; up to
+      0.8.1 they drifted to empty with the description.
     references: [iosxecli-aoscx-surface]
 
   # -- Services -------------------------------------------------------------

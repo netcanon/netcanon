@@ -174,7 +174,7 @@ Drifted on 0 of 1 cells (preserved on 0, both sides empty on 1).
 
 Drifted on 0 of 1 cells (preserved on 0, both sides empty on 1).
 
-> The AOS-CX `vrf <name>` stanza is a bare name in v1; VRF descriptions / RD / route-target live under the deferred `evpn` / `router bgp` blocks.
+> The AOS-CX `vrf <name>` stanza is read and written for its `rd` and `route-target ... evpn` lines only; no VRF description is.
 
 ### `snmp.trap_hosts` — unsupported
 

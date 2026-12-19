@@ -669,9 +669,9 @@ per_field_expectation:
       Two declared caveats no committed cell exercises: vyos declares
       `/routing-instances/instance/table` LOSSY (it synthesises a table id,
       100 + sort-index, since the canonical model carries none) and
-      `/routing-instances/instance/l3-vni` unsupported; aruba_aoscx declares
-      the RD and route-target paths unsupported on its own side, so no L3VPN
-      plumbing enters the tree to begin with.
+      `/routing-instances/instance/l3-vni` unsupported; no committed AOS-CX
+      configuration gives a VRF an `rd`, a route-target or an L3 VNI, so no
+      L3VPN plumbing enters the tree to begin with.
     references: [aoscx-vyos-surface]
 
   "routing_instances[].description":

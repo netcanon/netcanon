@@ -27,8 +27,8 @@ ip`` (emitted only when the opaque ``source_interface`` parses as an
 IPv4 address).
 
 The render path stays deliberately tolerant of the canonical surfaces it
-does NOT emit (the per-VLAN L2VNI RD / route-target, symmetric-IRB
-L3VNI, and Tier-3 protocols): a cross-vendor source tree carrying those
+does NOT emit (the per-VLAN L2VNI RD / route-target and Tier-3
+protocols): a cross-vendor source tree carrying those
 fields renders cleanly, simply omitting them.  The matrix declares each
 omission ``unsupported`` so the migrate-page banner surfaces the gap.
 
@@ -94,7 +94,7 @@ from .._helpers import (
     vtep_source_address_of,
     wants_no_untagged_vlan,
 )
-from .management_plane import management_lines
+from .management_plane import DEFAULT_VRF, management_lines
 from .snmp_trap_hosts import trap_host_lines
 
 #: Synthesised AOS-CX release stamped into the ``!Version`` banner when the
@@ -265,7 +265,7 @@ def render_intent(tree: CanonicalIntent) -> str:
     # The round-trip invariant does NOT normalise routing_instances
     # ordering, so re-sorting here would register as canonical drift.
     for ri in tree.routing_instances:
-        lines.append(f"vrf {ri.name}")
+        lines.extend(_render_vrf(ri))
 
     # ── VLANs (one stanza per id, sorted) ──
     for vlan in sorted(tree.vlans, key=lambda v: v.id):
@@ -503,6 +503,85 @@ def _no_source_ip_why(vxlans: list, address: str) -> str:
     )
 
 
+def _render_vrf(ri) -> list[str]:
+    """A ``vrf <name>`` stanza, with its ``rd`` and its ``route-target
+    export|import <value> evpn`` lines, one a value, as HPE's *AOS-CX
+    10.06 VXLAN EVPN Guide* prints them (``vrf VRF1`` / ``rd 65001:1``
+    / ``route-target export 65001:1 evpn`` / ``route-target import
+    65001:1 evpn``).
+
+    Only an instance of type ``vrf`` is given them.  Another (an EOS
+    or Junos MAC-VRF, a Junos ``virtual-switch``) is written as the
+    bare name it always was (``instance-type`` is declared lossy); its
+    RD and route-targets are an EVPN instance's, which AOS-CX states
+    under ``evpn`` / ``vlan``, a block this codec does not write, and
+    given to an L3 VRF they would import routes no VRF of the source
+    did.  A review line says they are left out.
+
+    ``rd auto`` (an NX-OS or IOS-XE VRF's) is not written: HPE prints
+    ``rd auto`` for an EVPN VLAN (context ``config-evpn-vlan``) and a
+    VRF's RD as a value in every example, so the line would be one
+    the switch is not known to take.  A review line says so.  A
+    route-target ``auto`` is written: the ``route-target ... evpn``
+    syntax of a VRF takes ``auto``.
+    """
+    lines = [f"vrf {ri.name}"]
+    if not (ri.route_distinguisher or ri.rt_imports or ri.rt_exports):
+        return lines
+    if ri.instance_type != "vrf":
+        why = review(
+            f"the source's routing instance {ri.name} is of type "
+            f"{ri.instance_type}, not a VRF; its rd and route-targets "
+            "are an EVPN instance's, which AOS-CX states under evpn / "
+            "vlan, and are left out",
+            f"vrf {ri.name}",
+        )
+        return [f"! review: {why}", *lines]
+    if ri.route_distinguisher.lower() == "auto":
+        why = review(
+            f"VRF {ri.name} has rd auto on the source; AOS-CX takes rd "
+            "auto for an EVPN VLAN, and a VRF's rd as a value, so it is "
+            "not written: give the VRF an rd",
+            f"vrf {ri.name}",
+        )
+        lines.append(f"    ! review: {why}")
+    elif ri.route_distinguisher:
+        lines.append(f"    rd {ri.route_distinguisher}")
+    lines += [f"    route-target export {rt} evpn" for rt in ri.rt_exports]
+    lines += [f"    route-target import {rt} evpn" for rt in ri.rt_imports]
+    return lines
+
+
+#: The highest VNI AOS-CX takes (HPE, AOS-CX 10.06 VXLAN EVPN Guide,
+#: ``vni``: "Range: 1 to 16777214").
+_VNI_MAX = 16777214
+
+
+def _l3_vni_not_written(ri, taken: set[int]) -> str:
+    """Why the L3 VNI of *ri* is not written, or ``""``: a number
+    AOS-CX does not take, the L3 VNI of another VRF (*taken*), since
+    a ``vni`` sub-block is one VNI, or the default VRF's (HPE: "The
+    default VRF should not be configured as an EVPN-enabled VRF";
+    the parser reads no L3 VNI of it either)."""
+    if ri.name.lower() == DEFAULT_VRF:
+        return (
+            "the source gives the default VRF an L3 VNI; HPE says the "
+            "default VRF should not be an EVPN-enabled VRF on AOS-CX, "
+            "so it is not written"
+        )
+    if not 1 <= ri.l3_vni <= _VNI_MAX:
+        return (
+            f"the L3 VNI of VRF {ri.name} is not in 1 to {_VNI_MAX}, the "
+            "VNIs AOS-CX takes, and is not written"
+        )
+    if ri.l3_vni in taken:
+        return (
+            f"the L3 VNI of VRF {ri.name} is the L3 VNI of another VRF "
+            "above; it is not written"
+        )
+    return ""
+
+
 def _render_vxlan(tree: CanonicalIntent) -> list[str]:
     """Render the ``interface vxlan 1`` VTEP stanza from VXLAN data.
 
@@ -522,8 +601,24 @@ def _render_vxlan(tree: CanonicalIntent) -> list[str]:
     emitted sorted by ``vlan_id`` so a same-vendor round-trip is stable
     (the real-capture round-trip compares ``vxlan_vnis`` by list equality
     without re-sorting).  Returns an empty list when there is no overlay.
+
+    The L3 VNI of a VRF follows, ``vni <VNI>`` / ``routing`` / ``vrf
+    <name>``, as the same guide prints it, in the tree's order of VRFs;
+    a VTEP that has only L3 VNIs is written for them (the source
+    address is then one no record states, and the review line says
+    so).  Up to 0.8.1 no L3 VNI was written.  One that cannot be
+    (:func:`_l3_vni_not_written`) is a review line in its place.
+
+    A VNI that is a VLAN's and also a VRF's L3 VNI is the L3 VNI: an
+    NX-OS or IOS-XE source carries an L3 VNI on a VLAN of its own
+    (``vlan 777`` / ``vn-segment 100777`` beside ``member vni 100777
+    associate-vrf``), while an AOS-CX VNI is a VLAN's or a VRF's (HPE:
+    "The VNI can be associated with either a VLAN or VRF"), and an L3
+    VNI takes no VLAN.  The VLAN's binding is a review line, where
+    the L3 VNI is written; where it is not, the binding is.
     """
-    if not tree.vxlan_vnis:
+    l3 = [ri for ri in tree.routing_instances if ri.l3_vni is not None]
+    if not tree.vxlan_vnis and not l3:
         return []
     source_ip = vtep_source_address_of(tree.vxlan_vnis)
     block = [
@@ -539,10 +634,27 @@ def _render_vxlan(tree: CanonicalIntent) -> list[str]:
             "source ip", _no_source_ip_why(tree.vxlan_vnis, source_ip),
         ))
     block.append("    no shutdown")
+    taken: set[int] = set()
+    routed: list[str] = []
+    for ri in l3:
+        why = _l3_vni_not_written(ri, taken)
+        if why:
+            routed.append("    ! " + review_line(f"vni {ri.l3_vni}", why))
+            continue
+        taken.add(ri.l3_vni)
+        routed += [f"    vni {ri.l3_vni}", "        routing", f"        vrf {ri.name}"]
     for v in sorted(tree.vxlan_vnis, key=lambda x: x.vlan_id):
+        if v.vni in taken:
+            block.append("    ! " + review_line(f"vni {v.vni}", (
+                f"VNI {v.vni} is VLAN {v.vlan_id}'s and the L3 VNI of a VRF "
+                "on the source, where a VLAN carries an L3 VNI; an AOS-CX "
+                "VNI is one or the other, so the L3 VNI is written and the "
+                "VLAN's binding is not"
+            )))
+            continue
         block.append(f"    vni {v.vni}")
         block.append(f"        vlan {v.vlan_id}")
-    return block
+    return block + routed
 
 
 def _render_local_user(user, source_vendor: str = "") -> str:

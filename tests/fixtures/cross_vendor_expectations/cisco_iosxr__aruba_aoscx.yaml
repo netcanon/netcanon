@@ -6,9 +6,9 @@
 # The widest device-class gap in the mesh.  cisco_iosxr in the committed corpus
 # is a service-provider edge/core router (MPLS L3VPN PEs, iBGP route-reflectors,
 # eBGP borders, SR/SRv6 lab nodes); aruba_aoscx is a campus access/aggregation
-# switch.  What IOS-XR is rich in — VRFs with RD and route-targets, per-VRF
-# static routing, 4-segment interface names, `Bundle-Ether` aggregation — is
-# what AOS-CX flattens or defers.  What AOS-CX is built around — VLAN port
+# switch.  What IOS-XR is rich in — per-VRF static routing, 4-segment
+# interface names, `Bundle-Ether` aggregation — is what AOS-CX flattens or
+# defers; a VRF's RD and route-targets it now keeps.  What AOS-CX is built around — VLAN port
 # membership, SVIs, switchport modes, active-gateway — IOS-XR never populates.
 #
 # The dominant loss is NOT structural on this pair, and that is the result worth
@@ -546,12 +546,10 @@ per_field_expectation:
     note: >
       VRF names preserved on all 8 cells that populate them — `CUSTOMER-A`,
       `MGMT`, `red`, `blue`, `management` all round-trip, landing as bare
-      `vrf <name>` stanzas.  Read this narrowly: the ANCHOR survives, its
-      contents do not.  The RD and both route-target lists drift to empty on
-      10-12 records (aruba_aoscx declares `/routing-instances/instance/
-      route-distinguisher`, `/rt-imports` and `/rt-exports` unsupported —
-      "VRF RD lives under the deferred `evpn` block"), and the description goes
-      with them.  A VRF that arrives on AOS-CX is a namespace, not a VPN.
+      `vrf <name>` stanzas with their `rd` and `route-target ... evpn` lines,
+      and the RD and both route-target lists round-trip (up to 0.8.1 they
+      drifted to empty on 10-12 records).  The description does not (see
+      `routing_instances[].description`).
     references: [iosxr-aoscx-surface]
 
   "routing_instances[].description":
@@ -560,13 +558,11 @@ per_field_expectation:
       A total drop on the one cell that populates it: on `kitchen_sink.cfg` the
       source VRF `CUSTOMER-A` carries the description `customer a l3vpn` and
       re-parses with an empty description, as does `MGMT`.  aruba_aoscx
-      declares `/routing-instances/instance/description` unsupported — "The
-      AOS-CX `vrf <name>` stanza is a bare name in v1; VRF descriptions / RD /
-      route-target live under the deferred `evpn` / `router bgp` blocks."
+      declares `/routing-instances/instance/description` unsupported — the
+      `vrf <name>` stanza is read and written for its `rd` and `route-target ... evpn` lines only.
       `unsupported` rather than `lossy` because the value vanishes rather than
-      degrading (#436).  Note this is one of several fields that drop together
-      off the same VRF record; the RD and route-target loss is described under
-      `routing_instances[].name` rather than double-counted here.
+      degrading (#436).  The RD and the route-targets of the same records are
+      written and round-trip (see `routing_instances[].name`).
     references: [iosxr-aoscx-surface]
 
   # -- Passthrough / vendor-specific ----------------------------------------

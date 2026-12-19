@@ -275,8 +275,8 @@ def test_interface_vxlan_not_materialised_as_interface(
 ) -> None:
     """`interface vxlan N` is the VTEP — a VXLAN config container, never a
     real interface; its sub-commands populate ``vxlan_vnis`` instead.  A
-    ``vni`` with no nested ``vlan`` child (the L3VNI shape) yields no L2
-    record (symmetric-IRB L3VNI is deferred)."""
+    ``vni`` with no nested ``vlan`` child yields no L2 record (an L3 VNI
+    says ``routing``: test_an_l3_vni_and_a_vrfs_targets.py)."""
     raw = (
         "!Version ArubaOS-CX FL.10.13.1000\n"
         "hostname x\n"
@@ -671,6 +671,13 @@ def test_render_l2_and_lag_grammar(codec: ArubaAOSCXCodec) -> None:
     "/interfaces/interface/ipv4/address/virtual-gateway-address",
     "/anycast-gateway-mac",
     "/vxlan-vnis/vni",
+    # A VRF's `rd` and `route-target ... evpn` lines and the L3 VNI
+    # (`vni N` / `routing` / `vrf <name>`) are read and written; up to
+    # 0.8.1 they were declared unsupported and read by nothing.
+    "/routing-instances/instance/route-distinguisher",
+    "/routing-instances/instance/rt-imports",
+    "/routing-instances/instance/rt-exports",
+    "/routing-instances/instance/l3-vni",
 ])
 def test_matrix_supported(codec: ArubaAOSCXCodec, path: str) -> None:
     assert codec.capabilities.classify(path) == "supported"
@@ -727,13 +734,13 @@ def test_snmpv3_protocol_reasons_say_what_is_written(
 
 @pytest.mark.parametrize("path", [
     "/vxlan-vnis/l2vni-route-target",
-    "/routing-instances/instance/l3-vni",
     "/routing-protocols/bgp",
-    "/routing-instances/instance/route-distinguisher",
+    "/routing-instances/instance/description",
     "/interfaces/interface/tunnel-type",
 ])
 def test_matrix_unsupported(codec: ArubaAOSCXCodec, path: str) -> None:
     assert codec.capabilities.classify(path) == "unsupported"
+
 
 
 # ---------------------------------------------------------------------------

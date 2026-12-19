@@ -343,20 +343,23 @@ per_field_expectation:
     disposition: good
     note: >
       VRF names preserved on all 4 cells that define VRFs (`MGMT`, the
-      per-tenant zones, `TENANT_A`), rendered as a bare `vrf <name>` stanza.
-      Read this narrowly — the VRF ANCHOR survives, its contents largely do
-      not: route-distinguisher (16 record-cells), rt_imports (16),
-      rt_exports (16), l3_vni (8) and instance_type (`mac-vrf` -> `vrf`, 8)
-      all drift, because AOS-CX keeps them under its deferred `evpn` block.
-      A migrated VRF is an empty container, not a working tenant.
+      per-tenant zones, `TENANT_A`), rendered as a `vrf <name>` stanza.  An
+      L3 VRF's `rd` and `route-target ... evpn` lines are written in it, and
+      its L3 VNI as `vni <N>` / `routing` / `vrf <name>` under `interface
+      vxlan 1`; all of them round-trip.  An EOS MAC-VRF (a `router bgp` /
+      `vlan N` block) is still written as a `vrf <name>` (instance_type
+      `mac-vrf` -> `vrf`, declared lossy), and its RD and route-targets,
+      which AOS-CX states under `evpn` / `vlan`, are left out under a comment
+      line that holds the job.  Up to 0.8.1 every RD, route-target and L3
+      VNI drifted to empty on this pair.
     references: [arista-aoscx-surface]
 
   "routing_instances[].description":
     disposition: unsupported
     reason: >
       aruba_aoscx declares `/routing-instances/instance/description`
-      unsupported — the `vrf <name>` stanza is a bare name in v1 and
-      descriptions live under the deferred `evpn` block.  No committed cell
+      unsupported — the `vrf <name>` stanza is read and written for its `rd` and `route-target ... evpn` lines only.
+      No committed cell
       on this pair sets a VRF description (every source instance carries an
       empty one), so this rests on the target declaration rather than on an
       observed round-trip, and is stated that way rather than implied.

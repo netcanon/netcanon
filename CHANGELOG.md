@@ -677,6 +677,29 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **AOS-CX reads and writes a VRF's RD, its route-targets and its L3
+  VNI.**  An AOS-CX VRF states its RD and route-targets in its own
+  stanza (`vrf VRF1` / `rd 65001:1` / `route-target export 65001:1
+  evpn`), and its symmetric-IRB L3 VNI under the VTEP (`vni 100001`
+  / `routing` / `vrf VRF1`), as HPE's AOS-CX 10.06 VXLAN EVPN Guide
+  prints them.  The parser read neither, and no row said so: from
+  AOS-CX a tenant VRF arrived on every target as a name, and onto
+  AOS-CX the same, from every EVPN source, in jobs that said
+  `completed`.  The parser now reads `rd`, `route-target import`,
+  `export` and `both ... evpn`, and the L3 VNI, and counts what else
+  a VRF stanza or a VNI holds in a row; the renderer writes them.
+  Where AOS-CX has no place for a value the output has a comment
+  line and the job is `partial`: `rd auto` (HPE prints it for an
+  EVPN VLAN, and a VRF's rd as a value), the RD and route-targets of
+  a MAC-VRF (an EVPN instance's), an L3 VNI of the default VRF, and
+  the VLAN binding of a VNI that is also a VRF's L3 VNI (NX-OS
+  carries an L3 VNI on a VLAN of its own; an AOS-CX VNI is a VLAN's
+  or a VRF's).  No committed AOS-CX configuration states a VRF's RD
+  or an L3 VNI; the EOS, IOS-XE, IOS-XR, Junos and NX-OS EVPN
+  configurations now keep theirs onto AOS-CX.  Tests write each form
+  out by hand and read the output with the target's parser and as
+  text.
+
 - **A Junos pool of several runs is read and written whole.**  A Junos
   pool can hand out several runs of addresses: several ranges
   (Juniper's pages say every range of a pool is searched for an address

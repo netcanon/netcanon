@@ -384,7 +384,8 @@ trap receivers would migrate. A source that did carry them would lose them.
   `/routing-instances/instance/name` and declares no description path, so the
   single VRF on the corpus (`BLUE`, on `kitchen_sink.conf`) carries an empty
   description and there is nothing to lose. AOS-CX declares the path
-  unsupported anyway — its `vrf <name>` stanza is a bare name in v1 — so
+  unsupported anyway — its `vrf <name>` stanza is read and written for its
+  `rd` and `route-target ... evpn` lines only — so
   re-authoring a VRF description on the target will *not* stick either.
 
 ## Credential material

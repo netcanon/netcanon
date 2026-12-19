@@ -13,8 +13,9 @@ AOS-CX is the modern Aruba NOS, **distinct from the legacy
 `aruba_aoss`** (ProVision / AOS-Switch) codec — different grammar,
 different codec, different `CapabilityMatrix`.  The codec targets the
 AOS-CX 10.x surface: L2 switchport + VLAN port membership, `interface
-lag N` LAGs, VRFs, `active-gateway` anycast (the VSX / EVPN
-distributed gateway), and VXLAN L2VNI bindings.
+lag N` LAGs, VRFs with their RD and route-targets, `active-gateway`
+anycast (the VSX / EVPN distributed gateway), VXLAN L2VNI bindings
+and the symmetric-IRB L3 VNI of a VRF.
 
 ## What translates well
 
@@ -74,7 +75,31 @@ distributed gateway), and VXLAN L2VNI bindings.
   switch's default route.  Look for one in an old output.  A
   route that discards (`nullroute`) is read and written; one of
   `reject` is left out and said (see Common gotchas).
-- VRFs — name (a bare `vrf <name>` stanza in v1)
+- VRFs — a `vrf <name>` stanza, with its `rd <value>` and its
+  `route-target import|export|both <value> evpn` lines, as HPE's
+  *AOS-CX 10.06 VXLAN EVPN Guide* prints them (`vrf VRF1` / `rd
+  65001:1` / `route-target export 65001:1 evpn` / `route-target
+  import 65001:1 evpn`).  `both` is an import and an export.  Any
+  other line of the stanza is counted in a `vrf:` row.  As a
+  target, `rd auto` is not written (HPE prints it for an EVPN VLAN,
+  and a VRF's rd as a value): the VRF gets a comment line in its
+  place, and the job is `partial`.  A MAC-VRF of another vendor
+  (EOS `router bgp` / `vlan N`, Junos `instance-type mac-vrf`) is
+  written as its name, and its RD and route-targets, an EVPN
+  instance's, are left out under a comment line.  ⚠️ Up to 0.8.1
+  only the name was read or written, and nothing said the rest
+  was lost
+- The L3 VNI of a VRF (symmetric IRB) — `vni <N>` / `routing` /
+  `vrf <name>` under `interface vxlan 1` (the same guide).  A VRF
+  the config does not declare is made.  An L3 VNI of the default
+  VRF (`routing` and no `vrf`), a VNI that names a VRF without
+  `routing` or that holds a VLAN as well, and a second L3 VNI of
+  one VRF are each said in an `interface vxlan:` row and not
+  translated.  As a target, a VNI the source gives both a VLAN and
+  a VRF (NX-OS carries an L3 VNI on a VLAN of its own) is written
+  as the L3 VNI, with the VLAN's binding in a comment line: an
+  AOS-CX VNI is a VLAN's or a VRF's.  ⚠️ Up to 0.8.1 no L3 VNI was
+  read or written, and nothing said so
 - The domain, the resolvers and the time servers — `ip dns
   domain-name <name>`, `ip dns server-address <address>` and `ntp
   server <host>` of the `default` VRF, read and written (HPE's AOS-CX
@@ -236,8 +261,9 @@ came out shut.
 - **`/lags/lag/mode`** — `lacp mode` is written under a LAG
   interface the tree holds, so AOS-CX to AOS-CX keeps it; a source
   whose LAG is only a bundle under another vendor's name loses it.
-- **`/routing-instances/instance/instance-type`** — a VRF is a bare
-  `vrf <name>`, so a MAC-VRF comes out a VRF.
+- **`/routing-instances/instance/instance-type`** — AOS-CX writes a
+  routing instance as `vrf <name>`, so a MAC-VRF comes out a VRF
+  (its RD and route-targets are left out, under a comment line).
 - **`/vxlan-vnis/{mcast-group,flood-list,udp-port}`** — the VTEP and
   its VLAN↔VNI bindings are written, but not a VNI's multicast group,
   a static flood list or a UDP port other than 4789.
@@ -376,9 +402,8 @@ is visible, not silent):
   above).  The domain, the resolvers, the time servers, the time
   zone and the SNMP trap hosts are translated (see What translates
   well and the trap hosts above).
-- **VRF detail** — VRF description, route-distinguisher and
-  route-target (these live under the deferred `evpn` / `router bgp`
-  blocks; only the bare `vrf <name>` is wired)
+- **VRF description** — a `vrf <name>` stanza is read and written
+  for its `rd` and its `route-target ... evpn` lines only
 - **VRRP** (FHRP) as a target — no group is written, and so no field
   of one: its virtual IPs, tracked interfaces and virtual MAC.  From
   an AOS-CX source a group's addresses, priority and state are read,
@@ -400,8 +425,8 @@ is visible, not silent):
 - **Per-port voice VLAN**, and **the sub-interface that takes a
   port's untagged frames** (IOS-XE `encapsulation dot1Q <n> native`)
 - **VXLAN control plane** — per-VLAN L2VNI RD/RT (almost always
-  `auto`-derived), symmetric-IRB **L3VNI** (`vni N / vrf <name>`) and
-  EVPN Type-5 routes; the L2 VLAN↔VNI binding itself IS supported
+  `auto`-derived) and EVPN Type-5 routes; the L2 VLAN↔VNI binding
+  and the symmetric-IRB L3 VNI of a VRF ARE supported
 
 Which headers a LAG hashes on (`hash l4-src-dst` and the like, under `interface lag`) the tree has no field for.
 It is named in an `interface hash:` row of the job's Tier-3 list -- the LAGs,
@@ -487,7 +512,8 @@ Network to Code's `netutils` (Apache-2.0):
   per-interface VRFs (GL.10.09)
 
 An operator's own config, and configs exercising symmetric-IRB
-**L3VNI** and **VRRP**, are welcomed via
+**L3 VNI** (no committed AOS-CX configuration has one, nor a VRF
+with an `rd`) and **VRRP**, are welcomed via
 [`WANTED.md`](../../tests/fixtures/real/WANTED.md).
 
 ## A banner is text

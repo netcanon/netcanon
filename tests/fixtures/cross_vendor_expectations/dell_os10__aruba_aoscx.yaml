@@ -282,9 +282,9 @@ per_field_expectation:
       exist on the target side at all. NOT EXERCISED BY THIS CORPUS —
       all 1 cells are empty on both sides, so this disposition rests
       on the target codec's own capability declaration rather than on
-      an observed round-trip. The AOS-CX `vrf <name>` stanza is a bare
-      name in v1; VRF descriptions / RD / route-target live under the
-      deferred `evpn` / `router bgp` blocks. Measured over 1 cell:
+      an observed round-trip. The AOS-CX `vrf <name>` stanza is read
+      and written for its `rd` and `route-target ... evpn` lines only.
+      Measured over 1 cell:
       drifted on 0, preserved on 0, both sides empty on 1.
     references: [os10-aoscx-surface]
 

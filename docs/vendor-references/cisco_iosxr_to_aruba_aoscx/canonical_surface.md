@@ -234,10 +234,10 @@ large — audit the per-VRF routing table before cutover.
 ## VRF surface
 
 `routing_instances[].name` survives on all 8 populated cells; the VRF anchors
-themselves land as bare `vrf <name>` stanzas. Everything hung off the anchor
-does not. AOS-CX declares `description`, `route-distinguisher`, `rt-imports`,
-`rt-exports` and `l3-vni` unsupported — "VRF RD lives under the deferred `evpn`
-block".
+themselves land as `vrf <name>` stanzas with their `rd` and `route-target ...
+evpn` lines. AOS-CX declares `description` unsupported. ⚠️ Up to 0.8.1 the RD
+and the route-targets were declared unsupported too, and the example below is
+of that render; they now round-trip.
 
 On `kitchen_sink.cfg`:
 
@@ -247,10 +247,8 @@ TGT  name='CUSTOMER-A'  desc=''                  rd=''
 ```
 
 Only `description` is a tracked key in the expectation YAML, and it is a total
-drop, so it is `unsupported`. It is worth recording that the RD and both
-route-target lists vanish alongside it — that is the entire L3VPN identity of
-the instance, and the mesh shows it drifting on 10–12 records. A VRF that
-arrives on AOS-CX is a namespace, not a VPN.
+drop, so it is `unsupported`. Up to 0.8.1 the RD and both route-target lists
+vanished alongside it, on 10–12 records; they are now written and read back.
 
 ## Credential material
 

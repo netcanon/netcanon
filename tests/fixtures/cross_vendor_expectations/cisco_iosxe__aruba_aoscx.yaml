@@ -412,9 +412,8 @@ per_field_expectation:
       Blocked on both sides.  cisco_iosxe cannot emit any routing instance at
       all (`/routing-instances/instance` unsupported), and aruba_aoscx
       declares `/routing-instances/instance/description` explicitly
-      unsupported — its `vrf <name>` stanza is a bare name in v1, with
-      descriptions, RD and route-targets living under blocks that codec does
-      not render yet.  Empty on both sides of the one cell, so this rests on
+      unsupported — its `vrf <name>` stanza is read and written for its `rd` and `route-target ... evpn` lines only.
+      Empty on both sides of the one cell, so this rests on
       the declarations.  Recorded `unsupported` rather than `not_applicable`
       precisely because re-authoring on the target does NOT help here: unlike
       `routing_instances[].name`, a VRF description typed into the AOS-CX

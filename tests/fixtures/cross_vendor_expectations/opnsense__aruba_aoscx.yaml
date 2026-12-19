@@ -366,8 +366,9 @@ per_field_expectation:
     reason: >
       Symmetric gap: both sides declare the path unsupported — opnsense at the
       `/routing-instances/instance` anchor, aruba_aoscx at
-      `/routing-instances/instance/description` exactly ("The AOS-CX
-      `vrf <name>` stanza is a bare name in v1").  No cell populates the
+      `/routing-instances/instance/description` exactly (the AOS-CX `vrf
+      <name>` stanza is read and written for its `rd` and `route-target ... evpn` lines only).
+      No cell populates the
       field, so this rests on the two declarations rather than an observed
       round-trip.  The reason it is recorded `unsupported` while
       `routing_instances[].name` above is `not_applicable` is operational:

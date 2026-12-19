@@ -47,9 +47,11 @@ certified NX-OS DAG / IOS-XE SD-Access canonical surface).  **Phase 4**
 active-gateway cores) wired into ``test_real_captures``.  ``certainty``
 is now ``certified`` — the supported surface round-trips on the real
 corpus (the active-gateway surface, synthetic-only through Phase 3, is
-now exercised by the real arch4 core configs).  Still deferred: the
-per-VLAN L2VNI RD/RT (``auto``-derived, no canonical home), symmetric-
-IRB L3VNI (``vni N / vrf``), VSX, and VRRP.
+now exercised by the real arch4 core configs).  A VRF's ``rd`` and
+``route-target ... evpn`` lines and the symmetric-IRB L3 VNI (``vni N``
+/ ``routing`` / ``vrf <name>``) are read and written (HPE, AOS-CX 10.06
+VXLAN EVPN Guide).  Still deferred: the per-VLAN L2VNI RD/RT
+(``auto``-derived, no canonical home), VSX, and VRRP.
 """
 
 from __future__ import annotations
@@ -248,8 +250,18 @@ class ArubaAOSCXCodec(CodecBase):
             # Static routes, of the global table and of a VRF
             "/routing/static-route",
             "/routing/static-route/vrf",   # ``ip route ... vrf <name>``
-            # VRF — name only (Phase 1)
+            # VRF — its name, and the `rd` and `route-target ... evpn`
+            # lines of its stanza; an instance that is not a VRF (a
+            # MAC-VRF) has its RD and route-targets in a comment line
+            # that holds the job.
             "/routing-instances/instance/name",
+            "/routing-instances/instance/route-distinguisher",
+            "/routing-instances/instance/rt-imports",
+            "/routing-instances/instance/rt-exports",
+            # The L3 VNI (`vni N` / `routing` / `vrf <name>` under
+            # `interface vxlan 1`); one AOS-CX cannot take is a comment
+            # line that holds the job.
+            "/routing-instances/instance/l3-vni",
             # ── Phase 2: L2 switchport + VLAN port membership ──
             "/interfaces/interface/switchport-mode",
             "/interfaces/interface/access-vlan",
@@ -333,9 +345,11 @@ class ArubaAOSCXCodec(CodecBase):
             LossyPath(
                 path="/routing-instances/instance/instance-type",
                 reason=(
-                    "Renders the VRF anchor as a bare `vrf <name>` stanza with no "
-                    "mac-vrf syntax, so the mac-vrf vs vrf instance-type "
-                    "discriminator downgrades to vrf on render. Declared lossy so "
+                    "Renders every routing instance as a `vrf <name>` stanza: "
+                    "AOS-CX has no mac-vrf syntax, so the mac-vrf vs vrf "
+                    "instance-type discriminator downgrades to vrf on render "
+                    "(a mac-vrf's RD and route-targets are left out under a "
+                    "comment line that holds the job). Declared lossy so "
                     "validate_against surfaces the loss instead of reporting "
                     "severity:ok (audit e5b77d7, PR-2c)."
                 ),
@@ -758,22 +772,10 @@ class ArubaAOSCXCodec(CodecBase):
             UnsupportedPath(
                 path="/routing-instances/instance/description",
                 reason=(
-                    "The AOS-CX `vrf <name>` stanza is a bare name in v1; "
-                    "VRF descriptions / RD / route-target live under the "
-                    "deferred `evpn` / `router bgp` blocks."
+                    "The `vrf <name>` stanza is read for its `rd` and its "
+                    "`route-target ... evpn` lines only; no VRF "
+                    "description is read or written."
                 ),
-            ),
-            UnsupportedPath(
-                path="/routing-instances/instance/route-distinguisher",
-                reason="VRF RD lives under the deferred `evpn` block.",
-            ),
-            UnsupportedPath(
-                path="/routing-instances/instance/rt-imports",
-                reason="VRF route-targets live under the deferred `evpn` block.",
-            ),
-            UnsupportedPath(
-                path="/routing-instances/instance/rt-exports",
-                reason="VRF route-targets live under the deferred `evpn` block.",
             ),
             # ── FHRP VRRP (later phase — distinct from active-gateway) ──
             UnsupportedPath(
@@ -796,8 +798,8 @@ class ArubaAOSCXCodec(CodecBase):
                     "says so and is partial."
                 ),
             ),
-            # ── VXLAN / EVPN — L2 VLAN↔VNI binding IS supported (Phase 4);
-            # the per-VLAN L2VNI RD/RT + symmetric-IRB L3VNI are not. ──
+            # ── VXLAN / EVPN — the L2 VLAN↔VNI binding and the L3 VNI are
+            # supported; the per-VLAN L2VNI RD/RT is not. ──
             UnsupportedPath(
                 path="/vxlan-vnis/l2vni-route-target",
                 reason=(
@@ -808,14 +810,6 @@ class ArubaAOSCXCodec(CodecBase):
                     "auto-derive the L2VNI RD/RT from the VNI too.  The "
                     "VLAN↔VNI binding (`/vxlan-vnis/vni`) IS translated; the "
                     "RD/RT is dropped (re-derived on the target)."
-                ),
-            ),
-            UnsupportedPath(
-                path="/routing-instances/instance/l3-vni",
-                reason=(
-                    "EVPN symmetric-IRB L3VNI (`vni N / vrf <name>` under the "
-                    "VTEP + `router bgp / vrf`) is a later phase; the L2VNI "
-                    "VLAN↔VNI binding (`/vxlan-vnis/vni`) IS supported."
                 ),
             ),
             # ── Tier-3 — never auto-translatable ──

@@ -385,8 +385,8 @@ per_field_expectation:
       VRF names preserved on all 3 cells that populate them (`CSM`/`keepalive`,
       `test`/`keepalive`, `RED`/`BLUE`), together with the `vrf` instance type.
       cisco_nxos declares route-distinguisher and RT-import handling lossy, but
-      aruba_aoscx declares both unsupported as a source, so no committed cell
-      carries them into this pair.
+      no committed AOS-CX configuration gives a VRF an `rd` or a route-target,
+      so no committed cell carries them into this pair.
     references: [aoscx-nxos-surface]
 
   "routing_instances[].description":
