@@ -1947,9 +1947,11 @@ tests use these exclusively — never CSS classes or element structure.  See
   place it has and over every committed input, and each of its checks
   is handed the old rule and fails
   (`tests/unit/migration/codecs/mikrotik_routeros/test_a_value_is_not_code.py`).
-  Still open: the renderers whose lines a device reads a word at a
-  time have not been read for a value with white space in it written
-  bare (SECURITY.md, "Known Limitations").
+  The renderers whose lines a device reads a word at a time are
+  under the next rule: each writes a value as one value of its
+  place, or leaves it out and says so (`netcanon/migration/_one_value.py`).
+  A field that rule does not name is written as it stands
+  (SECURITY.md, "Known Limitations").
 - **Never** write a credential where one value goes unless it IS one
   value there.  A renderer puts a value into its line as it stands,
   and a word-at-a-time CLI reads a value that holds white space as two
