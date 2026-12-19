@@ -36,6 +36,12 @@ from the same function:
   discards a pool with no network and range;
 * a pool that states no range, or one end of one, is written the
   addresses it hands out, in as many ``range`` lines as that takes;
+* each run the source hands out beside the pool's range
+  (``more_ranges``) is a ``range`` line of its own, after the pool's
+  range, in address order; one that does not state both its ends,
+  whose first address is above its last, that is outside the pool's
+  network, or that shares an address with a range written before it is
+  not written;
 * a pool the source serves on an interface that is no VLAN of this
   output, or on a VLAN whose stanza holds no address of the pool's
   network, is written with no VLAN to serve it: it serves only
@@ -53,12 +59,13 @@ ticked all the same.
 
 from __future__ import annotations
 
+import bisect
 import ipaddress
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from ..._one_value import breaks_its_quotes
-from ...canonical.intent import CanonicalDHCPPool
+from ...canonical.intent import CanonicalDHCPPool, CanonicalDHCPRange
 from ...limits import ticked
 from .._dhcp_pools import INFINITE_LEASE, OwnAddresses, as_int, as_text, network_of, what_it_hands_out
 
@@ -182,18 +189,19 @@ class _Vlans:
         return None, f"VLAN {first.vlan_id} holds no address whose subnet is {network} in this output"
 
 
-def _range_lines(
+def _first_range(
     rendered: Rendered, pool: CanonicalDHCPPool, network: ipaddress.IPv4Network, own: OwnAddresses,
-) -> list[str] | None:
-    """The ``range`` lines of *pool*, or ``None`` where it is given no
-    range (and so is not written), with the review line that says why."""
+) -> list[tuple[int, int]] | None:
+    """The runs of *pool*'s own range as they are written, in order and
+    apart, or ``None`` where it is given no range (and so is not
+    written), with the review line that says why."""
     handed = what_it_hands_out(pool, own)
     if handed is None:
         start, end = as_int(pool.start_ip), as_int(pool.end_ip)
         if start is not None and end is not None and (
             int(network.network_address) <= start <= end <= int(network.broadcast_address)
         ):
-            return [f"   range {as_text(start)} {as_text(end)}"]
+            return [(start, end)]
         _review(
             rendered, "", pool,
             f"a DHCP pool of the source ({_label(pool)}) is not written: its range is not "
@@ -216,7 +224,80 @@ def _range_lines(
         f"the source states {handed.stated} for it, and AOS-S takes a pool with its range; it "
         f"is written as {handed.span}, less this output's own addresses",
     )
-    return [f"   range {as_text(low)} {as_text(high)}" for low, high in ticked(handed.free)]
+    return list(handed.free)
+
+
+def _more_ranges(
+    rendered: Rendered, pool: CanonicalDHCPPool, network: ipaddress.IPv4Network,
+    written: list[tuple[int, int]],
+) -> list[tuple[int, int]]:
+    """The runs *pool* hands out beside its own range that are written,
+    in address order, each a ``range`` of its own (HPE: a dynamic pool
+    is "a network address, subnet mask and IP range(s)").
+
+    ``more_ranges`` states both ends of each run, inside the network,
+    none meeting another; but a tree the sanitiser has readdressed, or
+    one made by hand, is not held to that, and no HPE page says what
+    the switch makes of a range outside its pool's network or of two
+    ranges that share an address.  So a run that states one end, is
+    outside the network or shares an address with a run written before
+    it is not written, and a review line says so.  *written* is the
+    runs of the pool's own range, in order and apart; the runs here
+    are sorted by their first address, so that one that overlaps an
+    earlier one is found by how far those reach, and one that overlaps
+    *written* by the run of it that begins last before it ends.
+    """
+    first, last = int(network.network_address), int(network.broadcast_address)
+    lows = [low for low, _ in written]
+    stated: list[tuple[int, int, CanonicalDHCPRange]] = []
+    for run in ticked(pool.more_ranges):
+        low, high = as_int(run.start_ip), as_int(run.end_ip)
+        if low is None or high is None:
+            why = "it does not state both its ends"
+        elif low > high:
+            why = "its first address is above its last"
+        elif not first <= low <= high <= last:
+            why = f"it is not a run of addresses of its network {network}"
+        else:
+            stated.append((low, high, run))
+            continue
+        _review(
+            rendered, "   ", pool,
+            f"the range {run.start_ip or '(none)'}-{run.end_ip or '(none)'} of this pool is "
+            f"not written: {why}",
+            f"a range of it is not written, since {why}",
+        )
+    more: list[tuple[int, int]] = []
+    reach = -1
+    for low, high, run in ticked(sorted(stated, key=lambda entry: (entry[0], entry[1]))):
+        at = bisect.bisect_right(lows, high) - 1
+        if low <= reach or (at >= 0 and written[at][1] >= low):
+            _review(
+                rendered, "   ", pool,
+                f"the range {run.start_ip}-{run.end_ip} of this pool is not written: it "
+                "shares an address with a range written above",
+                "a range of it is not written, since it shares an address with another of "
+                "its ranges",
+            )
+            continue
+        reach = high
+        more.append((low, high))
+    return more
+
+
+def _range_lines(
+    rendered: Rendered, pool: CanonicalDHCPPool, network: ipaddress.IPv4Network, own: OwnAddresses,
+) -> list[str] | None:
+    """The ``range`` lines of *pool* -- its own range, then each run it
+    hands out beside it -- or ``None`` where it is given no range (and
+    so is not written), with the review lines that say why."""
+    written = _first_range(rendered, pool, network, own)
+    if written is None:
+        return None
+    return [
+        f"   range {as_text(low)} {as_text(high)}"
+        for low, high in ticked([*written, *_more_ranges(rendered, pool, network, written)])
+    ]
 
 
 def _option_lines(rendered: Rendered, pool: CanonicalDHCPPool) -> list[str]:

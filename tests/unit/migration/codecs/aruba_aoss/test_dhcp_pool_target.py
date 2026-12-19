@@ -27,12 +27,14 @@ lines.
 
 from __future__ import annotations
 
+import ipaddress
 from pathlib import Path
 
 import pytest
 
 from netcanon.migration.canonical.intent import (
     CanonicalDHCPPool,
+    CanonicalDHCPRange,
     CanonicalIntent,
     CanonicalInterface,
     CanonicalIPv4Address,
@@ -263,9 +265,98 @@ def test_a_pool_with_no_whole_range(stated: dict, own: list[str], ranges: list[s
     assert [line for line in stanza if line.startswith("   range ")] == ranges
     assert len(out.reviews) == 1 and out.reviews[0] in stanza
     out.told()
+    # Every run comes back: the largest as the pool's range, the
+    # others beside it in order.
     (pool,) = out.pools
-    assert (pool.start_ip, pool.end_ip) == tuple(ranges[0].split()[1:])
+    runs = [tuple(line.split()[1:]) for line in ranges]
+    kept = max(runs, key=lambda run: (_n(run[1]) - _n(run[0]), -_n(run[0])))
+    assert (pool.start_ip, pool.end_ip) == kept
+    assert [(r.start_ip, r.end_ip) for r in pool.more_ranges] == [run for run in runs if run != kept]
     assert pool.interface == "Vlan10"
+
+
+def _n(address: str) -> int:
+    return int(ipaddress.IPv4Address(address))
+
+
+# ---------------------------------------------------------------------------
+# (d2) The runs a pool hands out beside its range
+# ---------------------------------------------------------------------------
+
+
+def _ranges(out: _Out) -> list[str]:
+    return [line.strip() for line in out.stanza('dhcp-server pool "pool-1"') if line.startswith("   range ")]
+
+
+def _beside(*more: tuple[str, str], **fields: object) -> CanonicalDHCPPool:
+    return _pool(more_ranges=[CanonicalDHCPRange(start_ip=a, end_ip=b) for a, b in more], **fields)
+
+
+class TestTheRunsBeside:
+    """``more_ranges`` states both ends of each run, inside the network,
+    none meeting another; a tree the sanitiser has readdressed, or one
+    made by hand, is not held to that, and no HPE page says what the
+    switch makes of a range outside its network or of two that share
+    an address."""
+
+    def test_each_is_a_range_after_the_pools_own_in_address_order(self) -> None:
+        out = _Out(_tree(_beside(("10.1.10.220", "10.1.10.230"), ("10.1.10.10", "10.1.10.20"))))
+        assert _ranges(out) == [
+            "range 10.1.10.100 10.1.10.200", "range 10.1.10.10 10.1.10.20", "range 10.1.10.220 10.1.10.230",
+        ]
+        assert out.reviews == [] and out.warnings == []
+
+    @pytest.mark.parametrize(("run", "why"), [
+        (("10.1.10.10", ""), "it does not state both its ends"),
+        (("", "10.1.10.20"), "it does not state both its ends"),
+        (("10.1.10.10", "not-an-address"), "it does not state both its ends"),
+        (("10.1.11.10", "10.1.11.20"), "it is not a run of addresses of its network 10.1.10.0/24"),
+        (("10.1.10.30", "10.1.10.20"), "its first address is above its last"),
+        (("10.1.10.150", "10.1.10.160"), "it shares an address with a range written above"),
+        (("10.1.10.10", "10.1.10.100"), "it shares an address with a range written above"),
+        (("10.1.10.200", "10.1.10.210"), "it shares an address with a range written above"),
+    ], ids=["no high", "no low", "not an address", "outside", "low above high",
+            "inside the first", "meets its first address", "meets its last address"])
+    def test_one_that_is_not_a_run_of_the_pool_is_not_written(self, run: tuple[str, str], why: str) -> None:
+        out = _Out(_tree(_beside(run)))
+        assert _ranges(out) == ["range 10.1.10.100 10.1.10.200"]
+        assert len(out.reviews) == 1 and why in out.reviews[0]
+        assert out.reviews[0] in out.stanza('dhcp-server pool "pool-1"')
+        out.told()
+
+    def test_of_two_that_overlap_the_first_in_address_order_is_written(self) -> None:
+        out = _Out(_tree(_beside(
+            ("10.1.10.30", "10.1.10.40"), ("10.1.10.10", "10.1.10.20"), ("10.1.10.15", "10.1.10.35"),
+        )))
+        assert _ranges(out) == [
+            "range 10.1.10.100 10.1.10.200", "range 10.1.10.10 10.1.10.20", "range 10.1.10.30 10.1.10.40",
+        ]
+        assert len(out.reviews) == 1 and "10.1.10.15-10.1.10.35" in out.reviews[0]
+        out.told()
+
+    def test_one_inside_the_hosts_a_pool_with_no_range_is_given_is_not_written(self) -> None:
+        # A pool that states no range is written as its network's hosts
+        # less the output's own addresses: a run beside it is inside them.
+        out = _Out(_tree(_beside(("10.1.10.10", "10.1.10.20"), start_ip="", end_ip="")))
+        assert _ranges(out) == ["range 10.1.10.2 10.1.10.254"]
+        assert len(out.reviews) == 2 and "shares an address" in out.reviews[1]
+        out.told()
+
+    def test_a_pool_the_switch_discards_takes_its_runs_with_it(self) -> None:
+        out = _Out(_tree(_beside(("10.1.10.10", "10.1.10.20"), network="")))
+        assert not [line for line in out.lines if line.startswith("dhcp-server")]
+        assert len(out.reviews) == 1 and "it states no IPv4 network" in out.reviews[0]
+        out.told()
+
+    def test_every_run_written_is_read_back(self) -> None:
+        out = _Out(_tree(_beside(
+            ("10.1.10.10", "10.1.10.20"), ("10.1.10.15", "10.1.10.35"), ("10.1.10.250", "10.1.10.250"),
+        )))
+        (pool,) = out.pools
+        assert (pool.start_ip, pool.end_ip) == ("10.1.10.100", "10.1.10.200")
+        assert [(r.start_ip, r.end_ip) for r in pool.more_ranges] == [
+            ("10.1.10.10", "10.1.10.20"), ("10.1.10.250", "10.1.10.250"),
+        ]
 
 
 # ---------------------------------------------------------------------------

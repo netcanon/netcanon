@@ -712,6 +712,27 @@ timestamp if your timezone matters for an audit.
   configuration has such a subnet.  Tests read every run back from the
   EOS output twice, through the parser and from the text.
 
+- **An AOS-S pool of several ranges is read and written whole.**  An
+  AOS-S `dhcp-server pool` can state several `range` lines (HPE: a
+  dynamic pool is "a network address, subnet mask and IP range(s)").
+  The parser kept the first and said the others in a row of the
+  sections not translated, which does not hold a job: the output
+  handed out fewer addresses than the source, in a job that said
+  `completed`.  The parser now holds every run (`more_ranges`; ranges
+  that meet or overlap are one run, and the largest is the pool's
+  range), and the renderer writes each as a `range` line of the pool.
+  No HPE page says what the switch makes of a range outside its
+  pool's network or of two ranges that share an address, so a run
+  that states one end, is outside the network or shares an address
+  with a range written before it is not written, and a `; review:`
+  line and a warning say so (a tree the sanitiser has readdressed, or
+  one made by hand, can hold one).  A `range` line whose first address
+  is above its last is a line in a form the parser does not read, and
+  a row says so.  Onto a target that writes one run of a pool, the
+  job is `partial` for the others.  No committed configuration has
+  such a pool.  Tests read every run back from the AOS-S output twice,
+  through the parser and from the text.
+
 - **A new demo host clones the repository from GitLab.com.**  The
   demo host's first boot (`deploy/cloud-init.yaml`) clones the
   repository to install its systemd units and firewall rules, and it

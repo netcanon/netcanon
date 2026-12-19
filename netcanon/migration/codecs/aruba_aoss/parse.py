@@ -103,6 +103,7 @@ from ..._tier3_detection import is_an_aoss_section_line, left_out_rows, unread_t
 from ...canonical.intent import (
     DISCARD_HOP,
     CanonicalDHCPPool,
+    CanonicalDHCPRange,
     CanonicalIntent,
     CanonicalInterface,
     CanonicalIPv4Address,
@@ -118,6 +119,7 @@ from ...canonical.intent import (
     CanonicalVRRPGroup,
 )
 from ...limits import census, charge, distinct, tick, ticked
+from .._dhcp_pools import as_text
 from .._helpers import (
     Communities,
     GrowingIndex,
@@ -1953,7 +1955,6 @@ _POOL_WORDS_NOT_READ = frozenset({
 #: (a ``no`` line among them).
 _POOL_KINDS = {
     "": "a line in a form this parser does not read",
-    "range": "a range after the pool's first",
     "default-router": "a default router after the pool's first",
     "static-bind": "a static binding of an address to a MAC address",
 }
@@ -1970,7 +1971,8 @@ class _Pool:
 
     name: str
     network: str = ""
-    ranges: list[tuple[str, str]] = field(default_factory=list)
+    #: Each ``range`` line's first and last address, as integers.
+    ranges: list[tuple[int, int]] = field(default_factory=list)
     routers: list[str] = field(default_factory=list)
     dns_servers: list[str] = field(default_factory=list)
     lease_time: int = 86400
@@ -2013,12 +2015,16 @@ def _read_pool_statement(pool: _Pool, statement: str) -> None:
         found = _POOL_RANGE_RE.match(statement)
         if found:
             try:
-                low = str(ipaddress.IPv4Address(found.group(1)))
-                high = str(ipaddress.IPv4Address(found.group(2) or found.group(1)))
-                pool.ranges.append((low, high))
-                return
+                low = int(ipaddress.IPv4Address(found.group(1)))
+                high = int(ipaddress.IPv4Address(found.group(2) or found.group(1)))
             except ValueError:
                 pass
+            else:
+                # A range whose first address is above its last says
+                # nothing of what the pool hands out.
+                if low <= high:
+                    pool.ranges.append((low, high))
+                    return
     elif word in ("default-router", "dns-server"):
         found = _POOL_ADDRESSES_RE.match(statement)
         addresses = _addresses(found.group(1)) if found else []
@@ -2139,8 +2145,6 @@ class _DhcpServer:
             kinds = list(pool.unread)
             if pool.network and pool.ranges:
                 pools.append(self._record(pool, served))
-                if len(pool.ranges) > 1:
-                    kinds.append("range")
                 if len(pool.routers) > 1:
                     kinds.append("default-router")
                 if pool.static_binds:
@@ -2174,16 +2178,30 @@ class _DhcpServer:
 
     @staticmethod
     def _record(pool: _Pool, served: dict[ipaddress.IPv4Network, int]) -> CanonicalDHCPPool:
-        """The tree's pool for a dynamic *pool*: its first range and its
-        first default router (the rest are said), on the ``Vlan<N>``
-        whose subnet the pool's network is."""
+        """The tree's pool for a dynamic *pool*: every address its
+        ranges hand out -- the largest run, the first of two as large,
+        as its range and the others beside it in address order, ranges
+        that meet or overlap made one -- and its first default router
+        (the rest are said), on the ``Vlan<N>`` whose subnet the pool's
+        network is."""
         vlan_id = served.get(ipaddress.IPv4Network(pool.network))
-        low, high = pool.ranges[0]
+        runs: list[tuple[int, int]] = []
+        for low, high in ticked(sorted(pool.ranges)):
+            if runs and low <= runs[-1][1] + 1:
+                if high > runs[-1][1]:
+                    runs[-1] = (runs[-1][0], high)
+            else:
+                runs.append((low, high))
+        kept = max(runs, key=lambda run: (run[1] - run[0], -run[0]))
         return CanonicalDHCPPool(
             interface=f"Vlan{vlan_id}" if vlan_id is not None else "",
             network=pool.network,
-            start_ip=low,
-            end_ip=high,
+            start_ip=as_text(kept[0]),
+            end_ip=as_text(kept[1]),
+            more_ranges=[
+                CanonicalDHCPRange(start_ip=as_text(low), end_ip=as_text(high))
+                for low, high in ticked(runs) if (low, high) != kept
+            ],
             gateway=pool.routers[0] if pool.routers else "",
             dns_servers=list(pool.dns_servers),
             lease_time=pool.lease_time,

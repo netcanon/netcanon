@@ -39,7 +39,7 @@ from ....models.migration import (
 from ..._bonds import BALANCING_NOT_WRITTEN, active_backup_warnings
 from ..._snmp_clients import CLIENTS_NOT_WRITTEN
 from ...canonical.intent import CanonicalIntent
-from .._dhcp_pools import MORE_RANGES, MORE_RANGES_NOT_WRITTEN
+from .._dhcp_pools import MORE_RANGES
 from .._input_shape import detect_input_shape
 from ..base import CodecBase
 from ..registry import register
@@ -306,6 +306,9 @@ class ArubaAOSSCodec(CodecBase):
             # cannot be given as the tree has it is a review line and a
             # warning of the job.
             "/dhcp-servers/pool",
+            # Every run of a pool is a ``range`` line of its stanza, and
+            # a pool's ranges are read back as runs.
+            MORE_RANGES,
             # Tier 2 — SNMP
             "/snmp/community",
             "/snmp/community/read-write",
@@ -645,7 +648,6 @@ class ArubaAOSSCodec(CodecBase):
             ),
         ],
         unsupported=[
-            UnsupportedPath(path=MORE_RANGES, reason=MORE_RANGES_NOT_WRITTEN),
             UnsupportedPath(
                 path="/interfaces/interface/config/ipv6-mtu",
                 reason=(

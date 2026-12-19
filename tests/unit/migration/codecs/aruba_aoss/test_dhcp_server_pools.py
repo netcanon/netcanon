@@ -27,8 +27,11 @@ So a pool of a server that is not enabled is LEFT OUT AND SAID
 (``disabled:``), and so is a pool the server discards
 (``incomplete:``).  A dynamic pool is on ``Vlan<N>`` only where its
 network is the subnet of a VLAN that states ``dhcp-server``, and on no
-interface otherwise.  What the tree has no place for (a second range,
-a static binding, an option) is said by its kind, never by its value.
+interface otherwise.  What the tree has no place for (a second default
+router, a static binding, an option) is said by its kind, never by its
+value.  Every range is read: HPE's dynamic pool is "a network address,
+subnet mask and IP range(s)", so the tree holds each run the pool hands
+out, the largest as its range and the others beside it.
 """
 
 from __future__ import annotations
@@ -304,10 +307,10 @@ def test_a_static_pool_is_said_and_shows_no_binding() -> None:
 
 
 def test_what_a_dynamic_pool_holds_that_the_tree_has_no_place_for() -> None:
-    """A second range or router, a binding and an option are said, one
-    row a kind; the record keeps the first range and the first
-    router.  No value is in a row: an option holds what a vendor's
-    client is given, a key among it often enough."""
+    """A second router, a binding and an option are said, one row a
+    kind; the record keeps every range and the first router.  No value
+    is in a row: an option holds what a vendor's client is given, a key
+    among it often enough."""
     body = (
         "   range 10.0.10.210 10.0.10.220\n"
         '   default-router "10.0.10.1,10.0.10.2"\n'
@@ -321,11 +324,13 @@ def test_what_a_dynamic_pool_holds_that_the_tree_has_no_place_for() -> None:
     assert [(p.start_ip, p.end_ip, p.gateway) for p in tree.dhcp_servers] == [
         ("10.0.10.100", "10.0.10.200", "10.0.10.1"),
     ]
+    assert [(r.start_ip, r.end_ip) for r in tree.dhcp_servers[0].more_ranges] == [
+        ("10.0.10.210", "10.0.10.220"),
+    ]
     rows = _dhcp_rows(tree)
     assert rows == [
         'dhcp-server pool option (in pool "USERS": a statement of a DHCP pool; not translated)',
         'dhcp-server pool tftp-server (in pool "USERS": a statement of a DHCP pool; not translated)',
-        "dhcp-server pool range (in pool \"USERS\": a range after the pool's first; not translated)",
         "dhcp-server pool default-router (in pool \"USERS\": a default router after the pool's first; "
         "not translated)",
         'dhcp-server pool static-bind (in pool "USERS": a static binding of an address to a MAC address; '
@@ -335,9 +340,57 @@ def test_what_a_dynamic_pool_holds_that_the_tree_has_no_place_for() -> None:
         assert not [row for row in rows if value in row], value
 
 
+# ---------------------------------------------------------------------------
+# Every range of a pool
+# ---------------------------------------------------------------------------
+
+
+def _runs_of(ranges: str) -> list[tuple[str, str]]:
+    """The runs of the one pool of a config whose pool states *ranges*
+    in place of its own, the pool's range first."""
+    tree = _parse(_SERVED.replace("   range 10.0.10.100 10.0.10.200\n", ranges) + _ENABLE)
+    (pool,) = tree.dhcp_servers
+    assert not [row for row in _dhcp_rows(tree) if "range" in row]
+    return [(pool.start_ip, pool.end_ip), *((r.start_ip, r.end_ip) for r in pool.more_ranges)]
+
+
+@pytest.mark.parametrize(("ranges", "runs"), [
+    # The largest is the pool's range; the others beside it in order.
+    ("   range 10.0.10.10 10.0.10.20\n   range 10.0.10.100 10.0.10.200\n   range 10.0.10.2 10.0.10.5\n",
+     [("10.0.10.100", "10.0.10.200"), ("10.0.10.2", "10.0.10.5"), ("10.0.10.10", "10.0.10.20")]),
+    # Of two as large, the lower is the pool's range.
+    ("   range 10.0.10.150 10.0.10.159\n   range 10.0.10.100 10.0.10.109\n",
+     [("10.0.10.100", "10.0.10.109"), ("10.0.10.150", "10.0.10.159")]),
+    # Ranges that meet are one run, and so are ranges that overlap.
+    ("   range 10.0.10.100 10.0.10.149\n   range 10.0.10.150 10.0.10.200\n",
+     [("10.0.10.100", "10.0.10.200")]),
+    ("   range 10.0.10.100 10.0.10.180\n   range 10.0.10.150 10.0.10.200\n   range 10.0.10.120 10.0.10.130\n",
+     [("10.0.10.100", "10.0.10.200")]),
+    # One address (HPE: ``range <IP-ADDR> [IP-ADDR]``).
+    ("   range 10.0.10.100 10.0.10.200\n   range 10.0.10.250\n",
+     [("10.0.10.100", "10.0.10.200"), ("10.0.10.250", "10.0.10.250")]),
+], ids=["three apart", "two as large", "two that meet", "three that overlap", "one address"])
+def test_every_range_is_held(ranges: str, runs: list[tuple[str, str]]) -> None:
+    assert _runs_of(ranges) == runs
+
+
+def test_a_pool_of_one_range_holds_nothing_beside_it() -> None:
+    assert _runs_of("   range 10.0.10.100 10.0.10.200\n") == [("10.0.10.100", "10.0.10.200")]
+
+
+def test_a_pool_of_several_ranges_comes_back_through_its_own_output() -> None:
+    first = _parse(_SERVED.replace(
+        "   range 10.0.10.100 10.0.10.200\n",
+        "   range 10.0.10.10 10.0.10.20\n   range 10.0.10.100 10.0.10.200\n",
+    ) + _ENABLE)
+    codec = ArubaAOSSCodec()
+    assert codec.parse(codec.render(first)).dhcp_servers == first.dhcp_servers
+
+
 @pytest.mark.parametrize("line", [
     "no dns-server",
     "range 10.0.10.300 10.0.10.310",
+    "range 10.0.10.220 10.0.10.210",
     "network 10.0.10.0 255.255.255.0 extra",
     "lease forever",
     'dns-server "10.0.10.53,nameserver"',

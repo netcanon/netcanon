@@ -173,19 +173,23 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
 - RADIUS — `radius-server host <ip> key <secret>`
 - DHCP server pools: **read and written.**  The parser reads a
   `dhcp-server pool` where the server is enabled (`dhcp-server
-  enable`; the server defaults to disabled): its network, its first
-  range and default router, its DNS servers, domain and lease, on the
+  enable`; the server defaults to disabled): its network, every
+  range (ranges that meet or overlap are one run, and the largest is
+  the pool's range), its first default router, its DNS servers,
+  domain and lease, on the
   `Vlan<N>` whose subnet is its network and whose stanza states
   `dhcp-server` (on no interface for a pool that serves relayed
   clients).  A pool of a server that is not enabled is left out and
   said (`disabled:`), and so is a pool the server discards
-  (`incomplete:`); a second range or router, a static binding, an
-  option and a setting of the server are rows of the sections not
-  translated.  Onto AOS-S a pool is written as the switch prints one:
+  (`incomplete:`); a second router, a static binding, an option and
+  a setting of the server are rows of the sections not translated.
+  ⚠️ Up to 0.8.1 a pool of several ranges was read as its first, and
+  a row said the others.  Onto AOS-S a pool is written as the switch prints one:
   a `dhcp-server pool "pool-<N>"` stanza after the static routes, with
   `default-router`, `dns-server` (up to eight), `domain-name`, `lease
   DD:HH:MM` or `lease infinite` (none for the default of one day),
-  `network <address> <mask>` and its `range` lines; `dhcp-server` in
+  `network <address> <mask>` and a `range` line for each run it hands
+  out; `dhcp-server` in
   the stanza of the VLAN that serves it; and `dhcp-server enable`
   after the last pool.  A VLAN serves a pool where its stanza holds an
   address of the pool's network and stands for the pool's interface
@@ -200,7 +204,12 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
   and range, so such a pool is not written and a review line says so;
   a pool that states no range, or one end of one, is written the
   addresses it hands out less the output's own, in as many `range`
-  lines as that takes.  A lease is written in whole minutes, and one
+  lines as that takes.  No HPE page says what the switch makes of a
+  range outside its pool's network or of two that share an address,
+  so a run that states one end, is outside the network or shares an
+  address with a range written before it is not written.  Onto a
+  target that writes one run of a pool, the job is `partial` for the
+  others.  A lease is written in whole minutes, and one
   longer than the 99 days of `DD` is not written.  Each review line
   is a warning of the job too
 - Routed sub-interfaces and VLAN interfaces of other vendors, each

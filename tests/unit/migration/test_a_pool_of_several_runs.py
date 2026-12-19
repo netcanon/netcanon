@@ -55,7 +55,7 @@ pytestmark = pytest.mark.unit
 
 #: The public codecs that read and write every run of a pool.  Each is
 #: added by the change that teaches it.
-WRITES_EVERY_RUN: frozenset[str] = frozenset({"arista_eos", "juniper_junos"})
+WRITES_EVERY_RUN: frozenset[str] = frozenset({"arista_eos", "aruba_aoss", "juniper_junos"})
 
 #: The public codecs that write a DHCP pool at all, with one run of it.
 #: The others write no pool, and declare every field of one unsupported.
@@ -120,11 +120,32 @@ def _eos_runs(text: str) -> list[tuple[str, str]]:
     return runs
 
 
+def _aoss_runs(text: str) -> list[tuple[str, str]]:
+    """The runs an AOS-S output's pools hand out: each ``range <low>
+    [<high>]`` inside a ``dhcp-server pool`` stanza that opens in column
+    0, up to its ``exit`` (HPE, ArubaOS-Switch Management and
+    Configuration Guide, "DHCPv4 server"; one address where the line
+    states one)."""
+    runs: list[tuple[str, str]] = []
+    in_pool = False
+    for line in text.splitlines():
+        words = line.split()
+        if line and line[0] not in " \t":
+            in_pool = words[:2] == ["dhcp-server", "pool"]
+            continue
+        if words == ["exit"]:
+            in_pool = False
+        elif in_pool and words[:1] == ["range"] and len(words) in (2, 3):
+            runs.append((words[1], words[-1]))
+    return runs
+
+
 #: A reader of each codec of :data:`WRITES_EVERY_RUN` that finds the
 #: runs of a pool in its output's TEXT, typed by hand from the vendor's
 #: grammar.  Kept equal to that set by a test.
 _RUNS_IN_TEXT: dict[str, Callable[[str], list[tuple[str, str]]]] = {
     "arista_eos": _eos_runs,
+    "aruba_aoss": _aoss_runs,
     "juniper_junos": _junos_runs,
 }
 
