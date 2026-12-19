@@ -774,7 +774,10 @@ timestamp if your timezone matters for an audit.
   and a sentence of its own: nothing is left out, and the source
   has a quirk the operator should see.  Two records of one name
   that state different things are not made one by this (a VRF's
-  are, by the entry below).
+  are, by the entry below), nor is a record restated after another
+  of its name: three stanzas of one port that say `uplink`, `spare`
+  and `uplink` are all kept, and the output ends where the source
+  does.
 
 - **A VRF stated in two stanzas is one VRF, on every target.**  A
   hand-merged config writes `vrf context A` twice, and the device

@@ -1406,7 +1406,12 @@ in every field to one stated before (static_routes: 1): the device
 holds each once, and each is written once`.  In an ordered list
 (servers tried in turn) an entry is taken out only where every field
 matches one before it, so what goes is an entry the first one
-shadows and nothing moves.  (Access lists and policies, whose
+shadows and nothing moves.  A record of a thing a later statement
+restates (a port by its name, a route by its table, destination and
+next hop) is compared with the latest record of that thing alone:
+three stanzas of one port that say `uplink`, `spare` and `uplink` are
+all kept, and the output ends on `uplink`, as the device does.
+(Access lists and policies, whose
 entries carry sequence numbers, are Tier-3 and not in the tree.)  The
 banner gives the row a sentence of its own, and is headed "Entries
 the source states more than once" when it holds nothing else.

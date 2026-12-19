@@ -1378,7 +1378,10 @@ server twice, and the device holds it once.  At the boundary every
 parse crosses, after the records of a routing instance are made one,
 each list of the tree keeps the first of entries equal in every
 field -- a record's own lists first, so that two records that differ
-only by an entry one of them states twice are one.  Only there:
+only by an entry one of them states twice are one.  A record of a
+thing a later statement restates (a port, a route) is compared with
+the latest record of that thing alone (`WHICH`), so that what the
+output states last of it is what the source does.  Only there:
 after the parse an operator's map can make two entries equal (two
 ports given one name), which is for the job's checks to see, not to
 fold away.  A row of `dropped_tier3_sections` (`stated twice:`)

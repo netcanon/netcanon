@@ -29,12 +29,15 @@ from __future__ import annotations
 
 import pytest
 
+from netcanon.migration import _stated_twice
 from netcanon.migration._stated_twice import (
     KEPT_AS_THEY_ARE,
+    WHICH,
     each_entry_once,
     each_entry_once_said,
     stated_twice_row,
 )
+from netcanon.migration.canonical import intent as intent_module
 from netcanon.migration.canonical.intent import (
     CanonicalIntent,
     CanonicalInterface,
@@ -44,6 +47,7 @@ from netcanon.migration.canonical.intent import (
 from netcanon.migration.codecs import base
 from netcanon.migration.codecs.arista_eos.dhcp_pools import _runs
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
+from netcanon.services.migration_pipeline import run_plan
 
 pytestmark = pytest.mark.unit
 
@@ -264,6 +268,33 @@ class TestARangeStatedTwice:
         assert _runs([(5, 9), (7, 12)]) is None
 
 
+def _restated() -> list[CanonicalInterface]:
+    return [CanonicalInterface(name="e1", description=d) for d in ("uplink", "spare", "uplink")]
+
+
+def _last_description(tree: CanonicalIntent, name: str) -> str:
+    return [i.description for i in tree.interfaces if i.name == name][-1]
+
+
+def test_a_port_restated_ends_where_the_source_ends_on_eos() -> None:
+    """NX-OS makes a record of each stanza of a port, and EOS writes
+    each record: the output's last description of the port is the
+    one the source states last."""
+    text = "hostname n1\n" + "".join(
+        f"interface Ethernet1/1\n  description {d}\n" for d in ("uplink", "spare", "uplink")
+    )
+    job = run_plan(get_codec("cisco_nxos"), get_codec("arista_eos"), text)
+    assert job.rendered is not None, job.error
+    said: list[str] = []
+    port = ""
+    for line in job.rendered.splitlines():
+        if line.startswith("interface "):
+            port = line.split(None, 1)[1].strip()
+        elif port == "Ethernet1/1" and line.strip().startswith("description "):
+            said.append(line.strip().split(None, 1)[1])
+    assert said and said[-1] == "uplink", job.rendered
+
+
 class TestEachEntryOnce:
     """The rule itself, list by list."""
 
@@ -332,6 +363,45 @@ class TestEachEntryOnce:
         ])
         assert each_entry_once(tree) == 0
         assert [i.description for i in tree.interfaces] == ["a", "b"]
+
+    def test_a_record_restated_after_another_of_its_name_is_kept(self) -> None:
+        """Three stanzas of one port that say uplink, spare and uplink:
+        the device ends on uplink, and so does the tree.  Folded into the
+        first, the third would be taken out and the tree would end on
+        spare."""
+        tree = CanonicalIntent(interfaces=_restated())
+        assert each_entry_once(tree) == 0
+        assert _last_description(tree, "e1") == "uplink"
+
+    def test_a_route_restated_after_another_distance_is_kept(self) -> None:
+        route = CanonicalStaticRoute(destination="10.0.0.0/8", gateway="192.0.2.9")
+        tree = CanonicalIntent(static_routes=[
+            route, route.model_copy(update={"metric": 5}), route.model_copy(),
+        ])
+        assert each_entry_once(tree) == 0
+        assert [r.metric for r in tree.static_routes] == [0, 5, 0]
+
+    def test_a_block_pasted_twice_is_once(self) -> None:
+        e1 = CanonicalInterface(name="e1", description="uplink")
+        e2 = CanonicalInterface(name="e2", description="spare")
+        tree = CanonicalIntent(interfaces=[e1, e2, e1.model_copy(), e2.model_copy()])
+        assert each_entry_once(tree) == 2
+        assert tree.interfaces == [e1, e2]
+
+    def test_the_check_fails_where_the_first_is_kept_whatever_came_between(
+        self, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Handed the rule as it was, each kind a thing in every field,
+        the third stanza is taken out and the tree ends on spare."""
+        monkeypatch.setattr(_stated_twice, "WHICH", {})
+        tree = CanonicalIntent(interfaces=_restated())
+        assert each_entry_once(tree) == 1
+        assert _last_description(tree, "e1") == "spare"
+
+    def test_each_identity_names_fields_of_its_kind(self) -> None:
+        for kind, fields in WHICH.items():
+            model = getattr(intent_module, kind)
+            assert fields and set(fields) <= set(model.model_fields), kind
 
     def test_a_record_s_own_lists_are_read_first(self) -> None:
         """Two records that differ only by an entry one of them states

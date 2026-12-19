@@ -23,7 +23,14 @@ tried in turn) what is taken out is an entry the one before it
 shadows, and nothing moves.  (Access lists and policies, whose
 entries carry sequence numbers, are Tier-3 and not in the tree.)  Two records of
 one name that state different things are left to the rule for their
-kind (a VRF's is :mod:`._routing_instances`).
+kind (a VRF's is :mod:`._routing_instances`), and so is what stands
+between them: a record of a kind a later statement restates (an
+interface by its name, a route by its table, destination and next
+hop: :data:`WHICH`) is taken out only where the latest record of the
+same thing before it is equal to it.  Three stanzas of one port that
+say ``uplink``, ``spare`` and ``uplink`` are kept as they are:
+folded into the first, they would end on ``spare``, where the device
+ends on ``uplink``.
 
 :func:`each_entry_once_said` applies it where every parse ends
 (``CodecBase.parse``, after the tree is counted against the limits:
@@ -31,9 +38,12 @@ the count is of what the parser made) and says it: one row of
 ``dropped_tier3_sections`` names each place that held an entry twice
 and how many were taken out, never a value, for a config that states
 a thing twice is a quirk of the source the operator should see.  It
-is applied nowhere later: after the parse, equal entries are made by
-an operator's map (two ports given one name), and the checks that
-report such a map read the tree as the map made it.
+is applied to no tree after the parse: there, equal entries are made
+by an operator's map (two ports given one name), and the checks that
+report such a map read the tree as the map made it.  It is a parse's,
+so an OUTPUT parsed again is folded as well: a renderer that wrote an
+entry twice reads back as having written it once, and a check that
+has to see such a renderer reads the text.
 
 Two lists keep what they hold: the rows of what was not translated
 (``dropped_tier3_sections``) and the groups a Junos config applies, in
@@ -54,6 +64,28 @@ from .limits import ticked
 #: Lists whose entries are kept as they are, two equal ones included.
 KEPT_AS_THEY_ARE = frozenset({"dropped_tier3_sections", "apply_groups"})
 
+#: The fields that say WHICH thing a record is, for each kind of record
+#: a later statement restates: a stanza that names a port again, a
+#: route entered again with another distance.  A record of such a kind
+#: is taken out only where the latest record of the same thing before
+#: it is equal to it, so that what the output states last of a thing
+#: is what the source states last.  A kind not here is a thing in
+#: every field: a record equal to any before it is taken out.  An
+#: identity drawn too narrow folds less, and never folds wrongly.
+WHICH: dict[str, tuple[str, ...]] = {
+    "CanonicalInterface": ("name",),
+    "CanonicalVlan": ("id",),
+    "CanonicalLAG": ("name",),
+    "CanonicalLocalUser": ("name",),
+    "CanonicalSNMPv3User": ("name",),
+    "CanonicalSNMPCommunity": ("community",),
+    "CanonicalRADIUSServer": ("host", "auth_port", "acct_port"),
+    "CanonicalVRRPGroup": ("group_id",),
+    "CanonicalVxlan": ("vlan_id",),
+    "CanonicalRoutingInstance": ("name",),
+    "CanonicalStaticRoute": ("vrf", "destination", "gateway", "interface"),
+}
+
 
 def _once(entries: list) -> tuple[list, int]:
     """*entries* with each entry equal to one before it taken out, and
@@ -63,7 +95,9 @@ def _once(entries: list) -> tuple[list, int]:
     Only the hash of each is kept, and the text of an earlier entry is
     made again where two hashes meet: a set of the texts would hold
     the whole list a second time, in a list of tens of thousands of
-    interfaces.
+    interfaces.  A record of a kind in :data:`WHICH` is compared with
+    the latest record kept of the same thing alone; two things whose
+    hashes meet are then one thing, which folds less.
     """
     if len(entries) < 2:
         return entries, 0
@@ -74,9 +108,14 @@ def _once(entries: list) -> tuple[list, int]:
     kept = []
     for entry in ticked(entries):
         text = repr(entry)
-        earlier = at_hash.setdefault(hash(text), [])
+        fields = WHICH.get(type(entry).__name__)
+        which = text if fields is None else repr([getattr(entry, f) for f in fields])
+        earlier = at_hash.setdefault(hash(which), [])
         if any(repr(kept[index]) == text for index in earlier):
             continue
+        if fields is not None:
+            # Only the latest record of the thing is compared.
+            earlier.clear()
         earlier.append(len(kept))
         kept.append(entry)
     return kept, len(entries) - len(kept)

@@ -1836,7 +1836,14 @@ tests use these exclusively — never CSS classes or element structure.  See
   that states a thing twice is a quirk of the source the operator
   should see, and a fold nobody hears of is a loss nobody can
   check.  Records of one name that state DIFFERENT things are still
-  two records outside the VRF's rule.  Guarded by
+  two records outside the VRF's rule, and so is what stands between
+  them: a record of a thing a later statement restates (a port by
+  its name, a route by its table, destination and next hop) is taken
+  out only where the LATEST record of that thing before it is equal.
+  Folded into the first, three stanzas of one port that say
+  `uplink`, `spare` and `uplink` ended on `spare` where a target
+  writes each record, as EOS does, and the device ends on `uplink`
+  (caught before release).  Guarded by
   `tests/unit/migration/test_an_entry_stated_twice.py`, which types
   each grammar's statements twice and once and holds the two to one
   tree and one output on every target.
