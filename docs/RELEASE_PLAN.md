@@ -5,19 +5,22 @@ public release.  The original forward-looking *plan* sections (launch
 venue list, audience analysis, marketing framing copy, priority
 ranking, posting cadence, etc.) have been pruned now that the work
 those sections informed has shipped.  What remains is the as-shipped
-phase record, the still-pending pre-launch quality hardening notes,
-and the post-launch roadmap items that don't gate v0.1.0.
+phase record, the brief the pre-launch quality hardening (Phase 3)
+worked from, and the post-launch roadmap notes.
 
 For the chronological per-wave shipping log, see
-[`../CHANGELOG.md`](../CHANGELOG.md) `[Unreleased]`.  The phases
-listed in the status block below correspond 1:1 to entries in
-that file.
+[`../CHANGELOG.md`](../CHANGELOG.md).  The phases listed in the
+status block below are recorded under its `[0.1.1]` entry, which
+carries the log of the `v0.1.0-rc` cycle, and each release after
+it has an entry of its own.
 
 ---
 
 ## Status
 
-**In flight.**  Phases shipped:
+**Shipped.**  The `v0.1.0-rc` cycle was published, and `v0.1.1` was
+the first release after it (no `v0.1.0` final was tagged); the
+releases since are in the CHANGELOG.  Phases shipped:
 
 * **Phase 1** — pre-flight checklist + rebrand `NetConfig` →
   `Netcanon` + PII scrub + history rewrite via `git filter-repo`.
@@ -208,20 +211,21 @@ passed / 56 skipped / 0 failed.
 **Planning-folder closure**: design subfolders 1 + 2 (VRRP +
 anycast) marked Shipped via `IMPLEMENTED.md` stubs pointing at
 the merge commits.  Subfolders 3 + 4 (NX-OS + IOS-XR codecs)
-remain Design complete pending v0.3.0+ implementation.
+were Design complete then; both codecs have shipped since (below).
 
-**Open / queued for v0.3.0+**:
+**Queued for v0.3.0+ when this was written**, each since settled:
 
-* **T3 NX-OS bidirectional codec** — design ready
-  (`docs/v0.2.0-planning/03-nxos-codec/`); ~2,400-3,200 codec LOC
+* **T3 NX-OS bidirectional codec** — shipped as `cisco_nxos`; its
+  certification state is in `tests/fixtures/real/RESULTS.md`.  The
+  design (`docs/v0.2.0-planning/03-nxos-codec/`) estimated
+  ~2,400-3,200 codec LOC
   + ~1,800-2,400 test LOC across 4 phases.  Phase 2 (L2 + HSRP)
   consumes the Wave A `CanonicalVRRPGroup`; Phase 4 (EVPN-VXLAN
   + DAG) consumes the Wave A anycast surface.
-* **T4 IOS-XR bidirectional codec** — design ready
-  (`docs/v0.2.0-planning/04-iosxr-codec/`); ~1,900-2,700 codec
-  LOC + ~1,200-1,700 test LOC across 4 phases.  Agent
-  recommendation: defer until T3 lands (enterprise reach > SP
-  audience for the same review-budget cost).
+* **T4 IOS-XR bidirectional codec** — shipped as `cisco_iosxr`; its
+  certification state is in `tests/fixtures/real/RESULTS.md`.  The
+  design (`docs/v0.2.0-planning/04-iosxr-codec/`) estimated
+  ~1,900-2,700 codec LOC + ~1,200-1,700 test LOC across 4 phases.
 * **Cisco IOS-XE NETCONF stub (`cisco_iosxe`)** VRRP / anycast
   wire-up — VRRP shipped (`openconfig-if-ip`); anycast stays
   `unsupported`, since OpenConfig has no anycast-gateway leaf.
@@ -284,11 +288,11 @@ once this file is finally retired:
   (`PUT /api/v1/schedules/{id}/retention`, **Edit** in the Keeps
   column; it applies from the next run).
 
-* **Pinned dependency manifest** (`requirements.lock` / `uv.lock`).
-  Production builds currently resolve from `pyproject.toml`
-  ranges; lock-file resolution is a follow-up wave for operators
-  in regulated environments.  See `SECURITY.md` "Supply-Chain
-  Integrity" section for the current shipped vs pending state.
+* **Pinned dependency manifest** — shipped as `requirements.lock`, a
+  hash for every pin: the Docker image installs its dependencies
+  with `pip --require-hashes -r requirements.lock`, and the lock is
+  made with `tools/gen_requirements_lock.sh`.  See `SECURITY.md`
+  "Supply-Chain Integrity" for what it covers.
 
 * **Auto-sync Docker Hub repo description.**  Shipped on the
   GitLab.com leg: the `dockerhub-overview` job sets the short
@@ -300,6 +304,10 @@ once this file is finally retired:
 ---
 
 ## Pre-launch quality hardening
+
+This is the brief Phase 3 worked from.  Its rounds (the status
+block above) closed it; it is kept as the record of what was
+asked.
 
 Items in this section don't ship features; they ship POLISH.  An
 operator's first 5 minutes after install determines whether they
@@ -384,9 +392,13 @@ They apply at every release, not just v0.1.0.
   v0.1.0 → v0.2.0 → ... → v1.0.0 after sustained external use.
   Pre-1.0 sets honest expectations.
 
-* **No public-facing demo instance.**  Either the tool runs on
-  the operator's machine or in their network — public hosted
-  instances create credential-exposure incentives.
+* **No public instance that takes device credentials.**  Backups
+  run on the operator's machine or in their network.  The public
+  demo ([demo.netcanon.net](https://demo.netcanon.net)) translates,
+  detects and sanitises pasted text and nothing else: its route
+  allowlist denies every other path, the backup dashboard
+  included, and each visitor gets a throwaway container with no
+  network egress (see [`DEMO_WHITEPAPER.md`](DEMO_WHITEPAPER.md)).
 
 * **No binary device-config submissions in issues.**  Force the
   sanitization step.  A leaked production config in a public issue
@@ -413,8 +425,8 @@ They apply at every release, not just v0.1.0.
 ## See also
 
 * [`../CHANGELOG.md`](../CHANGELOG.md) — chronological shipped work.
-  The phase entries here are 1:1 with the `[Unreleased]` block
-  above (and will fold into `[0.1.0]` when v0.1.0 final is tagged).
+  The phase entries here are recorded under its `[0.1.1]` entry,
+  which carries the log of the `v0.1.0-rc` cycle.
 * [`../README.md`](../README.md) — operator-facing front door.
 * [`../ARCHITECTURE.md`](../ARCHITECTURE.md) — internal four-layer
   design.

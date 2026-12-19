@@ -744,7 +744,8 @@ TIER 3 — interactive rename modal in /migrate UI.
 
 --- DEFERRED ROADMAP ---
 
-[WIP] CROSS-MESH FIDELITY AUDIT — multi-phase, branched off `audit/cross-mesh-throughput`.
+[PARTLY SHIPPED] CROSS-MESH FIDELITY AUDIT — phases 1 and 3 shipped, 2 and 4
+  deferred.  Branched off `audit/cross-mesh-throughput`.
 
   Phase 1 [SHIPPED]: mechanical drift matrix.
     * tools/run_full_mesh.py — standalone runner that walks every
@@ -765,15 +766,19 @@ TIER 3 — interactive rename modal in /migrate UI.
     vs the previous committed one to highlight regressions on each
     audit pass.
 
-  Phase 3 [DEFERRED]: vendor-doc-grounded expectations YAML
-    (tests/fixtures/cross_vendor_expectations.yaml planned) that
-    classifies each drift as expected-vendor-mismatch vs codec defect.
-    Phase 1's matrix is the input substrate for this work.
+  Phase 3 [SHIPPED]: vendor-doc-grounded expectations, one YAML per
+    pair under tests/fixtures/cross_vendor_expectations/ (planned as
+    one file), and tools/run_phase4_reconciliation.py, which
+    classifies each drift of Phase 1's matrix against them into the
+    variance classes ARCHITECTURE.md lists ("Cross-mesh fidelity
+    audit harness", which calls that classifier Phase 4).  Output:
+    tests/fixtures/real/PHASE4_RECONCILIATION.md.
 
   Phase 4 [DEFERRED]: automated codec-defect ticket creation from
     the expected-vs-defect classification.
 
-[TODO] EOS 4.26 EVPN/VXLAN GAPS — surfaced when user replayed
+[PARTLY SHIPPED: (1)-(3); (4) and (5) open] EOS 4.26 EVPN/VXLAN GAPS —
+       surfaced when user replayed
        karneliuk_a_eos1_eos4260.txt through arista_eos → juniper_junos
        and noticed dropped semantic surface.  Five separable items
        ordered smallest → largest:
@@ -823,7 +828,7 @@ TIER 3 — interactive rename modal in /migrate UI.
       (test_ipv6_address_survives_round_trip / _cross_mesh_render)
       + test_real_captures::test_ipv6_addresses_survive_real_capture_parse.
 
-  (4) FULL BGP CANONICAL MODEL — CanonicalBGPProcess
+  (4) [OPEN] FULL BGP CANONICAL MODEL — CanonicalBGPProcess
       (multi-session).  Biggest of the five.  Schema needs:
       * autonomous_system: int
       * router_id: str
@@ -839,7 +844,7 @@ TIER 3 — interactive rename modal in /migrate UI.
       CanonicalRoutingInstance work (#1 above) so RD/RT/router-id
       compose cleanly.
 
-  (5) ROUTE-MAP + PREFIX-LIST CANONICAL MODEL (multi-session).
+  (5) [OPEN] ROUTE-MAP + PREFIX-LIST CANONICAL MODEL (multi-session).
       Same scope as #4 — schema first, then per-codec wire-up.
       Without these, EVPN/MPLS migrations are perpetually
       losing route-policy data.  Decision deferred until #4
@@ -2224,10 +2229,14 @@ PHASE 2 (part 1) — /MIGRATE WORKBENCH UI  (SHIPPED)
       and expandable paths drill-down (supported / lossy / unsupported)
     - Copy-output button
     - 13 E2E tests; 29 new migrate-* testids
-  deliverables STILL PENDING for Phase 2:
-    - Transform wizard (rename_interfaces, remap_vlans, …)
-    - Deploy endpoint + pre-deploy snapshot + diff link
+  deliverables STILL PENDING for Phase 2 when this was written:
+    - Transform wizard (rename_interfaces, remap_vlans, …) — since
+      shipped as the migrate page's rename modal and per-pane
+      overrides
+    - Deploy endpoint + pre-deploy snapshot + diff link — still
+      not built
     - "Open diff with source" button that deep-links into /configs/{L}/vs/{R}
+      — still not built on the migrate page
   new_deps:  none — all reuse
 
 PHASE 0.7 — LIBYANG CANONICAL VALIDATION  (pending)
@@ -2248,8 +2257,8 @@ PHASE 0.7 — LIBYANG CANONICAL VALIDATION  (pending)
 # every cross-vendor MVP adapter, the /migrate UI, the deploy-path
 # stages, the codec set (junos / arista_eos / etc.) all landed across
 # Phases 0.5 → 2 (part 1) above.  The SHIPPED entries earlier in this
-# file are the authoritative record.  PAN-OS and aruba_cx remain
-# pending and tracked through CHANGELOG.md / [ ] items elsewhere.
+# file are the authoritative record.  aruba_cx has shipped since,
+# as the aruba_aoscx codec; PAN-OS has no codec.
 
 =====================================================================
 ## 13. QUICK-REFERENCE CHECKLIST WHEN ADDING A NEW CODEC
