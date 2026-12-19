@@ -539,6 +539,19 @@ class CanonicalStaticRoute(BaseModel):
 # ---------------------------------------------------------------------------
 
 
+class CanonicalDHCPRange(BaseModel):
+    """A run of addresses a DHCP pool hands out beside its first
+    (:attr:`CanonicalDHCPPool.more_ranges`).
+
+    Attributes:
+        start_ip: The first address of the run.
+        end_ip: The last.
+    """
+
+    start_ip: str = ""
+    end_ip: str = ""
+
+
 class CanonicalDHCPPool(BaseModel):
     """A DHCP server pool (Tier 2 — translate-with-review; cross-vendor option grammar diverges).
 
@@ -552,6 +565,17 @@ class CanonicalDHCPPool(BaseModel):
         dns_servers: DNS resolvers advertised to clients.
         lease_time: Lease duration in seconds (default 86400 = 1 day).
         domain_name: DNS search domain advertised to clients.
+        more_ranges: The runs the pool hands out beside
+            ``start_ip``-``end_ip``, each stating both ends, in address
+            order, none meeting another or that run.  A pool can hand
+            out several runs (an IOS-XE pool with an exclusion in the
+            middle of its network, Junos or FortiOS ranges, a RouterOS
+            ``ranges=`` of several).  Such a pool holds its largest run
+            in ``start_ip``-``end_ip``, so that a target that takes one
+            run is given the largest, and the others here.  Empty for a
+            pool of one run, or of none.  Walked as
+            ``/dhcp-servers/pool/more-ranges``; a renderer that writes
+            one run declares that path unsupported, which holds the job.
     """
 
     interface: str = ""
@@ -562,6 +586,7 @@ class CanonicalDHCPPool(BaseModel):
     dns_servers: list[str] = Field(default_factory=list)
     lease_time: int = 86400
     domain_name: str = ""
+    more_ranges: list[CanonicalDHCPRange] = Field(default_factory=list)
 
 
 class CanonicalSNMPv3User(BaseModel):

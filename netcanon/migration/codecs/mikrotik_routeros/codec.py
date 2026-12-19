@@ -77,6 +77,7 @@ from ..._snmp_clients import NONE as CLIENTS_NONE
 from ..._snmp_clients import SEVERAL as CLIENTS_SEVERAL
 from ..._snmp_clients import is_network
 from ...canonical.intent import CanonicalIntent
+from .._dhcp_pools import MORE_RANGES, MORE_RANGES_NOT_WRITTEN
 from .._input_shape import detect_input_shape
 from ..base import CodecBase
 from ..registry import register
@@ -602,6 +603,7 @@ class MikroTikRouterOSCodec(CodecBase):
             ),
         ],
         unsupported=[
+            UnsupportedPath(path=MORE_RANGES, reason=MORE_RANGES_NOT_WRITTEN),
             UnsupportedPath(
                 path=CLIENTS_SEVERAL,
                 reason=(

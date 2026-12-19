@@ -24,7 +24,10 @@ from, an end outside its network, nothing left once the output's own
 addresses are taken out -- has a reason instead, which the target says.
 The words of each target's review line and warning are the target's:
 this module holds what the addresses ARE.  It also names the tree's
-lease that does not end (:data:`INFINITE_LEASE`).
+lease that does not end (:data:`INFINITE_LEASE`), and the path walked
+for a pool that hands out more than one run (:data:`MORE_RANGES`), with
+the reason a renderer that writes one run gives for it
+(:data:`MORE_RANGES_NOT_WRITTEN`).
 
 Nothing here reads config text; a loop over what the tree holds is
 ticked all the same, since a pasted config can give an output many
@@ -45,6 +48,21 @@ from ..limits import tick, ticked
 #: (RFC 2131, 0xffffffff), as the FortiOS and IOS-XE CLI parsers read
 #: one.
 INFINITE_LEASE = 0xFFFFFFFF
+
+#: The path the validation report walks for a pool that hands out more
+#: than one run of addresses (``CanonicalDHCPPool.more_ranges``).
+MORE_RANGES = "/dhcp-servers/pool/more-ranges"
+
+#: Why a renderer that writes one run of a pool declares
+#: :data:`MORE_RANGES` unsupported.  An unsupported path holds the job,
+#: which is what a pool that hands out fewer addresses than the source's
+#: calls for.
+MORE_RANGES_NOT_WRITTEN = (
+    "Not written: this renderer writes one run of a pool's addresses, "
+    "the largest (`start_ip` to `end_ip`), and leaves out the runs the "
+    "pool hands out beside it, so the target hands out fewer addresses "
+    "than the source does."
+)
 
 
 class OwnAddresses:

@@ -34,11 +34,15 @@ def _walk_dhcp_pool(pool: CanonicalDHCPPool) -> Iterable[str]:
     ``classify()`` sees them instead of failing open to "supported".
     A pool's range and the interface it is served on are among them: a
     target that writes neither hands out another set of addresses, on
-    another interface or on none.
+    another interface or on none.  So are the runs a pool hands out beside
+    its first (``more_ranges``): a target that writes one run hands out
+    fewer addresses.
     """
     yield "/dhcp-servers/pool"
     if pool.start_ip or pool.end_ip:
         yield "/dhcp-servers/pool/range"
+    if pool.more_ranges:
+        yield "/dhcp-servers/pool/more-ranges"
     if pool.interface:
         yield "/dhcp-servers/pool/interface"
     if pool.gateway:

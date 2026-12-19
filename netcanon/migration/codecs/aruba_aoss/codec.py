@@ -39,6 +39,7 @@ from ....models.migration import (
 from ..._bonds import BALANCING_NOT_WRITTEN, active_backup_warnings
 from ..._snmp_clients import CLIENTS_NOT_WRITTEN
 from ...canonical.intent import CanonicalIntent
+from .._dhcp_pools import MORE_RANGES, MORE_RANGES_NOT_WRITTEN
 from .._input_shape import detect_input_shape
 from ..base import CodecBase
 from ..registry import register
@@ -644,6 +645,7 @@ class ArubaAOSSCodec(CodecBase):
             ),
         ],
         unsupported=[
+            UnsupportedPath(path=MORE_RANGES, reason=MORE_RANGES_NOT_WRITTEN),
             UnsupportedPath(
                 path="/interfaces/interface/config/ipv6-mtu",
                 reason=(

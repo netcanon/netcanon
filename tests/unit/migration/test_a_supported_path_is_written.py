@@ -65,6 +65,7 @@ import pytest
 from netcanon.migration._user_secrets import is_migratable
 from netcanon.migration.canonical.intent import (
     CanonicalDHCPPool,
+    CanonicalDHCPRange,
     CanonicalEvpnType5Route,
     CanonicalIntent,
     CanonicalInterface,
@@ -632,6 +633,15 @@ def dhcp_pool(at):
         network="10.7.7.0/24", interface="Ethernet1" if at.shape == "port" else "Vlan10",
         start_ip="10.7.7.10", end_ip="10.7.7.99", gateway="10.7.7.1",
         dns_servers=["10.7.7.2"], domain_name="zz.example", lease_time=7200)])
+
+
+@_probe("/dhcp-servers/pool/more-ranges")
+def dhcp_pool_runs(at):
+    # Two runs: the largest is the pool's range, the other beside it.
+    return _tree(at, interfaces=[_routed(at)], dhcp_servers=[CanonicalDHCPPool(
+        network="10.7.7.0/24", interface="Ethernet1" if at.shape == "port" else "Vlan10",
+        start_ip="10.7.7.100", end_ip="10.7.7.199", gateway="10.7.7.1",
+        more_ranges=[CanonicalDHCPRange(start_ip="10.7.7.10", end_ip="10.7.7.49")])])
 
 
 def _vxlan(at: _At, **kw) -> CanonicalIntent:

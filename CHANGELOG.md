@@ -28,6 +28,24 @@ timestamp if your timezone matters for an audit.
 
 ### Added
 
+- **The tree can hold every run of addresses a DHCP pool hands out.**
+  A pool can hand out several runs: an IOS-XE pool with an exclusion in
+  the middle of its network, a Junos or FortiOS pool of several ranges,
+  a RouterOS `ranges=` of several, an EOS subnet or an AOS-S pool of
+  several `range` lines.  The tree held one run, so each of those
+  parsers kept one and said the others in a row of the sections not
+  translated, which does not hold a job: the target handed out fewer
+  addresses, in a job that said `completed`.  A pool now holds the runs
+  beside its largest in `more_ranges` (the largest stays its own range,
+  so a target that takes one run is given it), walked as
+  `/dhcp-servers/pool/more-ranges`, and every codec declares that path
+  unsupported until it is taught to read and write every run, so a job
+  with such a pool is `partial`.  The parsers do not fill it yet: what
+  they keep and say is unchanged, and no committed configuration has
+  such a pool.  The sanitiser redacts a public address of each run.  A
+  test holds the codecs that write every run to a list, compared for
+  equality, so each codec taught to do so names itself there.
+
 - **The Docker Hub mirror's page moves with each release.**  Its short
   description and overview had been pasted by hand at v0.1.0 and had
   gone stale.  At a stable tag the GitLab.com leg's new

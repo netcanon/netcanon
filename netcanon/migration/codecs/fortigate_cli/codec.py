@@ -39,6 +39,7 @@ from ....models.migration import (
 from ..._bonds import BALANCING_NOT_WRITTEN
 from ..._snmp_clients import IPV6 as CLIENTS_IPV6
 from ...canonical.intent import CanonicalIntent
+from .._dhcp_pools import MORE_RANGES, MORE_RANGES_NOT_WRITTEN
 from .._input_shape import detect_input_shape
 from ..base import CodecBase
 from ..registry import register
@@ -589,6 +590,7 @@ class FortiGateCLICodec(CodecBase):
             ),
         ],
         unsupported=[
+            UnsupportedPath(path=MORE_RANGES, reason=MORE_RANGES_NOT_WRITTEN),
             UnsupportedPath(
                 path="/interfaces/interface/vrrp-groups/group/track-decrements",
                 reason=(

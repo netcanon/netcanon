@@ -70,6 +70,7 @@ import pytest
 
 from netcanon.migration.canonical.intent import (
     CanonicalDHCPPool,
+    CanonicalDHCPRange,
     CanonicalEvpnType5Route,
     CanonicalIntent,
     CanonicalInterface,
@@ -239,7 +240,9 @@ def _maximal_intent() -> CanonicalIntent:
             gateway="10.0.0.1", dns_servers=["10.0.0.2"],
             # The interface it is served on: walked as
             # /dhcp-servers/pool/interface, beside its range.
-            domain_name="lab.example", lease_time=7200, interface="Ethernet1")],
+            domain_name="lab.example", lease_time=7200, interface="Ethernet1",
+            # A run beside the first: walked as /dhcp-servers/pool/more-ranges.
+            more_ranges=[CanonicalDHCPRange(start_ip="10.0.0.120", end_ip="10.0.0.129")])],
         snmp=CanonicalSNMP(
             # Two communities, the second read-write: walked as
             # /snmp/community/more-than-one and /snmp/community/read-write;

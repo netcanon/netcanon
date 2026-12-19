@@ -1561,7 +1561,12 @@ the policy locally:
   an end outside it, nothing left), which the writer puts in a review
   line and a warning of the job, read from the same function as the
   output (`render_warnings`).  The gateway is not taken out: the
-  tree does not say it is the output's own.
+  tree does not say it is the output's own.  It also names the path a
+  pool of several runs is walked as (`MORE_RANGES`,
+  `CanonicalDHCPPool.more_ranges`) and the reason a renderer that
+  writes one run gives for declaring it unsupported
+  (`MORE_RANGES_NOT_WRITTEN`), so that the seven codecs that write a
+  pool say the same thing until each writes every run.
 
 * **LAG-name helpers (location note)** — two LAG-name helpers exist
   but are NOT shared cross-codec utilities and do NOT live in

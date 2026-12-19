@@ -54,6 +54,7 @@ from ...canonical.intent import (
     CanonicalEvpnType5Route,  # noqa: F401 — reserved for GAP 6+ follow-up
     CanonicalIntent,
 )
+from .._dhcp_pools import MORE_RANGES, MORE_RANGES_NOT_WRITTEN
 from .._input_shape import detect_input_shape
 from ..base import CodecBase
 from ..registry import register
@@ -472,6 +473,7 @@ class AristaEOSCodec(CodecBase):
             ),
         ],
         unsupported=[
+            UnsupportedPath(path=MORE_RANGES, reason=MORE_RANGES_NOT_WRITTEN),
             *CLIENTS_NOT_WRITTEN,
             UnsupportedPath(
                 path="/interfaces/interface/dot1q-native",

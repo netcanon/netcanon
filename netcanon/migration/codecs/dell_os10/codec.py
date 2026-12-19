@@ -718,6 +718,10 @@ class DellOS10Codec(CodecBase):
                 path="/dhcp-servers/pool/lease-time",
                 reason="No DHCP server pool is rendered.",
             ),
+            UnsupportedPath(
+                path="/dhcp-servers/pool/more-ranges",
+                reason="No DHCP server pool is rendered.",
+            ),
             # ── Tier-1/2 surfaces this codec does not parse in Phase 1.
             #    Declared so validate_against reports the gap instead of
             #    `severity: ok` — `classify()` defaults an UNDECLARED xpath to

@@ -110,6 +110,7 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
             "/dhcp-servers/pool/dns-servers",
             "/dhcp-servers/pool/domain-name",
             "/dhcp-servers/pool/lease-time",
+            "/dhcp-servers/pool/more-ranges",
         ),
     ),
     (

@@ -83,7 +83,8 @@ Field-typed rules (counter-per-session):
   so a VTEP keeps the address of the loopback that holds it
 * ``CanonicalDHCPPool.dns_servers`` (public entries) → docs range
 * ``CanonicalDHCPPool.gateway`` (public) → docs range
-* ``CanonicalDHCPPool.start_ip`` / ``end_ip`` (public) → docs range
+* ``CanonicalDHCPPool.start_ip`` / ``end_ip`` (public) → docs range,
+  and the ends of each run of ``more_ranges``
 * ``CanonicalDHCPPool.network`` (public host portion) → docs range,
   prefix length preserved
 * ``CanonicalVlan.ipv4_addresses`` (public SVI L3 addresses) → docs
@@ -875,6 +876,20 @@ def sanitize_intent(  # noqa: C901
                     redacted=new_end,
                 ))
                 pool.end_ip = new_end
+        for j, run in enumerate(pool.more_ranges):
+            for end in ("start_ip", "end_ip"):
+                value = getattr(run, end)
+                if not value:
+                    continue
+                new_value = table.redact_ip_string(value)
+                if new_value != value:
+                    subs.append(Substitution(
+                        category="ipv4-public",
+                        field=f"dhcp_servers[{i}].more_ranges[{j}].{end}",
+                        original=value,
+                        redacted=new_value,
+                    ))
+                    setattr(run, end, new_value)
         if pool.network:
             new_net = table.redact_cidr(pool.network)
             if new_net != pool.network:

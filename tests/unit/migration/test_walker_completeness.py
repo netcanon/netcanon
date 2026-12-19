@@ -88,6 +88,7 @@ _CLASS_CONTAINERS: dict[str, tuple[str, ...]] = {
     "CanonicalRoutingInstance": ("/routing-instances/instance/",),
     # Anchor-only (sub-leaves not walked -> all exempt below):
     "CanonicalDHCPPool": (),
+    "CanonicalDHCPRange": (),
     "CanonicalEvpnType5Route": (),
 }
 
@@ -192,6 +193,10 @@ _WALK_EXEMPT: dict[tuple[str, str], tuple[str, str]] = {
     ("CanonicalDHCPPool", "lease_time"): ("ENVELOPE_AUDIT_BACKSTOPPED", "DHCP pool option; audit-backstopped"),
     ("CanonicalDHCPPool", "domain_name"): ("ENVELOPE_AUDIT_BACKSTOPPED", "DHCP pool option; audit-backstopped"),
     ("CanonicalDHCPPool", "interface"): ("ENVELOPE_AUDIT_BACKSTOPPED", "DHCP pool bind-iface; audit-backstopped"),
+    # A run beside a pool's first is walked whole, as
+    # /dhcp-servers/pool/more-ranges; its two ends are not walked apart.
+    ("CanonicalDHCPRange", "start_ip"): ("ENVELOPE_AUDIT_BACKSTOPPED", "a run of /dhcp-servers/pool/more-ranges"),
+    ("CanonicalDHCPRange", "end_ip"): ("ENVELOPE_AUDIT_BACKSTOPPED", "a run of /dhcp-servers/pool/more-ranges"),
     ("CanonicalEvpnType5Route", "vrf"): ("ENVELOPE_AUDIT_BACKSTOPPED", "/evpn-type5-routes/route envelope walked"),
     ("CanonicalEvpnType5Route", "prefix"): ("ENVELOPE_AUDIT_BACKSTOPPED", "EVPN-Type5 sub-leaf; audit-backstopped"),
     ("CanonicalEvpnType5Route", "rt_imports"): ("ENVELOPE_AUDIT_BACKSTOPPED", "EVPN-Type5 sub-leaf; audit-backstopped"),
