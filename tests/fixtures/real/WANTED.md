@@ -26,8 +26,8 @@ grammar.
 | **mikrotik** | 4 | RouterOS 6.48.1 / 6.48.6 / 7.18.2 | RouterOS 7.0-7.10 (early v7); CHR (cloud-hosted router); CCR variants |
 | **opnsense** | 7 | OPNsense 25.x + config-schema 11.2 CARP HA pair | 22.x / 23.x / 24.x branches (HA-pair gap closed in commit 4686198 via `opnsense/docs` CARP examples; production-deployed HA pairs still welcome) |
 | **cisco_nxos** | 12 | NX-OS 9.2(3) / 9.3(3) / 9.3(9) / 9.3(12) / 10.2(7) / 10.3(9) | `nxos_ebgp_loop_prevention` |
-| **cisco_iosxr** | 11 | IOS-XR (3 sources: `batfish/lab-validation` + `ios-xr/xrd-tools` + `ios-xr/design`) | flex-algo; L2VPN bridge-groups; ACL extended; QoS class-maps (remaining `xrd-tools` topos `simple-bgp` / `ospf-bgp-rr` / 8-node `segment-routing` are easy pulls) |
-| **aruba_aoscx** | 6 | AOS-CX 10.04 / 10.09 / 10.13 | symmetric-IRB **L3VNI** (`vni N / vrf`); **VSX** stanza; **VRRP**; an operator capture from a non-Aruba-published source |
+| **cisco_iosxr** | 11 | IOS-XR (3 sources: `batfish/lab-validation` + `ios-xr/xrd-tools` + `ios-xr/design`) | an extended ACL (`ipv4 access-list` / `ipv6 access-list`: no configuration has one; flex-algo, an L2VPN bridge group and QoS class-maps are in `iosxr_design_cst_pa3_xr752.cfg`) (remaining `xrd-tools` topos `simple-bgp` / `ospf-bgp-rr` / 8-node `segment-routing` are easy pulls) |
+| **aruba_aoscx** | 6 | AOS-CX 10.04 / 10.09 / 10.13 | symmetric-IRB **L3VNI** (`vni N / vrf`); **VRRP**; an operator capture from a non-Aruba-published source (every committed configuration has a `vsx` stanza) |
 | **vyos** | 12 | VyOS 1.3 / 1.4 / 1.5 | a **permissive + curly-brace** real capture exercising **`vrf name`** (VRF stays synthetic-validated — see below); a permissive real **set-form** capture |
 | **dell_os10** | **9** | — (none states a release) | **a permissively-licensed OS10 `show running-configuration` WITH ITS `! Version` BANNER INTACT.** ⚠️ The ask is now NARROWER than it was: nine MIT-licensed captures landed 2026-09-23, so "any licence-clean OS10 capture" is **no longer** the gap. What is still missing is a licence-clean capture that *states its release*. The blocker is a near-perfect **inverse correlation**, verified against each repository's licence metadata rather than assumed: every source that pins a version (`segusaro/OS10_BGP_EVPN_ansible`, `dell-tsb/dell-mec`, `dell-tsb/dell-dme`, `install-safe-press/gb10-playbooks`) carries **no licence file at all**, while every MIT source (`canu`, `azsupport`, `azlocal`, `dellgeos`, `msnetcfg`) ships its configs banner-stripped. One versioned licence-clean capture promotes the codec to `certified`. Also wanted: **OS9 / FTOS** material (a different grammar this codec deliberately refuses, now also declined by `cisco_iosxe_cli`'s probe) |
 
@@ -37,8 +37,10 @@ grammar.
 
 ### Junos 19-22.x bridge
 
-We have Junos 15.1, 17.3, 18.4 (legacy), and 25.4 (current).  The
-**4-year gap from 19.x → 24.x is unrepresented**.  Junos grammar
+We have Junos 15.1, 17.2, 17.3 and 18.4 (legacy), one 23.2 capture
+(an EVPN-VXLAN leaf, `tsg8139_evpn_leaf_dhcpv6_junos232.set`), and
+25.4 (current).  **Nothing from 19.x to 22.x is represented**, and
+23.x is one capture from one source.  Junos grammar
 evolved meaningfully through that period — set-form behaviour
 around `set vlans <name> vxlan vni`, MPLS-EVPN family expansion,
 `set chassis network-services` defaults.  A capture from each of
@@ -64,12 +66,16 @@ A capture per major-minor would be high-impact.
 
 ### Arista EOS 4.27+ (current GA train)
 
-We jump from 4.26 (karneliuk) to nothing on the modern side.  4.30+
+Between 4.26 (karneliuk) and 4.32.1F the corpus has nothing, and
+4.32.1F is one capture from one source
+(`dtn_dcs_7050sx3_48yc8_eos4321.txt`, an EVPN-VXLAN leaf).  4.30+
 brought significant changes to EVPN underlay grammar
 (`router bgp / address-family evpn / no neighbor X activate` →
 opt-in instead of opt-out in some sub-cases) and CloudVision
 configuration handlers.  Anyone running an Arista DC fabric in
-4.30+ would have a capture that would meaningfully expand coverage.
+4.27+ would have a capture that would meaningfully expand coverage,
+a spine or a border leaf above all, since the one modern capture is
+a leaf.
 
 ### MikroTik RouterOS 7.0-7.10 (early v7)
 
