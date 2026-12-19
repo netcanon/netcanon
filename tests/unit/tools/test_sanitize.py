@@ -27,6 +27,7 @@ import pytest
 
 from netcanon.migration.canonical.intent import (
     CanonicalDHCPPool,
+    CanonicalDHCPRange,
     CanonicalEvpnType5Route,
     CanonicalIntent,
     CanonicalInterface,
@@ -1833,6 +1834,32 @@ class TestDHCPRangeRedaction:
         assert p.network == "192.168.10.0/24"
         assert p.start_ip == "192.168.10.100"
         assert p.end_ip == "192.168.10.200"
+
+    def test_every_run_beside_the_range_is_redacted(self):
+        """A pool's other runs (``more_ranges``) are addresses the
+        server hands out, as its own range is: public ones are
+        redacted and named, those of a LAN kept."""
+        intent = CanonicalIntent(
+            dhcp_servers=[CanonicalDHCPPool(
+                network="9.9.9.0/24",
+                start_ip="9.9.9.10",
+                end_ip="9.9.9.20",
+                more_ranges=[
+                    CanonicalDHCPRange(start_ip="9.9.9.30", end_ip="9.9.9.40"),
+                    CanonicalDHCPRange(start_ip="192.168.10.50", end_ip="192.168.10.60"),
+                ],
+            )],
+        )
+        sanitized, subs = sanitize_intent(intent)
+        public, lan = sanitized.dhcp_servers[0].more_ranges
+        assert "9.9.9.30" not in public.start_ip
+        assert "9.9.9.40" not in public.end_ip
+        assert (lan.start_ip, lan.end_ip) == ("192.168.10.50", "192.168.10.60")
+        named = {s.field for s in subs}
+        assert {"dhcp_servers[0].more_ranges[0].start_ip", "dhcp_servers[0].more_ranges[0].end_ip"} <= named
+        assert not [f for f in named if "more_ranges[1]" in f]
+        # The tree the caller handed in is not changed.
+        assert intent.dhcp_servers[0].more_ranges[0].start_ip == "9.9.9.30"
 
 
 # ---------------------------------------------------------------------------

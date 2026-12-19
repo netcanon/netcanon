@@ -53,6 +53,8 @@ _SENSITIVE_REDACTED = frozenset({
     ("CanonicalDHCPPool", "gateway"),
     ("CanonicalDHCPPool", "network"),
     ("CanonicalDHCPPool", "start_ip"),
+    ("CanonicalDHCPRange", "end_ip"),
+    ("CanonicalDHCPRange", "start_ip"),
     ("CanonicalEvpnType5Route", "prefix"),
     ("CanonicalEvpnType5Route", "rt_exports"),
     ("CanonicalEvpnType5Route", "rt_imports"),
