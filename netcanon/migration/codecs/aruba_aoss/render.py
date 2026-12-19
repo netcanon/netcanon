@@ -896,10 +896,15 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             # written after the users (`v3_trap_lines`).
             if host.v3_user:
                 continue
+            # A host sent informs ends its line `inform` (HPE,
+            # `snmp-server host ... [inform [retries <n>] [timeout
+            # <n>]]`), the switch's own retries and timeout; a
+            # comment line that stands for one names it.
+            inform = " inform" if host.notification == "inform" else ""
             community = tree.snmp.community_of(host)
             if breaks_its_quotes(community):
                 lines.append("; " + left_out(
-                    f"snmp-server host {host.address}", "AOS-S",
+                    f"snmp-server host {host.address}{inform}", "AOS-S",
                 ))
                 continue
             # A host line names the community its traps are sent
@@ -907,13 +912,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             # is invented (`no_trap_community`).
             if not community:
                 lines.append(no_trap_community(
-                    ";", f"snmp-server host {host.address}",
+                    ";", f"snmp-server host {host.address}{inform}",
                 ))
                 continue
-            # A host sent informs ends its line `inform` (HPE,
-            # `snmp-server host ... [inform [retries <n>] [timeout
-            # <n>]]`), the switch's own retries and timeout.
-            inform = " inform" if host.notification == "inform" else ""
             lines.append(
                 f'snmp-server host {host.address} community '
                 f'"{community}"{inform}'

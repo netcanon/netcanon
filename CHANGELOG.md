@@ -784,7 +784,9 @@ timestamp if your timezone matters for an audit.
   shown: it is sent as a user of the receiver's engine (RFC 3414),
   which the tree does not hold, and the model refuses one.  So is an
   AOS-S inform line that states `retries` or `timeout`, neither of
-  which the tree holds.  The Junos and VyOS parsers, whose informs
+  which the tree holds.  On AOS-S the word after `community` is the
+  community's name, whatever it spells: `community inform` is a host
+  sent traps with the community `inform`.  The Junos and VyOS parsers, whose informs
   are SNMPv3 only, leave one out in a row as they did.  Guarded by
   `tests/unit/migration/test_an_inform_is_not_a_trap.py`, which types
   each grammar's lines by hand, sends each onto every public codec,

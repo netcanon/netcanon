@@ -417,11 +417,10 @@ per_field_expectation:
     disposition: good
     note: >
       Preserved on both cells that populate it.  One holds 2 receivers.
-      The other holds 2 trap host lines for one address that name 2
-      communities (its `informs` line is a row of the source, as are 2
-      lines that name another VRF): they are written as 2 host lines,
-      one for each community, the second under a comment line that asks
-      for a check
+      The other holds 3 host lines for one address: 2 sent traps, which
+      name 2 communities, and 1 sent informs (2 lines that name another
+      VRF are rows of the source): they are written as 3 host lines,
+      each after the first under a comment line that asks for a check
       (no AOS-CX page found says whether a second host line for one
       address adds a receiver or replaces the first).  aruba_aoscx writes a host sent v1 / v2c traps
       `snmp-server host <address> trap version v2c community

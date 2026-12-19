@@ -120,7 +120,9 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
   sends it again until it does) is a host sent informs, and is
   written `snmp-server host <address> community "<community>"
   inform`; one that states `retries` or `timeout` after it is a row,
-  since the tree holds neither.  Up to 0.8.1 both were read as a host
+  since the tree holds neither.  The word after `community` is the
+  community's name, whatever it spells: `community inform` is a host
+  sent traps with the community `inform`.  Up to 0.8.1 both were read as a host
   sent traps.  A target
   address that no notify entry's tag selects, or whose parameters are
   not read, is counted in one row that names none of them, and a line

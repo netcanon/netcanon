@@ -282,6 +282,17 @@ _HOST_SETTINGS = frozenset({
 _INFORM_SETTINGS = re.compile(r"(?<!\S)(?:retries|timeout)(?!\S)", re.IGNORECASE)
 
 
+def _names_a_community(line: str, host: re.Match[str]) -> bool:
+    """Whether the unquoted word that *host*, a match of
+    :data:`_SNMP_HOST_RE` in *line*, took after the address follows the
+    word ``community``: there it is the community's name, whatever it
+    spells (``community inform`` names a community ``inform``), and
+    elsewhere it can be one of the line's settings."""
+    if host.group(3) is None:
+        return False
+    return "community" in line[host.end(1):host.start(3)].lower()
+
+
 def _sends_informs(line: str, host: re.Match[str]) -> bool:
     """Whether an ``snmp-server host`` *line*, *host* its match of
     :data:`_SNMP_HOST_RE`, sends its host informs: the word ``inform``
@@ -289,8 +300,11 @@ def _sends_informs(line: str, host: re.Match[str]) -> bool:
     [retries <n>] [timeout <n>]]``).  An inform is acknowledged by the
     host, and the switch sends it again until it is: such a line is a
     host sent informs (``notification``).  Its retries and timeout are
-    not held by the tree; a line that states either is a row."""
-    words = [host.group(3) or "", *line[host.end():].split()]
+    not held by the tree; a line that states either is a row.  A word
+    that names the community (:func:`_names_a_community`) is not one
+    of them."""
+    first = "" if _names_a_community(line, host) else (host.group(3) or "")
+    words = [first, *line[host.end():].split()]
     return any(word.lower() == "inform" for word in words)
 
 
@@ -3077,7 +3091,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             quoted, bare = snmp_host.group(2), snmp_host.group(3)
             if quoted is not None:
                 community = _unescape(quoted)
-            elif bare is not None and bare.lower() not in _HOST_SETTINGS:
+            elif bare is not None and (
+                _names_a_community(stripped_line, snmp_host)
+                or bare.lower() not in _HOST_SETTINGS
+            ):
                 community = bare
             else:
                 community = ""

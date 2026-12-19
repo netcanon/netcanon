@@ -3539,7 +3539,9 @@ def second_host_line_said(line: str, why: str) -> str:
 
 def second_host_line_doubted(comment: str, line: str, vendor: str) -> str:
     """The line a renderer writes above a second host line for an
-    address, sent another community, on a target where no vendor page
+    address, sent its notifications another way (another community,
+    another SNMPv3 user, or informs beside traps), on a target where
+    no vendor page
     found says whether that line adds a receiver or replaces the first.
 
     A DOUBT, not a loss (``netcanon/migration/_said.py``): both lines
@@ -3555,9 +3557,10 @@ def second_host_line_doubted(comment: str, line: str, vendor: str) -> str:
         ``<comment> <line> -- review: ...``, a comment on the target.
     """
     return (
-        f"{comment} {line} -- review: the source sends this address its "
-        f"traps with another SNMP community, or as another SNMPv3 user, "
-        f"as well, and no {vendor} page "
+        f"{comment} {line} -- review: the source sends this address "
+        f"notifications another way as well (with another SNMP "
+        f"community, as another SNMPv3 user, or as informs beside "
+        f"traps), and no {vendor} page "
         f"found says whether a second host line for one address adds a "
         f"receiver or replaces the first; each is written as the source "
         f"holds it, check it on the device"

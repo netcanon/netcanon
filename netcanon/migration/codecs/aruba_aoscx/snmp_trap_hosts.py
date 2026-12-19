@@ -78,8 +78,11 @@ def trap_host_lines(snmp: CanonicalSNMP, written: Mapping[str, str]) -> list[str
     sent_to: dict[str, set[str]] = {}
     for host in ticked(snmp.trap_hosts):
         where = f"snmp-server host {host.address}"
+        # A comment line that stands for a host sent informs names
+        # `inform`, as the host's own line would.
+        said = where + (" inform" if host.notification == "inform" else "")
         if not _an_address(host.address):
-            lines.append("! " + review_line(where, (
+            lines.append("! " + review_line(said, (
                 f"this trap host is not an IP address, which an AOS-CX "
                 f"host line names; {_AGAIN}"
             )))
@@ -87,10 +90,10 @@ def trap_host_lines(snmp: CanonicalSNMP, written: Mapping[str, str]) -> list[str
         if host.v3_user:
             level = written.get(host.v3_user)
             if level is None:
-                lines.append(v3_trap_user_not_written("!", where, host.v3_user))
+                lines.append(v3_trap_user_not_written("!", said, host.v3_user))
                 continue
             if level != host.security_level:
-                lines.append("! " + review_line(where, (
+                lines.append("! " + review_line(said, (
                     f"this trap host is sent SNMPv3 notifications as the "
                     f"user {host.v3_user} ({host.security_level}), and "
                     f"AOS-CX sends them at the level of the user's keys, "
@@ -101,24 +104,24 @@ def trap_host_lines(snmp: CanonicalSNMP, written: Mapping[str, str]) -> list[str
         else:
             community = snmp.community_of(host)
             if splits(community):
-                lines.append("! " + left_out(where, "ArubaOS-CX"))
+                lines.append("! " + left_out(said, "ArubaOS-CX"))
                 continue
             if not community:
-                lines.append(no_trap_community("!", where))
+                lines.append(no_trap_community("!", said))
                 continue
             sent = f"{host.notification} version v2c community {community}"
         line = f"{where} {sent}"
         if line in taken:
             continue
         if len(taken) == MOST:
-            lines.append("! " + review_line(where, (
+            lines.append("! " + review_line(said, (
                 f"AOS-CX takes at most {MOST} trap and inform receivers, "
                 f"and this output writes {MOST} above; not written"
             )))
             continue
         before = sent_to.setdefault(host.address, set())
         if before:
-            lines.append(second_host_line_doubted("!", where, "AOS-CX"))
+            lines.append(second_host_line_doubted("!", said, "AOS-CX"))
         before.add(sent)
         taken.add(line)
         lines.append(line)

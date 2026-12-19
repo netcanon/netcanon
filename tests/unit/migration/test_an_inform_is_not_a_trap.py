@@ -26,12 +26,17 @@ reads an inform as a trap, and have to fail.
 
 from __future__ import annotations
 
+import importlib
 import re
 from pathlib import Path
 
 import pytest
 
-from netcanon.migration.canonical.intent import CanonicalSNMPTrapHost
+from netcanon.migration.canonical.intent import (
+    CanonicalIntent,
+    CanonicalSNMP,
+    CanonicalSNMPTrapHost,
+)
 from netcanon.migration.codecs import _helpers
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.services.migration_pipeline import run_plan
@@ -234,6 +239,55 @@ def test_the_check_fails_where_an_inform_is_read_as_a_trap(
     out = _rendered(codec, codec)
     assert INFORM_LINE[codec] not in [line.strip() for line in out.splitlines()]
     assert _hosts(codec, out) == [(TRAPS, "trap"), (INFORMS, "trap")]
+
+
+#: A host line where the word after ``community`` spells a setting.
+_COMMUNITY_INFORM = f"hostname \"r1\"\nsnmp-server host {TRAPS} community inform\n"
+
+
+def _aoss_hosts(text: str) -> list[tuple[str, str, str]]:
+    tree = get_codec("aruba_aoss").parse(text)
+    hosts = tree.snmp.trap_hosts if tree.snmp else []
+    return [(host.address, host.community, host.notification) for host in hosts]
+
+
+def test_a_community_named_inform_is_a_community() -> None:
+    """On AOS-S the word after ``community`` is the community's name,
+    whatever it spells: ``community inform`` is a host sent traps with
+    the community ``inform``, and ``inform`` after the community is a
+    host sent informs."""
+    text = _COMMUNITY_INFORM + f'snmp-server host {INFORMS} community "{COMMUNITY}" inform\n'
+    assert _aoss_hosts(text) == [(TRAPS, "inform", "trap"), (INFORMS, COMMUNITY, "inform")]
+
+
+def test_the_check_fails_where_the_word_after_community_is_a_setting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    parse = importlib.import_module("netcanon.migration.codecs.aruba_aoss.parse")
+    monkeypatch.setattr(parse, "_names_a_community", lambda line, host: False)
+    assert _aoss_hosts(_COMMUNITY_INFORM) == [(TRAPS, "", "inform")]
+
+
+@pytest.mark.parametrize(("target", "marker"), [("aruba_aoscx", "!"), ("aruba_aoss", ";")])
+def test_a_comment_line_for_an_inform_host_names_inform(target: str, marker: str) -> None:
+    """A host sent informs that the output cannot write (here, no
+    community is known) is a comment line that names ``inform``, as
+    the host's own line would."""
+    tree = CanonicalIntent(hostname="r1", snmp=CanonicalSNMP(trap_hosts=[
+        CanonicalSNMPTrapHost(address=INFORMS, notification="inform"),
+    ]))
+    out = get_codec(target).render(tree)
+    head = f"{marker} snmp-server host {INFORMS} inform -- review:"
+    assert [line for line in out.splitlines() if line.strip().startswith(head)], out
+
+
+def test_the_doubt_line_says_informs_beside_traps() -> None:
+    """A second host line for one address can be the same community
+    sent informs beside traps: the line that doubts it says so, and
+    does not say another community."""
+    line = _helpers.second_host_line_doubted("!", f"snmp-server host {INFORMS}", "X")
+    assert "informs beside traps" in line
+    assert "adds a receiver or replaces the first" in line
 
 
 def test_a_committed_config_that_sends_one_host_both_is_two_hosts() -> None:
