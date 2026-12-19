@@ -9,6 +9,7 @@ checked against real captures in ``test_device_models_shipped.py``.
 from __future__ import annotations
 
 import copy
+import inspect
 import logging
 from pathlib import Path
 
@@ -181,6 +182,19 @@ def _the_testbox_claim_is_proven(monkeypatch: pytest.MonkeyPatch) -> None:
     is listed; ``TestUnprovenClaims`` takes it out again."""
     monkeypatch.setattr(
         dm, "PROVEN_CAPTURE_CLAIMS", dm.PROVEN_CAPTURE_CLAIMS | {TESTBOX_CLAIM},
+    )
+
+
+@pytest.fixture(autouse=True)
+def _the_loader_itself(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests are the loader's own, and look
+    ``dm.load_model_families`` up when they run.  An app a test starts
+    is given a copy of one read of the shipped families under that
+    name (``_shipped_loads_read_once`` in ``tests/conftest.py``), and a
+    test of the loader given the copy reads nothing: the loader is
+    what the name wraps."""
+    monkeypatch.setattr(
+        dm, "load_model_families", inspect.unwrap(dm.load_model_families),
     )
 
 

@@ -12,6 +12,7 @@ Session-scoped resources for the live-server E2E layer live in
 from __future__ import annotations
 
 import copy
+import functools
 import hashlib
 import textwrap
 import time
@@ -241,9 +242,13 @@ def _shipped_loads_read_once():
     ones is taken from the copy: a directory a test has added a file
     to, or changed one in, or an operator's own ``model_families/``,
     is read as it stands.  Each app gets a deep copy, so that no test
-    sees what another changed.  The loaders' own tests import the
-    functions and call them directly, which this leaves alone: only
-    the lookup ``netcanon.main`` makes when an app starts is replaced.
+    sees what another changed.  What is replaced is the name on each
+    loader's module, which ``netcanon.main`` looks up when an app
+    starts.  A test module that imports a loader binds the loader
+    itself, before the session begins; one that looks a loader up on
+    its module when a test runs would be given the copy, and read
+    nothing, so it takes ``inspect.unwrap`` of the name, which is the
+    loader (``test_device_models.py`` does, for each of its tests).
     """
     from netcanon.migration import device_models, target_profiles
 
@@ -253,6 +258,7 @@ def _shipped_loads_read_once():
     shipped_families = (LIBRARY_DIR / "model_families").resolve()
     kept: dict[str, object] = {}
 
+    @functools.wraps(read_profiles)
     def profiles(directory: Path):
         if _yaml_contents(directory) != shipped_profiles:
             return read_profiles(directory)
@@ -260,6 +266,7 @@ def _shipped_loads_read_once():
             kept["profiles"] = read_profiles(directory)
         return copy.deepcopy(kept["profiles"])
 
+    @functools.wraps(read_families)
     def families(definitions_dir: Path):
         own = definitions_dir / "model_families"
         if own.exists() and own.resolve() != shipped_families:

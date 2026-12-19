@@ -155,7 +155,9 @@ copy of it, where it would read the same YAML again at every start.
 Only a load whose files are byte for byte the shipped ones is taken
 from that read: a profile directory a test has added a file to, and an
 operator's own `model_families/`, are read as they stand.  The
-loaders' own tests call the functions directly and are not affected.
+loaders' own tests reach the loaders themselves: a test that looks a
+loader up on its module when it runs, as the model-family tests do,
+takes `inspect.unwrap` of it.
 
 ## Mocking Strategy
 
