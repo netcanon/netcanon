@@ -647,7 +647,8 @@ every regex the product holds, texts from that pattern's own structure, and
 times every public codec's `probe` and `parse` on a real capture with a run
 put into it.  The fifth shape has a search of its own,
 `tools/stanza_cost_search.py`, which writes every line and block of every
-committed capture many times over (a block again with the lines under its
+committed capture many times over, and of every other codec's captures
+translated onto the codec (a block again with the lines under its
 first that hold a number left out, too), and every two kinds of top-level line whose
 first words agree and then part (a view and a user, a pool and a DHCP network)
 many times over together; it takes minutes and is run by hand, and
@@ -662,8 +663,9 @@ none - a verdict from timings, which one run in three can put a unit back
 into on a busy machine.
 
 **A search is not a proof.**  It does not reach a pattern assembled at call
-time from parts that are not literals and not kept, a handler no capture has
-a line for, work that needs two kinds of stanza to grow together where they
+time from parts that are not literals and not kept, a handler for a line no
+capture has and no translation onto the codec writes, work that needs two
+kinds of stanza to grow together where they
 are not two such top-level lines (two kinds inside one block, a config
 written all in braces, a kind past the first twelve after one path), or code
 that is slow on a shape the search does not build; the second to fifth shapes above were each found

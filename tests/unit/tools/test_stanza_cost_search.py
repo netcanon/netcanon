@@ -113,6 +113,21 @@ class TestAUnitWrittenAgain:
             "set system login user ops class operator1", "set system login user ops class operator2",
         ]
 
+    def test_a_counter_that_would_end_a_range_takes_the_ranges_place(self) -> None:
+        # Four NX-OS ``vlan <list>`` lines were flagged when the counter
+        # was a range's end: ``20-<n>`` asks for more ids each line, so
+        # the ids asked for grew with the square of the count, which is
+        # the size of the ask (counted by ``limits.charge``), not a
+        # handler's cost.  A range's place keeps one record a line.
+        assert tool.written_again(["vlan 1,10,20-30"], (0, 1), 2, "B").split("\n") == [
+            "vlan 1,10,1", "vlan 1,10,2",
+        ]
+        assert tool._numbered("vlan 1-2,10,20,30,1001-1002", 7) == "vlan 1-2,10,20,30,7"
+        assert tool._numbered("interface ethernet1/1-48", 5) == "interface ethernet1/5"
+        # A minus that follows no number is not a range.
+        assert tool._numbered("ip route 0.0.0.0/0 -3", 4) == "ip route 0.0.0.0/0 -4"
+        assert tool._numbered("vlan 10", 4, 250) == "vlan 5"
+
 
 def _routes(count: int) -> str:
     return "\n".join(f"route {n}" for n in range(count)) + "\n"
@@ -411,3 +426,43 @@ class TestTheCapturesItReads:
         found = tool.captures()
         assert set(list_public_codecs()) <= set(found)
         assert all(texts == sorted(texts, key=lambda item: len(item[1])) for texts in found.values())
+
+
+class TestTheTranslationsItReads:
+    """Beside a codec's captures, every other codec's, translated onto
+    it: lines in its grammar for what another platform states."""
+
+    FLAT_IOSXE = "hostname r\ninterface GigabitEthernet1\nip address 10.0.0.1 255.255.255.0\n"
+
+    def test_every_other_codecs_captures_onto_one(self) -> None:
+        texts = tool.translated("vyos", {
+            "arista_eos": [("a.cfg", SAMPLE)],
+            "vyos": [("v.cfg", "set system host-name v\n")],
+        })
+        assert [label for label, _text in texts] == ["a.cfg onto vyos"]
+        (_label, text), = texts
+        assert "host-name sw" in text
+        assert "route 10.1.0.0/16 {" in text
+
+    def test_a_capture_whose_job_fails_is_left_out(self) -> None:
+        """An IOS-XE text with no indentation is refused in words: no
+        job, so no text to grow."""
+        assert tool.translated("vyos", {"cisco_iosxe_cli": [("flat.cfg", self.FLAT_IOSXE)]}) == []
+
+    def test_a_shape_a_capture_gave_is_not_grown_again(self) -> None:
+        """A unit is grown once, wherever its shape is first met: the
+        captures come first, so a translation adds only the shapes they
+        lack, and a finding names the text the unit was taken from."""
+        texts = [("own", "route 0\n"), ("a.cfg onto c", "route 3\nvxlan 1\n")]
+        found: set[tuple[str, int, str]] = set()
+        for _attempt in range(3):
+            found = {
+                (f.capture, f.first_line, f.variant)
+                for f in tool.search(
+                    TestTheSearchFindsWhatItIsFor._reads_its_list_for_every_line, texts,
+                    small=400, floor=TestTheSearchFindsWhatItIsFor.FLOOR,
+                )
+            }
+            if found == {("own", 1, "B"), ("a.cfg onto c", 2, "B")}:
+                break
+        assert found == {("own", 1, "B"), ("a.cfg onto c", 2, "B")}

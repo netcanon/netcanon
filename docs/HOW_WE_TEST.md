@@ -408,7 +408,8 @@ into it: of empty lines, of lines that go on, of white space inside
 each of its own lines.  One shape none of those texts has is a config
 with MANY stanzas, read by a handler that looks through everything the
 earlier lines made: that search is `tools/stanza_cost_search.py`, which
-writes every line and block of every capture many times over (a block
+writes every line and block of every capture many times over, and of
+every other codec's captures translated onto the codec (a block
 again with the lines under its first that hold a number left out, too:
 records that lack what the captures' records state), and two
 kinds of line many times over together (a view and the users of a group

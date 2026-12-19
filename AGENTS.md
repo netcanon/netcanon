@@ -631,14 +631,17 @@ tests use these exclusively — never CSS classes or element structure.  See
   continuation, an open quote, an open brace), of white space inside each
   of its own lines.  The fifth shape has a search of its own, which
   takes minutes and is run by hand: `tools/stanza_cost_search.py` writes
-  every line and block of every capture many times over, and every two
+  every line and block of every capture many times over (and of every
+  other codec's captures translated onto the codec, for the lines its
+  own captures lack), and every two
   kinds of top-level line whose first words agree and then part (a view
   and a user, a pool and a DHCP network) many times over together.  **Run it when
   you change a parser's handler or add a codec**; what it found is pinned
   in the same test module, a text for each handler that was mended, and
   a new finding is added there with its fix.  None of it is a proof.
   Not reached: a pattern assembled at call time from parts that are not
-  literals and not kept; a handler no capture has a line for; work that
+  literals and not kept; a handler for a line no capture has and no
+  translation writes; work that
   needs two kinds of stanza to grow together where they are not two such
   top-level lines (two kinds inside one block, a config written all in
   braces, a kind past the first twelve after one path); a shape nobody

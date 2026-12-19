@@ -29,6 +29,16 @@ unit written N times in place:
   a line with a number is then unbalanced, and refused quickly: the
   variant finds nothing there.
 
+It reads more than the captures of a codec: every other public
+codec's captures as well, each translated onto it as a job with no port
+map would be (``run_plan_with_checked_names``).  That is text in the
+codec's own grammar with a line for what another platform's configs
+hold, which its own captures may have none of -- a VyOS VXLAN device
+from an EOS capture, an OPNsense lease that does not end from an IOS-XE
+one.  A unit whose shape a capture, or an earlier translation, has
+given already is not grown again, so a translation costs only the
+shapes it adds.  ``--no-translated`` reads the captures alone.
+
 And it grows two KINDS of line together, since a handler that looks,
 for each line of one kind, through what the lines of another made
 costs the product of the two, and either kind written many times
@@ -55,9 +65,11 @@ by a longer one: the unit is reported on the two.)
 
 What this is not
 ----------------
-A proof.  It reaches the stanzas the captures hold, in the variants
-above, at the sizes given.  A handler no capture has a line for is
-not reached; nor is a cost that needs two kinds of line to grow
+A proof.  It reaches the stanzas the captures hold, and those a
+translation onto the codec writes, in the variants above, at the sizes
+given.  A handler for a line no capture has and no translation writes
+(a form only an operator types: a device's own words for what no
+other platform states) is not reached; nor is a cost that needs two kinds of line to grow
 together where the two are not top-level lines whose paths agree and
 then part -- two kinds inside one block (a VRF and a VLAN under
 ``router bgp``; every statement of a config written in braces, as the
@@ -72,7 +84,10 @@ this when a parser's handler changes, or a codec is added.
 It also does not look at what a config expands TO.  A port or VLAN
 range (``1-4094``) is a few bytes that parse to thousands of entries;
 that cost is the size of what was asked for, and is not reported here
-unless it also grows faster than the number of lines.
+unless it also grows faster than the number of lines.  So a counter
+never ends a range: written as ``20-<n>``, each record would ask for
+more than the one before it, and the ask would grow with the square of
+the count whatever the handler does (it takes the range's place).
 
 Operator usage
 --------------
@@ -80,20 +95,24 @@ Operator usage
     python tools/stanza_cost_search.py
     python tools/stanza_cost_search.py --codec arista_eos --small 800
     python tools/stanza_cost_search.py --codec cisco_iosxe_cli --kinds two
+    python tools/stanza_cost_search.py --codec vyos --no-translated
 
 Prints one line per codec and one per flagged unit; exits 1 if any
 unit was flagged.  It takes minutes: it parses every unit of every
 capture, and every pair of kinds, several times.  A full run (every
 public codec, ``--kinds both``, the default four workers) over the
 committed inputs took 18 minutes on 2026-12-08, at a peak of about half a
-gigabyte across its processes, and flagged nothing (before ``D`` was
-added).  ``--kinds one``
+gigabyte across its processes, and flagged nothing (before ``D`` and
+the translations were added).  With them it took 75 minutes on
+2026-12-19, at a peak of about 650 MB, and flagged only the four NX-OS
+range ends a counter no longer takes.  ``--kinds one``
 grows one unit at a time only, ``--kinds two`` pairs only.
 """
 
 from __future__ import annotations
 
 import argparse
+import logging
 import multiprocessing
 import re
 import sys
@@ -173,6 +192,40 @@ def captures() -> dict[str, list[tuple[str, str]]]:
     return found
 
 
+def translated(name: str, sources: dict[str, list[tuple[str, str]]]) -> list[tuple[str, str]]:
+    """``(label, text)`` for each capture of every other codec in
+    *sources*, translated onto *name* as a job with no port map would
+    be: text in *name*'s grammar with a line for what another platform's
+    configs hold.  A capture whose job fails, or renders nothing, is
+    left out.
+
+    Args:
+        name: The codec the texts are written for.
+        sources: Codec name to ``(path, text)``, as :func:`captures`.
+    """
+    from netcanon.migration.codecs.registry import get_codec
+    from netcanon.services.migration_pipeline import run_plan_with_checked_names
+
+    target = get_codec(name)
+    out: list[tuple[str, str]] = []
+    # A job that fails logs why, with its traceback; here that is noise.
+    logging.disable(logging.CRITICAL)
+    try:
+        for source in sorted(sources):
+            if source == name:
+                continue
+            for path, text in sources[source]:
+                try:
+                    job = run_plan_with_checked_names(get_codec(source), target, text, port_rename_map={})
+                except Exception:  # a job that fails gives the search no text to grow
+                    continue
+                if job.rendered:
+                    out.append((f"{path} onto {name}", job.rendered))
+    finally:
+        logging.disable(logging.NOTSET)
+    return out
+
+
 def _indent(line: str) -> int:
     return len(line) - len(line.lstrip())
 
@@ -214,10 +267,26 @@ def units(text: str) -> tuple[list[str], list[tuple[int, int]]]:
 
 def _numbered(line: str, number: int, cycle: int | None = None) -> str:
     """*line* with *number* in place of its last number, or after its
-    last word if it has none."""
+    last word if it has none.
+
+    Where the last number ends a range (``20-30``), *number* takes the
+    whole range's place.  A counter at a range's end makes each record
+    a longer range than the one before it, so what the text asks for
+    grows with the square of the count however the handler reads it:
+    that is the size of what was asked for, counted and limited
+    (``limits.charge``), and not a handler's cost.
+    """
     value = number if cycle is None else number % cycle + 1
-    if _LAST_NUMBER.search(line):
-        return _LAST_NUMBER.sub(str(value), line, count=1)
+    last = _LAST_NUMBER.search(line)
+    if last:
+        before = line[: last.start()]
+        if before.endswith("-"):
+            start = len(before) - 1
+            while start and before[start - 1].isdigit():
+                start -= 1
+            if start < len(before) - 1:
+                return line[:start] + str(value) + line[last.end():]
+        return line[: last.start()] + str(value) + line[last.end():]
     word = _LAST_WORD.search(line)
     if word and word.group(1) not in ("next", "end", "exit"):
         return line[: word.start(1)] + word.group(1) + str(value) + word.group(2)
@@ -467,24 +536,30 @@ def search_pairs(
                 )
 
 
-def _one_codec(job: tuple[str, int, int, float, float, str]) -> tuple[str, int, list[Finding], str]:
-    name, small, pair_small, floor, steep, which = job
+def _one_codec(
+    job: tuple[str, int, int, float, float, str, bool],
+) -> tuple[str, int, list[Finding], str]:
+    name, small, pair_small, floor, steep, which, with_translations = job
     from netcanon.migration.codecs.registry import get_codec
 
     read = get_codec(name).parse
-    texts = captures().get(name, [])
+    every = captures()
+    texts = every.get(name, [])
+    own = len(texts)
+    if with_translations:
+        texts = texts + translated(name, every)
     found: list[Finding] = []
-    said = ""
+    said = f", {len(texts) - own} translation(s) onto it" if with_translations else ""
     if which in ("one", "both"):
         found += search(read, texts, codec=name, small=small, floor=floor, steep=steep)
     if which in ("two", "both"):
         tally: dict[str, int] = {}
         found += search_pairs(read, texts, codec=name, small=pair_small, floor=floor, steep=steep, tally=tally)
-        said = (
+        said += (
             f"; {tally.get('pairs', 0)} pair(s) of kinds grown together, "
             f"{tally.get('unpaired', 0)} kind(s) past the first {_MOST_BRANCHES} after a path not paired"
         )
-    return name, len(texts), found, said
+    return name, own, found, said
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -502,11 +577,18 @@ def main(argv: list[str] | None = None) -> int:
         "--kinds", choices=("one", "two", "both"), default="both",
         help="grow one unit at a time, two kinds of line together, or both (default)",
     )
+    parser.add_argument(
+        "--translated", action=argparse.BooleanOptionalAction, default=True,
+        help="read every other codec's captures translated onto each codec as well (default)",
+    )
     parser.add_argument("--workers", type=int, default=4)
     args = parser.parse_args(argv)
 
     names = args.codec or list_public_codecs()
-    jobs = [(name, args.small, args.pair_small, args.floor, args.steep, args.kinds) for name in names]
+    jobs = [
+        (name, args.small, args.pair_small, args.floor, args.steep, args.kinds, args.translated)
+        for name in names
+    ]
     flagged: list[Finding] = []
     with multiprocessing.Pool(min(args.workers, len(jobs))) as pool:
         for name, count, found, said in pool.imap_unordered(_one_codec, jobs):

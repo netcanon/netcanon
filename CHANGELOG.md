@@ -4294,6 +4294,24 @@ timestamp if your timezone matters for an audit.
   config written all in braces (the committed VyOS inputs).  A full
   run over the committed inputs, both modes and four workers, took 18
   minutes and flagged nothing.
+- **The stanza cost search reads each codec's translations as well.**
+  A parser's handler for a line none of its own committed inputs has
+  was not reached, however that line could come to it.  For each codec
+  the search now also reads every other public codec's committed
+  inputs translated onto it (`run_plan_with_checked_names`), and grows
+  each unit whose shape no earlier text gave: onto VyOS that is some
+  1,500 shapes beside the 730 of its own inputs.  `--no-translated`
+  reads the inputs alone.  A handler for a line only an operator types
+  (a platform's own word for what no other platform states) is still
+  not reached.  A full
+  run, both modes and four workers, read 99 to 112 translations onto
+  each codec, took 75 minutes at a peak of about 650 MB across its
+  processes, and flagged four NX-OS `vlan <list>` lines whose last
+  number ends a range: the counter the search writes there made each
+  line ask for more VLAN ids than the one before, which is the size of
+  the ask (each id is counted before it is made), not the handler's
+  cost.  A counter now takes a range's place instead, and those four
+  lines are not flagged.
 
 - **The cross-mesh results show no secret.**  A drifted cell of
   `tests/fixtures/real/CROSS_MESH_RESULTS.md` and of the reconciliation
