@@ -635,6 +635,13 @@ timestamp if your timezone matters for an audit.
   pipeline runs it for a product tag as well as a demo tag.
   `tests/README.md` says so.
 
+- **Each CI test step prints its slowest tests and shows up to 25
+  failures.**  Every pytest step of `ci.yml` passes `--durations=25`,
+  so what a run costs is read from the run, and `--maxfail=25`, which
+  overrides the `-x` of pyproject's `addopts`: a failing tier shows up
+  to 25 failures in one round, not only the first.  `-x` stays in
+  `addopts` for a local run.  `README.md` says so.
+
 - **The demo's uptime probe has no schedule.**  `demo-uptime.yml`
   ran on a 15-minute cron on GitHub, and the repository is no longer
   run there.  On the forge, where its jobs skip the cron (the liveness

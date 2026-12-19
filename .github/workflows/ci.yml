@@ -131,11 +131,16 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
 
+      # Every pytest step here passes --maxfail=25, which overrides
+      # the -x of pyproject's addopts (kept there for the local loop):
+      # a failing tier shows up to 25 failures in one round, not the
+      # first.  --durations=25 prints the slowest tests, so what a
+      # run costs is read from the run.
       - name: Run unit tests
-        run: pytest tests/unit -q --no-header --pin-skips=unit
+        run: pytest tests/unit -q --no-header --pin-skips=unit --maxfail=25 --durations=25
 
       - name: Run integration tests
-        run: pytest tests/integration -q --no-header --pin-skips=integration
+        run: pytest tests/integration -q --no-header --pin-skips=integration --maxfail=25 --durations=25
 
       # The public demo's own tier (its warden, bundle and documents),
       # so that a pull request that breaks it fails here and not at the
@@ -144,7 +149,7 @@ jobs:
       # demo stack and Docker skip.
       - name: Run demo tests
         if: matrix.python-version == '3.14'
-        run: pytest tests/demo -q --no-header
+        run: pytest tests/demo -q --no-header --maxfail=25 --durations=25
 
   e2e:
     name: E2E (Playwright)
@@ -186,7 +191,7 @@ jobs:
         # against 127.0.0.1.  Gating these in CI closes the gap where a
         # UI/template regression could merge to main (and, transitively, reach
         # a release tag) undetected; the previous policy ran e2e locally only.
-        run: pytest tests/e2e -m e2e -q --no-header
+        run: pytest tests/e2e -m e2e -q --no-header --maxfail=25 --durations=25
 
   desktop:
     name: Desktop (PySide6)
@@ -247,7 +252,7 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
           PYSTRAY_BACKEND: dummy
-        run: pytest tests/desktop -m desktop -q --no-header
+        run: pytest tests/desktop -m desktop -q --no-header --maxfail=25 --durations=25
 
   build-distribution:
     name: Build sdist + wheel
