@@ -475,8 +475,21 @@ timestamp if your timezone matters for an audit.
   what the probe does not show: which jack is which, and for the
   A10 Gen3 that the quickstart gives the DEC7XX series igc, not
   igb, so a DEC750 whose copper ports are igc has other names.
-  The other OPNsense profiles stay ungraded: no page read prints
-  their names port by port.
+
+- **Five Protectli target profiles take their port names from
+  Protectli's own OPNsense install guide.**  Its table of the
+  interfaces a preinstalled unit is given names each port of the
+  FW4B (`igb0` to `igb3`), the FW4C (`igc0` to `igc3`), the FW6
+  series (`igb0` to `igb5`), the VP2410 (`igb0` to `igb3`) and
+  the VP2420 (`igc0` to `igc3`), and says the name ending in 0 is
+  the unit's first Ethernet port; the five are graded `vendor-doc`
+  from it.  The FW4B profile was offered as "FW4B/FW2B" on the
+  word of a comment that the FW2B is the same board with two of
+  four ports fitted; the table gives the FW2B `igb0` and `igb1`
+  only, so the profile now names the FW4B alone, and its caveat
+  says so.  The FW6B profile's caveat says the table's row is the
+  FW6 series and names no letter.  The other OPNsense profiles
+  stay ungraded: no page read prints their names port by port.
 
 - **A backup job that a stopped server left unfinished is recorded as
   finished at the next start.**  A job that was `pending` or `running`

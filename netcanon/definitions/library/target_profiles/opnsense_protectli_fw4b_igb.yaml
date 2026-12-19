@@ -1,18 +1,20 @@
-# Protectli FW4B — 4x 1GbE I210/I211 (incl. FW2B sibling)
+# Protectli FW4B — 4x 1GbE I210/I211
 # FreeBSD driver: igb(4)
 # Default BSD iface names: igb0, igb1, igb2, igb3
 #
-# The FW4B and FW2B share silicon; FW2B ships with 2 NICs populated
-# of a 4-NIC board, but both expose igb0..igb3 when all slots are
-# populated.  For FW2B operators with only 2 NICs, the fit-check
-# banner will flag unused igb2/igb3 — that's correct UX.
+# The FW2B is not this profile: Protectli's table gives it two
+# ports, igb0 and igb1 (see the caveat).
 #
-# Validation: Protectli KB authoritative.  HIGH confidence.
+# Validation: graded vendor-doc from the interface table of
+# Protectli's own OPNsense install guide; see evidence_ref.
 vendor: opnsense
 model: Protectli-FW4B-IGB
-display_name: "Protectli FW4B/FW2B (4x igb 1GbE)"
+display_name: "Protectli FW4B (4x igb 1GbE)"
 device_class: firewall
 stacking: ""
+evidence: vendor-doc
+evidence_ref: "Protectli Knowledge Base, How to Install OPNsense on the Vault (last updated March 18, 2025), table Default Interface Assignments if Preinstalled by Protectli, row FW4B: igb0 (WAN), igb1 (LAN), igb2 (OPT1), igb3 (OPT2); the page says the interface ending in 0 is the unit's first Ethernet port"
+caveat: "The same table gives the FW2B two ports, igb0 and igb1, so on an FW2B igb2 and igb3 name ports the unit does not have.  This profile was once offered for both models."
 ports:
   - {range: "igb0-3", kind: physical, speed: gig, notes: "Intel I210/I211 1GbE"}
 lags: {max: 4, prefix: lagg}

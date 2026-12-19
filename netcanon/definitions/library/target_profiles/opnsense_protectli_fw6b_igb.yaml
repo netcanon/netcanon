@@ -5,13 +5,16 @@
 # The FW6A/B/C/D/E lineage shares silicon; this profile covers the
 # whole family since they expose the same 6x igb iface set.
 #
-# Validation: Protectli KB authoritative for FW6 family.  HIGH
-# confidence.
+# Validation: graded vendor-doc from the interface table of
+# Protectli's own OPNsense install guide; see evidence_ref.
 vendor: opnsense
 model: Protectli-FW6B-IGB
 display_name: "Protectli FW6B (6x igb 1GbE — FW6A/B/C/D/E family)"
 device_class: firewall
 stacking: ""
+evidence: vendor-doc
+evidence_ref: "Protectli Knowledge Base, How to Install OPNsense on the Vault (last updated March 18, 2025), table Default Interface Assignments if Preinstalled by Protectli, row FW6 Series: igb0 (WAN), igb1 (LAN), igb2 to igb5 (OPT1 to OPT4); the page says the interface ending in 0 is the unit's first Ethernet port"
+caveat: "The table has one row for the FW6 series and names no letter; that each of the FW6A to FW6E has these six names is that row's reading, not a sentence of the page."
 ports:
   - {range: "igb0-5", kind: physical, speed: gig, notes: "Intel I210/I211 1GbE"}
 lags: {max: 6, prefix: lagg}

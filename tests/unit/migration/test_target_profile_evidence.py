@@ -136,6 +136,13 @@ EXPECTED_VENDOR_DOC_GRADED = {
     "opnsense/Netboard-A10-I210",
     "opnsense/Netboard-A10-I210-SFPPlus",
     "opnsense/Netboard-A20-I225-SFPPlus",
+    # These five name their ports from the interface table of
+    # Protectli's own OPNsense install guide.
+    "opnsense/Protectli-FW4B-IGB",
+    "opnsense/Protectli-FW4C-IGC",
+    "opnsense/Protectli-FW6B-IGB",
+    "opnsense/Protectli-VP2410-IGB",
+    "opnsense/Protectli-VP2420-IGC",
 }
 
 #: Profiles whose port names cannot be vouched for on the target they

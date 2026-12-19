@@ -5,12 +5,15 @@
 # Same I225→I226 June 2024 cutover as the VP2420; both bind to
 # `igc(4)` so this profile covers either revision.
 #
-# Validation: Protectli KB authoritative.  HIGH confidence.
+# Validation: graded vendor-doc from the interface table of
+# Protectli's own OPNsense install guide; see evidence_ref.
 vendor: opnsense
 model: Protectli-FW4C-IGC
 display_name: "Protectli FW4C (4x igc 2.5GbE)"
 device_class: firewall
 stacking: ""
+evidence: vendor-doc
+evidence_ref: "Protectli Knowledge Base, How to Install OPNsense on the Vault (last updated March 18, 2025), table Default Interface Assignments if Preinstalled by Protectli, row FW4C: igc0 (WAN), igc1 (LAN), igc2 (OPT1), igc3 (OPT2); the page says the interface ending in 0 is the unit's first Ethernet port"
 ports:
   - {range: "igc0-3", kind: physical, speed: 2.5gig, notes: "Intel I225-V/I226-V 2.5GbE"}
 lags: {max: 4, prefix: lagg}

@@ -9,12 +9,15 @@
 # most of them.  This profile doesn't distinguish (users can check
 # their own `pciconf -lv` for device ID).
 #
-# Validation: Protectli KB authoritative.  HIGH confidence.
+# Validation: graded vendor-doc from the interface table of
+# Protectli's own OPNsense install guide; see evidence_ref.
 vendor: opnsense
 model: Protectli-VP2420-IGC
 display_name: "Protectli Vault VP2420 (4x igc 2.5GbE)"
 device_class: firewall
 stacking: ""
+evidence: vendor-doc
+evidence_ref: "Protectli Knowledge Base, How to Install OPNsense on the Vault (last updated March 18, 2025), table Default Interface Assignments if Preinstalled by Protectli, row VP2420: igc0 (LAN), igc1 (WAN), igc2 (OPT1), igc3 (OPT2); the page says the interface ending in 0 is the unit's first Ethernet port"
 ports:
   - {range: "igc0-3", kind: physical, speed: 2.5gig, notes: "Intel I225-V/I226-V 2.5GbE"}
 lags: {max: 4, prefix: lagg}
