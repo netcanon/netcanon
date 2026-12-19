@@ -29,6 +29,11 @@ as well as its ``<defaultleasetime>`` (:data:`OPNSENSE_LONGEST_LEASE`),
 with a ``review:`` comment that says what to do when the zone is next
 saved on OPNsense's DHCP page; the output hands out the lease, so the
 comment asks for no change and is no warning.
+
+A lease that does not end (the tree's :data:`.._dhcp_pools.INFINITE_LEASE`)
+is written as that number of seconds, the closest form there is, with
+a ``review:`` comment and a warning of the job: ISC dhcpd has no lease
+that does not end (:data:`ISC_LEASE_END`).
 """
 
 from __future__ import annotations
@@ -39,7 +44,14 @@ from xml.etree import ElementTree as ET
 from ..._comments import comment_text
 from ...canonical.intent import CanonicalDHCPPool, CanonicalInterface
 from ...limits import ticked
-from .._dhcp_pools import Handed, OwnAddresses, as_int, as_text, what_it_hands_out
+from .._dhcp_pools import (
+    INFINITE_LEASE,
+    Handed,
+    OwnAddresses,
+    as_int,
+    as_text,
+    what_it_hands_out,
+)
 
 #: What OPNsense does with a zone written with no range.
 _NO_RANGE = "and OPNsense takes no DHCP zone without its range"
@@ -63,6 +75,22 @@ _NOT_HIGHER = (
     "OPNsense's DHCP page will not save a maximum lease time that is not "
     "higher than the default lease time, so raise it there before the page "
     "is next saved"
+)
+
+
+#: The day ISC dhcpd, OPNsense's DHCP server, ends a lease of
+#: 4294967295 seconds.  ``ack_lease()`` (``server/dhcp.c``, ISC DHCP
+#: 4.4) records a lease of ``INFINITE_TIME`` (0xffffffff) as ending at
+#: ``MAX_TIME`` (0x7fffffff, ``includes/dhcpd.h``), and tells the client
+#: ``offered_expiry - cur_time`` in option 51: the seconds until then,
+#: never the 0xffffffff RFC 2131 reserves for a lease that does not end.
+ISC_LEASE_END = "2038-01-19"
+
+#: What a zone's comment and the job's warning say of such a lease.
+_NO_LEASE_WITHOUT_END = (
+    "ISC dhcpd, OPNsense's DHCP server, has no lease that does not end, and "
+    f"hands out the 4294967295 seconds written as a lease that ends on "
+    f"{ISC_LEASE_END}, telling the client the seconds until then"
 )
 
 
@@ -164,6 +192,18 @@ def render_pools(
             ET.SubElement(zone_el, "dnsserver").text = ",".join(pool.dns_servers)
         if pool.domain_name:
             ET.SubElement(zone_el, "domain").text = pool.domain_name
+        if pool.lease_time == INFINITE_LEASE:
+            # The closest form there is: said, since it is not the
+            # lease the source hands out.
+            zone_el.append(_comment(
+                f"review: the lease of this pool does not end; "
+                f"{_NO_LEASE_WITHOUT_END}",
+            ))
+            warnings.append(
+                f"OPNsense DHCP pool {label}: its lease does not end; "
+                f"{_NO_LEASE_WITHOUT_END}; a review line in the output "
+                f"says so.",
+            )
         if pool.lease_time:
             ET.SubElement(zone_el, "defaultleasetime").text = str(pool.lease_time)
             if pool.lease_time > OPNSENSE_LONGEST_LEASE:

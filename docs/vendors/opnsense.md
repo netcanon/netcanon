@@ -601,8 +601,16 @@ Provenance in
   DHCP page takes it: it checks a lease only to be a number of at
   least 60 seconds, the maximum to be higher than the default, and
   writes both into `dhcpd.conf` as they stand (`services_dhcp.php`
-  and `dhcpd.inc`, 24.7).  Whether ISC dhcpd hands it out as a
-  lease that does not end is not established.
+  and `dhcpd.inc`, 24.7).  ISC dhcpd, the server it configures, has
+  no lease that does not end: `ack_lease()` (`server/dhcp.c`, ISC
+  DHCP 4.4) records a lease of `INFINITE_TIME` (0xffffffff) as
+  ending at `MAX_TIME` (0x7fffffff, `includes/dhcpd.h`), on
+  2038-01-19, and tells the client the seconds until then in option
+  51, never the 0xffffffff RFC 2131 reserves for a lease that does
+  not end.  The number is written all the same, the closest form
+  there is, with a `review:` comment in the zone and a warning of
+  the job that say so.  ⚠️ Up to 0.8.1 the output said nothing of
+  it.
 - **A pool with no range, onto OPNsense.**  OPNsense's ISC DHCP
   plugin (`opnsense/plugins`,
   `net/isc-dhcp/src/etc/inc/plugins.inc.d/dhcpd.inc`) serves an

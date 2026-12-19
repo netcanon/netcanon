@@ -609,9 +609,10 @@ timestamp if your timezone matters for an audit.
   default, and writes both into `dhcpd.conf` as they stand
   (`services_dhcp.php` and `dhcpd.inc`, 24.7), so the 4294967295
   seconds the output writes for such a lease is a value the page
-  takes.  Whether ISC dhcpd hands it out as a lease that does not
-  end is still not established.  The known limitation of 0.8.0 and
-  the OPNsense vendor page say so.
+  takes.  What ISC dhcpd then hands out is established as well: a
+  lease that ends on 2038-01-19, which the output now says (see
+  "An OPNsense output says what becomes of a lease that does not
+  end", under Fixed).
 
 - **The demo's tests run on every pull request.**  `tests/demo` (the
   demo's warden, bundle and documents) ran only when a demo release
@@ -817,6 +818,19 @@ timestamp if your timezone matters for an audit.
   pool of any source, where the binding names a logical interface;
   it now writes `ge-0/0/1.0`, and a unit (`ge-0/0/1.100`, `irb.100`)
   as it stands.
+
+- **An OPNsense output says what becomes of a lease that does not
+  end.**  The tree holds such a lease (an IOS-XE, EOS or AOS-S `lease
+  infinite`, a FortiOS `lease-time 0`) as 4294967295 seconds, and the
+  OPNsense renderer writes that number, which OPNsense's DHCP page
+  takes.  ISC dhcpd, the server it configures, has no lease that does
+  not end: `ack_lease()` (`server/dhcp.c`, ISC DHCP 4.4) records a
+  lease of `INFINITE_TIME` as ending at `MAX_TIME`, 2038-01-19, and
+  tells the client the seconds until then in option 51, never the
+  0xffffffff RFC 2131 reserves for a lease that does not end.  The
+  number is still written, the closest form there is, and a
+  `review:` comment in the zone and a warning of the job now say
+  what dhcpd makes of it.  Up to 0.8.1 the output said nothing.
 
 - **A new demo host clones the repository from GitLab.com.**  The
   demo host's first boot (`deploy/cloud-init.yaml`) clones the
@@ -12413,7 +12427,9 @@ timestamp if your timezone matters for an audit.
   lease only to be a number of at least 60 seconds, and writes it
   into `dhcpd.conf` as it stands (`services_dhcp.php` and
   `dhcpd.inc`, 24.7).  Whether ISC dhcpd hands it out as a lease
-  that does not end is still not established.)
+  that does not end is still not established.)  (After 0.8.1 it is:
+  ISC dhcpd ends such a lease on 2038-01-19, and the output says
+  so; see `[Unreleased]`, Fixed.)
 - **What a RouterOS DHCP server has beyond its pool is not
   translated.**  Static leases, `/ip dhcp-server option` and option
   sets, and the keys of a server or a network entry the tree has no

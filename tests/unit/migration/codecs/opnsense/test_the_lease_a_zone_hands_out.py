@@ -10,6 +10,11 @@ day (a week, a lease that does not end) was a day on OPNsense; and the
 parser read a zone that states no default lease as a day, where
 OPNsense gives two hours.
 
+And ISC dhcpd has no lease that does not end: it ends a lease of
+0xffffffff seconds at ``MAX_TIME`` (``ack_lease()``, ``server/dhcp.c``,
+4.4), on 2038-01-19, and tells the client the seconds until then.  The
+output writes that number, the closest form there is, and says so.
+
 What a zone hands out is read here from the XML by hand, with
 OPNsense's two numbers typed out, not through the codec's parser.
 """
@@ -108,6 +113,36 @@ class TestTheOutput:
         intent = codec.parse(text)
         assert [p.lease_time for p in intent.dhcp_servers] == [lease]
         assert not any("leasetime" in row for row in intent.dropped_tier3_sections)
+
+
+class TestALeaseThatDoesNotEnd:
+
+    @pytest.mark.parametrize("lease", [3600, 7 * _A_DAY, _FOREVER - 1, _FOREVER])
+    def test_the_output_says_what_dhcpd_makes_of_it(self, lease: int) -> None:
+        codec = OPNsenseCodec()
+        tree = _tree(lease)
+        zone = _zone(codec.render(tree))
+        said = [c for c in _comments(zone) if "2038-01-19" in c]
+        warned = [w for w in codec.render_warnings(tree) if "2038-01-19" in w]
+        if lease == _FOREVER:
+            (comment,) = said
+            assert comment.startswith("review: the lease of this pool does not end;")
+            assert "has no lease that does not end" in comment
+            (warning,) = warned
+            assert warning.startswith("OPNsense DHCP pool igb1: its lease does not end;")
+            assert warning.endswith("a review line in the output says so.")
+        else:
+            assert said == [] and warned == []
+        # Written all the same, as the closest form there is.
+        assert zone.findtext("defaultleasetime") == str(lease)
+
+    def test_the_job_says_it(self) -> None:
+        job = run_plan_with_checked_names(
+            get_codec("cisco_iosxe_cli"), get_codec("opnsense"),
+            _IOSXE.format(lease="infinite"), port_rename_map={}, force=True,
+        )
+        assert job.rendered is not None, job.error
+        assert [w for w in job.warnings if "2038-01-19" in w], job.warnings
 
 
 def _source(default: str | None, longest: str | None) -> str:
