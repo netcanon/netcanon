@@ -15,6 +15,8 @@ model: CCR2004-1G-12S+2XS
 display_name: "MikroTik CCR2004-1G-12S+2XS"
 device_class: router
 stacking: ""   # CCR routers don't stack
+evidence: vendor-doc
+evidence_ref: "MikroTik user manual CCR2004-1G-12S+2XS (twelve 10G SFP+ ports and two 25G SFP28 ports; the MGMT/BOOT Ethernet port is used for the Netinstall process); MikroTik RouterOS documentation, MTU in RouterOS (CCR2004-1G-12S+2XS: ether1, sfp-sfpplus1-sfp-sfpplus12, sfp28-1 - sfp28-2)"
 ports:
   - {id: "ether1", kind: mgmt, speed: gig, notes: "copper mgmt / OOB"}
   - {range: "sfp-sfpplus1-12", kind: physical, speed: 10gig, sfp: true, notes: "SFP+ cage"}

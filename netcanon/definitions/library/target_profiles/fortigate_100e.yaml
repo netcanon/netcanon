@@ -22,6 +22,9 @@ device_class: firewall
 stacking: ""   # HA clusters (active-passive / active-active) don't
                # count as stacking for port-naming — each unit keeps
                # its own port IDs.
+evidence: vendor-doc
+evidence_ref: "Fortinet FortiOS 7.2.3 Hardware Acceleration guide, FortiGate 100E and 101E fast path architecture (port-list dmz, mgmt, wan1, wan2, ha1, ha2, port1-port16, each 1 Gigabit; interfaces 15 and SFP1 are paired, and 16 and SFP2, and only one of each pair can be connected to a network at a time); Fortinet FortiGate 100E/101E QSG Supplement (01-540-366134-20210813: MGMT port, DMZ port, Ethernet ports 1-16, ports 15 and 16 shared with SFP ports 1 and 2, HA ports, WAN ports)"
+caveat: "No Fortinet sentence says in those words that a module in SFP cage 1 or 2 is configured as port15 or port16: the port-list names no sfp1 or sfp2, and the QuickStart supplement says ports 15 and 16 are shared with the SFP ports."
 ports:
   - {id: "wan1", kind: uplink, speed: gig}
   - {id: "wan2", kind: uplink, speed: gig}

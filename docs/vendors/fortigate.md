@@ -881,7 +881,8 @@ was a statement in no block.
   and is not modelled.  FortiOS names no member and no slot, so an HA
   cluster is declared as one unit.  The flat target profiles of the
   40F, 60F and 100E are still offered beside the family, list their
-  ports in the same order, and describe the same ports.  Not
+  ports in the same order, and describe the same ports; each carries
+  its model's grade and source from the family (`vendor-doc`).  Not
   described, each for a reason the family's file gives: the FortiWiFi
   models, the 40F-3G4G and 70G-POE, the 100EF and 140E-POE, and the
   Rugged 60F.

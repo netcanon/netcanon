@@ -19,6 +19,8 @@ model: 40F
 display_name: "FortiGate 40F (FG-40F)"
 device_class: firewall
 stacking: ""
+evidence: vendor-doc
+evidence_ref: "Fortinet FortiOS 7.2.8 Hardware Acceleration guide, FortiGate 40F fast path architecture (five 10/100/1000BASE-T copper interfaces, WAN, A and 1-3; A is a FortiLink interface; port-list wan, lan1, lan2, lan3, a); Fortinet QuickStart Guide, FortiGate/FortiWiFi 40F & 60F Series (January 14, 2025), Rear - FG/FWF 40F Series (WAN, FortiLink Port A and Ethernet Ports 1 to 3, RJ45, 1 Gbps)"
 ports:
 # In the order the device lists its own interfaces (its port-list, in
 # Fortinet's "FortiGate 40F fast path architecture" page: wan, lan1,

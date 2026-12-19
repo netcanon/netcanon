@@ -438,6 +438,22 @@ timestamp if your timezone matters for an audit.
 
 ### Changed
 
+- **Six more target profiles say where their port names come from.**
+  The flat profiles of the FortiGate 40F, 60F and 100E and the
+  MikroTik CCR2004-1G-12S+2XS said "Port names not yet graded".  Each
+  describes the same ports as its model in a model family (a test
+  holds the two to agree), and now carries that model's grade
+  (`vendor-doc`) and source: Fortinet's fast path architecture page
+  and QuickStart Guide for each FortiGate, MikroTik's user manual and
+  RouterOS MTU page for the CCR2004.  The 100E's profile also carries
+  the family's caveat that no Fortinet sentence names the SFP cages'
+  ports in so many words.  The Catalyst C9500-24Y4C and -48Y4C
+  profiles are graded `inferred` instead, with a caveat: Cisco's
+  guides give their port numbers, module 0 and the management port,
+  but no Cisco page read prints the type words `TwentyFiveGigE` and
+  `HundredGigE` for them, so their notice is amber until a
+  configuration of either model or a Cisco page settles them.
+
 - **A backup job that a stopped server left unfinished is recorded as
   finished at the next start.**  A job that was `pending` or `running`
   when its server stopped (a restart, a crash, a desktop quit while

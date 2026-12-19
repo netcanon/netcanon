@@ -22,6 +22,8 @@ model: 60F
 display_name: "FortiGate 60F (FG-60F)"
 device_class: firewall
 stacking: ""
+evidence: vendor-doc
+evidence_ref: "Fortinet FortiOS 7.6.5 Hardware Acceleration guide, FortiGate 60F and 61F fast path architecture (eight 10/100/1000BASE-T copper interfaces, 1-5, A, B and DMZ, and two, WAN1 and WAN2; A and B are FortiLink interfaces; port-list wan1, wan2, dmz, internal1-internal5, a, b); Fortinet QuickStart Guide, FortiGate/FortiWiFi 40F & 60F Series (January 14, 2025), Rear - FG/FWF 60F Series (WAN1 and WAN2, DMZ, FortiLink Ports A and B, Ethernet Ports 1 to 5)"
 ports:
 # In the order the device lists its own interfaces (its port-list, in
 # the fast path architecture page above: wan1, wan2, dmz, internal1 to

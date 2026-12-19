@@ -1393,7 +1393,10 @@ translate it again from `show running-config` as the device prints it.
   C9500-24X, C9500-48X) is declared as its base model with its module.
   The Catalyst 9500 High Performance models (C9500-32C, C9500-32QC,
   C9500-48Y4C, C9500-24Y4C) and the 9500X are not modelled; target
-  profiles describe the C9500-48Y4C and C9500-24Y4C.
+  profiles describe the C9500-48Y4C and C9500-24Y4C, graded
+  `inferred`: Cisco's guides number their ports and name the
+  management port `GigabitEthernet0/0`, and no Cisco page read prints
+  the type words `TwentyFiveGigE` and `HundredGigE` for either.
   Other Catalyst series are not modelled yet, and a proposal names
   their type in `unknown_parts`.  A C9300 config lists the
   interfaces of every network module the chassis could take, whichever

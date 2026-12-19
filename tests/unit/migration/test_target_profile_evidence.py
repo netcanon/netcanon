@@ -116,8 +116,15 @@ EXPECTED_VENDOR_DOC_GRADED = {
     "cisco_iosxe/C9300-48P",
     "cisco_iosxe/C9300-48U",
     "cisco_iosxe/C9300-48UXM",
+    # These four carry the grade and the source of the same model in
+    # its model family, which test_device_models_shipped.py
+    # (PROFILE_AGREES_WITH) holds to the same ports.
+    "fortigate/100E",
+    "fortigate/40F",
+    "fortigate/60F",
     "juniper_junos/EX4600-40F",
     "juniper_junos/QFX5120-48Y",
+    "mikrotik_routeros/CCR2004-1G-12S+2XS",
 }
 
 #: Profiles whose port names cannot be vouched for on the target they
@@ -140,6 +147,13 @@ EXPECTED_VENDOR_DOC_GRADED = {
 #: Start calls the port `vme` -- as the `EX4300` model family grades
 #: the same port.
 #:
+#: The Catalyst C9500-24Y4C and -48Y4C are here for their type words.
+#: Cisco's hardware guide numbers their ports, and its configuration
+#: guide gives the High Performance models module 0 and names their
+#: management port GigabitEthernet0/0, but no Cisco page read prints
+#: `TwentyFiveGigE` or `HundredGigE` for either model, and no
+#: configuration of either is committed.
+#:
 #: Rot-fail by design.  Whoever finds a shipped profile that is wrong
 #: without an established replacement flags it (``evidence: inferred``
 #: plus a ``caveat``) and adds its key here, rather than swapping one
@@ -149,6 +163,8 @@ EXPECTED_VENDOR_DOC_GRADED = {
 #: in the same PR.
 KNOWN_DOUBTFUL: set[str] = {
     "aruba_aoscx/6300M-48G-PoE4-SFP56",
+    "cisco_iosxe/C9500-24Y4C",
+    "cisco_iosxe/C9500-48Y4C",
     "juniper_junos/EX4300-48T",
 }
 

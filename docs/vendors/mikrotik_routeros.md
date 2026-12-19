@@ -869,7 +869,8 @@ Spans RouterOS 6.48.1, 6.48.6, and 7.18.2 — three OS versions.
   renamed is checked by its factory name, as a translation pairs it.
   The flat target profiles of the CRS310-8G+2S+ and the
   CCR2004-1G-12S+2XS are still offered beside the families, and
-  describe the same ports.  Not described, each for a reason its
+  describe the same ports; the CCR2004's carries its model's grade and
+  source from the family (`vendor-doc`), the CRS310's its capture.  Not described, each for a reason its
   family's file gives: the CRS312-4C+8XG, CRS328-4C-20S-4S+ and
   CRS326-4C+20G+2Q+ (their combo ports), the CRS520-4XS-16XQ and
   CRS504-4XQ-OUT, the CCR2116-12G-4S+ (no MikroTik text read says
