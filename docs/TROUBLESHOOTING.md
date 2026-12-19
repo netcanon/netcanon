@@ -788,13 +788,16 @@ level, 15 being an administrator -- NX-OS `network-admin` or
 so on ([CAPABILITIES.md](CAPABILITIES.md), item 8 of the
 hash-portability policy).  A role the source defines for itself (a
 Junos login class, an NX-OS or EOS custom role, a RouterOS group) is
-not translated, nor said, on any target, its own platform included.
-`/local-users/user/role` is a lossy path, so the validation report of
-a job with local users says so.
+not translated on any target, its own platform included: its
+definition is one of the sections the job lists as not translated (on
+AOS-CX, a line the parser does not read).  Onto its own platform the
+account still names the role.  `/local-users/user/role` is a lossy
+path, so the validation report of a job with local users says so.
 
-**Action:** where the account should have narrower or other rights
-than the built-in role gives it, re-create the role on the device and
-assign it there.
+**Action:** onto the source's own platform, make the role on the device
+before the account is loaded.  Onto another, where the account should
+have narrower or other rights than the built-in role gives it,
+re-create the role on the device and assign it there.
 
 ### "A user below an administrator came out as a review comment on VyOS or FortiOS"
 

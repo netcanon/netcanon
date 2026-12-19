@@ -714,6 +714,20 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A role a config defines for itself is said, and the 0.8.0 notes
+  were wrong to say it was not.**  Their known limitation reads that a
+  Junos login class, an EOS or NX-OS custom role, or an AOS-CX or OS10
+  user role is "not translated and not said".  It is not translated;
+  but each parser that reads a role lists its definition among the
+  sections the job did not translate (on AOS-CX, as a line the parser
+  does not read), and so do the FortiOS, IOS XR and RouterOS parsers
+  for theirs.  Onto its own platform the account still names the role,
+  and nothing makes it: the operator makes it on the device before the
+  account is loaded, which `docs/TROUBLESHOOTING.md` now says.
+  `tests/unit/migration/test_a_custom_role_is_said.py` pins, for each
+  platform, from a config typed by hand, the account's role, the row,
+  and the account's line onto its own platform.
+
 - **A VyOS VNI whose VLAN is derived is on a VLAN no other VNI is on.**
   VyOS binds the VNI of a `vxlan` device of its own to a bridge and
   states no VLAN for it, and the parser gives the VNI the id
