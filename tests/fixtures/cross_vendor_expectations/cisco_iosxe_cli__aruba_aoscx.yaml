@@ -414,13 +414,14 @@ per_field_expectation:
     references: [iosxecli-aoscx-surface]
 
   "snmp.trap_hosts":
-    disposition: lossy
-    reason: >
-      Of the two cells that populate it, one (2 receivers) is preserved.
-      The other holds 3 host lines for one address that name 2
-      communities between them (2 more name another VRF, and are rows of
-      the source): they are written as 2 host lines, one for each
-      community, the second under a comment line that asks for a check
+    disposition: good
+    note: >
+      Preserved on both cells that populate it.  One holds 2 receivers.
+      The other holds 2 trap host lines for one address that name 2
+      communities (its `informs` line is a row of the source, as are 2
+      lines that name another VRF): they are written as 2 host lines,
+      one for each community, the second under a comment line that asks
+      for a check
       (no AOS-CX page found says whether a second host line for one
       address adds a receiver or replaces the first).  aruba_aoscx writes a host sent v1 / v2c traps
       `snmp-server host <address> trap version v2c community
