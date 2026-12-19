@@ -990,6 +990,16 @@ the policy locally:
   fails for a public codec that is in neither, and needs a text of
   its grammar in that module's `SOURCES`.
 
+* **`netcanon/migration/_routing_instances.py`** — one record for
+  each name of a routing instance.  Public API:
+  `one_record_per_name(instances)`, `with_one_record_per_name(tree)`.
+  A parser and a renderer call nothing: `CodecBase.parse` makes the
+  records of a name one before it returns the tree, and
+  `CodecBase.render` before the codec's own render.  A new codec
+  that reads VRFs adds a text of its grammar -- the VRF in two
+  stanzas and in one, and what the device holds -- to `SOURCES` in
+  `tests/unit/migration/test_a_vrf_stated_twice.py`.
+
 * **`netcanon/migration/canonical/transforms.py::project_switchport_to_vlan`**
   — projects per-iface switchport state (`switchport_mode`,
   `access_vlan`, `trunk_allowed_vlans`) back into VLAN-centric

@@ -1795,6 +1795,26 @@ tests use these exclusively — never CSS classes or element structure.  See
   strength of `trunk 1,my port trk1 lacp`, a line the parser does
   not read, and port 1 came back in no record.  Guarded by
   `tests/unit/migration/codecs/aruba_aoss/test_no_stanza_for_enable_alone.py`.
+- **Never** let a name the device holds once be two records of the
+  tree.  A hand-merged config writes `vrf context A` twice, and the
+  device enters the same VRF each time; the EOS, IOS-XE CLI, IOS XR
+  and NX-OS parsers made a record of each stanza, and the NX-OS and
+  Junos renderers write what belongs to a VRF under each record of
+  its name.  Two stanzas wrote each route of the VRF twice, and two
+  thousand of a short stanza held more than 600 MB to render, from
+  0.4 MB of text.  No test had a VRF stated twice; it was found by
+  timing each renderer on stanzas written many times.  The records
+  of a name are made one -- a value stated later replaces, a list
+  holds the entries of both, each once -- where every parse ends
+  and again before every render, since a map of the operator's can
+  give two VRFs one name (`netcanon/migration/_routing_instances.py`).
+  A renderer that looks up what a record owns BY NAME inside a loop
+  over the records writes it once a record: look for that shape
+  wherever a list of the tree is keyed by a name.  Guarded by
+  `tests/unit/migration/test_a_vrf_stated_twice.py`, which types
+  each grammar's two stanzas, one combined stanza and what the
+  device holds, and pins which parsers and renderers fail with
+  each gate taken out.
 - **Never** write a value of the tree on more than one line.  Every
   renderer writes a config a line at a time and puts a value into its
   line as it stands, so a value that held a line break was written as

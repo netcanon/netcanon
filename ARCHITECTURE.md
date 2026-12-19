@@ -1356,6 +1356,21 @@ held to defaults typed by hand, and every public codec is in it or
 named with its reason, by
 `tests/unit/migration/test_a_route_keeps_its_distance.py`.
 
+**A routing instance's name is one record**
+(`netcanon/migration/_routing_instances.py`).  A config can state a
+VRF in more than one stanza, and the device enters the same VRF each
+time; a parser that makes a record of each stanza, and a renderer
+that writes what belongs to a VRF under each record of its name,
+write it once a record.  So at the boundary every parse crosses
+(`CodecBase.parse`), and again before every render (a map of the
+operator's can give two VRFs one name), the records of a name are
+made one: a value a later record states replaces the earlier, as the
+lines are read in order, and a list holds the entries of both, each
+once.  Held by `tests/unit/migration/test_a_vrf_stated_twice.py`,
+which types each grammar's two stanzas, one combined stanza and what
+the device holds, and pins which parsers and renderers fail with
+each gate taken out.
+
 When adding a new codec, audit each policy and decide whether to
 opt in.  Most cases: opt in.  Re-implementing the policy locally is
 the wrong call — see `netcanon/migration/codecs/README.md`

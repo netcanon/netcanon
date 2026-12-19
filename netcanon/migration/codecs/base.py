@@ -54,6 +54,7 @@ from .._one_line import first_control_character, first_line_break
 from .._radius_secrets import radius_secret_is_migratable, refused_secret_warning
 from .._roles import below_admin_warnings
 from .._route_distances import fill_unstated_distances
+from .._routing_instances import one_record_per_name, with_one_record_per_name
 from .._snmp_clients import without_restricted_communities
 from .._user_secrets import empty_hash_warnings, is_migratable, unmigratable_hash_warnings
 from .._usm_keys import usm_warning
@@ -519,6 +520,13 @@ class CodecBase(ABC):
                     # platform's default: the backup stays the backup
                     # on every target (`_route_distances`).
                     fill_unstated_distances(tree, codec_name)
+                    # A VRF stated in two stanzas is one VRF, as on
+                    # the device: one record of each name
+                    # (`_routing_instances`).
+                    instances = getattr(tree, "routing_instances", None)
+                    merged = one_record_per_name(instances) if instances else None
+                    if merged is not None:
+                        tree.routing_instances = merged
                     # What the tree holds, counted whoever made it: an
                     # expander that counts nothing is still held to
                     # the limits here, after the fact.
@@ -574,6 +582,11 @@ class CodecBase(ABC):
                     from .._vlan_labels import vlan_labels_as_names
 
                     tree = vlan_labels_as_names(tree)
+                # One record of each VRF's name, whoever made the
+                # tree: a renderer that writes what belongs to a VRF
+                # under each record of its name wrote it once a
+                # record (`_routing_instances`).
+                tree = with_one_record_per_name(tree)
                 rendered = raw_render(self, tree)
                 if isinstance(rendered, str):
                     meter.settle("text", len(rendered))

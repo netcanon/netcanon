@@ -714,6 +714,23 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A VRF stated in two stanzas is one VRF, on every target.**  A
+  hand-merged config writes `vrf context A` twice, and the device
+  enters the same VRF each time.  The EOS, IOS-XE CLI, IOS XR and
+  NX-OS parsers made a record of each stanza, and the NX-OS renderer
+  writes a VRF's static routes, and the Junos renderer its
+  interfaces, under each record of its name: two stanzas of one VRF
+  wrote each of its routes twice onto NX-OS, and most targets wrote
+  the VRF's own stanza twice.  A config that wrote one short stanza
+  two thousand times held more than 600 MB to render onto NX-OS,
+  from 0.4 MB of text.  The records of a name are made one where
+  every parse ends and again before every render (an operator's map
+  can give two VRFs one name): a value a later stanza states replaces
+  the earlier one, and the route targets are those of both, each
+  once.  Where two stanzas state different values for one setting,
+  the later is written; a platform that refuses to change that
+  setting in place keeps the earlier one, so such a config is worth
+  reading again.
 - **A role a config defines for itself is said, and the 0.8.0 notes
   were wrong to say it was not.**  Their known limitation reads that a
   Junos login class, an EOS or NX-OS custom role, or an AOS-CX or OS10
