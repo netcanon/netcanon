@@ -119,11 +119,13 @@ runcmd:
   - systemctl restart systemd-journald
   - systemctl enable --now chrony fail2ban nftables docker
   # The systemd units + nftables rules below are installed FROM this repo, so it
-  # has to be on the box first. Public repo, no credentials. `set -e` in the
+  # has to be on the box first. Public repo, no credentials. It is cloned from
+  # GitLab.com, the project's home, where its releases and tags are made;
+  # GitHub holds a mirror only. `set -e` in the
   # wrapper makes a clone failure loud: without it the installs below silently
   # no-op and the host comes up LOOKING fine while missing two of the three
   # hard-TTL enforcement mechanisms (I3) and the demo-int isolation (I4).
-  - bash -eux -c 'test -d /opt/demo || git clone --depth 1 https://github.com/netcanon/netcanon.git /opt/demo'
+  - bash -eux -c 'test -d /opt/demo || git clone --depth 1 https://gitlab.com/netcanon/netcanon.git /opt/demo'
   - bash -eux -c 'test -f /opt/demo/deploy/systemd/demo-ttl-backstop.sh'
   # Install the warden-independent hard-TTL backstop (I3): removes any demo.*
   # container older than HARD_TTL_BACKSTOP every 60s, even if the warden is dead.

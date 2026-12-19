@@ -537,6 +537,21 @@ def test_cloud_init_installs_every_systemd_unit_in_the_repo():
     )
 
 
+def test_cloud_init_clones_the_repo_from_gitlab_com():
+    """The host installs its units from a clone made at first boot.  GitLab.com
+    is where releases and tags are made and GitHub holds a mirror only, so
+    every `git clone` cloud-init runs names GitLab.com."""
+    cloud_init = read("deploy/cloud-init.yaml")
+    commands = [
+        line for line in cloud_init.splitlines()
+        if not line.lstrip().startswith("#") and "git clone" in line
+    ]
+    assert commands, "cloud-init clones nothing -- the units below it have no source"
+    for line in commands:
+        urls = re.findall(r"https://\S+?\.git\b", line)
+        assert urls == ["https://gitlab.com/netcanon/netcanon.git"], line
+
+
 def test_the_traffic_sampler_records_no_visitor_dimension():
     """The sampler is the one thing on this host that persists anything at all,
     so what it may collect is pinned rather than trusted to review. The whitepaper

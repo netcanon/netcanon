@@ -548,6 +548,14 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A new demo host clones the repository from GitLab.com.**  The
+  demo host's first boot (`deploy/cloud-init.yaml`) clones the
+  repository to install its systemd units and firewall rules, and it
+  cloned from GitHub, which holds a mirror only: a host built now
+  failed at that step, or got the units of an older release.  It
+  clones from GitLab.com, where the releases and tags are made, and a
+  test holds every clone in the file to that address.
+
 - **A bond that takes turns, broadcasts or balances by load stays
   so between RouterOS, VyOS and OPNsense.**  A LAG was translated as
   what its peer must be (LACP, a static aggregate, or nothing), not
