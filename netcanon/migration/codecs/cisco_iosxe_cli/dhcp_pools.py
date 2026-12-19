@@ -23,14 +23,15 @@ Cisco, *IP Addressing Configuration Guide, Cisco IOS XE 17.x*,
   command reference); a second line replaces the first (Cisco's
   community answers), so the renderer writes the servers on one line.
 
-The tree holds a pool as ONE run of addresses (``start_ip`` ..
-``end_ip``) served on ONE interface.  So the parser reads what the
-server would hand out -- the pool's network less what is excluded,
-the device's own addresses and the addresses that answer for a router
-of the subnet (its default router, a virtual router: an inference
-from the ping above, which the chapter does not spell out) -- and
-which interface's subnet the pool is; and the renderer writes a run
-as the exclusions on either side of it.  What the tree has no place
+The tree holds a pool as the runs of addresses it hands out -- the
+largest (``start_ip`` .. ``end_ip``) and the others beside it
+(``more_ranges``) -- served on ONE interface.  So the parser reads
+what the server would hand out -- the pool's network less what is
+excluded, the device's own addresses and the addresses that answer
+for a router of the subnet (its default router, a virtual router: an
+inference from the ping above, which the chapter does not spell out)
+-- and which interface's subnet the pool is; and the renderer writes
+the runs as the exclusions around them.  What the tree has no place
 for is a row of the sections not translated, one a kind, naming a few
 pools and never a value.
 
@@ -50,7 +51,7 @@ import re
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 
-from ...canonical.intent import CanonicalDHCPPool, CanonicalInterface
+from ...canonical.intent import CanonicalDHCPPool, CanonicalDHCPRange, CanonicalInterface
 from ...limits import tick, ticked
 from .._helpers import a_few_named
 
@@ -120,7 +121,6 @@ _POOL_KINDS: dict[str, str] = {
     "": "a line in a form this parser does not read",
     "network secondary": "a secondary subnet of the pool",
     "default-router": "a default router after the pool's first",
-    "range": "addresses the pool hands out outside the largest run of them",
     "interface": (
         "a subnet of the pool on more than one interface "
         "(the pool is put on the first)"
@@ -489,9 +489,8 @@ def _record(
     if not runs:
         kinds.append("excluded-address")
         return None
-    if len(runs) > 1:
-        kinds.append("range")
-    # The largest run, the first of two as large.
+    # The largest run is the pool's range, the first of two as large;
+    # the others are beside it, in address order.
     low, high = max(runs, key=lambda run: run[1] - run[0])
     if len(pool.routers) > 1:
         kinds.append("default-router")
@@ -509,6 +508,13 @@ def _record(
         dns_servers=list(pool.dns_servers),
         lease_time=pool.lease_time,
         domain_name=pool.domain_name,
+        more_ranges=[
+            CanonicalDHCPRange(
+                start_ip=str(ipaddress.IPv4Address(run_low)),
+                end_ip=str(ipaddress.IPv4Address(run_high)),
+            )
+            for run_low, run_high in ticked(runs) if (run_low, run_high) != (low, high)
+        ],
     )
 
 
@@ -605,17 +611,90 @@ def _exclusion_lines(
     return lines
 
 
-def _range_gaps(
+def _own_range(
     pool: CanonicalDHCPPool, network: ipaddress.IPv4Network,
-) -> list[tuple[int, int]] | None:
-    """The addresses of *network* a client can be given that lie outside
-    *pool*'s range; ``None`` where the range is not inside the network."""
+) -> tuple[int, int] | None:
+    """The run of *pool*'s own range -- from the first address of
+    *network* a client can be given where it states no start, to the
+    last where it states no end -- or ``None`` where it is not inside
+    the network."""
     first, last = _hosts(network)
     start = _int(pool.start_ip) if pool.start_ip else first
     end = _int(pool.end_ip) if pool.end_ip else last
     if start is None or end is None or not first <= start <= end <= last:
         return None
-    return [gap for gap in ((first, start - 1), (end + 1, last)) if gap[0] <= gap[1]]
+    return (start, end)
+
+
+def _more_runs(
+    pool: CanonicalDHCPPool, network: ipaddress.IPv4Network | None,
+    own_run: tuple[int, int] | None, label: str, stanza: list[str], written: _Written,
+) -> list[tuple[int, int]]:
+    """The runs *pool* hands out beside its own range that are written,
+    in address order.
+
+    ``more_ranges`` states both ends of each run, inside the network,
+    none meeting another or the pool's own range; but a tree the
+    sanitiser has readdressed, or one made by hand, is not held to
+    that.  A run that states one end, an end that is not an address, or
+    whose first address is above its last, that is not inside the
+    network or that shares an address with
+    the pool's own range or a run written before it is not written, and
+    a review line in the pool says so; so is every run of a pool whose
+    own range is not written, since such a pool hands out every address
+    of its network.  Runs that meet end to end are written as one: no
+    exclusion stands between them.  The runs are sorted by their first
+    address, so that one that overlaps an earlier one is found by how
+    far those reach."""
+    first, last = _hosts(network) if network is not None else (0, -1)
+    stated: list[tuple[int, int, CanonicalDHCPRange]] = []
+    for run in ticked(pool.more_ranges):
+        low, high = _int(run.start_ip), _int(run.end_ip)
+        if network is None:
+            why = "its network is not an IPv4 network"
+        elif not run.start_ip or not run.end_ip:
+            why = "it does not state both its ends"
+        elif low is None or high is None:
+            why = "an end of it is not an IPv4 address"
+        elif low > high:
+            why = "its first address is above its last"
+        elif not first <= low <= high <= last:
+            why = f"it is not inside the network {network}"
+        elif own_run is None:
+            why = "this pool hands out every address of its network"
+        else:
+            stated.append((low, high, run))
+            continue
+        _not_written(run, why, label, stanza, written)
+    # A run is kept above only beside an own range that is written.
+    own_low, own_high = own_run if own_run is not None else (0, -1)
+    more: list[tuple[int, int]] = []
+    reach = -1
+    for low, high, run in ticked(sorted(stated, key=lambda entry: (entry[0], entry[1]))):
+        if low <= reach or (low <= own_high and high >= own_low):
+            _not_written(
+                run, "it shares an address with another range of this pool", label,
+                stanza, written,
+            )
+            continue
+        reach = high
+        more.append((low, high))
+    return more
+
+
+def _not_written(
+    run: CanonicalDHCPRange, why: str, label: str, stanza: list[str], written: _Written,
+) -> None:
+    """The review line and the warning for a run beside a pool's range
+    that is not written."""
+    stanza.append(
+        f" ! review: the range {run.start_ip or '(none)'}-{run.end_ip or '(none)'} of this "
+        f"pool is not written: {why}",
+    )
+    written.warnings.append(
+        f"IOS-XE DHCP pool {label}: a range of it is not written, since {why}; a review "
+        "line in the pool says so.",
+    )
 
 
 def _bound_here(
@@ -677,9 +756,10 @@ def _write_pool(
             f"and {why}, so IOS-XE does not serve it there; a review line in the pool "
             "says so.",
         )
+    own_run: tuple[int, int] | None = None
     if pool.start_ip or pool.end_ip:
-        gaps = _range_gaps(pool, network) if network is not None else None
-        if gaps is None:
+        own_run = _own_range(pool, network) if network is not None else None
+        if own_run is None:
             reason = (
                 "its network is not an IPv4 network" if network is None
                 else f"it is not inside the network {network}"
@@ -693,15 +773,19 @@ def _write_pool(
                 f"IOS-XE DHCP pool {label}: its range is not written ({reason}); "
                 "a review line in the pool says so.",
             )
-        else:
-            lines = _exclusion_lines(vrf, gaps, own)
-            if lines and vrf:
-                written.exclusions.append(
-                    f"! ip dhcp excluded-address vrf {vrf} -- review: check that this "
-                    "release takes the vrf form (Cisco's community answers give it for "
-                    "IOS XE 17.6 and later; the configuration guide does not)",
-                )
-            written.exclusions.extend(lines)
+    more = _more_runs(pool, network, own_run, label, stanza, written)
+    if own_run is not None and network is not None:
+        # The runs, in order and apart, are written as the exclusions
+        # around them.
+        first, last = _hosts(network)
+        lines = _exclusion_lines(vrf, _free_runs(first, last, sorted([own_run, *more])), own)
+        if lines and vrf:
+            written.exclusions.append(
+                f"! ip dhcp excluded-address vrf {vrf} -- review: check that this "
+                "release takes the vrf form (Cisco's community answers give it for "
+                "IOS XE 17.6 and later; the configuration guide does not)",
+            )
+        written.exclusions.extend(lines)
     if pool.gateway:
         stanza.append(f" default-router {pool.gateway}")
     if pool.dns_servers:
@@ -732,13 +816,14 @@ def render_pools(
 ) -> tuple[list[str], list[str]]:
     """The lines of an IOS-XE output for *pools*, and the job's warnings.
 
-    A pool's range is written as the ``ip dhcp excluded-address`` lines
-    on either side of it, before the first pool; the server excludes
-    the device's own addresses itself, so none is written for one.  A
-    pool on an interface in a VRF states the VRF.  A pool the output
-    does not serve on the interface the source serves it on, or whose
-    range is not inside its network, has a review line, and a warning
-    says so.  A pool that states no network is not written (a pool
+    A pool's runs -- its range and the runs beside it -- are written as
+    the ``ip dhcp excluded-address`` lines around them, before the
+    first pool; the server excludes the device's own addresses itself,
+    so none is written for one.  A pool on an interface in a VRF states
+    the VRF.  A pool the output does not serve on the interface the
+    source serves it on, whose range is not inside its network, or a
+    run beside whose range is not written (:func:`_more_runs`), has a
+    review line, and a warning says so.  A pool that states no network is not written (a pool
     hands out the addresses of its network): a review line stands in
     its place, and a warning says so.
 

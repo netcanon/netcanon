@@ -600,12 +600,14 @@ Canonical mapping:
   range the server hands out (the exclusions of the pool's VRF, the
   device's addresses, its virtual routers and the pool's default
   router kept out) and the interface, or none for a pool that serves
-  clients a relay forwards.  The renderer writes a range as the
-  exclusions on either side of it; an address of the pool's own
+  clients a relay forwards.  Every run the pool hands out is read: an
+  exclusion in the middle of its network leaves it several, and the
+  largest is the pool's range (⚠️ up to 0.8.1 the larger was kept and
+  a row said the other).  The renderer writes a pool's runs, from any
+  source, as the exclusions around them; an address of the pool's own
   interface is left out by the server and is not written.  What the
   tree cannot hold is a row of the sections not translated, one a
-  kind, naming a few pools and no value: a pool an exclusion cuts in
-  two (the larger run is kept), a pool whose every address is
+  kind, naming a few pools and no value: a pool whose every address is
   excluded, a manual binding (`host`), an option, a secondary subnet,
   a second default router, a subnet on more than one interface (the
   first is kept), and an exclusion in a form the parser does not
@@ -613,8 +615,10 @@ Canonical mapping:
   each is a `disabled:` row.  Where the output cannot serve a pool
   where the source did (it has no interface of that name, or that
   interface has no address in the pool's network) or cannot write its
-  range (the range is not inside its network), a `review:` line in
-  the pool and a warning of the job say so.  A pool that states no
+  range (the range is not inside its network) or a run beside it (the
+  run states one end, is not inside the network or shares an address
+  with another range of the pool), a `review:` line in the pool and a
+  warning of the job say so.  A pool that states no
   network is not written: it would hand out no address, and a
   `review:` line in its place and a warning say so.  A pool
   from OPNsense has the subnet of its zone's own address as its

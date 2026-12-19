@@ -55,7 +55,9 @@ pytestmark = pytest.mark.unit
 
 #: The public codecs that read and write every run of a pool.  Each is
 #: added by the change that teaches it.
-WRITES_EVERY_RUN: frozenset[str] = frozenset({"arista_eos", "aruba_aoss", "juniper_junos"})
+WRITES_EVERY_RUN: frozenset[str] = frozenset({
+    "arista_eos", "aruba_aoss", "cisco_iosxe_cli", "juniper_junos",
+})
 
 #: The public codecs that write a DHCP pool at all, with one run of it.
 #: The others write no pool, and declare every field of one unsupported.
@@ -140,12 +142,57 @@ def _aoss_runs(text: str) -> list[tuple[str, str]]:
     return runs
 
 
+def _iosxe_runs(text: str) -> list[tuple[str, str]]:
+    """The runs an IOS-XE output's pools hand out: every address of a
+    pool's ``network`` a client can be given, less what an ``ip dhcp
+    excluded-address <low> [<high>]`` line names and the addresses of
+    the device's interfaces (Cisco, *IP Addressing Configuration Guide,
+    Cisco IOS XE 17.x*, "Configuring the Cisco IOS XE DHCP Server":
+    "The IP address configured on a device interface is automatically
+    excluded from the DHCP address pool").  Pools of no VRF only, a
+    pool's addresses walked one by one: a reader of its own, not the
+    parser's arithmetic of spans."""
+    excluded: list[tuple[int, int]] = []
+    own: set[int] = set()
+    networks: list[ipaddress.IPv4Network] = []
+    stanza = ""
+    for line in text.splitlines():
+        words = line.split()
+        if line and line[0] not in " \t":
+            stanza = line
+            if words[:3] == ["ip", "dhcp", "excluded-address"] and words[3:4] != ["vrf"]:
+                ends = [int(ipaddress.IPv4Address(word)) for word in words[3:5]]
+                excluded.append((ends[0], ends[-1]))
+            continue
+        if stanza.startswith("interface ") and words[:2] == ["ip", "address"]:
+            own.add(int(ipaddress.IPv4Address(words[2])))
+        elif stanza.startswith("ip dhcp pool ") and words[:1] == ["network"]:
+            networks.append(ipaddress.IPv4Network(f"{words[1]}/{words[2]}"))
+    runs: list[tuple[str, str]] = []
+    for network in networks:
+        free = [
+            int(address) for address in network.hosts()
+            if int(address) not in own
+            and not any(low <= int(address) <= high for low, high in excluded)
+        ]
+        start = 0
+        for at in range(1, len(free) + 1):
+            if at == len(free) or free[at] != free[at - 1] + 1:
+                runs.append((
+                    str(ipaddress.IPv4Address(free[start])),
+                    str(ipaddress.IPv4Address(free[at - 1])),
+                ))
+                start = at
+    return runs
+
+
 #: A reader of each codec of :data:`WRITES_EVERY_RUN` that finds the
 #: runs of a pool in its output's TEXT, typed by hand from the vendor's
 #: grammar.  Kept equal to that set by a test.
 _RUNS_IN_TEXT: dict[str, Callable[[str], list[tuple[str, str]]]] = {
     "arista_eos": _eos_runs,
     "aruba_aoss": _aoss_runs,
+    "cisco_iosxe_cli": _iosxe_runs,
     "juniper_junos": _junos_runs,
 }
 

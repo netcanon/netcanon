@@ -60,7 +60,7 @@ from ..._bonds import BALANCING_NOT_WRITTEN
 from ..._snmp_clients import CLIENTS_NOT_WRITTEN
 from ...canonical.intent import CanonicalIntent
 from ...canonical.xpath_walker import _walk_canonical
-from .._dhcp_pools import MORE_RANGES, MORE_RANGES_NOT_WRITTEN
+from .._dhcp_pools import MORE_RANGES
 from .._helpers import a_member_line_is_written_for
 from .._input_shape import detect_input_shape
 from ..base import CodecBase
@@ -188,6 +188,9 @@ class CiscoIOSXECLICodec(CodecBase):
             "/interfaces/interface/ipv6/address/ip",         # GAP-EVPN-3
             "/interfaces/interface/ipv6/address/prefix-length",  # GAP-EVPN-3
             "/interfaces/interface/dhcp-client-v6",          # IPv6 DHCPv6 / SLAAC
+            # Every run a pool hands out is read, and a pool's runs are
+            # written as the exclusions around them (.dhcp_pools).
+            MORE_RANGES,
             "/interfaces/interface/tunnel-type",             # GRE / IPIP / IPSEC / VXLAN discriminator
             # A tunnel's two ends: `tunnel source`, `tunnel destination`.
             "/interfaces/interface/tunnel-source-address",
@@ -503,7 +506,6 @@ class CiscoIOSXECLICodec(CodecBase):
             ),
         ],
         unsupported=[
-            UnsupportedPath(path=MORE_RANGES, reason=MORE_RANGES_NOT_WRITTEN),
             *CLIENTS_NOT_WRITTEN,
             UnsupportedPath(
                 path="/snmp/trap-host/trap-only-community",

@@ -11,6 +11,11 @@ range; and the renderer wrote no exclusion, so a range from another
 vendor came out as the whole subnet on IOS-XE, in jobs that said
 ``completed``.
 
+A pool an exclusion cuts in two hands out both runs: the parser kept
+the larger and said the other in a row, which holds no job.  It holds
+every run now (``more_ranges``, the largest the pool's range), and
+the renderer writes a pool's runs as the exclusions around them.
+
 Every config here is typed by hand from Cisco's syntax
 (:mod:`netcanon.migration.codecs.cisco_iosxe_cli.dhcp_pools`); no
 committed capture of IOS-XE has a pool.
@@ -25,13 +30,16 @@ import pytest
 from netcanon.migration._tier3_detection import is_left_out_row
 from netcanon.migration.canonical.intent import (
     CanonicalDHCPPool,
+    CanonicalDHCPRange,
     CanonicalIntent,
     CanonicalInterface,
     CanonicalIPv4Address,
     CanonicalVRRPGroup,
 )
+from netcanon.migration.codecs._dhcp_pools import MORE_RANGES
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.services.migration_pipeline import run_plan
+from tests.unit.migration.test_a_pool_of_several_runs import WRITES_EVERY_RUN, WRITES_ONE_RUN
 
 IOS = get_codec("cisco_iosxe_cli")
 
@@ -47,6 +55,14 @@ POOL10 = "ip dhcp pool USERS\n network 10.0.10.0 255.255.255.0\n default-router 
 def _pools(text: str) -> list[tuple[str, str, str, str]]:
     return [
         (pool.interface, pool.network, pool.start_ip, pool.end_ip)
+        for pool in IOS.parse(text).dhcp_servers
+    ]
+
+
+def _beside(text: str) -> list[list[tuple[str, str]]]:
+    """The runs each pool hands out beside its range."""
+    return [
+        [(run.start_ip, run.end_ip) for run in pool.more_ranges]
         for pool in IOS.parse(text).dhcp_servers
     ]
 
@@ -136,14 +152,47 @@ class TestWhatAPoolHandsOut:
         assert any(row.startswith("ip dhcp pool vrf (in pool G:") for row in _rows(text))
 
 
-class TestWhatTheTreeHasNoPlaceFor:
-    def test_a_pool_split_in_two_keeps_the_larger_run(self) -> None:
+class TestEveryRunIsHeld:
+    def test_a_pool_split_in_two_holds_both_runs(self) -> None:
         text = _config("ip dhcp excluded-address 10.0.10.100 10.0.10.109\n", VLAN10, POOL10)
+        # The larger is the pool's range; the other is beside it.
         assert _pools(text)[0][2:] == ("10.0.10.110", "10.0.10.254")
-        assert _rows(text) == [
-            "ip dhcp pool range (in pool USERS: addresses the pool hands out outside "
-            "the largest run of them; not translated)",
-        ]
+        assert _beside(text) == [[("10.0.10.2", "10.0.10.99")]]
+        assert _rows(text) == []
+
+    def test_several_exclusions_leave_several_runs_in_address_order(self) -> None:
+        text = _config(
+            "ip dhcp excluded-address 10.0.10.20 10.0.10.29\n"
+            "ip dhcp excluded-address 10.0.10.50\n"
+            "ip dhcp excluded-address 10.0.10.200 10.0.10.254\n",
+            VLAN10, POOL10,
+        )
+        assert _pools(text)[0][2:] == ("10.0.10.51", "10.0.10.199")
+        assert _beside(text) == [[("10.0.10.2", "10.0.10.19"), ("10.0.10.30", "10.0.10.49")]]
+
+    def test_the_devices_own_address_cuts_a_pool_too(self) -> None:
+        text = _config(
+            "interface Vlan10\n ip address 10.0.10.100 255.255.255.0\n",
+            "ip dhcp pool USERS\n network 10.0.10.0 255.255.255.0\n",
+        )
+        assert _pools(text)[0][2:] == ("10.0.10.101", "10.0.10.254")
+        assert _beside(text) == [[("10.0.10.1", "10.0.10.99")]]
+
+    def test_of_two_as_large_the_lower_is_the_pools_range(self) -> None:
+        text = _config(
+            "ip dhcp excluded-address 10.0.10.1 10.0.10.9\n"
+            "ip dhcp excluded-address 10.0.10.20 10.0.10.29\n"
+            "ip dhcp excluded-address 10.0.10.40 10.0.10.254\n",
+            "interface Vlan10\n ip address 10.0.10.9 255.255.255.0\n", POOL10,
+        )
+        assert _pools(text)[0][2:] == ("10.0.10.10", "10.0.10.19")
+        assert _beside(text) == [[("10.0.10.30", "10.0.10.39")]]
+
+    def test_a_pool_of_one_run_holds_nothing_beside_it(self) -> None:
+        assert _beside(_config(VLAN10, POOL10)) == [[]]
+
+
+class TestWhatTheTreeHasNoPlaceFor:
 
     def test_a_pool_with_nothing_to_hand_out_is_not_a_pool(self) -> None:
         text = _config("ip dhcp excluded-address 10.0.10.1 10.0.10.254\n", VLAN10, POOL10)
@@ -304,6 +353,128 @@ class TestARangeIsWrittenAsItsExclusions:
         assert IOS.parse(out).dhcp_servers == []
 
 
+class TestTheRunsBeside:
+    """A run a pool hands out beside its range is written as the
+    exclusions around it, and one that cannot be written is said."""
+
+    @staticmethod
+    def _pool(*more: tuple[str, str], **kw) -> CanonicalDHCPPool:
+        base: dict = {
+            "interface": "Vlan10", "network": "10.0.10.0/24", "gateway": "10.0.10.1",
+            "start_ip": "10.0.10.100", "end_ip": "10.0.10.199",
+            "more_ranges": [CanonicalDHCPRange(start_ip=a, end_ip=b) for a, b in more],
+        }
+        base.update(kw)
+        return CanonicalDHCPPool(**base)
+
+    @staticmethod
+    def _render(pool: CanonicalDHCPPool) -> tuple[CanonicalIntent, list[str]]:
+        tree = _tree([pool], [_iface("Vlan10", "10.0.10.1")])
+        return tree, IOS.render(tree).splitlines()
+
+    @staticmethod
+    def _excluded(lines: list[str]) -> list[str]:
+        return [line for line in lines if line.startswith("ip dhcp excluded-address")]
+
+    @staticmethod
+    def _back(lines: list[str]) -> tuple[str, str, list[tuple[str, str]]]:
+        (pool,) = IOS.parse("\n".join(lines)).dhcp_servers
+        return pool.start_ip, pool.end_ip, [(r.start_ip, r.end_ip) for r in pool.more_ranges]
+
+    def test_each_is_written_as_the_exclusions_around_it(self) -> None:
+        tree, lines = self._render(self._pool(
+            ("10.0.10.220", "10.0.10.254"), ("10.0.10.10", "10.0.10.49"),
+        ))
+        assert self._excluded(lines) == [
+            # The interface's own .1 is excluded by the server itself.
+            "ip dhcp excluded-address 10.0.10.2 10.0.10.9",
+            "ip dhcp excluded-address 10.0.10.50 10.0.10.99",
+            "ip dhcp excluded-address 10.0.10.200 10.0.10.219",
+        ]
+        assert self._back(lines) == (
+            "10.0.10.100", "10.0.10.199",
+            [("10.0.10.10", "10.0.10.49"), ("10.0.10.220", "10.0.10.254")],
+        )
+        assert IOS.render_warnings(tree) == []
+
+    def test_a_run_that_meets_the_range_is_handed_out_with_it(self) -> None:
+        # No exclusion stands between the two, so the server hands out
+        # one run: every address the source did.
+        tree, lines = self._render(self._pool(("10.0.10.200", "10.0.10.254")))
+        assert self._excluded(lines) == ["ip dhcp excluded-address 10.0.10.2 10.0.10.99"]
+        assert self._back(lines) == ("10.0.10.100", "10.0.10.254", [])
+        assert IOS.render_warnings(tree) == []
+
+    @pytest.mark.parametrize(("run", "why"), [
+        (("", "10.0.10.20"), "it does not state both its ends"),
+        (("10.0.10.10", ""), "it does not state both its ends"),
+        (("10.0.10.x", "10.0.10.20"), "an end of it is not an IPv4 address"),
+        (("10.0.10.20", "10.0.10.10"), "its first address is above its last"),
+        (("10.0.11.10", "10.0.11.20"), "it is not inside the network 10.0.10.0/24"),
+        (("10.0.10.0", "10.0.10.20"), "it is not inside the network 10.0.10.0/24"),
+        (("10.0.10.240", "10.0.10.255"), "it is not inside the network 10.0.10.0/24"),
+        (("10.0.10.150", "10.0.10.160"), "it shares an address with another range of this pool"),
+        (("10.0.10.50", "10.0.10.100"), "it shares an address with another range of this pool"),
+    ])
+    def test_a_run_that_cannot_be_written_is_said(self, run: tuple[str, str], why: str) -> None:
+        tree, lines = self._render(self._pool(run))
+        start, end = run
+        assert (
+            f" ! review: the range {start or '(none)'}-{end or '(none)'} of this pool is "
+            f"not written: {why}"
+        ) in lines
+        assert IOS.render_warnings(tree) == [
+            f"IOS-XE DHCP pool 10.0.10.0/24: a range of it is not written, since {why}; "
+            "a review line in the pool says so.",
+        ]
+        # The pool's own range is written all the same.
+        assert self._excluded(lines) == [
+            "ip dhcp excluded-address 10.0.10.2 10.0.10.99",
+            "ip dhcp excluded-address 10.0.10.200 10.0.10.254",
+        ]
+        assert self._back(lines) == ("10.0.10.100", "10.0.10.199", [])
+
+    def test_of_two_runs_that_overlap_the_first_is_written(self) -> None:
+        tree, lines = self._render(self._pool(
+            ("10.0.10.20", "10.0.10.49"), ("10.0.10.10", "10.0.10.30"),
+        ))
+        assert (
+            " ! review: the range 10.0.10.20-10.0.10.49 of this pool is not written: "
+            "it shares an address with another range of this pool"
+        ) in lines
+        assert self._back(lines) == ("10.0.10.100", "10.0.10.199", [("10.0.10.10", "10.0.10.30")])
+        assert len(IOS.render_warnings(tree)) == 1
+
+    @pytest.mark.parametrize("own", [
+        pytest.param({"start_ip": "", "end_ip": ""}, id="no range"),
+        pytest.param({"start_ip": "10.0.11.1", "end_ip": "10.0.11.9"}, id="a range outside"),
+    ])
+    def test_beside_a_pool_that_hands_out_its_whole_network_none_is_written(
+        self, own: dict[str, str],
+    ) -> None:
+        tree, lines = self._render(self._pool(("10.0.10.10", "10.0.10.49"), **own))
+        assert self._excluded(lines) == []
+        assert (
+            " ! review: the range 10.0.10.10-10.0.10.49 of this pool is not written: "
+            "this pool hands out every address of its network"
+        ) in lines
+        assert self._back(lines) == ("10.0.10.2", "10.0.10.254", [])
+        assert len(IOS.render_warnings(tree)) == (1 if not own["start_ip"] else 2)
+
+    def test_a_pool_of_a_vrf_takes_the_vrf_form_for_every_run(self) -> None:
+        tree = _tree(
+            [self._pool(("10.0.10.10", "10.0.10.49"), interface="Vlan20")],
+            [_iface("Vlan20", "10.0.10.1", vrf="GUEST")],
+        )
+        lines = IOS.render(tree).splitlines()
+        assert self._excluded(lines) == [
+            "ip dhcp excluded-address vrf GUEST 10.0.10.2 10.0.10.9",
+            "ip dhcp excluded-address vrf GUEST 10.0.10.50 10.0.10.99",
+            "ip dhcp excluded-address vrf GUEST 10.0.10.200 10.0.10.254",
+        ]
+        assert self._back(lines) == ("10.0.10.100", "10.0.10.199", [("10.0.10.10", "10.0.10.49")])
+
+
 # --- through the pipeline -----------------------------------------------------
 
 
@@ -324,6 +495,33 @@ def test_the_range_reaches_every_target_that_writes_one(target: str) -> None:
     assert job.status in ("completed", "partial"), job.error
     pools = codec.parse(job.rendered or "").dhcp_servers
     assert [(p.start_ip, p.end_ip) for p in pools] == [("10.0.10.100", "10.0.10.254")]
+
+
+SPLIT = _config(
+    "ip dhcp excluded-address 10.0.10.1 10.0.10.49\n"
+    "ip dhcp excluded-address 10.0.10.100 10.0.10.109\n",
+    "interface GigabitEthernet1/0/1\n no switchport\n ip address 10.0.10.1 255.255.255.0\n",
+    "ip dhcp pool USERS\n network 10.0.10.0 255.255.255.0\n default-router 10.0.10.1\n",
+)
+
+
+@pytest.mark.parametrize("target", sorted(WRITES_EVERY_RUN))
+def test_every_run_reaches_every_target_that_writes_them(target: str) -> None:
+    codec = get_codec(target)
+    job = run_plan(IOS, codec, SPLIT, force=True)
+    assert job.status in ("completed", "partial"), job.error
+    assert MORE_RANGES not in {u.path for u in job.validation.unsupported_paths}
+    pools = codec.parse(job.rendered or "").dhcp_servers
+    assert [
+        (p.start_ip, p.end_ip, [(r.start_ip, r.end_ip) for r in p.more_ranges]) for p in pools
+    ] == [("10.0.10.110", "10.0.10.254", [("10.0.10.50", "10.0.10.99")])]
+
+
+@pytest.mark.parametrize("target", sorted(WRITES_ONE_RUN - WRITES_EVERY_RUN))
+def test_onto_a_target_that_writes_one_run_the_job_is_held(target: str) -> None:
+    job = run_plan(IOS, get_codec(target), SPLIT, force=True)
+    assert job.status == "partial"
+    assert MORE_RANGES in {u.path for u in job.validation.unsupported_paths}
 
 
 def test_a_pool_is_read_in_time_however_many_there_are() -> None:

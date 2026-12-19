@@ -733,6 +733,29 @@ timestamp if your timezone matters for an audit.
   such a pool.  Tests read every run back from the AOS-S output twice,
   through the parser and from the text.
 
+- **An IOS-XE pool that its exclusions cut in two is read and written
+  whole.**  An IOS-XE pool hands out every address of its network but
+  those `ip dhcp excluded-address` names and the device's own (Cisco,
+  "Configuring the Cisco IOS XE DHCP Server"), so an exclusion in the
+  middle of a network leaves a pool two runs.  The parser kept the
+  larger and said the other in a row of the sections not translated,
+  which does not hold a job: the output handed out fewer addresses
+  than the source, in a job that said `completed`.  The parser now
+  holds every run (`more_ranges`; the largest is the pool's range),
+  and the renderer writes a pool's runs, from any source, as the
+  exclusions around them, so a Junos, EOS or AOS-S pool of several
+  ranges is no longer held (`partial`) onto IOS-XE.  A run that states
+  one end, whose first address is above its last, that is not inside
+  the pool's network or that shares an address with another range of
+  the pool is not written, and a `review:` line in the pool and a
+  warning say so (a tree the sanitiser has readdressed, or one made by
+  hand, can hold one); so is every run beside a range that is not
+  written, since such a pool hands out its whole network.  Onto a
+  target that writes one run of a pool, the job is `partial` for the
+  others.  No committed configuration has such a pool.  Tests read
+  every run back from the IOS-XE output twice, through the parser and
+  from the text.
+
 - **A new demo host clones the repository from GitLab.com.**  The
   demo host's first boot (`deploy/cloud-init.yaml`) clones the
   repository to install its systemd units and firewall rules, and it
@@ -12353,7 +12376,10 @@ timestamp if your timezone matters for an audit.
   `ip dhcp excluded-address vrf <name>`, a form Cisco's community
   answers give for IOS XE 17.6 and later and its configuration guide
   does not: a `review:` line above it says so.  The vendor page says
-  it.
+  it.  (After 0.8.1 the tree holds every run of such a pool, and the
+  IOS-XE parser and renderer read and write each: see
+  `[Unreleased]`, Fixed.  A subnet on more than one interface is
+  still kept on the first.)
 - **A Junos pool is one run of addresses in the tree.**  A Junos pool
   can hand out several runs (several ranges, or an exclusion in the
   middle of what it hands out); the tree holds one range, so the
