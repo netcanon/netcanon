@@ -1123,13 +1123,14 @@ class TestRowsForStatementsLeftOut:
         "unpolled": "disabled", "disabled-user": "disabled", "disabled-gateway": "disabled",
         "snmpv3-off": "disabled", "disabled-address": "disabled", "disabled-vrrp": "disabled",
         "vrrp-off": "disabled", "vrrp-ipv4-off": "disabled", "snmp-off": "disabled",
-        "profile-off": "disabled",
+        "profile-off": "disabled", "disabled-vxlan": "disabled",
     }
 
     def test_the_kinds(self) -> None:
         assert self._KINDS == [
             "delete", "disabled", "disabled-address", "disabled-gateway", "disabled-route",
-            "disabled-subnet", "disabled-user", "disabled-vrrp", "distance-255", "inactive",
+            "disabled-subnet", "disabled-user", "disabled-vrrp", "disabled-vxlan",
+            "distance-255", "inactive",
             "incomplete", "preconfigure", "profile-off", "shutdown", "snmp-off", "snmpv3-off",
             "unapplied", "unpolled",
             "untagged", "vrrp-ipv4-off", "vrrp-off",

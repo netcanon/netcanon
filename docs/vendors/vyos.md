@@ -268,6 +268,19 @@ translatable with caveats:
   and the VLAN, which is not written: the codec writes for 1.3 as well,
   and only 1.4 and later state a VLAN for a VNI.  ⚠️ Up to 0.8.1 the
   VLAN was left out with nothing in the output to say so.
+- **What else a VXLAN device states** — a device is read for its
+  VNI (or its map, below), its source, its remote ends or group and
+  its port.  Its own address, its MTU, a `parameters` node (such as
+  `external` or `nolearning`) and any other setting has no field in
+  the tree: an `interfaces vxlan:` row of the Tier-3 list names the
+  devices and the settings' words, never their values.  A device
+  that states no VNI and no map is a row of its own.  A device that
+  states `disable` carries none of its VNIs: it is left out, its
+  map with it, in a `disabled: interfaces vxlan <name>` row.  ⚠️ Up
+  to 0.8.1 every such line was left out with nothing said, and a
+  disabled device's VNI was written live, in jobs that said
+  `completed` (both committed `wcni-kind` configurations give the
+  device an address).
 - **A single VXLAN device** (VyOS 1.4 and later, `vlan-to-vni <vlan>
   vni <vni>`, which VyOS's VXLAN page calls "Single VXLAN device
   (SVD)") states a VLAN for each VNI.  Each entry is read as a VNI on

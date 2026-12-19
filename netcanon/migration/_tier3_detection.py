@@ -1180,6 +1180,11 @@ _LEFT_OUT: dict[str, tuple[str, str]] = {
         "a VXLAN interface the source holds shut, so it carries none of "
         "its VNIs; not translated",
     ),
+    "disabled-vxlan": (
+        "disabled: ",
+        "a VXLAN device the source holds disabled, so it carries none of "
+        "its VNIs; not translated",
+    ),
     "snmpv3-off": (
         "disabled: ",
         "an SNMPv3 user of a source that does not run SNMPv3 (no "
@@ -1278,7 +1283,9 @@ def left_out_row(kind: str, path: Sequence[str]) -> str:
             DHCP pool the server discards) or ``"disabled-subnet"``
             (an EOS DHCP server's subnet that EOS disables) or
             ``"shutdown"`` (an AOS-CX ``interface vxlan`` that is
-            down, with every VNI under it) or ``"unpolled"`` (an
+            down, with every VNI under it) or ``"disabled-vxlan"``
+            (a VyOS ``interfaces vxlan`` device that states
+            ``disable``, with its VNI or its map) or ``"unpolled"`` (an
             AOS-S SNTP or NTP server whose client the switch does
             not run) or ``"snmpv3-off"`` (an AOS-S SNMPv3 user of a
             switch with no ``snmpv3 enable``; the path names no

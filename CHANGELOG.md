@@ -677,6 +677,24 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A VyOS VXLAN device's own settings are said, and a disabled one
+  is left out.**  The VyOS parser read a `vxlan` device for its VNI
+  (or its `vlan-to-vni` map), its source, its remote ends or group
+  and its port, and left every other line of it out with nothing
+  said: the device's own address, its MTU, a `parameters` node --
+  and `disable`, so that a VNI the source holds down was written
+  live onto every target that writes a VNI.  A device with no VNI
+  and no map was dropped whole, also with nothing said.  Both
+  committed `wcni-kind` configurations give their VXLAN device an
+  address, and a job from either to VyOS said `completed` without
+  it.  Now a device that states `disable` (as a leaf, or as a node
+  with nothing under it) is left out with its VNI and its map, in a
+  `disabled: interfaces vxlan <name>` row, as an AOS-CX VTEP held
+  shut is; a device with no VNI is a row of its own; and the
+  settings not read are named by their words, never their values,
+  in an `interfaces vxlan:` row.  Tests read both forms VyOS prints,
+  the two committed configurations, and the output of every public
+  codec as text and with its own parser.
 - **AOS-CX reads and writes a VRF's RD, its route-targets and its L3
   VNI.**  An AOS-CX VRF states its RD and route-targets in its own
   stanza (`vrf VRF1` / `rd 65001:1` / `route-target export 65001:1

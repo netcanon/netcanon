@@ -82,7 +82,12 @@ interface whose first address it is goes in ``source_interface``; a
 ``source-interface`` is the device the VXLAN rides on, in
 ``source_interface`` alone (up to 0.8.1 both were put in
 ``source_interface``, and EOS, IOS-XE, NX-OS and Junos wrote an
-address where an interface name goes).
+address where an interface name goes).  A device that states
+``disable`` is left out with its VNI and its map, in a left-out row;
+the device's other settings (its own address, its MTU, a
+``parameters`` node) are named by their words in a row, and a device
+with no VNI and no map in another (up to 0.8.1 all of it was left out
+with nothing said, and a disabled VNI was written live).
 
 **set-form input**: the parser also accepts VyOS *set-form* text (the
 output of ``show configuration commands`` — a flat sequence of ``set
@@ -169,6 +174,7 @@ from .._helpers import (
     Uniques,
     V3Groups,
     _is_link_local_v6,
+    a_few_named,
     a_tag,
     next_hop_elsewhere_rows,
     server_elsewhere_rows,
@@ -936,7 +942,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     vrfs: dict[str, dict] = {}        # vrf name -> {} (numeric table id dropped)
     vrf_order: list[str] = []
     # ── Phase 5 scratch ──
-    vxlans: dict[str, dict] = {}      # vxlanN -> {vni, mcast, source, udp_port, flood}
+    vxlans: dict[str, dict] = {}      # vxlanN -> {vni, mcast, source, udp_port, flood, unread, disabled}
     # A tunnel's encapsulation, its two ends and what is not read of it.
     tunnels = Tunnels()
     vxlan_order: list[str] = []
@@ -1013,6 +1019,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             vx = {
                 "vni": None, "mcast": "", "source": "", "address": "",
                 "udp_port": None, "flood": [],
+                # The words of the settings not read (an address, an
+                # MTU, a node such as ``parameters``), and whether the
+                # device states ``disable``.
+                "unread": {}, "disabled": False,
             }
             vxlans[name] = vx
             vxlan_order.append(name)
@@ -1215,6 +1225,15 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                 and stack[1][1]
             ):
                 tunnels.node(stack[1][1], node[0])
+            # A node in a VXLAN device other than its map
+            # (``parameters``, ``ip``, ``ipv6``): nothing in it is read,
+            # and the device's row says so.
+            elif (
+                len(stack) == 3
+                and stack[0][0] == "interfaces" and stack[1][0] == "vxlan"
+                and stack[1][1] and node[0] != "vlan-to-vni"
+            ):
+                _touch_vxlan(stack[1][1])["unread"][_shown_word(node[0])] = None
             # ``vif-s <id>`` is a service VLAN, its ``vif-c <id>`` blocks
             # the sub-interfaces inside it, and the S-tag "uses the
             # Ethertype 0x88a8 by default" (VyOS, "QinQ (802.1ad)"): an
@@ -1751,14 +1770,22 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
 
         # ── Phase 5: VXLAN netdev leaves
         # (interfaces / vxlan vxlanN / {vni|group|remote|source-*|port}) ──
+        # Every other leaf is a setting the tree has no field for (the
+        # device's own address, its MTU, its description): its word is
+        # kept for the device's row.  Up to 0.8.1 such a leaf was left
+        # out with nothing said, and a ``disable`` was not read: a VNI
+        # the source holds down was written live.
         if (
             len(stack) == 2
             and stack[0][0] == "interfaces" and stack[1][0] == "vxlan"
-            and value
         ):
             vx = _touch_vxlan(stack[1][1])
             if key == "vni" and value.isdigit():
                 vx["vni"] = int(value)
+            elif key == "disable" and not value:
+                vx["disabled"] = True
+            elif not value:
+                vx["unread"][_shown_word(key)] = None
             elif key == "group":
                 vx["mcast"] = value
             elif key == "remote":
@@ -1772,7 +1799,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                 vx["source"] = value
             elif key == "port" and value.isdigit():
                 vx["udp_port"] = int(value)
-            # address / mtu / parameters / vlan-to-vni → parse-and-ignore
+            else:
+                vx["unread"][_shown_word(key)] = None
             continue
 
         # A tunnel's own leaves: its encapsulation, its two ends, and
@@ -1929,8 +1957,21 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # order). ──
     vxlan_vnis = []
     map_not_read: dict[str, int] = {}
+    # A device that states ``disable`` carries none of its VNIs: it is
+    # left out, its map with it, and a left-out row says so.
+    vxlans_left_out = [
+        ("disabled-vxlan", ("interfaces", "vxlan", name))
+        for name in vxlan_order if vxlans[name]["disabled"]
+    ]
+    vxlans_with_no_vni = [
+        name for name in vxlan_order
+        if not vxlans[name]["disabled"] and vxlans[name]["vni"] is None
+        and not vlan_to_vni.get(name)
+    ]
     for name in vxlan_order:
         vx = vxlans[name]
+        if vx["disabled"]:
+            continue
         for vlan_text, vni_text in vlan_to_vni.get(name, {}).items():
             vlan = _number_in(vlan_text, 1, 4094)
             mapped = _number_in(vni_text, 1, 16777215)
@@ -1997,6 +2038,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             "system time-zone", "not a name of the tz database",
         )] if zone_unread else []),
         *_vlan_to_vni_rows(map_not_read),
+        *left_out_rows(vxlans_left_out, rest="disabled-vxlan"),
+        *_vxlan_device_rows(vxlans, vxlan_order, vxlans_with_no_vni),
         *communities.rows("service snmp community"),
         *([
             f"service snmp trap-target: {len(sent_elsewhere)} trap target(s) "
@@ -2145,6 +2188,59 @@ def _vlan_to_vni_rows(entries: dict[str, int]) -> list[str]:
         f"single VXLAN device ({shown}{more}) whose VLAN is not 1-4094 or "
         "whose VNI is not 1-16777215: not translated"
     ]
+
+
+def _shown_word(text: str) -> str:
+    """A setting's word as a row shows it: the word where it is one
+    (:data:`_NODE_WORD_RE`), and ``(a setting)`` otherwise, so that
+    no value reaches a row."""
+    return text if _NODE_WORD_RE.match(text) else "(a setting)"
+
+
+def _vxlan_device_rows(
+    vxlans: dict[str, dict], order: list[str], with_no_vni: list[str],
+) -> list[str]:
+    """The rows of the VXLAN devices that are in force and not
+    translated whole: those that state settings the tree has no field
+    for (the device's own address, its MTU, its description, a node
+    such as ``parameters``), and those that state no VNI and no map.
+    A disabled device has a left-out row of its own instead.  A row
+    names a few devices and counts the rest, and shows a setting's
+    word, never its value.
+
+    Args:
+        vxlans: What was read of each device, by name.
+        order: The devices' names, in the order they were met.
+        with_no_vni: The devices that state neither a ``vni`` nor a
+            ``vlan-to-vni`` map, and are not disabled.
+
+    Returns:
+        Up to two rows.
+    """
+    rows: list[str] = []
+    names = [
+        name for name in order
+        if vxlans[name]["unread"] and not vxlans[name]["disabled"]
+        and name not in with_no_vni
+    ]
+    if names:
+        words = list(dict.fromkeys(
+            word for name in names for word in vxlans[name]["unread"]
+        ))
+        rows.append(
+            f"interfaces vxlan: {len(names)} VXLAN device(s) "
+            f"({a_few_named(names)}) state settings that are not "
+            f"translated ({a_few_named(words)}): the VNI is written with "
+            "its source, its remote ends or group, and its port"
+        )
+    if with_no_vni:
+        rows.append(
+            f"interfaces vxlan: {len(with_no_vni)} VXLAN device(s) "
+            f"({a_few_named(with_no_vni)}) state no VNI and no "
+            "vlan-to-vni map, so the tree holds no VNI of them: not "
+            "translated"
+        )
+    return rows
 
 
 def _routes_not_held_rows(

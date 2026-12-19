@@ -108,7 +108,9 @@ is set, which OPNsense locks (the row names no account: look for
 the account in the source); `disabled: dhcpd <zone>` a DHCP zone with
 no `<enable>`, which OPNsense does not serve; `disabled: staticroutes
 route` a static route whose `<disabled>` is set; and `disabled:
-gateways gateway_item` a gateway whose `<disabled>` is `1`.  The words
+gateways gateway_item` a gateway whose `<disabled>` is `1`.  From
+VyOS, `disabled: interfaces vxlan <name>` is a VXLAN device that
+states `disable`, left out with its VNI.  The words
 in brackets at the end of each row say which of these it is.
 **Action:** none, unless
 the route, the server, the user or the account is to be in force on the target
