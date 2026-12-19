@@ -300,8 +300,12 @@ _DEFAULT_GW_RE = re.compile(
 # not use it, and one that does not uses its gateway as its default;
 # whether such a switch uses an ``ip route`` to the default as well no
 # HPE page found says, and the reading that carries one default is
-# taken (:func:`_one_default`).
-_IP_ROUTING_RE = re.compile(r"^ip[ \t]+routing[ \t]*$", re.IGNORECASE)
+# taken (:func:`_one_default`).  ``no ip routing`` turns routing off,
+# and the later of the two lines is what the switch runs, as with
+# ``[no] snmpv3 enable``.
+_IP_ROUTING_RE = re.compile(
+    r"^(no[ \t]+)?ip[ \t]+routing[ \t]*$", re.IGNORECASE,
+)
 _IP_ROUTE_RE = re.compile(
     # Accepted Aruba forms (regex handles all via optional mask + distance):
     #   ip route DEST/PREFIX GATEWAY [distance D]
@@ -1844,7 +1848,8 @@ def _one_default(
     Args:
         intent: The tree, its routes read; changed in place.
         gateways: The routes the ``ip default-gateway`` lines made.
-        routing: Whether the config states ``ip routing``.
+        routing: Whether the config states ``ip routing``, and no
+            later ``no ip routing``.
 
     Returns:
         ``(kind, path)`` for each route left out, as
@@ -3021,8 +3026,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
 
         # Read, and said all the same as a line no reader takes: the tree
         # holds no switch's routing, and a target is not told to route.
-        if _IP_ROUTING_RE.match(stripped_line):
-            routing = True
+        routes_or_not = _IP_ROUTING_RE.match(stripped_line)
+        if routes_or_not:
+            routing = routes_or_not.group(1) is None
 
         hm = _HOSTNAME_RE.match(stripped_line)
         if hm:

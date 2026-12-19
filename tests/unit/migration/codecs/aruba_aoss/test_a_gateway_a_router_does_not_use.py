@@ -15,7 +15,9 @@ target.  Now:
   ``disabled: ip route 0.0.0.0/0`` (no HPE page found says whether such
   a switch uses it as well, and the reading that carries one default is
   taken);
-* a config with no gateway keeps its routes.
+* a config with no gateway keeps its routes;
+* ``no ip routing`` after ``ip routing`` is a switch that does not
+  route: the later line is the one the switch runs.
 
 What each config holds is typed by hand.  Each goes onto every public
 codec, whose output is read as text for the address of the default that
@@ -54,6 +56,7 @@ _GW = f"ip default-gateway {GATEWAY}\n"
 _DEFAULT = f"ip route 0.0.0.0 0.0.0.0 {ROUTE_HOP}\n"
 _OTHER = "ip route 198.51.100.0 255.255.255.0 192.0.2.8\n"
 _ROUTING = "ip routing\n"
+_NOT_ROUTING = "no ip routing\n"
 
 GATEWAY_ROW = (
     "disabled: ip default-gateway (a default gateway, which a switch that "
@@ -87,6 +90,10 @@ CASES: dict[str, tuple[str, list[tuple[str, str]], list[str]]] = {
     "routes, no gateway": (
         _DEFAULT + _ROUTING, [("0.0.0.0/0", ROUTE_HOP)], [],
     ),
+    "routes, then the routing line taken back": (
+        _ROUTING + _GW + _DEFAULT + _OTHER + _NOT_ROUTING,
+        [("0.0.0.0/0", GATEWAY), OTHER], [DEFAULT_ROW],
+    ),
 }
 
 #: The next hop each case leaves out, where it leaves one out.
@@ -95,6 +102,7 @@ LEFT_OUT_HOP = {
     "routes, a gateway alone": GATEWAY,
     "routes, the routing line first": GATEWAY,
     "does not route, a gateway and a default route": ROUTE_HOP,
+    "routes, then the routing line taken back": ROUTE_HOP,
 }
 
 
@@ -132,11 +140,18 @@ def test_no_target_writes_the_default_left_out(case: str, target: str) -> None:
 
 
 def test_the_check_fails_where_both_are_read(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Handed the parser as it was, the check sees two defaults."""
+    """Handed the parser as it was, the check sees two defaults: in
+    the tree, and in the output, where the address the case leaves
+    out is found on two targets that write each route."""
     monkeypatch.setattr(aoss_parse, "_one_default", lambda intent, gateways, routing: [])
-    routes, rows = _read(_BASE + CASES["routes, a gateway and a default route"][0])
+    case = "routes, a gateway and a default route"
+    routes, rows = _read(_BASE + CASES[case][0])
     assert routes == [("0.0.0.0/0", GATEWAY), ("0.0.0.0/0", ROUTE_HOP), OTHER]
     assert rows == []
+    for target in ("cisco_iosxe_cli", "juniper_junos"):
+        job = run_plan(get_codec("aruba_aoss"), get_codec(target), _BASE + CASES[case][0])
+        assert job.rendered is not None, job.error
+        assert _hop(job.rendered, LEFT_OUT_HOP[case]), target
 
 
 def test_a_committed_config_that_routes_holds_its_own_default_once() -> None:

@@ -728,7 +728,8 @@ timestamp if your timezone matters for an audit.
   0.0.0.0/0` (no HPE page found says whether such a switch uses it as
   well).  A committed 2930F config with `ip routing` held its default
   route twice, once from each line; it holds it once now, from the
-  `ip route`.  Guarded by
+  `ip route`.  A later `no ip routing` is a switch that does not
+  route: the later line is the one the switch runs.  Guarded by
   `tests/unit/migration/codecs/aruba_aoss/test_a_gateway_a_router_does_not_use.py`.
 
 - **A host sent SNMP informs is not read as a host sent traps.**  A

@@ -58,7 +58,8 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
   AOS-S has none -- is left out of the output under a `; review:`
   line, and the job is `partial`.  `ip default-gateway` is read as a
   route to the default only where the config does not state `ip
-  routing`: the default gateway "is used only when routing is not
+  routing`, or states `no ip routing` after it (the later line is
+  the one the switch runs): the default gateway "is used only when routing is not
   enabled on the switch" (HPE, AOS-S Multicast and Routing Guide,
   "IP route table", as its text is indexed), so on a switch that
   routes it is left out, listed as `disabled: ip default-gateway`.  On
