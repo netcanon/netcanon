@@ -1,7 +1,7 @@
 {
-  "started_utc": "2026-12-08T07:40:09+00:00",
-  "mesh_json": "tests/fixtures/real/_cross_mesh_runs/20261208T074007Z.json",
-  "mesh_run_started_utc": "2026-12-08T07:39:54+00:00",
+  "started_utc": "2026-12-19T11:34:56+00:00",
+  "mesh_json": "tests/fixtures/real/_cross_mesh_runs/20261219T113451Z.json",
+  "mesh_run_started_utc": "2026-12-19T11:34:22+00:00",
   "cells_total": 1469,
   "expectation_yamls_loaded": 156,
   "covered_codecs": [
@@ -1318,21 +1318,24 @@
                   "Ethernet3",
                   "Ethernet4"
                 ],
-                "mode": "active"
+                "mode": "active",
+                "balancing": "hash"
               },
               {
                 "name": "Port-Channel5",
                 "members": [
                   "Ethernet5"
                 ],
-                "mode": "active"
+                "mode": "active",
+                "balancing": "hash"
               },
               {
                 "name": "Port-Channel6",
                 "members": [
                   "Ethernet6"
                 ],
-                "mode": "active"
+                "mode": "active",
+                "balancing": "hash"
               }
             ],
             "target": [
@@ -1342,21 +1345,24 @@
                   "Ethernet3",
                   "Ethernet4"
                 ],
-                "mode": "active"
+                "mode": "active",
+                "balancing": "hash"
               },
               {
                 "name": "Port-channel5",
                 "members": [
                   "Ethernet5"
                 ],
-                "mode": "active"
+                "mode": "active",
+                "balancing": "hash"
               },
               {
                 "name": "Port-channel6",
                 "members": [
                   "Ethernet6"
                 ],
-                "mode": "active"
+                "mode": "active",
+                "balancing": "hash"
               }
             ],
             "drift": {
@@ -2312,14 +2318,16 @@
                 "members": [
                   "Ethernet10"
                 ],
-                "mode": "active"
+                "mode": "active",
+                "balancing": "hash"
               },
               {
                 "name": "Port-Channel11",
                 "members": [
                   "Ethernet11"
                 ],
-                "mode": "active"
+                "mode": "active",
+                "balancing": "hash"
               },
               {
                 "name": "Port-Channel3",
@@ -2327,7 +2335,8 @@
                   "Ethernet3",
                   "Ethernet4"
                 ],
-                "mode": "active"
+                "mode": "active",
+                "balancing": "hash"
               },
               "... and 2 more"
             ],
@@ -2337,14 +2346,16 @@
                 "members": [
                   "Ethernet10"
                 ],
-                "mode": "active"
+                "mode": "active",
+                "balancing": "hash"
               },
               {
                 "name": "Port-channel11",
                 "members": [
                   "Ethernet11"
                 ],
-                "mode": "active"
+                "mode": "active",
+                "balancing": "hash"
               },
               {
                 "name": "Port-channel3",
@@ -2352,7 +2363,8 @@
                   "Ethernet3",
                   "Ethernet4"
                 ],
-                "mode": "active"
+                "mode": "active",
+                "balancing": "hash"
               },
               "... and 2 more"
             ],
@@ -2826,7 +2838,8 @@
                 "gateway": "",
                 "dns_servers": [],
                 "lease_time": 86400,
-                "domain_name": ""
+                "domain_name": "",
+                "more_ranges": []
               },
               {
                 "interface": "",
@@ -2836,7 +2849,8 @@
                 "gateway": "",
                 "dns_servers": [],
                 "lease_time": 86400,
-                "domain_name": ""
+                "domain_name": "",
+                "more_ranges": []
               },
               {
                 "interface": "",
@@ -2846,7 +2860,8 @@
                 "gateway": "",
                 "dns_servers": [],
                 "lease_time": 86400,
-                "domain_name": ""
+                "domain_name": "",
+                "more_ranges": []
               },
               "... and 1 more"
             ],
@@ -2859,7 +2874,8 @@
                 "gateway": "",
                 "dns_servers": [],
                 "lease_time": 86400,
-                "domain_name": ""
+                "domain_name": "",
+                "more_ranges": []
               },
               {
                 "interface": "",
@@ -2869,7 +2885,8 @@
                 "gateway": "",
                 "dns_servers": [],
                 "lease_time": 86400,
-                "domain_name": ""
+                "domain_name": "",
+                "more_ranges": []
               },
               {
                 "interface": "",
@@ -2879,7 +2896,8 @@
                 "gateway": "",
                 "dns_servers": [],
                 "lease_time": 86400,
-                "domain_name": ""
+                "domain_name": "",
+                "more_ranges": []
               },
               "... and 1 more"
             ],
@@ -4055,7 +4073,8 @@
               {
                 "name": "Port-channel1",
                 "members": [],
-                "mode": "active"
+                "mode": "active",
+                "balancing": "hash"
               }
             ],
             "drift": "1 lags appeared in target (parser bug?)",
