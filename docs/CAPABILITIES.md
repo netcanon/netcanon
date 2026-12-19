@@ -710,7 +710,9 @@ an address in a VLAN, on a loopback or on the OOBM port.  The job is
 #### `juniper_junos` (bidirectional)
 
 A DHCP pool is written as an `access address-assignment pool` and a
-`dhcp-local-server` group that binds its interface.  A pool the
+`dhcp-local-server` group that binds its interface: unit 0 of a
+device (`ge-0/0/1.0`), or the unit the tree names; read back, unit 0
+is the device's own record, as the parser keeps it.  A pool the
 source states no range for is written as its network, which Junos
 hands out itself.  One that states one end of its range is written
 from that end to the other end of its network's hosts, less the

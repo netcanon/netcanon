@@ -155,6 +155,24 @@ def media_mtu_counts_a_tag(device: str) -> bool:
     return classify_port_name(device).kind in ("physical", "lag")
 
 
+def logical_unit(name: str) -> str:
+    """The logical interface a statement that takes one names for the
+    interface *name*: *name* itself where it is already a unit
+    (``ge-0/0/1.100``, ``lo0.5``), else its unit 0 (``lo0`` ->
+    ``lo0.0``), on which the renderer writes the device's own
+    addresses.  The tree's names keep unit 0 in the device (the parser
+    makes the record ``lo0`` of ``set interfaces lo0 unit 0``), so a
+    reference to the device is a reference to that unit.
+
+    Args:
+        name: An interface name of the tree.
+
+    Returns:
+        The name of the unit to write.
+    """
+    return name if "." in name else f"{name}.0"
+
+
 def takes_vlan_tagging(device: str) -> bool:
     """Whether *device* is an Ethernet interface, where Juniper puts
     the tagging statement (``[edit interfaces ethernet-interface-name]``):

@@ -318,7 +318,7 @@ _EXCLUDED = [
 #: The targets whose own parser reads a pool back from the output.
 _READ_BACK = {
     "arista_eos", "aruba_aoss", "cisco_iosxe_cli", "fortigate_cli", "juniper_junos",
-    "mikrotik_routeros",
+    "mikrotik_routeros", "opnsense",
 }
 
 #: The run the exclusion leaves above the pool's own, which a target

@@ -1516,7 +1516,9 @@ class TestAPoolIsOnTheDeviceOfItsZone:
         for rel in ("real/opnsense/opnsense_docs_carp_ha_master.xml", "real/opnsense/opnsense_docs_carp_ha_backup.xml"):
             job = _job("opnsense", _capture(rel), "juniper_junos")
             bound = re.findall(r"(?m)^set system services dhcp-local-server group \S+ interface (\S+)$", job.rendered)
-            assert bound == [job.port_renames["em0"]] == ["ge-0/0/0"], rel
+            # The binding names unit 0 of the port (a logical interface).
+            assert job.port_renames["em0"] == "ge-0/0/0", rel
+            assert bound == ["ge-0/0/0.0"], rel
 
     def test_its_own_output_reads_back_right(self) -> None:
         """Each pool on the device of its zone, in the config's own

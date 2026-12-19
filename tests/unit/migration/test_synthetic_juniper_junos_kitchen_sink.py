@@ -277,7 +277,9 @@ def test_populates_every_expected_canonical_field():
     assert pool.dns_servers == ["8.8.8.8", "1.1.1.1"]
     assert pool.lease_time == 86400
     assert pool.domain_name == "lab.example.net"
-    assert pool.interface == "ge-0/0/1.0"
+    # ``interface ge-0/0/1.0`` binds unit 0, which the tree keeps in the
+    # device's record.
+    assert pool.interface == "ge-0/0/1"
 
     # --- apply-groups (Junos-specific two-pass parse + group-content) ---
     assert intent.apply_groups == ["GLOBAL-SETTINGS"]

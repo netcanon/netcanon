@@ -125,6 +125,7 @@ from ..base import RenderError
 from .dhcp_pools import pool_interfaces, render_pools
 from .port_names import (
     TAGGING_STATEMENT_TAGS,
+    logical_unit,
     media_mtu_counts_a_header,
     media_mtu_counts_a_tag,
     takes_vlan_tagging,
@@ -1037,7 +1038,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             # 0.8.1 the device (``lo0``) was written.
             out.append(
                 "set switch-options vtep-source-interface "
-                f"{_logical_unit(src_iface)}"
+                f"{logical_unit(src_iface)}"
             )
         else:
             # A source no record names is not invented, and the line
@@ -1144,11 +1145,11 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     f"vrf-target export target:{rt}"
                 )
         # Interface bindings: Junos routing-instances always
-        # reference a UNIT (:func:`_logical_unit`).
+        # reference a UNIT (:func:`.port_names.logical_unit`).
         for iface_name in ifaces_by_vrf.get(ri.name, []):
             out.append(
                 f"set routing-instances {_quote_if_needed(ri.name)} "
-                f"interface {_logical_unit(iface_name)}"
+                f"interface {logical_unit(iface_name)}"
             )
         # Type-5 L3 VNI.
         if ri.l3_vni is not None:
@@ -2515,24 +2516,6 @@ def _emit_unit_tags(
         out.append(
             f"set interfaces {device} unit {unit} vlan-id {iface.dot1q_vlan}"
         )
-
-
-def _logical_unit(name: str) -> str:
-    """The logical interface a statement that takes one names for the
-    interface *name*: *name* itself where it is already a unit
-    (``ge-0/0/1.100``, ``lo0.5``), else its unit 0 (``lo0`` ->
-    ``lo0.0``), on which this renderer writes the device's own
-    addresses.  The tree's names keep unit 0 in the device (the parser
-    makes the record ``lo0`` of ``set interfaces lo0 unit 0``), so a
-    reference to the device is a reference to that unit.
-
-    Args:
-        name: An interface name of the tree.
-
-    Returns:
-        The name of the unit to write.
-    """
-    return name if "." in name else f"{name}.0"
 
 
 def _tunnel_end_lines(device: str, unit: int, iface) -> list[str]:

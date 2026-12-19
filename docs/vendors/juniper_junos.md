@@ -224,6 +224,12 @@ output is the EX / QFX form: a bundle's members are written under
 - DHCP server pools — `access address-assignment pool` and a
   `dhcp-local-server` group that binds the pool's interface; the
   legacy `system services dhcp pool` form is read and never written.
+  The group binds a logical interface: a pool on a port is bound to
+  its unit 0 (`ge-0/0/1.0`), and a group on `ge-0/0/1.0` is read as
+  the port's own record, where its addresses are.  ⚠️ Up to 0.8.1 the
+  pool was read on `ge-0/0/1.0`, a name no interface record has, so
+  another vendor's output served it nowhere or under a `review:`
+  line; and a pool of another source was bound to the bare port.
   A pool the source states no range for is written as its network,
   which Junos hands out itself ("If no range is specified, the pool
   will use all available addresses within the subnet specified",

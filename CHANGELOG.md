@@ -802,6 +802,22 @@ timestamp if your timezone matters for an audit.
   pool.  Tests read every run back from the RouterOS output twice,
   through the parser and from the text.
 
+- **A Junos pool bound to unit 0 is on its interface on every target.**
+  `set system services dhcp-local-server group <G> interface
+  ge-0/0/1.0` binds unit 0, and the tree keeps unit 0 in the device's
+  record (`ge-0/0/1`).  The parser kept the pool on `ge-0/0/1.0`, a
+  name no interface record has: IOS-XE, EOS and AOS-S wrote the pool
+  with a `review:` line saying the output has no such interface,
+  FortiOS and RouterOS bound the server to an interface no line of
+  the output defines (in jobs that said `completed`), and OPNsense
+  read no pool back.  The parser now reads unit 0 as the device, as
+  it does for a routing instance's `interface lo0.0`, unless the unit
+  is a record of its own (a unit 0 that carries a tag).  And the
+  Junos renderer wrote the device bare (`interface ge-0/0/1`) for a
+  pool of any source, where the binding names a logical interface;
+  it now writes `ge-0/0/1.0`, and a unit (`ge-0/0/1.100`, `irb.100`)
+  as it stands.
+
 - **A new demo host clones the repository from GitLab.com.**  The
   demo host's first boot (`deploy/cloud-init.yaml`) clones the
   repository to install its systemd units and firewall rules, and it

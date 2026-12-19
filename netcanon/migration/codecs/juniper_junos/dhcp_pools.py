@@ -10,7 +10,11 @@ it there:
   and ``... high <ip>``
 * ``set access address-assignment pool <P> family inet dhcp-attributes
   router|name-server|maximum-lease-time|domain-name <value>``
-* ``set system services dhcp-local-server group <P> interface <iface>``
+* ``set system services dhcp-local-server group <P> interface <iface>``,
+  where ``<iface>`` is a logical interface: the tree keeps unit 0 in the
+  device's record, so a pool on ``ge-0/0/1`` is bound to ``ge-0/0/1.0``
+  (:func:`.port_names.logical_unit`), and the parser reads that unit
+  back as the device
 
 Juniper, *Junos OS DHCP User Guide*, of a pool of the DHCP local
 server: "If no range is specified, the pool will use all available
@@ -85,6 +89,7 @@ from ...canonical.transforms import synthesize_svis_from_vlan_l3
 from ...limits import tick, ticked
 from .._dhcp_pools import Handed, OwnAddresses, as_int, as_text, hosts, what_it_hands_out
 from .._helpers import a_few_named
+from .port_names import logical_unit
 
 #: How many characters of a pool's name a row shows.
 _NAME_SHOWN = 40
@@ -568,9 +573,12 @@ def render_pools(
         if pool.domain_name:
             lines.append(f"{path} dhcp-attributes domain-name {quote_always(pool.domain_name)}")
         # A group binds at least one interface (a group with none is a
-        # commit error), so a pool that names none has no group.
+        # commit error), so a pool that names none has no group.  The
+        # binding names a logical interface, unit 0 of a device the tree
+        # names (up to 0.8.1 the device was written bare, ``ge-0/0/1``).
         if pool.interface:
             lines.append(
-                f"set system services dhcp-local-server group {quote(name)} interface {pool.interface}",
+                "set system services dhcp-local-server group "
+                f"{quote(name)} interface {logical_unit(pool.interface)}",
             )
     return lines, warnings

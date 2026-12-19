@@ -135,7 +135,7 @@ from __future__ import annotations
 import ipaddress
 import logging
 import re
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Container, Iterable, Iterator, Sequence
 from typing import Any
 
 from ..._tier3_detection import (
@@ -1477,10 +1477,8 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     # unless the unit is a record of its own.  The renderer writes the
     # unit back.  Up to 0.8.1 the tree held ``lo0.0``, a name no
     # interface record has.
-    if pending_si.endswith(".0") and pending_si not in {
-        i.name for i in intent.interfaces
-    }:
-        pending_si = pending_si[:-2]
+    if pending_si:
+        pending_si = _unit_0_as_held(pending_si, {i.name for i in intent.interfaces})
     if intent.vxlan_vnis and (pending_si or pending_up != 4789):
         for rec in intent.vxlan_vnis:
             if pending_si and not rec.source_interface:
@@ -1576,6 +1574,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     none_left: list[tuple[bool, str]] = []
     unread_exclusions: list[tuple[bool, str]] = []
     own = own_addresses_of(intent)
+    records = {i.name for i in ticked(intent.interfaces)}
     for pool_key, entry in ticked(dhcp_pool_state.items()):
         # A pool's ranges are read by name; the tree holds every run of
         # them, less what the pool excludes
@@ -1610,6 +1609,12 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
             # binding.
             if not iface_val and _single_pool_fallback:
                 iface_val = _single_pool_fallback
+            # The group names a logical interface (``ge-0/0/1.0``),
+            # and the tree keeps unit 0 in the device's record, as it
+            # does for a routing instance's ``interface lo0.0``.  Up to
+            # 0.8.1 the pool was on ``ge-0/0/1.0``, a name no record
+            # has, and another vendor's output served it nowhere.
+            iface_val = _unit_0_as_held(iface_val, records)
         pool = CanonicalDHCPPool(
             network=entry.get("network", ""),
             start_ip=start_ip,
@@ -1790,6 +1795,27 @@ _PLAIN_WORD_RE = re.compile(r"[^ \t\r\n]+")
 #: double quotes.
 _WORD_BREAK_RE = re.compile(r"[ \t\r\n'\"\\]")
 _QUOTED_BREAK_RE = re.compile(r'["\\]')
+
+
+def _unit_0_as_held(name: str, records: Container[str]) -> str:
+    """The tree's name for the logical interface *name* a statement
+    refers to: unit 0 of a device is the device's own record
+    (``lo0.0`` -> ``lo0``, ``ge-0/0/1.0`` -> ``ge-0/0/1``), as the
+    parser makes it of ``set interfaces lo0 unit 0``, unless the unit
+    is a record of its own (a unit 0 that carries a tag); any other
+    name is as it stands.  The renderer writes the unit back
+    (:func:`.port_names.logical_unit`).
+
+    Args:
+        name: The name the statement gives.
+        records: The names of the tree's interface records.
+
+    Returns:
+        The name the tree holds for it.
+    """
+    if name.endswith(".0") and name not in records:
+        return name[:-2]
+    return name
 
 
 def _split_words(payload: str) -> list[str]:

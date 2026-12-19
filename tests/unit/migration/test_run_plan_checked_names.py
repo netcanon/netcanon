@@ -1072,13 +1072,14 @@ class TestWhatIsNotASecondInterface:
     def test_unit_0_of_a_port_that_is_not_there(self) -> None:
         """Unit 0 is set aside beside ITS interface.  Here a line
         refers to ``ge-0/0/0.0`` and the config has no ``ge-0/0/0``:
-        FortiOS numbers its ports from 1, the reference lands on the
-        name ``ge-0/0/1`` is given, and that is two names on one --
-        the unit 0 of some other port is not ``ge-0/0/1`` written
-        another way."""
+        the tree holds the reference as that port (unit 0 is the
+        device's record), FortiOS numbers its ports from 1, the
+        reference lands on the name ``ge-0/0/1`` is given, and that is
+        two names on one -- the unit 0 of some other port is not
+        ``ge-0/0/1`` written another way."""
         job = _checked("juniper_junos", "fortigate_cli", _JUNOS_STRAY_UNIT, force=True)
-        assert job.port_renames == {"ge-0/0/1": "port1", "ge-0/0/0.0": "port1"}
-        assert job.fused_ports == {"port1": ["ge-0/0/1", "ge-0/0/0.0"]}
+        assert job.port_renames == {"ge-0/0/1": "port1", "ge-0/0/0": "port1"}
+        assert job.fused_ports == {"port1": ["ge-0/0/1", "ge-0/0/0"]}
         assert job.status == PARTIAL
 
     def test_what_is_counted_is_what_is_rendered(self) -> None:

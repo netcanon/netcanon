@@ -34,6 +34,8 @@ Junos doc reference (modern form):
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from netcanon.migration.canonical.intent import (
@@ -44,6 +46,8 @@ from netcanon.migration.codecs.cisco_iosxe_cli import CiscoIOSXECLICodec
 from netcanon.migration.codecs.juniper_junos import JunosCodec
 from netcanon.migration.codecs.juniper_junos.parse import parse_intent
 from netcanon.migration.codecs.juniper_junos.render import render_intent
+from netcanon.migration.codecs.registry import get_codec
+from netcanon.services.migration_pipeline import run_plan
 
 pytestmark = pytest.mark.unit
 
@@ -69,7 +73,9 @@ set system services dhcp-local-server group MY_GROUP interface ge-0/0/1.0
         assert p.start_ip == "192.168.10.100"
         assert p.end_ip == "192.168.10.200"
         assert p.gateway == "192.168.10.1"
-        assert p.interface == "ge-0/0/1.0"
+        # The group binds unit 0, which the tree keeps in the
+        # device's record.
+        assert p.interface == "ge-0/0/1"
 
     def test_parse_lease_time_and_domain(self) -> None:
         raw = """\
@@ -246,7 +252,7 @@ class TestJunosDHCPRender:
 class TestJunosDHCPRoundTrip:
     def test_round_trip_preserves_all_fields(self) -> None:
         original = CanonicalDHCPPool(
-            interface="ge-0/0/1.0",
+            interface="ge-0/0/1",
             network="192.168.10.0/24",
             start_ip="192.168.10.100",
             end_ip="192.168.10.200",
@@ -260,6 +266,7 @@ class TestJunosDHCPRoundTrip:
             dhcp_servers=[original],
         )
         rendered = render_intent(intent)
+        assert "dhcp-local-server group pool_ge_0_0_1 interface ge-0/0/1.0\n" in rendered
         re_parsed = parse_intent(rendered)
         assert len(re_parsed.dhcp_servers) == 1
         rt = re_parsed.dhcp_servers[0]
@@ -278,7 +285,7 @@ class TestJunosDHCPRoundTrip:
         intent = CanonicalIntent(
             source_vendor="test", source_format="test",
             dhcp_servers=[CanonicalDHCPPool(
-                interface="ge-0/0/1.0",
+                interface="ge-0/0/1",
                 network="10.0.0.0/24",
                 start_ip="10.0.0.100",
                 end_ip="10.0.0.200",
@@ -291,6 +298,94 @@ class TestJunosDHCPRoundTrip:
         first = render_intent(intent)
         second = render_intent(parse_intent(first))
         assert first == second
+
+
+class TestTheGroupBindsAUnit:
+    """``dhcp-local-server group <G> interface`` names a logical
+    interface ("Junos requires the unit suffix on the interface
+    binding", docs/vendor-references/mikrotik_routeros_to_juniper_junos/
+    dhcp.md).  The tree keeps unit 0 in the device's record, so the
+    parser reads ``ge-0/0/1.0`` as ``ge-0/0/1`` and the renderer
+    writes ``ge-0/0/1`` as ``ge-0/0/1.0``.  Up to 0.8.1 the pool was
+    on ``ge-0/0/1.0``, a name no interface record has, and a pool of
+    another vendor was bound to the bare device."""
+
+    _POOL = (
+        "set access address-assignment pool P family inet network 192.0.2.0/24\n"
+        "set access address-assignment pool P family inet range r1 low 192.0.2.10\n"
+        "set access address-assignment pool P family inet range r1 high 192.0.2.99\n"
+    )
+
+    @pytest.mark.parametrize(
+        ("lines", "bound", "held"),
+        [
+            pytest.param(
+                "set interfaces ge-0/0/1 unit 0 family inet address 192.0.2.1/24\n",
+                "ge-0/0/1.0", "ge-0/0/1", id="unit 0 of a port",
+            ),
+            pytest.param(
+                "set interfaces ge-0/0/1 vlan-tagging\n"
+                "set interfaces ge-0/0/1 unit 0 vlan-id 10\n"
+                "set interfaces ge-0/0/1 unit 0 family inet address 192.0.2.1/24\n",
+                "ge-0/0/1.0", "ge-0/0/1.0", id="a tagged unit 0, a record of its own",
+            ),
+            pytest.param(
+                "set interfaces ge-0/0/1 vlan-tagging\n"
+                "set interfaces ge-0/0/1 unit 100 vlan-id 100\n"
+                "set interfaces ge-0/0/1 unit 100 family inet address 192.0.2.1/24\n",
+                "ge-0/0/1.100", "ge-0/0/1.100", id="a unit above 0",
+            ),
+            pytest.param(
+                "set interfaces irb unit 100 family inet address 192.0.2.1/24\n",
+                "irb.100", "irb.100", id="an IRB unit",
+            ),
+            pytest.param(
+                "set interfaces ge-0/0/1 unit 0 family inet address 192.0.2.1/24\n",
+                "ge-0/0/5.0", "ge-0/0/5", id="unit 0 of a port the config has no line for",
+            ),
+            pytest.param(
+                "set interfaces ge-0/0/1 unit 0 family inet address 192.0.2.1/24\n",
+                "ge-0/0/5.100", "ge-0/0/5.100", id="a unit above 0 the config has no line for",
+            ),
+        ],
+    )
+    def test_the_pool_is_on_the_record_and_the_unit_is_written_back(
+        self, lines: str, bound: str, held: str,
+    ) -> None:
+        raw = lines + self._POOL + f"set system services dhcp-local-server group P interface {bound}\n"
+        tree = parse_intent(raw)
+        assert [p.interface for p in tree.dhcp_servers] == [held]
+        out = render_intent(tree)
+        assert re.findall(r"(?m)^set system services dhcp-local-server group \S+ interface (\S+)$", out) == [bound]
+        assert [p.interface for p in parse_intent(out).dhcp_servers] == [held]
+
+    def test_another_vendors_pool_is_bound_to_unit_0(self) -> None:
+        intent = CanonicalIntent(
+            source_vendor="test", source_format="test",
+            dhcp_servers=[CanonicalDHCPPool(interface="ge-0/0/2", network="10.0.0.0/24")],
+        )
+        assert "dhcp-local-server group pool_ge_0_0_2 interface ge-0/0/2.0\n" in render_intent(intent)
+
+    @pytest.mark.parametrize(
+        "target",
+        ["arista_eos", "cisco_iosxe_cli", "fortigate_cli", "juniper_junos", "mikrotik_routeros", "opnsense"],
+    )
+    def test_the_pool_is_served_where_its_address_is(self, target: str) -> None:
+        """On every target whose parser reads a pool's interface back,
+        the pool is on the interface that holds its address, and no
+        line says the output has no interface ``ge-0/0/1.0``."""
+        raw = (
+            "set interfaces ge-0/0/1 unit 0 family inet address 192.0.2.1/24\n"
+            + self._POOL
+            + "set system services dhcp-local-server group P interface ge-0/0/1.0\n"
+        )
+        codec = get_codec(target)
+        job = run_plan(get_codec("juniper_junos"), codec, raw, force=True)
+        assert "ge-0/0/1.0" not in " ".join(job.warnings), target
+        rendered = job.rendered or ""
+        if target != "juniper_junos":
+            assert "ge-0/0/1.0" not in rendered, target
+        assert [p.interface for p in codec.parse(rendered).dhcp_servers] == ["ge-0/0/1"], target
 
 
 # ---------------------------------------------------------------------------
