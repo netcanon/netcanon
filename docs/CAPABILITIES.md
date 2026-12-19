@@ -1337,7 +1337,13 @@ server`.  An AOS-CX time server of a client that is not enabled (no
 `ntp enable`) is listed as `disabled: ntp server`.  An AOS-S SNMPv3
 user of a config with no `snmpv3 enable`, which the switch does not
 answer, is listed as `disabled: snmpv3 user`, a row that names no
-user.  An AOS-CX community, SNMPv3 user or trap host of a switch that
+user.  An AOS-S `ip default-gateway` of a config that states `ip
+routing`, which a switch that routes does not use, is listed as
+`disabled: ip default-gateway`, a row that names no address; and an
+`ip route` to the default of a config that states a gateway and no
+`ip routing` as `disabled: ip route 0.0.0.0/0` (such a switch uses
+its gateway, and whether it uses that route as well is not
+established).  An AOS-CX community, SNMPv3 user or trap host of a switch that
 enables SNMP on no VRF (no `snmp-server vrf`), which answers no one
 and sends nothing, is listed as `disabled: snmp-server community`,
 `disabled: snmpv3 user` or `disabled: snmp-server host`, a row that

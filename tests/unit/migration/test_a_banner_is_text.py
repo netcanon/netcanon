@@ -1362,7 +1362,7 @@ BEFORE: dict[str, str] = {
     # Moved on purpose, by its local users and nothing else: its bare
     # `password manager` is an account that holds no secret
     # (test_every_account_form.py): was "06c7aeab8a24".
-    "real/aruba_aoss/hpe_community_2930f_wc1607_intervlan.cfg": "106e45941ffe",
+    "real/aruba_aoss/hpe_community_2930f_wc1607_intervlan.cfg": "90ffe23dbec3",
     # Moved on purpose, by its DHCP pools and nothing else: the switch's
     # server is enabled, and its three `dhcp-server pool` stanzas are
     # read (test_dhcp_server_pools.py): was "dd1030133a7a".

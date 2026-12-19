@@ -293,6 +293,15 @@ def _sends_informs(line: str, host: re.Match[str]) -> bool:
 _DEFAULT_GW_RE = re.compile(
     r"^ip\s+default-gateway\s+(\d+\.\d+\.\d+\.\d+)", re.IGNORECASE,
 )
+# Whether the switch routes.  HPE's AOS-S Multicast and Routing Guide
+# ("IP route table", as its text is indexed): the default gateway "is
+# used only when routing is not enabled on the switch".  So a switch
+# that states ``ip routing`` holds its ``ip default-gateway`` and does
+# not use it, and one that does not uses its gateway as its default;
+# whether such a switch uses an ``ip route`` to the default as well no
+# HPE page found says, and the reading that carries one default is
+# taken (:func:`_one_default`).
+_IP_ROUTING_RE = re.compile(r"^ip[ \t]+routing[ \t]*$", re.IGNORECASE)
 _IP_ROUTE_RE = re.compile(
     # Accepted Aruba forms (regex handles all via optional mask + distance):
     #   ip route DEST/PREFIX GATEWAY [distance D]
@@ -764,6 +773,7 @@ _TOP_LEVEL_LINES: tuple[re.Pattern[str], ...] = (
     _SNMPV3_TARGET_RE,
     _SNMPV3_PARAMS_RE,
     _MANAGEMENT_LINE_RE,
+    _IP_ROUTING_RE,
     _DEFAULT_GW_RE,
     _IPV6_ROUTE_RE,
     _IPV6_ROUTE_NAMED_RE,
@@ -1815,6 +1825,49 @@ def _parse_interface_stanza(
         # infer from the presence of `ip address`.
         i += 1
     return iface, i
+
+
+def _one_default(
+    intent: CanonicalIntent, gateways: list[CanonicalStaticRoute], routing: bool,
+) -> list[tuple[str, tuple[str, ...]]]:
+    """Leave out the default the switch does not use, and say so.
+
+    A switch that routes (``ip routing``) does not use its default
+    gateway (:data:`_IP_ROUTING_RE`): each route an ``ip
+    default-gateway`` line made is left out.  A switch that does not
+    route uses its gateway: where it states one, each other route to
+    the default is left out, since no HPE page found says whether
+    such a switch uses it as well, and written for a target that
+    routes the two would be two defaults.  A switch with no gateway
+    keeps its routes as they are.
+
+    Args:
+        intent: The tree, its routes read; changed in place.
+        gateways: The routes the ``ip default-gateway`` lines made.
+        routing: Whether the config states ``ip routing``.
+
+    Returns:
+        ``(kind, path)`` for each route left out, as
+        :func:`left_out_rows` takes them (the path names no
+        address).
+    """
+    if not gateways:
+        return []
+    made = {id(route) for route in gateways}
+    if routing:
+        intent.static_routes = [
+            route for route in ticked(intent.static_routes) if id(route) not in made
+        ]
+        return [("routing-gateway", ("ip", "default-gateway"))] * len(gateways)
+    kept: list[CanonicalStaticRoute] = []
+    left_out = 0
+    for route in ticked(intent.static_routes):
+        if route.destination == "0.0.0.0/0" and id(route) not in made:
+            left_out += 1
+        else:
+            kept.append(route)
+    intent.static_routes = kept
+    return [("gateway-default", ("ip", "route", "0.0.0.0/0"))] * left_out
 
 
 def _past_the_oobm_stanza(lines: list[str], start: int) -> int:
@@ -2899,6 +2952,11 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # Whether the switch runs SNMPv3 (``[no] snmpv3 enable``, the later
     # line); with no such line it does not.
     snmpv3_enabled = False
+    # Whether the switch routes (``ip routing``), and the routes each
+    # ``ip default-gateway`` line made: which of them is in force is
+    # known after the last line (:func:`_one_default`).
+    routing = False
+    gateways: list[CanonicalStaticRoute] = []
     # The lines of the hosts sent SNMPv3 notifications, by name, joined
     # after the last line: each notify entry's tag; each target
     # address's address, parameters and tag; each set of parameters'
@@ -2960,6 +3018,11 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         if line[0].isspace():
             i += 1
             continue
+
+        # Read, and said all the same as a line no reader takes: the tree
+        # holds no switch's routing, and a target is not told to route.
+        if _IP_ROUTING_RE.match(stripped_line):
+            routing = True
 
         hm = _HOSTNAME_RE.match(stripped_line)
         if hm:
@@ -3102,10 +3165,11 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
 
         gw = _DEFAULT_GW_RE.match(stripped_line)
         if gw:
-            intent.static_routes.append(CanonicalStaticRoute(
+            gateways.append(CanonicalStaticRoute(
                 destination="0.0.0.0/0",
                 gateway=gw.group(1),
             ))
+            intent.static_routes.append(gateways[-1])
             i += 1
             continue
 
@@ -3540,11 +3604,13 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         snmp = intent.snmp
         if not (snmp.communities or snmp.location or snmp.contact or snmp.trap_hosts):
             intent.snmp = None
+    defaults_left_out = _one_default(intent, gateways, routing)
     intent.dropped_tier3_sections = [
         *memberships.rows(),
         *plane_read.zone_rows,
         *left_out_rows(
             [
+                *defaults_left_out,
                 *dhcp_left_out, *plane_read.left_out, *snmpv3_left_out,
                 *vrrp_body.left_out(),
             ],

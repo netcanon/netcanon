@@ -1185,6 +1185,18 @@ _LEFT_OUT: dict[str, tuple[str, str]] = {
         "a VXLAN device the source holds disabled, so it carries none of "
         "its VNIs; not translated",
     ),
+    "routing-gateway": (
+        "disabled: ",
+        "a default gateway, which a switch that routes (`ip routing`) does "
+        "not use; not translated",
+    ),
+    "gateway-default": (
+        "disabled: ",
+        "a default route of a switch that does not route (no `ip routing`) "
+        "and states a default gateway, the one default such a switch is "
+        "documented to use (whether it uses this route as well is not "
+        "established); not translated",
+    ),
     "snmpv3-off": (
         "disabled: ",
         "an SNMPv3 user of a source that does not run SNMPv3 (no "
@@ -1287,7 +1299,12 @@ def left_out_row(kind: str, path: Sequence[str]) -> str:
             (a VyOS ``interfaces vxlan`` device that states
             ``disable``, with its VNI or its map) or ``"unpolled"`` (an
             AOS-S SNTP or NTP server whose client the switch does
-            not run) or ``"snmpv3-off"`` (an AOS-S SNMPv3 user of a
+            not run) or ``"routing-gateway"`` (an AOS-S ``ip
+            default-gateway`` of a switch that states ``ip
+            routing``; the path names no address) or
+            ``"gateway-default"`` (an AOS-S route to the default of
+            a switch that states a default gateway and no ``ip
+            routing``) or ``"snmpv3-off"`` (an AOS-S SNMPv3 user of a
             switch with no ``snmpv3 enable``; the path names no
             user) or ``"snmp-off"`` (an AOS-CX community, SNMPv3
             user or trap host of a switch whose agent is enabled on

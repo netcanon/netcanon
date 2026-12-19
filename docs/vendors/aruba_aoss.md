@@ -56,7 +56,20 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
   with every other route line the parser does not read.  A route out
   another interface (a routed port, a LAG, a tunnel) or in a VRF --
   AOS-S has none -- is left out of the output under a `; review:`
-  line, and the job is `partial`
+  line, and the job is `partial`.  `ip default-gateway` is read as a
+  route to the default only where the config does not state `ip
+  routing`: the default gateway "is used only when routing is not
+  enabled on the switch" (HPE, AOS-S Multicast and Routing Guide,
+  "IP route table", as its text is indexed), so on a switch that
+  routes it is left out, listed as `disabled: ip default-gateway`.  On
+  a switch that does not route and states a gateway, an `ip route`
+  to the default is left out, listed as `disabled: ip route
+  0.0.0.0/0`: no HPE page found says whether such a switch uses it
+  as well, and the two would be two default routes on a target.
+  Whether such a switch uses its other `ip route` lines is not
+  established either; they are read.  Up to 0.8.1 the gateway was
+  read as a route whatever the config stated, and a config with both
+  was written two default routes
 - LAGs (`trk<N>` reconciled with cross-vendor `Port-channel<N>`).  The
   device writes a LAG `trk1` on its `trunk` line and `Trk1` everywhere
   else; it is one name here, `trk1`, as a key of a rename map (`Trk1`

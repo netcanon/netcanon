@@ -42,10 +42,12 @@ _DISABLED_NOTE = (
     "A line that begins disabled: is a statement the source held and did "
     "not run, and its brackets say which: a DHCP server, pool or setting it "
     "did not serve, a route it did not install, a time server it did not "
-    "poll, an SNMPv3 user of a switch that did not run SNMPv3, or an "
+    "poll, an SNMPv3 user of a switch that did not run SNMPv3, a default "
+    "gateway of a switch that routes, or an "
     "account or a gateway it held disabled. One that begins "
     "incomplete: is a DHCP pool the server discards. None of them did "
-    "anything there, and each is left out here for that reason. Write it on "
+    "anything there (where its brackets say that is not established, it may "
+    "have), and each is left out here for that reason. Write it on "
     "the target by hand only if it is to be in force there."
 )
 

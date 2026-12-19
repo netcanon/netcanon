@@ -541,12 +541,16 @@ CONFIG_ROWS = [
 ]
 
 #: The rows CONFIG's other lines are given: the Tier-3 patterns', then
-#: the route of a form the parser does not read.
+#: the route of a form the parser does not read, then the default
+#: gateway a switch that routes does not use.
 CONFIG_OTHER_ROWS = [
     'ip access-list extended "ACL1"',
     "oobm",
     "stacking",
     "ip route 10.8.0.0/16 reject (a static route in a form this parser does not read; not translated)",
+    # A switch that states `ip routing` does not use its default gateway.
+    "disabled: ip default-gateway (a default gateway, which a switch that routes "
+    "(`ip routing`) does not use; not translated)",
 ]
 
 #: Every row of this kind the committed AOS-S inputs give, together:
@@ -611,7 +615,8 @@ def test_a_text_without_its_indentation_has_the_same_rows() -> None:
 def test_what_the_parser_reads_is_still_read() -> None:
     """The lines CONFIG's rows leave out are read as they were: the last
     hostname, every community, the location, the trap host named by
-    an IPv4 address, the SNMPv3 user whose form is read, the routes, the
+    an IPv4 address, the SNMPv3 user whose form is read, the route (the
+    default gateway of a switch that routes is left out), the
     RADIUS server named by an IPv4 address, the accounts, the trunk and
     the VLANs."""
     tree = get_codec("aruba_aoss").parse(CONFIG)
@@ -624,7 +629,7 @@ def test_what_the_parser_reads_is_still_read() -> None:
     assert [h.address for h in tree.snmp.trap_hosts] == ["192.0.2.162"]
     assert [u.name for u in tree.snmp.v3_users] == ["v3u"]
     assert [(r.destination, r.gateway) for r in tree.static_routes] == [
-        ("0.0.0.0/0", "192.0.2.1"), ("10.9.0.0/16", "192.0.2.254"),
+        ("10.9.0.0/16", "192.0.2.254"),
     ]
     assert [r.host for r in tree.radius_servers] == ["192.0.2.50"]
     assert [(u.name, u.role) for u in tree.local_users] == [("boss", "manager"), ("ops", "")]

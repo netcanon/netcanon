@@ -102,7 +102,14 @@ on AOS-CX a `disabled: ntp server` row is a time server of a config
 with no `ntp enable`, the client being disabled by default.  A
 `disabled: snmpv3 user` row is an AOS-S SNMPv3 user of a config with
 no `snmpv3 enable`, which answers no SNMPv3 message (the row names no
-user: look for the user in the source).  From
+user: look for the user in the source).  A `disabled: ip
+default-gateway` row is an AOS-S default gateway of a config that
+states `ip routing`: a switch that routes does not use it, and its
+default is whatever `ip route` to the default the config states (the
+row names no address).  A `disabled: ip route 0.0.0.0/0` row is an
+AOS-S route to the default of a config that states a default gateway
+and no `ip routing`: the gateway is written as the default route
+instead.  From
 OPNsense, `disabled: system user` is an account whose `<disabled>`
 is set, which OPNsense locks (the row names no account: look for
 the account in the source); `disabled: dhcpd <zone>` a DHCP zone with

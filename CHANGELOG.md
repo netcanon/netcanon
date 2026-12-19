@@ -714,6 +714,23 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An AOS-S default gateway is read only where the switch uses it.**
+  The AOS-S parser read `ip default-gateway` as a route to the default
+  whatever the config stated.  HPE's AOS-S routing guide says the
+  default gateway is used only when routing is not enabled, so on a
+  switch with `ip routing` the line is held and not used, and a
+  config whose gateway and `ip route` to the default name two next
+  hops was written two default routes onto every target, in jobs
+  that said nothing.  Now a switch that routes has its gateway left
+  out, listed as `disabled: ip default-gateway`; a switch that does
+  not route and states a gateway has the gateway as its default, and
+  an `ip route` to the default left out, listed as `disabled: ip route
+  0.0.0.0/0` (no HPE page found says whether such a switch uses it as
+  well).  A committed 2930F config with `ip routing` held its default
+  route twice, once from each line; it holds it once now, from the
+  `ip route`.  Guarded by
+  `tests/unit/migration/codecs/aruba_aoss/test_a_gateway_a_router_does_not_use.py`.
+
 - **A host sent SNMP informs is not read as a host sent traps.**  A
   host line says which kind of notification its host is sent: traps,
   sent once and acknowledged by nothing, or informs, which the host
