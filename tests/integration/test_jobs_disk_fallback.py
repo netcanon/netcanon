@@ -262,3 +262,52 @@ class TestBrowsingEveryRecordedJob:
         assert cards == on_disk
         assert 'data-testid="jobs-recorded-note"' in html
         assert 'data-testid="jobs-older-on-disk"' not in html
+
+
+# ---------------------------------------------------------------------------
+# A job a stopped server left pending
+# ---------------------------------------------------------------------------
+
+
+class TestAJobAStoppedServerLeft:
+    """A record a server left pending when it stopped is finished when the
+    next server starts alone, and served so; a server that starts while
+    another process uses the records leaves it."""
+
+    @staticmethod
+    def _left_pending(test_settings):
+        from netcanon.storage.job_store import FileJobStore
+
+        store = FileJobStore(test_settings.effective_data_dir / "jobs")
+        left = _make_job().model_copy(update={"status": JobStatus.pending})
+        store.save(left)
+        return store, left
+
+    def test_the_next_start_serves_it_finished(self, test_app, test_settings):
+        from fastapi.testclient import TestClient
+
+        _store, left = self._left_pending(test_settings)
+        with TestClient(test_app) as c:
+            got = c.get(f"/api/v1/backups/{left.id}")
+            listed = c.get("/api/v1/backups/?recorded=true")
+        assert got.status_code == 200
+        assert got.json()["status"] == "failed"
+        assert got.json()["completed_at"] is not None
+        assert [j["status"] for j in listed.json() if j["id"] == left.id] == [
+            "failed"
+        ]
+
+    def test_a_start_beside_another_server_leaves_it(
+        self, test_app, test_settings,
+    ):
+        from fastapi.testclient import TestClient
+
+        other, left = self._left_pending(test_settings)
+        other.start_serving()  # finishes it: started before the record...
+        other.save(left)  # ...which another server then wrote again
+        try:
+            with TestClient(test_app) as c:
+                got = c.get(f"/api/v1/backups/{left.id}")
+        finally:
+            other.stop_serving()
+        assert got.json()["status"] == "pending"

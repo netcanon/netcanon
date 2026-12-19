@@ -2128,6 +2128,19 @@ how many are on disk.  **Browse every recorded job** on the Jobs page
 (`/jobs?recorded=1`), or `GET /api/v1/backups/?recorded=true`, lists
 the jobs on disk, the most recently written record first.
 
+### A backup job says "the server stopped before this device's backup finished"
+
+The job was pending or running when its server stopped, and the next
+start recorded it as finished: each device it had not finished is
+`failed` with that error, the job `failed` (or `partial`, where some
+devices had been saved), and the server log has a warning naming the
+job.  Run the backup again for those devices.  The configs the job
+had saved are under **Configs**.  If the log says instead that another
+process uses the job records, a server started while another was
+running on the same data directory, and it left every record as it
+was: a job that reads `pending` there is finished by the next server
+that starts alone.
+
 ### "Older configs of a device are gone from Configs"
 
 A schedule with a retention rule deletes, after each of its runs, the

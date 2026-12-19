@@ -303,3 +303,38 @@ def test_submit_retries_once_after_pool_shutdown(monkeypatch):
         assert fut.result(timeout=5) == "ok"
     finally:
         live.shutdown()
+
+
+# ---------------------------------------------------------------------------
+# What runs once the dropped executor has run its jobs
+# ---------------------------------------------------------------------------
+
+
+def test_then_runs_at_once_with_no_executor():
+    backup_runner.reset_job_executor()
+    called = []
+    backup_runner.reset_job_executor(then=lambda: called.append(True))
+    assert called == [True]
+
+
+def test_then_waits_for_the_jobs_the_executor_still_runs():
+    """The lifespan lets go of its hold on the job records here, so a job
+    still draining after shutdown is never taken by a server that starts
+    meanwhile for one a stopped server left."""
+    backup_runner.reset_job_executor()
+    release = threading.Event()
+    started = threading.Event()
+    done = threading.Event()
+
+    def job():
+        started.set()
+        release.wait(timeout=10)
+
+    backup_runner._job_executor().submit(job)
+    assert started.wait(timeout=5)
+    backup_runner.reset_job_executor(
+        wait=False, cancel_futures=False, then=done.set,
+    )
+    assert not done.wait(timeout=0.2)
+    release.set()
+    assert done.wait(timeout=5)

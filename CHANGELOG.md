@@ -438,6 +438,27 @@ timestamp if your timezone matters for an audit.
 
 ### Changed
 
+- **A backup job that a stopped server left unfinished is recorded as
+  finished at the next start.**  A job that was `pending` or `running`
+  when its server stopped (a restart, a crash, a desktop quit while
+  backups were queued) stayed so on disk, read `pending` forever, and
+  was never removed by the job cap, which removes finished jobs only.
+  Jobs from before a restart now read `failed` or `partial` instead
+  (`completed` if every device had been saved): each device the job
+  had not finished is `failed` with the error "the server stopped
+  before this device's backup finished", the job is decided as the
+  runner decides it, and the server logs one warning per job.  The
+  record keeps its file time, so it takes its place among the oldest
+  jobs and becomes eligible for pruning.  A second start changes
+  nothing more.  Several servers on one data directory: every server
+  holds a lock on a file beside the records (`.in-use.lock`) while it
+  runs, and only a server that starts while no other process holds it
+  finishes any record, so a job another server is running is never
+  marked failed; one that starts beside another logs a warning and
+  leaves every record as it is.  A server that starts while another is
+  finishing the records waits for its hold, and logs a warning every
+  30 s while it waits.
+
 - **`detect-deployment` says when a configuration does not state its
   device.**  For Junos, NX-OS, OS10 and IOS XR the proposal's first note
   said that no detector reads the vendor's hardware lines "yet", as if

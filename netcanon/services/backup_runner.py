@@ -59,6 +59,7 @@ import inspect
 import logging
 import threading
 import time
+from collections.abc import Callable
 from concurrent.futures import CancelledError, Future, ThreadPoolExecutor, wait
 from datetime import UTC, datetime
 
@@ -175,7 +176,12 @@ def _job_executor() -> ThreadPoolExecutor:
     return _JOB_EXECUTOR
 
 
-def reset_job_executor(*, wait: bool = False, cancel_futures: bool = True) -> None:
+def reset_job_executor(
+    *,
+    wait: bool = False,
+    cancel_futures: bool = True,
+    then: Callable[[], None] | None = None,
+) -> None:
     """Drop and shut down the cached backup-job executor.
 
     Called from the application lifespan on shutdown (clean thread release)
@@ -197,6 +203,14 @@ def reset_job_executor(*, wait: bool = False, cancel_futures: bool = True) -> No
             passes ``cancel_futures=False`` to let already-queued runs drain
             (so the atexit join above then blocks on the whole backlog until
             it has run).
+        then: Called once the dropped executor has run every job it was
+            given: at once where there was no executor or ``wait`` is
+            set, otherwise from a thread of its own that waits for the
+            jobs.  The lifespan lets go of its hold on the job records
+            here (``FileJobStore.stop_serving``), so a server that starts
+            while this one still drains its jobs does not take them for
+            jobs a stopped server left.  A process that ends first lets
+            go of the hold as it ends.
     """
     global _JOB_EXECUTOR
     with _JOB_EXECUTOR_LOCK:
@@ -204,6 +218,19 @@ def reset_job_executor(*, wait: bool = False, cancel_futures: bool = True) -> No
         _JOB_EXECUTOR = None
     if executor is not None:
         executor.shutdown(wait=wait, cancel_futures=cancel_futures)
+    if then is None:
+        return
+    if executor is None or wait:
+        then()
+        return
+
+    def _after_the_jobs() -> None:
+        executor.shutdown(wait=True)
+        then()
+
+    threading.Thread(
+        target=_after_the_jobs, name="backup-job-drain", daemon=True,
+    ).start()
 
 
 _TERMINAL_JOB_STATUSES = frozenset(

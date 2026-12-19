@@ -243,6 +243,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         _app.state.job_store = FileJobStore(
             data_root / "jobs", max_jobs=settings.max_disk_jobs,
         )
+        # A job that was pending or running when a server stopped is so on
+        # disk, and nothing else would ever finish it (CONC-16).  Hold the
+        # records for this server, and -- where no other process uses
+        # them -- record each such job as finished.  Before the registry
+        # is made, so that what it loads into memory is finished too, and
+        # before this server runs a job of its own.
+        _app.state.job_store.start_serving()
         _app.state.jobs = BackupJobRegistry(
             _app.state.job_store,
             max_memory_jobs=settings.max_memory_jobs,
@@ -336,11 +343,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # first — so a Ctrl-C / desktop Quit with a large queued backlog
         # lingers until it has all run.  Drain-on-exit is deliberate (a queued
         # backup shouldn't be silently dropped); flipping to
-        # cancel_futures=True would need the deferred startup stuck-pending
-        # reconciliation (CONC-16) as its companion so cancelled-queued jobs
-        # don't read `pending` forever.
+        # cancel_futures=True would leave each cancelled job `pending` on disk
+        # until the next start finished it (FileJobStore.start_serving).
+        #
+        # The hold on the job records goes once the jobs have run, not now:
+        # a server started meanwhile on the same records would take a job
+        # still draining here for one a stopped server left.
         from .services.backup_runner import reset_job_executor
-        reset_job_executor(wait=False, cancel_futures=False)
+        reset_job_executor(
+            wait=False,
+            cancel_futures=False,
+            then=_app.state.job_store.stop_serving,
+        )
 
     # Resolve the package version from installed metadata so the
     # OpenAPI doc / Swagger UI tracks the actual release rather than

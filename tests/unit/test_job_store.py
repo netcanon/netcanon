@@ -6,14 +6,19 @@ All I/O is directed to pytest's ``tmp_path`` — no network, no shared state.
 """
 from __future__ import annotations
 
+import logging
 import os
+import subprocess
+import sys
+import threading
+import time
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
-from netcanon.models.backup import BackupJob, JobStatus
+from netcanon.models.backup import BackupJob, BackupResult, JobStatus
 from netcanon.models.schedule import BackupSchedule, ScheduleDevice
 from netcanon.storage.job_store import FileJobStore
 from netcanon.storage.schedule_store import FileScheduleStore
@@ -590,3 +595,324 @@ class TestFileJobStoreLoadPage:
         assert store.load_page(1, 5) == ([], 1)
         assert store.load_page(0, 0) == ([], 1)
         assert read == []
+
+
+# ---------------------------------------------------------------------------
+# A job a stopped server left pending or running
+# ---------------------------------------------------------------------------
+
+
+def _result(host: str, status: str) -> BackupResult:
+    return BackupResult(
+        device_type="Cisco", host=host, status=status, duration_seconds=0.0,
+    )
+
+
+def _files(jobs_dir: Path) -> dict[str, tuple[bytes, int]]:
+    """Each record's bytes and file time: what a change would move."""
+    return {
+        p.name: (p.read_bytes(), p.stat().st_mtime_ns)
+        for p in sorted(jobs_dir.glob("*.json"))
+    }
+
+
+#: A second process that holds the records as a server does, until its
+#: standard input closes.
+_HOLDER = """
+import sys
+from pathlib import Path
+from netcanon.storage.job_store import FileJobStore
+store = FileJobStore(Path(sys.argv[1]))
+store.start_serving()
+print("held", flush=True)
+sys.stdin.read()
+store.stop_serving()
+"""
+
+
+class TestAJobAStoppedServerLeft:
+    """A job that was pending or running when its server stopped is so on
+    disk, and nothing would ever finish it: the next server that starts
+    alone records it as finished, and one that starts beside another
+    process leaves every record as it is."""
+
+    def test_a_pending_and_a_running_job_are_finished(self, tmp_path: Path):
+        store = FileJobStore(tmp_path)
+        pending = _make_job(status=JobStatus.pending)
+        running = _make_job(status=JobStatus.running)
+        running.results = [_result("a", "success"), _result("b", "queued")]
+        done = _make_job(status=JobStatus.completed)
+        for job in (pending, running, done):
+            store.save(job)
+        untouched = (tmp_path / f"{done.id}.json").read_bytes()
+        try:
+            finished = store.start_serving()
+        finally:
+            store.stop_serving()
+        assert sorted(finished or []) == sorted([pending.id, running.id])
+        was_pending = store.load_one(pending.id)
+        assert was_pending.status == JobStatus.failed
+        assert was_pending.completed_at is not None
+        was_running = store.load_one(running.id)
+        assert was_running.status == JobStatus.partial
+        assert [r.status for r in was_running.results] == ["success", "failed"]
+        assert "server stopped" in (was_running.results[1].error or "")
+        assert was_running.results[0].error is None
+        assert (tmp_path / f"{done.id}.json").read_bytes() == untouched
+
+    def test_a_job_every_device_of_which_succeeded_is_completed(
+        self, tmp_path: Path,
+    ):
+        """As the runner decides it: the job stopped after its last device
+        and before its own record was written."""
+        store = FileJobStore(tmp_path)
+        job = _make_job(status=JobStatus.running)
+        job.results = [_result("a", "success")]
+        store.save(job)
+        assert store.finish_interrupted() == [job.id]
+        assert store.load_one(job.id).status == JobStatus.completed
+
+    def test_each_job_is_said_in_a_warning(self, tmp_path: Path, caplog):
+        store = FileJobStore(tmp_path)
+        job = _make_job(status=JobStatus.pending)
+        store.save(job)
+        with caplog.at_level(logging.WARNING, logger="netcanon.storage.job_store"):
+            store.finish_interrupted()
+        said = [r.getMessage() for r in caplog.records]
+        assert said == [
+            f"Backup job {job.id} was pending when its server stopped; "
+            "it is now recorded as failed"
+        ]
+
+    def test_a_second_start_changes_nothing(self, tmp_path: Path):
+        store = FileJobStore(tmp_path)
+        store.save(_make_job(status=JobStatus.pending))
+        store.start_serving()
+        store.stop_serving()
+        before = _files(tmp_path)
+        again = FileJobStore(tmp_path)
+        try:
+            assert again.start_serving() == []
+        finally:
+            again.stop_serving()
+        assert _files(tmp_path) == before
+
+    def test_a_job_this_process_runs_is_left(self, tmp_path: Path):
+        store = FileJobStore(tmp_path)
+        live = _make_job(status=JobStatus.running)
+        left = _make_job(status=JobStatus.pending)
+        store.save(live)
+        store.save(left)
+        assert store.finish_interrupted(is_live={live.id}.__contains__) == [left.id]
+        assert store.load_one(live.id).status == JobStatus.running
+
+    def test_a_finished_record_keeps_its_file_time(self, tmp_path: Path):
+        """The cap removes the records whose files changed longest ago, so
+        a job finished at a later start keeps its place among them."""
+        store = FileJobStore(tmp_path)
+        job = _make_job(status=JobStatus.pending)
+        _record(store, tmp_path, job, 7)
+        store.finish_interrupted()
+        assert (tmp_path / f"{job.id}.json").stat().st_mtime_ns == 7 * 10**9
+
+    def test_a_finished_job_is_removed_by_the_cap(self, tmp_path: Path):
+        """A job left pending is never removed by the cap, being still
+        written; once it is finished it can be."""
+        store = FileJobStore(tmp_path, max_jobs=1)
+        old = _make_job(status=JobStatus.pending)
+        new = _make_job(status=JobStatus.completed)
+        _record(store, tmp_path, old, 1)
+        _record(store, tmp_path, new, 2)
+        assert _on_disk(tmp_path) == {old.id, new.id}
+        store.finish_interrupted()
+        assert _on_disk(tmp_path) == {new.id}
+
+    def test_a_record_that_does_not_parse_is_left(self, tmp_path: Path):
+        store = FileJobStore(tmp_path)
+        (tmp_path / "broken.json").write_text("{not json", encoding="utf-8")
+        assert store.finish_interrupted() == []
+        assert (tmp_path / "broken.json").read_text(encoding="utf-8") == "{not json"
+
+    def test_the_lock_file_is_not_a_record(self, tmp_path: Path):
+        store = FileJobStore(tmp_path)
+        store.save(_make_job())
+        try:
+            store.start_serving()
+            assert (tmp_path / ".in-use.lock").exists()
+            assert len(store.list_job_ids()) == 1
+            assert len(store.load_all()) == 1
+        finally:
+            store.stop_serving()
+
+    def test_a_server_beside_another_leaves_the_records(self, tmp_path: Path):
+        """Several servers on one directory each hold the records shared.
+        One started again while another still holds them -- the worker a
+        supervisor restarts beside the others -- finishes nothing, though
+        the first holder has gone: a job the others run may be pending."""
+        first = FileJobStore(tmp_path)
+        second = FileJobStore(tmp_path)
+        assert first.start_serving() == []
+        job = _make_job(status=JobStatus.pending)
+        first.save(job)
+        try:
+            assert second.start_serving() is None
+            first.stop_serving()
+            restarted = FileJobStore(tmp_path)
+            try:
+                assert restarted.start_serving() is None
+            finally:
+                restarted.stop_serving()
+            assert second.load_one(job.id).status == JobStatus.pending
+        finally:
+            first.stop_serving()
+            second.stop_serving()
+        alone = FileJobStore(tmp_path)
+        try:
+            assert alone.start_serving() == [job.id]
+        finally:
+            alone.stop_serving()
+
+    def test_a_server_that_starts_while_another_process_holds_the_records(
+        self, tmp_path: Path, caplog,
+    ):
+        """The other server is another PROCESS here, as two workers are."""
+        root = Path(__file__).resolve().parents[2]
+        holder = subprocess.Popen(
+            [sys.executable, "-c", _HOLDER, str(tmp_path)],
+            cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            assert holder.stdout.readline().strip() == "held"
+            store = FileJobStore(tmp_path)
+            job = _make_job(status=JobStatus.pending)
+            store.save(job)
+            before = _files(tmp_path)
+            with caplog.at_level(logging.WARNING, logger="netcanon.storage.job_store"):
+                try:
+                    assert store.start_serving() is None
+                finally:
+                    store.stop_serving()
+            assert _files(tmp_path) == before
+            said = [r.getMessage() for r in caplog.records]
+            assert len(said) == 1
+            assert "another process uses" in said[0]
+        finally:
+            holder.communicate(timeout=30)
+        assert holder.returncode == 0
+
+    def test_a_server_that_starts_in_the_gap_leaves_both_holding(
+        self, tmp_path: Path, monkeypatch,
+    ):
+        """The exclusive lock cannot become the shared one in place, so a
+        second server can start between the first letting go of the one
+        and taking the other.  It finds nothing to finish -- the first has
+        finished the records, and runs no job yet -- and both end up
+        holding the records shared, every record as the first left it."""
+        from netcanon.storage import job_store
+
+        left = _make_job(status=JobStatus.pending)
+        FileJobStore(tmp_path).save(left)
+        first = FileJobStore(tmp_path)
+        second = FileJobStore(tmp_path)
+        real_unlock = job_store._unlock
+        in_the_gap: dict[str, object] = {}
+
+        def unlock_then_start_the_second(fd: int) -> None:
+            real_unlock(fd)
+            if fd == first._in_use and not in_the_gap:
+                in_the_gap["records"] = _files(tmp_path)
+                in_the_gap["second"] = second.start_serving()
+
+        monkeypatch.setattr(job_store, "_unlock", unlock_then_start_the_second)
+        try:
+            assert first.start_serving() == [left.id]
+            assert in_the_gap["second"] == []
+            assert _files(tmp_path) == in_the_gap["records"]
+            # Each holds the records: with either alone, a server that
+            # starts is still not alone.
+            for leaving in (first, second):
+                beside = FileJobStore(tmp_path)
+                try:
+                    assert beside.start_serving() is None
+                finally:
+                    beside.stop_serving()
+                leaving.stop_serving()
+            alone = FileJobStore(tmp_path)
+            try:
+                assert alone.start_serving() == []
+            finally:
+                alone.stop_serving()
+            assert _files(tmp_path) == in_the_gap["records"]
+        finally:
+            first.stop_serving()
+            second.stop_serving()
+
+    def test_a_server_waits_while_another_finishes_the_records(
+        self, tmp_path: Path,
+    ):
+        """A server that finds the records held exclusively -- another
+        server finishing them as it starts -- waits for its shared hold
+        rather than running without one."""
+        from netcanon.storage import job_store
+
+        fd = os.open(tmp_path / job_store.IN_USE_FILE, os.O_RDWR | os.O_CREAT)
+        assert job_store._lock(fd, exclusive=True)
+        let_go = threading.Timer(0.3, job_store._unlock, args=(fd,))
+        store = FileJobStore(tmp_path)
+        try:
+            let_go.start()
+            began = time.monotonic()
+            assert store.start_serving() is None
+            assert time.monotonic() - began >= 0.25
+            beside = FileJobStore(tmp_path)
+            try:
+                assert beside.start_serving() is None  # the first holds them
+            finally:
+                beside.stop_serving()
+        finally:
+            let_go.join()
+            store.stop_serving()
+            os.close(fd)
+
+    def test_a_server_that_waits_says_so(
+        self, tmp_path: Path, monkeypatch, caplog,
+    ):
+        """A peer stuck with the records held does not make a start a
+        silent hang: the server says it is waiting, at an interval (30 s;
+        a tenth of a second here), naming the lock and how long."""
+        from netcanon.storage import job_store
+
+        monkeypatch.setattr(job_store, "_SAY_EVERY_SECONDS", 0.1)
+        fd = os.open(tmp_path / job_store.IN_USE_FILE, os.O_RDWR | os.O_CREAT)
+        assert job_store._lock(fd, exclusive=True)
+        let_go = threading.Timer(0.45, job_store._unlock, args=(fd,))
+        store = FileJobStore(tmp_path)
+        try:
+            with caplog.at_level(logging.WARNING, logger="netcanon.storage.job_store"):
+                let_go.start()
+                assert store.start_serving() is None
+                held_at = len(caplog.records)
+                time.sleep(0.25)  # nothing more is said once it holds them
+                assert len(caplog.records) == held_at
+        finally:
+            let_go.join()
+            store.stop_serving()
+            os.close(fd)
+        waiting = [
+            r.getMessage() for r in caplog.records
+            if "still waiting" in r.getMessage()
+        ]
+        assert 2 <= len(waiting) <= 5
+        lock = str(tmp_path / job_store.IN_USE_FILE)
+        assert all(lock in said and "it has waited" in said for said in waiting)
+
+    def test_holding_twice_is_refused(self, tmp_path: Path):
+        store = FileJobStore(tmp_path)
+        try:
+            store.start_serving()
+            with pytest.raises(RuntimeError, match="already held"):
+                store.start_serving()
+        finally:
+            store.stop_serving()
+        store.stop_serving()  # a second call lets go of nothing

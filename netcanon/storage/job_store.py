@@ -13,18 +13,103 @@ once when the store is opened.  A job that is not finished is never
 removed, nor a file that cannot be read.  With no cap (the default)
 every record is kept.  Removing a job's record removes no config file
 the job saved.
+
+A server that stops while a job is pending or running leaves its record
+so on disk, and nothing would ever finish it.  Every server holds a lock
+on a file beside the records while it runs (:meth:`FileJobStore.
+start_serving`); the one that starts while no other process holds it
+records each such job as finished, and a server that starts while
+another process uses the records leaves them as they are.
 """
 
 from __future__ import annotations
 
 import logging
+import os
+import sys
 import threading
+import time
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 
 from ..models.backup import BackupJob, JobStatus
 
 logger = logging.getLogger(__name__)
+
+#: The file a server holds its lock on, beside the records.  Its name does
+#: not end ``.json``, so no listing of the records sees it.
+IN_USE_FILE = ".in-use.lock"
+
+#: How often a server that waits for its hold on the records says so.
+_SAY_EVERY_SECONDS = 30.0
+
+if sys.platform == "win32":
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    class _Overlapped(ctypes.Structure):
+        _fields_ = [
+            ("Internal", ctypes.c_void_p),
+            ("InternalHigh", ctypes.c_void_p),
+            ("Offset", wintypes.DWORD),
+            ("OffsetHigh", wintypes.DWORD),
+            ("hEvent", wintypes.HANDLE),
+        ]
+
+    _KERNEL32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    _KERNEL32.LockFileEx.argtypes = [
+        wintypes.HANDLE, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD,
+        wintypes.DWORD, ctypes.POINTER(_Overlapped),
+    ]
+    _KERNEL32.LockFileEx.restype = wintypes.BOOL
+    _KERNEL32.UnlockFileEx.argtypes = [
+        wintypes.HANDLE, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD,
+        ctypes.POINTER(_Overlapped),
+    ]
+    _KERNEL32.UnlockFileEx.restype = wintypes.BOOL
+    _LOCKFILE_FAIL_IMMEDIATELY = 0x1
+    _LOCKFILE_EXCLUSIVE_LOCK = 0x2
+
+    def _lock(fd: int, *, exclusive: bool, wait: bool = False) -> bool:
+        """Lock the first byte of *fd*'s file; False if another holds it.
+
+        With *wait*, wait until no other holds it in a way that refuses
+        this lock.
+        """
+        flags = 0 if wait else _LOCKFILE_FAIL_IMMEDIATELY
+        if exclusive:
+            flags |= _LOCKFILE_EXCLUSIVE_LOCK
+        return bool(_KERNEL32.LockFileEx(
+            msvcrt.get_osfhandle(fd), flags, 0, 1, 0, ctypes.byref(_Overlapped()),
+        ))
+
+    def _unlock(fd: int) -> None:
+        """Let go of the lock :func:`_lock` took on *fd*."""
+        _KERNEL32.UnlockFileEx(
+            msvcrt.get_osfhandle(fd), 0, 1, 0, ctypes.byref(_Overlapped()),
+        )
+
+else:
+    import fcntl
+
+    def _lock(fd: int, *, exclusive: bool, wait: bool = False) -> bool:
+        """Lock *fd*'s file; False if another holds it.
+
+        With *wait*, wait until no other holds it in a way that refuses
+        this lock.
+        """
+        how = fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH
+        try:
+            fcntl.flock(fd, how if wait else how | fcntl.LOCK_NB)
+        except OSError:
+            return False
+        return True
+
+    def _unlock(fd: int) -> None:
+        """Let go of the lock :func:`_lock` took on *fd*."""
+        fcntl.flock(fd, fcntl.LOCK_UN)
 
 #: The states a job ends in.  Only a job in one of them is removed by the
 #: cap: a job that is pending or running is still being written.
@@ -61,6 +146,8 @@ class FileJobStore:
         # same files and remove twice as many.
         self._prune_lock = threading.Lock()
         self._listeners: list[Callable[[list[str]], None]] = []
+        # The descriptor of IN_USE_FILE while this server holds it.
+        self._in_use: int | None = None
         logger.debug("FileJobStore initialised at %s", self._dir)
         if max_jobs is not None:
             self.prune()
@@ -147,6 +234,182 @@ class FileJobStore:
         logger.debug("Persisted job %s", job.id)
         if new and self._max is not None:
             self.prune(spare=job.id)
+
+    def start_serving(self) -> list[str] | None:
+        """Hold the records for this server, and finish the jobs that a
+        server which stopped left pending or running.
+
+        Every server that uses the records holds a SHARED lock on
+        :data:`IN_USE_FILE` beside them for as long as it runs, and the
+        operating system lets it go when the process ends, however it
+        ends.  A server that can take that lock EXCLUSIVELY as it starts
+        is the only process using the records, so no job they say is
+        pending or running can still run anywhere: it records each such
+        job as finished (:meth:`finish_interrupted`), then holds the lock
+        shared as every server does, waiting for it where another server
+        that started in between is finishing the records.  Call it before
+        the server runs a job or takes a request.  A server that cannot -- another
+        process uses the records, and a job that process runs may be
+        among them -- changes nothing, and says why in one warning.  So a
+        server that starts beside others (several workers on one data
+        directory, or one of them started again) never takes a job
+        another one runs for a job a stopped server left.
+
+        Returns:
+            The ids of the jobs it finished, or ``None`` where it changed
+            nothing because another process uses the records or the lock
+            file cannot be opened.
+
+        Raises:
+            RuntimeError: If this store already holds the records.
+        """
+        if self._in_use is not None:
+            raise RuntimeError(f"the job records in {self._dir} are already held")
+        try:
+            fd = os.open(self._dir / IN_USE_FILE, os.O_RDWR | os.O_CREAT, 0o600)
+        except OSError as exc:
+            logger.warning(
+                "Job records left pending or running are not finished: the "
+                "lock file in %s cannot be opened (%s)", self._dir, exc,
+            )
+            return None
+        self._in_use = fd
+        finished: list[str] | None = None
+        if _lock(fd, exclusive=True):
+            try:
+                finished = self.finish_interrupted()
+            finally:
+                _unlock(fd)
+        else:
+            logger.warning(
+                "Job records left pending or running are not finished at "
+                "this start: another process uses %s, and a job it runs "
+                "may be among them",
+                self._dir,
+            )
+        # The exclusive lock cannot become the shared one in place, so
+        # another server can start in between: it finds no job of this one
+        # running, since none has started (the lifespan starts the
+        # scheduler and takes requests only after this returns), and it
+        # holds the lock exclusively only while it finishes the records.
+        # Wait for it, however long that is: a server that ran without its
+        # hold would have its own jobs finished by the next one to start.
+        if not _lock(fd, exclusive=False):
+            self._wait_for_the_hold(fd)
+        return finished
+
+    def _wait_for_the_hold(self, fd: int) -> None:
+        """Take the shared hold on *fd*, however long it takes, and say so
+        every :data:`_SAY_EVERY_SECONDS` while waiting: a peer stuck with
+        the records held must not turn this start into a silent hang."""
+        path = self._dir / IN_USE_FILE
+        logger.info(
+            "Waiting for another process to finish the job records in %s",
+            self._dir,
+        )
+        held = threading.Event()
+        began = time.monotonic()
+
+        def say_it() -> None:
+            while not held.wait(_SAY_EVERY_SECONDS):
+                logger.warning(
+                    "This server is still waiting for its hold on %s, which "
+                    "another process holds exclusively: it has waited %.0f s",
+                    path, time.monotonic() - began,
+                )
+
+        sayer = threading.Thread(target=say_it, name="job-records-wait", daemon=True)
+        sayer.start()
+        try:
+            _lock(fd, exclusive=False, wait=True)
+        finally:
+            held.set()
+            sayer.join()
+
+    def stop_serving(self) -> None:
+        """Let go of the hold :meth:`start_serving` took.
+
+        Safe to call when nothing is held, and more than once.
+        """
+        fd, self._in_use = self._in_use, None
+        if fd is None:
+            return
+        try:
+            _unlock(fd)
+        finally:
+            os.close(fd)
+
+    def finish_interrupted(
+        self, is_live: Callable[[str], bool] | None = None,
+    ) -> list[str]:
+        """Record as finished every job the records say is pending or
+        running, other than one *is_live* names.
+
+        Call it only where no other process can be running a job of these
+        records: :meth:`start_serving` does, with the records held
+        exclusively.  Each device the job had not finished is recorded
+        as failed, with that reason; the job is then ``failed`` where no
+        device succeeded, ``partial`` where some did, and ``completed``
+        where all did, as the runner decides it.  Its ``completed_at`` is
+        when it is recorded so, and its file keeps the time it had, so
+        the cap removes it in its place rather than as the newest.  One
+        warning a job.  A job that is finished, a file that does not
+        parse and a job *is_live* names are left as they are, so a
+        second call changes nothing the first did not.
+
+        Args:
+            is_live: Says whether a job id belongs to a job this process
+                is still running.  ``None`` where none can be: a server
+                that is starting runs no job yet.
+
+        Returns:
+            The ids of the jobs it finished, in file-name order.  Where
+            the store has a cap, the records are then pruned.
+        """
+        finished: list[str] = []
+        now = datetime.now(UTC)
+        for path in sorted(self._dir.glob("*.json")):
+            job_id = path.stem
+            if is_live is not None and is_live(job_id):
+                continue
+            job = self.load_one(job_id)
+            if job is None or job.status in _FINISHED:
+                continue
+            was = job.status
+            for result in job.results:
+                if result.status not in ("success", "failed"):
+                    # The reason first, as the runner writes it: a status
+                    # that says failed is read with its error.
+                    if not result.error:
+                        result.error = (
+                            f"{result.host}: the server stopped before this "
+                            "device's backup finished."
+                        )
+                    result.status = "failed"
+            succeeded = sum(1 for r in job.results if r.status == "success")
+            if succeeded == 0:
+                job.status = JobStatus.failed
+            elif succeeded == len(job.results):
+                job.status = JobStatus.completed
+            else:
+                job.status = JobStatus.partial
+            job.completed_at = now
+            try:
+                times = path.stat()
+                self.save(job)
+                os.utime(path, ns=(times.st_atime_ns, times.st_mtime_ns))
+            except OSError as exc:
+                logger.warning("Could not finish job record %s: %s", path.name, exc)
+                continue
+            logger.warning(
+                "Backup job %s was %s when its server stopped; it is now "
+                "recorded as %s",
+                job_id, was.value, job.status.value,
+            )
+            finished.append(job_id)
+        if finished:
+            self.prune()
+        return finished
 
     def _records(self) -> list[tuple[int, str, Path]]:
         """Each record's file time (ns), file name and path, in no order."""

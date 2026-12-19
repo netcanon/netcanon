@@ -83,3 +83,31 @@ class TestRecordedJobsServedByEmbeddedServer:
         assert 'data-testid="jobs-recorded-note"' in page
         for job_id in ids:
             assert f'data-job-id="{job_id}"' in page
+
+
+class TestAJobAStoppedServerLeftDesktop:
+    def test_the_embedded_server_serves_it_finished(self, tmp_path: Path) -> None:
+        """A desktop that was quit, or ended, with a backup pending starts
+        again with that job finished, as the web platform does."""
+        from netcanon.storage.job_store import FileJobStore
+
+        settings = Settings(
+            data_dir=tmp_path / "data", configs_dir=tmp_path / "configs",
+            backup_concurrency=1,
+        )
+        left = BackupJob(
+            id=str(uuid.uuid4()), status=JobStatus.pending,
+            created_at=datetime(2026, 5, 1, tzinfo=UTC), total_devices=1,
+        )
+        FileJobStore(settings.effective_data_dir / "jobs").save(left)
+        app = create_app(settings)
+        port = _free_port()
+        server = ServerThread(app, port=port, log_level="critical")
+        server.start()
+        try:
+            server.wait_ready(timeout=10.0)
+            status, _headers, body = _get(port, f"/api/v1/backups/{left.id}")
+        finally:
+            server.stop()
+        assert status == 200
+        assert json.loads(body)["status"] == "failed"
