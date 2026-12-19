@@ -1497,7 +1497,12 @@ TIER 3 — interactive rename modal in /migrate UI.
     # riskiest part — do it behind tests or tolerate a single-commit
     # renaming of 28 references.
 
-[ ] SAVE AS PROFILE (operator convenience):
+[STRUCK] SAVE AS PROFILE (operator convenience):
+    # Struck 2026-12-19, not built.  Declaring both devices (model
+    # families) now pairs the ports by position with no map to keep,
+    # and an API client posts the same port map with every request.
+    # Keeping an operator's own map on the server is not planned;
+    # reopen it as an item if an operator asks.
     # Persist an operator's rename decisions as
     # `profiles/<source_vendor>_<target_vendor>_<label>.json` and
     # offer "Load profile" dropdown in the modal toolbar.  Operators
@@ -1511,7 +1516,11 @@ TIER 3 — interactive rename modal in /migrate UI.
     Scope: ~1 day; UI adds two buttons (Save As, Load) in the modal
            toolbar; backend adds a small persistence layer.
 
-[ ] HARDWARE FIT-CHECK:
+[SHIPPED] HARDWARE FIT-CHECK:
+    # Shipped as `netcanon/templates/_partials/fit-check.js`: source
+    # port counts by kind against a flat profile (chassis plus its
+    # module) or a family model's inventory.  Hidden while a port plan
+    # is applied, whose own strip answers the question by name.
     # When source config has more ports than the selected target
     # profile, surface an aggregate "N source interfaces can't fit
     # on target X" banner in the modal header.  Already have the
@@ -1520,7 +1529,11 @@ TIER 3 — interactive rename modal in /migrate UI.
     Scope: ~15 min in the modal toolbar; pairs nicely with target
            profile selection.
 
-[ ] 3-PANE LAYOUT OPTION:
+[STRUCK] 3-PANE LAYOUT OPTION:
+    # Struck 2026-12-19, not built.  The modal grew a pane per
+    # category instead (ports, VLANs, SNMP, local users) beside the
+    # table and the preview.  A source pane is not planned; reopen it
+    # as an item if an operator asks.
     # Current modal is 2-pane (table + preview).  Route C from the
     # brainstorm discussion added a 3rd pane showing source config
     # with port names highlighted-and-clickable (click → scroll
@@ -1528,7 +1541,14 @@ TIER 3 — interactive rename modal in /migrate UI.
     # toggle.
     Scope: ~2 hours of frontend; backend unchanged.
 
-[ ] MORE TARGET PROFILES:
+[SHIPPED] MORE TARGET PROFILES:
+    # Shipped as target profiles and model families: Catalyst 9200
+    # (family) and 9500, Aruba 3810M and 6300M, MikroTik CCR2004 and
+    # CRS310 (and the CCR2000, CRS3xx and CRS5xx families), FortiGate
+    # 40F, 60F and 100E, Deciso A10 and A20.  Not described: FortiGate
+    # 200F and Deciso A30.  A profile is added only with the evidence
+    # the target-profile rule in AGENTS.md asks for, never from this
+    # list.
     # Ship profiles for more common target hardware so the
     # profile-driven dropdown covers real use cases out of the box.
     # Each profile is pure YAML authoring (no code change).
@@ -1536,7 +1556,11 @@ TIER 3 — interactive rename modal in /migrate UI.
     MikroTik CCR / CRS line, FortiGate 40F/60F/100E/200F, OPNsense
     Deciso A10/A20/A30.
 
-[ ] RENAME-OPERATION DIFF:
+[STRUCK] RENAME-OPERATION DIFF:
+    # Struck 2026-12-19, not built.  The preview pane applies the
+    # operator's edits to the rendered text, and Apply renders it
+    # again on the server.  A before/after diff in the modal is not
+    # planned; the Configs diff page compares two stored files.
     # Show an inline diff of rendered output BEFORE vs AFTER the
     # user's rename map, instead of a full re-render in the preview
     # pane.  Easier to spot what actually changed.
