@@ -59,6 +59,7 @@ from netcanon.migration.canonical.intent import (
     CanonicalInterface,
     CanonicalIPv4Address,
     CanonicalIPv6Address,
+    CanonicalRoutingInstance,
     CanonicalSNMP,
     CanonicalSNMPCommunity,
     CanonicalSNMPTrapHost,
@@ -946,6 +947,19 @@ def _dhcp_clients_a_target_writes_no_line_for() -> CanonicalIntent:
     )
 
 
+def _two_vrfs_of_one_l3_vni() -> CanonicalIntent:
+    """Two VRFs given one L3 VNI: an AOS-CX ``vni`` sub-block is one
+    VNI, so AOS-CX writes the first and says the second.  No committed
+    input gives two VRFs one L3 VNI."""
+    return CanonicalIntent(
+        hostname="s23",
+        routing_instances=[
+            CanonicalRoutingInstance(name="blue", l3_vni=50001),
+            CanonicalRoutingInstance(name="red", l3_vni=50001),
+        ],
+    )
+
+
 _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "each kind": _each_kind,
     "a VLAN alone": _a_vlan_alone,
@@ -988,6 +1002,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "DHCP clients a target writes no line for": (
         _dhcp_clients_a_target_writes_no_line_for
     ),
+    "two VRFs of one L3 VNI": _two_vrfs_of_one_l3_vni,
 }
 
 
