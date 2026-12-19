@@ -1,0 +1,189 @@
+# Aruba CX 6000: fixed-port access switches with 8, 12, 24 or 48 RJ45
+# ports and two or four gigabit uplinks, which do not stack
+#
+# A port is named `<member>/1/<port>` as on every AOS-CX fixed switch,
+# and a 6000's member is always 1 (CLI, "Identifying switch ports and
+# interfaces": VSF is not supported on this switch).  The one mode
+# states member 1 and no other.
+#
+# A 6000 has no out-of-band management port: IG's front-panel table
+# lists a USB-C console port and a USB-A port and no other, and its
+# Fundamentals guide connects to an in-band management interface.  So
+# this family declares no `deployment_ports`.
+#
+# `ports:` lists are in PORT-NUMBER order.  On every model the SFP cages
+# are the LEFTMOST ports and are numbered last; on the 12-port models
+# the two RJ45 uplinks (13 and 14) sit between them and the PoE ports.
+#
+# Sources.  Each `ref` field names its document in full, because the
+# refs are served to API clients who cannot read this comment.  The
+# short tags below are used in the comments of this file only:
+#
+#   CLI   AOS-CX 10.16 Command-Line Interface Guide, 6000, 6100 Switch
+#         Series (August 2025): Identifying switch ports and interfaces.
+#   FUND  AOS-CX 10.14 Fundamentals Guide, 4100i, 6000, 6100 Switch
+#         Series (January 2024): the in-band management interface.
+#   QS    HPE QuickSpecs, HPE Networking CX6000 Switch Series
+#         (a50002592enw, V18, 7 December 2026): Technical Specifications
+#         (each part number and its ports); the product photograph on
+#         page 2, every B-revision model and both 8-port models
+#         labelled with its part number and every port with its number.
+#   IG    HPE Aruba Networking 6000 and 6100 Switch Series Installation
+#         and Getting Started Guide (Edition 7, September 2025): Table 1
+#         (each label covers an A revision, its B revision and its TAA
+#         twin); Table 3 (the front of a 6000).
+#
+# A vendor text that must not be used to "correct" this file: QS's
+# photograph prints "10G SFP" over the SFP cages of several models, while
+# QS's own Technical Specifications and IG's Table 1 give 1G SFP ports
+# on every 6000.  Speeds are taken from the text; only numbers are taken
+# from the photograph.
+#
+# Where the sources are silent: an A revision (R8N85A to R8N89A, R9Y03A)
+# is in no photograph read; IG gives it the drawing of its B revision,
+# and its panel is graded inferred.  No text read says whether the two
+# RJ45 uplinks of a 12-port model supply PoE; they are listed without
+# it.
+#
+# Not modelled, and said here so that nobody adds it by guessing:
+#
+#   * The TAA-compliant twins, which IG lists as such: S4R20A (of the
+#     R9Y03), S4R21A (R8N89), S4R24A (R8N85), S4R25A (R8N86), S4R26A
+#     (R8N87), S4R27A (R8N88), S4R28A (S4R22A) and S4R29A (S4R23A).
+#   * S4U59A, which one Aruba Central help page lists among the 6000
+#     switches and neither QS nor IG names.
+schema: 1
+vendor: aruba_aoscx
+family: "6000"
+display_name: "Aruba CX 6000"
+naming: aoscx
+default_mode: standalone
+
+modes:
+  standalone:
+    label: "standalone: a 6000 does not support VSF, and its member is always 1"
+    member_ids: [1, 1]
+    naming:
+      grade: vendor-doc
+      ref: "AOS-CX 10.16 Command-Line Interface Guide, 6000, 6100 Switch Series (August 2025), Identifying switch ports and interfaces (on the 6000 and 6100 Switch Series a port is identified as member/slot/port; the member is always 1, as VSF is not supported on this switch; the slot is always 1, as the switch is not modular; the port is the physical number of a port on the switch: the logical interface 1/1/4 is associated with physical port 4)"
+    caveat: "No configuration of a CX 6000 was seen."
+
+models:
+  # --- 48 RJ45 ports and four SFP uplinks: 1-48 + 49-52 ---------------------
+  R8N85A:
+    skus: [R8N85A]
+    display_name: "Aruba CX 6000 48G Class4 PoE 4SFP 370W Switch (R8N85A)"
+    panel: {grade: inferred, ref: "HPE Aruba Networking 6000 and 6100 Switch Series Installation and Getting Started Guide (Edition 7, September 2025), Table 1, label 5 (R8N85A: Aruba 6000 48G Class4 PoE 4SFP 370W Switch, with its B revision R8N85B); HPE QuickSpecs, HPE Networking CX6000 Switch Series (a50002592enw, V18, 7 December 2026), the product photograph on page 2 (the switch labelled R8N85B: RJ45 ports 1-48, SFP ports 49-52)", caveat: "R8N85A is the A revision of R8N85B: its port numbers are those HPE's photograph prints on the R8N85B, which the installation guide describes under the same label. No photograph or text read numbers the ports of a R8N85A itself."}
+    ports:
+      - {role: access, count: 48, speed: gig, cage: rj45, poe: true}
+      - {role: uplink, count: 4, speed: gig, cage: sfp}
+
+  R8N85B:
+    skus: [R8N85B]
+    display_name: "Aruba CX 6000 48G Class4 PoE 4SFP 1G 370W Switch (R8N85B)"
+    panel: {grade: vendor-doc, ref: "HPE QuickSpecs, HPE Networking CX6000 Switch Series (a50002592enw, V18, 7 December 2026), Technical Specifications (R8N85B: 48 10/100/1000BASE-T ports, 4 1G SFP ports, Class 4 PoE) and the product photograph on page 2 (the switch labelled R8N85B: RJ45 ports 1-48, SFP ports 49-52)"}
+    ports:
+      - {role: access, count: 48, speed: gig, cage: rj45, poe: true}
+      - {role: uplink, count: 4, speed: gig, cage: sfp}
+
+  R8N86A:
+    skus: [R8N86A]
+    display_name: "Aruba CX 6000 48G 4SFP Switch (R8N86A)"
+    panel: {grade: inferred, ref: "HPE Aruba Networking 6000 and 6100 Switch Series Installation and Getting Started Guide (Edition 7, September 2025), Table 1, label 4 (R8N86A: Aruba 6000 48G 4SFP Switch, with its B revision R8N86B); HPE QuickSpecs, HPE Networking CX6000 Switch Series (a50002592enw, V18, 7 December 2026), the product photograph on page 2 (the switch labelled R8N86B: RJ45 ports 1-48, SFP ports 49-52)", caveat: "R8N86A is the A revision of R8N86B: its port numbers are those HPE's photograph prints on the R8N86B, which the installation guide describes under the same label. No photograph or text read numbers the ports of a R8N86A itself."}
+    ports:
+      - {role: access, count: 48, speed: gig, cage: rj45}
+      - {role: uplink, count: 4, speed: gig, cage: sfp}
+
+  R8N86B:
+    skus: [R8N86B]
+    display_name: "Aruba CX 6000 48G 4SFP 1G Switch (R8N86B)"
+    panel: {grade: vendor-doc, ref: "HPE QuickSpecs, HPE Networking CX6000 Switch Series (a50002592enw, V18, 7 December 2026), Technical Specifications (R8N86B: 48 10/100/1000BASE-T ports, 4 1G SFP ports) and the product photograph on page 2 (the switch labelled R8N86B: RJ45 ports 1-48, SFP ports 49-52)"}
+    ports:
+      - {role: access, count: 48, speed: gig, cage: rj45}
+      - {role: uplink, count: 4, speed: gig, cage: sfp}
+
+  R9Y03A:
+    skus: [R9Y03A]
+    display_name: "Aruba CX 6000 48G Class4 PoE 4SFP 740W Switch (R9Y03A)"
+    panel: {grade: inferred, ref: "HPE QuickSpecs, HPE Networking CX6000 Switch Series (a50002592enw, V18, 7 December 2026), Technical Specifications (R9Y03A: 48 10/100/1000BASE-T Class 4 PoE ports, 4 1G SFP ports) and the product photograph on page 2 (the switch labelled R9Y03B: RJ45 ports 1-48, SFP ports 49-52); HPE Aruba Networking 6000 and 6100 Switch Series Installation and Getting Started Guide (Edition 7, September 2025), Table 1, label 6 (R9Y03A with its B revision R9Y03B)", caveat: "R9Y03A is the A revision of R9Y03B: its port numbers are those HPE's photograph prints on the R9Y03B, which the installation guide describes under the same label. No photograph or text read numbers the ports of a R9Y03A itself."}
+    ports:
+      - {role: access, count: 48, speed: gig, cage: rj45, poe: true}
+      - {role: uplink, count: 4, speed: gig, cage: sfp}
+
+  R9Y03B:
+    skus: [R9Y03B]
+    display_name: "Aruba CX 6000 48G Class4 PoE 4SFP 1G 740W Switch (R9Y03B)"
+    panel: {grade: vendor-doc, ref: "HPE QuickSpecs, HPE Networking CX6000 Switch Series (a50002592enw, V18, 7 December 2026), Technical Specifications (R9Y03B: 48 10/100/1000BASE-T Class 4 PoE ports, 4 1G SFP ports) and the product photograph on page 2 (the switch labelled R9Y03B: RJ45 ports 1-48, SFP ports 49-52)"}
+    ports:
+      - {role: access, count: 48, speed: gig, cage: rj45, poe: true}
+      - {role: uplink, count: 4, speed: gig, cage: sfp}
+
+  # --- 24 RJ45 ports and four SFP uplinks: 1-24 + 25-28 ---------------------
+  R8N87A:
+    skus: [R8N87A]
+    display_name: "Aruba CX 6000 24G Class4 PoE 4SFP 370W Switch (R8N87A)"
+    panel: {grade: inferred, ref: "HPE Aruba Networking 6000 and 6100 Switch Series Installation and Getting Started Guide (Edition 7, September 2025), Table 1, label 3 (R8N87A: Aruba 6000 24G Class4 PoE 4SFP 370W Switch, with its B revision R8N87B); HPE QuickSpecs, HPE Networking CX6000 Switch Series (a50002592enw, V18, 7 December 2026), the product photograph on page 2 (the switch labelled R8N87B: RJ45 ports 1-24, SFP ports 25-28)", caveat: "R8N87A is the A revision of R8N87B: its port numbers are those HPE's photograph prints on the R8N87B, which the installation guide describes under the same label. No photograph or text read numbers the ports of a R8N87A itself."}
+    ports:
+      - {role: access, count: 24, speed: gig, cage: rj45, poe: true}
+      - {role: uplink, count: 4, speed: gig, cage: sfp}
+
+  R8N87B:
+    skus: [R8N87B]
+    display_name: "Aruba CX 6000 24G Class4 PoE 4SFP 1G 370W Switch (R8N87B)"
+    panel: {grade: vendor-doc, ref: "HPE QuickSpecs, HPE Networking CX6000 Switch Series (a50002592enw, V18, 7 December 2026), Technical Specifications (R8N87B: 24 10/100/1000BASE-T ports, 4 1G SFP ports, Class 4 PoE) and the product photograph on page 2 (the switch labelled R8N87B: RJ45 ports 1-24, SFP ports 25-28)"}
+    ports:
+      - {role: access, count: 24, speed: gig, cage: rj45, poe: true}
+      - {role: uplink, count: 4, speed: gig, cage: sfp}
+
+  R8N88A:
+    skus: [R8N88A]
+    display_name: "Aruba CX 6000 24G 4SFP Switch (R8N88A)"
+    panel: {grade: inferred, ref: "HPE Aruba Networking 6000 and 6100 Switch Series Installation and Getting Started Guide (Edition 7, September 2025), Table 1, label 2 (R8N88A: Aruba 6000 24G 4SFP Switch, with its B revision R8N88B); HPE QuickSpecs, HPE Networking CX6000 Switch Series (a50002592enw, V18, 7 December 2026), the product photograph on page 2 (the switch labelled R8N88B: RJ45 ports 1-24, SFP ports 25-28)", caveat: "R8N88A is the A revision of R8N88B: its port numbers are those HPE's photograph prints on the R8N88B, which the installation guide describes under the same label. No photograph or text read numbers the ports of a R8N88A itself."}
+    ports:
+      - {role: access, count: 24, speed: gig, cage: rj45}
+      - {role: uplink, count: 4, speed: gig, cage: sfp}
+
+  R8N88B:
+    skus: [R8N88B]
+    display_name: "Aruba CX 6000 24G 4SFP 1G Switch (R8N88B)"
+    panel: {grade: vendor-doc, ref: "HPE QuickSpecs, HPE Networking CX6000 Switch Series (a50002592enw, V18, 7 December 2026), Technical Specifications (R8N88B: 24 10/100/1000BASE-T ports, 4 1G SFP ports) and the product photograph on page 2 (the switch labelled R8N88B: RJ45 ports 1-24, SFP ports 25-28)"}
+    ports:
+      - {role: access, count: 24, speed: gig, cage: rj45}
+      - {role: uplink, count: 4, speed: gig, cage: sfp}
+
+  # --- 12 PoE RJ45 ports, two RJ45 and two SFP uplinks: 1-12 + 13-14 + 15-16
+  R8N89A:
+    skus: [R8N89A]
+    display_name: "Aruba CX 6000 12G Class4 PoE 2G/2SFP 139W Switch (R8N89A)"
+    panel: {grade: inferred, ref: "HPE Aruba Networking 6000 and 6100 Switch Series Installation and Getting Started Guide (Edition 7, September 2025), Table 1, label 1 (R8N89A: Aruba 6000 12G Class4 PoE 2G/2SFP 139W Switch, with its B revision R8N89B); HPE QuickSpecs, HPE Networking CX6000 Switch Series (a50002592enw, V18, 7 December 2026), the product photograph on page 2 (the switch labelled R8N89B: PoE RJ45 ports 1-12, RJ45 ports 13 and 14, SFP ports 15 and 16)", caveat: "R8N89A is the A revision of R8N89B: its port numbers are those HPE's photograph prints on the R8N89B, which the installation guide describes under the same label. No photograph or text read numbers the ports of a R8N89A itself. No source text read says whether RJ45 ports 13 and 14 supply PoE; they are listed without it."}
+    ports:
+      - {role: access, count: 12, speed: gig, cage: rj45, poe: true}
+      - {role: uplink, count: 2, speed: gig, cage: rj45}
+      - {role: uplink, count: 2, speed: gig, cage: sfp}
+
+  R8N89B:
+    skus: [R8N89B]
+    display_name: "Aruba CX 6000 12G Class4 PoE 2SFP 1G 139W Switch (R8N89B)"
+    panel: {grade: vendor-doc, ref: "HPE QuickSpecs, HPE Networking CX6000 Switch Series (a50002592enw, V18, 7 December 2026), Technical Specifications (R8N89B: 12 10/100/1000BASE-T ports, 2 1G SFP ports, 2 1GbE ports, Class 4 PoE) and the product photograph on page 2 (the switch labelled R8N89B: PoE RJ45 ports 1-12, RJ45 ports 13 and 14 under the legend 2p 1G BASE-T, SFP ports 15 and 16)"}
+    caveat: "No source text read says whether RJ45 ports 13 and 14 supply PoE; they are listed without it."
+    ports:
+      - {role: access, count: 12, speed: gig, cage: rj45, poe: true}
+      - {role: uplink, count: 2, speed: gig, cage: rj45}
+      - {role: uplink, count: 2, speed: gig, cage: sfp}
+
+  # --- 8 RJ45 ports and two SFP uplinks: 1-8 + 9-10 -------------------------
+  S4R22A:
+    skus: [S4R22A]
+    display_name: "Aruba CX 6000 8G 2SFP 1G Switch (S4R22A)"
+    panel: {grade: vendor-doc, ref: "HPE QuickSpecs, HPE Networking CX6000 Switch Series (a50002592enw, V18, 7 December 2026), Technical Specifications (S4R22A: 8 10/100/1000BASE-T ports, 2 1G SFP ports) and the product photograph on page 2 (the switch labelled S4R22A: RJ45 ports 1-8, SFP ports 9 and 10 under the legend 2p 1G SFP)"}
+    ports:
+      - {role: access, count: 8, speed: gig, cage: rj45}
+      - {role: uplink, count: 2, speed: gig, cage: sfp}
+
+  S4R23A:
+    skus: [S4R23A]
+    display_name: "Aruba CX 6000 8G Class4 PoE 2SFP 1G 67W Switch (S4R23A)"
+    panel: {grade: vendor-doc, ref: "HPE QuickSpecs, HPE Networking CX6000 Switch Series (a50002592enw, V18, 7 December 2026), Technical Specifications (S4R23A: 8 10/100/1000BASE-T ports, 2 1G SFP ports, Class 4 PoE) and the product photograph on page 2 (the switch labelled S4R23A: RJ45 ports 1-8, SFP ports 9 and 10 under the legend 2p 1G SFP)"}
+    ports:
+      - {role: access, count: 8, speed: gig, cage: rj45, poe: true}
+      - {role: uplink, count: 2, speed: gig, cage: sfp}

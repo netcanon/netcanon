@@ -1032,11 +1032,12 @@ def _aoscx_rule(request: PortNameRequest) -> str:
             "an AOS-CX port name always carries the member number; "
             "the mode must state `member_ids`"
         )
-    # The 6200 and 6300 are not modular: their slot is always 1, and a
-    # bay of a family under this rule would be a slot no switch has.
+    # No switch of a family under this rule (the 6000, 6100, 6200 and
+    # 6300) is modular: its slot is always 1, and a bay would be a slot
+    # no such switch has.
     if request.slot:
         raise ValueError(
-            f"a CX 6200 or 6300 has no slot but 1, which is its own "
+            f"an AOS-CX fixed switch has no slot but 1, which is its own "
             f"panel; bay {request.slot!r} is not one"
         )
     return vsf_switch_port_name(member=request.member_id, port=request.index0 + 1)

@@ -118,10 +118,10 @@ def detect_deployment(raw_text: str) -> DetectedDeployment | None:
     Returns:
         The detection, or ``None`` when the text has no line that opens
         a member's block (no ``vsf member <number>`` line at the left
-        margin) -- an AOS-CX switch that is not a 6200 or 6300 prints
-        none.  A detection may have NO members: every such block could
-        not be read as a member and a part number.  Its FIRST note then
-        says why.  ``fabric`` is ``"vsf"``, the word each block begins
+        margin); a CX 6000, which HPE's CLI guide says does not support
+        VSF, is not expected to print one.  A detection may have NO
+        members: every such block could not be read as a member and a
+        part number.  Its FIRST note then says why.  ``fabric`` is ``"vsf"``, the word each block begins
         with; the members are in number order.
 
     Raises:

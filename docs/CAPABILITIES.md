@@ -3112,8 +3112,11 @@ the stack.  A block opens at the left margin and holds the indented
 lines under it; a `type` line at the margin is in no block, and a
 block with no `type` line that can be read is left out, and a note
 names its member.
-An AOS-CX switch that is not a 6200 or 6300 prints no such block, and
-the proposal says the config states no device.
+Where a CX 6100 config has such blocks, they are read the same way,
+in its family's mode `vsf` (no 6100 config was seen).  A config with
+no such block states no device, and the proposal says so: a CX 6000,
+on which HPE's CLI guide says VSF is not supported, is declared by
+hand.
 
 **An EOS config names the switch that printed it.**  An Arista
 `show running-config` opens with a comment line that names the
@@ -3459,7 +3462,9 @@ nothing, as before.
   its siblings), and for the
   Cisco Catalyst 9300, 9300X, 9200, 9200L, 3850, 3650, 9300L,
   9300LM, 2960-X, 2960-XR, 2960-S, 3750-X and 9500 (UADP 2.0), for
-  the Aruba CX 6300 and 6200, for the Arista 7050X, 7050X3,
+  the Aruba CX 6300, 6200, 6100 and 6000 (a 6000 of revision A is
+  graded `inferred`: HPE photographs only its revision B), for the
+  Arista 7050X, 7050X3,
   7060X, 7260X and 7280R3, and for the Cisco Nexus 9300 (the first
   generation, and the EX, FX, FX2, FX3, GX, GX2 and H models, the
   9332C and the 9364C), and for the Juniper EX2300, EX3400, EX4300,

@@ -416,7 +416,7 @@ Deliberately deferred to [Tier
   `dropped_tier3_sections` banner; not auto-rendered)
 - **ACLs** — standard / extended
 - **QoS** — `class` / `policy` / `apply qos`
-- **VSF** — a CX 6200's or 6300's stack lines (`vsf member` with
+- **VSF** — a CX 6100's, 6200's or 6300's stack lines (`vsf member` with
   its `type` and `link` lines, `vsf secondary-member`, `vsf
   split-detect`): each line is a row of the
   `dropped_tier3_sections` banner.  The stack itself is declared as
@@ -786,12 +786,34 @@ translate it again from `show running-config` as the switch prints it.
   not translated: onto any target, AOS-CX included, the output has no
   `vsf` line, and the job lists each among the sections it did not
   translate (`vsf member 1`, `vsf split-detect mgmt`).  Another AOS-CX
-  switch (a 6400, an 8xxx) has no shipped family or profile: describe
+  switch (a 4100i, a 6400, an 8xxx) has no shipped family or profile: describe
   it in a target profile of your own (see
   [`../adding-a-target-profile.md`](../adding-a-target-profile.md)).
   The shipped 6300M profile lists `mgmt`,
   and is graded `inferred` for the reason its family's JL661A is.
   See [`../CAPABILITIES.md`](../CAPABILITIES.md) § G.
+- **Declaring a CX 6100 or 6000 as the source or target device** —
+  three model families, with names made as on a 6300
+  (`<member>/1/<port>`).  `6100` (JL675A to JL678A, R9Y04A) is a
+  `vsf` stack of up to six, and a switch that is alone is member 1;
+  `6100-12` (JL679A) is a family of its own, since HPE's VSF guide
+  says a 12-port 6100 stacks only with other 12-port switches.  HPE's
+  CLI guide for the same release says VSF is not supported on a 6100:
+  a stack rests on the VSF guide alone, and a switch that is alone has
+  the same names either way.  `6000` is one mode, `standalone`,
+  member 1 only, since the CLI guide says VSF is not supported on a
+  6000.  Port numbers come from HPE's QuickSpecs photographs, which
+  label each switch with its part number and each port with its
+  number: the uplinks are numbered after the access ports (`1/1/49-52`
+  on a 48-port model, `1/1/9-10` on an 8-port one) though their cages
+  are the leftmost on the panel, and a 12-port model has two gigabit
+  RJ-45 ports (`1/1/13-14`) and then two SFP or SFP+ ports
+  (`1/1/15-16`).  A 6000 of revision A, and the R9Y03A, is
+  photographed only as revision B, and its panel is `inferred`.
+  Neither series has an out-of-band management port, so no `mgmt`
+  port is listed, and nothing pairs with the other side's management
+  port.  The TAA twins are not modelled.  No configuration of a 6100
+  or 6000 was seen.
 - **A routed sub-interface's tag is read and written.**  HPE's form is `interface 1/1/1.201` with
   `encapsulation dot1q 10` (one VLAN id, 1 to 4094, on the 6300/6400
   from 10.08 and the 8100, 83xx and 10000 series), and the parser

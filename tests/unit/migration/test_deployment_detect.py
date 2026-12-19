@@ -2797,14 +2797,53 @@ class TestAoscxProposal:
         assert proposal.deployment is None
         assert proposal.notes[0].startswith("What the config states does not compile as a deployment of")
 
-    @pytest.mark.parametrize("part", ["s3l75a", "r8s89a", "s0g06a", "r8q72a", "s0m86a"])
+    @pytest.mark.parametrize("part", ["s3l75a", "r8s89a", "s0g06a", "r8q72a", "s0m86a", "s4r24a"])
     def test_a_part_no_family_describes(self, part: str) -> None:
         """The 6300L, a 6300 with two kinds of uplink, a TAA twin of a
-        6300 and of a 6200, and the 12-port 6200 are not modelled."""
+        6300, of a 6200 and of a 6000, and the 12-port 6200 are not
+        modelled."""
         proposal = propose_deployment(AOSCX, _aoscx(f"vsf member 1\n    type {part}\n"), REGISTRY)
         assert proposal.deployment is None
         assert proposal.unknown_parts == [part.upper()]
         assert f"No model family describes {part.upper()}" in proposal.notes[0]
+
+    def test_a_6100_stack(self) -> None:
+        """No 6100 config was seen: the blocks are the 6300's, with 6100
+        part numbers.  A 6100 has no management port."""
+        text = _aoscx(
+            "vsf member 1\n    type r9y04a\nvsf member 6\n    type jl677a\n",
+            ports=("1/1/52", "6/1/28"),
+        )
+        proposal = propose_deployment(AOSCX, text, REGISTRY)
+        assert proposal.family == "aruba_aoscx/6100" and proposal.mode == "vsf"
+        assert [(m.model, m.id) for m in proposal.deployment.members] == [("R9Y04A", 1), ("JL677A", 6)]
+        assert proposal.consistent is True and proposal.inventory.port_count == 52 + 28
+
+    def test_a_12_port_6100_and_another_6100_are_two_families(self) -> None:
+        """HPE's VSF guide: a 12-port switch forms a stack only with
+        other 12-port switches."""
+        text = _aoscx("vsf member 1\n    type jl679a\nvsf member 2\n    type jl678a\n")
+        proposal = propose_deployment(AOSCX, text, REGISTRY)
+        assert proposal.deployment is None
+        assert proposal.notes[0].startswith("The members belong to different model families")
+
+    def test_a_6000_with_a_vsf_block_is_proposed_alone(self) -> None:
+        """A 6000 does not support VSF, by HPE's CLI guide, and whether
+        its config prints a `vsf member 1` block is not known; where one
+        does, the family's one mode is proposed, as for a LAN Lite
+        Catalyst, with no note that the mode is called otherwise."""
+        proposal = propose_deployment(
+            AOSCX, _aoscx("vsf member 1\n    type s4r23a\n", ports=("1/1/10",)), REGISTRY,
+        )
+        assert proposal.family == "aruba_aoscx/6000" and proposal.mode == "standalone"
+        assert not any("which is not called that" in note for note in proposal.notes)
+        assert [(m.model, m.id) for m in proposal.deployment.members] == [("S4R23A", 1)]
+        assert proposal.consistent is True and proposal.inventory.port_count == 10
+
+    def test_a_6000_is_never_member_2(self) -> None:
+        proposal = propose_deployment(AOSCX, _aoscx("vsf member 2\n    type r8n85b\n"), REGISTRY)
+        assert proposal.deployment is None
+        assert proposal.notes[0].startswith("What the config states does not compile as a deployment of")
 
     def test_nothing_shaped_like_a_mac_address_or_a_serial_is_in_the_proposal(self) -> None:
         dumped = propose_deployment(AOSCX, _aoscx(AOSCX_ONE_VIRTUAL_DEVICE), REGISTRY).model_dump_json()

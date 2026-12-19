@@ -2129,7 +2129,7 @@ detection, an Apply — is dropped.
 (`netcanon/migration/deployment_detect.py`).  An AOS-S `show
 running-config` usually states its own hardware, a Catalyst's
 states the type of each switch of its stack (`switch N provision`),
-a CX 6200's or 6300's the part number of each VSF member (`vsf
+a CX 6100's, 6200's or 6300's the part number of each VSF member (`vsf
 member N` and the `type` line under it), an Arista EOS config the
 model of the switch that printed it (`! device:`), and a MikroTik
 RouterOS export the model of its device (`# model =`); no other

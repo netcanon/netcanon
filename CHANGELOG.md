@@ -314,6 +314,29 @@ timestamp if your timezone matters for an audit.
   from the measurement.  Guarded by
   `tests/unit/migration/test_time_zones.py`.
 
+- **Aruba CX 6100 and CX 6000 switches can be declared as a source or
+  target device.**  Three model families.  `6100` holds the JL675A
+  to JL678A and the R9Y04A, 24 or 48 gigabit ports and four SFP+ ports
+  numbered after them (25-28, 49-52), in one mode, `vsf`: a stack of
+  up to six, a switch that is alone being member 1.  `6100-12` holds
+  the JL679A, twelve PoE ports, two gigabit RJ-45 ports (13, 14) and
+  two SFP+ ports (15, 16); it is a family of its own because HPE's VSF
+  guide says a 12-port 6100 stacks only with other 12-port switches,
+  so a stack that mixes the two is refused.  HPE's CLI guide for the
+  same release says VSF is not supported on a 6100, and the mode's
+  caveat says so: a switch that is alone has the same names either
+  way.  `6000` holds the 8-, 12-, 24- and 48-port models (R8N85 to
+  R8N89 in revisions A and B, R9Y03A and B, S4R22A and S4R23A) in one
+  mode, `standalone`, member 1 only, since the CLI guide says a 6000
+  does not stack; its uplinks are 1G SFP.  Panels are graded
+  `vendor-doc` from HPE's QuickSpecs photographs, which label each
+  switch with its part number and each port with its number, except
+  the A revisions and the R9Y03A, which are photographed only as
+  revision B and are `inferred`.  Neither series has an out-of-band
+  management port, so no `mgmt` port is listed.  The TAA twins are
+  not modelled.  An AOS-CX port name for a slot other than 1 is now
+  refused with a message that names no series.
+
 - **HP / Aruba 2530 and Aruba 2540 switches can be declared as a
   source or target device.**  Two model families, each with one mode,
   `standalone`: neither has a module bay, and a 2530's network

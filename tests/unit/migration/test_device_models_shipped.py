@@ -1051,6 +1051,34 @@ for _access, _parts in _AOSCX_ACCESS_PORTS.items():
             _run(1, _access, "1/1/"), _run(_access + 1, 4, "1/1/"),
         )
 
+# Aruba CX 6100 and 6000, typed from HPE's QuickSpecs photographs, each
+# switch labelled with its part number and each port with its number:
+# the RJ45 ports, then the uplinks.  A 12-port model's uplinks are two
+# RJ45 ports (13, 14) and two SFP or SFP+ cages (15, 16).  A 6100 is
+# member 1 alone, as is every 6000 (which does not stack).
+_CX6100_PARTS = ("JL675A", "JL676A", "JL677A", "JL678A", "R9Y04A")
+_CX6100_12_PARTS = ("JL679A",)
+_CX6000_PARTS = (
+    "R8N85A", "R8N85B", "R8N86A", "R8N86B", "R9Y03A", "R9Y03B",
+    "R8N87A", "R8N87B", "R8N88A", "R8N88B", "R8N89A", "R8N89B",
+    "S4R22A", "S4R23A",
+)
+_CX6100_6000_PANELS: dict[str, tuple[str, int, int]] = {
+    **dict.fromkeys(("JL675A", "JL676A", "R9Y04A"), ("vsf", 48, 4)),
+    **dict.fromkeys(("JL677A", "JL678A"), ("vsf", 24, 4)),
+    "JL679A": ("vsf", 12, 4),
+    **dict.fromkeys(
+        ("R8N85A", "R8N85B", "R8N86A", "R8N86B", "R9Y03A", "R9Y03B"), ("standalone", 48, 4),
+    ),
+    **dict.fromkeys(("R8N87A", "R8N87B", "R8N88A", "R8N88B"), ("standalone", 24, 4)),
+    **dict.fromkeys(("R8N89A", "R8N89B"), ("standalone", 12, 4)),
+    **dict.fromkeys(("S4R22A", "S4R23A"), ("standalone", 8, 2)),
+}
+for _part, (_mode, _access, _uplinks) in _CX6100_6000_PANELS.items():
+    EXPECTED_INVENTORIES[(_X, _part, _mode, ())] = (
+        _run(1, _access, "1/1/"), _run(_access + 1, _uplinks, "1/1/"),
+    )
+
 # Arista EOS fixed switches, typed from Arista's data sheets, the 7050X
 # and 7060X Q&As and the quick start guides' front-panel figures: each
 # model's port groups in PORT-NUMBER order, as (first port, count,
@@ -2504,8 +2532,15 @@ EXPECTED_PART_NUMBERS: dict[tuple[str, str], str] = {
             *_C9500_PANELS,
         )
     },
-    # Aruba CX 6300 and 6200: the part number is the model key.
-    **{(_X, part): part for part in (*_CX6300_PARTS, *_CX6200_PARTS)},
+    # Aruba CX 6300, 6200, 6100 and 6000: the part number is the model
+    # key.
+    **{
+        (_X, part): part
+        for part in (
+            *_CX6300_PARTS, *_CX6200_PARTS, *_CX6100_PARTS, *_CX6100_12_PARTS,
+            *_CX6000_PARTS,
+        )
+    },
     # Arista: the name a switch prints on its `! device:` line is the
     # model key.
     **{(_E, model): model for model in _EOS_PANELS},
@@ -2603,6 +2638,13 @@ KNOWN_INFERRED_PARTS: set[str] = {
     # themselves.  A JL658A's SFP+ ports are numbered (1-24).
     *(f"aruba_aoscx/6300 / panel / {part}" for part in _CX6300_PARTS if part != "JL658A"),
     *(f"aruba_aoscx/6200 / panel / {part}" for part in _CX6200_PARTS),
+    # A CX 6000 of revision A, and the R9Y03A: HPE photographs only the
+    # B revision (R9Y03B), which its installation guide describes under
+    # the same label.
+    *(
+        f"aruba_aoscx/6000 / panel / {part}"
+        for part in ("R8N85A", "R8N86A", "R9Y03A", "R8N87A", "R8N88A", "R8N89A")
+    ),
     # An Arista 7050SX3-48C8's ports, numbered only by a quick start
     # guide figure that is the 7050SX3-48YC8's drawing.
     "arista_eos/7050X3 / panel / DCS-7050SX3-48C8",
@@ -4012,6 +4054,121 @@ class TestArubaCX6300And6200:
         )
         mgmt = [p for p in inventory.ports if p.role == "mgmt"]
         assert [(p.name, p.member_id, p.cage) for p in mgmt] == [("mgmt", None, "rj45")]
+
+
+# What the 6000 family leaves out, as its file names it.
+_CX6000_NOT_MODELLED = (
+    "S4R20A", "S4R21A", "S4R24A", "S4R25A", "S4R26A", "S4R27A", "S4R28A", "S4R29A",
+    "S4U59A",
+)
+
+
+class TestArubaCX6100And6000:
+    """An Aruba CX 6100 is a fixed-port switch, alone or one of a VSF
+    stack of up to six; a 12-port 6100 stacks only with its own kind.  A
+    CX 6000 does not stack: its member is always 1.  Neither has an
+    out-of-band management port."""
+
+    CX6100 = REGISTRY.families["aruba_aoscx/6100"]
+    CX6100_12 = REGISTRY.families["aruba_aoscx/6100-12"]
+    CX6000 = REGISTRY.families["aruba_aoscx/6000"]
+
+    def test_the_models(self) -> None:
+        assert list(self.CX6100.models) == list(_CX6100_PARTS)
+        assert list(self.CX6100_12.models) == list(_CX6100_12_PARTS)
+        assert list(self.CX6000.models) == list(_CX6000_PARTS)
+        assert sorted(_CX6100_6000_PANELS) == sorted(
+            (*_CX6100_PARTS, *_CX6100_12_PARTS, *_CX6000_PARTS)
+        )
+        for family in (self.CX6100, self.CX6100_12, self.CX6000):
+            assert not family.modules and not family.deployment_ports, family.key
+            for key, model in family.models.items():
+                assert model.skus == [key] and not model.bays, key
+                assert f"({key})" in model.display_name, key
+
+    @pytest.mark.parametrize("part", _CX6000_NOT_MODELLED)
+    def test_what_is_not_modelled_is_not_resolved(self, part: str) -> None:
+        assert REGISTRY.resolve("aruba_aoscx", part) is None
+
+    def test_what_is_not_modelled_is_said(self) -> None:
+        text = (FAMILIES_DIR / "aruba_aoscx_6000.yaml").read_text(encoding="utf-8")
+        for part in _CX6000_NOT_MODELLED:
+            assert part in text, part
+
+    def test_the_6100_stacks(self) -> None:
+        """VSF, Identifying switch ports and interfaces: a 6100's member
+        is 1 to 6, and a switch that is alone is member 1."""
+        for family in (self.CX6100, self.CX6100_12):
+            assert list(family.modes) == ["vsf"], family.key
+            assert family.modes["vsf"].member_ids == (1, 6), family.key
+        alone = _compile("aruba_aoscx", None, {"model": "JL675A"})
+        assert (alone.mode, alone.mode_defaulted) == ("vsf", True)
+        assert alone.names()[0] == "1/1/1"
+        stack = _compile(
+            "aruba_aoscx", "vsf", {"model": "R9Y04A", "id": 1}, {"model": "JL677A", "id": 6},
+        )
+        assert stack.names(role="uplink") == [*_run(49, 4, "1/1/"), *_run(25, 4, "6/1/")]
+        with pytest.raises(Exception, match="outside 1-6"):
+            _compile("aruba_aoscx", "vsf", {"model": "JL676A", "id": 7})
+
+    def test_a_12_port_6100_stacks_only_with_its_own_kind(self) -> None:
+        """VSF: a 12-port switch forms a VSF stack only with other
+        12-port switches."""
+        with pytest.raises(Exception, match="cannot share a deployment"):
+            _compile("aruba_aoscx", "vsf", {"model": "JL679A"}, {"model": "JL678A", "id": 2})
+        two = _compile("aruba_aoscx", "vsf", {"model": "JL679A"}, {"model": "JL679A", "id": 2})
+        assert two.names(role="access") == [*_run(1, 12, "1/1/"), *_run(1, 12, "2/1/")]
+
+    def test_a_6000_is_member_1_and_nothing_else(self) -> None:
+        """CLI, Identifying switch ports and interfaces: on a 6000 the
+        member is always 1."""
+        assert list(self.CX6000.modes) == ["standalone"]
+        assert self.CX6000.modes["standalone"].member_ids == (1, 1)
+        alone = _compile("aruba_aoscx", None, {"model": "S4R22A"})
+        assert alone.names() == _run(1, 10, "1/1/")
+        with pytest.raises(Exception, match="outside 1-1"):
+            _compile("aruba_aoscx", "standalone", {"model": "S4R22A", "id": 2})
+
+    def test_a_6100_and_a_6000_are_two_families(self) -> None:
+        with pytest.raises(Exception, match="cannot share a deployment"):
+            _compile("aruba_aoscx", "vsf", {"model": "JL675A"}, {"model": "R8N85B", "id": 2})
+
+    def test_no_management_port(self) -> None:
+        """No front-panel table of HPE's installation guide lists one;
+        the VSF guide applies the management interface to the 6200 and
+        6300 only."""
+        for model in ("JL675A", "JL679A", "R8N85B", "S4R23A"):
+            inventory = _compile("aruba_aoscx", None, {"model": model})
+            assert not [p for p in inventory.ports if p.role == "mgmt"], model
+
+    def test_poe(self) -> None:
+        """HPE's names say which models power their RJ45 ports; no
+        uplink is listed as powered."""
+        for family in (self.CX6100, self.CX6100_12, self.CX6000):
+            for key, model in family.models.items():
+                powered = "PoE" in model.display_name
+                assert {g.poe for g in model.ports if g.role == "access"} == {powered}, key
+                assert not any(g.poe for g in model.ports if g.role == "uplink"), key
+
+    def test_the_uplinks(self) -> None:
+        """A 6100's SFP+ ports are 1G/10G and a 6000's SFP ports 1G
+        (QuickSpecs, Technical Specifications); a 12-port model has two
+        gigabit RJ45 uplinks before them."""
+        for family, cage, speed in (
+            (self.CX6100, "sfp+", "10gig"),
+            (self.CX6100_12, "sfp+", "10gig"),
+            (self.CX6000, "sfp", "gig"),
+        ):
+            for key, model in family.models.items():
+                uplinks = [(g.count, g.speed, g.cage) for g in model.ports if g.role == "uplink"]
+                access = sum(g.count for g in model.ports if g.role == "access")
+                if access == 12:
+                    expected = [(2, "gig", "rj45"), (2, speed, cage)]
+                elif access == 8:
+                    expected = [(2, speed, cage)]
+                else:
+                    expected = [(4, speed, cage)]
+                assert uplinks == expected, key
 
 
 class TestAristaEos:

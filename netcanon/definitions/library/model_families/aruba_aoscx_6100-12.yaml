@@ -1,0 +1,53 @@
+# Aruba CX 6100 12-port: the JL679A, twelve PoE RJ45 ports, two gigabit
+# RJ45 uplinks and two SFP+ uplinks
+#
+# A family of its own because VSF says a 12-port 6100 stacks only with
+# other 12-port switches, and two families cannot share a deployment: a
+# stack that mixes a JL679A with another 6100 is refused.  Names, modes
+# and sources are those of `aruba_aoscx_6100.yaml`, which says what
+# they rest on; the short tags below are the same.
+#
+# `ports:` lists are in PORT-NUMBER order: QS's photograph prints 15
+# and 16 beside the two SFP+ cages, which are the leftmost ports, then
+# 13 and 14 beside the two RJ45 uplinks, then 1-12 over the PoE ports.
+#
+# Sources (see `aruba_aoscx_6100.yaml` for each in full):
+#
+#   VSF   AOS-CX 10.16 VSF Guide: Identifying switch ports and
+#         interfaces; the 12-port rule; Reserved interfaces for
+#         auto-stacking (JL679A: ports 13 and 14).
+#   QS    HPE QuickSpecs, HPE Networking CX6100 Switch Series
+#         (a00021859enw, V28): JL679A (12 10/100/1000BASE-T PoE ports,
+#         2 1G/10G SFP ports, 2 1GbE ports); the product photograph on
+#         page 2.
+#   IG    The 6000 and 6100 Installation and Getting Started Guide,
+#         Tables 2 and 4.
+#
+# Where the sources are silent: no text read says whether ports 13 and
+# 14 supply PoE; they are listed without it.
+schema: 1
+vendor: aruba_aoscx
+family: "6100-12"
+display_name: "Aruba CX 6100 12-port (stacks only with its own kind)"
+naming: aoscx
+default_mode: vsf
+
+modes:
+  vsf:
+    label: "VSF stack of up to six 12-port members (`vsf member`; a switch that is alone is member 1)"
+    member_ids: [1, 6]
+    naming:
+      grade: vendor-doc
+      ref: "AOS-CX 10.16 Virtual Switching Framework (VSF) Guide, 4100i, 6100, 6200, 6300 Switch Series (October 2025), Identifying switch ports and interfaces (on the 6100 Switch Series a port is identified as member/slot/port; the member ranges from 1 to 6, and is 1 if the switch is not a member of a VSF stack; the slot is always 1, as the switch is not modular; the port is the physical number of a port on the switch); AOS-CX 10.16 Virtual Switching Framework (VSF) Guide, 4100i, 6100, 6200, 6300 Switch Series (October 2025), Protocol and feature details and Interoperation (a 12-port 6100 forms a VSF stack only with other 12-port switches; the JL679A stacks only with other JL679As; up to 6 members)"
+    caveat: "Names carry the member number even on a switch that is alone: member 1, unless it was renumbered. HPE's CLI guide for the same release says VSF is not supported on a 6100 and its member is always 1, while HPE's VSF guide lists the 6100 with members 1 to 6: a stack rests on the VSF guide alone. The stack lines (vsf member, with its type and link lines) describe the hardware and are not translated; the job lists each among the sections it did not translate. No configuration of a CX 6100 was seen."
+
+models:
+  JL679A:
+    skus: [JL679A]
+    display_name: "Aruba CX 6100 12G Class4 PoE 2G/2SFP+ 139W Switch (JL679A)"
+    panel: {grade: vendor-doc, ref: "HPE QuickSpecs, HPE Networking CX6100 Switch Series (a00021859enw, V28, 7 December 2026), Technical Specifications (JL679A: 12 10/100/1000BASE-T ports, 2 1G/10G SFP ports, 2 1GbE ports, Class 4 PoE) and the product photograph on page 2 (the switch labelled JL679A: PoE RJ45 ports 1-12, RJ45 ports 13 and 14 under the legend 2p 1G BASE-T, SFP+ ports 15 and 16 under the legend 2p 10G SFP); AOS-CX 10.16 Virtual Switching Framework (VSF) Guide (October 2025), Reserved interfaces for auto-stacking (JL679A: ports 13 and 14)"}
+    caveat: "No source text read says whether RJ45 ports 13 and 14 supply PoE; they are listed without it."
+    ports:
+      - {role: access, count: 12, speed: gig, cage: rj45, poe: true}
+      - {role: uplink, count: 2, speed: gig, cage: rj45}
+      - {role: uplink, count: 2, speed: 10gig, cage: sfp+}

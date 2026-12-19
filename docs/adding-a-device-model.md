@@ -48,7 +48,7 @@ fixed-port switch is the single `aoss` rule
 every Catalyst stackable the `catalyst` rule (`catalyst_port_name`
 in
 [`codecs/cisco_iosxe_cli/port_names.py`](../netcanon/migration/codecs/cisco_iosxe_cli/port_names.py)),
-every CX 6200 and 6300 the `aoscx` rule (`vsf_switch_port_name` in
+every CX 6000, 6100, 6200 and 6300 the `aoscx` rule (`vsf_switch_port_name` in
 [`codecs/aruba_aoscx/port_names.py`](../netcanon/migration/codecs/aruba_aoscx/port_names.py)),
 every Arista fixed switch the `eos` rule (`fixed_switch_port_name`
 in
