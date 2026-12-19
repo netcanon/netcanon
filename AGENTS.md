@@ -635,8 +635,14 @@ tests use these exclusively — never CSS classes or element structure.  See
   other codec's captures translated onto the codec, for the lines its
   own captures lack), and every two
   kinds of top-level line whose first words agree and then part (a view
-  and a user, a pool and a DHCP network) many times over together.  **Run it when
-  you change a parser's handler or add a codec**; what it found is pinned
+  and a user, a pool and a DHCP network) many times over together.
+  With `--stage render` it times each codec's RENDERER on the trees its
+  parser makes of the same texts, since no deadline stops a renderer.
+  Each codec is searched in a process held to `--memory` megabytes, and
+  a unit that needs more is a finding, not a crash: no limit bounds
+  what a renderer holds either.
+  **Run it when you change a parser's handler or a renderer, or add a
+  codec**; what it found is pinned
   in the same test module, a text for each handler that was mended, and
   a new finding is added there with its fix.  None of it is a proof.
   Not reached: a pattern assembled at call time from parts that are not

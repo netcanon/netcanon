@@ -81,6 +81,27 @@ at these sizes.  The fixed cases found
 with it are pinned in ``tests/unit/test_untrusted_text_cost.py``; run
 this when a parser's handler changes, or a codec is added.
 
+And it times a RENDERER (``--stage render``): over the same texts,
+each grown as above, the codec's ``render`` is timed on the tree its
+``parse`` makes of the text, the parse itself untimed.  No deadline
+stops a renderer (the limits count what it makes, and its loops look at
+no clock), so a renderer whose work grows faster than the records it
+writes holds a request for as long as that work takes.  The texts are
+in the codec's own grammar, its translations from every other codec
+included, so the trees hold what any platform's config gives that
+parser to keep.  A tree no parser of the codec makes (one an
+operator's maps or a transform changed) is not rendered here.
+
+Each codec is searched in a process of its own, held to ``--memory``
+megabytes (600 by default).  A unit whose reading needs more is
+reported as a finding of its own -- the step it was at and the size of
+its text -- and the search goes on: no limit bounds the memory a
+renderer takes (the limits count what it is handed), so a unit that
+needs that much is the finding, not the machine.  A process that ends
+while it reads a unit is started again past that unit, which is
+reported the same way.  The cap is a job object of the process's own on
+Windows, and ``RLIMIT_DATA`` elsewhere.
+
 It also does not look at what a config expands TO.  A port or VLAN
 range (``1-4094``) is a few bytes that parse to thousands of entries;
 that cost is the size of what was asked for, and is not reported here
@@ -96,9 +117,11 @@ Operator usage
     python tools/stanza_cost_search.py --codec arista_eos --small 800
     python tools/stanza_cost_search.py --codec cisco_iosxe_cli --kinds two
     python tools/stanza_cost_search.py --codec vyos --no-translated
+    python tools/stanza_cost_search.py --stage render
+    python tools/stanza_cost_search.py --memory 900 --workers 2
 
-Prints one line per codec and one per flagged unit; exits 1 if any
-unit was flagged.  It takes minutes: it parses every unit of every
+Prints one line per codec and one per flagged unit (each also as
+``found:`` when it is found); exits 1 if any unit was flagged.  It takes minutes: it parses every unit of every
 capture, and every pair of kinds, several times.  A full run (every
 public codec, ``--kinds both``, the default four workers) over the
 committed inputs took 18 minutes on 2026-12-08, at a peak of about half a
@@ -112,13 +135,17 @@ grows one unit at a time only, ``--kinds two`` pairs only.
 from __future__ import annotations
 
 import argparse
+import gc
+import json
 import logging
 import multiprocessing
+import multiprocessing.connection
 import re
 import sys
+import tempfile
 import time
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -145,6 +172,11 @@ _MOST_BRANCHES = 12
 _TOGETHER = ("BB", "AB", "BA")
 #: A RouterOS section: ``/`` and then a word.
 _SECTION = re.compile(r"/[A-Za-z]")
+#: How many times one codec's process is started again after it ended
+#: in a unit, before the search gives up on the codec.
+_MOST_RESTARTS = 20
+#: What one codec's search is told (:func:`_one_codec`).
+_Job = tuple[str, int, int, float, float, str, bool, str]
 
 
 @dataclass(frozen=True)
@@ -158,15 +190,129 @@ class Finding:
     seconds: tuple[float, float, float | None]
     #: The first line of the second unit, for two kinds grown together.
     with_line: int = 0
+    #: Where the reading ran out of memory (or its process ended),
+    #: instead of how long it took.
+    ran_out: str = ""
+
+    @property
+    def key(self) -> str:
+        """Which unit this is, to be passed over when its codec's
+        process is started again."""
+        return f"{self.capture}|{self.first_line}|{self.with_line}|{self.variant}"
 
     def __str__(self) -> str:
-        low, high, top = self.seconds
-        third = "" if top is None else f", {top:.2f}s"
+        if self.ran_out:
+            readings = self.ran_out
+        else:
+            low, high, top = self.seconds
+            third = "" if top is None else f", {top:.2f}s"
+            readings = f"{low:.3f}s, {high:.3f}s{third}"
         beside = f" with line {self.with_line}" if self.with_line else ""
         return (
             f"{self.codec} | {self.capture} line {self.first_line} (+{self.lines - 1}){beside} | "
-            f"{self.variant} | {self.unit[:110 if beside else 70]} | {low:.3f}s, {high:.3f}s{third}"
+            f"{self.variant} | {self.unit[:110 if beside else 70]} | {readings}"
         )
+
+
+class OutOfMemory(Exception):
+    """A reading needed more memory than its process may hold."""
+
+    def __init__(self, count: int, size: int | None) -> None:
+        super().__init__(count, size)
+        self.count = count
+        self.size = size
+
+    def said(self) -> str:
+        made = "before its text was made" if self.size is None else f"on a text of {self.size:,} characters"
+        return f"ran out of memory at {self.count:,} unit(s), {made}"
+
+
+#: The job object a capped process is in, kept open while it lives.
+_JOBS: list[object] = []
+
+
+def cap_this_process(megabytes: int) -> None:
+    """Hold this process to *megabytes* of memory.
+
+    Past it an allocation fails, and Python raises ``MemoryError``.  On
+    Windows the process is put in a job object of its own (which nests
+    in any job it is already in); elsewhere ``RLIMIT_DATA`` is lowered.
+    """
+    size = megabytes * 2**20
+    if sys.platform != "win32":
+        import resource
+
+        _soft, hard = resource.getrlimit(resource.RLIMIT_DATA)
+        if hard != resource.RLIM_INFINITY:
+            size = min(size, hard)
+        resource.setrlimit(resource.RLIMIT_DATA, (size, hard))
+        return
+    import ctypes
+    from ctypes import wintypes
+
+    class Basic(ctypes.Structure):
+        _fields_ = [
+            ("PerProcessUserTimeLimit", ctypes.c_int64),
+            ("PerJobUserTimeLimit", ctypes.c_int64),
+            ("LimitFlags", wintypes.DWORD),
+            ("MinimumWorkingSetSize", ctypes.c_size_t),
+            ("MaximumWorkingSetSize", ctypes.c_size_t),
+            ("ActiveProcessLimit", wintypes.DWORD),
+            ("Affinity", ctypes.c_size_t),
+            ("PriorityClass", wintypes.DWORD),
+            ("SchedulingClass", wintypes.DWORD),
+        ]
+
+    class Counts(ctypes.Structure):
+        _fields_ = [(field, ctypes.c_uint64) for field in (
+            "ReadOperationCount", "WriteOperationCount", "OtherOperationCount",
+            "ReadTransferCount", "WriteTransferCount", "OtherTransferCount",
+        )]
+
+    class Extended(ctypes.Structure):
+        _fields_ = [
+            ("BasicLimitInformation", Basic),
+            ("IoInfo", Counts),
+            ("ProcessMemoryLimit", ctypes.c_size_t),
+            ("JobMemoryLimit", ctypes.c_size_t),
+            ("PeakProcessMemoryUsed", ctypes.c_size_t),
+            ("PeakJobMemoryUsed", ctypes.c_size_t),
+        ]
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined]
+    kernel.CreateJobObjectW.restype = wintypes.HANDLE
+    kernel.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+    kernel.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+    kernel.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    kernel.GetCurrentProcess.restype = wintypes.HANDLE
+    job = kernel.CreateJobObjectW(None, None)
+    if not job:
+        raise OSError(ctypes.get_last_error(), "CreateJobObjectW")  # type: ignore[attr-defined]
+    limits = Extended()
+    limits.BasicLimitInformation.LimitFlags = 0x100  # JOB_OBJECT_LIMIT_PROCESS_MEMORY
+    limits.ProcessMemoryLimit = size
+    extended_limit_information = 9
+    if not kernel.SetInformationJobObject(
+        job, extended_limit_information, ctypes.byref(limits), ctypes.sizeof(limits),
+    ):
+        raise OSError(ctypes.get_last_error(), "SetInformationJobObject")  # type: ignore[attr-defined]
+    if not kernel.AssignProcessToJobObject(job, kernel.GetCurrentProcess()):
+        raise OSError(ctypes.get_last_error(), "AssignProcessToJobObject")  # type: ignore[attr-defined]
+    _JOBS.append(job)
+
+
+@dataclass(frozen=True)
+class Rendered:
+    """A codec's ``render``, timed on the tree its ``parse`` makes of
+    a text: :func:`_seconds` calls :meth:`prepare` first, untimed."""
+
+    codec: object
+
+    def prepare(self, text: str) -> object:
+        return self.codec.parse(text)  # type: ignore[attr-defined]
+
+    def __call__(self, tree: object) -> object:
+        return self.codec.render(tree)  # type: ignore[attr-defined]
 
 
 def captures() -> dict[str, list[tuple[str, str]]]:
@@ -404,9 +550,19 @@ def written_together(
 
 
 def _seconds(read: Callable[[str], object], text: str) -> float:
+    prepare = getattr(read, "prepare", None)
+    if prepare is not None:
+        try:
+            text = prepare(text)
+        except MemoryError:
+            raise
+        except Exception:  # a text the parser refuses gives nothing to render
+            return 0.0
     started = time.perf_counter()
     try:
         read(text)
+    except MemoryError:
+        raise
     except Exception:  # a codec may refuse the text; how long it took is the point
         pass
     return time.perf_counter() - started
@@ -418,25 +574,65 @@ def _judged(
 ) -> tuple[float, float, float | None] | None:
     """The readings of ``make(small)``, ``make(4 * small)`` and, unless
     the second took *longest* seconds or more, ``make(16 * small)``,
-    where the time grows faster than the count; ``None`` where not."""
-    low_text = make(small)
-    high_text = make(4 * small)
-    low, high = _seconds(read, low_text), _seconds(read, high_text)
-    if not (high > floor and high > steep * low):
-        return None
-    # One slow reading is the machine; read both again.
-    low, high = min(low, _seconds(read, low_text)), min(high, _seconds(read, high_text))
-    if not (high > floor and high > steep * low):
-        return None
-    # And the growth has to go on.  Small texts are noisy: a step that
-    # looked steep and then levels off is not work that grows with the
-    # square of the count.
-    top = None
-    if high < longest:
-        top = _seconds(read, make(16 * small))
-        if top <= steep * high:
+    where the time grows faster than the count; ``None`` where not.
+
+    Raises:
+        OutOfMemory: Making or reading a text needed more memory than
+            the process may hold: the count it was at, and the size of
+            the text where it had been made.
+    """
+    step: list[int | None] = [small, None]
+
+    def text_of(count: int) -> str:
+        step[:] = [count, None]
+        return make(count)
+
+    def timed(count: int, text: str) -> float:
+        step[:] = [count, len(text)]
+        return _seconds(read, text)
+
+    try:
+        low_text = text_of(small)
+        high_text = text_of(4 * small)
+        low, high = timed(small, low_text), timed(4 * small, high_text)
+        if not (high > floor and high > steep * low):
             return None
-    return low, high, top
+        # One slow reading is the machine; read both again.
+        low, high = min(low, timed(small, low_text)), min(high, timed(4 * small, high_text))
+        if not (high > floor and high > steep * low):
+            return None
+        # And the growth has to go on.  Small texts are noisy: a step
+        # that looked steep and then levels off is not work that grows
+        # with the square of the count.
+        top = None
+        if high < longest:
+            top = timed(16 * small, text_of(16 * small))
+            if top <= steep * high:
+                return None
+        return low, high, top
+    except MemoryError:
+        count, size = step
+        raise OutOfMemory(count or small, size) from None
+
+
+def _judge(
+    read: Callable[[str], object], make: Callable[[int], str], here: Finding,
+    small: int, floor: float, steep: float, longest: float,
+    skip: frozenset[str], progress: Callable[[Finding], None] | None,
+) -> Finding | None:
+    """*here* with its readings where they grow faster than the
+    count, or where it ran out of memory; ``None`` where neither, or
+    where it is in *skip*.  *progress* is told of it first."""
+    if here.key in skip:
+        return None
+    if progress is not None:
+        progress(here)
+    try:
+        seconds = _judged(read, make, small, floor, steep, longest)
+    except OutOfMemory as out:
+        gc.collect()
+        return replace(here, ran_out=out.said())
+    return None if seconds is None else replace(here, seconds=seconds)
 
 
 def search(
@@ -448,11 +644,15 @@ def search(
     floor: float = 0.08,
     steep: float = 6.5,
     longest: float = 6.0,
+    skip: frozenset[str] = frozenset(),
+    progress: Callable[[Finding], None] | None = None,
 ) -> Iterator[Finding]:
-    """Every unit of *texts* whose reading grows faster than its count.
+    """Every unit of *texts* whose reading grows faster than its count,
+    or needs more memory than the process may hold.
 
     Args:
-        read: What is timed -- a codec's ``parse``.
+        read: What is timed -- a codec's ``parse``, or a
+            :class:`Rendered` (its ``render``, on the parsed tree).
         texts: ``(name, text)`` captures.
         codec: Named in the findings.
         small: The smaller count; the larger is four times it.
@@ -461,6 +661,8 @@ def search(
             Linear work is 4; quadratic work is 16.
         longest: A reading of this many seconds is not followed by one
             of four times the count: the unit is reported on the two.
+        skip: The keys (:attr:`Finding.key`) of units not to read.
+        progress: Told of each unit before it is read.
     """
     seen: set[str] = set()
     for name, text in texts:
@@ -471,19 +673,19 @@ def search(
                 continue
             seen.add(shape)
             for variant in _variants(lines[span[0]:span[1]]):
-                seconds = _judged(
+                here = Finding(
+                    codec=codec, capture=Path(name).name, first_line=span[0] + 1, lines=span[1] - span[0],
+                    variant=variant, unit=" / ".join(line.strip() for line in lines[span[0]:span[1]]),
+                    seconds=(0.0, 0.0, None),
+                )
+                found = _judge(
                     read, lambda count, lines=lines, span=span, variant=variant: written_again(
                         lines, span, count, variant,
                     ),
-                    small, floor, steep, longest,
+                    here, small, floor, steep, longest, skip, progress,
                 )
-                if seconds is None:
-                    continue
-                yield Finding(
-                    codec=codec, capture=Path(name).name, first_line=span[0] + 1, lines=span[1] - span[0],
-                    variant=variant, unit=" / ".join(line.strip() for line in lines[span[0]:span[1]]),
-                    seconds=seconds,
-                )
+                if found is not None:
+                    yield found
 
 
 def search_pairs(
@@ -496,6 +698,8 @@ def search_pairs(
     steep: float = 6.5,
     longest: float = 6.0,
     tally: dict[str, int] | None = None,
+    skip: frozenset[str] = frozenset(),
+    progress: Callable[[Finding], None] | None = None,
 ) -> Iterator[Finding]:
     """Every pair of kinds of line of *texts* whose reading, written
     together, grows faster than their count (:func:`pairs_of_kinds`).
@@ -517,32 +721,36 @@ def search_pairs(
             seen.add(key)
             counts["pairs"] = counts.get("pairs", 0) + 1
             for variants in _TOGETHER:
-                seconds = _judged(
-                    read,
-                    lambda count, lines=lines, first=first, second=second, variants=variants: written_together(
-                        lines, first, second, count, variants,
-                    ),
-                    small, floor, steep, longest,
-                )
-                if seconds is None:
-                    continue
-                yield Finding(
+                here = Finding(
                     codec=codec, capture=Path(name).name, first_line=first[0] + 1, lines=first[1] - first[0],
                     variant="+".join(variants),
                     unit=" + ".join(
                         " / ".join(line.strip() for line in lines[span[0]:span[1]]) for span in (first, second)
                     ),
-                    seconds=seconds, with_line=second[0] + 1,
+                    seconds=(0.0, 0.0, None), with_line=second[0] + 1,
                 )
+                found = _judge(
+                    read,
+                    lambda count, lines=lines, first=first, second=second, variants=variants: written_together(
+                        lines, first, second, count, variants,
+                    ),
+                    here, small, floor, steep, longest, skip, progress,
+                )
+                if found is not None:
+                    yield found
 
 
 def _one_codec(
-    job: tuple[str, int, int, float, float, str, bool],
+    job: tuple[str, int, int, float, float, str, bool, str],
+    skip: frozenset[str] = frozenset(),
+    progress: Callable[[Finding], None] | None = None,
+    told: Callable[[Finding], None] | None = None,
 ) -> tuple[str, int, list[Finding], str]:
-    name, small, pair_small, floor, steep, which, with_translations = job
+    name, small, pair_small, floor, steep, which, with_translations, stage = job
     from netcanon.migration.codecs.registry import get_codec
 
-    read = get_codec(name).parse
+    codec = get_codec(name)
+    read: Callable[[str], object] = Rendered(codec) if stage == "render" else codec.parse
     every = captures()
     texts = every.get(name, [])
     own = len(texts)
@@ -550,16 +758,109 @@ def _one_codec(
         texts = texts + translated(name, every)
     found: list[Finding] = []
     said = f", {len(texts) - own} translation(s) onto it" if with_translations else ""
+    if stage == "render":
+        said = ", its renderer timed" + said
     if which in ("one", "both"):
-        found += search(read, texts, codec=name, small=small, floor=floor, steep=steep)
+        for finding in search(
+            read, texts, codec=name, small=small, floor=floor, steep=steep, skip=skip, progress=progress,
+        ):
+            found.append(finding)
+            if told is not None:
+                told(finding)
     if which in ("two", "both"):
         tally: dict[str, int] = {}
-        found += search_pairs(read, texts, codec=name, small=pair_small, floor=floor, steep=steep, tally=tally)
+        for finding in search_pairs(
+            read, texts, codec=name, small=pair_small, floor=floor, steep=steep, tally=tally,
+            skip=skip, progress=progress,
+        ):
+            found.append(finding)
+            if told is not None:
+                told(finding)
         said += (
             f"; {tally.get('pairs', 0)} pair(s) of kinds grown together, "
             f"{tally.get('unpaired', 0)} kind(s) past the first {_MOST_BRANCHES} after a path not paired"
         )
     return name, own, found, said
+
+
+def _finding_of(data: dict[str, object]) -> Finding:
+    seconds = data["seconds"]
+    assert isinstance(seconds, list)
+    return Finding(**{**data, "seconds": tuple(seconds)})  # type: ignore[arg-type]
+
+
+def _work(
+    job: _Job,
+    skip: frozenset[str], megabytes: int | None, progress: str, result: str,
+) -> None:
+    """One codec's search, in a process of its own: held to
+    *megabytes*, writing each unit to *progress* before reading it, and
+    what it found to *result* at the end."""
+    if megabytes:
+        cap_this_process(megabytes)
+
+    def said(here: Finding) -> None:
+        Path(progress).write_text(json.dumps(asdict(here)), encoding="utf-8")
+
+    def found_now(finding: Finding) -> None:
+        print(f"found: {finding}", flush=True)
+
+    name, own, found, line = _one_codec(job, skip, said, found_now)
+    Path(result).write_text(
+        json.dumps({"own": own, "found": [asdict(f) for f in found], "said": line}), encoding="utf-8",
+    )
+
+
+def _run(
+    jobs: list[_Job],
+    workers: int, megabytes: int | None, work: Callable[..., None] = _work,
+) -> Iterator[tuple[str, int, list[Finding], str]]:
+    """Each job's ``(codec, captures, findings, line)``, from at most
+    *workers* processes at once, each held to *megabytes*.
+
+    A process that ends with no result is started again past the unit
+    it was reading, which is reported as a finding of its own.
+
+    Raises:
+        RuntimeError: A process ended before it read a unit, in a unit
+            it had been started again past, or more than
+            ``_MOST_RESTARTS`` times.
+    """
+    context = multiprocessing.get_context("spawn")
+    with tempfile.TemporaryDirectory() as folder:
+        waiting: list[tuple[_Job, frozenset[str]]] = [(job, frozenset()) for job in jobs]
+        running: dict[object, tuple[_Job, frozenset[str], Path, Path]] = {}
+        lost: dict[str, list[Finding]] = {}
+        while waiting or running:
+            while waiting and len(running) < max(1, workers):
+                job, skip = waiting.pop(0)
+                progress = Path(folder) / f"{job[0]}.unit"
+                result = Path(folder) / f"{job[0]}.json"
+                progress.unlink(missing_ok=True)
+                result.unlink(missing_ok=True)
+                process = context.Process(target=work, args=(job, skip, megabytes, str(progress), str(result)))
+                process.start()
+                running[process] = (job, skip, progress, result)
+            multiprocessing.connection.wait([process.sentinel for process in running])  # type: ignore[attr-defined]
+            for process in [process for process in running if not process.is_alive()]:  # type: ignore[attr-defined]
+                job, skip, progress, result = running.pop(process)
+                process.join()  # type: ignore[attr-defined]
+                name = job[0]
+                if result.exists():
+                    data = json.loads(result.read_text(encoding="utf-8"))
+                    found = lost.pop(name, []) + [_finding_of(f) for f in data["found"]]
+                    yield name, data["own"], found, data["said"]
+                    continue
+                code = process.exitcode  # type: ignore[attr-defined]
+                if not progress.exists():
+                    raise RuntimeError(f"{name}: its process ended (exit code {code}) before it read a unit")
+                here = _finding_of(json.loads(progress.read_text(encoding="utf-8")))
+                if here.key in skip or len(skip) >= _MOST_RESTARTS:
+                    raise RuntimeError(f"{name}: its process ended (exit code {code}) again, in {here.key}")
+                ended = replace(here, ran_out=f"its process ended (exit code {code}) reading it")
+                print(f"found: {ended}", flush=True)
+                lost.setdefault(name, []).append(ended)
+                waiting.append((job, skip | {here.key}))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -581,19 +882,27 @@ def main(argv: list[str] | None = None) -> int:
         "--translated", action=argparse.BooleanOptionalAction, default=True,
         help="read every other codec's captures translated onto each codec as well (default)",
     )
+    parser.add_argument(
+        "--stage", choices=("parse", "render"), default="parse",
+        help="time the codec's parse (default), or its render of the tree the parse makes",
+    )
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument(
+        "--memory", type=int, default=600,
+        help="megabytes each codec's process may hold; a unit that needs more is a finding (default 600, 0: no cap)",
+    )
     args = parser.parse_args(argv)
 
     names = args.codec or list_public_codecs()
     jobs = [
-        (name, args.small, args.pair_small, args.floor, args.steep, args.kinds, args.translated)
+        (name, args.small, args.pair_small, args.floor, args.steep, args.kinds, args.translated, args.stage)
         for name in names
     ]
     flagged: list[Finding] = []
-    with multiprocessing.Pool(min(args.workers, len(jobs))) as pool:
-        for name, count, found, said in pool.imap_unordered(_one_codec, jobs):
-            print(f"{name}: {count} capture(s), {len(found)} unit(s) flagged{said}", flush=True)
-            flagged += found
+    print(f"searching {len(jobs)} codec(s), {args.workers} at once, each held to {args.memory or 'any'} MB", flush=True)
+    for name, count, found, said in _run(jobs, args.workers, args.memory or None):
+        print(f"{name}: {count} capture(s), {len(found)} unit(s) flagged{said}", flush=True)
+        flagged += found
     for finding in flagged:
         print(finding)
     print(f"flagged: {len(flagged)}")

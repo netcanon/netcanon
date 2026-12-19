@@ -4383,6 +4383,24 @@ timestamp if your timezone matters for an audit.
   the ask (each id is counted before it is made), not the handler's
   cost.  A counter now takes a range's place instead, and those four
   lines are not flagged.
+- **The stanza cost search times each codec's renderer as well.**  No
+  deadline stops a renderer: the limits count what it is handed, and
+  its loops look at no clock, so a renderer whose work grows faster
+  than the records it writes holds its request for as long as that
+  work takes.  `--stage render` grows the same texts (each codec's
+  committed inputs and the translations onto it) and times the codec's
+  `render` on the tree its `parse` makes of each, the parse untimed.
+  A tree no parser makes (one an operator's maps changed) is not
+  rendered.
+Each codec is searched in a process held to `--memory` megabytes, and
+  a unit that needs more is a finding rather than the end of the run.
+  Its first run, over six codecs' renderers, flagged 52 units, all on
+  NX-OS and all of one cause, fixed in the same release ("A VRF stated
+  in two stanzas is one VRF, on every target", under Fixed): a few lines
+  of `vrf context` written over again held more than the 600 MB cap to
+  render.  The Junos, AOS-CX, AOS-S, OPNsense and IOS-XE NETCONF
+  renderers had none, and no render ran long.  The other seven codecs
+  are searched in a run of their own.
 
 - **The cross-mesh results show no secret.**  A drifted cell of
   `tests/fixtures/real/CROSS_MESH_RESULTS.md` and of the reconciliation

@@ -413,7 +413,11 @@ every other codec's captures translated onto the codec (a block
 again with the lines under its first that hold a number left out, too:
 records that lack what the captures' records state), and two
 kinds of line many times over together (a view and the users of a group
-that reads it), takes minutes and is run by hand; each handler it found is pinned in the
+that reads it); with `--stage render` it times each codec's renderer
+on the trees its parser makes of those texts, a renderer being what no
+deadline stops.  Each codec is searched in a process held to a memory
+cap, and a unit that needs more is reported rather than ending the
+run.  It takes minutes and is run by hand; each handler it found is pinned in the
 test module with a text of its own.  So is each record that was given
 many lines (the addresses of one interface, looked through before each
 was added) and each piece of work after the parse that was found doing

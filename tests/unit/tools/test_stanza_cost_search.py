@@ -13,6 +13,7 @@ is not -- and the same for two kinds of line grown together.
 from __future__ import annotations
 
 import importlib.util
+import subprocess
 import sys
 from pathlib import Path
 
@@ -466,3 +467,163 @@ class TestTheTranslationsItReads:
             if found == {("own", 1, "B"), ("a.cfg onto c", 2, "B")}:
                 break
         assert found == {("own", 1, "B"), ("a.cfg onto c", 2, "B")}
+
+
+class TestTheRendererItTimes:
+    """``--stage render`` times a codec's ``render`` on the tree its
+    ``parse`` makes, and the parse is not timed."""
+
+    class _Codec:
+        """A parse that makes one record a line, and a render made to
+        order."""
+
+        def __init__(self, render, parse=None) -> None:  # type: ignore[no-untyped-def]
+            self.render = render
+            self.parse = parse or (lambda text: text.split("\n"))
+
+    @staticmethod
+    def _looks_through_what_it_wrote(records: list[str]) -> str:
+        written: list[str] = []
+        for record in records:
+            if not any(earlier == record for earlier in written):
+                written.append(record)
+        return "\n".join(written)
+
+    def test_a_renderer_that_looks_through_what_it_wrote_is_reported(self) -> None:
+        read = tool.Rendered(self._Codec(self._looks_through_what_it_wrote))
+        found: list = []
+        for _attempt in range(3):
+            found = list(tool.search(read, TestTheSearchFindsWhatItIsFor.TEXTS, small=400, floor=0.005))
+            if found:
+                break
+        (finding,) = found
+        assert (finding.variant, finding.first_line) == ("B", 1)
+
+    def test_a_renderer_that_writes_once_is_not(self) -> None:
+        read = tool.Rendered(self._Codec(lambda records: "\n".join(records)))
+        assert list(tool.search(read, TestTheSearchFindsWhatItIsFor.TEXTS, small=400, floor=0.005)) == []
+
+    def test_the_parse_is_not_timed(self) -> None:
+        """A parse that is slow, before a render that is quick, is
+        not the render's cost: it is the parse search's."""
+        slow_parse = tool.Rendered(self._Codec(
+            lambda records: "\n".join(records),
+            parse=lambda text: (TestTheSearchFindsWhatItIsFor._reads_its_list_for_every_line(text), [])[1],
+        ))
+        assert list(tool.search(slow_parse, TestTheSearchFindsWhatItIsFor.TEXTS, small=400, floor=0.005)) == []
+
+    def test_a_text_the_parser_refuses_takes_no_time(self) -> None:
+        def refuses(text: str) -> None:
+            raise ValueError("no")
+
+        read = tool.Rendered(self._Codec(self._looks_through_what_it_wrote, parse=refuses))
+        assert tool._seconds(read, "route 0\n") == 0.0
+
+    def test_a_codec_is_rendered_from_its_own_parse(self) -> None:
+        from netcanon.migration.codecs.registry import get_codec
+
+        read = tool.Rendered(get_codec("arista_eos"))
+        tree = read.prepare(SAMPLE)
+        assert "hostname sw" in read(tree)
+
+
+class TestAUnitThatNeedsTooMuchMemory:
+    """No limit bounds the memory a renderer takes, so a unit whose
+    reading needs more than its process may hold is a finding, and the
+    search goes on past it."""
+
+    HERE = tool.Finding(
+        codec="c", capture="a.cfg", first_line=3, lines=1, variant="B", unit="route 0", seconds=(0.0, 0.0, None),
+    )
+
+    @staticmethod
+    def _needs_too_much(text: str) -> None:
+        if len(text) > 5_000:
+            raise MemoryError
+
+    def test_it_is_a_finding_with_its_step_and_its_size(self) -> None:
+        told: list = []
+        found = tool._judge(
+            self._needs_too_much, lambda count: "route 0\n" * count, self.HERE,
+            400, 0.08, 6.5, 6.0, frozenset(), told.append,
+        )
+        assert told == [self.HERE]
+        assert found is not None
+        assert found.ran_out == "ran out of memory at 1,600 unit(s), on a text of 12,800 characters"
+        assert found.ran_out in str(found)
+
+    def test_a_text_that_cannot_be_made_is_said_so(self) -> None:
+        def make(count: int) -> str:
+            if count > 400:
+                raise MemoryError
+            return "route 0\n" * count
+
+        found = tool._judge(len, make, self.HERE, 400, 0.08, 6.5, 6.0, frozenset(), None)
+        assert found is not None
+        assert found.ran_out == "ran out of memory at 1,600 unit(s), before its text was made"
+
+    def test_a_unit_passed_over_is_not_read(self) -> None:
+        told: list = []
+        assert tool._judge(
+            self._needs_too_much, lambda count: "route 0\n" * count, self.HERE,
+            400, 0.08, 6.5, 6.0, frozenset({self.HERE.key}), told.append,
+        ) is None
+        assert told == []
+
+    def test_the_search_goes_on_past_it(self) -> None:
+        found = list(tool.search(self._needs_too_much, [("a.cfg", "route 0\nroute 1\n")], small=400))
+        assert found and all(f.ran_out for f in found)
+        assert {f.variant for f in found} == set(tool._variants(["route 0"]))
+
+    def test_a_memory_error_is_not_taken_for_a_refusal(self) -> None:
+        """A reading's own exception is the codec refusing the text,
+        and timed all the same; a ``MemoryError`` is not."""
+        def refuses(text: str) -> None:
+            raise MemoryError
+
+        with pytest.raises(MemoryError):
+            tool._seconds(refuses, "route 0")
+        with pytest.raises(MemoryError):
+            tool._seconds(tool.Rendered(TestTheRendererItTimes._Codec(len, parse=refuses)), "route 0")
+
+    @pytest.mark.parametrize(("megabytes", "said"), [(400, "refused"), (20, "held")])
+    def test_a_capped_process_is_refused_past_its_cap(self, megabytes: int, said: str) -> None:
+        code = (
+            "import sys\n"
+            "sys.path.insert(0, sys.argv[1])\n"
+            "import stanza_cost_search\n"
+            "stanza_cost_search.cap_this_process(200)\n"
+            "try:\n"
+            "    held = bytearray(int(sys.argv[2]) * 2**20)\n"
+            "except MemoryError:\n"
+            "    print('refused')\n"
+            "else:\n"
+            "    print('held')\n"
+        )
+        done = subprocess.run(
+            [sys.executable, "-I", "-c", code, str(_PATH.parent), str(megabytes)],
+            capture_output=True, text=True, timeout=60, check=True,
+        )
+        assert done.stdout.strip() == said
+
+
+class TestAProcessThatEndsInAUnit:
+    """A process can end in a unit rather than raise; it is started
+    again past that unit, which is reported."""
+
+    JOB = ("fake", 500, 1000, 0.08, 6.5, "one", False, "parse")
+
+    def test_it_is_started_again_past_the_unit(self) -> None:
+        from tests.unit.tools import _ends_in_a_unit
+
+        ((name, own, found, said),) = list(tool._run([self.JOB], 1, None, work=_ends_in_a_unit.work))
+        assert (name, own, said) == ("fake", 1, ", passed over")
+        (finding,) = found
+        assert finding.key == _ends_in_a_unit.KEY
+        assert finding.ran_out == "its process ended (exit code 3) reading it"
+
+    def test_one_that_ends_before_a_unit_ends_the_search(self) -> None:
+        from tests.unit.tools import _ends_in_a_unit
+
+        with pytest.raises(RuntimeError, match="before it read a unit"):
+            list(tool._run([self.JOB], 1, None, work=_ends_in_a_unit.ends_at_once))
