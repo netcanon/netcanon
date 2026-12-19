@@ -77,7 +77,7 @@ from ..._snmp_clients import NONE as CLIENTS_NONE
 from ..._snmp_clients import SEVERAL as CLIENTS_SEVERAL
 from ..._snmp_clients import is_network
 from ...canonical.intent import CanonicalIntent
-from .._dhcp_pools import MORE_RANGES, MORE_RANGES_NOT_WRITTEN
+from .._dhcp_pools import MORE_RANGES
 from .._input_shape import detect_input_shape
 from ..base import CodecBase
 from ..registry import register
@@ -263,6 +263,9 @@ class MikroTikRouterOSCodec(CodecBase):
             "/interfaces/interface/config/ip-mtu",  # written as the one `mtu` where the tree states no payload
             "/interfaces/interface/config/ipv6-mtu",  # the one `mtu` where no payload or IP MTU is stated
             "/system/hostname",
+            # Every run of a pool's ``ranges=`` is read, and each run beside
+            # a pool's range follows it in ``ranges`` (.dhcp_pools).
+            MORE_RANGES,
             "/system/dns-server",
             "/system/ntp-server",
             # ``/system clock`` time-zone-name (netcanon/migration/_time_zones.py).
@@ -603,7 +606,6 @@ class MikroTikRouterOSCodec(CodecBase):
             ),
         ],
         unsupported=[
-            UnsupportedPath(path=MORE_RANGES, reason=MORE_RANGES_NOT_WRITTEN),
             UnsupportedPath(
                 path=CLIENTS_SEVERAL,
                 reason=(

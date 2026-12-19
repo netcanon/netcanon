@@ -16,7 +16,13 @@ So RouterOS takes no pool without its ranges, and a pool of the tree
 that states no range, or one end of one, has to be written with the
 addresses it hands out (:mod:`.._dhcp_pools`): its network's hosts,
 less the addresses this output gives its own interfaces, which
-``ranges`` states run by run.  A pool RouterOS can be given no range
+``ranges`` states run by run.  The runs a pool hands out beside its
+range (``more_ranges``) follow it in ``ranges``, in address order; a
+run RouterOS cannot be given -- one end, an end that is no address,
+its first address above its last, outside the network, or one that
+shares an address with another, which a list of "non-overlapping"
+ranges cannot hold -- is a ``# review:`` line (:func:`_more_runs`).
+A pool RouterOS can be given no range
 for -- no network to take it from, an end outside its network, nothing
 left once the output's own addresses are taken out -- is a
 ``# review:`` line in place of its ``add``, and has no server.
@@ -45,11 +51,20 @@ function.
 
 from __future__ import annotations
 
+import ipaddress
 from collections.abc import Callable, Sequence
 
-from ...canonical.intent import CanonicalDHCPPool, CanonicalInterface
+from ...canonical.intent import CanonicalDHCPPool, CanonicalDHCPRange, CanonicalInterface
 from ...limits import ticked
-from .._dhcp_pools import INFINITE_LEASE, OwnAddresses, as_text, what_it_hands_out
+from .._dhcp_pools import (
+    INFINITE_LEASE,
+    OwnAddresses,
+    as_int,
+    as_text,
+    hosts,
+    network_of,
+    what_it_hands_out,
+)
 
 #: What RouterOS does with a pool written with no ``ranges``.
 _NO_RANGES = "and RouterOS takes no /ip pool without its ranges"
@@ -58,6 +73,71 @@ _NO_RANGES = "and RouterOS takes no /ip pool without its ranges"
 def _label(pool: CanonicalDHCPPool) -> str:
     """How a review line and a warning name *pool*."""
     return pool.interface or pool.network or "with no interface and no network"
+
+
+def _more_runs(
+    pool: CanonicalDHCPPool, own_run: tuple[int, int] | None, label: str,
+    lines: list[str], warnings: list[str],
+) -> list[tuple[int, int]]:
+    """The runs *pool* hands out beside its own range that are written,
+    in address order, after its own in ``ranges``.
+
+    ``more_ranges`` states both ends of each run, inside the network,
+    none meeting another or the pool's own range; but a tree the
+    sanitiser has readdressed, or one made by hand, is not held to
+    that, and ``ranges`` is a list of "non-overlapping" ranges
+    (MikroTik's manual), which RouterOS refuses whole otherwise.  So a
+    run that states one end, an end that is not an address a client
+    can be given, a first address above the last, a run outside the
+    network (where the pool states one), or one that shares an address
+    with the range written as the pool's own (*own_run*, where it reads
+    as addresses) or a run written before it is not written, and a
+    review line and a warning say so.  The runs are sorted by their
+    first address, so that one that overlaps an earlier one is found
+    by how far those reach."""
+    network: ipaddress.IPv4Network | None = network_of(pool)
+    first, last = hosts(network) if network is not None else (1, 0xFFFFFFFE)
+    stated: list[tuple[int, int, CanonicalDHCPRange]] = []
+    for run in ticked(pool.more_ranges):
+        low, high = as_int(run.start_ip) or 0, as_int(run.end_ip) or 0
+        if not run.start_ip or not run.end_ip:
+            why = "it does not state both its ends"
+        elif not low or not high:
+            why = "an end of it is not an address a client can be given"
+        elif low > high:
+            why = "its first address is above its last"
+        elif not first <= low <= high <= last:
+            why = f"it is not inside the network {network}"
+        else:
+            stated.append((low, high, run))
+            continue
+        _not_written(run, why, label, lines, warnings)
+    own_low, own_high = own_run if own_run is not None else (0, -1)
+    more: list[tuple[int, int]] = []
+    reach = -1
+    for low, high, run in ticked(sorted(stated, key=lambda entry: (entry[0], entry[1]))):
+        if low <= reach or (low <= own_high and high >= own_low):
+            why = "it shares an address with another range of this pool"
+            _not_written(run, why, label, lines, warnings)
+            continue
+        reach = high
+        more.append((low, high))
+    return more
+
+
+def _not_written(
+    run: CanonicalDHCPRange, why: str, label: str, lines: list[str], warnings: list[str],
+) -> None:
+    """The review line and the warning for a run beside a pool's range
+    that is not written."""
+    lines.append(
+        f"# review: the range {run.start_ip or '(none)'}-{run.end_ip or '(none)'} "
+        f"of the pool of {label} is not written: {why}",
+    )
+    warnings.append(
+        f"RouterOS DHCP pool {label}: a range of it is not written, since {why}; "
+        "a review line in the output says so.",
+    )
 
 
 def _pool_lines(
@@ -84,7 +164,10 @@ def _pool_lines(
             continue
         if handed is None:
             ranges = f"{pool.start_ip}-{pool.end_ip}"
+            start, end = as_int(pool.start_ip), as_int(pool.end_ip)
+            own_run = (start, end) if start is not None and end is not None else None
         else:
+            own_run = (handed.low, handed.high)
             ranges = ",".join(
                 f"{as_text(low)}-{as_text(high)}" for low, high in ticked(handed.free)
             )
@@ -98,6 +181,10 @@ def _pool_lines(
                 f"for it, {_NO_RANGES}; it is written as {handed.span}, less this "
                 "output's own addresses; a review line in the output says so.",
             )
+        more = _more_runs(pool, own_run, label, lines, warnings)
+        ranges = ",".join(
+            [ranges, *(f"{as_text(low)}-{as_text(high)}" for low, high in ticked(more))],
+        )
         lines.append(f"add name=dhcp_pool{index} ranges={quote(ranges)}")
         written.append(index)
     lines.append("")

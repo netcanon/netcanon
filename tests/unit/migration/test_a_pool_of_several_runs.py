@@ -57,6 +57,7 @@ pytestmark = pytest.mark.unit
 #: added by the change that teaches it.
 WRITES_EVERY_RUN: frozenset[str] = frozenset({
     "arista_eos", "aruba_aoss", "cisco_iosxe_cli", "fortigate_cli", "juniper_junos",
+    "mikrotik_routeros",
 })
 
 #: The public codecs that write a DHCP pool at all, with one run of it.
@@ -235,6 +236,26 @@ def _fortios_runs(text: str) -> list[tuple[str, str]]:
     return runs
 
 
+def _routeros_runs(text: str) -> list[tuple[str, str]]:
+    """The runs an output's ``/ip pool`` entries hand out: each
+    ``<from>-<to>`` of an ``add`` line's ``ranges=``, a list of
+    "non-overlapping IP address ranges in the form of:
+    from1-to1,from2-to2,...,fromN-toN" (MikroTik's *RouterOS manual*,
+    "IP Pools"), quoted or not."""
+    runs: list[tuple[str, str]] = []
+    section = ""
+    for line in text.splitlines():
+        if line.startswith("/"):
+            section = line.strip()
+            continue
+        m = re.search(r'(?:^|\s)ranges=("[^"]*"|\S+)', line)
+        if section == "/ip pool" and line.startswith("add ") and m:
+            for piece in m.group(1).strip('"').split(","):
+                low, _, high = piece.partition("-")
+                runs.append((low, high))
+    return runs
+
+
 #: A reader of each codec of :data:`WRITES_EVERY_RUN` that finds the
 #: runs of a pool in its output's TEXT, typed by hand from the vendor's
 #: grammar.  Kept equal to that set by a test.
@@ -244,6 +265,7 @@ _RUNS_IN_TEXT: dict[str, Callable[[str], list[tuple[str, str]]]] = {
     "cisco_iosxe_cli": _iosxe_runs,
     "fortigate_cli": _fortios_runs,
     "juniper_junos": _junos_runs,
+    "mikrotik_routeros": _routeros_runs,
 }
 
 

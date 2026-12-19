@@ -45,6 +45,7 @@ from ..._time_zones import unread_zone_row, zone_name
 from ...canonical.intent import (
     DISCARD_HOP,
     CanonicalDHCPPool,
+    CanonicalDHCPRange,
     CanonicalIntent,
     CanonicalInterface,
     CanonicalIPv4Address,
@@ -2047,8 +2048,9 @@ def _runs_of(ranges: str) -> tuple[list[tuple[int, int]], bool]:
     """The runs of a ``ranges=`` value -- "IP address list of
     non-overlapping IP address ranges in the form of:
     ``from1-to1,from2-to2,...,fromN-toN``" (the RouterOS manual) -- as
-    integers, and whether a piece of it is in a form this parser does
-    not read (an address alone, a prefix)."""
+    integers, in address order, ranges that meet or overlap made one
+    run; and whether a piece of it is in a form this parser does not
+    read (an address alone, a prefix)."""
     runs: list[tuple[int, int]] = []
     unread = False
     for piece in ticked(ranges.split(",")):
@@ -2059,7 +2061,13 @@ def _runs_of(ranges: str) -> tuple[list[tuple[int, int]], bool]:
             unread = unread or bool(piece.strip())
             continue
         runs.append((low, high))
-    return runs, unread
+    merged: list[tuple[int, int]] = []
+    for low, high in ticked(sorted(runs)):
+        if merged and low <= merged[-1][1] + 1:
+            merged[-1] = (merged[-1][0], max(high, merged[-1][1]))
+        else:
+            merged.append((low, high))
+    return merged, unread
 
 
 class _IPPool:
@@ -2307,10 +2315,10 @@ class _DHCPServers:
     entry or an ``/ip pool`` that no such server takes serves nothing
     (a pool can be PPP's, a hotspot's or IPsec's), and each is said in a
     row, as is each server that is not translated and why.  A server
-    whose ``disabled=yes`` is left out and said.  The tree holds a pool
-    as ONE run of addresses, so of a ``ranges=`` of several the largest
-    is kept, the lower of two as large (as the FortiOS parser keeps a
-    server's), and the others are said.
+    whose ``disabled=yes`` is left out and said.  Of a ``ranges=`` of
+    several runs the largest is the pool's range, the lower of two as
+    large (as the FortiOS parser reads a server's), and the others are
+    held beside it (``more_ranges``), in address order.
 
     What a translated server or the network entry it uses states that
     the tree has no place for (an NTP or WINS server, ``next-server``,
@@ -2398,6 +2406,10 @@ class _DHCPServers:
                 used.add(position)
             pool.interface = kv.get("interface", "")
             pool.start_ip, pool.end_ip = as_text(low), as_text(high)
+            pool.more_ranges = [
+                CanonicalDHCPRange(start_ip=as_text(run_low), end_ip=as_text(run_high))
+                for run_low, run_high in ticked(runs) if (run_low, run_high) != (low, high)
+            ]
             pool.lease_time = self._lease_of(kv, label)
             found.append(pool)
             self._server_settings.note(kv, label)
@@ -2464,13 +2476,6 @@ class _DHCPServers:
              "its pool is translated with no network and no options"),
         )
         rows += [f"/ip dhcp-server {a_few_named(labels)}: {why}" for labels, why in said if labels]
-        several = [_shown(name) for name in taken if len(pools[name].runs) > 1]
-        if several:
-            rows.append(
-                f"/ip pool {a_few_named(several)}: ranges= more than one range -- "
-                "the tree holds one run of a pool, so the largest is kept and "
-                "the others are not translated",
-            )
         unread = [_shown(name) for name in taken if pools[name].unread]
         if unread:
             rows.append(

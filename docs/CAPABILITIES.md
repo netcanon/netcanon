@@ -895,8 +895,10 @@ manual marks it mandatory); one RouterOS can be given no range for (no
 network, a range outside it, no address left) is a `# review:` line in
 place of its `add`.  Each is a `# review:` line and a warning of the
 job.  As a source, a pool whose `ranges=` states more than one run
-keeps the largest, and the others are a row of the sections not
-translated; so is a piece of it in a form the parser does not read
+is read as every run: the largest is the pool's range, and the
+others are held beside it and written after it in `ranges`.  A
+piece of it in a form the parser does not read is a row of the
+sections not translated
 (see [`vendors/mikrotik_routeros.md`](vendors/mikrotik_routeros.md)).
 
 A static route is read from `/ip route` and from `/ipv6 route`,
@@ -918,7 +920,7 @@ made (`routes`, § H).
 
 | Path | Class | Reason |
 |---|---|---|
-| `/dhcp-servers/pool/more-ranges` | Unsupported | One run of a pool's addresses is written, its largest (`start_ip` to `end_ip`); the runs the pool hands out beside it are left out, and the job is `partial` for them.  The parser does not fill the path yet: an `/ip pool` whose `ranges=` holds more than one range is read as its largest run, and a row says the others. |
+| `/dhcp-servers/pool/more-ranges` | Supported | Every run of an `/ip pool`'s `ranges=` is read and written (ranges that meet end to end are one run): the largest is the pool's range, and the others follow it in `ranges`, in address order.  A run that states one end, has an end that is not an address a client can be given, is outside the network or shares an address with a range written before it (`ranges` is a list of "non-overlapping" ranges) is not written; a `# review:` line says so.  ⚠️ Up to 0.8.1 a pool of several runs was read as its largest, and a row said the others. |
 | `/interfaces/interface/vrrp-groups/group` | Lossy (warn) | Top-level section dispatcher: `/interface vrrp add interface=ether1 vrid=10 priority=110 v3-protocol=ipv4` + `/ip address add address=Y/24 interface=vrrp10`; authentication is written as `authentication=` + `password=`.  IETF VRRP only: a group of another protocol (HSRP, CARP) is not written, a `# review:` line in `/interface vrrp` says so, and the redundancy has to be made again on the target.  No tracked interface and no virtual MAC is written, and nothing says so (`…/group/{track-interfaces,virtual-mac}`, lossy).  ⚠️ Up to 0.7.7 the group was declared supported, and this row said tracking was written as a review comment. |
 | `/interfaces/interface/dhcp-client` | Lossy (warn) | RouterOS keeps a DHCP client in `/ip dhcp-client`, which the codec neither reads nor writes: the interface is written without one. |
 | `/interfaces/interface/config/vrf` + `/routing-instances/instance/*` | Unsupported | No VRF is written (`/routing-instances/instance` is unsupported), so no field of one is, and no interface is placed in one.  ⚠️ Up to 0.7.7 each interface's VRF and each field of a VRF were declared supported. |

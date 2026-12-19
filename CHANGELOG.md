@@ -781,6 +781,27 @@ timestamp if your timezone matters for an audit.
   (`docs/CAPABILITIES.md` and the codec layout in
   `netcanon/migration/codecs/README.md`) say what it is read as now.
 
+- **A RouterOS pool of several ranges is read and written whole.**
+  An `/ip pool`'s `ranges=` is a list of "non-overlapping IP address
+  ranges" (MikroTik's *RouterOS manual*, "IP Pools").  The parser kept
+  the largest run and said the others in a row of the sections not
+  translated, which does not hold a job: the output handed out fewer
+  addresses than the source, in a job that said `completed`.  The
+  parser now holds every run (`more_ranges`; the largest is the
+  pool's range, and ranges that meet end to end are one run), and the
+  renderer writes each run beside a pool's range after it in
+  `ranges`, in address order, so a pool of several runs from any
+  source that reads them is no longer held (`partial`) onto RouterOS.
+  A run that states one end, has an end that is not an address a
+  client can be given, whose first address is above its last, that is
+  not inside the pool's network or that shares an address with another
+  range of the pool (which RouterOS would refuse the whole list for) is
+  not written, and a `# review:` line before the pool and a warning
+  say so.  Onto OPNsense, which takes one range a zone, the job is
+  `partial` for the others.  No committed configuration has such a
+  pool.  Tests read every run back from the RouterOS output twice,
+  through the parser and from the text.
+
 - **A new demo host clones the repository from GitLab.com.**  The
   demo host's first boot (`deploy/cloud-init.yaml`) clones the
   repository to install its systemd units and firewall rules, and it

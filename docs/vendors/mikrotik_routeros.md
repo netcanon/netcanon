@@ -292,13 +292,21 @@ export's hostname and users were in no output.
   without them (they are given from an `/ip dhcp-server network`,
   whose `address` is the network): each under a `# review:` line.
   ⚠️ Up to 0.7.7 no `/ip dhcp-server` was written, so no pool was
-  served on the target.  The
-  tree holds one run of a pool: of a `ranges=` that states several
-  (`10.0.0.10-10.0.0.20,10.0.0.100-10.0.0.200`) the largest is kept
-  (the lower of two as large), and the others are a row of the
-  sections not translated; so is a piece in a form the parser does
-  not read (it reads `<from>-<to>`).  ⚠️ Up to 0.7.7 the first run
-  was kept and the others dropped, silently.  Onto RouterOS,
+  served on the target.  Of a
+  `ranges=` that states several runs
+  (`10.0.0.10-10.0.0.20,10.0.0.100-10.0.0.200`; ranges that meet end
+  to end are one run) the largest is the pool's range (the lower of
+  two as large), and the others are held beside it and written after
+  it in `ranges`, in address order.  ⚠️ Up to 0.8.1 the others were
+  a row of the sections not translated, and up to 0.7.7 the first
+  run was kept and the others dropped, silently.  A run beside a
+  pool's range that states one end, has an end that is not an
+  address a client can be given, whose first address is above its
+  last, that is outside the pool's network or that shares an address
+  with another range of the pool (`ranges` is a list of
+  "non-overlapping" ranges) is not written, under a `# review:`
+  line.  A piece of `ranges=` in a form the parser does not read (it
+  reads `<from>-<to>`) is a row of the sections not translated.  Onto RouterOS,
   `ranges` is mandatory (MikroTik's manual, `/ip pool`), so a pool
   the source states no range for -- a Junos or IOS-XE pool with no
   range hands out every host of its network -- or one end of one is
