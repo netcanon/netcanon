@@ -314,6 +314,37 @@ timestamp if your timezone matters for an audit.
   from the measurement.  Guarded by
   `tests/unit/migration/test_time_zones.py`.
 
+- **FortiGate 40F, 60F, 70G and 100E firewalls can be declared as a
+  source or target device, and a FortiGate configuration's header
+  proposes one.**  One model family, `fortigate/FortiGate`, with one
+  mode, `standalone`: FortiOS names no member and no slot, so an HA
+  cluster is declared as one unit.  Each port is named as the model's
+  port-list in Fortinet's Hardware Acceleration guide prints it, in
+  that order, and graded `vendor-doc`: a word and a number counted from
+  1 within the word, or the word alone where the model has one port of
+  it (`wan` on a 40F, `wan1` and `wan2` on a 60F).  A new naming rule,
+  `fortios`, writes the names; the loader refuses a family whose first
+  group of a word is one port with another group of that word after it,
+  since that port would be named by the word alone and the next one
+  numbered.  The uplinks are the WAN ports, and a 100E's `port15` and
+  `port16`, which share its two SFP cages; a 100E's `mgmt` is its
+  management port.  The 61F, 71G and 101E are the same panels.  The
+  flat 40F and 60F target profiles now list their ports in the
+  port-list's order (the names are unchanged), and the 100E profile
+  says that `port15` and `port16` are RJ45 ports that share the SFP
+  cages; each is held to the family.  `detect-deployment` reads the
+  token on a configuration's `#config-version=` line (and nothing
+  after the version: `user=` names the administrator who saved the
+  file).  Fortinet documents no token for these models, so the family
+  lists the two the committed configurations print, `FGT70G` and
+  `FG100E`; a 40F or a 60F is declared by hand.  No `capture` grade:
+  each of those configurations holds interfaces the parser reads as
+  Ethernet ports and the panel does not have (`modem`, and a
+  `vap-switch` or an `ssl` interface), so a proposal from either is
+  `consistent: false` and lists them, which the vendor page says.
+  Which ports a model's default hardware switch and FortiLink aggregate
+  hold is not modelled.
+
 - **Aruba CX 6100 and CX 6000 switches can be declared as a source or
   target device.**  Three model families.  `6100` holds the JL675A
   to JL678A and the R9Y04A, 24 or 48 gigabit ports and four SFP+ ports

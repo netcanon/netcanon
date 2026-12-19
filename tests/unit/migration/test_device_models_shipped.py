@@ -1566,6 +1566,40 @@ def _mt_port_key(name: str) -> tuple[int, int]:
     assert match, name
     return _MT_TYPE_ORDER.index(match.group(1)), int(match.group(2))
 
+
+# FortiGate: each model's ports as its port-list prints them (Fortinet's
+# Hardware Acceleration guide, "fast path architecture" of each model),
+# with the role each is given here typed beside it.  The order is the
+# device's own, not a sort: a 100E lists dmz and mgmt before wan1.  The
+# uplinks are the WAN ports, and on a 100E the two ports that share the
+# SFP cages as well, as the older flat profiles have them.
+_FG = "fortigate"
+_FG_PORT_LISTS: dict[str, list[tuple[str, str]]] = {
+    "FG-40F": [("wan", _UP), ("lan1", _ACC), ("lan2", _ACC), ("lan3", _ACC), ("a", _ACC)],
+    "FG-60F": [
+        ("wan1", _UP), ("wan2", _UP), ("dmz", _ACC),
+        *((f"internal{n}", _ACC) for n in range(1, 6)),
+        ("a", _ACC), ("b", _ACC),
+    ],
+    "FG-70G": [
+        ("wan1", _UP), ("wan2", _UP),
+        *((f"port{n}", _ACC) for n in range(1, 7)),
+        ("a", _ACC), ("b", _ACC),
+    ],
+    "FG-100E": [
+        ("dmz", _ACC), ("mgmt", "mgmt"), ("wan1", _UP), ("wan2", _UP),
+        ("ha1", _ACC), ("ha2", _ACC),
+        *((f"port{n}", _ACC) for n in range(1, 15)),
+        ("port15", _UP), ("port16", _UP),
+    ],
+}
+for _model, _listed in _FG_PORT_LISTS.items():
+    EXPECTED_INVENTORIES[(_FG, _model, "standalone", ())] = (
+        [name for name, role in _listed if role == _ACC],
+        [name for name, role in _listed if role == _UP],
+    )
+EXPECTED_PANEL_MGMT[(_FG, "FG-100E")] = ["mgmt"]
+
 #: Family key -> the ports of the whole deployment, after every
 #: member's: a stack has ONE management interface, whichever switch is
 #: active.
@@ -1688,6 +1722,10 @@ class TestExactInventories:
             # among them: on a CRS354, ether49 comes after the 48 copper
             # ports and before the SFP+ ones.
             assert inventory.names() == sorted(access + uplinks + mgmt, key=_mt_port_key)
+        elif vendor == _FG:
+            # And a FortiGate, in the order its port-list prints: on a
+            # 100E the dmz and mgmt ports come before wan1.
+            assert inventory.names() == [name for name, _ in _FG_PORT_LISTS[model]]
         else:
             assert inventory.names() == access + uplinks + mgmt
 
@@ -1867,6 +1905,7 @@ _CODEC_OF_RULE: dict[str, str] = {
     "os10": "dell_os10",
     "iosxr": "cisco_iosxr",
     "routeros": "mikrotik_routeros",
+    "fortios": "fortigate_cli",
 }
 
 
@@ -1943,6 +1982,27 @@ class TestCompiledNamesRoundTripThroughTheCodec:
                     assert (identity.kind, identity.breakout_lane) == expected, where
                     assert (identity.stack, port.member_id, port.slot) == (None, None, ""), where
                     assert identity.port == port.index + 1, where
+                    checked += 1
+                    continue
+                if family.naming == "fortios":
+                    # A FortiGate port is its word and a number counted
+                    # from 1 within that word, or the word alone for a
+                    # word with one port; the classifier reads the word
+                    # as the port's role (a FortiLink port's is
+                    # ``fortilink``), and the management port as one.
+                    word = next(g.prefix for g in model.ports if (
+                        port.name == g.prefix or (
+                            port.name.startswith(g.prefix)
+                            and port.name[len(g.prefix):].isdigit()
+                        )
+                    ))
+                    role = "fortilink" if word in ("a", "b") else word
+                    expected = "mgmt" if port.role == "mgmt" else "physical"
+                    assert identity.kind == expected, (*where, identity.kind)
+                    assert identity.meta["fortigate_role"] == role, where
+                    assert (identity.stack, port.member_id, port.slot) == (None, None, ""), where
+                    if word not in ("a", "b"):
+                        assert identity.port == port.index + 1, where
                     checked += 1
                     continue
                 if family.naming == "iosxr":
@@ -2044,6 +2104,11 @@ PROFILE_AGREES_WITH: dict[str, dict] = {
     **{
         f"mikrotik_routeros/{model}": {"mode": "standalone", "members": [{"model": model}]}
         for model in ("CCR2004-1G-12S+2XS", "CRS310-8G+2S+")
+    },
+    # A FortiGate profile states a unit on its own.
+    **{
+        f"fortigate/{model}": {"mode": "standalone", "members": [{"model": f"FG-{model}"}]}
+        for model in ("40F", "60F", "100E")
     },
 }
 
@@ -2556,6 +2621,8 @@ EXPECTED_PART_NUMBERS: dict[tuple[str, str], str] = {
     # MikroTik: the name RouterOS prints on its `# model =` line is the
     # model key.
     **{(_MT, model): model for model in _MT_PANELS},
+    # FortiGate: the model's name, as Fortinet prints it, is its key.
+    **{(_FG, model): model for model in _FG_PORT_LISTS},
 }
 
 #: Parts graded ``inferred``, as ``family key / kind / name``.  Every
@@ -4589,3 +4656,65 @@ class TestMikroTikRouterOs:
             caveat = family.modes["standalone"].naming.caveat
             assert "broken out" in caveat and "default-name" in caveat, family.key
             assert "RouterOS names no member and no slot" in caveat, family.key
+
+
+class TestFortiGate:
+    #: Every part number of the FortiGate family -> its model, typed by
+    #: hand: Fortinet's model names, a 61F and a 101E being the 60F and
+    #: the 100E with internal storage, and the token a configuration's
+    #: `#config-version=` line opens with on the two models a committed
+    #: configuration shows (FGT70G, FG100E).
+    PARTS = {
+        "FG-40F": "FG-40F",
+        "FG-60F": "FG-60F",
+        "FG-61F": "FG-60F",
+        "FG-70G": "FG-70G",
+        "FG-71G": "FG-70G",
+        "FGT70G": "FG-70G",
+        "FG-100E": "FG-100E",
+        "FG-101E": "FG-100E",
+        "FG100E": "FG-100E",
+    }
+
+    #: Devices the family file says are not modelled.  Each is named
+    #: there, so that nobody adds it by guessing, and none resolves.
+    NOT_MODELLED = (
+        "FWF-40F", "FWF-60F", "FWF-61F", "40F-3G4G", "70G-POE", "100EF", "140E-POE",
+    )
+
+    def _models(self) -> list[ModelDef]:
+        return [model for family, model in _every_model() if family.vendor == _FG]
+
+    def test_every_part_number_is_its_model(self) -> None:
+        for sku, key in self.PARTS.items():
+            hit = REGISTRY.resolve(_FG, sku)
+            assert hit is not None and hit[1].model == key, (sku, key)
+        assert {sku for model in self._models() for sku in model.skus} == set(self.PARTS)
+
+    def test_what_is_not_modelled_is_said_and_does_not_resolve(self) -> None:
+        said = "\n".join(
+            path.read_text(encoding="utf-8") for path in FAMILY_FILES
+            if path.name.startswith(f"{_FG}_")
+        )
+        for pid in self.NOT_MODELLED:
+            assert REGISTRY.resolve(_FG, pid) is None, pid
+            assert REGISTRY.resolve(_FG, f"FG-{pid}") is None, pid
+            assert re.search(rf"(?<![\w-]){re.escape(pid)}(?![\w-])", said), pid
+
+    def test_a_token_no_configuration_shows_is_not_listed(self) -> None:
+        """A 40F's or a 60F's token is in no committed configuration
+        and in no Fortinet document read, so neither is guessed."""
+        for token in ("FGT40F", "FG40F", "FGT60F", "FG60F", "FGT100E", "FG70G"):
+            assert REGISTRY.resolve(_FG, token) is None, token
+
+    def test_every_port_is_gigabit_copper_but_the_100es_shared_two(self) -> None:
+        """Every port of these four panels is a Gigabit RJ45 port; a
+        100E's port15 and port16 each share a GE SFP cage, one at a
+        time, and no port of these models gives PoE."""
+        for model in self._models():
+            inventory = _compile(_FG, "standalone", {"model": model.model})
+            for port in inventory.ports:
+                shared = model.model == "FG-100E" and port.name in ("port15", "port16")
+                assert port.speed == "gig", (model.model, port.name)
+                assert port.cage == ("combo" if shared else "rj45"), (model.model, port.name)
+                assert not port.poe, (model.model, port.name)

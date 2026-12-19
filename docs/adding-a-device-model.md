@@ -64,9 +64,11 @@ every Dell PowerSwitch on SmartFabric OS10 the `os10` rule
 every fixed Cisco router on IOS XR the `iosxr` rule
 (`iosxr_port_name` in
 [`codecs/cisco_iosxr/port_names.py`](../netcanon/migration/codecs/cisco_iosxr/port_names.py)),
-and every MikroTik CRS switch and CCR router on RouterOS the
+every MikroTik CRS switch and CCR router on RouterOS the
 `routeros` rule (`routeros_port_name` in
-[`codecs/mikrotik_routeros/port_names.py`](../netcanon/migration/codecs/mikrotik_routeros/port_names.py)).
+[`codecs/mikrotik_routeros/port_names.py`](../netcanon/migration/codecs/mikrotik_routeros/port_names.py)),
+and every FortiGate the `fortios` rule (`fortigate_panel_port_name`
+in [`codecs/fortigate_cli/port_names.py`](../netcanon/migration/codecs/fortigate_cli/port_names.py)).
 
 A Catalyst names a port by its type, then switch, module and port
 (`TwoGigabitEthernet1/0/36`), and the type is the port's top speed, so
@@ -185,6 +187,24 @@ also states a management port under `deployment_ports`.  A port is
 an `uplink` when it is of the model's QSFP-class cages, or, on a
 model with none, of its fastest ports; a management port is
 neither.
+
+A FortiGate names a port as its port-list in Fortinet's Hardware
+Acceleration guide prints it: a word and a number counted from 1
+within the word (`internal3`, `port14`, `ha2`), with no member and
+no slot, so the `fortios` rule counts by type as the `routeros` rule
+does, and refuses a member id and any slot.  A word the model has one
+port of is the word alone (a 40F's `wan` beside a 60F's `wan1` and
+`wan2`, a 100E's `dmz` and `mgmt`, the FortiLink ports `a` and
+`b`).  The rule sees one group at a time, and takes a group of one
+port at the first place of its word for the word's only port, so a
+family states a word the panel has more of as one group, or puts its
+first ports in one group before a group of one (a 100E's `port1` to
+`port14`, then `port15` and `port16`), and the loader refuses a
+word's first group of one with another group of that word after it
+(`lone_port_by_its_word`).  Groups go in the order the port-list
+prints them, which is not a sort: a 100E lists `dmz` and `mgmt`
+before `wan1`.  A 100E's `mgmt` is a `mgmt` group of its panel, as
+on RouterOS.
 
 A **deployment** — a mode plus an ordered list of members, each a model
 with its modules — compiles to an **inventory**: every port that
@@ -487,10 +507,12 @@ these are load errors, not surprises later:
 * `multi_lane` on a group under a rule that puts no lane in a name;
 * a negative `skip`;
 * a mode that states `member_ids` under a rule whose names carry no
-  member number (`os10`, `iosxr`, `routeros`);
+  member number (`os10`, `iosxr`, `routeros`, `fortios`);
 * a group `slot` of `"0"` under `iosxr`: module 0 is the panel's own
   run of ports, and states none;
-* a group `slot` under `routeros`, which names no slot;
+* a group `slot` under `routeros` or `fortios`, which name no slot;
+* under `fortios`, a word's first group of one port with another
+  group of the same word after it;
 * a `mgmt` group in a module; a `mgmt` group on a model's panel
   where a mode that model takes states `member_ids`, or where the
   family states a management port under `deployment_ports` too;

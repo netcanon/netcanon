@@ -3093,8 +3093,8 @@ the mode allows; and when the vendor has no detector yet.  The first
 of `notes` says which.  None of these is an error: the answer is a 200
 either way.
 Detection reads Aruba AOS-S, Aruba AOS-CX, Cisco Catalyst (IOS-XE),
-Arista EOS and MikroTik RouterOS configs today; no other vendor has a
-detector yet.  An NX-OS running-config names no model, so a Nexus is
+Arista EOS, MikroTik RouterOS and FortiGate configs today; no other
+vendor has a detector yet.  An NX-OS running-config names no model, so a Nexus is
 declared by hand; nor does a Junos configuration, so an EX or QFX
 switch is declared by hand too, and nor does an OS10 one, so a Dell
 PowerSwitch is as well.  Nor does an IOS XR running-config, so a Cisco
@@ -3155,6 +3155,29 @@ which port is which -- a port renamed beside a line that still uses
 its old name, or given the name of another port -- the proposal is
 `consistent: null`, and its note gives the reason a translation with
 that device declared gives for pairing no port by position.
+
+**A FortiGate configuration names the model that saved it.**  A
+FortiGate's configuration file opens with a header line,
+`#config-version=FGT70G-7.6.6-FW-build3652-...`, whose first token
+names the model as its firmware does, and detection reads that token:
+one device, with no member number, in the family's mode
+`standalone`.  Fortinet documents no token for the models the
+FortiGate family describes, so the family lists one only where a
+configuration of that model was seen -- `FGT70G` (70G) and `FG100E`
+(100E); a 40F or a 60F is declared by hand, and a header that names
+another token (a FortiGate VM's `FGVM64`, say) is answered with a
+note.  What it cannot show, which its notes say: the line is a
+comment, which nothing in the configuration depends on and a file can
+be edited.  Nothing after the version is read: `user=` is the name
+of the administrator who saved the file.  Lines that name two models
+are text from more than one device, and nothing is proposed.  The
+header this product writes on a FortiGate output names no model and
+proposes nothing.  ⚠️ A proposal from the 70G and 100E configurations
+committed here is `consistent: false`: each has a `modem`
+interface, and a `vap-switch` (70G) or an `ssl` (100E) one, which
+the parser reads as Ethernet ports, and which
+are not ports of the panel.  The note's third cause, a name that is
+not a port of the hardware, is the one.
 
 **A Catalyst config states each switch of its stack.**  A `show
 running-config` from a Catalyst has a `switch N provision <type>` line
@@ -3480,7 +3503,9 @@ nothing, as before.
   CRS354-48G-4S+2Q+, CRS354-48P-4S+2Q+, CRS504-4XQ, CRS510-8XS-2XQ,
   CRS518-16XS-2XQ, CCR2004-1G-12S+2XS, CCR2004-16G-2S+ and
   CCR2216-1G-12XS-2XQ on RouterOS (each port by its factory name, at
-  its full speed);
+  its full speed), and for the FortiGate 40F, 60F, 70G and 100E (each
+  port by the name its port-list prints, in that order: `wan` alone
+  where a model has one WAN port, `wan1` and `wan2` where it has two);
   `GET /model-families` is the current list.  A part graded `inferred`
   says why in its caveat.  Everything else goes through target
   profiles, and a device with neither a family nor a profile cannot be
@@ -3525,7 +3550,11 @@ nothing, as before.
   apart for management (`ether1` on a CRS309-1G-8S+ or a
   CCR2004-1G-12S+2XS, `ether49` on a CRS354) has it on its own panel;
   it belongs to no member, and pairs with the other side's
-  management port.
+  management port.  So does a FortiGate 100E's `mgmt`.  A FortiGate
+  port is listed by its own name, never by the hardware switch
+  (`internal`, `lan`) or the FortiLink aggregate a model's defaults
+  put it in, whose members are not modelled; and an HA cluster is
+  declared as one unit, whose names each unit shares.
 * **Only port names are translated.**  An AOS-S config that removes
   ports from VLAN 1 with `no untagged` gets that line back for the
   ports the output tags in some VLAN and lists untagged in none; a

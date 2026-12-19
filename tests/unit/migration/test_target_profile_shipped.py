@@ -716,6 +716,9 @@ class TestRealProfilesShipped:
         assert p.port_count == 5
         ids = set(p.port_ids())
         assert ids == {"wan", "a", "lan1", "lan2", "lan3"}
+        # In the order the device's port-list prints them, which the
+        # FortiGate model family follows as well.
+        assert p.port_ids() == ["wan", "lan1", "lan2", "lan3", "a"]
         # `wan` is an uplink; `a` and lan1-3 are physical.
         assert p.lookup_port("wan").kind == "uplink"
         assert p.lookup_port("a").kind == "physical"
@@ -741,6 +744,12 @@ class TestRealProfilesShipped:
             "internal1", "internal2", "internal3", "internal4", "internal5",
             "a", "b",
         }
+        # In the order the device's port-list prints them.
+        assert p.port_ids() == [
+            "wan1", "wan2", "dmz",
+            "internal1", "internal2", "internal3", "internal4", "internal5",
+            "a", "b",
+        ]
         # internal1-5 only — not 6/7 (those are sibling-model names).
         for wrong in ("internal6", "internal7", "lan1"):
             assert p.lookup_port(wrong) is None, (
@@ -753,7 +762,8 @@ class TestRealProfilesShipped:
     def test_fortigate_100e(self):
         """FG-100E: grounded in real user-contributed capture
         (user_contrib_fg100e_fos7213.conf).  22 ports total: wan1/wan2,
-        dmz, mgmt, ha1/ha2, port1-14 RJ45, port15-16 GE SFP."""
+        dmz, mgmt, ha1/ha2, port1-14 RJ45, and port15-16, each an RJ45
+        port or a GE SFP cage, one at a time."""
         profiles = load_profiles_dir(self.REPO_PROFILES_DIR)
         p = profiles["fortigate/100E"]
         assert p.port_count == 22
@@ -763,7 +773,7 @@ class TestRealProfilesShipped:
         # port1..16 present.
         for n in range(1, 17):
             assert f"port{n}" in ids, f"missing port{n}"
-        # port15 and port16 are the SFP cages (sfp=True).
+        # port15 and port16 can take an SFP (sfp=True).
         for n in (15, 16):
             pt = p.lookup_port(f"port{n}")
             assert pt is not None and pt.sfp is True

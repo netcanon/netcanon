@@ -849,6 +849,46 @@ was a statement in no block.
   [`../CAPABILITIES.md`](../CAPABILITIES.md) § B, "A block's path".
 - **Backup-side**: requires netmiko or paramiko-shell collector
   with `cisco_more_paging: false`.
+- **Declaring a FortiGate as the source or target.**  The FortiGate
+  40F, 60F (and 61F), 70G (and 71G) and 100E (and 101E) are a model
+  family, `fortigate/FortiGate`, with one mode, `standalone`: a unit
+  on its own.  Each port is named as the model's port-list in
+  Fortinet's Hardware Acceleration guide prints it, in that order: a
+  word and a number counted from 1 within the word (`internal1`,
+  `port14`, `ha2`), or the word alone for a word the model has one
+  port of (a 40F's `wan`, a 60F's `dmz`, a 100E's `mgmt`, and the
+  FortiLink ports `a` and `b`).  The uplinks are the WAN ports, and on a 100E
+  `port15` and `port16`, which share the two SFP cages, as the older
+  flat profiles have them; a 100E's `mgmt` is its management port,
+  which pairs with the other side's.  Every name is graded
+  `vendor-doc`, and none `capture`: the committed 70G and 100E
+  configurations each hold interfaces the parser reads as ports and
+  the panel does not have (below).  A port is listed by its own name:
+  which ports a model's default hardware switch (`internal`, `lan`)
+  or its FortiLink aggregate holds is in no Fortinet document read,
+  and is not modelled.  FortiOS names no member and no slot, so an HA
+  cluster is declared as one unit.  The flat target profiles of the
+  40F, 60F and 100E are still offered beside the family, list their
+  ports in the same order, and describe the same ports.  Not
+  described, each for a reason the family's file gives: the FortiWiFi
+  models, the 40F-3G4G and 70G-POE, the 100EF and 140E-POE, and the
+  Rugged 60F.
+  A configuration names the model that saved it on its first line,
+  `#config-version=<token>-<version>-FW-build...`, and detection
+  reads the token: the source picker of the Interface rename modal
+  offers the device it names (`POST
+  /api/v1/migration/detect-deployment` on the API).  Fortinet
+  documents no token for these models, so the family lists one only
+  where a configuration was seen: `FGT70G` and `FG100E`.  A 40F or
+  a 60F is declared by hand.  Nothing after the version is read
+  (`user=` names the administrator who saved the file).  ⚠️ A
+  proposal from either committed configuration is `consistent:
+  false`, and lists `modem` with `default-mesh` (70G) or an `ssl`
+  interface (100E): the first is the USB modem's interface, written
+  `set type physical`, the second a `vap-switch`, and the third an
+  `ssl` interface, two types the parser reads by the name's shape, so
+  all three are read as Ethernet ports.  None is a port of the panel.
+  See [`../CAPABILITIES.md`](../CAPABILITIES.md) § G.
 
 ## See also
 

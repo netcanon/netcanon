@@ -1,7 +1,14 @@
 # FortiGate 100E (FG-100E)
 # 18 × GE RJ45 switch/firewall ports (port1-14, wan1, wan2, dmz, mgmt,
 #      ha1, ha2 — see grouping below)
-# 2  × GE SFP uplink cages (port15, port16)
+# 2  × GE RJ45 ports shared with the two SFP cages (port15, port16):
+#      each pair is one interface, connected by one medium at a time
+#      (Fortinet's "FortiGate 100E and 101E fast path architecture")
+#
+# The ports are in the order the device lists its own interfaces
+# among the ports of each kind, as the FG-100E in the FortiGate model
+# family (model_families/fortigate_fortigate.yaml) has them; the two
+# are held to agree.
 #
 # Validation: grounded in user-contributed real capture
 # (tests/fixtures/real/fortigate/user_contrib_fg100e_fos7213.conf),
@@ -23,7 +30,7 @@ ports:
   - {id: "ha1", kind: physical, speed: gig}
   - {id: "ha2", kind: physical, speed: gig}
   - {range: "port1-14", kind: physical, speed: gig}
-  - {range: "port15-16", kind: uplink, speed: gig, sfp: true, notes: "GE SFP cage"}
+  - {range: "port15-16", kind: uplink, speed: gig, sfp: true, notes: "RJ45 or a GE SFP cage, one at a time"}
 # FortiGate LAGs are user-named (`set type aggregate` + operator picks
 # the name) — no vendor-native prefix.  Leave prefix empty to signal
 # "free-form LAG name" to the UI; max lifted from FortiOS 7.x limits.

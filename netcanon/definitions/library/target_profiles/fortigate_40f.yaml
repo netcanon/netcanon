@@ -20,9 +20,14 @@ display_name: "FortiGate 40F (FG-40F)"
 device_class: firewall
 stacking: ""
 ports:
+# In the order the device lists its own interfaces (its port-list, in
+# Fortinet's "FortiGate 40F fast path architecture" page: wan, lan1,
+# lan2, lan3, a), which is the order of the FG-40F in the FortiGate
+# model family (model_families/fortigate_fortigate.yaml); the two are
+# held to agree.
   - {id: "wan", kind: uplink, speed: gig}
-  - {id: "a", kind: physical, speed: gig, notes: "FortiLink default"}
   - {range: "lan1-3", kind: physical, speed: gig, notes: "lan hard-switch default"}
+  - {id: "a", kind: physical, speed: gig, notes: "FortiLink default"}
 # FortiGate LAGs are user-named; leave prefix empty to signal
 # "free-form LAG name".
 lags: {max: 4, prefix: ""}

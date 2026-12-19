@@ -35,6 +35,7 @@ from netcanon.migration.codecs.aruba_aoss import deployment_detect as aoss_deplo
 from netcanon.migration.codecs.aruba_aoss.deployment_detect import detect_deployment
 from netcanon.migration.codecs.base import ParseError
 from netcanon.migration.codecs.cisco_iosxe_cli import deployment_detect as catalyst_detect
+from netcanon.migration.codecs.fortigate_cli import deployment_detect as fortigate_detect
 from netcanon.migration.codecs.mikrotik_routeros import deployment_detect as routeros_detect
 from netcanon.migration.codecs.registry import get_codec
 from netcanon.migration.deployment_detect import (
@@ -135,6 +136,7 @@ _CODEC_OF = {
     "aruba_aoss": "aruba_aoss", "aruba_aoscx": "aruba_aoscx",
     "cisco_iosxe": "cisco_iosxe_cli", "arista_eos": "arista_eos",
     "mikrotik_routeros": "mikrotik_routeros",
+    "fortigate": "fortigate_cli",
 }
 
 #: The words a vendor's detector reports as ``fabric``: its configs'
@@ -146,6 +148,8 @@ _STANZA_WORDS = {
     "arista_eos": (),
     # RouterOS names no member and no slot.
     "mikrotik_routeros": (),
+    # Nor does FortiOS: an HA cluster's units have the same names.
+    "fortigate": (),
 }
 
 _T = TypeVar("_T")
@@ -3461,3 +3465,242 @@ class TestTheRouterOSDetectorOnTextMadeToBeSlow:
         if detected is not None:
             assert sum(map(len, detected.notes)) < 4_000
             assert max(map(len, detected.evidence), default=0) < 100
+
+
+# ---------------------------------------------------------------------------
+# The FortiGate detector
+# ---------------------------------------------------------------------------
+
+FORTIGATE = get_codec("fortigate_cli")
+_FG_CAPTURES = REPO_ROOT / "tests/fixtures/real/fortigate"
+
+
+def _fgt(token: str, *lines: str, user: str = "FAKEADMIN") -> str:
+    """A FortiGate configuration's header as the committed ones print
+    it, the model's token in it, then *lines*.  The administrator's
+    name is made up."""
+    return (
+        f"#config-version={token}-7.6.6-FW-build3652-260127:opmode=0:vdom=0:user={user}\n"
+        "#conf_file_ver=1\n#buildno=3652\n#global_vdom=1\n"
+        + "".join(f"{line}\n" for line in lines)
+    )
+
+
+_FGT_READ = "#config-version=FGT70G-7.6.6-FW-build3652-260127:opmode=0:vdom=0:user=FAKEADMIN\n"
+
+
+class TestFortiGateDetector:
+    def test_the_line_as_a_fortigate_prints_it(self) -> None:
+        detected = fortigate_detect.detect_deployment(_fgt("FGT70G", "config system global", "end"))
+        assert detected.fabric == ""
+        assert _members(detected) == [(None, "FGT70G", {})]
+        assert detected.evidence == ["#config-version=FGT70G-7.6.6"]
+        assert len(detected.notes) == 1
+
+    def test_the_notes_say_what_the_line_does_not_prove(self) -> None:
+        (note,) = fortigate_detect.detect_deployment(_fgt("FGT70G")).notes
+        assert note.startswith("The `#config-version` line is a comment")
+        assert "a file can be edited" in note
+        assert "Fortinet documents no token for the models" in note
+
+    def test_what_follows_the_version_is_not_handed_back(self) -> None:
+        """``user=`` is the name of the administrator who saved the
+        file, and says nothing about the device."""
+        text = _fgt("FGT70G", "config system global", "end", user="FAKEADMIN")
+        dumped = fortigate_detect.detect_deployment(text).model_dump_json()
+        assert "FAKEADMIN" not in dumped and "user" not in dumped and "build" not in dumped
+        assert "FAKEADMIN" not in propose_deployment(FORTIGATE, text, REGISTRY).model_dump_json()
+
+    def test_a_token_comes_back_in_capitals(self) -> None:
+        detected = fortigate_detect.detect_deployment(_fgt("fg100e"))
+        assert _members(detected) == [(None, "FG100E", {})]
+        assert detected.evidence == ["#config-version=fg100e-7.6.6"]
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "",
+            "config system global\n    set hostname \"fw\"\nend\n",
+            "#conf_file_ver=1\n#buildno=3652\n",
+            "# config-version=FGT70G-7.6.6-FW-build3652-260127\n",
+            "   #config-version=FGT70G-7.6.6-FW-build3652-260127\n",
+            "#config-versions=FGT70G-7.6.6-FW-build3652-260127\n",
+            "config system replacemsg mail \"m\"\n    set buffer \"a\n"
+            "#config-version=FGT70G-7.6.6-FW-build3652-260127\nb\"\nend\n",
+        ],
+        ids=["empty", "no header", "the lines after it", "a space after the mark", "indented",
+             "a longer word", "in a quoted value"],
+    )
+    def test_text_that_states_no_model(self, text: str) -> None:
+        assert fortigate_detect.detect_deployment(text) is None
+
+    def test_windows_line_endings(self) -> None:
+        detected = fortigate_detect.detect_deployment(_fgt("FGT70G").replace("\n", "\r\n"))
+        assert _members(detected) == [(None, "FGT70G", {})]
+        assert detected.evidence == ["#config-version=FGT70G-7.6.6"]
+
+    @pytest.mark.parametrize(
+        "line",
+        [
+            "#config-version",
+            "#config-version=",
+            "#config-version=FGT70G",
+            "#config-version=FGT70G-7.6-FW-build3652",
+            "#config-version=FG-70G-7.6.6-FW-build3652",
+            "#config-version=FGT70G-7.6.6-build3652",
+            "#config-version=" + "F" * 33 + "-7.6.6-FW-build3652",
+            "#config-version=netcanon-translator",
+        ],
+        ids=["the word alone", "nothing after", "no version", "two numbers", "a hyphen in the token",
+             "no FW", "a token too long", "the line this product writes"],
+    )
+    def test_a_line_no_fortigate_prints_is_counted_and_left_out(self, line: str) -> None:
+        """The last is the line a FortiGate output of this product
+        opens with: it names no model, and none is read from it."""
+        detected = fortigate_detect.detect_deployment(f"{line}\n{_FGT_READ}")
+        assert _members(detected) == [(None, "FGT70G", {})]
+        assert detected.notes[1] == (
+            "1 line(s) begin `#config-version` and could not be read as the header a "
+            "FortiGate prints; each was left out."
+        )
+
+    def test_the_bound_is_read_up_to(self) -> None:
+        detected = fortigate_detect.detect_deployment(
+            "#config-version=" + "F" * 32 + "-7.6.6-FW-build3652\n",
+        )
+        assert _members(detected) == [(None, "F" * 32, {})] and len(detected.notes) == 1
+
+    def test_lines_none_of_which_can_be_read(self) -> None:
+        detected = fortigate_detect.detect_deployment(
+            "#config-version=netcanon-translator\n#config-version\n",
+        )
+        assert detected.members == [] and detected.evidence == []
+        assert detected.notes[0].startswith(
+            "The config has lines that begin `#config-version`, but none could be read"
+        )
+        assert detected.notes[1].startswith("2 line(s) begin `#config-version`")
+        proposal = propose_deployment(FORTIGATE, "#config-version=netcanon-translator\n", REGISTRY)
+        assert proposal.deployment is None
+        assert proposal.notes[0] == detected.notes[0]
+
+    def test_two_models_are_two_devices(self) -> None:
+        detected = fortigate_detect.detect_deployment(_fgt("FGT70G") + _fgt("FG100E"))
+        assert detected.members == [] and detected.evidence == []
+        assert detected.notes == [
+            "The config's `#config-version` lines name 2 models (FG100E, FGT70G): the text is "
+            "from more than one device, and no device is proposed.",
+        ]
+
+    def test_one_model_twice_may_be_two_devices(self) -> None:
+        detected = fortigate_detect.detect_deployment(_fgt("FGT70G") + _fgt("fgt70g"))
+        assert _members(detected) == [(None, "FGT70G", {})]
+        assert detected.evidence == ["#config-version=FGT70G-7.6.6"]
+        assert detected.notes[1] == (
+            "The config has 2 `#config-version` lines.  A FortiGate prints one, so the text "
+            "may be from more than one device of that model."
+        )
+
+    def test_a_few_models_are_named_and_the_rest_counted(self) -> None:
+        text = "".join(f"#config-version=M{n:04d}-7.6.6-FW-build1\n" for n in range(12))
+        (note,) = fortigate_detect.detect_deployment(text).notes
+        assert "name 12 models (M0000, M0001" in note and "M0007 and 4 more)" in note
+
+    def test_a_quoted_value_that_never_ends(self) -> None:
+        """No line after the open quote can be told from the value's
+        text, so nothing is read, and a proposal says so."""
+        text = _fgt("FGT70G", "config system global", '    set alias "never ends')
+        with pytest.raises(ParseError):
+            fortigate_detect.detect_deployment(text)
+        proposal = propose_deployment(FORTIGATE, text, REGISTRY)
+        assert proposal.deployment is None
+        assert proposal.notes == [
+            "The lines that state the hardware could not be read; declare the device yourself.",
+        ]
+
+    @pytest.mark.parametrize(
+        ("name", "part"),
+        [
+            ("kevinguenay_fgt_70g_branch.conf", "FGT70G"),
+            ("kevinguenay_fgt_vm_hub.conf", "FGVM64"),
+            ("user_contrib_fg100e_fos7213.conf", "FG100E"),
+        ],
+    )
+    def test_each_committed_configuration(self, name: str, part: str) -> None:
+        """A 70G, a 100E, and a FortiGate VM, which no family describes."""
+        raw = (_FG_CAPTURES / name).read_text(encoding="utf-8")
+        detected = fortigate_detect.detect_deployment(raw)
+        assert _members(detected) == [(None, part, {})] and len(detected.notes) == 1
+        if part == "FGVM64":
+            proposal = propose_deployment(FORTIGATE, raw, REGISTRY)
+            assert proposal.deployment is None and proposal.unknown_parts == [part]
+            assert f"No model family describes {part}" in proposal.notes[0]
+
+    def test_those_are_the_committed_configurations(self) -> None:
+        """A configuration committed later is read above, or fails here."""
+        assert sorted(p.name for p in _FG_CAPTURES.glob("*.conf")) == [
+            "kevinguenay_fgt_70g_branch.conf", "kevinguenay_fgt_vm_hub.conf",
+            "user_contrib_fg100e_fos7213.conf",
+        ]
+
+
+class TestFortiGateProposal:
+    #: What each committed configuration of a modelled FortiGate uses
+    #: that its panel does not have.  Each is an interface the parser
+    #: reads as an Ethernet port: ``modem`` is written ``set type
+    #: physical`` and is the USB modem's, ``default-mesh`` is a
+    #: ``vap-switch`` and ``fortihome-ssl`` an ``ssl`` interface, two
+    #: types the parser reads by the name's shape.  The proposal is
+    #: right to say they are not ports of the panel; its note offers
+    #: "a name that is not a port of the hardware" among the causes.
+    #: When the parser reads them as what they are, this table empties.
+    NOT_ON_THE_PANEL = {
+        "kevinguenay_fgt_70g_branch.conf": ("FG-70G", ["modem", "default-mesh"]),
+        "user_contrib_fg100e_fos7213.conf": ("FG-100E", ["modem", "fortihome-ssl"]),
+    }
+
+    @pytest.mark.parametrize("name", sorted(NOT_ON_THE_PANEL))
+    def test_each_committed_configuration(self, name: str) -> None:
+        model, missing = self.NOT_ON_THE_PANEL[name]
+        raw = (_FG_CAPTURES / name).read_text(encoding="utf-8")
+        proposal = propose_deployment(FORTIGATE, raw, REGISTRY)
+        assert proposal.family == "fortigate/FortiGate" and proposal.mode == "standalone"
+        assert proposal.fabric == ""
+        assert proposal.deployment.model_dump() == {
+            "mode": "standalone", "members": [{"model": model, "id": None, "modules": {}}],
+        }
+        assert proposal.consistent is False and proposal.missing_ports == missing
+        assert any(
+            "a name that is not a port of the hardware" in note for note in proposal.notes
+        )
+
+    @pytest.mark.parametrize("name", sorted(NOT_ON_THE_PANEL))
+    def test_the_check_is_the_one_a_translation_makes(self, name: str) -> None:
+        raw = (_FG_CAPTURES / name).read_text(encoding="utf-8")
+        proposal = propose_deployment(FORTIGATE, raw, REGISTRY)
+        declared = compile_deployment(
+            Deployment(vendor="fortigate", **proposal.deployment.model_dump()), REGISTRY,
+        )
+        plan = run_plan_with_models(FORTIGATE, FORTIGATE, raw, declared, declared).port_mapping_plan
+        assert proposal.missing_port_count == len(plan.off_inventory)
+        assert sorted(proposal.missing_ports) == sorted(plan.off_inventory)
+
+    def test_a_token_no_configuration_shows_is_not_guessed(self) -> None:
+        """No 40F or 60F configuration is committed, so no family lists
+        a token for either, and a header that names one proposes
+        nothing rather than a guess."""
+        proposal = propose_deployment(FORTIGATE, _fgt("FGT40F"), REGISTRY)
+        assert proposal.deployment is None and proposal.unknown_parts == ["FGT40F"]
+
+    def test_a_header_and_the_ports_of_a_panel(self) -> None:
+        """A 70G's header and a config that uses only its panel's
+        ports: the proposal is checked, and consistent."""
+        text = _fgt(
+            "FGT70G",
+            "config system interface",
+            '    edit "wan1"', "        set ip 192.0.2.1 255.255.255.0", "    next",
+            '    edit "port6"', "        set ip 198.51.100.1 255.255.255.0", "    next",
+            "end",
+        )
+        proposal = propose_deployment(FORTIGATE, text, REGISTRY)
+        assert proposal.deployment.members[0].model == "FG-70G"
+        assert proposal.consistent is True and proposal.missing_ports == []

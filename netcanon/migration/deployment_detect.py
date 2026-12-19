@@ -160,6 +160,12 @@ def _mikrotik_routeros(raw_text: str) -> DetectedDeployment | None:
     return detect_deployment(raw_text)
 
 
+def _fortigate(raw_text: str) -> DetectedDeployment | None:
+    from .codecs.fortigate_cli.deployment_detect import detect_deployment
+
+    return detect_deployment(raw_text)
+
+
 def _detectors() -> dict[str, Callable[[str], DetectedDeployment | None]]:
     """Vendor id to detector.
 
@@ -172,6 +178,7 @@ def _detectors() -> dict[str, Callable[[str], DetectedDeployment | None]]:
     return {
         "aruba_aoss": _aoss, "aruba_aoscx": _aoscx, "cisco_iosxe": _cisco_iosxe,
         "arista_eos": _arista_eos, "mikrotik_routeros": _mikrotik_routeros,
+        "fortigate": _fortigate,
     }
 
 

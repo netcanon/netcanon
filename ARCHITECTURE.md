@@ -1683,7 +1683,12 @@ vendor's own port list; position in a slot runs on past them.
 Where each interface type counts from 1 on its own (RouterOS:
 `ether1` to `ether49`, then `sfp-sfpplus1`), the rule says so
 (`counts_by_type`), and a port's position is counted among the
-ports of its type.
+ports of its type.  Where the one port of a type is the type's word
+alone (FortiOS: a 40F's `wan` beside a 60F's `wan1` and `wan2`),
+the rule says that too (`lone_port_by_its_word`): it sees one group
+at a time and takes a group of one at the first place of its word for
+the word's only port, so the loader refuses a family whose first group
+of a word is one port with another group of that word after it.
 A port of the WHOLE deployment — a C9300
 stack's one management interface, `GigabitEthernet0/0`, whichever
 switch is active — is listed by its literal name under

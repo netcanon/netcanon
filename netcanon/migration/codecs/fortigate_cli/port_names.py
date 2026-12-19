@@ -78,6 +78,62 @@ _GRE_RE = re.compile(r"^gre(\d+)$", re.IGNORECASE)
 _LOOPBACK_RE = re.compile(r"^loopback(\d+)$", re.IGNORECASE)
 
 
+#: The words a FortiGate begins a port of its panel with, as a model
+#: family may state them for a group of ports
+#: (:func:`fortigate_panel_port_name`): the ones the device prints for
+#: the models the shipped families describe (each model's "fast path
+#: architecture" page in Fortinet's Hardware Acceleration guide prints
+#: its ``port-list``).  ``a`` and ``b`` are the FortiLink ports, a word
+#: of one letter each.
+FORTIGATE_PANEL_PORT_TYPES: frozenset[str] = frozenset({
+    "wan", "dmz", "mgmt", "ha", "lan", "internal", "port", "a", "b",
+})
+
+#: The types that are only ever one port, named by the word alone.
+_ALWAYS_ALONE: frozenset[str] = frozenset({"a", "b"})
+
+
+def fortigate_panel_port_name(*, port_type: str, number: int, alone: bool) -> str:
+    """The name a FortiGate gives port *number* of its ports of type
+    *port_type*.
+
+    Each type counts from 1 on its own, and a type the panel has ONE
+    port of is named by its word alone.  That is what the device prints
+    in each model's ``port-list`` (Fortinet's Hardware Acceleration
+    guide, "fast path architecture"): a 40F has ``wan``, ``lan1`` to
+    ``lan3`` and ``a``; a 60F ``wan1``, ``wan2``, ``dmz``,
+    ``internal1`` to ``internal5``, ``a`` and ``b``; a 100E ``dmz``,
+    ``mgmt``, ``wan1``, ``wan2``, ``ha1``, ``ha2`` and ``port1`` to
+    ``port16``.  Whether a type has one port is the caller's to say
+    (*alone*): a model family states it by a group of one port that is
+    the only group of its type.
+
+    Raises:
+        ValueError: *port_type* is not one of
+            :data:`FORTIGATE_PANEL_PORT_TYPES`, *number* is below 1, a
+            port that is *alone* is not number 1, or a FortiLink letter
+            is not alone.
+    """
+    if port_type not in FORTIGATE_PANEL_PORT_TYPES:
+        raise ValueError(
+            f"{port_type!r} is not a FortiGate port type; one of "
+            f"{', '.join(sorted(FORTIGATE_PANEL_PORT_TYPES))}"
+        )
+    if number < 1:
+        raise ValueError(f"a FortiGate port counts from 1, not {number}")
+    if alone and number != 1:
+        raise ValueError(
+            f"a {port_type!r} port that is the only one of its type is "
+            f"number 1, not {number}"
+        )
+    if port_type in _ALWAYS_ALONE and not alone:
+        raise ValueError(
+            f"a FortiGate has one FortiLink port {port_type!r}, named by "
+            f"its letter alone"
+        )
+    return port_type if alone else f"{port_type}{number}"
+
+
 def classify_port_name(name: str) -> PortIdentity:
     """Parse a FortiGate interface name into a :class:`PortIdentity`.
 

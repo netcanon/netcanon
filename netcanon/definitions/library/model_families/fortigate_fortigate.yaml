@@ -1,0 +1,108 @@
+# Fortinet FortiGate on FortiOS: the FortiGate 40F, 60F, 70G and 100E.
+#
+# A FortiGate names each port by a word and a number, each word counted
+# from 1 on its own (wan1, wan2, port1 to port16), and names a word the
+# panel has ONE port of by the word alone: a 40F's `wan`, a `dmz`, a
+# `mgmt`, and the FortiLink ports `a` and `b`.  There is no member and
+# no slot.  Every name below is in the port-list each model prints of
+# its own interfaces (Fortinet's Hardware Acceleration guide, the "fast
+# path architecture" page of each model), and the panel's labels are
+# the QuickStart Guide's.  A label is not the name: the ports labelled
+# 1 to 3 on a 40F are lan1 to lan3, 1 to 5 on a 60F internal1 to
+# internal5, and 1 to 6 on a 70G port1 to port6.
+#
+# `ports:` lists are in the order of that port-list, which is the
+# device's own order of its interfaces: FortiOS numbers each word on
+# its own, so no one number orders them.  A port is an `uplink` where
+# it is a WAN port, or where it takes an SFP (the 100E's ports 15 and
+# 16, each shared with an SFP cage), as the older target profiles of
+# these models have it; the management port is `mgmt`, and every other
+# port is `access`.  It says nothing about how a firewall is cabled.
+# Every port is 1 Gigabit; none supplies PoE.
+#
+# Part numbers.  The key of each model is its Fortinet product code.
+# A sibling that the same Fortinet pages describe with the same ports
+# is listed beside it (the 61F, the 71G and the 101E, which add
+# storage).  A FortiGate's configuration names its model in its first
+# line (`#config-version=FGT70G-7.6.6-...`), by a token Fortinet
+# documents for none of these models: the token of the 70G and of the
+# 100E is listed as the committed captures of those models print it
+# (FGT70G, FG100E), and no token is listed for the 40F or the 60F, so
+# that a configuration of either is not taken for a model by guessing.
+#
+# No capture claim.  The committed captures of a 70G and a 100E name
+# every port of their panels, but the parser also reads three more
+# interfaces of theirs as Ethernet ports: `modem` (the USB modem
+# interface, which the device writes `set type physical`), and a
+# `vap-switch` and an `ssl` interface (types the parser reads by
+# the name's shape).  A claim
+# holds a capture's ports to the panel exactly, so it waits for the
+# parser to read those as what they are.
+#
+# Not modelled yet, and said here so that nobody adds it by guessing:
+#
+#   * The FortiWiFi models (FWF-40F, FWF-60F, FWF-61F, FortiWiFi 70G),
+#     the 40F-3G4G, and the 70G-POE, whose panel differs.
+#   * The 100EF and the 140E-POE, which share the 100E's data sheet
+#     and not its panel; the Rugged 60F, another product.
+#   * The default hardware switch (`lan` or `internal`) and the default
+#     FortiLink aggregate: each is an interface of its own, its member
+#     ports keep the names below, and which ports a model's defaults
+#     hold is in no Fortinet document read for these models.
+schema: 1
+vendor: fortigate
+family: "FortiGate"
+display_name: "Fortinet FortiGate"
+naming: fortios
+default_mode: standalone
+
+modes:
+  standalone:
+    label: "A FortiGate on its own, or one unit of an HA cluster (each unit has the same names); each interface word numbered from 1 (wan1, port1), a word the panel has one port of named by the word alone (a 40F's wan, dmz, mgmt, the FortiLink ports a and b)"
+    naming:
+      grade: vendor-doc
+      ref: "Fortinet FortiOS Hardware Acceleration guide, the fast path architecture page of each model, each printing the model's port-list (its own names for its interfaces): FortiGate 40F (FortiOS 7.2.8) wan, lan1, lan2, lan3, a; FortiGate 60F and 61F (FortiOS 7.6.5) wan1, wan2, dmz, internal1-internal5, a, b; FortiGate 70G and 71G (FortiOS 7.6.7) wan1, wan2, port1-port6, a, b; FortiGate 100E and 101E (FortiOS 7.2.3) dmz, mgmt, wan1, wan2, ha1, ha2, port1-port16"
+      caveat: "Each name is the port's own. A model's default hardware switch (lan or internal) and its FortiLink aggregate are interfaces of their own, whose member ports keep these names; which ports they hold by default is not modelled. FortiOS names no member and no slot: in an HA cluster, declare one unit."
+
+models:
+  FG-40F:
+    skus: [FG-40F]
+    display_name: "Fortinet FortiGate 40F, WAN, three LAN ports and FortiLink port A (FG-40F)"
+    panel: {grade: vendor-doc, ref: "Fortinet FortiOS 7.2.8 Hardware Acceleration guide, FortiGate 40F fast path architecture (five 10/100/1000BASE-T copper interfaces, WAN, A and 1-3; A is a FortiLink interface; port-list wan, lan1, lan2, lan3, a); Fortinet QuickStart Guide, FortiGate/FortiWiFi 40F & 60F Series (January 14, 2025), Rear - FG/FWF 40F Series (WAN, FortiLink Port A and Ethernet Ports 1 to 3, RJ45, 1 Gbps)"}
+    ports:
+      - {role: uplink, count: 1, prefix: wan, speed: gig, cage: rj45, notes: "wan, labelled WAN"}
+      - {role: access, count: 3, prefix: lan, speed: gig, cage: rj45, notes: "lan1-lan3, labelled 1-3"}
+      - {role: access, count: 1, prefix: a, speed: gig, cage: rj45, notes: "a, FortiLink port A"}
+
+  FG-60F:
+    skus: [FG-60F, FG-61F]
+    display_name: "Fortinet FortiGate 60F, two WAN, DMZ, five internal ports and FortiLink ports A and B (FG-60F, FG-61F)"
+    panel: {grade: vendor-doc, ref: "Fortinet FortiOS 7.6.5 Hardware Acceleration guide, FortiGate 60F and 61F fast path architecture (eight 10/100/1000BASE-T copper interfaces, 1-5, A, B and DMZ, and two, WAN1 and WAN2; A and B are FortiLink interfaces; port-list wan1, wan2, dmz, internal1-internal5, a, b); Fortinet QuickStart Guide, FortiGate/FortiWiFi 40F & 60F Series (January 14, 2025), Rear - FG/FWF 60F Series (WAN1 and WAN2, DMZ, FortiLink Ports A and B, Ethernet Ports 1 to 5)"}
+    ports:
+      - {role: uplink, count: 2, prefix: wan, speed: gig, cage: rj45}
+      - {role: access, count: 1, prefix: dmz, speed: gig, cage: rj45}
+      - {role: access, count: 5, prefix: internal, speed: gig, cage: rj45, notes: "internal1-internal5, labelled 1-5"}
+      - {role: access, count: 1, prefix: a, speed: gig, cage: rj45, notes: "a, FortiLink port A"}
+      - {role: access, count: 1, prefix: b, speed: gig, cage: rj45, notes: "b, FortiLink port B"}
+
+  FG-70G:
+    skus: [FG-70G, FG-71G, FGT70G]
+    display_name: "Fortinet FortiGate 70G, two WAN, six Ethernet ports and FortiLink ports A and B (FG-70G, FG-71G)"
+    panel: {grade: vendor-doc, ref: "Fortinet FortiOS 7.6.7 Hardware Acceleration guide, FortiGate 70G and 71G fast path architecture (ten 10/100/1000BASE-T RJ45 interfaces, 1-6, A, B, WAN1 and WAN2; A and B are FortiLink interfaces; port-list wan1, wan2, port1-port6, a, b); Fortinet QuickStart Guide, FortiGate 70G Series (FG-70G-71G-QSG-20260408), Rear FG-70G Series (ten RJ45 ports: WAN1, WAN2, FortiLink A and B, 1 to 6)", caveat: "The 70G data sheet's ordering text counts a DMZ port; its own panel callouts, the QuickStart Guide and the port-list have none, and none is listed."}
+    ports:
+      - {role: uplink, count: 2, prefix: wan, speed: gig, cage: rj45}
+      - {role: access, count: 6, prefix: port, speed: gig, cage: rj45, notes: "port1-port6, labelled 1-6"}
+      - {role: access, count: 1, prefix: a, speed: gig, cage: rj45, notes: "a, FortiLink port A"}
+      - {role: access, count: 1, prefix: b, speed: gig, cage: rj45, notes: "b, FortiLink port B"}
+
+  FG-100E:
+    skus: [FG-100E, FG-101E, FG100E]
+    display_name: "Fortinet FortiGate 100E, DMZ, MGMT, two WAN, two HA and sixteen Ethernet ports, two of them shared with SFP cages (FG-100E, FG-101E)"
+    panel: {grade: vendor-doc, ref: "Fortinet FortiOS 7.2.3 Hardware Acceleration guide, FortiGate 100E and 101E fast path architecture (port-list dmz, mgmt, wan1, wan2, ha1, ha2, port1-port16, each 1 Gigabit; interfaces 15 and SFP1 are paired, and 16 and SFP2, and only one of each pair can be connected to a network at a time); Fortinet FortiGate 100E/101E QSG Supplement (01-540-366134-20210813: MGMT port, DMZ port, Ethernet ports 1-16, ports 15 and 16 shared with SFP ports 1 and 2, HA ports, WAN ports)", caveat: "No Fortinet sentence says in those words that a module in SFP cage 1 or 2 is configured as port15 or port16: the port-list names no sfp1 or sfp2, and the QuickStart supplement says ports 15 and 16 are shared with the SFP ports."}
+    ports:
+      - {role: access, count: 1, prefix: dmz, speed: gig, cage: rj45}
+      - {role: mgmt, count: 1, prefix: mgmt, speed: gig, cage: rj45, notes: "mgmt, the management port"}
+      - {role: uplink, count: 2, prefix: wan, speed: gig, cage: rj45}
+      - {role: access, count: 2, prefix: ha, speed: gig, cage: rj45, notes: "ha1 and ha2, the HA ports"}
+      - {role: access, count: 14, prefix: port, speed: gig, cage: rj45}
+      - {role: uplink, count: 2, prefix: port, speed: gig, cage: combo, notes: "port15 and port16, each RJ45 or an SFP cage, one at a time"}

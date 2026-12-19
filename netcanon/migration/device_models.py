@@ -108,6 +108,14 @@ management port under ``deployment_ports``; a module cannot have one.  The port 
 a whole (``member_rank`` ``None``), as a stack's does, so that it pairs
 with another device's management port.
 
+A grammar may also name the one port of a type by the type's word
+alone (``fortios``: a FortiGate 40F's ``wan`` beside a 60F's ``wan1``
+and ``wan2``, and ``dmz``, ``mgmt``, the FortiLink ports ``a`` and
+``b``).  The rule takes a group of one port, at the first place of its
+type, for the type's only port, so a family whose first group of a type
+is one port with another group of that type after it is refused at load
+(:attr:`NamingRuleSpec.lone_port_by_its_word`).
+
 Evidence.  How well a port's name is established is graded with the
 vocabulary of :data:`~netcanon.migration.target_profiles.ProfileEvidence`,
 but not per model: a name is the product of separately evidenced
@@ -788,6 +796,8 @@ class FamilyDef(BaseModel):
                 raise ValueError(f"model {key!r}: `modes` lists no mode")
             if any(group.role == "mgmt" for group in model.ports):
                 self._a_panel_mgmt_port_is_the_devices(key, model)
+            if rule.lone_port_by_its_word:
+                self._a_lone_port_is_its_words_only(key, model)
         for claim in self.captures:
             if claim.mode not in self.modes:
                 raise ValueError(
@@ -829,6 +839,27 @@ class FamilyDef(BaseModel):
                 f"`deployment_ports` states one as well; a device's "
                 f"management port is stated in one place"
             )
+
+    def _a_lone_port_is_its_words_only(self, key: str, model: ModelDef) -> None:
+        """Under a rule that names the one port of a word by the word
+        alone (:attr:`NamingRuleSpec.lone_port_by_its_word`), the rule
+        sees one group at a time, and takes the first port of a group
+        of one for the word's only port.  So a word's FIRST group of
+        one port, with no number passed over, must be the word's only
+        group: followed by another, it would be named by the word alone
+        and the next port by its number (``port``, ``port2``)."""
+        first: dict[tuple[str, str], PortGroup] = {}
+        for group in model.ports:
+            bank = (group.slot, group.prefix)
+            lead = first.setdefault(bank, group)
+            if lead is not group and lead.count == 1 and not lead.skip:
+                raise ValueError(
+                    f"model {key!r}: naming rule {self.naming!r} names the "
+                    f"one port of a word by the word alone, so the first "
+                    f"group of {group.prefix!r} cannot be one port with "
+                    f"another group of {group.prefix!r} after it; state "
+                    f"the word's first ports as one group"
+                )
 
     def supports(self, model: ModelDef, mode_name: str) -> bool:
         return model.modes is None or mode_name in model.modes
@@ -990,6 +1021,14 @@ class NamingRuleSpec:
     :attr:`PortGroup.prefix`: a group carries on where the last group
     of its own type stopped, whatever lies between them, and
     :attr:`PortNameRequest.index0` is its place among its type."""
+
+    lone_port_by_its_word: bool = False
+    """Whether this grammar names the one port of a type by the type's
+    word alone (FortiOS: a 40F's ``wan``, beside a 60F's ``wan1`` and
+    ``wan2``).  The rule takes a group of one port, at the first place
+    of its type, for the type's only port, so a family whose first
+    group of a type is one port and is followed by another group of
+    that type is refused at load."""
 
 
 def _aoss_rule(request: PortNameRequest) -> str:
@@ -1190,6 +1229,33 @@ def _routeros_rule(request: PortNameRequest) -> str:
     )
 
 
+def _fortios_rule(request: PortNameRequest) -> str:
+    from .codecs.fortigate_cli.port_names import fortigate_panel_port_name
+
+    # A FortiGate stands alone: an HA cluster's members each keep their
+    # own port names, with no member number and no slot.
+    if request.member_id is not None:
+        raise ValueError(
+            "a FortiGate names a port with no member number; the mode "
+            "must not state `member_ids`"
+        )
+    if request.slot:
+        raise ValueError(
+            f"a FortiGate numbers each interface type in one run of its "
+            f"own, with no slot; slot {request.slot!r} is not one"
+        )
+    # Each type counts from 1 (the rule counts by type).  A group of one
+    # port that is the first of its type is the type's only port: a
+    # family states a type the panel has more of as one group, or as
+    # groups that each come after the first (``port1`` to ``port14``,
+    # then ``port15`` and ``port16``), and a family that does not is
+    # refused at load (``lone_port_by_its_word``).
+    return fortigate_panel_port_name(
+        port_type=request.group.prefix, number=request.index0 + 1,
+        alone=request.group.count == 1 and request.index0 == 0,
+    )
+
+
 def _naming_rules() -> dict[str, NamingRuleSpec]:
     """The naming-rule table.
 
@@ -1282,6 +1348,15 @@ def _naming_rules() -> dict[str, NamingRuleSpec]:
             lanes=True,
             counts_by_type=True,
         ),
+        # A FortiGate's management port, where it has one, is a port of
+        # its panel (a 100E's ``mgmt``), so the rule names it there.
+        "fortios": NamingRuleSpec(
+            render=_fortios_rule,
+            roles=frozenset({"access", "uplink", "mgmt"}),
+            prefixes=_fortigate_port_types(),
+            counts_by_type=True,
+            lone_port_by_its_word=True,
+        ),
     }
 
 
@@ -1307,6 +1382,12 @@ def _routeros_port_types() -> frozenset[str]:
     from .codecs.mikrotik_routeros.port_names import ROUTEROS_PORT_TYPES
 
     return ROUTEROS_PORT_TYPES
+
+
+def _fortigate_port_types() -> frozenset[str]:
+    from .codecs.fortigate_cli.port_names import FORTIGATE_PANEL_PORT_TYPES
+
+    return FORTIGATE_PANEL_PORT_TYPES
 
 
 # ---------------------------------------------------------------------------

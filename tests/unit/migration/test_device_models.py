@@ -33,6 +33,10 @@ from netcanon.migration.codecs.dell_os10.port_names import (
     classify_port_name as classify_os10_port_name,
 )
 from netcanon.migration.codecs.dell_os10.port_names import os10_port_name
+from netcanon.migration.codecs.fortigate_cli.port_names import (
+    classify_port_name as classify_fortigate_port_name,
+)
+from netcanon.migration.codecs.fortigate_cli.port_names import fortigate_panel_port_name
 from netcanon.migration.codecs.juniper_junos.port_names import (
     classify_port_name as classify_junos_port_name,
 )
@@ -1075,7 +1079,7 @@ class TestRouterOsPortName:
     def test_the_rule_counts_by_type_and_no_other_does(self):
         assert {
             name for name, rule in dm._naming_rules().items() if rule.counts_by_type
-        } == {"routeros"}
+        } == {"routeros", "fortios"}
 
     def test_the_rule_can_name_a_management_port(self):
         rule = dm._naming_rules()["routeros"]
@@ -1083,6 +1087,177 @@ class TestRouterOsPortName:
         assert rule.prefixes == frozenset({
             "ether", "combo", "sfp", "sfp-sfpplus", "sfp28-", "qsfpplus", "qsfp28-",
         })
+
+# ---------------------------------------------------------------------------
+# The FortiOS naming rule
+# ---------------------------------------------------------------------------
+
+
+def _fortios_request(
+    index0: int, *, prefix: str = "port", count: int = 2, slot: str = "", member_id=None,
+) -> dm.PortNameRequest:
+    group = dm.PortGroup(role="access", count=count, prefix=prefix)
+    return dm.PortNameRequest(
+        mode="standalone", member_id=member_id, slot=slot, index0=index0, group=group,
+    )
+
+
+#: A made-up family in the FortiOS grammar: one WAN port, a DMZ port,
+#: three ports, a management port and two ports more of the first
+#: three's word.  None of this is a claim about real hardware.
+FGBOX_YAML = """
+schema: 1
+vendor: fortigate
+family: Fgbox
+naming: fortios
+default_mode: standalone
+modes:
+  standalone: {label: "standalone", naming: {grade: vendor-doc}}
+models:
+  FG-9:
+    panel: {grade: vendor-doc}
+    ports:
+      - {role: uplink, count: 1, prefix: wan}
+      - {role: access, count: 1, prefix: dmz}
+      - {role: access, count: 3, prefix: port}
+      - {role: mgmt, count: 1, prefix: mgmt}
+      - {role: uplink, count: 2, prefix: port}
+"""
+
+
+def _fgbox(data: dict | str = FGBOX_YAML) -> Inventory:
+    return compile_deployment(
+        Deployment(vendor="fortigate", members=[MemberSpec(model="FG-9")]),
+        DeviceModelRegistry([_family(data)]),
+    )
+
+
+class TestFortiOsPortName:
+    @pytest.mark.parametrize(
+        ("port_type", "number", "alone", "printed"),
+        [
+            # The port-list each model prints, in Fortinet's Hardware
+            # Acceleration guide ("fast path architecture"): a 40F's
+            # wan, lan1 to lan3 and a; a 60F's wan1, wan2, dmz,
+            # internal1 to internal5, a and b; a 100E's mgmt, ha1, ha2
+            # and port1 to port16.
+            ("wan", 1, True, "wan"),
+            ("lan", 1, False, "lan1"),
+            ("lan", 3, False, "lan3"),
+            ("a", 1, True, "a"),
+            ("wan", 1, False, "wan1"),
+            ("wan", 2, False, "wan2"),
+            ("dmz", 1, True, "dmz"),
+            ("internal", 5, False, "internal5"),
+            ("b", 1, True, "b"),
+            ("mgmt", 1, True, "mgmt"),
+            ("ha", 2, False, "ha2"),
+            ("port", 1, False, "port1"),
+            ("port", 16, False, "port16"),
+        ],
+    )
+    def test_the_vendors_printed_examples(self, port_type, number, alone, printed):
+        assert fortigate_panel_port_name(
+            port_type=port_type, number=number, alone=alone,
+        ) == printed
+        # The codec reads each back as a port of its word: the word is
+        # its role, and a FortiLink port is read by its letter.
+        identity = classify_fortigate_port_name(printed)
+        assert identity.kind == ("mgmt" if port_type == "mgmt" else "physical")
+        assert identity.stack is None
+        if port_type in ("a", "b"):
+            assert identity.meta == {
+                "fortigate_role": "fortilink", "fortigate_fortilink_letter": port_type,
+            }
+        else:
+            assert identity.meta["fortigate_role"] == port_type
+            assert identity.port == number
+
+    @pytest.mark.parametrize("port_type", ["Port", "internal1", "ethernet", "fortilink", ""])
+    def test_a_type_that_is_not_a_port_type_is_refused(self, port_type):
+        with pytest.raises(ValueError, match="is not a FortiGate port type"):
+            fortigate_panel_port_name(port_type=port_type, number=1, alone=False)
+
+    @pytest.mark.parametrize("number", [0, -1])
+    def test_a_port_counts_from_1(self, number):
+        with pytest.raises(ValueError, match="counts from 1"):
+            fortigate_panel_port_name(port_type="port", number=number, alone=False)
+
+    def test_a_port_alone_is_number_1(self):
+        with pytest.raises(ValueError, match="is number 1, not 2"):
+            fortigate_panel_port_name(port_type="wan", number=2, alone=True)
+
+    @pytest.mark.parametrize("letter", ["a", "b"])
+    def test_a_fortilink_letter_is_alone(self, letter):
+        with pytest.raises(ValueError, match="named by its letter alone"):
+            fortigate_panel_port_name(port_type=letter, number=1, alone=False)
+
+    def test_the_rule_names_a_lone_port_by_its_word(self):
+        rule = dm._naming_rules()["fortios"]
+        assert rule.render(_fortios_request(0, prefix="wan", count=1)) == "wan"
+        assert rule.render(_fortios_request(0, prefix="wan", count=2)) == "wan1"
+        assert rule.render(_fortios_request(1, prefix="wan", count=2)) == "wan2"
+        # A group of one after the first place of its word is numbered.
+        assert rule.render(_fortios_request(14, prefix="port", count=1)) == "port15"
+
+    @pytest.mark.parametrize("member_id", [0, 1, 2])
+    def test_a_device_names_no_member(self, member_id):
+        """A FortiGate stands alone, and an HA cluster's units each
+        have the same names: a member number is refused rather than
+        dropped from the name."""
+        with pytest.raises(ValueError, match="with no member number"):
+            dm._naming_rules()["fortios"].render(_fortios_request(0, member_id=member_id))
+
+    @pytest.mark.parametrize("slot", ["0", "1", "A"])
+    def test_a_port_has_no_slot(self, slot):
+        with pytest.raises(ValueError, match="with no slot"):
+            dm._naming_rules()["fortios"].render(_fortios_request(0, slot=slot))
+
+    def test_a_mode_that_numbers_members_fails_at_load(self):
+        data = _data(FGBOX_YAML)
+        data["models"]["FG-9"]["ports"].pop(3)
+        data["modes"]["standalone"]["member_ids"] = [1, 2]
+        with pytest.raises(DeviceModelLoadError, match="with no member number"):
+            DeviceModelRegistry([_family(data)])
+
+    def test_each_word_counts_from_1_on_its_own(self):
+        """The two ports after the management port carry on the count
+        of their word, and a word with one port is the word alone."""
+        inv = _fgbox()
+        assert inv.names() == [
+            "wan", "dmz", "port1", "port2", "port3", "mgmt", "port4", "port5",
+        ]
+        assert inv.names(role="uplink") == ["wan", "port4", "port5"]
+        assert inv.names(role="mgmt") == ["mgmt"]
+
+    def test_a_words_first_group_of_one_with_another_after_it_fails_at_load(self):
+        """Named a group at a time, the first port would be the word
+        alone and the next one numbered: ``port``, then ``port2``."""
+        data = _data(FGBOX_YAML)
+        data["models"]["FG-9"]["ports"][2]["count"] = 1
+        with pytest.raises(ValueError, match="the first group of 'port' cannot be one port"):
+            _family(data)
+
+    def test_a_group_of_one_passed_over_to_is_numbered(self):
+        """A first group of one that passes over a number is not the
+        word's only port, and the check lets it be."""
+        data = _data(FGBOX_YAML)
+        data["models"]["FG-9"]["ports"][2].update(count=1, skip=1)
+        assert _fgbox(data).names(role="access") == ["dmz", "port2"]
+
+    def test_the_only_rule_that_names_a_port_by_its_word_alone(self):
+        assert {
+            name for name, rule in dm._naming_rules().items() if rule.lone_port_by_its_word
+        } == {"fortios"}
+
+    def test_the_rule_can_name_a_management_port(self):
+        rule = dm._naming_rules()["fortios"]
+        assert rule.roles == frozenset({"access", "uplink", "mgmt"})
+        assert rule.prefixes == frozenset({
+            "wan", "dmz", "mgmt", "ha", "lan", "internal", "port", "a", "b",
+        })
+        assert not rule.lanes
+
 
 
 class TestAManagementPortOnThePanel:
