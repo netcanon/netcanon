@@ -12829,10 +12829,10 @@ Each codec is searched in a process held to `--memory` megabytes, and
   the same marker; and a local user in a group other than `Level-0`
   to `Level-15` (the groups `manager` and `operator` among them) is
   read at privilege level 1, its group's rules not translated.
-- **A sub-interface's number is bounded onto Junos alone.**  On the
-  other targets that write a unit's number in its name (IOS-XE, IOS
-  XR, NX-OS, EOS and the like) a sub-interface keeps its number from
-  any source: what range each numbers is not established here, so a
+- **A sub-interface's number is bounded onto Junos and AOS-CX
+  alone.**  On the other targets that write a unit's number in its
+  name (IOS-XE, IOS XR, NX-OS, EOS and the like) a sub-interface
+  keeps its number from any source: what range each numbers is not established here, so a
   number the target does not take is written as it stands.  Read the
   target's own reference for its range before you load such a unit.
 - **An IOS-XE or NX-OS sub-interface that states no tag is carried
