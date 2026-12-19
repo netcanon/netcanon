@@ -263,6 +263,13 @@ translatable with caveats:
   the VNI out under a `review:` line, since it binds a VNI to a VLAN.
   The job is `partial`.  ⚠️ Up to 0.8.1 the id was written as the
   VNI's VLAN, and Junos wrote nothing for the VNI, with nothing said.
+  The id is one no other VNI of the config is on: counting up from
+  `((vni - 1) % 4094) + 1`, and round from 4094 to 1, past each id a
+  `vlan-to-vni` map states or a smaller VNI has; a device whose VNI
+  no id is left for is an `interfaces vxlan:` row of the Tier-3
+  list.  ⚠️ Up to 0.8.1 two VNIs that came to one id (VNI 10 and VNI
+  4104) were both written on that VLAN, and on the device one binding
+  took the other's place.
   As a target, a VNI whose VLAN the source states is written as a
   `vxlan` device of its own under a `review:` line that names the VNI
   and the VLAN, which is not written: the codec writes for 1.3 as well,

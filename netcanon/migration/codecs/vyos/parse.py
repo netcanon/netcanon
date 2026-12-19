@@ -141,6 +141,7 @@ from __future__ import annotations
 import ipaddress
 import logging
 import re
+from bisect import bisect_left
 
 from ..._bonds import hash_not_read_row
 from ..._tier3_detection import (
@@ -168,6 +169,7 @@ from ...canonical.intent import (
 )
 from ...limits import charge, ticked
 from .._helpers import (
+    EVERY_VLAN_ID,
     RESTRICTED,
     TRAP_PORT,
     Communities,
@@ -1953,6 +1955,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # VLAN (the L2 binding lives on a separate bridge), but the canonical
     # field is required: ``vlan_id`` is derived, deterministically so it
     # survives the round-trip, and the record says so (``vlan_derived``).
+    # It is a VLAN no other VNI of the config is on
+    # (:func:`_derived_vlan_ids`).
     # Sorted by vni (the round-trip does not normalise ``vxlan_vnis``
     # order). ──
     vxlan_vnis = []
@@ -1968,6 +1972,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         if not vxlans[name]["disabled"] and vxlans[name]["vni"] is None
         and not vlan_to_vni.get(name)
     ]
+    own_vni: list[tuple[str, dict]] = []
     for name in vxlan_order:
         vx = vxlans[name]
         if vx["disabled"]:
@@ -1991,12 +1996,21 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                     ),
                 )
             )
-        if vx["vni"] is None:
-            continue  # a vxlan netdev with no `vni` isn't a usable binding
+        if vx["vni"] is not None:
+            own_vni.append((name, vx))
+    given, _none_left = _derived_vlan_ids(
+        [vx["vni"] for _name, vx in own_vni], {v.vlan_id for v in vxlan_vnis},
+    )
+    vxlans_given_no_vlan = [
+        name for name, vx in own_vni if vx["vni"] not in given
+    ]
+    for _name, vx in own_vni:
         vni = vx["vni"]
+        if vni not in given:
+            continue
         vxlan_vnis.append(
             CanonicalVxlan(
-                vlan_id=((vni - 1) % 4094) + 1,
+                vlan_id=given[vni],
                 vlan_derived=True,
                 vni=vni,
                 mcast_group=vx["mcast"],
@@ -2040,6 +2054,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         *_vlan_to_vni_rows(map_not_read),
         *left_out_rows(vxlans_left_out, rest="disabled-vxlan"),
         *_vxlan_device_rows(vxlans, vxlan_order, vxlans_with_no_vni),
+        *_no_vlan_left_rows(vxlans_given_no_vlan),
         *communities.rows("service snmp community"),
         *([
             f"service snmp trap-target: {len(sent_elsewhere)} trap target(s) "
@@ -2245,6 +2260,69 @@ def _vxlan_device_rows(
             "translated"
         )
     return rows
+
+
+def _derived_vlan_ids(
+    vnis: list[int], stated: set[int],
+) -> tuple[dict[int, int], list[int]]:
+    """The VLAN each VNI of a ``vxlan`` device of its own is given, and
+    the VNIs no VLAN is left for.
+
+    VyOS binds such a VNI to a bridge and states no VLAN for it, and
+    the tree's field is required: the VNI is given
+    ``((vni - 1) % 4094) + 1`` (VNI 10010 is VLAN 1822).  Up to 0.8.1
+    two VNIs that came to the same id -- VNI 10 and VNI 4104, or a VNI
+    whose id is a VLAN the ``vlan-to-vni`` map of a device states --
+    were both written on that VLAN onto every target that binds a VNI
+    to a VLAN, each of which holds one VNI a VLAN: on the device one
+    binding took the other's place.  So the id is the first, counting
+    up from that one and round from 4094 to 1, that no stated VLAN and
+    no smaller VNI has; a VNI is given one VLAN however many devices
+    state it.  Where every id is taken, the VNI is given none.
+
+    Args:
+        vnis: The VNIs, as the devices state them (one may repeat).
+        stated: The VLANs the maps of single VXLAN devices state.
+
+    Returns:
+        ``(given, none_left)``: the VLAN of each VNI given one, and the
+        VNIs given none, smallest first.
+    """
+    taken = set(stated)
+    given: dict[int, int] = {}
+    none_left: list[int] = []
+    # The ids nobody has, in order: made at the first VNI whose own id
+    # is taken, and kept as each is given.
+    free: list[int] | None = None
+    for vni in sorted(set(vnis)):
+        first = ((vni - 1) % 4094) + 1
+        if first in taken and free is None:
+            charge("vlan_ids", len(EVERY_VLAN_ID), "vxlan vni", "VLAN ids a VNI can be given")
+            free = [vlan for vlan in EVERY_VLAN_ID if vlan not in taken]
+        if first not in taken:
+            vlan = first
+            if free is not None:
+                free.pop(bisect_left(free, first))
+        elif free:
+            vlan = free.pop(bisect_left(free, first) % len(free))
+        else:
+            none_left.append(vni)
+            continue
+        given[vni] = vlan
+        taken.add(vlan)
+    return given, none_left
+
+
+def _no_vlan_left_rows(names: list[str]) -> list[str]:
+    """The row of the VXLAN devices whose VNI no VLAN id is left for
+    (:func:`_derived_vlan_ids`), or none."""
+    if not names:
+        return []
+    return [
+        f"interfaces vxlan: {len(names)} VXLAN device(s) "
+        f"({a_few_named(names)}) state a VNI that no VLAN id is left for, "
+        "every id being another VNI's: not translated"
+    ]
 
 
 def _routes_not_held_rows(

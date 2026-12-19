@@ -689,6 +689,20 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A VyOS VNI whose VLAN is derived is on a VLAN no other VNI is on.**
+  VyOS binds the VNI of a `vxlan` device of its own to a bridge and
+  states no VLAN for it, and the parser gives the VNI the id
+  `((vni - 1) % 4094) + 1`.  Two VNIs that came to the same id (VNI
+  10 and VNI 4104, or a VNI whose id is a VLAN a `vlan-to-vni` map
+  states) were both written on that VLAN onto EOS, NX-OS, AOS-CX and
+  IOS-XE (CLI), each of which holds one VNI a VLAN: on the device one
+  binding took the other's place, and NX-OS wrote one `vn-segment`
+  for the two, beside comment lines that named the same VLAN twice.
+  The id is now the first, counting up and round from 4094 to 1, that
+  no stated VLAN and no smaller VNI has; one VNI on two devices is
+  one VLAN; and a device whose VNI no id is left for (every one of
+  the 4,094 taken) is a row of the sections not translated.
+
 - **A VyOS config of many VXLAN devices that state no VNI is read in
   time.**  The row that names the VXLAN devices whose settings are not
   translated asked, for each device, whether it was in the LIST of

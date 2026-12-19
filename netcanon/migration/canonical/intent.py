@@ -1227,7 +1227,8 @@ class CanonicalVxlan(BaseModel):
             binds to a bridge), since the field is required.  ``False``
             where the source states the VNI's VLAN, as every other
             parser's VNIs and a VyOS single VXLAN device's
-            ``vlan-to-vni`` map do.  A renderer that writes a derived id
+            ``vlan-to-vni`` map do.  A derived id is one no other VNI of
+            the config is on.  A renderer that writes a derived id
             as the VNI's VLAN says so
             (:func:`netcanon.migration.codecs._helpers.vni_vlan_not_stated`),
             and Junos, which binds a VNI to a VLAN, leaves such a VNI
