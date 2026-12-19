@@ -123,23 +123,3 @@ def mock_write_ico() -> Generator[MagicMock, None, None]:
     with patch("netcanon_desktop.icons.write_ico") as mock_ico:
         mock_ico.return_value = "/tmp/netcanon.ico"
         yield mock_ico
-
-
-# ---------------------------------------------------------------------------
-# Helper: simple event-slot emulator (+=, calls)
-# ---------------------------------------------------------------------------
-
-
-class _EventSlot:
-    """Minimal emulation of a pywebview event slot (supports ``+=`` and call)."""
-
-    def __init__(self) -> None:
-        self._handlers: list = []
-
-    def __iadd__(self, handler):
-        self._handlers.append(handler)
-        return self
-
-    def __call__(self, *args, **kwargs):
-        results = [h(*args, **kwargs) for h in self._handlers]
-        return results[-1] if results else None

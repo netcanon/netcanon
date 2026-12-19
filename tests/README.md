@@ -83,8 +83,11 @@ pytest tests/demo -q
 # Full suite with coverage
 pytest --cov=netcanon --cov-report=term-missing
 
-# Parallel execution (unit + integration only — E2E is session-scoped)
-pytest -m "not e2e" -n auto
+# Parallel execution (unit + integration only — E2E is session-scoped).
+# Name the number of workers: each one loads the whole product, and
+# ``-n auto`` starts one per core, which on a machine with many cores
+# asks for more memory than the run needs.
+pytest -m "not e2e" -n 2
 ```
 
 One unit module is slower than its neighbours on purpose:

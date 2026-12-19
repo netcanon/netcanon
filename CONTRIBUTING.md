@@ -106,11 +106,15 @@ The full rulebook is [`AGENTS.md`](AGENTS.md).  The most-broken rules:
 
 ```bash
 pip install -e .[dev]
-pytest tests/unit          # ~30s; pure-function tests
-pytest tests/integration   # ~60s; API-level via TestClient
-pytest tests/e2e           # ~5min; full browser via Playwright
-pytest tests/desktop       # ~30s; desktop shell with mocked PySide6
+pytest tests/unit          # pure-function tests, the largest tier
+pytest tests/integration   # API-level via TestClient
+pytest tests/e2e           # full browser via Playwright
+pytest tests/desktop       # desktop shell with mocked PySide6
 ```
+
+How long each tier takes is in the CI run itself; no figure is kept
+here, since every module added moves it.  To run a tier in parallel,
+name the number of workers (`-n 2`, see `tests/README.md`).
 
 All four tiers run in CI on every PR.  Local pre-commit
 hooks should catch most issues before push.
