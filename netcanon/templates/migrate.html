@@ -1981,9 +1981,11 @@
     // serve; the RouterOS, IOS-XE, FortiOS, VyOS and OPNsense
     // parsers: a route the source does not install; the AOS-S and
     // AOS-CX parsers: a time server the source does not poll; the
-    // AOS-S parser: a default gateway of a switch that routes, and a
-    // route to the default of one that does not and states a
-    // gateway; the AOS-S parser: an SNMPv3 user of a switch that does not run
+    // AOS-S and IOS-XE parsers: a default gateway of a device that
+    // routes, and a route to the default of one that does not and
+    // states a gateway (the IOS-XE parser also a gateway beside a
+    // route to the default where the config does not say which the
+    // device uses); the AOS-S parser: an SNMPv3 user of a switch that does not run
     // SNMPv3; the
     // OPNsense parser: an account or a gateway it holds disabled; the
     // AOS-CX parser: a VXLAN interface that is down;
@@ -2063,7 +2065,7 @@
         + 'say which: a DHCP server, pool or setting it did not serve, a '
         + 'route it did not install, a time server it did not poll, an '
         + 'SNMPv3 user of a switch that did not run SNMPv3, a default '
-        + 'gateway of a switch that routes, or an '
+        + 'gateway of a device that routes, or an '
         + 'account or a gateway it held disabled.  One that begins '
         + '<code>incomplete:</code> is a DHCP pool the server discards.  '
         + 'None of them did anything there (where its brackets say that '

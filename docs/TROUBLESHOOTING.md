@@ -109,7 +109,14 @@ default is whatever `ip route` to the default the config states (the
 row names no address).  A `disabled: ip route 0.0.0.0/0` row is an
 AOS-S route to the default of a config that states a default gateway
 and no `ip routing`: the gateway is written as the default route
-instead.  From
+instead.  From IOS-XE the same two rows mean the same, and the bracket
+says what decided it.  Either the config states `ip routing` or `no
+ip routing`, or it states neither and names its platform: a Catalyst
+stack member does not route, and a router does.  A third bracket on a
+`disabled: ip default-gateway` row is a config that says neither and
+names no platform.  Its `ip route` to the default was kept and its
+gateway left out, and which of the two the device used is not
+established, so check the source device.  From
 OPNsense, `disabled: system user` is an account whose `<disabled>`
 is set, which OPNsense locks (the row names no account: look for
 the account in the source); `disabled: dhcpd <zone>` a DHCP zone with

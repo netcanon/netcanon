@@ -1197,6 +1197,27 @@ _LEFT_OUT: dict[str, tuple[str, str]] = {
         "documented to use (whether it uses this route as well is not "
         "established); not translated",
     ),
+    "router-gateway": (
+        "disabled: ",
+        "a default gateway, which a device that routes does not use (`ip "
+        "routing`, or a router that states neither `ip routing` nor `no ip "
+        "routing`); not translated",
+    ),
+    "host-default": (
+        "disabled: ",
+        "a default route of a device that does not route (`no ip routing`, "
+        "or a Catalyst stack member that states neither) and states a "
+        "default gateway, the one default such a device is documented to "
+        "use (whether it uses this route as well is not established); not "
+        "translated",
+    ),
+    "unstated-gateway": (
+        "disabled: ",
+        "a default gateway beside a route to the default, of a config that "
+        "states neither `ip routing` nor `no ip routing` and names no "
+        "platform; the route is kept (whether the device uses the gateway "
+        "is not established); not translated",
+    ),
     "snmpv3-off": (
         "disabled: ",
         "an SNMPv3 user of a source that does not run SNMPv3 (no "
@@ -1304,7 +1325,13 @@ def left_out_row(kind: str, path: Sequence[str]) -> str:
             routing``; the path names no address) or
             ``"gateway-default"`` (an AOS-S route to the default of
             a switch that states a default gateway and no ``ip
-            routing``) or ``"snmpv3-off"`` (an AOS-S SNMPv3 user of a
+            routing``) or ``"router-gateway"``, ``"host-default"``
+            and ``"unstated-gateway"`` (an IOS-XE ``ip
+            default-gateway`` of a device that routes; a route to
+            the default beside a gateway of a device that does not;
+            and a gateway beside a route to the default of a config
+            that does not say which; no path names an address) or
+            ``"snmpv3-off"`` (an AOS-S SNMPv3 user of a
             switch with no ``snmpv3 enable``; the path names no
             user) or ``"snmp-off"`` (an AOS-CX community, SNMPv3
             user or trap host of a switch whose agent is enabled on

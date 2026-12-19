@@ -760,6 +760,32 @@ timestamp if your timezone matters for an audit.
   route: the later line is the one the switch runs.  Guarded by
   `tests/unit/migration/codecs/aruba_aoss/test_a_gateway_a_router_does_not_use.py`.
 
+- **An IOS-XE default gateway is read only where the device uses it.**
+  The IOS-XE CLI parser read `ip default-gateway` as a route to the
+  default whatever the config stated.  Cisco defines the gateway for a
+  device whose IP routing is disabled, so a config whose gateway and
+  `ip route` to the default name two next hops was written two default
+  routes onto every target, in jobs that said nothing.  Whether the
+  device routes is now read from its `ip routing` or `no ip routing`
+  line, or, with neither, from the platform the config names.  A
+  Catalyst stack member (`switch <n> provision`) does not route by
+  default, and a router (its `license udi pid`) does.  A device that
+  routes has its gateway left out, listed as `disabled: ip
+  default-gateway`.  One that does not route keeps the gateway as its
+  default and leaves out an `ip route` to the default, listed as
+  `disabled: ip route 0.0.0.0/0`.  A config that says neither and
+  names no platform keeps its `ip route` to the default and leaves out
+  a gateway beside it, with a row of its own.  **This changes
+  translated output:** an IOS-XE config that holds both a gateway and
+  a default route now translates to one default route and a row, not
+  two default routes, so a migration run again gives a different
+  output from the one it gave before.  A config with only one of the
+  two translates as it did, unless it states `ip routing` or names a
+  router: then a gateway that is its only default is left out, with a
+  row.  The synthetic IOS-XE configuration held two default routes and
+  holds one now.  Guarded by
+  `tests/unit/migration/codecs/cisco_iosxe_cli/test_a_gateway_a_router_does_not_use.py`.
+
 - **A host sent SNMP informs is a host sent informs, not traps.**  A
   host line says which kind of notification its host is sent: traps,
   sent once and acknowledged by nothing, or informs, which the host

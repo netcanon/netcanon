@@ -587,13 +587,36 @@ _STATIC_ROUTE_V6_RE = re.compile(
     r"(\s.*)?$",
     re.IGNORECASE,
 )
-# ``ip default-gateway X`` is the L2-switch form of a default route.
-# Common on Catalyst switches that have no routing enabled — the switch
-# itself still needs a gateway for its management SVI.  We map it to the
-# same CanonicalStaticRoute shape the Aruba renderer already uses for
-# 0.0.0.0/0 destinations.
+# ``ip default-gateway X`` is the default route of a device that does
+# not route: Cisco defines it "when IP routing is disabled" (IOS XE IP
+# Routing Configuration Guide, "Basic IP Routing"), and points a device
+# that routes to ``ip default-network`` or a route to 0.0.0.0/0
+# instead.  It is read as a route to the default only where the device
+# does not route (:func:`_one_default`), in the CanonicalStaticRoute
+# shape the AOS-S renderer writes back as its own gateway line.
 _DEFAULT_GATEWAY_RE = re.compile(
     r"^ip\s+default-gateway\s+(\d+\.\d+\.\d+\.\d+)",
+    re.IGNORECASE,
+)
+# Whether the device routes: the config's own line, the later of the
+# two where it has both.  With neither, the platform's default, where
+# the config names the platform.  "By default, IP routing is disabled
+# on the device" on a Catalyst 9300 (its IP Routing Configuration
+# Guide, 17.17); a stack member's ``switch <n> provision`` line names
+# a stackable Catalyst, and the other stackable families are taken to
+# share the 9300's default (not established).  On a router the
+# ``ip routing`` command's default is "IP routing is enabled" (Cisco
+# IOS IP Routing: Protocol-Independent Command Reference, as read
+# for IOS XE 17.6), so a router prints ``no ip routing`` where it
+# does not route; a router is known by the product id of its
+# ``license udi pid`` line (CSR 1000v, Catalyst 8000V, ISR, ASR 1000,
+# Catalyst 8200, 8300 and 8500).
+_IP_ROUTING_RE = re.compile(r"(no[ \t]+)?ip[ \t]+routing[ \t]*$", re.IGNORECASE)
+_STACK_MEMBER_RE = re.compile(
+    r"switch[ \t]+[0-9]{1,6}[ \t]+provision[ \t]+\S", re.IGNORECASE,
+)
+_ROUTER_PID_RE = re.compile(
+    r"license[ \t]+udi[ \t]+pid[ \t]+(?:CSR1000V|C8000V|ISR|ASR1|C8[2-5]00)",
     re.IGNORECASE,
 )
 _SWITCHPORT_ACCESS_RE = re.compile(
@@ -3098,9 +3121,14 @@ def _parse_static_routes(
     Kept, it was written onto targets that install it (IOS XR takes 1
     to 254, and wrote 254).
 
+    An ``ip default-gateway`` is a route to the default only where the
+    device does not route, and one default is kept either way
+    (:func:`_one_default`).
+
     Returns:
         ``(routes, left_out, rows)``: the routes; ``(kind, path)`` for
-        each route the router does not install, for
+        each route the router does not install and each default the
+        device does not use, for
         :func:`netcanon.migration._tier3_detection.left_out_rows`; and
         the rows for the routes whose next hop is in another VRF or
         comes from DHCP.
@@ -3109,7 +3137,20 @@ def _parse_static_routes(
     left_out: list[tuple[str, list[str]]] = []
     elsewhere = 0
     from_dhcp = {"ip": 0, "ipv6": 0}
+    gateways: list[CanonicalStaticRoute] = []
+    routing: bool | None = None
+    platform_routes: bool | None = None
     for line in ticked(raw.splitlines()):
+        stated = _IP_ROUTING_RE.match(line)
+        if stated:
+            routing = stated.group(1) is None
+            continue
+        if _STACK_MEMBER_RE.match(line):
+            platform_routes = False
+            continue
+        if _ROUTER_PID_RE.match(line):
+            platform_routes = True
+            continue
         m6 = _STATIC_ROUTE_V6_RE.match(line)
         if m6:
             vrf = m6.group(1) or ""
@@ -3166,18 +3207,77 @@ def _parse_static_routes(
             continue
         m = _DEFAULT_GATEWAY_RE.match(line)
         if m:
-            # ``ip default-gateway X`` -> 0.0.0.0/0 via X.  Aruba's
+            # ``ip default-gateway X`` -> 0.0.0.0/0 via X, where the
+            # device does not route (:func:`_one_default`).  Aruba's
             # renderer re-collapses this back to the native
             # ``ip default-gateway`` form.
-            routes.append(CanonicalStaticRoute(
+            gateways.append(CanonicalStaticRoute(
                 destination="0.0.0.0/0",
                 gateway=m.group(1),
             ))
+            routes.append(gateways[-1])
+    routes, defaults_left_out = _one_default(
+        routes, gateways, routing if routing is not None else platform_routes,
+    )
+    left_out.extend(defaults_left_out)
     rows = next_hop_elsewhere_rows(
         "ip route", elsewhere,
         "ip route vrf <name> ... <next hop> global, ipv6 route ... nexthop-vrf <name>",
     )
     return routes, left_out, [*rows, *_from_dhcp_rows(from_dhcp)]
+
+
+def _one_default(
+    routes: list[CanonicalStaticRoute],
+    gateways: list[CanonicalStaticRoute],
+    routing: bool | None,
+) -> tuple[list[CanonicalStaticRoute], list[tuple[str, list[str]]]]:
+    """Keep the one default the device uses, and say what is left out.
+
+    A device that routes does not use its default gateway
+    (:data:`_DEFAULT_GATEWAY_RE`): each route an ``ip
+    default-gateway`` line made is left out.  A device that does not
+    route uses its gateway: where it states one, each other route to
+    the default of the global table is left out, since no Cisco page
+    found says whether such a device uses it as well, and written for
+    a target that routes the two would be two defaults.  Where the
+    config says neither (no routing line, and a platform it does not
+    name), a gateway beside a route to the default is left out and the
+    route is kept: no route is dropped on an inference, and one
+    default is written.  A gateway that is the only default is kept,
+    and a config with no gateway keeps its routes.
+
+    Args:
+        routes: The routes read, in the order of their lines.
+        gateways: The routes the ``ip default-gateway`` lines made.
+        routing: Whether the device routes (:data:`_IP_ROUTING_RE`),
+            or ``None`` where the config does not say.
+
+    Returns:
+        ``(routes, left_out)``: the routes kept, and ``(kind, path)``
+        for each route left out, as
+        :func:`netcanon.migration._tier3_detection.left_out_rows`
+        takes them (the path names no address).
+    """
+    if not gateways:
+        return routes, []
+    made = {id(route) for route in gateways}
+
+    def is_other_default(route: CanonicalStaticRoute) -> bool:
+        return (
+            route.destination == "0.0.0.0/0" and not route.vrf
+            and id(route) not in made
+        )
+
+    if routing is None and not any(is_other_default(route) for route in routes):
+        return routes, []
+    if routing is None or routing:
+        kind = "router-gateway" if routing else "unstated-gateway"
+        kept = [route for route in ticked(routes) if id(route) not in made]
+        return kept, [(kind, ["ip", "default-gateway"])] * len(gateways)
+    kept = [route for route in ticked(routes) if not is_other_default(route)]
+    left_out = len(routes) - len(kept)
+    return kept, [("host-default", ["ip", "route", "0.0.0.0/0"])] * left_out
 
 
 # -- SNMP parse helpers (shared via re-export for sibling codecs if needed)

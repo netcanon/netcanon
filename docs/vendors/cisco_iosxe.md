@@ -1186,6 +1186,42 @@ translate it again from `show running-config` as the device prints it.
   <prefix>` row on the migrate banner (`ipv6 route` for an IPv6 one)
   says so.  ⚠️ Up to 0.7.7 it was translated as a route: onto IOS
   XR with distance 254, which that router installs.
+- **`ip default-gateway` is a route to the default only where the
+  device does not route** (CLI codec).  Cisco defines the gateway
+  "when IP routing is disabled" (IOS XE IP Routing Configuration
+  Guide, "Basic IP Routing").  Whether the device routes is read from
+  the config's own `ip routing` or `no ip routing` line, the later
+  where there are both.  Where it has neither, it is the platform's
+  default where the config names the platform.  A Catalyst stack
+  member (`switch <n> provision`) does not route by default.  "By
+  default, IP routing is disabled on the device" is the Catalyst 9300
+  guide's sentence; that the other stackable families share it is not
+  established.  A router (the product id on its `license udi pid`
+  line: CSR 1000v, Catalyst 8000V, ISR, ASR 1000, Catalyst 8200, 8300
+  or 8500) does route by default: "IP routing is enabled" is the
+  `ip routing` command's default in Cisco's IOS IP Routing:
+  Protocol-Independent Command Reference.  So:
+  - On a device that routes, the gateway is left out, listed as
+    `disabled: ip default-gateway`, a row that names no address.
+  - On a device that does not route and states a gateway, the gateway
+    is the default, and an `ip route 0.0.0.0 0.0.0.0` of the global
+    table is left out, listed as `disabled: ip route 0.0.0.0/0`.  No
+    Cisco page found says whether such a device uses it as well, and
+    the two would be two default routes on a target.  Whether it uses
+    its other `ip route` lines is not established either; they are
+    read.  A VRF's default route is read as before.
+  - A config that states neither line and names no platform keeps an
+    `ip route` to the default and leaves out a gateway beside it, listed
+    as `disabled: ip default-gateway` with a reason of its own: no route
+    is dropped on an inference, and one default is written.  A gateway
+    that is such a config's only default is written as the default
+    route, as before.  On a router the config does not name, that route
+    may not be in force on the source.
+
+  `ip routing` and `no ip routing` stay lines no reader takes: the tree
+  holds no device's routing, and a target is not told to route.  ⚠️ Up
+  to 0.8.1 the gateway was read as a route whatever the config stated,
+  and a config with both was written two default routes.
 - **A route whose next hop is in another VRF is left out** (CLI
   codec).  `global` after a VRF route's next hop says the next hop
   is in the global table (Cisco, IOS IP Routing command reference,

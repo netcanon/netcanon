@@ -1362,7 +1362,13 @@ routing`, which a switch that routes does not use, is listed as
 `ip route` to the default of a config that states a gateway and no
 `ip routing` as `disabled: ip route 0.0.0.0/0` (such a switch uses
 its gateway, and whether it uses that route as well is not
-established).  An AOS-CX community, SNMPv3 user or trap host of a switch that
+established).  An IOS-XE `ip default-gateway` is read the same way.
+Whether the device routes is taken from its `ip routing` or `no ip
+routing` line; with neither, a Catalyst stack member does not route
+and a router (by its `license udi pid`) does.  A config that says
+neither and names no platform keeps its `ip route` to the default,
+and lists a gateway beside it as `disabled: ip default-gateway`.  An
+AOS-CX community, SNMPv3 user or trap host of a switch that
 enables SNMP on no VRF (no `snmp-server vrf`), which answers no one
 and sends nothing, is listed as `disabled: snmp-server community`,
 `disabled: snmpv3 user` or `disabled: snmp-server host`, a row that

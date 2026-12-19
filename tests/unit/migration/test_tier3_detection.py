@@ -1118,7 +1118,10 @@ class TestRowsForStatementsLeftOut:
     #: agent is enabled on no VRF, and an NX-OS port profile that is not
     #: ``state enabled`` is applied to no interface, and an AOS-S default
     #: gateway of a switch that routes, and an AOS-S route to the
-    #: default of a switch that does not and states a gateway; each is
+    #: default of a switch that does not and states a gateway, and the
+    #: IOS-XE gateway of a device that routes, its route to the default
+    #: beside a gateway of one that does not, and its gateway beside a
+    #: route to the default of a config that does not say; each is
     #: said with the same word and a reason of its own.
     _WORD = {
         "disabled-subnet": "disabled", "disabled-route": "disabled", "distance-255": "disabled",
@@ -1127,16 +1130,18 @@ class TestRowsForStatementsLeftOut:
         "vrrp-off": "disabled", "vrrp-ipv4-off": "disabled", "snmp-off": "disabled",
         "profile-off": "disabled", "disabled-vxlan": "disabled",
         "routing-gateway": "disabled", "gateway-default": "disabled",
+        "router-gateway": "disabled", "host-default": "disabled",
+        "unstated-gateway": "disabled",
     }
 
     def test_the_kinds(self) -> None:
         assert self._KINDS == [
             "delete", "disabled", "disabled-address", "disabled-gateway", "disabled-route",
             "disabled-subnet", "disabled-user", "disabled-vrrp", "disabled-vxlan",
-            "distance-255", "gateway-default", "inactive",
-            "incomplete", "preconfigure", "profile-off", "routing-gateway", "shutdown",
-            "snmp-off", "snmpv3-off",
-            "unapplied", "unpolled",
+            "distance-255", "gateway-default", "host-default", "inactive",
+            "incomplete", "preconfigure", "profile-off", "router-gateway",
+            "routing-gateway", "shutdown", "snmp-off", "snmpv3-off",
+            "unapplied", "unpolled", "unstated-gateway",
             "untagged", "vrrp-ipv4-off", "vrrp-off",
         ]
 
