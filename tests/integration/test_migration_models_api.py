@@ -142,6 +142,32 @@ class TestModelFamilies:
             ("aruba_aoss", "2930F"), ("aruba_aoss", "2930M"),
         }
 
+    def test_an_operators_own_families_are_laid_over_the_shipped(
+        self, test_settings, sample_definitions_dir: Path,
+    ) -> None:
+        """A ``model_families/`` of the operator's own is read beside
+        the shipped families when the app starts.  The tests' apps take
+        the shipped families from one read a session (``tests/conftest.py``),
+        and this is the test that sees that an app with families of
+        its own is still given them."""
+        from netcanon.definitions import LIBRARY_DIR
+        from netcanon.main import create_app
+
+        shipped = LIBRARY_DIR / "model_families" / "aruba_aoscx_6100-12.yaml"
+        own = sample_definitions_dir / "model_families"
+        own.mkdir()
+        (own / "own_6100-12.yaml").write_text(
+            shipped.read_text(encoding="utf-8")
+            .replace('family: "6100-12"', 'family: "own-6100-12"')
+            .replace("JL679A", "OWN679A"),
+            encoding="utf-8",
+        )
+        with TestClient(create_app(test_settings)) as client:
+            listed = client.get("/api/v1/migration/model-families").json()
+        families = {(f["vendor"], f["family"]) for f in listed}
+        assert ("aruba_aoscx", "own-6100-12") in families
+        assert {("aruba_aoscx", "6100-12"), ("aruba_aoss", "2930F")} <= families
+
 
 # ---------------------------------------------------------------------------
 # Inventory

@@ -148,6 +148,15 @@ other things and does not pass it.  Guarded by
 | E2E         | Session-scoped live server; function-scoped Playwright `page` |
 | Desktop     | `sys.modules` injection — PySide6, pystray, and Pillow fully mocked per test |
 
+One thing is shared across a session: an app a test starts takes the
+shipped target profiles and model families from one read of them
+(`_shipped_loads_read_once` in `tests/conftest.py`), each app a deep
+copy of it, where it would read the same YAML again at every start.
+Only a load whose files are byte for byte the shipped ones is taken
+from that read: a profile directory a test has added a file to, and an
+operator's own `model_families/`, are read as they stand.  The
+loaders' own tests call the functions directly and are not affected.
+
 ## Mocking Strategy
 
 SSH collection is mocked at a **single entry point**: `get_collector` in

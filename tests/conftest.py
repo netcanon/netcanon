@@ -11,6 +11,8 @@ Session-scoped resources for the live-server E2E layer live in
 """
 from __future__ import annotations
 
+import copy
+import hashlib
 import textwrap
 import time
 from pathlib import Path
@@ -215,6 +217,62 @@ class FakeCollector(BaseCollector):
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
+
+
+def _yaml_contents(directory: Path) -> tuple[tuple[str, str], ...] | None:
+    """Each ``*.yaml`` file of *directory* by name and digest, or
+    ``None`` where the directory is not there."""
+    if not directory.is_dir():
+        return None
+    return tuple(
+        (path.name, hashlib.sha256(path.read_bytes()).hexdigest())
+        for path in sorted(directory.glob("*.yaml"))
+    )
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _shipped_loads_read_once():
+    """Every app a test starts reads the shipped target profiles and
+    model families from a copy of one read, not from YAML again.
+
+    An app reads both when it starts (``netcanon.main``), and the
+    tests start hundreds: about half a second each, the same files
+    every time.  Only a load whose files are byte for byte the shipped
+    ones is taken from the copy: a directory a test has added a file
+    to, or changed one in, or an operator's own ``model_families/``,
+    is read as it stands.  Each app gets a deep copy, so that no test
+    sees what another changed.  The loaders' own tests import the
+    functions and call them directly, which this leaves alone: only
+    the lookup ``netcanon.main`` makes when an app starts is replaced.
+    """
+    from netcanon.migration import device_models, target_profiles
+
+    read_profiles = target_profiles.load_profiles_dir
+    read_families = device_models.load_model_families
+    shipped_profiles = _yaml_contents(LIBRARY_DIR / "target_profiles")
+    shipped_families = (LIBRARY_DIR / "model_families").resolve()
+    kept: dict[str, object] = {}
+
+    def profiles(directory: Path):
+        if _yaml_contents(directory) != shipped_profiles:
+            return read_profiles(directory)
+        if "profiles" not in kept:
+            kept["profiles"] = read_profiles(directory)
+        return copy.deepcopy(kept["profiles"])
+
+    def families(definitions_dir: Path):
+        own = definitions_dir / "model_families"
+        if own.exists() and own.resolve() != shipped_families:
+            return read_families(definitions_dir)
+        if "families" not in kept:
+            kept["families"] = read_families(definitions_dir)
+        return copy.deepcopy(kept["families"])
+
+    patch = pytest.MonkeyPatch()
+    patch.setattr(target_profiles, "load_profiles_dir", profiles)
+    patch.setattr(device_models, "load_model_families", families)
+    yield
+    patch.undo()
 
 
 @pytest.fixture()
