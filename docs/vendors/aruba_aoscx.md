@@ -100,6 +100,14 @@ and the symmetric-IRB L3 VNI of a VRF.
   as the L3 VNI, with the VLAN's binding in a comment line: an
   AOS-CX VNI is a VLAN's or a VRF's.  ⚠️ Up to 0.8.1 no L3 VNI was
   read or written, and nothing said so
+- A VNI's static VTEP peers — `vtep-peer <address>` under `vni <N>`
+  (the same guide: the command "Adds a VTEP peer to a VNI") — are
+  its flood list, read in order and written after its `vlan` line.
+  A peer that is not an IPv4 address is a comment line in its place,
+  and the peers of a VNI that binds no VLAN are said in an
+  `interface vxlan:` row.  ⚠️ Up to 0.8.1 a `vtep-peer` line was
+  counted among the lines not read, and no flood list was written:
+  a VyOS `remote` or an NX-OS `peer-ip` was lost onto AOS-CX
 - The domain, the resolvers and the time servers — `ip dns
   domain-name <name>`, `ip dns server-address <address>` and `ntp
   server <host>` of the `default` VRF, read and written (HPE's AOS-CX
@@ -264,9 +272,9 @@ came out shut.
 - **`/routing-instances/instance/instance-type`** — AOS-CX writes a
   routing instance as `vrf <name>`, so a MAC-VRF comes out a VRF
   (its RD and route-targets are left out, under a comment line).
-- **`/vxlan-vnis/{mcast-group,flood-list,udp-port}`** — the VTEP and
-  its VLAN↔VNI bindings are written, but not a VNI's multicast group,
-  a static flood list or a UDP port other than 4789.
+- **`/vxlan-vnis/{mcast-group,udp-port}`** — the VTEP, its VLAN↔VNI
+  bindings and a VNI's static peers are written, but not a VNI's
+  multicast group or a UDP port other than 4789.
 - **`/routing/static-route/description`** — render emits destination +
   next-hop only; the static-route name / description drops.
 - **`/interfaces/interface/config/type`** — AOS-CX declares no IANA

@@ -75,7 +75,10 @@ see ``docs/fixture-research-2015/11-aruba_aoscx.md``:
   ``source_interface`` names the one interface whose first address it
   is, or nothing).  A VTEP that is down (it says
   ``shutdown``, or no ``no shutdown``) carries none of its VNIs: it
-  is left out, with them, and said in a ``shutdown:`` row.
+  is left out, with them, and said in a ``shutdown:`` row.  A
+  ``vtep-peer <address>`` line under a ``vni`` is a static peer of
+  that VNI, in its ``flood_list``; one under a VNI that binds no
+  VLAN is counted in an ``interface vxlan:`` row.
 * An L3 VNI (``vni <VNI>`` / ``routing`` / ``vrf <name>``, the same
   guide's ``routing`` and ``vrf`` commands, context ``config-vni``)
   → :attr:`CanonicalRoutingInstance.l3_vni` of that VRF.  An L3 VNI
@@ -531,6 +534,16 @@ _VXLAN_ROUTING_RE = re.compile(
 _VXLAN_VNI_VRF_RE = re.compile(
     r"^[^\S\n]+vrf[^\S\n]+(\S+)[^\S\n]*$", re.IGNORECASE,
 )
+#: ``vtep-peer <address>`` under a ``vni``: a static VTEP peer of the
+#: VNI (HPE, AOS-CX 10.06 VXLAN EVPN Guide, ``vtep-peer``: "Adds a
+#: VTEP peer to a VNI", in context ``config-vni``, an IPv4 address;
+#: "The VNI must not have routing enabled").  The peers of a VNI
+#: are its head-end flood list.  Up to 0.8.1 the line was counted
+#: among the lines not read, and AOS-CX wrote no flood list.
+_VXLAN_VTEP_PEER_RE = re.compile(
+    r"^[^\S\n]+vtep-peer[^\S\n]+(\d+\.\d+\.\d+\.\d+)[^\S\n]*$",
+    re.IGNORECASE,
+)
 
 #: What a row says of the VTEP's lines that are not read, by kind.
 _VTEP_NOT_READ: dict[str, str] = {
@@ -548,6 +561,10 @@ _VTEP_NOT_READ: dict[str, str] = {
     "a second": (
         "{count} L3 VNI(s) of a VRF that an L3 VNI before it is for; the "
         "first is read, the rest are not translated"
+    ),
+    "peers of no VLAN": (
+        "{count} `vtep-peer` line(s) of a VNI that binds no VLAN; not "
+        "translated"
     ),
     "lines": "{count} other line(s) not read; not translated",
 }
@@ -2841,6 +2858,8 @@ class _Vni:
     vlan: int | None = None
     routing: bool = False
     vrf: str = ""
+    #: The ``vtep-peer`` addresses, in the order read, each once.
+    peers: dict[str, None] = field(default_factory=dict)
 
 
 @dataclass
@@ -2859,8 +2878,10 @@ class _Vtep:
 
 def _read_a_vni_line(vni: _Vni, line: str, depth: str | None) -> bool:
     """Read *line*, a line after ``vni <N>``, into *vni*; whether it was
-    one of its lines (``vlan``, ``routing``, ``vrf``), which are deeper
-    than the VTEP's own (*depth*), ``vlan`` aside as before."""
+    one of its lines (``vlan``, ``routing``, ``vrf``, ``vtep-peer``),
+    which are deeper than the VTEP's own (*depth*), ``vlan`` aside as
+    before.  A ``vtep-peer`` whose address is not an IPv4 address is
+    not one of them."""
     vmap = _VXLAN_VLAN_MAP_RE.match(line)
     if vmap:
         vni.vlan = int(vmap.group(1))
@@ -2874,6 +2895,14 @@ def _read_a_vni_line(vni: _Vni, line: str, depth: str | None) -> bool:
     vrf = _VXLAN_VNI_VRF_RE.match(line)
     if vrf:
         vni.vrf = vrf.group(1)
+        return True
+    peer = _VXLAN_VTEP_PEER_RE.match(line)
+    if peer:
+        try:
+            address = str(ipaddress.IPv4Address(peer.group(1)))
+        except ValueError:
+            return False
+        vni.peers[address] = None
         return True
     return False
 
@@ -2935,6 +2964,11 @@ def _parse_vxlan(
     state was not read, and the VNIs of a shut VTEP were written
     onto every target, onto AOS-CX under ``no shutdown``.
 
+    The ``vtep-peer`` lines of an L2 VNI are its ``flood_list``, in
+    the order read; those of a VNI that binds no VLAN (HPE: the VNI
+    of a peer "must not have routing enabled") are counted in a
+    row.
+
     Returns:
         The records; ``("shutdown", path)`` for each VTEP left out
         (:func:`netcanon.migration._tier3_detection.left_out_row`); the
@@ -2983,6 +3017,7 @@ def _parse_vxlan(
 
     source_ip = ""
     vlan_by_vni: dict[int, int] = {}
+    peers_by_vni: dict[int, list[str]] = {}
     l3_by_vrf: dict[str, int] = {}
     not_read: dict[str, int] = {}
     left_out: list[tuple[str, list[str]]] = []
@@ -2997,9 +3032,18 @@ def _parse_vxlan(
             kind = _take_a_vni(number, vni, vlan_by_vni, l3_by_vrf)
             if kind:
                 not_read[kind] = not_read.get(kind, 0) + 1
+            if vni.vlan is not None:
+                peers_by_vni[number] = list(vni.peers)
+            elif vni.peers:
+                not_read["peers of no VLAN"] = (
+                    not_read.get("peers of no VLAN", 0) + len(vni.peers)
+                )
 
     records = [
-        CanonicalVxlan(vlan_id=vlan, vni=vni, source_address=source_ip)
+        CanonicalVxlan(
+            vlan_id=vlan, vni=vni, source_address=source_ip,
+            flood_list=peers_by_vni.get(vni, []),
+        )
         for vni, vlan in vlan_by_vni.items()
     ]
     records.sort(key=lambda r: r.vlan_id)

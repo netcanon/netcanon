@@ -28,6 +28,18 @@ timestamp if your timezone matters for an audit.
 
 ### Added
 
+- **AOS-CX reads and writes a VNI's static VTEP peers.**  `vtep-peer
+  <address>` under `vni <N>` (HPE, AOS-CX 10.06 VXLAN EVPN Guide) is a
+  static peer of the VNI: its head-end flood list.  The parser counted
+  the line among the lines it does not read, and the renderer wrote no
+  flood list, so a VyOS `remote` or an NX-OS `peer-ip` was lost onto
+  AOS-CX, with the validation saying only that the path is lossy.  The
+  peers are read in order, each once, and written after the VNI's
+  `vlan` line, and `/vxlan-vnis/flood-list` is supported on AOS-CX.  A
+  peer that is not an IPv4 address is a comment line in its place,
+  and the peers of a VNI that binds no VLAN are said in an `interface
+  vxlan:` row.  The two committed VyOS gateway configurations keep
+  every remote end onto AOS-CX.
 - **The tree can hold every run of addresses a DHCP pool hands out.**
   A pool can hand out several runs: an IOS-XE pool with an exclusion in
   the middle of its network, a Junos or FortiOS pool of several ranges,

@@ -309,6 +309,10 @@ class ArubaAOSCXCodec(CodecBase):
             # `source ip <address>`; an address that is not IPv4 is a
             # comment line that says why and holds the job.
             "/vxlan-vnis/source-address",
+            # `vtep-peer <address>` under `vni <N>`, a line a peer (HPE,
+            # AOS-CX 10.06 VXLAN EVPN Guide); a peer that is not IPv4 is
+            # a comment line that says so and holds the job.
+            "/vxlan-vnis/flood-list",
         ],
         lossy=[
             LossyPath(
@@ -593,29 +597,21 @@ class ArubaAOSCXCodec(CodecBase):
             ),
             # -- VXLAN BUM-replication underlay (silent-loss guard) --
             # Render emits the ``interface vxlan 1`` VTEP (source ip +
-            # per-VNI ``vni``/``vlan`` bindings) but not the flood/multicast
-            # underlay, so those sub-details drop while the VNI binding
-            # (declared supported above) survives — declared here so the
-            # validation report warns instead of reporting ``severity: ok``.
+            # per-VNI ``vni``/``vlan`` bindings and ``vtep-peer`` flood
+            # peers) but not a multicast group, so that drops while the
+            # VNI binding (declared supported above) survives — declared
+            # here so the validation report warns instead of reporting
+            # ``severity: ok``.
             LossyPath(
                 path="/vxlan-vnis/mcast-group",
                 reason=(
                     "Render emits the VTEP `source ip` + per-VNI "
-                    "`vni <N>` / nested `vlan <V>` bindings, but not the "
-                    "BUM-replication underlay: a per-VNI multicast group "
+                    "`vni <N>` / nested `vlan <V>` bindings and a VNI's "
+                    "static flood peers (`vtep-peer`), but not a "
+                    "multicast underlay: a per-VNI multicast group "
                     "drops on render while the VLAN↔VNI binding survives.  "
-                    "The operator re-applies the multicast/flood underlay "
+                    "The operator re-applies the multicast underlay "
                     "on the target."
-                ),
-                severity="warn",
-            ),
-            LossyPath(
-                path="/vxlan-vnis/flood-list",
-                reason=(
-                    "Companion to /vxlan-vnis/mcast-group: head-end / "
-                    "ingress-replication VTEP flood-lists are not emitted, "
-                    "so a source carrying static flood VTEPs loses them on "
-                    "render while the VLAN↔VNI binding survives."
                 ),
                 severity="warn",
             ),

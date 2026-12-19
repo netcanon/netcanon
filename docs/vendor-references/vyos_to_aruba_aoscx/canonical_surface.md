@@ -319,19 +319,22 @@ clean — `vni` (10, 10, 10100) and `vlan_id` (10, 10, 1912) are preserved on al
 three, and the render emits the binding explicitly as
 `interface vxlan 1 / vni <N> / vlan <V>`.
 
-Two *unkeyed* sub-fields do drift, recorded here so the measurement is not
+One *unkeyed* sub-field does drift, recorded here so the measurement is not
 lost:
 
 | sub-field | records | shape |
 |---|---|---|
-| `flood_list` | 3 | head-end replication VTEP list → empty |
 | `udp_port` | 2 | `8472` (legacy) → `4789` (IANA default) |
 
-Both are declared lossy by the AOS-CX matrix: the render emits the VTEP
-`source ip` and the per-VNI `vni`/`vlan` bindings but neither a BUM-replication
-underlay nor a UDP-port override. No key in the audit's field list covers
-either, so no YAML disposition claims them; a source relying on the legacy
-8472 port or on static flood VTEPs must re-author both on the target.
+It is declared lossy by the AOS-CX matrix: the render emits the VTEP
+`source ip`, the per-VNI `vni`/`vlan` bindings and each VNI's static peers
+(`vtep-peer`), but no UDP-port override. No key in the audit's field list
+covers it, so no YAML disposition claims it; a source relying on the legacy
+8472 port must re-author it on the target.
+
+`flood_list` (the VyOS `remote` of each record) drifted to empty on all 3
+records when this surface was first measured; since AOS-CX reads and writes
+`vtep-peer` it is carried on all 3.
 
 ## Source-side gaps vs target-side drops
 

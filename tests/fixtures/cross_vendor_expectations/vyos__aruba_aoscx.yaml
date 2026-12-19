@@ -571,11 +571,12 @@ per_field_expectation:
       device, so the canonical `vlan_id` is synthesised from the VNI.  The
       lossiness that declaration warns about is in the synthesis, not in the
       cross-vendor carry, which is what this key measures and which is clean.
-      Two sibling sub-fields DO drift and have no key in the audit's field
+      A sibling sub-field DOES drift and has no key in the audit's field
       list, recorded in the reference doc so the measurement is not lost:
-      `flood_list` empties on all 3 records and `udp_port` moves 8472 -> 4789
-      on 2 of them.  Both are declared lossy by aruba_aoscx.  Neither is
-      claimed by this key and neither is evidence for it.
+      `udp_port` moves 8472 -> 4789 on 2 of the records, declared lossy by
+      aruba_aoscx.  `flood_list` emptied on all 3 until AOS-CX read and
+      wrote `vtep-peer`, and is carried on all 3 now.  Neither is claimed
+      by this key and neither is evidence for it.
     references: [vyos-aoscx-surface]
 
   "vxlan_vnis[].mcast_group":

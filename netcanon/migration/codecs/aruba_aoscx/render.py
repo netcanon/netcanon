@@ -616,6 +616,11 @@ def _render_vxlan(tree: CanonicalIntent) -> list[str]:
     "The VNI can be associated with either a VLAN or VRF"), and an L3
     VNI takes no VLAN.  The VLAN's binding is a review line, where
     the L3 VNI is written; where it is not, the binding is.
+
+    A VNI's flood list is a ``vtep-peer <address>`` line each, after
+    its ``vlan`` (:func:`_vtep_peer_lines`).  Up to 0.8.1 no flood
+    list was written, and the validation said only that the path
+    is lossy.
     """
     l3 = [ri for ri in tree.routing_instances if ri.l3_vni is not None]
     if not tree.vxlan_vnis and not l3:
@@ -650,11 +655,37 @@ def _render_vxlan(tree: CanonicalIntent) -> list[str]:
                 "on the source, where a VLAN carries an L3 VNI; an AOS-CX "
                 "VNI is one or the other, so the L3 VNI is written and the "
                 "VLAN's binding is not"
+                + (
+                    f", nor its {len(v.flood_list)} flood peer(s) (an L3 "
+                    "VNI takes no `vtep-peer`)"
+                    if v.flood_list else ""
+                )
             )))
             continue
         block.append(f"    vni {v.vni}")
         block.append(f"        vlan {v.vlan_id}")
+        block += _vtep_peer_lines(v.flood_list)
     return block + routed
+
+
+def _vtep_peer_lines(peers: list[str]) -> list[str]:
+    """The ``vtep-peer`` lines of an L2 VNI whose flood list is *peers*.
+
+    HPE, AOS-CX 10.06 VXLAN EVPN Guide, ``vtep-peer``: "Adds a VTEP
+    peer to a VNI", context ``config-vni``, an address "in IPv4
+    format".  A peer that is not an IPv4 address is a comment line in
+    its place, which says it is not written.
+    """
+    lines = []
+    for peer in peers:
+        if _is_ipv4(peer):
+            lines.append(f"        vtep-peer {peer}")
+        else:
+            lines.append("        ! " + review_line("vtep-peer", (
+                f"the flood peer {peer} is not an IPv4 address, which is "
+                "what `vtep-peer` takes; it is not written"
+            )))
+    return lines
 
 
 def _render_local_user(user, source_vendor: str = "") -> str:
