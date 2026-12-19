@@ -47,6 +47,11 @@
 #   - CI/CD variables DOCKERHUB_USERNAME (plain) and DOCKERHUB_TOKEN
 #     (protected + masked) -- optional: with no token, nothing is copied
 #     to the Docker Hub mirror, as on the GitHub leg.
+#   - CI/CD variable DOCKERHUB_DESCRIPTION_TOKEN (protected + masked) --
+#     optional: a Docker Hub token of its own, for the mirror's two
+#     descriptions only (the `dockerhub-overview` job); never DOCKERHUB_TOKEN,
+#     so that either can be revoked alone.  With none, the descriptions are
+#     left as they are.
 #   - protected tags `*`, `v*` and `demo-v*`     (a protected variable reaches
 #     protected refs only), each allowing Maintainers and the forge push
 #     mirror's deploy key; and protected branches `refs/tags/v*` and
@@ -532,6 +537,31 @@ image-dockerhub:
           exit 1
         fi
       done
+
+# The mirror's page: its short description (the tagline, pyproject.toml) and
+# its overview (docs/docker-hub-overview.md), set from this tag's tree by
+# tools/dockerhub_overview.py, so that what a docker.io user reads moves with
+# the release.  A stable tag only -- the one that moves `:latest` -- and only
+# after the copy above has succeeded.  It changes no image and runs after
+# everything is signed, so it reports rather than gates (`allow_failure`).
+# It runs only when the project holds both Docker Hub tokens: the copy's, so
+# that the job it needs is in the pipeline, and DOCKERHUB_DESCRIPTION_TOKEN,
+# the only one it reads (SECURITY.md, "Distribution channels").  No docker,
+# no service: the script uses the standard library alone, sends the token to
+# hub.docker.com only, prints it nowhere, and reads the record back.
+# UNVERIFIED: the update route, which Docker documents nowhere; the read-back
+# fails the job if the record does not hold what was sent.
+dockerhub-overview:
+  image: $PYTHON_IMAGE
+  stage: release
+  needs:
+    - job: image-dockerhub
+      artifacts: false
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/ && $DOCKERHUB_TOKEN && $DOCKERHUB_DESCRIPTION_TOKEN'
+  allow_failure: true
+  script:
+    - python -I tools/dockerhub_overview.py
 
 product-assets:
   extends: .product

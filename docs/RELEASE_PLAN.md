@@ -290,9 +290,12 @@ once this file is finally retired:
   in regulated environments.  See `SECURITY.md` "Supply-Chain
   Integrity" section for the current shipped vs pending state.
 
-* **Auto-sync Docker Hub repo description.**  Manual paste at
-  v0.1.0 launch; could be wired via `peter-evans/dockerhub-description`
-  on push to main if maintenance overhead becomes real.
+* **Auto-sync Docker Hub repo description.**  Shipped on the
+  GitLab.com leg: the `dockerhub-overview` job sets the short
+  description and the overview at each stable release
+  (`tools/dockerhub_overview.py`; SECURITY.md "Distribution channels
+  and what each provides").  It was pasted by hand at v0.1.0 and then
+  went stale.
 
 ---
 

@@ -1797,6 +1797,31 @@ Hub token.  Operators who need the attested provenance chain pull
 from the signed registry for their version; operators who just want
 the image working can use either.
 
+The mirror's page is set from the repository too.  At a stable tag,
+after the copy, the `dockerhub-overview` job runs
+`tools/dockerhub_overview.py`, which sets the short description (the
+tagline in `pyproject.toml`) and the overview
+(`docs/docker-hub-overview.md`) and reads the public record back to
+check that it holds them.  The job changes no image and gates nothing
+(`allow_failure`).  It holds a standing credential of its own,
+`DOCKERHUB_DESCRIPTION_TOKEN` (protected + masked), never the copy's
+`DOCKERHUB_TOKEN`, so either can be revoked without the other.  It is
+broader than it looks: Docker Hub cannot limit a personal access token
+to one repository, and the action that uses the same route documents
+the **Repo Read, Write, Delete** permission for a description (Docker's
+pages say nothing), so the token could also push or delete any
+repository of the account.  What bounds it: as a protected variable
+it reaches protected refs only, and the one job that reads it runs only
+at a stable release tag; the script sends
+it to `hub.docker.com` and nowhere else, refuses a redirect rather than
+follow one (urllib would carry the header to the new host), and prints
+it in no message; it is given an expiry date when it is made, and
+renewed then.  Docker documents the token exchange and the repository
+record, not the update route, which is the one the
+`peter-evans/dockerhub-description` action uses; the read-back is what
+says it still works.  Without the token the descriptions are left as
+they are.
+
 **Shipped (v0.4.8):** a hash-pinned dependency manifest
 (`requirements.lock`).  The Docker image installs its dependencies with
 `pip --require-hashes -r requirements.lock` (see the `Dockerfile` builder

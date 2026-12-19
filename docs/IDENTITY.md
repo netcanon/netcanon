@@ -19,7 +19,11 @@ Used in:
 - [`pyproject.toml`](../pyproject.toml) `description` field (PyPI listing)
 - [`README.md`](../README.md) header (above-the-fold)
 - GitHub repo About section (extended form below)
-- Docker Hub repo description (same extended form)
+- Docker Hub short description (the tagline itself: Docker Hub takes
+  100 bytes, too few for the extended form).  The release leg sets it,
+  and the overview from [`docker-hub-overview.md`](docker-hub-overview.md),
+  at each stable release (`tools/dockerhub_overview.py`); a change to
+  either reaches Docker Hub at the next one
 
 The tagline captures action (translate) + scope (multi-vendor) +
 differentiator (verifiable audit).  Honesty about the differentiator
@@ -163,7 +167,7 @@ a new distribution path is added (or any of the URLs change):
 | Channel | URL / namespace | Provenance |
 |---|---|---|
 | GHCR (signed; releases up to 0.7.7) | `ghcr.io/netcanon/netcanon` | cosign keyless signature + syft SBOM attestation, GitHub OIDC |
-| Docker Hub (mirror) | `docker.io/netcanon/netcanon` | Same image bytes, from whichever leg releases; no signature / attestation there |
+| Docker Hub (mirror) | `docker.io/netcanon/netcanon` | Same image bytes, from whichever leg releases; no signature / attestation there.  Its short description and overview are set from this repository at each stable release of the GitLab.com leg (`dockerhub-overview`) |
 | PyPI | `pip install netcanon` | Trusted Publishing via OIDC; no long-lived API token |
 | GitLab.com registry (signed; 0.8.0 and later) | `registry.gitlab.com/netcanon/netcanon`; release files in that project's generic package registry | Built and signed there (`.gitlab-ci.yml`, on a dedicated project runner): cosign keyless under GitLab.com OIDC + syft SBOM attestation; publishes to the same PyPI project; no MSI until there is a Windows release runner |
 | GitLab.com registry, `third-party/` (not ours) | `registry.gitlab.com/netcanon/netcanon/third-party/docker-socket-proxy`, `registry.gitlab.com/netcanon/netcanon/third-party/caddy` | Copies of the linux/amd64 images the demo stack runs, made digest for digest from upstream by the `demo-bundle` job at a demo tag and read back against that digest; not signed by this project; the signed demo bundle pins each by its digest, which is the upstream image's |

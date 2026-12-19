@@ -28,6 +28,19 @@ timestamp if your timezone matters for an audit.
 
 ### Added
 
+- **The Docker Hub mirror's page moves with each release.**  Its short
+  description and overview had been pasted by hand at v0.1.0 and had
+  gone stale.  At a stable tag the GitLab.com leg's new
+  `dockerhub-overview` job sets them from the repository -- the
+  tagline in `pyproject.toml` and the new `docs/docker-hub-overview.md`
+  -- with `tools/dockerhub_overview.py`, and reads the public record
+  back to check that it holds them.  It runs after the image is copied,
+  changes no image and gates nothing, and only when the project holds
+  a token of its own for it (`DOCKERHUB_DESCRIPTION_TOKEN`); SECURITY.md
+  says what that token can do and what bounds it.  A unit test holds
+  both texts within Docker Hub's limits and the overview's links
+  absolute on every change.
+
 - **A translation's output can be kept as a stored config.**  **Save as
   stored config** beside Copy and Download on the Migrate page asks for
   the host of the device the output is for, and `POST /api/v1/configs/`
