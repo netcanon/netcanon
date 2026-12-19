@@ -366,8 +366,10 @@ came out shut.
   community` lines.  The tree does not say whether a host is sent v1
   or v2c, traps or informs, nor its port or its VRF: the output writes
   v2c traps to the default port in the default VRF, and as a source a
-  line that names a port or a VRF is not read (a row), nor is
-  `inform version v1`, a line with no community, or a `version v3`
+  line that names a port or a VRF is not read (a row), nor is an
+  `inform` line (the host acknowledges an inform and the switch sends
+  it again until it does; up to 0.8.1 a v2c or v3 one was read as a
+  trap host), a line with no community, or a `version v3`
   line whose user no `snmpv3 user` line states.  A host at another
   level, of a user the output does not write, that is not an IP
   address, with no community, or past the thirtieth (the most AOS-CX

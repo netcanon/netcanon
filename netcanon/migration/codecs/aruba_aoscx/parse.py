@@ -2377,8 +2377,8 @@ def _an_address(word: str) -> bool:
 def _parse_trap_hosts(raw: str) -> TrapHosts:
     """The trap hosts the ``snmp-server host`` lines of *raw* state.
 
-    A line of ``version v1`` or ``version v2c`` that names its community
-    is a host sent that community (``inform`` is of v2c alone); a line of
+    A ``trap`` line of ``version v1`` or ``version v2c`` that names its
+    community is a host sent that community; a ``trap`` line of
     ``version v3`` names the user its notifications are sent as, and
     states no level: the switch admits a user at the level of its own
     keys (``snmpv3 security-level``, which admits by default only a user
@@ -2391,7 +2391,10 @@ def _parse_trap_hosts(raw: str) -> TrapHosts:
     (the tree holds neither), a v1 / v2c line that names no community
     (what the switch sends then is not established), a v3 line whose
     user no ``snmpv3 user`` line of the text states, an address that is
-    not an IP address, and ``inform version v1``.
+    not an IP address, and every ``inform`` line: the tree holds no
+    host's kind of notification, and read as a trap host an inform
+    host was written as one on every target, sent unacknowledged what
+    the switch sent until the host acknowledged it.
 
     Up to 0.8.1 every ``snmp-server host`` line was a row.
     """
@@ -2403,7 +2406,7 @@ def _parse_trap_hosts(raw: str) -> TrapHosts:
     for m in ticked(_SNMP_HOST_RE.finditer(raw)):
         address, kind, version, keyword, value = m.groups()
         kind, version, keyword = kind.lower(), version.lower(), keyword.lower()
-        if not _an_address(address):
+        if not _an_address(address) or kind == "inform":
             continue
         if version == "v3":
             if keyword != "user" or value not in levels:
@@ -2412,7 +2415,7 @@ def _parse_trap_hosts(raw: str) -> TrapHosts:
                 address=address, v3_user=value, security_level=levels[value],
             )
         else:
-            if keyword != "community" or (kind == "inform" and version != "v2c"):
+            if keyword != "community":
                 continue
             host = CanonicalSNMPTrapHost(address=address, community=value)
         read.taken.add(_line_at(raw, m.start()))

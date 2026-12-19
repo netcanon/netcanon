@@ -90,7 +90,11 @@ HOST_ENTRIES: list[tuple[str, bool]] = [
         "<community-or-user>fakeRo</community-or-user><udp-port>162</udp-port>"
         "</ip-community-port>"), True),
     (f'<host xmlns="{S}"><ip-address>192.0.2.103</ip-address>'
-     "<community-or-user>fakeRo</community-or-user><informs/></host>", True),
+     "<community-or-user>fakeRo</community-or-user></host>", True),
+    # A host sent informs is no host: the tree holds no host's kind of
+    # notification, and every output writes a host sent traps.
+    (f'<host xmlns="{S}"><ip-address>192.0.2.113</ip-address>'
+     "<community-or-user>fakeRo</community-or-user><informs/></host>", False),
     (_in_host_config(
         "<ip-community-port><ip-address>192.0.2.104</ip-address>"
         "<community-or-user>fakeRo</community-or-user><udp-port>2000</udp-port>"

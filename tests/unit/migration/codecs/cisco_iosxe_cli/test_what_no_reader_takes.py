@@ -163,6 +163,18 @@ def _sent_elsewhere(words: list[str]) -> bool:
     return False
 
 
+def _sends_informs(words: list[str]) -> bool:
+    """Whether a host line of *words* (in lower case) sends its host
+    informs: ``snmp-server host <address> [vrf <name>] informs ...``
+    (Cisco: ``[informs | traps]`` after the address and its VRF).  The
+    tree holds no host's kind of notification, so the parser reads no
+    such line."""
+    rest = words[3:]
+    if rest[:1] == ["vrf"]:
+        rest = rest[2:]
+    return rest[:1] == ["informs"]
+
+
 def _a_v3_user(words: list[str]) -> bool:
     """``snmp-server user <name> <group> v3 [encrypted] [auth
     <algorithm> <password>] [priv des|3des|aes [128|192|256]
@@ -209,8 +221,9 @@ def _read_by_hand(words: list[str]) -> bool:
       route [vrf <name>] <prefix>/<length> <next hop> ...`` and ``ip
       default-gateway <address>``.
     * ``snmp-server host <IPv4 address> ...``, not one that sends
-      SNMPv3 notifications (:func:`_sends_v3`) nor one sent in a VRF
-      or to another port (:func:`_sent_elsewhere`), and an SNMPv3
+      SNMPv3 notifications (:func:`_sends_v3`), one sent in a VRF
+      or to another port (:func:`_sent_elsewhere`) nor one sent
+      informs (:func:`_sends_informs`), and an SNMPv3
       user (:func:`_a_v3_user`).
     * ``ip dhcp pool <name>``, ``ip dhcp excluded-address ...`` and
       ``[no] service dhcp``.
@@ -250,6 +263,7 @@ def _read_by_hand(words: list[str]) -> bool:
         return (
             len(words) >= 3 and _dotted(words[2])
             and not _sends_v3(words) and not _sent_elsewhere(words)
+            and not _sends_informs(words)
         )
     if words[:2] == ["snmp-server", "user"]:
         return _a_v3_user(words)
@@ -381,9 +395,10 @@ CONFIG = (
     "frobnicate 2\n"
     "42 is no command\n"  # 85
     "snmp-server host 192.0.2.21 informs version 3 fakeUser\n"
-    "snmp-server host 192.0.2.22 informs version 3 priv fakeUser\n"
+    "snmp-server host 192.0.2.22 traps version 3 priv fakeUser\n"
     "snmp-server host 192.0.2.23 vrf Mgmt-intf version 2c fakeCommunityA\n"
     "snmp-server host 192.0.2.24 version 2c fakeCommunityA udp-port 1162\n"
+    "snmp-server host 192.0.2.25 informs version 2c fakeCommunityA\n"
     "end\n"
 )
 

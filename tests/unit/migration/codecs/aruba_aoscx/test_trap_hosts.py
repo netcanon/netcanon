@@ -63,10 +63,6 @@ FORMS: dict[str, tuple[str, tuple[str, str, str, str] | None]] = {
         f"snmp-server host {_A} trap version v1 community fakeComm",
         (_A, "fakeComm", "", ""),
     ),
-    "v2c informs": (
-        f"snmp-server host {_A} inform version v2c community fakeComm",
-        (_A, "fakeComm", "", ""),
-    ),
     "in capitals": (
         f"snmp-server host {_A} TRAP VERSION V2C COMMUNITY fakeComm",
         (_A, "fakeComm", "", ""),
@@ -79,14 +75,17 @@ FORMS: dict[str, tuple[str, tuple[str, str, str, str] | None]] = {
         f"snmp-server host {_A} trap version v3 user fakeV3User",
         (_A, "", "fakeV3User", "priv"),
     ),
-    "v3 informs as a user of authentication alone": (
-        f"snmp-server host {_A} inform version v3 user fakeNoPriv",
+    "v3 traps as a user of authentication alone": (
+        f"snmp-server host {_A} trap version v3 user fakeNoPriv",
         (_A, "", "fakeNoPriv", "auth"),
     ),
     # The tree holds neither a host's port nor its VRF.
     "with a port": (f"snmp-server host {_A} trap version v2c community fakeComm port 1162", None),
     "in a VRF": (f"snmp-server host {_A} trap version v3 user fakeV3User vrf mgmt", None),
-    # ``inform`` is of v2c alone.
+    # An inform host is no host: the tree holds no host's kind of
+    # notification, and every output writes a host sent traps.
+    "v2c informs": (f"snmp-server host {_A} inform version v2c community fakeComm", None),
+    "v3 informs": (f"snmp-server host {_A} inform version v3 user fakeV3User", None),
     "v1 informs": (f"snmp-server host {_A} inform version v1 community fakeComm", None),
     # What the switch sends a host with no community is not established.
     "no community": (f"snmp-server host {_A} trap version v2c", None),

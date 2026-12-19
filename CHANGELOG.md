@@ -714,6 +714,28 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A host sent SNMP informs is not read as a host sent traps.**  A
+  host line says which kind of notification its host is sent: traps,
+  sent once and acknowledged by nothing, or informs, which the host
+  acknowledges and the device sends again until it does.  The tree
+  holds no host's kind of notification, and the IOS-XE (CLI and
+  NETCONF), NX-OS, EOS, IOS XR, OS10, AOS-CX and AOS-S parsers read an
+  inform host -- `snmp-server host <address> informs ...`, AOS-CX
+  `inform version ...`, AOS-S `... inform` and a `snmpv3 notify` entry
+  of `type inform`, an `<informs/>` leaf over NETCONF -- as a trap
+  host, which every target then wrote as one, in jobs that said
+  nothing.  A committed IOS-XE config that sends one host traps and
+  informs with one community was two equal trap hosts.  Such a line is
+  now left out, and a row of the job says so (on IOS XR and NETCONF
+  with the reason, elsewhere as a `snmp-server host` line no reader
+  takes, as a host line in a VRF already was), with no value shown.
+  The Junos and VyOS parsers already left an inform out, in a row.
+  Carrying an inform as an inform needs a field the tree does not
+  have yet.  Guarded by
+  `tests/unit/migration/test_an_inform_is_not_a_trap.py`, which types
+  each grammar's lines by hand, sends each onto every public codec
+  and reads the output as text for the inform host.
+
 - **A VRF stated in two stanzas is one VRF, on every target.**  A
   hand-merged config writes `vrf context A` twice, and the device
   enters the same VRF each time.  The EOS, IOS-XE CLI, IOS XR and

@@ -301,8 +301,17 @@ lossy where vendors disagree on representation.
   or port, and every output writes a host in the global table, to
   port 162.  On NX-OS, which prints `use-vrf` and `filter-vrf` on
   lines of their own, the host's other lines are not read either.
-  Up to 0.8.1 such a host was read as one in the global table.  So
-  is a Junos trap group's: its hosts are left out where the group
+  Up to 0.8.1 such a host was read as one in the global table.  Nor
+  is a host sent informs, which the host acknowledges and the device
+  sends again until it does (IOS-XE, NX-OS, EOS, IOS XR and OS10
+  `informs`, AOS-CX `inform`, AOS-S `inform` and a `snmpv3 notify`
+  entry of `type inform`, IOS-XE NETCONF `<informs/>`, a Junos notify
+  entry of `type inform`, a VyOS v3 trap target that states no `type
+  trap`, its default being `inform`): the
+  tree holds no host's kind of notification, and every output writes
+  a host sent traps, which nothing acknowledges.  A row says each
+  (up to 0.8.1 every parser but the Junos and VyOS ones read such a
+  host as a trap host).  Nor is a Junos trap group's: its hosts are left out where the group
   states a `destination-port` other than 162, a `routing-instance`
   or a `logical-system`, and a VyOS `trap-target` that states a
   `port` other than 162 is no host; a row counts each (up to 0.8.1

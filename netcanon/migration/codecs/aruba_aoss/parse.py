@@ -238,10 +238,12 @@ _SNMPV3_ENABLE_RE = re.compile(r'^(no\s+)?snmpv3\s+enable\s*$', re.IGNORECASE)
 # filter, a port, another tag) and parameters of another model are
 # lines no reader takes, and say so.  The guides print
 # ``msg-processing`` in the syntax and a switch's printout
-# ``message-processing``: both are read.
+# ``message-processing``: both are read.  A notify entry of ``type
+# inform`` is no line a reader takes: the tree holds no host's kind
+# of notification, and every output writes a host sent traps.
 _SNMPV3_NOTIFY_RE = re.compile(
     r'^snmpv3[ \t]+notify[ \t]+"?([^"\s]+)"?[ \t]+tagvalue[ \t]+"?([^"\s]+)"?'
-    r'(?:[ \t]+type[ \t]+(?:trap|inform))?[ \t]*$',
+    r'(?:[ \t]+type[ \t]+(trap|inform))?[ \t]*$',
     re.IGNORECASE,
 )
 _SNMPV3_TARGET_RE = re.compile(
@@ -274,6 +276,20 @@ _HOST_SETTINGS = frozenset({
     "trap-level", "inform", "none", "all", "not-info",
     "critical", "debug", "community",
 })
+
+
+def _sends_informs(line: str, host: re.Match[str]) -> bool:
+    """Whether an ``snmp-server host`` *line*, *host* its match of
+    :data:`_SNMP_HOST_RE`, sends its host informs: the word ``inform``
+    after what the host is sent with, or where it goes (``[inform
+    [retries <n>] [timeout <n>]]``).  An inform is acknowledged by the
+    host, and the switch sends it again until it is; the tree holds no
+    host's kind of notification, and every output writes a host sent
+    traps, so such a line is no host, and its row says so."""
+    words = [host.group(3) or "", *line[host.end():].split()]
+    return any(word.lower() == "inform" for word in words)
+
+
 _DEFAULT_GW_RE = re.compile(
     r"^ip\s+default-gateway\s+(\d+\.\d+\.\d+\.\d+)", re.IGNORECASE,
 )
@@ -2976,6 +2992,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             continue
 
         snmp_host = _SNMP_HOST_RE.match(stripped_line)
+        if snmp_host and _sends_informs(stripped_line, snmp_host):
+            unread.append(i)
+            i += 1
+            continue
         if snmp_host:
             if intent.snmp is None:
                 intent.snmp = CanonicalSNMP()
@@ -3056,6 +3076,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         # The three lines of a host sent SNMPv3 notifications, joined
         # after the last line (:data:`_SNMPV3_NOTIFY_RE`).
         v3n = _SNMPV3_NOTIFY_RE.match(stripped_line)
+        if v3n and (v3n.group(3) or "").lower() == "inform":
+            unread.append(i)
+            i += 1
+            continue
         if v3n:
             v3_notify[v3n.group(1)] = v3n.group(2)
             i += 1

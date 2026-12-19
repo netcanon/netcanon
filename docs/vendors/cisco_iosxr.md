@@ -61,7 +61,11 @@ translatable with caveats:
   every output writes a host to port 162, so a host whose line names
   no port is not read rather than sent where its line may not send
   it.  Nor is a host sent to another port, one whose community is
-  printed `encrypted`, or one sent SNMPv3 notifications.  A row of
+  printed `encrypted`, one sent SNMPv3 notifications, or one sent
+  informs (`informs`, which the host acknowledges and the router
+  sends again until it does: the tree holds no host's kind of
+  notification, and every output writes a host sent traps; up to
+  0.8.1 it was read as a trap host).  A row of
   the job counts each, and shows no value; the hosts of a `snmp-server
   vrf` stanza are said by the stanza's row.  As a target each host
   is written `snmp-server host <address> traps version 2c <community>

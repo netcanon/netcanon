@@ -62,7 +62,20 @@ FORMS: dict[str, tuple[list[str], list[tuple[str, str, str]], list[str]]] = {
         [line.replace('"', "") for line in (_NOTIFY, _TARGET, _PARAMS)], [_HOST], [],
     ),
     "a notify entry of type trap": ([_NOTIFY + " type trap", _TARGET, _PARAMS], [_HOST], []),
-    "a notify entry of type inform": ([_NOTIFY + " type inform", _TARGET, _PARAMS], [_HOST], []),
+    # An inform is no trap: the tree holds no host's kind of
+    # notification, and every output writes a host sent traps.
+    "a notify entry of type inform": (
+        [_NOTIFY + " type inform", _TARGET, _PARAMS],
+        [], [UNJOINED.format(count=1), "snmpv3 notify"],
+    ),
+    "a host sent traps and informs": (
+        [
+            _NOTIFY + " type trap",
+            _NOTIFY.replace("fakeNotify", "fakeNotify2") + " type inform",
+            _TARGET, _PARAMS,
+        ],
+        [_HOST], ["snmpv3 notify"],
+    ),
     "the lines in another order": ([_PARAMS, _TARGET, _NOTIFY], [_HOST], []),
     "at auth": (
         [_NOTIFY, _TARGET, _PARAMS.replace(" priv", " auth")],

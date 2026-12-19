@@ -193,7 +193,13 @@ translatable with caveats:
   <name>`) or a UDP port other than 162 (`udp-port <n>`) is not
   read, and a row says so: the tree holds no host's VRF or port,
   and every output writes a host in the global table, to port 162.
-  Up to 0.8.1 such a line was read as a host there.
+  Up to 0.8.1 such a line was read as a host there.  Nor is a host
+  sent informs (`informs`, which the host acknowledges and the
+  device sends again until it does): the tree holds no host's kind of
+  notification, and every output writes a host sent traps, which
+  nothing acknowledges.  Up to
+  0.8.1 it was read as a trap host, and a host sent traps and
+  informs with one community was two equal trap hosts.
   Up to 0.7.7 such a host was written `public` under a review
   line, and a host line that sends SNMPv3 notifications
   (`... version 3 ...`) was read as a v2c host, and in 0.8.0 and
@@ -273,7 +279,8 @@ translatable with caveats:
   (`encryption` other than `0`), one with a setting the codec does
   not read; a host in a VRF (`ip-vrf-community`, `vrf`), one sent to
   another UDP port, one stored encrypted, one sent SNMPv3
-  notifications; and every other element of `snmp-server` (an
+  notifications, one sent informs (an `informs` leaf; up to 0.8.1 it
+  was read as a trap host); and every other element of `snmp-server` (an
   SNMPv3 user or group, a view, a trap setting).  No SNMPv3 user is
   read or written over NETCONF.  What the CLI codec writes as a
   `review:` line -- a host with no community, one whose community is

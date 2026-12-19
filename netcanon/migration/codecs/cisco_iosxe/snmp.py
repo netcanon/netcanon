@@ -25,6 +25,8 @@ and one with a setting this module does not read; a host in a VRF
 (``ip-vrf-community``, ``ip-vrf-community-port``, ``vrf`` on the older
 list), one sent to a UDP port other than 162, one stored encrypted, one
 sent SNMPv3 notifications (this codec reads and writes no SNMPv3 user),
+one sent informs (an ``informs`` leaf: the tree holds no host's kind of
+notification, and every output writes a host sent traps),
 and one of a list of ``host-config`` this module does not read; and
 every other element of ``snmp-server`` -- an SNMPv3 user or group, a
 view, a trap setting -- named in its row where its name is one of
@@ -57,6 +59,7 @@ from ..._said import review_line
 from ...canonical.intent import CanonicalSNMP, CanonicalSNMPTrapHost
 from ...limits import ticked
 from .._helpers import (
+    INFORMS_HOST,
     ONE_HOST_LINE_IOS,
     RESTRICTED,
     TRAP_ONLY_IOS,
@@ -192,6 +195,8 @@ def _host(list_name: str, entry: ET.Element) -> tuple[CanonicalSNMPTrapHost | No
         return None, _IN_A_VRF
     if _text(children.get("version")) == "3":
         return None, _V3_HOST
+    if "informs" in children:
+        return None, INFORMS_HOST
     if _text(children.get("encryption")) not in ("", "0"):
         return None, _ENCRYPTED_HOST
     port = _text(children.get("udp-port"))

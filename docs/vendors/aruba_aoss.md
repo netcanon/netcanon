@@ -100,7 +100,11 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
   it names are stated in that form (the guides print the syntax with
   `msg-processing`, a switch's printout `message-processing`; both
   are read), at an IPv4 address.  A notify entry of `type inform` is
-  read as one of `type trap`, as an `inform` host line is.  A target
+  not read, nor is a host line that ends `inform`: the host
+  acknowledges an inform and the switch sends it again until it
+  does, the tree holds no host's kind of notification, and every
+  output writes a host sent traps.  A row says each; up to 0.8.1
+  both were read as a host sent traps.  A target
   address that no notify entry's tag selects, or whose parameters are
   not read, is counted in one row that names none of them, and a line
   in any other form is a row of its own.  Written for AOS-S, a host

@@ -107,7 +107,9 @@ def _named(word: str) -> bool:
 
 def _snmpv3_notification(words: list[str]) -> bool:
     """The three lines of a host sent SNMPv3 notifications, and nothing
-    else: ``snmpv3 notify <name> tagvalue <tag> [type trap|inform]``,
+    else: ``snmpv3 notify <name> tagvalue <tag> [type trap]`` (one of
+    ``type inform`` is not read: the tree holds no host's kind of
+    notification),
     ``snmpv3 targetaddress <name> params <params> <IPv4 address> taglist
     <tag>`` and ``snmpv3 params <name> user <user> sec-model ver3
     message-processing|msg-processing ver3 noauth|auth|priv``."""
@@ -117,7 +119,7 @@ def _snmpv3_notification(words: list[str]) -> bool:
     if kind == "notify":
         return (
             len(rest) in (2, 4) and rest[0] == "tagvalue" and _named(rest[1])
-            and (len(rest) == 2 or (rest[2] == "type" and rest[3] in ("trap", "inform")))
+            and (len(rest) == 2 or (rest[2] == "type" and rest[3] == "trap"))
         )
     if kind == "targetaddress":
         return (
@@ -147,7 +149,9 @@ def _a_line_of_the_top(words: list[str]) -> bool:
     * ``snmp-server community <name> ...`` (a community, or counted
       in the row of the restricted ones: :func:`_communities_by_hand`),
       ``snmp-server location|contact <text>``,
-      ``snmp-server host <IPv4 address> ...``.
+      ``snmp-server host <IPv4 address> ...`` that does not send its
+      host informs (the word ``inform``: the tree holds no host's
+      kind of notification).
     * ``[no] snmpv3 enable``; ``snmpv3 user <name> [auth <algorithm> <key>]
       [priv <algorithm> <key>]``; ``snmpv3 group <group> user <name>
       sec-model ver3``; the lines of a host sent SNMPv3 notifications
@@ -175,7 +179,7 @@ def _a_line_of_the_top(words: list[str]) -> bool:
     if pair in (["snmp-server", "community"], ["snmp-server", "location"], ["snmp-server", "contact"]):
         return n >= 3
     if pair == ["snmp-server", "host"]:
-        return n >= 3 and _IPV4.match(words[2]) is not None
+        return n >= 3 and _IPV4.match(words[2]) is not None and "inform" not in words[3:]
     if words in (["snmpv3", "enable"], ["no", "snmpv3", "enable"]):
         return True
     if pair == ["snmpv3", "user"]:
@@ -506,6 +510,7 @@ CONFIG = (
     "42 is no command\n"
     "configure terminal\n"  # 75
     "write memory\n"
+    'snmp-server host 192.0.2.163 community "fakeCommunityA" inform\n'
 )
 
 #: What CONFIG's lines in column 0 that nothing reads are, in the order

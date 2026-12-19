@@ -3207,6 +3207,38 @@ def _sent_elsewhere(words: Sequence[str], default_vrf: str | None) -> bool:
     return False
 
 
+#: Why a host sent informs is not read, as the row of its line says
+#: it.  An inform is acknowledged by the host, and the device sends
+#: it again until it is; a trap is sent once and never acknowledged.
+INFORMS_HOST = (
+    "sent informs, which the host acknowledges and the device sends "
+    "again until it does: the tree holds no host's kind of notification, "
+    "and every output writes a host sent traps, which nothing acknowledges"
+)
+
+
+def host_line_sends_informs(rest: str) -> bool:
+    """Whether a Cisco-style ``snmp-server host <address> <rest>``
+    line sends its host informs: ``informs`` among the words that
+    may come before what the host is sent with
+    (:data:`_BEFORE_THE_COMMUNITY`).  ``traps``, or neither, sends
+    traps (Cisco: "If no keyword is specified, traps are sent").
+
+    Args:
+        rest: The line after the host's address.
+    """
+    words = rest.split()
+    at = 0
+    while at < len(words):
+        word = words[at].lower()
+        if word == "informs":
+            return True
+        if word not in _BEFORE_THE_COMMUNITY:
+            return False
+        at += _BEFORE_THE_COMMUNITY[word]
+    return False
+
+
 def host_line_trap_host(
     address: str, rest: str, *, default_vrf: str | None = None,
 ) -> CanonicalSNMPTrapHost | None:
@@ -3220,7 +3252,12 @@ def host_line_trap_host(
     filters by one (``filter-vrf``) or names a UDP port other than 162
     (``udp-port <n>``, anywhere on the line) is not read: read past
     them, such a host was written onto every target where its traps
-    reach nothing, in a job that said nothing.
+    reach nothing, in a job that said nothing.  Nor is a line that
+    sends its host informs (:func:`host_line_sends_informs`): the
+    tree holds no host's kind of notification, and read as a trap
+    host it was written as one on every target, a host the device
+    then sent unacknowledged what the source sent until the host
+    acknowledged it (:data:`INFORMS_HOST`).
 
     The words that may come before what the host is sent with
     (:data:`_BEFORE_THE_COMMUNITY`) are passed over.  A line of
@@ -3246,12 +3283,13 @@ def host_line_trap_host(
         The host: with its community, or ``""`` where the line names
         none (it ends first, or a keyword stands where the community
         goes); or with its v3 user and level.  ``None`` for a ``version
-        3`` line not read, and for a line that sends its notifications
-        in another VRF or to another port.
+        3`` line not read, for a line that sends its notifications
+        in another VRF or to another port, and for one that sends
+        informs.
     """
     from ..canonical.intent import CanonicalSNMPTrapHost  # lazy local import
     words = rest.split()
-    if _sent_elsewhere(words, default_vrf):
+    if _sent_elsewhere(words, default_vrf) or host_line_sends_informs(rest):
         return None
     at = 0
     while at < len(words):
