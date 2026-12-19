@@ -14,8 +14,8 @@ disk, so the move is a fresh server ([deploy/README.md](../../deploy/README.md))
 
 Two hard constraints on the box choice:
 
-- ⚠️ **x86 only.** `demo-publish.yml` builds the warden and authz-shim on
-  `ubuntu-latest` with no `platforms:` set — the images are **amd64-only**. CX
+- ⚠️ **x86 only.** The release pipeline builds the warden and authz-shim
+  with `--platform linux/amd64` — the images are **amd64-only**. CX
   and CPX are x86; the **CAX line is ARM** and will not run them.
 - **EU region** (Falkenstein / Nuremberg / Helsinki). EU hosting is itself
   on-message for a privacy demo. CPX — unlike CX — is also offered in US and

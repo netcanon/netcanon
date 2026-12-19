@@ -31,7 +31,7 @@ verify: ## Print pinned digests + compose sha256 (compare against the whitepaper
 	@echo "PINNED_PRODUCT_TAG: $$(cat PINNED_PRODUCT_TAG)"
 	@grep -E '@sha256:' demo.env || true
 
-# demo-publish.yml ships whitepaper-values.json with every digest it can know,
+# The release pipeline ships whitepaper-values.json with every digest it can know,
 # but deliberately NOT the deploy date — CI cannot know when you deploy, and a
 # wrong date in a trust document is worse than a visibly pending one. This target
 # stamps today's date and renders the copy Caddy serves at /whitepaper.
@@ -66,9 +66,10 @@ whitepaper: site ## Fill the deploy date + render the served whitepaper (BUNDLE=
 # the release pipeline cosign sign-blob's it; verify that signature FIRST and let
 # the manifest vouch for every other asset. Fails closed — no cosign, no deploy —
 # because a deploy target that silently skips verification is worse than one that
-# never claimed to verify at all. Either release leg may have signed it
-# (demo-publish.yml on GitHub, .gitlab-ci.yml on GitLab.com): each identity is
-# tried EXACTLY, never as a regexp, and the one that verified is named.
+# never claimed to verify at all. A bundle is signed by .gitlab-ci.yml on
+# GitLab.com; one released on GitHub, before releases moved, was signed by
+# demo-publish.yml there. Each identity is tried EXACTLY, never as a regexp,
+# and the one that verified is named.
 verify-bundle: ## Gate-4 — cosign-verify SHA256SUMS, then checksum the bundle (DEMO_TAG=demo-vX.Y.Z)
 	@test -n "$(DEMO_TAG)" || { echo "usage: make verify-bundle DEMO_TAG=demo-v0.1.0 [BUNDLE=<dir>]"; exit 1; }
 	@command -v cosign >/dev/null || { echo "cosign is not installed — Gate 4 cannot pass. See deploy/README.md."; exit 1; }

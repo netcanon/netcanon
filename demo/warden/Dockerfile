@@ -3,8 +3,8 @@
 # Two build targets from one context (demo/warden/):
 #   --target warden  -> the session manager + reverse proxy (app.py)
 #   --target shim    -> the create-body authz shim (authz_shim.py)
-# Both are Trusted Computing Base; both are cosign-signed + SBOM-attested in
-# .github/workflows/demo-publish.yml (a follow-up). Base pinned by digest in
+# Both are Trusted Computing Base; both are cosign-signed + SBOM-attested by
+# the release pipeline's demo-images job (.gitlab-ci.yml). Base pinned by digest in
 # deploy (this bare tag is replaced at build time).
 FROM python:3.14-slim-bookworm AS base
 ENV PYTHONDONTWRITEBYTECODE=1 \

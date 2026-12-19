@@ -1,12 +1,12 @@
-"""Two release legs, one switch each, and each leg its own gate.
+"""The release leg: one switch, and every job behind its gate.
 
-A tag can publish from GitHub (the ``*-publish.yml`` workflows and
-``pages.yml``) or from GitLab.com (``.gitlab-ci.yml``).  Each runs only while
-its forge's ``RELEASE_LEG`` variable is ``on``, so a tag mirrored to both
-forges publishes from the one whose switch is set.  What this module holds:
+Releases are cut on GitLab.com (``.gitlab-ci.yml``), which runs only while
+the project's ``RELEASE_LEG`` variable is ``on``.  GitHub holds a mirror of
+the repository: the workflows there run tests and scans, and none of them can
+publish.  What this module holds:
 
-* every job of every GitHub workflow that can publish carries the switch, and
-  a workflow that gains a publishing permission is one of them;
+* no GitHub workflow holds a publishing permission or reads a secret that
+  publishes, so a mirror that runs its workflows publishes nothing;
 * the GitLab pipeline runs for nothing but a release tag with the switch on,
   and every job in it waits for its own gate;
 * no job has a name GitLab reads at the top level as a keyword, which makes
@@ -16,20 +16,21 @@ forges publishes from the one whose switch is set.  What this module holds:
   buildx makes none from the TLS settings in the environment alone;
 * no entry of a job's script leaves the shell in a directory the next entry
   then starts in, since every entry of a job runs in one shell;
-* what the GitLab leg shares with the GitHub one is the same text in both
-  (the Python base image, the landing page's check, the bundle's files and
-  the whitepaper's values), so neither drifts from the other unseen;
+* the pipeline's Python image is the Dockerfile's base; the demo bundle
+  uploads, links and sums the same files; and it fills every value the
+  whitepaper leaves for the build;
 * the Python base image's line, and the lines above it up to
   ``variables:``, stay in the one shape the release gate reads;
-* every document that prints the GitHub signer identity prints the GitLab
+* every document that prints the signer identity of the releases made on
+  GitHub (up to 0.7.7, and the demo bundles of that time) prints the GitLab
   one beside it, exactly, and the placeholder the GitLab project path
   replaced is named only where a check refuses it.
 
 Each check is a function over the parsed text, and each is handed a text with
 the defect it is for and has to fail (the ``*_fails_*`` tests).
 
-The structure IS the behaviour here: these workflows run only on a release
-tag, so nothing in PR CI can execute them (see
+The structure IS the behaviour here: the pipeline runs only on a release
+tag, so nothing in PR CI can execute it (see
 ``test_docker_publish_signing_window.py`` for the same argument).
 """
 
@@ -49,25 +50,19 @@ _ROOT = Path(__file__).resolve().parents[2]
 _WORKFLOWS = _ROOT / ".github" / "workflows"
 _GITLAB = _ROOT / ".gitlab-ci.yml"
 
-GUARD = "vars.RELEASE_LEG == 'on'"
-GATED_WORKFLOWS = (
-    "demo-publish.yml",
-    "desktop-msi-publish.yml",
-    "docker-publish.yml",
-    "pages.yml",
-    "pypi-publish.yml",
-)
 #: Write permissions that publish something outside the repository's own
 #: issues and code-scanning alerts.
 PUBLISHING_PERMISSIONS = {"attestations", "contents", "id-token", "packages", "pages"}
+#: The secrets a GitHub workflow may read.  Neither publishes: the PII
+#: guard's list of tokens, and the token every workflow is given.
+READABLE_SECRETS = {"GITHUB_TOKEN", "PII_GUARD_TOKENS"}
 
 PLACEHOLDER = "GITLAB_NAMESPACE"
 #: Every tracked file that names the GitLab namespace placeholder.  The
 #: project's GitLab.com group exists and every document prints its path, so
-#: what names the placeholder is the landing page's publish check, on each
-#: leg, which fails a page that prints it again -- and this module.
+#: what names the placeholder is the landing page's publish check, which
+#: fails a page that prints it again -- and this module.
 PLACEHOLDER_FILES = {
-    ".github/workflows/pages.yml",
     ".gitlab-ci.yml",
     "tests/unit/test_release_leg.py",
 }
@@ -96,14 +91,14 @@ def _items(value) -> list[str]:
     return out
 
 
-# ── The GitHub switch ────────────────────────────────────────────────────────
-
-
-def jobs_without_the_switch(doc: dict) -> list[str]:
-    return sorted(
-        name for name, job in (doc.get("jobs") or {}).items()
-        if not isinstance(job, dict) or job.get("if") != GUARD
-    )
+# ── GitHub holds a mirror: nothing there can publish ─────────────────────────
+#
+# The repository is mirrored to GitHub, and releases are not cut there.  A
+# mirror whose workflows ran would run every file below, so none of them may
+# hold what publishes: a write permission outside issues and code scanning,
+# or a secret other than the two listed.  A workflow with no permissions at
+# its top takes the repository's default, which can be write, so it names
+# its own.
 
 
 def publishing_permissions(doc: dict) -> set[str]:
@@ -120,35 +115,60 @@ def publishing_permissions(doc: dict) -> set[str]:
     return granted & PUBLISHING_PERMISSIONS
 
 
-@pytest.mark.parametrize("name", GATED_WORKFLOWS)
-def test_every_github_publishing_job_waits_for_the_switch(name: str) -> None:
-    assert jobs_without_the_switch(_yaml(_WORKFLOWS / name)) == [], (
-        f"{name}: each job needs `if: {GUARD}` (see AGENTS.md, Cutting a new release)"
-    )
+def secrets_read(text: str) -> set[str]:
+    """The secrets a workflow names, and ``*`` for a form that names none
+    (an index, the whole map, every secret handed to a called workflow)."""
+    found = set(re.findall(r"\bsecrets\.([A-Za-z0-9_]+)", text))
+    if re.search(r"\bsecrets\s*\[|toJSON\(\s*secrets\s*\)|secrets:\s*inherit", text):
+        found.add("*")
+    return found
 
 
-def test_every_workflow_that_can_publish_is_gated() -> None:
-    can_publish = {
-        path.name for path in _WORKFLOWS.glob("*.yml")
-        if publishing_permissions(_yaml(path))
-    }
-    assert can_publish == set(GATED_WORKFLOWS), (
-        f"workflows with a publishing permission: {sorted(can_publish)}; "
-        f"gated: {sorted(GATED_WORKFLOWS)}"
-    )
+def publishing_problems(text: str) -> list[str]:
+    doc = yaml.safe_load(text)
+    problems = []
+    if doc.get("permissions") is None:
+        problems.append("no permissions at its top, so the repository's default applies")
+    granted = publishing_permissions(doc)
+    if granted:
+        problems.append(f"grants {sorted(granted)}")
+    extra = secrets_read(text) - READABLE_SECRETS
+    if extra:
+        problems.append(f"reads {sorted(extra)}")
+    return problems
 
 
-def test_the_switch_check_fails_on_each_defect() -> None:
-    good = {"jobs": {"a": {"if": GUARD}, "b": {"if": GUARD}}}
-    assert jobs_without_the_switch(good) == []
-    assert jobs_without_the_switch({"jobs": {"a": {"if": GUARD}, "b": {}}}) == ["b"]
-    assert jobs_without_the_switch(
-        {"jobs": {"a": {"if": f"{GUARD} || github.event_name == 'push'"}}}) == ["a"]
-    assert publishing_permissions({"permissions": {"contents": "read"}}) == set()
-    assert publishing_permissions(
-        {"jobs": {"a": {"permissions": {"packages": "write"}}}}) == {"packages"}
-    assert publishing_permissions({"permissions": "write-all"}) == PUBLISHING_PERMISSIONS
-    assert publishing_permissions({"permissions": {"issues": "write"}}) == set()
+_GITHUB_WORKFLOWS = sorted(path.name for path in _WORKFLOWS.glob("*.y*ml"))
+
+
+def test_the_mirror_has_workflows_to_check() -> None:
+    assert "ci.yml" in _GITHUB_WORKFLOWS, _GITHUB_WORKFLOWS
+
+
+@pytest.mark.parametrize("name", _GITHUB_WORKFLOWS)
+def test_no_github_workflow_can_publish(name: str) -> None:
+    assert publishing_problems(_text(f".github/workflows/{name}")) == [], name
+
+
+def test_the_publishing_check_fails_on_each_defect() -> None:
+    good = ("permissions:\n  contents: read\njobs:\n  a:\n    steps:\n"
+            "      - run: echo ${{ secrets.PII_GUARD_TOKENS }}\n")
+    assert publishing_problems(good) == []
+    assert publishing_problems(good.replace("contents: read", "issues: write")) == []
+    assert publishing_problems("jobs:\n  a: {}\n") == [
+        "no permissions at its top, so the repository's default applies"]
+    assert publishing_problems(good.replace("contents: read", "contents: write")) == [
+        "grants ['contents']"]
+    assert publishing_problems(good + "  b:\n    permissions:\n      packages: write\n") == [
+        "grants ['packages']"]
+    assert publishing_problems("permissions: write-all\njobs: {}\n") == [
+        f"grants {sorted(PUBLISHING_PERMISSIONS)}"]
+    assert publishing_problems(good.replace("PII_GUARD_TOKENS", "DOCKERHUB_TOKEN")) == [
+        "reads ['DOCKERHUB_TOKEN']"]
+    assert publishing_problems(good.replace("secrets.PII_GUARD_TOKENS", "toJSON(secrets)")) == [
+        "reads ['*']"]
+    assert publishing_problems(good + "  c:\n    uses: ./x.yml\n    secrets: inherit\n") == [
+        "reads ['*']"]
 
 
 # ── The GitLab pipeline: when it runs ────────────────────────────────────────
@@ -415,7 +435,7 @@ def test_the_coupling_check_fails_on_each_defect() -> None:
 KNOWN_GITHUB_FETCHES = {
     "ghcr.io/tecnativa/docker-socket-proxy": (
         "the demo bundle copies the linux/amd64 image of the socket proxy "
-        "the GitHub leg pins into this project's registry, digest for "
+        "it pins into this project's registry, digest for "
         "digest, before the bundle is signed; the copy reads ghcr.io, and "
         "the demo host pulls the copy"
     ),
@@ -800,15 +820,6 @@ def test_the_download_check_fails_on_each_defect() -> None:
         assert any(p.startswith("x:") and expected in p for p in problems), (line, problems)
 
 
-def _setup_python_versions(path: Path) -> set[str]:
-    versions = set()
-    for job in _yaml(path)["jobs"].values():
-        for step in job.get("steps") or []:
-            if str(step.get("uses", "")).startswith("actions/setup-python@"):
-                versions.add(str(step["with"]["python-version"]))
-    return versions
-
-
 def windows_python_problems(doc: dict) -> list[str]:
     job = doc[".build-msi"]
     variables = job.get("variables") or {}
@@ -826,10 +837,6 @@ def windows_python_problems(doc: dict) -> list[str]:
         problems.append("the download is not checked against the pin")
     elif not 0 <= check < script.find("Expand-Archive"):
         problems.append("the download is unpacked before it is checked")
-    minor = version.rsplit(".", 1)[0]
-    github = _setup_python_versions(_WORKFLOWS / "desktop-msi-publish.yml")
-    if github != {minor}:
-        problems.append(f"Python {minor} here, {sorted(github)} on the GitHub leg")
     return problems
 
 
@@ -856,8 +863,6 @@ def test_the_windows_python_check_fails_on_each_defect() -> None:
     assert any("not checked" in p for p in windows_python_problems(unchecked))
     unpacked = with_job(script=['Expand-Archive -Path "$py.zip" -DestinationPath $py', *script])
     assert any("before it is checked" in p for p in windows_python_problems(unpacked))
-    other = with_variable("PYTHON_NUGET_VERSION", "3.12.9")
-    assert any("GitHub leg" in p for p in windows_python_problems(other))
 
 
 # ── The GitLab pipeline: its own runner, and the MSI parked ──────────────────
@@ -976,7 +981,7 @@ def test_the_gate_runs_every_layer_of_the_pii_guard_or_stops() -> None:
         in _text(".github/workflows/pii-guard.yml")
 
 
-# ── What the two legs share is the same text ─────────────────────────────────
+# ── The pipeline's Python is the Dockerfile's ────────────────────────────────
 
 
 def dockerfile_base(text: str) -> set[str]:
@@ -1106,21 +1111,13 @@ def test_the_python_image_line_check_passes_each_shape_it_allows(above, change) 
     assert python_image_line_problems(text) == []
 
 
-def _pages_check_github() -> str:
-    steps = _yaml(_WORKFLOWS / "pages.yml")["jobs"]["check"]["steps"]
-    [run] = [s["run"] for s in steps if "f=site/index.html" in s.get("run", "")]
-    return run
-
-
 def _pages_check_gitlab() -> str:
     [run] = [s for s in _items(_yaml(_GITLAB)["site-check"]["script"]) if "f=site/index.html" in s]
     return run
 
 
-def test_the_landing_page_is_checked_alike_on_both_legs() -> None:
-    github, gitlab = _pages_check_github(), _pages_check_gitlab()
-    assert github == gitlab
-    assert f"grep -qF '{PLACEHOLDER}' \"$f\"" in github
+def test_the_landing_page_check_refuses_the_placeholder() -> None:
+    assert f"grep -qF '{PLACEHOLDER}' \"$f\"" in _pages_check_gitlab()
 
 
 def pages_deployers(doc: dict) -> list[str]:
@@ -1187,13 +1184,6 @@ def test_the_early_exit_check_fails_on_each_defect() -> None:
     assert early_exits({"a": {"script": ["true\nexit 1\necho never"]}}) == ["a: exit 1"]
 
 
-def _github_bundle_files() -> list[str]:
-    text = _text(".github/workflows/demo-publish.yml")
-    block = re.search(r"files: \|\n((?:\s+bundle/\S+\n)+)", text.replace("\r\n", "\n"))
-    assert block
-    return [line.strip().removeprefix("bundle/") for line in block.group(1).splitlines()]
-
-
 def _summed(text: str) -> list[str]:
     block = re.search(r"sha256sum \\\n((?:[ \t]+\S+ \\\n)+)[ \t]+> SHA256SUMS",
                       text.replace("\r\n", "\n"))
@@ -1201,31 +1191,55 @@ def _summed(text: str) -> list[str]:
     return [line.strip().rstrip("\\").strip() for line in block.group(1).splitlines()]
 
 
-def test_the_demo_bundle_is_the_same_files_on_both_legs() -> None:
-    doc = _yaml(_GITLAB)
+#: The two files of a bundle that SHA256SUMS cannot list: itself, and the
+#: signature over it.
+_SELF_COVERING = ["SHA256SUMS", "SHA256SUMS.cosign.bundle"]
+
+
+def demo_bundle_files(doc: dict) -> tuple[list[str], list[str], list[str]]:
+    """What ``demo-bundle`` uploads, what ``release-demo`` links, and what
+    SHA256SUMS lists, each sorted."""
     script = "\n".join(_items(doc["demo-bundle"]["script"]))
     [loop] = re.findall(r"for f in ([^;]+); do", script)
-    uploaded = loop.split()
     linked = [a["name"] for a in doc["release-demo"]["release"]["assets"]["links"]]
-    github = _github_bundle_files()
-    assert sorted(uploaded) == sorted(linked) == sorted(github)
-    assert _summed(script) == _summed(_text(".github/workflows/demo-publish.yml"))
-    assert sorted([*_summed(script), "SHA256SUMS", "SHA256SUMS.cosign.bundle"]) == sorted(github)
+    return sorted(loop.split()), sorted(linked), sorted(_summed(script))
+
+
+def test_the_demo_bundle_uploads_links_and_sums_the_same_files() -> None:
+    """A file uploaded and not linked is published where nobody finds it; a
+    file linked and not uploaded is a release whose link answers 404; and a
+    file not in SHA256SUMS is published unverifiable, since the signature
+    vouches for the manifest and the manifest for what it lists."""
+    uploaded, linked, summed = demo_bundle_files(_yaml(_GITLAB))
+    assert "demo.env" in uploaded
+    assert uploaded == linked
+    assert uploaded == sorted([*summed, *_SELF_COVERING])
+
+
+def test_the_bundle_file_check_sees_each_defect() -> None:
+    doc = _yaml(_GITLAB)
+    release = doc["release-demo"]
+    links = release["release"]["assets"]["links"]
+    unlinked = {**doc, "release-demo": {
+        **release, "release": {**release["release"], "assets": {"links": links[1:]}}}}
+    uploaded, linked, _ = demo_bundle_files(unlinked)
+    assert uploaded != linked
+    # The block's own indentation is not in the parsed script.
+    unsummed = _bundle_with(doc, "    index.html \\\n", "")
+    uploaded, _, summed = demo_bundle_files(unsummed)
+    assert "index.html" not in summed and "index.html" in uploaded
 
 
 def _emitted_values(text: str) -> set[str]:
     return set(re.findall(r'^\s*"([A-Z0-9_]+)": ', text, re.MULTILINE))
 
 
-def test_both_legs_fill_every_value_the_whitepaper_leaves_for_the_build() -> None:
+def test_the_bundle_fills_every_value_the_whitepaper_leaves_for_the_build() -> None:
     placeholders = set(re.findall(r"<([A-Z0-9_]{4,})>", _text("docs/DEMO_WHITEPAPER.md")))
     for_the_build = placeholders - {"DEPLOY_DATE"}
     assert "NETCANON_IMAGE_REF" in for_the_build
-    github = _emitted_values(_text(".github/workflows/demo-publish.yml"))
     gitlab = _emitted_values("\n".join(_items(_yaml(_GITLAB)["demo-bundle"]["script"])))
-    assert for_the_build <= github, sorted(for_the_build - github)
     assert for_the_build <= gitlab, sorted(for_the_build - gitlab)
-    assert github == gitlab
 
 
 

@@ -364,7 +364,7 @@ jobs:
     # Builds the published Dockerfile and verifies the resulting image
     # boots and serves /health.  Catches Dockerfile-side regressions
     # (base image bumps, COPY mistakes, entrypoint breakage) on PRs
-    # rather than at tag-time when docker-publish.yml fires.
+    # rather than at tag-time when the release pipeline builds it.
     #
     # The container, the image tag and the host port are the run's own.
     # A runner takes more than one job at a time, and a fixed name was
@@ -412,13 +412,13 @@ jobs:
           cache: ${{ vars.NETCANON_TRIVY_CACHE || 'true' }}
           github-server-url: ${{ github.server_url }}
 
-      # Gating CVE scan (run3): the docker-publish.yml Trivy step is
+      # Gating CVE scan (run3): the release pipeline's Trivy scan is
       # informational (exit-code 0) AND runs AFTER push, so a CRITICAL CVE
       # would already be shipped + signed.  This scan runs pre-merge on the
       # locally-built image and FAILS the PR (exit-code 1) on a fixable
       # CRITICAL, so a vulnerable image can never reach a release tag.
       # ignore-unfixed drops CVEs with no upstream patch (un-actionable
-      # noise).  Pinned to the same SHA as docker-publish.yml.
+      # noise).
       - name: Scan image for CRITICAL CVEs (gating)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
         with:

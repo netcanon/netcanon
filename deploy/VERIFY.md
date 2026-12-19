@@ -74,8 +74,8 @@ Notes:
 
 ### Cosign — the same image from the GitLab.com release leg
 
-A release cut by the GitLab.com leg ([`.gitlab-ci.yml`](../.gitlab-ci.yml),
-which publishes only while that project's `RELEASE_LEG` variable is `on`) is
+A release from 0.8.0 on is cut by the GitLab.com leg ([`.gitlab-ci.yml`](../.gitlab-ci.yml),
+which publishes only while that project's `RELEASE_LEG` variable is `on`), and
 built, pushed and signed there, under GitLab.com's OIDC identity:
 
 ```bash
@@ -94,16 +94,16 @@ Notes:
 - The `netcanon` group on GitLab.com is the project's own, so no one else can
   sign under that path. Releases from 0.8.0 on are cut there; an earlier
   tag verifies only against the GitHub identity above.
-- Each leg builds its own image, so the two digests differ. Verify a GHCR digest
+- Each leg built its own image, so the two digests differ. Verify a GHCR digest
   against the GitHub identity and a `registry.gitlab.com` digest against the
   GitLab one — each exactly, never a regexp that spans both.
 
 ### Cosign — demo stack images (live from the first `demo-v<semver>` tag)
 
 The warden and the create-body authz shim are both Trusted Computing Base, and
-both are built, signed, SBOM-attested and provenance-attested by
-[`.github/workflows/demo-publish.yml`](../.github/workflows/demo-publish.yml).
-The signer identity is the workflow file at the exact demo tag:
+both are built, signed, SBOM-attested and provenance-attested by the release
+pipeline. A demo release made on GitHub, before releases moved to GitLab.com,
+was signed by its workflow file there (since removed) at the exact demo tag:
 
 ```bash
 # Digests come from the bundle's demo.env; verify each against its tag identity.
@@ -136,9 +136,9 @@ Notes:
       --certificate-identity 'https://gitlab.com/netcanon/netcanon//.gitlab-ci.yml@refs/tags/demo-v0.1.0' \
       --certificate-oidc-issuer https://gitlab.com
   ```
-- Demo tags are `demo-v<major>.<minor>.<patch>`. The workflow's ref guard refuses
-  anything else before it builds, because a tag like `demo-v1-rc1` would produce
-  a signature no identity above can match.
+- Demo tags are `demo-v<major>.<minor>.<patch>`. The release pipeline starts for
+  no other shape (its `workflow: rules`), because a tag like `demo-v1-rc1` would
+  produce a signature no identity above can match.
 - **Status:** live. Demo releases have been cut and published, so the signatures
   above are real and verifiable today — Gate 4 (verifying a published bundle with
   the operator's own cosign commands before deploying it) has been run. Use the

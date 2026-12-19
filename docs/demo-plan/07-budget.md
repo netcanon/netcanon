@@ -19,8 +19,8 @@ a lower instance cap ([sizing](#sizing)). The guarantees did not shrink: the cap
 is what the smaller box holds with every instance at its measured peak, and the
 warden refuses to start on a machine too small for its cap.
 
-⚠️ **x86 only.** The warden and authz-shim images are built by
-`demo-publish.yml` on `ubuntu-latest` with no `platforms:` set, so they are
+⚠️ **x86 only.** The warden and authz-shim images are built by the
+release pipeline with `--platform linux/amd64`, so they are
 **amd64-only**. CX and CPX are x86; the **CAX line is ARM** and would fail to
 run them. Do not pick a CAX box without adding multi-arch builds first.
 

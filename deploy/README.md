@@ -47,7 +47,7 @@ provision it as below, deploy, run [VERIFY.md](VERIFY.md), point the DNS
 records at the new address, and delete the old server once the records' TTL
 has passed. Both run meanwhile; Hetzner bills by the hour.
 
-⚠️ **x86 only.** `demo-publish.yml` builds the warden and shim amd64-only, so a
+⚠️ **x86 only.** The release pipeline builds the warden and shim amd64-only, so a
 **CAX (ARM) box will not run them.**
 
 ### Create-server wizard
@@ -135,9 +135,9 @@ make deploy DEMO_TAG=demo-v0.1.0 BUNDLE=./bundle
 `deploy` depends on `promote`, which depends on `verify-bundle`, so neither the
 Gate-4 check nor the promotion can be skipped. Verification first: it
 `cosign verify-blob`s `SHA256SUMS` against the **exact** signer identity of
-either release leg (`demo-publish.yml@refs/tags/<DEMO_TAG>` on GitHub,
-`.gitlab-ci.yml@refs/tags/<DEMO_TAG>` on GitLab.com — which is why the tag has to
-be passed in; it is not recoverable from the bundle), then `sha256sum -c` makes that one
+the release that made it (`.gitlab-ci.yml@refs/tags/<DEMO_TAG>` on GitLab.com, or
+`demo-publish.yml@refs/tags/<DEMO_TAG>` for a bundle released on GitHub — which is
+why the tag has to be passed in; it is not recoverable from the bundle), then `sha256sum -c` makes that one
 signed manifest vouch for every other asset. Only then does it pull the
 digest-pinned images and `up -d`.
 
@@ -231,57 +231,33 @@ Two things to know when reading it:
 
 ## Uptime monitoring
 
-[`.github/workflows/demo-uptime.yml`](../.github/workflows/demo-uptime.yml) runs
-**off-host** — a monitor on the box cannot tell you the box is down. Two tiers:
+Nothing in this repository watches the demo on a schedule, and a monitor on
+the box cannot tell you the box is down: **put a hosted checker on the
+liveness tier** (below). What a hosted service cannot express is the
+synthetic check — the site can answer every GET while the pool is silently
+broken and no visitor can actually translate anything — so run it by hand,
+from any machine with `curl` and `jq`, after `make deploy`:
 
-- **Liveness**: `/`, `/whitepaper`, `/healthz` (including a warm-pool
-  check, since a 200 with `pool: 0` means the site answers but no visitor can be
-  served promptly) plus TLS days-remaining, which is really an ACME-failure
-  alarm — you want to hear about a broken renewal *before* expiry. GETs only.
-- **Synthetic `mint → translate → end`**, `workflow_dispatch` only. Catches the
-  thing liveness cannot: the site answering while the pool is silently broken.
-  **Run it after `make deploy`.**
+```bash
+BASE=https://demo.netcanon.net
+token=$(curl -fsS --max-time 60 -X POST "$BASE/session/new" | jq -r .token)
+body=$(jq -nc --arg t "$(printf 'hostname probe-sw\n!\nvlan 10\n name USERS\n!\ninterface GigabitEthernet1/0/1\n switchport mode access\n switchport access vlan 10\n!')" \
+       '{source:"cisco_iosxe_cli", target:"juniper_junos", raw_text:$t}')
+curl -fsS --max-time 120 -X POST -H 'Content-Type: application/json' \
+     -d "$body" "$BASE/i/$token/api/v1/migration/plan" | jq -r '.status, .rendered'
+curl -fsS --max-time 30 -X POST "$BASE/session/$token/end"
+```
 
-Failures open a single deduped `demo-outage` issue and close it on recovery, so
-one incident is one thread rather than one issue per probe. The alert step also
-runs on a manual dispatch: alerting is the least-exercised code in any monitor,
-so a healthy dispatch proves auth, permissions and the issue lookup work — with
-no side effect — rather than leaving the first real execution to an incident.
-The issue is a GitHub issue, so the alert job runs only on GitHub; elsewhere
-the run's own status is the signal — red when a probe failed.
+Expect `completed` on the first line and a Junos config that names
+`ge-1/0/1`. Read the status, not the HTTP code: `/plan` answers 200 even when
+the job failed, carrying the outcome in the body. The check mints a real
+session, so it lands in `sessions_started` and `sessions_that_translated`;
+never put it on a schedule.
 
-**The workflow has no schedule: it runs only when started by hand.** It ran
-on a 15-minute cron on GitHub, and the repository is no longer run there.
-Another forge that holds a copy of the repository runs its workflows on
-shared CI runners, where the jobs skip the cron, so the cron there only
-started runs that did nothing (about 96 a day). Nothing in this repository
-watches the demo on a schedule: for that, use a hosted checker (below).
-
-⚠️⚠️ **GitHub's cron did not run on its cadence — measured on this workflow,
-over its first 11 hours, while it had one.** It fired, and every run
-succeeded, but GitHub dropped most invocations:
-
-| | configured | actual |
-|---|---|---|
-| interval | 15 min | **138 min** |
-| slots fired | 37 of 37 | **5 of ~37 (14%)** |
-| gaps between runs | — | 169 / 129 / 105 / 151 min |
-
-The failure mode is **skipping, not lateness** — when a run does fire it is
-punctual, landing 0.1–6.9 min after its slot. GitHub documents this: scheduled
-workflows may be delayed under load, and runs may be dropped entirely. A
-low-frequency cron sees that as delay (`zizmor.yml` on `17 4 * * 1` has run
-189–761 min late every week for two months, because a weekly slot has no
-successor to skip to); a 15-minute cron sees it as ~86% of slots silently
-vanishing.
-
-So the cadence was **aspirational**: worst-case detection was a couple of
-hours, not fifteen minutes. That is a GitHub scheduling property, not a defect
-in this workflow — the same file via `workflow_dispatch` completes in ~30 s.
-
-**For outage detection, put a hosted checker on the liveness tier** and keep
-this workflow, run by hand, for what a hosted service cannot express: the
-synthetic mint → translate → end probe, and the alert plumbing.
+It once lived in a workflow beside a 15-minute liveness cron on GitHub.
+GitHub's scheduler dropped most of those runs (5 of about 37 slots fired over
+its first 11 hours, so an outage could go unseen for two hours), and the
+workflow was removed when GitHub became a mirror of the repository.
 
 ### Hosted checker — the configuration to create
 
@@ -296,8 +272,8 @@ only in someone's dashboard.
 | 2 | `https://demo.netcanon.net/healthz` | **alert if keyword `"pool":0` IS PRESENT** | 5 min | warm pool exhausted — answers 200 but cannot serve a visitor promptly |
 | 3 | `demo.netcanon.net` | SSL/TLS expiry (usually free, ~14 days' notice) | daily | ACME renewal silently failing |
 
-Monitor 2 is the interesting one: it ports the warm-pool assertion from the
-GitHub workflow into the only vocabulary a hosted checker has. `"pool":0` is an
+Monitor 2 is the interesting one: it carries the warm-pool assertion of the
+synthetic check into the only vocabulary a hosted checker has. `"pool":0` is an
 exact substring of the response only when the pool is genuinely empty — verified
 against `pool=0/1/4`, and it does **not** collide with the sibling
 `pool_recycled` / `pool_refill_failures` keys, because the match requires the
@@ -307,7 +283,7 @@ still holds; only renaming the field breaks it.
 ⛔ **Do not point a checker at `POST /session/new`.** It would mint a real
 session on every poll — ~288/day — which both burns instance slots and destroys
 `sessions_that_translated` as a measure of human engagement. Session-minting
-probes belong on the dispatch-only workflow, for exactly this reason. Stick to
+probes are run by hand (above), for exactly this reason. Stick to
 the GETs above.
 
 **No privacy cost.** The checker is a third party polling two endpoints that
@@ -315,17 +291,15 @@ already serve public, aggregate, visitor-free data. It sees nothing a visitor
 could not `curl` themselves, and nothing that needs disclosing in the
 whitepaper's *What we do see* beyond what is already there.
 
-The hosted checker is the only thing that watches the demo on a schedule:
-the workflow has none (above). The two compose: the checker sees an outage
-within its interval, and a run of the workflow started by hand exercises the
-synthetic probe a hosted service cannot express.
+The hosted checker is the only thing that watches the demo on a schedule.
+The two compose: the checker sees an outage within its interval, and the
+synthetic check, run by hand, exercises what a hosted service cannot express.
 
 ⚠️ **The monitor shows up in its own metrics.** Liveness adds ~12 requests/hour
 of 200s to the Caddy counters, on top of the sampler's own ~12/hour against
 `/healthz`. In quiet hours that is most of the 200s in the series — subtract it
 before reading anything into request volume. It mints no session, so the
-`sessions_*` counters stay clean; that is deliberate and guarded by
-`test_the_scheduled_uptime_probe_mints_no_session`.
+`sessions_*` counters stay clean; keep it that way (the ⛔ above).
 
 ## DDoS / abuse posture
 
@@ -361,7 +335,7 @@ proofs Docker Desktop structurally cannot run:
   One caveat worth recording: at full saturation `31/32` sessions rendered output
   — a ~3% shortfall at the cap, not reproduced below it.
 
-Gate 3 also caught a release blocker: `demo-publish.yml` pinned a socket-proxy
+Gate 3 also caught a release blocker: the demo's release pinned a socket-proxy
 version that crash-loops under the service's read-only rootfs. Gate 1 had passed
 only because it ran an untagged image. See `SOCKET_PROXY_TMPFS_SAFE` in
 `tests/demo/test_demo_docs_truth.py`.

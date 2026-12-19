@@ -438,6 +438,10 @@ Full workflow is in [`BUG_REPORTING.md`](BUG_REPORTING.md).
 
 ## For contributors
 
+The project lives on GitLab.com.  `github.com/netcanon/netcanon` is a
+read-only mirror of it, from which nothing is published: open issues
+and merge requests on [GitLab.com](https://gitlab.com/netcanon/netcanon).
+
 | You want to… | Start here |
 |---|---|
 | Understand the architecture | [`ARCHITECTURE.md`](ARCHITECTURE.md) — four-layer model, canonical bridge, codec types |

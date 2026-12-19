@@ -546,6 +546,29 @@ timestamp if your timezone matters for an audit.
   to take out, where it had been skipped before it was tried, and every
   entry has to name a committed fixture.
 
+### Removed
+
+- **Nothing is published from GitHub any more.**  GitHub holds a mirror
+  of the repository; releases are made on GitLab.com, and images are on
+  GitLab.com's registry and Docker Hub.  The workflows that published
+  from GitHub are removed: the image, PyPI, MSI and demo publishing
+  workflows, the landing page's Pages deploy, the check that re-ran the
+  landing page's printed commands against `ghcr.io/...:latest` (an image
+  that stopped moving at 0.7.7) and the demo's uptime workflow.  The
+  workflows that stay are the development forge's CI (the tests, the PII
+  guard, the secret scan, zizmor), and a unit test now fails for any
+  workflow there that grants itself a permission to write contents,
+  packages, pages, attestations or an OIDC token, or reads a secret
+  beyond the PII guard's.  The guard on the window between a push and
+  its signature reads the GitLab.com pipeline alone, and the demo's tag
+  namespace is held on that pipeline's job rules: a demo tag runs the
+  four demo jobs and no product job, and a malformed one starts no
+  pipeline.  The demo's synthetic mint, translate and end check is now a
+  command block in `deploy/README.md`, run by hand; the issue forms'
+  links point to GitLab.com, and a vulnerability is reported there in a
+  confidential issue.  The cosign identities of releases made on GitHub
+  stay documented, for verifying them.
+
 ### Fixed
 
 - **A new demo host clones the repository from GitLab.com.**  The

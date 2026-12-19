@@ -1469,27 +1469,25 @@ provenance can verify each:
   the image as a cosign attestation.  Verifiable with `cosign
   verify-attestation`, with the same identity and issuer as the image's
   signature on each leg.
-- **Trusted Publishing for PyPI.**  The PyPI workflow uses
-  `pypa/gh-action-pypi-publish` with the `pypi` environment.  No
-  long-lived API tokens; OIDC-based publish.  The action is pinned by
-  commit SHA, not to the upstream `release/v1` branch — see the
-  SHA-pinning bullet below, which is the authoritative statement of the
-  pinning policy.  (This bullet named `@release/v1` until 2026-08; that
-  contradicted both the workflow and this document's own pinning
-  bullet, and understated the hardening.)
-  The GitLab.com leg publishes the same way: its `pypi` job, in the
-  `pypi` environment, exchanges the job's OIDC token (audience `pypi`)
-  for an upload token that lives for minutes, and uploads with twine.
-  It makes no PEP 740 attestations.
+- **Trusted Publishing for PyPI.**  No long-lived API tokens: the
+  release pipeline's `pypi` job, in the `pypi` environment, exchanges
+  the job's OIDC token (audience `pypi`) for an upload token that lives
+  for minutes, and uploads with twine.  It makes no PEP 740
+  attestations.  Releases up to 0.7.7 were uploaded from GitHub, by
+  `pypa/gh-action-pypi-publish` under the same kind of token.
 - **Non-root container runtime.**  The image runs as `app` (uid=1000);
   bind-mounted volumes are the only writable surface.
-- **Two release legs, one switch each.**  A tag can publish from GitHub
-  (the `*-publish.yml` workflows and `pages.yml`) or from GitLab.com
-  (`.gitlab-ci.yml`), and each runs only while its forge's `RELEASE_LEG`
-  variable is `on` — every GitHub publishing job carries `if:
-  vars.RELEASE_LEG == 'on'`, and the GitLab pipeline's `workflow: rules`
-  require it.  Set it on exactly one forge: a tag mirrored to both then
-  publishes once.  The GitLab leg builds every artifact it signs from
+- **One release leg, one switch.**  A tag publishes from GitLab.com
+  (`.gitlab-ci.yml`), and only while that project's `RELEASE_LEG`
+  variable is `on`: the pipeline's `workflow: rules` require it.
+  GitHub holds a mirror of the repository and publishes nothing.  The
+  workflows the mirror carries are the development forge's CI (the
+  tests, the PII guard, the secret scan, zizmor), and none of them may
+  grant itself a permission to write contents, packages, pages,
+  attestations or an OIDC token, or read a secret beyond the PII
+  guard's, so a tag the mirror carries publishes nothing there.  Up to
+  0.7.7 releases were made on GitHub, by workflows since removed.
+  The GitLab leg builds every artifact it signs from
   the tag, in its own pipeline, and gates itself (lint, the unit tests,
   the PII guard with every layer); it never asks another forge whether a
   commit passed.  Nor does it need GitHub to sign: cosign and syft are
@@ -1575,71 +1573,48 @@ hardening.
   `.github/zizmor.yml` implements the hybrid action-pinning policy
   (tag-pin allowed for `actions/*` + `github/*` first-party
   publishers; SHA-pin required for third-party publishers).
-- **Trivy Docker image scanning.**  Runs at the END of
-  `.github/workflows/docker-publish.yml` — deliberately AFTER the image
-  is signed, SBOM-attested and signature-verified.  It scans the
-  published image by digest for OS-package + Python-package CVEs at
-  HIGH+CRITICAL severity (`ignore-unfixed: true` filters noise).  Results
-  upload to Code scanning under the `trivy-image` category.  Runs in
-  every image publish (a `v*.*.*` or pre-release tag, or a manual
-  dispatch), while that leg's `RELEASE_LEG` is `on`.
-
-  The GitLab.com leg scans the same way and at the same point — its
+- **Trivy Docker image scanning.**  The release pipeline's
   `scan-image` and `scan-demo-images` jobs run Trivy on the signed
-  digest, after the release is made — but it has no code-scanning view
-  to upload to: the findings are in the job's log, and the job is
-  allowed to fail.
+  digest, after the release is made — deliberately AFTER the image is
+  signed, SBOM-attested and signature-verified — for OS-package and
+  Python-package CVEs at HIGH+CRITICAL severity (`--ignore-unfixed`
+  filters noise).  There is no code-scanning view to upload to: the
+  findings are in the job's log, and the job is allowed to fail.
 
-  The ordering is a security property, not a preference.  `Build and
-  push` makes every tag live — `:latest` included — the instant it
+  The ordering is a security property, not a preference.  A push makes
+  every tag it names live — `:latest` included — the instant it
   completes, and a later step failing aborts the job with the tag still
-  moved.  Scanning used to sit between the push and `cosign sign`, so a
-  GitHub Code Scanning outage could leave GHCR serving a permanently
-  unsigned `:latest`.  Scanning is informational (`exit-code: 0`) and the
-  SARIF upload is `continue-on-error`, so neither can now cost a release
-  its signature.  Enforced by
-  `tests/unit/test_docker_publish_signing_window.py`, which asserts the
-  ordering against the PARSED workflow for **both**
-  `docker-publish.yml` and `demo-publish.yml`.  The second was added
-  after a review found the same three violations there: the cosign
-  install sat after both image pushes, the SARIF upload was
-  `if: always()` with no `continue-on-error`, and signature
-  verification sat behind the scanning steps that could abort the job.
-  The rule had always been stated generally; only the guard was
-  workflow-specific, so nothing looked.  `demo-publish.yml` signs the
-  demo warden and authz-shim, which are Trusted Computing Base
-  components, so it is the more sensitive of the two.
+  moved.  On GitHub, where releases up to 0.7.7 were made, scanning once
+  sat between the push and `cosign sign`, so a GitHub Code Scanning
+  outage could leave GHCR serving a permanently unsigned `:latest`; the
+  demo's workflow there then drifted into the same three violations
+  (the cosign install after both image pushes, an upload whose failure
+  aborted the job, verification behind the scans) while the guard named
+  only the product's workflow.  Enforced by
+  `tests/unit/test_docker_publish_signing_window.py`, against the PARSED
+  pipeline, for every job that pushes: a job that pushes and is not
+  among its cases fails the test.  `demo-images` signs the demo warden
+  and authz-shim, which are Trusted Computing Base components.
 - **SHA-pinned third-party actions.**  Every third-party action
-  reference in the workflow corpus
-  (`softprops/action-gh-release`, `docker/setup-buildx-action`,
-  `docker/login-action`, `docker/metadata-action`,
-  `docker/build-push-action`, `aquasecurity/trivy-action`,
-  `aquasecurity/setup-trivy`, `sigstore/cosign-installer`,
-  `anchore/sbom-action`,
-  `pypa/gh-action-pypi-publish`, `zizmorcore/zizmor-action`) are
-  pinned to full commit SHAs with trailing tag comments
+  reference in the workflow corpus (`aquasecurity/trivy-action`,
+  `aquasecurity/setup-trivy`, `zizmorcore/zizmor-action`) is
+  pinned to a full commit SHA with a trailing tag comment
   (`@<sha>  # <tag>`) so Renovate can still propose bumps.  GitHub
   first-party actions (`actions/*`, `github/*`) retain tag-pins per
   the hybrid policy — GitHub controls those repos with force-push
   protection.
 - **Workflow-level `permissions: contents: read` on `ci.yml`.**
   Default-deny `GITHUB_TOKEN` scope at workflow level; every ci.yml job
-  is read-only (none override it).  Other workflow files (`docker-publish`,
-  `pypi-publish`, `desktop-msi-publish`, `zizmor`) declare narrower
-  per-job scopes where write access is required (`packages: write` /
-  `id-token: write` for publish jobs; `security-events: write` for
-  SARIF upload).
+  is read-only (none override it).  So are the PII guard and the
+  secret scan; zizmor's job alone takes `security-events: write`, to
+  upload its SARIF.  No workflow may take a publishing permission
+  (`tests/unit/test_release_leg.py`).
 - **`persist-credentials: false` on all `actions/checkout` calls.**
   Closes the default behaviour of `actions/checkout` writing
   `GITHUB_TOKEN` into `.git/config` for later steps.  No netcanon
   workflow performs a git push / fetch / tag / config write that
   needs the persisted credential helper; registry logins use
   explicit secrets, OIDC, or action-internal auth.
-- **Template-injection hardening on `desktop-msi-publish.yml`.**
-  Replaced inline `${{ inputs.tag || github.ref_name }}` shell
-  interpolation with `env:`-mediated indirection so a tag name with
-  shell metacharacters can't execute arbitrary code with access to
-  `DOCKERHUB_TOKEN` / signing keys.
 - **Renovate cooldown.**  Renovate runs on the forge and replaced
   Dependabot, whose policy `renovate.json` carries over.  Every update it
   proposes waits 7 days after the upstream release
@@ -1721,69 +1696,49 @@ hardening.
 ### Release gate — how every published artefact is tied to green tests
 
 The release pipeline gates on tests in **two independent layers**, so a
-published artefact (PyPI wheel, GHCR / Docker Hub image, Windows MSI) is
-tied to passing tests even if one layer is bypassed.
+published artefact (PyPI wheel and sdist, the image in the project's
+GitLab.com registry and its Docker Hub copy, the demo bundle) is tied to
+passing tests even if one layer is bypassed.
 
-1. **Gate-at-merge (branch protection).**  `main` is protected by an active
-   GitHub *ruleset* requiring a fixed set of status checks to pass on every
-   PR before merge, plus PR-required, no force-push, and no branch deletion.
-   The required checks are: `Lint (ruff)`, `Tests (Python 3.11/3.12/3.13/
-   3.14)`, `E2E (Playwright)`, `Desktop (PySide6)`, `Build sdist + wheel`,
-   `Docker build smoke test`, and `No leaked personal identifiers`.  Release
-   tags are only ever cut from `main` (a CHANGELOG PR merged to `main`, then
-   the tag pushed on `main`), and each publish workflow's **on-main ancestry
-   check** (`git merge-base --is-ancestor`) refuses any tag whose commit is
-   not an ancestor of `origin/main`.  So a release tag normally derives from
-   a commit that passed the full CI matrix.
+1. **Gate-at-merge.**  A change reaches `main` on the project's own
+   development forge through a pull request, merged once its CI run has
+   passed: `.github/workflows/ci.yml` (lint, the tests on every supported
+   Python, E2E, desktop, the sdist and wheel build, the Docker build smoke
+   test), the PII guard and the secret scan.  A release tag is made only
+   on a commit that the forge's release gate has passed ("How a release
+   tag reaches GitLab.com", above).  So a release tag normally derives
+   from a commit that passed the full CI matrix.
 
-2. **Gate-at-publish (in the publish run itself).**  Each publish workflow
-   (`pypi-publish.yml`, `docker-publish.yml`, `desktop-msi-publish.yml`)
-   gates the build on tests in two ways, so the guarantee is verifiable from
-   the repository itself and holds even if layer 1 was bypassed:
-   * a `Test gate (unit + integration)` job that the build / publish jobs
-     `needs:` — it re-runs the unit + integration suite *inside the publish
-     run* on the exact ref being shipped (a fast single-Python subset; the
-     full matrix already ran at merge); and
-   * a **`Require CI success for this commit`** step that queries the Actions
-     API for the CI run of the tagged commit and refuses to publish unless it
-     concluded `success` — so the *full* CI matrix (4-Python + e2e + desktop +
-     build + docker-smoke + PII-guard), not just the in-run subset, is proven
-     green for the exact commit. It polls briefly in case the tag was pushed
-     before the on-main CI run finished, and fails closed (a missing /
-     non-`success` / never-completing CI run blocks the publish).
+2. **Gate-at-publish (in the release pipeline itself).**  A release is
+   gated in its own pipeline and by nothing else: its `gate` job checks
+   that the tag is a release tag and that its commit is on `main`, runs
+   the PII guard with every layer, the linter and the unit tier (and the
+   demo tier for a demo tag), and every other job waits for it.  It does
+   not run the integration, E2E or desktop tiers, and it does not ask
+   anyone whether that commit's CI passed — so layer 1 is what vouches
+   for those tiers.
 
-   A release cut by the GitLab.com leg is gated in its own pipeline and
-   by nothing else: its `gate` job checks that the tag is a release tag
-   and that its commit is on `main`, runs the PII guard with every
-   layer, the linter and the unit tier (and the demo tier for a demo
-   tag), and every other job waits for it.  It does not run the
-   integration, E2E or desktop tiers, and it does not ask anyone
-   whether that commit's CI passed — so for such a release, layer 1 is
-   what vouches for those tiers.
-
-**Residual risks (explicitly accepted).**  Layer 1 lives in GitHub
-branch-protection settings, which are not committed to the tree, and the
-repo-admin role can bypass the ruleset (`bypass_mode: always`) — a
-single-maintainer reality, not a defended boundary.  All three publish
-workflows also expose `workflow_dispatch`, which can publish a ref that
-never went through a PR (e.g. the MSI backfill path that builds an
-operator-supplied `inputs.tag`).  Layer 2 closes most of this: a manual
-dispatch or a bypassed merge still runs the publish-time test job AND must
-clear the `Require CI success` check (a commit an admin force-merged without
-a green CI run has no `success` conclusion, so the publish is refused).  What
-remains is narrow: a defect no test catches, or a commit whose CI run record
-has aged out of GitHub's retention (an old-tag `workflow_dispatch` backfill —
-re-run CI on that ref first).  See blind-audit `3ec11f3` (T0-4).
+**Residual risks (explicitly accepted).**  Layer 1 lives in the
+development forge's settings and in how its maintainers merge, neither of
+which is committed to the tree — a single-maintainer reality, not a
+defended boundary.  Layer 2 runs the unit tier only (with the demo tier
+for a demo tag), so a defect only the integration, E2E or desktop tiers
+would catch is stopped by layer 1 alone.  Every release pipeline also
+waits for the Owner's approval ("One approval before a release pipeline
+runs", above).  Releases up to 0.7.7 were published from GitHub, whose
+publish workflows re-ran the unit and integration tiers in the publish
+run and refused a commit whose CI run had not concluded `success`; see
+blind-audit `3ec11f3` (T0-4).
 
 ### Distribution channels and what each provides
 
 | Channel | Image bytes | Cosign signature | SBOM attestation |
 |---|---|---|---|
 | GHCR — `ghcr.io/netcanon/netcanon` (releases up to 0.7.7) | ✅ built by the GitHub leg (its own digest) | ✅ keyless via Sigstore + GitHub OIDC | ✅ SPDX JSON via syft |
-| Docker Hub — `docker.io/netcanon/netcanon` | ✅ same bytes (mirror, from whichever leg releases) | ❌ unsigned | ❌ no attestation |
+| Docker Hub — `docker.io/netcanon/netcanon` | ✅ same bytes (a copy of the signed registry's digest) | ❌ unsigned | ❌ no attestation |
 | PyPI — `pip install netcanon` | n/a | ✅ Trusted Publishing (OIDC) | n/a |
 | GitLab.com leg — `registry.gitlab.com/netcanon/netcanon` (from 0.8.0) | ✅ built by that leg (its own digest) | ✅ keyless via Sigstore + GitLab.com OIDC | ✅ SPDX JSON via syft |
-| GitLab.com leg — release files in the project's generic package registry (from 0.8.0) | n/a | ❌ unsigned (no MSI is built on this leg yet; on GitHub it is not code-signed); the demo bundle's `SHA256SUMS` is signed | n/a |
+| GitLab.com leg — release files in the project's generic package registry (from 0.8.0) | n/a | ❌ unsigned (no MSI is built yet; the MSIs up to 0.7.7, made on GitHub, are not code-signed); the demo bundle's `SHA256SUMS` is signed | n/a |
 | GitLab.com leg — `registry.gitlab.com/netcanon/netcanon/third-party/` (the demo stack's socket proxy and Caddy; not ours) | ✅ the upstream linux/amd64 image's digest, copied by the `demo-bundle` job and read back against it | ❌ not signed by this project; the signed demo bundle pins each by digest | n/a |
 
 Docker Hub is a convenience mirror: the same digest as the releasing

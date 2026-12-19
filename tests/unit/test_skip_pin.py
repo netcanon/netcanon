@@ -23,7 +23,7 @@ REPO = Path(__file__).resolve().parents[2]
 KEY = ("tests/unit/test_x.py", "a reason")
 OTHER = ("tests/unit/test_y.py", "another reason")
 
-#: The files whose whole-tier runs carry the pin.  The publish workflows do not.
+#: The files whose whole-tier runs carry the pin.
 PINNED_CI_FILES = (".gitlab-ci.yml", ".github/workflows/ci.yml")
 
 

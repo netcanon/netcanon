@@ -167,14 +167,15 @@ a new distribution path is added (or any of the URLs change):
 | Channel | URL / namespace | Provenance |
 |---|---|---|
 | GHCR (signed; releases up to 0.7.7) | `ghcr.io/netcanon/netcanon` | cosign keyless signature + syft SBOM attestation, GitHub OIDC |
-| Docker Hub (mirror) | `docker.io/netcanon/netcanon` | Same image bytes, from whichever leg releases; no signature / attestation there.  Its short description and overview are set from this repository at each stable release of the GitLab.com leg (`dockerhub-overview`) |
+| Docker Hub (mirror) | `docker.io/netcanon/netcanon` | Same image bytes, a copy of the signed GitLab.com registry's digest (up to 0.7.7, of GHCR's); no signature / attestation there.  Its short description and overview are set from this repository at each stable release of the GitLab.com leg (`dockerhub-overview`) |
 | PyPI | `pip install netcanon` | Trusted Publishing via OIDC; no long-lived API token |
 | GitLab.com registry (signed; 0.8.0 and later) | `registry.gitlab.com/netcanon/netcanon`; release files in that project's generic package registry | Built and signed there (`.gitlab-ci.yml`, on a dedicated project runner): cosign keyless under GitLab.com OIDC + syft SBOM attestation; publishes to the same PyPI project; no MSI until there is a Windows release runner |
 | GitLab.com registry, `third-party/` (not ours) | `registry.gitlab.com/netcanon/netcanon/third-party/docker-socket-proxy`, `registry.gitlab.com/netcanon/netcanon/third-party/caddy` | Copies of the linux/amd64 images the demo stack runs, made digest for digest from upstream by the `demo-bundle` job at a demo tag and read back against that digest; not signed by this project; the signed demo bundle pins each by its digest, which is the upstream image's |
 
 The GitLab.com group `netcanon` is the project's own, as the names
-above are.  Each leg publishes
-only while its forge's `RELEASE_LEG` variable is `on`.
+above are.  Releases are published from there alone, while that
+project's `RELEASE_LEG` variable is `on`; GitHub holds a mirror of the
+repository and publishes nothing.
 
 All distribution surfaces share the `netcanon` name (GHCR org,
 Docker Hub user, GitHub org, GitLab.com group, PyPI project).  Easy mnemonic for
@@ -186,9 +187,10 @@ Where a visitor first meets the project.  Each links the others:
 
 | Surface | URL | Served from |
 |---|---|---|
-| Landing page | `https://netcanon.net` | [`site/`](../site/), served by GitLab Pages from the GitLab.com project [`netcanon/site`](https://gitlab.com/netcanon/site), which holds a copy of it (on the GitHub leg, `.github/workflows/pages.yml` publishes it on a push to `main`).  The GitLab.com product pipeline checks the page at a tag (its `site-check` job) and deploys nothing |
-| Live demo | `https://demo.netcanon.net` | [`frontend/`](../frontend/) and [`demo/warden/`](../demo/warden/), shipped in a demo bundle (`.github/workflows/demo-publish.yml`); a change reaches it at the next demo deploy |
+| Landing page | `https://netcanon.net` | [`site/`](../site/), served by GitLab Pages from the GitLab.com project [`netcanon/site`](https://gitlab.com/netcanon/site), which holds a copy of it.  The GitLab.com product pipeline checks the page at a tag (its `site-check` job) and deploys nothing |
+| Live demo | `https://demo.netcanon.net` | [`frontend/`](../frontend/) and [`demo/warden/`](../demo/warden/), shipped in a demo bundle (the `demo-bundle` job of `.gitlab-ci.yml`); a change reaches it at the next demo deploy |
 | Source | `https://gitlab.com/netcanon/netcanon` | this repository; About text and topics as above |
+| Mirror | `https://github.com/netcanon/netcanon` | a read-only copy of this repository, from which nothing is published; issues and merge requests are on GitLab.com |
 
 ## See also
 

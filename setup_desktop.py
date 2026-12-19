@@ -27,10 +27,11 @@ uses (e.g. ``0.1.0rc7``).  Two paths are supported:
 
 * **Local builds**: the default ``MSI_VERSION`` constant below is used —
   bump it manually if you care about the in-installer version.
-* **CI builds**: the ``desktop-msi-publish.yml`` workflow derives the
-  version from the triggering git tag (stripping the rc-suffix) and
-  passes it via the ``NETCANON_MSI_VERSION`` env var.  This script
-  honours that override when set so CI doesn't have to edit this file.
+* **CI builds**: a release build derives the version from the
+  triggering git tag (stripping the rc-suffix) and passes it via the
+  ``NETCANON_MSI_VERSION`` env var.  This script honours that override
+  when set so CI doesn't have to edit this file.  (No release builds an
+  MSI until there is a Windows release runner; the job is parked.)
 """
 from __future__ import annotations
 

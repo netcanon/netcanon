@@ -2,9 +2,9 @@ name: PII guard
 
 # Recurrence guard for the 2026-06 PII remediation: fail the build if a
 # tracked file, or a commit being merged, leaks a maintainer identifier.
-# Runs on every PR and push to main.  docker-publish.yml,
-# desktop-msi-publish.yml and demo-publish.yml refuse to publish a commit
-# this workflow has not passed, so its file name and job name are load-bearing.
+# Runs on every PR and push to main.  The release pipeline's gate job
+# (.gitlab-ci.yml) runs the same scanner, every layer of it, before anything
+# is published.
 #
 # The scanner (.github/scripts/pii_guard.py) never holds or prints the
 # identifiers it hunts.  The previous guard spelled the personal email's local

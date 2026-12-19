@@ -45,6 +45,22 @@ def read(relpath: str) -> str:
     return (REPO_ROOT / relpath).read_text(encoding="utf-8")
 
 
+def demo_bundle_job() -> dict:
+    """The release pipeline's job that renders and signs the deploy bundle."""
+    return yaml.safe_load(read(".gitlab-ci.yml"))["demo-bundle"]
+
+
+def demo_bundle_script() -> str:
+    def flat(value) -> list[str]:
+        if value is None:
+            return []
+        if isinstance(value, str):
+            return [value]
+        return [s for item in value for s in flat(item)]
+
+    return "\n".join(flat(demo_bundle_job().get("script")))
+
+
 @pytest.mark.parametrize("relpath", CLAIM_DOCS)
 def test_docs_quote_the_real_backstop_ceiling(relpath):
     """The published ceiling must be the constant the backstop actually uses."""
@@ -84,7 +100,7 @@ PINNED_IMAGE_TO_WHITEPAPER_TOKEN = {
 
 def test_every_pinned_image_is_reproducible_from_the_whitepaper():
     """Three-way: the env template pins it, the whitepaper has a token for it,
-    and the workflow actually emits that token's value."""
+    and the bundle's job actually emits that token's value."""
     env_keys = set(
         re.findall(r"^([A-Z_]*IMAGE)=", read("deploy/demo.env.example"), re.MULTILINE)
     )
@@ -95,74 +111,27 @@ def test_every_pinned_image_is_reproducible_from_the_whitepaper():
     )
 
     whitepaper = read("docs/DEMO_WHITEPAPER.md")
-    workflow = read(".github/workflows/demo-publish.yml")
+    script = demo_bundle_script()
     for env_key, token in PINNED_IMAGE_TO_WHITEPAPER_TOKEN.items():
         assert f"<{token}>" in whitepaper, (
             f"{env_key} is pinned in the stack but <{token}> is absent from the "
             "whitepaper's reproducibility block — readers cannot verify it"
         )
-        assert f'"{token}"' in workflow, (
-            f"the whitepaper asks for <{token}> but demo-publish.yml never emits it "
-            "into whitepaper-values.json, so it renders as an unfilled placeholder"
+        assert f'"{token}"' in script, (
+            f"the whitepaper asks for <{token}> but the demo-bundle job never emits "
+            "it into whitepaper-values.json, so it renders as an unfilled placeholder"
         )
 
 
 # ── The release is immutable, so its completeness is a build-time property ───
-def release_attach_list() -> list[str]:
-    match = re.search(
-        r"files: \|\n((?:\s+bundle/\S+\n)+)", read(".github/workflows/demo-publish.yml")
-    )
-    assert match, "could not find the release attach list in demo-publish.yml"
-    return [line.strip() for line in match.group(1).splitlines() if line.strip()]
-
-
-def test_release_asset_count_gate_matches_the_attach_list():
-    """The pre-publish gate refuses to freeze a draft that does not hold exactly
-    EXPECTED_ASSETS files. Add an asset and forget the counter and the gate either
-    blocks every release or, worse, stops being able to notice a missing one."""
-    workflow = read(".github/workflows/demo-publish.yml")
-    expected = re.search(r'EXPECTED_ASSETS: "(\d+)"', workflow)
-    assert expected, "the pre-publish asset-count gate is gone"
-    attached = release_attach_list()
-    assert len(attached) == int(expected.group(1)), (
-        f"{len(attached)} assets are attached but the gate expects "
-        f"{expected.group(1)} — these two move together"
-    )
-
-
-def test_every_published_asset_is_covered_by_sha256sums():
-    """An asset attached to the release but missing from SHA256SUMS ships
-    *unverifiable*: the cosign signature vouches for the manifest, and the
-    manifest for everything it lists. Since the release is immutable, an asset
-    that slips out uncovered can never be brought under the signature.
-
-    SHA256SUMS and its own signature bundle are the two that cannot cover
-    themselves.
-    """
-    workflow = read(".github/workflows/demo-publish.yml")
-    block = re.search(r"sha256sum \\\n(.*?)> SHA256SUMS", workflow, re.DOTALL)
-    assert block, "could not find the SHA256SUMS manifest generation"
-    manifest = {
-        line.strip().rstrip(" \\")
-        for line in block.group(1).splitlines()
-        if line.strip().rstrip(" \\")
-    }
-    attached = {Path(name).name for name in release_attach_list()}
-    self_covering = {"SHA256SUMS", "SHA256SUMS.cosign.bundle"}
-    uncovered = attached - manifest - self_covering
-    assert not uncovered, (
-        f"attached but not in SHA256SUMS, so published unverifiable: {sorted(uncovered)}"
-    )
-    orphaned = manifest - attached
-    assert not orphaned, (
-        f"in SHA256SUMS but never attached, so `sha256sum -c` fails for the "
-        f"operator: {sorted(orphaned)}"
-    )
+# What the bundle uploads, what the release links and what SHA256SUMS lists
+# are held to one another in tests/unit/test_release_leg.py
+# (test_the_demo_bundle_uploads_links_and_sums_the_same_files).
 
 
 def test_rendered_whitepaper_is_regenerated_from_the_markdown():
     """Every other ratchet in this file reads the MARKDOWN — but Caddy serves
-    ``frontend/whitepaper.html``, and demo-publish.yml ships it as
+    ``frontend/whitepaper.html``, and the demo bundle ships it as
     ``whitepaper-template.html``. That gap is not theoretical: when the backstop
     ceiling moved to 1320 s the markdown was corrected and this rendered copy was
     not, so the live demo spent weeks promising ``HARD_TTL + POOL_MAX_AGE =
@@ -247,89 +216,6 @@ def test_site_assembly_never_deletes_the_bind_mounted_directory():
             f"`make site` runs `{destructive}` on a directory bind-mounted into a "
             "live Caddy — that orphans the mount and blanks the site"
         )
-
-
-def test_the_scheduled_uptime_probe_mints_no_session():
-    """The engagement counter measures humans, and a synthetic probe on a
-    schedule would drown them.
-
-    `sessions_that_translated` / `sessions_started` is only meaningful while the
-    frequent tier stays read-only. The demo sees single-figure visits per day,
-    so even an hourly synthetic would make the ratio converge on 100% and quietly
-    turn the metric into a measurement of our own robot. The deep probe therefore
-    mints a real session and is `workflow_dispatch`-only; the scheduled tier is
-    GETs. This pins that split, because moving the deep job onto the cron is a
-    one-line edit whose damage is silent and retroactive.
-    """
-    wf = yaml.safe_load((REPO_ROOT / ".github/workflows/demo-uptime.yml").read_text(encoding="utf-8"))
-    jobs = wf["jobs"]
-
-    scheduled = [
-        name for name, job in jobs.items()
-        # A job with no `if` runs on every trigger, including the cron.
-        if "workflow_dispatch" not in str(job.get("if", ""))
-    ]
-    for name in scheduled:
-        body = " ".join(str(s.get("run", "")) for s in jobs[name]["steps"])
-        assert "/session/new" not in body, (
-            f"job {name!r} runs on the schedule AND mints a session — that lands in "
-            "sessions_started/sessions_that_translated every run and destroys the "
-            "engagement metric"
-        )
-
-    deep = jobs["deep"]
-    assert "workflow_dispatch" in str(deep.get("if", "")), (
-        "the synthetic probe is no longer dispatch-gated"
-    )
-
-
-def test_the_uptime_probe_needs_no_secrets_or_third_party_actions():
-    """Two properties worth keeping: it uses only public HTTP, so the "zero
-    deploy secrets on GitHub" posture holds, and it pulls in no third-party
-    action, so monitoring adds nothing to the supply chain it watches. Only the
-    automatic GITHUB_TOKEN is allowed, for filing the outage issue."""
-    text = (REPO_ROOT / ".github/workflows/demo-uptime.yml").read_text(encoding="utf-8")
-    wf = yaml.safe_load(text)
-    for name, job in wf["jobs"].items():
-        for step in job["steps"]:
-            assert "uses" not in step, f"job {name!r} pulls in a third-party action"
-    secrets = set(re.findall(r"secrets\.([A-Z_]+)", text))
-    assert secrets <= {"GITHUB_TOKEN"}, f"the probe reads stored secrets: {sorted(secrets)}"
-    assert wf["permissions"] == {"contents": "read"}, "workflow-level permissions widened"
-
-
-def test_off_github_the_probe_runs_only_by_hand():
-    """Another forge that holds a copy of the repository runs its
-    workflows on shared CI runners.  There the cron was two jobs every
-    fifteen minutes on a tier that builds and tests, and the alert job --
-    which files a GitHub issue with `gh` and does nothing else -- failed
-    every run, while the demo answered: a monitor that is red while the
-    site is up teaches its reader to look away.
-
-    So off GitHub `liveness` skips the cron (a run started by hand still
-    probes) and `alert` does not run; on GitHub both run as before, and
-    `alert` still runs after a probe failed (`always()`), or an outage
-    would file no issue.
-
-    And the workflow has no cron at all: the repository is no longer run
-    on GitHub, and on the forge a cron started a run every fifteen
-    minutes whose every job skipped.  The `if:` conditions stay, so a
-    cron added back would still run its jobs on GitHub only."""
-    wf = yaml.safe_load((REPO_ROOT / ".github/workflows/demo-uptime.yml").read_text(encoding="utf-8"))
-    # PyYAML reads the bare key `on` as the boolean True.
-    triggers = wf.get("on", wf.get(True))
-    assert set(triggers) == {"workflow_dispatch"}, (
-        f"the uptime probe is started by something other than a hand: {sorted(triggers)}"
-    )
-    probe = str(wf["jobs"]["liveness"].get("if", ""))
-    assert probe == "github.server_url == 'https://github.com' || github.event_name != 'schedule'", (
-        f"the liveness probe's cron is not limited to GitHub: {probe!r}"
-    )
-    gate = str(wf["jobs"]["alert"].get("if", ""))
-    assert "github.server_url == 'https://github.com'" in gate, (
-        f"the alert job runs off GitHub, where it has no gh and no issue to file: {gate!r}"
-    )
-    assert "always()" in gate, f"the alert job no longer runs after a probe failed: {gate!r}"
 
 
 def test_every_healthz_counter_is_documented():
@@ -646,12 +532,12 @@ def test_every_makefile_target_is_phony():
 
 
 # ── The socket-proxy tag is load-bearing, and it already shipped wrong ───────
-# demo-publish.yml pinned :0.3, whose entrypoint renders haproxy.cfg into
+# The demo's release once pinned :0.3, whose entrypoint renders haproxy.cfg into
 # /usr/local/etc/haproxy/ — forbidden by that service's ``read_only: true``, so
 # the socket-proxy crash-looped and took the whole privilege chain with it.
 # Gate 1 passed only because it happened to run an untagged (latest) image that
 # writes /tmp instead. Nothing could catch it: every document agreed with the
-# workflow, and all of them disagreed with what had actually been tested. Only
+# release, and all of them disagreed with what had actually been tested. Only
 # Gate 3 on a real host surfaced it. These tests make the constraint mechanical.
 SOCKET_PROXY_TMPFS_SAFE = {"v0.4.0", "v0.4.1", "v0.4.2"}
 
@@ -659,27 +545,16 @@ TAG_DOCS = ("deploy/demo.env.example", "deploy/README.md")
 
 
 def workflow_socket_proxy_tag() -> str:
-    """The tag demo-publish.yml resolves to a digest for the deploy bundle.
+    """The tag the demo-bundle job resolves to a digest for the deploy bundle.
 
     Read from the PARSED yaml rather than the raw text: the comment sitting above
-    the key names the broken versions, so a regex over the file would happily
-    match those and pass while the real pin was wrong.
+    the key names other files, so a regex over the file could match those and
+    pass while the real pin was wrong.
     """
-    document = yaml.safe_load(read(".github/workflows/demo-publish.yml"))
-    found: list[str] = []
-
-    def walk(node) -> None:
-        if isinstance(node, dict):
-            for key, value in node.items():
-                if key == "SOCKET_PROXY_TAG" and isinstance(value, str):
-                    found.append(value)
-                else:
-                    walk(value)
-        elif isinstance(node, list):
-            for item in node:
-                walk(item)
-
-    walk(document)
+    found = [
+        value for key, value in (demo_bundle_job().get("variables") or {}).items()
+        if key == "SOCKET_PROXY_TAG"
+    ]
     assert len(found) == 1, f"expected exactly one SOCKET_PROXY_TAG, found {found}"
     return found[0].rsplit(":", 1)[1]
 
@@ -687,7 +562,7 @@ def workflow_socket_proxy_tag() -> str:
 def test_published_socket_proxy_tag_survives_a_read_only_rootfs():
     tag = workflow_socket_proxy_tag()
     assert tag in SOCKET_PROXY_TMPFS_SAFE, (
-        f"demo-publish.yml pins socket-proxy {tag!r}, which is not known to render "
+        f"the demo-bundle job pins socket-proxy {tag!r}, which is not known to render "
         "haproxy.cfg onto a tmpfs path. Versions <= 0.3 write it to "
         "/usr/local/etc/haproxy/ and crash-loop under `read_only: true`. Confirm "
         "the new tag writes /tmp, then add it to SOCKET_PROXY_TMPFS_SAFE."
@@ -712,7 +587,7 @@ def test_docs_recommend_the_socket_proxy_tag_that_is_published(relpath):
     tag = workflow_socket_proxy_tag()
     assert tag in read(relpath), (
         f"{relpath} never mentions socket-proxy {tag!r} — the version it steers "
-        "operators toward can drift from the one demo-publish.yml pins"
+        "operators toward can drift from the one the demo-bundle job pins"
     )
 
 

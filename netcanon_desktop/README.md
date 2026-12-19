@@ -21,22 +21,21 @@ python -m netcanon_desktop
 
 ## Building an MSI Installer
 
-There are two paths.  Most operators want **Path A** (download the MSI
-from a GitHub Release page).  Contributors / forks that need a custom
-build go through **Path B**.
+There are two paths.  **Path A** is an MSI a release built; no release
+from 0.8.0 on has one yet, so for now most operators go through **Path B**
+and build it themselves.
 
 ### Path A — Download the CI-built MSI
 
-On the GitHub release leg every release tag (`v*.*.*` final +
-`v*.*.*-*` pre-release) triggers the `Desktop — build MSI + attach to
-Release` workflow, which builds the MSI on a `windows-latest` runner
-and attaches it to that release.  The GitLab.com leg, which cuts
-releases from 0.8.0, builds no MSI yet: that waits for a Windows
-release runner, so 0.8.0 has none.
+Releases up to 0.7.7 were made on GitHub, where every release tag
+(`v*.*.*` final + `v*.*.*-*` pre-release) built the MSI on a
+`windows-latest` runner and attached it to that release.  Releases
+from 0.8.0 are cut on GitLab.com, which builds no MSI yet: that waits
+for a Windows release runner, so 0.8.0 and later have none.
 
-The CI MSI is currently **unsigned** — Windows SmartScreen will prompt
-on first install.  Future work: integrate SignPath (free for OSS) or
-a purchased EV cert; see the workflow file's header comment.
+Those MSIs are **unsigned** — Windows SmartScreen will prompt on first
+install.  Future work: integrate SignPath (free for OSS) or a purchased
+EV cert.
 
 ### Path B — Build locally
 
@@ -47,7 +46,7 @@ python setup_desktop.py bdist_msi
 ```
 
 The `version` in the MSI defaults to `MSI_VERSION_DEFAULT` (hardcoded
-in `setup_desktop.py`); the CI workflow overrides it by setting the
+in `setup_desktop.py`); a release build overrides it by setting the
 `NETCANON_MSI_VERSION` env var from the triggering tag.  For local
 builds, bump `MSI_VERSION_DEFAULT` manually if you care.
 
