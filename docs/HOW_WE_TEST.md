@@ -414,9 +414,11 @@ earlier lines made: that search is `tools/stanza_cost_search.py`, which
 writes every line and block of every capture many times over, and of
 every other codec's captures translated onto the codec (a block
 again with the lines under its first that hold a number left out, too:
-records that lack what the captures' records state; a copy of XML is
-XML, a block with a name of its own in both its tags and an element on
-one line with its text numbered), and two
+records that lack what the captures' records state; XML is cut into
+its elements by its tags, and a copy of XML is XML: a block with a
+name of its own in both its tags, or under its own name with the
+numbers under it numbered, and an element on one line with its text
+numbered), and two
 kinds of line many times over together (a view and the users of a group
 that reads it; asked with `--kinds inside`, two kinds inside one block,
 such as a neighbour and a VRF under one `router bgp`; asked with

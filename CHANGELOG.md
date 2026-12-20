@@ -1118,29 +1118,63 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
-- **The stanza cost search writes a copy of XML as XML.**  A unit was
-  copied as text, with a counter in place of the last number of its
-  first and last lines: in an opening tag that number could be in an
-  attribute (a namespace, a UUID) while the closing tag's name took
-  the counter, and an element on one line had the counter put after
-  the name in its closing tag.  Such a copy left a tag without the
-  other, the parser refused the whole text before it read a record,
-  and the search timed a quick refusal: the unit was searched by
-  nothing.  Of the copies of three that `tools/stanza_cost_search.py`
-  wrote of the committed OPNsense inputs, 408 of the 676 of an element
-  on one line and 85 of the 804 of a block were not XML; of the
-  IOS-XE NETCONF inputs, 26 of 66 and 15 of 219.  Now a block takes a
-  name of its own, numbered alike in both its tags, and under it `C`
-  numbers and `D` leaves out only an element on one line whose text
-  holds a number; such an element written alone keeps its name and has
-  its text numbered.  Every copy of those inputs is XML; the NETCONF
-  parser refuses three, each a YANG boolean given a number.  A list
-  whose entries share one element name is still grown only by
-  identical copies.  A copy that kept the name was tried: written six
-  times, it made a larger tree of 50 of the 295 OPNsense blocks, where
-  a renamed copy did of 140, and of two NETCONF blocks that no renamed
-  copy did.  `SECURITY.md`, `docs/HOW_WE_TEST.md`
-  and the contributor rules say so.  No full run has been timed.
+- **The stanza cost search writes a copy of XML as XML, and cuts XML
+  into its elements.**  A unit was copied as text, with a counter in
+  place of the last number of its first and last lines: in an opening
+  tag that number could be in an attribute (a namespace, a UUID) while
+  the closing tag's name took the counter, and an element on one line
+  had the counter put after the name in its closing tag.  Such a copy
+  left a tag without the other, the parser refused the whole text
+  before it read a record, and the search timed a quick refusal: the
+  unit was searched by nothing.  Of the copies of three that
+  `tools/stanza_cost_search.py` wrote of the committed OPNsense
+  inputs, 408 of the 676 of an element on one line and 85 of the 804
+  of a block were not XML; of the IOS-XE NETCONF inputs, 26 of 66 and
+  15 of 219.  A block now takes a name of its own, numbered alike in
+  both its tags, and under it `C` numbers and `D` leaves out only an
+  element on one line whose text holds a number; such an element
+  written alone keeps its name and has its text numbered.
+
+  An earlier version of this entry claimed too much, twice.  It said
+  that every copy of those inputs was then XML.  That was true of the
+  copies of blocks and of elements on one line, and of nothing else:
+  the search still cut XML by its indentation, so every line was a
+  unit, the line of a block's opening tag and the line of its closing
+  tag among them, and so were the document's own element and the
+  lines of a comment.  At that version 432 of the 1,754 units of the
+  OPNsense inputs, and 78 of the 299 of NETCONF, had no copy that was
+  XML and that the parser read, and the search timed nothing but
+  refusals for them.  Most were the line of a block's opening or
+  closing tag whose block was a unit as well (328 and 48); others were
+  those of an element too long to be written again whole, whose
+  children were units (32 and 8), or of the document's element (14
+  and 4), and the rest mostly lines of a comment.  What no copy
+  reached was 9 OPNsense elements whose text is blank lines.  It also
+  said that a
+  copy that kept a block's name made a larger tree of fewer OPNsense
+  blocks (50 of 295) than a renamed copy did (140).  The size of a
+  tree counts the rows of what the parser left out, which a renamed
+  copy, an element no parser knows, mostly adds to.  Counted by
+  records, a copy that keeps the name and numbers the text under it
+  grew 47 of those blocks where a renamed copy grew 21, and 28 of the
+  74 NETCONF blocks where a renamed copy grew 6.
+
+  XML is now cut into its elements, not by its indentation: a unit is
+  an element whose opening tag begins its line and whose closing tag
+  ends it, wherever its children are, or a line of an element's text.
+  No tag alone, no comment and not the document's element is a unit.
+  A new copy, `K`, keeps a block's name and numbers the text under it
+  without a cycle: entries of a list that share one element name (an
+  OPNsense VLAN, a NETCONF interface).  Every copy of every unit of
+  the committed XML inputs is XML, and `K` grows the records of 26
+  OPNsense blocks and 28 NETCONF blocks that no other copy grows.  The
+  NETCONF parser refuses two kinds of copy, both correctly: three of
+  an element `enabled` (a YANG boolean, given a number), and, at four
+  copies or more, the renamed copies of three `ipv6` blocks, whose
+  name, numbered in place, is `ipv4` in the fourth copy, where an IPv6
+  prefix length is past an IPv4 one.  `SECURITY.md`,
+  `docs/HOW_WE_TEST.md` and the contributor rules say what is still
+  not reached.  No full run has been timed.
 
 - **API: an AOS-S account printed as `encrypted-password` is read,
   and written back onto AOS-S only.**  With `encrypt-credentials` on,

@@ -16,11 +16,13 @@ import importlib.util
 import subprocess
 import sys
 from pathlib import Path
+from xml.sax.handler import ContentHandler
 
 import pytest
 from defusedxml import ElementTree
+from defusedxml import sax as defused_sax
 
-from netcanon.migration.codecs.registry import list_public_codecs
+from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 
 pytestmark = pytest.mark.unit
 
@@ -167,19 +169,17 @@ XML = """<config>
 """
 
 
-def _xml_units(text: str) -> list[tuple[int, int]]:
-    """The units of *text* a copy of which can be XML: every block that
-    closes with a tag but the document's own element (written again, a
-    text has two), and every element on one line."""
-    lines, spans = tool.units(text)
-    document = next(
-        index for index, line in enumerate(lines) if line.strip().startswith("<") and line.strip()[1:2] not in "?!"
-    )
-    return [
-        (first, end) for first, end in spans
-        if (end - first > 1 and lines[end - 1].strip().startswith("</") and first != document)
-        or (end - first == 1 and tool._XML_LEAF.match(lines[first]))
-    ]
+def _committed_xml(codec: str) -> list[tuple[str, str]]:
+    """Every committed input of *codec* that is XML as given."""
+    texts = []
+    for path, text in tool.captures()[codec]:
+        try:
+            ElementTree.fromstring(text)
+        except ElementTree.ParseError:
+            continue
+        texts.append((path, text))
+    assert texts
+    return texts
 
 
 class TestAnXmlUnitWrittenAgain:
@@ -237,19 +237,40 @@ class TestAnXmlUnitWrittenAgain:
             "<interfaces1>", '<opt1 uuid="a-1">', "<enable/>", "</opt1>", "</interfaces1>",
         ]
 
-    def test_d_is_for_a_block_an_element_of_which_holds_a_number_in_its_text(self) -> None:
-        """Under the new copy, a number in a nested tag's name is not
-        numbered, and ``D`` would write ``B`` again."""
-        assert tool._variants(["<a>", "  <opt1>", "  </opt1>", "</a>"]) == ("A", "B", "C")
-        assert tool._variants(["<a>", '  <b uuid="1"/>', "</a>"]) == ("A", "B", "C")
-        assert tool._variants(["<a>", "  <b>x1</b>", "</a>"]) == ("A", "B", "C", "D")
+    def test_c_d_and_k_are_for_a_block_an_element_of_which_holds_a_number_in_its_text(self) -> None:
+        """Under a block, a number in a nested tag's name or an attribute
+        is not numbered: ``C`` and ``D`` would write ``B`` again, and
+        ``K`` would write ``A``."""
+        assert tool._variants(["<a>", "  <opt1>", "  </opt1>", "</a>"]) == ("A", "B")
+        assert tool._variants(["<a>", '  <b uuid="1"/>', "</a>"]) == ("A", "B")
+        assert tool._variants(["<a>", "  <b>x1</b>", "</a>"]) == ("A", "B", "C", "D", "K")
+        # A block that is not XML is as it was.
+        assert tool._variants(["vlan 10", "  name ten"]) == ("A", "B", "C")
+
+    def test_k_keeps_the_name_and_numbers_the_text_under_it_without_a_cycle(self) -> None:
+        """Entries of a list that share one name are told apart by what
+        they hold, and no two may hold the same: ``C`` numbers in a
+        cycle of 250, ``K`` does not."""
+        unit = self.LINES[5:11]
+        assert [line.strip() for line in tool._copy(unit, 300, "K")] == [
+            '<opt1 uuid="a-1">', "<if>em300</if>", "<ipaddrv6>track300</ipaddrv6>",
+            '<subnet scope="v4">300</subnet>', "<enable/>", "</opt1>",
+        ]
+        assert [line.strip() for line in tool._copy(unit, 300, "C")][1:4] == [
+            "<if>em51</if>", "<ipaddrv6>track51</ipaddrv6>", '<subnet scope="v4">51</subnet>',
+        ]
+        copies = self._copies(5, 11, "K", 2)
+        assert [line.strip() for line in copies if "opt" in line] == [
+            '<opt1 uuid="a-1">', "</opt1>", '<opt1 uuid="a-1">', "</opt1>",
+        ]
 
     def test_every_copy_of_this_text_is_xml(self) -> None:
-        spans = _xml_units(XML)
-        # Three blocks and five elements on one line: one unit a shape.
+        spans = self._SPANS
+        # Three blocks and six elements on one line, the empty one
+        # among them; not the document's element, and no tag alone.
         assert [self.LINES[first].strip().split(">")[0] for first, _end in spans] == [
             '<native xmlns="urn:example:native"', "<hostname", '<descr lang="en"', "<interfaces",
-            '<opt1 uuid="a-1"', "<if", "<ipaddrv6", '<subnet scope="v4"',
+            '<opt1 uuid="a-1"', "<if", "<ipaddrv6", '<subnet scope="v4"', "<enable/",
         ]
         for span in spans:
             for variant in tool._variants(self.LINES[span[0]:span[1]]):
@@ -257,27 +278,195 @@ class TestAnXmlUnitWrittenAgain:
 
     @pytest.mark.parametrize("codec", ["opnsense", "cisco_iosxe"])
     def test_every_copy_of_the_committed_xml_is_xml(self, codec: str) -> None:
-        """Over every committed input of the two XML codecs that is XML
-        as given.  Before, at three copies, 408 of the 676 copies of an
-        element on one line of the OPNsense inputs, and 85 of the 804
-        copies of a block, were not XML."""
+        """Every copy of every unit of every committed input of the two
+        XML codecs that is XML as given.  Numbered as text, at three
+        copies, 408 of the 676 copies of an element on one line of the
+        OPNsense inputs, and 85 of the 804 copies of a block, were not
+        XML."""
         refused: list[tuple[str, int, str]] = []
-        texts = 0
-        for path, text in tool.captures()[codec]:
-            try:
-                ElementTree.fromstring(text)
-            except ElementTree.ParseError:
-                continue
-            texts += 1
-            lines = text.split("\n")
-            for span in _xml_units(text):
+        for path, text in _committed_xml(codec):
+            lines, spans = tool.units(text)
+            for span in spans:
                 for variant in tool._variants(lines[span[0]:span[1]]):
                     try:
                         ElementTree.fromstring(tool.written_again(lines, span, 3, variant))
                     except ElementTree.ParseError:
                         refused.append((Path(path).name, span[0] + 1, variant))
-        assert texts
         assert refused == []
+
+    @pytest.mark.parametrize("codec", ["opnsense", "cisco_iosxe"])
+    def test_every_unit_of_the_committed_xml_has_a_copy_the_parser_reads(self, codec: str) -> None:
+        """A unit no copy of which the parser reads is searched by
+        nothing: the search times a refusal.  Cut by indentation, every
+        line was a unit, a tag alone on its line, the document's
+        element and a line of a comment among them, and 432 of the
+        1,754 units of the OPNsense inputs had no such copy, and 78 of
+        the 299 of NETCONF."""
+        parser = get_codec(codec)
+        nothing: list[tuple[str, int]] = []
+        units = 0
+        for path, text in _committed_xml(codec):
+            lines, spans = tool.units(text)
+            units += len(spans)
+            for span in spans:
+                if not any(
+                    _reads(parser, tool.written_again(lines, span, 3, variant))
+                    for variant in tool._variants(lines[span[0]:span[1]])
+                ):
+                    nothing.append((Path(path).name, span[0] + 1))
+        assert units
+        assert nothing == []
+
+    @pytest.mark.parametrize("codec", ["opnsense", "cisco_iosxe"])
+    def test_the_units_of_the_committed_xml_are_what_a_parser_of_xml_says(self, codec: str) -> None:
+        """Held to a reader of its own: the elements and the lines of
+        text an XML parser reports, by where it says each tag is."""
+        differ: list[tuple[str, list[tuple[int, int]], list[tuple[int, int]]]] = []
+        for path, text in _committed_xml(codec):
+            lines = text.split("\n")
+            expected = _elements_and_text_lines(text)
+            found = set(tool._xml_spans(lines))
+            if found != expected:
+                differ.append((Path(path).name, sorted(found - expected)[:5], sorted(expected - found)[:5]))
+        assert differ == []
+
+
+def _reads(parser: object, text: str) -> bool:
+    """Whether *parser* reads *text* to a tree."""
+    try:
+        parser.parse(text)  # type: ignore[attr-defined]
+    except Exception:  # every refusal, whatever its kind, is no tree
+        return False
+    return True
+
+
+class _Tags(ContentHandler):
+    """Where an XML parser says each tag and each piece of text is:
+    ``(event, line, column)``, the line counted from 1."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.events: list[tuple[str, int, int]] = []
+
+    def setDocumentLocator(self, locator) -> None:
+        self._at = locator
+
+    def _where(self, event: str) -> None:
+        self.events.append((event, self._at.getLineNumber(), self._at.getColumnNumber()))
+
+    def startElement(self, name, attrs) -> None:
+        self._where("start")
+
+    def endElement(self, name) -> None:
+        self._where("end")
+
+    def characters(self, content) -> None:
+        if content.strip():
+            self._where("text")
+
+
+def _elements_and_text_lines(text: str) -> set[tuple[int, int]]:
+    """The ``(first, end)`` lines of every element of *text* but the
+    document's own whose opening tag has nothing but white space before
+    it on its line and whose closing tag (or the empty element itself)
+    nothing after it; and of every line that holds text and no tag, nor
+    a ``<`` or a ``>`` of any markup.  Read from an XML parser's report
+    of where each tag is, not from the tool's scan of the lines."""
+    lines = text.split("\n")
+    tags = _Tags()
+    defused_sax.parseString(text.encode("utf-8"), tags)
+    spans: set[tuple[int, int]] = set()
+    opened: list[tuple[int, int]] = []
+    with_a_tag = {line for event, line, _column in tags.events if event != "text"}
+    previous = ("", 0, 0)
+    for event, line, column in tags.events:
+        here = lines[line - 1]
+        if event == "start":
+            opened.append((line, column))
+        elif event == "end":
+            first, at = opened.pop()
+            if here[column:column + 2] == "</":
+                ends = here.index(">", column) + 1
+            else:
+                # An empty element: the parser says it ends where its
+                # tag does.
+                assert previous[0] == "start"
+                ends = column
+            if opened and not lines[first - 1][:at].strip() and not here[ends:].strip():
+                spans.add((first - 1, line))
+        elif line not in with_a_tag and "<" not in here and ">" not in here:
+            spans.add((line - 1, line))
+        previous = (event, line, column)
+    return spans
+
+
+class TestXmlIsCutIntoItsElements:
+    """A text of XML is cut by its tags, not its indentation.  Cut by
+    indentation, every line was a unit -- a tag alone on its line, the
+    document's own element, a line of a comment -- and no copy of those
+    was a text the parser read."""
+
+    @staticmethod
+    def _units(text: str) -> list[str]:
+        lines, spans = tool.units(text)
+        return ["|".join(line.strip() for line in lines[first:end]) for first, end in spans]
+
+    def test_an_element_whose_children_are_not_indented_is_one_unit(self) -> None:
+        assert self._units("<r>\n<a>\n<b>1</b>\n<c/>\n</a>\n</r>\n") == [
+            "<a>|<b>1</b>|<c/>|</a>", "<b>1</b>", "<c/>",
+        ]
+
+    def test_no_comment_and_no_tag_in_one_is_a_unit(self) -> None:
+        """Nor a tag in a CDATA section, whose element is one."""
+        text = (
+            "<r>\n  <!-- a comment\n  <x>1</x> -->\n  <d><![CDATA[<y>]]></d>\n"
+            "  <e>2</e> <!-- after -->\n  <f>3</f>\n</r>\n"
+        )
+        assert self._units(text) == ["<d><![CDATA[<y>]]></d>", "<f>3</f>"]
+        lines, spans = tool.units(text)
+        for span in spans:
+            ElementTree.fromstring(tool.written_again(lines, span, 3, "B"))
+
+    def test_a_text_over_lines_is_one_element_and_each_of_its_lines_a_unit(self) -> None:
+        text = "<r>\n  <descr>first\nsecond 7\n</descr>\n</r>\n"
+        assert self._units(text) == ["<descr>first|second 7|</descr>", "second 7"]
+        lines, spans = tool.units(text)
+        assert tool.written_again(lines, spans[0], 2, "B").split("\n")[1:7] == [
+            "  <descr1>first", "second 7", "</descr1>", "  <descr2>first", "second 7", "</descr2>",
+        ]
+        for span in spans:
+            for variant in tool._variants(lines[span[0]:span[1]]):
+                ElementTree.fromstring(tool.written_again(lines, span, 3, variant))
+
+    def test_an_element_that_shares_its_line_is_no_unit(self) -> None:
+        """Written again, its line would carry the other element with it,
+        or leave it behind with a tag of its own."""
+        assert self._units("<r>\n  <a>1</a><b>2</b>\n  <c>3</c> <d/>\n  x <e/>\n</r>\n") == []
+
+    def test_an_element_on_one_line_that_holds_another_is_renamed_in_both_its_tags(self) -> None:
+        text = "<r>\n  <x><y>1</y></x>\n</r>\n"
+        lines, spans = tool.units(text)
+        assert spans == [(1, 2)]
+        assert tool._variants(lines[1:2]) == ("A", "B")
+        assert tool.written_again(lines, (1, 2), 2, "B").split("\n")[1:3] == [
+            "  <x1><y>1</y></x1>", "  <x2><y>1</y></x2>",
+        ]
+
+    def test_the_documents_element_is_no_unit(self) -> None:
+        assert self._units('<?xml version="1.0"?>\n<r>\n  <a>1</a>\n</r>\n') == ["<a>1</a>"]
+        assert self._units("<r><a>1</a></r>\n") == []
+
+    def test_the_reader_of_its_own_says_the_same_on_these_texts(self) -> None:
+        """The parser's report agrees with the shapes above, so a
+        difference on the committed inputs is the tool's."""
+        for text in (
+            "<r>\n<a>\n<b>1</b>\n<c/>\n</a>\n</r>\n",
+            "<r>\n  <descr>first\nsecond 7\n</descr>\n</r>\n",
+            "<r>\n  <a>1</a><b>2</b>\n  <c>3</c> <d/>\n  x <e/>\n</r>\n",
+            "<r>\n  <x><y>1</y></x>\n</r>\n",
+            XML,
+        ):
+            assert _elements_and_text_lines(text) == set(tool._xml_spans(text.split("\n")))
 
 
 class TestTheSearchFindsAnXmlRecord:
@@ -320,6 +509,37 @@ class TestTheSearchFindsAnXmlRecord:
             tool.search(self._looks_through_the_interfaces_by_name, [("x", self.TEXT)], small=400, floor=self.FLOOR),
         )
         assert {(f.variant, f.first_line, f.lines) for f in found} == {("B", 3, 3), ("C", 3, 3), ("D", 3, 3)}
+
+    VLANS = "<opnsense>\n  <vlans>\n    <vlan>\n      <tag>7</tag>\n    </vlan>\n  </vlans>\n</opnsense>\n"
+
+    @staticmethod
+    def _looks_through_the_tags_of_the_vlans(text: str) -> int:
+        """A unit for each line, and for each ``vlan`` one for each tag it
+        is compared with: up to its own where it is in the list, every
+        one where it is not.  An element of another name is no VLAN."""
+        lines = text.split("\n")
+        try:
+            root = ElementTree.fromstring(text)
+        except ElementTree.ParseError:
+            return len(lines)
+        vlans = root.find("vlans")
+        seen: dict[str, int] = {}
+        work = len(lines)
+        for vlan in [] if vlans is None else vlans.findall("vlan"):
+            tag = vlan.findtext("tag", "")
+            work += 1 + (seen[tag] + 1 if tag in seen else len(seen))
+            seen.setdefault(tag, len(seen))
+        return work
+
+    def test_entries_that_share_a_name_are_found_by_k_alone(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """A renamed copy is no ``vlan``, and ``A`` writes one tag again,
+        which finds itself first: only ``K`` makes VLANs of one name with
+        tags of their own."""
+        monkeypatch.setattr(tool, "_seconds", lambda read, text: read(text) * self.UNIT)
+        found = list(
+            tool.search(self._looks_through_the_tags_of_the_vlans, [("x", self.VLANS)], small=400, floor=self.FLOOR),
+        )
+        assert {(f.variant, f.first_line, f.lines) for f in found} == {("K", 3, 3)}
 
 
 def _routes(count: int) -> str:

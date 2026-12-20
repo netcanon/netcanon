@@ -687,8 +687,9 @@ inside a block; a reader that looks, for each line of the earlier kind,
 through what the later kind made, unless the search is asked for the order,
 and then not for two records in two sections, nor where a RouterOS section
 line it writes again holds a command), records of an XML list whose
-entries share one element name (a copy of an XML block takes a name of
-its own), or code
+entries share one element name and are told apart by no number in the
+text under them, a copy of XML whose numbered name or value the parser
+refuses, or code
 that is slow on a shape the search does not build; the second to fifth shapes above were each found
 after an earlier version of the search had passed.
 
