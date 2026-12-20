@@ -177,32 +177,61 @@ class TestTheSearchFindsWhatItIsFor:
         found = list(tool.search(self._reads_its_list_for_every_line, self.TEXTS, small=400, floor=self.FLOOR))
         assert "A" not in {finding.variant for finding in found}
 
-    def test_a_reader_that_looks_through_the_records_that_lack_a_number_is_reported(self) -> None:
+    def test_a_reader_that_looks_through_the_records_that_lack_a_number_is_reported(
+        self, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
         """Records that each state a number are quick; records that
         state none are gathered in a list, and the list is asked once a
         record.  Only ``D`` writes such records: the VyOS VXLAN devices
-        that state no VNI, which no capture has."""
+        that state no VNI, which no capture has.
 
-        def reads_the_list_of_records_with_no_number(text: str) -> None:
+        The reader's work is counted, not timed: each line it reads,
+        and each name the list is compared with, is a unit.  On a
+        shared machine a reading of a few milliseconds took another
+        process's turn often enough to hide the growth, and the tests
+        above read the search's own clock."""
+        unit = 2e-6
+
+        def reads_the_list_of_records_with_no_number(text: str) -> int:
+            lines = text.split("\n")
             if text.count("{") != text.count("}"):
-                return
+                return len(lines)
             has_a_number: dict[str, bool] = {}
             record = ""
-            for line in text.split("\n"):
+            for line in lines:
                 if line.startswith("dev"):
                     record = line
                     has_a_number[record] = False
                 elif record and any(c.isdigit() for c in line):
                     has_a_number[record] = True
             lacking = [name for name, has in has_a_number.items() if not has]
-            _ = [name for name in has_a_number if name not in lacking]
+            # ``name not in lacking`` for each record: the names before
+            # it where it is in the list, every name where it is not.
+            place = {name: number for number, name in enumerate(lacking)}
+            return len(lines) + sum(
+                place[name] + 1 if name in place else len(lacking) for name in has_a_number
+            )
 
-        texts = [("sample", "dev 0 {\n  vni 5\n  name x\n}\n")]
-        for _attempt in range(3):
-            found = list(tool.search(reads_the_list_of_records_with_no_number, texts, small=400, floor=self.FLOOR))
-            if found:
-                break
+        monkeypatch.setattr(tool, "_seconds", lambda read, text: read(text) * unit)
+        text = "dev 0 {\n  vni 5\n  name x\n}\n"
+        reader = reads_the_list_of_records_with_no_number
+        found = list(tool.search(reader, [("sample", text)], small=400, floor=self.FLOOR))
         assert {(f.variant, f.first_line, f.lines) for f in found} == {("D", 1, 4)}
+        # Each of the n records is asked after, the k-th with k names
+        # before it, and each is three lines.
+        (finding,) = found
+        assert finding.seconds == pytest.approx(
+            tuple((n * (n + 1) // 2 + 3 * n + 1) * unit for n in (400, 1600, 6400)),
+        )
+        # The records that state a number are read above the floor too,
+        # and are left out because they grow as the count does.
+        lines, _spans = tool.units(text)
+        low, high = (
+            reader(tool.written_again(lines, (0, 4), n, "B")) * unit
+            for n in (400, 1600)
+        )
+        assert high > self.FLOOR
+        assert high == pytest.approx(4 * low, rel=0.01)
 
     def test_a_reader_that_finds_by_key_is_not(self) -> None:
         assert list(tool.search(self._finds_by_key, self.TEXTS, small=400, floor=self.FLOOR)) == []
