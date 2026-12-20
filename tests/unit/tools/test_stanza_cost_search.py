@@ -45,6 +45,21 @@ ip route 10.2.0.0/16 192.0.2.1
 """
 
 
+class _CountedClock:
+    """A stand-in for the tool's ``time``: ``perf_counter`` reads the
+    work counted into it so far, times *unit* seconds.  The tool's own
+    ``_seconds`` then times a reading as it always does, and a reading
+    is the work counted between its two reads of the clock -- what the
+    reader did while it was timed, and nothing the machine did."""
+
+    def __init__(self, unit: float) -> None:
+        self.unit = unit
+        self.work = 0
+
+    def perf_counter(self) -> float:
+        return self.work * self.unit
+
+
 class TestTheUnitsOfACapture:
     def test_each_line_and_each_block_once_per_shape(self) -> None:
         lines, spans = tool.units(SAMPLE)
@@ -880,15 +895,33 @@ class TestTheRendererItTimes:
                 written.append(record)
         return "\n".join(written)
 
-    def test_a_renderer_that_looks_through_what_it_wrote_is_reported(self) -> None:
-        read = tool.Rendered(self._Codec(self._looks_through_what_it_wrote))
-        found: list = []
-        for _attempt in range(3):
-            found = list(tool.search(read, TestTheSearchFindsWhatItIsFor.TEXTS, small=400, floor=0.005))
-            if found:
-                break
+    def test_a_renderer_that_looks_through_what_it_wrote_is_reported(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """The work is counted into a clock that stands in for the
+        tool's, not timed: the parse counts a thousand units a record,
+        and the render what it compares, so a reading holds the parse
+        only if the search timed it.  On the machine's clock one
+        stalled reading of the smaller text hid the growth."""
+        unit = 2e-6
+        clock = _CountedClock(unit)
+        monkeypatch.setattr(tool, "time", clock)
+        counted = TestTheSearchFindsWhatItIsFor._work_of_reading_its_list
+
+        def parse(text: str) -> list[str]:
+            records = text.split("\n")
+            clock.work += 1000 * len(records)
+            return records
+
+        def render(records: list[str]) -> str:
+            clock.work += counted("\n".join(records))
+            return ""
+
+        read = tool.Rendered(self._Codec(render, parse=parse))
+        found = list(tool.search(read, TestTheSearchFindsWhatItIsFor.TEXTS, small=400, floor=0.005))
+        assert {(f.variant, f.first_line) for f in found} == {("B", 1)}
         (finding,) = found
-        assert (finding.variant, finding.first_line) == ("B", 1)
+        assert finding.seconds == pytest.approx(
+            tuple(TestTheSearchFindsWhatItIsFor._work_with_a_counter(n) * unit for n in (400, 1600, 6400)),
+        )
 
     def test_a_renderer_that_writes_once_is_not(self) -> None:
         read = tool.Rendered(self._Codec(lambda records: "\n".join(records)))
