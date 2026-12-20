@@ -76,6 +76,8 @@ from types import ModuleType
 
 import pytest
 
+from netcanon.migration._tier3_detection import left_out_rows
+from netcanon.migration.canonical.intent import CanonicalStaticRoute
 from netcanon.migration.codecs import _scanner
 from netcanon.migration.codecs.arista_eos import parse as eos_parse
 from netcanon.migration.codecs.aruba_aoscx import codec as aoscx_codec
@@ -1336,7 +1338,11 @@ def _digest(codec: str, path: str) -> str:
 #: kitchen sink, whose ``clock timezone UTC 0 0`` was a row until the
 #: parser read an offset with no summer time beside it; and the two
 #: AOS-S inputs whose ``time timezone 60`` beside a daylight-time rule
-#: was a row of the management plane, and is the time zone's own row.
+#: was a row of the management plane, and is the time zone's own row;
+#: and the IOS-XE kitchen sink, whose ``ip default-gateway`` beside a
+#: route to the default, with neither ``ip routing`` line, is left out
+#: and said, the rest of its tree as it was
+#: (:func:`test_the_kitchen_sink_moved_by_its_gateway_alone`).
 BEFORE: dict[str, str] = {
     "real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg": "23e2e2282c7e",
     "real/aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg": "9157d50dcde4",
@@ -1429,7 +1435,12 @@ BEFORE: dict[str, str] = {
     # view its SNMPv3 group reads is stated (every object), a line
     # listed among the sections not translated
     # (test_a_v3_user_in_a_restricted_group.py): was "019999069776".
-    "synthetic/cisco_iosxe_cli/kitchen_sink.txt": "9345ed581dce",
+    # And again, by its default gateway and a row and nothing else:
+    # it states a route to the default beside the gateway and neither
+    # `ip routing` line, so the gateway is left out and said
+    # (codecs/cisco_iosxe_cli/test_a_gateway_a_router_does_not_use.py):
+    # was KITCHEN_SINK_BEFORE_ITS_GATEWAY, below.
+    "synthetic/cisco_iosxe_cli/kitchen_sink.txt": "cb12350a35d0",
     "iosxe/show_run_simple.txt": "b7afff98990f",
     "real/cisco_nxos/akarneliuk_evpn_vxlan_mcast_leaf_c1l1_nxos939.txt": "46008b538eab",
     "real/cisco_nxos/batfish_nxos_bgp_redist_d1.txt": "a7b021880d64",
@@ -1580,6 +1591,34 @@ def test_every_committed_input_parses_to_the_tree_it_gave() -> None:
     assert BEFORE and set(BEFORE) <= {path for _, path in COMMITTED}
     assert {codec for codec, _ in COMMITTED} == set(_DIRS)
     _check_committed()
+
+
+#: The IOS-XE kitchen sink's pin before its ``ip default-gateway`` was
+#: read only where the device uses it.
+KITCHEN_SINK_BEFORE_ITS_GATEWAY = "9345ed581dce"
+
+
+def test_the_kitchen_sink_moved_by_its_gateway_alone() -> None:
+    """The IOS-XE kitchen sink states ``ip default-gateway 10.0.0.1``
+    as its first route line, a route to the default beside it, and
+    neither ``ip routing`` line: its gateway is left out, and one row
+    says so.  With the route put back where its line is and that row
+    taken out, the tree is the one pinned before: nothing else moved."""
+    path = "synthetic/cisco_iosxe_cli/kitchen_sink.txt"
+    tree = _parse("cisco_iosxe_cli", _read(path))
+    gateway = CanonicalStaticRoute(destination="0.0.0.0/0", gateway="10.0.0.1")
+    assert gateway not in tree.static_routes
+    assert any(
+        route.destination == "0.0.0.0/0" and route.gateway == "198.51.100.2"
+        for route in tree.static_routes
+    )
+    (row,) = left_out_rows([("unstated-gateway", ["ip", "default-gateway"])])
+    assert tree.dropped_tier3_sections.count(row) == 1
+    tree.dropped_tier3_sections.remove(row)
+    tree.static_routes.insert(0, gateway)
+    before = tree.model_dump(mode="json", exclude_defaults=True)
+    digest = hashlib.sha256(json.dumps(before, sort_keys=True).encode("utf-8")).hexdigest()[:12]
+    assert digest == KITCHEN_SINK_BEFORE_ITS_GATEWAY
 
 
 def _check_which_hold_a_banner() -> None:
