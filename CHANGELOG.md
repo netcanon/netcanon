@@ -4852,6 +4852,16 @@ Each codec is searched in a process held to `--memory` megabytes, and
   eight times the job's time (sixteen times the renderer's), barely
   over the 6.5 the search asks for, and a busy machine read it under.
   Run `--stage plan` on an idle machine, or with a larger `--small`.
+- **A regex put together at call time is timed as well.**  The cost
+  test reads every pattern written as a literal and every pattern a
+  module or class keeps; one a function put together from other parts
+  as it ran was neither, and was only listed, with an argument.  It is
+  now recorded where the product hands it to `re`, while every
+  committed input is translated, and handed texts built from its own
+  structure, for time and for memory, like any other.  Fourteen were
+  recorded, all from the OPNsense port-name classifier, and none was
+  slow.  One that no committed input makes the product put together
+  is still not reached.
 
 - **The cross-mesh results show no secret.**  A drifted cell of
   `tests/fixtures/real/CROSS_MESH_RESULTS.md` and of the reconciliation

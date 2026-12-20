@@ -651,7 +651,10 @@ tests use these exclusively — never CSS classes or element structure.  See
   in the same test module, a text for each handler that was mended, and
   a new finding is added there with its fix.  None of it is a proof.
   Not reached: a pattern assembled at call time from parts that are not
-  literals and not kept; a handler for a line no capture has and no
+  literals and not kept, where no committed input makes the product
+  assemble it (one that a committed input does is recorded where it is
+  handed to `re` and timed like any other); a handler for a line no
+  capture has and no
   translation writes; work that
   needs two kinds of stanza to grow together where they are not two such
   top-level lines (two kinds inside one block, a config written all in

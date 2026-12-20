@@ -665,7 +665,9 @@ none - a verdict from timings, which one run in three can put a unit back
 into on a busy machine.
 
 **A search is not a proof.**  It does not reach a pattern assembled at call
-time from parts that are not literals and not kept, a handler for a line no
+time from parts that are not literals and not kept where no committed input
+makes the product assemble it (one that a committed input does is recorded
+as the product runs and timed like any other), a handler for a line no
 capture has and no translation onto the codec writes, work that needs two
 kinds of stanza to grow together where they
 are not two such top-level lines (two kinds inside one block, a config

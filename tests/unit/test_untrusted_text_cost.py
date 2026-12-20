@@ -63,7 +63,10 @@ for a list that one function both looks through and adds to.
 
 A search is not a proof.  What is not reached: a pattern put together
 inside a function from parts that are not literals and not kept, on a
-path the capture and its runs do not drive; a handler no capture has a
+path no committed input drives (one that a committed input makes the
+product put together is recorded where it is handed to ``re`` and
+timed like any other: ``TestAPatternPutTogetherAtCallTime``); a
+handler no capture has a
 line for; work that needs two kinds of stanza to grow together where
 they are not two top-level lines whose first words agree and then part;
 code that is slow on a shape nobody thought to build.  The calls the first
@@ -96,6 +99,7 @@ Each check is also handed something that is slow, and has to say so.
 from __future__ import annotations
 
 import ast
+import contextlib
 import functools
 import gc
 import importlib
@@ -104,6 +108,7 @@ import re
 import sys
 import time
 import tracemalloc
+import types
 from collections import Counter
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -121,7 +126,11 @@ from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.migration.device_models import Deployment, MemberSpec, compile_deployment, load_model_families_dir
 from netcanon.migration.limits import LimitExceeded
 from netcanon.services.migration_detect import DEFAULT_PROBE_BYTES, detect_codec
-from netcanon.services.migration_pipeline import run_plan_with_models, run_plan_with_overrides
+from netcanon.services.migration_pipeline import (
+    run_plan_with_checked_names,
+    run_plan_with_models,
+    run_plan_with_overrides,
+)
 from netcanon.storage import file_store
 
 pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("no_config_limits")]
@@ -694,7 +703,8 @@ NOT_LITERAL: dict[tuple[str, str], str] = {
     ("netcanon/migration/codecs/dell_os10/port_names.py", "p"): _KEPT_FROM_LITERALS,
     ("netcanon/migration/codecs/opnsense/port_names.py", r'rf"^{prefix}(\d+)$"'): (
         "one of a fixed tuple of interface-family prefixes, then digits, anchored at both ends and "
-        "matched against one port name: nothing in it can be split two ways"
+        "matched against one port name: nothing in it can be split two ways; and each is recorded "
+        "as the product runs and timed (TestAPatternPutTogetherAtCallTime)"
     ),
     ("netcanon/migration/codecs/vyos/codec.py", "pat"): (
         "a string of `_JUNOS_SETFORM_VETO`: `_kept` reads the strings a class keeps in a tuple"
@@ -928,6 +938,117 @@ class TestEveryRegexTheProductHolds:
             ("forms.py", "text"),
             ("forms.py", "<no pattern argument>"),
         }
+
+
+# ---------------------------------------------------------------------------
+# A pattern put together at call time, recorded as the product runs
+# ---------------------------------------------------------------------------
+
+
+@contextlib.contextmanager
+def _recording_patterns() -> Iterator[dict[tuple[str, int], str]]:
+    """Every ``(pattern, flags)`` that code of the package hands to
+    ``re`` while the block runs, each with the function that handed it
+    over.  A call from outside the package (the standard library,
+    pydantic, this module) is not the product's and is left out."""
+    made: dict[tuple[str, int], str] = {}
+    real = re._compile  # type: ignore[attr-defined]
+
+    def recording(pattern: object, flags: object) -> object:
+        if isinstance(pattern, str):
+            # Past re's own functions (``re.search`` and the like) to
+            # the code that called them.
+            frame: types.FrameType | None = sys._getframe(1)
+            while frame is not None and frame.f_globals.get("__name__") == "re":
+                frame = frame.f_back
+            module = "" if frame is None else frame.f_globals.get("__name__", "")
+            if frame is not None and (module == "netcanon" or module.startswith("netcanon.")):
+                made.setdefault((pattern, int(flags)), f"{module}.{frame.f_code.co_name}")  # type: ignore[call-overload]
+        return real(pattern, flags)
+
+    re._compile = recording  # type: ignore[attr-defined]
+    try:
+        yield made
+    finally:
+        re._compile = real  # type: ignore[attr-defined]
+
+
+def _made_as_the_product_runs() -> dict[tuple[str, int], str]:
+    """What :func:`_recording_patterns` records while every committed
+    input is parsed and translated onto one codec, the codecs taken in
+    turn, so that each parser, each renderer and the checks of the plan
+    are driven."""
+    from tests.unit.migration.test_a_banner_is_text import COMMITTED
+
+    codecs = list_public_codecs()
+    with _recording_patterns() as made:
+        for index, (codec, path) in enumerate(COMMITTED):
+            text = (REPO_ROOT / "tests" / "fixtures" / path).read_text(encoding="utf-8", errors="replace")
+            run_plan_with_checked_names(get_codec(codec), get_codec(codecs[index % len(codecs)]), text)
+    return made
+
+
+def _put_together(text: str, word: str) -> object:
+    """Made into a function of the package by the test that can fail."""
+    return re.search("^" + r"\s+" + word + r"\s+\d+\s*$", text, re.MULTILINE)
+
+
+class TestAPatternPutTogetherAtCallTime:
+    """The scan of the source reads a literal, and a pattern a module or
+    class keeps; a pattern a function puts together from other parts as
+    it runs is neither, and is listed in ``NOT_LITERAL`` with an
+    argument.  Here it is recorded where the product hands it to ``re``,
+    as every committed input is translated, and handed texts built from
+    its own structure like any other.  One that no committed input makes
+    the product put together is still not reached."""
+
+    def test_none_is_super_linear_or_holds_memory_for_each_character(self) -> None:
+        made = _made_as_the_product_runs()
+        # The recording has to have read the product at all: the
+        # OPNsense port-name classifier puts one together for each
+        # driver's prefix, and no scan of the source reads those.
+        vtnet = ("^vtnet(\\d+)$", int(re.IGNORECASE))
+        assert vtnet in made
+        found = _every_regex()
+        put_together = {key: where for key, where in made.items() if key not in found}
+        assert vtnet in put_together
+        bad: list[str] = []
+        for (pattern, flags), where in put_together.items():
+            try:
+                compiled = re.compile(pattern, flags)
+            except re.error:
+                continue
+            shape = None if pattern in KNOWN_SLOW else _slow_on(compiled)
+            if shape is not None:
+                before, unit, after = shape
+                bad.append(f"{where}: {pattern!r} is slow on {before!r} + {unit!r} repeated + {after!r}")
+            worst = None if pattern in KNOWN_HOLDING else _held_on(compiled)
+            if worst is not None and worst[0] >= _MOST_HELD_PER_CHARACTER:
+                held, before, unit, after = worst
+                bad.append(
+                    f"{where}: {pattern!r} held {held:.0f} bytes a character on {before!r} + {unit!r} "
+                    f"repeated + {after!r}"
+                )
+        assert bad == [], (
+            "patterns the product puts together as it runs take time that grows faster than their "
+            "input, or hold memory for each character they read: " + "; ".join(bad)
+        )
+
+    def test_the_check_can_fail(self) -> None:
+        """A function of the package that puts a slow pattern together
+        from parts is recorded, and the pattern is found slow; the same
+        function outside the package is not the product's."""
+        of_the_package = types.FunctionType(
+            _put_together.__code__, {"__name__": "netcanon._made_for_this_test", "re": re}
+        )
+        elsewhere = types.FunctionType(_put_together.__code__, {"__name__": "elsewhere", "re": re})
+        with _recording_patterns() as made:
+            of_the_package("x", "mlag")
+            elsewhere("x", "lacp")
+        assert list(made.values()) == ["netcanon._made_for_this_test._put_together"]
+        ((pattern, flags),) = made
+        assert "mlag" in pattern
+        assert _slow_on(re.compile(pattern, flags)) is not None
 
 
 # ---------------------------------------------------------------------------
