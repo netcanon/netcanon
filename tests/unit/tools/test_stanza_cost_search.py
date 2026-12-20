@@ -537,20 +537,66 @@ class TestATranslationItTimes:
     TEXTS = [("sample", "hostname sw\nip route 10.1.0.0/16 192.0.2.1\n")]
 
     @staticmethod
-    def _looks_through_the_routes(_codec: object, tree: object) -> str:
-        written: list[str] = []
+    def _looks_through_the_routes(tree: object, work: list[int]) -> str:
+        """For each route, every line written so far until one is the
+        same: the comparisons such a renderer makes are counted into
+        *work*, not made."""
+        written: dict[str, int] = {}
         for route in tree.static_routes:  # type: ignore[attr-defined]
             line = f"{route.destination} {route.gateway} {route.interface}"
-            if not any(earlier == line for earlier in written):
-                written.append(line)
+            if line in written:
+                work[0] += written[line] + 1
+            else:
+                work[0] += len(written)
+                written[line] = len(written)
         return "\n".join(written)
 
     @staticmethod
-    def _writes_once(_codec: object, tree: object) -> str:
-        return "\n".join(
+    def _writes_once(tree: object, work: list[int]) -> str:
+        lines = [
             f"{route.destination} {route.gateway} {route.interface}"
             for route in tree.static_routes  # type: ignore[attr-defined]
-        )
+        ]
+        work[0] += len(lines)
+        return "\n".join(lines)
+
+    @staticmethod
+    def _work_is_the_clock(
+        monkeypatch: pytest.MonkeyPatch, render: object, unit: float,
+    ) -> list[float]:
+        """Put *render* in place of the Junos renderer, and make each of
+        the search's readings the work it counted, times *unit* seconds;
+        the readings are returned as they are made.
+
+        Read by the clock, the first of the tests below failed on a
+        shared runner.  Four times the routes is sixteen times the
+        renderer's comparisons, but the job's own work -- the
+        translation, the checks, the lines around the routes -- grows
+        with the routes alone, and held the job's time to about eight
+        times (measured at 400 and 1600 routes), beside the 6.5 the
+        search asks for: a busy runner read it under 6.5 three times
+        running.  What is tested here is that the routes the search
+        writes reach the target's renderer through the job, and how the
+        search judges what it reads; that it reads the job's time with
+        the parse left out is ``test_the_parse_is_not_timed``'s."""
+        from netcanon.migration.codecs.juniper_junos.codec import JunosCodec
+
+        work = [0]
+        readings: list[float] = []
+
+        def rendered(_codec: object, tree: object) -> str:
+            return render(tree, work)  # type: ignore[operator]
+
+        def counted(read: tool.Planned, text: str) -> float:
+            prepared = read.prepare(text)
+            work[0] = 0
+            read(prepared)
+            readings.append(work[0] * unit)
+            return readings[-1]
+
+        monkeypatch.setattr(JunosCodec, "render", rendered)
+        monkeypatch.setattr(tool, "_seconds", counted)
+        return readings
 
     def test_the_job_is_onto_the_target_from_the_sources_tree(self) -> None:
         read = tool.Planned("arista_eos", "juniper_junos")
@@ -574,23 +620,24 @@ class TestATranslationItTimes:
     def test_a_target_renderer_that_looks_through_what_it_wrote_is_reported(
         self, monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        from netcanon.migration.codecs.juniper_junos.codec import JunosCodec
-
-        monkeypatch.setattr(JunosCodec, "render", self._looks_through_the_routes)
+        self._work_is_the_clock(monkeypatch, self._looks_through_the_routes, 1e-6)
         read = tool.Planned("arista_eos", "juniper_junos")
-        found: list = []
-        for _attempt in range(3):
-            found = list(tool.search(read, self.TEXTS, small=400, floor=0.005))
-            if found:
-                break
+        found = list(tool.search(read, self.TEXTS, small=400, floor=0.005))
         assert [(finding.variant, finding.first_line) for finding in found] == [("B", 2)]
+        # Each of the 400, 1600 and 6400 routes reached the renderer.
+        low, high, top = found[0].seconds
+        assert (low, high, top) == pytest.approx(
+            tuple(count * (count - 1) / 2 * 1e-6 for count in (400, 1600, 6400)),
+        )
 
     def test_one_that_writes_once_is_not(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        from netcanon.migration.codecs.juniper_junos.codec import JunosCodec
-
-        monkeypatch.setattr(JunosCodec, "render", self._writes_once)
+        readings = self._work_is_the_clock(monkeypatch, self._writes_once, 1e-4)
         read = tool.Planned("arista_eos", "juniper_junos")
         assert list(tool.search(read, self.TEXTS, small=400, floor=0.005)) == []
+        # Not for want of work: the reading of 1600 routes passed the
+        # floor, and it grew as the routes did.
+        assert 1600 * 1e-4 in readings
+        assert 400 * 1e-4 in readings
 
     def test_a_job_onto_each_target_is_searched_and_named(self, monkeypatch: pytest.MonkeyPatch) -> None:
         searched: list[tuple[str, str, str]] = []

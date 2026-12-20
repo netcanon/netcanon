@@ -4846,7 +4846,12 @@ Each codec is searched in a process held to `--memory` megabytes, and
   two inputs a source, reached 47 of the 169 pairs (AOS-S and IOS-XE
   NETCONF onto every codec, EOS onto all but VyOS, AOS-CX onto seven,
   IOS-XE CLI onto two) and flagged nothing; the rest are for a run of
-  their own.
+  their own.  A job's own work grows with what it is given, and hides
+  a renderer's square at small counts: with a renderer that looks
+  back through every route it wrote, four times the routes was about
+  eight times the job's time (sixteen times the renderer's), barely
+  over the 6.5 the search asks for, and a busy machine read it under.
+  Run `--stage plan` on an idle machine, or with a larger `--small`.
 
 - **The cross-mesh results show no secret.**  A drifted cell of
   `tests/fixtures/real/CROSS_MESH_RESULTS.md` and of the reconciliation
