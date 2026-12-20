@@ -868,23 +868,22 @@ class TestTheTranslationsItReads:
         job, so no text to grow."""
         assert tool.translated("vyos", {"cisco_iosxe_cli": [("flat.cfg", self.FLAT_IOSXE)]}) == []
 
-    def test_a_shape_a_capture_gave_is_not_grown_again(self) -> None:
+    def test_a_shape_a_capture_gave_is_not_grown_again(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """A unit is grown once, wherever its shape is first met: the
         captures come first, so a translation adds only the shapes they
-        lack, and a finding names the text the unit was taken from."""
+        lack, and a finding names the text the unit was taken from.
+
+        The reader's work is counted, not timed, as in
+        :class:`TestTheSearchFindsWhatItIsFor`: on the machine's clock
+        one stalled reading of a smaller text hid the growth."""
+        unit = 2e-6
+        monkeypatch.setattr(tool, "_seconds", lambda read, text: read(text) * unit)
         texts = [("own", "route 0\n"), ("a.cfg onto c", "route 3\nvxlan 1\n")]
-        found: set[tuple[str, int, str]] = set()
-        for _attempt in range(3):
-            found = {
-                (f.capture, f.first_line, f.variant)
-                for f in tool.search(
-                    TestTheSearchFindsWhatItIsFor._reads_its_list_for_every_line, texts,
-                    small=400, floor=TestTheSearchFindsWhatItIsFor.FLOOR,
-                )
-            }
-            if found == {("own", 1, "B"), ("a.cfg onto c", 2, "B")}:
-                break
-        assert found == {("own", 1, "B"), ("a.cfg onto c", 2, "B")}
+        found = list(tool.search(
+            TestTheSearchFindsWhatItIsFor._work_of_reading_its_list, texts,
+            small=400, floor=TestTheSearchFindsWhatItIsFor.FLOOR,
+        ))
+        assert {(f.capture, f.first_line, f.variant) for f in found} == {("own", 1, "B"), ("a.cfg onto c", 2, "B")}
 
 
 class TestTheRendererItTimes:
