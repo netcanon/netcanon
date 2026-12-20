@@ -4925,6 +4925,23 @@ Each codec is searched in a process held to `--memory` megabytes, and
   recorded, all from the OPNsense port-name classifier, and none was
   slow.  One that no committed input makes the product put together
   is still not reached.
+- **The stanza cost search can grow two kinds of line inside one
+  block.**  Its pairs were of top-level lines only, so two kinds under
+  one `router bgp`, one FortiOS `edit` or one Junos `interfaces`, and
+  every statement of a config written in braces, were never grown
+  together.  `--kinds inside` (or `all`) pairs the lines one step in
+  from a block's first line, at any depth, whether or not they share a
+  first word, the first eight kinds after one path, and writes the
+  first unit of each many times over in place, each with a counter.
+  A pair is grown once, in the first block of its shape.  A reader
+  made to look through a block's neighbours for each of its VRFs is
+  flagged by it and by no top-level pair.  The default run is as it
+  was; no full run with pairs inside a block has been timed yet.  Two
+  kinds in two blocks, and one written identically beside the other
+  inside a block, are still not reached; nor is a reader that looks,
+  for each line of the earlier kind, through what the later kind
+  made, at the top or inside a block: each kind's copies are written
+  in one run, the earlier kind's first, never one of each in turn.
 
 - **The cross-mesh results show no secret.**  A drifted cell of
   `tests/fixtures/real/CROSS_MESH_RESULTS.md` and of the reconciliation

@@ -54,6 +54,19 @@ times in place --
 * ``A+B`` and ``B+A`` -- one identically, the other with a counter
   (a view's line that every user's group reads, written again).
 
+Asked (``--kinds inside``, or ``all``), it grows two kinds of line
+inside ONE block as well: the lines one step in from a block's first
+line -- a top-level stanza, or one inside another -- read as paths of
+their first words, numbers taken out (an XML element by its name).
+Inside a block two kinds need not share a first word, since they
+share the block (``neighbor`` and ``vrf`` under ``router bgp``; ``set
+ip`` and ``set allowaccess`` under one FortiOS ``edit``; ``ge-0/0/0``
+and ``lo0`` under Junos ``interfaces``): the first unit of each is
+written N times in place, each with a counter (``B+B``; the other two
+ways are left out, to keep the pairs of every shape of block within
+the time a hand run has), and a pair is grown once, in the first
+block of its shape (the block's own first words, numbers taken out).
+
 It parses the result at N = ``--small`` (``--pair-small`` for a pair:
 the product of two kinds overtakes the cost of reading each line only
 when each kind has hundreds of lines) and at four times that.  A
@@ -71,13 +84,20 @@ given.  A handler for a line no capture has and no translation writes
 (a form only an operator types: a device's own words for what no
 other platform states) is not reached; nor is a cost that needs two kinds of line to grow
 together where the two are not top-level lines whose paths agree and
-then part -- two kinds inside one block (a VRF and a VLAN under
-``router bgp``; every statement of a config written in braces, as the
-committed VyOS inputs are, so none of them gives a pair), two kinds
-that share no first word, or a kind past the first twelve after one
-path (NX-OS ``logging level`` has ninety: those are counted and said,
-not paired) -- nor one whose constant is too small to pass the floor
-at these sizes.  The fixed cases found
+then part, unless the search is asked for two kinds inside one block
+-- with ``--kinds both``, the default, two kinds inside one block (a
+VRF and a VLAN under ``router bgp``; every statement of a config
+written in braces, as the committed VyOS inputs are, so none of them
+gives a top-level pair) are not grown -- and never two kinds in two
+blocks, two top-level kinds that share no first word, a kind past the
+first twelve after one path at the top (NX-OS ``logging level`` has
+ninety: those are counted and said, not paired) or the first eight
+inside a block, nor two kinds inside a block written one identically
+beside the other, nor a reader that looks, for each line of the
+earlier kind, through what the later kind made (each kind's copies
+are written in one run, the earlier kind's first, never one of each
+in turn) -- nor one whose constant is too small to pass the
+floor at these sizes.  The fixed cases found
 with it are pinned in ``tests/unit/test_untrusted_text_cost.py``; run
 this when a parser's handler changes, or a codec is added.
 
@@ -134,6 +154,7 @@ Operator usage
     python tools/stanza_cost_search.py
     python tools/stanza_cost_search.py --codec arista_eos --small 800
     python tools/stanza_cost_search.py --codec cisco_iosxe_cli --kinds two
+    python tools/stanza_cost_search.py --codec juniper_junos --kinds inside
     python tools/stanza_cost_search.py --codec vyos --no-translated
     python tools/stanza_cost_search.py --stage render
     python tools/stanza_cost_search.py --stage plan --codec aruba_aoss --onto juniper_junos
@@ -148,7 +169,9 @@ gigabyte across its processes, and flagged nothing (before ``D`` and
 the translations were added).  With them it took 75 minutes on
 2026-12-19, at a peak of about 650 MB, and flagged only the four NX-OS
 range ends a counter no longer takes.  ``--kinds one``
-grows one unit at a time only, ``--kinds two`` pairs only.
+grows one unit at a time only, ``--kinds two`` top-level pairs only,
+``--kinds inside`` pairs inside a block only, and ``--kinds all``
+all three.  No full run with pairs inside a block has been timed.
 """
 
 from __future__ import annotations
@@ -189,6 +212,17 @@ _MOST_BRANCHES = 12
 #: How two kinds are written together: each with a counter, and one
 #: identically beside the other with a counter.
 _TOGETHER = ("BB", "AB", "BA")
+#: How many kinds after one path INSIDE a block are paired with one
+#: another (:func:`pairs_in_blocks`): every shape of block has kinds of
+#: its own, so fewer than at the top.
+_MOST_IN_BLOCK = 8
+#: How two kinds inside one block are written together: each with a
+#: counter, the one way of the three that keeps a hand run in minutes.
+_TOGETHER_IN_BLOCK = ("BB",)
+#: An XML element's name, at the start of a line.
+_TAG = re.compile(r"<([A-Za-z][\w.:-]*)")
+#: Words that close a block, read as no kind.
+_CLOSING_WORDS = frozenset(word for word in _CLOSERS if word[:1].isalpha())
 #: A RouterOS section: ``/`` and then a word.
 _SECTION = re.compile(r"/[A-Za-z]")
 #: How many times one codec's process is started again after it ended
@@ -423,6 +457,23 @@ def _indent(line: str) -> int:
     return len(line) - len(line.lstrip())
 
 
+def _extent(lines: list[str], first: int) -> int:
+    """Where the unit that the line at *first* opens ends: past the
+    more-indented lines under it and the line that closes them at its
+    own indentation; ``first + 1`` where nothing but blank lines is under it."""
+    depth = _indent(lines[first])
+    end = first + 1
+    while end < len(lines) and (not lines[end].strip() or _indent(lines[end]) > depth):
+        end += 1
+    while end > first + 1 and not lines[end - 1].strip():
+        end -= 1
+    if end == first + 1:
+        return end
+    if end < len(lines) and _indent(lines[end]) == depth and lines[end].strip().startswith(_CLOSERS):
+        end += 1
+    return end
+
+
 def units(text: str) -> tuple[list[str], list[tuple[int, int]]]:
     """The lines of *text*, and the ``(first, end)`` span of every unit:
     each line that says something, and each such line with the
@@ -439,17 +490,10 @@ def units(text: str) -> tuple[list[str], list[tuple[int, int]]]:
         if ("line", shape) not in seen:
             seen.add(("line", shape))
             spans.append((first, first + 1))
-        depth = _indent(line)
-        end = first + 1
-        while end < len(lines) and (not lines[end].strip() or _indent(lines[end]) > depth):
-            end += 1
-        while end > first + 1 and not lines[end - 1].strip():
-            end -= 1
+        end = _extent(lines, first)
         if end == first + 1:
             # Nothing under it but blank lines: a line, not a block.
             continue
-        if end < len(lines) and _indent(lines[end]) == depth and lines[end].strip().startswith(_CLOSERS):
-            end += 1
         if end - first <= _LONGEST_BLOCK:
             shape = re.sub(r"\d+", "0", "\n".join(lines[first:end]))
             if ("block", shape) not in seen:
@@ -581,6 +625,79 @@ def pairs_of_kinds(
                 if first[1] <= second[0]:
                     pairs.append(((*path, one, other), first, second))
     return lines, pairs, unpaired
+
+
+def _path_words(line: str) -> list[str]:
+    """A line's words as the path of a kind, numbers taken out; an XML
+    element is its name.  Empty for a line that is no kind: a comment,
+    a line that closes a block, a banner's text."""
+    said = line.split()
+    if not said:
+        return []
+    tag = _TAG.match(said[0])
+    if tag:
+        return [re.sub(r"\d+", "0", tag.group(1))]
+    if not said[0][:1].isalpha() or said[0] in _CLOSING_WORDS:
+        return []
+    return [re.sub(r"\d+", "0", word) for word in said]
+
+
+def pairs_in_blocks(
+    text: str,
+) -> tuple[list[str], list[tuple[tuple[str, ...], tuple[int, int], tuple[int, int]]], list[tuple[str, ...]]]:
+    """The lines of *text*; each pair of kinds of line inside ONE block
+    whose paths agree and then part; and the kinds not paired, past the
+    first ``_MOST_IN_BLOCK`` after one path.
+
+    A block is a line with more-indented lines under it, at any depth;
+    its kinds are the lines one step in, each a path of its first
+    ``_KIND_WORDS`` words (:func:`_path_words`) and the unit it opens.
+    Two kinds inside a block need not share a first word: they share
+    the block.  A pair's key is the block's own path, ``|``, the path
+    the two agree on and the two words they part at; a key is given
+    once, by the first block that has it, and a kind longer than
+    ``_LONGEST_BLOCK`` lines is a section, not a kind.
+    """
+    lines = text.split("\n")
+    pairs: list[tuple[tuple[str, ...], tuple[int, int], tuple[int, int]]] = []
+    keys: set[tuple[str, ...]] = set()
+    unpaired: dict[tuple[str, ...], None] = {}
+    for first, line in enumerate(lines):
+        header = _path_words(line)
+        if not header:
+            continue
+        end = _extent(lines, first)
+        depth = _indent(line)
+        inner = [index for index in range(first + 1, end) if lines[index].strip() and _indent(lines[index]) > depth]
+        if not inner:
+            continue
+        step = min(_indent(lines[index]) for index in inner)
+        tree: dict[tuple[str, ...], dict[str, tuple[int, int]]] = {}
+        for index in inner:
+            if _indent(lines[index]) != step:
+                continue
+            path = _path_words(lines[index])[:_KIND_WORDS]
+            span = (index, _extent(lines, index))
+            if not path or span[1] - span[0] > _LONGEST_BLOCK:
+                continue
+            for at in range(len(path)):
+                tree.setdefault(tuple(path[:at]), {}).setdefault(path[at], span)
+        block = (*header[:_KIND_WORDS], "|")
+        for trail, after in tree.items():
+            words = list(after)
+            for word in words[_MOST_IN_BLOCK:]:
+                unpaired.setdefault((*block, *trail, word), None)
+            words = words[:_MOST_IN_BLOCK]
+            for position, one in enumerate(words):
+                for other in words[position + 1:]:
+                    key = (*block, *trail, one, other)
+                    if key in keys:
+                        continue
+                    keys.add(key)
+                    earlier, later = sorted((after[one], after[other]))
+                    if earlier[1] <= later[0]:
+                        pairs.append((key, earlier, later))
+    return lines, pairs, list(unpaired)
 
 
 def written_together(
@@ -749,6 +866,7 @@ def search_pairs(
     tally: dict[str, int] | None = None,
     skip: frozenset[str] = frozenset(),
     progress: Callable[[Finding], None] | None = None,
+    inside: bool = False,
 ) -> Iterator[Finding]:
     """Every pair of kinds of line of *texts* whose reading, written
     together, grows faster than their count (:func:`pairs_of_kinds`).
@@ -756,12 +874,16 @@ def search_pairs(
     Args are those of :func:`search`, and:
         tally: Where to count the pairs grown (``pairs``) and the kinds
             not paired (``unpaired``), when given.
+        inside: The pairs of kinds inside one block instead
+            (:func:`pairs_in_blocks`), each written with a counter.
     """
+    find_pairs = pairs_in_blocks if inside else pairs_of_kinds
+    ways = _TOGETHER_IN_BLOCK if inside else _TOGETHER
     seen: set[tuple[str, ...]] = set()
     left: set[tuple[str, ...]] = set()
     counts = tally if tally is not None else {}
     for name, text in texts:
-        lines, pairs, unpaired = pairs_of_kinds(text)
+        lines, pairs, unpaired = find_pairs(text)
         left.update(unpaired)
         counts["unpaired"] = len(left)
         for key, first, second in pairs:
@@ -769,7 +891,7 @@ def search_pairs(
                 continue
             seen.add(key)
             counts["pairs"] = counts.get("pairs", 0) + 1
-            for variants in _TOGETHER:
+            for variants in ways:
                 here = Finding(
                     codec=codec, capture=Path(name).name, first_line=first[0] + 1, lines=first[1] - first[0],
                     variant="+".join(variants),
@@ -817,7 +939,7 @@ def _one_codec(
         said = ", its renderer timed" + said
     if stage == "plan":
         said = f", a job onto {len(onto)} codec(s) timed after the parse" + said
-    if which in ("one", "both"):
+    if which in ("one", "both", "all"):
         for label, read in reads:
             for finding in search(
                 read, texts, codec=label, small=small, floor=floor, steep=steep, skip=skip,
@@ -826,7 +948,7 @@ def _one_codec(
                 found.append(finding)
                 if told is not None:
                     told(finding)
-    if which in ("two", "both"):
+    if which in ("two", "both", "all"):
         tally: dict[str, int] = {}
         for label, read in reads:
             # Each target pairs the same kinds: the tally is one source's.
@@ -841,6 +963,21 @@ def _one_codec(
         said += (
             f"; {tally.get('pairs', 0)} pair(s) of kinds grown together, "
             f"{tally.get('unpaired', 0)} kind(s) past the first {_MOST_BRANCHES} after a path not paired"
+        )
+    if which in ("inside", "all"):
+        inside: dict[str, int] = {}
+        for label, read in reads:
+            inside = {}
+            for finding in search_pairs(
+                read, texts, codec=label, small=pair_small, floor=floor, steep=steep, tally=inside,
+                skip=skip, progress=progress, inside=True,
+            ):
+                found.append(finding)
+                if told is not None:
+                    told(finding)
+        said += (
+            f"; {inside.get('pairs', 0)} pair(s) of kinds inside a block grown together, "
+            f"{inside.get('unpaired', 0)} kind(s) past the first {_MOST_IN_BLOCK} inside a block not paired"
         )
     return name, own, found, said
 
@@ -937,8 +1074,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--floor", type=float, default=0.08, help="seconds a reading must take to be judged")
     parser.add_argument("--steep", type=float, default=6.5, help="growth for four times the count that is too much")
     parser.add_argument(
-        "--kinds", choices=("one", "two", "both"), default="both",
-        help="grow one unit at a time, two kinds of line together, or both (default)",
+        "--kinds", choices=("one", "two", "both", "inside", "all"), default="both",
+        help=(
+            "grow one unit at a time, two kinds of top-level line together, or both (default); "
+            "inside: two kinds of line inside one block; all: the three"
+        ),
     )
     parser.add_argument(
         "--translated", action=argparse.BooleanOptionalAction, default=True,

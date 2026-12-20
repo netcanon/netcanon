@@ -317,8 +317,8 @@ class TestTheKindsOfACapture:
         assert ("snmp-server", "view", "user") in {key for key, _first, _second in pairs}
 
     def test_a_config_written_all_in_braces_gives_no_pair(self) -> None:
-        """Its kinds are inside blocks, which the pairs do not reach: a
-        limit the tool's docstring states."""
+        """Its kinds are inside blocks, which the top-level pairs do not
+        reach: the pairs inside a block do, when asked for (below)."""
         text = "interfaces {\n    ethernet eth0 {\n        description one\n    }\n}\nservice {\n    ssh {\n    }\n}\n"
         assert tool.pairs_of_kinds(text)[1] == []
 
@@ -328,6 +328,67 @@ class TestTheKindsOfACapture:
         assert text.count("snmp-server view V iso included\n") == 3
         assert [f"fakeAuthWord{n}\n" in text for n in (1, 2, 3)] == [True, True, True]
         assert text.count("snmp-server group G") == 1 and text.startswith("hostname r1\n!\n")
+
+
+#: Two kinds that share no first word, inside one block.
+BGP = """hostname r1
+!
+router bgp 65000
+   neighbor 10.0.0.1 remote-as 65001
+   vrf A
+      rd 1:1
+   vlan 10
+      rd 1:10
+!
+"""
+
+
+class TestTheKindsInsideABlock:
+    def test_kinds_one_step_in_need_not_share_a_first_word(self) -> None:
+        _lines, pairs, unpaired = tool.pairs_in_blocks(BGP)
+        assert pairs == [
+            (("router", "bgp", "0", "|", "neighbor", "vrf"), (3, 4), (4, 6)),
+            (("router", "bgp", "0", "|", "neighbor", "vlan"), (3, 4), (6, 8)),
+            (("router", "bgp", "0", "|", "vrf", "vlan"), (4, 6), (6, 8)),
+        ]
+        assert unpaired == []
+
+    def test_a_config_written_all_in_braces_gives_pairs_inside_its_blocks(self) -> None:
+        text = "interfaces {\n    ethernet eth0 {\n        description one\n        address 10.0.0.1/24\n    }\n}\n"
+        _lines, pairs, _unpaired = tool.pairs_in_blocks(text)
+        assert pairs == [(("ethernet", "eth0", "{", "|", "description", "address"), (2, 3), (3, 4))]
+
+    def test_an_xml_element_is_its_name(self) -> None:
+        text = (
+            "<opnsense>\n  <interfaces>\n    <lan>\n      <if>em0</if>\n    </lan>\n"
+            "    <wan>\n      <if>em1</if>\n    </wan>\n  </interfaces>\n</opnsense>\n"
+        )
+        _lines, pairs, _unpaired = tool.pairs_in_blocks(text)
+        assert pairs == [(("interfaces", "|", "lan", "wan"), (2, 5), (5, 8))]
+
+    def test_a_word_that_closes_a_block_is_no_kind(self) -> None:
+        text = 'vlan 10\n   name "ten"\n   untagged 1-4\n   exit\n'
+        _lines, pairs, _unpaired = tool.pairs_in_blocks(text)
+        assert [key for key, _first, _second in pairs] == [("vlan", "0", "|", "name", "untagged")]
+
+    def test_a_pair_is_given_once_by_the_first_block_of_its_shape(self) -> None:
+        _lines, pairs, _unpaired = tool.pairs_in_blocks(SAMPLE)
+        assert pairs == [
+            (("interface", "Ethernet0", "|", "description", "switchport"), (3, 4), (4, 5)),
+        ]
+
+    def test_past_the_most_kinds_inside_a_block_they_are_counted_not_paired(self) -> None:
+        text = "edit 1\n" + "".join(f"    set option{letter} 5\n" for letter in "abcdefghij") + "next\n"
+        _lines, pairs, unpaired = tool.pairs_in_blocks(text)
+        assert len(pairs) == tool._MOST_IN_BLOCK * (tool._MOST_IN_BLOCK - 1) // 2
+        assert unpaired == [("edit", "0", "|", "set", f"option{letter}") for letter in "ij"]
+
+    def test_the_units_of_a_capture_are_as_they_were(self) -> None:
+        """The end of a unit is a function of its own now; the units
+        the search grows one at a time are those it grew before."""
+        lines, spans = tool.units(BGP)
+        assert spans == [(0, 1), (1, 2), (2, 3), (2, 9), (3, 4), (4, 5), (4, 6), (5, 6), (6, 7), (6, 8)]
+        assert lines[8] == "!"
 
 
 class TestTheSearchFindsTwoKindsThatGrowTogether:
@@ -418,6 +479,87 @@ class TestTheSearchFindsTwoKindsThatGrowTogether:
             if found:
                 break
         assert ("A+B", 3, 5) in {(f.variant, f.first_line, f.with_line) for f in found}
+
+
+class TestTheSearchFindsTwoKindsInsideABlock:
+    """A handler that looks, for each VRF of a BGP block, through the
+    neighbours that block has made: the two kinds share no first
+    word, so no top-level pair has them, and either alone is quick.
+    The neighbour comes first in the sample, so it is the neighbours
+    that a VRF read after them looks through: a reader that looked
+    the other way would find nothing made yet, written in place."""
+
+    TEXTS = [("bgp", BGP)]
+    FLOOR = 0.005
+    #: The seconds one comparison stands for, in the readings below.
+    UNIT = 1e-7
+
+    @staticmethod
+    def _looks_through_the_neighbors_for_every_vrf(text: str) -> int:
+        """The comparisons such a handler makes, for each VRF, with every
+        neighbour made before it: counted, not made."""
+        neighbors = looked = 0
+        for line in text.split("\n"):
+            if line.startswith("   neighbor "):
+                neighbors += 1
+            elif line.startswith("   vrf "):
+                looked += neighbors
+        return looked
+
+    @staticmethod
+    def _looks_through_the_vrfs_for_every_neighbor(text: str) -> int:
+        """The same the other way round: for each neighbour, every VRF
+        made before it."""
+        vrfs = looked = 0
+        for line in text.split("\n"):
+            if line.startswith("   vrf "):
+                vrfs += 1
+            elif line.startswith("   neighbor "):
+                looked += vrfs
+        return looked
+
+    @pytest.fixture(autouse=True)
+    def _work_is_the_clock(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Each reading the search takes is the comparisons the reader
+        counted, times :attr:`UNIT`.
+
+        Read by the clock, the smaller reading of the pair was about
+        0.6 ms, the larger cleared the floor less than twice over, and
+        the first search in a new process found nothing: on a shared
+        runner a reading that short is whatever the other processes
+        leave of it.  What is tested here is which texts the search
+        writes inside a block and how it judges what it reads; the
+        clock is read on real work by the classes above."""
+        monkeypatch.setattr(tool, "_seconds", lambda read, text: read(text) * self.UNIT)
+
+    def test_the_top_level_pairs_do_not_reach_it(self) -> None:
+        reader = self._looks_through_the_neighbors_for_every_vrf
+        tally: dict[str, int] = {}
+        assert list(tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR, tally=tally)) == []
+        assert tally.get("pairs", 0) == 0
+
+    def test_the_pairs_inside_a_block_do(self) -> None:
+        reader = self._looks_through_the_neighbors_for_every_vrf
+        tally: dict[str, int] = {}
+        found = list(tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR, tally=tally, inside=True))
+        assert tally["pairs"] == 3
+        assert {(f.variant, f.first_line, f.with_line) for f in found} == {("B+B", 4, 5)}
+        # 200, 800 and 3200 of each kind, every VRF looking through
+        # every neighbour.  The other two pairs grow one kind against a
+        # single line of the other, which is linear, and are not
+        # reported.
+        (finding,) = found
+        assert finding.seconds == pytest.approx(tuple(count * count * self.UNIT for count in (200, 800, 3200)))
+
+    def test_a_reader_that_looks_the_other_way_is_not_reached(self) -> None:
+        """Pinned, as the tool's "What this is not" says: each kind's
+        copies are written in one run, the neighbours first, so no
+        neighbour is read after a VRF of the pair.  A search that writes
+        them in turn fails this until the pin is taken out."""
+        reader = self._looks_through_the_vrfs_for_every_neighbor
+        tally: dict[str, int] = {}
+        assert list(tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR, tally=tally, inside=True)) == []
+        assert tally["pairs"] == 3
 
 
 class TestTheCapturesItReads:

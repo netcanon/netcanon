@@ -416,7 +416,8 @@ every other codec's captures translated onto the codec (a block
 again with the lines under its first that hold a number left out, too:
 records that lack what the captures' records state), and two
 kinds of line many times over together (a view and the users of a group
-that reads it); with `--stage render` it times each codec's renderer
+that reads it; asked with `--kinds inside`, two kinds inside one block,
+such as a neighbour and a VRF under one `router bgp`); with `--stage render` it times each codec's renderer
 on the trees its parser makes of those texts, a renderer being what no
 deadline stops; with `--stage plan` it times what a translation from
 the codec onto each other codec does after the parse, on the trees the
