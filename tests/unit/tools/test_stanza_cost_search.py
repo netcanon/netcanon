@@ -423,43 +423,73 @@ class TestTheKindsInsideABlock:
 class TestTheSearchFindsTwoKindsThatGrowTogether:
     """A handler that looks, for each line of one kind, through what the
     lines of another made: either kind written many times alone is
-    quick, and the two together cost their product."""
+    quick, and the two together cost their product.
+
+    The readers' work is counted, not timed: each line read is a unit,
+    and so is each view a user looks at.  On a shared machine the clock
+    read the pair at 1.82 times the growth the search asks for, and the
+    readers that are quick below the floor, where nothing is judged.
+    Counted, every reading here is above the floor, so what is left out
+    is left out for growing as the count does.  (The SNMPv3 test below
+    runs the parser and counts its work its own way.)"""
 
     TEXTS = [("sample", "hostname r1\nsnmp-server view V\nsnmp-server user u1 G\n")]
     FLOOR = 0.005
+    #: The seconds one unit of work stands for, in the readings below.
+    UNIT = 5e-6
+
+    @pytest.fixture(autouse=True)
+    def _work_is_the_clock(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(tool, "_seconds", lambda read, text: read(text) * self.UNIT)
 
     @staticmethod
-    def _looks_through_the_views_for_every_user(text: str) -> None:
+    def _looks_through_the_views_for_every_user(text: str) -> int:
+        """A unit a line, and for each user, one for each view made
+        before it."""
         views: list[str] = []
-        for line in text.split("\n"):
+        lines = text.split("\n")
+        looked = 0
+        for line in lines:
             if line.startswith("snmp-server view "):
                 views.append(line)
             elif line.startswith("snmp-server user "):
-                _ = [view for view in views if view]
+                looked += len(views)
+        return len(lines) + looked
 
     @staticmethod
-    def _counts_the_views_once(text: str) -> None:
-        views = 0
-        for line in text.split("\n"):
-            views += line.startswith("snmp-server view ")
-            if line.startswith("snmp-server user "):
-                _ = views
+    def _counts_the_views_once(text: str) -> int:
+        """A unit a line: the views are counted as they come."""
+        return len(text.split("\n"))
+
+    def _reading(self, reader: object, count: int, variants: str) -> float:
+        """*reader*'s reading of the view and the user written together
+        *count* times, as *variants* says."""
+        lines = self.TEXTS[0][1].split("\n")
+        return reader(tool.written_together(lines, (1, 2), (2, 3), count, variants)) * self.UNIT  # type: ignore[operator]
 
     def test_either_kind_alone_is_not_reported(self) -> None:
         reader = self._looks_through_the_views_for_every_user
         assert list(tool.search(reader, self.TEXTS, small=200, floor=self.FLOOR)) == []
+        # Many views and one user, or one view and many users: n + 3
+        # lines and n looks, above the floor and growing as the count does.
+        lines = self.TEXTS[0][1].split("\n")
+        for span in ((1, 2), (2, 3)):
+            low, high = (reader(tool.written_again(lines, span, n, "B")) * self.UNIT for n in (200, 800))
+            assert (low, high) == pytest.approx(((2 * 200 + 3) * self.UNIT, (2 * 800 + 3) * self.UNIT))
+            assert high > self.FLOOR
 
     def test_the_two_together_are(self) -> None:
         reader = self._looks_through_the_views_for_every_user
-        # Asked up to three times, as above.
-        for _attempt in range(3):
-            found = list(tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR))
-            if len(found) == 3:
-                break
+        found = list(tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR))
         assert {(f.variant, f.first_line, f.with_line) for f in found} == {
             ("B+B", 2, 3), ("A+B", 2, 3), ("B+A", 2, 3),
         }
-        assert all(f.seconds[2] is not None and f.seconds[2] > f.seconds[1] for f in found)
+        # Each of the n users looks at the n views, written the same
+        # or each with a counter: n * n + 2n + 2 units.
+        for finding in found:
+            assert finding.seconds == pytest.approx(
+                tuple((n * n + 2 * n + 2) * self.UNIT for n in (200, 800, 3200)),
+            )
         assert "with line 3" in str(found[0])
 
     def test_a_reader_that_counts_once_is_not(self) -> None:
@@ -467,6 +497,10 @@ class TestTheSearchFindsTwoKindsThatGrowTogether:
         found = tool.search_pairs(self._counts_the_views_once, self.TEXTS, small=200, floor=self.FLOOR, tally=tally)
         assert list(found) == []
         assert tally == {"pairs": 1, "unpaired": 0}
+        # Read above the floor, and growing as the count does.
+        low, high = (self._reading(self._counts_the_views_once, n, "BB") for n in (200, 800))
+        assert (low, high) == pytest.approx(((2 * 200 + 2) * self.UNIT, (2 * 800 + 2) * self.UNIT))
+        assert high > self.FLOOR
 
     def test_the_snmpv3_users_handler_with_its_fix_taken_out(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """The IOS-XE CLI parser once worked out, for each SNMPv3 user,
