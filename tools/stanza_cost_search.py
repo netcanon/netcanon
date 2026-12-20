@@ -67,6 +67,18 @@ ways are left out, to keep the pairs of every shape of block within
 the time a hand run has), and a pair is grown once, in the first
 block of its shape (the block's own first words, numbers taken out).
 
+Asked (``--kinds apart``, or ``all``), it grows two top-level STANZAS
+whose first words differ as well: they share no path and neither is
+inside the other, so neither way above pairs them, and a handler that
+looks, for each ``vlan`` stanza, through the ``interface`` stanzas
+made costs the product of the two.  A top-level stanza is a line at
+the margin with more-indented lines under it, no longer than a stanza
+is; its kind is its first word, numbers taken out.  The first stanza
+of each kind is written N times in place, each with a counter
+(``B+B``), and a pair is grown once, by the first text that has it.
+The first ten kinds of stanza a text has are paired; the rest are
+counted and said.
+
 Asked (``--order turn``, or ``both`` for the two orders), it writes a
 pair one of each in turn: the first unit of the earlier kind and then
 of the later, each with a counter, N times over where the earlier one
@@ -101,11 +113,14 @@ given.  A handler for a line no capture has and no translation writes
 other platform states) is not reached; nor is a cost that needs two kinds of line to grow
 together where the two are not top-level lines whose paths agree and
 then part, unless the search is asked for two kinds inside one block
--- with ``--kinds both``, the default, two kinds inside one block (a
-VRF and a VLAN under ``router bgp``; every statement of a config
-written in braces, as the committed VyOS inputs are, so none of them
-gives a top-level pair) are not grown -- and never two kinds in two
-blocks, two top-level kinds that share no first word, a kind past the
+or two top-level stanzas apart -- with ``--kinds both``, the default,
+two kinds inside one block (a VRF and a VLAN under ``router bgp``;
+every statement of a config written in braces, as the committed VyOS
+inputs are, so none of them gives a top-level pair) and two top-level
+stanzas whose first words differ (an ``interface`` and a ``vlan``)
+are not grown -- and never two kinds in two blocks, two top-level
+kinds that share no first word where one of them opens no stanza, a
+kind of stanza past the first ten of a text, a kind past the
 first twelve after one path at the top (NX-OS ``logging level`` has
 ninety: those are counted and said, not paired) or the first eight
 inside a block, nor two kinds inside a block written one identically
@@ -173,6 +188,7 @@ Operator usage
     python tools/stanza_cost_search.py --codec arista_eos --small 800
     python tools/stanza_cost_search.py --codec cisco_iosxe_cli --kinds two
     python tools/stanza_cost_search.py --codec juniper_junos --kinds inside
+    python tools/stanza_cost_search.py --codec aruba_aoss --kinds apart
     python tools/stanza_cost_search.py --codec vyos --no-translated
     python tools/stanza_cost_search.py --stage render
     python tools/stanza_cost_search.py --stage plan --codec aruba_aoss --onto juniper_junos
@@ -188,8 +204,9 @@ the translations were added).  With them it took 75 minutes on
 2026-12-19, at a peak of about 650 MB, and flagged only the four NX-OS
 range ends a counter no longer takes.  ``--kinds one``
 grows one unit at a time only, ``--kinds two`` top-level pairs only,
-``--kinds inside`` pairs inside a block only, and ``--kinds all``
-all three.  No full run with pairs inside a block has been timed.
+``--kinds inside`` pairs inside a block only, ``--kinds apart`` pairs
+of top-level stanzas apart only, and ``--kinds all`` all four.  No
+full run with pairs inside a block, or apart, has been timed.
 """
 
 from __future__ import annotations
@@ -237,6 +254,13 @@ _MOST_IN_BLOCK = 8
 #: How two kinds inside one block are written together: each with a
 #: counter, the one way of the three that keeps a hand run in minutes.
 _TOGETHER_IN_BLOCK = ("BB",)
+#: How many kinds of top-level stanza, each by its first word, are
+#: paired with one another (:func:`pairs_apart`), in the order the text
+#: first has them.  The rest are counted and said.
+_MOST_APART = 10
+#: How two top-level stanzas whose first words differ are written
+#: together: each with a counter, as inside a block.
+_TOGETHER_APART = ("BB",)
 #: How a pair written one of each in turn is named (``--order``).
 _IN_TURN = "B+B in turn"
 #: An XML element's name, at the start of a line.
@@ -726,6 +750,47 @@ def pairs_in_blocks(
     return lines, pairs, list(unpaired)
 
 
+def pairs_apart(
+    text: str,
+) -> tuple[list[str], list[tuple[tuple[str, ...], tuple[int, int], tuple[int, int]]], list[tuple[str, ...]]]:
+    """The lines of *text*; each pair of top-level stanzas whose first
+    words differ; and the kinds of stanza not paired, past the first
+    ``_MOST_APART``.
+
+    A top-level stanza is a line at the margin with more-indented lines
+    under it, no longer than ``_LONGEST_BLOCK`` lines (:func:`units`);
+    its kind is its first word, numbers taken out (``interface``,
+    ``vlan``, ``router``).  Two stanzas of
+    one first word are paired where their paths part
+    (:func:`pairs_of_kinds`), so only kinds of different first words are
+    paired here: they share no path and neither is inside the other,
+    and a handler that looks, for each ``vlan``, through the
+    ``interface`` stanzas made costs the product of the two.
+
+    A pair's key is ``apart`` and the two words in the order of the
+    alphabet, so that two texts that have the kinds the other way round
+    give one key; its spans are the first stanza of each, in the order
+    the text has them.
+    """
+    lines, spans = units(text)
+    first_of: dict[str, tuple[int, int]] = {}
+    for first, end in spans:
+        if end - first < 2 or _indent(lines[first]):
+            continue
+        words = _path_words(lines[first])
+        if words:
+            first_of.setdefault(words[0], (first, end))
+    every = list(first_of)
+    paired = every[:_MOST_APART]
+    pairs: list[tuple[tuple[str, ...], tuple[int, int], tuple[int, int]]] = []
+    for position, one in enumerate(paired):
+        for other in paired[position + 1:]:
+            earlier, later = sorted((first_of[one], first_of[other]))
+            if earlier[1] <= later[0]:
+                pairs.append((("apart", *sorted((one, other))), earlier, later))
+    return lines, pairs, [("apart", word) for word in every[_MOST_APART:]]
+
+
 def written_together(
     lines: list[str], first: tuple[int, int], second: tuple[int, int], count: int, variants: str,
 ) -> str:
@@ -942,6 +1007,7 @@ def search_pairs(
     progress: Callable[[Finding], None] | None = None,
     inside: bool = False,
     order: str = "run",
+    apart: bool = False,
 ) -> Iterator[Finding]:
     """Every pair of kinds of line of *texts* whose reading, written
     together, grows faster than their count (:func:`pairs_of_kinds`).
@@ -951,15 +1017,25 @@ def search_pairs(
             not paired (``unpaired``), when given.
         inside: The pairs of kinds inside one block instead
             (:func:`pairs_in_blocks`), each written with a counter.
+        apart: The pairs of top-level stanzas whose first words differ
+            instead (:func:`pairs_apart`), each written with a counter.
+            Not given with *inside*.
         order: ``run`` -- each kind's copies in one run, the ways
-            ``_TOGETHER`` says (inside a block, ``_TOGETHER_IN_BLOCK``);
+            ``_TOGETHER`` says (inside a block, ``_TOGETHER_IN_BLOCK``;
+            apart, ``_TOGETHER_APART``);
             ``turn`` -- one of each in turn (:func:`written_in_turn`)
             instead; ``both`` -- the two.  A pair :func:`_into_sections`
             cannot put back in its sections is not written in turn, and
             is counted (``not in turn``) in *tally*.
+
+    Raises:
+        ValueError: *inside* and *apart* given together.
     """
-    find_pairs = pairs_in_blocks if inside else pairs_of_kinds
-    ways = () if order == "turn" else (_TOGETHER_IN_BLOCK if inside else _TOGETHER)
+    if inside and apart:
+        raise ValueError("pairs are searched inside a block or apart, not both")
+    find_pairs = pairs_apart if apart else pairs_in_blocks if inside else pairs_of_kinds
+    together = _TOGETHER_APART if apart else _TOGETHER_IN_BLOCK if inside else _TOGETHER
+    ways = () if order == "turn" else together
     in_turn = order in ("turn", "both")
     seen: set[tuple[str, ...]] = set()
     left: set[tuple[str, ...]] = set()
@@ -1076,6 +1152,22 @@ def _one_codec(
             f"{inside.get('unpaired', 0)} kind(s) past the first {_MOST_IN_BLOCK} inside a block not paired"
         )
         said += _not_in_turn(inside)
+    if which in ("apart", "all"):
+        apart: dict[str, int] = {}
+        for label, read in reads:
+            apart = {}
+            for finding in search_pairs(
+                read, texts, codec=label, small=pair_small, floor=floor, steep=steep, tally=apart,
+                skip=skip, progress=progress, apart=True, order=order,
+            ):
+                found.append(finding)
+                if told is not None:
+                    told(finding)
+        said += (
+            f"; {apart.get('pairs', 0)} pair(s) of top-level stanzas apart grown together, "
+            f"{apart.get('unpaired', 0)} kind(s) of stanza past the first {_MOST_APART} not paired"
+        )
+        said += _not_in_turn(apart)
     return name, own, found, said
 
 
@@ -1178,10 +1270,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--floor", type=float, default=0.08, help="seconds a reading must take to be judged")
     parser.add_argument("--steep", type=float, default=6.5, help="growth for four times the count that is too much")
     parser.add_argument(
-        "--kinds", choices=("one", "two", "both", "inside", "all"), default="both",
+        "--kinds", choices=("one", "two", "both", "inside", "apart", "all"), default="both",
         help=(
             "grow one unit at a time, two kinds of top-level line together, or both (default); "
-            "inside: two kinds of line inside one block; all: the three"
+            "inside: two kinds of line inside one block; "
+            "apart: two top-level stanzas whose first words differ; all: the four"
         ),
     )
     parser.add_argument(

@@ -418,6 +418,8 @@ records that lack what the captures' records state), and two
 kinds of line many times over together (a view and the users of a group
 that reads it; asked with `--kinds inside`, two kinds inside one block,
 such as a neighbour and a VRF under one `router bgp`; asked with
+`--kinds apart`, two top-level stanzas whose first words differ, such
+as an interface and a VLAN; asked with
 `--order turn`, one of each kind in turn, so that a reader that looks
 back through what the other kind made is reached as well); with `--stage render` it times each codec's renderer
 on the trees its parser makes of those texts, a renderer being what no

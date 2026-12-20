@@ -659,8 +659,11 @@ tests use these exclusively — never CSS classes or element structure.  See
   needs two kinds of stanza to grow together where they are not two such
   top-level lines (two kinds inside one block or a config written all
   in braces, unless the search is asked for them with `--kinds
-  inside`; two kinds in two blocks; a kind past the first twelve after
-  one path, or the first eight inside a block; a reader that looks, for
+  inside`; two top-level stanzas whose first words differ, unless it
+  is asked for them with `--kinds apart`, and then not past the first
+  ten kinds of stanza of a text; two kinds in two blocks; a kind past
+  the first twelve after one path, or the first eight inside a block;
+  a reader that looks, for
   each line of the earlier kind, through what the later kind made,
   unless the search is asked for the order with `--order turn`, and
   then not where a RouterOS section line it writes again holds a

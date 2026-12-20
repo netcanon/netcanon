@@ -28,6 +28,19 @@ timestamp if your timezone matters for an audit.
 
 ### Added
 
+- **The stanza cost search grows two top-level stanzas whose first
+  words differ.**  A handler that looks, for each `vlan` stanza,
+  through the `interface` stanzas the config has made costs the
+  product of the two, and the search did not reach it: the two share
+  no path, so the top-level pairs did not have them, and neither is
+  inside the other.  Asked with `--kinds apart` (or `all`),
+  `tools/stanza_cost_search.py` writes the first stanza of each of two
+  such kinds many times over together, each with a counter, for the
+  first ten kinds of stanza a text has; the rest are counted and said.
+  `--order turn` applies to them as to the other pairs.  The tool's own
+  account of what it does not reach, `docs/HOW_WE_TEST.md` and the
+  contributor rules say so.  No full run of it has been timed.
+
 - **The Preferences dialog is tested with real Qt widgets.**  Every
   other test of the desktop shell replaces PySide6 with mocks, so none
   saw a widget laid out, a key typed or a button clicked.

@@ -860,6 +860,163 @@ class TestTheSearchFindsTwoKindsInsideABlock:
         assert turn.seconds == pytest.approx(tuple(n * (n + 1) // 2 * self.UNIT for n in (200, 800, 3200)))
 
 
+#: Two top-level stanzas whose first words differ: no path is shared,
+#: and neither is inside the other.
+STANZAS = """hostname r1
+!
+interface Ethernet0
+   description uplink
+!
+vlan 10
+   name ten
+!
+"""
+
+
+class TestTheStanzasApart:
+    def test_two_stanzas_whose_first_words_differ_are_a_pair(self) -> None:
+        _lines, pairs, unpaired = tool.pairs_apart(STANZAS)
+        assert pairs == [(("apart", "interface", "vlan"), (2, 5), (5, 8))]
+        assert unpaired == []
+
+    def test_the_key_is_the_two_words_in_the_order_of_the_alphabet(self) -> None:
+        """So that a text with the kinds the other way round is the same
+        pair, grown once; its spans are still in the order of the text."""
+        text = "vlan 10\n   name ten\n!\ninterface Ethernet0\n   description uplink\n!\n"
+        _lines, pairs, _unpaired = tool.pairs_apart(text)
+        assert pairs == [(("apart", "interface", "vlan"), (0, 3), (3, 6))]
+
+    def test_a_line_is_no_stanza_and_one_first_word_is_one_kind(self) -> None:
+        """A line with nothing under it (``hostname``, ``ip route``) is
+        no stanza, and two ``interface`` stanzas are one kind: where
+        their paths part is the top-level pairs' to grow."""
+        assert tool.pairs_apart(SAMPLE)[1:] == ([], [])
+
+    def test_a_block_inside_another_is_not_at_the_top(self) -> None:
+        """The ``vrf`` and ``vlan`` blocks under ``router bgp`` are the
+        pairs inside a block, not stanzas apart."""
+        assert tool.pairs_apart(BGP)[1:] == ([], [])
+
+    def test_a_config_written_all_in_braces_gives_its_top_level_blocks(self) -> None:
+        text = "interfaces {\n    ethernet eth0 {\n        description one\n    }\n}\nservice {\n    ssh {\n    }\n}\n"
+        _lines, pairs, _unpaired = tool.pairs_apart(text)
+        assert pairs == [(("apart", "interfaces", "service"), (0, 5), (5, 9))]
+
+    def test_a_block_too_long_to_be_a_stanza_is_none(self) -> None:
+        text = (
+            "router ospf 1\n" + "   network 10.0.0.0\n" * tool._LONGEST_BLOCK + "!\n"
+            "interface Ethernet0\n   description one\n!\n"
+        )
+        assert tool.pairs_apart(text)[1:] == ([], [])
+
+    def test_past_the_most_kinds_of_stanza_they_are_counted_not_paired(self) -> None:
+        text = "".join(f"kind{letter} 1\n   set 1\n" for letter in "abcdefghijkl")
+        _lines, pairs, unpaired = tool.pairs_apart(text)
+        assert len(pairs) == tool._MOST_APART * (tool._MOST_APART - 1) // 2
+        assert unpaired == [("apart", f"kind{letter}") for letter in "kl"]
+
+
+class TestTheSearchFindsTwoStanzasApart:
+    """A handler that looks, for each VLAN stanza, through the interface
+    stanzas the config has made: the two share no path and neither is
+    inside the other, so neither the top-level pairs nor the pairs
+    inside a block have them, and either alone is quick."""
+
+    TEXTS = [("stanzas", STANZAS)]
+    FLOOR = 0.005
+    #: The seconds one comparison stands for, in the readings below.
+    UNIT = 1e-7
+
+    @staticmethod
+    def _looks_through_the_interfaces_for_every_vlan(text: str) -> int:
+        """The comparisons such a handler makes, for each VLAN, with every
+        interface made before it: counted, not made."""
+        interfaces = looked = 0
+        for line in text.split("\n"):
+            if line.startswith("interface "):
+                interfaces += 1
+            elif line.startswith("vlan "):
+                looked += interfaces
+        return looked
+
+    @staticmethod
+    def _looks_through_the_vlans_for_every_interface(text: str) -> int:
+        """The same the other way round: for each interface, every VLAN
+        made before it."""
+        vlans = looked = 0
+        for line in text.split("\n"):
+            if line.startswith("vlan "):
+                vlans += 1
+            elif line.startswith("interface "):
+                looked += vlans
+        return looked
+
+    @staticmethod
+    def _reads_each_line_once(text: str) -> int:
+        """A hundred comparisons a line, and no more: work that grows as
+        the text does."""
+        return 100 * len(text.split("\n"))
+
+    @pytest.fixture(autouse=True)
+    def _work_is_the_clock(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Each reading the search takes is the comparisons the reader
+        counted, times :attr:`UNIT`, as for the pairs inside a block:
+        what is tested here is which texts the search writes and how it
+        judges what it reads."""
+        monkeypatch.setattr(tool, "_seconds", lambda read, text: read(text) * self.UNIT)
+
+    def test_the_other_pairs_do_not_reach_it(self) -> None:
+        reader = self._looks_through_the_interfaces_for_every_vlan
+        for inside in (False, True):
+            tally: dict[str, int] = {}
+            found = list(
+                tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR, tally=tally, inside=inside),
+            )
+            assert (found, tally.get("pairs", 0)) == ([], 0)
+
+    def test_the_stanzas_apart_do(self) -> None:
+        reader = self._looks_through_the_interfaces_for_every_vlan
+        tally: dict[str, int] = {}
+        found = list(tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR, tally=tally, apart=True))
+        assert tally == {"pairs": 1, "unpaired": 0}
+        assert {(f.variant, f.first_line, f.with_line) for f in found} == {("B+B", 3, 6)}
+        # 200, 800 and 3200 of each kind, every VLAN looking through
+        # every interface.
+        (finding,) = found
+        assert finding.seconds == pytest.approx(tuple(count * count * self.UNIT for count in (200, 800, 3200)))
+
+    def test_work_that_grows_as_the_text_does_is_not_reported(self) -> None:
+        """Its larger reading clears the floor; it grows four times, not
+        sixteen."""
+        tally: dict[str, int] = {}
+        found = list(
+            tool.search_pairs(
+                self._reads_each_line_once, self.TEXTS, small=200, floor=self.FLOOR, tally=tally, apart=True,
+            ),
+        )
+        assert (found, tally["pairs"]) == ([], 1)
+
+    def test_a_reader_that_looks_the_other_way_is_reached_in_turn(self) -> None:
+        """Written in one run, the interfaces first, no interface is read
+        after a VLAN of the pair; written in turn, interface i looks
+        through the i - 1 VLANs before it."""
+        reader = self._looks_through_the_vlans_for_every_interface
+        assert list(tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR, apart=True)) == []
+        tally: dict[str, int] = {}
+        found = list(
+            tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR, tally=tally, apart=True, order="turn"),
+        )
+        assert tally == {"pairs": 1, "unpaired": 0}
+        assert {(f.variant, f.first_line, f.with_line) for f in found} == {("B+B in turn", 3, 6)}
+        (finding,) = found
+        assert finding.seconds == pytest.approx(tuple(n * (n - 1) // 2 * self.UNIT for n in (200, 800, 3200)))
+
+    def test_inside_a_block_and_apart_are_not_asked_together(self) -> None:
+        reader = self._reads_each_line_once
+        with pytest.raises(ValueError, match="inside a block or apart"):
+            list(tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR, inside=True, apart=True))
+
+
 class TestTheCapturesItReads:
     def test_every_public_codec_has_one(self) -> None:
         """A codec with no capture is a codec the search passes without
@@ -1114,11 +1271,11 @@ class TestATranslationItTimes:
         assert said == ", a job onto 2 codec(s) timed after the parse"
 
     def test_the_order_reaches_each_search_of_two_kinds(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        asked: list[tuple[bool, str]] = []
+        asked: list[tuple[bool, bool, str]] = []
 
-        def search_pairs(read, texts, *, inside=False, order="run", **_kwargs):  # type: ignore[no-untyped-def]
-            asked.append((inside, order))
-            if not inside:
+        def search_pairs(read, texts, *, inside=False, apart=False, order="run", **_kwargs):  # type: ignore[no-untyped-def]
+            asked.append((inside, apart, order))
+            if not inside and not apart:
                 _kwargs["tally"]["not in turn"] = 2
             return iter(())
 
@@ -1126,9 +1283,30 @@ class TestATranslationItTimes:
         monkeypatch.setattr(tool, "search_pairs", search_pairs)
         job = ("arista_eos", 400, 400, 0.08, 6.5, "all", False, "parse", (), "turn")
         _name, _own, _found, said = tool._one_codec(job)
-        assert asked == [(False, "turn"), (True, "turn")]
+        assert asked == [(False, False, "turn"), (True, False, "turn"), (False, True, "turn")]
         assert said.count("not written in turn") == 1
         assert ", 2 not written in turn (a RouterOS section line with a command, or none)" in said
+
+    def test_the_stanzas_apart_alone_are_searched_and_said(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        asked: list[tuple[bool, bool, str]] = []
+
+        def search_pairs(read, texts, *, inside=False, apart=False, order="run", **kwargs):  # type: ignore[no-untyped-def]
+            asked.append((inside, apart, order))
+            kwargs["tally"].update(pairs=3, unpaired=2)
+            return iter(())
+
+        def search(*_args, **_kwargs):  # type: ignore[no-untyped-def]
+            raise AssertionError("one unit at a time was not asked for")
+
+        monkeypatch.setattr(tool, "search", search)
+        monkeypatch.setattr(tool, "search_pairs", search_pairs)
+        job = ("arista_eos", 400, 400, 0.08, 6.5, "apart", False, "parse", (), "run")
+        _name, _own, _found, said = tool._one_codec(job)
+        assert asked == [(False, True, "run")]
+        assert said == (
+            f"; 3 pair(s) of top-level stanzas apart grown together, "
+            f"2 kind(s) of stanza past the first {tool._MOST_APART} not paired"
+        )
 
     def test_a_unit_written_in_turn_with_its_section_lines(self) -> None:
         lines = ["/a", "x 1", "/b", "y 1", "z", ""]
