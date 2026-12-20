@@ -18,11 +18,18 @@
 # iface set igc0..igc3 (I225-V) with NO other NICs attaching (no
 # em, ix, bge, re, or mgmt).  HIGH confidence on interface naming.
 # Board version reported as "4.16" in dmidecode.
+#
+# Graded `vendor-doc` from Deciso's own pages: the shop gives each
+# of the three models four 2.5 GbE ports, and the hardware
+# Quickstart gives the DEC6XX and DEC26XX series the igc driver.
 vendor: opnsense
 model: Netboard-A8-I225
 display_name: "Deciso DEC677 / DEC697 / DEC2687 - Netboard A8 (4x 2.5GbE)"
 device_class: firewall
 stacking: ""
+evidence: vendor-doc
+evidence_ref: "Deciso, OPNsense shop product pages for the DEC677, DEC697 and DEC2687: 2.5 GbE RJ45 ports, 4, and no other network port listed; Deciso's OPNsense documentation, Hardware, Quickstart: network driver igc for the DEC6XX and DEC26XX series, and a port's numbering corresponds with the driver's, port 0 usually being igc0"
+caveat: "Deciso says port 0 is usually igc0, not always: check the order on the unit."
 ports:
   - {range: "igc0-3", kind: physical, speed: 2.5gig, notes: "Intel I225-V 2.5GbE copper"}
 lags: {max: 4, prefix: lagg}

@@ -141,6 +141,9 @@ EXPECTED_VENDOR_DOC_GRADED = {
     "opnsense/Netboard-A10-I210",
     "opnsense/Netboard-A10-I210-SFPPlus",
     "opnsense/Netboard-A20-I225-SFPPlus",
+    # This one from Deciso's shop (four 2.5 GbE ports on each model it
+    # names) and its hardware Quickstart (igc on DEC6XX and DEC26XX).
+    "opnsense/Netboard-A8-I225",
     # These five name their ports from the interface table of
     # Protectli's own OPNsense install guide.
     "opnsense/Protectli-FW4B-IGB",

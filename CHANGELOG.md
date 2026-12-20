@@ -633,7 +633,7 @@ timestamp if your timezone matters for an audit.
   with a 40G optic keeps its name is not established, and the caveat
   says so.
 
-- **Three OPNsense guest profiles are graded `vendor-doc`.**  The
+- **Four OPNsense profiles are graded `vendor-doc`.**  The
   VirtIO profiles (four and six ports) and the VMware VMXNET3
   profile take their names from FreeBSD's own pages: the manual page
   of each driver (`vtnet(4)`, `vmx(4)`) and the Handbook's rule that
@@ -643,7 +643,11 @@ timestamp if your timezone matters for an audit.
   VirtIO profile no longer names AWS Nitro among its hosts: a Nitro
   guest's NIC is ENA, a driver of its own.  The Hyper-V profile
   stays ungraded: no FreeBSD or Microsoft page read names the
-  interface of the `hv_netvsc` driver.
+  interface of the `hv_netvsc` driver.  The Deciso DEC677, DEC697 and
+  DEC2687 profile is graded `vendor-doc` too: Deciso's shop gives each
+  model four 2.5 GbE ports, and its hardware Quickstart gives the
+  DEC6XX and DEC26XX series the `igc` driver, with port 0 usually
+  `igc0` (the caveat keeps "usually").
 
 - **The AOS-S vendor page cites HP on a switch that does not route.**
   HP's management guide for the ProCurve 3500yl, 5400zl and 6200yl
