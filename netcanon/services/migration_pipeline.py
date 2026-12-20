@@ -1051,10 +1051,19 @@ def run_plan_with_overrides(  # noqa: C901
     return job
 
 
+def _pane_job_fields(category: str) -> tuple[str, str, str]:
+    """The job's ``(source list, renames, drops)`` fields of a server
+    pane's *category*: ``source_<c>_servers`` and the like for the
+    servers, and the SNMP trap hosts' own names for them."""
+    if category == "snmp_trap_hosts":
+        return "source_snmp_trap_hosts", "snmp_trap_host_renames", "snmp_trap_host_drops"
+    return f"source_{category}_servers", f"{category}_server_renames", f"{category}_server_drops"
+
+
 class ServerOverrides:
-    """The NTP-, DNS-, syslog- and RADIUS-server panes of one request:
-    the transforms that apply them, and :meth:`attach`, which puts
-    what they did on the job.
+    """The NTP-, DNS-, syslog-, RADIUS-server and SNMP trap-host panes
+    of one request: the transforms that apply them, and :meth:`attach`,
+    which puts what they did on the job.
 
     Built by :func:`server_rename_overrides`.  The categories came
     after the three entry points' signatures were frozen, so they do
@@ -1079,12 +1088,13 @@ class ServerOverrides:
         its empty defaults.
         """
         for category, servers in self._captured.items():
-            setattr(job, f"source_{category}_servers", list(servers))
+            setattr(job, _pane_job_fields(category)[0], list(servers))
         for category, result in self._results.items():
+            _, renames, drops = _pane_job_fields(category)
             if result.applied:
-                setattr(job, f"{category}_server_renames", dict(result.applied))
+                setattr(job, renames, dict(result.applied))
             if result.dropped:
-                setattr(job, f"{category}_server_drops", list(result.dropped))
+                setattr(job, drops, list(result.dropped))
             job.warnings.extend(result.warnings)
         return job
 
@@ -1094,21 +1104,26 @@ def server_rename_overrides(
     dns_server_rename_map: dict[str, str | None] | None = None,
     syslog_server_rename_map: dict[str, str | None] | None = None,
     radius_server_rename_map: dict[str, str | None] | None = None,
+    snmp_trap_host_rename_map: dict[str, str | None] | None = None,
 ) -> ServerOverrides:
-    """The NTP-, DNS-, syslog- and RADIUS-server rename panes, as
-    transforms.
+    """The NTP-, DNS-, syslog-, RADIUS-server and SNMP trap-host rename
+    panes, as transforms.
 
     Sentinels as on every pane: ``None`` -- the category is not
     engaged and its list is only read; ``{}`` -- engaged, and nothing
     is renamed (a host has no heuristic); ``{src: tgt}`` and
     ``{src: None}`` -- a rename and a drop
-    (:mod:`netcanon.migration.canonical.server_names`).
+    (:mod:`netcanon.migration.canonical.server_names`; the trap hosts
+    by :mod:`netcanon.migration.canonical.trap_host_names`, which
+    compares addresses in their canonical form and keeps every record
+    of two addresses made one).
 
     The first transform reads every list before any is changed
     (``source_ntp_servers``, ``source_dns_servers``,
-    ``source_syslog_servers``, ``source_radius_servers``), and of a
-    RADIUS server it reads the host and nothing else: no secret
-    reaches the job by this way.  The transforms change nothing else,
+    ``source_syslog_servers``, ``source_radius_servers``,
+    ``source_snmp_trap_hosts``), and of a RADIUS server or a trap host
+    it reads the address and nothing else: no secret reaches the job
+    by this way.  The transforms change nothing else,
     so a request with none of the maps renders as it did before the
     panes existed.
 
@@ -1118,6 +1133,8 @@ def server_rename_overrides(
         syslog_server_rename_map: ``{source: target | None}`` or ``None``.
         radius_server_rename_map: ``{source_host: target_host | None}``
             or ``None``.
+        snmp_trap_host_rename_map: ``{source_address: target_address |
+            None}`` or ``None``.
 
     Returns:
         :class:`ServerOverrides`; pass its ``transforms`` to an entry
@@ -1128,6 +1145,10 @@ def server_rename_overrides(
         build_server_rename_transform,
         server_hosts,
     )
+    from ..migration.canonical.trap_host_names import (
+        build_trap_host_rename_transform,
+        trap_host_addresses,
+    )
 
     captured: dict[str, list[str]] = {}
 
@@ -1136,6 +1157,7 @@ def server_rename_overrides(
         # translates again after it moves a clash): read afresh.
         for category in SERVER_FIELDS:
             captured[category] = server_hosts(tree, category)
+        captured["snmp_trap_hosts"] = trap_host_addresses(tree)
         return tree
 
     transforms: list[TransformCallable] = [capture]
@@ -1151,6 +1173,10 @@ def server_rename_overrides(
         transform, result = build_server_rename_transform(category, rename_map)
         transforms.append(transform)
         results[category] = result
+    if snmp_trap_host_rename_map is not None:
+        transform, result = build_trap_host_rename_transform(snmp_trap_host_rename_map)
+        transforms.append(transform)
+        results["snmp_trap_hosts"] = result
     return ServerOverrides(transforms, captured, results)
 
 

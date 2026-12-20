@@ -605,7 +605,9 @@ waits for, and until when.
 `netcanon/services/migration_pipeline.py` +
 `netcanon/migration/canonical/{port_names,vlan_names,local_user_names,snmp_names,snmpv3_user_names,server_names}.py`
 + `server_rename_overrides` in the same pipeline module (NTP, DNS,
-syslog and RADIUS servers) + `netcanon/api/routes/migration.py` (per-pane POST endpoints) +
+syslog and RADIUS servers, and SNMP trap hosts through
+`netcanon/migration/canonical/trap_host_names.py`) +
+`netcanon/api/routes/migration.py` (per-pane POST endpoints) +
 the left-rail category nav in `netcanon/templates/migrate.html`
 with per-category partials under `_partials/`.
 
@@ -613,7 +615,7 @@ with per-category partials under `_partials/`.
 auto-heuristic for individual canonical categories without
 leaving the translate workflow.  Each category (Ports, VLANs,
 Local Users, SNMP community, SNMPv3 users, NTP, DNS, syslog and
-RADIUS servers today; future SNMP trap-hosts) has:
+RADIUS servers, and SNMP trap hosts) has:
 
 1. **An orchestrator** under `netcanon/migration/canonical/`
    that walks the canonical tree and applies a caller-supplied
@@ -628,10 +630,11 @@ RADIUS servers today; future SNMP trap-hosts) has:
    `POST /api/v1/migration/plan/ntp`,
    `POST /api/v1/migration/plan/dns`,
    `POST /api/v1/migration/plan/syslog`,
-   `POST /api/v1/migration/plan/radius` — that applies its
+   `POST /api/v1/migration/plan/radius`,
+   `POST /api/v1/migration/plan/snmp_trap_hosts` — that applies its
    category's override map and delegates to
    `run_plan_with_overrides` with the other categories' maps
-   defaulted to `None` (the NTP, DNS, syslog and RADIUS maps reach it as
+   defaulted to `None` (the NTP, DNS, syslog, RADIUS and trap-host maps reach it as
    transforms; see "Growth-safe engine" below).  The port map is the exception: every
    plan endpoint applies the one the body carries, because a
    job's status depends on what was decided about its ports
@@ -645,10 +648,10 @@ local_users → snmp_community → snmpv3_users) each added an
 optional map, defaulting to `None`, to `run_plan_with_overrides`.
 Its signature is now pinned with those of `run_plan` and
 `run_plan_with_rename` (`tests/unit/migration/test_pipeline_signature_freeze.py`),
-so the NTP, DNS, syslog and RADIUS categories join through its existing
+so the NTP, DNS, syslog, RADIUS and trap-host categories join through its existing
 `transforms` parameter instead: `server_rename_overrides` builds a
-transform that captures the four source lists (of a RADIUS server, its
-host and nothing else) and one rename transform
+transform that captures the five source lists (of a RADIUS server, its
+host and nothing else; of a trap host, its address) and one rename transform
 per engaged map, `run_translation` puts them ahead of the caller's
 own transforms, and the object it returns writes the categories'
 fields onto the job (`attach`).  A new category follows that shape:
@@ -659,7 +662,14 @@ enumerates (VLAN IDs, usernames, SNMP community, SNMPv3 user names,
 NTP, DNS, syslog and RADIUS hosts).  A RADIUS server is a record, not
 a host: the rename rewrites its `host`, its shared secret and ports
 go with it, and the RADIUS policy decides whether the secret is
-written, from the value and where it came from, never the host.
+written, from the value and where it came from, never the host.  An
+SNMP trap host is many records at one address (traps and informs, a
+community or an SNMPv3 user each): an entry moves or drops every
+record at the address, compared in canonical form, every entry
+applies at once from the source (a swap swaps; no chain is
+followed), two addresses made one keep the records of both, and only
+records the same in every way are written once.  Its target has to
+be an IP address, since not every target takes a host name for one.
 
 **Scalar vs list canonical surfaces:** ports / VLANs / local_users
 are list-like (many rows per pane, collision detection, merge
@@ -680,11 +690,15 @@ class fit the same recipe; the map shape is uniformly
 * `{src: tgt, ...}` — engage with explicit per-entry overrides.
   Values may include `None` to drop.
 
-A host has no automatic rewrite, so on the NTP, DNS, syslog and
-RADIUS maps `{}` engages the category and changes nothing.  Each key
-and target of those four maps is checked where the request is read (an address or
+A host has no automatic rewrite, so on the NTP, DNS, syslog,
+RADIUS and trap-host maps `{}` engages the category and changes nothing.  Each key
+and target of those five maps is checked where the request is read (an address or
 a host name, at most 256 entries) and refused with a 422 otherwise,
-since each is written into a config line.
+since each is written into a config line; a trap host's key and
+target have to be IP addresses (a key in any spelling of one), so a
+trap host the config gives by a name passes through untouched and is
+no row of the pane, and a trap-host map may name no address twice
+and move none onto itself.
 
 **Two kinds of name the port heuristic never reads.**  The port
 orchestrator's auto-heuristic is `source.classify_port_name` →
@@ -2621,13 +2635,10 @@ What's queued:
 - Deploy phase (transport layer wiring for migration output push)
 - Additional canonical models (firewall-specific, wireless-specific CIMs)
 - Per-pane overrides for **NTP servers**, **DNS servers**,
-  **syslog servers**, **SNMP trap-hosts**, and **RADIUS** — all
-  list-oriented cross-vendor-stable management-plane surfaces with
-  per-codec parse+render already in place **on the codecs that wire
-  them** (e.g. syslog on 5 of 12; RADIUS and trap-hosts are declared
-  unsupported on some, such as vyos RADIUS and the cisco_iosxe and
-  cisco_iosxr trap-hosts).
-  Following the same
+  **syslog servers**, **RADIUS servers** and **SNMP trap hosts** are
+  shipped (see "Per-pane overrides" above); a target that writes no
+  such server declares the category, and the pane shows a banner.
+  The next categories follow the same
   three-step recipe (orchestrator → pipeline → pane) as ports /
   VLANs / local_users / SNMP-community / SNMPv3-users.  See
   [`translator-plans.txt`](translator-plans.txt) for viability

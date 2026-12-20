@@ -682,6 +682,7 @@ class TestPerPaneEndpointsSetJobStatusHeader:
         "/api/v1/migration/plan/dns",
         "/api/v1/migration/plan/syslog",
         "/api/v1/migration/plan/radius",
+        "/api/v1/migration/plan/snmp_trap_hosts",
     ]
 
     @pytest.mark.parametrize("path", _PER_PANE_PATHS)
@@ -720,6 +721,7 @@ class TestJobStatusHeaderInOpenAPISchema:
         "/api/v1/migration/plan/dns",
         "/api/v1/migration/plan/syslog",
         "/api/v1/migration/plan/radius",
+        "/api/v1/migration/plan/snmp_trap_hosts",
         "/api/v1/migration/render",
     ]
 
@@ -2299,7 +2301,7 @@ class TestPerPanePortNameParity:
     @pytest.mark.parametrize(
         "endpoint",
         ["plan/vlans", "plan/local_users", "plan/snmp", "plan/snmpv3", "plan/ntp", "plan/dns",
-         "plan/syslog", "plan/radius"],
+         "plan/syslog", "plan/radius", "plan/snmp_trap_hosts"],
     )
     def test_per_pane_translates_port_names(self, client, endpoint):
         resp = client.post(

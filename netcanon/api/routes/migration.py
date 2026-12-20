@@ -18,7 +18,7 @@ Translation pipeline entries:
           ``local_user_rename_map``, ``snmp_community_rename_map``,
           ``snmpv3_user_rename_map``, ``ntp_server_rename_map``,
           ``dns_server_rename_map``, ``syslog_server_rename_map``,
-          ``radius_server_rename_map``);
+          ``radius_server_rename_map``, ``snmp_trap_host_rename_map``);
           engages the rename-aware
           pipeline when any is present or when a target_profile is
           selected.  Positional port mapping engages when the body
@@ -73,6 +73,15 @@ Translation pipeline entries:
           ports).  They join the pipeline as transforms built by
           server_rename_overrides (the three entry points' signatures
           are frozen), through run_translation like every pane.
+
+    POST /api/v1/migration/plan/snmp_trap_hosts
+        → per-pane override endpoint for the addresses the device
+          sends SNMP notifications to: every record at an address is
+          moved or left out, with its community, user, level and kind.
+          Addresses are compared in canonical form, every entry
+          applies at once from the source, and two addresses made one
+          keep the records of both.  Built by server_rename_overrides
+          too, through run_translation.
 
     POST /api/v1/migration/render
         → current alias of /plan, retained for API symmetry and a
@@ -509,6 +518,7 @@ def plan_migration(
             dns_server_rename_map=body.dns_server_rename_map,
             syslog_server_rename_map=body.syslog_server_rename_map,
             radius_server_rename_map=body.radius_server_rename_map,
+            snmp_trap_host_rename_map=body.snmp_trap_host_rename_map,
             force=body.force,
         )
     else:
@@ -781,10 +791,8 @@ def plan_migration_snmp(
           user-based security is a canonical-schema change — see
           ``docs/adding-a-canonical-field.md``.
         * Trap-host rename.  The ``trap_hosts`` list is a distinct
-          rename surface planned as a follow-up commit
-          (``snmp_trap_host_rename_map``); community-only was the
-          proportionate first pass because community is the
-          dominant migration use case.
+          rename surface with its own endpoint
+          (``/plan/snmp_trap_hosts``, ``snmp_trap_host_rename_map``).
         * Location / contact.  These are sysadmin metadata edited
           per-device in a CMDB, not identity fields — migrations
           carry them through unchanged by design.
@@ -864,9 +872,10 @@ def plan_migration_snmpv3(
           that — the two surfaces are orthogonal (v2c community
           is a shared-secret string, v3 user is an identity).
         * Trap-host / auth-key / priv-key rename.  Trap hosts are
-          a list surface planned as a follow-up commit; auth /
-          priv keys are not identity fields — rewriting them
-          silently would break device-side crypto state.
+          a list surface with their own endpoint
+          (``/plan/snmp_trap_hosts``); auth / priv keys are not
+          identity fields — rewriting them silently would break
+          device-side crypto state.
 
     Ignores other override maps if the body carries them — hitting
     ``/plan/snmpv3`` applies the SNMPv3-user category only.
@@ -1110,6 +1119,58 @@ def plan_migration_radius(
     )
     logger.info(
         "Migration plan/radius %s: %s -> %s = %s",
+        job.id[:8],
+        body.source,
+        body.target,
+        job.status.value,
+    )
+    response.headers["X-Netcanon-Job-Status"] = job.status.value
+    return job_answer(job, response)
+
+
+@router.post(
+    "/plan/snmp_trap_hosts",
+    response_model=MigrationJob,
+    summary="Per-pane override endpoint: SNMP trap-host rename",
+    responses=_JOB_STATUS_RESPONSES,
+)
+def plan_migration_snmp_trap_hosts(
+    body: MigrationPlanRequest,
+    request: Request,
+    response: Response,
+    storage: BaseConfigStore = Depends(get_storage),
+) -> Response:
+    """SNMP-trap-host-rename-only entry into the migration pipeline.
+
+    Dispatches through :func:`._migration_helpers.run_translation` with
+    only ``snmp_trap_host_rename_map`` engaged (``{}`` when the body
+    carries none): a rewrite or a drop of the ``address`` of the
+    records of :attr:`CanonicalSNMP.trap_hosts`
+    (:mod:`netcanon.migration.canonical.trap_host_names`).  Every record
+    at an address moves with its community, its v3 user and level and
+    its kind, and a warning names the two addresses; two addresses made
+    one keep the records of both, and only a record the same in every
+    field is written once.  Addresses are compared in canonical form,
+    and every entry applies at once, from the source.  The job carries
+    ``source_snmp_trap_hosts`` (the addresses: the rows of the pane),
+    ``snmp_trap_host_renames`` and ``snmp_trap_host_drops``, and never a
+    community or a key outside :attr:`MigrationJob.rendered`.
+
+    Every other category map the body carries is set aside, as on the
+    other panes, except the port map: ``run_translation`` applies the
+    body's own on every endpoint, since a job's status depends on what
+    was decided about its ports.
+    """
+    source = resolve_adapter_or_422(body.source, side="source")
+    target = resolve_adapter_or_422(body.target, side="target")
+    raw_text = resolve_input_text(body, storage)
+    job = run_translation(
+        request, body, source, target, raw_text,
+        snmp_trap_host_rename_map=body.snmp_trap_host_rename_map or {},
+        force=body.force,
+    )
+    logger.info(
+        "Migration plan/snmp_trap_hosts %s: %s -> %s = %s",
         job.id[:8],
         body.source,
         body.target,

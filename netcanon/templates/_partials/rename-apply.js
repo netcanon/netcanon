@@ -85,6 +85,7 @@
       delete body.dns_server_rename_map;
       delete body.syslog_server_rename_map;
       delete body.radius_server_rename_map;
+      delete body.snmp_trap_host_rename_map;
       // VLAN category — send the map ONLY when the operator has
       // actually touched a VLAN row.  Empty-map sends are harmless
       // (server normalises to no-op) but surface as "VLAN pane
@@ -134,6 +135,12 @@
       }
       if (Object.keys(_renameRadiusServerMap).length > 0) {
         body.radius_server_rename_map = _plainMap(_renameRadiusServerMap);
+      }
+      // SNMP trap hosts — the same gate.  A target that is its own
+      // address spelled otherwise was never put in the map (the server
+      // refuses a rename onto itself): see server-rename-table.js.
+      if (Object.keys(_renameTrapHostMap).length > 0) {
+        body.snmp_trap_host_rename_map = _plainMap(_renameTrapHostMap);
       }
       // The devices: a target profile whenever one is chosen (with its
       // module only when the profile has modules), and the source and
@@ -228,6 +235,7 @@
         renderServerRenameTable('dns');
         renderServerRenameTable('syslog');
         renderServerRenameTable('radius');
+        renderServerRenameTable('snmp_trap_hosts');
       }
       if (typeof renderRenameRailCounts === 'function') renderRenameRailCounts();
       renderRenamePreview();

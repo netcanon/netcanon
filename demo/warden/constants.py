@@ -201,6 +201,7 @@ ALLOW_POST_EXACT = frozenset(
         "/api/v1/migration/plan/dns",
         "/api/v1/migration/plan/syslog",
         "/api/v1/migration/plan/radius",
+        "/api/v1/migration/plan/snmp_trap_hosts",
         "/api/v1/migration/detect",
         # The device pickers: compile a declared device to its port
         # list, and read the source device out of the pasted config.

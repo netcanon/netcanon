@@ -277,13 +277,14 @@ class MyVendorCodec(CodecBase):
     # Per-pane round-trip gaps.  List any category the Tier-3 rename
     # modal exposes that this codec's parse+render doesn't yet wire
     # (ports / vlans / local_users / snmp / snmpv3 / ntp / dns /
-    # syslog / radius; SNMP trap-hosts are a planned follow-up).  The
+    # syslog / radius / snmp_trap_hosts).  The
     # UI shows an amber compatibility banner on the affected pane so
     # operators see up-front that overrides won't reach rendered
     # output.  Remove entries as the codec gains each category's
     # round-trip coverage.  "ntp", "dns", "syslog" and "radius" are held to what the
     # renderer writes, both ways, by
-    # tests/unit/migration/test_server_rename.py.
+    # tests/unit/migration/test_server_rename.py, and "snmp_trap_hosts"
+    # by tests/unit/migration/test_trap_host_rename.py.
     unsupported_rename_categories: ClassVar[frozenset[str]] = frozenset()
 
     # Can a name that differs from an interface's only in letter case

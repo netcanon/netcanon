@@ -19,11 +19,11 @@ Why community-only:
   * **Location / contact are metadata, not identities.**  Operators
     edit sysLocation and sysContact per-device in their CMDB; the
     migration tool keeping them unchanged is correct.
-  * **Trap-host rename is a list-surface problem** (N trap hosts).
-    Deferred to a follow-up commit — the orchestrator API + pane UI
-    can grow a parallel ``trap_host_rename_map`` field in the same
-    shape as the local-user rename map.  A host's own community is
-    the community's string, and moves with a community rename.
+  * **Trap-host rename is a list-surface problem** (N trap hosts),
+    with an orchestrator and pane of its own
+    (``trap_host_names.py``, ``snmp_trap_host_rename_map``).  A
+    host's own community is the community's string, and moves with a
+    community rename.
 
 Rename-map shape (``dict[str, str | None]``):
 

@@ -312,8 +312,9 @@ class TestAPlaceAndAnAnswersTime:
         assert (L.SMALL.at_once, L.MOST_WAITING, L.SMALL.seconds, helpers.WRITE) == (1, 2, 20.0, 65_536)
         # 13 since the NTP- and DNS-server panes (/plan/ntp, /plan/dns);
         # 14 since the syslog-server pane (/plan/syslog); 15 since the
-        # RADIUS-server pane (/plan/radius).
-        assert len(helpers.READS_CONFIG_TEXT) == 15
+        # RADIUS-server pane (/plan/radius); 16 since the SNMP trap-host
+        # pane (/plan/snmp_trap_hosts).
+        assert len(helpers.READS_CONFIG_TEXT) == 16
 
     def test_how_many_places_and_how_long_an_answer_has(self) -> None:
         places, seconds = L.SMALL.at_once + L.MOST_WAITING, int(L.SMALL.seconds)

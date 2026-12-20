@@ -28,6 +28,39 @@ timestamp if your timezone matters for an audit.
 
 ### Added
 
+- **API: the rename modal has an SNMP trap-host pane.**
+  `POST /api/v1/migration/plan/snmp_trap_hosts` takes the plan body
+  with `snmp_trap_host_rename_map`, and `/plan` takes it beside the
+  server maps.  A key is an address the source config sends SNMP
+  notifications to, and its value another IPv4 or IPv6 address, or
+  `null` to drop every record at the address; absent or `null`
+  leaves the category alone and `{}` engages it and changes nothing.
+  Only a trap host given by an IP address can be renamed or
+  dropped: a key and a target have to be IP addresses, since not
+  every target takes a name for one, and a host the config gives by
+  a name has no row and passes through untouched.  Addresses
+  are compared in their canonical form (leading zeros, IPv6
+  compression, letter case), so a rename reaches a record however
+  the config spells the address.  Every entry applies at once, from
+  the source: `{a: b, b: a}` swaps two hosts, and `{a: b, b: c}`
+  moves `a` to `b` and `b` to `c` (no chain is followed).  The map is
+  checked where the request is read (at most 256 entries, each key
+  and target an IP address, no entry onto its own address and no
+  address named twice); anything else is a 422 that gives counts and no value.  A
+  moved address keeps every record at it -- traps and informs, a
+  community or the SNMPv3 user it is sent as -- and the job says so
+  in a warning that names the two addresses and nothing else.  Two
+  addresses made one keep the records of both, and a record the
+  same in every way is written once and said.  The job gains three
+  lists, each empty by default, so a job kept from before loads as
+  it was: `snmp_trap_host_renames`, `snmp_trap_host_drops` and
+  `source_snmp_trap_hosts`, which holds each address once and
+  nothing else -- no community and no SNMPv3 passphrase is on the
+  job outside `rendered`.  Every public codec writes a trap host, so
+  no target declares the category and the pane shows no banner.
+  The endpoint is held to the same limits as the other plan
+  endpoints, the demo's proxy passes it, and the desktop app serves
+  it through its embedded server.
 - **API: the rename modal has a RADIUS-server pane.**
   `POST /api/v1/migration/plan/radius` takes the plan body with
   `radius_server_rename_map`, and `/plan` takes it beside the NTP,

@@ -912,6 +912,19 @@ surfaces under a shared left-rail navigation):
 | `migrate-rename-summary-radius`       | `<span>`   | Nested sub-summary inside `migrate-rename-summary` — "RADIUS: A overrides / B drops".  Only when the operator has an entry |
 | `migrate-rename-radius-compat`        | `<div>`    | Amber target-codec compatibility banner inside the RADIUS pane.  Shows when the target codec's `unsupported_rename_categories` includes `radius` (a target that writes no RADIUS server) |
 | `migrate-rename-syslog-compat`        | `<div>`    | Amber target-codec compatibility banner inside the syslog pane.  Shows when the target codec's `unsupported_rename_categories` includes `syslog` (AOS-CX, Cisco IOS-XE NETCONF stub, FortiOS, OPNsense, RouterOS and VyOS: none of them writes a syslog server) |
+| `migrate-rename-rail-snmp-trap-hosts` | `<button>` | Activates the SNMP trap-host category pane.  `data-category="snmp_trap_hosts"`.  Tenth per-pane category |
+| `migrate-rename-rail-snmp-trap-hosts-count` | `<span>` | Row-count badge on the trap-host rail button: the addresses the source config sends SNMP notifications to, each once |
+| `migrate-rename-snmp-trap-hosts-pane` | `<div>`    | SNMP trap-host category pane wrapper.  `active` CSS class when visible |
+| `migrate-rename-snmp-trap-hosts-note` | `<div>`    | Standing note in the trap-host pane: a moved address is sent what it was sent (its community or SNMPv3 user), so the receiver at the new address has to accept the same |
+| `migrate-rename-snmp-trap-hosts-empty` | `<div>`   | Empty-state message when the source config sends no SNMP notification to a host |
+| `migrate-rename-snmp-trap-hosts-sections` | `<div>` | Container the server pane renderer (`_partials/server-rename-table.js`) clears and rebuilds |
+| `migrate-rename-snmp-trap-hosts-table` | `<table>` | The trap-host rewrite table: one row per source address, in the config's order.  Addresses only: no community or SNMPv3 secret reaches the page |
+| `migrate-rename-snmp-trap-hosts-host-row-<address>` | `<tr>` | One per source trap-host address, as the config writes it (each address once: traps and informs, a community and a user at one address are one row).  CSS classes as on the syslog rows |
+| `migrate-rename-snmp-trap-hosts-host-override-<address>` | `<input>` | Target IPv4 or IPv6 address.  Blank, or the row's own address spelled otherwise (leading zeros, IPv6 compression, letter case), = keep and is not sent; text that is no IP address (a host name included) is not sent, and the field is marked `aria-invalid` |
+| `migrate-rename-snmp-trap-hosts-host-drop-<address>` | `<button>` | Inline drop / un-drop link.  A drop leaves out every record at the address |
+| `migrate-rename-snmp-trap-hosts-host-merge-<address>` | `<span>` | Advisory in the warn column: this address and another become one, compared as the server compares them; every record of each is sent there, and a record the same in every way is written once.  Does not hold Apply |
+| `migrate-rename-summary-snmp-trap-hosts` | `<span>` | Nested sub-summary inside `migrate-rename-summary` — "Trap hosts: A overrides / B drops".  Only when the operator has an entry |
+| `migrate-rename-snmp-trap-hosts-compat` | `<div>`  | Amber target-codec compatibility banner inside the trap-host pane.  Shows when the target codec's `unsupported_rename_categories` includes `snmp_trap_hosts`; every public codec writes a trap host today, so no target shows it |
 
 ### RESERVED for Phase 2 (transforms + deploy)
 

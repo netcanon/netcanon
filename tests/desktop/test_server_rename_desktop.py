@@ -1,13 +1,15 @@
 """
-Desktop smoke test — the NTP-, DNS-, syslog- and RADIUS-server rename
-panes through the embedded server, as the web platform serves them.
+Desktop smoke test — the NTP-, DNS-, syslog-, RADIUS-server and SNMP
+trap-host rename panes through the embedded server, as the web platform
+serves them.
 
 The panes are server logic and a page of the migrate view, so the
 desktop platform needs no code of its own.  This proves the embedded
-``ServerThread`` serves the four endpoints, applies a map, refuses a
-map that is no list of hosts with a 422, keeps a RADIUS server's
-shared secret off every field of the answer but ``rendered``, and
-serves the migrate page with the four rail buttons.
+``ServerThread`` serves the five endpoints, applies a map, refuses a
+map that is no list of hosts with a 422 (and a trap-host map that
+renames an address onto itself), keeps a RADIUS server's shared secret
+and a trap host's community off every field of the answer but
+``rendered``, and serves the migrate page with the five rail buttons.
 
 Complements ``tests/integration/test_server_rename_api.py``
 (TestClient).
@@ -38,6 +40,7 @@ ntp server 192.0.2.1
 ntp server 192.0.2.2
 logging host 192.0.2.81
 radius-server host 192.0.2.77 key PlainRadiusSecretOne
+snmp-server host 192.0.2.161 version 2c FakeTrapCommunityA
 !
 interface GigabitEthernet1/0/1
  ip address 192.0.2.10 255.255.255.0
@@ -100,8 +103,15 @@ class TestServerPanesServedByEmbeddedServer:
                     **body, "target": "arista_eos",
                     "radius_server_rename_map": {"192.0.2.77": "radius.example.net"},
                 })
+                trap = _post(port, "/api/v1/migration/plan/snmp_trap_hosts", {
+                    **body, "target": "arista_eos",
+                    "snmp_trap_host_rename_map": {"192.0.2.161": "2001:db8::161"},
+                })
                 refused = _post(port, "/api/v1/migration/plan/ntp", {
                     **body, "ntp_server_rename_map": {"192.0.2.1": "a\nb"},
+                })
+                onto_itself = _post(port, "/api/v1/migration/plan/snmp_trap_hosts", {
+                    **body, "snmp_trap_host_rename_map": {"192.0.2.161": "192.0.2.161"},
                 })
                 page = _get_text(port, "/migrate")
             finally:
@@ -132,12 +142,26 @@ class TestServerPanesServedByEmbeddedServer:
         assert "radius-server host radius.example.net" in rendered
         assert "PlainRadiusSecretOne" not in json.dumps(job)
 
+        status, job = trap
+        assert status == 200
+        assert job["snmp_trap_host_renames"] == {"192.0.2.161": "2001:db8::161"}
+        assert job["source_snmp_trap_hosts"] == ["192.0.2.161"]
+        rendered = job.pop("rendered")
+        assert "snmp-server host 2001:db8::161 version 2c FakeTrapCommunityA" in rendered.splitlines()
+        assert "FakeTrapCommunityA" not in json.dumps(job)
+
         status, answer = refused
         assert status == 422
         assert "must be an IPv4 or IPv6 address or a host name" in answer["detail"][0]["msg"]
 
+        status, answer = onto_itself
+        assert status == 422
+        assert "1 entry(ies) onto their own address" in answer["detail"][0]["msg"]
+
         for testid in ("migrate-rename-rail-ntp", "migrate-rename-rail-dns",
                        "migrate-rename-rail-syslog", "migrate-rename-ntp-pane",
                        "migrate-rename-dns-pane", "migrate-rename-syslog-pane",
-                       "migrate-rename-rail-radius", "migrate-rename-radius-pane"):
+                       "migrate-rename-rail-radius", "migrate-rename-radius-pane",
+                       "migrate-rename-rail-snmp-trap-hosts",
+                       "migrate-rename-snmp-trap-hosts-pane"):
             assert f'data-testid="{testid}"' in page

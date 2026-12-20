@@ -973,7 +973,16 @@ TIER 3 — interactive rename modal in /migrate UI.
     #   Landing this is ~2 sessions: 1 session = parse+render
     #   wire-through on 5 codecs; 1 session = orchestrator + UI.
     #
-    # [P2C10] SNMP TRAP-HOST RENAME — list on
+    # [P2C10] [SHIPPED] SNMP TRAP-HOST RENAME — shipped on the
+    #   server-pane recipe (server_rename_overrides, the shared pane
+    #   partial) with its own orchestrator (trap_host_names.py) and
+    #   endpoint (/plan/snmp_trap_hosts).  The rows are addresses,
+    #   each once; an entry moves or drops every record at the
+    #   address, compared in canonical form, every entry applying at
+    #   once from the source; two addresses made one keep both
+    #   record sets; the target is an IP address.  The job lists
+    #   addresses only.  Every public codec writes a trap host, so
+    #   none declares the category.  The sketch as planned: list on
     #   CanonicalSNMP.trap_hosts.  Populated by all 6 v3-capable
     #   codecs (same coverage set as v3 users; OPNsense's trap
     #   hosts ARE in the XML config.xml so it populates too).

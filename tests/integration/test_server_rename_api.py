@@ -1,7 +1,8 @@
 """
-``POST /api/v1/migration/plan/ntp``, ``/plan/dns``, ``/plan/syslog`` and
-``/plan/radius`` -- the NTP-, DNS-, syslog- and RADIUS-server rename
-panes -- and the four maps on every plan endpoint.
+``POST /api/v1/migration/plan/ntp``, ``/plan/dns``, ``/plan/syslog``,
+``/plan/radius`` and ``/plan/snmp_trap_hosts`` -- the NTP-, DNS-,
+syslog-, RADIUS-server and SNMP trap-host rename panes -- and the five
+maps on every plan endpoint.
 
 The maps join the pipeline as transforms built in ``run_translation``
 (the entry points' signatures are frozen), so what is checked here is
@@ -9,8 +10,9 @@ the wiring: each endpoint takes the maps through the same handler as
 the other panes, with the same limits; a map that is no list of hosts
 is a 422 with a reason, never a job; and a request with none of them is
 answered with the job it was answered with before the panes existed.
-A RADIUS server's shared secret is on no field of the answer but
-``rendered`` and in no line the server logs.
+A RADIUS server's shared secret, a trap host's community and the
+passphrases of the user a v3 trap host is sent as are on no field of
+the answer but ``rendered`` and in no line the server logs.
 """
 
 from __future__ import annotations
@@ -42,7 +44,7 @@ _BODY = {"source": "cisco_iosxe_cli", "target": "juniper_junos", "raw_text": _IO
 _EVERY_PLAN_PATH = [
     "/plan", "/plan/ports", "/plan/vlans", "/plan/local_users",
     "/plan/snmp", "/plan/snmpv3", "/plan/ntp", "/plan/dns", "/plan/syslog", "/plan/radius",
-    "/render",
+    "/plan/snmp_trap_hosts", "/render",
 ]
 
 
@@ -210,6 +212,119 @@ class TestTheRadiusPane:
         assert len(hosts) == 2
 
 
+_IOSXE_TRAPS = """hostname r1
+!
+snmp-server community fakeReadCommunity RO
+snmp-server group fakeGroup v3 priv
+snmp-server user fakeTrapUser fakeGroup v3 auth sha FakeAuthPassphrase1 priv aes 128 FakePrivPassphrase2
+snmp-server host 192.0.2.161 version 2c FakeTrapCommunityA
+snmp-server host 192.0.2.161 informs version 2c FakeTrapCommunityA
+snmp-server host 192.0.2.162 version 2c FakeTrapCommunityB
+snmp-server host 192.0.2.163 version 3 priv fakeTrapUser
+!
+interface GigabitEthernet1/0/1
+ ip address 192.0.2.10 255.255.255.0
+!
+end
+"""
+
+#: The trap communities and the v3 user's passphrases of the text above.
+#: The read community is apart: the SNMP-community pane lists it on the
+#: job by design (its rows are communities), and that is pinned below.
+_TRAP_SEEDED = ("FakeTrapCommunityA", "FakeTrapCommunityB", "FakeAuthPassphrase1", "FakePrivPassphrase2")
+
+_TRAP_BODY = {"source": "cisco_iosxe_cli", "target": "arista_eos", "raw_text": _IOSXE_TRAPS}
+
+
+class TestTheTrapHostPane:
+    """``POST /plan/snmp_trap_hosts``: a trap host is moved or dropped by
+    its address, every record at the address with it, each sent what it
+    was sent; the job lists addresses only."""
+
+    def test_a_rename_and_a_drop(self, client) -> None:
+        resp = client.post("/api/v1/migration/plan/snmp_trap_hosts", json={
+            **_TRAP_BODY,
+            "snmp_trap_host_rename_map": {"192.0.2.161": "2001:db8::161", "192.0.2.162": None},
+        })
+        assert resp.status_code == 200
+        job = resp.json()
+        assert job["snmp_trap_host_renames"] == {"192.0.2.161": "2001:db8::161"}
+        assert job["snmp_trap_host_drops"] == ["192.0.2.162"]
+        assert job["source_snmp_trap_hosts"] == ["192.0.2.161", "192.0.2.162", "192.0.2.163"]
+        hosts = _lines(job, "snmp-server host")
+        assert not [line for line in hosts if "192.0.2.161" in line or "192.0.2.162" in line]
+        assert sum(line.startswith("snmp-server host 2001:db8::161 ") for line in hosts) == 2
+        assert (
+            "snmp_trap_host_rename: the SNMP trap host '192.0.2.161' is now '2001:db8::161' "
+            "and is sent what it was sent: the receiver at '2001:db8::161' has to accept "
+            "the same community or user"
+        ) in job["warnings"]
+
+    @pytest.mark.parametrize("path", ["/plan/snmp_trap_hosts", "/plan"])
+    @pytest.mark.parametrize("target", ["arista_eos", "juniper_junos"])
+    def test_no_secret_on_the_answer_or_in_the_log(self, client, caplog, path, target) -> None:
+        caplog.set_level(logging.DEBUG)
+        renames = {"192.0.2.161": "198.51.100.161", "192.0.2.162": "2001:db8::162",
+                   "192.0.2.163": "198.51.100.163"}
+        bare = client.post("/api/v1/migration/plan", json={**_TRAP_BODY, "target": target}).json()
+        caplog.clear()
+        resp = client.post(f"/api/v1/migration{path}", json={
+            **_TRAP_BODY, "target": target, "snmp_trap_host_rename_map": renames,
+        })
+        assert resp.status_code == 200
+        answer = resp.json()
+        rendered = answer.pop("rendered") or ""
+        # The SNMP-community pane's own rows hold the read community.
+        assert answer.pop("source_snmp_community") == "fakeReadCommunity"
+        assert answer.pop("source_snmp_communities") == ["fakeReadCommunity"]
+        for seeded in (*_TRAP_SEEDED, "fakeReadCommunity"):
+            assert seeded not in json.dumps(answer), (path, target, seeded)
+            assert seeded not in str(resp.headers), (path, target, seeded)
+            assert seeded not in caplog.text, (path, target, seeded)
+            # Written where the target writes it today, as often as with
+            # no map at all.
+            assert rendered.count(seeded) == (bare["rendered"] or "").count(seeded), seeded
+
+    @pytest.mark.parametrize("path", _EVERY_PLAN_PATH)
+    def test_every_plan_endpoint_lists_the_addresses(self, client, path: str) -> None:
+        job = client.post(f"/api/v1/migration{path}", json=_TRAP_BODY).json()
+        assert job["source_snmp_trap_hosts"] == ["192.0.2.161", "192.0.2.162", "192.0.2.163"]
+
+    def test_the_pane_sets_the_other_maps_aside(self, client) -> None:
+        job = client.post("/api/v1/migration/plan/ntp", json={
+            **_TRAP_BODY, "snmp_trap_host_rename_map": {"192.0.2.161": None},
+        }).json()
+        assert job["snmp_trap_host_drops"] == []
+        assert any(line.startswith("snmp-server host 192.0.2.161 ") for line in _lines(job, "snmp-server host"))
+
+    @pytest.mark.parametrize("bad, counts", [
+        # Its own address, and no address as Python reads one: both.
+        ({"192.0.2.161": "192.000.002.161"}, (1, 0, 1)),
+        ({"2001:DB8::1": "2001:db8:0::1"}, (1, 0, 0)),
+        ({"192.0.2.161": "198.51.100.1", "192.000.2.161": None}, (0, 1, 0)),
+        ({"192.0.2.161": "traps.example.net"}, (0, 0, 1)),
+        ({"192.0.2.161": "010.0.0.1"}, (0, 0, 1)),
+        ({"traps.example.net": "198.51.100.1"}, (0, 0, 1)),
+    ])
+    @pytest.mark.parametrize("path", ["/plan/snmp_trap_hosts", "/plan", "/plan/ntp"])
+    def test_a_map_the_pane_refuses_is_counted_not_quoted(self, client, path, bad, counts) -> None:
+        resp = client.post(f"/api/v1/migration{path}", json={
+            **_TRAP_BODY, "snmp_trap_host_rename_map": bad,
+        })
+        assert resp.status_code == 422
+        (error,) = resp.json()["detail"]
+        assert error["loc"][-1] == "snmp_trap_host_rename_map"
+        to_itself, named_twice, no_address = counts
+        assert (
+            f"this one has {to_itself} entry(ies) onto their own address, {named_twice} key(s) "
+            f"for an address another key names and {no_address} key(s) or target(s) that are no "
+            "IP address"
+        ) in error["msg"]
+        for key, value in bad.items():
+            assert key not in error["msg"]
+            assert value is None or value not in error["msg"]
+
+
 class TestNoMapIsAsBefore:
     """With neither map, every endpoint answers with the job it gave
     before the panes existed: the same request is posted with the
@@ -238,6 +353,7 @@ class TestNoMapIsAsBefore:
         job.pop("source_dns_servers")
         job.pop("source_syslog_servers")
         job.pop("source_radius_servers")
+        job.pop("source_snmp_trap_hosts")
         return job
 
     @pytest.mark.parametrize("path", ["/plan", "/plan/snmp", "/plan/ports"])
@@ -252,11 +368,12 @@ class TestNoMapIsAsBefore:
 
 
 class TestABadMapIsRefused:
-    @pytest.mark.parametrize("path", ["/plan", "/plan/ntp", "/plan/dns", "/plan/syslog", "/plan/radius"])
+    @pytest.mark.parametrize("path", ["/plan", "/plan/ntp", "/plan/dns", "/plan/syslog", "/plan/radius",
+                                      "/plan/snmp_trap_hosts"])
     @pytest.mark.parametrize(
         "field", [
             "ntp_server_rename_map", "dns_server_rename_map", "syslog_server_rename_map",
-            "radius_server_rename_map",
+            "radius_server_rename_map", "snmp_trap_host_rename_map",
         ],
     )
     @pytest.mark.parametrize("bad", [
@@ -273,9 +390,13 @@ class TestABadMapIsRefused:
         assert error["loc"][-1] == field
         assert "must be an IPv4 or IPv6 address or a host name" in error["msg"]
 
-    @pytest.mark.parametrize("path", ["/plan", "/plan/ntp", "/plan/dns", "/plan/syslog", "/plan/radius"])
+    @pytest.mark.parametrize("path", ["/plan", "/plan/ntp", "/plan/dns", "/plan/syslog", "/plan/radius",
+                                      "/plan/snmp_trap_hosts"])
     @pytest.mark.parametrize(
-        "field", ["ntp_server_rename_map", "syslog_server_rename_map", "radius_server_rename_map"],
+        "field", [
+            "ntp_server_rename_map", "syslog_server_rename_map", "radius_server_rename_map",
+            "snmp_trap_host_rename_map",
+        ],
     )
     def test_a_map_past_the_limit(self, client, path: str, field: str) -> None:
         too_many = {f"h{i}.example": None for i in range(SERVER_RENAME_MAP_MAX + 1)}
@@ -304,6 +425,12 @@ class TestTheTargetSaysItWritesNone:
         assert says == {
             "aruba_aoscx", "cisco_iosxe", "fortigate_cli", "mikrotik_routeros", "opnsense", "vyos",
         }
+
+    def test_no_target_says_it_writes_no_trap_host(self, client) -> None:
+        adapters = {a["name"]: a for a in client.get("/api/v1/migration/adapters").json()}
+        says = {name for name, a in adapters.items()
+                if "snmp_trap_hosts" in a["unsupported_rename_categories"]}
+        assert says == set()
 
     def test_the_targets_that_write_no_radius_server_say_so(self, client) -> None:
         adapters = {a["name"]: a for a in client.get("/api/v1/migration/adapters").json()}

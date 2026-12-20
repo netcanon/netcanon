@@ -2753,8 +2753,9 @@ are unsupported), and `cisco_iosxe` also lists `"ntp"` and `"dns"`
 `opnsense` and `vyos`.  Seven list `"radius"`, since their output
 writes no RADIUS server: `aruba_aoscx`, `cisco_iosxe`,
 `cisco_iosxr`, `cisco_nxos`, `dell_os10`, `juniper_junos` and
-`vyos`.  A test holds the NTP, DNS, syslog and RADIUS
-declarations to what each target's renderer writes.  (`cisco_iosxe` listed `"ports"`
+`vyos`.  Every public codec writes an SNMP trap host, so none lists
+`"snmp_trap_hosts"`.  A test holds the NTP, DNS, syslog, RADIUS and
+trap-host declarations to what each target's renderer writes.  (`cisco_iosxe` listed `"ports"`
 until its port names were translated through the IOS-XE CLI codec's
 bridge.)  The banner
 prevents the ghost-success
@@ -3032,8 +3033,22 @@ Ports pane choose the *Source device* and the *Target device*.
   pane moved.  The preview shows a server's new name once it is
   applied, not before: its address is often on other lines of the
   output (a route, an access list) that Apply leaves as they are.
+* The SNMP trap-host pane has a row for each address the source
+  config sends notifications to, once however many records it has
+  there (traps and informs, a community, an SNMPv3 user).  Type
+  another IPv4 or IPv6 address to move every record at it, or drop
+  them all.  A moved address is sent what it was sent, so the
+  receiver there has to accept the same community or user.  The
+  row's own address spelled otherwise (`192.000.002.161`,
+  `2001:DB8::1`) is no change and is not sent; a host name is not
+  an entry.  Only a host given by its IP address can be renamed or
+  dropped: one the config gives by a name has no row and passes
+  through untouched.  Two addresses made one are marked: the records of both
+  are sent there, and one the same in every way is written once.
+  The pane lists addresses only: no community and no SNMPv3
+  passphrase is on the page outside the output.
 * Your own entries — in the ports pane and in the VLAN, user, SNMP,
-  NTP, DNS, syslog and RADIUS panes — are kept in the browser by source codec, target
+  NTP, DNS, syslog, RADIUS and trap-host panes — are kept in the browser by source codec, target
   codec and the config's host name, and put back when the modal
   opens on such a config again; the footer says so.  Two configs can
   share a host name: an entry kept for a name the config on the page

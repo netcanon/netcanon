@@ -3383,3 +3383,82 @@ class TestRenameModalServers:
         expect(override).to_have_attribute("aria-invalid", "true")
         expect(override).to_have_value("not a host")
         assert "ntp_server_rename_map" not in _apply(page)
+
+
+_CISCO_TRAP_HOSTS = """hostname CoreSw01
+!
+snmp-server community fakeReadCommunity RO
+snmp-server host 192.0.2.161 version 2c FakeTrapCommunityA
+snmp-server host 192.0.2.162 version 2c FakeTrapCommunityB
+!
+interface GigabitEthernet1/0/1
+ ip address 192.0.2.10 255.255.255.0
+!
+end
+"""
+
+
+class TestRenameModalTrapHosts:
+    """The SNMP trap-host pane has a row for each address the source sends
+    notifications to; a rename and a drop are sent as entries of its
+    map, a target that is the row's own address spelled otherwise is
+    "keep" and is not sent, a host name is not sent, and no community
+    reaches the page outside the output."""
+
+    def test_a_rename_and_a_drop_are_sent_and_applied(self, page: Page, live_server_url: str):
+        _open_modal_on(page, live_server_url, "cisco_iosxe_cli", "arista_eos", _CISCO_TRAP_HOSTS)
+        expect(page.locator(_tid("migrate-rename-rail-snmp-trap-hosts-count"))).to_have_text("2")
+        page.locator(_tid("migrate-rename-rail-snmp-trap-hosts")).click()
+        expect(page.locator(_tid("migrate-rename-snmp-trap-hosts-pane"))).to_be_visible()
+        expect(page.locator(_tid("migrate-rename-snmp-trap-hosts-compat"))).to_be_hidden()
+        rows = page.locator(_tid("migrate-rename-snmp-trap-hosts-table") + " tbody tr")
+        expect(rows).to_have_count(2)
+        override = page.locator(_tid("migrate-rename-snmp-trap-hosts-host-override-192.0.2.161"))
+        override.click()
+        override.press_sequentially("2001:db8::161")
+        override.press("Tab")
+        page.locator(_tid("migrate-rename-snmp-trap-hosts-host-drop-192.0.2.162")).click()
+        expect(page.locator(_tid("migrate-rename-summary-snmp-trap-hosts"))).to_contain_text(
+            "Trap hosts: 1 override / 1 drop"
+        )
+        sent = _apply(page)
+        assert sent["snmp_trap_host_rename_map"] == {"192.0.2.161": "2001:db8::161", "192.0.2.162": None}
+        preview = page.locator(_tid("migrate-rename-preview"))
+        expect(preview).to_contain_text("snmp-server host 2001:db8::161")
+        expect(preview).not_to_contain_text("192.0.2.162")
+        # A community is in the output and nowhere else on the page.
+        outside = page.content().replace(preview.inner_text(), "")
+        assert "FakeTrapCommunityB" not in outside
+
+    def test_its_own_address_spelled_otherwise_is_kept_and_not_sent(
+        self, page: Page, live_server_url: str,
+    ):
+        _open_modal_on(page, live_server_url, "cisco_iosxe_cli", "arista_eos", _CISCO_TRAP_HOSTS)
+        page.locator(_tid("migrate-rename-rail-snmp-trap-hosts")).click()
+        override = page.locator(_tid("migrate-rename-snmp-trap-hosts-host-override-192.0.2.161"))
+        override.click()
+        override.press_sequentially("192.000.002.161")
+        override.press("Tab")
+        expect(override).not_to_have_attribute("aria-invalid", "true")
+        page.locator(_tid("migrate-rename-snmp-trap-hosts-host-drop-192.0.2.162")).click()
+        assert _apply(page)["snmp_trap_host_rename_map"] == {"192.0.2.162": None}
+
+    def test_a_host_name_is_not_sent(self, page: Page, live_server_url: str):
+        _open_modal_on(page, live_server_url, "cisco_iosxe_cli", "arista_eos", _CISCO_TRAP_HOSTS)
+        page.locator(_tid("migrate-rename-rail-snmp-trap-hosts")).click()
+        override = page.locator(_tid("migrate-rename-snmp-trap-hosts-host-override-192.0.2.161"))
+        override.click()
+        override.press_sequentially("traps.example.net")
+        override.press("Tab")
+        expect(override).to_have_attribute("aria-invalid", "true")
+        assert "snmp_trap_host_rename_map" not in _apply(page)
+
+    def test_two_made_one_are_marked_and_apply_is_not_held(self, page: Page, live_server_url: str):
+        _open_modal_on(page, live_server_url, "cisco_iosxe_cli", "arista_eos", _CISCO_TRAP_HOSTS)
+        page.locator(_tid("migrate-rename-rail-snmp-trap-hosts")).click()
+        override = page.locator(_tid("migrate-rename-snmp-trap-hosts-host-override-192.0.2.162"))
+        override.click()
+        override.press_sequentially("192.0.2.161")
+        override.press("Tab")
+        expect(page.locator(_tid("migrate-rename-snmp-trap-hosts-host-merge-192.0.2.162"))).to_be_visible()
+        expect(page.locator(_tid("migrate-rename-apply-btn"))).to_be_enabled()

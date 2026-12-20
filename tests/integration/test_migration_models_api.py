@@ -414,7 +414,7 @@ class TestPlanWithDeclaredDevices:
         "path",
         ["/plan", "/plan/ports", "/plan/vlans", "/plan/local_users",
          "/plan/snmp", "/plan/snmpv3", "/plan/ntp", "/plan/dns", "/plan/syslog",
-         "/plan/radius", "/render"],
+         "/plan/radius", "/plan/snmp_trap_hosts", "/render"],
     )
     def test_every_plan_endpoint_renders_the_same_port_names(
         self, client: TestClient, path: str,
@@ -430,7 +430,7 @@ class TestPlanWithDeclaredDevices:
         "path",
         ["/plan", "/plan/ports", "/plan/vlans", "/plan/local_users",
          "/plan/snmp", "/plan/snmpv3", "/plan/ntp", "/plan/dns", "/plan/syslog",
-         "/plan/radius", "/render"],
+         "/plan/radius", "/plan/snmp_trap_hosts", "/render"],
     )
     def test_the_operators_port_map_applies_on_every_plan_endpoint(
         self, client: TestClient, path: str,
@@ -454,7 +454,7 @@ class TestPlanWithDeclaredDevices:
         "path",
         ["/plan", "/plan/ports", "/plan/vlans", "/plan/local_users",
          "/plan/snmp", "/plan/snmpv3", "/plan/ntp", "/plan/dns", "/plan/syslog",
-         "/plan/radius", "/render"],
+         "/plan/radius", "/plan/snmp_trap_hosts", "/render"],
     )
     @pytest.mark.parametrize("declared", [True, False], ids=["devices declared", "no devices"])
     def test_a_key_in_another_letter_case_is_that_port_on_every_plan_endpoint(
@@ -486,7 +486,7 @@ class TestPlanWithDeclaredDevices:
         "path",
         ["/plan", "/plan/ports", "/plan/vlans", "/plan/local_users",
          "/plan/snmp", "/plan/snmpv3", "/plan/ntp", "/plan/dns", "/plan/syslog",
-         "/plan/radius", "/render"],
+         "/plan/radius", "/plan/snmp_trap_hosts", "/render"],
     )
     @pytest.mark.parametrize("typed", ["1/a1", " 1/A1"])
     def test_a_target_typed_in_another_case_is_still_that_port(
@@ -532,7 +532,7 @@ class TestPlanWithDeclaredDevices:
         "path",
         ["/plan", "/plan/ports", "/plan/vlans", "/plan/local_users",
          "/plan/snmp", "/plan/snmpv3", "/plan/ntp", "/plan/dns", "/plan/syslog",
-         "/plan/radius", "/render"],
+         "/plan/radius", "/plan/snmp_trap_hosts", "/render"],
     )
     def test_acknowledged_drops_clear_partial_on_every_plan_endpoint(
         self, client: TestClient, path: str,
@@ -849,7 +849,7 @@ class TestAPortsFactoryName:
         "path",
         ["/plan", "/plan/ports", "/plan/vlans", "/plan/local_users",
          "/plan/snmp", "/plan/snmpv3", "/plan/ntp", "/plan/dns", "/plan/syslog",
-         "/plan/radius", "/render"],
+         "/plan/radius", "/plan/snmp_trap_hosts", "/render"],
     )
     def test_without_devices_an_entry_names_a_port(self, client: TestClient, path: str) -> None:
         """What this request rendered before the feature existed, on a
@@ -1214,7 +1214,7 @@ class TestEveryPlacedPortIsFoundByItsHardware:
 _PLAN_PATHS = [
     "/plan", "/plan/ports", "/plan/vlans", "/plan/local_users",
     "/plan/snmp", "/plan/snmpv3", "/plan/ntp", "/plan/dns", "/plan/syslog", "/plan/radius",
-    "/render",
+    "/plan/snmp_trap_hosts", "/render",
 ]
 
 #: An AOS-S LAG, named ``trk1`` where it is defined and ``Trk1`` in a
@@ -2021,7 +2021,7 @@ class TestAStackOnBothSides:
         "path",
         ["/plan", "/plan/ports", "/plan/vlans", "/plan/local_users",
          "/plan/snmp", "/plan/snmpv3", "/plan/ntp", "/plan/dns", "/plan/syslog",
-         "/plan/radius", "/render"],
+         "/plan/radius", "/plan/snmp_trap_hosts", "/render"],
     )
     def test_on_every_plan_endpoint(self, client: TestClient, path: str) -> None:
         job = client.post(

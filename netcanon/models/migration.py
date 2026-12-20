@@ -836,6 +836,25 @@ class MigrationJob(BaseModel):
     #: RADIUS pane.  The host and nothing else of a server.
     source_radius_servers: list[str] = Field(default_factory=list)
 
+    #: Source->target SNMP trap-host address rewrites applied when the
+    #: request carried a ``snmp_trap_host_rename_map``
+    #: (:mod:`netcanon.migration.canonical.trap_host_names`), keyed by
+    #: each address as the source config spells it.  Addresses only: a
+    #: community or a v3 user's keys are never on the job but in
+    #: :attr:`rendered`, where the target takes them.
+    snmp_trap_host_renames: dict[str, str] = Field(default_factory=dict)
+
+    #: SNMP trap-host addresses left out by a ``None`` entry, in the
+    #: config's order (every record at such an address is left out).
+    snmp_trap_host_drops: list[str] = Field(default_factory=list)
+
+    #: The addresses the source config sends SNMP notifications to,
+    #: each once, read before any rename, in its order: the rows of the
+    #: rename modal's trap-host pane.  The address and nothing else of
+    #: a trap host; a host the config gives by a name is not listed, and
+    #: passes through untouched.
+    source_snmp_trap_hosts: list[str] = Field(default_factory=list)
+
     #: Hardware port names the source config references, in first-seen
     #: order, captured post-parse and pre-transform.  An interface
     #: stanza, a VLAN's membership list and a LAG's member list count;
@@ -1486,9 +1505,28 @@ class MigrationPlanRequest(BaseModel):
     two servers made one, the first is kept whole and a warning says
     so."""
 
+    snmp_trap_host_rename_map: dict[str, str | None] | None = None
+    """Optional SNMP trap-host rename map, as :attr:`ntp_server_rename_map`
+    for the ``address`` of each record of
+    :attr:`CanonicalSNMP.trap_hosts`.  An entry moves every record at
+    its address, each with its community, user, level and kind; a
+    ``None`` target leaves them all out.  Two addresses made one keep
+    every record of both, and only a record the same in every field as
+    one already there is written once.  Addresses are compared in
+    their canonical form (an IPv4 address with leading zeros, an IPv6
+    address written out or compressed), and every entry applies at
+    once, from the source: ``{a: b, b: a}`` swaps two receivers.  Only
+    a trap host given by an IP address is renamed or dropped: a record
+    whose address is a host name passes through untouched.  On top of
+    the checks of the server maps, a map is refused with a 422 for an
+    entry onto its own address, for two keys that name one address (an
+    address both renamed and dropped among them), and for a key or a
+    target that is no IPv4 or IPv6 address: not every target takes a
+    host name as a trap receiver."""
+
     @field_validator(
         "ntp_server_rename_map", "dns_server_rename_map", "syslog_server_rename_map",
-        "radius_server_rename_map",
+        "radius_server_rename_map", "snmp_trap_host_rename_map",
     )
     @classmethod
     def _servers_are_hosts(cls, value: Any) -> Any:
@@ -1515,6 +1553,31 @@ class MigrationPlanRequest(BaseModel):
                 f"or IPv6 address or a host name of at most 253 characters "
                 f"(letters, digits, '.', '-', ':', '%', '_'); this one has "
                 f"{bad_keys} key(s) and {bad_targets} target(s) that are not"
+            )
+        return value
+
+    @field_validator("snmp_trap_host_rename_map")
+    @classmethod
+    def _trap_hosts_name_each_address_once(cls, value: Any) -> Any:
+        """A trap-host map names each address once, moves it elsewhere
+        and moves it to an IP address
+        (:func:`~netcanon.migration.canonical.trap_host_names.map_problems`),
+        compared in canonical form: a rename onto its own address, or
+        two keys for one address, says two things of one receiver.  Runs
+        after the host checks above; the message gives counts only."""
+        if not value:
+            return value
+        from ..migration.canonical.trap_host_names import map_problems
+
+        to_itself, named_twice, no_address = map_problems(value)
+        if to_itself or named_twice or no_address:
+            raise ValueError(
+                f"a trap-host rename map moves each address once, to another "
+                f"IPv4 or IPv6 address (compared in canonical form: leading "
+                f"zeros, IPv6 compression and letter case do not make two); "
+                f"this one has {to_itself} entry(ies) onto their own address, "
+                f"{named_twice} key(s) for an address another key names and "
+                f"{no_address} key(s) or target(s) that are no IP address"
             )
         return value
 
