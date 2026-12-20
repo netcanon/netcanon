@@ -120,6 +120,7 @@ _SENSITIVE_STRIPPED: dict[tuple[str, str], str] = {
     ("CanonicalIntent", "raw_sections"): "Tier-3 text as written; the IOS-XE renderer writes it",
     ("CanonicalIntent", "group_content"): "Junos group bodies as written; the Junos renderer writes them",
     ("CanonicalIntent", "dropped_tier3_sections"): "rows naming sections not translated; a path can hold a key",
+    ("CanonicalIntent", "roles_defined"): "names of the roles a config defines, read with the rows; stripped with them",
 }
 
 #: Sensitive str leaves the sanitiser does NOT cover yet — surfaced, tracked
@@ -266,6 +267,7 @@ class TestTheStrippedLeaves:
         "raw_sections": {"router bgp 65000": "neighbor 203.0.113.7 password SENTINEL"},
         "group_content": {"G": [["snmp", "community", "SENTINEL", "authorization", "read-only"]]},
         "dropped_tier3_sections": ["security ike gateway SENTINEL: 3 lines"],
+        "roles_defined": ["SENTINEL-ops"],
     }
 
     def test_each_leaf_has_a_value(self):
