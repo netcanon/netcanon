@@ -63,6 +63,9 @@ _NOT_HELD = {
     "vrf": "BLUE",
     "kind": "vlan",
     "vrrp_groups": [CanonicalVRRPGroup(group_id=1, virtual_ips=["10.0.0.1"])],
+    # Only the FortiOS parser sets it, so a unit the Junos parser made
+    # never carries it; were one to, a VLAN record could not hold it.
+    "hardware_switch_member": True,
 }
 
 _ADDRESS = [CanonicalIPv4Address(ip="10.10.0.2", prefix_length=24)]
