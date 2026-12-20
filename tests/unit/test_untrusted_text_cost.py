@@ -2101,7 +2101,7 @@ def _junos_vrrp_tracked(count: int) -> str:
     return _junos(*(f"{_JUNOS_VRRP} track interface ge-0/0/{n}" for n in range(count)))
 
 
-def _junos_v3_users(count: int) -> str:
+def _junos_v3_users_by_password(count: int) -> str:
     return _junos(*(
         f"set snmp v3 usm local-engine user u{n} authentication-sha authentication-password fakepass{n}"
         for n in range(count)
@@ -2344,7 +2344,7 @@ ONE_RECORD: dict[str, tuple[str, int, Callable[[int], str], Callable[[Any], int]
         "juniper_junos", 8000, _junos_vrrp_tracked,
         lambda t: len(_named(t.interfaces, "ge-0/0/0").vrrp_groups[0].track_interfaces),
     ),
-    "juniper_junos: SNMPv3 users": ("juniper_junos", 4000, _junos_v3_users, lambda t: len(t.snmp.v3_users)),
+    "juniper_junos: SNMPv3 users": ("juniper_junos", 4000, _junos_v3_users_by_password, lambda t: len(t.snmp.v3_users)),
     "arista_eos: the route targets of one VRF": (
         "arista_eos", 8000, _eos_vrf_route_targets, lambda t: len(_named(t.routing_instances, "V").rt_imports),
     ),
