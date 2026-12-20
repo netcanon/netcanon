@@ -67,6 +67,22 @@ ways are left out, to keep the pairs of every shape of block within
 the time a hand run has), and a pair is grown once, in the first
 block of its shape (the block's own first words, numbers taken out).
 
+Asked (``--order turn``, or ``both`` for the two orders), it writes a
+pair one of each in turn: the first unit of the earlier kind and then
+of the later, each with a counter, N times over where the earlier one
+was, the lines between the two after them (``B+B in turn``).  Written
+in one run (the default), every line of the earlier kind is read
+before a copy of the later kind is made, so a reader that looks, for
+each line of the earlier kind, through what the later kind made looks
+through nothing; written in turn, it looks through one more each
+time.  Where a RouterOS section begins between the two, each copy is
+written after its own section line, and the earlier's again after
+the last, so that every line is read in the section it was read in
+(RouterOS reads a section written again as it reads it once).  A
+pair that is in no section, or whose section line holds a command
+as well (the command would run again with every copy), is not
+written in turn: such pairs are counted and said.
+
 It parses the result at N = ``--small`` (``--pair-small`` for a pair:
 the product of two kinds overtakes the cost of reading each line only
 when each kind has hundreds of lines) and at four times that.  A
@@ -94,11 +110,13 @@ first twelve after one path at the top (NX-OS ``logging level`` has
 ninety: those are counted and said, not paired) or the first eight
 inside a block, nor two kinds inside a block written one identically
 beside the other, nor a reader that looks, for each line of the
-earlier kind, through what the later kind made (each kind's copies
-are written in one run, the earlier kind's first, never one of each
-in turn) -- nor one whose constant is too small to pass the
-floor at these sizes.  The fixed cases found
-with it are pinned in ``tests/unit/test_untrusted_text_cost.py``; run
+earlier kind, through what the later kind made, unless the search is
+asked for the order (``--order turn`` or ``both``; by default each
+kind's copies are written in one run, the earlier kind's first) and
+each has a RouterOS section line that is the section alone where a
+section stands between the two -- nor one whose
+constant is too small to pass the floor at these sizes.  The fixed
+cases found with it are pinned in ``tests/unit/test_untrusted_text_cost.py``; run
 this when a parser's handler changes, or a codec is added.
 
 And it times a RENDERER (``--stage render``): over the same texts,
@@ -219,6 +237,8 @@ _MOST_IN_BLOCK = 8
 #: How two kinds inside one block are written together: each with a
 #: counter, the one way of the three that keeps a hand run in minutes.
 _TOGETHER_IN_BLOCK = ("BB",)
+#: How a pair written one of each in turn is named (``--order``).
+_IN_TURN = "B+B in turn"
 #: An XML element's name, at the start of a line.
 _TAG = re.compile(r"<([A-Za-z][\w.:-]*)")
 #: Words that close a block, read as no kind.
@@ -229,7 +249,7 @@ _SECTION = re.compile(r"/[A-Za-z]")
 #: in a unit, before the search gives up on the codec.
 _MOST_RESTARTS = 20
 #: What one codec's search is told (:func:`_one_codec`).
-_Job = tuple[str, int, int, float, float, str, bool, str, tuple[str, ...]]
+_Job = tuple[str, int, int, float, float, str, bool, str, tuple[str, ...], str]
 
 
 @dataclass(frozen=True)
@@ -535,18 +555,24 @@ def _written(unit: list[str], count: int, variant: str) -> list[str]:
     if variant == "A":
         return unit * count
     body = []
-    closes_in_xml = len(unit) > 1 and unit[-1].strip().startswith("</")
     for number in range(1, count + 1):
-        body.append(_numbered(unit[0], number))
-        for position, line in enumerate(unit[1:], start=1):
-            if closes_in_xml and position == len(unit) - 1:
-                body.append(_numbered(line, number))
-            elif variant == "C" and re.search(r"\d", line):
-                body.append(_numbered(line, number, 250))
-            elif variant == "D" and re.search(r"\d", line):
-                continue
-            else:
-                body.append(line)
+        body += _copy(unit, number, variant)
+    return body
+
+
+def _copy(unit: list[str], number: int, variant: str) -> list[str]:
+    """Copy *number* of *unit*, as *variant* (not ``A``) says."""
+    closes_in_xml = len(unit) > 1 and unit[-1].strip().startswith("</")
+    body = [_numbered(unit[0], number)]
+    for position, line in enumerate(unit[1:], start=1):
+        if closes_in_xml and position == len(unit) - 1:
+            body.append(_numbered(line, number))
+        elif variant == "C" and re.search(r"\d", line):
+            body.append(_numbered(line, number, 250))
+        elif variant == "D" and re.search(r"\d", line):
+            continue
+        else:
+            body.append(line)
     return body
 
 
@@ -713,6 +739,54 @@ def written_together(
     ])
 
 
+def written_in_turn(
+    lines: list[str], first: tuple[int, int], second: tuple[int, int], count: int, into: tuple[str, ...] = (),
+) -> str:
+    """The text with the units at *first* and *second* -- a span after
+    it -- written *count* times one of each in turn, each with a
+    counter, where *first* was; the lines between the two follow them.
+
+    *into* is each unit's section line (:func:`_into_sections`), or
+    nothing: each copy is written after its own, and the earlier's
+    again after the last copy, so that the lines between the two are
+    read in the section they were read in."""
+    (a, b), (c, d) = first, second
+    back, on = ([into[0]], [into[1]]) if into else ([], [])
+    run: list[str] = []
+    for number in range(1, count + 1):
+        run += [*back, *_copy(lines[a:b], number, "B"), *on, *_copy(lines[c:d], number, "B")]
+    return "\n".join([*lines[:a], *run, *back, *lines[b:c], *lines[d:]])
+
+
+def _section_line(lines: list[str], at: int) -> int | None:
+    """The index of the last RouterOS section line before *at*: the
+    section the line at *at* is read in, if any."""
+    for index in range(at - 1, -1, -1):
+        said = lines[index].split()
+        if said and not _indent(lines[index]) and _SECTION.match(said[0]):
+            return index
+    return None
+
+
+def _into_sections(lines: list[str], first: tuple[int, int], second: tuple[int, int]) -> tuple[str, ...] | None:
+    """What :func:`written_in_turn` writes before each copy: nothing
+    where no RouterOS section begins between the units at *first* and
+    *second*; each unit's section line where one does; ``None`` --
+    the pair is not written in turn -- where the earlier is in no
+    section, or a section line holds a command as well (``/ip pool add
+    name=p1``), which would run again with every copy."""
+    between = _section_line(lines, second[0])
+    if between is None or between < first[1]:
+        return ()
+    own = _section_line(lines, first[0])
+    if own is None:
+        return None
+    into = (lines[own], lines[between])
+    if any("=" in line or "[" in line for line in into):
+        return None
+    return into
+
+
 def _seconds(read: Callable[[str], object], text: str) -> float:
     prepare = getattr(read, "prepare", None)
     if prepare is not None:
@@ -867,6 +941,7 @@ def search_pairs(
     skip: frozenset[str] = frozenset(),
     progress: Callable[[Finding], None] | None = None,
     inside: bool = False,
+    order: str = "run",
 ) -> Iterator[Finding]:
     """Every pair of kinds of line of *texts* whose reading, written
     together, grows faster than their count (:func:`pairs_of_kinds`).
@@ -876,9 +951,16 @@ def search_pairs(
             not paired (``unpaired``), when given.
         inside: The pairs of kinds inside one block instead
             (:func:`pairs_in_blocks`), each written with a counter.
+        order: ``run`` -- each kind's copies in one run, the ways
+            ``_TOGETHER`` says (inside a block, ``_TOGETHER_IN_BLOCK``);
+            ``turn`` -- one of each in turn (:func:`written_in_turn`)
+            instead; ``both`` -- the two.  A pair :func:`_into_sections`
+            cannot put back in its sections is not written in turn, and
+            is counted (``not in turn``) in *tally*.
     """
     find_pairs = pairs_in_blocks if inside else pairs_of_kinds
-    ways = _TOGETHER_IN_BLOCK if inside else _TOGETHER
+    ways = () if order == "turn" else (_TOGETHER_IN_BLOCK if inside else _TOGETHER)
+    in_turn = order in ("turn", "both")
     seen: set[tuple[str, ...]] = set()
     left: set[tuple[str, ...]] = set()
     counts = tally if tally is not None else {}
@@ -891,22 +973,35 @@ def search_pairs(
                 continue
             seen.add(key)
             counts["pairs"] = counts.get("pairs", 0) + 1
-            for variants in ways:
+            writes: list[tuple[str, Callable[[int], str]]] = [
+                (
+                    "+".join(variants),
+                    lambda count, lines=lines, first=first, second=second, variants=variants: written_together(
+                        lines, first, second, count, variants,
+                    ),
+                )
+                for variants in ways
+            ]
+            into = _into_sections(lines, first, second) if in_turn else None
+            if in_turn and into is None:
+                counts["not in turn"] = counts.get("not in turn", 0) + 1
+            elif into is not None:
+                writes.append((
+                    _IN_TURN,
+                    lambda count, lines=lines, first=first, second=second, into=into: written_in_turn(
+                        lines, first, second, count, into,
+                    ),
+                ))
+            for variant, make in writes:
                 here = Finding(
                     codec=codec, capture=Path(name).name, first_line=first[0] + 1, lines=first[1] - first[0],
-                    variant="+".join(variants),
+                    variant=variant,
                     unit=" + ".join(
                         " / ".join(line.strip() for line in lines[span[0]:span[1]]) for span in (first, second)
                     ),
                     seconds=(0.0, 0.0, None), with_line=second[0] + 1,
                 )
-                found = _judge(
-                    read,
-                    lambda count, lines=lines, first=first, second=second, variants=variants: written_together(
-                        lines, first, second, count, variants,
-                    ),
-                    here, small, floor, steep, longest, skip, progress,
-                )
+                found = _judge(read, make, here, small, floor, steep, longest, skip, progress)
                 if found is not None:
                     yield found
 
@@ -917,7 +1012,7 @@ def _one_codec(
     progress: Callable[[Finding], None] | None = None,
     told: Callable[[Finding], None] | None = None,
 ) -> tuple[str, int, list[Finding], str]:
-    name, small, pair_small, floor, steep, which, with_translations, stage, onto = job
+    name, small, pair_small, floor, steep, which, with_translations, stage, onto, order = job
     from netcanon.migration.codecs.registry import get_codec
 
     codec = get_codec(name)
@@ -955,7 +1050,7 @@ def _one_codec(
             tally = {}
             for finding in search_pairs(
                 read, texts, codec=label, small=pair_small, floor=floor, steep=steep, tally=tally,
-                skip=skip, progress=progress,
+                skip=skip, progress=progress, order=order,
             ):
                 found.append(finding)
                 if told is not None:
@@ -964,13 +1059,14 @@ def _one_codec(
             f"; {tally.get('pairs', 0)} pair(s) of kinds grown together, "
             f"{tally.get('unpaired', 0)} kind(s) past the first {_MOST_BRANCHES} after a path not paired"
         )
+        said += _not_in_turn(tally)
     if which in ("inside", "all"):
         inside: dict[str, int] = {}
         for label, read in reads:
             inside = {}
             for finding in search_pairs(
                 read, texts, codec=label, small=pair_small, floor=floor, steep=steep, tally=inside,
-                skip=skip, progress=progress, inside=True,
+                skip=skip, progress=progress, inside=True, order=order,
             ):
                 found.append(finding)
                 if told is not None:
@@ -979,7 +1075,15 @@ def _one_codec(
             f"; {inside.get('pairs', 0)} pair(s) of kinds inside a block grown together, "
             f"{inside.get('unpaired', 0)} kind(s) past the first {_MOST_IN_BLOCK} inside a block not paired"
         )
+        said += _not_in_turn(inside)
     return name, own, found, said
+
+
+def _not_in_turn(tally: dict[str, int]) -> str:
+    """What a search asked for the order says of the pairs it did not
+    write in turn."""
+    count = tally.get("not in turn", 0)
+    return f", {count} not written in turn (a RouterOS section line with a command, or none)" if count else ""
 
 
 def _finding_of(data: dict[str, object]) -> Finding:
@@ -1081,6 +1185,13 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     parser.add_argument(
+        "--order", choices=("run", "turn", "both"), default="run",
+        help=(
+            "how two kinds are written together: each kind's copies in one run (default); "
+            "turn: one of each in turn; both: the two"
+        ),
+    )
+    parser.add_argument(
         "--translated", action=argparse.BooleanOptionalAction, default=True,
         help="read every other codec's captures translated onto each codec as well (default)",
     )
@@ -1114,7 +1225,7 @@ def main(argv: list[str] | None = None) -> int:
     jobs: list[_Job] = [
         (
             name, args.small, args.pair_small, args.floor, args.steep, args.kinds, args.translated,
-            args.stage, onto,
+            args.stage, onto, args.order,
         )
         for name in names
     ]

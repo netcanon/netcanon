@@ -4950,6 +4950,22 @@ Each codec is searched in a process held to `--memory` megabytes, and
   made, at the top or inside a block: each kind's copies are written
   in one run, the earlier kind's first, never one of each in turn.
 
+- **The stanza cost search can write two kinds one of each in
+  turn.**  Each kind's copies were written in one run, the earlier
+  kind's first, so a reader that looks, for each line of the earlier
+  kind, through what the later kind made looked through nothing.
+  `--order turn` (or `both`) writes the first unit of each kind one
+  of each in turn, each with a counter, at the top and inside a
+  block.  A reader made to look through the users made before each
+  SNMP view, or through the VRFs made before each BGP neighbour, is
+  flagged written in turn and not written in one run.  Where a
+  RouterOS section stands between the two, each copy is written after
+  its own section line, which RouterOS reads again as it reads it
+  once.  A pair whose section line also holds a command, or that is
+  in no section, is not written in turn; such pairs are counted and
+  said.  The default run is as it was, and no full run in turn has
+  been timed yet.
+
 - **The cross-mesh results show no secret.**  A drifted cell of
   `tests/fixtures/real/CROSS_MESH_RESULTS.md` and of the reconciliation
   baseline shows both sides, which held the local-user hashes, RADIUS

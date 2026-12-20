@@ -461,6 +461,19 @@ class TestTheSearchFindsTwoKindsThatGrowTogether:
         """A unit a line: the views are counted as they come."""
         return len(text.split("\n"))
 
+    @staticmethod
+    def _looks_through_the_users_for_every_view(text: str) -> int:
+        """The same the other way round: a unit a line, and for each
+        view, one for each user made before it."""
+        users = looked = 0
+        lines = text.split("\n")
+        for line in lines:
+            if line.startswith("snmp-server user "):
+                users += 1
+            elif line.startswith("snmp-server view "):
+                looked += users
+        return len(lines) + looked
+
     def _reading(self, reader: object, count: int, variants: str) -> float:
         """*reader*'s reading of the view and the user written together
         *count* times, as *variants* says."""
@@ -501,6 +514,98 @@ class TestTheSearchFindsTwoKindsThatGrowTogether:
         low, high = (self._reading(self._counts_the_views_once, n, "BB") for n in (200, 800))
         assert (low, high) == pytest.approx(((2 * 200 + 2) * self.UNIT, (2 * 800 + 2) * self.UNIT))
         assert high > self.FLOOR
+
+    def test_a_reader_that_looks_the_other_way_is_found_in_turn(self) -> None:
+        """Written in one run, the views first, no view is read after a
+        user, so the reader looks through nothing and grows as the count
+        does; written in turn, each view looks through the users before
+        it."""
+        reader = self._looks_through_the_users_for_every_view
+        assert list(tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR)) == []
+        tally: dict[str, int] = {}
+        found = list(tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR, tally=tally, order="turn"))
+        assert {(f.variant, f.first_line, f.with_line) for f in found} == {("B+B in turn", 2, 3)}
+        assert tally == {"pairs": 1, "unpaired": 0}
+        # 2n + 2 lines, and view i looks through the i - 1 users before it.
+        (finding,) = found
+        assert finding.seconds == pytest.approx(
+            tuple((n * (n - 1) // 2 + 2 * n + 2) * self.UNIT for n in (200, 800, 3200)),
+        )
+
+    def test_both_orders_find_a_reader_that_looks_back(self) -> None:
+        reader = self._looks_through_the_views_for_every_user
+        found = list(tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR, order="both"))
+        assert {f.variant for f in found} == {"B+B", "A+B", "B+A", "B+B in turn"}
+        (turn,) = (f for f in found if f.variant == "B+B in turn")
+        # User i looks through the i views before it.
+        assert turn.seconds == pytest.approx(
+            tuple((n * (n + 1) // 2 + 2 * n + 2) * self.UNIT for n in (200, 800, 3200)),
+        )
+
+    APART = (
+        "/system identity\nset name=r1\n/ip pool\nadd name=p1 ranges=10.0.0.2-10.0.0.9\n"
+        "add name=p2 ranges=10.0.1.2-10.0.1.9\n/ip dhcp-server network\nadd address=10.0.0.0/24 gateway=10.0.0.1\n"
+        "/ip dns\nset servers=10.0.0.53\n"
+    )
+
+    def test_two_kinds_in_two_sections_are_each_written_in_their_own(self) -> None:
+        """A pool and a DHCP network: each copy follows its own section
+        line, so the RouterOS parser reads the text written in turn as
+        the tree of the same lines written in one run -- and not the
+        pools as DHCP networks, nor the second pool, which follows the
+        copies, as one."""
+        from netcanon.migration.codecs.registry import get_codec
+
+        read: list[str] = []
+        tally: dict[str, int] = {}
+        found = tool.search_pairs(
+            lambda text: read.append(text) or 0, [("ros", self.APART)], small=3, floor=self.FLOOR, tally=tally,
+            order="turn",
+        )
+        assert list(found) == []
+        assert tally == {"pairs": 3, "unpaired": 0}
+        lines = self.APART.split("\n")
+        pool, network = (3, 4), (6, 7)
+        in_turn = tool.written_in_turn(lines, pool, network, 3, ("/ip pool", "/ip dhcp-server network"))
+        assert in_turn in read
+        codec = get_codec("mikrotik_routeros")
+        in_one_run = tool.written_together(lines, pool, network, 3, "BB")
+        assert codec.parse(in_turn).model_dump() == codec.parse(in_one_run).model_dump()
+        assert codec.parse(in_turn).model_dump() != codec.parse(
+            tool.written_in_turn(lines, pool, network, 3),
+        ).model_dump()
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "/ip pool\nadd name=p1 ranges=10.0.0.2-10.0.0.9\n/ip dhcp-server network add address=10.0.9.0/24\n"
+            "add address=10.0.0.0/24 gateway=10.0.0.1\n",
+            "ip foo\n/ip pool\nadd name=p1 ranges=10.0.0.2-10.0.0.9\n",
+        ],
+        ids=["a command on the section line", "the earlier in no section"],
+    )
+    def test_two_kinds_that_cannot_be_put_back_in_their_sections_are_not_written_in_turn(self, text: str) -> None:
+        read: list[str] = []
+        tally: dict[str, int] = {}
+        found = tool.search_pairs(
+            lambda text: read.append(text) or 0, [("ros", text)], small=200, floor=self.FLOOR, tally=tally,
+            order="turn",
+        )
+        assert list(found) == []
+        assert read == []
+        assert tally == {"pairs": 1, "unpaired": 0, "not in turn": 1}
+
+    def test_two_kinds_of_one_section_need_no_section_line(self) -> None:
+        together = "/ip pool\nadd name=p1 ranges=10.0.0.2-10.0.0.9\nset 0 comment=x\n"
+        read: list[str] = []
+        tally: dict[str, int] = {}
+        found = tool.search_pairs(
+            lambda text: read.append(text) or 0, [("ros", together)], small=200, floor=self.FLOOR, tally=tally,
+            order="turn",
+        )
+        assert list(found) == []
+        assert tally == {"pairs": 1, "unpaired": 0}
+        assert read[0] == tool.written_in_turn(together.split("\n"), (1, 2), (2, 3), 200)
 
     def test_the_snmpv3_users_handler_with_its_fix_taken_out(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """The IOS-XE CLI parser once worked out, for each SNMPv3 user,
@@ -644,14 +749,36 @@ class TestTheSearchFindsTwoKindsInsideABlock:
         assert finding.seconds == pytest.approx(tuple(count * count * self.UNIT for count in (200, 800, 3200)))
 
     def test_a_reader_that_looks_the_other_way_is_not_reached(self) -> None:
-        """Pinned, as the tool's "What this is not" says: each kind's
-        copies are written in one run, the neighbours first, so no
-        neighbour is read after a VRF of the pair.  A search that writes
-        them in turn fails this until the pin is taken out."""
+        """Pinned, as the tool's "What this is not" says: by default each
+        kind's copies are written in one run, the neighbours first, so
+        no neighbour is read after a VRF of the pair.  A default that
+        writes them in turn fails this until the pin is taken out."""
         reader = self._looks_through_the_vrfs_for_every_neighbor
         tally: dict[str, int] = {}
         assert list(tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR, tally=tally, inside=True)) == []
         assert tally["pairs"] == 3
+
+    def test_written_in_turn_it_is(self) -> None:
+        reader = self._looks_through_the_vrfs_for_every_neighbor
+        tally: dict[str, int] = {}
+        found = list(
+            tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR, tally=tally, inside=True, order="turn"),
+        )
+        assert tally == {"pairs": 3, "unpaired": 0}
+        assert {(f.variant, f.first_line, f.with_line) for f in found} == {("B+B in turn", 4, 5)}
+        # Neighbour i looks through the i - 1 VRFs before it.  Written
+        # in turn with a VLAN, no VRF is copied, and the one VRF there
+        # is follows the neighbours.
+        (finding,) = found
+        assert finding.seconds == pytest.approx(tuple(n * (n - 1) // 2 * self.UNIT for n in (200, 800, 3200)))
+
+    def test_both_orders_find_a_reader_that_looks_back(self) -> None:
+        reader = self._looks_through_the_neighbors_for_every_vrf
+        found = list(tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR, inside=True, order="both"))
+        assert {(f.variant, f.first_line, f.with_line) for f in found} == {("B+B", 4, 5), ("B+B in turn", 4, 5)}
+        (turn,) = (f for f in found if f.variant == "B+B in turn")
+        # VRF i looks through the i neighbours before it.
+        assert turn.seconds == pytest.approx(tuple(n * (n + 1) // 2 * self.UNIT for n in (200, 800, 3200)))
 
 
 class TestTheCapturesItReads:
@@ -881,7 +1008,7 @@ class TestATranslationItTimes:
             return iter(())
 
         monkeypatch.setattr(tool, "search", search)
-        job = ("arista_eos", 400, 400, 0.08, 6.5, "one", False, "plan", ("juniper_junos", "vyos"))
+        job = ("arista_eos", 400, 400, 0.08, 6.5, "one", False, "plan", ("juniper_junos", "vyos"), "run")
         name, _own, found, said = tool._one_codec(job)
         assert (name, found) == ("arista_eos", [])
         assert searched == [
@@ -889,6 +1016,36 @@ class TestATranslationItTimes:
             ("arista_eos onto vyos", "arista_eos", "vyos"),
         ]
         assert said == ", a job onto 2 codec(s) timed after the parse"
+
+    def test_the_order_reaches_each_search_of_two_kinds(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        asked: list[tuple[bool, str]] = []
+
+        def search_pairs(read, texts, *, inside=False, order="run", **_kwargs):  # type: ignore[no-untyped-def]
+            asked.append((inside, order))
+            if not inside:
+                _kwargs["tally"]["not in turn"] = 2
+            return iter(())
+
+        monkeypatch.setattr(tool, "search", lambda *_args, **_kwargs: iter(()))
+        monkeypatch.setattr(tool, "search_pairs", search_pairs)
+        job = ("arista_eos", 400, 400, 0.08, 6.5, "all", False, "parse", (), "turn")
+        _name, _own, _found, said = tool._one_codec(job)
+        assert asked == [(False, "turn"), (True, "turn")]
+        assert said.count("not written in turn") == 1
+        assert ", 2 not written in turn (a RouterOS section line with a command, or none)" in said
+
+    def test_a_unit_written_in_turn_with_its_section_lines(self) -> None:
+        lines = ["/a", "x 1", "/b", "y 1", "z", ""]
+        assert tool.written_in_turn(lines, (1, 2), (3, 4), 2, ("/a", "/b")).split("\n") == [
+            "/a", "/a", "x 1", "/b", "y 1", "/a", "x 2", "/b", "y 2", "/a", "/b", "z", "",
+        ]
+        assert tool.written_in_turn(["a", "x 1", "mid", "y 1", "z"], (1, 2), (3, 4), 2).split("\n") == [
+            "a", "x 1", "y 1", "x 2", "y 2", "mid", "z",
+        ]
+
+    def test_an_order_it_does_not_know_is_refused(self) -> None:
+        with pytest.raises(SystemExit):
+            tool.main(["--order", "sideways"])
 
     def test_onto_is_refused_for_another_stage(self) -> None:
         with pytest.raises(SystemExit):
@@ -986,7 +1143,7 @@ class TestAProcessThatEndsInAUnit:
     """A process can end in a unit rather than raise; it is started
     again past that unit, which is reported."""
 
-    JOB = ("fake", 500, 1000, 0.08, 6.5, "one", False, "parse", ())
+    JOB = ("fake", 500, 1000, 0.08, 6.5, "one", False, "parse", (), "run")
 
     def test_it_is_started_again_past_the_unit(self) -> None:
         from tests.unit.tools import _ends_in_a_unit

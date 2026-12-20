@@ -652,7 +652,8 @@ translated onto the codec (a block again with the lines under its
 first that hold a number left out, too), and every two kinds of top-level line whose
 first words agree and then part (a view and a user, a pool and a DHCP network)
 many times over together (and, asked with `--kinds inside`, every two kinds
-of line one step inside one block), and with `--stage render` times each codec's
+of line one step inside one block; asked with `--order turn`, one of each
+in turn), and with `--stage render` times each codec's
 renderer on the trees its parser makes of those texts; it takes minutes and
 is run by hand, and the handlers it found are pinned in that test module,
 each with a text of its
@@ -675,7 +676,8 @@ are not two such top-level lines (two kinds inside one block or a config
 written all in braces, unless the search is asked for them; two kinds in two
 blocks; a kind past the first twelve after one path, or the first eight
 inside a block; a reader that looks, for each line of the earlier kind,
-through what the later kind made, each kind being written in one run), or code
+through what the later kind made, unless the search is asked for the order,
+and then not where a RouterOS section line it writes again holds a command), or code
 that is slow on a shape the search does not build; the second to fifth shapes above were each found
 after an earlier version of the search had passed.
 
