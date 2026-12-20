@@ -814,8 +814,12 @@ Junos login class, an NX-OS or EOS custom role, a RouterOS group) is
 not translated on any target, its own platform included: its
 definition is one of the sections the job lists as not translated (on
 AOS-CX, a line the parser does not read).  Onto its own platform the
-account still names the role.  `/local-users/user/role` is a lossy
-path, so the validation report of a job with local users says so.
+account still names the role, under a `review:` line that says the
+role is defined by the source config and is not translated, and the
+job is `partial` (Junos, EOS, NX-OS, AOS-CX, OS10, IOS XR and FortiOS;
+a FortiGate's factory `prof_admin` and `super_admin` are no such
+role).  `/local-users/user/role` is a lossy path, so the validation
+report of a job with local users says so.
 
 **Action:** onto the source's own platform, make the role on the device
 before the account is loaded.  Onto another, where the account should

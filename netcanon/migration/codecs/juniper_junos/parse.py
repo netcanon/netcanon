@@ -1668,6 +1668,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     intent.dns_servers = list(dict.fromkeys(intent.dns_servers))
     intent.ntp_servers = list(dict.fromkeys(intent.ntp_servers))
     intent.syslog_servers = list(dict.fromkeys(intent.syslog_servers))
+    intent.roles_defined = list(dict.fromkeys(intent.roles_defined))
     server_rows = _servers_of_the_global_table(intent, found)
     trap_rows = _trap_hosts_of_the_global_table(intent, found)
     if intent.snmp is not None:
@@ -3177,6 +3178,12 @@ def _apply_system(
         # ``set system syslog routing-instance <name>``: every host that
         # names no instance of its own is reached in this one.
         found.syslog_in_an_instance = True
+        return
+    if tokens[0] == "login" and len(tokens) >= 3 and tokens[1] == "class":
+        # ``set system login class <name> ...`` defines a class: its
+        # name is kept, once at the end of parse_intent, and what it
+        # grants stays a Tier-3 row (``CanonicalIntent.roles_defined``).
+        intent.roles_defined.append(tokens[2])
         return
     if tokens[0] == "login" and len(tokens) >= 3 and tokens[1] == "user":
         # ``set system login user <name> class <class>``

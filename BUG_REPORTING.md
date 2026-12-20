@@ -155,7 +155,7 @@ the same redacted value all 5 times).
 | Static-route destination prefix + next-hop | Public IPv4 / IPv6 → docs ranges (prefix length preserved); default route + private aggregates preserved |
 | Route distinguishers + route-targets | Stable `64496:N` placeholders (RFC 5398 documentation ASN); cross-references between a VRF's RD and its route-targets survive.  `auto` is left alone — it is a keyword telling the device to derive the value, not operator data |
 | Interface descriptions | `description redacted` |
-| Tier-3 sections (firewall, NAT, VPN), the rows that name them, text kept as written for a section the tree does not model, and Junos group bodies with the `apply-groups` that name them | Stripped entirely.  The settings a parser read from a Junos group into the tree (users, communities, addresses) are redacted as the rows above say |
+| Tier-3 sections (firewall, NAT, VPN), the rows that name them, text kept as written for a section the tree does not model, the names of the roles a config defines, and Junos group bodies with the `apply-groups` that name them | Stripped entirely.  The settings a parser read from a Junos group into the tree (users, communities, addresses) are redacted as the rows above say |
 
 Full rules and limitations in the sanitiser's module docstring at
 [`netcanon/tools/sanitize.py`](netcanon/tools/sanitize.py).

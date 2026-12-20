@@ -65,7 +65,12 @@ from ..._radius_secrets import (
 from ..._radius_secrets import (
     format_review_comment as format_radius_review_comment,
 )
-from ..._roles import below_admin, format_below_admin_comment, own_role
+from ..._roles import (
+    below_admin,
+    format_below_admin_comment,
+    own_role,
+    role_defined_line,
+)
 from ..._said import review, review_line
 from ..._user_secrets import (
     classify_hash,
@@ -1693,6 +1698,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     # --- system admin (Tier 2 local users) ---
     if tree.local_users:
         out.append("config system admin")
+        defined = frozenset(tree.roles_defined)
         for user in tree.local_users:
             # An admin the source gives no password is a review line: an
             # admin with no ``set password`` has a blank one.
@@ -1740,6 +1746,15 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                         "    # " + left_out(f"admin {user.name}", "FortiOS")
                     )
                     continue
+            # A profile the source config defines is not in this
+            # output: a comment line for the operator says so above
+            # the admin (:func:`role_defined_line`).  An administrator
+            # is written super_admin, whatever it names.
+            note = user.privilege_level < 15 and role_defined_line(
+                user, tree.source_vendor, defined, "fortigate_cli", "hash",
+            )
+            if note:
+                out.append("    " + note)
             out.append(f'    edit "{_esc(user.name)}"')
             # Hash-portability gate (Issue #1a from
             # tests/fixtures/real/user_smoke_findings.md).  Foreign

@@ -49,13 +49,31 @@ The parsers record the role their config NAMES, or none.  Four made one
 up from the privilege level (IOS-XE, RouterOS, OPNsense and VyOS wrote
 ``admin`` / ``operator`` / ``user``), and FortiOS wrote such a name back
 as the profile of an admin that named none.
+
+A role the config defines
+-------------------------
+A role written as it stands is a name the device looks up, and the
+output does not always define it.  A role the source config DEFINES
+for itself (a Junos ``login class``, an EOS ``role``, an AOS-CX
+``user-group``, a FortiOS ``accprofile``) is a Tier-3 row of the parse:
+what it grants is not translated, and up to 2026-12 an account in such
+a role was written into it with nothing beside it, in a job that said
+``completed``.  The parsers of the platforms whose renderer writes a
+role as it stands keep the NAMES of the roles their config defines
+(``CanonicalIntent.roles_defined``), and the renderer writes a
+comment line for the operator above such an account
+(:func:`role_defined_line`), said as a warning of the job, which is
+then ``partial``.  A role the device ships is never in the list: no
+platform but FortiOS prints the roles it ships, and the FortiOS parser
+leaves out the factory profile it prints (``prof_admin``).
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Set
 
 from ._comments import comment
+from ._said import review
 from ._user_secrets import holds_no_secret, is_migratable
 
 __all__ = [
@@ -64,6 +82,7 @@ __all__ = [
     "below_admin_warnings",
     "format_below_admin_comment",
     "own_role",
+    "role_defined_line",
     "same_platform",
 ]
 
@@ -152,6 +171,52 @@ def below_admin(user, source_vendor: str, target_codec: str) -> bool:
             and own_role(user, source_vendor, target_codec)
         )
     )
+
+
+def role_defined_line(
+    user,
+    source_vendor: str,
+    defined: Set[str],
+    target_codec: str,
+    comment_syntax: str = "hash",
+) -> str:
+    """The comment line written above an account *target_codec*
+    writes in a role the source config defines; ``""`` for any other
+    account::
+
+        user "<name>" -- review: the role "<role>" is defined by the
+        source config, and its definition is not translated: define
+        it on the device before this account
+
+    The line is said as a warning of the job
+    (:func:`netcanon.migration._said.review`).  The renderer asks only
+    of an account it writes, after the role it writes is the one the
+    account names (:func:`own_role`).
+
+    Args:
+        user: A local user of the tree.
+        source_vendor: The tree's ``source_vendor``.
+        defined: The tree's ``roles_defined``, as a set: asked once
+            an account, a list would be read through for each.
+        target_codec: The name the target codec is registered under.
+        comment_syntax: As for
+            :func:`netcanon.migration._user_secrets.format_review_comment`.
+
+    Returns:
+        The line, or ``""``.
+    """
+    role = own_role(user, source_vendor, target_codec)
+    if not role or role not in defined:
+        return ""
+    separator = "-" if comment_syntax == "xml" else "--"
+    where = f'user "{user.name}"'
+    why = review(
+        f'the role "{role}" is defined by the source config, and its '
+        "definition is not translated: define it on the device before "
+        "this account",
+        where,
+    )
+    return comment(f"{where} {separator} review: {why}", comment_syntax)
 
 
 def format_below_admin_comment(

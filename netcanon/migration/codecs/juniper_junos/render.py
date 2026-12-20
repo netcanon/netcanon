@@ -83,7 +83,7 @@ from ..._derived_values import (
     review_comment as derived_review_comment,
 )
 from ..._one_value import ADDRESSES, one_value_tree
-from ..._roles import own_role, same_platform
+from ..._roles import own_role, role_defined_line, same_platform
 from ..._said import review, review_line
 from ..._time_zones import junos_written
 from ..._user_secrets import (
@@ -210,6 +210,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         out.append(f"set system syslog host {syslog} any any")
 
     # --- login users ---
+    defined = frozenset(tree.roles_defined)
     for user in tree.local_users:
         # An account the source gives no password is a review line,
         # not a ``class`` line with no ``authentication``: what Junos
@@ -265,6 +266,14 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             role = "operator"
         else:
             role = "read-only"
+        # A class the source config defines is not in this output: a
+        # comment line for the operator says so above the account
+        # (:func:`role_defined_line`).
+        note = role_defined_line(
+            user, tree.source_vendor, defined, "juniper_junos", "hash",
+        )
+        if note:
+            out.append(note)
         out.append(
             f"set system login user {_quote_if_needed(user.name)} "
             f"class {_quote_if_needed(role)}"

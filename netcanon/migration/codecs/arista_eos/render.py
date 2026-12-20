@@ -44,7 +44,7 @@ from ..._radius_secrets import (
 from ..._radius_secrets import (
     format_review_comment as format_radius_review_comment,
 )
-from ..._roles import same_platform
+from ..._roles import role_defined_line, same_platform
 from ..._said import review
 from ..._user_secrets import (
     classify_hash,
@@ -553,6 +553,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     # ``classify_hash`` resolves to ``(<alg>, <payload>)`` — so
     # the existing native round-trip stays byte-identical.
     if tree.local_users:
+        defined = frozenset(tree.roles_defined)
         for user in tree.local_users:
             # Hash-gate: when the shared policy reports the source
             # hash isn't migratable to ``arista_eos`` (i.e. EOS's
@@ -605,6 +606,14 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     "! " + left_out(f"username {user.name}", "Arista EOS")
                 )
                 continue
+            # An account in a role the source config defines has a
+            # comment line for the operator above it: the output does
+            # not define the role (:func:`role_defined_line`).
+            note = role_defined_line(
+                user, tree.source_vendor, defined, "arista_eos", "exclamation",
+            )
+            if note:
+                out.append(note)
             parts = [f"username {user.name}"]
             if user.privilege_level and user.privilege_level != 1:
                 parts.append(f"privilege {user.privilege_level}")

@@ -16,7 +16,9 @@ kept under version control no longer shows as a change.
 What a second pass is allowed to leave out is what the first left
 out and said: an account with no password is not written, and the
 comment line that says so has no record to be written from the second
-time.
+time; and a login class the config defines is not written, and the
+comment line above an account in it has no definition to be written
+from the second time.
 """
 
 from __future__ import annotations
@@ -42,7 +44,12 @@ COMMITTED = sorted(
 
 #: The comment line the renderer writes for an account it leaves out
 #: (no password was read for it): the second pass has no such account.
-_LEFT_OUT = re.compile(r'^# user "[^"]*" -- review: no password ')
+#: And the one above an account in a class the config defines: the
+#: second pass has no definition of the class.
+_LEFT_OUT = re.compile(
+    r'^# user "[^"]*" -- review: '
+    r'(?:no password |the role "[^"]*" is defined by the source config)'
+)
 
 #: A routing instance names a loopback unit no ``set interfaces`` line
 #: makes, and the device has units on either side of it.

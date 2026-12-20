@@ -1,0 +1,36 @@
+{
+  "anycast_gateway_mac": "",
+  "apply_groups": [],
+  "dhcp_servers": [],
+  "dns_servers": [],
+  "domain": "",
+  "dropped_tier3_sections": [
+    "set system login class"
+  ],
+  "evpn_type5_routes": [],
+  "group_content": {},
+  "hostname": "r1",
+  "interfaces": [],
+  "lags": [],
+  "local_users": [
+    {
+      "hashed_password": "junos:$6$fakesalt$fakehashfakehash",
+      "name": "bob",
+      "privilege_level": 1,
+      "role": "ops"
+    }
+  ],
+  "ntp_servers": [],
+  "radius_servers": [],
+  "raw_sections": {},
+  "routing_instances": [],
+  "snmp": null,
+  "source_format": "cli-junos-set",
+  "source_vendor": "juniper_junos",
+  "source_version": "",
+  "static_routes": [],
+  "syslog_servers": [],
+  "timezone": "",
+  "vlans": [],
+  "vxlan_vnis": []
+}

@@ -142,6 +142,11 @@ logger = logging.getLogger(__name__)
 _HOSTNAME_RE = re.compile(
     r"^(?:hostname|switchname)[^\S\n]+(\S+)", re.IGNORECASE | re.MULTILINE,
 )
+#: ``role name <name>`` in column 0: a role the config defines (not
+#: ``role feature-group name``, a group of features).
+#: Names only: the stanza is a Tier-3 row as before, and what the
+#: role grants is not read (``CanonicalIntent.roles_defined``).
+_ROLE_NAME_RE = re.compile(r"^role[^\S\n]+name[^\S\n]+(\S+)", re.MULTILINE)
 #: ``version 9.2(3) Bios:version`` / ``version 10.3(9)`` — first token
 #: after ``version`` is the NX-OS release string.
 _VERSION_RE = re.compile(r"^version[^\S\n]+(\S+)", re.IGNORECASE | re.MULTILINE)
@@ -1182,6 +1187,12 @@ def parse_intent(raw: str) -> CanonicalIntent:
     ]
 
     intent.hostname = _extract_hostname(raw)
+    # The names of the roles this config defines, each once: an account
+    # in one is written with a comment line for the operator, since no
+    # output defines it (:mod:`netcanon.migration._roles`).
+    intent.roles_defined = list(dict.fromkeys(
+        m.group(1) for m in ticked(_ROLE_NAME_RE.finditer(raw))
+    ))
     intent.source_version = _extract_version(raw)
     # The zone of the last ``clock timezone`` line, the one the device
     # keeps: an offset all year where no ``clock summer-time`` is

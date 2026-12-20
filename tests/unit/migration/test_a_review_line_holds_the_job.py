@@ -74,6 +74,8 @@ from netcanon.migration.fixture_dirs import DIR_TO_CODEC_NAME
 from netcanon.models.migration import MigrationJobStatus
 from netcanon.services import migration_pipeline
 from netcanon.services.migration_pipeline import run_plan, run_plan_with_checked_names
+from tests.unit.migration.test_a_custom_role_is_said import DEFINES as _ROLES_DEFINED_BY
+from tests.unit.migration.test_a_custom_role_is_said import FORMS as _ROLE_FORMS
 
 pytestmark = pytest.mark.unit
 
@@ -975,6 +977,13 @@ def _a_flood_peer_of_ipv6() -> CanonicalIntent:
     )
 
 
+def _an_account_in_a_role_its_config_defines(codec: str) -> Callable[[], CanonicalIntent]:
+    """The tree of a config of *codec* that defines the role of its
+    account: onto its own platform the account names a role no output
+    defines.  Of the committed inputs only a FortiGate's has one."""
+    return lambda: get_codec(codec).parse(_ROLE_FORMS[codec][0])
+
+
 _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "each kind": _each_kind,
     "a VLAN alone": _a_vlan_alone,
@@ -1019,6 +1028,12 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     ),
     "two VRFs of one L3 VNI": _two_vrfs_of_one_l3_vni,
     "a flood peer of IPv6": _a_flood_peer_of_ipv6,
+    **{
+        f"an account in a role its {codec} config defines": (
+            _an_account_in_a_role_its_config_defines(codec)
+        )
+        for codec in _ROLES_DEFINED_BY
+    },
 }
 
 

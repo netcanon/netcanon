@@ -155,6 +155,11 @@ _WALK_EXEMPT: dict[tuple[str, str], tuple[str, str]] = {
     ("CanonicalIntent", "dropped_tier3_sections"): ("METADATA", "notification-only; own migrate banner"),
     ("CanonicalIntent", "apply_groups"): ("METADATA", "Junos apply-groups provenance hint"),
     ("CanonicalIntent", "group_content"): ("METADATA", "Junos group-body provenance"),
+    ("CanonicalIntent", "roles_defined"): (
+        "METADATA",
+        "names of the roles the source config defines; a same-platform "
+        "renderer's comment line reads it",
+    ),
     # Provenance ABOUT a walked value, not a value of its own: these record
     # which marker the source LINE carried for the key in the sibling
     # ``auth_passphrase`` / ``priv_passphrase`` leaf (NX-OS ``localizedkey``,

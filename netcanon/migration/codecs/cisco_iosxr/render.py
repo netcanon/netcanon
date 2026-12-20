@@ -45,7 +45,7 @@ import ipaddress
 import re
 
 from ..._one_value import left_out, one_value_tree, splits
-from ..._roles import own_role, same_platform
+from ..._roles import own_role, role_defined_line, same_platform
 from ..._said import review, review_line
 from ..._time_zones import iosxr_clock_timezone_line
 from ..._user_secrets import (
@@ -170,8 +170,17 @@ def render_intent(tree: CanonicalIntent) -> str:
             lines.append("!")
 
     # ── Local users (Phase 2) ──
+    # An account written in a role the source config defines has a
+    # comment line for the operator above it: the output does not
+    # define the role (:func:`netcanon.migration._roles.role_defined_line`).
+    defined = frozenset(tree.roles_defined)
     for user in tree.local_users:
-        lines.extend(_render_local_user(user, tree.source_vendor))
+        block = _render_local_user(user, tree.source_vendor)
+        if block[0].startswith("username ") and (note := role_defined_line(
+            user, tree.source_vendor, defined, "cisco_iosxr", "exclamation",
+        )):
+            lines.append(note)
+        lines.extend(block)
 
     # ── VRF stanzas (Phase 2) — emit in tree order so a same-vendor
     # round-trip preserves routing_instances ordering (the round-trip

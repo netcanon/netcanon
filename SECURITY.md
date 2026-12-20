@@ -1324,7 +1324,7 @@ on the canonical model:
 | Static-route destination prefix + next-hop (public) | RFC 5737 / RFC 3849 docs ranges (prefix length preserved) |
 | Route distinguishers + route-targets (`<asn>:<nn>` / `<ip>:<nn>`) | Stable `64496:N` placeholders on the RFC 5398 documentation ASN, so the correlation structure between a VRF's RD and the RTs that import it survives.  **The `auto` derivation keyword is preserved verbatim** — it is an instruction to the device, not an identity, so redacting it fabricated a value the operator never wrote AND collided (one keyword stands for N different real values, so two tenants' distinct RDs merged onto one placeholder) |
 | Interface descriptions | `description redacted` |
-| Tier-3 sections (firewall / NAT / VPN), the rows that name them, text kept as written for a section the tree does not model, and Junos group bodies with the `apply-groups` that name them | Stripped entirely.  The settings a parser read from a Junos group into the tree (users, communities, addresses) are redacted as the rows above say |
+| Tier-3 sections (firewall / NAT / VPN), the rows that name them, text kept as written for a section the tree does not model, the names of the roles a config defines, and Junos group bodies with the `apply-groups` that name them | Stripped entirely.  The settings a parser read from a Junos group into the tree (users, communities, addresses) are redacted as the rows above say |
 
 Counter-per-session stable: same input value always maps to the same
 redaction (so cross-references survive — a hostname referenced 5 times

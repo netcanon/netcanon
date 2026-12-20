@@ -298,6 +298,9 @@ class JunosCodec(CodecBase):
                     "given `super-user` at privilege 15, `operator` from 5 to "
                     "14 and `read-only` below 5, chosen from the privilege "
                     "level; the source's role is not carried."
+                    "  An account in a login class the source config defines is"
+                    " written under a `review:` line onto Junos, since what the"
+                    " class grants is not translated, and the job is `partial`."
                 ),
                 severity="warn",
             ),

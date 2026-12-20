@@ -102,7 +102,10 @@ Field-typed rules (counter-per-session):
 * ``CanonicalIntent.dropped_tier3_sections``, ``raw_sections`` and
   ``group_content`` (with the ``apply_groups`` that name the groups)
   → stripped entirely: each holds text as it was written, which may
-  contain anything; never share.  The settings a parser read from a
+  contain anything; never share.  ``roles_defined`` too: it names
+  sections that are not translated (a role's definition is a row of
+  ``dropped_tier3_sections``), so the sanitised text defines none of
+  them, and a role no account names is not shown.  The settings a parser read from a
   Junos group into the tree's own fields are redacted as those are
 
 Limitations:
@@ -971,6 +974,19 @@ def sanitize_intent(  # noqa: C901
             redacted="(stripped)",
         ))
         sanitized.dropped_tier3_sections = []
+
+    # ---- The names of the roles the config defines -- strip ----
+    # Each names a definition the rows above held, which the sanitised
+    # text does not hold either: an account in one is written as the
+    # source names it, and a role no account names is not shown.
+    if sanitized.roles_defined:
+        subs.append(Substitution(
+            category="tier3-stripped",
+            field="roles_defined",
+            original=f"{len(sanitized.roles_defined)} entries",
+            redacted="(stripped)",
+        ))
+        sanitized.roles_defined = []
 
     # ---- Tier-3 raw_sections carry-through — strip entirely ----
     # Defense-in-depth (audit finding DATA-02): no production parser

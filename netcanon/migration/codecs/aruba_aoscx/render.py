@@ -57,7 +57,7 @@ import re
 
 from ..._bonds import ACTIVE_BACKUP, active_backup_review
 from ..._one_value import left_out, one_value_tree, splits
-from ..._roles import own_role
+from ..._roles import own_role, role_defined_line
 from ..._said import review, review_line
 from ..._time_zones import aoscx_written
 from ..._user_secrets import (
@@ -242,8 +242,17 @@ def render_intent(tree: CanonicalIntent) -> str:
     lines.append(f"hostname {hostname}")
 
     # ── Local users (Phase 2) ──
+    # An account written in a role the source config defines has a
+    # comment line for the operator above it: the output does not
+    # define the role (:func:`netcanon.migration._roles.role_defined_line`).
+    defined = frozenset(tree.roles_defined)
     for user in tree.local_users:
-        lines.append(_render_local_user(user, tree.source_vendor))
+        line = _render_local_user(user, tree.source_vendor)
+        if not line.startswith("!") and (note := role_defined_line(
+            user, tree.source_vendor, defined, "aruba_aoscx", "exclamation",
+        )):
+            lines.append(note)
+        lines.append(line)
 
     # ── SNMP (Phase 2b) ──
     if tree.snmp is not None:

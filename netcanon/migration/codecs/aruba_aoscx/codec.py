@@ -330,6 +330,9 @@ class ArubaAOSCXCodec(CodecBase):
                     " administrators` at privilege 15 and `group operators` "
                     "below it, chosen from the privilege level; the source's "
                     "role is not carried."
+                    "  An account in a user group the source config defines is "
+                    "written under a `review:` line onto AOS-CX, since what the"
+                    " group grants is not translated, and the job is `partial`."
                 ),
                 severity="warn",
             ),

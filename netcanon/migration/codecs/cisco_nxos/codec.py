@@ -318,6 +318,9 @@ class CiscoNXOSCodec(CodecBase):
                     "network-admin` at privilege 15 and `role network-operator`"
                     " below it, chosen from the privilege level; the source's "
                     "role is not carried."
+                    "  An account in a role the source config defines is "
+                    "written under a `review:` line onto NX-OS, since what the "
+                    "role grants is not translated, and the job is `partial`."
                 ),
                 severity="warn",
             ),

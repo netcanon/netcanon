@@ -597,7 +597,10 @@ def _without_what_rows_name(text: str, also: tuple[int, ...] = ()) -> None:
     since the tree holds neither the view's name nor an entry of a
     level no user meets, and the grant of the entry a user meets is
     read from the same lines.  Taken out, they leave the group granting
-    nothing the tree can say."""
+    nothing the tree can say.  And so are the names of the login
+    classes the config defines (``roles_defined``): a class's
+    definition is a row, and its NAME is read from the same lines, so
+    that an account in it is written onto Junos under a comment line."""
     set_text = _set_form(text)
     _rows, _nowhere, named = _by_hand(set_text)
     left = "\n".join(
@@ -610,6 +613,7 @@ def _without_what_rows_name(text: str, also: tuple[int, ...] = ()) -> None:
         tree.pop("dropped_tier3_sections")
         tree.pop("group_content")
         tree.pop("apply_groups")
+        tree.pop("roles_defined")
         for user in (tree["snmp"] or {}).get("v3_users", []):
             user.pop("group_access")
         return tree

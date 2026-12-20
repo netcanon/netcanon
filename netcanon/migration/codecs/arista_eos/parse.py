@@ -128,6 +128,10 @@ _LAG_MODE_MAP = {"active": "active", "passive": "passive", "on": "static"}
 # ---------------------------------------------------------------------------
 
 _HOSTNAME_RE = re.compile(r"^hostname[^\S\n]+(\S+)[^\S\n]*$", re.MULTILINE)
+#: ``role <name>`` in column 0: a role the config defines.
+#: Names only: the stanza is a Tier-3 row as before, and what the
+#: role grants is not read (``CanonicalIntent.roles_defined``).
+_ROLE_RE = re.compile(r"^role[^\S\n]+(\S+)", re.MULTILINE)
 #: ``clock timezone <name>``: EOS takes a zone by its name in the tz
 #: database (``clock timezone US/Pacific``; Arista, "System Clock and
 #: Time Protocols", in ``docs/vendor-references/``).  The value is group
@@ -980,6 +984,12 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     m = _HOSTNAME_RE.search(raw)
     if m:
         intent.hostname = m.group(1)
+    # The names of the roles this config defines, each once: an account
+    # in one is written with a comment line for the operator, since no
+    # output defines it (:mod:`netcanon.migration._roles`).
+    intent.roles_defined = list(dict.fromkeys(
+        m.group(1) for m in ticked(_ROLE_RE.finditer(raw))
+    ))
     # The zone is the last ``clock timezone`` line, the one the switch
     # keeps.  A value that is not a name of the tz database by its
     # shape is a row that names the command and not the value, and the

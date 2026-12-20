@@ -172,6 +172,10 @@ logger = logging.getLogger(__name__)
 #: location, and that line was in no row
 #: (:func:`_rows_for_what_no_reader_takes` asks a line at a time).
 _HOSTNAME_RE = re.compile(r"^hostname[^\S\n]+(\S+)", re.IGNORECASE | re.MULTILINE)
+#: ``user-group <name>`` in column 0: a user group the config defines.
+#: Names only: the stanza is a Tier-3 row as before, and what the
+#: role grants is not read (``CanonicalIntent.roles_defined``).
+_USER_GROUP_RE = re.compile(r"^user-group[^\S\n]+(\S+)", re.MULTILINE)
 #: ``!Version ArubaOS-CX FL.10.13.1000`` — the platform-family-prefixed
 #: release string after the ``ArubaOS-CX`` marker.
 _VERSION_RE = re.compile(
@@ -1223,6 +1227,12 @@ def parse_intent(raw: str) -> CanonicalIntent:
     )
 
     intent.hostname = _extract_hostname(raw)
+    # The names of the roles this config defines, each once: an account
+    # in one is written with a comment line for the operator, since no
+    # output defines it (:mod:`netcanon.migration._roles`).
+    intent.roles_defined = list(dict.fromkeys(
+        m.group(1) for m in ticked(_USER_GROUP_RE.finditer(raw))
+    ))
     intent.source_version = _extract_version(raw)
 
     # Active-gateway anycast (Phase 3): the per-SVI `active-gateway ip

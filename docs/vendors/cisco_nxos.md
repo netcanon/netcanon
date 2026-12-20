@@ -350,6 +350,9 @@ identical IPv6-anycast deferral).
   config of NX-OS.  From another platform the account is given `role
   network-admin` at privilege 15 and `role network-operator` below it,
   chosen from the privilege level; the source's role is not carried.
+  An account in a role the source config defines is written under a
+  `review:` line onto NX-OS, since what the role grants is not
+  translated, and the job is `partial`.
 - **`/snmp/v3-user/group`** — an NX-OS user's group is a role
   (above), so the source's group name is not kept; a user whose
   group's grant the tree does not hold, or whose group grants it no

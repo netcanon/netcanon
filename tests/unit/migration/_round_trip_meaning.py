@@ -51,7 +51,8 @@ def meaning(tree: CanonicalIntent | dict[str, Any]) -> dict[str, Any]:
     Left out: the source's vendor, format and version (a parse stamps
     them; a render writes none of them back) and the Tier-3 rows (the
     notice of what the SOURCE held and was not read; the output holds
-    none of it, so a second parse has none).  Left out as well, from
+    none of it, so a second parse has none), and the names of the
+    roles the source defines, for the same reason.  Left out as well, from
     the accounts: one with no password, which no codec writes
     (``test_an_account_with_no_password.py``).  Sorted: the lists of
     :data:`SORTED_BY`, and the port lists of each VLAN, the members of
@@ -62,7 +63,10 @@ def meaning(tree: CanonicalIntent | dict[str, Any]) -> dict[str, Any]:
     returned.
     """
     d = tree.model_dump() if isinstance(tree, CanonicalIntent) else tree
-    for key in ("source_vendor", "source_format", "source_version", "dropped_tier3_sections"):
+    for key in (
+        "source_vendor", "source_format", "source_version", "dropped_tier3_sections",
+        "roles_defined",
+    ):
         d.pop(key, None)
     if isinstance(d.get("local_users"), list):
         d["local_users"] = [

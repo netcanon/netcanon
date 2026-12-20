@@ -297,6 +297,9 @@ came out shut.
   config of AOS-CX.  From another platform the account is given `group
   administrators` at privilege 15 and `group operators` below it,
   chosen from the privilege level; the source's role is not carried.
+  An account in a user group the source config defines is written
+  under a `review:` line onto AOS-CX, since what the group grants is
+  not translated, and the job is `partial`.
 - **`/snmp/v3-user/auth-passphrase`** — `auth-pass ciphertext <blob>`
   claims the value is encrypted under this switch's key, so a key
   another device encrypted or localised is refused with its user (a

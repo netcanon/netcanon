@@ -350,6 +350,11 @@ class FortiGateCLICodec(CodecBase):
                     "is a review comment, since FortiOS documents no built-in "
                     "profile below super_admin (prof_admin can change the "
                     "configuration); the source's role is not carried."
+                    "  An account in an admin profile the source config defines"
+                    " (any but the factory `prof_admin` and `super_admin`) is "
+                    "written under a `review:` line onto a FortiGate, since "
+                    "what the profile grants is not translated, and the job is "
+                    "`partial`."
                 ),
                 severity="warn",
             ),

@@ -350,6 +350,9 @@ Canonical mapping:
   config of EOS.  From another platform the account is given `role
   network-admin` at privilege 15 and `role network-operator` below it,
   chosen from the privilege level; the source's role is not carried.
+  An account in a role the source config defines is written under a
+  `review:` line onto EOS, since what the role grants is not
+  translated, and the job is `partial`.
 - **`/routing-instances/instance/description`** — a VRF's
   description is read and not written: the `vrf instance <name>`
   stanza is written without its `description` line (severity

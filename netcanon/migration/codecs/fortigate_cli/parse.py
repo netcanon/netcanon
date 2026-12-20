@@ -1979,6 +1979,30 @@ def _apply_system_admin(
         ))
 
 
+#: The admin profile every FortiGate is made with and prints among its
+#: profiles (``netcanon.migration._roles``: FortiOS documents
+#: ``super_admin`` and ``prof_admin``).  A FortiGate the output is
+#: loaded onto has it, so it is not a profile the output leaves
+#: undefined.
+_FACTORY_PROFILES = frozenset({"super_admin", "prof_admin"})
+
+
+def _profiles_defined(blocks) -> list[str]:
+    """The names of the admin profiles ``config system accprofile``
+    defines, each once, but the factory ones: an admin in one is written
+    with a comment line for the operator, since no output defines it
+    (:mod:`netcanon.migration._roles`).  The block keeps its row: what
+    a profile grants is not read."""
+    names: dict[str, None] = {}
+    for block in ticked(blocks):
+        if block.config_path != "system accprofile":
+            continue
+        for entry in ticked(block.edits):
+            if entry.edit_id not in _FACTORY_PROFILES:
+                names[entry.edit_id] = None
+    return list(names)
+
+
 def _apply_user_radius(
     block: _ConfigBlock, intent: CanonicalIntent,
 ) -> None:
@@ -2233,6 +2257,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
         elif block.config_path not in _READ_ELSEWHERE:
             ignored += 1
     _link_lag_members(intent)
+    intent.roles_defined = _profiles_defined(blocks)
     _a_vlan_on_a_port_is_a_sub_interface(blocks, intent)
     _a_vlan_on_a_vlan_is_two_tags(blocks, intent)
     # Read after every block: a pool of ``dns-service local`` or

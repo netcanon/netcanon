@@ -623,7 +623,7 @@ def test_no_supported_lossy_overlap(name: str):
 _NON_CAPABILITY_FIELDS = frozenset({
     "raw_sections", "dropped_tier3_sections",
     "source_vendor", "source_format", "source_version",
-    "apply_groups", "group_content",
+    "apply_groups", "group_content", "roles_defined",
 })
 
 

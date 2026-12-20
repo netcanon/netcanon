@@ -30,6 +30,15 @@ by concern and listed alphabetically within each section.
   attempt cross-vendor translation. Surfaces to the migrate page's
   Tier-3 banner so operators see what was deliberately skipped.
   See [`CAPABILITIES.md`](CAPABILITIES.md) "Tier 3 — opaque carry".
+- **roles_defined** — `list[str]` field on `CanonicalIntent`: the
+  names, and only the names, of the roles the source config defines
+  for itself (a Junos login class, an EOS or NX-OS role, an AOS-CX
+  user group, an OS10 userrole, an IOS XR user group, a FortiOS
+  admin profile other than the factory ones).  A role's definition
+  stays a `dropped_tier3_sections` row; the names let a renderer
+  onto the source's own platform write a `review:` line above an
+  account in such a role, since no output defines it.  Empty for a
+  tree stored before the field existed.
 - **Ship-before-wire** — design pattern in which the canonical schema
   gains a field before any codec parses or renders it. Lets UI and
   pipeline plumbing advance independently of vendor-support breadth.

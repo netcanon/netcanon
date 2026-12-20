@@ -1552,6 +1552,22 @@ class CanonicalIntent(BaseModel):
             most codecs).  GAP 9b (Junos): preserve the apply-groups
             STATEMENT on parse so render emits an equivalent
             structure to what the operator originally wrote.
+        roles_defined: The names of the roles the source config
+            DEFINES for itself (a Junos ``login class``, an EOS
+            ``role``, an NX-OS ``role name``, an AOS-CX
+            ``user-group``, an OS10 ``userrole``, an IOS XR
+            ``usergroup``, a FortiOS ``accprofile`` other than
+            the factory ``prof_admin``), in the order read, each
+            once.  Names only: what a role grants is a Tier-3
+            row, never translated.  A renderer that writes an
+            account's role as the source states it (a target of
+            the source's platform, :mod:`netcanon.migration._roles`)
+            writes a comment line for the operator beside an
+            account in such a role, since the output does not
+            define it.  Filled by the parsers of the platforms
+            whose renderer writes a role as it stands; empty
+            for every other, and for a tree stored before the
+            field was added.
         group_content: Vendor-provenance hint paired with
             :attr:`apply_groups`.  GAP 9b (Junos): preserve the
             GROUP CONTENT on parse so render emits an equivalent
@@ -1597,6 +1613,9 @@ class CanonicalIntent(BaseModel):
     source_vendor: str = ""
     source_format: str = ""
     source_version: str = ""
+
+    # ── The roles the source config defines (names only) ──
+    roles_defined: list[str] = Field(default_factory=list)
 
     # ── Vendor-provenance hints (ship-before-wire for most codecs) ──
     apply_groups: list[str] = Field(default_factory=list)

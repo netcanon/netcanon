@@ -390,6 +390,9 @@ behind.  Never silent — each one is reported in the migration diff.
   config of OS10.  From another platform the account is given `role
   sysadmin` at privilege 15 and `role netoperator` below it, chosen
   from the privilege level; the source's role is not carried.
+  An account in a role the source config defines is written under a
+  `review:` line onto OS10, since what the role grants is not
+  translated, and the job is `partial`.
 
 **VRRP sub-fields** — the group itself round-trips; these do not:
 

@@ -201,6 +201,11 @@ _VENDOR = "dell_os10"
 # ---------------------------------------------------------------------------
 
 _HOSTNAME_RE = re.compile(r"^hostname[^\S\n]+(\S+)", re.IGNORECASE | re.MULTILINE)
+#: ``userrole <name> inherit <role>`` in column 0: a role the config
+#: defines.
+#: Names only: the stanza is a Tier-3 row as before, and what the
+#: role grants is not read (``CanonicalIntent.roles_defined``).
+_USERROLE_RE = re.compile(r"^userrole[^\S\n]+(\S+)", re.MULTILINE)
 #: A ``clock timezone`` line, whatever follows the command
 #: (:func:`_time_zone_of`).  ``match`` on one line, ``finditer`` over the
 #: text.
@@ -1305,6 +1310,12 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.dropped_tier3_sections += untagged_rows
 
     intent.hostname = _extract_hostname(raw)
+    # The names of the roles this config defines, each once: an account
+    # in one is written with a comment line for the operator, since no
+    # output defines it (:mod:`netcanon.migration._roles`).
+    intent.roles_defined = list(dict.fromkeys(
+        m.group(1) for m in ticked(_USERROLE_RE.finditer(raw))
+    ))
     intent.source_version = _extract_version(raw)
     intent.routing_instances = _parse_routing_instances(raw)
     intent.interfaces = _parse_interfaces(raw)

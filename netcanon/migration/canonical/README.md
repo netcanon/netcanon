@@ -215,6 +215,10 @@ and the codec's `CapabilityMatrix` declarations:
 * **Tier 3 — informational only.**  `raw_sections: dict[str, str]`
   carries firewall rules, NAT, VPN, routing-protocol stanzas through
   for display.  Never auto-rendered into a target dialect.
+  `roles_defined` names the roles the source config defines (names
+  only; each definition is a `dropped_tier3_sections` row), so that a
+  renderer onto the source's own platform can say that an account's
+  role is not made by the output.
 
 The class docstring on `CanonicalIntent` enumerates the per-tier scope.
 Adding a field to a tier is a schema change — touch

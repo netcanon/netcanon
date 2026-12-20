@@ -202,6 +202,10 @@ logger = logging.getLogger(__name__)
 #: and that line was in no row (:func:`_rows_for_what_no_reader_takes`
 #: asks a line at a time).
 _HOSTNAME_RE = re.compile(r"^hostname[^\S\n]+(\S+)", re.IGNORECASE | re.MULTILINE)
+#: ``usergroup <name>`` in column 0: a user group the config defines.
+#: Names only: the stanza is a Tier-3 row as before, and what the
+#: role grants is not read (``CanonicalIntent.roles_defined``).
+_USERGROUP_RE = re.compile(r"^usergroup[^\S\n]+(\S+)", re.MULTILINE)
 #: ``domain name example.com`` — XR form (IOS-XE prefixes it with ``ip``).
 _DOMAIN_RE = re.compile(
     r"^domain[^\S\n]+name[^\S\n]+(\S+)", re.IGNORECASE | re.MULTILINE,
@@ -1228,6 +1232,12 @@ def parse_intent(raw: str) -> CanonicalIntent:
     ]
 
     intent.hostname = _extract_hostname(raw)
+    # The names of the roles this config defines, each once: an account
+    # in one is written with a comment line for the operator, since no
+    # output defines it (:mod:`netcanon.migration._roles`).
+    intent.roles_defined = list(dict.fromkeys(
+        m.group(1) for m in ticked(_USERGROUP_RE.finditer(raw))
+    ))
     intent.domain = _extract_domain(raw)
     intent.source_version = _extract_version(raw)
 

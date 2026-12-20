@@ -450,6 +450,36 @@ timestamp if your timezone matters for an audit.
   `test_round_trip_meaning.py` hands it each loss it must still see.
   The three that drifted are relaxed by it, never made stricter; no
   test changed what it asserts beyond that.
+- **API: the canonical tree names the roles its source config
+  defines, and a job that writes an account in one onto its own
+  platform is no longer `completed`.**  `CanonicalIntent` gains
+  `roles_defined: list[str]`: the names of the roles the source
+  config defines for itself -- a Junos `login class`, an EOS `role`,
+  an NX-OS `role name`, an AOS-CX `user-group`, an OS10 `userrole`,
+  an IOS XR `usergroup`, and a FortiOS admin profile other than the
+  factory `prof_admin` and `super_admin`.  Names only: what a role
+  grants is not read, and its definition stays a row of
+  `dropped_tier3_sections`.  The field is empty by default, a tree
+  stored without it loads with none
+  (`tests/fixtures/stored_trees/`), and the sanitiser strips it with
+  the rows.  No API answer or stored job holds a tree, so no
+  published schema changes; a caller of the Python library sees the
+  field.  **Behaviour change:** onto the source's own platform such
+  an account was written naming a role that nothing in the output
+  defines, in a job that said `completed`.  It is now written under
+  a `review:` line that names the role and says its definition is
+  not translated, the job's warnings say the same, and the job is
+  `partial`: make the role on the device before the account is
+  loaded.  Onto another platform nothing changes: the account is
+  given a built-in role of the target, as before.  RouterOS writes
+  only its built-in groups, from its own configs too, and its parser
+  names none.  A config whose account names a role it neither
+  defines nor ships (the output of an earlier job among them) is
+  written as it stands, with no line: the parser reads what the
+  config defines and keeps no list of each platform's built-in
+  roles.  Pinned by
+  `tests/unit/migration/test_a_custom_role_is_said.py`, and each
+  platform's line by the review-line sweep.
 
 - **Six more target profiles say where their port names come from.**
   The flat profiles of the FortiGate 40F, 60F and 100E and the
@@ -12830,6 +12860,11 @@ Each codec is searched in a process held to `--memory` megabytes, and
   login class, an EOS or NX-OS custom role, an AOS-CX or OS10 user
   role) is not translated and not said, onto its own platform either,
   where the account names it and the definition is left behind.
+  (Mended after 0.8.1: the definition is listed among the sections
+  the job did not translate, and onto its own platform the account
+  is written under a `review:` line and the job is `partial`, for
+  those five, IOS XR and FortiOS; see `[Unreleased]`, Changed.  What
+  a role grants is still not translated.)
   RouterOS and OPNsense write only their built-in groups, from their
   own configs too: a custom RouterOS group is read as privilege 1 and
   written `read`, and RouterOS's `read` still holds the reboot policy.
