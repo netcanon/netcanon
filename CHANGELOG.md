@@ -977,7 +977,14 @@ timestamp if your timezone matters for an audit.
   the desktop tests, and `tests/unit/test_ci_already_tested.py` holds
   them to the job names.  `README.md` says so, and no longer sends a
   reader to `SECURITY.md` for the required checks, which it does not
-  list.
+  list.  It is not faster.  On its first pull-request run the wall
+  time was 18m30s, against 18m56s before: E2E and the desktop tests
+  waited for a runner while the eight test jobs held every one, and
+  E2E set the wall.  What it gives is an integration result at about
+  eight and a half minutes, never hidden behind a failing unit tier.
+  What it costs is runner time: each job installs for itself, and the
+  eight test jobs took about 96 job-minutes against about 74 for the
+  four before.
 
 - **The demo's tests run on every pull request.**  `tests/demo` (the
   demo's warden, bundle and documents) ran only when a demo release
