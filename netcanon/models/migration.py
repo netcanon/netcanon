@@ -35,7 +35,7 @@ from pydantic import BaseModel, Field, PrivateAttr, field_validator
 from .port_inventory import DeploymentSpec, MappingPlan
 from .validators import is_server_host
 
-#: The most entries an NTP- or DNS-server rename map may hold.  A
+#: The most entries a server rename map (NTP, DNS, syslog) may hold.  A
 #: config states a handful of servers; the bound keeps the request
 #: and the job's echo of it small whatever a client sends.
 SERVER_RENAME_MAP_MAX = 256
@@ -810,6 +810,17 @@ class MigrationJob(BaseModel):
     #: rename, in its order: the rows of the rename modal's DNS pane.
     source_dns_servers: list[str] = Field(default_factory=list)
 
+    #: Source→target syslog-server rewrites, as
+    #: :attr:`ntp_server_renames` for ``syslog_server_rename_map``.
+    syslog_server_renames: dict[str, str] = Field(default_factory=dict)
+
+    #: Syslog servers left out by a ``None`` entry, in the config's order.
+    syslog_server_drops: list[str] = Field(default_factory=list)
+
+    #: The syslog servers the source config states, read before any
+    #: rename, in its order: the rows of the rename modal's syslog pane.
+    source_syslog_servers: list[str] = Field(default_factory=list)
+
     #: Hardware port names the source config references, in first-seen
     #: order, captured post-parse and pre-transform.  An interface
     #: stanza, a VLAN's membership list and a LAG's member list count;
@@ -1447,7 +1458,14 @@ class MigrationPlanRequest(BaseModel):
     names a pool that still gives its clients a server the map
     moved."""
 
-    @field_validator("ntp_server_rename_map", "dns_server_rename_map")
+    syslog_server_rename_map: dict[str, str | None] | None = None
+    """Optional syslog-server rename map, as :attr:`ntp_server_rename_map`
+    for :attr:`CanonicalIntent.syslog_servers`, the hosts the device
+    sends its log to."""
+
+    @field_validator(
+        "ntp_server_rename_map", "dns_server_rename_map", "syslog_server_rename_map",
+    )
     @classmethod
     def _servers_are_hosts(cls, value: Any) -> Any:
         """A server rename map is bounded and holds hosts only.  Its

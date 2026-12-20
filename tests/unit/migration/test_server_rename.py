@@ -1,15 +1,15 @@
 """
-The NTP- and DNS-server rename panes: the orchestrator
+The NTP-, DNS- and syslog-server rename panes: the orchestrator
 (:mod:`netcanon.migration.canonical.server_names`), the transforms the
-pipeline builds from the two maps
+pipeline builds from the three maps
 (:func:`~netcanon.services.migration_pipeline.server_rename_overrides`),
 and the request and job fields that carry them.
 
 What the request may hold is checked where it is read: a map is
 bounded, and each key and target is an address or a host name, since
-each is written into a config line.  A request with neither map
+each is written into a config line.  A request with none of the maps
 renders what it rendered before the panes existed, and a job made
-before them loads as it was, with the six lists empty.
+before them loads as it was, with the nine lists empty.
 """
 
 from __future__ import annotations
@@ -39,6 +39,8 @@ _IOSXE = """hostname r1
 ip name-server 192.0.2.53 192.0.2.54
 ntp server 192.0.2.1
 ntp server 192.0.2.2
+logging host 192.0.2.81
+logging host 192.0.2.82
 !
 interface GigabitEthernet1/0/1
  ip address 192.0.2.10 255.255.255.0
@@ -49,11 +51,20 @@ end
 _JOB_LISTS = (
     "ntp_server_renames", "ntp_server_drops", "source_ntp_servers",
     "dns_server_renames", "dns_server_drops", "source_dns_servers",
+    "syslog_server_renames", "syslog_server_drops", "source_syslog_servers",
 )
 
 
-def _tree(ntp: list[str] | None = None, dns: list[str] | None = None) -> CanonicalIntent:
-    return CanonicalIntent(ntp_servers=list(ntp or []), dns_servers=list(dns or []))
+def _tree(
+    ntp: list[str] | None = None,
+    dns: list[str] | None = None,
+    syslog: list[str] | None = None,
+) -> CanonicalIntent:
+    return CanonicalIntent(
+        ntp_servers=list(ntp or []),
+        dns_servers=list(dns or []),
+        syslog_servers=list(syslog or []),
+    )
 
 
 class TestTranslateServers:
@@ -165,12 +176,16 @@ class TestTheRequestsMaps:
         assert self._request().ntp_server_rename_map is None
         assert self._request(ntp_server_rename_map={}).ntp_server_rename_map == {}
 
-    @pytest.mark.parametrize("field", ["ntp_server_rename_map", "dns_server_rename_map"])
+    @pytest.mark.parametrize(
+        "field", ["ntp_server_rename_map", "dns_server_rename_map", "syslog_server_rename_map"],
+    )
     def test_a_rename_and_a_drop_are_taken(self, field: str) -> None:
         body = self._request(**{field: {"192.0.2.1": "ntp.example", "192.0.2.2": None}})
         assert getattr(body, field) == {"192.0.2.1": "ntp.example", "192.0.2.2": None}
 
-    @pytest.mark.parametrize("field", ["ntp_server_rename_map", "dns_server_rename_map"])
+    @pytest.mark.parametrize(
+        "field", ["ntp_server_rename_map", "dns_server_rename_map", "syslog_server_rename_map"],
+    )
     @pytest.mark.parametrize("bad", [
         {"192.0.2.1 ": "192.0.2.2"},
         {"192.0.2.1": "a\nusername x privilege 15"},
@@ -199,7 +214,7 @@ class TestTheRequestsMaps:
 
 class TestTheJob:
     def test_a_job_made_before_the_panes_loads_as_it_was(self) -> None:
-        """A job a client kept from before: its JSON has none of the six
+        """A job a client kept from before: its JSON has none of the nine
         lists, and it loads with each empty and the rest unchanged."""
         src, tgt = get_codec("cisco_iosxe_cli"), get_codec("juniper_junos")
         stored = run_plan_with_checked_names(src, tgt, _IOSXE).model_dump(mode="json")
@@ -212,9 +227,9 @@ class TestTheJob:
         assert dumped == stored
 
     def test_neither_map_renders_what_it_rendered_before(self) -> None:
-        """The transforms with no map read the two lists and change
+        """The transforms with no map read the three lists and change
         nothing: the job is the job of the pipeline without them, with
-        the two source lists filled."""
+        the three source lists filled."""
         src, tgt = get_codec("cisco_iosxe_cli"), get_codec("juniper_junos")
         before = run_plan_with_checked_names(src, tgt, _IOSXE).model_dump(mode="json")
         servers = server_rename_overrides()
@@ -223,8 +238,10 @@ class TestTheJob:
         ).model_dump(mode="json")
         assert after.pop("source_ntp_servers") == ["192.0.2.1", "192.0.2.2"]
         assert after.pop("source_dns_servers") == ["192.0.2.53", "192.0.2.54"]
+        assert after.pop("source_syslog_servers") == ["192.0.2.81", "192.0.2.82"]
         before.pop("source_ntp_servers")
         before.pop("source_dns_servers")
+        before.pop("source_syslog_servers")
         for job in (before, after):
             job.pop("id")
             for stamp in [key for key in job if key.endswith("_at")]:
@@ -234,10 +251,28 @@ class TestTheJob:
     def test_an_empty_map_engages_and_changes_nothing(self) -> None:
         src, tgt = get_codec("cisco_iosxe_cli"), get_codec("juniper_junos")
         bare = run_plan_with_checked_names(src, tgt, _IOSXE)
-        servers = server_rename_overrides({}, {})
+        servers = server_rename_overrides({}, {}, {})
         job = servers.attach(run_plan_with_checked_names(src, tgt, _IOSXE, transforms=servers.transforms))
         assert job.rendered == bare.rendered
         assert job.ntp_server_renames == {} and job.dns_server_drops == []
+        assert job.syslog_server_renames == {} and job.syslog_server_drops == []
+
+    def test_a_syslog_rename_and_a_drop_reach_the_output(self) -> None:
+        src, tgt = get_codec("cisco_iosxe_cli"), get_codec("juniper_junos")
+        servers = server_rename_overrides(
+            syslog_server_rename_map={"192.0.2.81": "logs.example.net", "192.0.2.82": None},
+        )
+        job = servers.attach(run_plan_with_checked_names(src, tgt, _IOSXE, transforms=servers.transforms))
+        assert job.syslog_server_renames == {"192.0.2.81": "logs.example.net"}
+        assert job.syslog_server_drops == ["192.0.2.82"]
+        assert job.source_syslog_servers == ["192.0.2.81", "192.0.2.82"]
+        lines = (job.rendered or "").splitlines()
+        assert [line for line in lines if "syslog host" in line] == [
+            "set system syslog host logs.example.net any any",
+        ]
+        # The other two lists are left as they were.
+        assert job.ntp_server_renames == {} and job.dns_server_drops == []
+        assert "set system ntp server 192.0.2.2" in lines
 
     def test_a_rename_and_a_drop_reach_the_output(self) -> None:
         src, tgt = get_codec("cisco_iosxe_cli"), get_codec("juniper_junos")
@@ -269,8 +304,12 @@ class TestTheBannerSaysWhatTheTargetWrites:
     @pytest.mark.parametrize("name", sorted(list_public_codecs()))
     def test_the_declaration_is_what_the_render_writes(self, name: str) -> None:
         codec = get_codec(name)
-        text = codec.render(_tree(ntp=["192.0.2.71"], dns=["192.0.2.73"]))
-        writes = {"ntp": "192.0.2.71" in text, "dns": "192.0.2.73" in text}
+        text = codec.render(_tree(ntp=["192.0.2.71"], dns=["192.0.2.73"], syslog=["192.0.2.75"]))
+        writes = {
+            "ntp": "192.0.2.71" in text,
+            "dns": "192.0.2.73" in text,
+            "syslog": "192.0.2.75" in text,
+        }
         for category, written in writes.items():
             declared = category in codec.unsupported_rename_categories
             assert declared is not written, (name, category, written)

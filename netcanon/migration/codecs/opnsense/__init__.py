@@ -23,6 +23,10 @@ gateways / FRR BGP-OSPF packages / aliases / dashboards are
 declared unsupported (Tier 3 — would need the netcanon-ext YANG
 augment).
 
+Declares ``unsupported_rename_categories = {'snmpv3', 'syslog'}``:
+no SNMPv3 user and no syslog server is written, so the rename rail
+flips amber for those panes.
+
 Module layout:
     * ``codec.py``       — ``OPNsenseCodec`` class (metadata, delegation,
                            probe, port-name bridges, iter_xpaths)

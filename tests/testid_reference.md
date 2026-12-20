@@ -887,6 +887,18 @@ surfaces under a shared left-rail navigation):
 | `migrate-rename-dns-server-merge-<host>` | `<span>` | Advisory in the warn column: this host and another become one server, written once where the first stands.  Does not hold Apply |
 | `migrate-rename-summary-dns`          | `<span>`   | Nested sub-summary inside `migrate-rename-summary` — "DNS: A overrides / B drops".  Only when the operator has an entry |
 | `migrate-rename-dns-compat`           | `<div>`    | Amber target-codec compatibility banner inside the DNS pane.  Shows when the target codec's `unsupported_rename_categories` includes `dns` (Cisco IOS-XE NETCONF stub) |
+| `migrate-rename-rail-syslog`          | `<button>` | Activates the syslog-server category pane.  `data-category="syslog"`.  Eighth per-pane category |
+| `migrate-rename-rail-syslog-count`    | `<span>`   | Row-count badge on the syslog rail button: the source config's syslog servers, each host once |
+| `migrate-rename-syslog-pane`          | `<div>`    | Syslog-server category pane wrapper.  `active` CSS class when visible |
+| `migrate-rename-syslog-empty`         | `<div>`    | Empty-state message when the source config states no syslog server |
+| `migrate-rename-syslog-sections`      | `<div>`    | Container the server pane renderer (`_partials/server-rename-table.js`) clears and rebuilds |
+| `migrate-rename-syslog-table`         | `<table>`  | The syslog-server rewrite table: one row per source host, in the config's order |
+| `migrate-rename-syslog-server-row-<host>` | `<tr>` | One per source syslog server; `<host>` is the address or name as the config writes it.  CSS classes `has-override` / `has-drop` / `has-collision` (two hosts that become one server) |
+| `migrate-rename-syslog-server-override-<host>` | `<input>` | Target address or host name.  Blank = keep; text that is no address or host name is not sent, and the field is marked `aria-invalid` |
+| `migrate-rename-syslog-server-drop-<host>` | `<button>` | Inline drop / un-drop link.  A drop leaves the host out of the list |
+| `migrate-rename-syslog-server-merge-<host>` | `<span>` | Advisory in the warn column: this host and another become one server, written once where the first stands.  Does not hold Apply |
+| `migrate-rename-summary-syslog`       | `<span>`   | Nested sub-summary inside `migrate-rename-summary` — "Syslog: A overrides / B drops".  Only when the operator has an entry |
+| `migrate-rename-syslog-compat`        | `<div>`    | Amber target-codec compatibility banner inside the syslog pane.  Shows when the target codec's `unsupported_rename_categories` includes `syslog` (AOS-CX, Cisco IOS-XE NETCONF stub, FortiOS, OPNsense, RouterOS and VyOS: none of them writes a syslog server) |
 
 ### RESERVED for Phase 2 (transforms + deploy)
 

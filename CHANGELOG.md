@@ -28,6 +28,25 @@ timestamp if your timezone matters for an audit.
 
 ### Added
 
+- **API: the rename modal has a syslog-server pane.**
+  `POST /api/v1/migration/plan/syslog` takes the plan body with
+  `syslog_server_rename_map`, and `/plan` takes it beside the NTP and
+  DNS maps.  The map works as those two do: a key is a server of the
+  source config's syslog list, and its value another address or host
+  name, or `null` to drop it; a map that is absent or `null` leaves
+  the category alone, and `{}` engages it and changes nothing; at
+  most 256 entries, each an address or host name, and anything else
+  is a 422 that gives counts and no value.  The job gains three
+  lists, each empty by default, so a job kept from before loads as it
+  was: `syslog_server_renames`, `syslog_server_drops` and
+  `source_syslog_servers`.  Six targets write no syslog server —
+  AOS-CX, IOS-XE through NETCONF, FortiOS, OPNsense, RouterOS and
+  VyOS — and declare it, so the pane shows the amber banner there;
+  the test that holds the NTP and DNS banners to what each renderer
+  writes holds this one too.  The endpoint is held to the same limits
+  as the other plan endpoints, the demo's proxy passes it as it
+  passes the others, and the desktop app serves it through its
+  embedded server.
 - **API: the rename modal has an NTP-server pane and a DNS-server
   pane.**  `POST /api/v1/migration/plan/ntp` and
   `POST /api/v1/migration/plan/dns` take the plan body with

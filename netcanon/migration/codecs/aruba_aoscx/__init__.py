@@ -11,6 +11,11 @@ EOS), with multi-token interface names (``interface vlan 11`` /
 admin-down default.  Use ``aruba_aoss`` for ArubaOS-Switch / ProVision
 (16.x) captures.
 
+Declares ``unsupported_rename_categories = {'syslog'}``: the render
+writes no logging line, so the rename rail flips amber for the
+syslog pane (held to the render by
+``tests/unit/migration/test_server_rename.py``).
+
 Module layout (mirrors ``cisco_nxos`` post-split):
     * codec.py      — ``ArubaAOSCXCodec`` class (metadata, delegation,
                       probe, port-name bridges).

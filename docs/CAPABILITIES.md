@@ -2744,12 +2744,14 @@ Tier-3 banner.
 
 The rename modal (Tier-3 rename) shows an amber banner on a pane
 when the active target codec declares that pane's category in
-`unsupported_rename_categories`.  Today only the
-`cisco_iosxe` (NETCONF) and `opnsense` codecs declare anything —
-both list `"snmpv3"` (their SNMPv3 render paths are unsupported), and
-`cisco_iosxe` also lists `"ntp"` and `"dns"` (its output writes no
-NTP or DNS server).  A test holds the NTP and DNS declarations to
-what each target's renderer writes.  (`cisco_iosxe` listed `"ports"`
+`unsupported_rename_categories`.  The `cisco_iosxe` (NETCONF) and
+`opnsense` codecs both list `"snmpv3"` (their SNMPv3 render paths
+are unsupported), and `cisco_iosxe` also lists `"ntp"` and `"dns"`
+(its output writes no NTP or DNS server).  Six codecs list
+`"syslog"`, since their output writes no syslog server:
+`aruba_aoscx`, `cisco_iosxe`, `fortigate_cli`, `mikrotik_routeros`,
+`opnsense` and `vyos`.  A test holds the NTP, DNS and syslog
+declarations to what each target's renderer writes.  (`cisco_iosxe` listed `"ports"`
 until its port names were translated through the IOS-XE CLI codec's
 bridge.)  The banner
 prevents the ghost-success
@@ -3016,7 +3018,7 @@ Ports pane choose the *Source device* and the *Target device*.
   control it shows, a row's "drop" included, and Esc closes it and
   gives the focus back to the button that opened it.  On a closed
   list of target ports, typing a port's name chooses that port.
-* The NTP and DNS panes have a row for each server of the source
+* The NTP, DNS and syslog panes have a row for each server of the source
   config's list, in its order.  Type another address or host name to
   rewrite a server in its place, or drop it; two servers made one are
   marked and written once.  Text that is no address or host name is
@@ -3028,7 +3030,7 @@ Ports pane choose the *Source device* and the *Target device*.
   applied, not before: its address is often on other lines of the
   output (a route, an access list) that Apply leaves as they are.
 * Your own entries — in the ports pane and in the VLAN, user, SNMP,
-  NTP and DNS panes — are kept in the browser by source codec, target
+  NTP, DNS and syslog panes — are kept in the browser by source codec, target
   codec and the config's host name, and put back when the modal
   opens on such a config again; the footer says so.  Two configs can
   share a host name: an entry kept for a name the config on the page

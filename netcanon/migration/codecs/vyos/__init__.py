@@ -10,6 +10,11 @@ Linux-style ``ethN`` / ``lo`` / ``bondN`` device names, and terminates
 leaves with bare newlines (no ``;``).  See ``VyOSCodec.probe`` for the
 disambiguation.
 
+Declares ``unsupported_rename_categories = {'syslog'}``: the render
+writes no logging line, so the rename rail flips amber for the
+syslog pane (held to the render by
+``tests/unit/migration/test_server_rename.py``).
+
 Module layout (mirrors ``aruba_aoscx`` post-split):
     * codec.py      — ``VyOSCodec`` class (metadata, delegation, probe,
                       port-name bridges).

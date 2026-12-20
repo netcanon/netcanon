@@ -993,6 +993,15 @@
         <span id="mig-rename-rail-dns-count" class="rail-count"
               data-testid="migrate-rename-rail-dns-count">0</span>
       </button>
+      <button type="button"
+              class="mig-rename-rail-btn"
+              data-testid="migrate-rename-rail-syslog"
+              data-category="syslog"
+              onclick="showRenameCategory('syslog')">
+        <span>Syslog servers</span>
+        <span id="mig-rename-rail-syslog-count" class="rail-count"
+              data-testid="migrate-rename-rail-syslog-count">0</span>
+      </button>
     </nav>
 
     <div id="mig-rename-table-pane" data-testid="migrate-rename-table-pane">
@@ -1132,8 +1141,8 @@
              data-testid="migrate-rename-snmpv3-sections"></div>
       </div>
 
-      <!-- NTP- and DNS-server rename panes — sixth and seventh per-pane
-           overrides.  One row per host of the source config's list, in
+      <!-- NTP-, DNS- and syslog-server rename panes — sixth to eighth
+           per-pane overrides.  One row per host of the source config's list, in
            its order; a host is rewritten or dropped in its place, and
            two hosts made one are written once.  The DNS pane is the
            device's own resolvers: a DHCP pool's servers are the
@@ -1173,6 +1182,23 @@
         </div>
         <div id="mig-rename-dns-sections"
              data-testid="migrate-rename-dns-sections"></div>
+      </div>
+
+      <div id="mig-rename-syslog-pane"
+           class="mig-rename-category-pane"
+           data-testid="migrate-rename-syslog-pane">
+        <div id="mig-rename-syslog-compat"
+             class="mig-banner mig-banner-warn"
+             data-testid="migrate-rename-syslog-compat"
+             style="display:none;margin:.6rem;font-size:.82rem"></div>
+        <div id="mig-rename-syslog-empty"
+             data-testid="migrate-rename-syslog-empty"
+             style="display:none;color:var(--text-faint);font-size:.85rem;padding:1rem">
+          Source config has no syslog server — nothing to rename in
+          this pane.
+        </div>
+        <div id="mig-rename-syslog-sections"
+             data-testid="migrate-rename-syslog-sections"></div>
       </div>
     </div>
 
@@ -1235,8 +1261,8 @@
  *   _partials/snmpv3-user-rename-table.js — renderSnmpV3UserRenameTable
  *                                  (fifth per-pane category)
  *   _partials/server-rename-table.js — renderServerRenameTable for the
- *                                  NTP- and DNS-server panes (sixth and
- *                                  seventh per-pane categories)
+ *                                  NTP-, DNS- and syslog-server panes
+ *                                  (sixth to eighth per-pane categories)
  *   _partials/rename-panel.js    — renderRenamePreview + renderRenameSummary
  *   _partials/fit-check.js       — renderFitCheck hardware-capacity banner
  *                                  + renderProfileNotice target-profile
@@ -2390,6 +2416,7 @@
   var _renameSnmpV3UserMap = Object.create(null);     // source_v3_name -> target_v3_name | null
   var _renameNtpServerMap = Object.create(null);      // source_host -> target_host | null
   var _renameDnsServerMap = Object.create(null);      // source_host -> target_host | null
+  var _renameSyslogServerMap = Object.create(null);   // source_host -> target_host | null
   // What was typed for a VLAN that is no VLAN id (1-4094): nothing
   // is sent for it, and the field goes on showing it, marked.
   var _renameVlanRefused = Object.create(null);       // source_vlan_id -> the text typed
@@ -2417,6 +2444,7 @@
       snmpv3_users: new Set(job.source_snmpv3_users || []),
       ntp_servers: new Set(job.source_ntp_servers || []),
       dns_servers: new Set(job.source_dns_servers || []),
+      syslog_servers: new Set(job.source_syslog_servers || []),
     };
   }
 
@@ -2436,7 +2464,7 @@
   function _plainMap(map) {
     return Object.fromEntries(Object.entries(map));
   }
-  var _renameCategory = 'ports';     // active rail category: 'ports' | 'vlans' | 'local_users' | 'snmp' | 'snmpv3' | 'ntp' | 'dns'
+  var _renameCategory = 'ports';     // active rail category: 'ports' | 'vlans' | 'local_users' | 'snmp' | 'snmpv3' | 'ntp' | 'dns' | 'syslog'
   var _renameDragState = null;       // { offsetX, offsetY } while dragging
   var _renameApplying = false;       // an Apply is in flight
   var _renameApplyAbort = null;      // ... and how to give its request up
@@ -2742,7 +2770,8 @@
    *       ports:       {src_name: tgt_name | null},
    *       vlans:       {src_id: tgt_id | null},
    *       local_users: {src_username: tgt_username | null},
-   *       snmp_community, snmpv3_users, ntp_servers, dns_servers:
+   *       snmp_community, snmpv3_users, ntp_servers, dns_servers,
+   *       syslog_servers:
    *                    {src_name: tgt_name | null},
    *       ts:          ISO-8601 string,
    *     })
@@ -2778,7 +2807,7 @@
 
   // The kinds of entry kept, by the name each has in the record.
   var _ACK_KINDS = ['ports', 'vlans', 'local_users', 'snmp_community', 'snmpv3_users',
-                   'ntp_servers', 'dns_servers'];
+                   'ntp_servers', 'dns_servers', 'syslog_servers'];
   // Entries kept for this host name that the job on the page has
   // no row for: another config of the same host.  They are not
   // sent from here -- and they are not thrown away: a save writes
@@ -2822,6 +2851,7 @@
       snmpv3_users: both('snmpv3_users', _plainMap(_renameSnmpV3UserMap)),
       ntp_servers: both('ntp_servers', _plainMap(_renameNtpServerMap)),
       dns_servers: both('dns_servers', _plainMap(_renameDnsServerMap)),
+      syslog_servers: both('syslog_servers', _plainMap(_renameSyslogServerMap)),
       ts: new Date().toISOString(),
     };
     // Skip writes when all maps are empty — keeps localStorage
@@ -2832,7 +2862,8 @@
         && !Object.keys(payload.snmp_community).length
         && !Object.keys(payload.snmpv3_users).length
         && !Object.keys(payload.ntp_servers).length
-        && !Object.keys(payload.dns_servers).length) {
+        && !Object.keys(payload.dns_servers).length
+        && !Object.keys(payload.syslog_servers).length) {
       try { window.localStorage.removeItem(_ackKey(_lastJob)); } catch (_) {}
       return;
     }
@@ -2916,6 +2947,9 @@
     if (ack.dns_servers && typeof ack.dns_servers === 'object') {
       _renameDnsServerMap = ours(ack.dns_servers, here.dns_servers, 'dns_servers');
     }
+    if (ack.syslog_servers && typeof ack.syslog_servers === 'object') {
+      _renameSyslogServerMap = ours(ack.syslog_servers, here.syslog_servers, 'syslog_servers');
+    }
     var portCount = Object.keys(_renameUserMap).length;
     var vlanCount = Object.keys(_renameVlanUserMap).length;
     var userCount = Object.keys(_renameLocalUserMap).length;
@@ -2923,9 +2957,10 @@
     var v3Count = Object.keys(_renameSnmpV3UserMap).length;
     var ntpCount = Object.keys(_renameNtpServerMap).length;
     var dnsCount = Object.keys(_renameDnsServerMap).length;
+    var syslogCount = Object.keys(_renameSyslogServerMap).length;
     var status = document.getElementById('mig-rename-status');
     if (status && (portCount || vlanCount || userCount || snmpCount || v3Count
-                   || ntpCount || dnsCount)) {
+                   || ntpCount || dnsCount || syslogCount)) {
       var bits = [];
       if (portCount) bits.push(portCount + ' port');
       if (vlanCount) bits.push(vlanCount + ' VLAN');
@@ -2934,6 +2969,7 @@
       if (v3Count) bits.push(v3Count + ' SNMPv3');
       if (ntpCount) bits.push(ntpCount + ' NTP');
       if (dnsCount) bits.push(dnsCount + ' DNS');
+      if (syslogCount) bits.push(syslogCount + ' syslog');
       setRenameStatus('Restored prior overrides ('
         + bits.join(', ') + ') from ' + _friendlyTime(ack.ts) + '.'
         + (leftOut ? ' ' + leftOut + ' kept for this host name '
@@ -2987,6 +3023,7 @@
       snmpv3: 'SNMPv3 USM users',
       ntp: 'NTP servers',
       dns: 'DNS servers',
+      syslog: 'Syslog servers',
     };
     // PANE_ID_BY_CATEGORY: extend here when new categories gain
     // compat banners.  Value is the element id of the banner div
@@ -2997,6 +3034,7 @@
       snmpv3: 'mig-rename-snmpv3-compat',
       ntp: 'mig-rename-ntp-compat',
       dns: 'mig-rename-dns-compat',
+      syslog: 'mig-rename-syslog-compat',
     };
     Object.keys(paneIdByCategory).forEach(function(cat) {
       var el = document.getElementById(paneIdByCategory[cat]);
@@ -3119,6 +3157,7 @@
     var snmpv3Pane = document.getElementById('mig-rename-snmpv3-pane');
     var ntpPane = document.getElementById('mig-rename-ntp-pane');
     var dnsPane = document.getElementById('mig-rename-dns-pane');
+    var syslogPane = document.getElementById('mig-rename-syslog-pane');
     if (portsPane) portsPane.classList.toggle('active', cat === 'ports');
     if (vlansPane) vlansPane.classList.toggle('active', cat === 'vlans');
     if (localUsersPane) localUsersPane.classList.toggle('active', cat === 'local_users');
@@ -3126,6 +3165,7 @@
     if (snmpv3Pane) snmpv3Pane.classList.toggle('active', cat === 'snmpv3');
     if (ntpPane) ntpPane.classList.toggle('active', cat === 'ntp');
     if (dnsPane) dnsPane.classList.toggle('active', cat === 'dns');
+    if (syslogPane) syslogPane.classList.toggle('active', cat === 'syslog');
     document.querySelectorAll('.mig-rename-rail-btn').forEach(function(b) {
       b.classList.toggle('active', b.dataset.category === cat);
     });
@@ -3175,7 +3215,7 @@
     } else if (cat === 'snmpv3'
                && typeof renderSnmpV3UserRenameTable === 'function') {
       renderSnmpV3UserRenameTable();
-    } else if ((cat === 'ntp' || cat === 'dns')
+    } else if ((cat === 'ntp' || cat === 'dns' || cat === 'syslog')
                && typeof renderServerRenameTable === 'function') {
       renderServerRenameTable(cat);
     } else if (cat === 'ports') {
@@ -3221,8 +3261,8 @@
       var v = (_lastJob.source_snmpv3_users || []).length;
       snmpv3Count.textContent = String(v);
     }
-    // NTP / DNS count = number of rows: each host once.
-    ['ntp', 'dns'].forEach(function(cat) {
+    // NTP / DNS / syslog count = number of rows: each host once.
+    ['ntp', 'dns', 'syslog'].forEach(function(cat) {
       var el = document.getElementById('mig-rename-rail-' + cat + '-count');
       if (el && typeof serverSourceHosts === 'function') {
         el.textContent = String(serverSourceHosts(_lastJob, cat).length);
@@ -3246,9 +3286,12 @@
     _renameSnmpV3UserMap = Object.create(null);
     _renameNtpServerMap = Object.create(null);
     _renameDnsServerMap = Object.create(null);
+    _renameSyslogServerMap = Object.create(null);
     _renameVlanRefused = Object.create(null);
     if (typeof _renameServerRefused === 'object') {
-      _renameServerRefused = { ntp: Object.create(null), dns: Object.create(null) };
+      _renameServerRefused = {
+        ntp: Object.create(null), dns: Object.create(null), syslog: Object.create(null),
+      };
     }
     // A new translation: a different source text starts with no
     // source device declared but the one kept for its host, and
@@ -3435,6 +3478,7 @@
     if (typeof renderServerRenameTable === 'function') {
       renderServerRenameTable('ntp');
       renderServerRenameTable('dns');
+      renderServerRenameTable('syslog');
     }
     renderRenameRailCounts();
     renderCompatBanners();
@@ -3477,9 +3521,12 @@
     _renameSnmpV3UserMap = Object.create(null);
     _renameNtpServerMap = Object.create(null);
     _renameDnsServerMap = Object.create(null);
+    _renameSyslogServerMap = Object.create(null);
     _renameVlanRefused = Object.create(null);
     if (typeof _renameServerRefused === 'object') {
-      _renameServerRefused = { ntp: Object.create(null), dns: Object.create(null) };
+      _renameServerRefused = {
+        ntp: Object.create(null), dns: Object.create(null), syslog: Object.create(null),
+      };
     }
     // Clear the persisted entry so a subsequent modal-open for the
     // same (source, target, hostname) doesn't restore what the
@@ -3495,6 +3542,7 @@
     if (typeof renderServerRenameTable === 'function') {
       renderServerRenameTable('ntp');
       renderServerRenameTable('dns');
+      renderServerRenameTable('syslog');
     }
     renderRenameRailCounts();
     renderRenamePreview();
@@ -3517,7 +3565,7 @@
   /* ── SNMPv3 USM user-rename pane renderer (extracted to _partials/snmpv3-user-rename-table.js) ── */
   {% include "_partials/snmpv3-user-rename-table.js" %}
 
-  /* ── NTP- and DNS-server rename pane renderer (_partials/server-rename-table.js) ── */
+  /* ── NTP-, DNS- and syslog-server rename pane renderer (_partials/server-rename-table.js) ── */
   {% include "_partials/server-rename-table.js" %}
 
   /* ── Rename-modal preview + summary (extracted to _partials/rename-panel.js) ── */

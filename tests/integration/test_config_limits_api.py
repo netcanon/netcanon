@@ -109,7 +109,7 @@ QUOTED = "16001-17001"
 
 JOB_ENDPOINTS = (
     "/plan", "/plan/ports", "/plan/vlans", "/plan/local_users", "/plan/snmp", "/plan/snmpv3",
-    "/plan/ntp", "/plan/dns", "/render",
+    "/plan/ntp", "/plan/dns", "/plan/syslog", "/render",
 )
 
 
@@ -502,6 +502,7 @@ TAKES_CONFIG_TEXT: dict[str, dict[str, Any]] = {
     "/api/v1/migration/plan/snmpv3": {"json": _PLAN},
     "/api/v1/migration/plan/ntp": {"json": _PLAN},
     "/api/v1/migration/plan/dns": {"json": _PLAN},
+    "/api/v1/migration/plan/syslog": {"json": _PLAN},
     "/api/v1/migration/render": {"json": _PLAN},
     "/api/v1/migration/detect": {"json": {"raw_text": "hostname A\n"}},
     "/api/v1/migration/detect-deployment": {"json": {"source": "aruba_aoss", "raw_text": CAPTURE_2930F}},
@@ -1820,8 +1821,10 @@ class TestAnAnswerNobodyReads:
     #: 9,507,981 since it has an ``unbound_ports`` field, empty here.
     #: 9,508,002 since it has an ``unshown_entries`` field, empty here.
     #: 9,508,142 since it has the six lists of the NTP- and DNS-server
-    #: panes, empty here: NX-OS states neither server list in this text.)
-    LENGTH = 9_508_142
+    #: panes, empty here: NX-OS states neither server list in this text.
+    #: 9,508,221 since it has the three lists of the syslog-server pane,
+    #: empty here.)
+    LENGTH = 9_508_221
 
     @staticmethod
     def _client_that_does_not_read(port: int) -> socket.socket:

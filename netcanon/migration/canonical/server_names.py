@@ -1,10 +1,10 @@
 """
-Canonical NTP- and DNS-server rename orchestrator.
+Canonical NTP-, DNS- and syslog-server rename orchestrator.
 
-Sixth and seventh per-pane override categories, after ports, VLANs,
-local users, the SNMP community and SNMPv3 users.  Both surfaces are
+Sixth to eighth per-pane override categories, after ports, VLANs,
+local users, the SNMP community and SNMPv3 users.  Each surface is
 a plain list of host strings on :class:`CanonicalIntent`
-(``ntp_servers``, ``dns_servers``), in the order the config states
+(``ntp_servers``, ``dns_servers``, ``syslog_servers``), in the order the config states
 them, with nothing else kept per entry: a rename is a rewrite of the
 string, and a drop leaves the entry out.
 
@@ -51,11 +51,12 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-#: The two lists this module rewrites, by the category the UI and the
+#: The lists this module rewrites, by the category the UI and the
 #: API name them with.
 SERVER_FIELDS: dict[str, str] = {
     "ntp": "ntp_servers",
     "dns": "dns_servers",
+    "syslog": "syslog_servers",
 }
 
 
@@ -85,7 +86,8 @@ def translate_servers(
 
     Args:
         intent: Canonical tree to mutate in place.
-        category: ``"ntp"`` or ``"dns"`` (:data:`SERVER_FIELDS`).
+        category: a key of :data:`SERVER_FIELDS` (``"ntp"``, ``"dns"``
+            or ``"syslog"``).
         rename_map: ``{source_server: target_server | None}``.  ``None``
             or ``{}`` changes nothing.
 
@@ -190,7 +192,7 @@ def build_server_rename_transform(
     which is the run whose job is returned.
 
     Args:
-        category: ``"ntp"`` or ``"dns"``.
+        category: a key of :data:`SERVER_FIELDS`.
         rename_map: As :func:`translate_servers`.
 
     Returns:

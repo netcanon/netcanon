@@ -272,7 +272,7 @@ class TestTheBytesAreTheFrameworks:
 
 JOB_ENDPOINTS = (
     "/plan", "/plan/ports", "/plan/vlans", "/plan/local_users", "/plan/snmp", "/plan/snmpv3",
-    "/plan/ntp", "/plan/dns", "/render",
+    "/plan/ntp", "/plan/dns", "/plan/syslog", "/render",
 )
 
 

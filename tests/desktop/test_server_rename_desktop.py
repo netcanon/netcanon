@@ -1,12 +1,12 @@
 """
-Desktop smoke test — the NTP- and DNS-server rename panes through the
-embedded server, as the web platform serves them.
+Desktop smoke test — the NTP-, DNS- and syslog-server rename panes
+through the embedded server, as the web platform serves them.
 
 The panes are server logic and a page of the migrate view, so the
 desktop platform needs no code of its own.  This proves the embedded
-``ServerThread`` serves both endpoints, applies a map, refuses a map
-that is no list of hosts with a 422, and serves the migrate page with
-the two rail buttons.
+``ServerThread`` serves the three endpoints, applies a map, refuses a
+map that is no list of hosts with a 422, and serves the migrate page
+with the three rail buttons.
 
 Complements ``tests/integration/test_server_rename_api.py``
 (TestClient).
@@ -35,6 +35,7 @@ _IOSXE = """hostname r1
 ip name-server 192.0.2.53 192.0.2.54
 ntp server 192.0.2.1
 ntp server 192.0.2.2
+logging host 192.0.2.81
 !
 interface GigabitEthernet1/0/1
  ip address 192.0.2.10 255.255.255.0
@@ -70,7 +71,7 @@ def _get_text(port: int, path: str) -> str:
 
 
 class TestServerPanesServedByEmbeddedServer:
-    def test_both_panes_apply_a_map_and_refuse_a_bad_one(self, tmp_path: Path) -> None:
+    def test_the_panes_apply_a_map_and_refuse_a_bad_one(self, tmp_path: Path) -> None:
         configs_dir = tmp_path / "configs"
         configs_dir.mkdir()
         app = create_app(Settings(configs_dir=configs_dir, backup_concurrency=1))
@@ -89,6 +90,9 @@ class TestServerPanesServedByEmbeddedServer:
                 })
                 dns = _post(port, "/api/v1/migration/plan/dns", {
                     **body, "dns_server_rename_map": {"192.0.2.54": None},
+                })
+                syslog = _post(port, "/api/v1/migration/plan/syslog", {
+                    **body, "syslog_server_rename_map": {"192.0.2.81": "logs.example.net"},
                 })
                 refused = _post(port, "/api/v1/migration/plan/ntp", {
                     **body, "ntp_server_rename_map": {"192.0.2.1": "a\nb"},
@@ -109,10 +113,16 @@ class TestServerPanesServedByEmbeddedServer:
         assert job["dns_server_drops"] == ["192.0.2.54"]
         assert job["source_dns_servers"] == ["192.0.2.53", "192.0.2.54"]
 
+        status, job = syslog
+        assert status == 200
+        assert job["syslog_server_renames"] == {"192.0.2.81": "logs.example.net"}
+        assert "set system syslog host logs.example.net any any" in job["rendered"].splitlines()
+
         status, answer = refused
         assert status == 422
         assert "must be an IPv4 or IPv6 address or a host name" in answer["detail"][0]["msg"]
 
         for testid in ("migrate-rename-rail-ntp", "migrate-rename-rail-dns",
-                       "migrate-rename-ntp-pane", "migrate-rename-dns-pane"):
+                       "migrate-rename-rail-syslog", "migrate-rename-ntp-pane",
+                       "migrate-rename-dns-pane", "migrate-rename-syslog-pane"):
             assert f'data-testid="{testid}"' in page

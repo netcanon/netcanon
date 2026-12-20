@@ -74,13 +74,15 @@ Per-pane override categories supported on :func:`run_plan_with_overrides`
      drops.  Auth / priv keys + group + engine_id follow the renamed
      record; first-wins on collisions.
 
-Two more categories came after those signatures were frozen, and join
-through the ``transforms`` every entry point takes rather than as
-parameters: :func:`server_rename_overrides` builds them from
-``ntp_server_rename_map`` and ``dns_server_rename_map`` (a rewrite or
-a drop of a host in ``ntp_servers`` / ``dns_servers``), and its
-``attach`` puts ``source_ntp_servers`` / ``source_dns_servers`` and
-the renames, drops and warnings on the job.  The API's
+Three more categories came after those signatures were frozen, and
+join through the ``transforms`` every entry point takes rather than
+as parameters: :func:`server_rename_overrides` builds them from
+``ntp_server_rename_map``, ``dns_server_rename_map`` and
+``syslog_server_rename_map`` (a rewrite or a drop of a host in
+``ntp_servers`` / ``dns_servers`` / ``syslog_servers``), and its
+``attach`` puts ``source_ntp_servers`` / ``source_dns_servers`` /
+``source_syslog_servers`` and the renames, drops and warnings on the
+job.  The API's
 :func:`~netcanon.api.routes._migration_helpers.run_translation` does
 both for every plan endpoint.
 
@@ -1048,11 +1050,11 @@ def run_plan_with_overrides(  # noqa: C901
 
 
 class ServerOverrides:
-    """The NTP- and DNS-server panes of one request: the transforms
-    that apply them, and :meth:`attach`, which puts what they did on
-    the job.
+    """The NTP-, DNS- and syslog-server panes of one request: the
+    transforms that apply them, and :meth:`attach`, which puts what
+    they did on the job.
 
-    Built by :func:`server_rename_overrides`.  The two categories came
+    Built by :func:`server_rename_overrides`.  The categories came
     after the three entry points' signatures were frozen, so they do
     not join :func:`run_plan_with_overrides` as parameters: a caller
     hands :attr:`transforms` to the ``transforms`` every entry point
@@ -1074,8 +1076,8 @@ class ServerOverrides:
         has named one.  A job refused before its transforms ran keeps
         its empty defaults.
         """
-        job.source_ntp_servers = list(self._captured.get("ntp", []))
-        job.source_dns_servers = list(self._captured.get("dns", []))
+        for category, servers in self._captured.items():
+            setattr(job, f"source_{category}_servers", list(servers))
         for category, result in self._results.items():
             if result.applied:
                 setattr(job, f"{category}_server_renames", dict(result.applied))
@@ -1088,8 +1090,9 @@ class ServerOverrides:
 def server_rename_overrides(
     ntp_server_rename_map: dict[str, str | None] | None = None,
     dns_server_rename_map: dict[str, str | None] | None = None,
+    syslog_server_rename_map: dict[str, str | None] | None = None,
 ) -> ServerOverrides:
-    """The NTP- and DNS-server rename panes, as transforms.
+    """The NTP-, DNS- and syslog-server rename panes, as transforms.
 
     Sentinels as on every pane: ``None`` -- the category is not
     engaged and its list is only read; ``{}`` -- engaged, and nothing
@@ -1097,14 +1100,16 @@ def server_rename_overrides(
     ``{src: None}`` -- a rename and a drop
     (:mod:`netcanon.migration.canonical.server_names`).
 
-    The first transform reads both lists before either is changed
-    (``source_ntp_servers``, ``source_dns_servers``).  The transforms
-    change nothing else, so a request with neither map renders as it
-    did before the two panes existed.
+    The first transform reads every list before any is changed
+    (``source_ntp_servers``, ``source_dns_servers``,
+    ``source_syslog_servers``).  The transforms change nothing else,
+    so a request with none of the maps renders as it did before the
+    panes existed.
 
     Args:
         ntp_server_rename_map: ``{source: target | None}`` or ``None``.
         dns_server_rename_map: ``{source: target | None}`` or ``None``.
+        syslog_server_rename_map: ``{source: target | None}`` or ``None``.
 
     Returns:
         :class:`ServerOverrides`; pass its ``transforms`` to an entry
@@ -1126,7 +1131,11 @@ def server_rename_overrides(
 
     transforms: list[TransformCallable] = [capture]
     results: dict[str, Any] = {}
-    for category, rename_map in (("ntp", ntp_server_rename_map), ("dns", dns_server_rename_map)):
+    for category, rename_map in (
+        ("ntp", ntp_server_rename_map),
+        ("dns", dns_server_rename_map),
+        ("syslog", syslog_server_rename_map),
+    ):
         if rename_map is None:
             continue
         transform, result = build_server_rename_transform(category, rename_map)

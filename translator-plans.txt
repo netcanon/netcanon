@@ -947,7 +947,14 @@ TIER 3 — interactive rename modal in /migrate UI.
     #   land in the same session as NTP if desired (two very small
     #   orchestrators + one common UI pattern).
     #
-    # [P2C9] SYSLOG SERVER RENAME — list on
+    # [P2C9] [SHIPPED] SYSLOG SERVER RENAME — shipped on the
+    #   P2C7/P2C8 orchestrator and pane partial, with its own
+    #   endpoint (/plan/syslog).  The parse caveat below no
+    #   longer holds: seven codecs write a syslog server, and the
+    #   six that write none (aruba_aoscx, cisco_iosxe, fortigate_cli,
+    #   mikrotik_routeros, opnsense, vyos) declare "syslog" in
+    #   unsupported_rename_categories.  The sketch as planned:
+    #   list on
     #   CanonicalIntent.syslog_servers.  CURRENT CAVEAT: only
     #   juniper_junos populates on parse today (per the codec
     #   grep audit).  Before shipping the rename mesh, need to

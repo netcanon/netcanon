@@ -245,6 +245,12 @@ class MikroTikRouterOSCodec(CodecBase):
     )
     output_extension: ClassVar[str] = "rsc"
 
+    # The render writes no logging line (``/system/syslog-server`` is
+    # unsupported in the matrix below), so the syslog pane shows the
+    # amber banner when this codec is the target.  Held to the render
+    # by tests/unit/migration/test_server_rename.py.
+    unsupported_rename_categories: ClassVar[frozenset[str]] = frozenset({"syslog"})
+
     #: RouterOS interface names are an operator's free text, kept apart
     #: by case.
     #: See ``CodecBase.port_names_case_sensitive``.

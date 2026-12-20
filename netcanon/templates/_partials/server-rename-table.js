@@ -1,11 +1,13 @@
-  /* ── NTP- and DNS-server rename pane renderer ───────────────────────
-   * Sixth and seventh per-pane override categories.  One renderer for
-   * both: each pane lists the hosts of one list of the source config
-   * (CanonicalIntent.ntp_servers / dns_servers), one row per host, in
+  /* ── NTP-, DNS- and syslog-server rename pane renderer ───────────────────────
+   * Sixth to eighth per-pane override categories.  One renderer for
+   * all three: each pane lists the hosts of one list of the source
+   * config (CanonicalIntent.ntp_servers / dns_servers /
+   * syslog_servers), one row per host, in
    * the config's order -- the order is the device's preference, so it
    * is not sorted.
    *
-   * Map shape: _renameNtpServerMap / _renameDnsServerMap =
+   * Map shape: _renameNtpServerMap / _renameDnsServerMap /
+   *   _renameSyslogServerMap =
    *   {source_host: target_host | null}
    *
    * There is no automatic rewrite for a host: an address or a name is
@@ -24,6 +26,7 @@
    *   _lastJob              — most recent server job response
    *   _renameNtpServerMap   — {source_host: target_host | null}
    *   _renameDnsServerMap   — {source_host: target_host | null}
+   *   _renameSyslogServerMap — {source_host: target_host | null}
    *
    * And module-scope helpers (defined in migrate.html):
    *
@@ -40,12 +43,20 @@
 
   /** What was typed for a host that is no host: nothing is sent for
    *  it.  By category, then source host. */
-  var _renameServerRefused = { ntp: Object.create(null), dns: Object.create(null) };
+  var _renameServerRefused = {
+    ntp: Object.create(null), dns: Object.create(null), syslog: Object.create(null),
+  };
 
-  /** The override map of *cat* ('ntp' or 'dns'). */
+  /** The override map of *cat* ('ntp', 'dns' or 'syslog'), read when
+   *  asked: a reset gives each map anew. */
   function serverRenameMap(cat) {
-    return cat === 'ntp' ? _renameNtpServerMap : _renameDnsServerMap;
+    if (cat === 'ntp') return _renameNtpServerMap;
+    if (cat === 'dns') return _renameDnsServerMap;
+    return _renameSyslogServerMap;
   }
+
+  /** How a pane names its servers in its heading. */
+  var _SERVER_LABEL = { ntp: 'NTP', dns: 'DNS', syslog: 'syslog' };
 
   /** The source hosts of *cat* in *job*, each once, in the config's
    *  order. */
@@ -76,12 +87,14 @@
 
   function renderNtpServerRenameTable() { renderServerRenameTable('ntp'); }
   function renderDnsServerRenameTable() { renderServerRenameTable('dns'); }
+  function renderSyslogServerRenameTable() { renderServerRenameTable('syslog'); }
 
   /** Build the rows of the *cat* pane from the job's source list, what
    *  the last job applied and the operator's map. */
   function renderServerRenameTable(cat) {
-    var label = cat === 'ntp' ? 'NTP' : 'DNS';
-    var rebuild = cat === 'ntp' ? renderNtpServerRenameTable : renderDnsServerRenameTable;
+    var label = _SERVER_LABEL[cat];
+    var rebuild = { ntp: renderNtpServerRenameTable, dns: renderDnsServerRenameTable,
+                    syslog: renderSyslogServerRenameTable }[cat];
     var sectionsEl = document.getElementById('mig-rename-' + cat + '-sections');
     var emptyEl = document.getElementById('mig-rename-' + cat + '-empty');
     if (!sectionsEl) return;

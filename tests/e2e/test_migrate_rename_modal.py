@@ -3251,6 +3251,8 @@ hostname CoreSw01
 ip name-server 192.0.2.53 192.0.2.54
 ntp server 192.0.2.1
 ntp server 192.0.2.2
+logging host 192.0.2.81
+logging host 192.0.2.82
 !
 interface GigabitEthernet1/0/1
  ip address 192.0.2.10 255.255.255.0
@@ -3260,7 +3262,7 @@ end
 
 
 class TestRenameModalServers:
-    """The NTP and DNS panes have a row for each host of the source's
+    """The NTP, DNS and syslog panes have a row for each host of the source's
     list, in its order; a rename and a drop are sent as entries of the
     pane's map, and text that is no host is not sent at all."""
 
@@ -3268,6 +3270,7 @@ class TestRenameModalServers:
         _open_modal_on(page, live_server_url, "cisco_iosxe_cli", "juniper_junos", _CISCO_TWO_OF_EACH_SERVER)
         expect(page.locator(_tid("migrate-rename-rail-ntp-count"))).to_have_text("2")
         expect(page.locator(_tid("migrate-rename-rail-dns-count"))).to_have_text("2")
+        expect(page.locator(_tid("migrate-rename-rail-syslog-count"))).to_have_text("2")
         page.locator(_tid("migrate-rename-rail-ntp")).click()
         expect(page.locator(_tid("migrate-rename-ntp-pane"))).to_be_visible()
         rows = page.locator(_tid("migrate-rename-ntp-table") + " tbody tr")
@@ -3293,6 +3296,25 @@ class TestRenameModalServers:
         preview = page.locator(_tid("migrate-rename-preview"))
         expect(preview).to_contain_text("set system ntp server ntp.example.net")
         expect(preview).not_to_contain_text("ntp server 192.0.2.2")
+
+    def test_a_syslog_rename_and_a_drop_are_sent_and_applied(self, page: Page, live_server_url: str):
+        _open_modal_on(page, live_server_url, "cisco_iosxe_cli", "juniper_junos", _CISCO_TWO_OF_EACH_SERVER)
+        page.locator(_tid("migrate-rename-rail-syslog")).click()
+        expect(page.locator(_tid("migrate-rename-syslog-pane"))).to_be_visible()
+        override = page.locator(_tid("migrate-rename-syslog-server-override-192.0.2.81"))
+        override.click()
+        override.press_sequentially("logs.example.net")
+        override.press("Tab")
+        page.locator(_tid("migrate-rename-syslog-server-drop-192.0.2.82")).click()
+        expect(page.locator(_tid("migrate-rename-summary-syslog"))).to_contain_text(
+            "Syslog: 1 override / 1 drop"
+        )
+        sent = _apply(page)
+        assert sent["syslog_server_rename_map"] == {"192.0.2.81": "logs.example.net", "192.0.2.82": None}
+        assert "ntp_server_rename_map" not in sent
+        preview = page.locator(_tid("migrate-rename-preview"))
+        expect(preview).to_contain_text("set system syslog host logs.example.net any any")
+        expect(preview).not_to_contain_text("192.0.2.82")
 
     def test_two_made_one_are_marked_and_apply_is_not_held(self, page: Page, live_server_url: str):
         _open_modal_on(page, live_server_url, "cisco_iosxe_cli", "juniper_junos", _CISCO_TWO_OF_EACH_SERVER)

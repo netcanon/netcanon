@@ -226,7 +226,14 @@ class FortiGateCLICodec(CodecBase):
     )
     output_extension: ClassVar[str] = "conf"
 
-    # unsupported_rename_categories is intentionally empty — the
+    # The render writes no ``config log syslogd setting``
+    # (``/system/syslog-server`` is unsupported in the matrix below),
+    # so the syslog pane shows the amber banner when FortiOS is the
+    # target.  Held to the render by
+    # tests/unit/migration/test_server_rename.py.
+    unsupported_rename_categories: ClassVar[frozenset[str]] = frozenset({"syslog"})
+
+    # local_users is not declared — the
     # FortiGate CLI codec round-trips CanonicalLocalUser through
     # ``config system admin`` blocks (see :mod:`.parse._apply_system_admin`
     # and the matching :mod:`.render` path that emits ``edit "NAME" /

@@ -253,8 +253,10 @@ class OPNsenseCodec(CodecBase):
     # surfaces the amber pane-compat banner when OPNsense is
     # selected as the target so operators see the gap BEFORE
     # committing overrides that won't render.
+    # Nor does its render write a syslog server (``/system/syslog-server``
+    # unsupported), so the syslog pane shows the banner too.
     unsupported_rename_categories: ClassVar[frozenset[str]] = frozenset({
-        "snmpv3",
+        "snmpv3", "syslog",
     })
 
     # Historical note: local_users was removed from this frozenset

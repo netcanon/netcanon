@@ -19,9 +19,10 @@ model (``<native><snmp-server>``); other surfaces are explicitly
 declared unsupported in the matrix.  IPv4 and IPv6 addresses on
 sub-interfaces are both shipped.
 
-Declares ``unsupported_rename_categories = {'snmpv3', 'ntp', 'dns'}``
-— no SNMPv3 user, NTP server or DNS server is read or written, so the
-rename rail flips amber for those categories.  Port names go through the CLI sibling's shared port-name
+Declares ``unsupported_rename_categories = {'snmpv3', 'ntp', 'dns',
+'syslog'}`` — no SNMPv3 user, NTP server or DNS server is read or
+written, and no syslog server is written, so the rename rail flips
+amber for those categories.  Port names go through the CLI sibling's shared port-name
 bridge, so ``ports`` is not declared.
 
 Module layout:

@@ -407,6 +407,8 @@ class CiscoIOSXECodec(CodecBase):
     #   arista_eos / cisco_nxos / aruba_aoscx.
     unsupported_rename_categories: ClassVar[frozenset[str]] = frozenset({
         "snmpv3", "ntp", "dns",
+        # No logging line either (``/system/syslog-server`` unsupported).
+        "syslog",
     })
 
     #: Declared capability matrix.  Paths are canonical schema paths
