@@ -6,16 +6,16 @@ test function per category that exercises (source_codec, target_codec)
 pairings to verify the override transform doesn't crash / drop its
 overrides on the way through any codec combination's parse + render.
 
-**Runtime budget:** aggregate runtime under ``@pytest.mark.cross_mesh``
-must stay under 30 seconds as the matrix grows.  When adding a new
-category (SNMP trap-hosts, RADIUS, etc.) extend the parametrize list
-here rather than creating new class-per-category files — the aggregate
-cap is easier to enforce when the mesh is one pytest file.  If a case
-consistently runs >500ms, demote it to a layer-A per-codec unit test
-and leave only a "fast smoke" representative in this file.
+**Runtime:** keep the ``@pytest.mark.cross_mesh`` cases fast as the
+matrix grows.  No check times them (``pytest -m cross_mesh
+--durations=10`` shows the slowest); a case that is slow belongs in a
+layer-A per-codec unit test, with a "fast smoke" representative
+left here.
 
-Currently covered categories: ports, VLANs, local_users,
-snmp_community (each with parametrized cross-codec smoke).
+The categories covered are the ``test_*_smoke*`` functions below.
+The server panes have their cross-codec cases elsewhere: NTP, DNS,
+syslog and RADIUS in ``test_server_rename.py``, SNMP trap hosts in
+``test_trap_host_rename.py``.
 
 Layer A (per-codec correctness, no cross-mesh) lives in
 ``test_vlan_names.py``, ``test_port_names.py``, etc.
