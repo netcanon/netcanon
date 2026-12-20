@@ -28,6 +28,25 @@ timestamp if your timezone matters for an audit.
 
 ### Added
 
+- **What a walkthrough shows of its demo is what the demo prints.**
+  `TestTheWalkthroughExcerpts` in `tests/unit/tools/test_demo.py`
+  runs the scenario each walkthrough under `docs/walkthroughs/` names
+  and holds every block the walkthrough shows to the printout: a block
+  under "Actual demo output:" is a run of it as printed, any other an
+  excerpt of one section, its lines in the printout's order, a line
+  that begins `...` standing for lines left out.  Each check is handed
+  a walkthrough with the defect it is for.  It found two.  The
+  Aruba-to-Arista walkthrough showed the ports as `interface 1`,
+  `interface 2` and said the demo writes bare port numbers, which
+  Arista was said to accept; the demo writes `interface Ethernet1`,
+  port N on `Ethernet<N>`, and lists each under "Interface-name
+  translations applied".  The excerpt, its note on port names and two
+  items of its checklist now say so, and the claim about what Arista
+  accepts, which no Arista page was cited for, is gone.  The
+  Cisco-to-Junos walkthrough's "Actual demo output" had lost the rule
+  line above `OUTPUT`.  The prose around a block is still read by
+  hand.
+
 - **The landing page's hero panes are held to the demo's printout.**
   `site/index.html` says above each of its two panes that it is the
   unedited output of a `netcanon demo` command, and a change to a demo

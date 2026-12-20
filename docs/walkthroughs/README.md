@@ -15,6 +15,12 @@ python tools/demo.py --list                 # show every available pair
 python tools/demo.py --pair cisco__junos    # run a specific scenario
 ```
 
+Each walkthrough names one scenario, and what it shows of that
+scenario's printout is held to the printout by a test
+(`TestTheWalkthroughExcerpts` in `tests/unit/tools/test_demo.py`):
+a block under "Actual demo output:" is the printout as printed, any
+other block an excerpt of one section, with `...` for lines left out.
+
 ## The pages
 
 | Walkthrough | Demo scenario | Frame |

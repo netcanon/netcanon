@@ -86,6 +86,7 @@ ip nat inside source list MGMT-PROTECT interface GigabitEthernet1/0/24 overload
 !
 ip route 0.0.0.0 0.0.0.0 192.168.1.1
 
+========================================================================
 OUTPUT (juniper_junos)
 ========================================================================
 set system host-name access-sw-01

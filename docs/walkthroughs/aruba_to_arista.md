@@ -61,19 +61,20 @@ becomes Arista output:
 ```
 vlan 10
    name USERS
-
+...
 interface Vlan10
+   description USERS
    ip address 192.168.10.1/24
-
-interface 1
+...
+interface Ethernet1
    switchport mode access
    switchport access vlan 10
-
-interface 2
+!
+interface Ethernet2
    switchport mode access
    switchport access vlan 10
-
-... (interfaces 3-20 similar)
+!
+... (Ethernet3 to Ethernet20 the same)
 ```
 
 This is the canonical-intermediate-model paying off: AOS-S's
@@ -84,15 +85,16 @@ with nothing of its own to say, and the parser gives it a record all
 the same — and Arista writes each record as per-port `switchport
 access vlan` directives.
 
-**Note on port naming:** the demo emits bare numeric port names
-(`interface 1`, `interface 2`, ...) — Arista accepts both bare-
-numeric and `Ethernet<N>` forms.  If you want the Arista-canonical
-`Ethernet1` / `Ethernet2` form, use the migrate-page rename modal
-(web UI) or pass `port_rename_map` in the `POST /api/v1/migration/plan`
-payload — the rename mesh propagates each AOS-S-numeric → Arista-
-`Ethernet<N>` port rewrite to every surface that *references* the port
-(VLAN tagged/untagged lists, LAG members, etc.), not just the interface
-itself.  Renaming other identity classes has its own sibling fields
+**Note on port naming:** AOS-S names a port by its number, and the
+port translator writes Arista's own name for it: port 1 is
+`interface Ethernet1`, and the demo lists each one (`1 -> Ethernet1`)
+under "Interface-name translations applied".  To put a port on
+another Arista port, use the migrate-page rename modal (web UI) or
+pass `port_rename_map` in the `POST /api/v1/migration/plan` payload —
+the rename mesh propagates each port rewrite to every surface that
+*references* the port (VLAN tagged/untagged lists, LAG members,
+etc.), not just the interface itself.  Renaming other identity
+classes has its own sibling fields
 (`vlan_rename_map`, `local_user_rename_map`, `snmp_community_rename_map`,
 `snmpv3_user_rename_map`).
 
@@ -126,17 +128,16 @@ empty or near-empty for AOS-S → Arista migrations.  Watch for:
 Before deploying the rendered Arista config to a real DCS device,
 verify:
 
-- [ ] **Port-name expansion**: AOS-S `untagged 1-20` expands to bare
-      `interface 1` through `interface 20` on Arista by default
-      (Arista accepts both bare-numeric and `Ethernet<N>` forms).
-      If you want canonical `Ethernet1` / `Ethernet2` naming, invoke
-      the rename mesh — see the "Note on port naming" callout in the
-      paradigm-flip section above.
+- [ ] **Port-name expansion**: AOS-S `untagged 1-20` expands to
+      `interface Ethernet1` through `interface Ethernet20` on
+      Arista, port N on `Ethernet<N>`.  If the new switch is cabled
+      otherwise, map the ports — see the "Note on port naming"
+      callout in the paradigm-flip section above.
 - [ ] **Trunk port allowed-VLAN lists**: AOS-S `tagged 21-24` for
       VLAN 20 means "ports 21-24 are tagged in VLAN 20."  The Arista
-      output shows `interface 21-24 / switchport mode trunk /
-      switchport trunk allowed vlan 20` (bare numeric); verify if
-      you have any multi-VLAN trunk patterns.
+      output shows `interface Ethernet21` to `interface Ethernet24`,
+      each `switchport mode trunk / switchport trunk allowed vlan
+      20`; verify if you have any multi-VLAN trunk patterns.
 - [ ] **A port that is untagged in one VLAN and tagged in others**
       (none in this demo): it is written `switchport trunk native
       vlan <N>` with N ALSO on the allowed line, because a trunk's

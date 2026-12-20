@@ -385,3 +385,118 @@ class TestTheReadmeExample:
         taken, put = self._DEFECTS[defect]
         assert readme.count(taken) == 1, f"README.md holds {taken!r} {readme.count(taken)} times: choose another"
         assert _readme_disagrees(readme.replace(taken, put)) != []
+
+
+# ---------------------------------------------------------------------------
+# Each walkthrough under docs/walkthroughs/ is paired with one demo scenario
+# and shows what it prints.  A block under "Actual demo output:" is a run of
+# the printout as printed; any other block that is not a shell command is an
+# excerpt of it: its lines in the printout's order, all from one section, a
+# line that begins "..." standing for lines left out.  An excerpt may leave a
+# line out without saying so; it may not change, move or add one.  The prose
+# around a block is not read.
+# ---------------------------------------------------------------------------
+
+_WALKTHROUGHS = REPO_ROOT / "docs" / "walkthroughs"
+_AS_PRINTED = "Actual demo output:"
+_LEFT_OUT = "..."
+
+
+def _walkthrough_pairs(doc: str) -> set[str]:
+    return set(re.findall(r"demo(?:\.py)? --pair (\S+)", doc))
+
+
+def _walkthrough_blocks(doc: str) -> list[tuple[bool, list[str]]]:
+    """Each block of *doc* that is not a shell command: whether the line
+    before it says it is the printout as printed, and its lines."""
+    blocks = []
+    for match in re.finditer(r"^```([a-z]*)\n(.*?)^```", doc, re.S | re.M):
+        if not match.group(1):
+            as_printed = doc[: match.start()].rstrip().endswith(_AS_PRINTED)
+            blocks.append((as_printed, [line.rstrip() for line in match.group(2).splitlines()]))
+    return blocks
+
+
+def _is_a_run(lines: list[str], within: list[str]) -> bool:
+    return any(within[at : at + len(lines)] == lines for at in range(len(within) - len(lines) + 1))
+
+
+def _in_order(lines: list[str], within: list[str]) -> bool:
+    remaining = iter(within)
+    return all(any(line == other for other in remaining) for line in lines)
+
+
+def _walkthrough_disagrees(doc: str, printout: str) -> list[str]:
+    """Where a block of *doc* is not the demo's *printout*: each a sentence."""
+    printed = [line.rstrip() for line in printout.splitlines()]
+    sections = [[line.rstrip() for line in body.splitlines()] for body in _sections(printout).values()]
+    problems = []
+    for number, (as_printed, lines) in enumerate(_walkthrough_blocks(doc), 1):
+        if as_printed:
+            if not lines or not _is_a_run(lines, printed):
+                problems.append(f"block {number} is not a run of the printout as printed")
+            continue
+        kept = [line for line in lines if not line.startswith(_LEFT_OUT)]
+        if not kept or not any(_in_order(kept, section) for section in sections):
+            problems.append(f"block {number} is not an excerpt of one section of the printout")
+    return problems
+
+
+_WALKTHROUGH_DOCS = sorted(path.name for path in _WALKTHROUGHS.glob("*.md") if path.name != "README.md")
+
+
+class TestTheWalkthroughExcerpts:
+    """What a walkthrough shows of its scenario is what the demo prints."""
+
+    def test_there_are_walkthroughs(self):
+        assert _WALKTHROUGH_DOCS
+
+    @pytest.mark.parametrize("name", _WALKTHROUGH_DOCS)
+    def test_each_names_one_scenario(self, name):
+        pairs = _walkthrough_pairs((_WALKTHROUGHS / name).read_text(encoding="utf-8"))
+        assert len(pairs) == 1, pairs
+        assert pairs <= set(SCENARIOS)
+
+    @pytest.mark.parametrize("name", _WALKTHROUGH_DOCS)
+    def test_each_block_is_the_printout(self, name, capsys):
+        doc = (_WALKTHROUGHS / name).read_text(encoding="utf-8")
+        (pair,) = _walkthrough_pairs(doc)
+        assert _walkthrough_disagrees(doc, _printout(pair, capsys)) == []
+
+    _DEFECTS = {
+        "a port name of an earlier release": ("aruba_to_arista.md", "interface Ethernet1\n", "interface 1\n"),
+        "an excerpt in the source's form": ("aruba_to_arista.md", "   name USERS\n", '   name "USERS"\n'),
+        "an excerpt that runs into the next section": (
+            "aruba_to_arista.md",
+            "... (Ethernet3 to Ethernet20 the same)\n",
+            "... (Ethernet3 to Ethernet20 the same)\n  1 -> Ethernet1\n",
+        ),
+        "an excerpt line changed": (
+            "cisco_nxos_to_dell_os10.md", " switchport access vlan 10\n", " switchport access vlan 30\n",
+        ),
+        "two lines of an excerpt swapped": (
+            "cisco_nxos_to_dell_os10.md",
+            "  switchport mode trunk\n  switchport trunk native vlan 10\n",
+            "  switchport trunk native vlan 10\n  switchport mode trunk\n",
+        ),
+        "a line taken out of the printout as printed": (
+            "cisco_iosxe_to_junos.md", _RULE + "\nOUTPUT (juniper_junos)\n", "OUTPUT (juniper_junos)\n",
+        ),
+        "a line put into the printout as printed": (
+            "cisco_iosxe_to_junos.md",
+            "set vlans DATA vlan-id 10\n",
+            "set vlans DATA vlan-id 10\nset vlans DATA description DATA\n",
+        ),
+        "the walkthrough paired with another scenario": (
+            "cisco_iosxe_to_junos.md", "--pair cisco__junos", "--pair aruba__arista",
+        ),
+    }
+
+    @pytest.mark.parametrize("defect", sorted(_DEFECTS))
+    def test_the_check_sees_each_defect(self, defect, capsys):
+        name, taken, put = self._DEFECTS[defect]
+        doc = (_WALKTHROUGHS / name).read_text(encoding="utf-8")
+        assert doc.count(taken) == 1, f"{name} holds {taken!r} {doc.count(taken)} times: choose another"
+        broken = doc.replace(taken, put)
+        (pair,) = _walkthrough_pairs(broken)
+        assert _walkthrough_disagrees(broken, _printout(pair, capsys)) != []
