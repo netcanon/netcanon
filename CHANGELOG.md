@@ -810,6 +810,23 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A Junos config read and written twice is written the same the
+  second time.**  Two records were made in an order the output did
+  not keep: a unit a routing instance names and no `set interfaces`
+  line makes was put after every interface, and read back among its
+  device's units; and the LAGs were in the order each was first
+  named, often by a port's line, while the output writes the ports
+  in the order of their names.  A second pass therefore moved a
+  loopback unit's lines or a LAG's `lacp` line, which a second
+  sanitise or a config kept under version control showed as a
+  change.  Both are now in the order of their names, as every
+  other interface is.  Of the committed configurations two trees
+  change order and nothing else: the vSRX with a loopback unit
+  only its routing instance names, and the configuration whose
+  `ae111` came after `ae202`.  Every committed Junos input is now
+  written the same by a second pass, but for the comment line of
+  an account the first pass left out
+  (`tests/unit/migration/codecs/juniper_junos/test_a_second_pass_writes_the_same.py`).
 - **A sub-interface is numbered onto NX-OS and IOS-XE as each
   numbers one.**  Cisco numbers a Nexus 9000 sub-interface 1 to
   4094 (NX-OS Interfaces Configuration Guide, 10.2(x), "Configuring

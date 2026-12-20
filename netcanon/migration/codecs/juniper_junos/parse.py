@@ -1169,6 +1169,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     # declared (parse-tolerance — keeps the canonical tree
     # complete).
     iface_by_name = {i.name: i for i in intent.interfaces}
+    stubs_made = False
     for ri in intent.routing_instances:
         pending = getattr(ri, "_pending_interfaces", None)
         if not pending:
@@ -1201,6 +1202,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
                     vrf=ri.name,
                 )
                 intent.interfaces.append(iface)
+                stubs_made = True
                 iface_by_name[stub] = iface
             else:
                 iface.vrf = ri.name
@@ -1210,6 +1212,13 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
             object.__delattr__(ri, "_pending_interfaces")
         except AttributeError:
             pass
+    if stubs_made:
+        # Each stub where the loop above would have put it, had a
+        # line made it (the list is in that order, and the sort is
+        # stable): left after every interface, a stub was written
+        # there, read back among its device's units, and written
+        # elsewhere by a second pass.  One sort, after the last.
+        intent.interfaces.sort(key=lambda i: _natural_port_sort_key(i.name))
 
     # --- Phase 4 rank-4: LAG / IRB / L2 vlan-members post-pass ---
     #
@@ -1241,6 +1250,12 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
             existing.mode = mode
             for m in members:
                 found.once.add(existing.members, m)
+    # In the order of their names, as the interfaces are: in the order
+    # each was first named, a LAG came after another whenever a port
+    # named it first, and the output read back -- whose ports are
+    # written in the order of THEIR names -- gave the LAGs in another
+    # order, which a second pass wrote.
+    intent.lags.sort(key=lambda lag: _natural_port_sort_key(lag.name))
 
     # 2. Resolve L2 ``vlan members <NAME>`` lists on access / trunk
     #    interfaces — convert vlan-name lookups to numeric VIDs by
