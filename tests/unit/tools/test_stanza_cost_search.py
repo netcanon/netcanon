@@ -18,6 +18,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from defusedxml import ElementTree
 
 from netcanon.migration.codecs.registry import list_public_codecs
 
@@ -143,6 +144,182 @@ class TestAUnitWrittenAgain:
         # A minus that follows no number is not a range.
         assert tool._numbered("ip route 0.0.0.0/0 -3", 4) == "ip route 0.0.0.0/0 -4"
         assert tool._numbered("vlan 10", 4, 250) == "vlan 5"
+
+
+#: XML as the two XML codecs' inputs have it: an opening tag with an
+#: attribute, names that hold a digit, a block inside a block, and
+#: elements on one line that hold a number and that hold none, with an
+#: attribute and without.
+XML = """<config>
+  <native xmlns="urn:example:native">
+    <hostname>r1</hostname>
+    <descr lang="en">uplink</descr>
+    <interfaces>
+      <opt1 uuid="a-1">
+        <if>em1</if>
+        <ipaddrv6>track6</ipaddrv6>
+        <subnet scope="v4">24</subnet>
+        <enable/>
+      </opt1>
+    </interfaces>
+  </native>
+</config>
+"""
+
+
+def _xml_units(text: str) -> list[tuple[int, int]]:
+    """The units of *text* a copy of which can be XML: every block that
+    closes with a tag but the document's own element (written again, a
+    text has two), and every element on one line."""
+    lines, spans = tool.units(text)
+    document = next(
+        index for index, line in enumerate(lines) if line.strip().startswith("<") and line.strip()[1:2] not in "?!"
+    )
+    return [
+        (first, end) for first, end in spans
+        if (end - first > 1 and lines[end - 1].strip().startswith("</") and first != document)
+        or (end - first == 1 and tool._XML_LEAF.match(lines[first]))
+    ]
+
+
+class TestAnXmlUnitWrittenAgain:
+    """A copy of XML is XML.  Numbered as text, the last number of a line
+    was in an attribute or a closing tag's name, and the copy left a tag
+    without the other: the parser refused the text before it read a
+    record."""
+
+    LINES, _SPANS = tool.units(XML)
+
+    def _copies(self, first: int, end: int, variant: str, count: int = 2) -> list[str]:
+        text = tool.written_again(self.LINES, (first, end), count, variant)
+        ElementTree.fromstring(text)
+        lines = text.split("\n")
+        return lines[first:first + (len(lines) - len(self.LINES)) + (end - first)]
+
+    def test_a_block_takes_a_new_name_in_both_its_tags(self) -> None:
+        """The opening tag's attribute is left as it is: ``native``
+        becomes ``native1``, not ``urn:example:native1``."""
+        copies = self._copies(1, 13, "B")
+        assert [line.strip() for line in copies if "native" in line] == [
+            '<native1 xmlns="urn:example:native">', "</native1>",
+            '<native2 xmlns="urn:example:native">', "</native2>",
+        ]
+
+    def test_a_name_that_holds_a_number_takes_the_counter_in_both_its_tags(self) -> None:
+        """``opt1`` becomes ``opt2`` in its opening and closing tags, and
+        the attribute's number is left as it is."""
+        copies = self._copies(5, 11, "B", 3)
+        assert [line.strip() for line in copies if "opt" in line] == [
+            '<opt1 uuid="a-1">', "</opt1>", '<opt2 uuid="a-1">', "</opt2>", '<opt3 uuid="a-1">', "</opt3>",
+        ]
+
+    def test_an_element_on_one_line_keeps_its_name_and_has_its_text_numbered(self) -> None:
+        assert [line.strip() for line in self._copies(7, 8, "B")] == [
+            "<ipaddrv6>track1</ipaddrv6>", "<ipaddrv6>track2</ipaddrv6>",
+        ]
+        assert [line.strip() for line in self._copies(3, 4, "B")] == [
+            '<descr lang="en">uplink1</descr>', '<descr lang="en">uplink2</descr>',
+        ]
+
+    def test_under_a_block_c_numbers_only_the_text_of_an_element_on_one_line(self) -> None:
+        """Under ``interfaces``, the ``opt1`` tags hold a number and are
+        left as they are; the elements on one line under it have their
+        text numbered."""
+        copies = self._copies(4, 12, "C", 1)
+        assert [line.strip() for line in copies] == [
+            "<interfaces1>", '<opt1 uuid="a-1">', "<if>em2</if>", "<ipaddrv6>track2</ipaddrv6>",
+            '<subnet scope="v4">2</subnet>', "<enable/>", "</opt1>", "</interfaces1>",
+        ]
+
+    def test_under_a_block_d_leaves_out_only_an_element_on_one_line(self) -> None:
+        copies = self._copies(4, 12, "D", 1)
+        assert [line.strip() for line in copies] == [
+            "<interfaces1>", '<opt1 uuid="a-1">', "<enable/>", "</opt1>", "</interfaces1>",
+        ]
+
+    def test_d_is_for_a_block_an_element_of_which_holds_a_number_in_its_text(self) -> None:
+        """Under the new copy, a number in a nested tag's name is not
+        numbered, and ``D`` would write ``B`` again."""
+        assert tool._variants(["<a>", "  <opt1>", "  </opt1>", "</a>"]) == ("A", "B", "C")
+        assert tool._variants(["<a>", '  <b uuid="1"/>', "</a>"]) == ("A", "B", "C")
+        assert tool._variants(["<a>", "  <b>x1</b>", "</a>"]) == ("A", "B", "C", "D")
+
+    def test_every_copy_of_this_text_is_xml(self) -> None:
+        spans = _xml_units(XML)
+        # Three blocks and five elements on one line: one unit a shape.
+        assert [self.LINES[first].strip().split(">")[0] for first, _end in spans] == [
+            '<native xmlns="urn:example:native"', "<hostname", '<descr lang="en"', "<interfaces",
+            '<opt1 uuid="a-1"', "<if", "<ipaddrv6", '<subnet scope="v4"',
+        ]
+        for span in spans:
+            for variant in tool._variants(self.LINES[span[0]:span[1]]):
+                ElementTree.fromstring(tool.written_again(self.LINES, span, 3, variant))
+
+    @pytest.mark.parametrize("codec", ["opnsense", "cisco_iosxe"])
+    def test_every_copy_of_the_committed_xml_is_xml(self, codec: str) -> None:
+        """Over every committed input of the two XML codecs that is XML
+        as given.  Before, at three copies, 408 of the 676 copies of an
+        element on one line of the OPNsense inputs, and 85 of the 804
+        copies of a block, were not XML."""
+        refused: list[tuple[str, int, str]] = []
+        texts = 0
+        for path, text in tool.captures()[codec]:
+            try:
+                ElementTree.fromstring(text)
+            except ElementTree.ParseError:
+                continue
+            texts += 1
+            lines = text.split("\n")
+            for span in _xml_units(text):
+                for variant in tool._variants(lines[span[0]:span[1]]):
+                    try:
+                        ElementTree.fromstring(tool.written_again(lines, span, 3, variant))
+                    except ElementTree.ParseError:
+                        refused.append((Path(path).name, span[0] + 1, variant))
+        assert texts
+        assert refused == []
+
+
+class TestTheSearchFindsAnXmlRecord:
+    """A reader that parses the text as XML, as both XML codecs do, and
+    looks, for each interface, through the names of those before it.
+    Its records are an element with an attribute: copied as text, every
+    copy was refused, and the search found nothing."""
+
+    FLOOR = 0.005
+    UNIT = 2e-6
+    TEXT = (
+        '<opnsense>\n  <interfaces>\n    <opt1 uuid="a-1">\n      <if>em1</if>\n    </opt1>\n'
+        "  </interfaces>\n</opnsense>\n"
+    )
+
+    @staticmethod
+    def _looks_through_the_interfaces_by_name(text: str) -> int:
+        """A unit for each line, and for each interface one for each
+        name it is compared with: up to its own where it is in the list,
+        every one where it is not.  A text that is not XML is read to
+        no record."""
+        lines = text.split("\n")
+        try:
+            root = ElementTree.fromstring(text)
+        except ElementTree.ParseError:
+            return len(lines)
+        interfaces = root.find("interfaces")
+        made: dict[str, int] = {}
+        work = len(lines)
+        for child in [] if interfaces is None else list(interfaces):
+            work += 1 + (made[child.tag] + 1 if child.tag in made else len(made))
+            made.setdefault(child.tag, len(made))
+        return work
+
+    def test_each_copy_of_the_record_with_a_counter_is_reported(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """``A`` writes one name again, which finds itself first: quick.
+        ``B``, ``C`` and ``D`` each give the copy a name of its own."""
+        monkeypatch.setattr(tool, "_seconds", lambda read, text: read(text) * self.UNIT)
+        found = list(
+            tool.search(self._looks_through_the_interfaces_by_name, [("x", self.TEXT)], small=400, floor=self.FLOOR),
+        )
+        assert {(f.variant, f.first_line, f.lines) for f in found} == {("B", 3, 3), ("C", 3, 3), ("D", 3, 3)}
 
 
 def _routes(count: int) -> str:

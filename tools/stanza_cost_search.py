@@ -29,6 +29,15 @@ unit written N times in place:
   a line with a number is then unbalanced, and refused quickly: the
   variant finds nothing there.
 
+A unit of XML is written as XML.  A block takes a new name, numbered
+alike in its opening and closing tags (a record keyed by its name),
+and under it ``C`` and ``D`` number or leave out only an element on
+one line; such an element written alone keeps its name and has its
+text numbered.  Numbered as text, the last number of a line could be
+in an attribute or a closing tag's name, and the copy left a tag
+without the other: the parser refused the text before it read a
+record, and the unit was searched by nothing.
+
 It reads more than the captures of a codec: every other public
 codec's captures as well, each translated onto it as a job with no port
 map would be (``run_plan_with_checked_names``).  That is text in the
@@ -332,6 +341,12 @@ _NOT_A_KIND_WORD = re.compile(r"[\d=\"'\[]")
 _IN_TURN = "B+B in turn"
 #: An XML element's name, at the start of a line.
 _TAG = re.compile(r"<([A-Za-z][\w.:-]*)")
+#: The name in an XML tag that opens or closes an element, at the start
+#: of a line: what a copy of an XML block numbers (:func:`_copy`).
+_TAG_NAME = re.compile(r"\s*</?([A-Za-z][\w.:-]*)")
+#: An XML element opened and closed on one line: its opening tag, its
+#: text and its closing tag, which names it again.
+_XML_LEAF = re.compile(r"(\s*<([A-Za-z][\w.:-]*)(?:\s[^>]*)?>)([^<]*)(</\2>\s*)$")
 #: Words that close a block, read as no kind.
 _CLOSING_WORDS = frozenset(word for word in _CLOSERS if word[:1].isalpha())
 #: A RouterOS section: ``/`` and then a word.
@@ -652,13 +667,19 @@ def _written(unit: list[str], count: int, variant: str) -> list[str]:
 
 
 def _copy(unit: list[str], number: int, variant: str) -> list[str]:
-    """Copy *number* of *unit*, as *variant* (not ``A``) says."""
-    closes_in_xml = len(unit) > 1 and unit[-1].strip().startswith("</")
+    """Copy *number* of *unit*, as *variant* (not ``A``) says.
+
+    A copy of XML is XML: an element on one line keeps its name and
+    has its text numbered (:func:`_text_numbered`), and a block is
+    copied by :func:`_xml_copy`."""
+    leaf = _XML_LEAF.match(unit[0]) if len(unit) == 1 else None
+    if leaf is not None:
+        return [_text_numbered(leaf, number)]
+    if len(unit) > 1 and unit[-1].strip().startswith("</"):
+        return _xml_copy(unit, number, variant)
     body = [_numbered(unit[0], number)]
-    for position, line in enumerate(unit[1:], start=1):
-        if closes_in_xml and position == len(unit) - 1:
-            body.append(_numbered(line, number))
-        elif variant == "C" and re.search(r"\d", line):
+    for line in unit[1:]:
+        if variant == "C" and re.search(r"\d", line):
             body.append(_numbered(line, number, 250))
         elif variant == "D" and re.search(r"\d", line):
             continue
@@ -667,13 +688,59 @@ def _copy(unit: list[str], number: int, variant: str) -> list[str]:
     return body
 
 
+def _xml_copy(unit: list[str], number: int, variant: str) -> list[str]:
+    """Copy *number* of the XML block *unit*, as *variant* says.
+
+    The copy takes a new name, numbered alike in its opening and closing
+    tags: a record keyed by its name, as an OPNsense interface is.
+    Under them, ``C`` numbers and ``D`` leaves out only an element on
+    one line whose text holds a number, and its text alone is numbered.
+    So no tag is left without the other, and no copy is a text the
+    parser refuses before it has read a record.  Numbered as text, the
+    last number of a line could be in an attribute (a namespace) or in
+    the name of a closing tag (``</ipaddrv6>``), and a word was put after
+    a closing tag's name: such copies, and the texts they were written
+    into, were refused, and their units were searched by none.
+    """
+    body = [_name_numbered(unit[0], number)]
+    for line in unit[1:-1]:
+        leaf = _XML_LEAF.match(line)
+        if leaf is None or variant not in ("C", "D") or not re.search(r"\d", leaf.group(3)):
+            body.append(line)
+        elif variant == "C":
+            body.append(_text_numbered(leaf, number, 250))
+    body.append(_name_numbered(unit[-1], number))
+    return body
+
+
+def _name_numbered(line: str, number: int) -> str:
+    """*line*, an XML tag that opens or closes an element, with *number*
+    in its name as :func:`_numbered` puts it; any other line as
+    :func:`_numbered` numbers it."""
+    tag = _TAG_NAME.match(line)
+    if tag is None:
+        return _numbered(line, number)
+    return line[: tag.start(1)] + _numbered(tag.group(1), number) + line[tag.end(1):]
+
+
+def _text_numbered(leaf: re.Match[str], number: int, cycle: int | None = None) -> str:
+    """The XML element on one line that *leaf* matched, with its text
+    numbered as :func:`_numbered` numbers a line: it keeps its name, a
+    value in a list of values."""
+    return leaf.group(1) + _numbered(leaf.group(3), number, cycle) + leaf.group(4)
+
+
 def _variants(unit: list[str]) -> tuple[str, ...]:
     """The ways *unit* is written again: ``A`` and ``B`` for a line;
     ``C`` as well for a block, and ``D`` for a block a line of which,
-    under its first, holds a number (for any other, ``D`` is ``B``)."""
+    under its first, holds a number (for any other, ``D`` is ``B``) --
+    in XML, the text of an element on one line (:func:`_xml_copy`)."""
     if len(unit) == 1:
         return ("A", "B")
-    if any(re.search(r"\d", line) for line in unit[1:]):
+    under = unit[1:]
+    if unit[-1].strip().startswith("</"):
+        under = [leaf.group(3) for leaf in map(_XML_LEAF.match, unit[1:-1]) if leaf]
+    if any(re.search(r"\d", line) for line in under):
         return ("A", "B", "C", "D")
     return ("A", "B", "C")
 

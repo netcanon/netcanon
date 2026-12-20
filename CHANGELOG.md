@@ -1118,6 +1118,30 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **The stanza cost search writes a copy of XML as XML.**  A unit was
+  copied as text, with a counter in place of the last number of its
+  first and last lines: in an opening tag that number could be in an
+  attribute (a namespace, a UUID) while the closing tag's name took
+  the counter, and an element on one line had the counter put after
+  the name in its closing tag.  Such a copy left a tag without the
+  other, the parser refused the whole text before it read a record,
+  and the search timed a quick refusal: the unit was searched by
+  nothing.  Of the copies of three that `tools/stanza_cost_search.py`
+  wrote of the committed OPNsense inputs, 408 of the 676 of an element
+  on one line and 85 of the 804 of a block were not XML; of the
+  IOS-XE NETCONF inputs, 26 of 66 and 15 of 219.  Now a block takes a
+  name of its own, numbered alike in both its tags, and under it `C`
+  numbers and `D` leaves out only an element on one line whose text
+  holds a number; such an element written alone keeps its name and has
+  its text numbered.  Every copy of those inputs is XML; the NETCONF
+  parser refuses three, each a YANG boolean given a number.  A list
+  whose entries share one element name is still grown only by
+  identical copies.  A copy that kept the name was tried: written six
+  times, it made a larger tree of 50 of the 295 OPNsense blocks, where
+  a renamed copy did of 140, and of two NETCONF blocks that no renamed
+  copy did.  `SECURITY.md`, `docs/HOW_WE_TEST.md`
+  and the contributor rules say so.  No full run has been timed.
+
 - **API: an AOS-S account printed as `encrypted-password` is read,
   and written back onto AOS-S only.**  With `encrypt-credentials` on,
   an AOS-S switch prints its manager and operator accounts as
