@@ -11,13 +11,17 @@
 # Port count is 5, NOT 6 — a common authoring mistake.  The
 # "G5" suffix means 5 NICs, not "Generation 5".
 #
-# Validation: ServeTheHome review + 0x2142.com deployment notes
-# + Amazon listings all confirm 5x 2.5GbE.  HIGH confidence.
+# Graded `vendor-doc`: Qotom's own pages for the Q10500G5 S07
+# and S08 series (which list the Q750G5) give the chip and the
+# count, and FreeBSD's pages give the driver and its names.
 vendor: opnsense
 model: Qotom-Q750G5-IGC
 display_name: "Qotom Q750G5 (5x igc 2.5GbE)"
 device_class: firewall
 stacking: ""
+evidence: vendor-doc
+evidence_ref: "Qotom, Mini PC Q10500G5 S08 Series and S07 Series product pages (each lists the Q750G5, also called Q10621G5): 5 x Intel I225-V/I226-V 2.5 Gigabit LAN; FreeBSD Manual Pages, igc(4) (FreeBSD 15.2, August 30, 2026): the igc driver supports the I225-V and the I226-V; FreeBSD Handbook, 7.3 Wired Networks: FreeBSD names a network interface by its driver name followed by a unit number, the order in which the adapter is detected (em0 is the first NIC of the em(4) driver)"
+caveat: "Qotom's page does not say which LAN port of the unit the system detects first, so which port is unit 0 is not established: check the order on the unit."
 ports:
   - {range: "igc0-4", kind: physical, speed: 2.5gig, notes: "Intel I225-V/I226-V 2.5GbE"}
 lags: {max: 5, prefix: lagg}

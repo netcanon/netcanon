@@ -151,6 +151,13 @@ EXPECTED_VENDOR_DOC_GRADED = {
     "opnsense/Protectli-FW6B-IGB",
     "opnsense/Protectli-VP2410-IGB",
     "opnsense/Protectli-VP2420-IGC",
+    # These four from Qotom's own series pages (the chip and the
+    # count) and FreeBSD's pages (the driver, and the Handbook's rule
+    # for an interface name).
+    "opnsense/Qotom-Q20331G9-IGC-IX",
+    "opnsense/Qotom-Q355G4-IGB",
+    "opnsense/Qotom-Q555G6-IGB",
+    "opnsense/Qotom-Q750G5-IGC",
     # These three name a hypervisor's virtual NICs from FreeBSD's own
     # pages: the driver's manual page and the Handbook's rule for an
     # interface name (driver name, then the order it was detected).

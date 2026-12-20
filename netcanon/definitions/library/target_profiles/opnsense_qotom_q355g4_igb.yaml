@@ -2,24 +2,26 @@
 # FreeBSD driver: igb(4) — Intel I211-AT
 # Default BSD iface names: igb0, igb1, igb2, igb3
 #
-# The "G4" in the model name = 4 NICs.  Silicon is I211-AT across
-# all CPU variants (i3-4005U / i5-5200U / i5-5300U / i5-7200U) —
-# CPU differs, NIC does not.  Each NIC on its own PCIe bridge
-# (pcib1..pcib4); no lane sharing.
+# The "G4" in the model name = 4 NICs.  Qotom lists the chip as
+# I211-AT or I210-AT; em(4) puts both under igb, so the names
+# are the same either way.
 #
 # Known erratum: Intel I211-AT has a historical FreeBSD issue
 # ("igb link-gone") unrelated to naming — included here as
 # awareness, not as a profile issue.
 #
-# Validation: Netgate forum dmesg pastes + vendor listings
-# confirm 4x I211-AT consistently.  HIGH confidence.
+# Graded `vendor-doc`: Qotom's own series page gives the chip and
+# the count, and FreeBSD's pages give the driver and its names.
 vendor: opnsense
 model: Qotom-Q355G4-IGB
 display_name: "Qotom Q355G4 (4x igb 1GbE)"
 device_class: firewall
 stacking: ""
+evidence: vendor-doc
+evidence_ref: "Qotom, Mini PC Q300G4 S05 Series product page (its model list includes the Q355G4): 4 x Intel I211-AT/I210-AT Gigabit LAN; FreeBSD Manual Pages, em(4) (FreeBSD 15.2, September 16, 2026): adapters based on the Intel i210 and i211 are supported, and their physical functions appear as igb interfaces; FreeBSD Handbook, 7.3 Wired Networks: FreeBSD names a network interface by its driver name followed by a unit number, the order in which the adapter is detected (em0 is the first NIC of the em(4) driver)"
+caveat: "Qotom's page does not say which LAN port of the unit the system detects first, so which port is unit 0 is not established: check the order on the unit."
 ports:
-  - {range: "igb0-3", kind: physical, speed: gig, notes: "Intel I211-AT 1GbE"}
+  - {range: "igb0-3", kind: physical, speed: gig, notes: "Intel I211-AT/I210-AT 1GbE"}
 lags: {max: 4, prefix: lagg}
 
 # OPNsense uses FreeBSD's vlan(4) interfaces; the only hard limit

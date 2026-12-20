@@ -649,6 +649,19 @@ timestamp if your timezone matters for an audit.
   DEC6XX and DEC26XX series the `igc` driver, with port 0 usually
   `igc0` (the caveat keeps "usually").
 
+- **The four Qotom profiles are graded `vendor-doc`.**  The
+  Q355G4, Q555G6, Q750G5 and Q20331G9 take their chips and
+  counts from Qotom's own series pages, and their names from
+  FreeBSD's pages: `em(4)` puts the I210 and I211 under `igb`,
+  `igc(4)` takes the I225-V and I226-V, `ix(4)` the X553, and the
+  Handbook names an interface by its driver and the order it was
+  detected.  The Q555G6 was named by analogy with the Q355G4 and
+  is now named from its own page.  Qotom lists the 1 GbE chip as
+  I211-AT or I210-AT, so the port notes say both.  Qotom does
+  not say which port is unit 0, and each caveat says so.  The
+  forum threads, reviews and shop listings the comments cited are
+  gone from them.  No port id changes.
+
 - **The AOS-S vendor page cites HP on a switch that does not route.**
   HP's management guide for the ProCurve 3500yl, 5400zl and 6200yl
   says the default gateway is used only while the switch operates as
