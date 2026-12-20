@@ -28,6 +28,23 @@ timestamp if your timezone matters for an audit.
 
 ### Added
 
+- **The landing page's hero panes are held to the demo's printout.**
+  `site/index.html` says above each of its two panes that it is the
+  unedited output of a `netcanon demo` command, and a change to a demo
+  scenario or a codec could move that output in a change that never
+  opens the page.  `TestTheLandingPagePanes` in
+  `tests/unit/tools/test_demo.py` runs the demo for each hero pair and
+  compares the pane's input, output, advisories and Tier-3 list with
+  those sections of the printout, whole; each check is handed a page
+  with the defect it is for.  It found one edit: the FortiGate pane's
+  advisories were one sentence written for the page in place of the
+  two lines the demo prints, and the pane now shows the two lines.
+  Whether the released image prints the same is still read by hand,
+  as the contributor rules say.  `README.md`'s pasted Cisco config and
+  the Junos lines under its "Get this:" are held the same way, to what
+  the migrate page's plan endpoint gives for that paste, whole, in a job
+  that says `completed` (`TestTheReadmeExample`); they agree today.
+
 - **The stanza cost search writes two records in two sections in
   turn.**  A handler that looks, for each interface of a config in
   braces, through the VLANs made before it is reached only when the
