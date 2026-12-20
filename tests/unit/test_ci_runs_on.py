@@ -96,7 +96,7 @@ def test_the_light_jobs_are_jobs() -> None:
         for job in yaml.safe_load((_WORKFLOWS / name).read_text(encoding="utf-8"))["jobs"]
     }
     assert not _LIGHT_JOBS - jobs, sorted(_LIGHT_JOBS - jobs)
-    assert not {("ci.yml", "test"), ("ci.yml", "e2e")} & _LIGHT_JOBS
+    assert not {("ci.yml", "unit"), ("ci.yml", "integration"), ("ci.yml", "e2e")} & _LIGHT_JOBS
 
 
 def test_the_jobs_that_run_docker_are_found() -> None:

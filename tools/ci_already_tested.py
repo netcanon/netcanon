@@ -4,8 +4,8 @@ Run by the ``already-tested`` job of ``.github/workflows/ci.yml`` on a
 push.  The forge merges a pull request by fast-forward only, so the
 commit a push to ``main`` brings is the commit the pull request's run
 already tested, and testing it again held the runner every other pull
-request was waiting for.  So the test matrix, E2E and the desktop
-tests wait for that job, and run unless this script says
+request was waiting for.  So the unit and integration matrices, E2E
+and the desktop tests wait for that job, and run unless this script says
 ``tested=true``.
 
 It says ``tested=true`` only where it can show it: every one of
@@ -42,10 +42,14 @@ from urllib.parse import urlsplit
 #: job names in ci.yml, so a renamed job makes the set stale -- and a
 #: stale name is a status that is never found, which tests in full.
 HEAVY_CONTEXTS = (
-    "CI / Tests (Python 3.11) (pull_request)",
-    "CI / Tests (Python 3.12) (pull_request)",
-    "CI / Tests (Python 3.13) (pull_request)",
-    "CI / Tests (Python 3.14) (pull_request)",
+    "CI / Unit (Python 3.11) (pull_request)",
+    "CI / Unit (Python 3.12) (pull_request)",
+    "CI / Unit (Python 3.13) (pull_request)",
+    "CI / Unit (Python 3.14) (pull_request)",
+    "CI / Integration (Python 3.11) (pull_request)",
+    "CI / Integration (Python 3.12) (pull_request)",
+    "CI / Integration (Python 3.13) (pull_request)",
+    "CI / Integration (Python 3.14) (pull_request)",
     "CI / E2E (Playwright) (pull_request)",
     "CI / Desktop (PySide6) (pull_request)",
 )

@@ -953,6 +953,19 @@ timestamp if your timezone matters for an audit.
   "An OPNsense output says what becomes of a lease that does not
   end", under Fixed).
 
+- **Unit and integration run as jobs of their own.**  One job per
+  Python ran the unit tier and then the integration tier, so a pull
+  request waited for both one after the other, and a failing unit
+  tier hid what integration would have said.  `ci.yml` now has a
+  `Unit` job and an `Integration` job, each on Python 3.11 to 3.14;
+  the demo's tier stays in the 3.14 leg of `Unit`.  The statuses a
+  push to main looks for before it skips the heavy jobs
+  (`tools/ci_already_tested.py`) are the eight new ones with E2E and
+  the desktop tests, and `tests/unit/test_ci_already_tested.py` holds
+  them to the job names.  `README.md` says so, and no longer sends a
+  reader to `SECURITY.md` for the required checks, which it does not
+  list.
+
 - **The demo's tests run on every pull request.**  `tests/demo` (the
   demo's warden, bundle and documents) ran only when a demo release
   was published, so a pull request that broke one of its tests

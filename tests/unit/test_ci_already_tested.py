@@ -41,7 +41,7 @@ RUN = "/owner/repo/actions/runs/58/jobs/2"
 TOKEN = "zzzzzzzzzzzzzzzzzzzz"
 
 #: The heavy jobs: the jobs that wait for the check.
-HEAVY_JOBS = ("test", "e2e", "desktop")
+HEAVY_JOBS = ("unit", "integration", "e2e", "desktop")
 
 
 def _ci() -> dict:

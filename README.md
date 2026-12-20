@@ -474,15 +474,16 @@ real-capture validation harness lives here as a unit subset),
 integration (TestClient + mocked SSH at the `get_collector`
 factory), e2e (Playwright against a live Uvicorn), and desktop
 (PySide6 + pystray mocked).  CI runs **all four tiers on every PR** —
-unit + integration on Python 3.11 / 3.12 / 3.13 / 3.14 against Ubuntu,
-plus e2e (Playwright) and desktop (PySide6) on Python 3.13.  The `-x`
+unit and integration, each a job of its own, on Python 3.11 / 3.12 /
+3.13 / 3.14 against Ubuntu, plus e2e (Playwright) and desktop (PySide6)
+on Python 3.13.  The `-x`
 in pytest's `addopts` stops a local run at its first failure; CI
 passes `--maxfail=25` instead, so a failing tier shows up to 25
 failures in one round, and `--durations=25`, so each run prints its
-slowest tests (see `SECURITY.md` for the authoritative required merge
-checks).  A push to main whose commit its pull request's run already
-tested green does not run those tiers again; lint, the distribution
-build and the Docker smoke run on every push.
+slowest tests.  The checks a merge requires are set on the forge, not
+in the repository.  A push to main whose commit its pull request's run
+already tested green does not run those tiers again; lint, the
+distribution build and the Docker smoke run on every push.
 
 ### Layout
 

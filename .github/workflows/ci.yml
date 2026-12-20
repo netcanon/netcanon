@@ -49,10 +49,11 @@ jobs:
   # commit that run tested, and testing it twice held the fast runner
   # every other pull request was waiting for.  This job asks the forge
   # for the commit's statuses (tools/ci_already_tested.py says how it
-  # decides), and the test matrix, E2E and the desktop tests run unless
-  # it says `tested=true` -- which it says only where every one of
-  # those six statuses of the pull request's run is `success` on this
-  # very commit, in this repository, and its answer names that run.
+  # decides), and the unit and integration matrices, E2E and the
+  # desktop tests run unless it says `tested=true` -- which it says
+  # only where every one of those ten statuses of the pull request's
+  # run is `success` on this very commit, in this repository, and its
+  # answer names that run.
   # A repository that takes no pull requests has no such status and
   # always tests.  On a pull request it asks nothing.  Every step may
   # fail without failing the job, a failure says nothing, and the jobs
@@ -149,8 +150,12 @@ jobs:
         # [tool.ruff]. Keep this list in sync with test_ci_lints_the_warden.
         run: ruff check netcanon netcanon_desktop tools tests demo
 
-  test:
-    name: Tests (Python ${{ matrix.python-version }})
+  # Unit and integration are jobs of their own, each on every Python,
+  # so that a pull request waits for the slower of the two rather than
+  # for both one after the other, and a failing unit tier does not
+  # hide integration's result.  Each installs for itself.
+  unit:
+    name: Unit (Python ${{ matrix.python-version }})
     runs-on: ${{ fromJSON(vars.NETCANON_RUNS_ON || '"ubuntu-latest"') }}
     needs: already-tested
     if: ${{ !cancelled() && needs.already-tested.outputs.tested != 'true' }}
@@ -196,9 +201,6 @@ jobs:
       - name: Run unit tests
         run: pytest tests/unit --no-header --pin-skips=unit --maxfail=25 --durations=25
 
-      - name: Run integration tests
-        run: pytest tests/integration --no-header --pin-skips=integration --maxfail=25 --durations=25
-
       # The public demo's own tier (its warden, bundle and documents),
       # so that a pull request that breaks it fails here and not at the
       # next demo release.  Its result does not depend on the Python
@@ -207,6 +209,42 @@ jobs:
       - name: Run demo tests
         if: matrix.python-version == '3.14'
         run: pytest tests/demo --no-header --maxfail=25 --durations=25
+
+  integration:
+    name: Integration (Python ${{ matrix.python-version }})
+    runs-on: ${{ fromJSON(vars.NETCANON_RUNS_ON || '"ubuntu-latest"') }}
+    needs: already-tested
+    if: ${{ !cancelled() && needs.already-tested.outputs.tested != 'true' }}
+    # The same backstop as the unit job's.
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          # As in the unit job: full history and tags for setuptools_scm,
+          # and no token left in .git/config.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7.0.0
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      # --maxfail=25 and --durations=25, and no -q of its own, as in the
+      # unit job.
+      - name: Run integration tests
+        run: pytest tests/integration --no-header --pin-skips=integration --maxfail=25 --durations=25
 
   e2e:
     name: E2E (Playwright)
