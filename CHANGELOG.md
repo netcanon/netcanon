@@ -28,6 +28,23 @@ timestamp if your timezone matters for an audit.
 
 ### Added
 
+- **The stanza cost search grows two records in two sections.**  A
+  handler that looks, for each VLAN of a config in braces, through the
+  interfaces the config has made costs the product of the two, and no
+  way of pairing reached it where each is a record of a section too
+  long to be a stanza: the two share no block, and neither section is
+  short enough to be grown whole.  Asked with `--kinds across` (or
+  `all`), `tools/stanza_cost_search.py` writes the first record of each
+  of two sections many times over together, each with a counter, for
+  the ten sections of a text that hold the most records; the rest are
+  counted and said.  Two sections are read one after the other, so
+  these pairs are written in one run whatever `--order` says.  On the
+  two FortiOS inputs it grew 43 pairs and flagged none.  `SECURITY.md`
+  now names the stanzas apart and the records in two sections among
+  what the search can be asked for, and the tool's own account,
+  `docs/HOW_WE_TEST.md` and the contributor rules say what it reaches
+  and what it does not.  No full run of it has been timed.
+
 - **The stanza cost search grows two top-level stanzas whose first
   words differ.**  A handler that looks, for each `vlan` stanza,
   through the `interface` stanzas the config has made costs the

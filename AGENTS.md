@@ -661,13 +661,16 @@ tests use these exclusively — never CSS classes or element structure.  See
   in braces, unless the search is asked for them with `--kinds
   inside`; two top-level stanzas whose first words differ, unless it
   is asked for them with `--kinds apart`, and then not past the first
-  ten kinds of stanza of a text; two kinds in two blocks; a kind past
+  ten kinds of stanza of a text; two kinds in two blocks, unless it
+  is asked for them with `--kinds across`, and then not past the first
+  record of each of the ten sections of a text that hold the most
+  records; a kind past
   the first twelve after one path, or the first eight inside a block;
   a reader that looks, for
   each line of the earlier kind, through what the later kind made,
   unless the search is asked for the order with `--order turn`, and
-  then not where a RouterOS section line it writes again holds a
-  command); a shape nobody
+  then not for two records in two sections, nor where a RouterOS
+  section line it writes again holds a command); a shape nobody
   thought to build.  A sixth shape was known when that list was written, and is
   mended: a list of ONE record that a line adds to after reading it
   (`if pair not in entry["ipv4"]: entry["ipv4"].append(pair)` — the

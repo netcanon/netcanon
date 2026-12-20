@@ -1013,8 +1013,186 @@ class TestTheSearchFindsTwoStanzasApart:
 
     def test_inside_a_block_and_apart_are_not_asked_together(self) -> None:
         reader = self._reads_each_line_once
-        with pytest.raises(ValueError, match="inside a block or apart"):
+        with pytest.raises(ValueError, match="one at a time"):
             list(tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR, inside=True, apart=True))
+
+
+def _section(header: str, record: list[str]) -> list[str]:
+    """A section of a config in braces: *header*, one record, and more
+    lines than a stanza has, so that no way but the records in two
+    sections grows its record with another section's."""
+    return [f"{header} {{", *(f"    {line}" for line in record), *["    traceoptions;"] * tool._LONGEST_BLOCK, "}"]
+
+
+#: Two sections, each with one record: the interfaces and the VLANs of
+#: a config in braces.
+SECTIONS = "\n".join([
+    *_section("interfaces", ["ge-0/0/0 {", "    description uplink;", "}"]),
+    *_section("vlans", ["v10 {", "    vlan-id 10;", "}"]),
+    "",
+])
+#: Where the record of each section is in :data:`SECTIONS`.
+INTERFACE = (1, 4)
+VLAN = (tool._LONGEST_BLOCK + 6, tool._LONGEST_BLOCK + 9)
+
+
+class TestTheRecordsInTwoSections:
+    def test_two_sections_are_a_pair_of_their_first_records(self) -> None:
+        lines, pairs, unpaired = tool.pairs_across(SECTIONS)
+        assert pairs == [(("across", "interfaces {", "vlans {"), INTERFACE, VLAN)]
+        assert (lines[INTERFACE[0]].strip(), lines[VLAN[0]].strip()) == ("ge-0/0/0 {", "v10 {")
+        assert unpaired == []
+
+    def test_the_key_is_the_two_sections_in_the_order_of_the_alphabet(self) -> None:
+        """So that a text with the sections the other way round is the
+        same pair, grown once; its spans are still in the order of the
+        text."""
+        text = (
+            "vlans {\n    v10 {\n        vlan-id 10;\n    }\n}\n"
+            "interfaces {\n    ge-0/0/0 {\n        disable;\n    }\n}\n"
+        )
+        _lines, pairs, _unpaired = tool.pairs_across(text)
+        assert pairs == [(("across", "interfaces {", "vlans {"), (1, 4), (6, 9))]
+
+    def test_a_block_of_lines_alone_is_no_section(self) -> None:
+        """An ``interface`` stanza holds lines, not records: what grows
+        with it is the stanzas apart's, or the top-level pairs'."""
+        assert tool.pairs_across(SAMPLE)[1:] == ([], [])
+
+    def test_one_section_is_no_pair(self) -> None:
+        """``router bgp`` holds two records, a ``vrf`` and a ``vlan``:
+        those are the pairs inside a block."""
+        assert tool.pairs_across(BGP)[1:] == ([], [])
+
+    def test_a_record_inside_the_other_is_not_paired(self) -> None:
+        """``ge-0/0/0`` is a record of ``interfaces`` and a section of
+        its own, holding ``unit 0``: the two records overlap."""
+        text = "interfaces {\n    ge-0/0/0 {\n        unit 0 {\n            family inet;\n        }\n    }\n}\n"
+        _lines, pairs, unpaired = tool.pairs_across(text)
+        assert (pairs, unpaired) == ([], [])
+
+    def test_the_first_section_of_a_kind_is_the_kinds(self) -> None:
+        """Two ``interfaces`` sections are one kind: the second gives
+        no pair with the first, and the VLANs are paired with the
+        first's record."""
+        record = ["ge-0/0/0 {", "    disable;", "}"]
+        text = "\n".join([
+            *_section("interfaces", record),
+            *_section("interfaces", record),
+            *_section("vlans", ["v10 {", "    vlan-id 10;", "}"]),
+            "",
+        ])
+        lines, pairs, unpaired = tool.pairs_across(text)
+        vlan = lines.index("    v10 {")
+        assert pairs == [(("across", "interfaces {", "vlans {"), INTERFACE, (vlan, vlan + 3))]
+        assert unpaired == []
+
+    def test_a_record_too_long_is_none(self) -> None:
+        # A line longer than the longest stanza.
+        long = ["ge-0/0/0 {", *["    disable;"] * (tool._LONGEST_BLOCK - 1), "}"]
+        text = "\n".join([*_section("interfaces", long), *_section("vlans", ["v10 {", "    vlan-id 10;", "}"]), ""])
+        assert tool.pairs_across(text)[1:] == ([], [])
+        # The same record a line shorter, as long as the longest stanza,
+        # is one.
+        short = long[:1] + long[2:]
+        assert len(short) == tool._LONGEST_BLOCK
+        text = "\n".join([*_section("interfaces", short), *_section("vlans", ["v10 {", "    vlan-id 10;", "}"]), ""])
+        assert len(tool.pairs_across(text)[1]) == 1
+
+    def test_past_the_most_sections_those_that_hold_the_fewest_are_counted(self) -> None:
+        """Section ``kind<letter>`` holds as many records as its place
+        in the alphabet: the two that hold the fewest, ``kinda`` and
+        ``kindb``, are the ones past the ten."""
+        letters = "abcdefghijkl"
+        text = "".join(
+            f"kind{letter} {{\n" + "    record 1 {\n        set 1;\n    }\n" * (place + 1) + "}\n"
+            for place, letter in enumerate(letters)
+        )
+        _lines, pairs, unpaired = tool.pairs_across(text)
+        assert len(pairs) == tool._MOST_ACROSS * (tool._MOST_ACROSS - 1) // 2
+        assert unpaired == [("across", "kindb {"), ("across", "kinda {")]
+        assert {word for key, _first, _second in pairs for word in key[1:]} == {
+            f"kind{letter} {{" for letter in letters[2:]
+        }
+
+
+class TestTheSearchFindsTwoRecordsInTwoSections:
+    """A handler that looks, for each VLAN of a config in braces,
+    through the interfaces the config has made: the two are records of
+    two sections, each too long to be a stanza, so no other way of
+    pairing grows them together, and either alone is quick."""
+
+    TEXTS = [("sections", SECTIONS)]
+    FLOOR = 0.005
+    #: The seconds one comparison stands for, in the readings below.
+    UNIT = 1e-7
+
+    @staticmethod
+    def _looks_through_the_interfaces_for_every_vlan(text: str) -> int:
+        """The comparisons such a handler makes, for each VLAN, with
+        every interface made before it: counted, not made."""
+        section = ""
+        interfaces = looked = 0
+        for line in text.split("\n"):
+            if line and not line[0].isspace():
+                section = line.split()[0]
+            elif line.startswith("    ") and not line.startswith("     ") and line.endswith("{"):
+                if section == "interfaces":
+                    interfaces += 1
+                elif section == "vlans":
+                    looked += interfaces
+        return looked
+
+    @staticmethod
+    def _reads_each_line_once(text: str) -> int:
+        """A hundred comparisons a line, and no more: work that grows as
+        the text does."""
+        return 100 * len(text.split("\n"))
+
+    @pytest.fixture(autouse=True)
+    def _work_is_the_clock(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Each reading the search takes is the comparisons the reader
+        counted, times :attr:`UNIT`, as for the stanzas apart."""
+        monkeypatch.setattr(tool, "_seconds", lambda read, text: read(text) * self.UNIT)
+
+    def test_the_other_pairs_do_not_reach_it(self) -> None:
+        reader = self._looks_through_the_interfaces_for_every_vlan
+        for way in ({}, {"inside": True}, {"apart": True}):
+            assert list(tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR, **way)) == []
+
+    def test_the_records_in_two_sections_do(self) -> None:
+        reader = self._looks_through_the_interfaces_for_every_vlan
+        tally: dict[str, int] = {}
+        found = list(tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR, tally=tally, across=True))
+        assert tally == {"pairs": 1, "unpaired": 0}
+        assert {(f.variant, f.first_line, f.with_line) for f in found} == {("B+B", INTERFACE[0] + 1, VLAN[0] + 1)}
+        # 200, 800 and 3200 of each record, every VLAN looking through
+        # every interface.
+        (finding,) = found
+        assert finding.seconds == pytest.approx(tuple(count * count * self.UNIT for count in (200, 800, 3200)))
+
+    def test_work_that_grows_as_the_text_does_is_not_reported(self) -> None:
+        tally: dict[str, int] = {}
+        found = list(
+            tool.search_pairs(
+                self._reads_each_line_once, self.TEXTS, small=200, floor=self.FLOOR, tally=tally, across=True,
+            ),
+        )
+        assert (found, tally["pairs"]) == ([], 1)
+
+    def test_two_ways_of_pairing_are_not_asked_together(self) -> None:
+        reader = self._reads_each_line_once
+        for way in ({"inside": True}, {"apart": True}):
+            with pytest.raises(ValueError, match="one at a time"):
+                list(tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR, across=True, **way))
+
+    def test_records_in_two_sections_are_not_written_in_turn(self) -> None:
+        """A copy of a record written in the other's section would be a
+        record of that section."""
+        reader = self._reads_each_line_once
+        for order in ("turn", "both"):
+            with pytest.raises(ValueError, match="written in one run"):
+                list(tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR, across=True, order=order))
 
 
 class TestTheCapturesItReads:
@@ -1271,11 +1449,13 @@ class TestATranslationItTimes:
         assert said == ", a job onto 2 codec(s) timed after the parse"
 
     def test_the_order_reaches_each_search_of_two_kinds(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        asked: list[tuple[bool, bool, str]] = []
+        """Each but the records in two sections, which are written in
+        one run whatever the order, and say so."""
+        asked: list[tuple[bool, bool, bool, str]] = []
 
-        def search_pairs(read, texts, *, inside=False, apart=False, order="run", **_kwargs):  # type: ignore[no-untyped-def]
-            asked.append((inside, apart, order))
-            if not inside and not apart:
+        def search_pairs(read, texts, *, inside=False, apart=False, across=False, order="run", **_kwargs):  # type: ignore[no-untyped-def]
+            asked.append((inside, apart, across, order))
+            if not inside and not apart and not across:
                 _kwargs["tally"]["not in turn"] = 2
             return iter(())
 
@@ -1283,9 +1463,15 @@ class TestATranslationItTimes:
         monkeypatch.setattr(tool, "search_pairs", search_pairs)
         job = ("arista_eos", 400, 400, 0.08, 6.5, "all", False, "parse", (), "turn")
         _name, _own, _found, said = tool._one_codec(job)
-        assert asked == [(False, False, "turn"), (True, False, "turn"), (False, True, "turn")]
+        assert asked == [
+            (False, False, False, "turn"),
+            (True, False, False, "turn"),
+            (False, True, False, "turn"),
+            (False, False, True, "run"),
+        ]
         assert said.count("not written in turn") == 1
         assert ", 2 not written in turn (a RouterOS section line with a command, or none)" in said
+        assert said.endswith("not paired, written in one run")
 
     def test_the_stanzas_apart_alone_are_searched_and_said(self, monkeypatch: pytest.MonkeyPatch) -> None:
         asked: list[tuple[bool, bool, str]] = []
@@ -1306,6 +1492,27 @@ class TestATranslationItTimes:
         assert said == (
             f"; 3 pair(s) of top-level stanzas apart grown together, "
             f"2 kind(s) of stanza past the first {tool._MOST_APART} not paired"
+        )
+
+    def test_the_records_in_two_sections_alone_are_searched_and_said(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        asked: list[tuple[bool, bool, bool, str]] = []
+
+        def search_pairs(read, texts, *, inside=False, apart=False, across=False, order="run", **kwargs):  # type: ignore[no-untyped-def]
+            asked.append((inside, apart, across, order))
+            kwargs["tally"].update(pairs=4, unpaired=1)
+            return iter(())
+
+        def search(*_args, **_kwargs):  # type: ignore[no-untyped-def]
+            raise AssertionError("one unit at a time was not asked for")
+
+        monkeypatch.setattr(tool, "search", search)
+        monkeypatch.setattr(tool, "search_pairs", search_pairs)
+        job = ("arista_eos", 400, 400, 0.08, 6.5, "across", False, "parse", (), "run")
+        _name, _own, _found, said = tool._one_codec(job)
+        assert asked == [(False, False, True, "run")]
+        assert said == (
+            f"; 4 pair(s) of records in two sections grown together, "
+            f"1 section(s) past the {tool._MOST_ACROSS} that hold the most records not paired"
         )
 
     def test_a_unit_written_in_turn_with_its_section_lines(self) -> None:
