@@ -257,7 +257,7 @@ def test_a_column_0_account_line_ends_a_stanza() -> None:
 # Every committed input, held to a reader of the test's own
 # ---------------------------------------------------------------------------
 
-_ROLE_LINE = re.compile(r"^password[ \t]+(manager|operator)([ \t].*)?$", re.IGNORECASE)
+_ROLE_LINE = re.compile(r"^(?:encrypted-)?password[ \t]+(manager|operator)([ \t].*)?$", re.IGNORECASE)
 _LOCAL_LINE = re.compile(r'^aaa[ \t]+authentication[ \t]+local-user[ \t]+("[^"]+"|\S+)[ \t]+group[ \t]', re.IGNORECASE)
 
 
@@ -332,3 +332,7 @@ def test_the_reader_reads_each_form() -> None:
         'aaa authentication local-user u2 group G password sha1 ab\n'
         'aaa authentication local-user "u" group "Level-1" password plaintext\n'
     ) == [("manager", True), ("operator", False), ("u2", False), ("u", False)]
+    assert accounts_of(
+        'encrypted-password manager user-name "a" "U2FsdGVkX1fake="\n'
+        'encrypted-password operator U2FsdGVkX1fake=\n'
+    ) == [("manager", False), ("operator", False)]

@@ -126,6 +126,7 @@ _SHAPES = [
     ("junos:$6$saltsalt$" + "h" * 86, "sha512"),
     ("junos:$9$jUnOsReVeRsIbLe", "junos_type9"),
     ("fortios:ENC " + "e" * 40, "fortios"),
+    ("aoss_encrypted:U2FsdGVkX1fakeCiphertext0001+ab/cd=", "aoss_encrypted"),
     ("bcrypt:$2y$11$" + "b" * 53, "bcrypt"),
     ("bcrypt:$6$saltsalt$" + "h" * 86, "sha512"),
     ("sha1:" + "0123456789abcdef" * 2 + "01234567", "sha1"),

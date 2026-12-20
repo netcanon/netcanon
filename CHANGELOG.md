@@ -978,6 +978,31 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **API: an AOS-S account printed as `encrypted-password` is read,
+  and written back onto AOS-S only.**  With `encrypt-credentials` on,
+  an AOS-S switch prints its manager and operator accounts as
+  `encrypted-password <role> user-name "<name>" "<ciphertext>"`,
+  and the parser read no such line: both accounts were missing from
+  every translation, said only by a row for a line it knew no command
+  for.  Each line is now the role's account, as a `password` line is,
+  and its password is the switch's own ciphertext under a new tag,
+  `aoss_encrypted:`.  The tag is a new value of
+  `CanonicalLocalUser.hashed_password`, and of the `original` and
+  `redacted` of a `local-user-hash` substitution in the sanitiser's
+  dry run, beside the tags those already carry (`sha1:`, `sha256:`,
+  `junos:`, `fortios:`, `bcrypt:`, `arista:<alg>:`, `aoscx:<alg>:`);
+  no field is added.  Onto AOS-S the line is written back as it was,
+  and the comment line above the accounts names the key it needs: HPE's
+  default key, or the pre-shared key set on the source with
+  `encrypt-credentials`, which no config shows.  Every other target
+  writes a comment line and a job warning in place of the account, as
+  for any secret it cannot take, and the job is `partial`.  HPE's
+  default key is common to all its switches, so the ciphertext is
+  handled as a password: it is in no comment line, warning, row or
+  log line, only on its own account line of an AOS-S output, and the
+  sanitiser fakes it and keeps the tag.  The `encrypt-credentials`
+  line is a row that names the setting.  No committed input has such
+  a line, so no translation of one changes.
 - **A render onto FortiOS or RouterOS no longer grows with the square
   of its VLAN interfaces.**  Both renderers looked up the tag of each
   VLAN interface they wrote by walking the tree's whole VLAN list, and

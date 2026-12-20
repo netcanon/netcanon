@@ -47,6 +47,15 @@ above the accounts names what the switch needs
 (:func:`setting_review`), and the job says it once
 (:func:`setting_warning`).
 
+An account the switch printed as ``encrypted-password`` (with
+``encrypt-credentials`` on) is written back as it was: AES-256 under
+the switch's key, which is HPE's default -- "common to all networking
+devices" -- or a pre-shared key that no config shows and that "must
+be identical" on the destination (HPE Access Security Guide, AOS-S
+16.05).  So the same review line names that key as well; under
+another, the password is not the source's.  No other target takes
+the ciphertext (:data:`~netcanon.migration._user_secrets.AOSS_ENCRYPTED`).
+
 No line here holds a secret outside a live ``password`` line: a comment
 names the account and never its value.
 """
@@ -57,7 +66,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from ..._one_value import breaks_its_quotes
-from ..._user_secrets import classify_hash, holds_no_secret, is_migratable
+from ..._user_secrets import AOSS_ENCRYPTED, classify_hash, holds_no_secret, is_migratable
 from ...canonical.intent import CanonicalLocalUser
 
 #: Hash algorithms AOS-S accepts in the ``password manager user-name
@@ -74,13 +83,22 @@ from ...canonical.intent import CanonicalLocalUser
 #: migratability gate (which algorithms AOS-S literally cannot
 #: consume) lives in :mod:`netcanon.migration._user_secrets` and
 #: is shared with fortigate_cli, juniper_junos, and opnsense codecs.
-_AOS_KNOWN_ALGORITHMS = {"sha1", "sha256", "plaintext"}
+_AOS_KNOWN_ALGORITHMS = {"sha1", "sha256", "plaintext", AOSS_ENCRYPTED}
 
 #: The two roles, in the order the switch prints them.
 ROLES = ("manager", "operator")
 
 #: The hashed forms AOS-S takes, in the order a review line names them.
-HASHED_FORMS = ("sha1", "sha256")
+HASHED_FORMS = ("sha1", "sha256", AOSS_ENCRYPTED)
+
+#: What a review line or a warning calls a form, where that is not the
+#: form's own token.
+_SHOWN = {AOSS_ENCRYPTED: "encrypted"}
+
+
+def _shown(forms: Sequence[str]) -> str:
+    """*forms* as a review line names them."""
+    return ", ".join(_SHOWN.get(form, form) for form in forms)
 
 
 def _split_aos_hash(hashed: str) -> tuple[str, str]:
@@ -142,7 +160,7 @@ class Account:
         warning: The job's warning for a user left out for a reason of
             AOS-S's own (see the module docstring); empty otherwise.
         form: The form of a live line (``plaintext``, ``sha1``,
-            ``sha256``); empty for a comment.
+            ``sha256``, :data:`AOSS_ENCRYPTED`); empty for a comment.
     """
 
     name: str
@@ -238,6 +256,8 @@ def aoss_accounts(users: Sequence[CanonicalLocalUser]) -> list[Account]:
             if index == given[role]:
                 live.append(Account(
                     name, role,
+                    f'encrypted-password {role} user-name "{name}" "{value}"'
+                    if alg == AOSS_ENCRYPTED else
                     f'password {role} user-name "{name}" {alg} "{value}"',
                     live=True,
                     form=alg,
@@ -336,24 +356,35 @@ def _needs(forms: Sequence[str]) -> str:
         )
         if "sha1" in forms:
             said += " and in which the switch does not take sha1"
+    if AOSS_ENCRYPTED in forms:
+        said += (
+            ", and an encrypted one the key the source switch encrypted it "
+            "under: HPE's default key, or the pre-shared key set there with "
+            "encrypt-credentials, which no config shows (under another key "
+            "the password is not the source's)"
+        )
     return said
 
 
 def _setting_advice(hashed: Sequence[Account], forms: Sequence[str]) -> str:
     """What to do on the switch for lines of *forms*."""
+    key = (
+        ", with the source switch's pre-shared key if it has one"
+        if AOSS_ENCRYPTED in forms else ""
+    )
     if "sha1" in forms and "sha256" in forms:
         sha1 = next(a.name for a in hashed if a.form == "sha1")
         return (
-            "set both on the switch before the account lines, and the "
+            f"set both on the switch before the account lines{key}, and the "
             f'password of "{sha1}" there by hand'
         )
     if "sha256" in forms:
         return (
-            "set both on the switch before the account lines, or set "
+            f"set both on the switch before the account lines{key}, or set "
             "the passwords there"
         )
     return (
-        "set it on the switch before the account lines, or set the "
+        f"set it on the switch before the account lines{key}, or set the "
         "passwords there"
     )
 
@@ -367,7 +398,7 @@ def setting_review(accounts: Sequence[Account]) -> str:
         return ""
     written = "neither is written" if "sha256" in forms else "not written"
     return (
-        f"; review: a hashed password line ({', '.join(forms)}) needs "
+        f"; review: a hashed password line ({_shown(forms)}) needs "
         f"{_needs(forms)}; {written} -- {_setting_advice(hashed, forms)}"
     )
 
@@ -384,7 +415,7 @@ def setting_warning(accounts: Sequence[Account]) -> str:
     advice = _setting_advice(hashed, forms)
     return (
         f"The AOS-S output writes {names} with {what} "
-        f"({', '.join(forms)}), and a hashed password line needs "
+        f"({_shown(forms)}), and a hashed password line needs "
         f"{_needs(forms)}; {written}.  {advice[0].upper()}{advice[1:]}."
     )
 

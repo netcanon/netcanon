@@ -127,7 +127,8 @@ _UNIVERSALLY_UNMIGRATABLE: frozenset[str] = frozenset({
 #: Notes on individual targets:
 #:
 #: * ``aruba_aoss`` accepts ``plaintext`` plus the two hex hash forms
-#:   AOS-S's ``password manager`` command can ingest verbatim.
+#:   AOS-S's ``password manager`` command can ingest verbatim, and its
+#:   own ``encrypted-password`` ciphertext (:data:`AOSS_ENCRYPTED`).
 #: * ``arista_eos`` accepts ``plaintext`` plus the algorithms whose
 #:   payloads EOS's ``secret`` command can consume natively:
 #:   ``"5"`` (Cisco bare-digit md5crypt), ``"md5crypt"`` (synonym
@@ -208,6 +209,17 @@ _STRUCTURED_PREFIXES: tuple[tuple[str, str], ...] = (
 #: hole.
 _UNKNOWN = "unknown"
 
+#: The tag the AOS-S parser puts on a password the switch printed as
+#: ``encrypted-password <role> ...``: AES-256 under the switch's
+#: ``encrypt-credentials`` key.  That key is HPE's default, which is
+#: "common to all networking devices", or a pre-shared key set on the
+#: switch, which "must be identical" on the destination and is "not
+#: visible in any file transfers" (HPE Access Security Guide, AOS-S
+#: 16.05, "Encrypting credentials in the configuration file").  So the
+#: value is AOS-S's alone: AOS-S takes it, under a review line that
+#: names the key, and no other platform does.
+AOSS_ENCRYPTED = "aoss_encrypted"
+
 #: Cisco type numbers whose secret no target can take, its own platform
 #: included.  Type 6 is AES under the device's master key (``key
 #: config-key password-encrypt``), which no config shows: the value is
@@ -268,7 +280,7 @@ def _trust_payload_id(tag: str, payload: str) -> str:
 
 
 _TARGET_ACCEPTS: dict[str, frozenset[str]] = {
-    "aruba_aoss":        frozenset({"plaintext", "sha1", "sha256"}),
+    "aruba_aoss":        frozenset({"plaintext", "sha1", "sha256", AOSS_ENCRYPTED}),
     "arista_eos":        frozenset({"plaintext", "5", "md5crypt", "sha512"}),
     "cisco_iosxe_cli":   frozenset({"plaintext", "5", "7", "8", "9", "md5crypt"}),
     "fortigate_cli":     frozenset({"plaintext", "fortios"}),

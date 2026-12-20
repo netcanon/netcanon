@@ -2029,7 +2029,11 @@ in rendered output find every such site.
      local-user` account, at the privilege level of its `Level-N`
      group and at 1 in any other group, which a row says.  It used
      to read the full `password <role> user-name` line only, and
-     every one of them.  See
+     every one of them.  An `encrypted-password` line, which a switch
+     prints once `encrypt-credentials` is on, is the role's account
+     too: its ciphertext is written back onto AOS-S only, under a line
+     that names the key it was encrypted under, and every other
+     target writes a comment line in its place.  See
      [`vendors/aruba_aoss.md`](vendors/aruba_aoss.md#local-users-one-manager-and-one-operator).
   7. No target writes an account that has no password.  A user the
      source gives none -- nothing, or a tag with nothing after it

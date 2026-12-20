@@ -38,7 +38,10 @@ A switch has one manager and one operator account, set by ``password
 manager`` / ``password operator``: of several lines of a role the last
 is the switch's, and the earlier are said.  A line printed without
 ``include-credentials`` names no user and no value, and is an account
-of the role's default name that holds no secret.  The local users
+of the role's default name that holds no secret.  With
+``encrypt-credentials`` on, the switch prints the two accounts as
+``encrypted-password`` lines, read as the same accounts with the
+switch's ciphertext behind a tag only AOS-S takes.  The local users
 beside them (``aaa authentication local-user``) are read too, at the
 privilege level of a ``Level-N`` group and at 1 in any other.  The
 two accounts come first in the tree, the local users after them.
@@ -100,6 +103,7 @@ from dataclasses import dataclass, field
 
 from ..._radius_secrets import AOSS_ENVELOPE
 from ..._tier3_detection import is_an_aoss_section_line, left_out_rows, unread_top_level_rows
+from ..._user_secrets import AOSS_ENCRYPTED
 from ...canonical.intent import (
     DISCARD_HOP,
     CanonicalDHCPPool,
@@ -413,6 +417,23 @@ _PASSWORD_LINE_RE = re.compile(
     r'^password[ \t]+(manager|operator)'
     r'(?:[ \t]+user-name[ \t]+("[^"]*"|[^\s"]\S*))?'
     r'(?:[ \t]+(?!user-name(?!\S))([^\s"]\S*)(?:[ \t]+("[^"]*"|[^\s"]\S*))?)?'
+    r'[ \t]*$',
+    re.IGNORECASE,
+)
+# With ``encrypt-credentials`` on, the switch prints the same two
+# accounts encrypted under its own key (HPE Access Security Guide,
+# AOS-S 16.05, "Configuring Username and Password Security", Tables
+# 3-5, and its example of the typed command):
+#
+#   encrypted-password manager user-name <name> <ciphertext>
+#   encrypted-password manager U2FsdGVkX1...
+#
+# A line of either kind sets the role's one account, so the last line
+# of a role is the switch's, whichever kind it is.
+_ENCRYPTED_PASSWORD_LINE_RE = re.compile(
+    r'^encrypted-password[ \t]+(manager|operator)'
+    r'(?:[ \t]+user-name[ \t]+("[^"]*"|[^\s"]\S*))?'
+    r'(?:[ \t]+(?!user-name(?!\S))("[^"]*"|[^\s"]\S*))?'
     r'[ \t]*$',
     re.IGNORECASE,
 )
@@ -808,6 +829,7 @@ _TOP_LEVEL_LINES: tuple[re.Pattern[str], ...] = (
     _RADIUS_HOST_RE,
     _RADIUS_KEY_GLOBAL_RE,
     _PASSWORD_LINE_RE,
+    _ENCRYPTED_PASSWORD_LINE_RE,
     _LOCAL_USER_LINE_RE,
     _LOCAL_USER_OTHER_RE,
     _TRUNK_LINE_RE,
@@ -2774,6 +2796,9 @@ _SESSION_WORDS = frozenset({"configure", "end", "exit", "write"})
 #: AOS-S configurations on GitHub that more than one of them begins
 #: such a line with, and the words this module's readers and the
 #: AOS-S Tier-3 patterns read (``ipv6``, ``access-list``, ``vsf``).
+#: ``encrypt-credentials`` is here for the row it makes: under that
+#: setting a switch prints its accounts as ``encrypted-password``
+#: lines, under a key the switch that loads them has to hold too.
 #: A line that begins with another word is said all the same, in a
 #: row that counts such lines and shows none of their text
 #: (:func:`_rows_for_what_no_reader_takes`).  A word missing here
@@ -2781,7 +2806,8 @@ _SESSION_WORDS = frozenset({"configure", "end", "exit", "write"})
 _COMMAND_WORDS = frozenset({
     "aaa", "access-list", "activate", "allow-unsupported-transceiver",
     "autorun", "cwmp", "device-profile", "dhcp", "dhcp-server",
-    "dhcp-snooping", "hostname", "include-credentials", "interface",
+    "dhcp-snooping", "encrypt-credentials", "hostname",
+    "include-credentials", "interface",
     "ip", "ipv6", "lldp", "logging", "mac-delimiter", "management-vlan",
     "module", "ntp", "oobm", "openflow", "password",
     "power-over-ethernet", "primary-vlan", "qos", "radius-server",
@@ -3335,18 +3361,25 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             continue
 
         pwd = _PASSWORD_LINE_RE.match(stripped_line)
+        encrypted = None if pwd else _ENCRYPTED_PASSWORD_LINE_RE.match(stripped_line)
         if pwd:
-            role = pwd.group(1).lower()
+            role, named = pwd.group(1).lower(), pwd.group(2)
             # The algorithm is kept on the hash (``sha1:<hash>``), so
             # that the renderer writes the line's form again.
             hashed, i = _hash_read(pwd.group(3), pwd.group(4), lines, i)
+        elif encrypted:
+            role, named = encrypted.group(1).lower(), encrypted.group(2)
+            # The switch's ciphertext, behind a tag that only AOS-S
+            # takes (``aoss_encrypted:<ciphertext>``).
+            hashed, i = _hash_read(AOSS_ENCRYPTED, encrypted.group(3), lines, i)
+        if pwd or encrypted:
             if role in by_role:
                 memberships.say(
                     f'password {role} (a later "password {role}" line sets the '
                     f"same account, as on the switch; not translated)"
                 )
             by_role[role] = CanonicalLocalUser(
-                name=_word(pwd.group(2)) or role,
+                name=_word(named) or role,
                 privilege_level=15 if role == "manager" else 1,
                 hashed_password=hashed,
                 role=role,

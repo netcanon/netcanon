@@ -1090,7 +1090,8 @@ to the code's.
 `netcanon/tools/sanitize.py`, `netcanon/migration/codecs/_scanner.py`,
 `netcanon/migration/codecs/fortigate_cli/parse.py`,
 `netcanon/migration/_user_secrets.py` (`holds_no_secret`,
-`classify_hash`)
+`classify_hash`, `AOSS_ENCRYPTED`),
+`netcanon/migration/codecs/aruba_aoss/accounts.py`
 
 A translation writes the source config's text values -- descriptions,
 names, comments -- into the target's config, which an operator then
@@ -1196,6 +1197,24 @@ refused on every target, IOS-XE's own included, and any other type
 number is refused as unknown, as an unmodelled `$id$` crypt string
 is.  Guarded by `tests/unit/migration/test_secret_fail_open.py`,
 which reads every target's output for the ciphertext.
+
+An AOS-S `encrypted-password` line is a password, not a hash.  A
+switch prints its accounts in that form once `encrypt-credentials`
+is on, encrypted by default under a fixed key that HPE says is
+common to all its networking devices: the default-key form can be
+reversed by anyone who holds the line, and Netcanon handles it as
+it would the password.  The parser keeps it under its own tag
+(`aoss_encrypted:`), and the policy lets AOS-S alone take it.  An
+AOS-S output writes it back as it was, on the account's own line
+and nowhere else, beside a review line that names the key it needs
+(the default, or a pre-shared key no config shows); every other
+target writes a review line and a job warning in place of the
+account, and neither holds the ciphertext.  The sanitiser fakes it
+as it fakes any password, keeping the tag.  Guarded by
+`tests/unit/migration/codecs/aruba_aoss/test_an_encrypted_account.py`,
+which looks for the ciphertext in every part of a job onto every
+public codec, and in the log, and is handed a renderer that puts it
+into a warning.
 
 ---
 
@@ -1307,7 +1326,7 @@ on the canonical model:
 | Domain | `example-N.test` |
 | Public IPv4 | RFC 5737 docs ranges |
 | Public / global IPv6 | RFC 3849 docs range (`2001:db8::`) — ULA / link-local / loopback / multicast / docs preserved |
-| Hashed passwords | Format-preserving fakes of the same kind (Junos `$9$`, FortiGate `ENC`, every crypt(3) `$id$`, bcrypt `$2y$`, AOS-CX `AQB` ciphertext, Cisco type-7 hex, Aruba SHA-1).  A parser's tag (`arista:sha512:`, `junos:`, `5 `) is kept and only the payload is faked, so a stored hash is never faked as a password as typed; text before a colon that no parser writes is faked with the rest |
+| Hashed passwords | Format-preserving fakes of the same kind (Junos `$9$`, FortiGate `ENC`, every crypt(3) `$id$`, bcrypt `$2y$`, AOS-CX `AQB` ciphertext, Cisco type-7 hex, Aruba SHA-1).  A parser's tag (`arista:sha512:`, `junos:`, `aoss_encrypted:`, `5 `) is kept and only the payload is faked, so a stored hash is never faked as a password as typed; text before a colon that no parser writes is faked with the rest |
 | SNMP communities, and the community a trap host is sent (the device's community's placeholder where it is one) | `public_redacted_N` |
 | SNMP contact / location (operator PII) | `<contact redacted>` / `<location redacted>` |
 | SNMPv3 user names (USM securityName), and the user a trap host is sent SNMPv3 notifications as (that user's placeholder) | `snmpv3userN` |

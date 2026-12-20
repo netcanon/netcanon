@@ -372,7 +372,8 @@ As a target, Netcanon therefore writes at most two live lines:
 
 - the **manager** account: the first user of privilege 15, in the
   source's order, whose secret AOS-S can take (`plaintext`, `sha1`,
-  `sha256`) and is not empty;
+  `sha256`, or an AOS-S source's own ciphertext, below) and is not
+  empty;
 - the **operator** account: the first such user of any other privilege,
   and only when a manager account is written;
 - every other user as a `; password <role> user-name "<name>" --
@@ -419,6 +420,39 @@ need `include-credentials` for a `plaintext` line as well; what a
 switch does with a password line in a file without it is not
 described in the guides.
 
+An account an AOS-S source prints as `encrypted-password` is
+written back that way, onto AOS-S only:
+
+    encrypted-password manager user-name "<name>" "<ciphertext>"
+
+A switch prints its accounts in that form once `encrypt-credentials`
+is on beside `include-credentials` (HPE's Access Security Guide for
+the 2930F and 2930M, 16.05, "Encrypting credentials in the
+configuration file", Tables 3 to 5).  The password is encrypted
+under a key.  By default that key is fixed and, in HPE's words,
+"common to all networking devices", so the line is as good as the
+password to anyone who holds the config, and Netcanon handles it as
+one: it is on its own account line and in no comment, warning or
+row, and the sanitiser fakes it.  Otherwise the key is a pre-shared
+one set with `encrypt-credentials pre-shared-key`, which no config
+shows; HPE says the switch that loads the line must hold the same
+key, or the password will not work.  Netcanon writes neither
+setting, and the review line above the accounts names the key as
+well as `include-credentials`:
+
+    ; review: a hashed password line (encrypted) needs
+    include-credentials on the switch, which keeps its credentials in
+    its config file, and an encrypted one the key the source switch
+    encrypted it under: HPE's default key, or the pre-shared key set
+    there with encrypt-credentials, which no config shows (under
+    another key the password is not the source's); not written --
+    set it on the switch before the account lines, with the source
+    switch's pre-shared key if it has one, or set the passwords there
+
+(one line in the output).  No other platform reads the ciphertext:
+there the account is a review comment and a job warning, as for any
+secret the target cannot take, and neither holds it.
+
 Not written: the further named accounts an AOS-S switch can hold,
 `aaa authentication local-user`.  They are set from the CLI only,
 need a group that exists and `aaa authorization commands local`, and
@@ -439,6 +473,13 @@ As a source, the parser reads every account the switch prints:
   default name that holds no secret.  Every target writes it as a
   review comment in place of an account, and the job has a warning
   for it, so the password is set by hand;
+- an `encrypted-password manager` / `encrypted-password operator`
+  line, which a switch prints in place of `password` once
+  `encrypt-credentials` is on, as that role's account, its password
+  the switch's own ciphertext (`aoss_encrypted:` in the tree).
+  `user-name` may be left out, as in HPE's own example, and the last
+  line of a role is the one read, whichever of the two forms it is.
+  The `encrypt-credentials` line is a row that names the setting;
 - each `aaa authentication local-user "<name>" group "<group>"`
   account, with its password or without (wrapped or not), at the
   privilege level of the switch's own group `Level-0` to `Level-15`,
@@ -1296,7 +1337,8 @@ no row; a banner's lines are text, and have no row.
 - **`include-credentials` mode** affects how credentials appear in
   running-config.  Without it a switch prints a bare `password
   manager` marker, which the parser reads as an account that holds
-  no secret; see
+  no secret.  With `encrypt-credentials` on as well, it prints
+  `encrypted-password` lines, which only AOS-S takes back; see
   [Local users](#local-users-one-manager-and-one-operator).
 - **Banner format + positional port lists** — the codec correctly
   parses the AOS-S banner / "Configuration Editor" prelude and the

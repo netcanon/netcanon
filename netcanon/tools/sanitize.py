@@ -1614,7 +1614,9 @@ class _SubstitutionTable:
 #: redacted secret keeps such a tag.  Any other text before a colon may be
 #: part of a password, and is redacted with the rest.
 _SECRET_VENDOR_TAGS = frozenset({"arista", "aoscx"})
-_SECRET_TAGS = frozenset({"plaintext", "sha1", "sha256", "junos", "fortios", "bcrypt"})
+_SECRET_TAGS = frozenset({
+    "plaintext", "sha1", "sha256", "junos", "fortios", "bcrypt", "aoss_encrypted",
+})
 
 #: The Cisco type numbers written ahead of a secret (``5 $1$...``).
 _SECRET_TYPE_DIGITS = frozenset({"5", "7", "8", "9", "10"})
