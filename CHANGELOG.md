@@ -633,6 +633,18 @@ timestamp if your timezone matters for an audit.
   with a 40G optic keeps its name is not established, and the caveat
   says so.
 
+- **Three OPNsense guest profiles are graded `vendor-doc`.**  The
+  VirtIO profiles (four and six ports) and the VMware VMXNET3
+  profile take their names from FreeBSD's own pages: the manual page
+  of each driver (`vtnet(4)`, `vmx(4)`) and the Handbook's rule that
+  an interface is named by its driver and the order it was detected.
+  Each states the number of virtual NICs it is for, and says that
+  which NIC is unit 0 follows the hypervisor's device order.  The
+  VirtIO profile no longer names AWS Nitro among its hosts: a Nitro
+  guest's NIC is ENA, a driver of its own.  The Hyper-V profile
+  stays ungraded: no FreeBSD or Microsoft page read names the
+  interface of the `hv_netvsc` driver.
+
 - **The AOS-S vendor page cites HP on a switch that does not route.**
   HP's management guide for the ProCurve 3500yl, 5400zl and 6200yl
   says the default gateway is used only while the switch operates as

@@ -8,14 +8,17 @@
 # devices for QoS / traffic isolation, or a homelab with many
 # downstream Proxmox bridges).
 #
-# Validation: FreeBSD driver-convention grounded.  See
-# opnsense_virtio_4port.yaml for driver details; only the range
-# differs.
+# Graded `vendor-doc` from FreeBSD's own pages, as
+# opnsense_virtio_4port.yaml is; only the range differs.
 vendor: opnsense
 model: VirtIO-6port
 display_name: "OPNsense KVM/QEMU/Proxmox guest (6x VirtIO)"
 device_class: firewall
 stacking: ""
+deployment_state: "a guest with six VirtIO network devices"
+evidence: vendor-doc
+evidence_ref: "FreeBSD Manual Pages, vtnet(4) (FreeBSD 15.2, December 19, 2025): the vtnet driver supports VirtIO Ethernet devices; FreeBSD Handbook, 7.3 Wired Networks: FreeBSD names a network interface by its driver name followed by a unit number, the order in which the adapter is detected (em0 is the first NIC of the em(4) driver)"
+caveat: "Which virtual NIC is vtnet0 follows the order in which the guest detects them, which the hypervisor's device order sets; a guest with another number of VirtIO NICs has other names."
 ports:
   - {range: "vtnet0-5", kind: physical, speed: 10gig, notes: "VirtIO paravirtual (reports 10G)"}
 lags: {max: 8, prefix: lagg}

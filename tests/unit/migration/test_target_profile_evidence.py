@@ -148,6 +148,12 @@ EXPECTED_VENDOR_DOC_GRADED = {
     "opnsense/Protectli-FW6B-IGB",
     "opnsense/Protectli-VP2410-IGB",
     "opnsense/Protectli-VP2420-IGC",
+    # These three name a hypervisor's virtual NICs from FreeBSD's own
+    # pages: the driver's manual page and the Handbook's rule for an
+    # interface name (driver name, then the order it was detected).
+    "opnsense/VirtIO-4port",
+    "opnsense/VirtIO-6port",
+    "opnsense/VMware-VMXNET3",
 }
 
 #: Profiles whose port names cannot be vouched for on the target they

@@ -6,13 +6,12 @@
 #   * Proxmox VE (qemu-kvm backend)
 #   * KVM/libvirt directly
 #   * oVirt / RHV / OpenShift Virtualization
-#   * Cloud providers using KVM (DigitalOcean Droplets, Linode,
-#     AWS Nitro with ENA→VirtIO compat, etc.)
+#   * Cloud providers whose guests see VirtIO NICs (KVM based)
 #
-# Validation: FreeBSD driver-convention grounded.  vtnet(4) is the
-# canonical VirtIO driver in FreeBSD 10+ / OPNsense 22+; naming
-# scheme (`vtnet<N>`) is a hard kernel guarantee, independent of
-# the host hypervisor or cloud provider.
+# Not an AWS Nitro guest: its NIC is ENA, a driver of its own.
+#
+# Graded `vendor-doc` from FreeBSD's own pages: vtnet(4) names the
+# driver, and the Handbook says how an interface is named from it.
 #
 # For 6-port or other VirtIO layouts see opnsense_virtio_6port.yaml
 # or use the Generic OPNsense profile.
@@ -21,6 +20,10 @@ model: VirtIO-4port
 display_name: "OPNsense KVM/QEMU/Proxmox guest (4x VirtIO)"
 device_class: firewall
 stacking: ""
+deployment_state: "a guest with four VirtIO network devices"
+evidence: vendor-doc
+evidence_ref: "FreeBSD Manual Pages, vtnet(4) (FreeBSD 15.2, December 19, 2025): the vtnet driver supports VirtIO Ethernet devices; FreeBSD Handbook, 7.3 Wired Networks: FreeBSD names a network interface by its driver name followed by a unit number, the order in which the adapter is detected (em0 is the first NIC of the em(4) driver)"
+caveat: "Which virtual NIC is vtnet0 follows the order in which the guest detects them, which the hypervisor's device order sets; a guest with another number of VirtIO NICs has other names."
 ports:
   - {range: "vtnet0-3", kind: physical, speed: 10gig, notes: "VirtIO paravirtual (reports 10G)"}
 lags: {max: 8, prefix: lagg}

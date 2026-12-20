@@ -14,16 +14,19 @@
 #     10G link to the guest.
 #   * No SFP+ concept in the guest view; all vmx* look identical.
 #
-# Validation: FreeBSD driver-convention grounded.  vmx(4) is the
-# canonical VMXNET3 driver in FreeBSD 12+ / OPNsense 22+; naming
-# scheme (`vmx<N>` where N is unit number) is a hard kernel
-# guarantee, not VMware-specific configuration.  If you need a
-# different port count, duplicate this file and edit the range.
+# Graded `vendor-doc` from FreeBSD's own pages: vmx(4) names the
+# driver, and the Handbook says how an interface is named from it.
+# If you need a different port count, duplicate this file and edit
+# the range.
 vendor: opnsense
 model: VMware-VMXNET3
 display_name: "OPNsense VMware guest (4x vmxnet3)"
 device_class: firewall
 stacking: ""
+deployment_state: "a guest with four VMXNET3 network adapters"
+evidence: vendor-doc
+evidence_ref: "FreeBSD Manual Pages, vmx(4) (FreeBSD 15.2, September 13, 2026): the vmx driver supports the VMXNET3 virtual NIC of VMware virtual machines; FreeBSD Handbook, 7.3 Wired Networks: FreeBSD names a network interface by its driver name followed by a unit number, the order in which the adapter is detected (em0 is the first NIC of the em(4) driver)"
+caveat: "Which virtual NIC is vmx0 follows the order in which the guest detects them, which the hypervisor's device order sets; a guest with another number of VMXNET3 NICs has other names."
 ports:
   - {range: "vmx0-3", kind: physical, speed: 10gig, notes: "VMXNET3 paravirtual (reports 10G)"}
 lags: {max: 8, prefix: lagg}
