@@ -28,6 +28,34 @@ timestamp if your timezone matters for an audit.
 
 ### Added
 
+- **API: the rename modal has an NTP-server pane and a DNS-server
+  pane.**  `POST /api/v1/migration/plan/ntp` and
+  `POST /api/v1/migration/plan/dns` take the plan body with
+  `ntp_server_rename_map` or `dns_server_rename_map`, and `/plan`
+  takes both.  A key is a server of the source config's list, and its
+  value another address or host name, or `null` to drop it: a server
+  is rewritten or dropped in its place, and two servers made one are
+  written once, with a warning.  A map that is absent or `null`
+  leaves its category alone, and a request without either renders
+  what it rendered before; `{}` engages the category and changes
+  nothing.  A map holds at most 256 entries, and each key and value
+  must be an IPv4 or IPv6 address or a host name of at most 253
+  characters (letters, digits, `.`, `-`, `:`, `%`, `_`): anything
+  else is a 422 that gives counts and no value, never a partial job.
+  The job gains six lists, each empty by default, so a job kept from
+  before loads as it was: `ntp_server_renames`, `ntp_server_drops`,
+  `source_ntp_servers`, `dns_server_renames`, `dns_server_drops` and
+  `source_dns_servers`.  The DNS pane is the device's own resolvers:
+  a DHCP pool's servers are the pool's, and a warning names a pool
+  that still gives its clients a server the map moved.  Onto IOS-XE
+  through NETCONF, whose output writes neither list, both panes show
+  the amber banner, and a test holds every codec's banner to what its
+  renderer writes.  The endpoints are held to the same limits as the
+  other plan endpoints, the demo's proxy passes them as it passes the
+  others, and the desktop app serves them through its embedded
+  server.  The maps reach the pipeline through the
+  `transforms` parameter of `run_plan_with_overrides`
+  (`server_rename_overrides`), whose signature is unchanged.
 - **The canonical model says whether a trap host is sent traps or
   informs.**  `CanonicalSNMPTrapHost` gains `notification` (`"trap"` or
   `"inform"`, default `"trap"`), and the capability matrices gain the

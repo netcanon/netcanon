@@ -922,7 +922,15 @@ TIER 3 — interactive rename modal in /migrate UI.
     #
     # Viable (ordered smallest → largest effort):
     #
-    # [P2C7] NTP SERVER RENAME — list of IP / hostname strings on
+    # [P2C7] [SHIPPED] NTP SERVER RENAME — shipped with P2C8 as one
+    #   orchestrator (canonical/server_names.py), two endpoints
+    #   (/plan/ntp, /plan/dns), one pane partial
+    #   (server-rename-table.js).  The maps join the pipeline through
+    #   the transforms parameter (server_rename_overrides), since
+    #   run_plan_with_overrides' signature is pinned.  Only the IOS-XE
+    #   NETCONF codec declares them unsupported: OPNsense writes both.
+    #   The sketch as planned:
+    #   list of IP / hostname strings on
     #   CanonicalIntent.ntp_servers.  Populated today by arista_eos,
     #   aruba_aoss, cisco_iosxe_cli, fortigate_cli, juniper_junos,
     #   mikrotik_routeros (6/8 codecs).  OPNsense + cisco_iosxe
@@ -932,7 +940,7 @@ TIER 3 — interactive rename modal in /migrate UI.
     #   LOC; pipeline param ntp_server_rename_map; UI pane
     #   ntp-rename-table.js; 1 session.
     #
-    # [P2C8] DNS SERVER RENAME — list on
+    # [P2C8] [SHIPPED] DNS SERVER RENAME (with P2C7, above) — list on
     #   CanonicalIntent.dns_servers.  Populated by all 7 non-stub
     #   codecs (8/8 minus cisco_iosxe NETCONF).  Effectively
     #   identical shape to NTP — same orchestrator template.  Can

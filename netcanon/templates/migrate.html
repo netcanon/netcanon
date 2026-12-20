@@ -975,6 +975,24 @@
         <span id="mig-rename-rail-snmpv3-count" class="rail-count"
               data-testid="migrate-rename-rail-snmpv3-count">0</span>
       </button>
+      <button type="button"
+              class="mig-rename-rail-btn"
+              data-testid="migrate-rename-rail-ntp"
+              data-category="ntp"
+              onclick="showRenameCategory('ntp')">
+        <span>NTP servers</span>
+        <span id="mig-rename-rail-ntp-count" class="rail-count"
+              data-testid="migrate-rename-rail-ntp-count">0</span>
+      </button>
+      <button type="button"
+              class="mig-rename-rail-btn"
+              data-testid="migrate-rename-rail-dns"
+              data-category="dns"
+              onclick="showRenameCategory('dns')">
+        <span>DNS servers</span>
+        <span id="mig-rename-rail-dns-count" class="rail-count"
+              data-testid="migrate-rename-rail-dns-count">0</span>
+      </button>
     </nav>
 
     <div id="mig-rename-table-pane" data-testid="migrate-rename-table-pane">
@@ -1113,6 +1131,49 @@
         <div id="mig-rename-snmpv3-sections"
              data-testid="migrate-rename-snmpv3-sections"></div>
       </div>
+
+      <!-- NTP- and DNS-server rename panes — sixth and seventh per-pane
+           overrides.  One row per host of the source config's list, in
+           its order; a host is rewritten or dropped in its place, and
+           two hosts made one are written once.  The DNS pane is the
+           device's own resolvers: a DHCP pool's servers are the
+           pool's, and a warning names a pool that still gives its
+           clients a server the map moved.  Rendered by
+           _partials/server-rename-table.js. -->
+      <div id="mig-rename-ntp-pane"
+           class="mig-rename-category-pane"
+           data-testid="migrate-rename-ntp-pane">
+        <div id="mig-rename-ntp-compat"
+             class="mig-banner mig-banner-warn"
+             data-testid="migrate-rename-ntp-compat"
+             style="display:none;margin:.6rem;font-size:.82rem"></div>
+        <div id="mig-rename-ntp-empty"
+             data-testid="migrate-rename-ntp-empty"
+             style="display:none;color:var(--text-faint);font-size:.85rem;padding:1rem">
+          Source config has no NTP server — nothing to rename in
+          this pane.
+        </div>
+        <div id="mig-rename-ntp-sections"
+             data-testid="migrate-rename-ntp-sections"></div>
+      </div>
+
+      <div id="mig-rename-dns-pane"
+           class="mig-rename-category-pane"
+           data-testid="migrate-rename-dns-pane">
+        <div id="mig-rename-dns-compat"
+             class="mig-banner mig-banner-warn"
+             data-testid="migrate-rename-dns-compat"
+             style="display:none;margin:.6rem;font-size:.82rem"></div>
+        <div id="mig-rename-dns-empty"
+             data-testid="migrate-rename-dns-empty"
+             style="display:none;color:var(--text-faint);font-size:.85rem;padding:1rem">
+          Source config has no DNS server — nothing to rename in
+          this pane.  The servers a DHCP pool gives its
+          clients are not listed here: they are the pool's own.
+        </div>
+        <div id="mig-rename-dns-sections"
+             data-testid="migrate-rename-dns-sections"></div>
+      </div>
     </div>
 
     <div id="mig-rename-preview-pane" data-testid="migrate-rename-preview-pane">
@@ -1173,6 +1234,9 @@
  *                                  community; P2C5)
  *   _partials/snmpv3-user-rename-table.js — renderSnmpV3UserRenameTable
  *                                  (fifth per-pane category)
+ *   _partials/server-rename-table.js — renderServerRenameTable for the
+ *                                  NTP- and DNS-server panes (sixth and
+ *                                  seventh per-pane categories)
  *   _partials/rename-panel.js    — renderRenamePreview + renderRenameSummary
  *   _partials/fit-check.js       — renderFitCheck hardware-capacity banner
  *                                  + renderProfileNotice target-profile
@@ -2324,6 +2388,8 @@
   var _renameLocalUserMap = Object.create(null);      // source_username -> target_username | null
   var _renameSnmpCommunityMap = Object.create(null);  // source_community -> target_community | null (effectively single-entry)
   var _renameSnmpV3UserMap = Object.create(null);     // source_v3_name -> target_v3_name | null
+  var _renameNtpServerMap = Object.create(null);      // source_host -> target_host | null
+  var _renameDnsServerMap = Object.create(null);      // source_host -> target_host | null
   // What was typed for a VLAN that is no VLAN id (1-4094): nothing
   // is sent for it, and the field goes on showing it, marked.
   var _renameVlanRefused = Object.create(null);       // source_vlan_id -> the text typed
@@ -2349,6 +2415,8 @@
       local_users: new Set(job.source_local_users || []),
       snmp_community: new Set(snmpSourceCommunities(job)),
       snmpv3_users: new Set(job.source_snmpv3_users || []),
+      ntp_servers: new Set(job.source_ntp_servers || []),
+      dns_servers: new Set(job.source_dns_servers || []),
     };
   }
 
@@ -2368,7 +2436,7 @@
   function _plainMap(map) {
     return Object.fromEntries(Object.entries(map));
   }
-  var _renameCategory = 'ports';     // active rail category: 'ports' | 'vlans' | 'local_users' | 'snmp' | 'snmpv3'
+  var _renameCategory = 'ports';     // active rail category: 'ports' | 'vlans' | 'local_users' | 'snmp' | 'snmpv3' | 'ntp' | 'dns'
   var _renameDragState = null;       // { offsetX, offsetY } while dragging
   var _renameApplying = false;       // an Apply is in flight
   var _renameApplyAbort = null;      // ... and how to give its request up
@@ -2674,6 +2742,8 @@
    *       ports:       {src_name: tgt_name | null},
    *       vlans:       {src_id: tgt_id | null},
    *       local_users: {src_username: tgt_username | null},
+   *       snmp_community, snmpv3_users, ntp_servers, dns_servers:
+   *                    {src_name: tgt_name | null},
    *       ts:          ISO-8601 string,
    *     })
    */
@@ -2707,7 +2777,8 @@
   }
 
   // The kinds of entry kept, by the name each has in the record.
-  var _ACK_KINDS = ['ports', 'vlans', 'local_users', 'snmp_community', 'snmpv3_users'];
+  var _ACK_KINDS = ['ports', 'vlans', 'local_users', 'snmp_community', 'snmpv3_users',
+                   'ntp_servers', 'dns_servers'];
   // Entries kept for this host name that the job on the page has
   // no row for: another config of the same host.  They are not
   // sent from here -- and they are not thrown away: a save writes
@@ -2749,6 +2820,8 @@
       local_users: both('local_users', _plainMap(_renameLocalUserMap)),
       snmp_community: both('snmp_community', _plainMap(_renameSnmpCommunityMap)),
       snmpv3_users: both('snmpv3_users', _plainMap(_renameSnmpV3UserMap)),
+      ntp_servers: both('ntp_servers', _plainMap(_renameNtpServerMap)),
+      dns_servers: both('dns_servers', _plainMap(_renameDnsServerMap)),
       ts: new Date().toISOString(),
     };
     // Skip writes when all maps are empty — keeps localStorage
@@ -2757,7 +2830,9 @@
         && !Object.keys(payload.vlans).length
         && !Object.keys(payload.local_users).length
         && !Object.keys(payload.snmp_community).length
-        && !Object.keys(payload.snmpv3_users).length) {
+        && !Object.keys(payload.snmpv3_users).length
+        && !Object.keys(payload.ntp_servers).length
+        && !Object.keys(payload.dns_servers).length) {
       try { window.localStorage.removeItem(_ackKey(_lastJob)); } catch (_) {}
       return;
     }
@@ -2835,19 +2910,30 @@
       // String-keyed securityName map; no coercion needed.
       _renameSnmpV3UserMap = ours(ack.snmpv3_users, here.snmpv3_users, 'snmpv3_users');
     }
+    if (ack.ntp_servers && typeof ack.ntp_servers === 'object') {
+      _renameNtpServerMap = ours(ack.ntp_servers, here.ntp_servers, 'ntp_servers');
+    }
+    if (ack.dns_servers && typeof ack.dns_servers === 'object') {
+      _renameDnsServerMap = ours(ack.dns_servers, here.dns_servers, 'dns_servers');
+    }
     var portCount = Object.keys(_renameUserMap).length;
     var vlanCount = Object.keys(_renameVlanUserMap).length;
     var userCount = Object.keys(_renameLocalUserMap).length;
     var snmpCount = Object.keys(_renameSnmpCommunityMap).length;
     var v3Count = Object.keys(_renameSnmpV3UserMap).length;
+    var ntpCount = Object.keys(_renameNtpServerMap).length;
+    var dnsCount = Object.keys(_renameDnsServerMap).length;
     var status = document.getElementById('mig-rename-status');
-    if (status && (portCount || vlanCount || userCount || snmpCount || v3Count)) {
+    if (status && (portCount || vlanCount || userCount || snmpCount || v3Count
+                   || ntpCount || dnsCount)) {
       var bits = [];
       if (portCount) bits.push(portCount + ' port');
       if (vlanCount) bits.push(vlanCount + ' VLAN');
       if (userCount) bits.push(userCount + ' user');
       if (snmpCount) bits.push(snmpCount + ' SNMP');
       if (v3Count) bits.push(v3Count + ' SNMPv3');
+      if (ntpCount) bits.push(ntpCount + ' NTP');
+      if (dnsCount) bits.push(dnsCount + ' DNS');
       setRenameStatus('Restored prior overrides ('
         + bits.join(', ') + ') from ' + _friendlyTime(ack.ts) + '.'
         + (leftOut ? ' ' + leftOut + ' kept for this host name '
@@ -2899,6 +2985,8 @@
       ports: 'port names',
       snmp: 'SNMP community',
       snmpv3: 'SNMPv3 USM users',
+      ntp: 'NTP servers',
+      dns: 'DNS servers',
     };
     // PANE_ID_BY_CATEGORY: extend here when new categories gain
     // compat banners.  Value is the element id of the banner div
@@ -2907,6 +2995,8 @@
       local_users: 'mig-rename-local-users-compat',
       snmp: 'mig-rename-snmp-compat',
       snmpv3: 'mig-rename-snmpv3-compat',
+      ntp: 'mig-rename-ntp-compat',
+      dns: 'mig-rename-dns-compat',
     };
     Object.keys(paneIdByCategory).forEach(function(cat) {
       var el = document.getElementById(paneIdByCategory[cat]);
@@ -3027,11 +3117,15 @@
     var localUsersPane = document.getElementById('mig-rename-local-users-pane');
     var snmpPane = document.getElementById('mig-rename-snmp-pane');
     var snmpv3Pane = document.getElementById('mig-rename-snmpv3-pane');
+    var ntpPane = document.getElementById('mig-rename-ntp-pane');
+    var dnsPane = document.getElementById('mig-rename-dns-pane');
     if (portsPane) portsPane.classList.toggle('active', cat === 'ports');
     if (vlansPane) vlansPane.classList.toggle('active', cat === 'vlans');
     if (localUsersPane) localUsersPane.classList.toggle('active', cat === 'local_users');
     if (snmpPane) snmpPane.classList.toggle('active', cat === 'snmp');
     if (snmpv3Pane) snmpv3Pane.classList.toggle('active', cat === 'snmpv3');
+    if (ntpPane) ntpPane.classList.toggle('active', cat === 'ntp');
+    if (dnsPane) dnsPane.classList.toggle('active', cat === 'dns');
     document.querySelectorAll('.mig-rename-rail-btn').forEach(function(b) {
       b.classList.toggle('active', b.dataset.category === cat);
     });
@@ -3081,6 +3175,9 @@
     } else if (cat === 'snmpv3'
                && typeof renderSnmpV3UserRenameTable === 'function') {
       renderSnmpV3UserRenameTable();
+    } else if ((cat === 'ntp' || cat === 'dns')
+               && typeof renderServerRenameTable === 'function') {
+      renderServerRenameTable(cat);
     } else if (cat === 'ports') {
       renderRenameTable();
     }
@@ -3124,6 +3221,13 @@
       var v = (_lastJob.source_snmpv3_users || []).length;
       snmpv3Count.textContent = String(v);
     }
+    // NTP / DNS count = number of rows: each host once.
+    ['ntp', 'dns'].forEach(function(cat) {
+      var el = document.getElementById('mig-rename-rail-' + cat + '-count');
+      if (el && typeof serverSourceHosts === 'function') {
+        el.textContent = String(serverSourceHosts(_lastJob, cat).length);
+      }
+    });
   }
 
   /** Call from renderResult: remember the job + request body so the
@@ -3140,7 +3244,12 @@
     _renameLocalUserMap = Object.create(null);
     _renameSnmpCommunityMap = Object.create(null);
     _renameSnmpV3UserMap = Object.create(null);
+    _renameNtpServerMap = Object.create(null);
+    _renameDnsServerMap = Object.create(null);
     _renameVlanRefused = Object.create(null);
+    if (typeof _renameServerRefused === 'object') {
+      _renameServerRefused = { ntp: Object.create(null), dns: Object.create(null) };
+    }
     // A new translation: a different source text starts with no
     // source device declared but the one kept for its host, and
     // nothing accepted for the last plan is this job's.
@@ -3323,6 +3432,10 @@
     if (typeof renderLocalUserRenameTable === 'function') renderLocalUserRenameTable();
     if (typeof renderSnmpRenameTable === 'function') renderSnmpRenameTable();
     if (typeof renderSnmpV3UserRenameTable === 'function') renderSnmpV3UserRenameTable();
+    if (typeof renderServerRenameTable === 'function') {
+      renderServerRenameTable('ntp');
+      renderServerRenameTable('dns');
+    }
     renderRenameRailCounts();
     renderCompatBanners();
     renderPerPaneFitCheck();
@@ -3362,7 +3475,12 @@
     _renameLocalUserMap = Object.create(null);
     _renameSnmpCommunityMap = Object.create(null);
     _renameSnmpV3UserMap = Object.create(null);
+    _renameNtpServerMap = Object.create(null);
+    _renameDnsServerMap = Object.create(null);
     _renameVlanRefused = Object.create(null);
+    if (typeof _renameServerRefused === 'object') {
+      _renameServerRefused = { ntp: Object.create(null), dns: Object.create(null) };
+    }
     // Clear the persisted entry so a subsequent modal-open for the
     // same (source, target, hostname) doesn't restore what the
     // operator just reset.  renderRenameSummary below will write an
@@ -3374,6 +3492,10 @@
     if (typeof renderLocalUserRenameTable === 'function') renderLocalUserRenameTable();
     if (typeof renderSnmpRenameTable === 'function') renderSnmpRenameTable();
     if (typeof renderSnmpV3UserRenameTable === 'function') renderSnmpV3UserRenameTable();
+    if (typeof renderServerRenameTable === 'function') {
+      renderServerRenameTable('ntp');
+      renderServerRenameTable('dns');
+    }
     renderRenameRailCounts();
     renderRenamePreview();
     renderRenameSummary();
@@ -3394,6 +3516,9 @@
 
   /* ── SNMPv3 USM user-rename pane renderer (extracted to _partials/snmpv3-user-rename-table.js) ── */
   {% include "_partials/snmpv3-user-rename-table.js" %}
+
+  /* ── NTP- and DNS-server rename pane renderer (_partials/server-rename-table.js) ── */
+  {% include "_partials/server-rename-table.js" %}
 
   /* ── Rename-modal preview + summary (extracted to _partials/rename-panel.js) ── */
   {% include "_partials/rename-panel.js" %}

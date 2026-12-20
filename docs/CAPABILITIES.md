@@ -2747,9 +2747,11 @@ when the active target codec declares that pane's category in
 `unsupported_rename_categories`.  Today only the
 `cisco_iosxe` (NETCONF) and `opnsense` codecs declare anything —
 both list `"snmpv3"` (their SNMPv3 render paths are unsupported), and
-`cisco_iosxe` additionally lists `"ports"` (its port-name translation
-is an inherited no-op stub, so a port-rename pane against it warns
-up-front rather than emitting N per-port warnings).  The banner
+`cisco_iosxe` also lists `"ntp"` and `"dns"` (its output writes no
+NTP or DNS server).  A test holds the NTP and DNS declarations to
+what each target's renderer writes.  (`cisco_iosxe` listed `"ports"`
+until its port names were translated through the IOS-XE CLI codec's
+bridge.)  The banner
 prevents the ghost-success
 bug where rename overrides apply to canonical but vanish from
 rendered output.
@@ -3014,8 +3016,19 @@ Ports pane choose the *Source device* and the *Target device*.
   control it shows, a row's "drop" included, and Esc closes it and
   gives the focus back to the button that opened it.  On a closed
   list of target ports, typing a port's name chooses that port.
-* Your own entries — in the ports pane and in the VLAN, user and
-  SNMP panes — are kept in the browser by source codec, target
+* The NTP and DNS panes have a row for each server of the source
+  config's list, in its order.  Type another address or host name to
+  rewrite a server in its place, or drop it; two servers made one are
+  marked and written once.  Text that is no address or host name is
+  not an entry: nothing is sent for that server while the field holds
+  it, and the field has a red edge.  The DNS pane is the device's own
+  resolvers: the servers a DHCP pool gives its clients are the pool's,
+  and the job's warnings name a pool that still gives a server the
+  pane moved.  The preview shows a server's new name once it is
+  applied, not before: its address is often on other lines of the
+  output (a route, an access list) that Apply leaves as they are.
+* Your own entries — in the ports pane and in the VLAN, user, SNMP,
+  NTP and DNS panes — are kept in the browser by source codec, target
   codec and the config's host name, and put back when the modal
   opens on such a config again; the footer says so.  Two configs can
   share a host name: an entry kept for a name the config on the page

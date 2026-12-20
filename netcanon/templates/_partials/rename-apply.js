@@ -81,6 +81,8 @@
       delete body.local_user_rename_map;
       delete body.snmp_community_rename_map;
       delete body.snmpv3_user_rename_map;
+      delete body.ntp_server_rename_map;
+      delete body.dns_server_rename_map;
       // VLAN category — send the map ONLY when the operator has
       // actually touched a VLAN row.  Empty-map sends are harmless
       // (server normalises to no-op) but surface as "VLAN pane
@@ -115,6 +117,15 @@
           && _renameSnmpV3UserMap
           && Object.keys(_renameSnmpV3UserMap).length > 0) {
         body.snmpv3_user_rename_map = _plainMap(_renameSnmpV3UserMap);
+      }
+      // NTP- and DNS-server categories — same gate-on-non-empty
+      // pattern.  A host has no automatic rewrite, so an untouched
+      // pane sends nothing and the lists stay as the source has them.
+      if (Object.keys(_renameNtpServerMap).length > 0) {
+        body.ntp_server_rename_map = _plainMap(_renameNtpServerMap);
+      }
+      if (Object.keys(_renameDnsServerMap).length > 0) {
+        body.dns_server_rename_map = _plainMap(_renameDnsServerMap);
       }
       // The devices: a target profile whenever one is chosen (with its
       // module only when the profile has modules), and the source and
@@ -204,6 +215,10 @@
       if (typeof renderLocalUserRenameTable === 'function') renderLocalUserRenameTable();
       if (typeof renderSnmpRenameTable === 'function') renderSnmpRenameTable();
       if (typeof renderSnmpV3UserRenameTable === 'function') renderSnmpV3UserRenameTable();
+      if (typeof renderServerRenameTable === 'function') {
+        renderServerRenameTable('ntp');
+        renderServerRenameTable('dns');
+      }
       if (typeof renderRenameRailCounts === 'function') renderRenameRailCounts();
       renderRenamePreview();
       renderRenameSummary();

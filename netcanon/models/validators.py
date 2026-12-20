@@ -20,6 +20,36 @@ HOSTNAME_RE = re.compile(
 )
 
 
+#: The characters a server's host or address may hold: a host name's
+#: letters, digits, dots and hyphens, and an address's colons and the
+#: ``%`` and underscore of an IPv6 zone.  No quote, no white space, no
+#: control character: such a value is written into a config line.
+_SERVER_CHARACTERS = frozenset(
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-:%_"
+)
+
+
+def is_server_host(value: object) -> bool:
+    """Whether *value* is a server's host as a rename map may name one:
+    text of 1 to 253 characters, each in :data:`_SERVER_CHARACTERS`,
+    that :func:`validate_host` accepts as it stands (nothing to strip).
+
+    Args:
+        value: A key or a target of an NTP- or DNS-server rename map.
+
+    Returns:
+        ``True`` for an IPv4 or IPv6 address or an RFC-1123 host name.
+    """
+    if not isinstance(value, str) or not 1 <= len(value) <= 253:
+        return False
+    if not set(value) <= _SERVER_CHARACTERS:
+        return False
+    try:
+        return validate_host(value) == value
+    except ValueError:
+        return False
+
+
 def validate_host(v: str) -> str:
     """Accept a valid IPv4, IPv6, or RFC-1123 hostname; reject everything else."""
     v = v.strip()

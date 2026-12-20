@@ -122,6 +122,7 @@ from ...models.migration import (
 from ...services.migration_pipeline import (
     run_plan_with_checked_names,
     run_plan_with_models,
+    server_rename_overrides,
 )
 from ...storage.base import BaseConfigStore
 
@@ -147,6 +148,8 @@ READS_CONFIG_TEXT = frozenset({
     "/api/v1/migration/plan/local_users",
     "/api/v1/migration/plan/snmp",
     "/api/v1/migration/plan/snmpv3",
+    "/api/v1/migration/plan/ntp",
+    "/api/v1/migration/plan/dns",
     "/api/v1/migration/render",
     "/api/v1/migration/detect",
     "/api/v1/migration/detect-deployment",
@@ -650,7 +653,8 @@ def request_has_overrides_or_profile(body: MigrationPlanRequest) -> bool:
     """Decide whether ``POST /plan`` should engage the rename-aware pipeline.
 
     Returns ``True`` when *body* carries ANY per-category override map
-    (port / vlan / local-user / SNMP community / SNMPv3 user) OR a
+    (port / vlan / local-user / SNMP community / SNMPv3 user / NTP
+    server / DNS server) OR a
     ``target_profile`` selection.  Target-profile alone means "run
     auto-heuristic + return diagnostics the UI can render," and still
     needs the rename-aware pipeline.
@@ -666,6 +670,8 @@ def request_has_overrides_or_profile(body: MigrationPlanRequest) -> bool:
         or body.local_user_rename_map is not None
         or body.snmp_community_rename_map is not None
         or body.snmpv3_user_rename_map is not None
+        or body.ntp_server_rename_map is not None
+        or body.dns_server_rename_map is not None
         or body.target_profile is not None
     )
 
@@ -1108,24 +1114,37 @@ def run_translation(
     words say how long it waited.  (A request that found every place
     taken when it arrived never reaches a handler: the middleware
     answers it 503, its body unread.)
+
+    The NTP- and DNS-server panes are not parameters of the entry
+    points (their signatures were frozen before the panes came): a
+    handler passes ``ntp_server_rename_map`` / ``dns_server_rename_map``
+    here, they become transforms
+    (:func:`~netcanon.services.migration_pipeline.server_rename_overrides`),
+    and what they did is put on the job.  The two lists are read on
+    every endpoint, so each pane has its rows.
     """
     inventories = resolve_port_inventories(request, body, source, target)
     overrides["port_rename_map"] = dict(body.port_rename_map or {})
+    servers = server_rename_overrides(
+        overrides.pop("ntp_server_rename_map", None),
+        overrides.pop("dns_server_rename_map", None),
+    )
+    overrides["transforms"] = [*servers.transforms, *(overrides.get("transforms") or [])]
     try:
         with server_scope(request_limits(request), answer=request_answer(request)):
             if inventories is None:
-                return run_plan_with_checked_names(
+                return servers.attach(run_plan_with_checked_names(
                     source, target, raw_text, **overrides,
                     devices_known=(
                         a_device_is_described(request, source)
                         and a_device_is_described(request, target)
                     ),
-                )
+                ))
             source_inventory, target_inventory = inventories
-            return run_plan_with_models(
+            return servers.attach(run_plan_with_models(
                 source, target, raw_text, source_inventory, target_inventory,
                 **overrides,
-            )
+            ))
     except LimitExceeded as exc:
         # The pipeline answers a refusal inside a stage itself.  What
         # reaches here was raised where the scope is opened -- the

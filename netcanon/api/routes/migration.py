@@ -16,7 +16,8 @@ Translation pipeline entries:
           with any combination of per-category override maps
           (``port_rename_map``, ``vlan_rename_map``,
           ``local_user_rename_map``, ``snmp_community_rename_map``,
-          ``snmpv3_user_rename_map``); engages the rename-aware
+          ``snmpv3_user_rename_map``, ``ntp_server_rename_map``,
+          ``dns_server_rename_map``); engages the rename-aware
           pipeline when any is present or when a target_profile is
           selected.  Positional port mapping engages when the body
           declares both devices (see "Device models" below).
@@ -59,6 +60,14 @@ Translation pipeline entries:
           on first-wins.  Auth + priv passphrases are NEVER combined
           across users (different crypto keys per securityName is
           the whole point of USM).
+
+    POST /api/v1/migration/plan/ntp
+    POST /api/v1/migration/plan/dns
+        → per-pane override endpoints for the NTP and DNS server
+          lists: a rewrite or a drop of a host, in its place in the
+          list.  They join the pipeline as transforms built by
+          server_rename_overrides (the three entry points' signatures
+          are frozen), through run_translation like every pane.
 
     POST /api/v1/migration/render
         → current alias of /plan, retained for API symmetry and a
@@ -491,6 +500,8 @@ def plan_migration(
             local_user_rename_map=body.local_user_rename_map,
             snmp_community_rename_map=body.snmp_community_rename_map,
             snmpv3_user_rename_map=body.snmpv3_user_rename_map,
+            ntp_server_rename_map=body.ntp_server_rename_map,
+            dns_server_rename_map=body.dns_server_rename_map,
             force=body.force,
         )
     else:
@@ -907,6 +918,100 @@ def render_migration(
     header is set here too.
     """
     return plan_migration(body, request, response, storage)
+
+
+@router.post(
+    "/plan/ntp",
+    response_model=MigrationJob,
+    summary="Per-pane override endpoint: NTP-server rename",
+    responses=_JOB_STATUS_RESPONSES,
+)
+def plan_migration_ntp(
+    body: MigrationPlanRequest,
+    request: Request,
+    response: Response,
+    storage: BaseConfigStore = Depends(get_storage),
+) -> Response:
+    """NTP-server-rename-only entry into the migration pipeline.
+
+    Dispatches through :func:`._migration_helpers.run_translation` with
+    only ``ntp_server_rename_map`` engaged (``{}`` when the body
+    carries none): a rewrite or a drop of a host in
+    :attr:`CanonicalIntent.ntp_servers`, in its place in the list
+    (:mod:`netcanon.migration.canonical.server_names`).  The job carries
+    ``source_ntp_servers`` (the rows of the pane), ``ntp_server_renames``
+    and ``ntp_server_drops``; an entry that names no server of the
+    config, and two servers made one, are said in its warnings.
+
+    Every other category map the body carries is set aside, as on the
+    other panes, except the port map: ``run_translation`` applies the
+    body's own on every endpoint, since a job's status depends on what
+    was decided about its ports.
+    """
+    source = resolve_adapter_or_422(body.source, side="source")
+    target = resolve_adapter_or_422(body.target, side="target")
+    raw_text = resolve_input_text(body, storage)
+    job = run_translation(
+        request, body, source, target, raw_text,
+        ntp_server_rename_map=body.ntp_server_rename_map or {},
+        force=body.force,
+    )
+    logger.info(
+        "Migration plan/ntp %s: %s -> %s = %s",
+        job.id[:8],
+        body.source,
+        body.target,
+        job.status.value,
+    )
+    response.headers["X-Netcanon-Job-Status"] = job.status.value
+    return job_answer(job, response)
+
+
+@router.post(
+    "/plan/dns",
+    response_model=MigrationJob,
+    summary="Per-pane override endpoint: DNS-server rename",
+    responses=_JOB_STATUS_RESPONSES,
+)
+def plan_migration_dns(
+    body: MigrationPlanRequest,
+    request: Request,
+    response: Response,
+    storage: BaseConfigStore = Depends(get_storage),
+) -> Response:
+    """DNS-server-rename-only entry into the migration pipeline.
+
+    Dispatches through :func:`._migration_helpers.run_translation` with
+    only ``dns_server_rename_map`` engaged (``{}`` when the body
+    carries none): a rewrite or a drop of a host in
+    :attr:`CanonicalIntent.dns_servers`, in its place in the list
+    (:mod:`netcanon.migration.canonical.server_names`).  The job carries
+    ``source_dns_servers`` (the rows of the pane), ``dns_server_renames``
+    and ``dns_server_drops``; an entry that names no server of the
+    config, and two servers made one, are said in its warnings.
+
+    Every other category map the body carries is set aside, as on the
+    other panes, except the port map: ``run_translation`` applies the
+    body's own on every endpoint, since a job's status depends on what
+    was decided about its ports.
+    """
+    source = resolve_adapter_or_422(body.source, side="source")
+    target = resolve_adapter_or_422(body.target, side="target")
+    raw_text = resolve_input_text(body, storage)
+    job = run_translation(
+        request, body, source, target, raw_text,
+        dns_server_rename_map=body.dns_server_rename_map or {},
+        force=body.force,
+    )
+    logger.info(
+        "Migration plan/dns %s: %s -> %s = %s",
+        job.id[:8],
+        body.source,
+        body.target,
+        job.status.value,
+    )
+    response.headers["X-Netcanon-Job-Status"] = job.status.value
+    return job_answer(job, response)
 
 
 @router.post(

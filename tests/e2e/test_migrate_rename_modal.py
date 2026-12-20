@@ -3244,3 +3244,76 @@ class TestRenameModalSnmpCommunities:
         expect(apply_btn).to_be_enabled()
         expect(page.locator(".has-collision")).to_have_count(0)
         assert _apply(page)["snmp_community_rename_map"] == {"zzrw": "zznew"}
+
+_CISCO_TWO_OF_EACH_SERVER = """\
+hostname CoreSw01
+!
+ip name-server 192.0.2.53 192.0.2.54
+ntp server 192.0.2.1
+ntp server 192.0.2.2
+!
+interface GigabitEthernet1/0/1
+ ip address 192.0.2.10 255.255.255.0
+!
+end
+"""
+
+
+class TestRenameModalServers:
+    """The NTP and DNS panes have a row for each host of the source's
+    list, in its order; a rename and a drop are sent as entries of the
+    pane's map, and text that is no host is not sent at all."""
+
+    def test_a_row_for_each_server_in_its_order(self, page: Page, live_server_url: str):
+        _open_modal_on(page, live_server_url, "cisco_iosxe_cli", "juniper_junos", _CISCO_TWO_OF_EACH_SERVER)
+        expect(page.locator(_tid("migrate-rename-rail-ntp-count"))).to_have_text("2")
+        expect(page.locator(_tid("migrate-rename-rail-dns-count"))).to_have_text("2")
+        page.locator(_tid("migrate-rename-rail-ntp")).click()
+        expect(page.locator(_tid("migrate-rename-ntp-pane"))).to_be_visible()
+        rows = page.locator(_tid("migrate-rename-ntp-table") + " tbody tr")
+        expect(rows).to_have_count(2)
+        expect(rows.nth(0)).to_have_attribute("data-testid", "migrate-rename-ntp-server-row-192.0.2.1")
+        expect(rows.nth(1)).to_have_attribute("data-testid", "migrate-rename-ntp-server-row-192.0.2.2")
+        page.locator(_tid("migrate-rename-rail-dns")).click()
+        expect(page.locator(_tid("migrate-rename-dns-server-row-192.0.2.54"))).to_be_visible()
+
+    def test_a_rename_and_a_drop_are_sent_and_applied(self, page: Page, live_server_url: str):
+        _open_modal_on(page, live_server_url, "cisco_iosxe_cli", "juniper_junos", _CISCO_TWO_OF_EACH_SERVER)
+        page.locator(_tid("migrate-rename-rail-ntp")).click()
+        override = page.locator(_tid("migrate-rename-ntp-server-override-192.0.2.1"))
+        override.click()
+        override.press_sequentially("ntp.example.net")
+        override.press("Tab")
+        page.locator(_tid("migrate-rename-ntp-server-drop-192.0.2.2")).click()
+        expect(page.locator(_tid("migrate-rename-summary-ntp"))).to_contain_text("NTP: 1 override / 1 drop")
+        sent = _apply(page)
+        assert sent["ntp_server_rename_map"] == {"192.0.2.1": "ntp.example.net", "192.0.2.2": None}
+        assert "dns_server_rename_map" not in sent
+        expect(page.locator(_tid("migrate-rename-ntp-server-row-192.0.2.1"))).to_contain_text("ntp.example.net")
+        preview = page.locator(_tid("migrate-rename-preview"))
+        expect(preview).to_contain_text("set system ntp server ntp.example.net")
+        expect(preview).not_to_contain_text("ntp server 192.0.2.2")
+
+    def test_two_made_one_are_marked_and_apply_is_not_held(self, page: Page, live_server_url: str):
+        _open_modal_on(page, live_server_url, "cisco_iosxe_cli", "juniper_junos", _CISCO_TWO_OF_EACH_SERVER)
+        page.locator(_tid("migrate-rename-rail-dns")).click()
+        override = page.locator(_tid("migrate-rename-dns-server-override-192.0.2.54"))
+        override.click()
+        override.press_sequentially("192.0.2.53")
+        override.press("Tab")
+        expect(page.locator(_tid("migrate-rename-dns-server-row-192.0.2.54"))).to_have_class(
+            re.compile(r"\bhas-collision\b")
+        )
+        expect(page.locator(_tid("migrate-rename-dns-server-merge-192.0.2.54"))).to_be_visible()
+        expect(page.locator(_tid("migrate-rename-apply-btn"))).to_be_enabled()
+
+    def test_text_that_is_no_host_is_not_sent(self, page: Page, live_server_url: str):
+        _open_modal_on(page, live_server_url, "cisco_iosxe_cli", "juniper_junos", _CISCO_TWO_OF_EACH_SERVER)
+        page.locator(_tid("migrate-rename-rail-ntp")).click()
+        override = page.locator(_tid("migrate-rename-ntp-server-override-192.0.2.1"))
+        override.click()
+        override.press_sequentially("not a host")
+        override.press("Tab")
+        expect(override).to_have_attribute("aria-invalid", "true")
+        expect(override).to_have_value("not a host")
+        assert "ntp_server_rename_map" not in _apply(page)

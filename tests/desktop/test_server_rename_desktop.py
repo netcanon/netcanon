@@ -1,0 +1,118 @@
+"""
+Desktop smoke test — the NTP- and DNS-server rename panes through the
+embedded server, as the web platform serves them.
+
+The panes are server logic and a page of the migrate view, so the
+desktop platform needs no code of its own.  This proves the embedded
+``ServerThread`` serves both endpoints, applies a map, refuses a map
+that is no list of hosts with a 422, and serves the migrate page with
+the two rail buttons.
+
+Complements ``tests/integration/test_server_rename_api.py``
+(TestClient).
+"""
+
+from __future__ import annotations
+
+import json
+import socket
+import urllib.error
+import urllib.request
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+
+from netcanon.config import Settings
+from netcanon.main import create_app
+from netcanon_desktop.server import ServerThread
+from tests.conftest import FakeCollector
+
+pytestmark = pytest.mark.desktop
+
+_IOSXE = """hostname r1
+!
+ip name-server 192.0.2.53 192.0.2.54
+ntp server 192.0.2.1
+ntp server 192.0.2.2
+!
+interface GigabitEthernet1/0/1
+ ip address 192.0.2.10 255.255.255.0
+!
+end
+"""
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def _post(port: int, path: str, body: dict) -> tuple[int, dict]:
+    request = urllib.request.Request(
+        f"http://127.0.0.1:{port}{path}",
+        data=json.dumps(body).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as resp:
+            return resp.status, json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        return exc.code, json.loads(exc.read().decode("utf-8"))
+
+
+def _get_text(port: int, path: str) -> str:
+    with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=5) as resp:
+        assert resp.status == 200, path
+        return resp.read().decode("utf-8")
+
+
+class TestServerPanesServedByEmbeddedServer:
+    def test_both_panes_apply_a_map_and_refuse_a_bad_one(self, tmp_path: Path) -> None:
+        configs_dir = tmp_path / "configs"
+        configs_dir.mkdir()
+        app = create_app(Settings(configs_dir=configs_dir, backup_concurrency=1))
+        port = _free_port()
+        body = {"source": "cisco_iosxe_cli", "target": "juniper_junos", "raw_text": _IOSXE}
+        with patch(
+            "netcanon.api.routes.backups.get_collector",
+            return_value=FakeCollector(output="! noop\n"),
+        ):
+            server = ServerThread(app, port=port, log_level="critical")
+            server.start()
+            try:
+                server.wait_ready(timeout=10.0)
+                ntp = _post(port, "/api/v1/migration/plan/ntp", {
+                    **body, "ntp_server_rename_map": {"192.0.2.1": "ntp.example.net", "192.0.2.2": None},
+                })
+                dns = _post(port, "/api/v1/migration/plan/dns", {
+                    **body, "dns_server_rename_map": {"192.0.2.54": None},
+                })
+                refused = _post(port, "/api/v1/migration/plan/ntp", {
+                    **body, "ntp_server_rename_map": {"192.0.2.1": "a\nb"},
+                })
+                page = _get_text(port, "/migrate")
+            finally:
+                server.stop()
+                server.join(timeout=5.0)
+
+        status, job = ntp
+        assert status == 200
+        assert job["ntp_server_renames"] == {"192.0.2.1": "ntp.example.net"}
+        assert job["ntp_server_drops"] == ["192.0.2.2"]
+        assert "set system ntp server ntp.example.net" in job["rendered"].splitlines()
+
+        status, job = dns
+        assert status == 200
+        assert job["dns_server_drops"] == ["192.0.2.54"]
+        assert job["source_dns_servers"] == ["192.0.2.53", "192.0.2.54"]
+
+        status, answer = refused
+        assert status == 422
+        assert "must be an IPv4 or IPv6 address or a host name" in answer["detail"][0]["msg"]
+
+        for testid in ("migrate-rename-rail-ntp", "migrate-rename-rail-dns",
+                       "migrate-rename-ntp-pane", "migrate-rename-dns-pane"):
+            assert f'data-testid="{testid}"' in page

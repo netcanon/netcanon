@@ -863,6 +863,30 @@ surfaces under a shared left-rail navigation):
 | `migrate-rename-snmpv3-user-drop-<name>` | `<button>` | Inline drop / un-drop / keep-verbatim link — three-state logic parallel to the local-users pane |
 | `migrate-rename-summary-snmpv3`       | `<span>`   | Nested sub-summary inside `migrate-rename-summary` — "SNMPv3: A auto / B overrides / C drops".  Only present when any v3-category state exists |
 | `migrate-rename-snmpv3-compat`        | `<div>`    | Amber target-codec compatibility banner inside the SNMPv3 pane.  Shows when the active target codec's `unsupported_rename_categories` list includes `snmpv3` (OPNsense, Cisco IOS-XE NETCONF stub) |
+| `migrate-rename-rail-ntp`             | `<button>` | Activates the NTP-server category pane.  `data-category="ntp"`.  Sixth per-pane category |
+| `migrate-rename-rail-ntp-count`       | `<span>`   | Row-count badge on the NTP rail button: the source config's NTP servers, each host once |
+| `migrate-rename-ntp-pane`             | `<div>`    | NTP-server category pane wrapper.  `active` CSS class when visible |
+| `migrate-rename-ntp-empty`            | `<div>`    | Empty-state message when the source config states no NTP server |
+| `migrate-rename-ntp-sections`         | `<div>`    | Container the server pane renderer (`_partials/server-rename-table.js`) clears and rebuilds |
+| `migrate-rename-ntp-table`            | `<table>`  | The NTP-server rewrite table: one row per source host, in the config's order (the device's preference, not sorted) |
+| `migrate-rename-ntp-server-row-<host>` | `<tr>`    | One per source NTP server; `<host>` is the address or name as the config writes it.  CSS classes `has-override` / `has-drop` / `has-collision` (two hosts that become one server) |
+| `migrate-rename-ntp-server-override-<host>` | `<input>` | Target address or host name.  Blank = keep; text that is no address or host name is not sent, and the field is marked `aria-invalid` |
+| `migrate-rename-ntp-server-drop-<host>` | `<button>` | Inline drop / un-drop link.  A drop leaves the host out of the list |
+| `migrate-rename-ntp-server-merge-<host>` | `<span>` | Advisory in the warn column: this host and another become one server, written once where the first stands.  Does not hold Apply |
+| `migrate-rename-summary-ntp`          | `<span>`   | Nested sub-summary inside `migrate-rename-summary` — "NTP: A overrides / B drops".  Only when the operator has an entry |
+| `migrate-rename-ntp-compat`           | `<div>`    | Amber target-codec compatibility banner inside the NTP pane.  Shows when the target codec's `unsupported_rename_categories` includes `ntp` (Cisco IOS-XE NETCONF stub) |
+| `migrate-rename-rail-dns`             | `<button>` | Activates the DNS-server category pane.  `data-category="dns"`.  Seventh per-pane category |
+| `migrate-rename-rail-dns-count`       | `<span>`   | Row-count badge on the DNS rail button: the source config's DNS servers, each host once |
+| `migrate-rename-dns-pane`             | `<div>`    | DNS-server category pane wrapper.  `active` CSS class when visible |
+| `migrate-rename-dns-empty`            | `<div>`    | Empty-state message when the source config states no DNS server |
+| `migrate-rename-dns-sections`         | `<div>`    | Container the server pane renderer (`_partials/server-rename-table.js`) clears and rebuilds |
+| `migrate-rename-dns-table`            | `<table>`  | The DNS-server rewrite table: one row per source host, in the config's order (the device's preference, not sorted) |
+| `migrate-rename-dns-server-row-<host>` | `<tr>`    | One per source DNS server; `<host>` is the address or name as the config writes it.  CSS classes `has-override` / `has-drop` / `has-collision` (two hosts that become one server) |
+| `migrate-rename-dns-server-override-<host>` | `<input>` | Target address or host name.  Blank = keep; text that is no address or host name is not sent, and the field is marked `aria-invalid` |
+| `migrate-rename-dns-server-drop-<host>` | `<button>` | Inline drop / un-drop link.  A drop leaves the host out of the list |
+| `migrate-rename-dns-server-merge-<host>` | `<span>` | Advisory in the warn column: this host and another become one server, written once where the first stands.  Does not hold Apply |
+| `migrate-rename-summary-dns`          | `<span>`   | Nested sub-summary inside `migrate-rename-summary` — "DNS: A overrides / B drops".  Only when the operator has an entry |
+| `migrate-rename-dns-compat`           | `<div>`    | Amber target-codec compatibility banner inside the DNS pane.  Shows when the target codec's `unsupported_rename_categories` includes `dns` (Cisco IOS-XE NETCONF stub) |
 
 ### RESERVED for Phase 2 (transforms + deploy)
 

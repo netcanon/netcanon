@@ -603,16 +603,17 @@ waits for, and until when.
 
 **Where:** `run_plan_with_overrides` in
 `netcanon/services/migration_pipeline.py` +
-`netcanon/migration/canonical/{port_names,vlan_names,local_user_names,snmp_names,snmpv3_user_names}.py`
-+ `netcanon/api/routes/migration.py` (per-pane POST endpoints) +
+`netcanon/migration/canonical/{port_names,vlan_names,local_user_names,snmp_names,snmpv3_user_names,server_names}.py`
++ `server_rename_overrides` in the same pipeline module (NTP and DNS
+servers) + `netcanon/api/routes/migration.py` (per-pane POST endpoints) +
 the left-rail category nav in `netcanon/templates/migrate.html`
 with per-category partials under `_partials/`.
 
 **What:** The Tier-3 rename modal lets operators override the
 auto-heuristic for individual canonical categories without
 leaving the translate workflow.  Each category (Ports, VLANs,
-Local Users, SNMP community, SNMPv3 users today; future SNMP trap-hosts /
-RADIUS) has:
+Local Users, SNMP community, SNMPv3 users, NTP servers and DNS servers
+today; future syslog servers / SNMP trap-hosts / RADIUS) has:
 
 1. **An orchestrator** under `netcanon/migration/canonical/`
    that walks the canonical tree and applies a caller-supplied
@@ -623,10 +624,13 @@ RADIUS) has:
    `POST /api/v1/migration/plan/vlans`,
    `POST /api/v1/migration/plan/local_users`,
    `POST /api/v1/migration/plan/snmp`,
-   `POST /api/v1/migration/plan/snmpv3` — that applies its
+   `POST /api/v1/migration/plan/snmpv3`,
+   `POST /api/v1/migration/plan/ntp`,
+   `POST /api/v1/migration/plan/dns` — that applies its
    category's override map and delegates to
    `run_plan_with_overrides` with the other categories' maps
-   defaulted to `None`.  The port map is the exception: every
+   defaulted to `None` (the NTP and DNS maps reach it as
+   transforms; see "Growth-safe engine" below).  The port map is the exception: every
    plan endpoint applies the one the body carries, because a
    job's status depends on what was decided about its ports
    (see "What decides a job's status" above).
@@ -634,18 +638,22 @@ RADIUS) has:
    mutually exclusive (one visible at a time); the preview on
    the right stays cross-category.
 
-**Growth-safe engine:** `run_plan_with_overrides` is the one
-function new per-pane categories extend.  New parameters go there
-as optional maps defaulting to `None`; `run_plan` and
-`run_plan_with_rename` signatures stay frozen.  Adding a new
-category follows the established three-step recipe (proven five
-times over: ports → vlans → local_users → snmp_community →
-snmpv3_users): orchestrator module → wire into
-`run_plan_with_overrides` under a None-vs-dict sentinel guard →
-add endpoint + rail button + pane partial.  Each new category
-also extends the capture transform if the UI pane needs to
-enumerate source-tree entities (VLAN IDs, usernames, SNMP
-community, SNMPv3 user names, etc.).
+**Growth-safe engine:** the first five categories (ports → vlans →
+local_users → snmp_community → snmpv3_users) each added an
+optional map, defaulting to `None`, to `run_plan_with_overrides`.
+Its signature is now pinned with those of `run_plan` and
+`run_plan_with_rename` (`tests/unit/migration/test_pipeline_signature_freeze.py`),
+so the NTP and DNS categories join through its existing
+`transforms` parameter instead: `server_rename_overrides` builds a
+transform that captures both source lists and one rename transform
+per engaged map, `run_translation` puts them ahead of the caller's
+own transforms, and the object it returns writes the categories'
+fields onto the job (`attach`).  A new category follows that shape:
+orchestrator module → a public function that builds the category's
+transforms from its map → endpoint + rail button + pane partial.
+Each category captures the source-tree entities its pane
+enumerates (VLAN IDs, usernames, SNMP community, SNMPv3 user names,
+NTP and DNS hosts).
 
 **Scalar vs list canonical surfaces:** ports / VLANs / local_users
 are list-like (many rows per pane, collision detection, merge
@@ -665,6 +673,12 @@ class fit the same recipe; the map shape is uniformly
   specifying overrides.
 * `{src: tgt, ...}` — engage with explicit per-entry overrides.
   Values may include `None` to drop.
+
+A host has no automatic rewrite, so on the NTP and DNS maps `{}`
+engages the category and changes nothing.  Each key and target of
+those two maps is checked where the request is read (an address or
+a host name, at most 256 entries) and refused with a 422 otherwise,
+since each is written into a config line.
 
 **Two kinds of name the port heuristic never reads.**  The port
 orchestrator's auto-heuristic is `source.classify_port_name` →
@@ -771,10 +785,12 @@ from rendered output.
 
 **Current state:** every shipped bidirectional codec has the
 attribute empty EXCEPT `OPNsenseCodec` and `CiscoIOSXECodec` (the
-NETCONF Phase-0.5 stub), which each declare `frozenset({"snmpv3"})`
-because their parse + render paths don't yet round-trip that category
+NETCONF Phase-0.5 stub), which each declare `"snmpv3"` because
+their parse + render paths don't yet round-trip that category
 (operators renaming SNMPv3 users on either of those codecs as the
-target see the surfaced banner immediately).
+target see the surfaced banner immediately).  `CiscoIOSXECodec` also
+declares `"ntp"` and `"dns"`: it reads and writes no NTP or DNS
+server, as its matrix says.
 
 `CiscoIOSXECodec` also declared `"ports"` until #482, on the grounds
 that its `classify_port_name` / `format_port_identity` were inherited
@@ -2275,6 +2291,14 @@ the source of truth):
   Rename is identity-only: auth / priv / group / engine_id
   follow the renamed record.  Collisions merge on first-wins
   (auth/priv keys are NEVER combined across users).
+* **server-rename-table.js** — rename-modal NTP- and DNS-server
+  pane renderer; the sixth and seventh categories share it
+  (`renderServerRenameTable(cat)`).  One row per host of the
+  source's list, in its order.  Two hosts made one are marked and
+  written once by the server, never held.  A pane shows no
+  substitution before Apply: a server's address is often on other
+  lines of the output (a route, an access list) that Apply leaves
+  as they are.
 * **theme-toggle.js** — global light/dark mode toggle wired to
   the `nav-theme-toggle` button.  Calls `NcTheme.set(null, mode)`
   (from the vendored `_vendor/theme-picker.js`), which flips

@@ -310,7 +310,8 @@ class TestAPlaceAndAnAnswersTime:
 
     def test_the_numbers_the_documents_rest_on(self) -> None:
         assert (L.SMALL.at_once, L.MOST_WAITING, L.SMALL.seconds, helpers.WRITE) == (1, 2, 20.0, 65_536)
-        assert len(helpers.READS_CONFIG_TEXT) == 11
+        # 13 since the NTP- and DNS-server panes (/plan/ntp, /plan/dns).
+        assert len(helpers.READS_CONFIG_TEXT) == 13
 
     def test_how_many_places_and_how_long_an_answer_has(self) -> None:
         places, seconds = L.SMALL.at_once + L.MOST_WAITING, int(L.SMALL.seconds)

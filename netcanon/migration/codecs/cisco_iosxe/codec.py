@@ -382,13 +382,17 @@ class CiscoIOSXECodec(CodecBase):
     certainty: ClassVar[str] = "best_effort"
     canonical_model: ClassVar[str] = "openconfig-lite"
 
-    # The NETCONF/OpenConfig codec is a Phase-0.5 stub — two categories
+    # The NETCONF/OpenConfig codec is a Phase-0.5 stub — three categories
     # are unsupported as rename targets:
     #
     # ``"snmpv3"`` — no SNMPv3 user is read or written (:mod:`.snmp`
     #   reads and writes the v1/v2c surface of the native model only).
     #   Matches the capability-matrix ``/snmp/v3-user`` ``Unsupported``
     #   declaration.
+    #
+    # ``"ntp"`` and ``"dns"`` — no NTP or DNS server is read or written;
+    #   the matrix declares ``/system/ntp-server`` and
+    #   ``/system/dns-server`` ``Unsupported``.
     #
     # ``"ports"`` was here until #482 on the grounds that
     #   classify_port_name + format_port_identity were inherited no-ops.
@@ -402,7 +406,7 @@ class CiscoIOSXECodec(CodecBase):
     #   of 441 interfaces across five source codecs, 100% from
     #   arista_eos / cisco_nxos / aruba_aoscx.
     unsupported_rename_categories: ClassVar[frozenset[str]] = frozenset({
-        "snmpv3",
+        "snmpv3", "ntp", "dns",
     })
 
     #: Declared capability matrix.  Paths are canonical schema paths

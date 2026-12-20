@@ -33,6 +33,12 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, PrivateAttr, field_validator
 
 from .port_inventory import DeploymentSpec, MappingPlan
+from .validators import is_server_host
+
+#: The most entries an NTP- or DNS-server rename map may hold.  A
+#: config states a handful of servers; the bound keeps the request
+#: and the job's echo of it small whatever a client sends.
+SERVER_RENAME_MAP_MAX = 256
 
 # ---------------------------------------------------------------------------
 # DeviceClass — coarse category of the target network function
@@ -776,6 +782,34 @@ class MigrationJob(BaseModel):
     #: transform.  Empty list when source config had v1/v2c only.
     source_snmpv3_users: list[str] = Field(default_factory=list)
 
+    #: Source→target NTP-server rewrites applied when the request
+    #: carried an ``ntp_server_rename_map``
+    #: (:mod:`netcanon.migration.canonical.server_names`).  One entry
+    #: for each server rewritten; empty on a job made before the pane
+    #: existed, and on one whose request engaged no NTP map.
+    ntp_server_renames: dict[str, str] = Field(default_factory=dict)
+
+    #: NTP servers left out by a ``None`` entry, in the config's order.
+    ntp_server_drops: list[str] = Field(default_factory=list)
+
+    #: The NTP servers the source config states, read before any
+    #: rename, in its order: the rows of the rename modal's NTP pane.
+    #: Filled on every job of a plan endpoint, engaged or not.
+    source_ntp_servers: list[str] = Field(default_factory=list)
+
+    #: Source→target DNS-server rewrites, as :attr:`ntp_server_renames`
+    #: for ``dns_server_rename_map``.  The device's own resolvers only:
+    #: a DHCP pool's servers are the pool's, and a warning names a pool
+    #: that still gives its clients a server the map moved.
+    dns_server_renames: dict[str, str] = Field(default_factory=dict)
+
+    #: DNS servers left out by a ``None`` entry, in the config's order.
+    dns_server_drops: list[str] = Field(default_factory=list)
+
+    #: The DNS servers the source config states, read before any
+    #: rename, in its order: the rows of the rename modal's DNS pane.
+    source_dns_servers: list[str] = Field(default_factory=list)
+
     #: Hardware port names the source config references, in first-seen
     #: order, captured post-parse and pre-transform.  An interface
     #: stanza, a VLAN's membership list and a LAG's member list count;
@@ -1388,6 +1422,59 @@ class MigrationPlanRequest(BaseModel):
     legacy behaviour (v3 users pass through unchanged).  Callers
     that set it to ``{}`` opt into the SNMPv3-rename pipeline
     with no explicit overrides."""
+
+    ntp_server_rename_map: dict[str, str | None] | None = None
+    """Optional NTP-server rename map: a rewrite or a drop of a host
+    in :attr:`CanonicalIntent.ntp_servers`, in its place in the list.
+
+    * ``str`` -- the server written as the key is written as this.
+    * ``None`` -- the server is left out.
+    * a key that is no server of the config -- a warning, nothing else.
+
+    ``None`` (the default) does not engage the category: the job is
+    what it was before the pane existed, with ``source_ntp_servers``
+    filled.  ``{}`` engages it and renames nothing.  Two entries onto
+    one host make one server of two, where the first stood, and a
+    warning says so.  Every key and every target is an IPv4 or IPv6
+    address or a host name (:func:`~netcanon.models.validators.is_server_host`),
+    and a map holds at most :data:`SERVER_RENAME_MAP_MAX` entries: any
+    other map is refused with a 422 that says which rule it broke."""
+
+    dns_server_rename_map: dict[str, str | None] | None = None
+    """Optional DNS-server rename map, as :attr:`ntp_server_rename_map`
+    for :attr:`CanonicalIntent.dns_servers`, the device's own
+    resolvers.  A DHCP pool's servers are not rewritten; a warning
+    names a pool that still gives its clients a server the map
+    moved."""
+
+    @field_validator("ntp_server_rename_map", "dns_server_rename_map")
+    @classmethod
+    def _servers_are_hosts(cls, value: Any) -> Any:
+        """A server rename map is bounded and holds hosts only.  Its
+        values are written into config lines, so each key and target
+        must be an address or a host name of the characters such a
+        name has; a ``None`` target is a drop.  The message names the
+        rule and the count, never a value: what was sent is the
+        client's to read in its own request."""
+        if value is None:
+            return value
+        if len(value) > SERVER_RENAME_MAP_MAX:
+            raise ValueError(
+                f"a server rename map holds at most {SERVER_RENAME_MAP_MAX} "
+                f"entries; this one holds {len(value)}"
+            )
+        bad_keys = sum(1 for key in value if not is_server_host(key))
+        bad_targets = sum(
+            1 for name in value.values() if name is not None and not is_server_host(name)
+        )
+        if bad_keys or bad_targets:
+            raise ValueError(
+                f"every key and target of a server rename map must be an IPv4 "
+                f"or IPv6 address or a host name of at most 253 characters "
+                f"(letters, digits, '.', '-', ':', '%', '_'); this one has "
+                f"{bad_keys} key(s) and {bad_targets} target(s) that are not"
+            )
+        return value
 
     @field_validator(
         "port_rename_map", "local_user_rename_map",

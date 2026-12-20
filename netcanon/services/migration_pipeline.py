@@ -74,6 +74,16 @@ Per-pane override categories supported on :func:`run_plan_with_overrides`
      drops.  Auth / priv keys + group + engine_id follow the renamed
      record; first-wins on collisions.
 
+Two more categories came after those signatures were frozen, and join
+through the ``transforms`` every entry point takes rather than as
+parameters: :func:`server_rename_overrides` builds them from
+``ntp_server_rename_map`` and ``dns_server_rename_map`` (a rewrite or
+a drop of a host in ``ntp_servers`` / ``dns_servers``), and its
+``attach`` puts ``source_ntp_servers`` / ``source_dns_servers`` and
+the renames, drops and warnings on the job.  The API's
+:func:`~netcanon.api.routes._migration_helpers.run_translation` does
+both for every plan endpoint.
+
 Sentinel semantics (uniform across all five categories):
 
   * ``rename_map is None`` — pane is NOT engaged; the corresponding
@@ -125,9 +135,10 @@ Hard Rules (AGENTS.md, repeated here for proximity):
   * NEVER change the signatures of :func:`run_plan`,
     :func:`run_plan_with_rename`, or :func:`run_plan_with_overrides`.
     API routes and dozens of tests depend on the exact parameter
-    shape.  New rename categories grow :func:`run_plan_with_overrides`
-    as additional optional parameters defaulting to ``None`` — that
-    is a backwards-compatible signature extension, not a change.
+    shape, and ``tests/unit/migration/test_pipeline_signature_freeze.py``
+    pins it.  A new rename category is a new function that builds
+    transforms for the ``transforms`` parameter, as
+    :func:`server_rename_overrides` does.
   * NEW pipeline behaviour goes on a NEW public function, not an
     existing one.
 
@@ -1034,6 +1045,94 @@ def run_plan_with_overrides(  # noqa: C901
         len(job.snmpv3_user_drops),
     )
     return job
+
+
+class ServerOverrides:
+    """The NTP- and DNS-server panes of one request: the transforms
+    that apply them, and :meth:`attach`, which puts what they did on
+    the job.
+
+    Built by :func:`server_rename_overrides`.  The two categories came
+    after the three entry points' signatures were frozen, so they do
+    not join :func:`run_plan_with_overrides` as parameters: a caller
+    hands :attr:`transforms` to the ``transforms`` every entry point
+    already takes, and calls :meth:`attach` on the job it gets back.
+    """
+
+    def __init__(self, transforms: list[TransformCallable], captured: dict[str, list[str]],
+                 results: dict[str, Any]) -> None:
+        self.transforms = transforms
+        self._captured = captured
+        self._results = results
+
+    def attach(self, job: MigrationJob) -> MigrationJob:
+        """Put the source lists, the renames, the drops and the
+        warnings of the last run on *job*, and return it.
+
+        The source lists are put on every job that ran the transforms,
+        engaged or not: a pane lists the servers before the operator
+        has named one.  A job refused before its transforms ran keeps
+        its empty defaults.
+        """
+        job.source_ntp_servers = list(self._captured.get("ntp", []))
+        job.source_dns_servers = list(self._captured.get("dns", []))
+        for category, result in self._results.items():
+            if result.applied:
+                setattr(job, f"{category}_server_renames", dict(result.applied))
+            if result.dropped:
+                setattr(job, f"{category}_server_drops", list(result.dropped))
+            job.warnings.extend(result.warnings)
+        return job
+
+
+def server_rename_overrides(
+    ntp_server_rename_map: dict[str, str | None] | None = None,
+    dns_server_rename_map: dict[str, str | None] | None = None,
+) -> ServerOverrides:
+    """The NTP- and DNS-server rename panes, as transforms.
+
+    Sentinels as on every pane: ``None`` -- the category is not
+    engaged and its list is only read; ``{}`` -- engaged, and nothing
+    is renamed (a host has no heuristic); ``{src: tgt}`` and
+    ``{src: None}`` -- a rename and a drop
+    (:mod:`netcanon.migration.canonical.server_names`).
+
+    The first transform reads both lists before either is changed
+    (``source_ntp_servers``, ``source_dns_servers``).  The transforms
+    change nothing else, so a request with neither map renders as it
+    did before the two panes existed.
+
+    Args:
+        ntp_server_rename_map: ``{source: target | None}`` or ``None``.
+        dns_server_rename_map: ``{source: target | None}`` or ``None``.
+
+    Returns:
+        :class:`ServerOverrides`; pass its ``transforms`` to an entry
+        point and call its ``attach`` on the job.
+    """
+    from ..migration.canonical.server_names import (
+        SERVER_FIELDS,
+        build_server_rename_transform,
+    )
+
+    captured: dict[str, list[str]] = {}
+
+    def capture(tree: Any) -> Any:
+        # A transform may run twice for one request (the model path
+        # translates again after it moves a clash): read afresh.
+        for category, field in SERVER_FIELDS.items():
+            captured[category] = list(getattr(tree, field, None) or [])
+        return tree
+
+    transforms: list[TransformCallable] = [capture]
+    results: dict[str, Any] = {}
+    for category, rename_map in (("ntp", ntp_server_rename_map), ("dns", dns_server_rename_map)):
+        if rename_map is None:
+            continue
+        transform, result = build_server_rename_transform(category, rename_map)
+        transforms.append(transform)
+        results[category] = result
+    return ServerOverrides(transforms, captured, results)
 
 
 def run_plan_with_rename(
