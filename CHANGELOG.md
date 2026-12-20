@@ -659,6 +659,21 @@ timestamp if your timezone matters for an audit.
 
 ### Changed
 
+- **The landing page's second hero tab is Aruba AOS-S onto Arista EOS,
+  in place of FortiGate onto MikroTik.**  The scope rule says a
+  firewall-primary codec is not a hero pane of the landing page; the
+  FortiGate pair was the second tab, and no test read the page for
+  it.  `test_no_hero_pane_is_a_firewall_primary_pair`
+  in `tests/unit/migration/test_scope_boundary.py` reads each tab's
+  printed command now, and fails on the page as it was.  The new pane
+  is the unedited printout of `netcanon demo --pair aruba__arista`,
+  held to it by `TestTheLandingPagePanes`; FortiGate onto MikroTik
+  moves to the "More pairs" line, and its walkthrough stays in the
+  strip.  The Arista output is 124 lines, three times the next
+  longest, so a pane's block now scrolls past about 45 lines (the
+  other panes fit whole) and a block that scrolls can be focused.
+  The default tab and the social image are unchanged.  The site is
+  not republished by this change.
 - **The long-number check's FortiGate case is bounded.**
   `test_every_line_that_holds_a_number` makes one line of a codec's
   smallest committed configuration too long at a time and parses the

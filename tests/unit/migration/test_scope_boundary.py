@@ -18,6 +18,8 @@ Covers:
     * ``vendors/<vendor>.yaml`` and the codec's ``CapabilityMatrix`` agree.
     * The landing page's capability-matrix evidence is not drawn from a
       firewall-primary codec.
+    * No hero pane of the landing page is a pair with a firewall-primary
+      codec on either side.
     * Firewall-primary demo scenarios do not grow (downward-only ratchet).
 
 See also: ``tests/unit/migration/test_device_class.py`` (the runtime
@@ -136,6 +138,28 @@ class TestFirewallPrimaryIsNotTheFaceOfTheProduct:
         assert not offenders, (
             f"the landing page's capability-matrix excerpt is drawn from "
             f"firewall-primary codec(s) {offenders}; use a switch/router codec."
+        )
+
+    def test_no_hero_pane_is_a_firewall_primary_pair(self):
+        """The hero tabs are the first thing a visitor reads, and each is
+        the printout of a demo pair: neither side of one may be a
+        platform we translate only at L2/L3.  The FortiGate pair was a
+        hero tab with this sentence in the contributor rules and no test
+        of it.
+        """
+        page = (REPO_ROOT / "site" / "index.html").read_text(encoding="utf-8")
+        tabs = page.split('<div class="tabs">', 1)[1].split("More pairs", 1)[0]
+        pairs = sorted(set(re.findall(r"demo --pair ([a-z0-9_]+)</code>", tabs)))
+        assert len(pairs) == tabs.count('<div class="pane pane-'), pairs
+        offenders = [
+            pair
+            for pair in pairs
+            if _is_firewall_primary(SCENARIOS[pair].source_codec)
+            or _is_firewall_primary(SCENARIOS[pair].target_codec)
+        ]
+        assert not offenders, (
+            f"hero pane(s) {offenders} of the landing page have a firewall-primary "
+            "codec on one side; put a switch/router pair there."
         )
 
     def test_firewall_primary_demo_scenarios_do_not_grow(self):

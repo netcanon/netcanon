@@ -35,8 +35,8 @@ not read and left as the source config has it — and calls such a job
 
 The demo does not: it prints the output, and lists such a name under
 its advisories.  The two scenarios on the landing page
-(``cisco__junos``, ``fortigate__mikrotik``) have none, nor have
-``aruba__arista`` and ``nxos__os10``, and the API calls all four
+(``cisco__junos``, ``aruba__arista``) have none, nor have
+``fortigate__mikrotik`` and ``nxos__os10``, and the API calls all four
 ``completed``.  ``tests/unit/tools/test_demo.py`` pins what it calls
 each.
 """

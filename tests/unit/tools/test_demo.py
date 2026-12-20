@@ -183,7 +183,7 @@ class TestRootShim:
 
 #: The two hero pairs, typed by hand: the contributor rules' row on the
 #: landing page names the same two.
-_HERO_PAIRS = ("cisco__junos", "fortigate__mikrotik")
+_HERO_PAIRS = ("cisco__junos", "aruba__arista")
 
 _SITE = REPO_ROOT / "site" / "index.html"
 _RULE = "=" * 72
@@ -227,7 +227,7 @@ def _panes(page: str) -> dict[str, dict[str, object]]:
         advisory = re.search(r'<p class="advisory"><strong>(.*?)</strong>(.*?)</p>', shown, re.S)
         panes[",".join(sorted(pairs))] = {
             "labels": [_text(label) for label in re.findall(r'<p class="pane-label">(.*?)</p>', shown, re.S)],
-            "blocks": [_text(b) for b in re.findall(r"<pre><code>(.*?)</code></pre>", shown, re.S)],
+            "blocks": [_text(b) for b in re.findall(r"<pre[^>]*><code>(.*?)</code></pre>", shown, re.S)],
             "banner": None if banner is None else _text(banner.group(1)),
             "items": _listed(None if banner is None else banner.group(2)),
             "advisory": None if advisory is None else _text(advisory.group(1)),
@@ -302,7 +302,8 @@ class TestTheLandingPagePanes:
     #: it is: the pane it is in, the text taken, the text put in its place.
     _DEFECTS = {
         "an output line left out": ("cisco__junos", "set system host-name access-sw-01\n", ""),
-        "an input line changed": ("cisco__junos", "hostname access-sw-01", "hostname access-sw-02"),
+        # The Aruba pane's output names the same host: the Cisco input's first line.
+        "an input line changed": ("cisco__junos", "<code>hostname access-sw-01\n", "<code>hostname access-sw-02\n"),
         "a Tier-3 item left out": ("cisco__junos", "<br>\n        &nbsp;&nbsp;- ip nat inside", " ip nat inside"),
         "a label naming another codec": ("cisco__junos", "OUTPUT (juniper_junos)", "OUTPUT (juniper_junos_xml)"),
         # Each pane says it once, and the first is this pane's.
@@ -331,7 +332,8 @@ class TestTheLandingPagePanes:
     #: pane shows (``None`` for no paragraph) and what the demo prints.
     #: No pane shows one now -- the FortiGate pane's two said a routed
     #: port was a hardware-switch member, by its name alone, and went
-    #: with that advisory -- so the printout is the side given them.
+    #: with that advisory, and FortiGate is no longer a hero pair --
+    #: so the printout is the side given them.
     _ADVISED = {
         "the advisories left out": (None, "one"),
         "an advisory changed": ("one", "another"),
@@ -341,17 +343,16 @@ class TestTheLandingPagePanes:
     @pytest.mark.parametrize("case", sorted(_ADVISED))
     def test_the_check_reads_the_advisories(self, case, capsys):
         shown, printed = self._ADVISED[case]
-        pair = "fortigate__mikrotik"
+        pair = "aruba__arista"
         printout = _printout(pair, capsys)
-        tier3 = f"{_RULE}\n{_TIER3}\n"
-        assert printout.count(tier3) == 1 and _ADVISORIES not in _sections(printout)
-        printout = printout.replace(tier3, f"{_RULE}\n{_ADVISORIES}\n{_RULE}\n  - {printed}\n\n{tier3}")
+        assert _ADVISORIES not in _sections(printout)
+        printout += f"{_RULE}\n{_ADVISORIES}\n{_RULE}\n  - {printed}\n"
         page = _SITE.read_text(encoding="utf-8")
         if shown is not None:
-            head, _, pane = page.partition('<div class="pane pane-fm">')
+            head, _, pane = page.partition('<div class="pane pane-aa">')
             paragraph = f'<p class="advisory"><strong>{_ADVISORIES}</strong><br>- {shown}</p>'
             pane = pane.replace('<div class="repro">', paragraph + '<div class="repro">', 1)
-            page = head + '<div class="pane pane-fm">' + pane
+            page = head + '<div class="pane pane-aa">' + pane
         problems = _disagreements(_panes(page)[pair], printout)
         assert (problems == []) == (shown == printed), problems
 
