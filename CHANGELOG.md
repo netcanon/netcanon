@@ -13140,9 +13140,9 @@ Each codec is searched in a process held to `--memory` megabytes, and
   it, so an IOS-XE `key 7` is refused on every other target, with the
   server kept and a review line.  Whether EOS's type 7 is Cisco's is
   not established, so an IOS-XE `key 7` is not written into EOS, nor
-  an EOS one into IOS-XE.  The global AOS-S `radius-server
-  encrypted-key` line is read on the strength of the host-line form
-  HPE documents; the global form itself is inferred.  A refused key is
+  an EOS one into IOS-XE.  An AOS-S `encrypted-key` is read on a host
+  line and on the global `radius-server` line, both forms HPE
+  documents.  A refused key is
   said by a review line in the output and by a warning of the job,
   which is `partial`, as for a FortiOS `ENC` secret.  And a plaintext secret
   that itself begins with one of the envelopes (`iosxe:`, `eos:`,

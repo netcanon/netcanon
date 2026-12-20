@@ -483,8 +483,11 @@ _RADIUS_INLINE_KEY_RE = re.compile(
 )
 # Global shared-secret fallback (applies to hosts without inline key):
 #   radius-server key "<secret>"
-# and, read the same way as the host line's documented ``encrypted-key``
-# (the global form is inferred from it, not seen in a vendor document):
+# and its stored form, read the same way as the host line's
+# ``encrypted-key``.  HPE documents both: the 16.05 Access Security
+# Guide gives ``encrypted-key`` in the global ``radius-server`` syntax
+# of its RADIUS chapter, and lists ``radius-server encrypted-key`` in
+# its ``encrypt-credentials`` table of affected commands:
 #   radius-server encrypted-key "<blob>"
 _RADIUS_KEY_GLOBAL_RE = re.compile(
     r'^radius-server\s+(key|encrypted-key)\s+"?([^"]*)"?\s*$',

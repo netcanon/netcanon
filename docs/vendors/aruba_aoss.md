@@ -1089,8 +1089,8 @@ no row; a banner's lines are text, and have no row.
 - **A RADIUS `encrypted-key` is carried to AOS-S only.**  With
   `encrypt-credentials` on, AOS-S prints a RADIUS key as
   `encrypted-key "<blob>"`, on a host line or on the global
-  `radius-server` line (the global form is inferred from the host
-  form HPE documents).  It is written back as it was onto AOS-S; onto
+  `radius-server` line (HPE's Access Security Guide documents both
+  forms).  It is written back as it was onto AOS-S; onto
   any other target the server is written with no key, beside a review
   line: re-enter the secret there.  `key "<secret>"` migrates
   everywhere.  ⚠️ With 0.7.7 or earlier, the blob came out as the
