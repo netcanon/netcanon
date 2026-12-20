@@ -32,6 +32,7 @@ from netcanon.api.routes._migration_helpers import (
     run_translation,
 )
 from netcanon.migration import limits
+from netcanon.migration.canonical.intent import CanonicalIntent
 from netcanon.models.backup import ConfigRecord
 from netcanon.models.migration import MigrationPlanRequest
 from netcanon.storage.base import BaseConfigStore
@@ -315,6 +316,25 @@ def _request(config_limits: str | None = None) -> SimpleNamespace:
     return SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(settings=settings)))
 
 
+class _NoServerPanes:
+    """What :func:`server_rename_overrides` returns, with nothing in
+    it: the tests of which entry a request reaches leave the server
+    panes out, and the panes have a test of their own
+    (``test_the_server_panes_run_first_and_are_put_on_the_job``)."""
+
+    transforms: list = []
+
+    @staticmethod
+    def attach(job):
+        return job
+
+
+def _no_server_panes(monkeypatch) -> None:
+    monkeypatch.setattr(
+        _migration_helpers, "server_rename_overrides", lambda *args, **keywords: _NoServerPanes(),
+    )
+
+
 class TestRunTranslation:
     """Which pipeline entry a request reaches, with which port map,
     and under whose limits.  What the entries then do is tested
@@ -324,12 +344,15 @@ class TestRunTranslation:
     @staticmethod
     def _spies(monkeypatch) -> dict[str, list]:
         calls: dict[str, list] = {"checked": [], "models": []}
+        _no_server_panes(monkeypatch)
 
         def checked(source, target, raw_text, **keywords):
+            assert keywords.pop("transforms") == []
             calls["checked"].append(keywords)
             return "a job"
 
         def models(source, target, raw_text, source_inventory, target_inventory, **keywords):
+            assert keywords.pop("transforms") == []
             calls["models"].append(keywords)
             return "a paired job"
 
@@ -445,6 +468,7 @@ class TestRunTranslation:
         reaches: the entry for a request with no devices is no
         less a parse of a pasted config than the pairing is."""
         under: list[str | None] = []
+        _no_server_panes(monkeypatch)
 
         def entry(*args, **keywords):
             scope = limits._SCOPE.get()
@@ -466,6 +490,46 @@ class TestRunTranslation:
         run_translation(_request(), body, object(), object(), "x")
         assert under == ["large", "large", "standard"]
         assert limits._SCOPE.get() is None
+
+    def test_the_server_panes_run_first_and_are_put_on_the_job(self, monkeypatch):
+        """The server panes' transforms go ahead of the caller's own,
+        on either entry, and what they did is put on the job the entry
+        returns."""
+        seen: list[list[str]] = []
+
+        def the_callers(tree):
+            seen.append(list(tree.ntp_servers))
+            return tree
+
+        def entry(*args, **keywords):
+            tree = CanonicalIntent(ntp_servers=["192.0.2.1", "192.0.2.2"])
+            for fn in keywords["transforms"]:
+                tree = fn(tree)
+            return SimpleNamespace(warnings=[])
+
+        monkeypatch.setattr(_migration_helpers, "run_plan_with_checked_names", entry)
+        monkeypatch.setattr(_migration_helpers, "run_plan_with_models", entry)
+        monkeypatch.setattr(
+            _migration_helpers, "a_device_is_described", lambda request, codec: True,
+        )
+        body = MigrationPlanRequest(source="mock", target="mock", raw_text="x")
+        jobs = [run_translation(
+            _request(), body, object(), object(), "x",
+            ntp_server_rename_map={"192.0.2.1": "ntp.example.net"}, transforms=[the_callers],
+        )]
+        monkeypatch.setattr(
+            _migration_helpers, "resolve_port_inventories",
+            lambda request, body, source, target: ("the source", "the target"),
+        )
+        jobs.append(run_translation(
+            _request(), body, object(), object(), "x",
+            ntp_server_rename_map={"192.0.2.1": "ntp.example.net"}, transforms=[the_callers],
+        ))
+        assert seen == [["ntp.example.net", "192.0.2.2"]] * 2
+        for job in jobs:
+            assert job.source_ntp_servers == ["192.0.2.1", "192.0.2.2"]
+            assert job.ntp_server_renames == {"192.0.2.1": "ntp.example.net"}
+            assert job.source_dns_servers == []
 
     @pytest.mark.parametrize("declared", [False, True])
     def test_no_turn_is_a_refused_job_either_way(self, monkeypatch, declared):
