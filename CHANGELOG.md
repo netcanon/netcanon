@@ -662,6 +662,18 @@ timestamp if your timezone matters for an audit.
   forum threads, reviews and shop listings the comments cited are
   gone from them.  No port id changes.
 
+- **The Deciso A20 profile with `igb` copper is graded `vendor-doc`.**
+  Deciso's factory configuration for its A20 models, for releases
+  23.1 to 24.4, assigns WAN and LAN to `igb1` and `igb0` (the one
+  for 26.4 to `igc1` and `igc0`); its DEC3800 data sheet gives the
+  DEC3840 four GbE and two SFP+ ports; and its hardware Quickstart
+  lists `ax` for the DEC38XX series and says a port's number
+  follows the driver's.  The hardware probes and the forum thread
+  the comment cited are gone from it.  The caveat says the factory
+  file names two of the copper ports and is the same for every A20
+  model of those releases, and that Deciso does not name the
+  copper chip.  No port id changes.
+
 - **The AOS-S vendor page cites HP on a switch that does not route.**
   HP's management guide for the ProCurve 3500yl, 5400zl and 6200yl
   says the default gateway is used only while the switch operates as

@@ -12,14 +12,20 @@
 # 10G SFP+ cages are identical across both generations (AMD XGMAC
 # via ax driver) — only the copper side differs.
 #
-# Validation: bsd-hardware.info probes 8ded6d9af6 and bab94f86da
-# (OPNsense 25.1 / FreeBSD 14.2 on EPYC 3201) both show the exact
-# iface set igb0..igb3 + ax0/ax1 linking at 10Gbps/Full.  Netgate
-# forum thread "PFSense on a DEC3840 (Netboard A20)" explicitly
-# identifies this as the DEC3840 rack SKU.  HIGH confidence on
-# interface naming.
+# Evidence (vendor-doc), all of it Deciso's own: the factory
+# configuration it publishes for the A20 models (the DEC3840
+# among them) for releases 23.1 to 24.4 assigns WAN to igb1 and
+# LAN to igb0, where the one for 26.4 assigns igc1 and igc0; its
+# DEC3800 data sheet gives the DEC3840 four GbE RJ45 ports and two
+# SFP+ ports; and its hardware Quickstart lists the ax driver for
+# the DEC38XX series and says a port's number follows the
+# driver's numbering.  Deciso does not name the copper chip: I210
+# is this profile's name for it, not a Deciso statement.
 vendor: opnsense
 model: Netboard-A20-I210-SFPPlus
+evidence: vendor-doc
+evidence_ref: "Deciso's OPNsense documentation, Hardware, Default Configurations: the factory configuration of the A20 models, the DEC3840 among them, for releases 23.1 to 24.4 (A20-config.xml) assigns WAN to igb1 and LAN to igb0, where the one for 26.4 assigns igc1 and igc0; Deciso, OPNsense Rack Security Appliance DEC3800 Series data sheet: the DEC3840 has 4 GbE RJ45 ports and 2 SFP+ ports [10Gbps]; Deciso's OPNsense documentation, Hardware, Quickstart: drivers igc and ax for the DEC38XX series, and a port's number corresponds with the driver's numbering"
+caveat: "Deciso's factory file names igb0 and igb1 only, and the same file is listed for every A20 model of those releases, so it does not say which board a given unit has: an A20 whose copper ports are igc is the Netboard-A20-I225-SFPPlus profile.  igb2, igb3, ax0 and ax1 follow the drivers' numbering, and Deciso says port 0 is usually the driver's first, not always: check the order on the unit.  Deciso does not name the copper chip."
 display_name: "Deciso Netboard A20 (4x I210 GbE + 2x 10G — pre-R2.0 / DEC3840)"
 device_class: firewall
 stacking: ""

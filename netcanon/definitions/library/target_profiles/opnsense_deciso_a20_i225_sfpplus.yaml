@@ -9,8 +9,7 @@
 # CRITICAL: the 10G cages are AMD XGMAC, NOT Intel ixgbe (ix) and
 # NOT Chelsio cxgbe.  The igc(4) driver covers both I225 and I226;
 # an earlier A20 variant shipped with I210 copper + ax SFP+ under
-# igb(4) (not currently modelled here — a future profile would
-# author "opnsense_deciso_a20_i210_sfpplus.yaml").
+# igb(4): that board is opnsense_deciso_a20_i210_sfpplus.yaml.
 #
 # Validation: bsd-hardware.info probe 06e5f53429 shows the exact
 # iface set igc0..igc3 + ax0/ax1 on a real Deciso Netboard A20
