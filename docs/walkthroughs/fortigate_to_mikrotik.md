@@ -84,7 +84,13 @@ device, verify:
       become opaque port names in RouterOS.  RouterOS's renamed-port
       preservation feature lets you use meaningful names like
       "Uplink-WAN" via `set [ find default-name=ether1 ] name=...` —
-      verify the mapping makes sense for your hardware.
+      verify the mapping makes sense for your hardware.  A port your
+      FortiGate lists as a port of a hardware switch (`config system
+      virtual-switch`) gets such a name too, and the job warns beside
+      it that the switch membership does not go with it.  The demo's
+      `internal1` and `internal2` are routed ports, each with an
+      address of its own, and draw no such warning.  ⚠️ Up to 0.8.1
+      they drew it by their names alone; the output was the same.
 - [ ] **DHCP pool ranges**: FortiGate's
       `config ip-range / edit 1 / set start-ip / set end-ip` form
       translates to RouterOS's `/ip pool` ranges; verify the

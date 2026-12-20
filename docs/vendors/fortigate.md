@@ -55,15 +55,26 @@ firewall translation is your primary need, see
   banner: the parser reads no VRF, and the output puts nothing in
   one.  ⚠️ Up to 0.7.7 they were written into the global table,
   connected to every other interface.
-  **hardware-switch members:** on small appliances (40F/60F/80F)
-  `internal1`-`internalN` / `lanN` are *switched ports* of the
-  `internal` / `lan` L2 fabric, not standalone routed ports.  They
-  translate to a positional target name (`internal3` → MikroTik
-  `ether3`, etc.), so a **cross-vendor** run surfaces a soft advisory in
-  the port-rename panel: the name maps by shape only and does **not**
-  carry the L2-switch membership — verify the target port's physical
-  cabling and L2 role.  Same-vendor round-trip preserves the name, so no
-  advisory fires.  The bare aggregate (`internal` / `lan` with no
+  **hardware-switch members:** a port the config lists under
+  `config system virtual-switch` (`edit <switch>`, then `config
+  port` and an `edit <port>` for each) is a *switched port* of that
+  hardware switch, with no address of its own (FortiOS takes a port
+  into a switch only once its address is cleared and nothing refers
+  to it: Fortinet, FortiOS 6.4.0 Administration Guide, "Hardware
+  switch").  It translates to a positional target name (`internal3`
+  → MikroTik `ether3`, etc.), so a **cross-vendor** run surfaces a
+  soft advisory in the port-rename panel: the name maps by shape only
+  and does **not** carry the L2-switch membership — verify the target
+  port's physical cabling and L2 role.  Membership is what the
+  listing says, never the name: an `internalN` or `lanN` the switch
+  does not list is a routed port and draws nothing, and a `portN` it
+  lists draws the advisory.  ⚠️ Up to 0.8.1 every `internalN` and
+  `lanN` drew it by its name, routed or not.  Same-vendor round-trip
+  preserves the name, so no advisory fires.  The switch itself is a
+  row of the Tier-3 banner: no target is written one.  Not read: a
+  port the listing names that no `edit` of `config system interface`
+  configures, and a software switch (`config system
+  switch-interface`).  The bare aggregate (`internal` / `lan` with no
   number) has no cross-vendor equivalent at all and warns separately.
 - **A loopback or a tunnel is what its `set type` says, whatever its
   name.**  FortiOS names both freely (Fortinet's own loopback example

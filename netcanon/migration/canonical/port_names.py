@@ -245,25 +245,6 @@ class PortIdentity(BaseModel):
     #: membership info without re-parsing.
     aggregate_members: list[str] = Field(default_factory=list)
 
-    #: Source-side advisory flag: this PHYSICAL port is a member of a
-    #: hardware-switch L2 fabric on the source device.  FortiGate
-    #: ``internalN`` / ``lanN`` on small appliances (40F/60F/80F) are
-    #: switched ports of the ``internal`` / ``lan`` fabric, NOT
-    #: standalone routed ports — the bare ``internal`` / ``lan`` form
-    #: classifies as ``hw_aggregate`` (and warns), but the numbered
-    #: member historically classified as plain ``physical`` and was
-    #: remapped to a positional target name with no advisory at all.
-    #: The cross-vendor name mapping is purely positional (name-shape)
-    #: and cannot carry the L2-switch membership, so the orchestrator
-    #: surfaces a soft "verify cabling / L2 role" advisory when source
-    #: and target vendors differ.  ``kind`` STAYS ``physical`` (the
-    #: port IS a real port) — this flag only drives the advisory, never
-    #: the rename or drop.  Vendor-agnostic: any codec whose classifier
-    #: can detect hw-switch membership may set it; today only FortiGate
-    #: does.  Between two configs of one codec the name stands, so no
-    #: advisory.
-    hw_switch_member: bool = False
-
     #: Verbatim source name — used as fallback when the target codec
     #: can't format this identity (``format_port_identity`` returns
     #: ``None``).  Always populated by the source classifier.
@@ -1523,6 +1504,14 @@ def translate_port_names(  # noqa: C901
         for iface in intent.interfaces
         if getattr(iface, "kind", "")
     }
+    # Ports the source config lists as ports of a hardware switch
+    # (``CanonicalInterface.hardware_switch_member``, which a parser
+    # reads from that listing).  A name does not say it: FortiOS
+    # ``internal1`` is a port of the switch on one model and a routed
+    # port with an address of its own on another.
+    switched: frozenset[str] = frozenset(
+        iface.name for iface in intent.interfaces if iface.hardware_switch_member
+    )
     # The LAGs the source parser read, by the name the config gives
     # them: a name the classifier cannot read is still a LAG here.
     lags_of_the_tree = {lag.name for lag in intent.lags if lag.name}
@@ -1909,18 +1898,22 @@ def translate_port_names(  # noqa: C901
             memo[name] = name
             return name
         # A structurally-clean rename can STILL drop a source-side
-        # semantic the target can't carry.  A hardware-switch member
-        # (FortiGate ``internalN`` / ``lanN``) maps to a positional
-        # target name by name-shape only — the L2-fabric membership is
-        # lost even though the rename "succeeded".  This is the
-        # success-branch analogue of the ``hw_aggregate`` warning above
-        # (which fires for the bare ``internal`` / ``lan`` aggregate).
-        # Between two configs of one codec the name stood before any
-        # classifier was asked, so only a cross-vendor pair reaches
-        # here; the condition says so where the advisory is made.  The
-        # rename is still applied + recorded; the advisory rides
-        # alongside it (the operator needs both).
-        if ident.hw_switch_member and not same_codec:
+        # semantic the target can't carry.  A port the source config
+        # lists as a port of a hardware switch (FortiOS ``config
+        # system virtual-switch``) maps to a positional target name by
+        # name-shape only — the L2-fabric membership is lost even
+        # though the rename "succeeded".  This is the success-branch
+        # analogue of the ``hw_aggregate`` warning above (which fires
+        # for the bare ``internal`` / ``lan`` aggregate).  Membership is
+        # what the config lists, never what a name suggests: read from
+        # the name, a routed ``internal1`` with an address of its own
+        # drew the advisory too.  Between two configs of one codec the
+        # name stood before any classifier was asked, so only a
+        # cross-vendor pair reaches here; the condition says so where
+        # the advisory is made.  The rename is still applied +
+        # recorded; the advisory rides alongside it (the operator needs
+        # both).
+        if name in switched and not same_codec:
             warnings.append(
                 f"{target_codec.name}: {source_codec.name} port {name!r} is "
                 f"a hardware-switch (L2 fabric) member; the mapping to {out!r} "

@@ -198,9 +198,13 @@ def classify_port_name(name: str) -> PortIdentity:
     # ``lan`` without suffix — hardware-switch aggregate on small
     # FortiGates.  ``lan<N>`` with suffix — physical member of
     # either a hw-switch aggregate or a standalone routed port,
-    # depending on chassis.  Classify bare form as hw_aggregate so
-    # the warning flags the migration-sensitive case; the numbered
-    # form is classified as plain physical.
+    # depending on chassis and on the config.  Classify bare form
+    # as hw_aggregate so the warning flags the migration-sensitive
+    # case; the numbered form is classified as plain physical.
+    # Whether a numbered port IS a member is what the config lists
+    # under ``config system virtual-switch``, which the parser reads
+    # (``CanonicalInterface.hardware_switch_member``); the name does
+    # not say it.
     if stripped.lower() == "lan":
         return PortIdentity(
             kind="hw_aggregate",
@@ -214,17 +218,12 @@ def classify_port_name(name: str) -> PortIdentity:
             kind="physical",
             port=int(m.group(1)),
             meta={"fortigate_role": "lan"},
-            # Numbered ``lanN`` is a switched member of the ``lan``
-            # hardware-switch fabric on small FortiGates — flag it so
-            # cross-vendor translation surfaces a positional-mapping
-            # advisory (the bare ``lan`` form already warns via
-            # hw_aggregate; the member historically warned for nothing).
-            hw_switch_member=True,
             original=name,
         )
 
     # ``internal`` bare = hardware-switch aggregate; ``internalN`` =
-    # physical member.
+    # physical port (a member of the switch only where the config
+    # lists it as one, as for ``lanN`` above).
     if stripped.lower() == "internal":
         return PortIdentity(
             kind="hw_aggregate",
@@ -238,11 +237,6 @@ def classify_port_name(name: str) -> PortIdentity:
             kind="physical",
             port=int(m.group(1)),
             meta={"fortigate_role": "internal"},
-            # Numbered ``internalN`` is a switched member of the
-            # ``internal`` hardware-switch fabric (see fortigate_60f.yaml
-            # device profile: ``internal1-5`` = hw-switch default) —
-            # flag it for the cross-vendor positional-mapping advisory.
-            hw_switch_member=True,
             original=name,
         )
 

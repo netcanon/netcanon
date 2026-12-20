@@ -341,9 +341,6 @@ set servers=192.168.1.10,192.168.1.11</code></pre>
       </div>
       <div class="banner"><strong>Tier-3 sections detected but NOT translated</strong><br>
         &nbsp;&nbsp;- config firewall policy</div>
-      <p class="advisory"><strong>Advisories</strong><br>
-        &nbsp;&nbsp;- mikrotik_routeros: fortigate_cli port 'internal1' is a hardware-switch (L2 fabric) member; the mapping to 'ether1' is positional (name-shape only) and does NOT carry the L2-switch membership &mdash; verify the target port's physical cabling and L2 role.<br>
-        &nbsp;&nbsp;- mikrotik_routeros: fortigate_cli port 'internal2' is a hardware-switch (L2 fabric) member; the mapping to 'ether2' is positional (name-shape only) and does NOT carry the L2-switch membership &mdash; verify the target port's physical cabling and L2 role.</p>
       <div class="repro">
         <p class="small muted">This pane is the unedited output of:</p>
 <pre><code>docker run --rm --entrypoint netcanon registry.gitlab.com/netcanon/netcanon:latest demo --pair fortigate__mikrotik</code></pre>

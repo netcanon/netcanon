@@ -404,6 +404,15 @@ class CanonicalInterface(BaseModel):
             ``kind="mgmt"`` so the rename mesh can cascade to every
             target's existing kind=mgmt handling (Aruba ``oobm``
             block, Junos management VRF, etc).
+        hardware_switch_member: ``True`` on a port the source
+            config lists as a port of a hardware switch -- a
+            port switched in silicon with the others, with no
+            address of its own (FortiOS ``config system
+            virtual-switch``).  Read from that listing, never
+            from the port's name.  A hint for the port
+            translator, which says beside such a port's new
+            name that the membership does not go with it; no
+            renderer writes it, and no other codec reads it.
         vrrp_groups: Ship-before-wire (v0.2.0).  Classic FHRP
             redundancy groups (VRRP / HSRP / CARP) on this
             interface.  Anycast-gateway is NOT here — it lives on
@@ -445,6 +454,7 @@ class CanonicalInterface(BaseModel):
     tunnel_destination: str = ""
     vrf: str = ""
     kind: str = ""
+    hardware_switch_member: bool = False
     vrrp_groups: list[CanonicalVRRPGroup] = Field(default_factory=list)
 
     def model_post_init(self, context: Any, /) -> None:

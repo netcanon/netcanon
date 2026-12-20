@@ -394,7 +394,11 @@ matrix entry and no probe, and its row in `_WALK_EXEMPT`
 it is empty, which is every tree of another vendor: say on the
 vendor page what the output holds then.  Where the renderer cannot
 keep a value the field states, a review line says so, as for any
-other loss.
+other loss.  A hint that only the port translator reads is the
+same kind of field and has a row of the same kind:
+`CanonicalInterface.hardware_switch_member`, which the FortiOS
+parser reads from `config system virtual-switch` and no renderer
+writes.
 
 ### Switch-level globals stamped onto every record
 

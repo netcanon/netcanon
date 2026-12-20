@@ -1037,6 +1037,49 @@ def _link_lag_members(intent: CanonicalIntent) -> None:
             )
 
 
+def _hardware_switch_members(
+    blocks: list[_ConfigBlock], intent: CanonicalIntent,
+) -> None:
+    """Mark ``hardware_switch_member`` on every interface the config
+    lists as a port of a hardware switch.
+
+    FortiOS lists a hardware switch's ports in ``config system
+    virtual-switch``: ``edit <switch>``, then ``config port`` and an
+    ``edit <port>`` for each (Fortinet, FortiOS 6.4.0 Administration
+    Guide, "Hardware switch").  The same page says a port can be
+    added only once nothing refers to it and its address is set to
+    0.0.0.0/0.0.0.0: a member is a switched port with no address of
+    its own.  Membership is read from that listing, never from a
+    name.  ``internal1`` or ``lan2`` is a port of the switch on one
+    model and a routed port on another, and read by its name such a
+    port drew the advisory of a member (``translate_port_names``)
+    when the config had given it an address of its own.
+
+    The block is still a row of ``dropped_tier3_sections``
+    (:func:`_unread_block_rows`): no target is written a hardware
+    switch, and its ports are written as ports.  Not reached: a
+    port the listing names that no ``edit`` of ``config system
+    interface`` configures has no record, and is marked nowhere; a
+    software switch (``config system switch-interface``) is not
+    read here.
+
+    Run once, after every block.
+    """
+    listed: set[str] = set()
+    for block in ticked(blocks):
+        if block.config_path != "system virtual-switch":
+            continue
+        for switch in ticked(block.edits):
+            for table in ticked(switch.sub_blocks):
+                if table.config_path == "port":
+                    listed.update(port.edit_id for port in ticked(table.edits))
+    if not listed:
+        return
+    for iface in ticked(intent.interfaces):
+        if iface.name in listed:
+            iface.hardware_switch_member = True
+
+
 #: What an interface is typed, by the ``set type`` of its own edit,
 #: where that type is one the tree has (a VLAN interface, an aggregate
 #: and a redundant interface are read above).  Any other type --
@@ -2257,6 +2300,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
         elif block.config_path not in _READ_ELSEWHERE:
             ignored += 1
     _link_lag_members(intent)
+    _hardware_switch_members(blocks, intent)
     intent.roles_defined = _profiles_defined(blocks)
     _a_vlan_on_a_port_is_a_sub_interface(blocks, intent)
     _a_vlan_on_a_vlan_is_two_tags(blocks, intent)

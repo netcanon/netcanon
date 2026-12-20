@@ -1175,6 +1175,35 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A FortiGate port is said to be a hardware-switch member only
+  where the config lists it as one.**  The advisory that a port "is
+  a hardware-switch (L2 fabric) member" whose new name "does NOT
+  carry the L2-switch membership" was given to every `internalN` and
+  `lanN` by its name, and so to routed ports with addresses of their
+  own: the `fortigate__mikrotik` demo's `internal1` and `internal2`
+  drew it on every target, and the landing page printed it.  On a
+  routed port it was a false alarm: a FortiGate takes a port into a
+  hardware switch only once its address is cleared and nothing
+  refers to it (Fortinet, FortiOS 6.4.0 Administration Guide,
+  "Hardware switch").  The parser now reads the switch's own
+  listing -- `config system virtual-switch`, `edit <switch>`,
+  `config port`, an `edit <port>` for each -- into a new field,
+  `CanonicalInterface.hardware_switch_member`, and the advisory is
+  given to a port the listing names, whatever its name, and to no
+  other.  The block itself is still a row of the Tier-3 banner.  No
+  output, status or warning of a committed FortiOS input moved, onto
+  any codec: none names an `internalN` or `lanN` port, and the one
+  with a `virtual-switch` block has it empty.  The demo prints no
+  advisory now, and the landing page's FortiGate pane drops its two
+  lines.  The field is a hint for the port translator: no renderer
+  writes it, no API answer or stored job holds a tree (the OpenAPI
+  document is unchanged), a tree stored without it loads with none
+  (`tests/fixtures/stored_trees/`), and code of an earlier release
+  that reads a tree with it ignores the key; a caller of the Python
+  library sees the field.  `PortIdentity.hw_switch_member`, the flag
+  the classifier set by name, is gone.  Not read: a port the listing
+  names that no `edit` of `config system interface` configures, and
+  a software switch (`config system switch-interface`).
 - **The stanza cost search writes a copy of XML as XML, and cuts XML
   into its elements.**  A unit was copied as text, with a counter in
   place of the last number of its first and last lines: in an opening

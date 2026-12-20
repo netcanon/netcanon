@@ -313,8 +313,6 @@ class TestTheLandingPagePanes:
             '<div class="repro">',
             '<p class="advisory"><strong>Advisories</strong><br>- x</p><div class="repro">',
         ),
-        "an advisory changed": ("fortigate__mikrotik", "port 'internal2'", "port 'internal3'"),
-        "the advisories left out": ("fortigate__mikrotik", '<p class="advisory">', '<p class="note">'),
     }
 
     @pytest.mark.parametrize("defect", sorted(_DEFECTS))
@@ -328,6 +326,34 @@ class TestTheLandingPagePanes:
         assert broken != page
         pane = _panes(broken)[pair]
         assert _disagreements(pane, _printout(pair, capsys)) != []
+
+    #: A pane's advisories against a printout that has some: what the
+    #: pane shows (``None`` for no paragraph) and what the demo prints.
+    #: No pane shows one now -- the FortiGate pane's two said a routed
+    #: port was a hardware-switch member, by its name alone, and went
+    #: with that advisory -- so the printout is the side given them.
+    _ADVISED = {
+        "the advisories left out": (None, "one"),
+        "an advisory changed": ("one", "another"),
+        "as printed": ("one", "one"),
+    }
+
+    @pytest.mark.parametrize("case", sorted(_ADVISED))
+    def test_the_check_reads_the_advisories(self, case, capsys):
+        shown, printed = self._ADVISED[case]
+        pair = "fortigate__mikrotik"
+        printout = _printout(pair, capsys)
+        tier3 = f"{_RULE}\n{_TIER3}\n"
+        assert printout.count(tier3) == 1 and _ADVISORIES not in _sections(printout)
+        printout = printout.replace(tier3, f"{_RULE}\n{_ADVISORIES}\n{_RULE}\n  - {printed}\n\n{tier3}")
+        page = _SITE.read_text(encoding="utf-8")
+        if shown is not None:
+            head, _, pane = page.partition('<div class="pane pane-fm">')
+            paragraph = f'<p class="advisory"><strong>{_ADVISORIES}</strong><br>- {shown}</p>'
+            pane = pane.replace('<div class="repro">', paragraph + '<div class="repro">', 1)
+            page = head + '<div class="pane pane-fm">' + pane
+        problems = _disagreements(_panes(page)[pair], printout)
+        assert (problems == []) == (shown == printed), problems
 
 
 # ---------------------------------------------------------------------------

@@ -178,6 +178,10 @@ _WALK_EXEMPT: dict[tuple[str, str], tuple[str, str]] = {
     ("CanonicalInterface", "kind"): ("TRANSFORM_HINT", "rename-mesh hint, not a render surface"),
     ("CanonicalInterface", "default_name"): ("TRANSFORM_HINT", "MikroTik factory-name render mechanism"),
     ("CanonicalInterface", "zone_key"): ("TRANSFORM_HINT", "OPNsense zone-key render mechanism"),
+    ("CanonicalInterface", "hardware_switch_member"): (
+        "TRANSFORM_HINT",
+        "port-translator advisory hint, not a render surface",
+    ),
     # ── Identity discriminators that travel with their walked anchor ──
     ("CanonicalVRRPGroup", "group_id"): ("DISCRIMINATOR_TRAVELS", "/vrrp-groups/group anchor keyed by it"),
     ("CanonicalSNMPv3User", "name"): ("DISCRIMINATOR_TRAVELS", "/snmp/v3-user anchor keyed by it"),
