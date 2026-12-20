@@ -94,6 +94,20 @@ def test_an_empty_parameter_set_fails_collection(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("name", PINNED_CI_FILES)
+def test_ci_runs_each_tier_quiet_once(name: str) -> None:
+    """pyproject's ``addopts`` holds ``-q``.  A step that passes another
+    runs at ``-qq``, where pytest prints no line that counts what
+    passed, failed and skipped: the line a reader of the log looks for,
+    beside the skip pin's own."""
+    addopts = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["pytest"]["ini_options"]
+    assert addopts["addopts"].split().count("-q") == 1
+    runs = re.findall(r"pytest tests/\S*([^\r\n]*)", (REPO / name).read_text(encoding="utf-8"))
+    assert runs, name
+    for options in runs:
+        assert not {"-q", "-qq", "--quiet"} & set(options.split()), (name, options.strip())
+
+
+@pytest.mark.parametrize("name", PINNED_CI_FILES)
 def test_ci_pins_the_skips_of_each_whole_tier_run(name: str) -> None:
     runs = re.findall(r"pytest tests/(unit|integration)\b([^\r\n]*)", (REPO / name).read_text(encoding="utf-8"))
     assert runs, name

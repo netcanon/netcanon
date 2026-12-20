@@ -969,6 +969,13 @@ timestamp if your timezone matters for an audit.
   to 25 failures in one round, not only the first.  `-x` stays in
   `addopts` for a local run.  `README.md` says so.
 
+- **Each CI test step ends with its count again.**  pyproject's
+  `addopts` holds `-q`, and every pytest step of `ci.yml` and
+  `.gitlab-ci.yml` passed `-q` again; at `-qq` pytest prints no
+  line that says how many tests passed, failed and skipped.  The
+  steps no longer pass their own, and `test_skip_pin.py` fails for
+  one that does.  What runs is unchanged.
+
 - **A push to main does not test again what its pull request's run
   tested.**  The forge merges a pull request by fast-forward only,
   so the commit a push to main brings is the commit its pull

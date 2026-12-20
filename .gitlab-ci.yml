@@ -297,10 +297,10 @@ gate:
       RUFF_PIN="$(python -c "import tomllib, pathlib; specs=tomllib.loads(pathlib.Path('pyproject.toml').read_text(encoding='utf-8'))['project']['optional-dependencies']['dev']; print(next(s for s in specs if s.replace(' ', '').startswith('ruff==')))")"
       python -m pip install "${RUFF_PIN}"
       ruff check netcanon netcanon_desktop tools tests demo
-    - pytest tests/unit -q --no-header -p no:cacheprovider --pin-skips=unit
+    - pytest tests/unit --no-header -p no:cacheprovider --pin-skips=unit
     # The demo's own tier, for a tag of either kind, as ci.yml runs it
     # for every pull request.
-    - pytest tests/demo -q --no-header -p no:cacheprovider
+    - pytest tests/demo --no-header -p no:cacheprovider
 
 # -- Product (v<semver>) ----------------------------------------------------------
 

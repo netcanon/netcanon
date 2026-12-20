@@ -190,12 +190,14 @@ jobs:
       # the -x of pyproject's addopts (kept there for the local loop):
       # a failing tier shows up to 25 failures in one round, not the
       # first.  --durations=25 prints the slowest tests, so what a
-      # run costs is read from the run.
+      # run costs is read from the run.  No step passes -q of its
+      # own: addopts holds one, and at -qq pytest prints no line
+      # that counts what passed, failed and skipped.
       - name: Run unit tests
-        run: pytest tests/unit -q --no-header --pin-skips=unit --maxfail=25 --durations=25
+        run: pytest tests/unit --no-header --pin-skips=unit --maxfail=25 --durations=25
 
       - name: Run integration tests
-        run: pytest tests/integration -q --no-header --pin-skips=integration --maxfail=25 --durations=25
+        run: pytest tests/integration --no-header --pin-skips=integration --maxfail=25 --durations=25
 
       # The public demo's own tier (its warden, bundle and documents),
       # so that a pull request that breaks it fails here and not at the
@@ -204,7 +206,7 @@ jobs:
       # demo stack and Docker skip.
       - name: Run demo tests
         if: matrix.python-version == '3.14'
-        run: pytest tests/demo -q --no-header --maxfail=25 --durations=25
+        run: pytest tests/demo --no-header --maxfail=25 --durations=25
 
   e2e:
     name: E2E (Playwright)
@@ -248,7 +250,7 @@ jobs:
         # against 127.0.0.1.  Gating these in CI closes the gap where a
         # UI/template regression could merge to main (and, transitively, reach
         # a release tag) undetected; the previous policy ran e2e locally only.
-        run: pytest tests/e2e -m e2e -q --no-header --maxfail=25 --durations=25
+        run: pytest tests/e2e -m e2e --no-header --maxfail=25 --durations=25
 
   desktop:
     name: Desktop (PySide6)
@@ -311,7 +313,7 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
           PYSTRAY_BACKEND: dummy
-        run: pytest tests/desktop -m desktop -q --no-header --maxfail=25 --durations=25
+        run: pytest tests/desktop -m desktop --no-header --maxfail=25 --durations=25
 
   build-distribution:
     name: Build sdist + wheel
