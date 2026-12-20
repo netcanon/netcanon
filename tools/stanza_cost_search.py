@@ -116,8 +116,6 @@ first section of a kind is the kind's.  The first record of each is
 written N times in place, each with a counter (``B+B``), and a pair is
 grown once, by the first text that has it.  The ten sections of a text
 that hold the most records are paired; the rest are counted and said.
-Two sections are read one after the other, so such a pair is written
-in one run whatever ``--order`` says.
 
 Asked (``--kinds lines``, or ``all``), it grows a top-level LINE that
 opens no stanza with a top-level kind of another first word, a line or
@@ -148,7 +146,16 @@ the last, so that every line is read in the section it was read in
 (RouterOS reads a section written again as it reads it once).  A
 pair that is in no section, or whose section line holds a command
 as well (the command would run again with every copy), is not
-written in turn: such pairs are counted and said.
+written in turn: such pairs are counted and said.  Two records in two
+sections are written in turn with their sections: between a copy of
+the one and a copy of the other, the lines that close the blocks the
+one is in and the other is not, and the lines that open the blocks
+the other is in and the one is not, and back, so that each copy is a
+record of its own section, written again for it.  What a parser makes
+of a section written again is its own: on the committed inputs the
+FortiOS, VyOS and EOS parsers made as much of every pair written so
+as of the pair written in one run, and the others less of some (the
+XML parsers read one section of a name).
 
 It parses the result at N = ``--small`` (``--pair-small`` for a pair:
 the product of two kinds overtakes the cost of reading each line only
@@ -179,9 +186,7 @@ interface and a VLAN of a config in braces) and a line beside a kind
 of another first word (an ``ip route`` and an ``interface``) are not
 grown -- and
 never two kinds in two blocks that are not the first record of each
-of two sections, a reader that looks, for each record of the earlier
-section, through the records the later made (that needs the sections
-themselves written again in turn), a section past the ten of a text
+of two sections, a section past the ten of a text
 that hold the most records, a top-level kind past the ten of a text
 that hold the most units where one of a pair is a line, the lines of
 one such kind that differ after its first two words (the first stands
@@ -195,7 +200,9 @@ earlier kind, through what the later kind made, unless the search is
 asked for the order (``--order turn`` or ``both``; by default each
 kind's copies are written in one run, the earlier kind's first) and
 each has a RouterOS section line that is the section alone where a
-section stands between the two -- nor one whose
+section stands between the two, nor, for two records in two
+sections, where the parser does not read a section written again
+as it reads it once -- nor one whose
 constant is too small to pass the floor at these sizes.  The fixed
 cases found with it are pinned in ``tests/unit/test_untrusted_text_cost.py``; run
 this when a parser's handler changes, or a codec is added.
@@ -1267,6 +1274,76 @@ def _into_sections(lines: list[str], first: tuple[int, int], second: tuple[int, 
     return into
 
 
+def _enclosing(lines: list[str], at: int) -> list[int]:
+    """The lines that open the blocks the line at *at* is in, the
+    outermost first: walking back, each line indented less than the one
+    found before it (every line between is the other's sibling or under
+    one)."""
+    chain: list[int] = []
+    depth = _indent(lines[at])
+    for index in range(at - 1, -1, -1):
+        if not depth:
+            break
+        if lines[index].strip() and _indent(lines[index]) < depth:
+            chain.append(index)
+            depth = _indent(lines[index])
+    return chain[::-1]
+
+
+def _closing_line(lines: list[str], at: int) -> list[str]:
+    """The line that closes the block the line at *at* opens, where
+    :func:`_extent` gives it one; else nothing."""
+    end = _extent(lines, at)
+    last = lines[end - 1]
+    if end - 1 > at and _indent(last) == _indent(lines[at]) and last.strip().startswith(_CLOSERS):
+        return [last]
+    return []
+
+
+def _leave_and_enter(
+    lines: list[str], first: tuple[int, int], second: tuple[int, int],
+) -> tuple[list[str], list[str]]:
+    """What :func:`written_across_in_turn` writes after a copy of the
+    record at *first*, and after a copy of the record at *second*: the
+    lines that close the blocks the one is in and the other is not, the
+    innermost first, and then the lines that open the blocks the other
+    is in and the one is not, the outermost first."""
+    one, other = _enclosing(lines, first[0]), _enclosing(lines, second[0])
+    shared = 0
+    while shared < min(len(one), len(other)) and one[shared] == other[shared]:
+        shared += 1
+    one, other = one[shared:], other[shared:]
+
+    def leave(chain: list[int]) -> list[str]:
+        return [closing for at in reversed(chain) for closing in _closing_line(lines, at)]
+
+    def enter(chain: list[int]) -> list[str]:
+        return [lines[at] for at in chain]
+
+    return [*leave(one), *enter(other)], [*leave(other), *enter(one)]
+
+
+def written_across_in_turn(lines: list[str], first: tuple[int, int], second: tuple[int, int], count: int) -> str:
+    """The text with the records at *first* and *second* -- a span after
+    it, in another section -- written *count* times one of each in turn,
+    each with a counter, where *first* was; the lines between the two
+    follow them.
+
+    Each copy is written in its own section: after a copy of the one,
+    its sections are left and the other's entered, and after a copy of
+    the other, back (:func:`_leave_and_enter`).  The sections are written
+    again as many times as the records, each holding one copy, and the
+    text after the last copy is in the earlier record's section, as the
+    lines that follow it were.
+    """
+    (a, b), (c, d) = first, second
+    over, back = _leave_and_enter(lines, first, second)
+    run: list[str] = []
+    for number in range(1, count + 1):
+        run += [*_copy(lines[a:b], number, "B"), *over, *_copy(lines[c:d], number, "B"), *back]
+    return "\n".join([*lines[:a], *run, *lines[b:c], *lines[d:]])
+
+
 def _seconds(read: Callable[[str], object], text: str) -> float:
     prepare = getattr(read, "prepare", None)
     if prepare is not None:
@@ -1446,23 +1523,18 @@ def search_pairs(
             ``_TOGETHER`` says (inside a block, ``_TOGETHER_IN_BLOCK``;
             apart, ``_TOGETHER_APART``; across, ``_TOGETHER_ACROSS``;
             with a line, ``_TOGETHER_WITH_A_LINE``);
-            ``turn`` -- one of each in turn (:func:`written_in_turn`)
-            instead; ``both`` -- the two.  A pair :func:`_into_sections`
-            cannot put back in its sections is not written in turn, and
-            is counted (``not in turn``) in *tally*.
+            ``turn`` -- one of each in turn (:func:`written_in_turn`;
+            across, :func:`written_across_in_turn`) instead; ``both`` --
+            the two.  A pair :func:`_into_sections` cannot put back in
+            its sections is not written in turn, and is counted (``not
+            in turn``) in *tally*.
 
     Raises:
         ValueError: More than one of *inside*, *apart*, *across* and
-            *with_a_line* given; or *across* with an *order* other than
-            ``run``: two
-            sections are read one after the other, and a copy of a
-            record written in the other's section would be another
-            record.
+            *with_a_line* given.
     """
     if inside + apart + across + with_a_line > 1:
         raise ValueError("pairs are searched inside a block, apart, across or with a line, one at a time")
-    if across and order != "run":
-        raise ValueError("records in two sections are written in one run")
     find_pairs, together = (
         (pairs_with_a_line, _TOGETHER_WITH_A_LINE) if with_a_line
         else (pairs_across, _TOGETHER_ACROSS) if across
@@ -1493,16 +1565,24 @@ def search_pairs(
                 )
                 for variants in ways
             ]
-            into = _into_sections(lines, first, second) if in_turn else None
-            if in_turn and into is None:
-                counts["not in turn"] = counts.get("not in turn", 0) + 1
-            elif into is not None:
+            if in_turn and across:
                 writes.append((
                     _IN_TURN,
-                    lambda count, lines=lines, first=first, second=second, into=into: written_in_turn(
-                        lines, first, second, count, into,
+                    lambda count, lines=lines, first=first, second=second: written_across_in_turn(
+                        lines, first, second, count,
                     ),
                 ))
+            elif in_turn:
+                into = _into_sections(lines, first, second)
+                if into is None:
+                    counts["not in turn"] = counts.get("not in turn", 0) + 1
+                else:
+                    writes.append((
+                        _IN_TURN,
+                        lambda count, lines=lines, first=first, second=second, into=into: written_in_turn(
+                            lines, first, second, count, into,
+                        ),
+                    ))
             for variant, make in writes:
                 here = Finding(
                     codec=codec, capture=Path(name).name, first_line=first[0] + 1, lines=first[1] - first[0],
@@ -1559,8 +1639,7 @@ def _one_codec(
     ) -> dict[str, int]:
         return _pairs_grown(
             reads, texts, found, told, small=pair_small, floor=floor, steep=steep, skip=skip, progress=progress,
-            inside=inside, apart=apart, across=across, with_a_line=with_a_line,
-            order="run" if across else order,
+            inside=inside, apart=apart, across=across, with_a_line=with_a_line, order=order,
         )
 
     if which in ("two", "both", "all"):
@@ -1590,8 +1669,7 @@ def _one_codec(
             f"; {across.get('pairs', 0)} pair(s) of records in two sections grown together, "
             f"{across.get('unpaired', 0)} section(s) past the {_MOST_ACROSS} that hold the most records not paired"
         )
-        if order != "run":
-            said += ", written in one run"
+        said += _not_in_turn(across)
     if which in ("lines", "all"):
         beside = pairs(with_a_line=True)
         said += (
@@ -1752,7 +1830,7 @@ def main(argv: list[str] | None = None) -> int:
         "--order", choices=("run", "turn", "both"), default="run",
         help=(
             "how two kinds are written together: each kind's copies in one run (default); "
-            "turn: one of each in turn; both: the two"
+            "turn: one of each in turn (two records in two sections each in its own section); both: the two"
         ),
     )
     parser.add_argument(

@@ -28,6 +28,27 @@ timestamp if your timezone matters for an audit.
 
 ### Added
 
+- **The stanza cost search writes two records in two sections in
+  turn.**  A handler that looks, for each interface of a config in
+  braces, through the VLANs made before it is reached only when the
+  two are written one of each in turn, and records in two sections
+  were written in one run whatever `--order` said: a copy of a record
+  written in the other's section would be a record of that section.
+  Asked with `--kinds across` and `--order turn` (or `both`),
+  `tools/stanza_cost_search.py` now writes each copy in its own
+  section: after a copy of the one, the lines that close the blocks it
+  is in and the other is not, and the lines that open the blocks the
+  other is in, and back after a copy of the other.  The sections are
+  written again, one for each copy.  What a parser makes of a section
+  written again is its own: on the first twelve pairs of each codec's
+  inputs, the FortiOS, VyOS and EOS parsers made as much of every pair
+  written in turn as of it written in one run, and the others less of
+  some (the XML parsers read one section of a name).  Parse only, on
+  the committed inputs, it grew 43 FortiOS pairs, 241 VyOS, 4 EOS and
+  110 OPNsense, in turn, and flagged none.  `SECURITY.md`,
+  `docs/HOW_WE_TEST.md` and the contributor rules say what it reaches.
+  No full run has been timed.
+
 - **The stanza cost search grows a line beside a kind of another first
   word.**  A handler that looks, for each `ip route` line, through the
   `interface` stanzas the config has made, or for each RouterOS `/ip

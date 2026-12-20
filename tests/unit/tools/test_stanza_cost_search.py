@@ -1583,13 +1583,129 @@ class TestTheSearchFindsTwoRecordsInTwoSections:
             with pytest.raises(ValueError, match="one at a time"):
                 list(tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR, across=True, **way))
 
-    def test_records_in_two_sections_are_not_written_in_turn(self) -> None:
-        """A copy of a record written in the other's section would be a
-        record of that section."""
-        reader = self._reads_each_line_once
-        for order in ("turn", "both"):
-            with pytest.raises(ValueError, match="written in one run"):
-                list(tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR, across=True, order=order))
+    @staticmethod
+    def _looks_through_the_vlans_for_every_interface(text: str) -> int:
+        """The comparisons a handler makes that looks, for each
+        interface, through every VLAN made before it."""
+        section = ""
+        vlans = looked = 0
+        for line in text.split("\n"):
+            if line and not line[0].isspace():
+                section = line.split()[0]
+            elif line.startswith("    ") and not line.startswith("     ") and line.endswith("{"):
+                if section == "vlans":
+                    vlans += 1
+                elif section == "interfaces":
+                    looked += vlans
+        return looked
+
+    def test_a_reader_that_looks_the_other_way_is_reached_in_turn(self) -> None:
+        """Written in one run, the interfaces first, no interface is read
+        after a VLAN of the pair; written in turn, each copy in its own
+        section written again, interface i looks through the i - 1 VLANs
+        before it."""
+        reader = self._looks_through_the_vlans_for_every_interface
+        assert list(tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR, across=True)) == []
+        tally: dict[str, int] = {}
+        found = list(
+            tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR, tally=tally, across=True, order="turn"),
+        )
+        assert tally == {"pairs": 1, "unpaired": 0}
+        assert {(f.variant, f.first_line, f.with_line) for f in found} == {
+            ("B+B in turn", INTERFACE[0] + 1, VLAN[0] + 1),
+        }
+        (finding,) = found
+        assert finding.seconds == pytest.approx(tuple(n * (n - 1) // 2 * self.UNIT for n in (200, 800, 3200)))
+
+    def test_both_orders_reach_the_reader_that_looks_back(self) -> None:
+        """Every VLAN looks through every interface made before it: in
+        one run, all of them; in turn, the i of the pairs before it."""
+        reader = self._looks_through_the_interfaces_for_every_vlan
+        found = list(tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR, across=True, order="both"))
+        assert {f.variant: f.seconds for f in found} == {
+            "B+B": pytest.approx(tuple(n * n * self.UNIT for n in (200, 800, 3200))),
+            "B+B in turn": pytest.approx(tuple(n * (n + 1) // 2 * self.UNIT for n in (200, 800, 3200))),
+        }
+
+
+class TestTwoRecordsWrittenInTurn:
+    """Each copy is written in its own section: the sections are left
+    and entered again between the copies."""
+
+    NESTED = [
+        "config {",
+        "    interfaces {",
+        "        ge-0 {",
+        "            mtu 1;",
+        "        }",
+        "    }",
+        "    vlans {",
+        "        v7 {",
+        "            id 7;",
+        "        }",
+        "    }",
+        "}",
+        "",
+    ]
+
+    def test_each_copy_in_its_own_section_inside_the_one_they_share(self) -> None:
+        """``config`` holds both sections and is not left; the lines
+        between the two records follow the run, and the text after the
+        later record is as it was."""
+        text = tool.written_across_in_turn(self.NESTED, (2, 5), (7, 10), 2)
+        assert text.split("\n") == [
+            "config {",
+            "    interfaces {",
+            "        ge-1 {", "            mtu 1;", "        }",
+            "    }", "    vlans {",
+            "        v1 {", "            id 7;", "        }",
+            "    }", "    interfaces {",
+            "        ge-2 {", "            mtu 1;", "        }",
+            "    }", "    vlans {",
+            "        v2 {", "            id 7;", "        }",
+            "    }", "    interfaces {",
+            "    }", "    vlans {",
+            "    }",
+            "}",
+            "",
+        ]
+
+    def test_the_sections_are_left_innermost_first_and_entered_outermost_first(self) -> None:
+        lines = [
+            "a {", "    b {", "        r1 {", "            x;", "        }", "    }", "}",
+            "c {", "    d {", "        r2 {", "            y;", "        }", "    }", "}",
+        ]
+        assert tool._leave_and_enter(lines, (2, 5), (9, 12)) == (
+            ["    }", "}", "c {", "    d {"],
+            ["    }", "}", "a {", "    b {"],
+        )
+
+    def test_a_section_with_no_closing_line_is_left_by_writing_the_other(self) -> None:
+        """A block that ends where the indentation does has no line that
+        closes it: the other section's first line is what leaves it."""
+        lines = ["sec1", "    rec 1", "        x 1", "sec2", "    rec 2", "        y 2", ""]
+        assert tool._leave_and_enter(lines, (1, 3), (4, 6)) == (["sec2"], ["sec1"])
+        assert tool.written_across_in_turn(lines, (1, 3), (4, 6), 2).split("\n") == [
+            "sec1",
+            "    rec 1", "        x 1", "sec2", "    rec 1", "        y 2", "sec1",
+            "    rec 2", "        x 1", "sec2", "    rec 2", "        y 2", "sec1",
+            "sec2",
+            "",
+        ]
+
+    def test_a_copy_of_xml_is_written_in_its_own_element(self) -> None:
+        lines = [
+            "<c>", "  <interfaces>", "    <lan>", "      <if>em0</if>", "    </lan>", "  </interfaces>",
+            "  <vlans>", "    <vlan>", "      <tag>7</tag>", "    </vlan>", "  </vlans>", "</c>",
+        ]
+        text = tool.written_across_in_turn(lines, (2, 5), (7, 10), 2)
+        assert text.split("\n")[2:18] == [
+            "    <lan1>", "      <if>em0</if>", "    </lan1>", "  </interfaces>", "  <vlans>",
+            "    <vlan1>", "      <tag>7</tag>", "    </vlan1>", "  </vlans>", "  <interfaces>",
+            "    <lan2>", "      <if>em0</if>", "    </lan2>", "  </interfaces>", "  <vlans>",
+            "    <vlan2>",
+        ]
+        ElementTree.fromstring(text)
 
 
 #: A stanza and a line of another first word: the interface, and the
@@ -2039,8 +2155,7 @@ class TestATranslationItTimes:
         assert said == ", a job onto 2 codec(s) timed after the parse"
 
     def test_the_order_reaches_each_search_of_two_kinds(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Each but the records in two sections, which are written in
-        one run whatever the order, and say so."""
+        """Each of them, the records in two sections included."""
         asked: list[tuple[bool, bool, bool, bool, str]] = []
 
         def search_pairs(  # type: ignore[no-untyped-def]
@@ -2059,13 +2174,12 @@ class TestATranslationItTimes:
             (False, False, False, False, "turn"),
             (True, False, False, False, "turn"),
             (False, True, False, False, "turn"),
-            (False, False, True, False, "run"),
+            (False, False, True, False, "turn"),
             (False, False, False, True, "turn"),
         ]
         assert said.count("not written in turn") == 1
         assert ", 2 not written in turn (a RouterOS section line with a command, or none)" in said
-        assert said.count(", written in one run") == 1
-        assert "records not paired, written in one run; " in said
+        assert "in one run" not in said
         assert said.endswith(f"past the {tool._MOST_WITH_A_LINE} that hold the most units not paired")
 
     def test_the_stanzas_apart_alone_are_searched_and_said(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -2102,9 +2216,9 @@ class TestATranslationItTimes:
 
         monkeypatch.setattr(tool, "search", search)
         monkeypatch.setattr(tool, "search_pairs", search_pairs)
-        job = ("arista_eos", 400, 400, 0.08, 6.5, "across", False, "parse", (), "run")
+        job = ("arista_eos", 400, 400, 0.08, 6.5, "across", False, "parse", (), "turn")
         _name, _own, _found, said = tool._one_codec(job)
-        assert asked == [(False, False, True, "run")]
+        assert asked == [(False, False, True, "turn")]
         assert said == (
             f"; 4 pair(s) of records in two sections grown together, "
             f"1 section(s) past the {tool._MOST_ACROSS} that hold the most records not paired"

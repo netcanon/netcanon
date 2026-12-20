@@ -671,11 +671,12 @@ tests use these exclusively — never CSS classes or element structure.  See
   a reader that looks, for
   each line of the earlier kind, through what the later kind made,
   unless the search is asked for the order with `--order turn`, and
-  then not for two records in two sections, nor where a RouterOS
-  section line it writes again holds a command); records of an XML
-  list whose entries share one element name and are told apart by no
-  number in the text under them; a copy of XML whose numbered name or
-  value the parser refuses; a shape nobody
+  then not where a RouterOS section line it writes again holds a
+  command, nor, for two records in two sections, where the parser
+  does not read a section written again as it reads it once); records
+  of an XML list whose entries share one element name and are told
+  apart by no number in the text under them; a copy of XML whose
+  numbered name or value the parser refuses; a shape nobody
   thought to build.  A sixth shape was known when that list was written, and is
   mended: a list of ONE record that a line adds to after reading it
   (`if pair not in entry["ipv4"]: entry["ipv4"].append(pair)` — the

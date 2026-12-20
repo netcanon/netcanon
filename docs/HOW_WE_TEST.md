@@ -429,7 +429,8 @@ braces; asked with `--kinds lines`, a top-level line and a top-level
 kind of another first word, such as a static route and an interface;
 asked with
 `--order turn`, one of each kind in turn, so that a reader that looks
-back through what the other kind made is reached as well); with `--stage render` it times each codec's renderer
+back through what the other kind made is reached as well -- two records
+in two sections each in its own section, written again for it); with `--stage render` it times each codec's renderer
 on the trees its parser makes of those texts, a renderer being what no
 deadline stops; with `--stage plan` it times what a translation from
 the codec onto each other codec does after the parse, on the trees the

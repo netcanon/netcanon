@@ -685,8 +685,9 @@ top-level kinds of a text that hold the most units;
 a kind past the first twelve after one path, or the first eight
 inside a block; a reader that looks, for each line of the earlier kind,
 through what the later kind made, unless the search is asked for the order,
-and then not for two records in two sections, nor where a RouterOS section
-line it writes again holds a command), records of an XML list whose
+and then not where a RouterOS section line it writes again holds a command,
+nor, for two records in two sections, where the parser does not read a
+section written again as it reads it once), records of an XML list whose
 entries share one element name and are told apart by no number in the
 text under them, a copy of XML whose numbered name or value the parser
 refuses, or code
