@@ -28,6 +28,17 @@ timestamp if your timezone matters for an audit.
 
 ### Added
 
+- **The Preferences dialog is tested with real Qt widgets.**  Every
+  other test of the desktop shell replaces PySide6 with mocks, so none
+  saw a widget laid out, a key typed or a button clicked.
+  `tests/desktop/test_preferences_dialog_real_qt.py` builds the real
+  dialog under Qt's offscreen platform, in a process of its own, types
+  into its fields, clicks Save and Cancel, and reads the preferences
+  file back: every named widget is shown inside the dialog, the dialog
+  paints, what is typed is what is saved, the demo's `small` limit is
+  listed and kept when the file is saved as it is, and Cancel writes
+  nothing.  The frozen (MSI) build is still not launched in a test.
+
 - **API: the rename modal has an SNMP trap-host pane.**
   `POST /api/v1/migration/plan/snmp_trap_hosts` takes the plan body
   with `snmp_trap_host_rename_map`, and `/plan` takes it beside the

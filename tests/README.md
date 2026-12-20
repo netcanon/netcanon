@@ -72,7 +72,8 @@ pytest tests/integration -m integration -v
 playwright install chromium
 pytest tests/e2e -m e2e -v
 
-# Desktop tests (no display needed — PySide6/pystray fully mocked)
+# Desktop tests (no display needed — PySide6/pystray mocked; the one test
+# of real widgets runs Qt offscreen in a process of its own)
 pytest tests/desktop/ -v
 
 # Demo tier (the public demo's warden, bundle and documents).  CI runs
@@ -149,7 +150,7 @@ other things and does not pass it.  Guarded by
 | Unit        | `pytest tmp_path` — fresh tmp dir per test |
 | Integration | `create_app(test_settings)` factory — independent in-memory state per test |
 | E2E         | Session-scoped live server; function-scoped Playwright `page` |
-| Desktop     | `sys.modules` injection — PySide6, pystray, and Pillow fully mocked per test |
+| Desktop     | `sys.modules` injection — PySide6, pystray, and Pillow mocked per test; the real-widget test of the Preferences dialog runs in a process of its own |
 
 One thing is shared across a session: an app a test starts takes the
 shipped target profiles and model families from one read of them
@@ -209,6 +210,10 @@ No test patches `ConnectHandler` or `paramiko.SSHClient` directly.
 4. **Desktop**: add a `test_*.py` file under `tests/desktop/`.  Use the
    `mock_pyside6`, `mock_pystray`, and `mock_generate_tray_image` fixtures
    from `tests/desktop/conftest.py` to keep tests headless and fast.
+   A test of real Qt widgets runs them in a process of its own, under
+   the offscreen platform, as `test_preferences_dialog_real_qt.py`
+   does: the mocks replace PySide6 in `sys.modules`, and a
+   `QApplication` is one per process.
 
 ### Config limits in tests
 
@@ -267,7 +272,7 @@ migrate and sanitise pages paint it).
 | `unit`        | Pure-function tests, no I/O |
 | `integration` | API-level tests using `TestClient`, no real SSH |
 | `e2e`         | Full browser tests via Playwright against a live server |
-| `desktop`     | Desktop-shell tests (PySide6 / pystray fully mocked).  Deselect with `-m "not desktop"`. |
+| `desktop`     | Desktop-shell tests (PySide6 / pystray mocked, but for one module that drives the real Preferences dialog offscreen).  Deselect with `-m "not desktop"`. |
 | `demo_live`   | Ephemeral-demo proofs that need a running demo stack and a real Docker daemon.  Skipped unless `NETCANON_DEMO_SMOKE=1`, so they never run in PR CI — see [`tests/demo/test_live_stack_smoke.py`](demo/test_live_stack_smoke.py). |
 | `cross_mesh`  | Cross-codec translation matrix tests (category × source × target).  Keep them fast as the matrix grows: a slow case belongs in a Layer A per-codec unit test (no gate times them; `pytest -m cross_mesh --durations=10` shows the slowest).  See [`tests/unit/migration/test_cross_mesh_overrides.py`](unit/migration/test_cross_mesh_overrides.py). |
 
