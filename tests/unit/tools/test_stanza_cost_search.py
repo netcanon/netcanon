@@ -281,15 +281,37 @@ class TestTheSearchFindsWhatItIsFor:
     def test_a_reader_that_finds_by_key_is_not(self) -> None:
         assert list(tool.search(self._finds_by_key, self.TEXTS, small=400, floor=self.FLOOR)) == []
 
-    def test_a_step_that_does_not_go_on_is_not_reported(self) -> None:
+    def test_a_step_that_does_not_go_on_is_not_reported(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Work that is the square of the count up to a limit and then
         no more -- a list that stops growing, a range that is clamped --
-        is steep once and then level.  It is not what this looks for."""
+        is steep once and then level.  It is not what this looks for.
 
-        def square_of_the_first_lines(text: str) -> None:
-            self._reads_its_list_for_every_line("\n".join(text.split("\n")[:1600]))
+        The reader's work is counted, not timed.  Its first step, from
+        the shorter text to the longer, is steep and is read twice; only
+        the third reading, read once, leaves it out: on the machine's
+        clock one stall of that reading could fail the test."""
+        unit = 2e-6
+        readings: list[float] = []
+
+        def counted(read: object, text: str) -> float:
+            readings.append(read(text) * unit)  # type: ignore[operator]
+            return readings[-1]
+
+        monkeypatch.setattr(tool, "_seconds", counted)
+
+        def square_of_the_first_lines(text: str) -> int:
+            return self._work_of_reading_its_list("\n".join(text.split("\n")[:1600]))
 
         assert list(tool.search(square_of_the_first_lines, self.TEXTS, small=400, floor=self.FLOOR)) == []
+        # Written identically (A), the line grows four times and is not
+        # read again.  Written with a counter (B), it grows 15.9 times,
+        # twice, and then not at all: the first 1600 lines are the whole
+        # work of the two longer texts.
+        first = self._work_with_a_counter(400)
+        level = 1600 * 1601 // 2
+        assert readings == pytest.approx(
+            [u * unit for u in (801, 3199, first, level, first, level, level)],
+        )
 
     def test_one_stalled_reading_is_not_a_finding(self) -> None:
         """The machine stalls.  A unit is read a second time before it
