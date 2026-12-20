@@ -476,12 +476,34 @@ class TestTheSearchFindsTwoKindsThatGrowTogether:
         ``test_untrusted_text_cost.py``.  With the walk put back, the
         search finds it -- the view's line written again beside users
         with a counter -- and with the parser as it is, nothing.  At a
-        thousand of each, as the search grows a pair: at fewer, the
-        cost of reading each line hides the product.  The longest
-        reading is not taken, to keep the test short."""
+        thousand of each, as the search grows a pair: on the clock, at
+        fewer, the cost of reading each line hides the product.  The
+        longest reading is not taken, to keep the test short.
+
+        The parser runs, and its work is counted, not timed: each line
+        of the text is a unit, and so is each entry of a view that is
+        read to ask whether the view holds every object.  The view of
+        the sample holds every object, so such a walk reads all of its
+        entries.  On a shared machine the clock read this at 1.49 times
+        the growth the search asks for, and asked three times."""
         from netcanon.migration.codecs import _helpers
         from netcanon.migration.codecs.registry import get_codec
 
+        unit = 2e-5
+        work = [0]
+        walk = _helpers.V3Groups._every_object
+
+        def walked(groups: _helpers.V3Groups, view: str) -> bool:
+            work[0] += len(groups._views.get(view, ()))
+            return walk(groups, view)
+
+        def counted(read: object, text: str) -> float:
+            work[0] = len(text.split("\n"))
+            read(text)  # type: ignore[operator]
+            return work[0] * unit
+
+        monkeypatch.setattr(_helpers.V3Groups, "_every_object", walked)
+        monkeypatch.setattr(tool, "_seconds", counted)
         read = get_codec("cisco_iosxe_cli").parse
         texts = [("snmpv3", SNMPV3)]
         lines, _tree = tool.kinds(SNMPV3)
@@ -489,7 +511,12 @@ class TestTheSearchFindsTwoKindsThatGrowTogether:
         def view_and_users(count: int) -> str:
             return tool.written_together(lines, (2, 3), (4, 5), count, "AB")
 
+        # As it is, the view is read once: n entries beside 2n + 5
+        # lines, read above the floor and growing as the count does.
         assert tool._judged(read, view_and_users, 1000, 0.08, 6.5, 0.5) is None
+        low, high = (counted(read, view_and_users(n)) for n in (1000, 4000))
+        assert (low, high) == pytest.approx(((3 * 1000 + 5) * unit, (3 * 4000 + 5) * unit))
+        assert high > 0.08
 
         class _AgainForEachUser:
             """The groups that restrict, worked out again for each user
@@ -503,11 +530,13 @@ class TestTheSearchFindsTwoKindsThatGrowTogether:
                 return group in self.groups._other or not all(self.groups._every_object(v) for v in views)
 
         monkeypatch.setattr(_helpers.V3Groups, "_restricting", lambda self: _AgainForEachUser(self))
-        for _attempt in range(3):
-            found = list(tool.search_pairs(read, texts, small=1000, longest=0.5))
-            if found:
-                break
-        assert ("A+B", 3, 5) in {(f.variant, f.first_line, f.with_line) for f in found}
+        found = list(tool.search_pairs(read, texts, small=1000, longest=0.5))
+        by_pair = {(f.variant, f.first_line, f.with_line): f for f in found}
+        assert ("A+B", 3, 5) in by_pair
+        # Each of the n users reads the n entries of the view again.
+        assert by_pair[("A+B", 3, 5)].seconds == pytest.approx(
+            ((1000 * 1000 + 2 * 1000 + 5) * unit, (4000 * 4000 + 2 * 4000 + 5) * unit, None),
+        )
 
 
 class TestTheSearchFindsTwoKindsInsideABlock:
