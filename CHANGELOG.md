@@ -622,6 +622,17 @@ timestamp if your timezone matters for an audit.
   `HundredGigE` for them, so their notice is amber until a
   configuration of either model or a Cisco page settles them.
 
+- **The Catalyst C9500-24Y4C and -48Y4C target profiles are graded
+  `vendor-doc`.**  Cisco's High Availability guide for the Catalyst
+  9500 (IOS XE 17.18.x) lists both among the High Performance
+  switches, gives such a switch's interface command the type words
+  `TwentyFiveGigE` and `HundredGigE`, and prints
+  `TwentyFiveGigE1/0/47`.  With the hardware guide's port numbers and
+  module 0, that settles their names, and their notice is no longer
+  amber.  Each is for 100G optics in its uplinks: whether an uplink
+  with a 40G optic keeps its name is not established, and the caveat
+  says so.
+
 - **Three OPNsense target profiles take their port names from the
   hardware vendor's own table.**  The Netgate SG-5100 profile is
   graded `vendor-doc` from the port table in Netgate's manual for

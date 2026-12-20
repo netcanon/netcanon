@@ -111,8 +111,6 @@ class TestProfileProvenanceServedByEmbeddedServer:
         assert inferred == {
             UNVERIFIED_PROFILE_KEY,
             "aruba_aoscx/6300M-48G-PoE4-SFP56",
-            "cisco_iosxe/C9500-24Y4C",
-            "cisco_iosxe/C9500-48Y4C",
             "juniper_junos/EX4300-48T",
         }
         for key in inferred:

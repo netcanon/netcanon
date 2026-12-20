@@ -7,12 +7,14 @@ model: C9500-24Y4C
 display_name: "Cisco Catalyst 9500-24Y4C (24x25G + 4x100G)"
 device_class: switch
 stacking: stackwise-virtual
-# Graded `inferred`: the port numbers, module 0 and the management
-# port are Cisco's; no Cisco page read prints the type words.
-deployment_state: "standalone, switch 1"
-evidence: inferred
-evidence_ref: "Cisco Catalyst 9500 Series Switches Hardware Installation Guide, Product Overview (updated 2022-09-29): port mapping for the High Performance switches (C9500-24Y4C: 25G native ports 1-24, 40G or 100G native ports 25-28); Cisco Interface and Hardware Components Configuration Guide, IOS XE 17.18.x (Catalyst 9500 Switches): Configuring Interface Characteristics (a Catalyst 9500 High Performance switch has module number 0 always) and Configuring Ethernet Management Port (GigabitEthernet0/0)"
-caveat: "Cisco's pages give the port numbers, module 0 and the management port GigabitEthernet0/0, but no Cisco page read prints the type words TwentyFiveGigE and HundredGigE for this model, nor whether an uplink with a 40G optic keeps its name; no configuration of this model is committed."
+# Graded `vendor-doc`: the port numbers, module 0, the management
+# port and the type words are Cisco's.  The type words are the High
+# Performance switches' (HA guide), not this model's alone, and an
+# uplink with a 40G optic is not described.
+deployment_state: "standalone, switch 1, with 100G optics in the uplinks"
+evidence: vendor-doc
+evidence_ref: "Cisco Catalyst 9500 Series Switches Hardware Installation Guide, Product Overview (updated 2022-09-29): port mapping for the High Performance switches (C9500-24Y4C: 25G native ports 1-24, 40G or 100G native ports 25-28); Cisco Interface and Hardware Components Configuration Guide, IOS XE 17.18.x (Catalyst 9500 Switches): Configuring Interface Characteristics (a Catalyst 9500 High Performance switch has module number 0 always) and Configuring Ethernet Management Port (GigabitEthernet0/0); Cisco High Availability Configuration Guide, IOS XE 17.18.x (Catalyst 9500 Switches) (first published 2025-07-31): Configure Cisco StackWise Virtual (Table 1, Switches Supporting StackWise Virtual, lists the C9500-24Y4C among the High Performance switches; the interface command for a High Performance switch takes HundredGigE, FortyGigabitEthernet or TwentyFiveGigE) and Verify the EVPN Multihoming Configuration for Non-Fabric Deployments (TwentyFiveGigE1/0/47 in printed output)"
+caveat: "Cisco prints the type words for the High Performance switches, this model among them, but not for an uplink holding a 40G optic: whether such a port keeps the name HundredGigE is not established, so this profile is for 100G optics in the uplinks. No configuration of this model is committed."
 ports:
   - {range: "TwentyFiveGigE1/0/1-24", kind: physical, speed: 25gig, sfp: true, notes: "SFP28 1/10/25G"}
   - {range: "HundredGigE1/0/25-28", kind: uplink, speed: 100gig, sfp: true, notes: "QSFP28 40/100G"}
