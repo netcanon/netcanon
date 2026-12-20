@@ -162,6 +162,13 @@ class CiscoIOSXECLICodec(CodecBase):
     #: See ``CodecBase.port_names_case_sensitive``.
     port_names_case_sensitive: ClassVar[bool] = False
 
+    #: Cisco's ``interface`` command reference (the Interface and
+    #: Hardware Component book, with ASR 1000 and ISR 4000 history;
+    #: the IOS XE Catalyst SD-WAN reference for 17.x says the same)
+    #: gives a sub-interface number "in the range 1 to 4294967293".
+    #: See ``CodecBase.largest_unit``.
+    largest_unit: ClassVar[int | None] = 4294967293
+
     #: See ``CodecBase.vlans_have_only_a_name``.
     vlans_have_only_a_name: ClassVar[bool] = True
 

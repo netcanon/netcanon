@@ -14,6 +14,8 @@ of two tags is named by its INNER tag: the outer can be every unit's of
 a port, and the committed IOS-XE carrier capture numbers six such
 units outer-then-inner (``GigabitEthernet2/0/4.223415``, ``dot1Q 2234
 second-dot1q 15``), which the outer tag put on one Junos unit.
+Onto AOS-CX and NX-OS (1 to 4094, by HPE and by Cisco) and IOS-XE
+(1 to 4294967293, by Cisco) the same holds above each bound.
 
 What each source holds is typed by hand.  The output is read two ways: as
 text, by a reader of Junos set lines typed here, and with the Junos
@@ -149,7 +151,13 @@ def test_the_codecs_that_state_a_largest_unit() -> None:
         name: get_codec(name).largest_unit for name in list_public_codecs()
         if get_codec(name).largest_unit is not None
     }
-    assert stated == {_JUNOS: 16384, "aruba_aoscx": 4094}
+    assert stated == {
+        _JUNOS: 16384,
+        "aruba_aoscx": 4094,
+        "cisco_nxos": 4094,
+        "cisco_iosxe_cli": 4294967293,
+        "cisco_iosxe": 4294967293,
+    }
 
 
 @pytest.mark.parametrize(
@@ -164,6 +172,11 @@ def test_the_codecs_that_state_a_largest_unit() -> None:
         ("99999999999999999999", 16384, True),
         ("0", 16384, False),
         ("20000", None, False),
+        ("4094", 4094, False),
+        ("4095", 4094, True),
+        ("4294967293", 4294967293, False),
+        ("4294967294", 4294967293, True),
+        ("9999999999", 4294967293, True),
     ],
 )
 def test_above_the_largest_unit(unit: str, largest: int | None, above: bool) -> None:
@@ -315,6 +328,52 @@ def test_onto_aoscx_a_unit_above_the_bound_with_no_tag_holds_the_job() -> None:
     assert job.status == MigrationJobStatus.partial
     assert job.untranslated_ports == ["GigabitEthernet0/0/1.5000"]
     assert "interface 1/1/1.5000" not in job.rendered.splitlines()
+
+
+def _onto_nxos(text: str):
+    """The port is named by an entry: what an IOS-XE port becomes on
+    NX-OS is not what is checked here, the number of its units is."""
+    return run_plan_with_checked_names(
+        get_codec("cisco_iosxe_cli"), get_codec("cisco_nxos"), text,
+        port_rename_map={"GigabitEthernet0/0/1": "Ethernet1/1"},
+    )
+
+
+def _stanza(text: str, header: str) -> list[str]:
+    """The lines of *text* indented under *header*, stripped."""
+    lines = text.splitlines()
+    body = []
+    for line in lines[lines.index(header) + 1:]:
+        if not line.startswith(" "):
+            break
+        body.append(line.strip())
+    return body
+
+
+def test_onto_nxos_the_bound_is_4094() -> None:
+    """Cisco numbers a Nexus 9000 sub-interface 1 to 4094: unit 4094
+    keeps its number, and 4095 goes by its tag, which the output
+    states."""
+    job = _onto_nxos(_iosxe(
+        ("4094", 10, "198.51.100.1"), ("4095", 11, "203.0.113.1"),
+    ))
+    assert job.status == MigrationJobStatus.completed, job.error
+    assert {k: v for k, v in job.port_renames.items() if "." in k} == {
+        "GigabitEthernet0/0/1.4094": "Ethernet1/1.4094",
+        "GigabitEthernet0/0/1.4095": "Ethernet1/1.11",
+    }
+    for header, tag in (
+        ("interface Ethernet1/1.4094", 10), ("interface Ethernet1/1.11", 11),
+    ):
+        assert f"encapsulation dot1q {tag}" in _stanza(job.rendered, header), header
+    assert "interface Ethernet1/1.4095" not in job.rendered.splitlines()
+
+
+def test_onto_nxos_a_unit_above_the_bound_with_no_tag_holds_the_job() -> None:
+    job = _onto_nxos(_iosxe(("5000", None, "198.51.100.1")))
+    assert job.status == MigrationJobStatus.partial
+    assert job.untranslated_ports == ["GigabitEthernet0/0/1.5000"]
+    assert "interface Ethernet1/1.5000" not in job.rendered.splitlines()
 
 
 def test_between_two_configs_of_one_codec_a_unit_keeps_its_number() -> None:

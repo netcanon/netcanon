@@ -2827,9 +2827,13 @@ Two things that translation by shape does not do:
   `untranslated_ports`
   (with devices declared, `unresolved_ports`).  Onto AOS-CX, whose
   sub-interface HPE numbers 1 to 4,094, the same holds above 4,094
-  (IOS-XE `GigabitEthernet0/0/1.4095` tagged 11 is `1/1/1.11`).  On
-  the other targets a unit keeps its number: what range each numbers
-  is not established here.  Section G lists what is not followed.
+  (IOS-XE `GigabitEthernet0/0/1.4095` tagged 11 is `1/1/1.11`); so it
+  does onto NX-OS, whose sub-interface Cisco numbers 1 to 4,094 on
+  the Nexus 9000, and onto IOS-XE above 4,294,967,293, the highest
+  number Cisco's `interface` command reference gives.  On the other
+  targets a unit keeps its number: what range each numbers is not
+  established here (Cisco's IOS XR pages give two answers).  Section
+  G lists what is not followed.
 
 Neither held up to 0.7.7 — a same-vendor job renamed and dropped
 ports nobody had mapped, and a sub-interface was written onto its

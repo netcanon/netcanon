@@ -810,6 +810,23 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A sub-interface is numbered onto NX-OS and IOS-XE as each
+  numbers one.**  Cisco numbers a Nexus 9000 sub-interface 1 to
+  4094 (NX-OS Interfaces Configuration Guide, 10.2(x), "Configuring
+  Layer 3 Interfaces") and an IOS-XE one 1 to 4,294,967,293 (the
+  `interface` command reference), and neither codec stated a bound:
+  from another vendor a unit numbered above it was written with its
+  own number, which the device does not take, and nothing said so.
+  Across vendors such a unit now goes where its port goes named by
+  its 802.1Q tag (of two tags, its inner tag), as onto Junos and
+  AOS-CX, and one with no tag is listed in `untranslated_ports` and
+  holds the job (`largest_unit`).  Of the committed configurations
+  only the six two-tag units of the IOS-XE carrier are numbered
+  above 4094, and NX-OS leaves those out under a comment line, as
+  before.  IOS XR keeps the limitation: one Cisco page numbers its
+  sub-interface 0 through 4095 and another lists 100000 among valid
+  numbers.  Guarded by
+  `tests/unit/migration/test_a_unit_the_target_cannot_number.py`.
 - **Every `router static` block of an IOS XR config is read.**  The
   IOS XR parser read the first block and took the line in column 0
   that ends it for that alone, so a second `router static` -- a
@@ -12861,6 +12878,10 @@ Each codec is searched in a process held to `--memory` megabytes, and
   keeps its number from any source: what range each numbers is not established here, so a
   number the target does not take is written as it stands.  Read the
   target's own reference for its range before you load such a unit.
+  (Mended after 0.8.1 for NX-OS, 1 to 4,094, and IOS-XE, 1 to
+  4,294,967,293, each from Cisco's own pages; IOS XR, whose pages
+  give two answers, and EOS keep the limitation.  See
+  `[Unreleased]`, Fixed.)
 - **An IOS-XE or NX-OS sub-interface that states no tag is carried
   with none.**  What either platform does with such a sub-interface
   is not established here (Cisco's IOS-XE guide to Layer 3

@@ -173,7 +173,8 @@ digits: a renderer that makes a number of the unit in a name
 (FortiOS, VyOS) is not handed one longer than that from another
 vendor's config by the orchestrator.  A codec whose vendor states the
 highest number a sub-interface takes says so in its class body
-(`largest_unit`; Junos, 16,384; AOS-CX, 4,094): across vendors a unit numbered above
+(`largest_unit`; Junos, 16,384; AOS-CX and NX-OS, 4,094; IOS-XE,
+4,294,967,293): across vendors a unit numbered above
 it goes after its port named by its 802.1Q tag, and one with no tag
 is not sent after its port.  A codec that leaves it `None` is handed
 every number (`tests/unit/migration/test_a_unit_the_target_cannot_number.py`

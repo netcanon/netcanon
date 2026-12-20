@@ -988,6 +988,10 @@ translate it again from `show running-config` as the device prints it.
   is the instance's, not the port's.  A port's own address beside
   tagged sub-interfaces (router-on-a-stick) reaches Junos with a
   `# review:` line: see [`juniper_junos.md`](juniper_junos.md).
+  As a target, a sub-interface from another vendor keeps its number
+  up to 4,294,967,293, the highest Cisco's `interface` command
+  reference gives; one numbered above that goes by its 802.1Q tag,
+  and one with no tag is listed in the job, which is `partial`.
 - **A VLAN's address with no interface of its own gets one, once**
   (CLI codec).  A source can hold a VLAN's address on the VLAN
   itself: Junos folds the address of an `irb` unit that a VLAN binds

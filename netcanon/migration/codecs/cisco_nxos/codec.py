@@ -194,6 +194,12 @@ class CiscoNXOSCodec(CodecBase):
     #: See ``CodecBase.port_names_case_sensitive``.
     port_names_case_sensitive: ClassVar[bool] = False
 
+    #: Cisco's Nexus 9000 NX-OS Interfaces Configuration Guide (Release
+    #: 10.2(x), "Configuring Layer 3 Interfaces") numbers a
+    #: sub-interface, ``interface ethernet <slot>/<port>.<number>``,
+    #: "from 1 to 4094".  See ``CodecBase.largest_unit``.
+    largest_unit: ClassVar[int | None] = 4094
+
     #: See ``CodecBase.vlans_have_only_a_name``.
     vlans_have_only_a_name: ClassVar[bool] = True
 

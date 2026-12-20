@@ -368,6 +368,12 @@ class CiscoIOSXECodec(CodecBase):
     #: See ``CodecBase.port_names_case_sensitive``.
     port_names_case_sensitive: ClassVar[bool] = False
 
+    #: The platform's bound, as the CLI codec states it: Cisco's
+    #: ``interface`` command reference numbers a sub-interface "in
+    #: the range 1 to 4294967293", below the largest index OpenConfig
+    #: holds (:data:`_INDEX_MAX`).  See ``CodecBase.largest_unit``.
+    largest_unit: ClassVar[int | None] = 4294967293
+
     #: The OpenConfig render writes no LAG (a declared loss).  See
     #: ``CodecBase.active_backup_written_as``.
     active_backup_written_as: ClassVar[str] = "nothing"

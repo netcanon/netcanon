@@ -607,7 +607,13 @@ translate it again from `show running-config` as the switch prints it.
   (`encapsulation dot1q 0`: VID 0 is a priority tag and no VLAN),
   is not read: the sub-interface is left out with its addresses, and
   a row of the Tier-3 banner names it.  ⚠️ Up to 0.7.7 the line's
-  first number was the tag.
+  first number was the tag.  Cisco numbers a Nexus 9000
+  sub-interface 1 to 4094 (Interfaces Configuration Guide, 10.2(x)):
+  from another vendor a unit numbered above that goes where its port
+  goes named by its tag (IOS-XE `GigabitEthernet0/0/1.4095` with
+  `encapsulation dot1Q 11` is unit 11 of the port), and one with no
+  tag is listed in the job, which is `partial`.  ⚠️ Up to 0.8.1 such
+  a unit was written with its own number, which NX-OS does not take.
 - **A host's active-backup bond has no form on NX-OS.**  A RouterOS
   `active-backup`, `balance-tlb` or `balance-alb` bond, a VyOS
   `active-backup`, `transmit-load-balance` or `adaptive-load-balance`
