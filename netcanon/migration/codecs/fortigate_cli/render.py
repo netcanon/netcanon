@@ -93,7 +93,6 @@ from ...canonical.intent import (
     CanonicalIntent,
     CanonicalInterface,
     CanonicalLAG,
-    CanonicalVlan,
 )
 from ...canonical.transforms import is_every_vlan
 from .._helpers import (
@@ -106,6 +105,7 @@ from .._helpers import (
     v3_grant_stated,
     v3_trap_user_not_written,
     vlan_carriers,
+    vlan_ids_by_name,
 )
 from ..base import RenderError
 from .dhcp_pools import render_pools
@@ -118,13 +118,13 @@ from .parse import (
 from .port_names import classify_port_name
 from .snmp_notify import notify_line
 from .vlan_heuristics import (
+    VlanParents,
+)
+from .vlan_heuristics import (
     looks_like_vlan_iface as _looks_like_vlan_iface,
 )
 from .vlan_heuristics import (
-    parent_for_vlan_iface as _parent_for_vlan_iface_fallback,
-)
-from .vlan_heuristics import (
-    vlan_id_for as _vlan_id_for,
+    vlan_id_by_name as _vlan_id_by_name,
 )
 
 # RFC1918 private-IPv4 prefixes — used by the LAN-preference scorer
@@ -272,7 +272,7 @@ _NOT_SCORED: Any = object()
 
 
 def _tag_of(
-    iface: CanonicalInterface, vlans: list[CanonicalVlan],
+    iface: CanonicalInterface, ids_by_name: dict[str, int],
 ) -> int | None:
     """The 802.1Q tag a VLAN interface is written with.
 
@@ -280,12 +280,15 @@ def _tag_of(
     ``encapsulation dot1Q 200`` under ``GigabitEthernet0/0/1.100``,
     Junos ``unit 100 vlan-id 200``), and its name says only which
     unit it is: read from the name, the tag was 100.  Any other
-    interface's tag is what :func:`_vlan_id_for` reads from its name
-    and the VLAN list.
+    interface's tag is what :func:`vlan_heuristics.vlan_id_for` reads
+    from its name and the VLAN list -- here the list as a renderer
+    reads it once (*ids_by_name*, from
+    :func:`.._helpers.vlan_ids_by_name`): looked through for each
+    VLAN interface, it cost the interfaces times the VLANs.
     """
     if iface.dot1q_vlan is not None:
         return iface.dot1q_vlan
-    return _vlan_id_for(iface.name, vlans)
+    return _vlan_id_by_name(iface.name, ids_by_name)
 
 
 def _port_of_unit(name: str) -> str | None:
@@ -514,6 +517,7 @@ def _parent_for_vlan_iface(
     deduped_ifaces: list[CanonicalInterface],
     scored: Any = _NOT_SCORED,
     carrier: str | None = None,
+    parents: VlanParents | None = None,
 ) -> str | None:
     """Resolve the parent physical interface for a VLAN sub-interface
     with a deterministic LAN-preference scorer.
@@ -535,8 +539,9 @@ def _parent_for_vlan_iface(
     (existing tests pin port1 over port2 in this state).
 
     The dotted-form fast path (``port1.10`` -> parent ``port1``) is
-    delegated to the fallback helper so a single source of truth
-    handles dotted-form parents.
+    delegated to the fallback's own reading of the list
+    (:class:`vlan_heuristics.VlanParents`) so a single source of
+    truth handles dotted-form parents.
 
     Where a port of the output carries the VLAN (*carrier*, from
     :func:`_carriers_here`), that port is the parent and the scorer is
@@ -552,20 +557,27 @@ def _parent_for_vlan_iface(
             out, it is asked here.
         carrier: The port of the output that carries the VLAN, or
             ``None`` where none does.
+        parents: *deduped_ifaces* as the fallback reads it
+            (:class:`vlan_heuristics.VlanParents`).  A renderer that
+            asks for every VLAN interface makes it once and hands it
+            to every call -- read again for each, the list cost the
+            square of its length; left out, it is made here.
 
     Returns:
         The parent's name, or ``None`` when no parent candidate
         exists.
     """
-    # Dotted-form fast path delegates to the legacy helper.
+    if parents is None:
+        parents = VlanParents(deduped_ifaces)
+    # Dotted-form fast path delegates to the fallback's reading.
     if "." in name:
-        return _parent_for_vlan_iface_fallback(name, deduped_ifaces)
+        return parents.parent_for(name)
     if carrier is not None:
         return carrier
     if scored is _NOT_SCORED:
         scored = _scored_parent(deduped_ifaces)
     if scored is None:
-        return _parent_for_vlan_iface_fallback(name, deduped_ifaces)
+        return parents.parent_for(name)
     return scored
 
 
@@ -649,16 +661,17 @@ def _build_vlan_children(
     iface_by_name = {i.name: i for i in deduped_ifaces}
 
     # Pre-build a {vlan_id -> first matching iface} index from the
-    # canonical interface list.  Walking interfaces by ``_vlan_id_for``
+    # canonical interface list.  Walking interfaces by ``_tag_of``
     # covers every cross-vendor SVI iface shape (Cisco ``Vlan11``,
     # OPNsense ``vlan0.10``, FortiGate-native ``vlan10`` after
     # rename) without per-shape special cases.
     iface_by_vlan_id: dict[int, CanonicalInterface] = {}
+    vlan_ids = vlan_ids_by_name(tree.vlans)
     for cand in deduped_ifaces:
         # A unit of two tags is the interface of no VLAN of the switch.
         if not cand.ipv4_addresses or cand.dot1q_inner_vlan is not None:
             continue
-        cand_vid = _tag_of(cand, tree.vlans)
+        cand_vid = _tag_of(cand, vlan_ids)
         if cand_vid is not None and cand_vid not in iface_by_vlan_id:
             iface_by_vlan_id[cand_vid] = cand
 
@@ -1007,6 +1020,11 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     # routed sub-interface, whatever its name, no loopback and no
     # tunnel, and a management port last.  Made once, here.
     vlan_parents = _vlan_parents(deduped_ifaces)
+    # That list as the fallback that chooses a VLAN interface's parent
+    # reads it, and each VLAN's id by its name: read once, here, and
+    # asked for every VLAN interface.
+    vlan_parent_index = VlanParents(vlan_parents)
+    vlan_ids = vlan_ids_by_name(tree.vlans)
     # The port that carries each VLAN, where one does: the parent of
     # its interface.  Made once, here.
     carriers = _carriers_here(tree, vlan_parents)
@@ -1032,7 +1050,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         if cand.dot1q_inner_vlan is not None:
             # Its tags are its port's own, and no VLAN of the switch.
             continue
-        vid = _tag_of(cand, tree.vlans)
+        vid = _tag_of(cand, vlan_ids)
         if vid is not None:
             existing_vlan_ids.add(vid)
     vlan_children = [
@@ -1100,7 +1118,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             two_tags = is_sub and iface.dot1q_inner_vlan is not None
             vid = (
                 iface.dot1q_inner_vlan if two_tags
-                else _tag_of(iface, tree.vlans) if is_vlan else None
+                else _tag_of(iface, vlan_ids) if is_vlan else None
             )
             # The interface's own description, and otherwise the
             # VLAN's label: FortiOS has one for the two.  A
@@ -1171,11 +1189,13 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     # says so.
                     parent = _parent_for_vlan_iface(
                         "vlan", vlan_parents, scored_parent,
+                        parents=vlan_parent_index,
                     )
                 else:
                     parent = _parent_for_vlan_iface(
                         iface.name, vlan_parents, scored_parent,
                         carriers.get(vid) if vid is not None else None,
+                        parents=vlan_parent_index,
                     )
                 if two_tags and not parent:
                     # Nothing in this output to write either tag on: as

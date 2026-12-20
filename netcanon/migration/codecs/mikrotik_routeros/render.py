@@ -76,7 +76,7 @@ from ..._usm_keys import (
     user_usm_kind,
 )
 from ..._vlan_labels import vlan_labels
-from ...canonical.intent import CanonicalIntent, CanonicalVlan
+from ...canonical.intent import CanonicalIntent
 from ...canonical.transforms import is_every_vlan
 from .._helpers import (
     ONE_TRAP_COMMUNITY_ROUTEROS,
@@ -89,6 +89,7 @@ from .._helpers import (
     trap_only_community,
     tunnel_written_as_gre,
     v3_grant_stated,
+    vlan_ids_by_name,
 )
 from ..base import RenderError
 from .dhcp_pools import render_pools
@@ -528,6 +529,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         i for i in tree.interfaces
         if _is_loopback_type(i) and not _is_system_lo(i)
     ]
+    # Each VLAN's id by its name, read once: a VLAN interface's tag is
+    # asked of it for every one (``_vlan_id_for``).
+    vlan_ids = vlan_ids_by_name(tree.vlans)
     # Cross-vendor sources (Cisco / Junos / OPNsense / FortiGate)
     # don't model an L2 software-bridge primitive the way RouterOS
     # does, so parse produces zero ``ianaift:bridge`` interfaces.
@@ -585,7 +589,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     ]
     has_vlan_to_render = bool(tree.vlans) or bool(vlan_ifaces)
     on_a_stated_parent = {
-        _vlan_id_for(i.name, tree.vlans)
+        _vlan_id_for(i.name, vlan_ids)
         for i in vlan_ifaces if i.vlan_parent and i.dot1q_vlan is None
     }
     has_vlan_without_a_parent = has_vlan_to_render and not (
@@ -859,7 +863,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                         )
                     parent, vid = outer, iface.dot1q_inner_vlan
             else:
-                vid = _vlan_id_for(iface.name, tree.vlans)
+                vid = _vlan_id_for(iface.name, vlan_ids)
                 parent = iface.vlan_parent or vlan_parent_name
             if vid is None:
                 # Can't render a VLAN interface without an id.
@@ -1817,7 +1821,7 @@ def _port_of_unit(name: str) -> str | None:
     return None
 
 
-def _vlan_id_for(name: str, vlans: list[CanonicalVlan]) -> int | None:
+def _vlan_id_for(name: str, ids_by_name: dict[str, int]) -> int | None:
     """Find the 802.1Q tag for a VLAN interface name.
 
     Prefer the canonical VLAN record whose ``name`` matches the interface —
@@ -1828,10 +1832,13 @@ def _vlan_id_for(name: str, vlans: list[CanonicalVlan]) -> int | None:
     carrying ``vlan-id=20``); the old name-first order rendered the wrong
     tag (202) AND, by poisoning the rendered-id dedup set, emitted a phantom
     duplicate for the real tag.
+
+    *ids_by_name* is the tree's VLAN list as the renderer reads it
+    once (:func:`.._helpers.vlan_ids_by_name`): looked through for
+    each VLAN interface, it cost the interfaces times the VLANs.
     """
-    for v in vlans:
-        if v.name == name:
-            return v.id
+    if name in ids_by_name:
+        return ids_by_name[name]
     m = re.match(r"^vlan(\d+)$", name, re.IGNORECASE)
     if m:
         return int(m.group(1))

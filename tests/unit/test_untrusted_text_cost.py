@@ -2647,6 +2647,80 @@ class TestARenderFitsTheTrunksItIsGiven:
 
 
 # ---------------------------------------------------------------------------
+# A renderer that looks a VLAN interface's tag and parent up in the tree
+# ---------------------------------------------------------------------------
+
+
+def _iosxe_named_vlans_and_their_interfaces(count: int) -> str:
+    """As many named VLANs as VLAN interfaces, and no port that a VLAN
+    could be said to ride on: a routed core switch."""
+    return _config(
+        "hostname sw", "!",
+        *(line for v in range(count)
+          for line in (f"vlan {v + 2}", f" name users{v + 2}", "!")),
+        *(line for v in range(count)
+          for line in (f"interface Vlan{v + 2}", f" ip address 10.{v // 250}.{v % 250}.1 255.255.255.0", "!")),
+    )
+
+
+def _named_vlans_and_their_interfaces(count: int) -> Any:
+    """The tree a renderer is handed for that text."""
+    return get_codec("cisco_iosxe_cli").parse(_iosxe_named_vlans_and_their_interfaces(count))
+
+
+#: Each renderer that looked a VLAN interface's tag up (and, on FortiOS,
+#: its parent) in a list of the whole tree, and the size whose render is
+#: timed against four times it.  A tree holds 4,094 VLANs at most, so
+#: there is no third size: the larger is near the most there can be.
+LOOKED_UP_BY_NAME: dict[str, int] = {
+    "fortigate_cli": 500,
+    "mikrotik_routeros": 1000,
+}
+
+
+class TestARenderFindsAVlanByItsName:
+    """The FortiOS and RouterOS renderers asked, for each VLAN interface
+    they wrote, which VLAN of the tree bears its name -- a walk of the
+    whole VLAN list -- and the FortiOS renderer asked as well, for a
+    VLAN interface no port carries, which interface of the output is
+    the first that is not a VLAN interface: a walk of the whole
+    interface list.  Each walk was nothing; there was one for every
+    VLAN interface, and the cost was their product.  A Catalyst's four
+    thousand named VLANs and their VLAN interfaces took seven and a
+    half seconds to render onto FortiOS, and one onto RouterOS.  Each
+    list is now read once a render, and a VLAN is found by its name.
+
+    The cost search found the FortiOS case for itself (the VLAN
+    interfaces of an OS10 configuration, written again).  It cannot
+    reach the RouterOS one: it renders the trees a codec's own parser
+    makes, a RouterOS config parses to no VLAN record, and so no tree
+    it renders onto RouterOS has the list that was walked.
+    """
+
+    @pytest.mark.parametrize("target", sorted(LOOKED_UP_BY_NAME))
+    def test_render_fits_vlans_and_their_interfaces(self, target: str) -> None:
+        render = get_codec(target).render
+        # Rendered once before any reading is timed, for what the first
+        # render of a process loads.
+        render(_named_vlans_and_their_interfaces(3))
+        small = LOOKED_UP_BY_NAME[target]
+        slow = _grows_faster_than_its_input(
+            render, _named_vlans_and_their_interfaces, small, largest=4 * small,
+        )
+        assert not slow, f"{target}: {slow}"
+
+    def test_the_tree_is_what_it_says(self) -> None:
+        """VLANs with no name, or a port that carries them, would be
+        found without either walk, whatever the renderer did."""
+        tree = _named_vlans_and_their_interfaces(40)
+        assert len(tree.vlans) == 40 and all(vlan.name for vlan in tree.vlans)
+        assert len(tree.interfaces) == 40
+        assert not any(port.trunk_allowed_vlans for port in tree.interfaces)
+        for target in LOOKED_UP_BY_NAME:
+            assert get_codec(target).render(tree).count(ONE_PARENT_A_VLAN[target]) >= 40, target
+
+
+# ---------------------------------------------------------------------------
 # A list that is looked through before it is added to
 # ---------------------------------------------------------------------------
 

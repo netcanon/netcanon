@@ -1269,6 +1269,13 @@ the policy locally:
   (`opnsense`, `fortigate_cli`).  Ask it once a render: a walk of the
   ports for each VLAN grows with their product.
 
+* **`netcanon/migration/codecs/_helpers.py::vlan_ids_by_name(vlans)`**
+  — each VLAN's id by its name, the first record of a name winning,
+  as a walk of the list finds it.  What a renderer asks for the tag
+  of each VLAN interface it writes (`fortigate_cli`,
+  `mikrotik_routeros`).  Make it once a render and ask by key: a walk
+  of the VLAN list for each VLAN interface grows with their product.
+
 * **`netcanon/migration/codecs/_helpers.py::NATIVE_VLAN_AND_THE_LIST`**
   — where a platform's text states the VLAN a trunk carries
   untagged, by codec: `LIST_DECIDES` on `arista_eos`, `aruba_aoscx`,

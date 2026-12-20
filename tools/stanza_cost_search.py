@@ -90,7 +90,12 @@ writes holds a request for as long as that work takes.  The texts are
 in the codec's own grammar, its translations from every other codec
 included, so the trees hold what any platform's config gives that
 parser to keep.  A tree no parser of the codec makes (one an
-operator's maps or a transform changed) is not rendered here.
+operator's maps or a transform changed, or one another codec's
+parser made, holding what this codec's parser does not keep) is not
+rendered here: a RouterOS config parses to no VLAN record, so the
+walk of the VLAN list the RouterOS renderer made for each VLAN
+interface of a translated tree was found by reading, not by this
+search, and is pinned beside the cases it found.
 
 Each codec is searched in a process of its own, held to ``--memory``
 megabytes (600 by default).  A unit whose reading needs more is

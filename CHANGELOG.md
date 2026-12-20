@@ -900,6 +900,23 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A render onto FortiOS or RouterOS no longer grows with the square
+  of its VLAN interfaces.**  Both renderers looked up the tag of each
+  VLAN interface they wrote by walking the tree's whole VLAN list, and
+  the FortiOS renderer walked the interface list as well for the
+  parent of a VLAN interface no port carries.  A Catalyst's 4,000
+  named VLANs and their VLAN interfaces took about 7.5 s to render onto
+  FortiOS and 1 s onto RouterOS (0.2 s and 0.1 s now): no deadline
+  stops a renderer, so the request was held for as long as that took.
+  Each list is now read once a render and a VLAN is found by its name
+  (`vlan_ids_by_name` in `codecs/_helpers.py`, and `VlanParents` in
+  the FortiOS VLAN heuristics).  No output changes: every committed
+  input renders onto both codecs byte for byte as before.  Pinned in
+  `tests/unit/test_untrusted_text_cost.py`
+  (`TestARenderFindsAVlanByItsName`), which fails without the fix;
+  the cost search's render stage found the FortiOS walk, and cannot
+  reach the RouterOS one (its own parser makes no VLAN record).
+
 - **A Junos config read and written twice is written the same the
   second time.**  Two records were made in an order the output did
   not keep: a unit a routing instance names and no `set interfaces`

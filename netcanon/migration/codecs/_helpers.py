@@ -42,6 +42,7 @@ if TYPE_CHECKING:
         CanonicalSNMPCommunity,
         CanonicalSNMPTrapHost,
         CanonicalSNMPv3User,
+        CanonicalVlan,
     )
 
 _K = TypeVar("_K", bound=Hashable)
@@ -1055,6 +1056,23 @@ def vlan_carriers(intent: CanonicalIntent) -> dict[int, str]:
             for vid in wanted.intersection(iface.trunk_allowed_vlans):
                 parent.setdefault(vid, name)
     return parent
+
+
+def vlan_ids_by_name(vlans: Iterable[CanonicalVlan]) -> dict[str, int]:
+    """Each VLAN's id by its name: the first record of a name, as a
+    walk of the list finds it.
+
+    A renderer asks, for each VLAN interface it writes, which VLAN
+    bears the interface's name.  Asked of the list each time, that
+    cost the VLAN interfaces times the VLANs: a Catalyst's four
+    thousand named VLANs and their VLAN interfaces took seconds to
+    render onto FortiOS and onto RouterOS.  Made once a render, and
+    asked by key.
+    """
+    ids: dict[str, int] = {}
+    for vlan in vlans:
+        ids.setdefault(vlan.name, vlan.id)
+    return ids
 
 
 class MtuCounts(NamedTuple):

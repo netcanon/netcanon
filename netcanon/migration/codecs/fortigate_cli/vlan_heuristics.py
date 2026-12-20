@@ -33,8 +33,10 @@ vlan-detection helpers.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 
 from ...canonical.intent import CanonicalInterface, CanonicalVlan
+from .._helpers import vlan_ids_by_name
 
 # ---------------------------------------------------------------------------
 # Regex patterns — module-level so they compile once per import
@@ -107,9 +109,16 @@ def vlan_id_for(
     Returns None when no signal is available — caller should warn
     or suppress the ``set vlanid`` line in rendered output.
     """
-    for v in vlans:
-        if v.name == name:
-            return v.id
+    return vlan_id_by_name(name, vlan_ids_by_name(vlans))
+
+
+def vlan_id_by_name(name: str, ids_by_name: Mapping[str, int]) -> int | None:
+    """:func:`vlan_id_for`, of the VLAN list as read beforehand
+    (:func:`.._helpers.vlan_ids_by_name`): what a renderer asks for
+    each VLAN interface it writes, of a list it reads once.
+    """
+    if name in ids_by_name:
+        return ids_by_name[name]
     m1 = _VLAN_NAME_RE.match(name)
     if m1:
         return int(m1.group(1))
@@ -137,14 +146,34 @@ def parent_for_vlan_iface(
     with only VLAN interfaces — unusual but possible during
     cross-vendor translation from an L3-only source).
     """
-    if "." in name:
-        parent = name.split(".", 1)[0]
-        if any(i.name == parent for i in all_interfaces):
-            return parent
-    for i in all_interfaces:
-        if not looks_like_vlan_iface(i.name):
-            return i.name
-    return None
+    return VlanParents(all_interfaces).parent_for(name)
+
+
+class VlanParents:
+    """What :func:`parent_for_vlan_iface` reads of a list of
+    interfaces, read once: their names, and the first of them that
+    is not a VLAN interface.
+
+    A renderer asks for the parent of each VLAN interface it writes,
+    of one list.  Asked of the list each time, that was a walk of it
+    for every VLAN interface -- the square of their number, and
+    seconds for a few thousand of them.
+    """
+
+    def __init__(self, interfaces: list[CanonicalInterface]) -> None:
+        self._names = {i.name for i in interfaces}
+        self._first = next(
+            (i.name for i in interfaces if not looks_like_vlan_iface(i.name)), None,
+        )
+
+    def parent_for(self, name: str) -> str | None:
+        """:func:`parent_for_vlan_iface` of *name* and the list this
+        was made from."""
+        if "." in name:
+            parent = name.split(".", 1)[0]
+            if parent in self._names:
+                return parent
+        return self._first
 
 
 def infer_iface_type(name: str) -> str:
