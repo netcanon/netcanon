@@ -28,6 +28,29 @@ timestamp if your timezone matters for an audit.
 
 ### Added
 
+- **API: the rename modal has a RADIUS-server pane.**
+  `POST /api/v1/migration/plan/radius` takes the plan body with
+  `radius_server_rename_map`, and `/plan` takes it beside the NTP,
+  DNS and syslog maps.  A key is the host of a RADIUS server of the
+  source config, and its value another address or host name, or
+  `null` to drop the server; absent or `null` leaves the category
+  alone, `{}` engages it and changes nothing, and the map is checked
+  as the other server maps are (at most 256 entries, each an address
+  or host name, anything else a 422 that gives counts and no value).
+  A renamed server keeps its shared secret and ports, and the job
+  says so in a warning that names the two hosts and nothing of the
+  secret; whether the secret is written is still the RADIUS policy's,
+  which a rename does not change.  Two servers made one keep the
+  first whole.  The job gains three lists, each empty by default, so
+  a job kept from before loads as it was: `radius_server_renames`,
+  `radius_server_drops` and `source_radius_servers`, which holds each
+  server's host and nothing else -- no secret is on the job outside
+  `rendered`.  Seven targets write no RADIUS server -- AOS-CX, IOS-XE
+  through NETCONF, IOS XR, NX-OS, OS10, Junos and VyOS -- and declare
+  it, so the pane shows the amber banner there.  The endpoint is held
+  to the same limits as the other plan endpoints, the demo's proxy
+  passes it, and the desktop app serves it through its embedded
+  server.
 - **API: the rename modal has a syslog-server pane.**
   `POST /api/v1/migration/plan/syslog` takes the plan body with
   `syslog_server_rename_map`, and `/plan` takes it beside the NTP and

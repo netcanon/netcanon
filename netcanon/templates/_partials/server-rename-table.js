@@ -1,13 +1,15 @@
-  /* ── NTP-, DNS- and syslog-server rename pane renderer ───────────────────────
-   * Sixth to eighth per-pane override categories.  One renderer for
-   * all three: each pane lists the hosts of one list of the source
+  /* ── NTP-, DNS-, syslog- and RADIUS-server rename pane renderer ─────────────
+   * Sixth to ninth per-pane override categories.  One renderer for
+   * all four: each pane lists the hosts of one list of the source
    * config (CanonicalIntent.ntp_servers / dns_servers /
-   * syslog_servers), one row per host, in
+   * syslog_servers, and the host of each radius_servers record --
+   * the job holds the host and nothing else of a RADIUS server, so
+   * no secret reaches the page), one row per host, in
    * the config's order -- the order is the device's preference, so it
    * is not sorted.
    *
    * Map shape: _renameNtpServerMap / _renameDnsServerMap /
-   *   _renameSyslogServerMap =
+   *   _renameSyslogServerMap / _renameRadiusServerMap =
    *   {source_host: target_host | null}
    *
    * There is no automatic rewrite for a host: an address or a name is
@@ -27,6 +29,7 @@
    *   _renameNtpServerMap   — {source_host: target_host | null}
    *   _renameDnsServerMap   — {source_host: target_host | null}
    *   _renameSyslogServerMap — {source_host: target_host | null}
+   *   _renameRadiusServerMap — {source_host: target_host | null}
    *
    * And module-scope helpers (defined in migrate.html):
    *
@@ -45,18 +48,20 @@
    *  it.  By category, then source host. */
   var _renameServerRefused = {
     ntp: Object.create(null), dns: Object.create(null), syslog: Object.create(null),
+    radius: Object.create(null),
   };
 
-  /** The override map of *cat* ('ntp', 'dns' or 'syslog'), read when
+  /** The override map of *cat* ('ntp', 'dns', 'syslog' or 'radius'), read when
    *  asked: a reset gives each map anew. */
   function serverRenameMap(cat) {
     if (cat === 'ntp') return _renameNtpServerMap;
     if (cat === 'dns') return _renameDnsServerMap;
-    return _renameSyslogServerMap;
+    if (cat === 'syslog') return _renameSyslogServerMap;
+    return _renameRadiusServerMap;
   }
 
   /** How a pane names its servers in its heading. */
-  var _SERVER_LABEL = { ntp: 'NTP', dns: 'DNS', syslog: 'syslog' };
+  var _SERVER_LABEL = { ntp: 'NTP', dns: 'DNS', syslog: 'syslog', radius: 'RADIUS' };
 
   /** The source hosts of *cat* in *job*, each once, in the config's
    *  order. */
@@ -88,13 +93,15 @@
   function renderNtpServerRenameTable() { renderServerRenameTable('ntp'); }
   function renderDnsServerRenameTable() { renderServerRenameTable('dns'); }
   function renderSyslogServerRenameTable() { renderServerRenameTable('syslog'); }
+  function renderRadiusServerRenameTable() { renderServerRenameTable('radius'); }
 
   /** Build the rows of the *cat* pane from the job's source list, what
    *  the last job applied and the operator's map. */
   function renderServerRenameTable(cat) {
     var label = _SERVER_LABEL[cat];
     var rebuild = { ntp: renderNtpServerRenameTable, dns: renderDnsServerRenameTable,
-                    syslog: renderSyslogServerRenameTable }[cat];
+                    syslog: renderSyslogServerRenameTable,
+                    radius: renderRadiusServerRenameTable }[cat];
     var sectionsEl = document.getElementById('mig-rename-' + cat + '-sections');
     var emptyEl = document.getElementById('mig-rename-' + cat + '-empty');
     if (!sectionsEl) return;
@@ -233,6 +240,9 @@
             'One server with: '
             + hits[target].filter(function(s) { return s !== src; }).join(', ')
             + ' — written once, where the first of them stands'
+            + (cat === 'radius'
+               ? ', with the first one\'s shared secret and ports'
+               : '')
           ) + '">⛔</span>';
       }
       tr.appendChild(warnCell);

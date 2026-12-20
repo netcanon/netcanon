@@ -1,7 +1,7 @@
 """
-``POST /api/v1/migration/plan/ntp``, ``/plan/dns`` and ``/plan/syslog``
--- the NTP-, DNS- and syslog-server rename panes -- and the three maps
-on every plan endpoint.
+``POST /api/v1/migration/plan/ntp``, ``/plan/dns``, ``/plan/syslog`` and
+``/plan/radius`` -- the NTP-, DNS-, syslog- and RADIUS-server rename
+panes -- and the four maps on every plan endpoint.
 
 The maps join the pipeline as transforms built in ``run_translation``
 (the entry points' signatures are frozen), so what is checked here is
@@ -9,9 +9,14 @@ the wiring: each endpoint takes the maps through the same handler as
 the other panes, with the same limits; a map that is no list of hosts
 is a 422 with a reason, never a job; and a request with none of them is
 answered with the job it was answered with before the panes existed.
+A RADIUS server's shared secret is on no field of the answer but
+``rendered`` and in no line the server logs.
 """
 
 from __future__ import annotations
+
+import json
+import logging
 
 import pytest
 
@@ -36,7 +41,8 @@ _BODY = {"source": "cisco_iosxe_cli", "target": "juniper_junos", "raw_text": _IO
 
 _EVERY_PLAN_PATH = [
     "/plan", "/plan/ports", "/plan/vlans", "/plan/local_users",
-    "/plan/snmp", "/plan/snmpv3", "/plan/ntp", "/plan/dns", "/plan/syslog", "/render",
+    "/plan/snmp", "/plan/snmpv3", "/plan/ntp", "/plan/dns", "/plan/syslog", "/plan/radius",
+    "/render",
 ]
 
 
@@ -122,6 +128,88 @@ class TestThePanes:
         assert job["source_syslog_servers"] == ["192.0.2.81", "192.0.2.82"]
 
 
+_IOSXE_RADIUS = """hostname r1
+!
+radius-server host 192.0.2.77 auth-port 1645 acct-port 1646 key PlainRadiusSecretOne
+radius-server host 192.0.2.78 key 7 0FAKE7RADIUSBLOB22
+!
+interface GigabitEthernet1/0/1
+ ip address 192.0.2.10 255.255.255.0
+!
+end
+"""
+
+#: The shared secrets of the text above: one as typed, one in IOS-XE's
+#: own type 7.
+_SEEDED = ("PlainRadiusSecretOne", "0FAKE7RADIUSBLOB22")
+
+_RADIUS_BODY = {"source": "cisco_iosxe_cli", "target": "arista_eos", "raw_text": _IOSXE_RADIUS}
+
+
+class TestTheRadiusPane:
+    """``POST /plan/radius``: a RADIUS server is renamed by its host and
+    keeps its shared secret and ports.  No secret is on the answer but
+    in ``rendered``, where the target takes it, nor in any line the
+    server logs."""
+
+    def test_a_rename_and_a_drop(self, client) -> None:
+        resp = client.post("/api/v1/migration/plan/radius", json={
+            **_RADIUS_BODY,
+            "radius_server_rename_map": {"192.0.2.77": "radius.example.net", "192.0.2.78": None},
+        })
+        assert resp.status_code == 200
+        job = resp.json()
+        assert resp.headers["X-Netcanon-Job-Status"] == job["status"]
+        assert job["radius_server_renames"] == {"192.0.2.77": "radius.example.net"}
+        assert job["radius_server_drops"] == ["192.0.2.78"]
+        assert job["source_radius_servers"] == ["192.0.2.77", "192.0.2.78"]
+        (line,) = _lines(job, "radius-server host")
+        assert line.startswith("radius-server host radius.example.net auth-port 1645 acct-port 1646 ")
+        assert (
+            "radius_server_rename: the RADIUS server '192.0.2.77' is now 'radius.example.net' "
+            "and keeps its shared secret: the server at 'radius.example.net' has to hold the same one"
+        ) in job["warnings"]
+
+    @pytest.mark.parametrize("path", ["/plan/radius", "/plan"])
+    @pytest.mark.parametrize("target", ["arista_eos", "juniper_junos"])
+    def test_no_secret_on_the_answer_or_in_the_log(self, client, caplog, path, target) -> None:
+        caplog.set_level(logging.DEBUG)
+        resp = client.post(f"/api/v1/migration{path}", json={
+            **_RADIUS_BODY, "target": target,
+            "radius_server_rename_map": {"192.0.2.77": "radius.example.net", "192.0.2.78": "192.0.2.79"},
+        })
+        assert resp.status_code == 200
+        answer = resp.json()
+        rendered = answer.pop("rendered") or ""
+        for seeded in _SEEDED:
+            assert seeded not in json.dumps(answer), (path, target)
+            assert seeded not in str(resp.headers), (path, target)
+            assert seeded not in caplog.text, (path, target)
+        # The type 7 blob is withheld from both targets; the secret typed
+        # as plaintext is written once where the target takes it (EOS),
+        # and not at all where the target writes no RADIUS server.
+        assert _SEEDED[1] not in rendered
+        assert rendered.count(_SEEDED[0]) == (1 if target == "arista_eos" else 0)
+
+    @pytest.mark.parametrize("path", _EVERY_PLAN_PATH)
+    def test_every_plan_endpoint_lists_the_hosts(self, client, path: str) -> None:
+        job = client.post(f"/api/v1/migration{path}", json=_RADIUS_BODY).json()
+        assert job["source_radius_servers"] == ["192.0.2.77", "192.0.2.78"]
+
+    def test_the_pane_sets_the_other_maps_aside(self, client) -> None:
+        job = client.post("/api/v1/migration/plan/ntp", json={
+            **_RADIUS_BODY, "radius_server_rename_map": {"192.0.2.77": None},
+        }).json()
+        assert job["radius_server_drops"] == []
+        # Both servers are written: the one whose secret EOS cannot
+        # take keyless, with a comment line for the operator after it.
+        hosts = [line for line in _lines(job, "radius-server host")
+                 if line.startswith("radius-server host ")]
+        assert hosts[0].startswith("radius-server host 192.0.2.77 ")
+        assert hosts[1] == "radius-server host 192.0.2.78"
+        assert len(hosts) == 2
+
+
 class TestNoMapIsAsBefore:
     """With neither map, every endpoint answers with the job it gave
     before the panes existed: the same request is posted with the
@@ -149,6 +237,7 @@ class TestNoMapIsAsBefore:
         job.pop("source_ntp_servers")
         job.pop("source_dns_servers")
         job.pop("source_syslog_servers")
+        job.pop("source_radius_servers")
         return job
 
     @pytest.mark.parametrize("path", ["/plan", "/plan/snmp", "/plan/ports"])
@@ -163,9 +252,12 @@ class TestNoMapIsAsBefore:
 
 
 class TestABadMapIsRefused:
-    @pytest.mark.parametrize("path", ["/plan", "/plan/ntp", "/plan/dns", "/plan/syslog"])
+    @pytest.mark.parametrize("path", ["/plan", "/plan/ntp", "/plan/dns", "/plan/syslog", "/plan/radius"])
     @pytest.mark.parametrize(
-        "field", ["ntp_server_rename_map", "dns_server_rename_map", "syslog_server_rename_map"],
+        "field", [
+            "ntp_server_rename_map", "dns_server_rename_map", "syslog_server_rename_map",
+            "radius_server_rename_map",
+        ],
     )
     @pytest.mark.parametrize("bad", [
         {"192.0.2.1": "ntp.example\nusername x privilege 15"},
@@ -181,8 +273,10 @@ class TestABadMapIsRefused:
         assert error["loc"][-1] == field
         assert "must be an IPv4 or IPv6 address or a host name" in error["msg"]
 
-    @pytest.mark.parametrize("path", ["/plan", "/plan/ntp", "/plan/dns", "/plan/syslog"])
-    @pytest.mark.parametrize("field", ["ntp_server_rename_map", "syslog_server_rename_map"])
+    @pytest.mark.parametrize("path", ["/plan", "/plan/ntp", "/plan/dns", "/plan/syslog", "/plan/radius"])
+    @pytest.mark.parametrize(
+        "field", ["ntp_server_rename_map", "syslog_server_rename_map", "radius_server_rename_map"],
+    )
     def test_a_map_past_the_limit(self, client, path: str, field: str) -> None:
         too_many = {f"h{i}.example": None for i in range(SERVER_RENAME_MAP_MAX + 1)}
         resp = client.post(f"/api/v1/migration{path}", json={**_BODY, field: too_many})
@@ -209,4 +303,12 @@ class TestTheTargetSaysItWritesNone:
         says = {name for name, a in adapters.items() if "syslog" in a["unsupported_rename_categories"]}
         assert says == {
             "aruba_aoscx", "cisco_iosxe", "fortigate_cli", "mikrotik_routeros", "opnsense", "vyos",
+        }
+
+    def test_the_targets_that_write_no_radius_server_say_so(self, client) -> None:
+        adapters = {a["name"]: a for a in client.get("/api/v1/migration/adapters").json()}
+        says = {name for name, a in adapters.items() if "radius" in a["unsupported_rename_categories"]}
+        assert says == {
+            "aruba_aoscx", "cisco_iosxe", "cisco_iosxr", "cisco_nxos", "dell_os10", "juniper_junos",
+            "vyos",
         }

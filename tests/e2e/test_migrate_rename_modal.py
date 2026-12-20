@@ -3261,8 +3261,20 @@ end
 """
 
 
+_CISCO_RADIUS = """hostname CoreSw01
+!
+radius-server host 192.0.2.77 auth-port 1645 acct-port 1646 key PlainRadiusSecretOne
+radius-server host 192.0.2.78 key 7 0FAKE7RADIUSBLOB22
+!
+interface GigabitEthernet1/0/1
+ ip address 192.0.2.10 255.255.255.0
+!
+end
+"""
+
+
 class TestRenameModalServers:
-    """The NTP, DNS and syslog panes have a row for each host of the source's
+    """The NTP, DNS, syslog and RADIUS panes have a row for each host of the source's
     list, in its order; a rename and a drop are sent as entries of the
     pane's map, and text that is no host is not sent at all."""
 
@@ -3315,6 +3327,38 @@ class TestRenameModalServers:
         preview = page.locator(_tid("migrate-rename-preview"))
         expect(preview).to_contain_text("set system syslog host logs.example.net any any")
         expect(preview).not_to_contain_text("192.0.2.82")
+
+    def test_a_radius_rename_keeps_its_secret_and_no_blob_reaches_the_page(
+        self, page: Page, live_server_url: str,
+    ):
+        """The RADIUS pane lists hosts; a rename is sent as an entry of
+        its map, and the server keeps its secret in the output.  The
+        type 7 blob EOS does not take is on no part of the page."""
+        _open_modal_on(page, live_server_url, "cisco_iosxe_cli", "arista_eos", _CISCO_RADIUS)
+        expect(page.locator(_tid("migrate-rename-rail-radius-count"))).to_have_text("2")
+        page.locator(_tid("migrate-rename-rail-radius")).click()
+        expect(page.locator(_tid("migrate-rename-radius-pane"))).to_be_visible()
+        expect(page.locator(_tid("migrate-rename-radius-compat"))).to_be_hidden()
+        override = page.locator(_tid("migrate-rename-radius-server-override-192.0.2.77"))
+        override.click()
+        override.press_sequentially("radius.example.net")
+        override.press("Tab")
+        page.locator(_tid("migrate-rename-radius-server-drop-192.0.2.78")).click()
+        expect(page.locator(_tid("migrate-rename-summary-radius"))).to_contain_text(
+            "RADIUS: 1 override / 1 drop"
+        )
+        sent = _apply(page)
+        assert sent["radius_server_rename_map"] == {"192.0.2.77": "radius.example.net", "192.0.2.78": None}
+        preview = page.locator(_tid("migrate-rename-preview"))
+        expect(preview).to_contain_text("radius-server host radius.example.net")
+        assert "0FAKE7RADIUSBLOB22" not in page.content()
+
+    def test_a_target_that_writes_no_radius_server_shows_the_banner(
+        self, page: Page, live_server_url: str,
+    ):
+        _open_modal_on(page, live_server_url, "cisco_iosxe_cli", "juniper_junos", _CISCO_RADIUS)
+        page.locator(_tid("migrate-rename-rail-radius")).click()
+        expect(page.locator(_tid("migrate-rename-radius-compat"))).to_be_visible()
 
     def test_two_made_one_are_marked_and_apply_is_not_held(self, page: Page, live_server_url: str):
         _open_modal_on(page, live_server_url, "cisco_iosxe_cli", "juniper_junos", _CISCO_TWO_OF_EACH_SERVER)

@@ -898,6 +898,19 @@ surfaces under a shared left-rail navigation):
 | `migrate-rename-syslog-server-drop-<host>` | `<button>` | Inline drop / un-drop link.  A drop leaves the host out of the list |
 | `migrate-rename-syslog-server-merge-<host>` | `<span>` | Advisory in the warn column: this host and another become one server, written once where the first stands.  Does not hold Apply |
 | `migrate-rename-summary-syslog`       | `<span>`   | Nested sub-summary inside `migrate-rename-summary` — "Syslog: A overrides / B drops".  Only when the operator has an entry |
+| `migrate-rename-rail-radius`          | `<button>` | Activates the RADIUS-server category pane.  `data-category="radius"`.  Ninth per-pane category |
+| `migrate-rename-rail-radius-count`    | `<span>`   | Row-count badge on the RADIUS rail button: the source config's RADIUS servers, each host once |
+| `migrate-rename-radius-pane`          | `<div>`    | RADIUS-server category pane wrapper.  `active` CSS class when visible |
+| `migrate-rename-radius-note`          | `<div>`    | Standing note in the RADIUS pane: a renamed server keeps its shared secret, so the server at the new host has to hold the same one |
+| `migrate-rename-radius-empty`         | `<div>`    | Empty-state message when the source config states no RADIUS server |
+| `migrate-rename-radius-sections`      | `<div>`    | Container the server pane renderer (`_partials/server-rename-table.js`) clears and rebuilds |
+| `migrate-rename-radius-table`         | `<table>`  | The RADIUS-server rewrite table: one row per source host, in the config's order.  Hosts only: no secret reaches the page |
+| `migrate-rename-radius-server-row-<host>` | `<tr>` | One per source RADIUS server; `<host>` is the address or name as the config writes it.  CSS classes as on the syslog rows |
+| `migrate-rename-radius-server-override-<host>` | `<input>` | Target address or host name.  Blank = keep; text that is no address or host name is not sent, and the field is marked `aria-invalid` |
+| `migrate-rename-radius-server-drop-<host>` | `<button>` | Inline drop / un-drop link.  A drop leaves the server out, its secret with it |
+| `migrate-rename-radius-server-merge-<host>` | `<span>` | Advisory in the warn column: this host and another become one server, written once where the first stands, with the first one's shared secret and ports.  Does not hold Apply |
+| `migrate-rename-summary-radius`       | `<span>`   | Nested sub-summary inside `migrate-rename-summary` — "RADIUS: A overrides / B drops".  Only when the operator has an entry |
+| `migrate-rename-radius-compat`        | `<div>`    | Amber target-codec compatibility banner inside the RADIUS pane.  Shows when the target codec's `unsupported_rename_categories` includes `radius` (a target that writes no RADIUS server) |
 | `migrate-rename-syslog-compat`        | `<div>`    | Amber target-codec compatibility banner inside the syslog pane.  Shows when the target codec's `unsupported_rename_categories` includes `syslog` (AOS-CX, Cisco IOS-XE NETCONF stub, FortiOS, OPNsense, RouterOS and VyOS: none of them writes a syslog server) |
 
 ### RESERVED for Phase 2 (transforms + deploy)

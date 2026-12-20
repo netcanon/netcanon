@@ -125,6 +125,12 @@ class DellOS10Codec(CodecBase):
     )
     output_extension: ClassVar[str] = "cfg"
 
+    # The render writes no RADIUS server (``/radius-servers`` is
+    # unsupported in the matrix below), so the RADIUS pane shows the
+    # amber banner when this codec is the target.  Held to the render
+    # by tests/unit/migration/test_server_rename.py.
+    unsupported_rename_categories: ClassVar[frozenset[str]] = frozenset({"radius"})
+
     #: OS10 names are fixed lower-case words and numbers: another case is
     #: never another interface.
     #: See ``CodecBase.port_names_case_sensitive``.

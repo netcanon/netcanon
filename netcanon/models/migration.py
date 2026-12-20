@@ -35,7 +35,7 @@ from pydantic import BaseModel, Field, PrivateAttr, field_validator
 from .port_inventory import DeploymentSpec, MappingPlan
 from .validators import is_server_host
 
-#: The most entries a server rename map (NTP, DNS, syslog) may hold.  A
+#: The most entries a server rename map (NTP, DNS, syslog, RADIUS) may hold.  A
 #: config states a handful of servers; the bound keeps the request
 #: and the job's echo of it small whatever a client sends.
 SERVER_RENAME_MAP_MAX = 256
@@ -821,6 +821,21 @@ class MigrationJob(BaseModel):
     #: rename, in its order: the rows of the rename modal's syslog pane.
     source_syslog_servers: list[str] = Field(default_factory=list)
 
+    #: Source→target RADIUS-server host rewrites, as
+    #: :attr:`ntp_server_renames` for ``radius_server_rename_map``.
+    #: Hosts only: a server's shared secret is never on the job but
+    #: in :attr:`rendered`, where the target takes it.
+    radius_server_renames: dict[str, str] = Field(default_factory=dict)
+
+    #: RADIUS servers left out by a ``None`` entry, by host, in the
+    #: config's order.
+    radius_server_drops: list[str] = Field(default_factory=list)
+
+    #: The hosts of the RADIUS servers the source config states, read
+    #: before any rename, in its order: the rows of the rename modal's
+    #: RADIUS pane.  The host and nothing else of a server.
+    source_radius_servers: list[str] = Field(default_factory=list)
+
     #: Hardware port names the source config references, in first-seen
     #: order, captured post-parse and pre-transform.  An interface
     #: stanza, a VLAN's membership list and a LAG's member list count;
@@ -1463,8 +1478,17 @@ class MigrationPlanRequest(BaseModel):
     for :attr:`CanonicalIntent.syslog_servers`, the hosts the device
     sends its log to."""
 
+    radius_server_rename_map: dict[str, str | None] | None = None
+    """Optional RADIUS-server rename map, as :attr:`ntp_server_rename_map`
+    for the ``host`` of each :attr:`CanonicalIntent.radius_servers`
+    record.  Keys and targets are hosts and nothing else: a server's
+    shared secret and ports stay with it, and go to the new host.  Of
+    two servers made one, the first is kept whole and a warning says
+    so."""
+
     @field_validator(
         "ntp_server_rename_map", "dns_server_rename_map", "syslog_server_rename_map",
+        "radius_server_rename_map",
     )
     @classmethod
     def _servers_are_hosts(cls, value: Any) -> Any:

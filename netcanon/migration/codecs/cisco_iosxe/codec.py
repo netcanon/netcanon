@@ -409,6 +409,8 @@ class CiscoIOSXECodec(CodecBase):
         "snmpv3", "ntp", "dns",
         # No logging line either (``/system/syslog-server`` unsupported).
         "syslog",
+        # Nor a RADIUS server (``/radius-servers`` unsupported).
+        "radius",
     })
 
     #: Declared capability matrix.  Paths are canonical schema paths

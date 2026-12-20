@@ -181,7 +181,7 @@ answers 404 for them, and its migrate page does not call them):
 - `GET  /api/v1/migration/model-families`
 - `POST /api/v1/migration/plan` (+ `/plan/ports`, `/plan/vlans`,
   `/plan/local_users`, `/plan/snmp`, `/plan/snmpv3`, `/plan/ntp`,
-  `/plan/dns`, `/plan/syslog`)
+  `/plan/dns`, `/plan/syslog`, `/plan/radius`)
 - `POST /api/v1/migration/detect`
 - `POST /api/v1/migration/inventory` and `POST
   /api/v1/migration/detect-deployment` (the rename modal's device

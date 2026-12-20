@@ -116,7 +116,7 @@
       _renameSnmpV3UserMap,
       _lastJob && _lastJob.snmpv3_user_renames,
     );
-    // NTP / DNS / syslog servers are not substituted here.  An address of a
+    // NTP / DNS / syslog / RADIUS servers are not substituted here.  An address of a
     // server is often in other lines of the output too (a route, an
     // access list), which Apply leaves as they are: a substitution
     // would show a change Apply does not make.  The preview shows a
@@ -363,12 +363,12 @@
     var snmpv3Auto = (_lastJob && _lastJob.snmpv3_user_renames)
       ? Object.keys(_lastJob.snmpv3_user_renames).length : 0;
 
-    // NTP / DNS / syslog server totals: entries of the operator's map.  Two
+    // NTP / DNS / syslog / RADIUS server totals: entries of the operator's map.  Two
     // hosts made one are written once, by the server, and said in a
     // warning; they do not hold Apply.
     var serverCounts = {};
     [['ntp', _renameNtpServerMap], ['dns', _renameDnsServerMap],
-     ['syslog', _renameSyslogServerMap]].forEach(function(pair) {
+     ['syslog', _renameSyslogServerMap], ['radius', _renameRadiusServerMap]].forEach(function(pair) {
       var c = { overrides: 0, drops: 0 };
       Object.keys(pair[1]).forEach(function(k) {
         if (pair[1][k] === null) c.drops += 1;
@@ -439,8 +439,9 @@
         + '</span>';
       html += '</span>';
     }
-    // NTP / DNS / syslog sub-summaries — only when the operator has an entry.
-    [['ntp', 'NTP'], ['dns', 'DNS'], ['syslog', 'Syslog']].forEach(function(pair) {
+    // NTP / DNS / syslog / RADIUS sub-summaries — only when the operator has an entry.
+    [['ntp', 'NTP'], ['dns', 'DNS'], ['syslog', 'Syslog'], ['radius', 'RADIUS']]
+        .forEach(function(pair) {
       var c = serverCounts[pair[0]];
       if (!c.overrides && !c.drops) return;
       html += ' &middot; <span data-testid="migrate-rename-summary-' + pair[0] + '">'

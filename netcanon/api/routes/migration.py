@@ -17,7 +17,8 @@ Translation pipeline entries:
           (``port_rename_map``, ``vlan_rename_map``,
           ``local_user_rename_map``, ``snmp_community_rename_map``,
           ``snmpv3_user_rename_map``, ``ntp_server_rename_map``,
-          ``dns_server_rename_map``, ``syslog_server_rename_map``);
+          ``dns_server_rename_map``, ``syslog_server_rename_map``,
+          ``radius_server_rename_map``);
           engages the rename-aware
           pipeline when any is present or when a target_profile is
           selected.  Positional port mapping engages when the body
@@ -65,9 +66,11 @@ Translation pipeline entries:
     POST /api/v1/migration/plan/ntp
     POST /api/v1/migration/plan/dns
     POST /api/v1/migration/plan/syslog
-        → per-pane override endpoints for the NTP, DNS and syslog
-          server lists: a rewrite or a drop of a host, in its place in the
-          list.  They join the pipeline as transforms built by
+    POST /api/v1/migration/plan/radius
+        → per-pane override endpoints for the NTP, DNS, syslog and
+          RADIUS server lists: a rewrite or a drop of a host, in its
+          place in the list (a RADIUS server keeps its secret and
+          ports).  They join the pipeline as transforms built by
           server_rename_overrides (the three entry points' signatures
           are frozen), through run_translation like every pane.
 
@@ -505,6 +508,7 @@ def plan_migration(
             ntp_server_rename_map=body.ntp_server_rename_map,
             dns_server_rename_map=body.dns_server_rename_map,
             syslog_server_rename_map=body.syslog_server_rename_map,
+            radius_server_rename_map=body.radius_server_rename_map,
             force=body.force,
         )
     else:
@@ -1056,6 +1060,56 @@ def plan_migration_syslog(
     )
     logger.info(
         "Migration plan/syslog %s: %s -> %s = %s",
+        job.id[:8],
+        body.source,
+        body.target,
+        job.status.value,
+    )
+    response.headers["X-Netcanon-Job-Status"] = job.status.value
+    return job_answer(job, response)
+
+
+@router.post(
+    "/plan/radius",
+    response_model=MigrationJob,
+    summary="Per-pane override endpoint: RADIUS-server rename",
+    responses=_JOB_STATUS_RESPONSES,
+)
+def plan_migration_radius(
+    body: MigrationPlanRequest,
+    request: Request,
+    response: Response,
+    storage: BaseConfigStore = Depends(get_storage),
+) -> Response:
+    """RADIUS-server-rename-only entry into the migration pipeline.
+
+    Dispatches through :func:`._migration_helpers.run_translation` with
+    only ``radius_server_rename_map`` engaged (``{}`` when the body
+    carries none): a rewrite or a drop of the ``host`` of a record of
+    :attr:`CanonicalIntent.radius_servers`, in its place in the list
+    (:mod:`netcanon.migration.canonical.server_names`).  A renamed
+    server keeps its shared secret and ports, and a warning names the
+    two hosts; whether the secret is written is the RADIUS policy's,
+    which a rename does not change.  The job carries
+    ``source_radius_servers`` (the hosts: the rows of the pane),
+    ``radius_server_renames`` and ``radius_server_drops``, and never a
+    secret outside :attr:`MigrationJob.rendered`.
+
+    Every other category map the body carries is set aside, as on the
+    other panes, except the port map: ``run_translation`` applies the
+    body's own on every endpoint, since a job's status depends on what
+    was decided about its ports.
+    """
+    source = resolve_adapter_or_422(body.source, side="source")
+    target = resolve_adapter_or_422(body.target, side="target")
+    raw_text = resolve_input_text(body, storage)
+    job = run_translation(
+        request, body, source, target, raw_text,
+        radius_server_rename_map=body.radius_server_rename_map or {},
+        force=body.force,
+    )
+    logger.info(
+        "Migration plan/radius %s: %s -> %s = %s",
         job.id[:8],
         body.source,
         body.target,

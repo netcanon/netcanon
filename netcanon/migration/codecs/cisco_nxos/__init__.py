@@ -7,6 +7,11 @@ codecs: a different CLI grammar, a different ``CapabilityMatrix``, and a
 different render path.  Use ``cisco_iosxe_cli`` for Catalyst / ASR / ISR
 captures.
 
+Declares ``unsupported_rename_categories = {'radius'}``: the render
+writes no RADIUS server, so the rename rail flips amber for the
+RADIUS pane (held to the render by
+``tests/unit/migration/test_server_rename.py``).
+
 Module layout (mirrors ``cisco_iosxe_cli`` post-split):
     * codec.py      — ``CiscoNXOSCodec`` class (metadata, delegation,
                       probe, port-name bridges).

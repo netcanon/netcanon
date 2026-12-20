@@ -8,6 +8,11 @@ Force10 NOS (OS9 / FTOS): a different CLI grammar, different port naming
 is port-centric rather than VLAN-centric.  OS9 is parked — see
 ``docs/vendor-research/dell_os10/40-os9-appendix.md``.
 
+Declares ``unsupported_rename_categories = {'radius'}``: the render
+writes no RADIUS server, so the rename rail flips amber for the
+RADIUS pane (held to the render by
+``tests/unit/migration/test_server_rename.py``).
+
 Module layout (mirrors ``cisco_nxos`` post-split):
     * codec.py      — ``DellOS10Codec`` class (metadata, delegation,
                       probe, port-name bridges).

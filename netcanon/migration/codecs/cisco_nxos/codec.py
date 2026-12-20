@@ -190,6 +190,12 @@ class CiscoNXOSCodec(CodecBase):
     )
     output_extension: ClassVar[str] = "cfg"
 
+    # The render writes no RADIUS server (``/radius-servers`` is
+    # unsupported in the matrix below), so the RADIUS pane shows the
+    # amber banner when this codec is the target.  Held to the render
+    # by tests/unit/migration/test_server_rename.py.
+    unsupported_rename_categories: ClassVar[frozenset[str]] = frozenset({"radius"})
+
     #: NX-OS reads an interface name in any letter case as the one interface.
     #: See ``CodecBase.port_names_case_sensitive``.
     port_names_case_sensitive: ClassVar[bool] = False

@@ -167,6 +167,12 @@ class JunosCodec(CodecBase):
     )
     output_extension: ClassVar[str] = "conf"
 
+    # The render writes no RADIUS server (``/radius-servers`` is
+    # unsupported in the matrix below), so the RADIUS pane shows the
+    # amber banner when this codec is the target.  Held to the render
+    # by tests/unit/migration/test_server_rename.py.
+    unsupported_rename_categories: ClassVar[frozenset[str]] = frozenset({"radius"})
+
     #: Junos names every interface itself, in lower case: ``GE-0/0/2`` is
     #: never a second interface, it is ``ge-0/0/2`` misspelt.
     #: See ``CodecBase.port_names_case_sensitive``.

@@ -604,16 +604,16 @@ waits for, and until when.
 **Where:** `run_plan_with_overrides` in
 `netcanon/services/migration_pipeline.py` +
 `netcanon/migration/canonical/{port_names,vlan_names,local_user_names,snmp_names,snmpv3_user_names,server_names}.py`
-+ `server_rename_overrides` in the same pipeline module (NTP, DNS and
-syslog servers) + `netcanon/api/routes/migration.py` (per-pane POST endpoints) +
++ `server_rename_overrides` in the same pipeline module (NTP, DNS,
+syslog and RADIUS servers) + `netcanon/api/routes/migration.py` (per-pane POST endpoints) +
 the left-rail category nav in `netcanon/templates/migrate.html`
 with per-category partials under `_partials/`.
 
 **What:** The Tier-3 rename modal lets operators override the
 auto-heuristic for individual canonical categories without
 leaving the translate workflow.  Each category (Ports, VLANs,
-Local Users, SNMP community, SNMPv3 users, NTP, DNS and syslog
-servers today; future SNMP trap-hosts / RADIUS) has:
+Local Users, SNMP community, SNMPv3 users, NTP, DNS, syslog and
+RADIUS servers today; future SNMP trap-hosts) has:
 
 1. **An orchestrator** under `netcanon/migration/canonical/`
    that walks the canonical tree and applies a caller-supplied
@@ -627,10 +627,11 @@ servers today; future SNMP trap-hosts / RADIUS) has:
    `POST /api/v1/migration/plan/snmpv3`,
    `POST /api/v1/migration/plan/ntp`,
    `POST /api/v1/migration/plan/dns`,
-   `POST /api/v1/migration/plan/syslog` — that applies its
+   `POST /api/v1/migration/plan/syslog`,
+   `POST /api/v1/migration/plan/radius` — that applies its
    category's override map and delegates to
    `run_plan_with_overrides` with the other categories' maps
-   defaulted to `None` (the NTP, DNS and syslog maps reach it as
+   defaulted to `None` (the NTP, DNS, syslog and RADIUS maps reach it as
    transforms; see "Growth-safe engine" below).  The port map is the exception: every
    plan endpoint applies the one the body carries, because a
    job's status depends on what was decided about its ports
@@ -644,9 +645,10 @@ local_users → snmp_community → snmpv3_users) each added an
 optional map, defaulting to `None`, to `run_plan_with_overrides`.
 Its signature is now pinned with those of `run_plan` and
 `run_plan_with_rename` (`tests/unit/migration/test_pipeline_signature_freeze.py`),
-so the NTP, DNS and syslog categories join through its existing
+so the NTP, DNS, syslog and RADIUS categories join through its existing
 `transforms` parameter instead: `server_rename_overrides` builds a
-transform that captures the three source lists and one rename transform
+transform that captures the four source lists (of a RADIUS server, its
+host and nothing else) and one rename transform
 per engaged map, `run_translation` puts them ahead of the caller's
 own transforms, and the object it returns writes the categories'
 fields onto the job (`attach`).  A new category follows that shape:
@@ -654,7 +656,10 @@ orchestrator module → a public function that builds the category's
 transforms from its map → endpoint + rail button + pane partial.
 Each category captures the source-tree entities its pane
 enumerates (VLAN IDs, usernames, SNMP community, SNMPv3 user names,
-NTP, DNS and syslog hosts).
+NTP, DNS, syslog and RADIUS hosts).  A RADIUS server is a record, not
+a host: the rename rewrites its `host`, its shared secret and ports
+go with it, and the RADIUS policy decides whether the secret is
+written, from the value and where it came from, never the host.
 
 **Scalar vs list canonical surfaces:** ports / VLANs / local_users
 are list-like (many rows per pane, collision detection, merge
@@ -675,9 +680,9 @@ class fit the same recipe; the map shape is uniformly
 * `{src: tgt, ...}` — engage with explicit per-entry overrides.
   Values may include `None` to drop.
 
-A host has no automatic rewrite, so on the NTP, DNS and syslog maps
-`{}` engages the category and changes nothing.  Each key and target
-of those three maps is checked where the request is read (an address or
+A host has no automatic rewrite, so on the NTP, DNS, syslog and
+RADIUS maps `{}` engages the category and changes nothing.  Each key
+and target of those four maps is checked where the request is read (an address or
 a host name, at most 256 entries) and refused with a 422 otherwise,
 since each is written into a config line.
 
@@ -794,7 +799,10 @@ declares `"ntp"` and `"dns"`: it reads and writes no NTP or DNS
 server, as its matrix says.  Six codecs declare `"syslog"`, since
 their output writes no syslog server: `ArubaAOSCXCodec`,
 `CiscoIOSXECodec`, `FortiGateCLICodec`, `MikroTikRouterOSCodec`,
-`OPNsenseCodec` and `VyOSCodec`.  A test holds each server
+`OPNsenseCodec` and `VyOSCodec`.  Seven declare `"radius"`, since
+their output writes no RADIUS server: `ArubaAOSCXCodec`,
+`CiscoIOSXECodec`, `CiscoIOSXRCodec`, `CiscoNXOSCodec`,
+`DellOS10Codec`, `JuniperJunosCodec` and `VyOSCodec`.  A test holds each server
 category's declaration to what the codec's renderer writes, both
 ways (`tests/unit/migration/test_server_rename.py`).
 
@@ -2297,8 +2305,8 @@ the source of truth):
   Rename is identity-only: auth / priv / group / engine_id
   follow the renamed record.  Collisions merge on first-wins
   (auth/priv keys are NEVER combined across users).
-* **server-rename-table.js** — rename-modal NTP-, DNS- and
-  syslog-server pane renderer; the sixth to eighth categories share it
+* **server-rename-table.js** — rename-modal NTP-, DNS-, syslog- and
+  RADIUS-server pane renderer; the sixth to ninth categories share it
   (`renderServerRenameTable(cat)`).  One row per host of the
   source's list, in its order.  Two hosts made one are marked and
   written once by the server, never held.  A pane shows no

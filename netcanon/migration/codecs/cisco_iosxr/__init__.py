@@ -9,6 +9,11 @@ address`` inside interfaces), a different ``CapabilityMatrix``, and a
 different render path.  Use ``cisco_iosxe_cli`` for Catalyst / ASR1k /
 ISR captures.
 
+Declares ``unsupported_rename_categories = {'radius'}``: the render
+writes no RADIUS server, so the rename rail flips amber for the
+RADIUS pane (held to the render by
+``tests/unit/migration/test_server_rename.py``).
+
 Module layout (mirrors ``cisco_iosxe_cli`` / ``cisco_nxos`` post-split):
     * codec.py      — ``CiscoIOSXRCodec`` class (metadata, delegation,
                       probe, port-name bridges).

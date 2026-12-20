@@ -1,12 +1,23 @@
 """
-Canonical NTP-, DNS- and syslog-server rename orchestrator.
+Canonical NTP-, DNS-, syslog- and RADIUS-server rename orchestrator.
 
-Sixth to eighth per-pane override categories, after ports, VLANs,
-local users, the SNMP community and SNMPv3 users.  Each surface is
-a plain list of host strings on :class:`CanonicalIntent`
+Sixth to ninth per-pane override categories, after ports, VLANs,
+local users, the SNMP community and SNMPv3 users.  Three of the
+surfaces are plain lists of host strings on :class:`CanonicalIntent`
 (``ntp_servers``, ``dns_servers``, ``syslog_servers``), in the order the config states
 them, with nothing else kept per entry: a rename is a rewrite of the
 string, and a drop leaves the entry out.
+
+The fourth, ``radius_servers``, is a list of records
+(:class:`~.intent.CanonicalRADIUSServer`): a host, a shared secret
+and two ports.  The map is keyed by host and names hosts only, as on
+the other three.  A rename rewrites the record's ``host`` and keeps
+the rest of it: the shared secret goes to the new host, which has to
+hold the same one, and a warning says so for each server that has a
+secret, naming the two hosts and nothing of the secret.  Whether the
+secret is written at all is the RADIUS policy's
+(:mod:`netcanon.migration._radius_secrets`), which reads the value
+and where it came from, never the host: a rename does not change it.
 
 Rename-map shape (``dict[str, str | None]``), as on every pane:
 
@@ -22,8 +33,10 @@ entry whose source is no server of the config changes nothing, and a
 warning says so.  Two entries onto one host, or an entry onto a host
 the list keeps, make one server of two: the list holds the host once,
 where it first stands, and a warning says which entries were made one
-(a server is an address and nothing else here, so nothing is lost
-with the second but the entry itself).
+(an NTP, DNS or syslog server is an address and nothing else here, so
+nothing is lost with the second but the entry itself; of two RADIUS
+servers made one, the first is kept whole, its shared secret and its
+ports, and the warning says that the other's are not written).
 
 What a DNS rename does not reach: a DHCP pool's ``dns_servers`` are
 what the pool tells its clients, a setting of the pool, not the
@@ -42,7 +55,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, Field
 
@@ -57,7 +70,25 @@ SERVER_FIELDS: dict[str, str] = {
     "ntp": "ntp_servers",
     "dns": "dns_servers",
     "syslog": "syslog_servers",
+    "radius": "radius_servers",
 }
+
+#: The categories whose entries are records with a ``host``, not host
+#: strings.
+RECORD_CATEGORIES: frozenset[str] = frozenset({"radius"})
+
+
+def _host(server: Any) -> str:
+    """The host of one entry of a server list: the string itself, or a
+    record's ``host``."""
+    return server if isinstance(server, str) else server.host
+
+
+def server_hosts(intent: Any, category: str) -> list[str]:
+    """The hosts of the server list of *category*, in the list's order:
+    the rows of the pane.  Never anything else of an entry -- a RADIUS
+    record's secret stays on the tree."""
+    return [_host(s) for s in getattr(intent, SERVER_FIELDS[category], None) or []]
 
 
 class ServerRenameResult(BaseModel):
@@ -73,8 +104,10 @@ class ServerRenameResult(BaseModel):
 
     warnings: list[str] = Field(default_factory=list)
     """One sentence for each entry that did nothing, each pair of
-    servers made one, and each DHCP pool that still names a server the
-    map moved."""
+    servers made one, each DHCP pool that still names a server the
+    map moved, and each RADIUS server whose shared secret goes to its
+    new host.  A sentence names hosts and never a secret, nor its
+    length."""
 
 
 def translate_servers(
@@ -86,8 +119,8 @@ def translate_servers(
 
     Args:
         intent: Canonical tree to mutate in place.
-        category: a key of :data:`SERVER_FIELDS` (``"ntp"``, ``"dns"``
-            or ``"syslog"``).
+        category: a key of :data:`SERVER_FIELDS` (``"ntp"``, ``"dns"``,
+            ``"syslog"`` or ``"radius"``).
         rename_map: ``{source_server: target_server | None}``.  ``None``
             or ``{}`` changes nothing.
 
@@ -105,8 +138,9 @@ def translate_servers(
     if not isinstance(intent, CanonicalIntent) or not rename_map:
         return result
 
-    servers: list[str] = list(getattr(intent, field))
-    present = set(servers)
+    servers: list[Any] = list(getattr(intent, field))
+    records = category in RECORD_CATEGORIES
+    present = {_host(s) for s in servers}
     active: dict[str, str | None] = {}
     for src, tgt in rename_map.items():
         if not isinstance(src, str) or not src.strip():
@@ -131,34 +165,56 @@ def translate_servers(
     # makes is kept where it first stands: the list states an order, and
     # a resolver's order is its order of preference.
     made = {tgt for src, tgt in active.items() if tgt is not None and tgt != src}
-    out: list[str] = []
+    out: list[Any] = []
     first_from: dict[str, str] = {}
-    # A set beside the list: a config can state a server many times.
+    # Sets beside the lists: a config can state a server many times.
     seen_dropped: set[str] = set()
+    told: set[str] = set()
     for server in servers:
-        if server in active and active[server] is None:
-            if server not in seen_dropped:
-                seen_dropped.add(server)
-                result.dropped.append(server)
+        host = _host(server)
+        if host in active and active[host] is None:
+            if host not in seen_dropped:
+                seen_dropped.add(host)
+                result.dropped.append(host)
             continue
-        name = active.get(server, server) or server
-        moved_here = name != server
+        name = active.get(host, host) or host
+        moved_here = name != host
         if moved_here:
-            result.applied[server] = name
+            result.applied[host] = name
         # A host the source states twice is not made one by an entry
         # that renames it: the list keeps the shape the source gave it.
         if (
             name in first_from
-            and first_from[name] != server
+            and first_from[name] != host
             and (name in made or moved_here)
         ):
+            kept = (
+                ": the first's shared secret and ports are kept, the other's "
+                "are not written"
+                if records else ""
+            )
             result.warnings.append(
-                f"{label}: {first_from[name]!r} and {server!r} are now one server, "
-                f"{name!r}"
+                f"{label}: {first_from[name]!r} and {host!r} are now one server, "
+                f"{name!r}{kept}"
             )
             continue
-        first_from.setdefault(name, server)
-        out.append(name)
+        first_from.setdefault(name, host)
+        if not records:
+            out.append(name)
+            continue
+        if moved_here:
+            # A copy: the record the parser made is not changed under
+            # anything else that holds it.
+            server = server.model_copy(update={"host": name})
+            if server.key and host not in told:
+                told.add(host)
+                # The two hosts, and nothing of the secret: not the
+                # value, not its length, not its form.
+                result.warnings.append(
+                    f"{label}: the RADIUS server {host!r} is now {name!r} and keeps "
+                    f"its shared secret: the server at {name!r} has to hold the same one"
+                )
+        out.append(server)
     setattr(intent, field, out)
 
     if category == "dns":

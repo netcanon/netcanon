@@ -62,6 +62,11 @@ Tier-3 parse-and-ignore:
       ``set security ...`` / ``set forwarding-options ...`` /
       ``set chassis ...`` / ``set services ...``
 
+Declares ``unsupported_rename_categories = {'radius'}``: the render
+writes no RADIUS server, so the rename rail flips amber for the
+RADIUS pane (held to the render by
+``tests/unit/migration/test_server_rename.py``).
+
 Module layout:
     * codec.py      — ``JunosCodec`` class (metadata, delegation,
                       probe, port-name bridges, iter_xpaths)

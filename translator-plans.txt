@@ -982,7 +982,15 @@ TIER 3 — interactive rename modal in /migrate UI.
     #   snmp_trap_host_rename_map.  Same 1-session recipe as v2c
     #   community.
     #
-    # [P2C11] RADIUS SERVER HOST RENAME — list of
+    # [P2C11] [SHIPPED] RADIUS SERVER HOST RENAME — shipped on the
+    #   P2C7/P2C8 orchestrator and pane partial, with its own
+    #   endpoint (/plan/radius).  The job lists hosts only; a
+    #   renamed server's secret goes with it and is said in a
+    #   warning that names the hosts only; the RADIUS policy's
+    #   decision on the secret is unchanged by a rename.  Seven
+    #   codecs write no RADIUS server and declare "radius" in
+    #   unsupported_rename_categories.  The sketch as planned:
+    #   list of
     #   CanonicalRADIUSServer on CanonicalIntent.radius_servers.
     #   Populated by 6/8 codecs.  Rename surface is the .host
     #   field; .key passes through verbatim.  Drops remove the

@@ -151,6 +151,7 @@ READS_CONFIG_TEXT = frozenset({
     "/api/v1/migration/plan/ntp",
     "/api/v1/migration/plan/dns",
     "/api/v1/migration/plan/syslog",
+    "/api/v1/migration/plan/radius",
     "/api/v1/migration/render",
     "/api/v1/migration/detect",
     "/api/v1/migration/detect-deployment",
@@ -655,7 +656,7 @@ def request_has_overrides_or_profile(body: MigrationPlanRequest) -> bool:
 
     Returns ``True`` when *body* carries ANY per-category override map
     (port / vlan / local-user / SNMP community / SNMPv3 user / NTP
-    server / DNS server / syslog server) OR a
+    server / DNS server / syslog server / RADIUS server) OR a
     ``target_profile`` selection.  Target-profile alone means "run
     auto-heuristic + return diagnostics the UI can render," and still
     needs the rename-aware pipeline.
@@ -674,6 +675,7 @@ def request_has_overrides_or_profile(body: MigrationPlanRequest) -> bool:
         or body.ntp_server_rename_map is not None
         or body.dns_server_rename_map is not None
         or body.syslog_server_rename_map is not None
+        or body.radius_server_rename_map is not None
         or body.target_profile is not None
     )
 
@@ -1117,11 +1119,11 @@ def run_translation(
     taken when it arrived never reaches a handler: the middleware
     answers it 503, its body unread.)
 
-    The NTP-, DNS- and syslog-server panes are not parameters of the
-    entry points (their signatures were frozen before the panes came):
-    a handler passes ``ntp_server_rename_map`` /
-    ``dns_server_rename_map`` / ``syslog_server_rename_map`` here, they
-    become transforms
+    The NTP-, DNS-, syslog- and RADIUS-server panes are not parameters
+    of the entry points (their signatures were frozen before the panes
+    came): a handler passes ``ntp_server_rename_map`` /
+    ``dns_server_rename_map`` / ``syslog_server_rename_map`` /
+    ``radius_server_rename_map`` here, they become transforms
     (:func:`~netcanon.services.migration_pipeline.server_rename_overrides`),
     and what they did is put on the job.  The lists are read on
     every endpoint, so each pane has its rows.
@@ -1132,6 +1134,7 @@ def run_translation(
         overrides.pop("ntp_server_rename_map", None),
         overrides.pop("dns_server_rename_map", None),
         overrides.pop("syslog_server_rename_map", None),
+        overrides.pop("radius_server_rename_map", None),
     )
     overrides["transforms"] = [*servers.transforms, *(overrides.get("transforms") or [])]
     try:

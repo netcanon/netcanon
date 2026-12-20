@@ -242,11 +242,14 @@ class VyOSCodec(CodecBase):
     )
     output_extension: ClassVar[str] = "conf"
 
-    # The render writes no logging line (``/system/syslog-server`` is
-    # unsupported in the matrix below), so the syslog pane shows the
-    # amber banner when this codec is the target.  Held to the render
-    # by tests/unit/migration/test_server_rename.py.
-    unsupported_rename_categories: ClassVar[frozenset[str]] = frozenset({"syslog"})
+    # The render writes no logging line and no RADIUS server
+    # (``/system/syslog-server`` and ``/radius-servers`` are
+    # unsupported in the matrix below), so the syslog and RADIUS
+    # panes show the amber banner when this codec is the target.
+    # Held to the render by tests/unit/migration/test_server_rename.py.
+    unsupported_rename_categories: ClassVar[frozenset[str]] = frozenset({
+        "syslog", "radius",
+    })
 
     #: VyOS interface names follow fixed lower-case patterns (``eth0``,
     #: ``bond0``): ``ETH1`` is never a second interface.

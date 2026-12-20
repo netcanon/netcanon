@@ -1,7 +1,7 @@
 """
-The NTP-, DNS- and syslog-server rename panes: the orchestrator
-(:mod:`netcanon.migration.canonical.server_names`), the transforms the
-pipeline builds from the three maps
+The NTP-, DNS-, syslog- and RADIUS-server rename panes: the
+orchestrator (:mod:`netcanon.migration.canonical.server_names`), the
+transforms the pipeline builds from the four maps
 (:func:`~netcanon.services.migration_pipeline.server_rename_overrides`),
 and the request and job fields that carry them.
 
@@ -9,15 +9,23 @@ What the request may hold is checked where it is read: a map is
 bounded, and each key and target is an address or a host name, since
 each is written into a config line.  A request with none of the maps
 renders what it rendered before the panes existed, and a job made
-before them loads as it was, with the nine lists empty.
+before them loads as it was, with the twelve lists empty.  A RADIUS
+server keeps its shared secret through a rename, and no secret is on
+the job but in the output, where the target takes it.
 """
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from pydantic import ValidationError
 
-from netcanon.migration.canonical.intent import CanonicalDHCPPool, CanonicalIntent
+from netcanon.migration.canonical.intent import (
+    CanonicalDHCPPool,
+    CanonicalIntent,
+    CanonicalRADIUSServer,
+)
 from netcanon.migration.canonical.server_names import (
     build_server_rename_transform,
     translate_servers,
@@ -52,6 +60,7 @@ _JOB_LISTS = (
     "ntp_server_renames", "ntp_server_drops", "source_ntp_servers",
     "dns_server_renames", "dns_server_drops", "source_dns_servers",
     "syslog_server_renames", "syslog_server_drops", "source_syslog_servers",
+    "radius_server_renames", "radius_server_drops", "source_radius_servers",
 )
 
 
@@ -59,11 +68,13 @@ def _tree(
     ntp: list[str] | None = None,
     dns: list[str] | None = None,
     syslog: list[str] | None = None,
+    radius: list[CanonicalRADIUSServer] | None = None,
 ) -> CanonicalIntent:
     return CanonicalIntent(
         ntp_servers=list(ntp or []),
         dns_servers=list(dns or []),
         syslog_servers=list(syslog or []),
+        radius_servers=list(radius or []),
     )
 
 
@@ -177,14 +188,20 @@ class TestTheRequestsMaps:
         assert self._request(ntp_server_rename_map={}).ntp_server_rename_map == {}
 
     @pytest.mark.parametrize(
-        "field", ["ntp_server_rename_map", "dns_server_rename_map", "syslog_server_rename_map"],
+        "field", [
+            "ntp_server_rename_map", "dns_server_rename_map", "syslog_server_rename_map",
+            "radius_server_rename_map",
+        ],
     )
     def test_a_rename_and_a_drop_are_taken(self, field: str) -> None:
         body = self._request(**{field: {"192.0.2.1": "ntp.example", "192.0.2.2": None}})
         assert getattr(body, field) == {"192.0.2.1": "ntp.example", "192.0.2.2": None}
 
     @pytest.mark.parametrize(
-        "field", ["ntp_server_rename_map", "dns_server_rename_map", "syslog_server_rename_map"],
+        "field", [
+            "ntp_server_rename_map", "dns_server_rename_map", "syslog_server_rename_map",
+            "radius_server_rename_map",
+        ],
     )
     @pytest.mark.parametrize("bad", [
         {"192.0.2.1 ": "192.0.2.2"},
@@ -214,7 +231,7 @@ class TestTheRequestsMaps:
 
 class TestTheJob:
     def test_a_job_made_before_the_panes_loads_as_it_was(self) -> None:
-        """A job a client kept from before: its JSON has none of the nine
+        """A job a client kept from before: its JSON has none of the twelve
         lists, and it loads with each empty and the rest unchanged."""
         src, tgt = get_codec("cisco_iosxe_cli"), get_codec("juniper_junos")
         stored = run_plan_with_checked_names(src, tgt, _IOSXE).model_dump(mode="json")
@@ -251,11 +268,12 @@ class TestTheJob:
     def test_an_empty_map_engages_and_changes_nothing(self) -> None:
         src, tgt = get_codec("cisco_iosxe_cli"), get_codec("juniper_junos")
         bare = run_plan_with_checked_names(src, tgt, _IOSXE)
-        servers = server_rename_overrides({}, {}, {})
+        servers = server_rename_overrides({}, {}, {}, {})
         job = servers.attach(run_plan_with_checked_names(src, tgt, _IOSXE, transforms=servers.transforms))
         assert job.rendered == bare.rendered
         assert job.ntp_server_renames == {} and job.dns_server_drops == []
         assert job.syslog_server_renames == {} and job.syslog_server_drops == []
+        assert job.radius_server_renames == {} and job.radius_server_drops == []
 
     def test_a_syslog_rename_and_a_drop_reach_the_output(self) -> None:
         src, tgt = get_codec("cisco_iosxe_cli"), get_codec("juniper_junos")
@@ -304,12 +322,172 @@ class TestTheBannerSaysWhatTheTargetWrites:
     @pytest.mark.parametrize("name", sorted(list_public_codecs()))
     def test_the_declaration_is_what_the_render_writes(self, name: str) -> None:
         codec = get_codec(name)
-        text = codec.render(_tree(ntp=["192.0.2.71"], dns=["192.0.2.73"], syslog=["192.0.2.75"]))
+        text = codec.render(_tree(
+            ntp=["192.0.2.71"], dns=["192.0.2.73"], syslog=["192.0.2.75"],
+            radius=[CanonicalRADIUSServer(host="192.0.2.77")],
+        ))
         writes = {
             "ntp": "192.0.2.71" in text,
             "dns": "192.0.2.73" in text,
             "syslog": "192.0.2.75" in text,
+            "radius": "192.0.2.77" in text,
         }
         for category, written in writes.items():
             declared = category in codec.unsupported_rename_categories
             assert declared is not written, (name, category, written)
+
+    @pytest.mark.parametrize("name", sorted(list_public_codecs()))
+    def test_radius_is_declared_where_the_codec_says_it_writes_none(self, name: str) -> None:
+        """The banner and the RADIUS policy read two flags of one
+        fact: the pane's declaration and ``writes_radius_servers``."""
+        codec = get_codec(name)
+        assert ("radius" in codec.unsupported_rename_categories) is not codec.writes_radius_servers
+
+
+_IOSXE_RADIUS = """hostname r1
+!
+radius-server host 192.0.2.77 auth-port 1645 acct-port 1646 key PlainRadiusSecretOne
+radius-server host 192.0.2.78 key 7 0FAKE7RADIUSBLOB22
+!
+interface GigabitEthernet1/0/1
+ ip address 192.0.2.10 255.255.255.0
+!
+end
+"""
+
+#: The two shared secrets the source above states: one as typed, one
+#: in IOS-XE's own type 7, which only an IOS-XE output takes.
+_PLAIN = "PlainRadiusSecretOne"
+_TYPE7 = "0FAKE7RADIUSBLOB22"
+
+_MOVED_TO_A_NAME = (
+    "radius_server_rename: the RADIUS server '192.0.2.77' is now "
+    "'radius.example.net' and keeps its shared secret: the server at "
+    "'radius.example.net' has to hold the same one"
+)
+
+
+def _radius_job(target: str, rename_map: dict[str, str | None] | None) -> MigrationJob:
+    servers = server_rename_overrides(radius_server_rename_map=rename_map)
+    return servers.attach(run_plan_with_checked_names(
+        get_codec("cisco_iosxe_cli"), get_codec(target), _IOSXE_RADIUS,
+        transforms=servers.transforms,
+    ))
+
+
+class TestRadiusServers:
+    """A RADIUS server is a record, renamed by its host: its shared
+    secret and ports go with it, and whether the secret is written is
+    the RADIUS policy's, which reads the value and where it came from,
+    never the host."""
+
+    def test_a_rename_moves_the_host_and_keeps_the_rest(self) -> None:
+        parsed = CanonicalRADIUSServer(
+            host="192.0.2.77", key=_PLAIN, auth_port=1645, acct_port=1646,
+        )
+        tree = CanonicalIntent(radius_servers=[parsed])
+        result = translate_servers(tree, "radius", {"192.0.2.77": "radius.example.net"})
+        (moved,) = tree.radius_servers
+        assert moved.model_dump() == {
+            "host": "radius.example.net", "key": _PLAIN, "auth_port": 1645, "acct_port": 1646,
+        }
+        # A copy: the record the parser made is not changed under
+        # anything else that holds it.
+        assert parsed.host == "192.0.2.77"
+        assert result.applied == {"192.0.2.77": "radius.example.net"}
+        assert result.dropped == []
+        assert result.warnings == [_MOVED_TO_A_NAME]
+
+    @pytest.mark.parametrize("stored", [
+        _PLAIN,
+        f"iosxe:7 {_TYPE7}",
+        "fortios:ENC FakeEncodedRadiusBlob==",
+        "a:b",
+    ])
+    def test_the_warning_names_the_two_hosts_and_nothing_of_the_secret(self, stored: str) -> None:
+        """The same sentence whatever the secret is: not its value,
+        its length or the form it was stored in."""
+        tree = CanonicalIntent(radius_servers=[CanonicalRADIUSServer(host="192.0.2.77", key=stored)])
+        result = translate_servers(tree, "radius", {"192.0.2.77": "radius.example.net"})
+        assert result.warnings == [_MOVED_TO_A_NAME]
+        assert tree.radius_servers[0].key == stored
+
+    def test_a_server_with_no_secret_moves_without_a_word(self) -> None:
+        tree = CanonicalIntent(radius_servers=[CanonicalRADIUSServer(host="192.0.2.77")])
+        result = translate_servers(tree, "radius", {"192.0.2.77": "192.0.2.79"})
+        assert tree.radius_servers[0].host == "192.0.2.79"
+        assert result.warnings == []
+
+    def test_two_made_one_keep_the_first_whole(self) -> None:
+        tree = CanonicalIntent(radius_servers=[
+            CanonicalRADIUSServer(host="192.0.2.77", key=_PLAIN),
+            CanonicalRADIUSServer(host="192.0.2.78", key="PlainRadiusSecretTwo", auth_port=1645),
+        ])
+        result = translate_servers(tree, "radius", {"192.0.2.78": "192.0.2.77"})
+        assert [s.model_dump() for s in tree.radius_servers] == [
+            {"host": "192.0.2.77", "key": _PLAIN, "auth_port": 1812, "acct_port": 1813},
+        ]
+        assert result.warnings == [
+            "radius_server_rename: '192.0.2.77' and '192.0.2.78' are now one server, "
+            "'192.0.2.77': the first's shared secret and ports are kept, the other's "
+            "are not written"
+        ]
+
+    def test_a_drop_takes_the_secret_with_it(self) -> None:
+        tree = CanonicalIntent(radius_servers=[
+            CanonicalRADIUSServer(host="192.0.2.77", key=_PLAIN),
+            CanonicalRADIUSServer(host="192.0.2.78"),
+        ])
+        result = translate_servers(tree, "radius", {"192.0.2.77": None})
+        assert [s.host for s in tree.radius_servers] == ["192.0.2.78"]
+        assert result.dropped == ["192.0.2.77"] and result.warnings == []
+
+    def test_an_entry_for_no_server_of_the_config_is_said(self) -> None:
+        tree = CanonicalIntent(radius_servers=[CanonicalRADIUSServer(host="192.0.2.77")])
+        result = translate_servers(tree, "radius", {"192.0.2.99": "192.0.2.2"})
+        assert result.warnings == [
+            "radius_server_rename: '192.0.2.99' is no RADIUS server of the config -- skipped"
+        ]
+
+    def test_the_job_lists_the_hosts_and_nothing_else(self) -> None:
+        job = _radius_job("arista_eos", {"192.0.2.77": "radius.example.net", "192.0.2.78": None})
+        assert job.source_radius_servers == ["192.0.2.77", "192.0.2.78"]
+        assert job.radius_server_renames == {"192.0.2.77": "radius.example.net"}
+        assert job.radius_server_drops == ["192.0.2.78"]
+        assert _MOVED_TO_A_NAME in job.warnings
+
+    @pytest.mark.parametrize("target", sorted(list_public_codecs()))
+    def test_no_secret_is_on_the_job_but_where_the_target_takes_it(self, target: str) -> None:
+        """Every list, warning and echo of the job is free of both
+        secrets.  The output the operator downloads holds the secret
+        typed as plaintext once, on a target that writes RADIUS servers
+        (each of them takes a plaintext secret), and the type 7 blob
+        only on IOS-XE itself; on any other target the blob is in no
+        line, and a target that writes no RADIUS server holds neither."""
+        job = _radius_job(target, {"192.0.2.77": "radius.example.net", "192.0.2.78": "192.0.2.79"})
+        dumped = job.model_dump(mode="json")
+        rendered = dumped.pop("rendered") or ""
+        on_the_job = json.dumps(dumped)
+        assert _PLAIN not in on_the_job and _TYPE7 not in on_the_job, target
+        writes = "radius" not in get_codec(target).unsupported_rename_categories
+        assert rendered.count(_PLAIN) == (1 if writes else 0), target
+        assert rendered.count(_TYPE7) == (1 if target == "cisco_iosxe_cli" else 0), target
+
+    def test_a_rename_leaves_the_policys_decision_as_it_was(self) -> None:
+        """The type 7 blob is withheld from EOS before a rename and
+        after it, and the plaintext secret is written both times: the
+        output is the one without a map, with the new hosts in place of
+        the old."""
+        bare = _radius_job("arista_eos", None)
+        moved = _radius_job("arista_eos", {"192.0.2.77": "radius.example.net", "192.0.2.78": "192.0.2.79"})
+        assert _TYPE7 not in (moved.rendered or "")
+        assert moved.rendered == (bare.rendered or "").replace(
+            "192.0.2.77", "radius.example.net",
+        ).replace("192.0.2.78", "192.0.2.79")
+        review = [
+            line for line in (moved.rendered or "").splitlines()
+            if "review:" in line and "radius-server host" in line
+        ]
+        assert len(review) == 1 and "192.0.2.79" in review[0]
+        withheld = [w for w in moved.warnings if "192.0.2.79" in w and "radius_server_rename" not in w]
+        assert withheld and not any(_TYPE7 in w for w in moved.warnings)

@@ -1,12 +1,13 @@
 """
-Desktop smoke test — the NTP-, DNS- and syslog-server rename panes
-through the embedded server, as the web platform serves them.
+Desktop smoke test — the NTP-, DNS-, syslog- and RADIUS-server rename
+panes through the embedded server, as the web platform serves them.
 
 The panes are server logic and a page of the migrate view, so the
 desktop platform needs no code of its own.  This proves the embedded
-``ServerThread`` serves the three endpoints, applies a map, refuses a
-map that is no list of hosts with a 422, and serves the migrate page
-with the three rail buttons.
+``ServerThread`` serves the four endpoints, applies a map, refuses a
+map that is no list of hosts with a 422, keeps a RADIUS server's
+shared secret off every field of the answer but ``rendered``, and
+serves the migrate page with the four rail buttons.
 
 Complements ``tests/integration/test_server_rename_api.py``
 (TestClient).
@@ -36,6 +37,7 @@ ip name-server 192.0.2.53 192.0.2.54
 ntp server 192.0.2.1
 ntp server 192.0.2.2
 logging host 192.0.2.81
+radius-server host 192.0.2.77 key PlainRadiusSecretOne
 !
 interface GigabitEthernet1/0/1
  ip address 192.0.2.10 255.255.255.0
@@ -94,6 +96,10 @@ class TestServerPanesServedByEmbeddedServer:
                 syslog = _post(port, "/api/v1/migration/plan/syslog", {
                     **body, "syslog_server_rename_map": {"192.0.2.81": "logs.example.net"},
                 })
+                radius = _post(port, "/api/v1/migration/plan/radius", {
+                    **body, "target": "arista_eos",
+                    "radius_server_rename_map": {"192.0.2.77": "radius.example.net"},
+                })
                 refused = _post(port, "/api/v1/migration/plan/ntp", {
                     **body, "ntp_server_rename_map": {"192.0.2.1": "a\nb"},
                 })
@@ -118,11 +124,20 @@ class TestServerPanesServedByEmbeddedServer:
         assert job["syslog_server_renames"] == {"192.0.2.81": "logs.example.net"}
         assert "set system syslog host logs.example.net any any" in job["rendered"].splitlines()
 
+        status, job = radius
+        assert status == 200
+        assert job["radius_server_renames"] == {"192.0.2.77": "radius.example.net"}
+        assert job["source_radius_servers"] == ["192.0.2.77"]
+        rendered = job.pop("rendered")
+        assert "radius-server host radius.example.net" in rendered
+        assert "PlainRadiusSecretOne" not in json.dumps(job)
+
         status, answer = refused
         assert status == 422
         assert "must be an IPv4 or IPv6 address or a host name" in answer["detail"][0]["msg"]
 
         for testid in ("migrate-rename-rail-ntp", "migrate-rename-rail-dns",
                        "migrate-rename-rail-syslog", "migrate-rename-ntp-pane",
-                       "migrate-rename-dns-pane", "migrate-rename-syslog-pane"):
+                       "migrate-rename-dns-pane", "migrate-rename-syslog-pane",
+                       "migrate-rename-rail-radius", "migrate-rename-radius-pane"):
             assert f'data-testid="{testid}"' in page
