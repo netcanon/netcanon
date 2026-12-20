@@ -158,18 +158,48 @@ class TestTheSearchFindsWhatItIsFor:
         for line in text.split("\n"):
             made.setdefault(line, line)
 
-    def test_a_reader_that_looks_through_what_it_made_is_reported(self) -> None:
-        # Asked up to three times: one stalled reading of the smaller
-        # text hides a steep one, which is the safe way round for the
-        # search and the wrong way round for this test.
-        for _attempt in range(3):
-            found = list(tool.search(self._reads_its_list_for_every_line, self.TEXTS, small=400, floor=self.FLOOR))
-            if found:
-                break
+    @staticmethod
+    def _work_of_reading_its_list(text: str) -> int:
+        """The work of :meth:`_reads_its_list_for_every_line`, counted:
+        a unit for each line, and one for each line of the list it is
+        compared with -- up to the one it is where it is in the list,
+        every one where it is not."""
+        made: dict[str, int] = {}
+        work = 0
+        for line in text.split("\n"):
+            work += 1 + (made[line] + 1 if line in made else len(made))
+            made.setdefault(line, len(made))
+        return work
+
+    #: The work of the list reader on ``route 0`` written with a counter
+    #: *n* times: the k-th line is compared with the k - 1 before it, and
+    #: the empty line after them with all *n*.
+    @staticmethod
+    def _work_with_a_counter(n: int) -> int:
+        return n * (n + 1) // 2 + n + 1
+
+    def test_a_reader_that_looks_through_what_it_made_is_reported(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """The reader's work is counted, not timed, as in the test after
+        this one: on a shared machine one stalled reading of the
+        smaller text hid the growth."""
+        unit = 2e-6
+        monkeypatch.setattr(tool, "_seconds", lambda read, text: read(text) * unit)
+        found = list(tool.search(self._work_of_reading_its_list, self.TEXTS, small=400, floor=self.FLOOR))
+        assert {(f.variant, f.first_line, f.lines) for f in found} == {("B", 1, 1)}
         (finding,) = found
-        assert (finding.variant, finding.first_line, finding.lines) == ("B", 1, 1)
-        low, high, top = finding.seconds
-        assert top is not None and top > high > low
+        assert finding.seconds == pytest.approx(
+            tuple(self._work_with_a_counter(n) * unit for n in (400, 1600, 6400)),
+        )
+        # Written identically, each line is found first in the list:
+        # read above the floor, and left out because it grows as the
+        # count does.
+        lines, _spans = tool.units("route 0\n")
+        low, high = (
+            self._work_of_reading_its_list(tool.written_again(lines, (0, 1), n, "A")) * unit
+            for n in (400, 1600)
+        )
+        assert high > self.FLOOR
+        assert high == pytest.approx(4 * low, rel=0.01)
 
     def test_the_same_lines_written_identically_are_not(self) -> None:
         """Every line finds itself first in the list: variant A is
