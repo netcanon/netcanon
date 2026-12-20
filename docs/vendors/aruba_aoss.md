@@ -67,8 +67,15 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
   to the default is left out, listed as `disabled: ip route
   0.0.0.0/0`: no HPE page found says whether such a switch uses it
   as well, and the two would be two default routes on a target.
-  Whether such a switch uses its other `ip route` lines is not
-  established either; they are read.  Up to 0.8.1 the gateway was
+  HP's management guide for the ProCurve 3500yl, 5400zl and 6200yl
+  (2006; the line whose software HPE later named ArubaOS-Switch)
+  says the switch uses the default gateway "only while operating as
+  a Layer 2 device", and tells an operator to configure a static
+  default route with `ip route` before enabling routing: such a
+  line is accepted on a switch that does not route, and nothing
+  there says it is used before routing is on.  Whether such a
+  switch uses its other `ip route` lines is not established either;
+  they are read.  Up to 0.8.1 the gateway was
   read as a route whatever the config stated, and a config with both
   was written two default routes
 - LAGs (`trk<N>` reconciled with cross-vendor `Port-channel<N>`).  The

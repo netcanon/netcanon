@@ -633,6 +633,17 @@ timestamp if your timezone matters for an audit.
   with a 40G optic keeps its name is not established, and the caveat
   says so.
 
+- **The AOS-S vendor page cites HP on a switch that does not route.**
+  HP's management guide for the ProCurve 3500yl, 5400zl and 6200yl
+  says the default gateway is used only while the switch operates as
+  a Layer 2 device, and that a static default route is configured
+  with `ip route` before routing is enabled.  That agrees with how
+  the parser reads such a switch (the gateway is its default route,
+  and an `ip route` to the default is left out and listed); whether
+  the switch uses its `ip route` lines before routing is on is still
+  not established, and the page says so.  Nothing the parser does
+  changes.
+
 - **Three OPNsense target profiles take their port names from the
   hardware vendor's own table.**  The Netgate SG-5100 profile is
   graded `vendor-doc` from the port table in Netgate's manual for
