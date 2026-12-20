@@ -637,7 +637,12 @@ tests use these exclusively — never CSS classes or element structure.  See
   kinds of top-level line whose first words agree and then part (a view
   and a user, a pool and a DHCP network) many times over together.
   With `--stage render` it times each codec's RENDERER on the trees its
-  parser makes of the same texts, since no deadline stops a renderer.
+  parser makes of the same texts, since no deadline stops a renderer;
+  with `--stage plan`, what a job from the codec onto each other codec
+  does after the parse (the transforms, the checks, the target's
+  renderer and the read of its output) on the trees the SOURCE's parser
+  makes, which hold what the target's own parser may never give its
+  renderer.
   Each codec is searched in a process held to `--memory` megabytes, and
   a unit that needs more is a finding, not a crash: no limit bounds
   what a renderer holds either.

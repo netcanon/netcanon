@@ -418,7 +418,10 @@ records that lack what the captures' records state), and two
 kinds of line many times over together (a view and the users of a group
 that reads it); with `--stage render` it times each codec's renderer
 on the trees its parser makes of those texts, a renderer being what no
-deadline stops.  Each codec is searched in a process held to a memory
+deadline stops; with `--stage plan` it times what a translation from
+the codec onto each other codec does after the parse, on the trees the
+source's parser makes, which a target's own parser may never hand its
+renderer.  Each codec is searched in a process held to a memory
 cap, and a unit that needs more is reported rather than ending the
 run.  It takes minutes and is run by hand; each handler it found is pinned in the
 test module with a text of its own.  So is each record that was given

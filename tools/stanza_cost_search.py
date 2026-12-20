@@ -97,6 +97,19 @@ walk of the VLAN list the RouterOS renderer made for each VLAN
 interface of a translated tree was found by reading, not by this
 search, and is pinned beside the cases it found.
 
+And it times a TRANSLATION (``--stage plan``): the codec searched is
+the SOURCE, and over its texts, each grown as above, what a job onto
+each codec of ``--onto`` (every public codec unless given) does after
+the parse is timed -- the transforms, the look at what became of the
+names, the validation, the target's ``render`` and the read of its
+output -- on the tree the source's ``parse`` makes, the parse itself
+untimed (``run_plan_with_checked_names``, as a job with no port map).
+That is the tree a renderer is handed in a translation: it holds what
+the SOURCE's parser keeps, which ``--stage render`` cannot give it,
+and the work between the parse and the render, which no stage above
+times, grows with it.  A unit passed over after its process ended
+is passed over onto every target of that source.
+
 Each codec is searched in a process of its own, held to ``--memory``
 megabytes (600 by default).  A unit whose reading needs more is
 reported as a finding of its own -- the step it was at and the size of
@@ -123,6 +136,7 @@ Operator usage
     python tools/stanza_cost_search.py --codec cisco_iosxe_cli --kinds two
     python tools/stanza_cost_search.py --codec vyos --no-translated
     python tools/stanza_cost_search.py --stage render
+    python tools/stanza_cost_search.py --stage plan --codec aruba_aoss --onto juniper_junos
     python tools/stanza_cost_search.py --memory 900 --workers 2
 
 Prints one line per codec and one per flagged unit (each also as
@@ -181,7 +195,7 @@ _SECTION = re.compile(r"/[A-Za-z]")
 #: in a unit, before the search gives up on the codec.
 _MOST_RESTARTS = 20
 #: What one codec's search is told (:func:`_one_codec`).
-_Job = tuple[str, int, int, float, float, str, bool, str]
+_Job = tuple[str, int, int, float, float, str, bool, str, tuple[str, ...]]
 
 
 @dataclass(frozen=True)
@@ -318,6 +332,34 @@ class Rendered:
 
     def __call__(self, tree: object) -> object:
         return self.codec.render(tree)  # type: ignore[attr-defined]
+
+
+@dataclass(frozen=True)
+class Planned:
+    """A job from *source* onto *target*, timed after the parse: what
+    ``run_plan_with_checked_names`` does with the tree the source's
+    ``parse`` makes of a text.  :func:`_seconds` calls :meth:`prepare`
+    first, untimed, and the job is handed that tree for its parse."""
+
+    source: str
+    target: str
+
+    def prepare(self, text: str) -> tuple[str, object]:
+        from netcanon.migration.codecs.registry import get_codec
+
+        return text, get_codec(self.source).parse(text)
+
+    def __call__(self, prepared: object) -> object:
+        from netcanon.migration.codecs.registry import get_codec
+        from netcanon.services.migration_pipeline import run_plan_with_checked_names
+
+        assert isinstance(prepared, tuple)
+        text: str = prepared[0]
+        tree: object = prepared[1]
+        source = get_codec(self.source)
+        # This instance's parse, not the class's: the job parses once.
+        source.parse = lambda _text: tree  # type: ignore[method-assign, assignment]
+        return run_plan_with_checked_names(source, get_codec(self.target), text)
 
 
 def captures() -> dict[str, list[tuple[str, str]]]:
@@ -656,8 +698,10 @@ def search(
     or needs more memory than the process may hold.
 
     Args:
-        read: What is timed -- a codec's ``parse``, or a
-            :class:`Rendered` (its ``render``, on the parsed tree).
+        read: What is timed -- a codec's ``parse``, a
+            :class:`Rendered` (its ``render``, on the parsed tree), or
+            a :class:`Planned` (a job onto another codec, after the
+            parse).
         texts: ``(name, text)`` captures.
         codec: Named in the findings.
         small: The smaller count; the larger is four times it.
@@ -746,16 +790,22 @@ def search_pairs(
 
 
 def _one_codec(
-    job: tuple[str, int, int, float, float, str, bool, str],
+    job: _Job,
     skip: frozenset[str] = frozenset(),
     progress: Callable[[Finding], None] | None = None,
     told: Callable[[Finding], None] | None = None,
 ) -> tuple[str, int, list[Finding], str]:
-    name, small, pair_small, floor, steep, which, with_translations, stage = job
+    name, small, pair_small, floor, steep, which, with_translations, stage, onto = job
     from netcanon.migration.codecs.registry import get_codec
 
     codec = get_codec(name)
-    read: Callable[[str], object] = Rendered(codec) if stage == "render" else codec.parse
+    reads: list[tuple[str, Callable[[str], object]]]
+    if stage == "plan":
+        reads = [(f"{name} onto {target}", Planned(name, target)) for target in onto]
+    elif stage == "render":
+        reads = [(name, Rendered(codec))]
+    else:
+        reads = [(name, codec.parse)]
     every = captures()
     texts = every.get(name, [])
     own = len(texts)
@@ -765,22 +815,29 @@ def _one_codec(
     said = f", {len(texts) - own} translation(s) onto it" if with_translations else ""
     if stage == "render":
         said = ", its renderer timed" + said
+    if stage == "plan":
+        said = f", a job onto {len(onto)} codec(s) timed after the parse" + said
     if which in ("one", "both"):
-        for finding in search(
-            read, texts, codec=name, small=small, floor=floor, steep=steep, skip=skip, progress=progress,
-        ):
-            found.append(finding)
-            if told is not None:
-                told(finding)
+        for label, read in reads:
+            for finding in search(
+                read, texts, codec=label, small=small, floor=floor, steep=steep, skip=skip,
+                progress=progress,
+            ):
+                found.append(finding)
+                if told is not None:
+                    told(finding)
     if which in ("two", "both"):
         tally: dict[str, int] = {}
-        for finding in search_pairs(
-            read, texts, codec=name, small=pair_small, floor=floor, steep=steep, tally=tally,
-            skip=skip, progress=progress,
-        ):
-            found.append(finding)
-            if told is not None:
-                told(finding)
+        for label, read in reads:
+            # Each target pairs the same kinds: the tally is one source's.
+            tally = {}
+            for finding in search_pairs(
+                read, texts, codec=label, small=pair_small, floor=floor, steep=steep, tally=tally,
+                skip=skip, progress=progress,
+            ):
+                found.append(finding)
+                if told is not None:
+                    told(finding)
         said += (
             f"; {tally.get('pairs', 0)} pair(s) of kinds grown together, "
             f"{tally.get('unpaired', 0)} kind(s) past the first {_MOST_BRANCHES} after a path not paired"
@@ -888,8 +945,15 @@ def main(argv: list[str] | None = None) -> int:
         help="read every other codec's captures translated onto each codec as well (default)",
     )
     parser.add_argument(
-        "--stage", choices=("parse", "render"), default="parse",
-        help="time the codec's parse (default), or its render of the tree the parse makes",
+        "--stage", choices=("parse", "render", "plan"), default="parse",
+        help=(
+            "time the codec's parse (default), its render of the tree the parse makes, "
+            "or a job from it onto each --onto codec, after the parse"
+        ),
+    )
+    parser.add_argument(
+        "--onto", action="append",
+        help="with --stage plan, a codec the jobs are onto (default: every public codec)",
     )
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument(
@@ -899,8 +963,19 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     names = args.codec or list_public_codecs()
-    jobs = [
-        (name, args.small, args.pair_small, args.floor, args.steep, args.kinds, args.translated, args.stage)
+    if args.onto and args.stage != "plan":
+        parser.error("--onto is for --stage plan")
+    onto = tuple(args.onto or list_public_codecs())
+    # A target no codec answers to would make every job fail at once,
+    # which reads as quick: a search that finds nothing.
+    unknown = sorted(set(onto) - set(list_public_codecs()))
+    if unknown:
+        parser.error(f"--onto: not a public codec: {', '.join(unknown)}")
+    jobs: list[_Job] = [
+        (
+            name, args.small, args.pair_small, args.floor, args.steep, args.kinds, args.translated,
+            args.stage, onto,
+        )
         for name in names
     ]
     flagged: list[Finding] = []

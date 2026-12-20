@@ -4835,6 +4835,18 @@ Each codec is searched in a process held to `--memory` megabytes, and
   render.  The Junos, AOS-CX, AOS-S, OPNsense and IOS-XE NETCONF
   renderers had none, and no render ran long.  The other seven codecs
   are searched in a run of their own.
+- **The stanza cost search times a translation after the parse.**  In
+  a translation a renderer is handed the tree the SOURCE's parser made,
+  which can hold what its own parser never keeps, and between the
+  parse and the render a job runs the transforms, the look at what
+  became of the names, the validation and a read of the output: none
+  of that was timed.  `--stage plan` searches a codec as the source and
+  times what a job onto each codec of `--onto` does after the parse, on
+  the tree the source's parse made, the parse untimed.  Its first run,
+  two inputs a source, reached 47 of the 169 pairs (AOS-S and IOS-XE
+  NETCONF onto every codec, EOS onto all but VyOS, AOS-CX onto seven,
+  IOS-XE CLI onto two) and flagged nothing; the rest are for a run of
+  their own.
 
 - **The cross-mesh results show no secret.**  A drifted cell of
   `tests/fixtures/real/CROSS_MESH_RESULTS.md` and of the reconciliation

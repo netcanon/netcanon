@@ -527,6 +527,100 @@ class TestTheRendererItTimes:
         assert "hostname sw" in read(tree)
 
 
+class TestATranslationItTimes:
+    """``--stage plan`` times a job from the codec searched onto another,
+    after the parse: the target is handed the tree the SOURCE's parser
+    makes, which its own parser may never make."""
+
+    #: Static routes, in the source's grammar: the search writes the
+    #: route again with a counter (in its last number, the next hop's).
+    TEXTS = [("sample", "hostname sw\nip route 10.1.0.0/16 192.0.2.1\n")]
+
+    @staticmethod
+    def _looks_through_the_routes(_codec: object, tree: object) -> str:
+        written: list[str] = []
+        for route in tree.static_routes:  # type: ignore[attr-defined]
+            line = f"{route.destination} {route.gateway} {route.interface}"
+            if not any(earlier == line for earlier in written):
+                written.append(line)
+        return "\n".join(written)
+
+    @staticmethod
+    def _writes_once(_codec: object, tree: object) -> str:
+        return "\n".join(
+            f"{route.destination} {route.gateway} {route.interface}"
+            for route in tree.static_routes  # type: ignore[attr-defined]
+        )
+
+    def test_the_job_is_onto_the_target_from_the_sources_tree(self) -> None:
+        read = tool.Planned("arista_eos", "juniper_junos")
+        job = read(read.prepare(SAMPLE))
+        assert "set system host-name sw" in job.rendered.splitlines()
+
+    def test_the_parse_is_not_timed(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """The job is handed the tree :meth:`prepare` made: the
+        source's parse is not called again where the time is read."""
+        from netcanon.migration.codecs.arista_eos.codec import AristaEOSCodec
+
+        read = tool.Planned("arista_eos", "juniper_junos")
+        prepared = read.prepare(SAMPLE)
+
+        def parsed_again(_codec: object, _text: str) -> None:
+            raise AssertionError("the source was parsed where the job is timed")
+
+        monkeypatch.setattr(AristaEOSCodec, "parse", parsed_again)
+        assert read(prepared).status.value == "completed"
+
+    def test_a_target_renderer_that_looks_through_what_it_wrote_is_reported(
+        self, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        from netcanon.migration.codecs.juniper_junos.codec import JunosCodec
+
+        monkeypatch.setattr(JunosCodec, "render", self._looks_through_the_routes)
+        read = tool.Planned("arista_eos", "juniper_junos")
+        found: list = []
+        for _attempt in range(3):
+            found = list(tool.search(read, self.TEXTS, small=400, floor=0.005))
+            if found:
+                break
+        assert [(finding.variant, finding.first_line) for finding in found] == [("B", 2)]
+
+    def test_one_that_writes_once_is_not(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from netcanon.migration.codecs.juniper_junos.codec import JunosCodec
+
+        monkeypatch.setattr(JunosCodec, "render", self._writes_once)
+        read = tool.Planned("arista_eos", "juniper_junos")
+        assert list(tool.search(read, self.TEXTS, small=400, floor=0.005)) == []
+
+    def test_a_job_onto_each_target_is_searched_and_named(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        searched: list[tuple[str, str, str]] = []
+
+        def search(read, texts, *, codec, **_kwargs):  # type: ignore[no-untyped-def]
+            searched.append((codec, read.source, read.target))
+            return iter(())
+
+        monkeypatch.setattr(tool, "search", search)
+        job = ("arista_eos", 400, 400, 0.08, 6.5, "one", False, "plan", ("juniper_junos", "vyos"))
+        name, _own, found, said = tool._one_codec(job)
+        assert (name, found) == ("arista_eos", [])
+        assert searched == [
+            ("arista_eos onto juniper_junos", "arista_eos", "juniper_junos"),
+            ("arista_eos onto vyos", "arista_eos", "vyos"),
+        ]
+        assert said == ", a job onto 2 codec(s) timed after the parse"
+
+    def test_onto_is_refused_for_another_stage(self) -> None:
+        with pytest.raises(SystemExit):
+            tool.main(["--stage", "render", "--onto", "vyos"])
+
+    def test_a_target_that_is_no_codec_is_refused(self, capsys: pytest.CaptureFixture[str]) -> None:
+        """Every job onto it would fail at once, and a job that fails
+        is quick: the search would find nothing and say so."""
+        with pytest.raises(SystemExit):
+            tool.main(["--stage", "plan", "--onto", "junos"])
+        assert "not a public codec: junos" in capsys.readouterr().err
+
+
 class TestAUnitThatNeedsTooMuchMemory:
     """No limit bounds the memory a renderer takes, so a unit whose
     reading needs more than its process may hold is a finding, and the
@@ -611,7 +705,7 @@ class TestAProcessThatEndsInAUnit:
     """A process can end in a unit rather than raise; it is started
     again past that unit, which is reported."""
 
-    JOB = ("fake", 500, 1000, 0.08, 6.5, "one", False, "parse")
+    JOB = ("fake", 500, 1000, 0.08, 6.5, "one", False, "parse", ())
 
     def test_it_is_started_again_past_the_unit(self) -> None:
         from tests.unit.tools import _ends_in_a_unit
