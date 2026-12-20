@@ -421,7 +421,9 @@ such as a neighbour and a VRF under one `router bgp`; asked with
 `--kinds apart`, two top-level stanzas whose first words differ, such
 as an interface and a VLAN; asked with `--kinds across`, a record of
 each of two sections, such as an interface and a VLAN of a config in
-braces; asked with
+braces; asked with `--kinds lines`, a top-level line and a top-level
+kind of another first word, such as a static route and an interface;
+asked with
 `--order turn`, one of each kind in turn, so that a reader that looks
 back through what the other kind made is reached as well); with `--stage render` it times each codec's renderer
 on the trees its parser makes of those texts, a renderer being what no

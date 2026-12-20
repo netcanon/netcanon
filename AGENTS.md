@@ -664,7 +664,9 @@ tests use these exclusively — never CSS classes or element structure.  See
   ten kinds of stanza of a text; two kinds in two blocks, unless it
   is asked for them with `--kinds across`, and then not past the first
   record of each of the ten sections of a text that hold the most
-  records; a kind past
+  records; a top-level line beside a kind of another first word,
+  unless it is asked for them with `--kinds lines`, and then not past
+  the ten kinds of a text that hold the most units; a kind past
   the first twelve after one path, or the first eight inside a block;
   a reader that looks, for
   each line of the earlier kind, through what the later kind made,

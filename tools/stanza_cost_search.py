@@ -96,6 +96,21 @@ that hold the most records are paired; the rest are counted and said.
 Two sections are read one after the other, so such a pair is written
 in one run whatever ``--order`` says.
 
+Asked (``--kinds lines``, or ``all``), it grows a top-level LINE that
+opens no stanza with a top-level kind of another first word, a line or
+a stanza, as well.  The top-level pairs need one first word and the
+stanzas apart two stanzas, so neither pairs them, and a handler that
+looks, for each ``ip route`` line, through the ``interface`` stanzas
+made, or for each RouterOS ``/ip address`` line through the
+``/interface vlan`` lines, costs the product of the two.  A kind here
+is a RouterOS section's words and then the line's own first words, up
+to the first that holds a digit, ``=``, a quote or ``[``, at most two
+of them (``ip route``, ``interface``, ``ip address add``); a line
+continued with a backslash is one line.  The first unit of each kind
+is written N times in place, each with a counter (``B+B``), and a pair
+is grown once, by the first text that has it.  The ten kinds of a text
+that hold the most units are paired; the rest are counted and said.
+
 Asked (``--order turn``, or ``both`` for the two orders), it writes a
 pair one of each in turn: the first unit of the earlier kind and then
 of the later, each with a counter, N times over where the earlier one
@@ -130,19 +145,24 @@ given.  A handler for a line no capture has and no translation writes
 other platform states) is not reached; nor is a cost that needs two kinds of line to grow
 together where the two are not top-level lines whose paths agree and
 then part, unless the search is asked for two kinds inside one block,
-two top-level stanzas apart or two records in two sections -- with
+two top-level stanzas apart, two records in two sections or a line
+beside a kind of another first word -- with
 ``--kinds both``, the default, two kinds inside one block (a VRF and
 a VLAN under ``router bgp``; every statement of a config written in
 braces, as the committed VyOS inputs are, so none of them gives a
 top-level pair), two top-level stanzas whose first words differ (an
-``interface`` and a ``vlan``) and two records in two sections (an
-interface and a VLAN of a config in braces) are not grown -- and
+``interface`` and a ``vlan``), two records in two sections (an
+interface and a VLAN of a config in braces) and a line beside a kind
+of another first word (an ``ip route`` and an ``interface``) are not
+grown -- and
 never two kinds in two blocks that are not the first record of each
 of two sections, a reader that looks, for each record of the earlier
 section, through the records the later made (that needs the sections
 themselves written again in turn), a section past the ten of a text
-that hold the most records, two top-level
-kinds that share no first word where one of them opens no stanza, a
+that hold the most records, a top-level kind past the ten of a text
+that hold the most units where one of a pair is a line, the lines of
+one such kind that differ after its first two words (the first stands
+for them all), a
 kind of stanza past the first ten of a text, a kind past the
 first twelve after one path at the top (NX-OS ``logging level`` has
 ninety: those are counted and said, not paired) or the first eight
@@ -213,6 +233,7 @@ Operator usage
     python tools/stanza_cost_search.py --codec juniper_junos --kinds inside
     python tools/stanza_cost_search.py --codec aruba_aoss --kinds apart
     python tools/stanza_cost_search.py --codec fortigate_cli --kinds across
+    python tools/stanza_cost_search.py --codec mikrotik_routeros --kinds lines
     python tools/stanza_cost_search.py --codec vyos --no-translated
     python tools/stanza_cost_search.py --stage render
     python tools/stanza_cost_search.py --stage plan --codec aruba_aoss --onto juniper_junos
@@ -230,8 +251,9 @@ range ends a counter no longer takes.  ``--kinds one``
 grows one unit at a time only, ``--kinds two`` top-level pairs only,
 ``--kinds inside`` pairs inside a block only, ``--kinds apart`` pairs
 of top-level stanzas apart only, ``--kinds across`` pairs of records
-in two sections only, and ``--kinds all`` all five.  No full run with
-pairs inside a block, apart or across has been timed.
+in two sections only, ``--kinds lines`` pairs with a top-level line
+only, and ``--kinds all`` all six.  No full run with pairs inside a
+block, apart, across or with a line has been timed.
 """
 
 from __future__ import annotations
@@ -293,6 +315,19 @@ _MOST_ACROSS = 10
 #: How two records in two sections are written together: each with a
 #: counter, as inside a block.
 _TOGETHER_ACROSS = ("BB",)
+#: How many top-level kinds of a text, those that hold the most units,
+#: are paired where one of two is a line that opens no stanza
+#: (:func:`pairs_with_a_line`).  The rest are counted and said.
+_MOST_WITH_A_LINE = 10
+#: How a line and a kind of another first word are written together:
+#: each with a counter, as inside a block.
+_TOGETHER_WITH_A_LINE = ("BB",)
+#: How many of a top-level line's own words, at most, are its kind in
+#: :func:`pairs_with_a_line`, after a RouterOS section's.
+_LINE_KIND_WORDS = 2
+#: A word that ends such a kind: one that holds a digit (a name, an
+#: address, an id), ``=`` (a RouterOS value), a quote or ``[``.
+_NOT_A_KIND_WORD = re.compile(r"[\d=\"'\[]")
 #: How a pair written one of each in turn is named (``--order``).
 _IN_TURN = "B+B in turn"
 #: An XML element's name, at the start of a line.
@@ -881,6 +916,81 @@ def pairs_across(
     return lines, pairs, [("across", " ".join(kind)) for kind in ranked[_MOST_ACROSS:]]
 
 
+def pairs_with_a_line(
+    text: str,
+) -> tuple[list[str], list[tuple[tuple[str, ...], tuple[int, int], tuple[int, int]]], list[tuple[str, ...]]]:
+    """The lines of *text*; each pair of top-level kinds whose first
+    words differ, one of them a line that opens no stanza; and the kinds
+    not paired, past the ``_MOST_WITH_A_LINE`` that hold the most units.
+
+    A top-level unit is a line at the margin that begins with a letter
+    (:func:`_path_words`), with the more-indented lines under it, no
+    longer than ``_LONGEST_BLOCK`` lines; it is a line where nothing is
+    under it, or where it is continued with a backslash (RouterOS), and
+    a stanza otherwise.  Its kind is a RouterOS section's words, as in
+    :func:`kinds`, and then its own first words, numbers taken out, up
+    to the first that holds a digit, ``=``, a quote or ``[``, at most
+    ``_LINE_KIND_WORDS`` of them (``ip route``, ``interface``, ``ip
+    address add``).  The first unit of a kind stands for it.
+
+    Two kinds of one first word are paired where their paths part
+    (:func:`pairs_of_kinds`), and two stanzas whose first words differ
+    by :func:`pairs_apart`, so only a line and a kind of another first
+    word are paired here: a handler that looks, for each ``ip route``,
+    through the ``interface`` stanzas made, or for each RouterOS ``/ip
+    address`` line through the ``/interface vlan`` lines, costs the
+    product of the two.
+
+    A pair's key is ``with a line`` and the two kinds' words, in the
+    order of the alphabet; its spans are the first unit of each, in
+    the order the text has them.
+    """
+    lines = text.split("\n")
+    section: list[str] = []
+    first_of: dict[tuple[str, ...], tuple[int, int]] = {}
+    held: dict[tuple[str, ...], int] = {}
+    alone: set[tuple[str, ...]] = set()
+    covered = 0
+    for index, line in enumerate(lines):
+        if index < covered or not line.strip() or _indent(line):
+            continue
+        said = line.split()
+        if _SECTION.match(said[0]):
+            section = [re.sub(r"\d+", "0", word.lstrip("/")) for word in said if "=" not in word]
+            continue
+        words = _path_words(line)
+        if not words:
+            continue
+        kind = [*section, words[0]]
+        for raw, word in zip(said[1:_LINE_KIND_WORDS], words[1:], strict=False):
+            if _NOT_A_KIND_WORD.search(raw):
+                break
+            kind.append(word)
+        span = (index, _extent(lines, index))
+        # A line that closes the block above it (IOS XR ``end-policy``)
+        # is that block's, not a unit of its own.
+        covered = span[1]
+        if span[1] - span[0] > _LONGEST_BLOCK:
+            continue
+        key = tuple(kind)
+        held[key] = held.get(key, 0) + 1
+        if key not in first_of:
+            first_of[key] = span
+            if span[1] - span[0] == 1 or line.rstrip().endswith("\\"):
+                alone.add(key)
+    # The most units first; among equals, the order of the text.
+    ranked = sorted(first_of, key=lambda kind: -held[kind])
+    paired = ranked[:_MOST_WITH_A_LINE]
+    pairs: list[tuple[tuple[str, ...], tuple[int, int], tuple[int, int]]] = []
+    for position, one in enumerate(paired):
+        for other in paired[position + 1:]:
+            if one[0] == other[0] or not ({one, other} & alone):
+                continue
+            earlier, later = sorted((first_of[one], first_of[other]))
+            pairs.append((("with a line", *sorted((" ".join(one), " ".join(other)))), earlier, later))
+    return lines, pairs, [("with a line", " ".join(kind)) for kind in ranked[_MOST_WITH_A_LINE:]]
+
+
 def written_together(
     lines: list[str], first: tuple[int, int], second: tuple[int, int], count: int, variants: str,
 ) -> str:
@@ -1099,6 +1209,7 @@ def search_pairs(
     order: str = "run",
     apart: bool = False,
     across: bool = False,
+    with_a_line: bool = False,
 ) -> Iterator[Finding]:
     """Every pair of kinds of line of *texts* whose reading, written
     together, grows faster than their count (:func:`pairs_of_kinds`).
@@ -1111,32 +1222,38 @@ def search_pairs(
         apart: The pairs of top-level stanzas whose first words differ
             instead (:func:`pairs_apart`), each written with a counter.
         across: The pairs of records in two sections instead
-            (:func:`pairs_across`), each written with a counter.  At
-            most one of *inside*, *apart* and *across* is given.
+            (:func:`pairs_across`), each written with a counter.
+        with_a_line: The pairs of a top-level line and a top-level kind
+            of another first word instead (:func:`pairs_with_a_line`),
+            each written with a counter.  At most one of *inside*,
+            *apart*, *across* and *with_a_line* is given.
         order: ``run`` -- each kind's copies in one run, the ways
             ``_TOGETHER`` says (inside a block, ``_TOGETHER_IN_BLOCK``;
-            apart, ``_TOGETHER_APART``; across, ``_TOGETHER_ACROSS``);
+            apart, ``_TOGETHER_APART``; across, ``_TOGETHER_ACROSS``;
+            with a line, ``_TOGETHER_WITH_A_LINE``);
             ``turn`` -- one of each in turn (:func:`written_in_turn`)
             instead; ``both`` -- the two.  A pair :func:`_into_sections`
             cannot put back in its sections is not written in turn, and
             is counted (``not in turn``) in *tally*.
 
     Raises:
-        ValueError: More than one of *inside*, *apart* and *across*
-            given; or *across* with an *order* other than ``run``: two
+        ValueError: More than one of *inside*, *apart*, *across* and
+            *with_a_line* given; or *across* with an *order* other than
+            ``run``: two
             sections are read one after the other, and a copy of a
             record written in the other's section would be another
             record.
     """
-    if inside + apart + across > 1:
-        raise ValueError("pairs are searched inside a block, apart or across, one at a time")
+    if inside + apart + across + with_a_line > 1:
+        raise ValueError("pairs are searched inside a block, apart, across or with a line, one at a time")
     if across and order != "run":
         raise ValueError("records in two sections are written in one run")
-    find_pairs = (
-        pairs_across if across else pairs_apart if apart else pairs_in_blocks if inside else pairs_of_kinds
-    )
-    together = (
-        _TOGETHER_ACROSS if across else _TOGETHER_APART if apart else _TOGETHER_IN_BLOCK if inside else _TOGETHER
+    find_pairs, together = (
+        (pairs_with_a_line, _TOGETHER_WITH_A_LINE) if with_a_line
+        else (pairs_across, _TOGETHER_ACROSS) if across
+        else (pairs_apart, _TOGETHER_APART) if apart
+        else (pairs_in_blocks, _TOGETHER_IN_BLOCK) if inside
+        else (pairs_of_kinds, _TOGETHER)
     )
     ways = () if order == "turn" else together
     in_turn = order in ("turn", "both")
@@ -1222,10 +1339,13 @@ def _one_codec(
                 found.append(finding)
                 if told is not None:
                     told(finding)
-    def pairs(*, inside: bool = False, apart: bool = False, across: bool = False) -> dict[str, int]:
+    def pairs(
+        *, inside: bool = False, apart: bool = False, across: bool = False, with_a_line: bool = False,
+    ) -> dict[str, int]:
         return _pairs_grown(
             reads, texts, found, told, small=pair_small, floor=floor, steep=steep, skip=skip, progress=progress,
-            inside=inside, apart=apart, across=across, order="run" if across else order,
+            inside=inside, apart=apart, across=across, with_a_line=with_a_line,
+            order="run" if across else order,
         )
 
     if which in ("two", "both", "all"):
@@ -1257,6 +1377,13 @@ def _one_codec(
         )
         if order != "run":
             said += ", written in one run"
+    if which in ("lines", "all"):
+        beside = pairs(with_a_line=True)
+        said += (
+            f"; {beside.get('pairs', 0)} pair(s) with a top-level line grown together, "
+            f"{beside.get('unpaired', 0)} kind(s) past the {_MOST_WITH_A_LINE} that hold the most units not paired"
+        )
+        said += _not_in_turn(beside)
     return name, own, found, said
 
 
@@ -1274,6 +1401,7 @@ def _pairs_grown(
     inside: bool,
     apart: bool,
     across: bool,
+    with_a_line: bool,
     order: str,
 ) -> dict[str, int]:
     """One way of pairing kinds (:func:`search_pairs`) searched with
@@ -1288,7 +1416,8 @@ def _pairs_grown(
         tally = {}
         for finding in search_pairs(
             read, texts, codec=label, small=small, floor=floor, steep=steep, tally=tally,
-            skip=skip, progress=progress, inside=inside, apart=apart, across=across, order=order,
+            skip=skip, progress=progress, inside=inside, apart=apart, across=across,
+            with_a_line=with_a_line, order=order,
         ):
             found.append(finding)
             if told is not None:
@@ -1395,12 +1524,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--floor", type=float, default=0.08, help="seconds a reading must take to be judged")
     parser.add_argument("--steep", type=float, default=6.5, help="growth for four times the count that is too much")
     parser.add_argument(
-        "--kinds", choices=("one", "two", "both", "inside", "apart", "across", "all"), default="both",
+        "--kinds", choices=("one", "two", "both", "inside", "apart", "across", "lines", "all"), default="both",
         help=(
             "grow one unit at a time, two kinds of top-level line together, or both (default); "
             "inside: two kinds of line inside one block; "
             "apart: two top-level stanzas whose first words differ; "
-            "across: two records in two sections; all: the five"
+            "across: two records in two sections; "
+            "lines: a top-level line and a top-level kind of another first word; all: the six"
         ),
     )
     parser.add_argument(

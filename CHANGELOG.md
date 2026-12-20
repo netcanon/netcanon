@@ -28,6 +28,26 @@ timestamp if your timezone matters for an audit.
 
 ### Added
 
+- **The stanza cost search grows a line beside a kind of another first
+  word.**  A handler that looks, for each `ip route` line, through the
+  `interface` stanzas the config has made, or for each RouterOS `/ip
+  address` line through the `/interface vlan` lines, costs the product
+  of the two, and no way of pairing reached it: the top-level pairs
+  need one first word, and the stanzas apart two stanzas.  Asked with
+  `--kinds lines` (or `all`), `tools/stanza_cost_search.py` writes the
+  first unit of each of two top-level kinds whose first words differ,
+  one of them a line that opens no stanza, many times over together,
+  each with a counter, for the ten kinds of a text that hold the most
+  units; the rest are counted and said.  A kind is a RouterOS
+  section's words and then the line's own first words, up to the first
+  that holds a digit, `=`, a quote or `[`, at most two of them; a line
+  continued with a backslash is one line, and a line that closes the
+  block above it is that block's.  `--order turn` writes them in turn.
+  On the RouterOS and AOS-S inputs, parse only, it grew 120 and 248
+  pairs and flagged none.  `SECURITY.md`, `docs/HOW_WE_TEST.md` and
+  the contributor rules say what it reaches.  No full run of it has
+  been timed.
+
 - **The stanza cost search grows two records in two sections.**  A
   handler that looks, for each VLAN of a config in braces, through the
   interfaces the config has made costs the product of the two, and no

@@ -1195,6 +1195,199 @@ class TestTheSearchFindsTwoRecordsInTwoSections:
                 list(tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR, across=True, order=order))
 
 
+#: A stanza and a line of another first word: the interface, and the
+#: route that names it.
+ROUTED = """interface Ethernet0
+   description uplink
+!
+ip route 10.0.0.0/8 Ethernet0
+"""
+
+
+class TestALineBesideAKindOfAnotherFirstWord:
+    def test_a_line_and_a_stanza_of_another_first_word_are_a_pair(self) -> None:
+        _lines, pairs, unpaired = tool.pairs_with_a_line(ROUTED)
+        assert pairs == [(("with a line", "interface", "ip route"), (0, 3), (3, 4))]
+        assert unpaired == []
+
+    def test_the_key_is_the_two_kinds_in_the_order_of_the_alphabet(self) -> None:
+        """So that a text with the kinds the other way round is the same
+        pair, grown once; its spans are still in the order of the text."""
+        text = "ip route 10.0.0.0/8 Ethernet0\ninterface Ethernet0\n   description uplink\n!\n"
+        _lines, pairs, _unpaired = tool.pairs_with_a_line(text)
+        assert pairs == [(("with a line", "interface", "ip route"), (0, 1), (1, 4))]
+
+    def test_two_stanzas_are_the_stanzas_aparts(self) -> None:
+        """``interface`` and ``vlan`` are two stanzas: only the line,
+        ``hostname``, is paired here, with each."""
+        _lines, pairs, unpaired = tool.pairs_with_a_line(STANZAS)
+        assert [key for key, _first, _second in pairs] == [
+            ("with a line", "hostname", "interface"),
+            ("with a line", "hostname", "vlan"),
+        ]
+        assert unpaired == []
+
+    def test_one_first_word_is_the_top_level_pairs(self) -> None:
+        """Two kinds of ``ip``, a line and a line or a line and a
+        stanza, are paired where their paths part."""
+        text = (
+            "ip route 10.0.0.0/8 192.0.2.1\nip name-server 192.0.2.53\n"
+            "ip dhcp pool LAN\n   network 10.0.0.0/24\n!\n"
+        )
+        assert tool.pairs_with_a_line(text)[1:] == ([], [])
+
+    def test_a_line_that_closes_the_block_above_is_that_blocks(self) -> None:
+        """IOS XR ``end-policy`` ends the ``route-policy`` it closes: it
+        is no kind of its own, which would overlap the block."""
+        text = "route-policy PASS\n  pass\nend-policy\nhostname r1\n"
+        _lines, pairs, unpaired = tool.pairs_with_a_line(text)
+        assert pairs == [(("with a line", "hostname", "route-policy PASS"), (0, 3), (3, 4))]
+        assert unpaired == []
+
+    def test_a_routeros_line_continued_is_one_line_and_its_section_begins_its_kind(self) -> None:
+        """Each line is written on two, with a backslash: they are lines,
+        not two stanzas, and their kinds part at the section's first
+        word."""
+        text = (
+            "/interface vlan\nadd interface=bridge name=vlan10 \\\n    vlan-id=10\n"
+            "/ip address\nadd address=192.0.2.1/24 \\\n    interface=vlan10\n"
+        )
+        _lines, pairs, unpaired = tool.pairs_with_a_line(text)
+        assert pairs == [(("with a line", "interface vlan add", "ip address add"), (1, 3), (4, 6))]
+        assert unpaired == []
+
+    def test_a_kind_ends_at_a_word_that_holds_a_quote_or_a_bracket(self) -> None:
+        """``hostname "core"`` is a ``hostname`` and ``set [ find ... ]``
+        a ``set``, whatever they name."""
+        text = 'hostname "core"\n/interface ethernet\nset [ find default-name=ether1 ] name=wan\n'
+        _lines, pairs, _unpaired = tool.pairs_with_a_line(text)
+        assert [key for key, _first, _second in pairs] == [("with a line", "hostname", "interface ethernet set")]
+
+    def test_a_block_too_long_is_none_and_its_last_line_is_its_own(self) -> None:
+        """A ``route-policy`` a line longer than a stanza is no kind, and
+        the ``end-policy`` that closes it is none either; a line
+        shorter, it is one."""
+        def text(passes: int) -> str:
+            return "route-policy LONG\n" + "  pass\n" * passes + "end-policy\nhostname r1\n"
+
+        assert tool.pairs_with_a_line(text(tool._LONGEST_BLOCK - 1))[1:] == ([], [])
+        _lines, pairs, _unpaired = tool.pairs_with_a_line(text(tool._LONGEST_BLOCK - 2))
+        assert [key for key, _first, _second in pairs] == [("with a line", "hostname", "route-policy LONG")]
+
+    def test_past_the_most_kinds_those_that_hold_the_fewest_are_counted(self) -> None:
+        """Kind ``kind<letter>`` holds as many lines as its place in the
+        alphabet: the two that hold the fewest, ``kinda`` and ``kindb``,
+        are the ones past the ten."""
+        letters = "abcdefghijkl"
+        text = "".join(
+            f"kind{letter} {number}\n" for place, letter in enumerate(letters) for number in range(place + 1)
+        )
+        _lines, pairs, unpaired = tool.pairs_with_a_line(text)
+        assert len(pairs) == tool._MOST_WITH_A_LINE * (tool._MOST_WITH_A_LINE - 1) // 2
+        assert unpaired == [("with a line", "kindb"), ("with a line", "kinda")]
+        assert {word for key, _first, _second in pairs for word in key[1:]} == {
+            f"kind{letter}" for letter in letters[2:]
+        }
+
+
+class TestTheSearchFindsALineBesideAKindOfAnotherFirstWord:
+    """A handler that looks, for each route, through the interfaces the
+    config has made: a line and a stanza that share no first word, so no
+    other way of pairing grows them together, and either alone is
+    quick."""
+
+    TEXTS = [("routed", ROUTED)]
+    FLOOR = 0.005
+    #: The seconds one comparison stands for, in the readings below.
+    UNIT = 1e-7
+
+    @staticmethod
+    def _looks_through_the_interfaces_for_every_route(text: str) -> int:
+        """The comparisons such a handler makes, for each route, with
+        every interface made before it: counted, not made."""
+        interfaces = looked = 0
+        for line in text.split("\n"):
+            if line.startswith("interface "):
+                interfaces += 1
+            elif line.startswith("ip route "):
+                looked += interfaces
+        return looked
+
+    @staticmethod
+    def _looks_through_the_routes_for_every_interface(text: str) -> int:
+        """The same the other way round: for each interface, every route
+        made before it."""
+        routes = looked = 0
+        for line in text.split("\n"):
+            if line.startswith("ip route "):
+                routes += 1
+            elif line.startswith("interface "):
+                looked += routes
+        return looked
+
+    @staticmethod
+    def _reads_each_line_once(text: str) -> int:
+        """A hundred comparisons a line, and no more: work that grows as
+        the text does."""
+        return 100 * len(text.split("\n"))
+
+    @pytest.fixture(autouse=True)
+    def _work_is_the_clock(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Each reading the search takes is the comparisons the reader
+        counted, times :attr:`UNIT`, as for the stanzas apart."""
+        monkeypatch.setattr(tool, "_seconds", lambda read, text: read(text) * self.UNIT)
+
+    def test_the_other_pairs_do_not_reach_it(self) -> None:
+        reader = self._looks_through_the_interfaces_for_every_route
+        for way in ({}, {"inside": True}, {"apart": True}, {"across": True}):
+            assert list(tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR, **way)) == []
+
+    def test_a_line_beside_a_kind_of_another_first_word_does(self) -> None:
+        reader = self._looks_through_the_interfaces_for_every_route
+        tally: dict[str, int] = {}
+        found = list(
+            tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR, tally=tally, with_a_line=True),
+        )
+        assert tally == {"pairs": 1, "unpaired": 0}
+        assert {(f.variant, f.first_line, f.with_line) for f in found} == {("B+B", 1, 4)}
+        # 200, 800 and 3200 of each kind, every route looking through
+        # every interface.
+        (finding,) = found
+        assert finding.seconds == pytest.approx(tuple(count * count * self.UNIT for count in (200, 800, 3200)))
+
+    def test_work_that_grows_as_the_text_does_is_not_reported(self) -> None:
+        tally: dict[str, int] = {}
+        found = list(
+            tool.search_pairs(
+                self._reads_each_line_once, self.TEXTS, small=200, floor=self.FLOOR, tally=tally, with_a_line=True,
+            ),
+        )
+        assert (found, tally["pairs"]) == ([], 1)
+
+    def test_a_reader_that_looks_the_other_way_is_reached_in_turn(self) -> None:
+        """Written in one run, the interfaces first, no interface is read
+        after a route of the pair; written in turn, interface i looks
+        through the i - 1 routes before it."""
+        reader = self._looks_through_the_routes_for_every_interface
+        assert list(tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR, with_a_line=True)) == []
+        tally: dict[str, int] = {}
+        found = list(
+            tool.search_pairs(
+                reader, self.TEXTS, small=200, floor=self.FLOOR, tally=tally, with_a_line=True, order="turn",
+            ),
+        )
+        assert tally == {"pairs": 1, "unpaired": 0}
+        assert {(f.variant, f.first_line, f.with_line) for f in found} == {("B+B in turn", 1, 4)}
+        (finding,) = found
+        assert finding.seconds == pytest.approx(tuple(n * (n - 1) // 2 * self.UNIT for n in (200, 800, 3200)))
+
+    def test_two_ways_of_pairing_are_not_asked_together(self) -> None:
+        reader = self._reads_each_line_once
+        for way in ({"inside": True}, {"apart": True}, {"across": True}):
+            with pytest.raises(ValueError, match="one at a time"):
+                list(tool.search_pairs(reader, self.TEXTS, small=200, floor=self.FLOOR, with_a_line=True, **way))
+
+
 class TestTheCapturesItReads:
     def test_every_public_codec_has_one(self) -> None:
         """A codec with no capture is a codec the search passes without
@@ -1451,11 +1644,13 @@ class TestATranslationItTimes:
     def test_the_order_reaches_each_search_of_two_kinds(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Each but the records in two sections, which are written in
         one run whatever the order, and say so."""
-        asked: list[tuple[bool, bool, bool, str]] = []
+        asked: list[tuple[bool, bool, bool, bool, str]] = []
 
-        def search_pairs(read, texts, *, inside=False, apart=False, across=False, order="run", **_kwargs):  # type: ignore[no-untyped-def]
-            asked.append((inside, apart, across, order))
-            if not inside and not apart and not across:
+        def search_pairs(  # type: ignore[no-untyped-def]
+            read, texts, *, inside=False, apart=False, across=False, with_a_line=False, order="run", **_kwargs,
+        ):
+            asked.append((inside, apart, across, with_a_line, order))
+            if not inside and not apart and not across and not with_a_line:
                 _kwargs["tally"]["not in turn"] = 2
             return iter(())
 
@@ -1464,14 +1659,17 @@ class TestATranslationItTimes:
         job = ("arista_eos", 400, 400, 0.08, 6.5, "all", False, "parse", (), "turn")
         _name, _own, _found, said = tool._one_codec(job)
         assert asked == [
-            (False, False, False, "turn"),
-            (True, False, False, "turn"),
-            (False, True, False, "turn"),
-            (False, False, True, "run"),
+            (False, False, False, False, "turn"),
+            (True, False, False, False, "turn"),
+            (False, True, False, False, "turn"),
+            (False, False, True, False, "run"),
+            (False, False, False, True, "turn"),
         ]
         assert said.count("not written in turn") == 1
         assert ", 2 not written in turn (a RouterOS section line with a command, or none)" in said
-        assert said.endswith("not paired, written in one run")
+        assert said.count(", written in one run") == 1
+        assert "records not paired, written in one run; " in said
+        assert said.endswith(f"past the {tool._MOST_WITH_A_LINE} that hold the most units not paired")
 
     def test_the_stanzas_apart_alone_are_searched_and_said(self, monkeypatch: pytest.MonkeyPatch) -> None:
         asked: list[tuple[bool, bool, str]] = []
@@ -1513,6 +1711,32 @@ class TestATranslationItTimes:
         assert said == (
             f"; 4 pair(s) of records in two sections grown together, "
             f"1 section(s) past the {tool._MOST_ACROSS} that hold the most records not paired"
+        )
+
+    def test_a_line_beside_a_kind_alone_is_searched_and_said(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """In the order asked for, and with the pairs it did not write in
+        turn."""
+        asked: list[tuple[bool, bool, bool, bool, str]] = []
+
+        def search_pairs(  # type: ignore[no-untyped-def]
+            read, texts, *, inside=False, apart=False, across=False, with_a_line=False, order="run", **kwargs,
+        ):
+            asked.append((inside, apart, across, with_a_line, order))
+            kwargs["tally"].update({"pairs": 5, "unpaired": 3, "not in turn": 1})
+            return iter(())
+
+        def search(*_args, **_kwargs):  # type: ignore[no-untyped-def]
+            raise AssertionError("one unit at a time was not asked for")
+
+        monkeypatch.setattr(tool, "search", search)
+        monkeypatch.setattr(tool, "search_pairs", search_pairs)
+        job = ("arista_eos", 400, 400, 0.08, 6.5, "lines", False, "parse", (), "turn")
+        _name, _own, _found, said = tool._one_codec(job)
+        assert asked == [(False, False, False, True, "turn")]
+        assert said == (
+            f"; 5 pair(s) with a top-level line grown together, "
+            f"3 kind(s) past the {tool._MOST_WITH_A_LINE} that hold the most units not paired"
+            ", 1 not written in turn (a RouterOS section line with a command, or none)"
         )
 
     def test_a_unit_written_in_turn_with_its_section_lines(self) -> None:

@@ -654,8 +654,9 @@ first words agree and then part (a view and a user, a pool and a DHCP network)
 many times over together (and, asked with `--kinds inside`, every two kinds
 of line one step inside one block; asked with `--kinds apart`, two
 top-level stanzas whose first words differ; asked with `--kinds across`,
-a record of each of two sections; asked with `--order turn`, one of each
-in turn), and with `--stage render` times each codec's
+a record of each of two sections; asked with `--kinds lines`, a top-level
+line and a top-level kind of another first word; asked with `--order
+turn`, one of each in turn), and with `--stage render` times each codec's
 renderer on the trees its parser makes of those texts; it takes minutes and
 is run by hand, and the handlers it found are pinned in that test module,
 each with a text of its
@@ -675,10 +676,12 @@ as the product runs and timed like any other), a handler for a line no
 capture has and no translation onto the codec writes, work that needs two
 kinds of stanza to grow together where they
 are not two such top-level lines (two kinds inside one block or a config
-written all in braces, two top-level stanzas whose first words differ, or
-two kinds in two blocks, unless the search is asked for them, and then
-not past the first ten kinds of stanza of a text, nor past the first
-record of each of the ten sections of a text that hold the most records;
+written all in braces, two top-level stanzas whose first words differ,
+two kinds in two blocks, or a top-level line and a kind of another first
+word, unless the search is asked for them, and then not past the first
+ten kinds of stanza of a text, nor past the first record of each of the
+ten sections of a text that hold the most records, nor past the ten
+top-level kinds of a text that hold the most units;
 a kind past the first twelve after one path, or the first eight
 inside a block; a reader that looks, for each line of the earlier kind,
 through what the later kind made, unless the search is asked for the order,
