@@ -35,6 +35,7 @@ from netcanon.migration.canonical.intent import (
     CanonicalVlan,
 )
 from netcanon.migration.canonical.transforms import _PortList, project_switchport_to_vlan
+from netcanon.migration.codecs import base as base_codec
 from netcanon.migration.codecs._helpers import GrowingIndex, Uniques, address_key, vlan_carriers
 from netcanon.migration.codecs.cisco_nxos import render as nxos_render
 from netcanon.migration.codecs.opnsense import render as opnsense_render
@@ -429,8 +430,14 @@ class TestFortiGateLagMembers:
         text = _forti_block(("agg1", "port1")) + _forti_block(("port1", ""), ("agg2", "port1"))
         assert self._links(text)[1] == ("port1", "agg2")
 
-    def test_every_record_of_a_name_is_linked(self) -> None:
+    def test_every_record_of_a_name_is_linked(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Each record the parser makes of a name is linked.  The two
+        records of ``port1`` here state the same, and the parse makes
+        them one, as an entry stated twice (`_stated_twice`): the
+        linking is read without that."""
         text = _forti_block(("port1", "")) + _forti_block(("port1", "")) + _forti_block(("agg1", "port1"))
+        assert self._links(text) == [("port1", "agg1"), ("agg1", None)]
+        monkeypatch.setattr(base_codec, "each_entry_once_said", lambda tree: 0)
         assert self._links(text) == [("port1", "agg1"), ("port1", "agg1"), ("agg1", None)]
 
 

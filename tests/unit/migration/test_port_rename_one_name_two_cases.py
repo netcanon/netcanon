@@ -47,6 +47,7 @@ import pytest
 from netcanon.definitions import LIBRARY_DIR
 from netcanon.migration.canonical.intent import CanonicalIntent
 from netcanon.migration.canonical.port_names import collect_port_names, translate_port_names
+from netcanon.migration.codecs import base as base_codec
 from netcanon.migration.codecs.aruba_aoss.parse import _one_name_per_lag, _parse_port_list
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.migration.device_models import (
@@ -851,14 +852,20 @@ class TestTheEdgesOfOneRecordPerName:
             ("2001:db8::2", 64), ("2001:db8::2", 126),
         ]
 
-    def test_an_interface_with_one_stanza_keeps_what_it_states(self) -> None:
+    def test_an_interface_with_one_stanza_keeps_what_it_states(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Only a record that was met twice is looked through: one
-        stanza that states an address twice is left as it was read."""
+        stanza that states an address twice is left as the parser
+        read it.  The parse then makes the two one, as an entry
+        stated twice (`_stated_twice`), so the parser's own reading
+        is read without that."""
         text = _ONE_LAG.replace(
             "vlan 1\n",
             "interface 5\n   routing\n   ip address 10.0.0.2/30\n   ip address 10.0.0.2/30\n   exit\nvlan 1\n",
             1,
         )
+        (record,) = [iface for iface in AOSS.parse(text).interfaces if iface.name == "5"]
+        assert len(record.ipv4_addresses) == 1
+        monkeypatch.setattr(base_codec, "each_entry_once_said", lambda tree: 0)
         (record,) = [iface for iface in AOSS.parse(text).interfaces if iface.name == "5"]
         assert len(record.ipv4_addresses) == 2
 

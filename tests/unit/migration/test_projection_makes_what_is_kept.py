@@ -678,6 +678,12 @@ _TOO_LOW = "fails: id: Input should be greater than or equal to 1"
 #: lists among them: a default is a single VLAN, as a native line is.
 #: Nothing else about any of those trees is other than it was
 #: (``TestADefaultNativeVlan`` below says one in full).
+#:
+#: Five more were changed on purpose when an entry a config states
+#: twice became one: "one range twice" on every codec but Junos,
+#: whose parsers kept what the list names twice once for each time.
+#: The parse keeps it once now (``_stated_twice``), and what it takes
+#: out is only an entry equal to one before it.
 BEFORE: dict[str, str] = {
     "arista_eos: 128 ids": "41ac02c43ffb",
     "arista_eos: 129 ids": "ad426963f10b",
@@ -698,7 +704,7 @@ BEFORE: dict[str, str] = {
     "arista_eos: an access VLAN nobody declared beside a wide list": "8e21f67dfff4",
     "arista_eos: every way of writing a list, on one switch": "c748cd23554e",
     "arista_eos: narrow lists and then a wide one, nothing declared": "ba972aae1a75",
-    "arista_eos: one range twice": "870f7ab849bc",
+    "arista_eos: one range twice": "4125fc83ec1c",
     "arista_eos: two trunks of 2-4000, nothing declared": "95276150441a",
     "arista_eos: zero and then a wide list": _TOO_LOW,
     "aruba_aoscx: 128 ids": "fedb1a6797ee",
@@ -716,7 +722,7 @@ BEFORE: dict[str, str] = {
     "aruba_aoscx: an access VLAN nobody declared beside a wide list": "e26b5041c061",
     "aruba_aoscx: every way of writing a list, on one switch": "7fc0cd8dffe9",
     "aruba_aoscx: narrow lists and then a wide one, nothing declared": "ccdeb7c8f1c9",
-    "aruba_aoscx: one range twice": "3ea30c295a65",
+    "aruba_aoscx: one range twice": "d8595f6d6530",
     "aruba_aoscx: two trunks of 2-4000, nothing declared": "a0914c53fca5",
     "aruba_aoscx: zero and then a wide list": _TOO_LOW,
     "cisco_iosxe_cli: 128 ids": "c3b346a588ce",
@@ -738,7 +744,7 @@ BEFORE: dict[str, str] = {
     "cisco_iosxe_cli: an access VLAN nobody declared beside a wide list": "4976d4a992e4",
     "cisco_iosxe_cli: every way of writing a list, on one switch": "bcef6218de63",
     "cisco_iosxe_cli: narrow lists and then a wide one, nothing declared": "68952f454893",
-    "cisco_iosxe_cli: one range twice": "10711d3b14d2",
+    "cisco_iosxe_cli: one range twice": "3656278044ed",
     "cisco_iosxe_cli: two trunks of 2-4000, nothing declared": "c8d9c8e86a78",
     "cisco_iosxe_cli: zero and then a wide list": _TOO_LOW,
     "cisco_nxos: 128 ids": "613589687578",
@@ -761,7 +767,7 @@ BEFORE: dict[str, str] = {
     "cisco_nxos: every VLAN declared in one line": "009a3b813c31",
     "cisco_nxos: every way of writing a list, on one switch": "7454ebbca130",
     "cisco_nxos: narrow lists and then a wide one, nothing declared": "0863a603ad11",
-    "cisco_nxos: one range twice": "0ef9fe5ea6fe",
+    "cisco_nxos: one range twice": "553aa5654446",
     "cisco_nxos: two trunks of 2-4000, nothing declared": "fc265cc28dd9",
     "cisco_nxos: zero and then a wide list": _TOO_LOW,
     "dell_os10: 128 ids": "76796bd8a3ae",
@@ -783,7 +789,7 @@ BEFORE: dict[str, str] = {
     "dell_os10: an access VLAN nobody declared beside a wide list": "cf15e629faeb",
     "dell_os10: every way of writing a list, on one switch": "3156d975a18e",
     "dell_os10: narrow lists and then a wide one, nothing declared": "4e6fe2869f7a",
-    "dell_os10: one range twice": "f4a5c1d35a9c",
+    "dell_os10: one range twice": "d11afaf0c3ab",
     "dell_os10: two trunks of 2-4000, nothing declared": "3c947f43b9f1",
     "dell_os10: zero and then a wide list": _TOO_LOW,
     "juniper_junos: 128 ids": "9dd34d5ff134",

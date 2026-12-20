@@ -38,6 +38,7 @@ from typing import Any
 import pytest
 
 from netcanon.migration.canonical.intent import CanonicalIntent, CanonicalInterface
+from netcanon.migration.codecs import base as base_codec
 from netcanon.migration.codecs._helpers import (
     TrunksByName,
     every_native_vlan_tagged,
@@ -281,7 +282,7 @@ class TestAPortThatDoesNotSayItIsATrunk:
     trunk lines in another mode, or in none, is given nothing from
     it -- as it is given nothing of the platform's list."""
 
-    def test_iosxe_in_another_mode(self) -> None:
+    def test_iosxe_in_another_mode(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """IOS-XE keeps trunk lines on a port in any mode.  The record
         has its list and NO native VLAN, and the port is on no VLAN's
         member list: it is no trunk."""
@@ -299,10 +300,16 @@ class TestAPortThatDoesNotSayItIsATrunk:
         # A second stanza of the name that says it is a trunk makes a
         # trunk of the INTERFACE: the record of the stanza that states
         # its list and no mode is that trunk too, and has the default.
-        # (Up to 0.8.1 it was no trunk, and had none.)
+        # (Up to 0.8.1 it was no trunk, and had none.)  The two records
+        # then state the same, and the parse makes them one, as an
+        # entry stated twice (`_stated_twice`); without that, both.
         twice = config(IOSXE, (allowed(IOSXE, "1,10,20"),), TRUNK[IOSXE], names=(port(IOSXE),) * 2)
         ports, one, _tree = read(IOSXE, twice)
+        assert ports == [("trunk", 1, True)] and one == ([], [port(IOSXE)])
+        monkeypatch.setattr(base_codec, "each_entry_once_said", lambda tree: 0)
+        ports, one, _tree = read(IOSXE, twice)
         assert ports == [("trunk", 1, True), ("trunk", 1, True)] and one == ([], [port(IOSXE)])
+        monkeypatch.undo()
         ports, _one, _tree = read(IOSXE, config(IOSXE, (native(IOSXE, 99),)))
         assert ports == [(None, 99, False)]
 

@@ -116,6 +116,7 @@ import yaml
 
 import netcanon
 from netcanon.definitions import LIBRARY_DIR
+from netcanon.migration.codecs import base as base_codec
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.migration.device_models import Deployment, MemberSpec, compile_deployment, load_model_families_dir
 from netcanon.migration.limits import LimitExceeded
@@ -1648,9 +1649,12 @@ class TestParseFitsTheNumberOfItsStanzas:
         slow = _grows_faster_than_its_input(get_codec(name).parse, make, small)
         assert not slow, f"{title}: {slow}"
 
-    def test_each_text_is_read_and_makes_what_it_says(self) -> None:
+    def test_each_text_is_read_and_makes_what_it_says(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """A text the codec refused, or read as nothing, would be read
-        quickly whatever the handler did."""
+        quickly whatever the handler did.  What the PARSER made is
+        counted: two of these texts write one stanza again and again,
+        which the parse then makes one entry (``_stated_twice``)."""
+        monkeypatch.setattr(base_codec, "each_entry_once_said", lambda tree: 0)
         made = {
             "arista_eos: the Vxlan stanza again and again": lambda t: len(t.vxlan_vnis),
             "arista_eos: trunks that share their VLANs": lambda t: len(t.interfaces),
