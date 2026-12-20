@@ -541,6 +541,17 @@ timestamp if your timezone matters for an audit.
 
 ### Changed
 
+- **The long-number check's FortiGate case is bounded.**
+  `test_every_line_that_holds_a_number` makes one line of a codec's
+  smallest committed configuration too long at a time and parses the
+  whole text each time.  FortiOS's smallest one has thousands of lines
+  that hold a number, and that case alone took tens of seconds of
+  every unit run.  It now tries at most 300 lines of one configuration,
+  spread evenly over it with its first and last numbered lines among
+  them.  The check is one scan of the whole text before the parser
+  reads a line, so where the line is does not change what is proved.
+  Taken out, the check still fails every codec's case.
+
 - **Every round-trip test reads a tree one way.**  The harness of the
   committed real configurations, the synthetic kitchen-sink harness
   and the OS10, NX-OS and IOS XR round trips each kept a hand copy of

@@ -82,15 +82,41 @@ def _smallest_capture(codec: str) -> str:
     return min(found, key=lambda p: (p.stat().st_size, p.name)).read_text(encoding="utf-8")
 
 
+#: The most lines of one capture
+#: :meth:`TestTheText.test_every_line_that_holds_a_number` makes long.
+#: Each try parses the whole text, and FortiOS's smallest capture has
+#: thousands of lines that hold a number: trying every one took tens
+#: of seconds, and the other codecs together well under one.  Past this many, the
+#: lines tried are spread evenly over the capture, its first and its
+#: last among them.  What is proved does not depend on where the line
+#: is: the check is one scan of the whole text in ``CodecBase.parse``,
+#: before the parser reads a line.
+_MOST_LINES = 300
+
+
+def _spread(held: list[int], most: int) -> list[int]:
+    """At most *most* of *held*, evenly spaced, the first and the last
+    of it among them, in its order."""
+    if len(held) <= most:
+        return held
+    picked = sorted({round(i * (len(held) - 1) / (most - 1)) for i in range(most)})
+    return [held[i] for i in picked]
+
+
 def _with_one_line_long(
-    text: str, *, from_the_last: bool = False,
+    text: str, *, from_the_last: bool = False, most: int | None = None,
 ) -> Iterator[tuple[int, str]]:
     """(line number, *text* with that line's first run of digits made
     too long), for each line that holds a run -- lines counted as
     :meth:`str.splitlines` counts them, from 1 -- from the first line,
-    or from the last.  Each text is made as it is asked for."""
+    or from the last; with *most*, for at most that many of those
+    lines, spread evenly over the text (:func:`_spread`).  Each text is
+    made as it is asked for."""
     lines = text.splitlines(keepends=True)
-    order = range(len(lines) - 1, -1, -1) if from_the_last else range(len(lines))
+    held = [i for i, line in enumerate(lines) if any(ch.isdecimal() for ch in line)]
+    if most is not None:
+        held = _spread(held, most)
+    order = reversed(held) if from_the_last else iter(held)
     for index in order:
         line = lines[index]
         start = next((i for i, ch in enumerate(line) if ch.isdecimal()), None)
@@ -120,15 +146,33 @@ class TestTheText:
         """Wherever the run is, the parse is refused with the line, and
         with nothing of the text."""
         parser = get_codec(codec)
-        tried = 0
-        for line, text in _with_one_line_long(_smallest_capture(codec)):
-            tried += 1
+        capture = _smallest_capture(codec)
+        tried: list[int] = []
+        for line, text in _with_one_line_long(capture, most=_MOST_LINES):
+            tried.append(line)
             with pytest.raises(ParseError) as caught:
                 parser.parse(text)
             message = str(caught.value)
             assert message == _long_numbers.parse_refused(codec, line)
             assert "1" * 20 not in message
-        assert tried > 3
+        assert len(tried) > 3
+        # The first and the last line that hold a number are tried,
+        # whatever was left out between them.
+        numbered = [
+            n for n, line in enumerate(capture.splitlines(), start=1)
+            if any(ch.isdecimal() for ch in line)
+        ]
+        assert tried[0] == numbered[0] and tried[-1] == numbered[-1]
+        assert len(tried) == min(len(numbered), _MOST_LINES)
+
+    def test_a_spread_keeps_the_ends_and_the_order(self) -> None:
+        assert _spread(list(range(10)), 20) == list(range(10))
+        assert _spread(list(range(10)), 4) == [0, 3, 6, 9]
+        many = list(range(4562))
+        picked = _spread(many, _MOST_LINES)
+        assert len(picked) == _MOST_LINES
+        assert picked[0] == 0 and picked[-1] == 4561
+        assert picked == sorted(set(picked))
 
     def test_the_check_sees_the_old_reading(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Without the check the same texts reach the limit inside the
