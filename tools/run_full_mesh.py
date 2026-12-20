@@ -246,7 +246,8 @@ def _normalise_records(items: list[dict[str, Any]], id_keys: list[str]) -> list[
     """Sort a list of dict records by the first available identity key
     so set-equality comparison is order-independent.
 
-    Mirrors the sort logic used by ``test_real_captures.py::_compare``.
+    Mirrors the sort the round-trip harnesses use
+    (``tests/unit/migration/_round_trip_meaning.py``).
     """
     return sorted(items, key=lambda rec: _identity(rec, id_keys))
 
@@ -342,9 +343,9 @@ def _paired_by_identity(
 
 
 # Per-list-field identity keys (the "natural" key by which two records
-# are considered the same record).  Mirrors ``test_real_captures.py::
-# _compare`` so this script speaks the same drift vocabulary the rest
-# of the test corpus does.
+# are considered the same record).  Mirrors the round-trip harnesses'
+# ``tests/unit/migration/_round_trip_meaning.py`` so this script speaks
+# the same drift vocabulary the rest of the test corpus does.
 _LIST_ID_KEYS: dict[str, list[str]] = {
     "interfaces":         ["name"],
     "vlans":              ["id", "name"],

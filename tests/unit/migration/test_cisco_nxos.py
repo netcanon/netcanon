@@ -36,6 +36,7 @@ from netcanon.migration.canonical.intent import (
     CanonicalVxlan,
 )
 from netcanon.migration.codecs.cisco_nxos import CiscoNXOSCodec
+from tests.unit.migration._round_trip_meaning import meaning
 
 pytestmark = pytest.mark.unit
 
@@ -345,18 +346,9 @@ class TestParse:
 
 
 def _canonical(intent: CanonicalIntent) -> dict:
-    """Strip metadata + sort cosmetic-order list fields — mirrors the
-    generic synthetic round-trip harness's ``_compare``."""
-    d = intent.model_dump()
-    for k in ("source_vendor", "source_format", "source_version"):
-        d.pop(k, None)
-    for key, id_key in [
-        ("interfaces", "name"),
-        ("vlans", "id"),
-        ("static_routes", "destination"),
-    ]:
-        d[key] = sorted(d[key], key=lambda x: x.get(id_key, ""))
-    return d
+    """The tree's canonical meaning, as the generic round-trip
+    harnesses read it (tests/unit/migration/_round_trip_meaning.py)."""
+    return meaning(intent)
 
 
 class TestRoundTrip:
@@ -370,8 +362,8 @@ class TestRoundTrip:
         # own, which are not the source's.  The fixture's ``hsrp version
         # 2`` is kept, on the group of its interface, and written back.
         wrapper = ["vdc", "line console", "line vty", "boot nxos"]
-        assert a.pop("dropped_tier3_sections") == wrapper
-        assert b.pop("dropped_tier3_sections") == wrapper
+        assert first.dropped_tier3_sections == wrapper
+        assert second.dropped_tier3_sections == wrapper
         assert a == b
 
     def test_render_reparses_as_nxos(self, codec, kitchen_sink):

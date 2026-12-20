@@ -44,7 +44,6 @@ from typing import Any
 
 import pytest
 
-from netcanon.migration._user_secrets import holds_no_secret
 from netcanon.migration.canonical.intent import CanonicalIntent
 
 # Side-effect imports to register every codec.  Mirrors
@@ -67,6 +66,7 @@ from netcanon.migration.codecs import (  # noqa: F401
 )
 from netcanon.migration.codecs.base import ParseError
 from netcanon.migration.codecs.registry import get_codec, list_codecs
+from tests.unit.migration._round_trip_meaning import meaning
 
 pytestmark = pytest.mark.unit
 
@@ -315,52 +315,12 @@ def _leaf_diff_paths(a: Any, b: Any, prefix: str = "") -> set[str]:
 
 
 def _compare(intent: CanonicalIntent) -> dict[str, Any]:
-    """Strip metadata + sort cosmetic-order list fields so the
-    round-trip comparison checks canonical *meaning*, not list
-    ordering.  Mirrors ``test_real_captures::_compare`` — same
-    invariants apply to both corpora.
+    """The tree's canonical meaning, as every round-trip harness reads
+    it (tests/unit/migration/_round_trip_meaning.py): the real
+    configurations' harness and this one read it with one function,
+    which is what "the same invariants apply to both corpora" needs.
     """
-    d = intent.model_dump()
-    d.pop("source_vendor", None)
-    d.pop("source_format", None)
-    d.pop("source_version", None)
-    # (#38) Match the test_real_captures twin exactly: drop the Tier-3
-    # notification metadata (correct-by-design to differ) and sort
-    # routing_instances.  The synthetic copy had drifted from the real twin
-    # (missing both), so a second Tier-3 stanza would have failed here while
-    # passing the real harness.  Both are pure relaxations -> green stays green.
-    d.pop("dropped_tier3_sections", None)
-    # As there: an account with no password is not written.
-    d["local_users"] = [
-        u for u in d["local_users"]
-        if not holds_no_secret(u["hashed_password"])
-    ]
-    for key, id_key in [
-        ("interfaces", "name"),
-        ("vlans", "id"),
-        ("static_routes", "destination"),
-        ("lags", "name"),
-        ("dhcp_servers", "network"),
-        ("local_users", "name"),
-        ("radius_servers", "host"),
-        ("routing_instances", "name"),
-    ]:
-        if key in d and isinstance(d[key], list):
-            d[key] = sorted(d[key], key=lambda x: x.get(id_key, ""))
-    for v in d.get("vlans", []):
-        if isinstance(v.get("tagged_ports"), list):
-            v["tagged_ports"] = sorted(v["tagged_ports"])
-        if isinstance(v.get("untagged_ports"), list):
-            v["untagged_ports"] = sorted(v["untagged_ports"])
-    for lag in d.get("lags", []):
-        if isinstance(lag.get("members"), list):
-            lag["members"] = sorted(lag["members"])
-    for iface in d.get("interfaces", []):
-        if isinstance(iface.get("trunk_allowed_vlans"), list):
-            iface["trunk_allowed_vlans"] = sorted(
-                iface["trunk_allowed_vlans"]
-            )
-    return d
+    return meaning(intent)
 
 
 # ---------------------------------------------------------------------------

@@ -11,10 +11,10 @@ deliberately.
 
 Phase 2 adds the render path, the canonical-stable
 parse→render→parse round-trip, and Tier-3 loss surfacing.  The round-trip
-comparison below mirrors ``test_real_captures::_compare`` exactly — same
-metadata exclusions, same cosmetic-order sorting — so this codec is held
-to the identical invariant the registered codecs are, despite not being
-discoverable by that harness yet.
+comparison below is the one every round-trip harness uses
+(``tests/unit/migration/_round_trip_meaning.py``) — same metadata
+exclusions, same cosmetic-order sorting — so this codec is held to the
+identical invariant the other codecs are.
 
 The codec is **not registered** (no ``@register``), so it is imported
 directly here rather than through ``get_codec``.  Registration grows the
@@ -50,6 +50,7 @@ from netcanon.migration.canonical.intent import (
 from netcanon.migration.codecs.base import ParseError
 from netcanon.migration.codecs.cisco_iosxe_cli import CiscoIOSXECLICodec
 from netcanon.migration.codecs.dell_os10 import DellOS10Codec
+from tests.unit.migration._round_trip_meaning import meaning
 from tests.unit.migration.test_the_list_holds_the_native_vlan import read_text
 
 pytestmark = pytest.mark.unit
@@ -939,41 +940,15 @@ class TestCodecContract:
 
 
 def _compare(intent: CanonicalIntent) -> dict[str, Any]:
-    """Strip metadata + sort cosmetic-order list fields.
+    """The tree's canonical meaning, as every round-trip harness reads
+    it (tests/unit/migration/_round_trip_meaning.py).
 
-    A verbatim mirror of ``test_real_captures::_compare`` and its
-    synthetic twin.  Reproduced rather than imported because those live
-    in harnesses that discover codecs through ``list_codecs()``, which
-    cannot see this codec until it registers — but the invariant it
-    checks must be identical, or Phase 4 would discover a round-trip
-    failure the moment registration made the real harness apply.
+    This was a copy of the real configurations' harness, kept here
+    because that harness could not see the codec before it was
+    registered.  It is registered, and the copy had drifted: it
+    kept the accounts no codec writes and sorted three lists fewer.
     """
-    d = intent.model_dump()
-    d.pop("source_vendor", None)
-    d.pop("source_format", None)
-    d.pop("source_version", None)
-    # Populated only on the SOURCE-side parse; render re-emits no Tier-3
-    # stanzas, so the second parse correctly yields an empty list.
-    d.pop("dropped_tier3_sections", None)
-    for key, id_key in [
-        ("interfaces", "name"),
-        ("vlans", "id"),
-        ("static_routes", "destination"),
-        ("lags", "name"),
-        ("routing_instances", "name"),
-    ]:
-        if key in d and isinstance(d[key], list):
-            d[key] = sorted(d[key], key=lambda x: x.get(id_key, ""))
-    for v in d.get("vlans", []):
-        v["tagged_ports"] = sorted(v.get("tagged_ports") or [])
-        v["untagged_ports"] = sorted(v.get("untagged_ports") or [])
-    for lag in d.get("lags", []):
-        lag["members"] = sorted(lag.get("members") or [])
-    for iface in d.get("interfaces", []):
-        iface["trunk_allowed_vlans"] = sorted(
-            iface.get("trunk_allowed_vlans") or []
-        )
-    return d
+    return meaning(intent)
 
 
 # An operator-authored config: the `Vlan <N>` spelling, a quoted

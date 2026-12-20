@@ -392,7 +392,8 @@ def test_snmp_non_passphrase_drift_is_still_detected() -> None:
 
 def test_list_order_change_does_not_register_as_drift() -> None:
     """Order is cosmetic for list-fields with a natural identity key.
-    Mirrors the round-trip test's _compare semantics."""
+    Mirrors the round-trip harnesses' reading
+    (tests/unit/migration/_round_trip_meaning.py)."""
     src = CanonicalIntent(
         interfaces=[
             CanonicalInterface(name="ge-0/0/0"),

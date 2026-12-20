@@ -40,6 +40,7 @@ from netcanon.migration.canonical.port_names import PortIdentity
 from netcanon.migration.codecs.cisco_iosxe_cli import CiscoIOSXECLICodec
 from netcanon.migration.codecs.cisco_iosxr import CiscoIOSXRCodec
 from netcanon.migration.codecs.cisco_nxos import CiscoNXOSCodec
+from tests.unit.migration._round_trip_meaning import meaning
 
 pytestmark = pytest.mark.unit
 
@@ -414,17 +415,9 @@ class TestParsePhase2:
 
 
 def _canonical(intent: CanonicalIntent) -> dict:
-    """Strip metadata + sort cosmetic-order list fields — mirrors the
-    generic synthetic round-trip harness's ``_compare``."""
-    d = intent.model_dump()
-    for k in ("source_vendor", "source_format", "source_version"):
-        d.pop(k, None)
-    for key, id_key in [
-        ("interfaces", "name"),
-        ("static_routes", "destination"),
-    ]:
-        d[key] = sorted(d[key], key=lambda x: x.get(id_key, ""))
-    return d
+    """The tree's canonical meaning, as the generic round-trip
+    harnesses read it (tests/unit/migration/_round_trip_meaning.py)."""
+    return meaning(intent)
 
 
 class TestRoundTrip:

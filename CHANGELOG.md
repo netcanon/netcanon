@@ -438,6 +438,19 @@ timestamp if your timezone matters for an audit.
 
 ### Changed
 
+- **Every round-trip test reads a tree one way.**  The harness of the
+  committed real configurations, the synthetic kitchen-sink harness
+  and the OS10, NX-OS and IOS XR round trips each kept a hand copy of
+  what a round trip may set aside (the parse's metadata, the Tier-3
+  rows, an account no codec writes, the order of lists that are
+  sets), each saying it was the same as the others.  Three had
+  drifted: they sorted fewer lists, and the OS10 copy kept the
+  accounts.  They now call one function,
+  `tests/unit/migration/_round_trip_meaning.py`, and
+  `test_round_trip_meaning.py` hands it each loss it must still see.
+  The three that drifted are relaxed by it, never made stricter; no
+  test changed what it asserts beyond that.
+
 - **Six more target profiles say where their port names come from.**
   The flat profiles of the FortiGate 40F, 60F and 100E and the
   MikroTik CCR2004-1G-12S+2XS said "Port names not yet graded".  Each

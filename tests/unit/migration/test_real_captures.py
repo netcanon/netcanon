@@ -44,7 +44,6 @@ from typing import Any
 
 import pytest
 
-from netcanon.migration._user_secrets import holds_no_secret
 from netcanon.migration.canonical.intent import (
     CanonicalIntent,
     CanonicalRoutingInstance,
@@ -87,6 +86,7 @@ REAL_FIXTURES_ROOT = (
 from netcanon.migration.fixture_dirs import (  # noqa: E402
     DIR_TO_CODEC_NAME as _DIR_TO_CODEC_NAME,
 )
+from tests.unit.migration._round_trip_meaning import meaning  # noqa: E402
 
 
 def _codec_for_dir(vendor_dir: str) -> Any:
@@ -370,17 +370,10 @@ def test_real_capture_round_trips_stable(
     def _compare(
         intent: CanonicalIntent, implied: frozenset[str] = frozenset(),
     ) -> dict[str, Any]:
+        # What this harness relaxes for its own reasons; the rest is
+        # what every round-trip harness leaves out and sorts
+        # (tests/unit/migration/_round_trip_meaning.py).
         d = intent.model_dump()
-        d.pop("source_vendor", None)
-        d.pop("source_format", None)
-        d.pop("source_version", None)
-        # Notification surface populated only on the SOURCE-side parse;
-        # render() doesn't re-emit Tier-3 stanzas, so the second parse
-        # naturally produces an empty list.  Excluding it from round-
-        # trip comparison aligns with how source_vendor / format /
-        # version are excluded — both are metadata about the input,
-        # not canonical config data.
-        d.pop("dropped_tier3_sections", None)
         # A codec that declares /routing/static-route non-supported (e.g.
         # opnsense: parse harvests the <gateways> default route +
         # <staticroutes> entries (#15) but render emits no <staticroutes>
@@ -396,61 +389,12 @@ def test_real_capture_round_trips_stable(
         # the pools, the re-parse none.
         if codec.capabilities.classify("/dhcp-servers/pool") == "unsupported":
             d.pop("dhcp_servers", None)
-        # An account with no password is not written, on its own
-        # codec too (test_an_account_with_no_password.py): the first
-        # parse has it, the re-parse does not.
-        d["local_users"] = [
-            u for u in d["local_users"]
-            if not holds_no_secret(u["hashed_password"])
-        ]
         d["routing_instances"] = [
             r for r in d["routing_instances"]
             if r["name"] not in implied
             or r != CanonicalRoutingInstance(name=r["name"]).model_dump()
         ]
-        # Sort collections by natural identity key.
-        for key, id_key in [
-            ("interfaces", "name"),
-            ("vlans", "id"),
-            ("static_routes", "destination"),
-            ("lags", "name"),
-            ("dhcp_servers", "network"),
-            ("local_users", "name"),
-            ("radius_servers", "host"),
-            # routing_instances order is cosmetic (a set of VRFs /
-            # MAC-VRFs has no inherent order), same class as the
-            # collections above.  A renderer may emit them in a
-            # different order than the source file — e.g. EVPN MAC-VRFs
-            # keyed off VLAN names whose synthesis order shifts on a
-            # re-parse of rendered output.  Sort by name so the
-            # comparison checks canonical *meaning*, not emission order.
-            ("routing_instances", "name"),
-        ]:
-            if key in d and isinstance(d[key], list):
-                d[key] = sorted(d[key], key=lambda x: x.get(id_key, ""))
-        # Sort INNER port-membership lists on each VLAN.  These are
-        # set-semantic in canonical (port X is or isn't a member of
-        # VLAN Y; order is cosmetic).  Without this, a render that
-        # reorders interface emission (e.g. natural port-name sort)
-        # produces port lists in a different order than the source
-        # file's order, even though set membership is identical.  The
-        # round-trip property we care about is canonical *meaning*,
-        # not list ordering.
-        for v in d.get("vlans", []):
-            if isinstance(v.get("tagged_ports"), list):
-                v["tagged_ports"] = sorted(v["tagged_ports"])
-            if isinstance(v.get("untagged_ports"), list):
-                v["untagged_ports"] = sorted(v["untagged_ports"])
-        # Same for LAG members + interface trunk-allowed lists.
-        for lag in d.get("lags", []):
-            if isinstance(lag.get("members"), list):
-                lag["members"] = sorted(lag["members"])
-        for iface in d.get("interfaces", []):
-            if isinstance(iface.get("trunk_allowed_vlans"), list):
-                iface["trunk_allowed_vlans"] = sorted(
-                    iface["trunk_allowed_vlans"]
-                )
-        return d
+        return meaning(d)
 
     # A tunnel the first parse holds no kind for (a mode its parser
     # does not read, and the parse says so in a row) is written with
