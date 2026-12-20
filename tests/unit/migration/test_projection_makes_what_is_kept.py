@@ -55,6 +55,7 @@ from netcanon.migration.canonical.transforms import (
     project_vlan_to_switchport,
     switchport_declared_vlan_ids,
 )
+from netcanon.migration.codecs import base as base_codec
 from netcanon.migration.codecs._helpers import (
     VLAN_IDS,
     _parse_vlan_list,
@@ -634,6 +635,12 @@ def _came_to(codec: str, text: str) -> str:
         tree = get_codec(codec).parse(text)
     except ParseError as refused:
         return "fails: " + str(refused).split("(", 1)[-1].rstrip(")")
+    return _digest(tree)
+
+
+def _digest(tree: CanonicalIntent) -> str:
+    """The digest :func:`_came_to` gives a tree: of its VLANs and its
+    ports."""
     facts = {
         "vlans": [[vlan.id, vlan.name, vlan.tagged_ports, vlan.untagged_ports] for vlan in tree.vlans],
         "ports": [
@@ -683,7 +690,9 @@ _TOO_LOW = "fails: id: Input should be greater than or equal to 1"
 #: twice became one: "one range twice" on every codec but Junos,
 #: whose parsers kept what the list names twice once for each time.
 #: The parse keeps it once now (``_stated_twice``), and what it takes
-#: out is only an entry equal to one before it.
+#: out is only an entry equal to one before it:
+#: ``test_one_range_twice_moved_by_the_fold_alone`` reads each of the
+#: five without that, and finds the value it had before.
 BEFORE: dict[str, str] = {
     "arista_eos: 128 ids": "41ac02c43ffb",
     "arista_eos: 129 ids": "ad426963f10b",
@@ -814,6 +823,37 @@ BEFORE: dict[str, str] = {
 }
 
 
+#: What "one range twice" came to on the five codecs whose value it
+#: changed, before an entry a config states twice became one.
+ONE_RANGE_TWICE_BEFORE_THE_FOLD: dict[str, str] = {
+    "arista_eos": "870f7ab849bc",
+    "aruba_aoscx": "3ea30c295a65",
+    "cisco_iosxe_cli": "10711d3b14d2",
+    "cisco_nxos": "0ef9fe5ea6fe",
+    "dell_os10": "f4a5c1d35a9c",
+}
+
+#: The lists the fold leaves as they are, typed here rather than read
+#: from it: a row is said in its order, a group applied in its own.
+_KEPT_AS_THEY_ARE = ("dropped_tier3_sections", "apply_groups")
+
+
+def _without_repeats(value: object) -> object:
+    """*value* -- a dump of a tree -- with each list kept once an
+    entry, in the order first met, but the lists the fold leaves as
+    they are.  The fold, written out by hand, for a tree whose
+    records are never restated with a change."""
+    if isinstance(value, dict):
+        return {key: item if key in _KEPT_AS_THEY_ARE else _without_repeats(item) for key, item in value.items()}
+    if isinstance(value, list):
+        kept: list[object] = []
+        for item in map(_without_repeats, value):
+            if item not in kept:
+                kept.append(item)
+        return kept
+    return value
+
+
 class TestTheSameReadingOfAText:
     def test_every_text_has_what_it_came_to(self) -> None:
         assert set(BEFORE) == set(TEXTS)
@@ -822,6 +862,25 @@ class TestTheSameReadingOfAText:
     def test_it_comes_to_what_it_did(self, title: str) -> None:
         codec, text = TEXTS[title]
         assert _came_to(codec, text) == BEFORE[title], title
+
+    @pytest.mark.parametrize("codec", sorted(ONE_RANGE_TWICE_BEFORE_THE_FOLD))
+    def test_one_range_twice_moved_by_the_fold_alone(self, codec: str, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Five values of "one range twice" were changed when an entry
+        a config states twice became one.  Read without that, each
+        text comes to the value it had before.  Read with it, the
+        WHOLE tree is the same tree with each list's repeats taken
+        out, and nothing else, and one row says so."""
+        _name, text = TEXTS[f"{codec}: one range twice"]
+        folded = get_codec(codec).parse(text)
+        monkeypatch.setattr(base_codec, "each_entry_once_said", lambda tree: 0)
+        as_read = get_codec(codec).parse(text)
+        assert _digest(as_read) == ONE_RANGE_TWICE_BEFORE_THE_FOLD[codec]
+        said = [row for row in folded.dropped_tier3_sections if row.startswith("stated twice: ")]
+        assert len(said) == 1, folded.dropped_tier3_sections
+        assert [row for row in folded.dropped_tier3_sections if row not in said] == as_read.dropped_tier3_sections
+        mine, before = folded.model_dump(mode="json"), as_read.model_dump(mode="json")
+        del mine["dropped_tier3_sections"], before["dropped_tier3_sections"]
+        assert mine == _without_repeats(before) != before
 
     def test_the_texts_reach_both_outcomes(self) -> None:
         """Some fail and some parse, on each codec whose list can hold
