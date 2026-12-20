@@ -316,15 +316,27 @@ class TestTheSearchFindsWhatItIsFor:
 
         assert len(list(tool.search(always_slow, self.TEXTS, small=400, floor=0.02, longest=0.0))) == 2
 
-    def test_a_reader_that_raises_is_timed_all_the_same(self) -> None:
+    def test_a_reader_that_raises_is_timed_all_the_same(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """A codec may refuse a text after working on it: the time it
+        took is what is read.  The tool's ``_seconds`` -- which catches
+        the refusal and reads the clock after it -- still runs, and its
+        clock is a stand-in that reads the work counted into it, not
+        time: on the machine's clock one stalled reading of the smaller
+        text hid the growth."""
+        unit = 2e-6
+        clock = _CountedClock(unit)
+        monkeypatch.setattr(tool, "time", clock)
+
         def refuses(text: str) -> None:
-            self._reads_its_list_for_every_line(text)
+            clock.work += self._work_of_reading_its_list(text)
             raise ValueError("no")
 
-        for _attempt in range(3):
-            if list(tool.search(refuses, self.TEXTS, small=400, floor=self.FLOOR)):
-                return
-        raise AssertionError("a slow reader that raises was not reported")
+        found = list(tool.search(refuses, self.TEXTS, small=400, floor=self.FLOOR))
+        assert {(f.variant, f.first_line, f.lines) for f in found} == {("B", 1, 1)}
+        (finding,) = found
+        assert finding.seconds == pytest.approx(
+            tuple(self._work_with_a_counter(n) * unit for n in (400, 1600, 6400)),
+        )
 
 
 #: An SNMPv3 view, a group that reads it, and a user of the group.
