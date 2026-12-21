@@ -2204,6 +2204,8 @@ RUNS_OF_ENTRIES: dict[tuple[str, str, str], str] = {
     ("aruba_aoscx/parse.py", "_on_line", "vlan_id_run(1, 4094)"): "charged",
     ("aruba_aoss/parse.py", "_expand_port_range", "range(num_lo, num_hi + 1)"): "charged",
     ("dell_os10/parse.py", "_range_ports", "range(first, last + 1)"): "charged",
+    ("fortigate_cli/parse.py", "<module>", "range(1, 11)"):
+        "the names of the ten trusted hosts of each family, made once",
     ("juniper_junos/group_wildcards.py", "__init__", "range(len(statements))"):
         "walks a list that exists",
     ("juniper_junos/parse.py", "_resolve_vlan_member_to_vids", "vlan_id_run(lo, hi)"): "charged",
