@@ -1,7 +1,7 @@
 {
-  "started_utc": "2026-12-21T18:30:44+00:00",
-  "mesh_json": "tests/fixtures/real/_cross_mesh_runs/20261221T183008Z.json",
-  "mesh_run_started_utc": "2026-12-21T18:29:52+00:00",
+  "started_utc": "2026-12-21T18:52:32+00:00",
+  "mesh_json": "tests/fixtures/real/_cross_mesh_runs/20261221T185230Z.json",
+  "mesh_run_started_utc": "2026-12-21T18:52:12+00:00",
   "cells_total": 1469,
   "expectation_yamls_loaded": 156,
   "covered_codecs": [
@@ -603,19 +603,19 @@
   ],
   "cells_without_expectation_yaml": [],
   "aggregate": {
-    "ALIGNED": 8907,
+    "ALIGNED": 8900,
     "CODEC_BUG": 2,
-    "EXPECTED_LOSSY": 4292,
+    "EXPECTED_LOSSY": 4302,
     "EXPECTED_UNSUPPORTED": 2220,
-    "METHODOLOGY_ISSUE_under": 1723,
+    "METHODOLOGY_ISSUE_under": 1736,
     "METHODOLOGY_ISSUE_over": 8,
     "STRUCTURAL_ONLY": 5894,
-    "TRIVIAL_EMPTY": 35663,
-    "fields_total": 58709,
+    "TRIVIAL_EMPTY": 35671,
+    "fields_total": 58733,
     "severity_high": 2,
     "severity_medium": 46,
-    "severity_low": 7579,
-    "severity_ok": 51082
+    "severity_low": 7592,
+    "severity_ok": 51093
   },
   "severity_matrix": {
     "juniper_junos": {
